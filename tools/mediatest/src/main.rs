@@ -519,6 +519,16 @@ fn image_test(path: &str, reference: Option<&str>) {
             Err(e) => println!("preview failed: {}", e),
         }
     }
+    if std::env::var("MT_THUMB").is_ok() {
+        // What a thumbnail in Photos costs after the decode: to the screen's size, then 168x120.
+        let t0 = Instant::now();
+        let screen = img.shrink_to_fit(1920, 1080);
+        let t1 = Instant::now();
+        let thumb = screen.shrink_to_fit(168, 120);
+        let t2 = Instant::now();
+        let direct = img.shrink_to_fit(168, 120);
+        println!("to screen {:.1} ms, to thumb {:.1} ms, straight to thumb {:.1} ms ({}x{})", (t1 - t0).as_secs_f64() * 1000.0, (t2 - t1).as_secs_f64() * 1000.0, t2.elapsed().as_secs_f64() * 1000.0, thumb.w.max(direct.w), thumb.h.max(direct.h));
+    }
     if let Ok(name) = std::env::var("MT_PNG") {
         std::fs::write(name, image::encode_png(&img)).ok();
     }
