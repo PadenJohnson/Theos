@@ -31,6 +31,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   and screensaver; prints at 4x6, 5x7, Letter and A4.
 - **Familiar and calm.** Windows, a dock and folders as people already know them, big clear
   text and plain words, and nothing that changes or asks for attention by itself.
+- **Few apps, each in one place.** A short menu of everyday apps, each doing everything of its
+  kind: Photos brings photos in, takes them and shows a slideshow; Videos makes films and
+  records the screen; Music records your voice.
 - **Easy at any age.** A bigger pointer, larger text, a magnifier, one click to open things,
   Undo after deleting, and short guides with pictures that point at the real buttons.
 - **Kids mode.** A grown-up PIN, only the apps you choose, family files that can't be deleted,
@@ -89,8 +92,8 @@ More: [every screenshot](docs/screenshots.md).
 
 On a **Raspberry Pi 4**, use **`theos-pi.img.xz`** instead: see [docs/raspberry-pi.md](docs/raspberry-pi.md).
 Your photos and documents are kept on the stick itself; to keep Theos on the computer for
-good, open **Disks** and choose **Install Theos here**. The full walk-through is in
-[docs/real-pc-guide.md](docs/real-pc-guide.md).
+good, open **Files**, click **Drives** and choose **Install Theos here**. The full walk-through
+is in [docs/real-pc-guide.md](docs/real-pc-guide.md).
 
 **The Family Pack comes with it:** 25 cartoons and short films (Steamboat Willie, Felix the
 Cat, Popeye...), 29 songs and pieces of music, 26 photos and 25 picture books, all in the
