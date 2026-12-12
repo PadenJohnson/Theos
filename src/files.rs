@@ -66,6 +66,8 @@ pub enum FilesAction {
     Recycled { msg: String, bin_name: String },
     /// A ZIP to unpack or make, a step a tick like a copy: the job, and what to say meanwhile.
     Job(CopyJob, String),
+    /// Open another app's window (Drives: the Disks app).
+    OpenApp(App),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -259,6 +261,11 @@ impl Files {
 
     // ---- layout -----------------------------------------------------------------
 
+    /// "Drives", at the foot of the list on the left: how full each drive is, setting up
+    /// Theos storage, checking and erasing (the Disks app's window).
+    fn drives_btn(r: Rect) -> Rect {
+        Rect::new(r.x + 10, r.y + r.h - 52, SIDE_W - 20, 40)
+    }
     fn side_item(r: Rect, i: usize) -> Rect {
         let extra = if i >= 2 { 30 } else { 0 }; // gap + "USB drives" heading
         Rect::new(r.x + 10, r.y + 16 + i as i32 * 44 + extra, SIDE_W - 20, 38)
@@ -401,6 +408,12 @@ impl Files {
         if items.len() == 2 {
             c.text(r.x + 20, Self::side_item(r, 2).y + 4, "None plugged in", Size::Small, false, rgb(160, 164, 170));
         }
+        let d = Self::drives_btn(r);
+        c.round_rect(d.x, d.y, d.w, d.h, 8, rgb(226, 230, 236));
+        // (A little gauge: a drive, partly full.)
+        c.round_rect(d.x + 12, d.y + 13, 22, 14, 3, rgb(120, 126, 136));
+        c.fill_rect(d.x + 14, d.y + 15, 11, 10, rgb(52, 120, 246));
+        c.text(d.x + 44, d.y + 11, "Drives", Size::Small, true, INK);
 
         // Header: Up + where we are
         let m = Self::main(r);
@@ -430,7 +443,7 @@ impl Files {
         let a = self.list_area(r);
         if storage.library.is_none() && matches!(self.place, Place::Library | Place::Bin) {
             c.text_centered(a.x + a.w / 2, a.y + 60, "Theos storage isn't set up yet.", Size::Medium, true, INK);
-            c.text_centered(a.x + a.w / 2, a.y + 92, "Open the Disks app (or Import) to set it up.", Size::Small, false, DIM);
+            c.text_centered(a.x + a.w / 2, a.y + 92, "Click Drives, at the bottom left, to set it up.", Size::Small, false, DIM);
             self.draw_dialog(c, r, usb);
             return;
         }
@@ -761,7 +774,7 @@ impl Files {
             }
             ("Copy to Theos", Some(_)) => {
                 if storage.library.is_none() {
-                    self.dialog = Dialog::Message(String::from("Set up Theos storage first (in the Disks app)."));
+                    self.dialog = Dialog::Message(String::from("Set up Theos storage first (Drives, at the bottom left)."));
                 } else {
                     self.open_picker(PickFor::Copy, Place::Library, storage, usb);
                 }
@@ -773,7 +786,7 @@ impl Files {
             }
             ("Unpack", Some(e)) if is_zip(&e) => match self.place {
                 Place::Library => self.dialog = Dialog::Confirm(Confirm::Unpack),
-                Place::Usb { .. } if storage.library.is_none() => self.dialog = Dialog::Message(String::from("Set up Theos storage first (in the Disks app).")),
+                Place::Usb { .. } if storage.library.is_none() => self.dialog = Dialog::Message(String::from("Set up Theos storage first (Drives, at the bottom left).")),
                 Place::Usb { .. } => self.open_picker(PickFor::Unpack, Place::Library, storage, usb),
                 Place::Bin => {}
             },
@@ -976,6 +989,9 @@ impl Files {
             return FilesAction::None;
         }
 
+        if Self::drives_btn(r).contains(x, y) {
+            return FilesAction::OpenApp(App::Disks);
+        }
         // Sidebar
         let mut places = Vec::from([Place::Library, Place::Bin]);
         places.extend(usb_places(usb).into_iter().map(|(p, _)| p));

@@ -36,12 +36,14 @@ pub const DOUBLE_CLICK: [(&str, u64); 3] = [("Normal", 50), ("Slow", 80), ("Very
 pub const VOICES: [&str; 2] = ["Lower", "Higher"];
 pub const SPEECH_SPEEDS: [(&str, u32); 3] = [("Slow", 130), ("Normal", 100), ("Fast", 82)];
 /// Apps a grown-up can let kids use in kids mode (the games go together), and the ones on
-/// at first.
+/// at first. (Their places are the bits kept in Settings.txt: "Photo Frame" and "Text
+/// Editor" stay as places, unshown, now that Photos has the slideshow and the camera and
+/// Writer the Text Editor's files: `shown_kids_choice`.)
 pub const KIDS_CHOICES: [(&str, &[crate::desktop::App]); 16] = {
     use crate::desktop::App::*;
     [
-        ("Photos", &[Photos]),
-        ("Photo Frame", &[PhotoFrame]),
+        ("Photos", &[Photos, PhotoFrame, Camera]),
+        ("Photo Frame", &[]),
         ("Videos", &[Videos]),
         ("Music", &[Music]),
         ("Paint", &[Paint]),
@@ -50,14 +52,19 @@ pub const KIDS_CHOICES: [(&str, &[crate::desktop::App]); 16] = {
         ("Games", &[Mines, Solitaire, FreeCell, Sudoku, Pinball, Shooter]),
         ("Calculator", &[Calculator]),
         ("Calendar", &[Calendar]),
-        ("Writer", &[Writer]),
-        ("Text Editor", &[TextEdit]),
+        ("Writer", &[Writer, TextEdit]),
+        ("Text Editor", &[]),
         ("Show me how", &[Guide]),
         ("Clock", &[Clock]),
         ("Notes", &[Notes]),
         ("Experiments", &[Lab]),
     ]
 };
+/// Whether a kids-mode choice is shown in Settings (not the two that became parts of others).
+pub fn shown_kids_choice(i: usize) -> bool {
+    !KIDS_CHOICES.get(i).is_some_and(|c| c.1.is_empty())
+}
+
 /// Which of KIDS_CHOICES are on at first (bits).
 pub const KIDS_DEFAULT: u32 = 0b1001_0001_1111_1101;
 /// Kids mode's screen time: a break after this long (minutes; 0 = no breaks), and bedtime

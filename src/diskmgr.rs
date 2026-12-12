@@ -483,7 +483,7 @@ impl DiskMgr {
                 Vec::from([("Erase now", true), ("Cancel", false)]),
             ),
             Dialog::Busy(msg) => (String::from("Please wait"), Vec::from([msg.clone(), String::from("Don't unplug anything.")]), Vec::new()),
-            Dialog::Message(msg) => (String::from("Disks"), crate::docshell::wrap_lines(msg, TEXT_W, 6), Vec::from([("OK", false)])),
+            Dialog::Message(msg) => (String::from("Drives"), crate::docshell::wrap_lines(msg, TEXT_W, 6), Vec::from([("OK", false)])),
             Dialog::Install1 { name, .. } => (
                 format!("Install Theos on {}?", name),
                 Vec::from([

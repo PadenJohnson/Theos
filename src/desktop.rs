@@ -24,16 +24,11 @@ pub use crate::apps::{App, GAMES};
 
 
 /// The app with this name (as the Applications menu shows it), any case.
+/// Every app, not only the menu's: Photo Frame, Import, Camera and the others that open from
+/// a button in another app are found by name too. (Drives was called Disks.)
 pub fn app_named(name: &str) -> Option<App> {
-    let mut all = Vec::new();
-    for e in APPS {
-        match e {
-            MenuEntry::App(a) => all.push(a),
-            MenuEntry::Folder(f) => all.extend_from_slice(f.apps()),
-            MenuEntry::Back => {}
-        }
-    }
-    all.into_iter().find(|a| a.name().eq_ignore_ascii_case(name))
+    let name = if name.eq_ignore_ascii_case("Disks") { "Drives" } else { name };
+    crate::apps::ALL.into_iter().find(|a| a.name().eq_ignore_ascii_case(name))
 }
 
 
@@ -148,71 +143,51 @@ impl Saved {
 }
 
 /// The Applications menu, in order (folders open in place).
-// The Applications menu starts with the few apps used most, then folders that gather the
-// rest by what they're for — so only about a dozen tiles show at once. Typing in the menu
-// still finds any app by name, wherever it lives.
-const APPS: [MenuEntry; 12] = [
+// The everyday apps on the first page, each one doing everything of its kind (Photos has the
+// slideshow, the camera and bringing photos in; Videos making a film and recording the
+// screen; Music recording and the Sound Editor; Files the drives); the games and the rest in
+// two folders. Typing in the menu still finds any app by what it does.
+const APPS: [MenuEntry; 15] = [
     MenuEntry::App(App::Photos),
+    MenuEntry::App(App::Videos),
+    MenuEntry::App(App::Music),
+    MenuEntry::App(App::Books),
     MenuEntry::App(App::Mail),
-    MenuEntry::App(App::Files),
     MenuEntry::App(App::Calendar),
-    MenuEntry::Folder(Folder::PhotosVideo),
-    MenuEntry::Folder(Folder::MusicSound),
-    MenuEntry::Folder(Folder::Documents),
-    MenuEntry::Folder(Folder::Reading),
-    MenuEntry::Folder(Folder::Drawing3d),
+    MenuEntry::App(App::Files),
+    MenuEntry::App(App::Writer),
+    MenuEntry::App(App::Documents),
+    MenuEntry::App(App::Paint),
+    MenuEntry::App(App::Encyclopedia),
+    MenuEntry::App(App::Guide),
+    MenuEntry::App(App::Settings),
     MenuEntry::Folder(Folder::Games),
-    MenuEntry::Folder(Folder::Everyday),
-    MenuEntry::Folder(Folder::Computer),
+    MenuEntry::Folder(Folder::More),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Folder {
-    PhotosVideo,
-    MusicSound,
-    Documents,
-    Reading,
-    Drawing3d,
     Games,
-    Everyday,
-    Computer,
+    More,
 }
 
 impl Folder {
     fn about(self) -> &'static str {
         match self {
-            Folder::PhotosVideo => "Photo Frame, Camera, Videos and the Video Editor",
-            Folder::MusicSound => "Music, the Sound Editor and Voice Recorder",
-            Folder::Documents => "Writer, Spreadsheets, PDF and Text Editor",
-            Folder::Reading => "Books and the Encyclopedia",
-            Folder::Drawing3d => "Paint, the 3D Viewer and Editor, and Experiments",
             Folder::Games => "Solitaire, Mines, Sudoku, pinball and more",
-            Folder::Everyday => "Clock, Contacts, Notes and Calculator",
-            Folder::Computer => "Settings, Disks, Backup, Printers, Import and Show me how",
+            Folder::More => "Clock, Notes, Calculator, Printers, Backup and more",
         }
     }
     fn name(self) -> &'static str {
         match self {
-            Folder::PhotosVideo => "Photos & Video",
-            Folder::MusicSound => "Music & Sound",
-            Folder::Documents => "Documents",
-            Folder::Reading => "Reading",
-            Folder::Drawing3d => "Drawing & 3D",
             Folder::Games => "Games",
-            Folder::Everyday => "Everyday",
-            Folder::Computer => "This computer",
+            Folder::More => "More",
         }
     }
     fn apps(self) -> &'static [App] {
         match self {
-            Folder::PhotosVideo => &[App::PhotoFrame, App::Camera, App::Videos, App::Movie, App::Studio],
-            Folder::MusicSound => &[App::Music, App::SoundEditor, App::Recorder],
-            Folder::Documents => &[App::Writer, App::Documents, App::Pdf, App::TextEdit],
-            Folder::Reading => &[App::Books, App::Encyclopedia],
-            Folder::Drawing3d => &[App::Paint, App::Viewer3d, App::Editor3d, App::Lab],
             Folder::Games => &[App::Solitaire, App::Mines, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter],
-            Folder::Everyday => &[App::Clock, App::Contacts, App::Notes, App::Calculator],
-            Folder::Computer => &[App::Settings, App::Disks, App::Backup, App::Printers, App::Import, App::Guide],
+            Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup],
         }
     }
     fn icon(self) -> icons::Icon {
@@ -2832,7 +2807,7 @@ impl Desktop {
             if let Some(p) = self.usb.phones.iter().find(|p| !self.drive_ids.contains(&p.id)) {
                 let msg = match p.problem {
                     Some(hint) => format!("{} connected. {}", p.name, hint),
-                    None => format!("{} connected - open Import to copy its photos", p.name),
+                    None => format!("{} connected - open Photos and click Bring in photos", p.name),
                 };
                 self.toast = Some((msg, now + 10 * HZ));
             } else if let Some(d) = self.usb.drives.iter().find(|d| !self.drive_ids.contains(&d.id) && d.is_disc()) {
@@ -2852,11 +2827,11 @@ impl Desktop {
                 self.toast = Some((msg, now + 8 * HZ));
             } else if let Some(d) = self.usb.drives.iter().find(|d| !self.drive_ids.contains(&d.id)) {
                 let name = d.volumes.first().map(|v| v.label.clone()).filter(|l| !l.is_empty()).unwrap_or(d.name.clone());
-                self.toast = Some((format!("{} connected - open Import to see it", name), now + 6 * HZ));
+                self.toast = Some((format!("{} connected - open Photos and click Bring in photos", name), now + 6 * HZ));
                 if self.installed_disk.is_some() {
                     let cur = crate::update::Build::current();
                     if crate::update::find(&mut self.usb).iter().any(|(c, _)| c.build.id.trim_end_matches('+') != cur.id.trim_end_matches('+') && c.build.time >= cur.time) {
-                        self.toast = Some((String::from("A newer Theos is on this USB drive - open Disks and press Update from USB"), now + 12 * HZ));
+                        self.toast = Some((String::from("A newer Theos is on this USB drive - open Files, click Drives, then Update from USB"), now + 12 * HZ));
                     }
                 }
             } else if ids.len() < self.drive_ids.len() {
@@ -3832,6 +3807,10 @@ impl Desktop {
                 self.copy = Some(job);
                 true
             }
+            FilesAction::OpenApp(app) => {
+                self.open(app);
+                true
+            }
             FilesAction::Changed(msg) => {
                 self.toast = Some((msg, now + 5 * HZ));
                 self.library_changed();
@@ -3999,7 +3978,13 @@ impl Desktop {
         let (y, m, d) = self.date;
         let n = self.today_lines(y, m, d).len().min(4) as i32;
         let lw = text_width(&msg, Size::Small, true) + 54;
-        Some((msg, Rect::new(main.x + w / 2 - lw / 2, main.y + top + dpx * 2 + 24 + n * 40 + 8, lw, 34)))
+        let r = Rect::new(main.x + w / 2 - lw / 2, main.y + top + dpx * 2 + 24 + n * 40 + 8, lw, 34);
+        // (Not while the Applications menu covers it: a strip of it above the menu looks broken.)
+        let m = self.menu_box_padded();
+        if self.apps_menu.is_some() && r.x < m.x + m.w && m.x < r.x + r.w && r.y < m.y + m.h && m.y < r.y + r.h {
+            return None;
+        }
+        Some((msg, r))
     }
 
     fn step_copy(&mut self, now: u64) -> bool {
@@ -4130,7 +4115,7 @@ impl Desktop {
     /// A file into a folder of Photos (made if it isn't there): its name, or why not.
     fn save_in_photos(&mut self, folder: &str, name: &str, data: &[u8]) -> Result<String, String> {
         if self.storage.library.is_none() {
-            return Err(String::from("there's no Theos storage (set it up in Disks)"));
+            return Err(String::from("there's no Theos storage (set it up in Files: Drives)"));
         }
         let usb = &mut self.usb;
         let r = (|| {
@@ -4425,7 +4410,7 @@ impl Desktop {
             }
             Err(e) => {
                 kprintln!("scan: couldn't save: {:?}", e);
-                let why = if self.storage.library.is_none() { "Set up Theos storage (in Disks) to keep scans." } else { "Couldn't save the scan." };
+                let why = if self.storage.library.is_none() { "Set up Theos storage (in Files: Drives) to keep scans." } else { "Couldn't save the scan." };
                 self.toast = Some((String::from(why), now + 8 * HZ));
                 None
             }
@@ -4626,14 +4611,14 @@ impl Desktop {
         let lines = [
             "You can install Theos on this computer's disk, so it starts",
             "without the stick. Installing erases that disk, and copies your",
-            "photos and files from the stick. It's in the Disks app.",
+            "photos and files from the stick. It's in Files, under Drives.",
         ];
         for (i, l) in lines.iter().enumerate() {
             c.text(b.x + 24, b.y + 62 + i as i32 * 24, l, Size::Small, false, rgb(110, 116, 126));
         }
         let o = self.notice_open();
         c.round_rect(o.x, o.y, o.w, o.h, 8, crate::gfx::accent());
-        c.text_centered(o.x + o.w / 2, o.y + 10, "Open Disks", Size::Small, true, rgb(255, 255, 255));
+        c.text_centered(o.x + o.w / 2, o.y + 10, "Open Drives", Size::Small, true, rgb(255, 255, 255));
         let l = self.notice_later();
         c.round_rect(l.x, l.y, l.w, l.h, 8, rgb(230, 233, 238));
         c.text_centered(l.x + l.w / 2, l.y + 10, "Not now", Size::Small, true, rgb(40, 44, 52));
@@ -5244,7 +5229,8 @@ impl Desktop {
         let s = &self.settings;
         match self.folder {
             Some(f) => core::iter::once(MenuEntry::Back).chain(f.apps().iter().filter(|&&a| s.kids_allow(a)).map(|&a| MenuEntry::App(a))).collect(),
-            // Typing finds apps in the folders too.
+            // Typing finds apps in the folders too, and those that open from a button in
+            // another app (Camera, Voice Recorder, Drives, ...), after the menu's own.
             None if self.searching() => {
                 let mut all = Vec::new();
                 for e in APPS {
@@ -5252,6 +5238,11 @@ impl Desktop {
                         MenuEntry::App(a) => all.push(a),
                         MenuEntry::Folder(f) => all.extend_from_slice(f.apps()),
                         MenuEntry::Back => {}
+                    }
+                }
+                for a in crate::apps::ALL {
+                    if !all.contains(&a) {
+                        all.push(a);
                     }
                 }
                 let mut found: Vec<(u8, usize, App)> = all.into_iter().enumerate().filter(|&(_, a)| s.kids_allow(a)).filter_map(|(i, a)| app_rank(a, &self.menu_find).map(|r| (r, i, a))).collect();
@@ -5514,6 +5505,13 @@ impl Desktop {
         for e in APPS {
             if let MenuEntry::Folder(f) = e {
                 all.extend(f.apps().iter().map(|&a| icons::Icon::App(a)));
+            }
+        }
+        // And the apps that open from a button in another (Photo Frame, Drives, ...), for their
+        // windows and the taskbar.
+        for a in crate::apps::ALL {
+            if !all.contains(&icons::Icon::App(a)) {
+                all.push(icons::Icon::App(a));
             }
         }
         all.push(icons::Icon::Back);
@@ -6004,7 +6002,7 @@ impl Desktop {
     /// Save a screenshot taken while drawing, as a PNG in Photos > Screenshots.
     fn save_screenshot(&mut self, img: crate::image::Image) {
         if self.storage.library.is_none() {
-            self.toast = Some((String::from("Screenshots are kept in Photos: set up Theos storage first (in Disks)"), Self::now() + 8 * HZ));
+            self.toast = Some((String::from("Screenshots are kept in Photos: set up Theos storage first (in Files: Drives)"), Self::now() + 8 * HZ));
             return;
         }
         let t0 = Self::now();

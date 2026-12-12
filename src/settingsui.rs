@@ -557,13 +557,13 @@ impl SettingsApp {
                 ui.drop_right(row, 150, &label, Act::Open(Drop::Bedtime));
                 ui.end_card();
                 ui.card("Apps kids can use");
-                for (i, (name, _)) in KIDS_CHOICES.iter().enumerate() {
+                for (i, (name, _)) in KIDS_CHOICES.iter().enumerate().filter(|(i, _)| crate::settings::shown_kids_choice(*i)) {
                     let row = ui.row(name, "", ROW - 6);
                     ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.kids_apps & (1 << i) != 0, act: Act::KidsApp(i) }));
                 }
                 ui.end_card();
                 ui.card("Always kept from kids");
-                ui.row("Settings, Files, Disks, Import, Backup and Printers", "Deleting, renaming, moving or saving over photos, songs and documents", ROW + 8);
+                ui.row("Settings, Files and its drives, bringing photos in, Backup and Printers", "Deleting, renaming, moving or saving over photos, songs and documents", ROW + 8);
                 ui.row("Shutting down and restarting", "The power button's menu only offers Sleep", ROW + 8);
                 ui.end_card();
             }

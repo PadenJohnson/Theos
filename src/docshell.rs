@@ -284,7 +284,7 @@ impl<E: DocEditor> DocShell<E> {
     fn save(&mut self, storage: &mut Storage, usb: &mut Usb, as_new: bool) -> DocsAction {
         let Some(open) = &mut self.doc else { return DocsAction::None };
         if storage.library.is_none() {
-            return self.message(String::from("Set up Theos storage first (in the Disks app) to save documents."));
+            return self.message(String::from("Set up Theos storage first (in Files: Drives) to save documents."));
         }
         let in_place = matches!(&open.origin, Origin::Src(DocSrc::Library { entry, .. }) if has_ext(&entry.name, self.kind.keeps));
         if in_place && !as_new {
@@ -405,7 +405,7 @@ impl<E: DocEditor> DocShell<E> {
             }
             EdAction::Export { ext, bytes } => {
                 if storage.library.is_none() {
-                    return self.message(String::from("Set up Theos storage first (in the Disks app) to save documents."));
+                    return self.message(String::from("Set up Theos storage first (in Files: Drives) to save documents."));
                 }
                 let name = self.doc.as_ref().map(|o| String::from(stem(&o.name))).unwrap_or_default();
                 self.dialog = Dialog::SaveName(TextField::new(&name, 80), Some((ext, bytes)));

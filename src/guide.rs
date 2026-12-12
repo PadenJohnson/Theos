@@ -75,13 +75,14 @@ static GUIDES: &[Guide] = &[
     Guide {
         title: "Look at the photos on your phone",
         about: "Copy them onto this computer",
-        icon: Some(App::Import),
+        icon: Some(App::Photos),
         steps: &[
             step!("Plug your phone into the computer with its charging cable.", Pic::Phone),
             step!("If the phone asks, tap Allow or Trust. On an Android phone, choose File transfer or Photos.", Pic::PhoneAllow),
-            step!("Click the blue button at the bottom of the screen, then click Import.", Pic::Icon(App::Import), Target::App(App::Import)),
+            step!("Click the blue button at the bottom of the screen, then click Photos.", Pic::Icon(App::Photos), Target::App(App::Photos)),
+            step!("Click Bring in photos at the top.", Pic::Button("Bring in photos")),
             step!("Click your phone in the list, then click Import new photos & videos.", Pic::Button("Import new photos & videos")),
-            step!("When it's done, open Photos: your phone's photos are there.", Pic::Icon(App::Photos), Target::App(App::Photos)),
+            step!("When it's done, close that window: your phone's photos are in Photos.", Pic::Icon(App::Photos)),
         ],
     },
     Guide {

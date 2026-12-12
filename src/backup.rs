@@ -1046,7 +1046,7 @@ impl Job {
         }
         if self.too_big > 0 {
             lines.push(format!(
-                "{} too big for this drive's format (FAT). Erasing the drive in Disks fixes that, but deletes what's on it.",
+                "{} too big for this drive's format (FAT). Erasing the drive (Files, then Drives) fixes that, but deletes what's on it.",
                 plural(self.too_big, "file is", "files are")
             ));
         }

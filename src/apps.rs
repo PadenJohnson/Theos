@@ -85,7 +85,7 @@ impl App {
             App::Backup => "Backup",
             App::Import => "Import",
             App::Files => "Files",
-            App::Disks => "Disks",
+            App::Disks => "Drives",
             App::Settings => "Settings",
             App::Mines => "Mines",
             App::Solitaire => "Solitaire",
@@ -109,10 +109,10 @@ impl App {
     /// pointer is on), and more words it can be found by when typing in the menu.
     pub fn about(self) -> (&'static str, &'static str) {
         match self {
-            App::Photos => ("Look at your photos, sort them into albums and touch them up", "pictures camera album"),
+            App::Photos => ("See your photos, show a slideshow, bring them in from a phone", "pictures camera album slideshow slide show photo frame import phone webcam selfie bring in"),
             App::PhotoFrame => ("Your photos one after another, full screen", "slideshow slide show"),
-            App::Videos => ("Watch your videos and films", "movies watch player"),
-            App::Music => ("Play your songs and music CDs", "songs cd player audio"),
+            App::Videos => ("Watch your videos and films, and make your own", "movies watch player make a film video editor record the screen recording studio import"),
+            App::Music => ("Play your songs and music CDs, and record your voice", "songs cd player audio record voice recorder microphone sound editor edit"),
             App::SoundEditor => ("Cut and tidy up recordings and songs", "audio recording wave"),
             App::Movie => ("Make a film from your photos and videos", "movie film edit"),
             App::Documents => ("Tables of figures: budgets, lists and sums (opens Excel files)", "excel sheet table budget"),
@@ -120,8 +120,8 @@ impl App {
             App::Pdf => ("Read and print PDF files", "acrobat document"),
             App::TextEdit => ("Plain text files", "notepad txt"),
             App::Calculator => ("Add up sums, and work out percentages", "sums maths math add"),
-            App::Viewer3d => ("Turn 3D models round and look at them (STL and OBJ files)", "3d model stl obj print printer solid shape"),
-            App::Lab => ("Stir ink into water, and make ripples on a pond", "ink water pond ripples waves rain smoke fluid science play lab"),
+            App::Viewer3d => ("Look at 3D models, and make or change them (STL and OBJ files)", "3d model stl obj print printer solid shape editor blender make edit"),
+            App::Lab => ("Stir ink into water, play with a pool, watch waves on a beach", "ink water pond pool ripples waves beach rain smoke fluid science play lab"),
             App::Editor3d => ("Make and change 3D models, the way Blender does", "3d model blender make edit modelling modeling sculpt stl obj print cube"),
             App::Calendar => ("Birthdays, appointments and holidays", "dates diary appointment"),
             App::Paint => ("Draw and paint pictures", "draw drawing colour color"),
@@ -130,7 +130,7 @@ impl App {
             App::Printers => ("Print, scan, and see how much ink is left", "print scan scanner ink"),
             App::Backup => ("Keep a copy of everything on a USB drive", "copy save safe"),
             App::Import => ("Bring in photos and videos from a camera, phone or USB drive", "camera phone usb sd card"),
-            App::Files => ("Everything on this computer and on your USB drives", "folders explorer finder documents"),
+            App::Files => ("Your files and drives: this computer, USB sticks, phones", "folders explorer finder documents disks drives storage space"),
             App::Disks => ("Your drives: how full they are, and setting them up", "drive storage space"),
             App::Settings => ("The screen, sound, text size, mouse and everything else", "control panel preferences options"),
             App::Mines => ("Find the hidden mines", "minesweeper game"),
@@ -147,6 +147,24 @@ impl App {
             App::Recorder => ("Record your voice, a message or a song, from the microphone", "voice record microphone mic memo"),
             App::Camera => ("Take photos with a webcam or the laptop's camera", "webcam photo selfie picture"),
             App::Studio => ("Record your screen, camera and voice into a video, kept on this computer", "obs screen record recorder capture video tutorial webcam"),
+        }
+    }
+
+    /// The app this one is part of now, and opened from (it isn't in the Applications menu by
+    /// itself): Photo Frame, Camera and Import in Photos ("Slideshow", "Camera", "Bring in
+    /// photos"), the Video Editor and the Recording Studio in Videos ("Make a film", "Record
+    /// the screen"), the Voice Recorder and the Sound Editor in Music ("Record", "Open in Sound
+    /// Editor"), Disks in Files ("Drives"), the 3D Editor in the 3D Viewer ("Edit"), and the
+    /// Text Editor, which text files open in.
+    pub fn part_of(self) -> Option<App> {
+        match self {
+            App::PhotoFrame | App::Camera | App::Import => Some(App::Photos),
+            App::Movie | App::Studio => Some(App::Videos),
+            App::Recorder | App::SoundEditor => Some(App::Music),
+            App::Disks => Some(App::Files),
+            App::Editor3d => Some(App::Viewer3d),
+            App::TextEdit => Some(App::Writer),
+            _ => None,
         }
     }
 
@@ -184,16 +202,17 @@ impl App {
             App::Recorder => (600, 440),
             App::Camera => (640, 520),
             App::Studio => (1100, 680),
-            App::PhotoFrame | App::Backup | App::Import | App::Disks | App::Files => (640, 440),
+            App::PhotoFrame => (900, 580),
+            App::Backup | App::Import | App::Disks | App::Files => (640, 440),
             _ => (600, 400),
         }
     }
 
     pub(crate) fn placeholder(self) -> [&'static str; 2] {
         match self {
-            App::Photos => ["No photos yet.", "Plug in a USB drive or SD card, then open Import."],
-            App::Videos => ["No videos yet.", "Plug in a USB drive or SD card, then open Import."],
-            App::Documents => ["No documents yet.", "Plug in a USB drive or SD card, then open Import."],
+            App::Photos => ["No photos yet.", "Plug in a phone, camera or USB drive, then click Bring in photos."],
+            App::Videos => ["No videos yet.", "Plug in a phone, camera or USB drive, then click Bring in videos."],
+            App::Documents => ["No documents yet.", "Plug in a USB drive, then open Files to copy them in."],
             App::Printers => ["No printers found.", "Connect a USB printer to this computer."],
             App::Import => ["No USB drives or cameras detected.", "USB support arrives in an upcoming milestone."],
             App::Settings => ["", ""],
