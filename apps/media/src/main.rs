@@ -63,6 +63,10 @@ mod spell;
 #[path = "../../../src/textfield.rs"]
 mod textfield;
 
+mod thumbstore;
+
+mod slidepanel;
+
 /// Names the kernel's code looks for.
 pub mod desktop {
     pub use theos_app::apps::App;
@@ -282,6 +286,17 @@ impl Window {
                 theos_app::write_file("Albums.txt", alb.as_bytes());
             }
             PhotoAction::Print(i) => p.start_print(i, printers()),
+            // (As for printing: each photo's handles; none for every photo.)
+            PhotoAction::Slideshow(list) => {
+                let photos: alloc::vec::Vec<(u32, u32)> = list.iter().filter_map(|&i| handles(p.source(i)?)).collect();
+                let mut w = theos_app::abi::wire::W::new();
+                w.u32(photos.len() as u32);
+                for (f, d) in &photos {
+                    w.u32(*f).u32(*d);
+                }
+                let (a, n) = if photos.is_empty() { (0, 0) } else { (w.0.as_ptr() as u64, w.0.len() as u64) };
+                theos_app::sys(theos_app::abi::call::SLIDESHOW, a, n, 0);
+            }
             PhotoAction::DoPrint { indices, layout, printer } => {
                 let photos: alloc::vec::Vec<(u32, u32)> = indices.iter().filter_map(|&i| handles(p.source(i)?)).collect();
                 let (kind, id) = printer_number(printer.id);
@@ -374,6 +389,7 @@ fn show_library(p: &mut photosui::Photos, storage: &mut Storage, usb: &mut Usb) 
     let (fav, alb) = (text(theos_app::read_own("Favorites.txt")), text(theos_app::read_file("Albums.txt")));
     p.set_collections(fav.as_deref(), alb.as_deref());
     p.set_dates(text(theos_app::read_file("PhotoDates.txt")).as_deref());
+    p.set_store(&mut || theos_app::read_own("PhotoThumbs.bin"));
     theos_app::frame_in(1);
 }
 
@@ -644,6 +660,9 @@ impl theos_app::App for Window {
             // Photos: the thumbnails decoded a few at a time, on every core.
             Tool::Photos(p) => {
                 let redraw = if p.needs_loading() { p.load_next(&mut |src: &Source| fetch(storage, usb, src)) } else { false };
+                if let Some(b) = p.store_to_write() {
+                    theos_app::write_own("PhotoThumbs.bin", &b);
+                }
                 theos_app::frame_in(if p.needs_loading() { 1 } else { 20 });
                 return redraw | self.photos();
             }

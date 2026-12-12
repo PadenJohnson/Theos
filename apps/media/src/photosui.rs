@@ -38,6 +38,8 @@ use crate::gfx::{ellipsize, ellipsize_left};
 
 /// Something the Photos app needs the desktop to do (it owns storage).
 pub enum PhotoAction {
+    /// The slideshow: these photos (none: every one).
+    Slideshow(Vec<usize>),
     /// Favorites or albums changed: save these (Favorites.txt, Albums.txt).
     Collections(String, String),
     /// When the photos were taken was found out (or the order chosen changed): save this
@@ -205,6 +207,8 @@ pub struct Photos {
     albums: Vec<(String, Vec<String>)>,
     /// The "Add to album" list in the viewer, with the name for a new album.
     album_popup: Option<crate::textfield::TextField>,
+    /// The slideshow's choices, open under the Slideshow button.
+    slide_panel: Option<crate::slidepanel::SlidePanel>,
     /// The library in date order, newest first, under a heading for each month (else by
     /// folder and name).
     by_date: bool,
@@ -212,6 +216,10 @@ pub struct Photos {
     /// that list or the order chosen has changed since it was saved.
     dates: alloc::collections::BTreeMap<String, (u16, u8, u8)>,
     dates_dirty: bool,
+    /// The thumbnails and what else was found out about each photo last time
+    /// (`thumbstore`, "PhotoThumbs.bin"), so they show without the photos being read again.
+    store: crate::thumbstore::Store,
+    store_read: bool,
     /// A date turned out different from what the photo was sorted by: sort again once the
     /// photos have all been read.
     resort: bool,
@@ -276,9 +284,12 @@ impl Photos {
             favorites: Vec::new(),
             albums: Vec::new(),
             album_popup: None,
+            slide_panel: None,
             by_date: true,
             dates: alloc::collections::BTreeMap::new(),
             dates_dirty: false,
+            store: crate::thumbstore::Store::default(),
+            store_read: false,
             resort: false,
             layout: Vec::new(),
             heads: Vec::new(),
@@ -788,6 +799,77 @@ impl Photos {
         Rect::new(r.x + r.w - 12 - 90, r.y + 8, 90, 32)
     }
 
+    /// What was remembered of the photos last time ("PhotoThumbs.bin"), read once.
+    pub fn set_store(&mut self, read: &mut dyn FnMut() -> Option<Vec<u8>>) {
+        if !self.store_read {
+            self.store_read = true;
+            self.store = read().map(|b| crate::thumbstore::Store::parse(&b)).unwrap_or_default();
+            kprintln!("photos: {} thumbnails remembered", self.store.len());
+        }
+    }
+
+    /// The remembered thumbnails to write back, once every photo has its thumbnail and some
+    /// are new.
+    pub fn store_to_write(&mut self) -> Option<Vec<u8>> {
+        if !self.store.dirty || self.needs_loading() {
+            return None;
+        }
+        self.store.dirty = false;
+        let here: alloc::collections::BTreeSet<String> = self.photos.iter().filter_map(|p| crate::thumbstore::key(&p.source)).collect();
+        let bytes = self.store.to_bytes(&|k| here.contains(k));
+        kprintln!("photos: {} thumbnails kept for next time ({} KB)", self.store.len(), bytes.len() / 1024);
+        Some(bytes)
+    }
+
+    /// Thumbnails remembered from last time put back without reading the photos: the ones on
+    /// screen first, up to 48 at a time. True if any was.
+    fn restore_kept(&mut self) -> bool {
+        if self.store.len() == 0 {
+            return false;
+        }
+        let n = self.photos.len();
+        let (first, count) = self.visible;
+        let mut done = 0;
+        for i in (first..(first + count).min(n)).chain(0..n) {
+            if done >= 48 {
+                break;
+            }
+            if !matches!(self.photos[i].state, State::Pending) {
+                continue;
+            }
+            let Some(k) = crate::thumbstore::key(&self.photos[i].source) else { continue };
+            let Some(e) = self.store.get(&k).cloned() else { continue };
+            let Some(thumb) = crate::thumbstore::picture(&e.jpeg) else {
+                self.store.remove(&k);
+                continue;
+            };
+            let p = &mut self.photos[i];
+            p.src_w = (e.n[0] >> 32) as usize;
+            p.src_h = (e.n[0] & 0xFFFF_FFFF) as usize;
+            p.fp = (e.n[2] != 0 || e.n[3] != 0).then_some((e.n[2], e.n[3]));
+            p.state = State::Ready { image: None, thumb };
+            let d = e.n[1];
+            self.note_date(i, (d != 0).then_some(((d >> 16) as u16, (d >> 8) as u8, d as u8)));
+            done += 1;
+        }
+        if done > 0 && !self.needs_loading() {
+            kprintln!("theos: all photos loaded");
+            self.dates_settled();
+            self.find_duplicates();
+        }
+        done > 0
+    }
+
+    /// Photo `i`'s thumbnail and what was found out about it, kept for next time.
+    fn remember(&mut self, i: usize, taken: Option<(u16, u8, u8)>) {
+        let Some(p) = self.photos.get(i) else { return };
+        let (Some(k), State::Ready { thumb, .. }) = (crate::thumbstore::key(&p.source), &p.state) else { return };
+        let date = taken.map(|(y, m, d)| (y as u64) << 16 | (m as u64) << 8 | d as u64).unwrap_or(0);
+        let (h1, h2) = p.fp.unwrap_or((0, 0));
+        let e = crate::thumbstore::Entry { n: [(p.src_w as u64) << 32 | p.src_h as u64, date, h1, h2], text: String::new(), jpeg: crate::thumbstore::jpeg(thumb) };
+        self.store.put(k, e);
+    }
+
     pub fn needs_loading(&self) -> bool {
         self.photos.iter().any(|p| matches!(p.state, State::Pending)) || self.needs_full().is_some() || self.editor.as_ref().is_some_and(|e| e.wants_big())
     }
@@ -819,6 +901,9 @@ impl Photos {
             Mode::View(i) if matches!(self.photos[i].state, State::Pending) => Some(i),
             _ => self.needs_full(),
         };
+        if viewing.is_none() && self.restore_kept() {
+            return true;
+        }
         if viewing.is_none() && crate::smp::threads() > 1 {
             return self.load_thumbs(fetch);
         }
@@ -863,6 +948,7 @@ impl Photos {
             }
         }
         self.note_date(i, taken);
+        self.remember(i, taken);
         if !self.needs_loading() {
             kprintln!("theos: all photos loaded");
             self.dates_settled();
@@ -936,7 +1022,7 @@ impl Photos {
         }
         let ms = (ticks() - t0) * 1000 / HZ;
         let taken: Vec<(usize, Option<(u16, u8, u8)>)> = work.iter().map(|(i, b)| (*i, b.as_ref().ok().and_then(|bytes| image::exif_date(bytes)))).collect();
-        for (i, d) in taken {
+        for &(i, d) in &taken {
             self.note_date(i, d);
         }
         for (k, (i, _)) in work.iter().enumerate() {
@@ -958,6 +1044,9 @@ impl Photos {
         }
         if work.len() > 1 {
             kprintln!("theos: {} photos decoded at once on {} cores ({} group{}) in {} ms", work.len(), crate::smp::threads(), groups, if groups == 1 { "" } else { "s" }, ms);
+        }
+        for (i, d) in taken {
+            self.remember(i, d);
         }
         if !self.needs_loading() {
             kprintln!("theos: all photos loaded");
@@ -1164,6 +1253,9 @@ impl Photos {
                 self.draw_album_popup(c, r, i);
             }
         }
+        if let (Some(sp), Mode::Grid) = (&self.slide_panel, self.mode) {
+            sp.draw(c, r);
+        }
         if let Some(mut d) = self.print.take() {
             let photos = &self.photos;
             d.draw(c, r, &|i| match photos.get(i).map(|p| &p.state) {
@@ -1220,6 +1312,23 @@ impl Photos {
             c.text_centered(b.x + b.w / 2, b.y + 7, label, Size::Small, true, if main { rgb(255, 255, 255) } else { INK });
         }
         bs[0].0.x
+    }
+
+    fn slide_action(&mut self, a: crate::slidepanel::PanelAction) -> bool {
+        use crate::slidepanel::PanelAction;
+        match a {
+            PanelAction::None => false,
+            PanelAction::Redraw => true,
+            PanelAction::Close => {
+                self.slide_panel = None;
+                true
+            }
+            PanelAction::Start { these } => {
+                self.slide_panel = None;
+                self.pending = Some(PhotoAction::Slideshow(if these { (0..self.photos.len()).collect() } else { Vec::new() }));
+                true
+            }
+        }
     }
 
     fn print_action(&mut self, a: PrintAction) -> bool {
@@ -1680,6 +1789,10 @@ impl Photos {
             let a = d.on_press(x, y, r);
             return self.print_action(a);
         }
+        if let Some(sp) = &mut self.slide_panel {
+            let a = sp.on_press(x, y, r);
+            return self.slide_action(a);
+        }
         // The "Add to album" list takes clicks first; outside it, it closes.
         if let (Some(_), Mode::View(i)) = (&self.album_popup, self.mode) {
             if let Some(k) = (0..self.albums.len()).find(|&k| self.album_row(r, k).contains(x, y)) {
@@ -1789,9 +1902,12 @@ impl Photos {
         }
         if matches!(self.mode, Mode::Grid) {
             let printing = !(self.photos.is_empty() && self.hidden.is_empty());
-            if let Some((_, _, app)) = Self::more_buttons(r, printing).into_iter().find(|(b, _, _)| b.contains(x, y)) {
+            if let Some((b, _, app)) = Self::more_buttons(r, printing).into_iter().find(|(b, _, _)| b.contains(x, y)) {
                 if app.is_empty() {
-                    theos_app::sys(theos_app::abi::call::SLIDESHOW, 0, 0, 0);
+                    // The slideshow's choices first (Start is there).
+                    let all = self.photos.len() + self.hidden.len();
+                    let shown = if matches!(self.shown, Shown::Albums) { all } else { self.photos.len() };
+                    self.slide_panel = Some(crate::slidepanel::SlidePanel::open(b, shown, all));
                 } else {
                     theos_app::open_app(app);
                 }
@@ -1896,6 +2012,13 @@ impl Photos {
             }
             let a = d.on_key(sc);
             return Some(self.print_action(a));
+        }
+        if let Some(sp) = &mut self.slide_panel {
+            if sc & 0x80 != 0 {
+                return Some(false);
+            }
+            let a = sp.on_key(sc);
+            return Some(self.slide_action(a));
         }
         // Typing a new album's name, or in the search box.
         if let Some(field) = &mut self.album_popup {

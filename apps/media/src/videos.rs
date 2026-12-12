@@ -112,6 +112,10 @@ pub struct VideosApp {
     resume_changed: bool,
     /// A note over the picture until this tick ("Carrying on from 12:34...").
     notice: Option<(String, u64)>,
+    /// Each video's picture and length as found last time (`thumbstore`, "VideoThumbs.bin"),
+    /// so the list fills in without the videos being opened again.
+    store: crate::thumbstore::Store,
+    store_read: bool,
 }
 
 pub use crate::movie::is_video;
@@ -154,6 +158,16 @@ fn queue_sound(e: &mut Engine, read: &mut crate::media::Read, pl: &Play, volume:
         *s = (*s as i32 * g / 10_000) as i16;
     }
     crate::hda::queue(crate::hda::VIDEOS, &pcm);
+}
+
+/// How light a picture is on the whole (0 black to 255 white), from every fourth pixel.
+fn brightness(img: &Image) -> u32 {
+    let (mut sum, mut n) = (0u64, 0u64);
+    for p in img.px.iter().step_by(4) {
+        sum += (((p >> 16) & 255) * 3 + ((p >> 8) & 255) * 6 + (p & 255)) as u64 / 10;
+        n += 1;
+    }
+    (sum / n.max(1)) as u32
 }
 
 /// The smallest rectangle around both.
@@ -215,7 +229,7 @@ fn item(name: String, place: String, src: Source, size: u64) -> Item {
 
 impl VideosApp {
     pub fn new() -> VideosApp {
-        VideosApp { items: Vec::new(), scroll: 0, player: None, last_click: None, body: Rect::new(0, 0, 0, 0), volume: 80, fullscreen: false, controls_until: 0, last_press: 0, stats: Stats::default(), dirty: None, resume: Vec::new(), resume_loaded: false, resume_changed: false, notice: None }
+        VideosApp { items: Vec::new(), scroll: 0, player: None, last_click: None, body: Rect::new(0, 0, 0, 0), volume: 80, fullscreen: false, controls_until: 0, last_press: 0, stats: Stats::default(), dirty: None, resume: Vec::new(), resume_loaded: false, resume_changed: false, notice: None, store: crate::thumbstore::Store::default(), store_read: false }
     }
 
     pub fn playing(&self) -> bool {
@@ -271,6 +285,40 @@ impl VideosApp {
         kprintln!("videos: {} videos found", items.len());
         self.items = items;
         self.scroll = 0;
+        if !self.store_read {
+            self.store_read = true;
+            self.store = theos_app::read_own("VideoThumbs.bin").map(|b| crate::thumbstore::Store::parse(&b)).unwrap_or_default();
+            kprintln!("videos: {} pictures remembered", self.store.len());
+        }
+    }
+
+    /// The videos on screen first, then the rest in order.
+    fn on_screen_first(&self) -> impl Iterator<Item = usize> {
+        let r = self.body;
+        let cols = ((r.w - 20) / 230).max(1) as usize;
+        let first = (self.scroll.max(0) / 210) as usize * cols;
+        let count = ((r.h / 210) as usize + 2) * cols;
+        let n = self.items.len();
+        (first.min(n)..(first + count).min(n)).chain(0..n)
+    }
+
+    /// A video's picture: from a little way in (a film's first picture is often black), or
+    /// further on if that's dark too.
+    fn poster(f: &mut Engine, io: &mut dyn Io, src: &Source, w: usize, h: usize) -> Option<Image> {
+        let dur = f.duration_ms;
+        let mut best: Option<(u32, Image)> = None;
+        for at in [(dur * 8 / 100).min(40_000), (dur / 4).min(150_000), 0] {
+            if let Some((_, Some(img))) = picture(f, io, src, at, w, h, 6, None) {
+                let light = brightness(&img);
+                if best.as_ref().map_or(true, |(b, _)| light > *b) {
+                    best = Some((light, img));
+                }
+                if light >= 40 {
+                    break;
+                }
+            }
+        }
+        best.map(|(_, img)| img)
     }
 
     // ---- layout -------------------------------------------------------------------------------
@@ -775,12 +823,36 @@ impl VideosApp {
             self.dirty = if redraw { Some(dirty.unwrap_or(body)) } else { None };
             return if redraw { VideosAction::Redraw } else { VideosAction::None };
         }
-        // Make one picture for the list.
-        if let Some(i) = self.items.iter().position(|it| !it.tried) {
+        // The pictures remembered from last time, the videos on screen first, many at once.
+        let mut put_back = 0;
+        for i in self.on_screen_first().collect::<Vec<_>>() {
+            if put_back >= 24 {
+                break;
+            }
+            let it = &self.items[i];
+            if it.tried {
+                continue;
+            }
+            let Some(k) = crate::thumbstore::key(&it.src) else { continue };
+            let Some(e) = self.store.get(&k).cloned() else { continue };
             let it = &mut self.items[i];
             it.tried = true;
+            it.dur_ms = (e.n[0] != u64::MAX).then_some(e.n[0]);
+            it.problem = (!e.text.is_empty()).then(|| e.text.clone());
+            it.thumb = crate::thumbstore::picture(&e.jpeg);
+            put_back += 1;
+        }
+        if put_back > 0 {
+            return VideosAction::Redraw;
+        }
+        // Make one picture for the list (on screen first), and remember it.
+        if let Some(i) = self.on_screen_first().find(|&i| !self.items[i].tried) {
+            let it = &mut self.items[i];
+            it.tried = true;
+            let mut opened = false;
             match open_file(&mut io, &it.src, it.size) {
                 Ok(mut f) => {
+                    opened = true;
                     it.dur_ms = Some(f.duration_ms);
                     it.problem = f.problem.clone();
                     if it.problem.is_none() {
@@ -788,14 +860,26 @@ impl VideosApp {
                         let (w, h) = crate::image::fit(vw, vh, 206, 128);
                         let (w, h) = if vw <= 206 && vh <= 128 { (vw, vh) } else { (w, h) };
                         let src = it.src.clone();
-                        if let Some((_, Some(img))) = picture(&mut f, &mut io, &src, 0, w.max(2), h.max(2), 6, None) {
-                            it.thumb = Some(img);
-                        }
+                        it.thumb = Self::poster(&mut f, &mut io, &src, w.max(2), h.max(2));
                     }
                 }
                 Err(e) => it.problem = Some(e),
             }
+            // (Not a video that couldn't be read: it may be fine next time.)
+            if let (true, Some(k)) = (opened, crate::thumbstore::key(&it.src)) {
+                let jpeg = it.thumb.as_ref().map(crate::thumbstore::jpeg).unwrap_or_default();
+                let e = crate::thumbstore::Entry { n: [it.dur_ms.unwrap_or(u64::MAX), 0, 0, 0], text: it.problem.clone().unwrap_or_default(), jpeg };
+                self.store.put(k, e);
+            }
             return VideosAction::Redraw;
+        }
+        // Every video has its picture: what's new kept for next time.
+        if self.store.dirty {
+            self.store.dirty = false;
+            let here: alloc::collections::BTreeSet<String> = self.items.iter().filter_map(|it| crate::thumbstore::key(&it.src)).collect();
+            let bytes = self.store.to_bytes(&|k| here.contains(k));
+            theos_app::write_own("VideoThumbs.bin", &bytes);
+            kprintln!("videos: {} pictures kept for next time ({} KB)", self.store.len(), bytes.len() / 1024);
         }
         VideosAction::None
     }
