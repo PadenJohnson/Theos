@@ -207,9 +207,11 @@ pub mod call {
     /// photo's handle and its folder's or 0) -> 0, or `NONE`. The print right.
     pub const PRINT_PHOTOS: u64 = 59;
     /// (text, bytes): change these settings ("key=value" lines), only the keys its program
-    /// lists (Photo Frame's four) -> 0, or `NONE`.
+    /// lists (Photo Frame's, Photos' slideshow choices) -> 0, or `NONE`.
     pub const CHANGE_SETTINGS: u64 = 60;
-    /// The photos full screen now, one after another (Photo Frame's Start).
+    /// (list, bytes): the photos full screen now, one after another (Photo Frame's Start,
+    /// Photos' Slideshow): the photos in the list (`wire`: how many, then each one's file and
+    /// folder handles, as for `PRINT_PHOTOS`), or with none (0, 0) every photo in Theos storage.
     pub const SLIDESHOW: u64 = 61;
     /// (request, bytes): show this video picture in the window (`wire`: the Y, U and V planes
     /// as an address and a length each, the Y stride, where the picture starts in them, its

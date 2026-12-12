@@ -126,6 +126,11 @@ pub struct Settings {
     pub slide_time: usize,
     /// Photos in a mixed-up order (else in folder order).
     pub shuffle: bool,
+    /// The slideshow and the photo screensaver: the time and date over the photos, the
+    /// album's name, and each photo filling the screen (cut to its shape) rather than whole.
+    pub slide_clock: bool,
+    pub slide_album: bool,
+    pub slide_fill: bool,
     /// Spelling: index into spell::CHOICES (English (US), English (UK), off).
     pub spelling: usize,
     /// The resolution the desktop is shown at; (0, 0) = the mode the screen started in.
@@ -275,6 +280,9 @@ impl Settings {
             saver_wait: 1,
             slide_time: 1,
             shuffle: true,
+            slide_clock: true,
+            slide_album: true,
+            slide_fill: false,
             spelling: 0,
             resolution: (0, 0),
             screens: 0,
@@ -400,6 +408,7 @@ impl Settings {
         t += &format!("keyboard={}\nkeyboard2={}\n", self.keyboard, self.keyboard2);
         t += &format!("deep_idle={}\nengines={}\n", self.deep_idle, self.engines);
         t += &format!("local_network={}\n", self.local_network as u8);
+        t += &format!("slide_clock={}\nslide_album={}\nslide_fill={}\n", self.slide_clock as u8, self.slide_album as u8, self.slide_fill as u8);
         t += &format!("bass={}\ntreble={}\nvoices={}\neven={}\n", self.bass, self.treble, self.voices as u8, self.even as u8);
         t += &format!("night={}\nwarmth={}\naccent={}\n", self.night, self.warmth, self.accent);
         t
@@ -450,6 +459,9 @@ impl Settings {
                 "saver_wait" if n < SAVER_WAIT.len() => s.saver_wait = n,
                 "slide_time" if n < SLIDE_TIME.len() => s.slide_time = n,
                 "shuffle" if n <= 1 => s.shuffle = n == 1,
+                "slide_clock" if n <= 1 => s.slide_clock = n == 1,
+                "slide_album" if n <= 1 => s.slide_album = n == 1,
+                "slide_fill" if n <= 1 => s.slide_fill = n == 1,
                 "spelling" if n < crate::spell::CHOICES.len() => s.spelling = n,
                 "screens" if n < SCREENS.len() => s.screens = n,
                 "main_screen" if n <= 1 => s.main_screen = n,

@@ -1,7 +1,9 @@
-//! Photo frame and screensaver: photos from Theos storage one after another, full screen,
-//! fading into each other, with the time and date. It starts by itself when the computer
-//! isn't used for a while (Settings: what to show, how soon, how long each photo stays), or
-//! from the Photo Frame app. Moving the mouse or pressing a key ends it.
+//! Photo frame, slideshow and screensaver: photos from Theos storage (or the ones Photos was
+//! showing) one after another, full screen, fading into each other, with the time and date
+//! and the album's name if chosen. It starts by itself when the computer isn't used for a
+//! while (Settings: what to show, how soon, how long each photo stays, what's written over
+//! the photos, whole or filling the screen), or from Photos' Slideshow button and the Photo
+//! Frame app. Moving the mouse or pressing a key ends it.
 
 use alloc::format;
 use alloc::string::String;
@@ -9,7 +11,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::font::{width, Face};
-use crate::fs::DirEntry;
+use crate::photos::Source;
 use crate::gfx::{rgb, Canvas};
 use crate::image::{self, Image};
 use crate::interrupts::{HZ, TICKS};
@@ -36,7 +38,10 @@ pub struct Slideshow {
     clock_only: bool,
     /// One of the Experiments left to itself instead of photos (swirling ink, a rainy pond).
     scene: Option<crate::lab::Saver>,
-    photos: Vec<(DirEntry, DirEntry)>,
+    /// Each photo and the album (folder) it's in.
+    photos: Vec<(Source, String)>,
+    /// Each photo filling the screen (cut to its shape) rather than whole.
+    fill: bool,
     order: Vec<usize>,
     pos: usize,
     size: (usize, usize),
@@ -61,7 +66,9 @@ fn shuffle(v: &mut [usize], seed: u64) {
 }
 
 impl Slideshow {
-    pub fn new(storage: &mut Storage, usb: &mut Usb, s: &Settings, manual: bool) -> Slideshow {
+    /// `chosen`: the photos to show (those Photos was showing), or empty for every photo in
+    /// Theos storage.
+    pub fn new(storage: &mut Storage, usb: &mut Usb, s: &Settings, manual: bool, chosen: Vec<Source>) -> Slideshow {
         let scene = match (manual, s.saver) {
             (false, 3) => Some(crate::lab::Saver::new(crate::lab::Tab::Ink, TICKS.load(Relaxed))),
             (false, 4) => Some(crate::lab::Saver::new(crate::lab::Tab::Pond, TICKS.load(Relaxed))),
@@ -70,7 +77,23 @@ impl Slideshow {
             _ => None,
         };
         let clock_only = !manual && (s.saver == 1 || scene.is_some());
-        let photos = if clock_only { Vec::new() } else { storage.all_photos(usb) };
+        let album = |src: &Source| match src {
+            Source::Library { dir, .. } => dir.name.clone(),
+            _ => String::new(),
+        };
+        let photos: Vec<(Source, String)> = if clock_only {
+            Vec::new()
+        } else if !chosen.is_empty() {
+            chosen
+                .into_iter()
+                .map(|src| {
+                    let a = album(&src);
+                    (src, a)
+                })
+                .collect()
+        } else {
+            storage.all_photos(usb).into_iter().map(|(dir, entry)| (Source::Library { dir: dir.clone(), entry }, dir.name)).collect()
+        };
         let mut order: Vec<usize> = (0..photos.len()).collect();
         if s.shuffle {
             shuffle(&mut order, TICKS.load(Relaxed) ^ crate::rtc::fat_timestamp() as u64);
@@ -81,6 +104,7 @@ impl Slideshow {
             clock_only,
             scene,
             photos,
+            fill: s.slide_fill,
             order,
             pos: 0,
             size: (0, 0),
@@ -152,19 +176,19 @@ impl Slideshow {
         for _ in 0..self.photos.len().min(5) {
             let k = self.order[self.pos % self.order.len()];
             self.pos += 1;
-            let (dir, file) = &self.photos[k];
-            let r = storage.read_file(usb, file).map_err(|e| e.message()).and_then(|bytes| {
+            let (src, album) = &self.photos[k];
+            let r = read(storage, usb, src).and_then(|bytes| {
                 let turn = 1; // decode() already turns photos upright
                 image::decode(&bytes).map(|img| (img, turn))
             });
             match r {
                 Ok((img, turn)) => {
                     self.failed = 0;
-                    let px = prepare(&img, turn, self.size.0, self.size.1);
-                    return Some(Slide { px, album: dir.name.clone() });
+                    let px = prepare(&img, turn, self.size.0, self.size.1, self.fill);
+                    return Some(Slide { px, album: album.clone() });
                 }
                 Err(e) => {
-                    kprintln!("frame: can't show \"{}\": {}", file.name, e);
+                    kprintln!("frame: can't show \"{}\": {}", name(src), e);
                     self.failed += 1;
                     if !self.showing_photos() {
                         return None;
@@ -200,27 +224,34 @@ impl Slideshow {
                 _ => c.px.fill(0),
             }
         }
-        // The time and date along the bottom, over a soft shadow.
+        // The time and date along the bottom, over a soft shadow (if chosen; and always over
+        // an Experiment, which has nothing else to say what it's for).
         let (w, h) = (w as i32, h as i32);
-        let band = h * 3 / 10;
-        for k in 0..band {
-            let alpha = (k * k * 150 / (band * band)) as u32;
-            c.fill_rect_alpha(0, h - band + k, w, 1, 0, alpha);
+        let clock_on = s.slide_clock || self.scene.is_some();
+        let album = match (&self.next, a) {
+            (Some(n), Some(a)) if a >= 128 => Some(&n.album),
+            _ => self.cur.as_ref().map(|c| &c.album),
+        }
+        .filter(|a| s.slide_album && self.scene.is_none() && !a.is_empty());
+        if clock_on || album.is_some() {
+            let band = h * 3 / 10;
+            for k in 0..band {
+                let alpha = (k * k * 150 / (band * band)) as u32;
+                c.fill_rect_alpha(0, h - band + k, w, 1, 0, alpha);
+            }
         }
         let big = (h / 7).clamp(48, 150) as u16;
         let small = (big / 3).max(18);
         let x = (w / 28).max(24);
         let base = h - x - small as i32 - small as i32 / 2;
         let white = rgb(255, 255, 255);
-        let clock = s.clock_text(self.time.0, self.time.1);
-        c.text_face(x * 64, base, &clock, Face::Sans, big, white);
-        let date = format!("{} {}", crate::settings::long_date_text(self.date.0, self.date.1, self.date.2), self.date.0);
-        c.text_face(x * 64, base + small as i32 + small as i32 / 2 + 4, &date, Face::Sans, small, rgb(235, 238, 242));
+        if clock_on {
+            let clock = s.clock_text(self.time.0, self.time.1);
+            c.text_face(x * 64, base, &clock, Face::Sans, big, white);
+            let date = format!("{} {}", crate::settings::long_date_text(self.date.0, self.date.1, self.date.2), self.date.0);
+            c.text_face(x * 64, base + small as i32 + small as i32 / 2 + 4, &date, Face::Sans, small, rgb(235, 238, 242));
+        }
         // Which album the photo is from.
-        let album = match (&self.next, a) {
-            (Some(n), Some(a)) if a >= 128 => Some(&n.album),
-            _ => self.cur.as_ref().map(|c| &c.album),
-        };
         if let Some(album) = album {
             let px = (small * 3 / 4).max(16);
             let aw = width(album, Face::Sans, px);
@@ -261,9 +292,46 @@ impl Slideshow {
 
 // ---- getting photos ready ----------------------------------------------------------------
 
-/// The photo fitted to the screen, over a blurred, darkened copy of itself filling the rest.
-fn prepare(img: &Image, turn: u8, w: usize, h: usize) -> Vec<u32> {
+/// A photo's bytes, wherever it is.
+fn read(storage: &mut Storage, usb: &mut Usb, src: &Source) -> Result<Vec<u8>, &'static str> {
+    match src {
+        Source::Memory(b) => Ok(b.to_vec()),
+        Source::Usb { drive, vol, entry } => usb.read_file(*drive, *vol, entry).map_err(|e| e.message()),
+        Source::Library { entry, .. } => storage.read_file(usb, entry).map_err(|e| e.message()),
+        Source::Boot { entry } => crate::display::boot_read_part(storage, usb, entry, 0, entry.size as usize).ok_or("can't read the boot drive"),
+    }
+}
+
+fn name(src: &Source) -> &str {
+    match src {
+        Source::Usb { entry, .. } | Source::Library { entry, .. } | Source::Boot { entry } => &entry.name,
+        Source::Memory(_) => "a photo loaded with Theos",
+    }
+}
+
+/// The middle of a photo with the screen's shape (to fill the screen), if it isn't that
+/// shape already.
+fn cut_to(img: &Image, w: usize, h: usize) -> Option<Image> {
+    let (iw, ih) = (img.w, img.h);
+    // The part as wide as the photo, or as tall.
+    let (cw, ch) = if iw * h > ih * w { ((ih * w / h).max(1), ih) } else { (iw, (iw * h / w).max(1)) };
+    if (cw, ch) == (iw, ih) {
+        return None;
+    }
+    let (x0, y0) = ((iw - cw) / 2, (ih - ch) / 2);
+    let mut px = Vec::with_capacity(cw * ch);
+    for y in y0..y0 + ch {
+        px.extend_from_slice(&img.px[y * iw + x0..y * iw + x0 + cw]);
+    }
+    Some(Image { w: cw, h: ch, px, opaque: img.opaque })
+}
+
+/// The photo fitted to the screen, over a blurred, darkened copy of itself filling the rest;
+/// or, with `fill`, its middle filling the screen.
+fn prepare(img: &Image, turn: u8, w: usize, h: usize, fill: bool) -> Vec<u32> {
     let sideways = matches!(turn, 5..=8);
+    let cut = if fill && !sideways { cut_to(img, w, h) } else { None };
+    let img = cut.as_ref().unwrap_or(img);
     let (iw, ih) = if sideways { (img.h, img.w) } else { (img.w, img.h) };
     // Background: a tiny copy, enlarged to cover the screen (that's what blurs it).
     let tiny = soften(&orient(&img.shrink_to_fit(24, 24), turn));
@@ -277,6 +345,8 @@ fn prepare(img: &Image, turn: u8, w: usize, h: usize) -> Vec<u32> {
     // The photo itself, as big as fits (small ones enlarged up to 2x).
     let (fw, fh) = if iw * h >= ih * w { (w, (ih * w / iw).max(1)) } else { ((iw * h / ih).max(1), h) };
     let (fw, fh) = if fw > iw * MAX_UP / 2 { (iw * MAX_UP / 2, ih * MAX_UP / 2) } else { (fw, fh) };
+    // (Cut to the screen's shape, it fills it: not a line short from rounding.)
+    let (fw, fh) = if cut.is_some() && fw.abs_diff(w) <= 2 && fh.abs_diff(h) <= 2 { (w, h) } else { (fw, fh) };
     let photo = if fw <= iw {
         // Shrink first (on the photo as stored), then turn the small copy.
         let (sw, sh) = if sideways { (fh, fw) } else { (fw, fh) };
@@ -285,6 +355,13 @@ fn prepare(img: &Image, turn: u8, w: usize, h: usize) -> Vec<u32> {
         let o = orient(img, turn);
         let px = sample(&o, 0, 0, (o.w as u64) << 16, (o.h as u64) << 16, fw, fh);
         Image { w: fw, h: fh, px, opaque: o.opaque }
+    };
+    // (Shrinking keeps the cut photo's shape, which can leave it a pixel or two short.)
+    let photo = if cut.is_some() && (photo.w, photo.h) != (w, h) && photo.w.abs_diff(w) <= 2 && photo.h.abs_diff(h) <= 2 {
+        let px = sample(&photo, 0, 0, (photo.w as u64) << 16, (photo.h as u64) << 16, w, h);
+        Image { w, h, px, opaque: photo.opaque }
+    } else {
+        photo
     };
     let (x0, y0) = ((w - photo.w.min(w)) / 2, (h - photo.h.min(h)) / 2);
     for y in 0..photo.h.min(h) {

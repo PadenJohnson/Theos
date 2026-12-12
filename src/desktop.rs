@@ -1892,11 +1892,12 @@ impl Desktop {
         self.screen_off || self.slideshow.is_some()
     }
 
-    fn start_slideshow(&mut self, manual: bool) {
+    /// The slideshow (`manual`: chosen, not the screensaver), of `chosen` photos or else all.
+    fn start_slideshow(&mut self, manual: bool, chosen: Vec<crate::photos::Source>) {
         self.apps_menu = None;
         self.folder = None;
         self.capture = false;
-        self.slideshow = Some(crate::frame::Slideshow::new(&mut self.storage, &mut self.usb, &self.settings, manual));
+        self.slideshow = Some(crate::frame::Slideshow::new(&mut self.storage, &mut self.usb, &self.settings, manual, chosen));
         self.last_input = Self::now();
     }
 
@@ -2069,9 +2070,10 @@ impl Desktop {
                         self.hosted[i].1.answer(0);
                         redraw = true;
                     }
-                    crate::user::Request::Slideshow => {
+                    crate::user::Request::Slideshow { photos } => {
+                        let chosen: Vec<Source> = photos.iter().filter_map(|&(f, d)| self.hosted[i].1.source(f, d)).collect();
                         self.hosted[i].1.answer(0);
-                        self.start_slideshow(true);
+                        self.start_slideshow(true, chosen);
                         redraw = true;
                     }
                     crate::user::Request::Print { pages, printer, layout } => match self.printers().into_iter().find(|p| printer_number(p.id) == printer) {
@@ -2865,7 +2867,7 @@ impl Desktop {
         if self.slideshow.is_none() && !self.screen_off && self.display_trial.is_none() && !self.hosted_awake() && !self.tracing() {
             if let Some(wait) = crate::frame::wait_ticks(&self.settings) {
                 if now >= self.last_input + wait {
-                    self.start_slideshow(false);
+                    self.start_slideshow(false, Vec::new());
                     redraw = true;
                 }
             }

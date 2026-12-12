@@ -153,7 +153,7 @@ pub mod programs {
     pub static CALENDAR: Program = Program { name: "Calendar", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Calendar.txt", "Contacts.vcf"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
     pub static NOTES: Program = Program { name: "Notes", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Notes.txt"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
     /// Photo Frame: the screensaver's and the photo frame's four choices, which it may change.
-    pub static PHOTO_FRAME: Program = Program { name: "Photo Frame", image: TOOLS, memory_mib: 256, files: &[], own_files: &[], rights: super::right::FILES, settings: &["saver", "saver_wait", "slide_time", "shuffle"], background: rgb(246, 247, 250) };
+    pub static PHOTO_FRAME: Program = Program { name: "Photo Frame", image: TOOLS, memory_mib: 256, files: &[], own_files: &[], rights: super::right::FILES, settings: &["saver", "saver_wait", "slide_time", "shuffle", "slide_clock", "slide_album", "slide_fill"], background: rgb(246, 247, 250) };
     pub static CONTACTS: Program = Program { name: "Contacts", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Contacts.vcf"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
 
     /// Music and the media editors: one program, started for one of them in each window.
@@ -163,10 +163,10 @@ pub mod programs {
     pub static SOUND_EDITOR: Program = Program { name: "Sound Editor", image: MEDIA, memory_mib: 2048, files: &[], own_files: &[], rights: super::right::FILES, settings: &[], background: rgb(24, 26, 32) };
     pub static VIDEO_EDITOR: Program = Program { name: "Video Editor", image: MEDIA, memory_mib: 4096, files: &[], own_files: &[], rights: super::right::FILES, settings: &[], background: rgb(36, 39, 44) };
     /// Videos: where each video was stopped is each person's own.
-    pub static VIDEOS: Program = Program { name: "Videos", image: MEDIA, memory_mib: 4096, files: &[], own_files: &["Videos.txt"], rights: super::right::FILES, settings: &[], background: rgb(24, 26, 30) };
+    pub static VIDEOS: Program = Program { name: "Videos", image: MEDIA, memory_mib: 4096, files: &[], own_files: &["Videos.txt", "VideoThumbs.bin"], rights: super::right::FILES, settings: &[], background: rgb(24, 26, 30) };
     /// Photos: favourites are each person's own, albums and when photos were taken
     /// everyone's; People.txt says whether "My picture" is offered.
-    pub static PHOTOS: Program = Program { name: "Photos", image: MEDIA, memory_mib: 4096, files: &["Albums.txt", "PhotoDates.txt", "People.txt"], own_files: &["Favorites.txt"], rights: super::right::FILES | super::right::PRINT, settings: &[], background: rgb(250, 250, 252) };
+    pub static PHOTOS: Program = Program { name: "Photos", image: MEDIA, memory_mib: 4096, files: &["Albums.txt", "PhotoDates.txt", "People.txt"], own_files: &["Favorites.txt", "PhotoThumbs.bin"], rights: super::right::FILES | super::right::PRINT, settings: &["slide_time", "shuffle", "slide_clock", "slide_album", "slide_fill"], background: rgb(250, 250, 252) };
 
     /// The 3D Viewer and the 3D Editor: one program, started for one of them in each window.
     static MODELS: &[u8] = include_bytes!(concat!(env!("THEOS_APPS"), "/models"));
@@ -490,7 +490,8 @@ enum DeskCall {
     Wallpaper { file: u32, picture: bool },
     PrintPhotos { printer: (u8, u32), layout: crate::print::Layout, photos: Vec<(u32, u32)> },
     Settings2 { changes: Vec<(String, String)> },
-    Slideshow,
+    /// The photos to show (each file's and folder's handle), or none for all of them.
+    Slideshow { photos: Vec<(u32, u32)> },
 }
 
 /// What the desktop is asked to do for an app that only it can (`Hosted::take_request`).
@@ -510,7 +511,8 @@ pub enum Request {
     /// Change these settings (keys its program may change): answer `Hosted::answer`.
     ChangeSettings { changes: Vec<(String, String)> },
     /// The photos full screen now: answer `Hosted::answer`.
-    Slideshow,
+    /// The photos to show (each file's and folder's handle), or none for all of them.
+    Slideshow { photos: Vec<(u32, u32)> },
 }
 
 /// The desktop's picture as an app with the screen right sees it: its main screen, kept up
@@ -1076,7 +1078,12 @@ impl Process {
                 return After::Desk;
             }
             call::SLIDESHOW => {
-                self.desk = Some(DeskCall::Slideshow);
+                // (A list of photos, as for printing: how many, then each one's handles.)
+                let req = (b > 0 && b as usize <= 4 + 8 * 20_000).then(|| self.mem.lock().read(a, b as usize)).flatten().unwrap_or_default();
+                let mut r = crate::appabi::wire::R::new(&req);
+                let count = r.u32().unwrap_or(0).min(20_000);
+                let photos: Vec<(u32, u32)> = (0..count).map_while(|_| Some((r.u32()?, r.u32()?))).collect();
+                self.desk = Some(DeskCall::Slideshow { photos });
                 return After::Desk;
             }
             call::SET_WALLPAPER | call::SET_PICTURE => {
@@ -3045,7 +3052,7 @@ impl Hosted {
                     let _ = p.mem.lock().write(buf, &t.as_bytes()[..n]);
                     p.regs.answer(n as u64);
                 }
-                Some(d @ (DeskCall::SavePhoto { .. } | DeskCall::Printers { .. } | DeskCall::Print { .. } | DeskCall::Wallpaper { .. } | DeskCall::PrintPhotos { .. } | DeskCall::Settings2 { .. } | DeskCall::Slideshow)) => {
+                Some(d @ (DeskCall::SavePhoto { .. } | DeskCall::Printers { .. } | DeskCall::Print { .. } | DeskCall::Wallpaper { .. } | DeskCall::PrintPhotos { .. } | DeskCall::Settings2 { .. } | DeskCall::Slideshow { .. })) => {
                     // (The desktop does these: `take_request`.)
                     p.desk = Some(d);
                     return;
@@ -3082,7 +3089,7 @@ impl Hosted {
             Some(DeskCall::Wallpaper { file, picture }) => Some(Request::Wallpaper { file, picture }),
             Some(DeskCall::PrintPhotos { printer, layout, photos }) => Some(Request::PrintPhotos { printer, layout, photos }),
             Some(DeskCall::Settings2 { changes }) => Some(Request::ChangeSettings { changes }),
-            Some(DeskCall::Slideshow) => Some(Request::Slideshow),
+            Some(DeskCall::Slideshow { photos }) => Some(Request::Slideshow { photos }),
             other => {
                 p.desk = other;
                 None

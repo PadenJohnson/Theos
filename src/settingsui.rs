@@ -198,6 +198,12 @@ enum Act {
     AllOutputs,
     Brightness(u8),
     LidSleep(bool),
+    /// The slideshow and the photo screensaver: mixed up, the time and date, the album's
+    /// name, each photo filling the screen.
+    Shuffle(bool),
+    SlideClock(bool),
+    SlideAlbum(bool),
+    SlideFill(bool),
     /// Bluetooth: look for devices, pair with one, forget one.
     BtSearch,
     BtPair([u8; 6]),
@@ -1214,9 +1220,19 @@ impl SettingsApp {
             let row = ui.row("Closing the lid", "", ROW + 8);
             ui.seg(row, &[("Sleeps", s.lid_sleep, true, Act::LidSleep(true)), ("Does nothing", !s.lid_sleep, true, Act::LidSleep(false))]);
         }
-        let row = ui.row("Each photo for", "In the photo screensaver and Photo Frame", ROW + 8);
+        ui.end_card();
+        ui.card("Photos full screen");
+        let row = ui.row("Each photo for", "In Photos' slideshow and the photo screensaver", ROW + 8);
         ui.drop_right(row, 210, SLIDE_TIME[s.slide_time.min(SLIDE_TIME.len() - 1)].0, Act::Open(Drop::SlideTime));
-        let row = ui.row("More", "Which photos, in what order", ROW + 8);
+        let row = ui.row("Order", "", ROW);
+        ui.seg(row, &[("Mixed up", s.shuffle, true, Act::Shuffle(true)), ("In order", !s.shuffle, true, Act::Shuffle(false))]);
+        let row = ui.row("Time and date", "Along the bottom of the photos", ROW + 8);
+        ui.seg(row, &[("Show", s.slide_clock, true, Act::SlideClock(true)), ("Hide", !s.slide_clock, true, Act::SlideClock(false))]);
+        let row = ui.row("Album's name", "In the corner", ROW + 8);
+        ui.seg(row, &[("Show", s.slide_album, true, Act::SlideAlbum(true)), ("Hide", !s.slide_album, true, Act::SlideAlbum(false))]);
+        let row = ui.row("Each photo", "Filling the screen cuts off its edges", ROW + 8);
+        ui.seg(row, &[("Whole", !s.slide_fill, true, Act::SlideFill(false)), ("Fill the screen", s.slide_fill, true, Act::SlideFill(true))]);
+        let row = ui.row("Photo Frame", "The slideshow, to leave running as a picture frame", ROW + 8);
         ui.button(Rect::new(row.x + row.w - 210, row.y + (row.h - 38) / 2, 210, 38), "Open Photo Frame", false, Act::FrameApp);
         ui.end_card();
     }
@@ -1774,6 +1790,10 @@ impl SettingsApp {
             Act::Voices => n.voices = !n.voices,
             Act::Even => n.even = !n.even,
             Act::LidSleep(v) => n.lid_sleep = v,
+            Act::Shuffle(v) => n.shuffle = v,
+            Act::SlideClock(v) => n.slide_clock = v,
+            Act::SlideAlbum(v) => n.slide_album = v,
+            Act::SlideFill(v) => n.slide_fill = v,
             Act::DeepSleep(v) => {
                 n.deep_sleep = v;
                 n.deep_chosen = v;

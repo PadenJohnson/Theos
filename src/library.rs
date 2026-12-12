@@ -35,9 +35,11 @@ pub const BIN: &str = "Recycle bin";
 /// The files Theos keeps at the top of its storage for itself (settings, albums, places in
 /// books, scores...): not shown in Files or offered by the editors, so nobody opens or moves
 /// them by mistake. (Backups still copy them.)
-pub const THEOS_FILES: [&str; 21] = [
+pub const THEOS_FILES: [&str; 23] = [
     "Settings.txt", "RecycleBin.txt", "PhoneImports.txt", "Dictionary.txt", "Albums.txt", "Favorites.txt", "Books.txt", "Games.txt",
     "Bluetooth.txt", "Clock.txt", "Calendar.txt", "Notes.txt", "Contacts.vcf", "Backup.txt", "Wiki.txt", "Kids.txt", "Reminders.txt", "Videos.txt", "Recent.txt", "Playlists.txt", "PhotoDates.txt",
+    // (What Photos and Videos remember of their files' pictures: `apps/media/src/thumbstore.rs`.)
+    "PhotoThumbs.bin", "VideoThumbs.bin",
 ];
 
 /// Whether a file at the top of Theos storage is one of Theos's own: those above, each
