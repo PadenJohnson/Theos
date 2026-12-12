@@ -670,6 +670,41 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Fewer apps, each in one place (2026-12-12)
+
+The Photo Frame app beside Photos confused people (two apps for one set of photos), and the
+menu had grown to 38 apps in eight folders. Apps that did one part of another's job became
+buttons in it; the menu (`APPS` in `desktop.rs`) is the thirteen everyday apps and two
+folders, Games and More: 28 apps, 15 tiles.
+
+| Button | In | Opens |
+|---|---|---|
+| Bring in photos, Camera, Slideshow | Photos (`photosui.rs`, `MORE`) | Import, Camera, the slideshow itself (`call::SLIDESHOW`, as Photo Frame's Start) |
+| Bring in videos, Make a film, Record the screen | Videos (`videos.rs`) | Import, Video Editor, Recording Studio |
+| Record (beside Open in Sound Editor) | Music (`music.rs`, `record_button`) | Voice Recorder |
+| Drives (bottom left) | Files (`files.rs`, `drives_btn`, `FilesAction::OpenApp`) | Drives (`App::Disks`, renamed from Disks) |
+| Edit | 3D Viewer | 3D Editor (as before) |
+
+- `App::part_of` says which app each belongs to; the Text Editor still opens for a text file,
+  and Photo Frame's choices from Settings > Screensaver.
+- `app_named` (what `theos_app::open_app`, `open=`, Recent.txt and the document shell use)
+  looks through `apps::ALL`, not only the menu, and takes "Disks" for Drives; the menu's
+  search finds every app (the menu's own first); every app's icon is made, for its window and
+  the taskbar.
+- Kids mode: the choice bits stay where they were in Settings.txt; "Photo Frame" and "Text
+  Editor" are kept as empty, unshown places (`shown_kids_choice`), Photos taking Photo Frame
+  and Camera, Writer the Text Editor.
+- Also mended: Music's speed button lay on "next" at 800 pixels (the shorter volume bar now
+  under 900, and the button counted when shuffle and repeat move); Photo Frame's choices ran
+  into each other at its 640 width (every row wraps now, and it opens at 900 by 580); the
+  backup reminder under the clock showed as a cut-off strip above the open menu (left out
+  while the menu covers it).
+- **QEMU** (ARM KVM, 800x600; the pointer starts at (400, 300), `move:` is relative): Photos
+  (`open=Photos`) Bring in photos (404, 61), Camera (527, 61), Slideshow (629, 61), Print
+  (735, 61); Videos Bring in videos (423, 63), Make a film (558, 63), Record the screen (706,
+  63); Music Record (487, 66); Files Drives (176, 463); the taskbar's Applications button
+  at (318, 566) with no window open; the menu is three rows of five tiles.
+
 ## A pool (2026-12-11)
 
 The two glass-tank scenes ("Pouring water": drops; "Waves in a tank": columns along the
@@ -1196,7 +1231,7 @@ Boot options (`--cmdline`):
 | `nodeepidle` | Idle cores only halt (no deep idle states; see hardware.md) |
 | `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
 | `notickless` | A steady 100 Hz timer tick, counted, instead of the timer set for when Theos next needs to look |
-| `testhealth` | Every internal disk says it is failing: Disks shows it in red and the desktop gives its warning 20 seconds after start |
+| `testhealth` | Every internal disk says it is failing: Drives shows it in red and the desktop gives its warning 20 seconds after start |
 | `testtouchpad` | A pretend ALPS touchpad's packets at start (QEMU's mouse stays a mouse): one finger moves the pointer about 400 pixels right, two fingers scroll down, the pointing stick nudges it on |
 | `novbe` | Leave QEMU's graphics alone, so resolution changes are scaled as on a real PC |
 | `soundtest` | Play a tone at start |
@@ -1216,7 +1251,7 @@ Boot options (`--cmdline`):
 | `screentimetest` | Kids mode's screen time counts seconds instead of minutes (a break after 30 s, lasting 30 s) |
 | `selftest=files` (with `selftest-delay=<seconds>`, `unlock=<secret>`) | Every file on every drive but Theos's stick read, with its size and CRC-32 in the log (as `selftest=raid`), that many seconds after start (for drives and cards plugged in later), BitLocker volumes unlocked first with the recovery key or password given |
 | `selftest=copyto` (with `selftest-delay=<seconds>`) | On every USB drive and card Theos may add files to (FAT, exFAT, ext2/3/4, HFS+; give them as `--usb rwdisk:<image>`, or a card with `reader:` and `insert:`), a folder "Theos copy test" with four files added the way Files' Copy to adds them and, except on FAT, a 3.2 MB file a megabyte at a time as Backup adds big files; each read back and compared ("selftest: copyto PASSED"). Drives Theos only reads log why. Afterwards check the images with `e2fsck -fn`, `fsck.hfsplus -fn`, `fsck.exfat -n` |
-| `selftest=drivecheck` | The real size of every USB drive and card but Theos's stick checked, as Disks' "Check real size" does, in one go at start-up ("selftest: drivecheck <name>: <verdict>"). `tools/fakedrive.py <image> --keeps 160M` (or `--wraps 128M`) serves an image to QEMU the way a fake stick would: give it as `--usb rwdisk:nbd://127.0.0.1:10809`; when QEMU ends it says whether the part that's really there is as it was |
+| `selftest=drivecheck` | The real size of every USB drive and card but Theos's stick checked, as Drives' "Check real size" does, in one go at start-up ("selftest: drivecheck <name>: <verdict>"). `tools/fakedrive.py <image> --keeps 160M` (or `--wraps 128M`) serves an image to QEMU the way a fake stick would: give it as `--usb rwdisk:nbd://127.0.0.1:10809`; when QEMU ends it says whether the part that's really there is as it was |
 | `network` | The local network switched on, as "Find network printers" in Printers does. With `./test.sh --net user` Theos gets an address from QEMU's own little network; with `--net socket,connect=127.0.0.1:9100` it's cabled to `tools/nettest/house.py run` (a router and a network printer-scanner in a virtual machine); `--nic e1000e` for the other Intel card |
 | `selftest=raid`, `selftest=raidwrite` | Every file on the internal disks' other partitions (RAID volumes' too) read, with its size and CRC-32 in the log ("selftest: raid file ..."), for `tools/raidtest/run.py` to compare; `raidwrite` then sets up Theos storage on a RAID volume Theos may write to, writes a 3 MB file and reads it back ("selftest: raidwrite PASSED") |
 | `testflip` | The first screen drawn into two pictures shown in turn (in ordinary memory, "shown" by copying), to check every change reaches both (as the second monitor Theos lights on Intel graphics now works) |

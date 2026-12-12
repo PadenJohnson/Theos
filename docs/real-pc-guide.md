@@ -2,7 +2,7 @@
 
 This guide covers making a Theos USB stick, booting a PC from it, and what to report back.
 Theos runs entirely from the stick. It doesn't change the PC's internal disk unless you
-explicitly choose **Set up Theos storage** in Import.
+explicitly choose **Set up Theos storage** (in Files, under **Drives**).
 
 ## 1. Get the files
 
@@ -97,7 +97,8 @@ means approving once more.) With Secure Boot off, none of this appears.
 
 - **First boot from the image (Option A):** Theos automatically sets up a "Theos Library"
   partition in the rest of the stick. Photos you import, and edited photos, are kept there
-  and travel with the stick. Import shows it under *This computer → Theos storage*.
+  and travel with the stick. Photos' **Bring in photos** shows it under *This computer →
+  Theos storage*.
   Then, in the background, Theos puts the **Family Pack** that comes with it into that
   storage (about 1 GB: a note says when it starts and when it's done, a few minutes on a
   USB 3 stick): photos in Photos, cartoons and films in Videos, songs in Music and picture
@@ -105,7 +106,7 @@ means approving once more.) With Secure Boot off, none of this appears.
 - **Option B sticks** have no library; you can view photos from other drives but not
   import or save edits, unless the PC has free internal disk space for *Set up Theos storage*.
 - **Other USB drives and SD card readers are only written to when you ask.** Files can add
-  copies to them (it never changes or deletes what is already there), and Disks can erase one
+  copies to them (it never changes or deletes what is already there), and Drives can erase one
   after two warnings. Theos never erases an internal disk or its own stick.
 - **Internal disks** (NVMe/SATA) are detected but not touched unless you confirm *Set up
   Theos storage*, which only ever uses empty space.
@@ -167,26 +168,26 @@ Plug the phone into the PC with its charging cable (a cable that only charges wo
 
 - **Android:** unlock the phone, pull down the notification "Charging this device via USB",
   tap it and choose **File transfer** (sometimes called MTP). The phone then appears in Files
-  and Import. If Theos shows "Unlock the phone..." first, do that and click the phone's row in
-  Import.
+  and in Photos' **Bring in photos**. If Theos shows "Unlock the phone..." first, do that and
+  click the phone's row there.
 - **iPhone:** unlock it and tap **Trust** (or **Allow**) when it asks about this computer.
   Theos sees the photos and videos in the camera roll (Apple doesn't let other computers see
   other files). If the iPhone is set to save photos as HEIC, keep *Settings > Photos >
   Transfer to Mac or PC* on **Automatic** so it sends ordinary JPEG photos.
 - **Cameras:** turn the camera on; some need a "PC connection" or "MTP/PTP" USB setting.
 
-In Import, open the phone and press **Import new photos & videos**: everything that wasn't
-imported before is copied into Theos storage (a folder named with today's date and the phone).
-Pressing it again later only copies the new ones. Theos never changes or deletes anything on
-the phone.
+In Photos, click **Bring in photos**, open the phone and press **Import new photos &
+videos**: everything that wasn't imported before is copied into Theos storage (a folder named
+with today's date and the phone). Pressing it again later only copies the new ones. Theos
+never changes or deletes anything on the phone.
 
 ## Installing on the computer's disk
 
 Once Theos works well from the stick, it can live on the computer's own disk instead:
 
 1. Start the PC from the Theos stick.
-2. Open **Disks** and press **Install Theos here** on the internal disk. (Theos also offers
-   this once at startup.)
+2. Open **Files**, click **Drives** at the bottom left, and press **Install Theos here** on the
+   internal disk. (Theos also offers this once at startup.)
 3. Read the two warnings: **everything on that disk is erased** (Windows, programs, files).
    Copy anything you want to keep onto a USB drive first.
 4. Theos copies itself and everything in its storage on the stick (photos, documents,
@@ -201,8 +202,8 @@ Disks with 4K sectors aren't supported by the installer yet.
 No reinstall needed: download the [latest release](https://github.com/PadenJohnson/Theos/releases/tag/latest)
 or build the new version, then either write `dist\theos.img` to a
 USB stick, or copy the `dist\theos-usb` folder's contents (the `boot` folder is what matters)
-onto any FAT32 or exFAT USB drive. On the installed PC, plug it in, open **Disks** and press
-**Update from USB** on the internal disk. Theos shows both versions (with their dates) and
+onto any FAT32 or exFAT USB drive. On the installed PC, plug it in, open **Files**, click
+**Drives** and press **Update from USB** on the internal disk. Theos shows both versions (with their dates) and
 whether the USB one is newer, then replaces only the system; photos, documents and settings
 stay. Restart to use the new version. (A new version that changes the bootloader itself
 would need a reinstall; normal updates don't.)
@@ -210,6 +211,6 @@ would need a reinstall; normal updates don't.)
 ## If the install button is missing
 
 The **Install Theos here** button only appears when Theos can see the USB stick it started
-from. If Disks says it "started from a USB stick it can't reach", try another USB port
+from. If Drives says it "started from a USB stick it can't reach", try another USB port
 (a blue USB 3 port is best), restart, and check again. If no port works, press **F12** and take
 a picture of the screen.

@@ -9,7 +9,7 @@ the order they're worth doing.
 ## Done (2026-12-04)
 
 - **Card readers with several slots**, and cards put in and taken out while Theos runs.
-- **Deleted photos and videos found** on cards and USB sticks (Disks > Find deleted photos).
+- **Deleted photos and videos found** on cards and USB sticks (Files > Drives > Find deleted photos).
 - **Linux (ext2/3/4) and Mac (HFS+) drives** read, Time Machine backups' folders included.
 - **BitLocker drives** unlocked with their recovery key, password or startup key file.
 
@@ -26,7 +26,7 @@ Then what those left undone:
 
 And from the list below (2026-12-05):
 
-- **A USB stick or card checked for being as big as it says** (Disks > Check real size), and a
+- **A USB stick or card checked for being as big as it says** (Files > Drives > Check real size), and a
   fake one set up at its real size. Done by trying a few hundred places in the drive's empty
   space rather than filling it: about a minute instead of hours, and nothing on the drive
   changes. Still open: a fake with a memory of recent writes bigger than the few megabytes
@@ -43,9 +43,9 @@ See features.md and hardware.md for what each does and how it was checked.
 | What | Worth it? | What it would be | What it needs |
 |---|---|---|---|
 | **Writing to Windows (NTFS) drives** | Yes, the most asked-for: most external drives sold are NTFS, and Backup and "Copy to USB" can't use them. | Add files and folders to an NTFS drive (never change or delete what's there, as with USB drives now). | Large, and the most care: new MFT records, the bitmap, folder indexes (B+ trees that split), the $LogFile left consistent. Must refuse a drive Windows left "hibernated" (Fast Startup) or marked dirty, as Linux's ntfs3 does. Checked against `ntfsfix`/`chkdsk` results and Linux's driver. |
-| **Theos storage on two disks (a mirror)** | Yes, on desktops with two disks: a dead disk loses nothing. | "Keep a second copy on <disk>" in Disks; Theos writes to both; if one dies, Theos goes on with the other and says so; a new disk is copied onto in the background. | Medium: `raid.rs` already reads and writes mirrors. A Linux md 1.0 superblock at the end of each partition (each disk alone is still a plain exFAT volume, and Linux can assemble it), rebuild with a recovery offset, the dirty mark as for Intel's. |
+| **Theos storage on two disks (a mirror)** | Yes, on desktops with two disks: a dead disk loses nothing. | "Keep a second copy on <disk>" in Drives; Theos writes to both; if one dies, Theos goes on with the other and says so; a new disk is copied onto in the background. | Medium: `raid.rs` already reads and writes mirrors. A Linux md 1.0 superblock at the end of each partition (each disk alone is still a plain exFAT volume, and Linux can assemble it), rebuild with a recovery offset, the dirty mark as for Intel's. |
 | **TRIM for SSDs** | Yes, but nobody sees it: SSDs stay fast and last longer. | Tell an internal SSD which blocks Theos storage freed (deletes, the Recycle bin emptied). | Small: ATA DATA SET MANAGEMENT (AHCI) and NVMe Deallocate, from exFAT's freed clusters, in batches when idle. |
-| **Wiping disks before giving a PC away** | Yes: people worry about their files on an old PC. | "Erase this disk securely" in Disks (internal disks too, after two confirmations): the disk's own secure erase. | Small to medium: ATA SECURITY ERASE UNIT (the "frozen" state many firmwares set needs a sleep and wake first), NVMe Format with Secure Erase or Sanitize. Never Theos's own disk while it runs from it. |
+| **Wiping disks before giving a PC away** | Yes: people worry about their files on an old PC. | "Erase this disk securely" in Drives (internal disks too, after two confirmations): the disk's own secure erase. | Small to medium: ATA SECURITY ERASE UNIT (the "frozen" state many firmwares set needs a sleep and wake first), NVMe Format with Secure Erase or Sanitize. Never Theos's own disk while it runs from it. |
 
 ## Then: a little more work
 
@@ -55,7 +55,7 @@ See features.md and hardware.md for what each does and how it was checked.
 | **USB headsets on older PCs** | Somewhat: PCs from before about 2012 have only USB 2 ports. | USB sound out on EHCI (and USB 1 controllers), not only on USB 3 ports. | Medium: isochronous OUT transfers on EHCI (iTDs; cameras already use isochronous IN there), and split transactions (siTDs) for full-speed headsets behind a USB 2 hub or root port's transaction translator. |
 | **Faster external SSDs (UASP)** | Somewhat: twice the speed for a fast USB 3 SSD; sticks and hard disks gain little. | USB Attached SCSI where a drive offers it. | Medium: xHCI bulk streams (UAS on USB 3 uses four endpoints with stream IDs), the UAS command/status IUs; Bulk-Only stays for the rest. |
 | **USB floppy drives** | Somewhat, and it fits Theos: old documents and photos on floppies. | A USB floppy drive works like a USB stick (FAT12, which Theos reads). | Small to medium: the UFI command set over CBI transport (control endpoint + interrupt status), 2,880-sector disks, a disk put in and taken out. |
-| **Copying an old disk to a new one** | Somewhat: moving to a new SSD. | "Copy this disk to..." in Disks: everything, partitions grown to fill a bigger disk. | Medium: block copy with progress; GPT's backup header moved to the new end; the last partition grown (NTFS needs its own resize). |
+| **Copying an old disk to a new one** | Somewhat: moving to a new SSD. | "Copy this disk to..." in Drives: everything, partitions grown to fill a bigger disk. | Medium: block copy with progress; GPT's backup header moved to the new end; the last partition grown (NTFS needs its own resize). |
 
 ## The readers made in December: what they still leave out
 

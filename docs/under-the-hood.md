@@ -162,10 +162,10 @@ measured, not estimated.
   second monitor that simply extends the desktop.
 - **Careful with your files.** USB drives are only read unless you ask; deleting goes to a
   recycle bin; backups keep older versions; other systems' partitions are never touched.
-- **Catches fake USB sticks** (new). Disks' "Check real size" tells in about a minute whether
-  a stick or memory card really holds what it says — the fakes sold as 256 GB that keep 8 lose
-  whatever is saved past that — without touching the files on it, and can set a fake up at its
-  real size so it's safe to use.
+- **Catches fake USB sticks** (new). Drives' "Check real size" (in Files) tells in about a
+  minute whether a stick or memory card really holds what it says — the fakes sold as 256 GB
+  that keep 8 lose whatever is saved past that — without touching the files on it, and can
+  set a fake up at its real size so it's safe to use.
 - **Something to play.** Neon Grill Pinball and Starbase Breach (both original), Solitaire,
   FreeCell, Mines and Sudoku. New: all six are in three dimensions: the pinball machine,
   the card tables, the boards and the shooter's decks and robots are solid things drawn by

@@ -62,11 +62,17 @@ hardware, but haven't been confirmed on a real PC yet.
   name), the battery on laptops, the clock and the power button. With two monitors every screen has one; right-click it for its options:
   the taskbar on every screen, the date, the 24-hour clock, and the way to the sound and
   screen settings.
-- A centred Applications launcher kept tidy: it opens on about a dozen tiles — the apps used
-  most (Photos, Mail, Files, Calendar) and folders that gather the rest by what they're for
-  (Photos & Video, Music & Sound, Documents, Reading, Drawing & 3D, Games, Everyday, This
-  computer), instead of every app at once. Start typing to find any app by name, wherever it
-  lives; a folder opens to its apps with a Back tile.
+- A centred Applications launcher kept simple (new): fifteen tiles, the everyday apps
+  themselves (Photos, Videos, Music, Books, Mail, Calendar, Files, Writer, Spreadsheets, Paint,
+  the Encyclopedia, Show me how, Settings) and two folders, Games and More (Clock, Notes,
+  Contacts, Calculator, PDF, the 3D Viewer, Experiments, Printers, Backup). Apps that did one
+  part of another's job are now buttons in it, so each thing has one place: Photos has
+  **Bring in photos**, **Camera** and **Slideshow**; Videos has **Bring in videos**, **Make a
+  film** (the Video Editor) and **Record the screen** (the Recording Studio); Music has
+  **Record** (the Voice Recorder) and **Open in Sound Editor**; Files has **Drives** (what was
+  Disks); the 3D Viewer has **Edit** (the 3D Editor); and a text file still opens in the Text
+  Editor. Start typing to find any app by name or by what it does, the ones behind those
+  buttons too; a folder opens to its apps with a Back tile.
 - "Where did my window go?": while any window is open the taskbar has a Bring all windows
   back button (two little windows, after the open apps; also in the taskbar's right-click
   menu). It closes any open menus, shows minimized windows again and stacks every window in
@@ -81,6 +87,10 @@ hardware, but haven't been confirmed on a real PC yet.
 
 ## Photos
 
+- **Everything about photos in one place** (new): along the top, **Bring in photos** (from a
+  phone, a camera, a card or a USB drive; it stands out in blue while there are none yet),
+  **Camera** (taking photos with the computer's camera) and **Slideshow** (your photos full
+  screen, one after another, with the time and date), then Print.
 - Thumbnail grid, full-screen viewer, and a Lightroom-style editor: histogram, Auto, Light
   (exposure, contrast, highlights, shadows, whites, blacks), Color (temperature, tint,
   vibrance, saturation, black & white), Effects (clarity, vignette, sharpen, fade), 12 presets
@@ -169,7 +179,8 @@ hardware, but haven't been confirmed on a real PC yet.
 ## Photo Frame and screensaver
 
 Your photos full screen, one after another, fading into each other over a blurred copy of the
-photo, with the time and date. Start it from the Photo Frame app, or let it start by itself
+photo, with the time and date. Start it with **Slideshow** at the top of Photos (its choices
+are in Settings > Screensaver, or the Photo Frame window there), or let it start by itself
 when the computer isn't used for a while (1 minute to 1 hour; photos or just a clock; 5
 seconds to 1 minute per photo; mixed up or in order). Move the mouse or press a key to stop.
 
@@ -280,7 +291,7 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   and their curves are as smooth at any zoom.
   Opens protected PDFs that have no open password, and scanned (fax-style) pages. JPEG 2000
   and JBIG2 pictures in PDFs show as grey boxes for now.
-- **Text Editor**: plain text and code files, keeping their encoding and line endings; wrap,
+- **Text Editor**: opens by itself for a text file (it isn't in the menu); plain text and code files, keeping their encoding and line endings; wrap,
   find and replace, bigger text, printing.
 - **Spelling**, in every app where you type: Writer, the Text Editor (on for .txt and .md
   files; the Spelling button turns it on or off), spreadsheet cells, calendar events and video
@@ -293,6 +304,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 ## Videos
 
+- Along the top (new): **Bring in videos** (from a phone, a camera or a USB drive), **Make a
+  film** (the Video Editor) and **Record the screen** (the Recording Studio).
 - Every video in Theos storage, on USB drives and on phones, with a picture of each; plays
   phone, camera, computer, DVD/TV and web videos with sound: click the picture to pause or play
   (a big sign shows which; double-click for full screen), drag along the bar to jump, arrow
@@ -341,6 +354,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 ## Music
 
+- Along the top: **Record** (new: the Voice Recorder, for a voice, a message or a song from
+  the microphone, kept in Music) and **Open in Sound Editor** for the song chosen.
 - Every song in Theos storage, on USB drives and on phones, plus seven demo songs on a new
   Theos stick (they stay with the PC after installing): The Entertainer, The Stars and Stripes
   Forever, Canon in D, Morning Mood, In the Hall of the Mountain King, Rachmaninoff playing the
@@ -407,12 +422,12 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 ## Kids mode
 
 - Settings > Kids: a grown-up chooses a four-digit PIN (typed twice, on a big keypad) and
-  which apps kids may use: Photos, Videos, Music, Paint, Books, the Encyclopedia, the games,
-  Calculator, Show me how and Experiments at first, Photo Frame, Calendar, Writer, Text
-  Editor, Clock and Notes if wanted.
-- With kids mode on, the Applications menu shows only those; Settings, Files, Disks, Import,
-  Backup and Printers can't be opened, the desktop's and the taskbar's right-click menus
-  don't open, and the power menu offers only Sleep.
+  which apps kids may use: Photos (with its slideshow and camera), Videos, Music, Paint,
+  Books, the Encyclopedia, the games, Calculator, Show me how and Experiments at first,
+  Calendar, Writer (and text files), Clock and Notes if wanted.
+- With kids mode on, the Applications menu shows only those; Settings, Files and its drives,
+  bringing photos in, Backup and Printers can't be opened, the desktop's and the taskbar's
+  right-click menus don't open, and the power menu offers only Sleep.
 - Family files are safe: Theos storage won't delete, rename, move or save over anything that
   was there (photos can't be edited in place, documents can't be saved over); kids can save
   new drawings and documents, and save their own again.
@@ -615,9 +630,9 @@ out" (new: brought to the loudness streaming services play songs at, -14 LUFS, m
 broadcasters measure it, the peaks kept just under full; it says how loud it was) or Silence.
 Undo and redo (Ctrl+Z, Ctrl+Y), play from the cursor or just the chosen part, zoom with the
 mouse wheel and move around in the overview below. "Save a copy" writes FLAC (lossless) or WAV
-into the Music folder in Theos storage; the original is never changed. Open it from the
-Applications menu (it lists your songs with their artists and lengths to choose from) or with
-"Open in Sound Editor" in Music.
+into the Music folder in Theos storage; the original is never changed. Open it with "Open in
+Sound Editor" at the top of Music, or by typing its name in the Applications menu (it then
+lists your songs with their artists and lengths to choose from).
 
 New, for the whole song or the part chosen:
 - **Less hiss**: tape hiss, a fan's hum or a room's rush taken out, learnt from the quietest
@@ -629,7 +644,7 @@ New, for the whole song or the part chosen:
 
 ## Video Editor
 
-A simple Kdenlive-style editor. Photos, phone and camera videos (.mp4, .mov, .avi) and music
+**Make a film**, at the top of Videos. A simple Kdenlive-style editor. Photos, phone and camera videos (.mp4, .mov, .avi) and music
 (any song the Music app plays: MP3, M4A, FLAC, Ogg, Opus, WAV and the rest) on the left, a
 preview with Play/Pause, and a timeline with Video, Titles and two Music tracks. Add, drag to reorder or move, drag the ends to shorten, split at the red line, delete,
 undo/redo; crossfade or dip-to-black between clips; slow zoom and pan on photos; titles in the
@@ -639,7 +654,7 @@ Theos's own encoders.
 
 ## Recording Studio (new)
 
-Record the screen, the camera and your voice into a video, laid out the way OBS Studio is
+**Record the screen**, at the top of Videos. Record the screen, the camera and your voice into a video, laid out the way OBS Studio is
 (simplified) and kept on this computer: recordings go into Videos > Recordings as MP4 files
 (H.264 picture, FLAC sound) that Videos plays; nothing is ever streamed or sent.
 
@@ -798,7 +813,7 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   PS/2 keyboards; the pointer isn't in the picture.)
 - **Applications menu**: every app with its full name under its icon (long names on two
   lines). The icons are rounded tiles with a gentle gradient, each in its own colour (no two
-  side by side alike) with its own picture: Settings is a gear, the Games and Documents folders
+  side by side alike) with its own picture: Settings is a gear, the Games and More folders
   show the apps inside them. The line along the bottom says what the app the pointer (or the
   arrow keys) is on is for ("Contacts: Names, phone numbers, addresses and birthdays").
   **Type to find an app**: just start typing while the menu is open; it finds apps by name or
@@ -814,9 +829,8 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   Calendar, "exel" Spreadsheets, "wrighter" Writer, "fotos" Photos and "Jonh" John (a letter
   missing, added, changed, or two swapped; none in words of three letters or fewer, where a
   slip makes another word), after everything found as typed; the same in Contacts', Notes',
-  Music's and Photos' own search boxes. The everyday apps sit together (Calendar,
-  Clock, Contacts, Notes, Calculator); the menu uses six columns on small screens so
-  everything still fits.
+  Music's and Photos' own search boxes. Five tiles to a row, three rows (six columns
+  when a short screen needs them), so everything shows at once.
 - **Reminders**: each event can remind you at its time (all-day events: that morning), 15
   minutes or an hour before, or the day before. A reminder chimes and stays on screen until
   you press OK (or "In 10 minutes" to be reminded again); one that came due while the computer
@@ -984,7 +998,7 @@ you grab, stir and pour things where they are:
 - **RAID volumes** (several disks acting as one) are put back together and shown as one disk:
   Intel Rapid Storage's RAID 0, 1, 5 and 10, two volumes on the same disks too, on SATA or
   NVMe drives, and Linux's software RAID (linear, RAID 0, 1, 4, 5, 6 and 10). A volume with a
-  disk missing still reads from the copy or the parity that's left, and Disks shows each of
+  disk missing still reads from the copy or the parity that's left, and Drives shows each of
   its disks, which one is missing, and a warning. Theos storage can be set up on a healthy
   Intel RAID 0, 1 or 10 volume (marked "dirty" while it's being written, as Rapid Storage
   does, so it's checked after a power cut); other volumes are only read. *Checked against
@@ -1013,8 +1027,8 @@ you grab, stir and pour things where they are:
   written to a pipe, a comment at the end) and the other way round with Python and `unzip
   -t`; in the emulator the unpacked files were read back off the disk and compared.*
   The toolbar now takes a second row in a narrow window (Delete used to be cut off).
-- **Disks**: every disk inside the PC and plugged in, with its partitions, sizes and free
-  space; set up Theos storage; a storage health check with a safe repair; erase and format a
+- **Drives** (in Files, at the bottom left; it was called Disks): every disk inside the PC
+  and plugged in, with its partitions, sizes and free space; set up Theos storage; a storage health check with a safe repair; erase and format a
   USB drive (never an internal disk or the Theos stick); find deleted photos on a card or
   USB stick; check that a USB stick or card is really as big as it says.
 - **Backup**: one button copies everything in Theos storage to a USB drive, into a "Theos
@@ -1088,7 +1102,7 @@ you grab, stir and pour things where they are:
   wake-ups a minute, the first core in its deepest sleep 96% of the time, the whole
   processor drawing 5.1 W.
 - **Disk health** (new): the disks inside the computer keep their own health reports, and
-  Theos reads them: Disks shows each one's health, temperature, hours of use and (for SSDs)
+  Theos reads them: Drives shows each one's health, temperature, hours of use and (for SSDs)
   how much of its life is used. A disk that says it is failing, or has places it can no
   longer read, gets a clear notice a little after start, with the advice to open Backup.
 - **Windows drives** (new): drives and partitions in Windows' own format (NTFS) can be read:
@@ -1097,7 +1111,7 @@ you grab, stir and pour things where they are:
   writes to one (so it isn't offered for backups or "Copy to USB"). Files that Windows
   compressed are unpacked as they're read; Windows' own system folders and encrypted files
   aren't shown. Older disks' logical drives (D:, E: inside an "extended" partition) are found
-  too. Disks shows how much of a Windows drive is free (counted from the drive's own map of
+  too. Drives shows how much of a Windows drive is free (counted from the drive's own map of
   its space: the same figure Linux gives).
 - **Linux and Mac drives** (new): drives formatted on Linux (ext2, ext3 and ext4: Linux PCs'
   disks, and a home NAS's disks moved to the PC) and on a Mac (HFS+, "Mac OS Extended": Macs
@@ -1134,7 +1148,7 @@ you grab, stir and pour things where they are:
   Theos runs appears or goes away within a couple of seconds. Files can add copies to a card
   in a card reader (Theos now waits as long as Linux does for a card to finish writing, where
   before it gave up after two seconds).
-- **Find deleted photos** (new): Disks' "Find deleted photos" looks on a camera's card or a
+- **Find deleted photos** (new): Drives' "Find deleted photos" looks on a camera's card or a
   USB stick for photos and videos that were deleted, or were left behind when the card was
   formatted, and copies what it finds into Photos ("2026-12-04 Recovered from ..."). Deleted
   files come back with their names (FAT loses the first letter of a short name) when nothing
@@ -1149,7 +1163,7 @@ you grab, stir and pour things where they are:
   made by Linux, with deleted files (photos, videos and all nine raw kinds), files in up to
   five pieces, and formatted cards: every file came back byte for byte; files not deleted, and
   deleted files written over since, are left alone.*
-- **Check real size** (new): Disks' "Check real size" tells a genuine USB stick or memory
+- **Check real size** (new): Drives' "Check real size" tells a genuine USB stick or memory
   card from a fake one: the kind sold as 256 GB that really holds 8, and silently loses
   whatever is saved past that. Instead of filling the drive for hours, Theos writes small test
   marks in a few hundred places spread over the drive's **empty space**, reads them back, and
@@ -1171,7 +1185,7 @@ you grab, stir and pour things where they are:
 - **SD card slots and eMMC** (new): the card slot built into most laptops (SD host
   controllers, "SDHCI": O2 Micro, Ricoh, Intel, Broadcom and others) works like a USB card
   reader: put a camera's card in and it shows up in Import and Files (with an SD card
-  picture), taken out and it's gone; Files can add copies to it and Disks can erase it,
+  picture), taken out and it's gone; Files can add copies to it and Drives can erase it,
   unless its write-protect switch is on. SD, SDHC and SDXC cards, four data lines at up to
   50 MHz. The eMMC chip that cheap laptops, tablets and mini PCs keep their storage on is an
   internal disk, where Theos storage can be set up. Not yet: Realtek's own PCIe card readers
@@ -1182,7 +1196,7 @@ you grab, stir and pour things where they are:
   Videos), and gamepads, joysticks and Xbox 360-style controllers, which drive the games and
   menus as the arrow keys, Space, Esc, Ctrl, Enter and the Shift keys (the pinball flippers). USB
   drives are only changed when you ask: Files can add copies to them (never changing or
-  deleting what is already there), and Disks can erase one after two warnings.
+  deleting what is already there), and Drives can erase one after two warnings.
 - **Phones**: Android phones (MTP, "File transfer"), iPhones and cameras (PTP) show up in Files
   and Import. Browse and copy anything off them; Import's "Import new photos & videos" copies
   everything not imported before (big videos are copied a piece at a time). Phones are only
@@ -1514,11 +1528,11 @@ In sections with a sidebar, saved in Theos storage:
   USB keyboards, mice, drives and sound devices through the Pi's USB 3 controller, turning off
   and restarting, Theos storage on the stick; no SD card, HDMI sound or deep sleep yet. See
   [raspberry-pi.md](raspberry-pi.md).
-- **Installing**: while Theos runs from its USB stick, Disks offers "Install Theos here" on the
+- **Installing**: while Theos runs from its USB stick, Drives offers "Install Theos here" on the
   internal disk (with a one-time notice at startup). It erases that disk after two warnings,
   copies Theos's boot area from the stick (so it starts on UEFI and old BIOS PCs) and copies
   everything in the stick's Theos storage. Remove the stick and restart.
-- **Updating**: an installed Theos updates itself from a USB drive (Disks, "Update from USB"):
+- **Updating**: an installed Theos updates itself from a USB drive (Drives, "Update from USB"):
   a newly written Theos stick, or the `theos-usb` files copied onto any USB drive. Only the
   system is replaced; photos, documents and settings stay. Theos says whether the USB copy is
   newer, and a power cut during the update leaves the old or the new version. A PC's Theos is
@@ -1634,7 +1648,7 @@ In sections with a sidebar, saved in Theos storage:
   follow the pointer, Edit still hands the Viewer's model to the Editor, and a model the
   Editor saves shows up in the Viewer straight away. *Tried in the emulator on the
   Raspberry Pi 4 build: a model shown, turned and ray traced, edited, moved with G, the view
-  turned, rendered and saved. Not yet tried on a real computer.* Settings, Files, Disks,
+  turned, rendered and saved. Not yet tried on a real computer.* Settings, Files, Drives,
   Import, Printers and Backup stay part of Theos itself: they are the system's own tools.
 
 ## Planned
