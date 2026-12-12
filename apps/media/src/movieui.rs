@@ -718,8 +718,8 @@ impl MovieApp {
         let shown = self.shown();
         if shown.is_empty() {
             let msg = match self.bin_tab {
-                Kind::Photo => ["No photos in Theos yet.", "Use Import to bring some in."],
-                Kind::Video => ["No videos yet.", "Import them from a phone or camera."],
+                Kind::Photo => ["No photos in Theos yet.", "In Photos, click Bring in photos."],
+                Kind::Video => ["No videos yet.", "In Videos, click Bring in videos."],
                 Kind::Music => ["No music yet.", "Songs in Theos storage show up here."],
             };
             c.text_centered(g.x + g.w / 2, g.y + 40, msg[0], Size::Small, false, DIM);

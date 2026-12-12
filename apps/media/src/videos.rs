@@ -283,6 +283,22 @@ impl VideosApp {
     fn bar(r: Rect) -> Rect {
         Rect::new(r.x, r.y + r.h - BAR_H, r.w, BAR_H)
     }
+
+    /// What else Videos does, buttons along the top of the list, each opening its own window:
+    /// bringing videos in from a phone, a camera or a USB drive (Import), making a film from
+    /// photos and videos (the Video Editor), and recording the screen (the Recording Studio).
+    /// Each button's place, words and the app it opens.
+    fn more_buttons(r: Rect) -> [(Rect, &'static str, &'static str); 3] {
+        let mut right = r.x + r.w - 12;
+        let mut out = [(Rect::new(0, 0, 0, 0), "", ""); 3];
+        for (k, &(label, app)) in [("Bring in videos", "Import"), ("Make a film", "Video Editor"), ("Record the screen", "Recording Studio")].iter().enumerate().rev() {
+            let w = crate::gfx::text_width(label, Size::Small, true) + 28;
+            right -= w;
+            out[k] = (Rect::new(right, r.y + 8, w, 34), label, app);
+            right -= 8;
+        }
+        out
+    }
     fn show_bar(&self) -> bool {
         !self.fullscreen || TICKS.load(Relaxed) < self.controls_until || !self.playing()
     }
@@ -314,6 +330,12 @@ impl VideosApp {
             return;
         }
         c.text(r.x + 16, r.y + 14, "Videos", Size::Medium, true, TEXT);
+        for (k, (b, label, _)) in Self::more_buttons(r).iter().enumerate() {
+            // (Bringing videos in stands out while there are none.)
+            let main = k == 0 && self.items.is_empty();
+            c.round_rect(b.x, b.y, b.w, b.h, 8, if main { ACCENT } else { rgb(60, 64, 72) });
+            c.text_centered(b.x + b.w / 2, b.y + 8, label, Size::Small, true, TEXT);
+        }
         if self.items.is_empty() {
             crate::icons::empty_state(c, crate::desktop::App::Videos, r.x + r.w / 2, r.y + r.h / 2 - 100, "No videos yet.", "Videos in Theos storage, on USB drives and on phones show up here.", TEXT, DIM);
             return;
@@ -820,6 +842,12 @@ impl VideosApp {
 
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, now: u64, storage: &mut Storage, usb: &mut Usb) -> VideosAction {
         self.body = r;
+        if self.player.is_none() {
+            if let Some((_, _, app)) = Self::more_buttons(r).into_iter().find(|(b, _, _)| b.contains(x, y)) {
+                theos_app::open_app(app);
+                return VideosAction::Redraw;
+            }
+        }
         if self.player.is_some() {
             let double = crate::clicks::double(self.last_press, now);
             self.last_press = now;

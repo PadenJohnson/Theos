@@ -199,7 +199,7 @@ impl DocsApp {
         let Some(open) = &mut self.open else { return DocsAction::None };
         open.ed.finish_edit();
         if storage.library.is_none() {
-            self.dialog = Dialog::Message(String::from("Set up Theos storage first (in the Disks app) to save documents."));
+            self.dialog = Dialog::Message(String::from("Set up Theos storage first (in Files: Drives) to save documents."));
             return DocsAction::Redraw;
         }
         match &open.origin {

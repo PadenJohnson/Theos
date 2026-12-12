@@ -901,7 +901,7 @@ impl Studio {
                     crate::save::end(h, false);
                 }
                 kprintln!("studio: saving failed");
-                self.message = Some((String::from("The recording couldn't be saved: is there Theos storage (set it up in Disks), and room on it?"), now + 10 * HZ));
+                self.message = Some((String::from("The recording couldn't be saved: is there Theos storage (set it up in Files, under Drives), and room on it?"), now + 10 * HZ));
                 true
             }
         }

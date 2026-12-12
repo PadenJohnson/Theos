@@ -1288,7 +1288,7 @@ impl MusicApp {
         let x = tabs[3].0.x + tabs[3].0.w + 24;
         let mut right = r.x + r.w - 16;
         if r.w > 700 {
-            right = Self::edit_button(r).x - 16;
+            right = Self::record_button(r).x - 16;
         }
         if self.cd.is_some() && r.w > 1000 {
             right = Self::cd_button(r).x - 16;
@@ -1309,8 +1309,14 @@ impl MusicApp {
     fn edit_button(r: Rect) -> Rect {
         Rect::new(r.x + r.w - 16 - 230, r.y + 10, 230, 36)
     }
-    fn cd_button(r: Rect) -> Rect {
+    /// Recording a voice, a message or a song from the microphone (the Voice Recorder's
+    /// window), before the Sound Editor's button.
+    fn record_button(r: Rect) -> Rect {
         let e = Self::edit_button(r);
+        Rect::new(e.x - 12 - 110, e.y, 110, 36)
+    }
+    fn cd_button(r: Rect) -> Rect {
+        let e = Self::record_button(r);
         Rect::new(e.x - 12 - 250, e.y, 250, 36)
     }
     fn list_area(r: Rect) -> Rect {
@@ -1329,11 +1335,13 @@ impl MusicApp {
         let seek = Rect::new(cx - (b.w / 4).min(300), b.y + 74, (b.w / 2).min(600), 8);
         // A narrow window: a shorter volume bar, and shuffle and repeat move to the left of
         // the song's buttons when they'd run into "next".
-        let vw = if b.w >= 780 { 120 } else { 70 };
+        // (The speed button goes left of shuffle, so it has to fit too: at 800 pixels it
+        // does with the shorter volume bar.)
+        let vw = if b.w >= 900 { 120 } else { 70 };
         let vol = Rect::new(b.x + b.w - 20 - vw, b.y + 34, vw, 10);
         let mut repeat = Rect::new(vol.x - 50 - 44, b.y + 20, 44, 40);
         let mut shuffle = Rect::new(repeat.x - 52, b.y + 20, 44, 40);
-        if shuffle.x < next.x + next.w + 12 {
+        if shuffle.x - 72 < next.x + next.w + 4 {
             repeat = Rect::new(prev.x - 12 - 44, b.y + 20, 44, 40);
             shuffle = Rect::new(repeat.x - 52, b.y + 20, 44, 40);
         }
@@ -1405,7 +1413,7 @@ impl MusicApp {
         self.body = r;
         self.regroup();
         c.fill_rect(r.x, r.y, r.w, r.h, BG);
-        // Top: the views, and the Sound Editor button.
+        // Top: the views, Record, and the Sound Editor button.
         c.fill_rect(r.x, r.y, r.w, TOP_H, PANEL);
         c.fill_rect(r.x, r.y + TOP_H - 1, r.w, 1, LINE);
         let current = match self.view {
@@ -1424,6 +1432,10 @@ impl MusicApp {
             let can = self.selected.is_some() || self.playing.is_some();
             c.round_rect(eb.x, eb.y, eb.w, eb.h, 8, if can { WHITE } else { PANEL });
             c.text_centered(eb.x + eb.w / 2, eb.y + 9, "Open in Sound Editor", Size::Small, true, if can { INK } else { DIM });
+            let rb = Self::record_button(r);
+            c.round_rect(rb.x, rb.y, rb.w, rb.h, 8, WHITE);
+            c.circle(rb.x + 22, rb.y + 18, 6, rgb(214, 48, 49));
+            c.text(rb.x + 36, rb.y + 9, "Record", Size::Small, true, INK);
         }
         if self.cd.is_some() && r.w > 1000 {
             let b = Self::cd_button(r);
@@ -1752,7 +1764,7 @@ impl MusicApp {
             self.cover_or_note(c, cover, b.x + 16, b.y + 14, 68, &title);
             // (In a very narrow window there's only room for the cover; the window's title
             // still says what's playing.)
-            let maxw = prev.x.min(shuffle.x) - (b.x + 100) - 20;
+            let maxw = prev.x.min(shuffle.x).min(Self::speed_btn(r).x) - (b.x + 100) - 20;
             if maxw >= 60 {
                 c.text(b.x + 100, b.y + 24, &ellipsize(&title, maxw, Size::Small, true), Size::Small, true, INK);
                 c.text(b.x + 100, b.y + 48, &ellipsize(&artist, maxw, Size::Small, false), Size::Small, false, DIM);
@@ -1896,6 +1908,10 @@ impl MusicApp {
             let (drive, vol) = self.cd.unwrap();
             self.copy = crate::cdcopy::CdCopy::new(drive, vol, io.usb);
             kprintln!("music: copying the CD ({} tracks)", self.copy.as_ref().map(|c| c.total()).unwrap_or(0));
+            return MusicAction::Redraw;
+        }
+        if r.w > 700 && Self::record_button(r).contains(x, y) {
+            theos_app::open_app("Voice Recorder");
             return MusicAction::Redraw;
         }
         if r.w > 700 && Self::edit_button(r).contains(x, y) {

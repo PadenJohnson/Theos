@@ -425,7 +425,7 @@ impl Window {
             recorder::RecorderAction::Save(name, data) => {
                 self.storage.refresh();
                 if self.storage.library.is_none() {
-                    rec.saved(Err(alloc::string::String::from("there's no Theos storage (set it up in Disks)")), now());
+                    rec.saved(Err(alloc::string::String::from("there's no Theos storage (set it up in Files: Drives)")), now());
                     return true;
                 }
                 let (storage, usb) = (&mut self.storage, &mut self.usb);

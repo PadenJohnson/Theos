@@ -1191,6 +1191,37 @@ impl Photos {
         Rect::new(r.x + r.w - PAD - 90, r.y + 8, 90, 32)
     }
 
+    /// What else Photos does, each a button along the top before Print: bringing photos in
+    /// from a phone, a camera or a USB drive (Import's window), taking photos with the
+    /// computer's camera (Camera's), and the photos full screen one after another (the
+    /// slideshow itself, as Photo Frame's Start begins it; no app named). Each button's words
+    /// and the app it opens.
+    const MORE: [(&'static str, &'static str); 3] = [("Bring in photos", "Import"), ("Camera", "Camera"), ("Slideshow", "")];
+
+    fn more_buttons(r: Rect, printing: bool) -> [(Rect, &'static str, &'static str); 3] {
+        let pb = Self::grid_print_button(r);
+        let mut right = if printing { pb.x - 8 } else { pb.x + pb.w };
+        let mut out = [(Rect::new(0, 0, 0, 0), "", ""); 3];
+        for (k, &(label, app)) in Self::MORE.iter().enumerate().rev() {
+            let w = text_width(label, Size::Small, true) + 28;
+            right -= w;
+            out[k] = (Rect::new(right, pb.y, w, pb.h), label, app);
+            right -= 8;
+        }
+        out
+    }
+
+    fn draw_more_buttons(&self, c: &mut Canvas, r: Rect, printing: bool) -> i32 {
+        let bs = Self::more_buttons(r, printing);
+        for (k, (b, label, _)) in bs.iter().enumerate() {
+            // (The first, bringing photos in, stands out when there are none yet.)
+            let main = k == 0 && self.photos.is_empty();
+            c.round_rect(b.x, b.y, b.w, b.h, 8, if main { rgb(52, 120, 246) } else { rgb(226, 230, 236) });
+            c.text_centered(b.x + b.w / 2, b.y + 7, label, Size::Small, true, if main { rgb(255, 255, 255) } else { INK });
+        }
+        bs[0].0.x
+    }
+
     fn print_action(&mut self, a: PrintAction) -> bool {
         match a {
             PrintAction::None => false,
@@ -1289,11 +1320,12 @@ impl Photos {
 
     fn draw_grid(&self, c: &mut Canvas, r: Rect) {
         if self.photos.is_empty() && self.hidden.is_empty() {
+            self.draw_more_buttons(c, r, false);
             c.text_centered(r.x + r.w / 2, r.y + r.h / 2 - 30, "No photos yet.", Size::Medium, true, INK);
             c.text_centered(
                 r.x + r.w / 2,
                 r.y + r.h / 2,
-                "Plug in a USB drive or SD card, then open Import.",
+                "Plug in a phone, a camera or a USB drive, then click Bring in photos.",
                 Size::Small,
                 false,
                 INK_DIM,
@@ -1310,13 +1342,18 @@ impl Photos {
         } else {
             self.origin.clone()
         };
-        let sub = ellipsize(&sub, r.w / 2 - tw - 2 * PAD, Size::Small, false);
-        c.text(r.x + PAD + tw + 16, r.y + 17, &sub, Size::Small, false, INK_DIM);
         let pb = Self::grid_print_button(r);
         c.round_rect(pb.x, pb.y, pb.w, pb.h, 8, rgb(226, 230, 236));
         c.text_centered(pb.x + pb.w / 2, pb.y + 7, "Print", Size::Small, true, INK);
+        let first = self.draw_more_buttons(c, r, true);
+        let sub = ellipsize(&sub, (first - 24 - (r.x + PAD + tw + 16)).max(0), Size::Small, false);
+        let sub_end = c.text(r.x + PAD + tw + 16, r.y + 17, &sub, Size::Small, false, INK_DIM);
+        // (How to open one, where there's room for it.)
         let hint = if crate::clicks::one_click() { "Click a photo to view it" } else { "Double-click a photo to view it" };
-        c.text(pb.x - 16 - text_width(hint, Size::Small, false), r.y + 17, hint, Size::Small, false, INK_DIM);
+        let hw = text_width(hint, Size::Small, false);
+        if first - 16 - hw > r.x + PAD + tw + 16 + sub_end + 24 {
+            c.text(first - 16 - hw, r.y + 17, hint, Size::Small, false, INK_DIM);
+        }
         c.fill_rect(r.x, r.y + HEADER_H - 1, r.w, 1, rgb(228, 231, 236));
         self.draw_toolbar(c, r);
         if self.shown == Shown::Albums {
@@ -1748,6 +1785,17 @@ impl Photos {
                     self.album_popup = Some(crate::textfield::TextField::any("", 40, true));
                     return true;
                 }
+            }
+        }
+        if matches!(self.mode, Mode::Grid) {
+            let printing = !(self.photos.is_empty() && self.hidden.is_empty());
+            if let Some((_, _, app)) = Self::more_buttons(r, printing).into_iter().find(|(b, _, _)| b.contains(x, y)) {
+                if app.is_empty() {
+                    theos_app::sys(theos_app::abi::call::SLIDESHOW, 0, 0, 0);
+                } else {
+                    theos_app::open_app(app);
+                }
+                return true;
             }
         }
         if !self.photos.is_empty() && match self.mode {

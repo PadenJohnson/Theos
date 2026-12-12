@@ -51,21 +51,26 @@ impl FrameApp {
     fn start_btn(r: Rect) -> Rect {
         Rect::new(r.x + 24, r.y + 110, 260, 48)
     }
-    /// In a narrow window the screensavers' names don't fit side by side: they take two lines.
-    /// In a narrow window the screensavers' names don't fit side by side: as many to a line
-    /// as fit (each at least 124 wide), and how many lines that makes.
-    fn saver_lines(r: Rect) -> (usize, usize) {
-        let per = (((r.w - 248) / 132).max(1) as usize).min(SAVERS.len());
-        (per, SAVERS.len().div_ceil(per))
+    /// How many of row `i`'s choices go side by side (each at least as wide as its words
+    /// need) and how many lines that makes: in a narrow window a row wraps.
+    fn lines(r: Rect, i: i32) -> (usize, usize) {
+        let (n, least) = match i {
+            0 => (SAVERS.len(), 124),
+            1 => (SAVER_WAIT.len(), 100),
+            2 => (SLIDE_TIME.len(), 100),
+            _ => (2, 100),
+        };
+        let per = (((r.w - 248) / (least + 8)).max(1) as usize).min(n);
+        (per, n.div_ceil(per))
     }
     fn row_y(r: Rect, i: i32) -> i32 {
-        // (Closer together when the first row takes more lines, so the last still fits.)
-        let lines = Self::saver_lines(r).1 as i32;
-        if lines > 1 {
-            r.y + 228 + i * 62 + if i > 0 { (lines - 1) * 42 } else { 0 }
-        } else {
-            r.y + 228 + i * 70
+        // (Closer together when a row takes more than one line, so the last still fits.)
+        let wrapped = (0..4).any(|j| Self::lines(r, j).1 > 1);
+        let mut y = r.y + 228;
+        for j in 0..i.min(4) {
+            y += if wrapped { 62 } else { 70 } + (Self::lines(r, j).1 as i32 - 1) * 42;
         }
+        y
     }
     /// The buttons of option row `i` (0 what, 1 wait, 2 photo time, 3 order).
     fn buttons(r: Rect, i: i32) -> Vec<(usize, Rect)> {
@@ -76,8 +81,7 @@ impl FrameApp {
             _ => (2, 130),
         };
         let x0 = r.x + 24 + 200;
-        // How many side by side.
-        let per = if i == 0 { Self::saver_lines(r).0 } else { n };
+        let per = Self::lines(r, i).0;
         let bw = bw.min((r.w - 224 - 24) / per as i32 - 8);
         (0..n).map(|k| (k, Rect::new(x0 + (k % per) as i32 * (bw + 8), Self::row_y(r, i) + 22 + (k / per) as i32 * 42, bw, 36))).collect()
     }
@@ -88,7 +92,7 @@ impl FrameApp {
         let about = if self.photos > 0 {
             format!("Shows your {} photos full screen, one after another, with the time and date.", count(self.photos))
         } else {
-            String::from("Shows your photos full screen with the time and date. Import some photos first.")
+            String::from("Shows your photos full screen with the time and date. Bring some in from Photos first.")
         };
         c.text(r.x + 24, r.y + 68, &crate::photos::ellipsize(&about, r.w - 48, Size::Small, false), Size::Small, false, DIM);
         let b = Self::start_btn(r);
