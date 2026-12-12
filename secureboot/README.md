@@ -1,7 +1,7 @@
 ﻿# Secure Boot
 
 What Theos needs to start on PCs with Secure Boot on: Microsoft-signed shim and its key
-manager (from Fedora), the SBAT data Theos's boot loader carries, and a signature on every
+manager (from Ubuntu), the SBAT data Theos's boot loader carries, and a signature on every
 kernel. Theos starts like this:
 
 1. The PC's firmware starts **shim** (`EFI/BOOT/BOOTX64.EFI`). Shim is signed by Microsoft,
@@ -78,20 +78,31 @@ it (the file was changed or damaged)" (2026-12-11).
 
 | File | What it is |
 |---|---|
-| `shimx64.efi` | shim 15.8, signed by Microsoft, from Fedora 43's `shim-x64-15.8-3.x86_64.rpm` (`/boot/efi/EFI/fedora/shimx64.efi`) |
-| `mmx64.efi` | MokManager from the same package |
+| `shimx64.efi` | shim 15.8, signed by Microsoft (UEFI CA 2011), from Ubuntu's `shim-signed_1.59+15.8-0ubuntu2_amd64.deb` (`/usr/lib/shim/shimx64.efi.signed.latest`) |
+| `mmx64.efi` | MokManager from the same package (signed by Canonical, which that shim trusts) |
 | `sbat.csv` | The SBAT data added to Theos's boot loader |
 
-Downloaded 2026-11-21 from https://mirrors.mit.edu/fedora/linux/releases/43/Everything/x86_64/os/Packages/s/shim-x64-15.8-3.x86_64.rpm
-(rpm SHA-256 `b6602bf8420e56de84653c476bf25f6e26dd28a9ed3487d38cf0900ae008750a`).
+Downloaded 2026-12-12 from https://mirror.math.princeton.edu/pub/ubuntu/pool/main/s/shim-signed/shim-signed_1.59+15.8-0ubuntu2_amd64.deb
+(deb SHA-256 `f8ed71ce2d91a304b6d5eb84997f846f331b554578bc02dbfe78e13ad8ac81a9`).
 
 SHA-256 of the files here:
 
-    4773d74d87c2371a25883b59a3b6d98d157de46933676706d215015b1130f2d1  shimx64.efi
-    83a49149f5a7060d0de43de3a0c683d99f3c58c418ab651ac9c254b4efaef0b8  mmx64.efi
+    4c89145e958cf592a6f16552eadf112ef2c1c525e2435c2761e6a99fa88188b3  shimx64.efi
+    5f9fc41db3dfe3b581fc20cae696af82c5ca21e96071ec9c4c28ee4a15f989d8  mmx64.efi
+
+**Why Ubuntu's and not Fedora's** (used until 2026-12-12): some firmware (a Dell Latitude
+E6530's, started from its F12 menu) hands the program it starts "load options" that aren't a
+file name. Fedora's shim took them for the name of the next program, didn't find it, and
+showed "Failed to open \EFI\BOOT\... Not Found ... start_image() returned Not Found, falling
+back to default loader" for two seconds before starting Theos's loader anyway. Ubuntu builds
+shim with `DISABLE_REMOVABLE_LOAD_OPTIONS`: started as `EFI/BOOT/BOOTX64.EFI` from a stick, it
+ignores load options and goes straight to the loader. (Tried in QEMU from the UEFI shell,
+`\EFI\BOOT\BOOTX64.EFI junk`: Fedora's printed those lines, Ubuntu's didn't.) Approvals
+already made stay: the fingerprint shim keeps for Theos's loader is in the PC's own settings
+(MokList), which either shim reads.
 
 shim is open source under a BSD-style licence: https://github.com/rhboot/shim
-(source: Fedora's `shim` package, https://src.fedoraproject.org/rpms/shim).
+(source: Ubuntu's `shim` package, https://launchpad.net/ubuntu/+source/shim).
 
 Theos's boot loader is under the MIT licence (unlike the rest of Theos, GPL-3.0), so that a
 copy of it could one day be offered to Microsoft for signing, and shim left out.
