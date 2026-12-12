@@ -13,7 +13,7 @@ as the image, but
 
 Usage:
   tools/fakedrive.py IMAGE [--keeps SIZE] [--wraps SIZE] [--port 10809] [--save OUT] &
-  ./test.sh --usb "rwdisk:nbd://127.0.0.1:10809" --cmdline open=Disks ...
+  ./test.sh --usb "rwdisk:nbd://127.0.0.1:10809" --cmdline open=Drives ...
 
 IMAGE itself is never changed: a copy is kept in memory. When QEMU goes away this says how
 much was written, how much of that was thrown away, and whether the part that's really there
