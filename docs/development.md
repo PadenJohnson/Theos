@@ -670,6 +670,40 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)
+
+From the E6530's log: opening Photos read all 30 photos (60 MB) and decoded each at full size
+(most 3840 wide: 0.4-0.6 s each on the Pi natively, about 1 s inside the app; 4 s on eight
+cores there, 9 s for 26 in QEMU), every time; Videos opened every video for its picture.
+
+- **`apps/media/src/thumbstore.rs`**: what's remembered of each file, in one own file per app
+  (`PhotoThumbs.bin`, `VideoThumbs.bin`: in each program's `own_files`, and in
+  `library::THEOS_FILES` so Files doesn't show them; not per person). Format: "THEOSTH1", then
+  key, four u64, a text, a JPEG (q85). The key is folder/name|size|mtime: **not** the first
+  cluster, which an app gets as a per-listing handle (it changed between openings). Kept under
+  14 MB, files shown now first.
+- Photos (`restore_kept`, `remember`, `store_to_write`): n = [w<<32|h, y<<16|m<<8|d, xxh64,
+  phash]; up to 48 put back per turn (on screen first); written once every photo has its
+  thumbnail and something was new. QEMU ARM KVM, 26 Family Pack photos: first opening 9 s,
+  second 1.5 s with nothing read (149 KB).
+- Videos (`on_screen_first`, `poster`): n[0] = length in ms (u64::MAX unknown), text = why it
+  won't play; a video that couldn't be read isn't remembered. Pictures from 8% in (at most
+  40 s), else a quarter in, else the start, whichever is lightest (brightness >= 40 stops).
+- Not done: a quicker first decode. zune-jpeg has no reduced-size decode and its x86 SIMD is
+  AVX2-only (Ivy Bridge has none); `tools/mediatest image` with `MT_THUMB=1` times the parts.
+- **Slideshow choices**: Settings `slide_clock`, `slide_album`, `slide_fill` (with
+  `slide_time`, `shuffle`), Settings > Display's "Photos full screen" card, and Photos'
+  panel (`apps/media/src/slidepanel.rs`, changing them through `CHANGE_SETTINGS`: Photos'
+  program may change those five). `call::SLIDESHOW` takes an optional list of file and folder
+  handles (as `PRINT_PHOTOS`): "These N" plays only what Photos shows. `frame.rs`: photos are
+  `photos::Source`s, `cut_to` for filling, the shadow band only under what's written.
+- **shim**: Fedora's 15.8 took the E6530 firmware's load options for a file name ("Failed to
+  open \EFI\BOOT\... falling back to default loader", 2 s); Ubuntu's 15.8 is built with
+  `DISABLE_REMOVABLE_LOAD_OPTIONS` and goes straight on (secureboot/README.md). Test without
+  Secure Boot: a folder disk (`-drive file=fat:rw:DIR`) with the shim as `EFI/BOOT/SHIM.EFI`
+  and no BOOTX64.EFI drops OVMF into its shell; over `-nographic` serial type `fs0:`, copy it
+  to `EFI\BOOT\BOOTX64.EFI`, then run `EFI\BOOT\BOOTX64.EFI junk`.
+
 ## Fewer apps, each in one place (2026-12-12)
 
 The Photo Frame app beside Photos confused people (two apps for one set of photos), and the
@@ -686,7 +720,7 @@ folders, Games and More: 28 apps, 15 tiles.
 | Edit | 3D Viewer | 3D Editor (as before) |
 
 - `App::part_of` says which app each belongs to; the Text Editor still opens for a text file,
-  and Photo Frame's choices from Settings > Screensaver.
+  and Photo Frame's choices from Settings > Display.
 - `app_named` (what `theos_app::open_app`, `open=`, Recent.txt and the document shell use)
   looks through `apps::ALL`, not only the menu, and takes "Disks" for Drives; the menu's
   search finds every app (the menu's own first); every app's icon is made, for its window and

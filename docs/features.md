@@ -90,7 +90,15 @@ hardware, but haven't been confirmed on a real PC yet.
 - **Everything about photos in one place** (new): along the top, **Bring in photos** (from a
   phone, a camera, a card or a USB drive; it stands out in blue while there are none yet),
   **Camera** (taking photos with the computer's camera) and **Slideshow** (your photos full
-  screen, one after another, with the time and date), then Print.
+  screen, one after another), then Print. Slideshow opens its choices first (new): all the
+  photos or only those shown (an album, the favourites, what was searched for), how long each
+  stays, mixed up or in order, the time and date and the album's name over them or not, and
+  each photo whole or filling the screen; then Start slideshow (Enter). The choices stay.
+- **Opens at once** (new): the thumbnails, each photo's size, the day it was taken and its
+  fingerprints (for Duplicates) are remembered in Theos storage (`PhotoThumbs.bin`, about 6 KB
+  a photo, not shown in Files), so the next time Photos opens they're all there without a
+  photo being read. Only new or changed photos are read (the ones on screen first). 26 Family
+  Pack photos: about 9 s the first time in QEMU, 1.5 s after.
 - Thumbnail grid, full-screen viewer, and a Lightroom-style editor: histogram, Auto, Light
   (exposure, contrast, highlights, shadows, whites, blacks), Color (temperature, tint,
   vibrance, saturation, black & white), Effects (clarity, vignette, sharpen, fade), 12 presets
@@ -179,10 +187,13 @@ hardware, but haven't been confirmed on a real PC yet.
 ## Photo Frame and screensaver
 
 Your photos full screen, one after another, fading into each other over a blurred copy of the
-photo, with the time and date. Start it with **Slideshow** at the top of Photos (its choices
-are in Settings > Screensaver, or the Photo Frame window there), or let it start by itself
-when the computer isn't used for a while (1 minute to 1 hour; photos or just a clock; 5
-seconds to 1 minute per photo; mixed up or in order). Move the mouse or press a key to stop.
+photo, with the time and date. Start it with **Slideshow** at the top of Photos, or let it
+start by itself when the computer isn't used for a while (1 minute to 1 hour; photos or just a
+clock). The choices (Settings > Display, "Photos full screen", and in Photos' Slideshow
+panel): 5 seconds to 1 minute per photo; mixed up or in order; the time and date shown or
+hidden (new); the album's name shown or hidden (new); each photo whole or filling the screen,
+its edges cut off (new). Move the mouse or press a key to stop; the right arrow shows the next
+photo.
 
 Four more screensavers (new), from the Experiments app, with the time and date over them:
 **Swirling ink** (glowing colours squirted into dark water, curling round each other),
@@ -306,6 +317,10 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 - Along the top (new): **Bring in videos** (from a phone, a camera or a USB drive), **Make a
   film** (the Video Editor) and **Record the screen** (the Recording Studio).
+- **Opens at once** (new): each video's picture and length are remembered in Theos storage
+  (`VideoThumbs.bin`), so the list is whole straight away the next time; only new videos are
+  opened, the ones on screen first. Each picture is taken a little way into the video (8%, at
+  most 40 s), or further on (a quarter) if that's dark, since old films start on black.
 - Every video in Theos storage, on USB drives and on phones, with a picture of each; plays
   phone, camera, computer, DVD/TV and web videos with sound: click the picture to pause or play
   (a big sign shows which; double-click for full screen), drag along the bar to jump, arrow
