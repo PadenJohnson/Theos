@@ -82,6 +82,53 @@ pub fn raspberry_pi4() -> bool {
     find(|t| t.len() >= 24 && &t[10..16] == b"RPIFDN" && (&t[16..24] == b"RPI4XHCI" || &t[16..24] == b"RPI4PCIE")).is_some()
 }
 
+#[cfg(target_arch = "aarch64")]
+/// Whether this is a Raspberry Pi 5 started by its UEFI firmware (github.com/worproject/rpi5-uefi):
+/// its tables carry the Pi 5's name.
+pub fn raspberry_pi5() -> bool {
+    find(|t| t.len() >= 24 && &t[10..16] == b"RPIFDN" && &t[16..20] == b"RPI5").is_some()
+}
+
+/// The DSDT (the firmware's main AML table), which the FADT points to.
+#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
+pub fn dsdt() -> Option<&'static [u8]> {
+    let f = table(b"FACP")?;
+    let x = if f.len() >= 148 { u64::from_le_bytes(f[140..148].try_into().ok()?) } else { 0 };
+    let phys = if x != 0 { x } else { rd32(f, 40) as u64 };
+    if phys == 0 {
+        return None;
+    }
+    let len = rd32(view(phys, 36), 4) as usize;
+    (36..16 << 20).contains(&len).then(|| view(phys, len))
+}
+
+#[cfg(target_arch = "aarch64")]
+/// The Raspberry Pi 5's RP1 (the chip with its USB, Ethernet and GPIO, behind the processor's
+/// PCI Express): where its peripherals are for the processor. The firmware writes it into the
+/// DSDT at start (`Name (PBAR, ...)`, in place of 0xABCDEF0123456789 while RP1 isn't found);
+/// else where that firmware puts it. Checked by RP1's chip ID (0x20001927 for the C0 stepping
+/// the Pi 5 has; its low 16 bits 0x1927 for any).
+pub fn rp1_base() -> Option<u64> {
+    const PLACEHOLDER: u64 = 0xABCD_EF01_2345_6789;
+    let from_dsdt = dsdt().and_then(|d| {
+        d.windows(14).find(|w| w[0] == 0x08 && &w[1..5] == b"PBAR" && w[5] == 0x0E).map(|w| u64::from_le_bytes(w[6..14].try_into().unwrap()))
+    });
+    let mut tried = alloc::vec::Vec::new();
+    for base in from_dsdt.filter(|&b| b != PLACEHOLDER && b != 0).into_iter().chain(core::iter::once(0x1F_0000_0000)) {
+        if tried.contains(&base) {
+            continue;
+        }
+        tried.push(base);
+        let v = crate::memory::map_mmio(base, 0x1000);
+        let id = unsafe { core::ptr::read_volatile(v as *const u32) };
+        kprintln!("rp1: peripherals at {:#x}{}: chip ID {:#010x}", base, if Some(base) == from_dsdt { " (from the firmware's tables)" } else { " (where the firmware puts them)" }, id);
+        if id & 0xFFFF == 0x1927 {
+            return Some(base);
+        }
+    }
+    None
+}
+
 /// The first table `want` picks.
 fn find(want: impl Fn(&[u8]) -> bool) -> Option<&'static [u8]> {
     let rsdp = RSDP.load(Relaxed);

@@ -383,12 +383,18 @@ extern "C" fn kernel_main() -> ! {
         // is its own kind (its registers at 0xFD500000; the memory window, where the USB
         // controller's registers are, at 0x6_0000_0000 for the processor, 0xF8000000 for PCI).
         let pi4 = firmware::raspberry_pi4();
-        if pi4 || boot_option("uncacheddma") {
+        // The Raspberry Pi 5: its USB controllers (in RP1) and SD slot don't see the caches
+        // either; its PCI Express isn't the standard kind the firmware's table suggests (one
+        // device's window at a time), so it's left alone, and USB is reached through RP1.
+        let pi5 = firmware::raspberry_pi5();
+        if pi4 || pi5 || boot_option("uncacheddma") {
             memory::set_dma_uncached();
-            kprintln!("theos: {}devices don't see the processor's caches: DMA buffers are used uncached", if pi4 { "Raspberry Pi 4: " } else { "" });
+            kprintln!("theos: {}devices don't see the processor's caches: DMA buffers are used uncached", if pi4 { "Raspberry Pi 4: " } else if pi5 { "Raspberry Pi 5: " } else { "" });
         }
         if pi4 {
             pci::set_brcm(0xFD50_0000, 0x6_0000_0000, 0xF800_0000);
+        } else if pi5 {
+            kprintln!("theos: Raspberry Pi 5 ({} MiB of memory)", mmap.entries().iter().filter(|e| e.entry_type == limine::memory_map::EntryType::USABLE).map(|e| e.length).sum::<u64>() >> 20);
         } else if let Some(&(phys, _, first, last)) = firmware::ecam().first() {
             // PCI configuration space, mapped into memory (the first segment).
             pci::set_ecam(phys, first, last);
@@ -634,6 +640,9 @@ extern "C" fn kernel_main() -> ! {
     // Boot option "testcd": a pretend CD drive with an audio CD in it (QEMU can't emulate one).
     if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "testcd")) {
         optical::found(optical::Link::Test);
+    }
+    if let Some(a) = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("").split_whitespace().find_map(|w| w.strip_prefix("testmmioxhci=")).and_then(|v| u64::from_str_radix(v.trim_start_matches("0x"), 16).ok()) {
+        usb::TEST_MMIO_XHCI.store(a, core::sync::atomic::Ordering::Relaxed);
     }
     let mut usb = Usb::init(boot_disk, boot_disk.is_some() && !boot_internal);
     // Boot option "testphone": a pretend phone (QEMU can't emulate one here).

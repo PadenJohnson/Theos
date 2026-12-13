@@ -191,6 +191,10 @@ pub struct Usb {
 }
 
 /// Boot option "selftest=files": when (ticks) and with what to unlock BitLocker volumes.
+/// Boot option "testmmioxhci=<address>": the xHCI controller whose registers are there is
+/// started by its address rather than as a PCI device, as the Raspberry Pi 5's (in RP1) are,
+/// so that path is tried in a virtual machine.
+pub static TEST_MMIO_XHCI: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static FILES_TEST_AT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static FILES_TEST_SECRET: spin::Mutex<String> = spin::Mutex::new(String::new());
 /// When (in ticks) "selftest=copyto" with "selftest-delay" runs: for cards put in later.
@@ -406,6 +410,15 @@ impl Usb {
         let mut usb1 = Vec::new();
         for d in pci::scan() {
             if d.class == 0x0C && d.subclass == 0x03 {
+                let test = TEST_MMIO_XHCI.load(Relaxed);
+                if test != 0 && d.bar(0).is_some_and(|b| b.0 == test) {
+                    d.enable();
+                    match Xhci::init_mmio(test, d.bar(0).map_or(0x1000, |b| b.1), "by its address (testmmioxhci)") {
+                        Some(hc) => hcs.push(Hc::X(hc)),
+                        None => kprintln!("usb: the xHCI controller at {:#x} failed to start by its address", test),
+                    }
+                    continue;
+                }
                 match d.prog_if {
                     0x30 => match Xhci::init(&d) {
                         Some(hc) => hcs.push(Hc::X(hc)),
@@ -415,6 +428,21 @@ impl Usb {
                     0x00 | 0x10 => usb1.push(d),
                     _ => {}
                 }
+            }
+        }
+        // The Raspberry Pi 5's two USB controllers, in RP1 (not on PCI as far as Theos goes).
+        #[cfg(target_arch = "aarch64")]
+        if crate::firmware::raspberry_pi5() {
+            match crate::firmware::rp1_base() {
+                Some(base) => {
+                    for (k, off) in [0x20_0000u64, 0x30_0000].into_iter().enumerate() {
+                        match Xhci::init_mmio(base + off, 0x10_0000, if k == 0 { "RP1 USB 1" } else { "RP1 USB 2" }) {
+                            Some(hc) => hcs.push(Hc::X(hc)),
+                            None => kprintln!("usb: the Raspberry Pi 5's USB controller {} (RP1) failed to start", k + 1),
+                        }
+                    }
+                }
+                None => kprintln!("usb: the Raspberry Pi 5's RP1 wasn't found: no USB (is the firmware v0.3 or later?)"),
             }
         }
         // USB 2 controllers after the USB 3 ones (which may have taken some of their ports).

@@ -4,6 +4,7 @@
 //! controller; a "slot" is one attached device; a DCI is an endpoint index (EP0 = 1,
 //! EPn OUT = 2n, EPn IN = 2n + 1).
 
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::Ordering;
@@ -240,7 +241,8 @@ pub struct Xhci {
     done: Vec<Completion>,
     /// Ports (1-based) whose status changed since the last `take_port_changes`.
     port_changes: Vec<u8>,
-    pci: pci::Device,
+    /// Its PCI device (none for one at a fixed address: the Raspberry Pi 5's, in RP1).
+    pci: Option<pci::Device>,
     /// Intel ports were moved over from the USB 2 controller (devices reconnect shortly).
     pub switched_ports: bool,
     /// Which ports are USB 3 (from the controller's Supported Protocol tables; index = port).
@@ -280,6 +282,17 @@ impl Xhci {
     pub fn init(dev: &pci::Device) -> Option<Xhci> {
         let (bar, size) = dev.bar(0)?;
         dev.enable();
+        Self::start(bar, size, Some(*dev), alloc::format!("{:04x}:{:04x}", dev.vendor, dev.device))
+    }
+
+    /// A controller that isn't on PCI, at this address (the Raspberry Pi 5's two in RP1, which
+    /// its firmware describes in the ACPI tables): `name` for the log.
+    #[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
+    pub fn init_mmio(base: u64, size: u64, name: &str) -> Option<Xhci> {
+        Self::start(base, size, None, String::from(name))
+    }
+
+    fn start(bar: u64, size: u64, dev: Option<pci::Device>, name: String) -> Option<Xhci> {
         let cap = map_mmio(bar, size.max(0x1000));
         let caplen = r32(cap) & 0xFF;
         let hcs1 = r32(cap + 0x04);
@@ -293,7 +306,7 @@ impl Xhci {
         let csz = if hcc1 & (1 << 2) != 0 { 64 } else { 32 };
 
         Self::bios_handoff(cap, hcc1);
-        let switched_ports = intel_route_ports(dev, true);
+        let switched_ports = dev.as_ref().is_some_and(|d| intel_route_ports(d, true));
 
         // Stop, then reset.
         w32(op, r32(op) & !1);
@@ -347,7 +360,7 @@ impl Xhci {
         }
 
         let mut hc = Xhci {
-            name: alloc::format!("{:04x}:{:04x}", dev.vendor, dev.device),
+            name,
             op,
             rt,
             db,
@@ -362,7 +375,7 @@ impl Xhci {
             cmd_result: None,
             done: Vec::new(),
             port_changes: Vec::new(),
-            pci: *dev,
+            pci: dev,
             switched_ports,
             usb3: Self::usb3_ports(cap, hcc1, max_ports),
             started: ticks(),
@@ -380,7 +393,7 @@ impl Xhci {
                 hc.port_changes.push(p);
             }
         }
-        kprintln!("xhci {}: {} ports, {} slots, {}-byte contexts", hc.name, hc.max_ports, max_slots, csz);
+        kprintln!("xhci {}: {} ports, {} slots, {}-byte contexts (registers at {:#x})", hc.name, hc.max_ports, max_slots, csz, bar);
         Some(hc)
     }
 
@@ -923,8 +936,8 @@ impl Xhci {
 
     /// Give moved Intel ports back to the USB 2 controller.
     pub fn unswitch_ports(&mut self) {
-        if self.switched_ports {
-            intel_route_ports(&self.pci, false);
+        if let (true, Some(d)) = (self.switched_ports, self.pci.as_ref()) {
+            intel_route_ports(d, false);
             self.switched_ports = false;
             kprintln!("xhci: Intel ports given back to the USB 2 controller");
         }
@@ -937,23 +950,27 @@ impl Xhci {
     pub fn shutdown(&mut self) {
         w32(self.op, r32(self.op) & !1);
         wait_until(20, || r32(self.op + 4) & 1 != 0);
-        intel_route_ports(&self.pci, false);
+        let Some(pci) = self.pci else {
+            kprintln!("xhci {}: stopped for power off", self.name);
+            return;
+        };
+        intel_route_ports(&pci, false);
         // PCI power management capability: no wake events, then D3hot.
-        if self.pci.read(0x04) & (1 << 20) != 0 {
-            let mut p = (self.pci.read(0x34) & 0xFC) as u8;
+        if pci.read(0x04) & (1 << 20) != 0 {
+            let mut p = (pci.read(0x34) & 0xFC) as u8;
             for _ in 0..48 {
                 if p < 0x40 {
                     break;
                 }
-                let cap = self.pci.read(p);
+                let cap = pci.read(p);
                 if cap & 0xFF == 1 {
-                    let csr = self.pci.read(p + 4);
+                    let csr = pci.read(p + 4);
                     // Clear PME enable, clear PME status (write 1), keep the other bits.
                     let mut v = (csr & !(1 << 8)) | (1 << 15);
-                    if self.pci.vendor == 0x8086 {
+                    if pci.vendor == 0x8086 {
                         v = (v & !3) | 3; // D3hot
                     }
-                    self.pci.write(p + 4, v);
+                    pci.write(p + 4, v);
                     break;
                 }
                 p = ((cap >> 8) & 0xFC) as u8;

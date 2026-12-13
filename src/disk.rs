@@ -307,6 +307,16 @@ pub fn scan() -> Vec<InternalDisk> {
             out.push(InternalDisk::new(name, "SD card", 512, c.blocks, String::new(), Driver::Mmc(s)));
         }
     }
+    // The Raspberry Pi 5's microSD slot (BCM2712's SDIO1, an Arasan controller; its clock
+    // 200 MHz, as Raspberry Pi's own device tree gives it).
+    #[cfg(target_arch = "aarch64")]
+    if crate::firmware::raspberry_pi5() {
+        if let Some(s) = crate::sdhci::init_mmio(0x10_00FF_F000, "Raspberry Pi 5 SD card slot", Some(200_000)) {
+            let c = s.card.clone().unwrap();
+            let name = if c.name.is_empty() { String::from("SD card") } else { format!("SD card {}", c.name) };
+            out.push(InternalDisk::new(name, "SD card", 512, c.blocks, String::new(), Driver::Mmc(s)));
+        }
+    }
     for d in pci::scan() {
         // SD host controllers: eMMC chips are internal disks; card slots go to `usb.rs`.
         if d.class == 0x08 && d.subclass == 0x05 {
