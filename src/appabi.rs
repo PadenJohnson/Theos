@@ -231,6 +231,11 @@ pub mod call {
     /// (what, ...): a model's triangles drawn by the graphics chip's render engine, for a
     /// computer whose engine Theos uses (`render3d` below).
     pub const RENDER3D: u64 = 66;
+    /// (request, bytes): keep a file from a USB drive in Theos storage, copied in the
+    /// background (`later.rs`; programs with the files right): `wire` strings: its path on the
+    /// drive, then (u64) its size, where it goes in Theos storage, and the file there it
+    /// replaces once it's whole ("" for none) -> 0, or `NONE` (no storage).
+    pub const KEEP_FROM_USB: u64 = 67;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;

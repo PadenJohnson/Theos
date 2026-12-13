@@ -6,6 +6,11 @@
 //! path and size) is plugged in, while the computer is used. Each one is taken off the list
 //! when it's complete; one interrupted (the stick taken out, the computer turned off) starts
 //! again the next time.
+//!
+//! The Encyclopedia adds to the same list (`add`): an encyclopedia on a USB drive kept on the
+//! computer (in Theos storage's Encyclopedia folder), and, for a newer edition of one already
+//! there, the old one deleted once the new one is complete. So encyclopedias can be added or
+//! brought up to date later, over USB.
 
 use alloc::format;
 use alloc::string::String;
@@ -33,10 +38,20 @@ enum State {
     Done,
 }
 
+/// One file to copy: where it is on a USB drive, its size, where it goes in Theos storage,
+/// and what it replaces there (empty: nothing).
+#[derive(Clone)]
+pub struct Item {
+    pub from: String,
+    pub size: u64,
+    pub to: String,
+    pub replaces: String,
+}
+
 pub struct Later {
     state: State,
-    /// (path in Theos storage, size) still to copy.
-    list: Vec<(String, u64)>,
+    /// Still to copy.
+    list: Vec<Item>,
     /// The file being copied: where it is on USB (drive, volume, entry), its place in storage,
     /// the next offset, and its path in the list.
     stream: Option<(u32, usize, DirEntry, Pending, u64, String)>,
@@ -51,16 +66,27 @@ pub enum Event {
     Finished(usize),
 }
 
-/// The list's text: "path<TAB>size" lines.
+/// The list's text: "path<TAB>size" lines (copied to the same path in Theos storage), or
+/// "path<TAB>size<TAB>destination<TAB>what it replaces".
 pub fn list_text(list: &[(String, u64)]) -> String {
     list.iter().map(|(p, s)| format!("{}\t{}\r\n", p, s)).collect()
 }
 
-fn parse(text: &str) -> Vec<(String, u64)> {
+fn items_text(list: &[Item]) -> String {
+    list.iter()
+        .map(|i| if i.to == i.from && i.replaces.is_empty() { format!("{}\t{}\r\n", i.from, i.size) } else { format!("{}\t{}\t{}\t{}\r\n", i.from, i.size, i.to, i.replaces) })
+        .collect()
+}
+
+fn parse(text: &str) -> Vec<Item> {
     text.lines()
         .filter_map(|l| {
-            let (p, s) = l.trim_end().rsplit_once('\t')?;
-            Some((String::from(p), s.trim().parse().ok()?))
+            let f: Vec<&str> = l.trim_end_matches(['\r', '\n']).split('\t').collect();
+            let from = String::from(*f.first()?);
+            let size = f.get(1)?.trim().parse().ok()?;
+            let to = f.get(2).filter(|t| !t.is_empty()).map(|t| String::from(*t)).unwrap_or_else(|| from.clone());
+            let replaces = f.get(3).map(|t| String::from(*t)).unwrap_or_default();
+            Some(Item { from, size, to, replaces })
         })
         .collect()
 }
@@ -72,6 +98,27 @@ impl Later {
 
     pub fn busy(&self) -> bool {
         self.state == State::Copying
+    }
+
+    /// One more file to copy from a USB drive (the Encyclopedia's "Keep on this computer" and
+    /// "Update"): kept in the list, so it carries on after a restart. Err: why not.
+    pub fn add(&mut self, storage: &mut Storage, usb: &mut Usb, item: Item) -> Result<(), &'static str> {
+        if storage.library.is_none() {
+            return Err("there's no Theos storage to keep it in");
+        }
+        if self.state == State::Unchecked {
+            self.list = storage.read_root_file(usb, LIST).map(|b| parse(&String::from_utf8_lossy(&b))).unwrap_or_default();
+        }
+        if self.list.iter().any(|i| i.to.eq_ignore_ascii_case(&item.to)) {
+            return Ok(());
+        }
+        kprintln!("later: \"{}\" ({} MB) to copy into \"{}\"{}", item.from, item.size >> 20, item.to, if item.replaces.is_empty() { String::new() } else { format!(", replacing \"{}\"", item.replaces) });
+        self.list.push(item);
+        let _ = storage.write_root_file(usb, LIST, items_text(&self.list).as_bytes());
+        if self.state != State::Copying {
+            self.state = State::Waiting(0);
+        }
+        Ok(())
     }
 
     /// One step (call when Theos storage is there).
@@ -91,7 +138,7 @@ impl Later {
             State::Waiting(_) => {
                 if self.find(usb).is_some() {
                     self.state = State::Copying;
-                    let bytes = self.list.iter().map(|l| l.1).sum();
+                    let bytes = self.list.iter().map(|l| l.size).sum();
                     kprintln!("later: copying {} file(s), {} MB, from a USB drive", self.list.len(), bytes >> 20);
                     Some(Event::Started(self.list.len(), bytes))
                 } else {
@@ -118,7 +165,7 @@ impl Later {
     fn find(&self, usb: &mut Usb) -> Option<(usize, u32, usize, DirEntry)> {
         for s in usb.sources().into_iter().filter(|s| !s.phone && !s.disc) {
             let Some(root) = usb.source_root(s.drive, s.vol) else { continue };
-            for (k, (path, size)) in self.list.iter().enumerate() {
+            for (k, Item { from: path, size, .. }) in self.list.iter().enumerate() {
                 let mut at = root.clone();
                 let mut found = None;
                 let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
@@ -157,7 +204,21 @@ impl Later {
     }
 
     fn save_list(&self, storage: &mut Storage, usb: &mut Usb) {
-        let _ = storage.write_root_file(usb, LIST, list_text(&self.list).as_bytes());
+        let _ = storage.write_root_file(usb, LIST, items_text(&self.list).as_bytes());
+    }
+
+    /// A file in Theos storage by its path.
+    fn find_in_storage(storage: &mut Storage, usb: &mut Usb, path: &str) -> Option<DirEntry> {
+        let mut at = storage.root(usb).ok()?;
+        let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+        for (i, part) in parts.iter().enumerate() {
+            let e = storage.list(usb, &at).ok()?.into_iter().find(|e| e.name.eq_ignore_ascii_case(part))?;
+            if i + 1 == parts.len() {
+                return (!e.is_dir).then_some(e);
+            }
+            at = e;
+        }
+        None
     }
 
     fn copy_step(&mut self, storage: &mut Storage, usb: &mut Usb) -> Result<Option<Event>, FsError> {
@@ -182,7 +243,17 @@ impl Later {
                 self.copied += 1;
                 self.bytes += src.size;
                 kprintln!("later: \"{}\" copied ({} MB)", path, src.size >> 20);
-                self.list.retain(|l| l.0 != path);
+                // A newer edition: the old one goes, now that the new one is whole.
+                let old = self.list.iter().find(|l| l.to == path).map(|l| l.replaces.clone()).unwrap_or_default();
+                if !old.is_empty() && !old.eq_ignore_ascii_case(&path) {
+                    if let Some(e) = Self::find_in_storage(storage, usb, &old) {
+                        match storage.delete(usb, &e) {
+                            Ok(()) => kprintln!("later: the older \"{}\" deleted", old),
+                            Err(e) => kprintln!("later: the older \"{}\" couldn't be deleted ({:?})", old, e),
+                        }
+                    }
+                }
+                self.list.retain(|l| l.to != path);
                 self.save_list(storage, usb);
             }
             return Ok(None);
@@ -198,11 +269,17 @@ impl Later {
             self.state = State::Waiting(TICKS.load(Relaxed) + LOOK_EVERY * HZ);
             return Ok(None);
         };
-        let path = self.list[k].0.clone();
+        let path = self.list[k].to.clone();
         let (dir, name) = Self::destination(storage, usb, &path)?;
-        // Already there whole (copied by hand, say): only taken off the list.
+        // Already there whole (copied by hand, say): taken off the list (and an older edition
+        // it replaces deleted).
         if storage.list(usb, &dir)?.iter().any(|e| e.name.eq_ignore_ascii_case(&name) && e.size == src.size) {
-            self.list.remove(k);
+            let old = self.list.remove(k).replaces;
+            if !old.is_empty() && !old.eq_ignore_ascii_case(&path) {
+                if let Some(e) = Self::find_in_storage(storage, usb, &old) {
+                    let _ = storage.delete(usb, &e);
+                }
+            }
             self.save_list(storage, usb);
             return Ok(None);
         }

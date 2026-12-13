@@ -2073,6 +2073,17 @@ impl Desktop {
                         self.hosted[i].1.answer(0);
                         redraw = true;
                     }
+                    crate::user::Request::KeepFromUsb { from, size, to, replaces } => {
+                        let item = crate::later::Item { from, size, to, replaces };
+                        match self.later.add(&mut self.storage, &mut self.usb, item) {
+                            Ok(()) => self.hosted[i].1.answer(0),
+                            Err(e) => {
+                                kprintln!("later: not kept: {}", e);
+                                self.hosted[i].1.answer(crate::appabi::call::NONE);
+                            }
+                        }
+                        redraw = true;
+                    }
                     crate::user::Request::Slideshow { photos } => {
                         let chosen: Vec<Source> = photos.iter().filter_map(|&(f, d)| self.hosted[i].1.source(f, d)).collect();
                         self.hosted[i].1.answer(0);

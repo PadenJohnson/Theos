@@ -490,6 +490,7 @@ enum DeskCall {
     Wallpaper { file: u32, picture: bool },
     PrintPhotos { printer: (u8, u32), layout: crate::print::Layout, photos: Vec<(u32, u32)> },
     Settings2 { changes: Vec<(String, String)> },
+    KeepFromUsb { from: String, size: u64, to: String, replaces: String },
     /// The photos to show (each file's and folder's handle), or none for all of them.
     Slideshow { photos: Vec<(u32, u32)> },
 }
@@ -510,6 +511,9 @@ pub enum Request {
     PrintPhotos { printer: (u8, u32), layout: crate::print::Layout, photos: Vec<(u32, u32)> },
     /// Change these settings (keys its program may change): answer `Hosted::answer`.
     ChangeSettings { changes: Vec<(String, String)> },
+    /// Copy this file from a USB drive into Theos storage in the background: answer
+    /// `Hosted::answer`.
+    KeepFromUsb { from: String, size: u64, to: String, replaces: String },
     /// The photos full screen now: answer `Hosted::answer`.
     /// The photos to show (each file's and folder's handle), or none for all of them.
     Slideshow { photos: Vec<(u32, u32)> },
@@ -1075,6 +1079,21 @@ impl Process {
                     return After::Run;
                 }
                 self.desk = Some(DeskCall::Settings2 { changes });
+                return After::Desk;
+            }
+            call::KEEP_FROM_USB => {
+                let req = (b as usize <= 4096 && self.program.rights & right::FILES != 0).then(|| self.mem.lock().read(a, b as usize)).flatten().unwrap_or_default();
+                let mut r = crate::appabi::wire::R::new(&req);
+                let (Some(from), Some(size), Some(to), Some(replaces)) = (r.str(), r.u64(), r.str(), r.str()) else {
+                    self.regs.answer(call::NONE);
+                    return After::Run;
+                };
+                // (Paths within storage only: no going up out of it.)
+                if [&from, &to, &replaces].iter().any(|p| p.split('/').any(|c| c == "..")) || to.is_empty() {
+                    self.regs.answer(call::NONE);
+                    return After::Run;
+                }
+                self.desk = Some(DeskCall::KeepFromUsb { from, size, to, replaces });
                 return After::Desk;
             }
             call::SLIDESHOW => {
@@ -3052,7 +3071,7 @@ impl Hosted {
                     let _ = p.mem.lock().write(buf, &t.as_bytes()[..n]);
                     p.regs.answer(n as u64);
                 }
-                Some(d @ (DeskCall::SavePhoto { .. } | DeskCall::Printers { .. } | DeskCall::Print { .. } | DeskCall::Wallpaper { .. } | DeskCall::PrintPhotos { .. } | DeskCall::Settings2 { .. } | DeskCall::Slideshow { .. })) => {
+                Some(d @ (DeskCall::SavePhoto { .. } | DeskCall::Printers { .. } | DeskCall::Print { .. } | DeskCall::Wallpaper { .. } | DeskCall::PrintPhotos { .. } | DeskCall::Settings2 { .. } | DeskCall::Slideshow { .. } | DeskCall::KeepFromUsb { .. })) => {
                     // (The desktop does these: `take_request`.)
                     p.desk = Some(d);
                     return;
@@ -3090,6 +3109,7 @@ impl Hosted {
             Some(DeskCall::PrintPhotos { printer, layout, photos }) => Some(Request::PrintPhotos { printer, layout, photos }),
             Some(DeskCall::Settings2 { changes }) => Some(Request::ChangeSettings { changes }),
             Some(DeskCall::Slideshow { photos }) => Some(Request::Slideshow { photos }),
+            Some(DeskCall::KeepFromUsb { from, size, to, replaces }) => Some(Request::KeepFromUsb { from, size, to, replaces }),
             other => {
                 p.desk = other;
                 None
