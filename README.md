@@ -91,7 +91,8 @@ More: [every screenshot](docs/screenshots.md).
 3. Start the PC from the stick (the boot menu key at power-on, often F8, F11 or F12). Secure Boot
    can stay on: the first time, approve Theos once in the blue screen.
 
-On a **Raspberry Pi 4**, use **`theos-pi.img.xz`** instead: see [docs/raspberry-pi.md](docs/raspberry-pi.md).
+On a **Raspberry Pi 4 or 5**, use **`theos-pi.img.xz`** instead: see [docs/raspberry-pi.md](docs/raspberry-pi.md)
+(the Pi 5 is new and untried on a real one).
 Your photos and documents are kept on the stick itself; to keep Theos on the computer for
 good, open **Files**, click **Drives** and choose **Install Theos here**. The full walk-through
 is in [docs/real-pc-guide.md](docs/real-pc-guide.md).
