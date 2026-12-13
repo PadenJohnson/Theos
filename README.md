@@ -83,7 +83,8 @@ More: [every screenshot](docs/screenshots.md).
 ## Get started
 
 1. Download **`theos.img.xz`** (about 1.1 GB, with the Family Pack) from the [latest release](https://github.com/PadenJohnson/Theos/releases/tag/latest).
-   It's rebuilt and tested automatically every time the code changes.
+   It's rebuilt and tested automatically every time the code changes. For a small stick (1 GB
+   or more), take **`theos-small.img.xz`** instead: the same Theos without the Family Pack.
 2. Write it to a USB stick with [Rufus](https://rufus.ie) (DD image mode) or
    [balenaEtcher](https://etcher.balena.io). This erases the stick; 4 GB or more, and 8 GB or
    more leaves room for your own photos.
