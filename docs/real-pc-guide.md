@@ -191,11 +191,22 @@ Once Theos works well from the stick, it can live on the computer's own disk ins
 3. Read the two warnings: **everything on that disk is erased** (Windows, programs, files).
    Copy anything you want to keep onto a USB drive first.
 4. Theos copies itself and everything in its storage on the stick (photos, documents,
-   settings) to the disk. Then remove the stick and press **Restart now**.
+   settings) to the disk.
+5. Press **Restart now** and start **once more from the stick** (the boot menu: F12 on a
+   Dell). Theos's loader sees Theos on the disk and adds it to the PC's list of what to start,
+   as "Theos", first ("Theos: this computer will now start Theos from its own disk" shows for
+   a moment). Many PCs, Dells among them, don't look on their own disk otherwise: a black
+   screen, or the old Windows entry that no longer works.
+6. Take the stick out. From then on the PC starts Theos from its disk.
 
-If the PC still starts the old system or the stick, open its boot menu at power-on (often
-F12, F9, F8 or Esc) and pick the internal disk, or put it first in the firmware's boot order.
-Disks with 4K sectors aren't supported by the installer yet.
+If it still starts the old system, pick **Theos** in the boot menu at power-on (often F12, F9,
+F8 or Esc), or put it first in the firmware's boot order. Disks with 4K sectors aren't
+supported by the installer yet.
+
+**Reporting from an installed Theos:** F12 then S saves the log on the computer's disk and,
+when a USB drive is plugged in, on that drive too (a Theos stick's boot partition first), so
+the stick can still carry it to another computer. Starting from the stick, F12 then S also
+copies the installed Theos's last logs (DISK-LASTLOG.TXT, DISK-THEOSLOG.TXT).
 
 ## Updating an installed Theos
 

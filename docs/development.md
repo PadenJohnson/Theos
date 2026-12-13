@@ -670,6 +670,46 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)
+
+The E6530 came back installed (Theos on its SATA disk, Intel RST mode) but started from its
+disk to a black screen, with no log (the stick's logs were from starting from the stick).
+
+- **Boot entry** (`loader/src/bootentry.rs`): the installer can't set UEFI variables (it
+  runs after ExitBootServices), and Dell's firmware doesn't look for `\EFI\BOOT\BOOTX64.EFI`
+  on a fixed disk by itself (and its Windows Boot Manager entry pointed at an erased
+  partition). The loader, every start: each SimpleFileSystem on a non-removable medium
+  (not its own) with `\EFI\BOOT\BOOTX64.EFI` (IA32/AA64 by arch), `\boot\kernel` and
+  `boot/theos.conf` or `limine.conf` that no Boot#### entry points to (compared by the
+  HardDrive node's signature) gets "Theos" (attributes 1, path = the partition's device path
+  + File node), first in BootOrder; it says "Theos: this computer will now start Theos from its
+  own disk". QEMU: a second vvfat folder as the "installed" disk
+  (`QEMU_EXTRA="-drive format=raw,file=fat:rw:DIR,if=none,id=inst -device ide-hd,drive=inst,bus=ide.2"`);
+  with the firmware variables kept (`OVMF_VARS=<copy of test-out/X/vars.fd>`, test.sh copies
+  fresh ones otherwise) OVMF then starts `Boot0004 "Theos"` from that disk. The installer's
+  last dialog now says to start once more from the stick. Hypothesis for the black screen,
+  not seen on the laptop yet.
+- **Diagnostics when installed**: `Usb::save_diagnostics` writes the same files to a Theos
+  stick's boot partition (label THEOSBOOT/SOLONBOOT first) or any writable USB volume,
+  replacing only those names; from the stick, `display::installed_logs` adds the installed
+  Theos's LASTLOG/THEOSLOG as DISK-*.TXT.
+- **USB transfers**: `xhci::Hc::queue` chains TRBs at 64 KiB boundaries (CH, link TRB carries
+  it); a short chained transfer counts as nothing (retried). `msc` READ/WRITE up to
+  `hc.bulk_limit`: 1 MiB SuperSpeed, 120 KiB USB 2 on xHCI (Linux's usb-storage limits), 64 KiB
+  on EHCI/UHCI/OHCI; after three failures with more than 64 KiB, that device stays at 64 KiB
+  (`small`). FAT and exFAT read runs of neighbouring clusters up to 1 MiB. QEMU's
+  usb-storage is USB 2 only: the 1 MiB path is untried.
+- **Deleting**: `apps/media/src/popmenu.rs` (right-click menu); Photos (`on_right_press`,
+  `delete`, viewer and grid Delete buttons, Delete key) and Videos (bin button per tile,
+  menu) go through `storage.recycle_in`, with Undo (`Window::binned`, refreshed per app).
+  QEMU 1280x800: a photo's right-click Delete line at its menu's 4th row; a video tile's bin at
+  (228, 266) for the first.
+- **HDMI on the NVIDIA chip**: the 12-12 log was the same (UPDATE refused, invalid state,
+  code 0x0e, every ladder step). Before the ladder, `commands(.., part)` now sends partial
+  updates: nothing new, only the SOR, the SOR and head timing without a picture; each says
+  "went through" or "was refused (code ...)". The first refused shows what the engine objects
+  to. nvtest light: 24 checks.
+
 ## Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)
 
 From the E6530's log: opening Photos read all 30 photos (60 MB) and decoded each at full size

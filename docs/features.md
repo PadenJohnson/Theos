@@ -94,6 +94,10 @@ hardware, but haven't been confirmed on a real PC yet.
   photos or only those shown (an album, the favourites, what was searched for), how long each
   stays, mixed up or in order, the time and date and the album's name over them or not, and
   each photo whole or filling the screen; then Start slideshow (Enter). The choices stay.
+- **Deleting a photo** (new): right-click it for Open, Add to favourites, Print and Delete; or
+  click it and press Delete (the key, or the red Delete button that shows at the top while a
+  photo is chosen); or Delete at the top of the full-size view. It goes to the Recycle bin,
+  and a notice offers Undo. (Photos on USB drives and phones are only read.)
 - **Opens at once** (new): the thumbnails, each photo's size, the day it was taken and its
   fingerprints (for Duplicates) are remembered in Theos storage (`PhotoThumbs.bin`, about 6 KB
   a photo, not shown in Files), so the next time Photos opens they're all there without a
@@ -317,6 +321,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 - Along the top (new): **Bring in videos** (from a phone, a camera or a USB drive), **Make a
   film** (the Video Editor) and **Record the screen** (the Recording Studio).
+- **Deleting a video** (new): the little bin at the bottom right of a video in Theos storage,
+  or right-click it (Play, Delete). It goes to the Recycle bin, with Undo.
 - **Opens at once** (new): each video's picture and length are remembered in Theos storage
   (`VideoThumbs.bin`), so the list is whole straight away the next time; only new videos are
   opened, the ones on screen first. Each picture is taken a little way into the video (8%, at
@@ -1546,7 +1552,12 @@ In sections with a sidebar, saved in Theos storage:
 - **Installing**: while Theos runs from its USB stick, Drives offers "Install Theos here" on the
   internal disk (with a one-time notice at startup). It erases that disk after two warnings,
   copies Theos's boot area from the stick (so it starts on UEFI and old BIOS PCs) and copies
-  everything in the stick's Theos storage. Remove the stick and restart.
+  everything in the stick's Theos storage. Then start once more from the stick (new): Theos's
+  loader finds Theos on the disk and adds it to the firmware's list of what to start
+  ("Theos", first), which many PCs need (a Dell Latitude E6530 showed a black screen without
+  it); then take the stick out. Copying from a USB 3 stick goes up to 1 MiB a command
+  (new; it was 64 KiB), and 120 KiB on USB 2; a stick that fails with those goes back to
+  64 KiB by itself.
 - **Updating**: an installed Theos updates itself from a USB drive (Drives, "Update from USB"):
   a newly written Theos stick, or the `theos-usb` files copied onto any USB drive. Only the
   system is replaced; photos, documents and settings stay. Theos says whether the USB copy is
