@@ -42,6 +42,8 @@ impl At for ZimIo<'_> {
 
 struct File {
     name: String,
+    /// Its path on the USB drive it's on (for keeping it on the computer); else empty.
+    path: String,
     src: Source,
     size: u64,
     title: String,
@@ -81,10 +83,34 @@ pub struct WikiApp {
     list_scroll: i32,
     note: Option<String>,
     body: Rect,
+    /// Files from USB drives asked to be kept on the computer (copying in the background).
+    asked: Vec<String>,
 }
 
 fn is_zim(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".zim")
+}
+
+/// An encyclopedia file's name as Kiwix gives it, "wikipedia_en_all_mini_2026-09.zim": the
+/// encyclopedia ("wikipedia_en_all_mini") and its edition ("2026-09"; empty if none).
+fn edition(name: &str) -> (String, String) {
+    let stem = name.strip_suffix(".zim").or_else(|| name.strip_suffix(".ZIM")).unwrap_or(name);
+    if let Some((base, date)) = stem.rsplit_once('_') {
+        let b = date.as_bytes();
+        if b.len() == 7 && b[4] == b'-' && b.iter().enumerate().all(|(i, c)| i == 4 || c.is_ascii_digit()) {
+            return (base.to_ascii_lowercase(), String::from(date));
+        }
+    }
+    (stem.to_ascii_lowercase(), String::new())
+}
+
+/// A file in Theos storage's path there.
+fn storage_path(src: &Source) -> Option<String> {
+    match src {
+        Source::Library { dir, entry } if dir.name.is_empty() || dir.name == "/" => Some(entry.name.clone()),
+        Source::Library { dir, entry } => Some(format!("{}/{}", dir.name, entry.name)),
+        _ => None,
+    }
 }
 
 fn size_text(b: u64) -> String {
@@ -113,6 +139,7 @@ impl WikiApp {
             list_scroll: 0,
             note: None,
             body: Rect::new(0, 0, 0, 0),
+            asked: Vec::new(),
         }
     }
 
@@ -124,10 +151,10 @@ impl WikiApp {
         }
         // A drive with the open file went away: back to the list.
         self.drives = drives;
-        let mut found: Vec<(String, Source, u64)> = Vec::new();
+        let mut found: Vec<(String, Source, u64, String)> = Vec::new();
         if let Ok(list) = crate::display::boot_folder(storage, usb, "books") {
             for e in list.into_iter().filter(|e| !e.is_dir && is_zim(&e.name)) {
-                found.push((e.name.clone(), Source::Boot { entry: e.clone() }, e.size));
+                found.push((e.name.clone(), Source::Boot { entry: e.clone() }, e.size, String::new()));
             }
         }
         if storage.library.is_some() {
@@ -141,7 +168,7 @@ impl WikiApp {
                                 stack.push((e, depth + 1));
                             }
                         } else if is_zim(&e.name) {
-                            found.push((e.name.clone(), Source::Library { dir: dir.clone(), entry: e.clone() }, e.size));
+                            found.push((e.name.clone(), Source::Library { dir: dir.clone(), entry: e.clone() }, e.size, String::new()));
                         }
                     }
                 }
@@ -149,16 +176,17 @@ impl WikiApp {
         }
         for s in usb.sources().into_iter().filter(|s| !s.phone) {
             let Some(root) = usb.source_root(s.drive, s.vol) else { continue };
-            let mut stack = alloc::vec![(root, 0u32)];
-            while let Some((dir, depth)) = stack.pop() {
+            let mut stack = alloc::vec![(root, 0u32, String::new())];
+            while let Some((dir, depth, at)) = stack.pop() {
                 let Ok(list) = usb.list(s.drive, s.vol, &dir) else { continue };
                 for e in list {
+                    let path = if at.is_empty() { e.name.clone() } else { format!("{}/{}", at, e.name) };
                     if e.is_dir {
                         if depth < 2 && !e.name.starts_with('.') {
-                            stack.push((e, depth + 1));
+                            stack.push((e, depth + 1, path));
                         }
                     } else if is_zim(&e.name) {
-                        found.push((e.name.clone(), Source::Usb { drive: s.drive, vol: s.vol, entry: e.clone() }, e.size));
+                        found.push((e.name.clone(), Source::Usb { drive: s.drive, vol: s.vol, entry: e.clone() }, e.size, path));
                     }
                 }
             }
@@ -170,14 +198,15 @@ impl WikiApp {
         let mut old = core::mem::take(&mut self.files);
         self.files = found
             .into_iter()
-            .map(|(name, src, size)| {
+            .map(|(name, src, size, path)| {
                 // Already open ones stay open.
                 if let Some(k) = old.iter().position(|f| f.name == name && f.size == size) {
                     let mut f = old.swap_remove(k);
                     f.src = src;
+                    f.path = path;
                     return f;
                 }
-                File { title: String::from(name.trim_end_matches(".zim")), name, src, size, about: String::new(), zim: None, problem: None }
+                File { title: String::from(name.trim_end_matches(".zim")), name, path, src, size, about: String::new(), zim: None, problem: None }
             })
             .collect();
         self.open = keep.and_then(|(n, s)| self.files.iter().position(|f| f.name == n && f.size == s));
@@ -490,7 +519,7 @@ impl WikiApp {
         if self.open.is_some() && Self::search_box(r).x > Self::surprise_btn(r).x + Self::surprise_btn(r).w + 8 {
             btn(c, Self::surprise_btn(r), "Surprise me", true);
         }
-        btn(c, Self::files_btn(r), if self.files.len() > 1 { "Other files" } else { "About" }, true);
+        btn(c, Self::files_btn(r), if self.list_useful() { "Other files" } else { "About" }, true);
         if let Some(p) = &self.page {
             btn(c, Self::aloud_btn(r), if p.aloud.is_some() { "Stop reading" } else { "Read aloud" }, true);
         }
@@ -548,7 +577,10 @@ impl WikiApp {
             }
             return;
         }
-        c.text(r.x + 24, r.y + 64, "Choose one to open:", Size::Small, false, DIM);
+        match &self.note {
+            Some(n) => c.text(r.x + 24, r.y + 64, &ellipsize(n, r.w - 48, Size::Small, true), Size::Small, true, crate::gfx::accent()),
+            None => c.text(r.x + 24, r.y + 64, "Choose one to open. One on a USB drive can be kept on this computer, or bring a newer edition up to date.", Size::Small, false, DIM),
+        };
         for (k, f) in self.files.iter().enumerate() {
             let b = self.file_row(r, k);
             if b.y + b.h < r.y + 90 || b.y > r.y + r.h {
@@ -560,10 +592,59 @@ impl WikiApp {
                 Some(p) => String::from(p),
                 None => format!("{}   \u{b7}   {}", f.about, f.name),
             };
-            c.text(b.x + 18, b.y + 38, &ellipsize(&sub, b.w - 160, Size::Small, false), Size::Small, false, DIM);
+            let keep = self.keep_choice(k);
+            let room = if keep.is_some() { 260 } else { 160 };
+            c.text(b.x + 18, b.y + 38, &ellipsize(&sub, b.w - room, Size::Small, false), Size::Small, false, DIM);
             let s = size_text(f.size);
-            c.text(b.x + b.w - 18 - text_width(&s, Size::Small, false), b.y + 12, &s, Size::Small, false, DIM);
+            let where_ = if matches!(f.src, Source::Usb { .. }) { format!("{} on USB", s) } else { s };
+            c.text(b.x + b.w - 18 - text_width(&where_, Size::Small, false), b.y + 10, &where_, Size::Small, false, DIM);
+            if let Some((words, _)) = keep {
+                let kb = Self::keep_btn(b);
+                let on = words != "Copying...";
+                c.round_rect(kb.x, kb.y, kb.w, kb.h, 8, if on { crate::gfx::accent() } else { rgb(226, 230, 236) });
+                c.text_centered(kb.x + kb.w / 2, kb.y + 4, words, Size::Small, true, if on { rgb(255, 255, 255) } else { DIM });
+            }
         }
+    }
+
+    /// What can be done with file `k` if it's on a USB drive: kept on the computer, or (a
+    /// newer edition of an encyclopedia that's in Theos storage) put in place of the old one;
+    /// the button's words and the file it replaces. None: nothing (not on USB, or the computer
+    /// has this edition or a newer one).
+    fn keep_choice(&self, k: usize) -> Option<(&'static str, String)> {
+        let f = self.files.get(k)?;
+        if !matches!(f.src, Source::Usb { .. }) || f.path.is_empty() {
+            return None;
+        }
+        if self.asked.contains(&f.name) {
+            return Some(("Copying...", String::new()));
+        }
+        let (base, date) = edition(&f.name);
+        let mut older = None;
+        for g in self.files.iter().filter(|g| matches!(g.src, Source::Library { .. })) {
+            let (b2, d2) = edition(&g.name);
+            if b2 != base {
+                continue;
+            }
+            if d2 >= date {
+                return None;
+            }
+            older = storage_path(&g.src);
+        }
+        Some(match older {
+            Some(old) => ("Update", old),
+            None => ("Keep on this computer", String::new()),
+        })
+    }
+
+    fn keep_btn(row: Rect) -> Rect {
+        Rect::new(row.x + row.w - 18 - 200, row.y + 32, 200, 28)
+    }
+
+    /// Whether the list of files is worth going back to (several, or one on a USB drive that
+    /// can be kept).
+    fn list_useful(&self) -> bool {
+        self.files.len() > 1 || (0..self.files.len()).any(|k| self.keep_choice(k).is_some())
     }
 
     fn file_row(&self, r: Rect, k: usize) -> Rect {
@@ -607,7 +688,27 @@ impl WikiApp {
         self.note = None;
         if self.open.is_none() {
             for k in 0..self.files.len() {
-                if self.file_row(r, k).contains(x, y) && y > r.y + 90 && self.files[k].zim.is_some() {
+                let row = self.file_row(r, k);
+                if y > r.y + 90 && Self::keep_btn(row).contains(x, y) {
+                    if let Some((words, replaces)) = self.keep_choice(k) {
+                        if words != "Copying..." {
+                            let f = &self.files[k];
+                            let to = format!("Encyclopedia/{}", f.name);
+                            if theos_app::keep_from_usb(&f.path, f.size, &to, &replaces) {
+                                self.asked.push(f.name.clone());
+                                self.note = Some(String::from(if replaces.is_empty() {
+                                    "Copying it onto the computer in the background: leave the USB drive plugged in"
+                                } else {
+                                    "Copying the new edition in the background; the old one goes once it's whole"
+                                }));
+                            } else {
+                                self.note = Some(String::from("It can't be kept: this computer has no Theos storage"));
+                            }
+                        }
+                        return WikiAction::Redraw;
+                    }
+                }
+                if row.contains(x, y) && y > r.y + 90 && self.files[k].zim.is_some() {
                     self.open_file(k, storage, usb);
                     return WikiAction::Redraw;
                 }
@@ -657,7 +758,7 @@ impl WikiApp {
             }
         }
         if Self::files_btn(r).contains(x, y) {
-            if self.files.len() > 1 {
+            if self.list_useful() {
                 self.open = None;
                 self.page = None;
                 self.back.clear();

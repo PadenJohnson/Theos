@@ -447,6 +447,15 @@ pub fn read_own(name: &str) -> Option<Vec<u8>> {
     }
 }
 
+/// Keep a file from a USB drive in Theos storage, copied by Theos in the background (it goes
+/// on after a restart, whenever the drive is plugged in): its path on the drive and size,
+/// where it goes in storage, and the file there it replaces once it's whole ("" for none).
+pub fn keep_from_usb(from: &str, size: u64, to: &str, replaces: &str) -> bool {
+    let mut w = crate::abi::wire::W::new();
+    w.str(from).u64(size).str(to).str(replaces);
+    crate::sys(call::KEEP_FROM_USB, w.0.as_ptr() as u64, w.0.len() as u64, 0).0 == 0
+}
+
 /// One of the app's own files written whole.
 pub fn write_own(name: &str, data: &[u8]) -> bool {
     crate::sys4(call::OWN_WRITE, name.as_ptr() as u64, name.len() as u64, data.as_ptr() as u64, data.len() as u64).0 == 0

@@ -79,7 +79,7 @@ pub mod clicks;
 #[path = "../../../src/scrollbar.rs"]
 pub mod scrollbar;
 mod files;
-pub use files::{fs, library, read_own, save_photo, setting, settings_text, usb, write_own};
+pub use files::{fs, keep_from_usb, library, read_own, save_photo, setting, settings_text, usb, write_own};
 
 use abi::{call, event, Event};
 
