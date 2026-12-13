@@ -659,6 +659,8 @@ pub struct Desktop {
     backup: crate::backup::BackupApp,
     /// The Family Pack that comes on the stick, copied into Theos storage once.
     family: crate::family::Family,
+    /// The big files an install left on the stick, copied in the background (`later.rs`).
+    later: crate::later::Later,
     /// The photo frame / screensaver, while it's showing.
     slideshow: Option<crate::frame::Slideshow>,
     /// A scroll bar being dragged: the app, and where on the bar it was grabbed.
@@ -910,6 +912,7 @@ impl Desktop {
             net: crate::lan::Net::new(),
             backup: crate::backup::BackupApp::new(),
             family: crate::family::Family::new(),
+            later: crate::later::Later::new(),
             slideshow: None,
             sb_drag: None,
             last_input: 0,
@@ -2509,7 +2512,7 @@ impl Desktop {
 
     pub fn busy(&self) -> bool {
         // (Something fading in is drawn again each tick until it's all there.)
-        !self.appear.is_empty() || self.job.is_some() || self.copy.is_some() || self.disks.busy() || self.backup.busy() || self.import.busy() || self.family.busy() || self.slideshow.as_ref().map_or(false, |s| s.busy())
+        !self.appear.is_empty() || self.job.is_some() || self.copy.is_some() || self.disks.busy() || self.backup.busy() || self.import.busy() || self.family.busy() || self.later.busy() || self.slideshow.as_ref().map_or(false, |s| s.busy())
     }
 
     /// How many ticks the main loop may sleep when nothing has just happened (the timer is set
@@ -3006,6 +3009,22 @@ impl Desktop {
                 }
                 Some(crate::family::Event::Finished(n)) if n > 0 => {
                     self.toast = Some((String::from("The Family Pack is ready in Photos, Videos, Music and Books"), now + 8 * HZ));
+                    redraw = true;
+                }
+                _ => {}
+            }
+        }
+        // The big files the install left on the stick (encyclopedias), copied while the
+        // computer is used, whenever a drive that has them is plugged in.
+        if self.storage.library.is_some() && !self.backup.busy() && !self.family.busy() && (self.later.busy() || now >= 25 * HZ) {
+            match self.later.step(&mut self.storage, &mut self.usb) {
+                Some(crate::later::Event::Started(n, bytes)) => {
+                    let size = if bytes >= 1 << 30 { format!("{}.{} GB", bytes >> 30, (bytes % (1 << 30)) * 10 >> 30) } else { format!("{} MB", bytes >> 20) };
+                    self.toast = Some((format!("Copying {} big file{} ({}) from the USB stick in the background: leave it plugged in", n, if n == 1 { "" } else { "s" }, size), now + 10 * HZ));
+                    redraw = true;
+                }
+                Some(crate::later::Event::Finished(n)) if n > 0 => {
+                    self.toast = Some((String::from("The big files from the USB stick are copied: it can be taken out"), now + 8 * HZ));
                     redraw = true;
                 }
                 _ => {}

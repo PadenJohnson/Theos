@@ -91,6 +91,7 @@ mod recover;
 mod drivecheck;
 mod display;
 mod family;
+mod later;
 // Shared with the document apps (apps/docs builds these files too), so parts are theirs alone.
 #[allow(dead_code)]
 mod doc;

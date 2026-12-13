@@ -226,6 +226,18 @@ impl Place {
     }
 }
 
+/// Where the engine keeps each head method's value (nouveau g84_disp_core_mthd_head: the
+/// value being put together at the register, the one in use 4 bytes on; each head 0x540 on).
+const HEAD_REGS: [(u32, u32); 42] = [
+    (0x0800, 0x610ad8), (0x0804, 0x610ad0), (0x0808, 0x610a48), (0x080c, 0x610a78), (0x0810, 0x610ac0), (0x0814, 0x610af8),
+    (0x0818, 0x610b00), (0x081c, 0x610ae8), (0x0820, 0x610af0), (0x0824, 0x610b08), (0x0828, 0x610b10), (0x082c, 0x610a68),
+    (0x0830, 0x610a60), (0x0838, 0x610a40), (0x0840, 0x610a24), (0x0844, 0x610a2c), (0x0848, 0x610aa8), (0x084c, 0x610ab0),
+    (0x085c, 0x610c5c), (0x0860, 0x610a84), (0x0864, 0x610a90), (0x0868, 0x610b18), (0x086c, 0x610b20), (0x0870, 0x610ac8),
+    (0x0874, 0x610a38), (0x0878, 0x610c50), (0x0880, 0x610a58), (0x0884, 0x610a9c), (0x089c, 0x610c68), (0x08a0, 0x610a70),
+    (0x08a4, 0x610a50), (0x08a8, 0x610ae0), (0x08c0, 0x610b28), (0x08c4, 0x610b30), (0x08c8, 0x610b40), (0x08d4, 0x610b38),
+    (0x08d8, 0x610b48), (0x08dc, 0x610b50), (0x0900, 0x610a18), (0x0904, 0x610ab8), (0x0910, 0x610c70), (0x0914, 0x610c78),
+];
+
 /// What's done before each try of the mode set, in turn (each try keeps what the ones before
 /// it did).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -445,6 +457,7 @@ impl Light<'_, '_> {
                 None => kprintln!("nvidia:   an update with {} went through ({} bytes)", words, core.put() - from),
                 Some(code) => kprintln!("nvidia:   an update with {} was refused (code {:#04x})", words, code),
             }
+            self.log_head(&core, from);
         }
         for (k, step) in STEPS.iter().enumerate() {
             match step {
@@ -458,7 +471,9 @@ impl Light<'_, '_> {
             self.commands(&mut core, pitch, bounds, 3)?;
             core.kick(r);
             kprintln!("nvidia:   {} bytes of commands sent to the core channel (with {})", core.put() - from, STEPS[..=k].iter().map(|s| s.words()).collect::<Vec<_>>().join(", "));
-            match self.supervise(&core, false)? {
+            let result = self.supervise(&core, false)?;
+            self.log_head(&core, from);
+            match result {
                 None => {
                     lit = true;
                     break;
@@ -468,6 +483,13 @@ impl Light<'_, '_> {
         }
         if !lit {
             return Err(format!("the display engine refused every update as invalid state (codes {}; tried {})", codes.join(", "), STEPS.iter().map(|s| s.words()).collect::<Vec<_>>().join(", then ")));
+        }
+        // (An update can go through without the head taking the mode: on 13 December the
+        // engine finished with no pixel clock in use and the output's power off, and the
+        // monitor stayed dark while Theos said it was lit.)
+        let in_use = r.rd(0x610ad0 + self.head * 0x540 + 4) & 0x003f_ffff;
+        if in_use == 0 {
+            return Err(String::from("the update went through, but the head took no mode (no pixel clock in use)"));
         }
         let soff = self.sor * 0x800;
         kprintln!(
@@ -713,6 +735,41 @@ impl Light<'_, '_> {
             if refused.is_empty() { String::new() } else { format!("; refused: {}", refused.join("; ")) }
         );
         Ok(())
+    }
+
+    /// What this try sent to our head's methods beside what the engine now holds for each
+    /// (being put together / in use), so a log says which settings it took (13 December
+    /// 2026: the mode changes went through but the pixel clock read 0).
+    fn log_head(&self, c: &Core, from: u32) {
+        let r = self.r;
+        let base = self.head * 0x400;
+        let mut sent: Vec<(u32, u32)> = Vec::new();
+        let mut k = from as usize / 4;
+        while k < c.words.len() {
+            let hdr = c.words[k];
+            let (m, n) = (hdr & 0xffc, ((hdr >> 18) & 0x7ff) as usize);
+            for j in 0..n {
+                if let Some(&v) = c.words.get(k + 1 + j) {
+                    sent.push((m + 4 * j as u32, v));
+                }
+            }
+            k += 1 + n.max(0);
+        }
+        let mut line = String::new();
+        for &(m, reg) in HEAD_REGS.iter() {
+            let mine = sent.iter().rev().find(|s| s.0 == base + m).map(|s| s.1);
+            let (asm, arm) = (r.rd(reg + self.head * 0x540), r.rd(reg + self.head * 0x540 + 4));
+            if mine.is_some() || asm != arm {
+                let shown = match mine {
+                    Some(v) if v == asm && v == arm => format!(" {:03x}={:#x} ok", m, v),
+                    Some(v) => format!(" {:03x}: sent {:#x}, held {:#x}/{:#x}", m, v, asm, arm),
+                    None => format!(" {:03x}: held {:#x}/{:#x}", m, asm, arm),
+                };
+                line.push_str(&shown);
+            }
+        }
+        let sor = (r.rd(0x610794 + self.sor * 8), r.rd(0x610794 + self.sor * 8 + 4));
+        kprintln!("nvidia:     head {} (sent, being put together/in use):{}; SOR {} {:#x}/{:#x}", self.head, if line.is_empty() { String::from(" nothing") } else { line }, self.sor, sor.0, sor.1);
     }
 
     /// Both heads' cursor channels started, as nouveau starts them whether a cursor shows

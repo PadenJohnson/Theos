@@ -65,7 +65,8 @@ enum Dialog {
     Install1 { disk: usize, name: String, bytes: u64 },
     Install2 { disk: usize, name: String, bytes: u64 },
     Progress(String, u32),
-    Installed(String),
+    /// Installed on this disk; this many bytes of big files to copy from the stick later.
+    Installed(String, u64),
     UpdateConfirm { disk: usize, label: String, build: Build, older: bool, same: bool },
     Updated(String),
     /// Look for deleted photos on this drive?
@@ -572,14 +573,22 @@ impl DiskMgr {
                 ),
                 Vec::from([("Erase now", true), ("Cancel", false)]),
             ),
-            Dialog::Installed(name) => (
+            Dialog::Installed(name, later) => (
                 String::from("Theos is installed"),
-                Vec::from([
-                    format!("Theos is now on {}.", name),
-                    String::from("Restart, and start once more from the USB stick (its boot"),
-                    String::from("menu: often F12): Theos then tells the computer to start"),
-                    String::from("from its disk. After that, take the stick out."),
-                ]),
+                {
+                    let mut lines = Vec::from([
+                        format!("Theos is now on {}.", name),
+                        String::from("Restart, and start once more from the USB stick (its boot"),
+                        String::from("menu: often F12): Theos then tells the computer to start"),
+                        String::from("from its disk. After that, take the stick out."),
+                    ]);
+                    if *later > 0 {
+                        let size = if *later >= 1 << 30 { format!("{}.{} GB", later >> 30, (later % (1 << 30)) * 10 >> 30) } else { format!("{} MB", later >> 20) };
+                        lines.push(format!("Big files ({}, encyclopedias mostly) are copied later: plug", size));
+                        lines.push(String::from("the stick in once Theos runs from the disk, and leave it in."));
+                    }
+                    lines
+                },
                 Vec::from([("Restart now", false), ("Later", false)]),
             ),
         })
@@ -651,7 +660,7 @@ impl DiskMgr {
                 self.dialog = Dialog::Progress(String::from("Getting ready..."), 0);
                 DiskAction::Redraw
             }
-            (Dialog::Installed(_), 0) => DiskAction::Restart,
+            (Dialog::Installed(..), 0) => DiskAction::Restart,
             (Dialog::Updated(_), 0) => DiskAction::Restart,
             (Dialog::Recover1 { drive, name }, 0) => self.start(Op::Recover(drive), &format!("Looking at {}...", name)),
             (Dialog::Recovering { name, photos, videos, pct }, _) => {
@@ -853,8 +862,9 @@ impl DiskMgr {
                 Ok(()) if job.finished() => {
                     let name = storage.disk_info(job.disk).map(|i| i.0).unwrap_or_default();
                     let failed = job.files_failed;
+                    let later = job.later.iter().map(|l| l.1).sum();
                     self.install = None;
-                    self.dialog = Dialog::Installed(name);
+                    self.dialog = Dialog::Installed(name, later);
                     if failed > 0 {
                         kprintln!("disks: {} file(s) couldn't be copied", failed);
                     }

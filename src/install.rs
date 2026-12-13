@@ -7,7 +7,11 @@
 //!    code). So the disk starts on UEFI and old BIOS PCs like the stick does.
 //! 2. The disk gets its own partition table (whole disk, boot partition only, new IDs).
 //! 3. Theos storage is created after that and everything in the stick's Theos storage is
-//!    copied in (photos, documents, settings, the Recycle bin, hidden originals).
+//!    copied in (photos, documents, settings, the Recycle bin, hidden originals), except files
+//!    bigger than `LATER` (encyclopedias, mostly): those are listed (`later::LIST`) and the
+//!    installed Theos copies them from the stick in the background (`later.rs`), so
+//!    installing takes minutes, not an hour. (Compressing them wouldn't help: encyclopedias,
+//!    photos, films and songs are all compressed already.)
 //!
 //! The whole disk is erased: the user confirms that twice first.
 
@@ -24,6 +28,8 @@ use crate::usb::Usb;
 const CHUNK: u64 = 2048;
 /// Files bigger than this are copied a piece at a time.
 const PIECE: usize = 8 * 1024 * 1024;
+/// Files bigger than this are copied after installing, in the background (`later.rs`).
+pub const LATER: u64 = 256 * 1024 * 1024;
 /// Smallest disk worth installing on.
 pub const MIN_DISK: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -47,7 +53,10 @@ pub struct Install {
     stage: Stage,
     vol: Option<Volume>,
     /// (file or folder in the stick's storage, folder on the disk)
-    queue: VecDeque<(DirEntry, DirEntry)>,
+    /// (with its path in Theos storage)
+    queue: VecDeque<(DirEntry, DirEntry, String)>,
+    /// Big files left for later: (path in Theos storage, size).
+    pub later: Vec<(String, u64)>,
     /// A big file being copied: (source, space on the disk, next offset)
     stream: Option<(DirEntry, crate::fs::Pending, u64)>,
     /// (old first cluster, size) -> new first cluster, to re-link edited photos' originals.
@@ -118,6 +127,7 @@ impl Install {
             stage: Stage::CopyBoot { next: 0 },
             vol: None,
             queue: VecDeque::new(),
+            later: Vec::new(),
             stream: None,
             moved: Vec::new(),
             files_done: 0,
@@ -175,7 +185,8 @@ impl Install {
                     let src_root = storage.root(usb).map_err(|e| String::from(e.message()))?;
                     let dst_root = vol.root();
                     for e in storage.list(usb, &src_root).unwrap_or_default() {
-                        self.queue.push_back((e, dst_root.clone()));
+                        let path = e.name.clone();
+                        self.queue.push_back((e, dst_root.clone(), path));
                     }
                     self.files_total = count_files(storage, usb, &src_root);
                 }
@@ -187,7 +198,7 @@ impl Install {
                 if self.stream.is_some() {
                     return self.step_stream(storage, usb);
                 }
-                let Some((src, dst)) = self.queue.pop_front() else {
+                let Some((src, dst, path)) = self.queue.pop_front() else {
                     self.stage = Stage::Rekey;
                     return Ok(());
                 };
@@ -200,8 +211,13 @@ impl Install {
                         _ => storage.with_disk(self.disk, |d| vol.mkdir(d, &dst, &src.name)).ok_or("disk not found")?.map_err(|e| format!("Couldn't copy \"{}\": {}", src.name, e.message()))?,
                     };
                     for child in storage.list(usb, &src).unwrap_or_default() {
-                        self.queue.push_back((child, made.clone()));
+                        let p = format!("{}/{}", path, child.name);
+                        self.queue.push_back((child, made.clone(), p));
                     }
+                } else if src.size > LATER {
+                    // (Copied from the stick after installing.)
+                    self.later.push((path, src.size));
+                    self.files_done += 1;
                 } else if src.size as usize > PIECE {
                     let p = storage.with_disk(self.disk, |d| vol.begin_file(d, &dst, &src.name, src.size)).ok_or("disk not found")?;
                     match p {
@@ -233,6 +249,14 @@ impl Install {
             }
             Stage::Rekey => {
                 self.rekey(storage);
+                if !self.later.is_empty() {
+                    let text = crate::later::list_text(&self.later);
+                    let vol = self.vol.as_mut().unwrap();
+                    let root = vol.root();
+                    let r = storage.with_disk(self.disk, |d| vol.create_file(d, &root, crate::later::LIST, text.as_bytes()));
+                    let total: u64 = self.later.iter().map(|l| l.1).sum();
+                    kprintln!("install: {} big file(s), {} MB, left for later: {}", self.later.len(), total >> 20, if matches!(r, Some(Ok(_))) { "listed" } else { "couldn't list them" });
+                }
                 kprintln!("install: finished ({} file(s) copied, {} failed)", self.files_done, self.files_failed);
                 self.stage = Stage::Done;
             }
