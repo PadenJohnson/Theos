@@ -5,6 +5,7 @@
 #   tools/make-usb.sh
 #       -> dist/theos-usb/   files to copy onto a FAT32 USB stick (UEFI PCs)
 #       -> dist/theos.img    disk image for Rufus / balenaEtcher (UEFI and old BIOS PCs)
+#       -> dist/theos-small.img  the same without the Family Pack, for sticks of 1 GB or more
 #   tools/make-usb.sh --pi
 #       -> dist/theos-pi-usb/  the same for a Raspberry Pi 4 (or Pi 400): the 64-bit ARM build,
 #                              with the Pi's UEFI firmware (tools/get-pi-firmware.sh)
@@ -198,6 +199,17 @@ echo "4/4 Building dist/theos.img ..."
 # Make the image bootable on legacy BIOS PCs too.
 bios_install dist/theos.img
 "$mkimg" check dist/theos.img
+# The same without the Family Pack, for small sticks (1 GB and more): what's left is Theos, its
+# demo songs and books, the voice and the firmware. (Encyclopedias were never in the images;
+# the Encyclopedia keeps one from a USB drive, or brings one up to date, later.)
+if [ -d "$stage/family" ]; then
+  echo "   and dist/theos-small.img, without the Family Pack ..."
+  mv "$stage/family" "$stage.family"
+  "$mkimg" usbimg dist/theos-small.img "$stage" "$(boot_mib "$stage")"
+  mv "$stage.family" "$stage/family"
+  bios_install dist/theos-small.img
+  "$mkimg" check dist/theos-small.img
+fi
 # Which commit this is (publish-usb.sh checks it); "+" when built with uncommitted changes.
 dirty=""; git diff --quiet HEAD -- || dirty="+"
 echo "$(git rev-parse HEAD)$dirty" > dist/BUILD
@@ -207,3 +219,4 @@ echo
 echo "Ready:"
 echo "  dist/theos-usb/   copy onto a FAT32 stick (UEFI PCs)"
 echo "  dist/theos.img    $size MB, write with Rufus or balenaEtcher (UEFI + BIOS)"
+[ -f dist/theos-small.img ] && echo "  dist/theos-small.img  $(du -m dist/theos-small.img | cut -f1) MB, the same without the Family Pack (small sticks)"

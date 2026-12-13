@@ -23,10 +23,11 @@ repo=$(git remote get-url origin | sed -E 's#^(https://github.com/|git@github.co
 # of 39 for 1% more. The zips (for copying onto a stick by hand) leave the Family Pack out:
 # it's a download of its own for them.
 pack() {
-  (cd dist && rm -f theos-usb.zip theos.img.xz theos-pi-usb.zip theos-pi.img.xz SHA256SUMS.txt &&
+  (cd dist && rm -f theos-usb.zip theos.img.xz theos-small.img.xz theos-pi-usb.zip theos-pi.img.xz SHA256SUMS.txt &&
     zip -qr -1 theos-usb.zip theos-usb -x 'theos-usb/family/*' && xz -T0 -0 -k theos.img &&
+    xz -T0 -0 -k theos-small.img &&
     zip -qr -1 theos-pi-usb.zip theos-pi-usb -x 'theos-pi-usb/family/*' && xz -T0 -0 -k theos-pi.img &&
-    sha256sum theos.img.xz theos-usb.zip theos-pi.img.xz theos-pi-usb.zip > SHA256SUMS.txt)
+    sha256sum theos.img.xz theos-small.img.xz theos-usb.zip theos-pi.img.xz theos-pi-usb.zip > SHA256SUMS.txt)
 }
 
 case "$action" in
@@ -51,6 +52,7 @@ upload)
 The newest Theos for a real PC, built from commit $short ($(git log -1 --format=%cs "$sha")): $(git log -1 --format=%s "$sha")
 
 - **theos.img.xz**: write it to a USB stick with balenaEtcher or Rufus (DD Image mode), which take the compressed file as it is, then boot the PC from the stick. Works on UEFI and old BIOS PCs, and keeps your photo library on the stick. The Family Pack comes with it: public-domain photos, cartoons and films, songs and picture books, in Photos, Videos, Music and Books from the first start (a stick of 4 GB or more).
+- **theos-small.img.xz**: the same without the Family Pack, for a USB stick of 1 GB or more (written the same way). The Family Pack is its own download, and an encyclopedia can be added later from a USB drive (in the Encyclopedia: Keep on this computer).
 - **theos-usb.zip**: or unzip it onto a stick formatted as FAT32 (UEFI PCs only; the Family Pack is its own download).
 - **theos-pi.img.xz**: the same for a **Raspberry Pi 4** (or Pi 400): write it to a USB stick with Raspberry Pi Imager or balenaEtcher and start the Pi from it (see docs/raspberry-pi.md). New, not yet tried on a real Pi.
 - **theos-pi-usb.zip**: or unzip it onto a FAT32 stick for the Pi (the Family Pack is its own download).
@@ -67,7 +69,7 @@ EOF
   else
     gh release edit "$tag" -R "$repo" --title "Theos USB image (latest)" --notes "$notes"
   fi
-  gh release upload "$tag" -R "$repo" --clobber dist/theos.img.xz dist/theos-usb.zip dist/theos-pi.img.xz dist/theos-pi-usb.zip dist/SHA256SUMS.txt
+  gh release upload "$tag" -R "$repo" --clobber dist/theos.img.xz dist/theos-small.img.xz dist/theos-usb.zip dist/theos-pi.img.xz dist/theos-pi-usb.zip dist/SHA256SUMS.txt
   # The uncompressed image from before is no longer offered, nor the files named Solon before
   # Theos was renamed.
   for old in theos.img solon.img solon.img.xz solon-usb.zip solon-pi.img.xz solon-pi-usb.zip; do
