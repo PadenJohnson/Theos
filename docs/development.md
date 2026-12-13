@@ -670,6 +670,23 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## A small image; encyclopedias kept or updated over USB (2026-12-13)
+
+- `tools/make-usb.sh` also makes `dist/theos-small.img` (the stage without `family/`), and
+  `publish-usb.sh` packs and uploads `theos-small.img.xz`. Not boot-tested by the hook (only
+  `mkimg check`): it differs from theos.img only by the Family Pack folder.
+- `call::KEEP_FROM_USB` (67, files right; `theos_app::keep_from_usb`): a USB path, size,
+  destination in Theos storage and what it replaces -> `later::Later::add` (Later.txt lines
+  gain a destination and a replaced path; the old 2-field lines still read). On completion the
+  replaced file is deleted. Encyclopedia (`apps/docs/src/wiki.rs`): `edition()` splits Kiwix
+  names into the encyclopedia and its "YYYY-MM"; `keep_choice()` gives "Keep on this
+  computer", "Update" (an older edition in storage) or nothing (this or a newer one kept);
+  "Other files" shows the list whenever a USB file can be kept. QEMU ARM KVM 1280x800:
+  Vikidia "2026-01" in storage, "2026-09" on USB: Update at (806, 256), copied exactly, the old
+  one deleted. Note: `--usb rwdisk:...` replaces ARM's default USB keyboard and mouse: add
+  `--usb kbd --usb mouse` for input. QEMU's usb-storage shows as SuperSpeed on xHCI, so the
+  1 MiB USB commands are exercised there after all.
+
 ## Big files after installing; HDMI read-back (2026-12-13, later)
 
 - **`src/later.rs`**: the installer (`install::LATER`, 256 MiB) lists bigger files with their

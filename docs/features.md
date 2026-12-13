@@ -588,6 +588,11 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   100 GB, and Wiktionary, Project Gutenberg, WikiHow and the rest made the same way. Files
   are found in an Encyclopedia (or Books) folder in Theos storage, on USB drives and on the
   Theos stick; with none, the app says where to get one.
+- **Added or brought up to date over USB** (new): an encyclopedia on a USB drive has **Keep on
+  this computer** in the list (copied into Theos storage's Encyclopedia folder in the
+  background, carrying on after a restart whenever the drive is plugged in); a newer edition
+  of one already kept (Kiwix's names end in the date: "..._2026-09.zim") has **Update**
+  instead, and the old edition is deleted once the new one is whole.
 - Type in the box (or just start typing) to find an article by its title; redirects show
   where they lead. Links go to other articles, Back (or Backspace) returns to where you were
   on the page before, and Home shows the file's first page; "Surprise me" opens an article
@@ -1560,7 +1565,9 @@ In sections with a sidebar, saved in Theos storage:
   in the background whenever it's plugged in, a piece at a time, with a notice when it starts
   and when it's done (an interrupted one starts again next time). Compressing them wouldn't
   help: encyclopedias, photos, films and songs are compressed already (a slice of a Wikipedia
-  file, a photo, a film and a song shrank by 0 to 0.9% with gzip, zstd and xz). Copying from a
+  file, a photo, a film and a song shrank by 0 to 0.9% with gzip, zstd and xz). For small
+  sticks (new): `theos-small.img.xz` is the same Theos without the Family Pack (1 GB sticks).
+  Copying from a
   USB 3 stick goes up to 1 MiB a command
   (new; it was 64 KiB), and 120 KiB on USB 2; a stick that fails with those goes back to
   64 KiB by itself.
