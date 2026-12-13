@@ -670,6 +670,26 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Big files after installing; HDMI read-back (2026-12-13, later)
+
+- **`src/later.rs`**: the installer (`install::LATER`, 256 MiB) lists bigger files with their
+  path in Theos storage and size in `Later.txt` (a Theos file) instead of copying them; the
+  installed Theos, 25 s after start and whenever a USB drive is plugged in (looked for every
+  10 s), finds each by path and size on any USB volume and copies it 1 MiB a step, taking it
+  off the list; done: the list emptied, a notice. QEMU ARM KVM: an internal library whose
+  Later.txt lists `Videos/A Trip to the Moon (1902).mp4` and a USB library holding it: copied in
+  the background, byte for byte (`mkimg exfat-get` + cmp). Compression measured useless
+  (ZIM, JPEG, H.264, MP3: 0-0.9%). The 13 December log: the 1 MiB USB commands worked on the
+  E6530's USB 3 port (an install of 158 files, 26 GB, in about 6 minutes, no fall-back).
+- **HDMI**: the partial updates went through, and the engine ran supervisor 1-3 for the first
+  time, but its head 0 pixel clock read 0 and the SOR's power off, and Theos called it lit
+  (the monitor stayed dark). Now: `log_head` writes, after every try, each head method sent
+  beside what the engine holds for it (nouveau g84_disp_core_mthd_head: assembly at the
+  register, armed at +4; head stride 0x540), and "lit" needs a pixel clock in use. Supervisor
+  word bits (nouveau nv50_disp_super): 0x20<<head 1.0, 0x80<<head head modeset (2.0, 2.2,
+  3.0), 0x200<<head 2.1 (pixel clock). The tries with timing gave 0x20 then 0x0: head 0 wasn't
+  changing. Read next: which methods show "sent X, held Y/Z".
+
 ## Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)
 
 The E6530 came back installed (Theos on its SATA disk, Intel RST mode) but started from its

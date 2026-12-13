@@ -1555,7 +1555,13 @@ In sections with a sidebar, saved in Theos storage:
   everything in the stick's Theos storage. Then start once more from the stick (new): Theos's
   loader finds Theos on the disk and adds it to the firmware's list of what to start
   ("Theos", first), which many PCs need (a Dell Latitude E6530 showed a black screen without
-  it); then take the stick out. Copying from a USB 3 stick goes up to 1 MiB a command
+  it); then take the stick out. Files over 256 MB (encyclopedias, mostly: a Wikipedia can be
+  14 GB) aren't copied while installing (new): the installed Theos copies them from the stick
+  in the background whenever it's plugged in, a piece at a time, with a notice when it starts
+  and when it's done (an interrupted one starts again next time). Compressing them wouldn't
+  help: encyclopedias, photos, films and songs are compressed already (a slice of a Wikipedia
+  file, a photo, a film and a song shrank by 0 to 0.9% with gzip, zstd and xz). Copying from a
+  USB 3 stick goes up to 1 MiB a command
   (new; it was 64 KiB), and 120 KiB on USB 2; a stick that fails with those goes back to
   64 KiB by itself.
 - **Updating**: an installed Theos updates itself from a USB drive (Drives, "Update from USB"):

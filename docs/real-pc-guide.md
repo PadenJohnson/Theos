@@ -198,6 +198,9 @@ Once Theos works well from the stick, it can live on the computer's own disk ins
    a moment). Many PCs, Dells among them, don't look on their own disk otherwise: a black
    screen, or the old Windows entry that no longer works.
 6. Take the stick out. From then on the PC starts Theos from its disk.
+7. Files over 256 MB on the stick (the encyclopedias) aren't copied while installing, so it
+   takes a minute or two: plug the stick in once Theos runs from the disk, and they're copied
+   in the background while you use it (a notice says when it starts and when it's done).
 
 If it still starts the old system, pick **Theos** in the boot menu at power-on (often F12, F9,
 F8 or Esc), or put it first in the firmware's boot order. Disks with 4K sectors aren't
