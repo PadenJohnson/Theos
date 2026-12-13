@@ -279,17 +279,19 @@ fn light(rom: &[u8]) {
     check("the E6530's trouble doesn't arise with the buffer in video memory", res.is_ok() && chip.read_from == 1, &res);
     // The engine refusing the update as "invalid state" (the E6530, 6 and 7 December) until
     // it has had one more of the things nouveau does first: each is tried in turn, in one go.
-    for (need, refusals) in [(Need::Cursors, 1), (Need::Bounds, 2), (Need::Base, 3)] {
+    // (Three more refusals first: the partial updates that come before, 12 December.)
+    for (need, refusals) in [(Need::Cursors, 4), (Need::Bounds, 5), (Need::Base, 6)] {
         let (res, chip) = light_with(rom, Faults { needs: Some(need), ..Default::default() });
         let updates = chip.refused.iter().filter(|r| r.0 == 0x0080 && r.2 == 5).count();
         check(&format!("refused as invalid state until {:?}: tried in turn, and it lights after {} refusal(s)", need, refusals), res.is_ok() && chip.lit.is_some() && updates == refusals, (&res, &chip.refused));
     }
     let (res, chip) = light_with(rom, Faults { needs: Some(Need::Never), ..Default::default() });
     check("refused every time: the driver says so, with each refusal's code, and lights nothing", res.as_ref().is_err_and(|e| e.contains("refused every update") && e.contains("0x0e")) && chip.lit.is_none(), &res);
-    // One command refused (the colour setting): said, passed over, and it still lights.
+    // One command refused (the colour setting; sent in a partial update too): said each
+    // time, passed over, and it still lights.
     let (res, chip) = light_with(rom, Faults { refuse: Some(0x08a8), ..Default::default() });
     println!("-> {:?}", res);
-    check("a refused command is said and passed over; the rest still lights", res.is_ok() && chip.refused.len() == 1 && chip.refused[0].0 == 0x08a8 && chip.lit.is_some(), (&res, &chip.refused));
+    check("a refused command is said and passed over; the rest still lights", res.is_ok() && !chip.refused.is_empty() && chip.refused.iter().all(|r| r.0 == 0x08a8) && chip.lit.is_some(), (&res, &chip.refused));
 }
 
 fn hdmi(rom: &[u8]) {
