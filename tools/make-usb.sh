@@ -113,27 +113,49 @@ if [ $pi = 1 ]; then
   echo "2/4 Building the image tool and the boot loader, getting the Raspberry Pi 4's UEFI firmware..."
   (cd tools/mkimg && quiet cargo build --release --target "$host")
   fw=$(tools/get-pi-firmware.sh)
+  fw5=$(tools/get-pi-firmware.sh --pi5)
   echo "3/4 Assembling dist/theos-pi-usb ..."
   stage=dist/theos-pi-usb
   rm -rf "$stage"
   mkdir -p "$stage/EFI/BOOT" "$stage/boot"
   # At the top: the Pi's start files and its UEFI firmware (config.txt says to start it).
   cp -r "$fw"/. "$stage"/
+  # And the Raspberry Pi 5's (its start files are in its EEPROM): its firmware under its own
+  # name, its device tree, and config.txt in sections, each Pi reading its own.
+  cp "$fw5/RPI_EFI.fd" "$stage/RPI5_EFI.fd"
+  cp "$fw5/bcm2712-rpi-5-b.dtb" "$stage/"
+  {
+    echo "[pi4]"
+    tr -d '\r' < "$fw/config.txt"
+    echo
+    echo "[pi5]"
+    echo "armstub=RPI5_EFI.fd"
+    echo "device_tree_address=0x1f0000"
+    echo "device_tree_end=0x210000"
+    echo "framebuffer_depth=32"
+    echo "disable_overscan=1"
+    echo "# (USB sticks and keyboards get their full current whatever the power supply says.)"
+    echo "usb_max_current_enable=1"
+    echo
+    echo "[all]"
+  } > "$stage/config.txt"
   put_loader aarch64-unknown-uefi "$stage/EFI/BOOT/BOOTAA64.EFI"
   put_kernel "${PI_TARGET_DIR:-target}/aarch64-unknown-none/release/theos" "$stage/boot/kernel"
   cp theos.conf "$stage/boot/theos.conf"
   demo_files "$stage"
   family_files "$stage"
   sed 's/$/\r/' > "$stage/THEOS-README.txt" <<'README'
-Theos for the Raspberry Pi 4 - bootable USB files
-=================================================
+Theos for the Raspberry Pi 4 and 5 - bootable USB files
+=======================================================
 Copy everything in this folder onto a USB stick formatted as FAT32 (an MBR partition of
 type 0xEF works best), keeping the folder structure. Plug the stick into the Raspberry Pi 4
 (or Pi 400), with no SD card in, a USB keyboard and mouse, and a screen on the HDMI port
 next to the power socket, then turn it on.
 
-The Raspberry Pi logo appears first (its UEFI firmware, from github.com/pftf/RPi4), then
-Theos. The Pi has no clock that keeps time while it's off: set the time in Settings.
+The Raspberry Pi logo appears first (its UEFI firmware, from github.com/pftf/RPi4 on a Pi 4
+and github.com/worproject/rpi5-uefi on a Pi 5), then Theos. The Pi 4 has no clock that keeps
+time while it's off: set the time in Settings. A Pi 5 (new, untried) needs its EEPROM up to
+date to start from USB.
 
 See docs/raspberry-pi.md in the Theos project for the full guide.
 README
