@@ -37,6 +37,8 @@ const EVT_PORT_CHANGE: u32 = 34;
 const CYCLE: u32 = 1 << 0;
 const TOGGLE: u32 = 1 << 1;
 const ISP: u32 = 1 << 2;
+/// Chain: this TRB and the next are one transfer (a buffer longer than 64 KiB).
+const CH: u32 = 1 << 4;
 const IOC: u32 = 1 << 5;
 const IDT: u32 = 1 << 6;
 
@@ -158,8 +160,9 @@ impl Ring {
         self.enq += 1;
         if self.enq == self.n - 1 {
             // Hand the link TRB to the controller, then wrap.
+            // (Part of a chained transfer: the link carries the chain on.)
             let p = self.buf.phys();
-            self.write_trb(self.n - 1, [p as u32, (p >> 32) as u32, 0, TRB_LINK << 10 | TOGGLE | self.cycle]);
+            self.write_trb(self.n - 1, [p as u32, (p >> 32) as u32, 0, TRB_LINK << 10 | TOGGLE | (t[3] & CH) | self.cycle]);
             self.cycle ^= 1;
             self.enq = 0;
         }
@@ -808,7 +811,20 @@ impl Xhci {
     pub fn queue(&mut self, slot: u8, dci: u8, buf: u64, len: usize) -> Result<(), UsbError> {
         let ring = self.slots.get_mut(slot as usize).and_then(|s| s.as_mut()).and_then(|s| s.rings[dci as usize].as_mut());
         let ring = ring.ok_or(UsbError::NoDevice)?;
-        ring.push([buf as u32, (buf >> 32) as u32, len as u32, TRB_NORMAL << 10 | IOC | ISP]);
+        // One TRB can't cross a 64 KiB boundary: a longer buffer is several, chained (only
+        // the last one says when it's done).
+        let (mut at, end) = (buf, buf + len as u64);
+        loop {
+            let piece_end = ((at >> 16) + 1) << 16;
+            let next = piece_end.min(end);
+            let last = next >= end;
+            let flags = if last { IOC | ISP } else { CH | ISP };
+            ring.push([at as u32, (at >> 32) as u32, (next - at) as u32, TRB_NORMAL << 10 | flags]);
+            if last {
+                break;
+            }
+            at = next;
+        }
         self.ring_doorbell(slot, dci as u32);
         Ok(())
     }
@@ -848,7 +864,18 @@ impl Xhci {
     pub fn bulk(&mut self, slot: u8, dci: u8, buf: u64, len: usize, timeout_ms: u64) -> Result<usize, UsbError> {
         self.queue(slot, dci, buf, len)?;
         let c = self.wait_transfer(slot, dci, timeout_ms)?;
+        // (A chained transfer cut short says what was left of the TRB it stopped in, not of
+        // the whole: reported as nothing, so the caller tries again.)
+        let chained = (buf >> 16) != ((buf + len.max(1) as u64 - 1) >> 16);
+        if chained && c.code == CC_SHORT {
+            return Ok(0);
+        }
         Ok(len.saturating_sub(c.residual as usize))
+    }
+
+    /// A device on a SuperSpeed (USB 3) link.
+    pub fn is_super(&self, slot: u8) -> bool {
+        matches!(self.slots.get(slot as usize), Some(Some(s)) if matches!(s.speed, Speed::Super))
     }
 
     pub fn has_slot(&self, slot: u8) -> bool {

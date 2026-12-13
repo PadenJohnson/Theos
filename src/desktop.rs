@@ -3135,15 +3135,36 @@ impl Desktop {
                 files.push((name, data));
             }
         }
+        // Running from the stick with Theos installed on this computer's disk too: that one's
+        // logs as well.
+        let installed = if self.usb.boot_drive().is_some() { crate::display::installed_logs(&mut self.storage, &self.usb) } else { Vec::new() };
+        for (name, data) in &installed {
+            files.push((name, data));
+        }
         let names: Vec<&str> = files.iter().map(|f| f.0).collect();
         // USB sticks sometimes fail one transfer; a second try usually works.
         let saved = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &files).or_else(|e| {
             kprintln!("diagnostics: {} (trying again)", e);
             crate::display::write_boot_files(&mut self.storage, &mut self.usb, &files)
         });
-        let msg = match saved {
-            Ok(()) => format!("Saved {} on the Theos stick", names.join(", ")),
-            Err(e) => format!("Couldn't save to the Theos stick: {}", e),
+        // Started from the computer's own disk (installed): to a Theos stick or USB drive as
+        // well, to carry to another computer.
+        let internal = self.usb.boot_disk_id().is_some_and(|id| self.storage.boot_internal(id).is_some());
+        let msg = if internal {
+            let usb = self.usb.save_diagnostics(&files).or_else(|e| {
+                kprintln!("diagnostics: to USB: {} (trying again)", e);
+                self.usb.save_diagnostics(&files)
+            });
+            match (usb, saved) {
+                (Ok(label), _) => format!("Saved {} on {} (and on this computer's disk)", names.join(", "), label),
+                (Err(e), Ok(())) => format!("Saved {} on this computer's disk; not on a USB drive: {}", names.join(", "), e),
+                (Err(e), Err(e2)) => format!("Couldn't save: {} ({})", e, e2),
+            }
+        } else {
+            match saved {
+                Ok(()) => format!("Saved {} on the Theos stick", names.join(", ")),
+                Err(e) => format!("Couldn't save to the Theos stick: {}", e),
+            }
         };
         drop(report);
         kprintln!("diagnostics: {}", msg);

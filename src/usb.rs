@@ -1255,6 +1255,38 @@ impl Usb {
         r
     }
 
+    /// The diagnostics (F12, then S) when Theos started from the computer's own disk: the same
+    /// files at the top of a Theos stick's boot partition if one is plugged in (so the stick
+    /// that's carried to another computer has them, as when Theos runs from it), or else of
+    /// the first USB drive that can be written. Only these names are replaced; nothing else
+    /// on the drive is touched. Where they went.
+    pub fn save_diagnostics(&mut self, files: &[(&str, &[u8])]) -> Result<String, String> {
+        let theos = |l: &str| l.eq_ignore_ascii_case("THEOSBOOT") || l.eq_ignore_ascii_case("SOLONBOOT");
+        let mut choices: Vec<(u32, usize, String)> = Vec::new();
+        for d in self.drives.iter() {
+            for (i, v) in d.volumes.iter().enumerate() {
+                if self.can_write(d.id, i) {
+                    let name = if v.label.is_empty() { d.name.clone() } else { v.label.clone() };
+                    choices.push((d.id, i, name));
+                }
+            }
+        }
+        choices.sort_by_key(|(_, _, l)| !theos(l));
+        let (drive, vol, label) = choices.into_iter().next().ok_or("no USB drive that can be written is plugged in")?;
+        self.with_writable(drive, vol, |v, dev| {
+            let root = v.root();
+            for (name, data) in files {
+                if let Some(old) = v.find(dev, &root, name)? {
+                    v.delete(dev, &old)?;
+                }
+                v.create_file(dev, &root, name, data)?;
+            }
+            Ok(())
+        })
+        .map_err(|e| String::from(e.message()))?;
+        Ok(label)
+    }
+
     /// Run `f` on a writable volume of another USB drive (never the boot stick).
     fn with_writable<R>(&mut self, drive: u32, vol: usize, f: impl FnOnce(&mut Volume, &mut dyn BlockDev) -> Result<R, FsError>) -> Result<R, FsError> {
         let Usb { hcs, drives, cards, .. } = self;

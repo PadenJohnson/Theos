@@ -13,8 +13,11 @@ use crate::memory::Dma;
 use crate::hc::Hc;
 use crate::xhci::{dma_buf, UsbError};
 
-/// Largest single READ: one DMA buffer, which must not cross a 64 KiB boundary.
+/// Largest single command for anything but reading and writing blocks (64 KiB: one TRB).
 pub const MAX_XFER: usize = 64 * 1024;
+/// Largest READ or WRITE: 1 MiB on a USB 3 link (fewer commands, the speed fast sticks
+/// have), less on slower ones (`hc::Hc::bulk_limit`). The data buffer holds the most.
+pub const BIG_XFER: usize = 1 << 20;
 /// How long a write may take (data and status): slow sticks and cards pause now and then.
 const WRITE_MS: u64 = 20_000;
 
@@ -43,6 +46,8 @@ pub struct MassStorage {
     cbw: Dma,
     csw: Dma,
     data: Dma,
+    /// Longer commands failed on this device: 64 KiB at a time from then on.
+    small: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +91,8 @@ impl MassStorage {
             pad12: false,
             cbw: dma_buf(64),
             csw: dma_buf(64),
-            data: Dma::new(MAX_XFER, MAX_XFER),
+            data: Dma::new(BIG_XFER, MAX_XFER),
+            small: false,
         }
     }
 
@@ -205,13 +211,29 @@ impl MassStorage {
     }
 
     /// Read `out.len() / block_size` blocks starting at `lba`.
+    /// Blocks in one READ or WRITE on this device's link.
+    fn per_command(&self, hc: &Hc) -> usize {
+        let limit = if self.small { MAX_XFER } else { hc.bulk_limit(self.slot).min(BIG_XFER) };
+        (limit / self.block_size.max(1) as usize).max(1)
+    }
+
+    /// A command failed three times: if it was longer than 64 KiB, this device gets 64 KiB
+    /// commands from now on and it's tried again that way (true).
+    fn smaller(&mut self, n_bytes: usize) -> bool {
+        if n_bytes <= MAX_XFER || self.small {
+            return false;
+        }
+        self.small = true;
+        kprintln!("usb: {} commands of {} KiB failed; 64 KiB from now on", self.product, n_bytes / 1024);
+        true
+    }
+
     pub fn read(&mut self, hc: &mut Hc, lba: u64, out: &mut [u8]) -> Result<(), IoError> {
         let bs = self.block_size as usize;
-        let per = MAX_XFER / bs;
         let mut done = 0usize;
         let total = out.len() / bs;
-        while done < total {
-            let n = (total - done).min(per);
+        'piece: while done < total {
+            let n = (total - done).min(self.per_command(hc));
             let at = lba + done as u64;
             let mut attempt = 0;
             loop {
@@ -228,18 +250,20 @@ impl MassStorage {
                     cb[10..14].copy_from_slice(&(n as u32).to_be_bytes());
                     self.command(hc, &cb, true, n * bs)
                 };
-                match r {
+                let e = match r {
                     Ok(got) if got >= n * bs => break,
-                    Ok(_) => return Err(IoError::Protocol),
+                    Ok(_) => IoError::Protocol,
                     Err(IoError::Usb(UsbError::NoDevice)) => return Err(IoError::Usb(UsbError::NoDevice)),
-                    Err(e) => {
-                        attempt += 1;
-                        if attempt >= 3 {
-                            return Err(e);
-                        }
-                        self.request_sense(hc);
+                    Err(e) => e,
+                };
+                attempt += 1;
+                if attempt >= 3 {
+                    if self.smaller(n * bs) {
+                        continue 'piece;
                     }
+                    return Err(e);
                 }
+                self.request_sense(hc);
             }
             out[done * bs..(done + n) * bs].copy_from_slice(&self.data.bytes()[..n * bs]);
             done += n;
@@ -251,11 +275,10 @@ impl MassStorage {
     /// asks, Copy to USB (`usb_create`, add-only) and Erase (`format_drive`, never the boot stick).
     pub fn write(&mut self, hc: &mut Hc, lba: u64, data: &[u8]) -> Result<(), IoError> {
         let bs = self.block_size as usize;
-        let per = MAX_XFER / bs;
         let total = data.len() / bs;
         let mut done = 0usize;
-        while done < total {
-            let n = (total - done).min(per);
+        'piece: while done < total {
+            let n = (total - done).min(self.per_command(hc));
             let at = lba + done as u64;
             self.data.bytes_mut()[..n * bs].copy_from_slice(&data[done * bs..(done + n) * bs]);
             let mut attempt = 0;
@@ -279,6 +302,9 @@ impl MassStorage {
                     Err(e) => {
                         attempt += 1;
                         if attempt >= 3 {
+                            if self.smaller(n * bs) {
+                                continue 'piece;
+                            }
                             return Err(e);
                         }
                         self.request_sense(hc);

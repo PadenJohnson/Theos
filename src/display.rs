@@ -332,6 +332,42 @@ fn with_boot_esp<R>(storage: &mut Storage, usb: &mut Usb, f: impl FnOnce(&mut fs
     on_esp(&mut dev, total, f)
 }
 
+/// The logs a Theos installed on one of the computer's own disks left on its boot partition
+/// (LASTLOG.TXT, THEOSLOG.TXT), when Theos runs from its stick: copied with the stick's own
+/// diagnostics as DISK-LASTLOG.TXT and DISK-THEOSLOG.TXT, so a start from the disk that went
+/// wrong can be read on another computer too.
+pub fn installed_logs(storage: &mut Storage, usb: &Usb) -> Vec<(&'static str, Vec<u8>)> {
+    let boot = usb.boot_disk_id();
+    let mut out = Vec::new();
+    for i in 0..storage.disk_count() {
+        if boot.is_some_and(|id| storage.boot_internal(id) == Some(i)) {
+            continue;
+        }
+        let total = storage.disk_info(i).map(|d| d.1).unwrap_or(0);
+        let found = storage.with_disk(i, |dev| {
+            on_esp(dev, total, |vol, dev| {
+                let root = vol.root();
+                // (Theos's: its kernel is there.)
+                let boot_dir = vol.find(dev, &root, "boot").ok().flatten().filter(|d| d.is_dir).ok_or("no Theos")?;
+                vol.find(dev, &boot_dir, "kernel").ok().flatten().ok_or("no Theos")?;
+                let mut logs = Vec::new();
+                for (name, copy) in [("LASTLOG.TXT", "DISK-LASTLOG.TXT"), ("THEOSLOG.TXT", "DISK-THEOSLOG.TXT")] {
+                    if let Some(f) = vol.find(dev, &root, name).ok().flatten() {
+                        if let Ok(data) = vol.read_file(dev, &f) {
+                            logs.push((copy, data));
+                        }
+                    }
+                }
+                Ok::<_, String>(logs)
+            })
+        });
+        if let Some(Ok(logs)) = found {
+            out.extend(logs);
+        }
+    }
+    out
+}
+
 fn on_esp<R>(dev: &mut dyn fs::BlockDev, total: u64, f: impl FnOnce(&mut fs::Volume, &mut dyn fs::BlockDev) -> Result<R, String>) -> Result<R, String> {
     let g = part::read_gpt(dev, total).ok_or("the start-up disk's partition table can't be read")?;
     let (_, first, last) = part::esp(&g).ok_or("the start-up disk has no boot partition")?;

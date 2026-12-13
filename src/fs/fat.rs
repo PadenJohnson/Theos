@@ -198,7 +198,9 @@ impl Fat {
     /// Read the given clusters, merging runs of consecutive clusters into big reads.
     fn read_clusters(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, chain: &[u32], out: &mut Vec<u8>) -> Result<(), FsError> {
         let cb = self.cluster_bytes();
-        let max_run = (crate::msc::MAX_XFER / cb).max(1);
+        // (Neighbouring clusters read together, up to what one USB command takes: each
+        // disk's driver splits a read to its own size.)
+        let max_run = (crate::msc::BIG_XFER / cb).max(1);
         let mut i = 0;
         while i < chain.len() {
             let mut n = 1;

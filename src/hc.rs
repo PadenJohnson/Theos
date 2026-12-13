@@ -95,6 +95,17 @@ impl Hc {
     pub fn disable_slot(&mut self, slot: u8) {
         both!(self, h => h.disable_slot(slot))
     }
+    /// How much one bulk transfer may move for this device: the USB 3 controller chains TRBs
+    /// (1 MiB for a SuperSpeed device, 120 KiB for a USB 2 one, as Linux keeps to); the
+    /// others keep to 64 KiB.
+    pub fn bulk_limit(&self, slot: u8) -> usize {
+        match self {
+            Hc::X(h) if h.is_super(slot) => 1 << 20,
+            Hc::X(_) => 120 * 1024,
+            _ => 64 * 1024,
+        }
+    }
+
     pub fn has_slot(&self, slot: u8) -> bool {
         both!(self, h => h.has_slot(slot))
     }

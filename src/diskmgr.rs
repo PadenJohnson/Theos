@@ -576,9 +576,9 @@ impl DiskMgr {
                 String::from("Theos is installed"),
                 Vec::from([
                     format!("Theos is now on {}.", name),
-                    String::from("Remove the USB stick, then restart the computer."),
-                    String::from("If it still starts the old system, choose the disk in"),
-                    String::from("the PC's boot menu (often F12, F9 or Esc at power-on)."),
+                    String::from("Restart, and start once more from the USB stick (its boot"),
+                    String::from("menu: often F12): Theos then tells the computer to start"),
+                    String::from("from its disk. After that, take the stick out."),
                 ]),
                 Vec::from([("Restart now", false), ("Later", false)]),
             ),

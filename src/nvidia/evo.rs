@@ -433,6 +433,19 @@ impl Light<'_, '_> {
         let mut bounds = 0;
         let mut lit = false;
         let mut codes = Vec::new();
+        // First, which part of the mode set the engine objects to (12 December 2026: every
+        // full try was refused the same way): an update with nothing new in it, then with
+        // the output alone, then with the head's timing but no picture. The first one
+        // refused tells what it wants.
+        for (part, words) in [(0u8, "nothing new"), (1, "only the output"), (2, "the output and the head's timing, no picture")] {
+            let from = core.put();
+            self.commands(&mut core, pitch, 0, part)?;
+            core.kick(r);
+            match self.supervise(&core, true)? {
+                None => kprintln!("nvidia:   an update with {} went through ({} bytes)", words, core.put() - from),
+                Some(code) => kprintln!("nvidia:   an update with {} was refused (code {:#04x})", words, code),
+            }
+        }
         for (k, step) in STEPS.iter().enumerate() {
             match step {
                 Step::Caps => self.caps(&mut core)?,
@@ -442,10 +455,10 @@ impl Light<'_, '_> {
                 Step::OldBounds => bounds = 0x311,
             }
             let from = core.put();
-            self.commands(&mut core, pitch, bounds)?;
+            self.commands(&mut core, pitch, bounds, 3)?;
             core.kick(r);
             kprintln!("nvidia:   {} bytes of commands sent to the core channel (with {})", core.put() - from, STEPS[..=k].iter().map(|s| s.words()).collect::<Vec<_>>().join(", "));
-            match self.supervise(&core)? {
+            match self.supervise(&core, false)? {
                 None => {
                     lit = true;
                     break;
@@ -738,14 +751,21 @@ impl Light<'_, '_> {
     }
 
     /// The mode set, as nouveau's core507d/head507d/head827d/sor507d send it. `bounds`: what
-    /// head 0's base channel may show (0: nothing).
-    fn commands(&self, c: &mut Core, pitch: u32, bounds: u32) -> Result<(), String> {
+    /// head 0's base channel may show (0: nothing). `part`: how much of it before the update
+    /// (0 nothing, 1 the output, 2 and the head's timing, 3 and the picture: all of it).
+    fn commands(&self, c: &mut Core, pitch: u32, bounds: u32, part: u8) -> Result<(), String> {
         let m = &self.mode;
         let h = self.head * 0x400;
+        if part == 0 {
+            return c.mthd(0x0080, &[0]);
+        }
         // The output: owned by the head, one TMDS link, the sync polarities; the pixel depth
         // left at its default, as nouveau leaves it for TMDS (nv50_sor_atomic_enable).
         let ctrl = (1 << self.head) | (self.proto as u32) << 8 | (m.nhsync as u32) << 12 | (m.nvsync as u32) << 13;
         c.mthd(0x0600 + self.sor * 0x40, &[ctrl])?;
+        if part == 1 {
+            return c.mthd(0x0080, &[0]);
+        }
         // Timings, as nouveau nv50_head_atomic_check_mode works them out: from one pixel into
         // the sync pulse.
         let hsynce = m.hsync_end - m.hsync_start - 1;
@@ -775,6 +795,9 @@ impl Light<'_, '_> {
             // (As the older nouveau did, for both heads.)
             c.mthd(0x0900 + (self.head ^ 1) * 0x400, &[bounds])?;
         }
+        if part == 2 {
+            return c.mthd(0x0080, &[0]);
+        }
         c.mthd(0x0860 + h, &[(FB >> 8) as u32])?;
         // Size; pitch layout and the pitch in 256-byte units; A8R8G8B8; the context DMA.
         c.mthd(0x0868 + h, &[m.hdisplay | m.vdisplay << 16, 1 << 20 | (pitch >> 8) << 8, 0xcf << 8, VRAM_HANDLE])?;
@@ -787,7 +810,10 @@ impl Light<'_, '_> {
     /// nv50_disp_intr and nv50_disp_super, polled).
     /// Ok(None): done; Ok(Some(code)): the update itself refused as "invalid state" (nothing
     /// more will happen for it).
-    fn supervise(&self, c: &Core) -> Result<Option<u32>, String> {
+    /// `probing`: one of the partial updates; one the engine reads without anything to do
+    /// (no supervisor steps within 300 ms) went through, and one that doesn't finish is only
+    /// said.
+    fn supervise(&self, c: &Core, probing: bool) -> Result<Option<u32>, String> {
         let r = self.r;
         let t0 = crate::cpu::now_us();
         let mut seen = 0u32;
@@ -837,7 +863,14 @@ impl Light<'_, '_> {
                 }
                 return Ok(None);
             }
-            if crate::cpu::now_us() - t0 > 3_000_000 {
+            let waited = crate::cpu::now_us() - t0;
+            if probing && get == c.put() && ((seen == 0 && waited > 300_000) || waited > 3_000_000) {
+                if seen != 0 {
+                    kprintln!("nvidia:   (supervisor steps seen {:#x}; it didn't finish)", seen);
+                }
+                return Ok(None);
+            }
+            if waited > 3_000_000 {
                 return Err(format!(
                     "the display engine didn't finish the mode change (supervisor steps seen {:#x}, {} command(s) refused; interrupts {:#x} {:#x}, core channel {:#x}, read {:#x} of {:#x}, commands {})",
                     seen,
