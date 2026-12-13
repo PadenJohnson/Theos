@@ -67,6 +67,8 @@ mod thumbstore;
 
 mod slidepanel;
 
+mod popmenu;
+
 /// Names the kernel's code looks for.
 pub mod desktop {
     pub use theos_app::apps::App;
@@ -554,6 +556,8 @@ impl theos_app::App for Window {
         let t = theos_app::event_ticks();
         let redraw = match &mut self.tool {
             Tool::Music(m) if right => m.on_right_press(x, y, r),
+            Tool::Photos(p) if right => p.on_right_press(x, y, r),
+            Tool::Videos(v) if right => v.on_right_press(x, y, r),
             _ if right => false,
             Tool::Music(m) => {
                 let a = m.on_press(x, y, r, t, storage, usb);
@@ -568,7 +572,13 @@ impl theos_app::App for Window {
                 self.movie(a)
             }
             Tool::Photos(p) => p.on_press(x, y, r, t) | self.photos(),
-            Tool::Videos(v) => matches!(v.on_press(x, y, r, t, storage, usb), videos::VideosAction::Redraw),
+            Tool::Videos(v) => {
+                let a = matches!(v.on_press(x, y, r, t, storage, usb), videos::VideosAction::Redraw);
+                if let Some(n) = v.take_binned() {
+                    self.binned = alloc::vec![n];
+                }
+                a
+            }
         };
         self.after();
         redraw
@@ -716,10 +726,20 @@ impl theos_app::App for Window {
     fn undo(&mut self) -> bool {
         let names = core::mem::take(&mut self.binned);
         let back = names.iter().filter(|n| self.storage.unrecycle(&mut self.usb, n).is_ok()).count();
-        if let Tool::Photos(p) = &mut self.tool {
-            show_library(p, &mut self.storage, &mut self.usb);
-        }
-        theos_app::notice(&if back == names.len() { alloc::format!("{} back", if back == 1 { alloc::string::String::from("1 photo is") } else { alloc::format!("{} photos are", back) }) } else { alloc::format!("Only {} of {} could be put back", back, names.len()) }, 4);
+        let what = match &mut self.tool {
+            Tool::Photos(p) => {
+                show_library(p, &mut self.storage, &mut self.usb);
+                "photo"
+            }
+            // (A video moved to the Recycle bin from Videos: the list looked for again.)
+            Tool::Videos(v) => {
+                self.storage.refresh();
+                v.opened(&mut self.storage, &mut self.usb);
+                "video"
+            }
+            _ => "file",
+        };
+        theos_app::notice(&if back == names.len() { alloc::format!("{} back", if back == 1 { alloc::format!("1 {} is", what) } else { alloc::format!("{} {}s are", back, what) }) } else { alloc::format!("Only {} of {} could be put back", back, names.len()) }, 4);
         true
     }
 

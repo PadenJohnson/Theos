@@ -116,6 +116,10 @@ pub struct VideosApp {
     /// so the list fills in without the videos being opened again.
     store: crate::thumbstore::Store,
     store_read: bool,
+    /// The right mouse button's menu on a video.
+    menu: Option<crate::popmenu::PopMenu>,
+    /// A video just moved to the Recycle bin: its name there, for the app's Undo.
+    binned: Option<String>,
 }
 
 pub use crate::movie::is_video;
@@ -168,6 +172,18 @@ fn brightness(img: &Image) -> u32 {
         n += 1;
     }
     (sum / n.max(1)) as u32
+}
+
+/// A rubbish bin, drawn small (Videos' delete buttons).
+fn draw_bin(c: &mut Canvas, b: Rect) {
+    c.round_rect(b.x, b.y, b.w, b.h, 8, rgb(52, 56, 64));
+    let (x, y) = (b.x + b.w / 2, b.y + b.h / 2);
+    let ink = rgb(200, 204, 212);
+    c.fill_rect(x - 7, y - 8, 14, 2, ink);
+    c.fill_rect(x - 3, y - 10, 6, 2, ink);
+    c.fill_rect(x - 6, y - 5, 12, 13, ink);
+    c.fill_rect(x - 3, y - 3, 1, 9, rgb(52, 56, 64));
+    c.fill_rect(x + 2, y - 3, 1, 9, rgb(52, 56, 64));
 }
 
 /// The smallest rectangle around both.
@@ -229,7 +245,7 @@ fn item(name: String, place: String, src: Source, size: u64) -> Item {
 
 impl VideosApp {
     pub fn new() -> VideosApp {
-        VideosApp { items: Vec::new(), scroll: 0, player: None, last_click: None, body: Rect::new(0, 0, 0, 0), volume: 80, fullscreen: false, controls_until: 0, last_press: 0, stats: Stats::default(), dirty: None, resume: Vec::new(), resume_loaded: false, resume_changed: false, notice: None, store: crate::thumbstore::Store::default(), store_read: false }
+        VideosApp { items: Vec::new(), scroll: 0, player: None, last_click: None, body: Rect::new(0, 0, 0, 0), volume: 80, fullscreen: false, controls_until: 0, last_press: 0, stats: Stats::default(), dirty: None, resume: Vec::new(), resume_loaded: false, resume_changed: false, notice: None, store: crate::thumbstore::Store::default(), store_read: false, menu: None, binned: None }
     }
 
     pub fn playing(&self) -> bool {
@@ -416,9 +432,63 @@ impl VideosApp {
                 (None, Some(d)) => format!("{}  |  {}", time_text(d), it.place),
                 _ => it.place.clone(),
             };
-            c.text(t.x + 8, t.y + 160, &ellipsize(&info, t.w - 16, Size::Small, false), Size::Small, false, if it.problem.is_some() { ACCENT } else { DIM });
+            let room = if Self::deletable(it) { 44 } else { 16 };
+            c.text(t.x + 8, t.y + 160, &ellipsize(&info, t.w - room, Size::Small, false), Size::Small, false, if it.problem.is_some() { ACCENT } else { DIM });
+            if Self::deletable(it) {
+                draw_bin(c, Self::bin_button(t));
+            }
         }
         c.reset_clip();
+        if let Some(m) = &self.menu {
+            m.draw(c, r);
+        }
+    }
+
+    /// A video in Theos storage can be moved to the Recycle bin from here.
+    fn deletable(it: &Item) -> bool {
+        matches!(it.src, Source::Library { .. })
+    }
+
+    /// The little bin at the bottom right of a video's tile.
+    fn bin_button(t: Rect) -> Rect {
+        Rect::new(t.x + t.w - 38, t.y + t.h - 40, 32, 32)
+    }
+
+    /// Video `i` to the Recycle bin (the app offers Undo); its player closed if it's playing.
+    fn delete(&mut self, i: usize, storage: &mut Storage, usb: &mut Usb) -> VideosAction {
+        let Some(Source::Library { dir, entry }) = self.items.get(i).map(|it| it.src.clone()) else { return VideosAction::None };
+        match storage.recycle_in(usb, &dir, &entry) {
+            Ok(name) => {
+                if self.player.as_ref().is_some_and(|p| p.item == i) {
+                    self.close_player();
+                }
+                let it = self.items.remove(i);
+                theos_app::offer_undo(&format!("\"{}\" moved to the Recycle bin", it.name));
+                self.binned = Some(name);
+            }
+            Err(e) => theos_app::notice(&format!("Couldn't delete it: {}", e.message()), 6),
+        }
+        VideosAction::Redraw
+    }
+
+    /// A video just moved to the Recycle bin (its name there), for Undo.
+    pub fn take_binned(&mut self) -> Option<String> {
+        self.binned.take()
+    }
+
+    /// The right mouse button on a video in the list: its menu.
+    pub fn on_right_press(&mut self, x: i32, y: i32, r: Rect) -> bool {
+        self.menu = None;
+        if self.player.is_some() || y <= r.y + 48 {
+            return false;
+        }
+        let Some(i) = (0..self.items.len()).find(|&i| self.tile(r, i).contains(x, y)) else { return false };
+        let mut items = alloc::vec![("Play", false)];
+        if Self::deletable(&self.items[i]) {
+            items.push(("Delete", true));
+        }
+        self.menu = Some(crate::popmenu::PopMenu::new(x, y, i, items, true));
+        true
     }
 
     fn draw_player(&mut self, c: &mut Canvas, r: Rect) {
@@ -926,6 +996,15 @@ impl VideosApp {
 
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, now: u64, storage: &mut Storage, usb: &mut Usb) -> VideosAction {
         self.body = r;
+        // A right-click menu: a line chosen, or a click elsewhere closes it.
+        if let Some(m) = self.menu.take() {
+            match m.item_at(x, y, r) {
+                Some("Play") if m.target < self.items.len() => self.open_player(m.target, storage, usb),
+                Some("Delete") if m.target < self.items.len() => return self.delete(m.target, storage, usb),
+                _ => {}
+            }
+            return VideosAction::Redraw;
+        }
         if self.player.is_none() {
             if let Some((_, _, app)) = Self::more_buttons(r).into_iter().find(|(b, _, _)| b.contains(x, y)) {
                 theos_app::open_app(app);
@@ -989,6 +1068,9 @@ impl VideosApp {
         }
         for i in 0..self.items.len() {
             if self.tile(r, i).contains(x, y) && y > r.y + 48 {
+                if Self::deletable(&self.items[i]) && Self::bin_button(self.tile(r, i)).contains(x, y) {
+                    return self.delete(i, storage, usb);
+                }
                 self.last_click = Some((i, now));
                 self.open_player(i, storage, usb);
                 return VideosAction::Redraw;

@@ -209,6 +209,8 @@ pub struct Photos {
     album_popup: Option<crate::textfield::TextField>,
     /// The slideshow's choices, open under the Slideshow button.
     slide_panel: Option<crate::slidepanel::SlidePanel>,
+    /// The right mouse button's menu on a photo.
+    menu: Option<crate::popmenu::PopMenu>,
     /// The library in date order, newest first, under a heading for each month (else by
     /// folder and name).
     by_date: bool,
@@ -285,6 +287,7 @@ impl Photos {
             albums: Vec::new(),
             album_popup: None,
             slide_panel: None,
+            menu: None,
             by_date: true,
             dates: alloc::collections::BTreeMap::new(),
             dates_dirty: false,
@@ -451,6 +454,93 @@ impl Photos {
         }
         self.dups.retain(|g| g.0.len() > 1);
         self.refilter();
+        // The photo being looked at went: the next one (or the grid if none is left).
+        self.selected = None;
+        if let Mode::View(i) = self.mode {
+            self.mode = if self.photos.is_empty() { Mode::Grid } else { Mode::View(i.min(self.photos.len() - 1)) };
+            self.zoom = 100;
+        }
+    }
+
+    /// Photo `i` can be moved to the Recycle bin from here (it's in Theos storage).
+    fn deletable(&self, i: usize) -> bool {
+        matches!(self.photos.get(i).map(|p| &p.source), Some(Source::Library { .. }))
+    }
+
+    /// Photo `i` to the Recycle bin (the desktop offers Undo), if it's in Theos storage.
+    fn delete(&mut self, i: usize) -> bool {
+        if self.deletable(i) {
+            self.pending = Some(PhotoAction::Recycle(alloc::vec![i]));
+        } else {
+            theos_app::notice("This photo is on a USB drive or a phone: Photos only deletes photos in Theos storage", 6);
+        }
+        true
+    }
+
+    /// The right mouse button on a photo (in the grid or the viewer): its menu.
+    pub fn on_right_press(&mut self, x: i32, y: i32, r: Rect) -> bool {
+        self.menu = None;
+        if self.editor.is_some() || self.print.is_some() || self.slide_panel.is_some() {
+            return false;
+        }
+        let (i, viewing) = match self.mode {
+            Mode::Grid if self.shown != Shown::Albums => match (0..self.photos.len()).find(|&i| self.cell_rect(i, r).contains(x, y)) {
+                Some(i) => (i, false),
+                None => return false,
+            },
+            Mode::View(i) => (i, true),
+            _ => return false,
+        };
+        self.selected = Some(i);
+        let mut items = Vec::new();
+        if !viewing {
+            items.push(("Open", false));
+        }
+        if self.collections && !self.photos[i].key.is_empty() {
+            items.push((if self.favorites.contains(&self.photos[i].key) { "Remove from favourites" } else { "Add to favourites" }, false));
+        }
+        items.push(("Print...", false));
+        if self.deletable(i) {
+            items.push(("Delete", true));
+        }
+        self.menu = Some(crate::popmenu::PopMenu::new(x, y, i, items, viewing));
+        true
+    }
+
+    fn menu_choice(&mut self, what: &str, i: usize) -> bool {
+        if i >= self.photos.len() {
+            return true;
+        }
+        match what {
+            "Open" => self.open_view(i),
+            "Add to favourites" | "Remove from favourites" => self.toggle_favorite(i),
+            "Print..." => self.pending = Some(PhotoAction::Print(i)),
+            "Delete" => return self.delete(i),
+            _ => {}
+        }
+        true
+    }
+
+    /// The viewer's Delete button (photos in Theos storage), before Add to album.
+    fn delete_button(&self, r: Rect) -> Rect {
+        let right = if self.collections {
+            Self::album_button(r).x
+        } else if Self::picture_offered() {
+            Self::picture_button(r).x
+        } else {
+            Self::wallpaper_button(r).x
+        };
+        Rect::new(right - 10 - 90, r.y + 8, 90, 32)
+    }
+
+    /// The grid's Delete button, there while a photo in Theos storage is chosen: before the
+    /// buttons along the top.
+    fn grid_delete_button(&self, r: Rect) -> Option<Rect> {
+        let i = self.selected.filter(|&i| self.deletable(i) && matches!(self.mode, Mode::Grid) && self.shown != Shown::Albums)?;
+        let _ = i;
+        let printing = !(self.photos.is_empty() && self.hidden.is_empty());
+        let first = Self::more_buttons(r, printing)[0].0;
+        Some(Rect::new(first.x - 8 - 90, first.y, 90, first.h))
     }
 
     /// Work out where each photo goes in the grid (and the month headings), if anything
@@ -1256,6 +1346,9 @@ impl Photos {
         if let (Some(sp), Mode::Grid) = (&self.slide_panel, self.mode) {
             sp.draw(c, r);
         }
+        if let Some(m) = &self.menu {
+            m.draw(c, r);
+        }
         if let Some(mut d) = self.print.take() {
             let photos = &self.photos;
             d.draw(c, r, &|i| match photos.get(i).map(|p| &p.state) {
@@ -1455,12 +1548,17 @@ impl Photos {
         c.round_rect(pb.x, pb.y, pb.w, pb.h, 8, rgb(226, 230, 236));
         c.text_centered(pb.x + pb.w / 2, pb.y + 7, "Print", Size::Small, true, INK);
         let first = self.draw_more_buttons(c, r, true);
+        let first = self.grid_delete_button(r).map_or(first, |b| b.x);
         let sub = ellipsize(&sub, (first - 24 - (r.x + PAD + tw + 16)).max(0), Size::Small, false);
         let sub_end = c.text(r.x + PAD + tw + 16, r.y + 17, &sub, Size::Small, false, INK_DIM);
         // (How to open one, where there's room for it.)
         let hint = if crate::clicks::one_click() { "Click a photo to view it" } else { "Double-click a photo to view it" };
         let hw = text_width(hint, Size::Small, false);
-        if first - 16 - hw > r.x + PAD + tw + 16 + sub_end + 24 {
+        if let Some(db) = self.grid_delete_button(r) {
+            // (A photo is chosen: Delete in the hint's place.)
+            c.round_rect(db.x, db.y, db.w, db.h, 8, rgb(252, 232, 230));
+            c.text_centered(db.x + db.w / 2, db.y + 7, "Delete", Size::Small, true, rgb(200, 50, 40));
+        } else if first - 16 - hw > r.x + PAD + tw + 16 + sub_end + 24 {
             c.text(first - 16 - hw, r.y + 17, hint, Size::Small, false, INK_DIM);
         }
         c.fill_rect(r.x, r.y + HEADER_H - 1, r.w, 1, rgb(228, 231, 236));
@@ -1574,7 +1672,12 @@ impl Photos {
             format!("{}   |   {} of {}", p.name, i + 1, self.photos.len())
         };
         // Left, between the back button and the buttons on the right.
-        let right = if self.collections {
+        let right = if self.deletable(i) {
+            let db = self.delete_button(r);
+            c.round_rect(db.x, db.y, db.w, db.h, 8, rgb(60, 64, 74));
+            c.text_centered(db.x + db.w / 2, db.y + 7, "Delete", Size::Small, true, rgb(255, 120, 110));
+            db.x
+        } else if self.collections {
             Self::album_button(r).x
         } else if Self::picture_offered() {
             Self::picture_button(r).x
@@ -1792,6 +1895,23 @@ impl Photos {
         if let Some(sp) = &mut self.slide_panel {
             let a = sp.on_press(x, y, r);
             return self.slide_action(a);
+        }
+        // A right-click menu: a line chosen, or a click elsewhere closes it.
+        if let Some(m) = self.menu.take() {
+            if let Some(what) = m.item_at(x, y, r) {
+                return self.menu_choice(what, m.target);
+            }
+            return true;
+        }
+        if let Mode::View(i) = self.mode {
+            if self.deletable(i) && self.delete_button(r).contains(x, y) {
+                return self.delete(i);
+            }
+        }
+        if let (Some(b), Some(i)) = (self.grid_delete_button(r), self.selected) {
+            if b.contains(x, y) {
+                return self.delete(i);
+            }
         }
         // The "Add to album" list takes clicks first; outside it, it closes.
         if let (Some(_), Mode::View(i)) = (&self.album_popup, self.mode) {
@@ -2020,6 +2140,10 @@ impl Photos {
             let a = sp.on_key(sc);
             return Some(self.slide_action(a));
         }
+        // (Any key closes a right-click menu.)
+        if sc & 0x80 == 0 && self.menu.take().is_some() {
+            return Some(true);
+        }
         // Typing a new album's name, or in the search box.
         if let Some(field) = &mut self.album_popup {
             if let Mode::View(i) = self.mode {
@@ -2049,6 +2173,7 @@ impl Photos {
         }
         match self.mode {
             Mode::View(i) => Some(match sc {
+                0x53 => self.delete(i), // Delete
                 // + (or =) and -: zoom (a pinch on a touch screen sends these, with Ctrl);
                 // 0: fit again.
                 0x0D | 0x4E => self.zoom_by(true),
@@ -2088,6 +2213,8 @@ impl Photos {
                         self.pending = Some(PhotoAction::Print(self.selected.unwrap_or(0)));
                         return Some(true);
                     }
+                    // Delete: the chosen photo to the Recycle bin.
+                    0x53 => return Some(self.selected.is_some_and(|i| self.delete(i))),
                     0x4B => -1,
                     0x4D => 1,
                     0x48 => -cols,
