@@ -121,6 +121,8 @@ pub struct RuntimeServices {
     pub set_virtual_address_map: Unused,
     pub convert_pointer: Unused,
     pub get_variable: extern "efiapi" fn(*const u16, *const Guid, *mut u32, *mut usize, *mut c_void) -> Status,
+    pub get_next_variable_name: Unused,
+    pub set_variable: extern "efiapi" fn(*const u16, *const Guid, u32, usize, *const c_void) -> Status,
 }
 
 #[repr(C)]

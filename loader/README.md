@@ -19,6 +19,9 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 
 ## What it does
 
+0. (UEFI) Gives a Theos installed on one of the computer's own disks a start-up entry if the
+   firmware has none for it (`src/bootentry.rs`: "Theos", first in BootOrder), since many
+   firmwares only look for `\EFI\BOOT\BOOTX64.EFI` on removable drives by themselves.
 1. Reads `boot/theos.conf` (or `boot/limine.conf` on an older stick: the same form; only the
    first entry's `path`, `cmdline`, `module_path` and `resolution` are used) from the
    partition it started from.

@@ -17,6 +17,7 @@
 
 extern crate alloc;
 
+mod bootentry;
 mod conf;
 mod ed25519;
 mod elf;
@@ -294,6 +295,10 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     if unsafe { ((*fs).open_volume)(fs, &mut root) } != SUCCESS {
         fail("the boot volume can't be opened");
     }
+
+    // An installed Theos on this computer's own disk that the firmware has no entry for: given
+    // one (`bootentry`).
+    bootentry::ensure(device);
 
     // The settings.
     let text = ["/boot/theos.conf", "/boot/limine.conf"]
