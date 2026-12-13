@@ -670,6 +670,29 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Raspberry Pi 5 (2026-12-13)
+
+Written from the community firmware's sources (worproject/rpi5-uefi v0.3 and its
+edk2-platforms `rpi5-dev` branch, kept in ~/.cache/theos-pi5/src); no Pi 5 to try it on.
+- Detection: `firmware::raspberry_pi5()` (a table with OEM "RPIFDN", table ID "RPI5").
+- RP1: `firmware::rp1_base()`: the DSDT (`firmware::dsdt()`, from the FADT) holds
+  `Name (PBAR, <qword>)` patched by the firmware (0xABCDEF0123456789 = not found); else
+  0x1F_0000_0000; accepted when RP1_SYSINFO's chip ID ends in 0x1927. The USB controllers
+  (DWC3, generic xHCI at offset 0) at PBAR + 0x20_0000 and + 0x30_0000, 1 MiB each
+  (`Xhci::init_mmio`; the firmware's PCIe inbound window is 1:1, 64 GB, so DMA addresses are
+  physical); non-coherent (`_CCA 0`): `memory::set_dma_uncached`.
+- No PCI on a Pi 5: the MCFG points at each controller's EXT_CFG_DATA window (bus 0 only,
+  one device at a time), not ECAM.
+- SD: SDIO1 at 0x10_00FF_F000, 200 MHz (Raspberry Pi's device tree: clk_emmc2).
+- Cores: the MADT's MPIDRs (0x000, 0x100, ... on the A76; the loader masks MT/RES1 bits).
+- Image: `tools/get-pi-firmware.sh --pi5` (sha256 checked), `RPI5_EFI.fd` +
+  `bcm2712-rpi-5-b.dtb` on the Pi stick, config.txt in `[pi4]`/`[pi5]` sections.
+- QEMU check of the non-PCI xHCI path: boot option `testmmioxhci=<BAR>` (the controller's
+  address is now in its "xhci ...: registers at" line; QEMU ARM's is 0x8000008000): keyboard,
+  mouse and a click worked.
+- Read in a first Pi 5 log: "theos: Raspberry Pi 5 (N MiB)", "rp1: peripherals at ... chip ID",
+  the two "xhci RP1 USB n" lines and their ports, the SD card, "smp: ... cores".
+
 ## A small image; encyclopedias kept or updated over USB (2026-12-13)
 
 - `tools/make-usb.sh` also makes `dist/theos-small.img` (the stage without `family/`), and

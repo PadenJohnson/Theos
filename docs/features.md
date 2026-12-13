@@ -1554,6 +1554,11 @@ In sections with a sidebar, saved in Theos storage:
   USB keyboards, mice, drives and sound devices through the Pi's USB 3 controller, turning off
   and restarting, Theos storage on the stick; no SD card, HDMI sound or deep sleep yet. See
   [raspberry-pi.md](raspberry-pi.md).
+- **Raspberry Pi 5** (new, *waiting for a try*; 2 GB is enough): the same stick, with the Pi 5's
+  community UEFI firmware beside the Pi 4's (`config.txt` sections). RP1's two USB 3
+  controllers found where the firmware's tables put RP1 (checked by its chip ID) and started
+  as memory-mapped xHCI controllers, uncached; the microSD slot; the four Cortex-A76 cores and
+  the firmware's screen. Not yet: PCI Express (NVMe HATs), Ethernet, HDMI sound.
 - **Installing**: while Theos runs from its USB stick, Drives offers "Install Theos here" on the
   internal disk (with a one-time notice at startup). It erases that disk after two warnings,
   copies Theos's boot area from the stick (so it starts on UEFI and old BIOS PCs) and copies
@@ -1693,5 +1698,5 @@ In sections with a sidebar, saved in Theos storage:
 ## Planned
 
 Faster decoding of 1080p and 4K video (all cores); HDMI monitors and their sound; more native
-graphics drivers; on the Raspberry Pi, SD cards, HDMI sound and the Pi 5. More apps, in the
+graphics drivers; on the Raspberry Pi, HDMI sound and the Pi 5's PCI Express (NVMe). More apps, in the
 order they're planned: [app-plans.md](app-plans.md). No internet, ever: Theos stays offline on purpose (the local network reaches the house's printers and nothing further: [network.md](network.md)); Wi-Fi drivers for more chips (Intel's newer ones, Realtek's, MediaTek's).

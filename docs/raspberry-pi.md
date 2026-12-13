@@ -1,7 +1,8 @@
-# Theos on a Raspberry Pi 4
+# Theos on a Raspberry Pi 4 or 5
 
 Theos also runs on 64-bit ARM computers, starting with the **Raspberry Pi 4 Model B**
-and the **Pi 400** (any amount of memory). It's the same Theos as on a PC: the same desktop,
+and the **Pi 400** (any amount of memory), and now the **Raspberry Pi 5** (new; 2 GB of memory
+is plenty: the whole desktop runs in 256 MB). The same stick starts either. It's the same Theos as on a PC: the same desktop,
 apps, photo library and settings, built for the Pi's processor (Cortex-A72, with its NEON vector
 unit) instead of a PC's.
 
@@ -49,18 +50,36 @@ firmware remembers (roughly when it last ran), so set the time in Settings after
 | SD card | New, not yet tried on a Pi: the SD card slot (EMMC2, a standard SD host controller at 0xFE340000, its clock asked of the firmware's mailbox). A card in at start is the Pi's own disk, where Theos storage can be set up; else the slot takes cards like a card reader |
 | Microphones, cameras | USB ones (headsets, USB microphones, webcams): the Voice Recorder and Camera |
 | Wi-Fi, Bluetooth, Ethernet, GPIO | No (and no network, on purpose; the Pi's own Bluetooth isn't on USB) |
-| Raspberry Pi 5 | Not yet (see below) |
+| Raspberry Pi 5 | New, untried on a real one (see below) |
 
 ### The Raspberry Pi 5
 
 The Pi 5 is built differently from the Pi 4: its USB, Ethernet and GPIO are on a chip of their
-own (RP1) behind the processor's PCI Express, its SD slots are other controllers at other
-addresses, and its UEFI firmware (which Theos starts from on a Pi) is a community project
-whose ACPI tables describe the hardware differently. Before Theos can run on one it needs: RP1's
-two USB 3 controllers found through those tables (as memory-mapped devices rather than PCI
-ones), the BCM2712's SD controller and clock, and the Pi 5's serial port for the log. The screen
-(the firmware's picture) and the processor cores would work as on the Pi 4. It needs a Pi 5 to
-develop and test on.
+own (RP1) behind the processor's PCI Express, its SD slot is another controller at another
+address, and its UEFI firmware is another community project
+([worproject/rpi5-uefi](https://github.com/worproject/rpi5-uefi) v0.3; the last release, March
+2024). The Pi stick carries both firmwares: `config.txt` has a `[pi4]` and a `[pi5]` section,
+and each Pi reads its own (the Pi 5's firmware is `RPI5_EFI.fd`, with its device tree
+`bcm2712-rpi-5-b.dtb`; its start files are in its EEPROM).
+
+What Theos does on a Pi 5 (written from the firmware's own sources; **not yet tried on a real
+Pi 5**):
+
+| | |
+|---|---|
+| Processor | The 4 Cortex-A76 cores (from the firmware's tables, as on the Pi 4) |
+| Screen | The firmware's picture on HDMI, as on the Pi 4 |
+| USB | RP1's two USB 3 controllers (all four ports): found where the firmware's tables say RP1 is (checked by RP1's chip ID), started as memory-mapped xHCI controllers, their memory uncached (they don't see the processor's caches). The same driver started that way works in QEMU (boot option `testmmioxhci=`) |
+| SD card | The microSD slot (BCM2712's SDIO1 at 0x10_00FF_F000, its clock taken as 200 MHz) |
+| Memory | All of it (a 2 GB Pi 5: about 2 GB for Theos) |
+| PCI Express, NVMe HATs | Not yet: the firmware's table shows the Broadcom controllers' one-device window, not the standard layout, so Theos leaves PCI Express alone on a Pi 5 |
+| Ethernet, Wi-Fi, Bluetooth, GPIO, fan, HDMI sound | No (the firmware doesn't hand most of them over either) |
+
+To start Theos on a Pi 5: write `theos-pi.img.xz` to a USB stick as above, take out the SD card,
+and turn the Pi 5 on. Its EEPROM must be recent enough to start from USB (any Pi 5 sold since
+2024 is; else `sudo rpi-eeprom-update -a` in Raspberry Pi OS). A 2 GB Pi 5 is fine. If the
+desktop appears, please keep the log (F12, then S) and say whether the USB ports and the SD card
+work; if it stops, a photo of the screen helps.
 
 ## If it doesn't start
 
