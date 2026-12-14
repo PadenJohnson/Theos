@@ -45,12 +45,13 @@ pub enum Kw {
     Then,
     True,
     Try,
+    Use,
     Var,
     When,
     While,
 }
 
-const WORDS: [(&str, Kw); 35] = [
+const WORDS: [(&str, Kw); 36] = [
     ("and", Kw::And),
     ("change", Kw::Change),
     ("choice", Kw::Choice),
@@ -83,6 +84,7 @@ const WORDS: [(&str, Kw); 35] = [
     ("then", Kw::Then),
     ("true", Kw::True),
     ("try", Kw::Try),
+    ("use", Kw::Use),
     ("var", Kw::Var),
     ("when", Kw::When),
     ("while", Kw::While),

@@ -329,8 +329,14 @@ impl Parser {
                 let trail = self.line_end()?;
                 Ok(Item { lead, kind: ItemKind::Constant { name, ty, value }, line, trail })
             }
+            Tok::Key(Kw::Use) => {
+                self.next();
+                let name = self.name("a sub-language's name (`use graphics`, `use data`)")?;
+                let trail = self.line_end()?;
+                Ok(Item { lead, kind: ItemKind::Use { name }, line, trail })
+            }
             Tok::Key(Kw::Var) => Err(Problem::new(line, 1, "outside a function only `let` is allowed: something that changes belongs inside one")),
-            _ => Err(self.wanted("`function`, `record`, `choice` or `let`")),
+            _ => Err(self.wanted("`function`, `record`, `choice`, `let` or `use`")),
         }
     }
 

@@ -6651,7 +6651,7 @@ impl Desktop {
         if !pressed {
             // (The photo editor's brush follows the pointer.)
             if moved {
-                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos)) {
+                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos | App::Bravo)) {
                     let (app, body) = (self.windows[i].app, self.windows[i].body());
                     if body.contains(x, y) {
                         if let Some(h) = self.hosted(app) {

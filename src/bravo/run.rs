@@ -40,6 +40,19 @@ pub trait Host {
     fn room(&mut self, _bytes: usize) -> bool {
         true
     }
+    /// One of a sub-language's functions that only whoever runs the program can do (`kit`:
+    /// `graphics`' are, since the host has the picture): the sub-language's name, the
+    /// function's, and what it's given, already checked to be what it takes. `Err`: why it
+    /// couldn't be done, which stops the program with those words ("stopped" for a program
+    /// that was stopped while it waited).
+    fn kit(&mut self, kit: &str, function: &str, _args: &[Value]) -> Result<Value, String> {
+        Err(alloc::format!("`{}` is one of the `{}` sub-language's words, and what's running this program has no {} to do it with", function, kit, kit))
+    }
+    /// A number at random for `random(...)`. None: the interpreter's own, which are the
+    /// same every time a program is run (so tests come out the same).
+    fn random(&mut self) -> Option<u64> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -87,6 +100,8 @@ pub enum Value {
     Case(u16, u16, Option<Rc<Items>>),
     /// A `maybe` without a value (and what a function that gives nothing back gives).
     Nothing,
+    /// A colour (the `graphics` sub-language's), as red, green and blue in 24 bits.
+    Colour(u32),
 }
 
 const _: () = assert!(core::mem::size_of::<Value>() <= 16);
@@ -254,6 +269,8 @@ struct Machine<'a> {
     calls: u32,
     limits: Limits,
     steps: u32,
+    /// For `random(...)` when the host has no numbers at random of its own.
+    chance: u64,
     /// The steps to the place last put into, kept so the next needn't ask for memory.
     scratch: Vec<Step>,
 }
@@ -264,7 +281,7 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
         return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at") });
     };
     let deeps = code.functions.iter().map(|f| 1 + deep_block(&f.body)).collect();
-    let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, scratch: Vec::new() };
+    let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, chance: 0x9E37_79B9_7F4A_7C15, scratch: Vec::new() };
     let mut done = Ok(Value::Nothing);
     for (line, c) in &code.constants {
         match m.eval(c, 0) {
@@ -301,6 +318,7 @@ fn same(a: &Value, b: &Value) -> bool {
         (Value::Truth(x), Value::Truth(y)) => return x == y,
         (Value::Text(x), Value::Text(y)) => return x == y,
         (Value::Nothing, Value::Nothing) => return true,
+        (Value::Colour(x), Value::Colour(y)) => return x == y,
         (Value::Case(c, k, None), Value::Case(d, l, None)) => return c == d && k == l,
         _ => {}
     }
@@ -312,6 +330,7 @@ fn same(a: &Value, b: &Value) -> bool {
             (Value::Truth(x), Value::Truth(y)) if x == y => {}
             (Value::Text(x), Value::Text(y)) if x == y => {}
             (Value::Nothing, Value::Nothing) => {}
+            (Value::Colour(x), Value::Colour(y)) if x == y => {}
             (Value::List(x), Value::List(y)) if x.len() == y.len() => {
                 if !Rc::ptr_eq(x, y) {
                     pile.extend(x.iter().zip(y.iter()));
@@ -425,6 +444,9 @@ fn text_in(code: &Code, v: &Value, quoted: bool, depth: u32, limit: usize, out: 
         }
         Value::Text(t) => out.push_str(t),
         Value::Nothing => out.push_str("nothing"),
+        Value::Colour(c) => {
+            let _ = write!(out, "colour({}, {}, {})", (c >> 16) & 255, (c >> 8) & 255, c & 255);
+        }
         Value::List(items) => {
             out.push('[');
             for (k, i) in items.iter().enumerate() {
@@ -984,6 +1006,8 @@ impl Machine<'_> {
             }
             Expr::Call(f, args, line) => return self.call(*f, args, base, *line),
             Expr::Builtin(b, args, line) => return self.builtin(*b, args, base, *line),
+            Expr::Kit(k, f, args, line) => return self.kit(*k, *f, args, base, *line),
+            Expr::Colour(c) => Value::Colour(*c),
             Expr::Record(..) | Expr::Case(..) | Expr::List(_) | Expr::Table(_) | Expr::Pieces(_) => return self.make(e, base),
             Expr::Neg(inner, _, line) => match self.eval(inner, base)? {
                 Value::Whole(w) => match w.checked_neg() {
@@ -1096,6 +1120,35 @@ impl Machine<'_> {
             }
             _ => return broken(),
         })
+    }
+
+    /// One of a sub-language's functions (`kit.rs`): done here if it's one anybody can do,
+    /// else by whoever runs the program.
+    #[inline(never)]
+    fn kit(&mut self, k: u16, f: u16, args: &[Expr], base: usize, line: u32) -> Res<Value> {
+        self.step(line)?;
+        let mut given: [Value; 6] = core::array::from_fn(|_| Value::Nothing);
+        let n = args.len().min(given.len());
+        for (slot, a) in given.iter_mut().zip(args) {
+            *slot = self.eval(a, base)?;
+        }
+        let the = super::kit::KITS[k as usize];
+        let function = the.functions[f as usize].name;
+        let done = if the.native {
+            // (What it makes is about as big as what it's given.)
+            for v in &given[..n] {
+                if let Value::List(items) = v {
+                    self.room.takes(items.len() * VALUE + HEAD)?;
+                }
+            }
+            super::kit::native(the.name, function, &given[..n])
+        } else {
+            self.room.host.kit(the.name, function, &given[..n])
+        };
+        match done {
+            Ok(v) => Ok(v),
+            Err(why) => stop(line, why),
+        }
     }
 
     // ---- Theos's own functions --------------------------------------------------------------
@@ -1323,6 +1376,24 @@ impl Machine<'_> {
             },
             Builtin::MinN => Value::Number(number(&a)?.min(number(&b2)?)),
             Builtin::MaxN => Value::Number(number(&a)?.max(number(&b2)?)),
+            Builtin::Random => {
+                let (Value::Whole(low), Value::Whole(high)) = (&a, &b2) else { return broken() };
+                if low > high {
+                    return stop(line, format!("a number at random from {} to {} was asked for: the first is the bigger", low, high));
+                }
+                let chance = match self.room.host.random() {
+                    Some(c) => c,
+                    None => {
+                        // (xorshift: the same numbers every run.)
+                        self.chance ^= self.chance << 13;
+                        self.chance ^= self.chance >> 7;
+                        self.chance ^= self.chance << 17;
+                        self.chance
+                    }
+                };
+                let span = (*high as i128 - *low as i128 + 1) as u128;
+                Value::Whole((*low as i128 + (chance as u128 % span) as i128) as i64)
+            }
             Builtin::Sqrt => {
                 let n = number(&a)?;
                 if n < 0.0 {
@@ -1452,7 +1523,9 @@ fn deep_expr(e: &Expr) -> u32 {
     };
     let all = |a: &[Expr]| a.iter().map(deep_expr).max().unwrap_or(0);
     1 + match e {
-        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Constant(_) => 0,
+        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Constant(_) | Expr::Colour(_) => 0,
+        // (`kit`, and what does the work under it.)
+        Expr::Kit(_, _, a, _) => 3 + all(a),
         Expr::Field(inner, _) | Expr::Not(inner) | Expr::Neg(inner, ..) => deep_expr(inner),
         Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => deep_expr(a).max(deep_expr(b)),
         // (And `binary` under it.)

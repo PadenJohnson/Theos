@@ -35,6 +35,8 @@ pub enum ItemKind {
     Function(FunctionDecl),
     /// `let name = value` outside any function.
     Constant { name: String, ty: Option<TypeExpr>, value: Expr },
+    /// `use graphics`: a sub-language's words brought in (`kit.rs`).
+    Use { name: String },
 }
 
 #[derive(Clone, Debug)]

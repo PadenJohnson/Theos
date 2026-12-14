@@ -21,6 +21,8 @@ pub enum Type {
     /// A record or a choice: its place in `Code::records` or `Code::choices`.
     Record(usize),
     Choice(usize),
+    /// A colour (the `graphics` sub-language's).
+    Colour,
     /// A function that gives nothing back.
     Unit,
     /// `nothing`, `[]` and `[:]` before what's round them says what they're of.
@@ -164,6 +166,7 @@ pub enum Builtin {
     MinN,
     MaxW,
     MaxN,
+    Random,
     Sqrt,
     Sin,
     Cos,
@@ -194,6 +197,10 @@ pub enum Expr {
     Entry(Box<Expr>, Box<Expr>),
     Call(u32, Vec<Arg>, u32),
     Builtin(Builtin, Vec<Arg>, u32),
+    /// One of a sub-language's functions: which sub-language and which of its functions
+    /// (their places in `kit::KITS` and in its list), what it's given, and the line.
+    Kit(u16, u16, Vec<Expr>, u32),
+    Colour(u32),
     Record(u32, Vec<Expr>),
     Case(u32, u32, Vec<Expr>),
     List(Vec<Expr>),

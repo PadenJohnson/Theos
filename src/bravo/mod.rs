@@ -10,6 +10,8 @@
 //!   with every name looked up and every operation settled, ready to be carried out;
 //! - `run` carries `code` out, a step at a time.
 //!
+//! `kit` is the sub-languages: the words for one kind of work each (`use graphics`).
+//!
 //! Nothing here uses the kernel: only `alloc` and `libm`, so it builds for Theos, for its
 //! apps, and for `tools/bravotest` on another computer, which checks all of it.
 
@@ -20,6 +22,7 @@ pub mod ast;
 pub mod check;
 pub mod code;
 pub mod fmt;
+pub mod kit;
 pub mod lex;
 pub mod parse;
 pub mod run;

@@ -18,6 +18,7 @@ use alloc::vec::Vec;
 
 use super::ast::{self, BinOp, ExprKind, ItemKind, StmtKind, UnOp};
 use super::code::{self, Arg, Builtin, CaseInfo, ChoiceInfo, Code, Op, Place, RecordInfo, Type};
+use super::kit::{self, Kit, T};
 use super::Problem;
 
 /// How many records, choices, or cases in a choice a program can have.
@@ -27,9 +28,9 @@ const MOST_TYPES: usize = 60_000;
 const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-const BUILTINS: [&str; 39] = [
+const BUILTINS: [&str; 40] = [
     "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
-    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth",
+    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random",
 ];
 
 struct Sig {
@@ -86,6 +87,8 @@ struct Checker {
     in_function: bool,
     /// The call about to be checked stands right after `try`.
     tried: bool,
+    /// The sub-languages the program has said it uses (their places in `kit::KITS`).
+    uses: Vec<usize>,
 }
 
 pub fn check(p: &ast::Program) -> Result<Code, Vec<Problem>> {
@@ -111,6 +114,7 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         can_fail: false,
         in_function: false,
         tried: false,
+        uses: Vec::new(),
     };
     let code = c.program(p);
     if c.problems.is_empty() {
@@ -211,6 +215,7 @@ impl Checker {
             Type::Maybe(t) => format!("maybe {}", self.say(t)),
             Type::Record(r) => self.records[*r].name.clone(),
             Type::Choice(c) => self.choices[*c].name.clone(),
+            Type::Colour => String::from("Colour"),
             Type::Unit => String::from("nothing at all"),
             Type::NothingYet => String::from("nothing"),
             Type::EmptyList => String::from("an empty list"),
@@ -240,6 +245,11 @@ impl Checker {
                 "number" => Type::Number,
                 "truth" => Type::Truth,
                 "text" => Type::Text,
+                "Colour" if self.uses_kit("graphics") => Type::Colour,
+                "Colour" => {
+                    self.problem(*line, 1, String::from("`Colour` is the `graphics` sub-language's: put `use graphics` at the top of the program"));
+                    Type::Wrong
+                }
                 _ => {
                     if let Some(r) = self.records.iter().position(|r| r.name == *n) {
                         Type::Record(r)
@@ -272,7 +282,29 @@ impl Checker {
 
     // ---- the whole program ------------------------------------------------------------------
 
+    fn uses_kit(&self, name: &str) -> bool {
+        self.uses.iter().any(|k| kit::KITS[*k].name == name)
+    }
+
+    /// The sub-language in use that has this word (a function's name, or a value's).
+    fn kit_word(&self, word: &str, functions: bool, values: bool) -> Option<&'static Kit> {
+        self.uses.iter().map(|k| kit::KITS[*k]).find(|k| (functions && k.functions.iter().any(|f| f.name == word)) || (values && k.values.iter().any(|v| v.0 == word)))
+    }
+
     fn program(&mut self, p: &ast::Program) -> Code {
+        // The sub-languages asked for.
+        for item in &p.items {
+            let ItemKind::Use { name } = &item.kind else { continue };
+            match kit::named(name) {
+                Some(k) if self.uses.contains(&k) => self.problem(item.line, 1, format!("`use {}` is said twice", name)),
+                Some(k) => self.uses.push(k),
+                None if kit::PLANNED.contains(&name.as_str()) => self.problem(item.line, 1, format!("the `{}` sub-language is planned, and isn't made yet", name)),
+                None => {
+                    let there: Vec<String> = kit::KITS.iter().map(|k| format!("`{}`", k.name)).collect();
+                    self.problem(item.line, 1, format!("there's no sub-language called `{}` (there are {})", name, there.join(" and ")));
+                }
+            }
+        }
         // The types' names first, so they can hold each other.
         for item in &p.items {
             let (name, record) = match &item.kind {
@@ -322,6 +354,8 @@ impl Checker {
                     for case in &c.cases {
                         if BUILTINS.contains(&case.name.as_str()) {
                             self.problem(case.line, 1, format!("`{}` is one of Theos's own functions: choose another name for the case", case.name));
+                        } else if let Some(k) = self.kit_word(&case.name, true, true) {
+                            self.problem(case.line, 1, format!("`{}` is one of the `{}` sub-language's words: choose another name for the case", case.name, k.name));
                         }
                         let taken = cases.iter().any(|x| x.name == case.name) || self.choices.iter().any(|ch| ch.cases.iter().any(|x| x.name == case.name));
                         if taken {
@@ -353,6 +387,8 @@ impl Checker {
             let ItemKind::Function(f) = &item.kind else { continue };
             if BUILTINS.contains(&f.name.as_str()) {
                 self.problem(item.line, 1, format!("`{}` is one of Theos's own functions: choose another name", f.name));
+            } else if let Some(k) = self.kit_word(&f.name, true, false) {
+                self.problem(item.line, 1, format!("`{}` is one of the `{}` sub-language's words: choose another name", f.name, k.name));
             } else if self.sigs.iter().any(|s| s.name == f.name) {
                 self.problem(item.line, 1, format!("there's already a function called `{}`", f.name));
             } else if self.case(&f.name).is_some() {
@@ -375,6 +411,8 @@ impl Checker {
             let ItemKind::Constant { name, ty, value } = &item.kind else { continue };
             if self.constants.iter().any(|c| c.0 == *name) {
                 self.problem(item.line, 1, format!("there's already a `{}`", name));
+            } else if let Some(k) = self.kit_word(name, false, true) {
+                self.problem(item.line, 1, format!("`{}` is one of the `{}` sub-language's words: choose another name", name, k.name));
             } else if self.case(name).is_some() {
                 self.problem(item.line, 1, format!("`{}` is already a case of a choice: choose another name", name));
             }
@@ -499,6 +537,8 @@ impl Checker {
             self.problem(line, 1, format!("`{}` is already the name of a `let` outside the functions: choose another name", name));
         } else if self.case(name).is_some() {
             self.problem(line, 1, format!("`{}` is already a case of a choice: choose another name", name));
+        } else if let Some(k) = self.kit_word(name, false, true) {
+            self.problem(line, 1, format!("`{}` is one of the `{}` sub-language's words: choose another name", name, k.name));
         }
         let slot = self.slots;
         self.slots += 1;
@@ -1160,8 +1200,16 @@ impl Checker {
         if n == "pi" {
             return (code::Expr::Number(core::f64::consts::PI), Type::Number);
         }
-        if self.sigs.iter().any(|s| s.name == n) || BUILTINS.contains(&n) {
+        // A sub-language's value (a colour's name).
+        if let Some(v) = self.kit_word(n, false, true).and_then(|k| k.values.iter().find(|v| v.0 == n)) {
+            return (code::Expr::Colour(v.1), Type::Colour);
+        }
+        if self.sigs.iter().any(|s| s.name == n) || BUILTINS.contains(&n) || self.kit_word(n, true, false).is_some() {
             return self.wrong(e, format!("`{}` is a function: to use it write `{}(...)`", n, n));
+        }
+        // (One of a sub-language's words, without its `use` line.)
+        if let Some(k) = kit::owner(n) {
+            return self.wrong(e, format!("there's no `{}` here (it's one of the `{}` sub-language's words: `use {}` at the top of the program brings them in)", n, k.name, k.name));
         }
         self.wrong(e, format!("there's no `{}` here", n))
     }
@@ -1378,10 +1426,63 @@ impl Checker {
         if let Some(found) = self.builtin(e, name, args, want) {
             return found;
         }
+        if let Some(found) = self.kit_call(e, name, args) {
+            return found;
+        }
         for a in args {
             self.expr(&a.value, None);
         }
+        // (One of a sub-language's words, without its `use` line.)
+        if let Some(k) = kit::owner(name).filter(|k| k.functions.iter().any(|f| f.name == name)) {
+            return self.wrong(e, format!("there's no function called `{}` (it's one of the `{}` sub-language's words: `use {}` at the top of the program brings them in)", name, k.name, k.name));
+        }
         self.wrong(e, format!("there's no function called `{}`", name))
+    }
+
+    /// A call of one of a sub-language's functions, if `name` is one (of a sub-language the
+    /// program uses).
+    fn kit_call(&mut self, e: &ast::Expr, name: &str, args: &[ast::Arg]) -> Option<(code::Expr, Type)> {
+        let (k, f) = self.uses.iter().find_map(|k| kit::KITS[*k].functions.iter().position(|f| f.name == name).map(|f| (*k, f)))?;
+        let function = &kit::KITS[k].functions[f];
+        if !self.in_function && !function.pure {
+            self.at(e, format!("a `let` outside the functions can't call `{}` (only what just works a value out, as `colour` does, can be called there)", name));
+        }
+        if args.len() != function.takes.len() {
+            self.at(e, format!("`{}` takes {}, but {}", name, things(function.takes.len()), given(args.len(), "")));
+        }
+        let of = |t: T| match t {
+            T::Whole => Type::Whole,
+            T::Number => Type::Number,
+            T::Truth => Type::Truth,
+            T::Text => Type::Text,
+            T::Colour => Type::Colour,
+            T::Numbers => Type::List(Rc::new(Type::Number)),
+            T::Texts => Type::List(Rc::new(Type::Text)),
+            T::Tally => Type::Table(Rc::new(Type::Text), Rc::new(Type::Whole)),
+            T::Nothing => Type::Unit,
+        };
+        let mut out = Vec::new();
+        for (a, (pname, pt)) in args.iter().zip(function.takes) {
+            if a.change {
+                self.at(&a.value, format!("`{}` doesn't change this: leave out `change`", name));
+            }
+            let want = of(*pt);
+            if *pt == T::Numbers {
+                // (Whole numbers will do: they're taken as numbers.)
+                let (c, t) = self.expr(&a.value, Some(&want));
+                let whole = matches!(&t, Type::List(item) if **item == Type::Whole);
+                if !whole && !Self::fits(&t, &want) {
+                    self.at(&a.value, format!("`{}` needs a list of numbers, but this is `{}`", pname, self.say(&t)));
+                }
+                out.push(c);
+            } else {
+                out.push(self.need(&a.value, &want, &format!("`{}`", pname)));
+            }
+        }
+        for a in args.iter().skip(function.takes.len()) {
+            self.expr(&a.value, None);
+        }
+        Some((code::Expr::Kit(k as u16, f as u16, out, e.line), of(function.gives)))
     }
 
     /// One thing handed to a function: a value, or (for a `change` parameter) a place.
@@ -1725,6 +1826,14 @@ impl Checker {
                         wrong
                     }
                 }
+            }
+            "random" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let low = of(self, 0, &Type::Whole, "the least it may be");
+                let high = of(self, 1, &Type::Whole, "the most it may be");
+                made(Builtin::Random, vec![low, high], Type::Whole)
             }
             "sqrt" => number_fn(self, Builtin::Sqrt),
             "sin" => number_fn(self, Builtin::Sin),

@@ -17,7 +17,9 @@ pub fn program(p: &Program) -> String {
     for (k, item) in p.items.iter().enumerate() {
         // A blank line before everything but the first thing; two constants in a row only if
         // the writer left one.
-        let both_constants = k > 0 && matches!(item.kind, ItemKind::Constant { .. }) && matches!(p.items[k - 1].kind, ItemKind::Constant { .. });
+        // (Likewise two `use` lines.)
+        let alike = |a: &ItemKind, b: &ItemKind| matches!((a, b), (ItemKind::Constant { .. }, ItemKind::Constant { .. }) | (ItemKind::Use { .. }, ItemKind::Use { .. }));
+        let both_constants = k > 0 && alike(&item.kind, &p.items[k - 1].kind);
         let wrote_blank = item.lead.contains(&Lead::Blank);
         if k > 0 && (!both_constants || wrote_blank) {
             w.out.push('\n');
@@ -257,6 +259,7 @@ impl Writer {
 
     fn item(&mut self, item: &Item) {
         match &item.kind {
+            ItemKind::Use { name } => self.line(0, &format!("use {}", name), &item.trail),
             ItemKind::Constant { name, ty: t, value } => {
                 let t = t.as_ref().map(|t| format!(": {}", ty(t))).unwrap_or_default();
                 self.with(0, &format!("let {}{} = ", name, t), value, "", &item.trail);
