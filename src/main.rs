@@ -623,6 +623,11 @@ extern "C" fn kernel_main() -> ! {
     // 3D drawing and the natural voice are spread over the same cores.
     g3d::set_runner(smp::run, smp::threads());
     g3d::stage::set_clock(cpu::now_us);
+    // The 3D core's quick way of colouring pixels, checked against its plain way.
+    match g3d::stage::check_runs() {
+        Ok(()) => kprintln!("3d: runs of pixels give the pictures the plain way gives: used"),
+        Err((worst, over)) => kprintln!("3d: runs of pixels gave other pictures than the plain way (up to {} of 255 off, {} pixels): not used", worst, over),
+    }
     speech::vits::set_runner(smp::run);
     // From here another core keeps the boot screen's bar moving.
     bootscreen::animate();

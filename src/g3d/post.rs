@@ -532,11 +532,19 @@ pub struct Gather {
     pub h: usize,
     pub sum: Vec<V3>,
     pub count: u32,
+    /// Screen colours to light, and back (over the square root of the light: fine steps at
+    /// the dark end): made once.
+    to: Vec<f32>,
+    back: Vec<u32>,
 }
+
+const GATHER_STEPS: usize = 8192;
 
 impl Gather {
     pub fn new(w: usize, h: usize) -> Gather {
-        Gather { w, h, sum: vec![[0.0; 3]; w * h], count: 0 }
+        let to = (0..256).map(|k| pbr::srgb_to_linear(k as f32 / 255.0)).collect();
+        let back = (0..=GATHER_STEPS).map(|k| { let s = k as f32 / GATHER_STEPS as f32; (pbr::linear_to_srgb(s * s) * 255.0 + 0.5) as u32 }).collect();
+        Gather { w, h, sum: vec![[0.0; 3]; w * h], count: 0, to, back }
     }
 
     pub fn clear(&mut self) {
@@ -572,23 +580,37 @@ impl Gather {
     /// the average is of light, as an edge half covering a pixel really is (averaging the
     /// stored values would make such edges too dark).
     pub fn add_screen(&mut self, px: &[u32]) {
-        let to: Vec<f32> = (0..256).map(|k| pbr::srgb_to_linear(k as f32 / 255.0)).collect();
-        for (s, p) in self.sum.iter_mut().zip(px) {
-            *s = [s[0] + to[((p >> 16) & 255) as usize], s[1] + to[((p >> 8) & 255) as usize], s[2] + to[(p & 255) as usize]];
-        }
+        let n = self.sum.len().min(px.len());
+        let (to, sum) = (&self.to, Shared(self.sum.as_mut_ptr()));
+        const PART: usize = 1 << 14;
+        crate::math::par::run(n.div_ceil(PART), &|part| {
+            let sum = &sum;
+            for i in part * PART..((part + 1) * PART).min(n) {
+                let p = px[i];
+                // SAFETY: each part adds to its own pixels.
+                let s = unsafe { &mut *sum.0.add(i) };
+                *s = [s[0] + to[((p >> 16) & 255) as usize], s[1] + to[((p >> 8) & 255) as usize], s[2] + to[(p & 255) as usize]];
+            }
+        });
         self.count += 1;
     }
 
     /// The average of pictures added with `add_screen`, as screen colours again.
     pub fn show_screen(&self, out: &mut [u32]) {
-        // (A table over the square root of the light: fine steps at the dark end.)
-        const STEPS: usize = 8192;
-        let back: Vec<u32> = (0..=STEPS).map(|k| { let s = k as f32 / STEPS as f32; (pbr::linear_to_srgb(s * s) * 255.0 + 0.5) as u32 }).collect();
         let k = 1.0 / self.count.max(1) as f32;
-        let byte = |v: f32| back[(libm::sqrtf((v * k).clamp(0.0, 1.0)) * STEPS as f32 + 0.5) as usize];
-        for (o, s) in out.iter_mut().zip(&self.sum) {
-            *o = 0xFF00_0000 | byte(s[0]) << 16 | byte(s[1]) << 8 | byte(s[2]);
-        }
+        let back = &self.back;
+        let byte = |v: f32| back[(crate::math::f4::sqrt1((v * k).clamp(0.0, 1.0)) * GATHER_STEPS as f32 + 0.5) as usize];
+        let n = self.sum.len().min(out.len());
+        let (sum, dst) = (&self.sum, Shared(out.as_mut_ptr()));
+        const PART: usize = 1 << 14;
+        crate::math::par::run(n.div_ceil(PART), &|part| {
+            let dst = &dst;
+            for i in part * PART..((part + 1) * PART).min(n) {
+                let s = sum[i];
+                // SAFETY: each part writes its own pixels.
+                unsafe { *dst.0.add(i) = 0xFF00_0000 | byte(s[0]) << 16 | byte(s[1]) << 8 | byte(s[2]) };
+            }
+        });
     }
 
     /// The average so far, developed into screen pixels.

@@ -105,6 +105,49 @@ mod imp {
     pub unsafe fn store_ptr(p: *mut f32, a: F4) {
         unsafe { vst1q_f32(p, a) }
     }
+    /// The four numbers as whole numbers (what's after the point dropped).
+    #[inline(always)]
+    pub fn to_int(a: F4) -> [i32; 4] {
+        let mut out = [0i32; 4];
+        unsafe { vst1q_s32(out.as_mut_ptr(), vcvtq_s32_f32(a)) };
+        out
+    }
+    /// Four whole numbers of 32 bits (four pixels' colours, or one part of each).
+    pub type I4 = uint32x4_t;
+    /// Each number to a whole one (what's after the point dropped; they must be 0 or more).
+    #[inline(always)]
+    pub fn to_i4(a: F4) -> I4 {
+        unsafe { vcvtq_u32_f32(a) }
+    }
+    #[inline(always)]
+    pub fn splat_i4(v: u32) -> I4 {
+        unsafe { vdupq_n_u32(v) }
+    }
+    /// Four pixels (A8R8G8B8) from their parts, each 0 to 255.
+    #[inline(always)]
+    pub fn pack(a: I4, r: I4, g: I4, b: I4) -> I4 {
+        unsafe { vorrq_u32(vorrq_u32(vshlq_n_u32::<24>(a), vshlq_n_u32::<16>(r)), vorrq_u32(vshlq_n_u32::<8>(g), b)) }
+    }
+    /// One part of four pixels as numbers 0 to 255: `SHIFT` 16 red, 8 green, 24 alpha.
+    #[inline(always)]
+    pub fn part<const SHIFT: i32>(px: I4) -> F4 {
+        unsafe { vcvtq_f32_u32(vandq_u32(vshrq_n_u32::<SHIFT>(px), vdupq_n_u32(255))) }
+    }
+    /// The lowest part (blue).
+    #[inline(always)]
+    pub fn part0(px: I4) -> F4 {
+        unsafe { vcvtq_f32_u32(vandq_u32(px, vdupq_n_u32(255))) }
+    }
+    #[inline(always)]
+    pub fn load_i4(p: &[u32; 4]) -> I4 {
+        unsafe { vld1q_u32(p.as_ptr()) }
+    }
+    /// # Safety
+    /// `p` to `p + 3` must be writable.
+    #[inline(always)]
+    pub unsafe fn store_i4(p: *mut u32, a: I4) {
+        unsafe { vst1q_u32(p, a) }
+    }
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -211,6 +254,50 @@ mod imp {
     pub unsafe fn store_ptr(p: *mut f32, a: F4) {
         unsafe { _mm_storeu_ps(p, a) }
     }
+    /// The four numbers as whole numbers (what's after the point dropped).
+    #[inline(always)]
+    pub fn to_int(a: F4) -> [i32; 4] {
+        let mut out = [0i32; 4];
+        unsafe { _mm_storeu_si128(out.as_mut_ptr() as *mut __m128i, _mm_cvttps_epi32(a)) };
+        out
+    }
+    /// Four whole numbers of 32 bits (four pixels' colours, or one part of each).
+    pub type I4 = __m128i;
+    /// Each number to a whole one (what's after the point dropped; they must be 0 or more,
+    /// and under 2^31).
+    #[inline(always)]
+    pub fn to_i4(a: F4) -> I4 {
+        unsafe { _mm_cvttps_epi32(a) }
+    }
+    #[inline(always)]
+    pub fn splat_i4(v: u32) -> I4 {
+        unsafe { _mm_set1_epi32(v as i32) }
+    }
+    /// Four pixels (A8R8G8B8) from their parts, each 0 to 255.
+    #[inline(always)]
+    pub fn pack(a: I4, r: I4, g: I4, b: I4) -> I4 {
+        unsafe { _mm_or_si128(_mm_or_si128(_mm_slli_epi32::<24>(a), _mm_slli_epi32::<16>(r)), _mm_or_si128(_mm_slli_epi32::<8>(g), b)) }
+    }
+    /// One part of four pixels as numbers 0 to 255: `SHIFT` 16 red, 8 green, 24 alpha.
+    #[inline(always)]
+    pub fn part<const SHIFT: i32>(px: I4) -> F4 {
+        unsafe { _mm_cvtepi32_ps(_mm_and_si128(_mm_srli_epi32::<SHIFT>(px), _mm_set1_epi32(255))) }
+    }
+    /// The lowest part (blue).
+    #[inline(always)]
+    pub fn part0(px: I4) -> F4 {
+        unsafe { _mm_cvtepi32_ps(_mm_and_si128(px, _mm_set1_epi32(255))) }
+    }
+    #[inline(always)]
+    pub fn load_i4(p: &[u32; 4]) -> I4 {
+        unsafe { _mm_loadu_si128(p.as_ptr() as *const __m128i) }
+    }
+    /// # Safety
+    /// `p` to `p + 3` must be writable.
+    #[inline(always)]
+    pub unsafe fn store_i4(p: *mut u32, a: I4) {
+        unsafe { _mm_storeu_si128(p as *mut __m128i, a) }
+    }
 }
 
 #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
@@ -286,6 +373,46 @@ mod imp {
             unsafe { *p.add(i) = *v };
         }
     }
+    /// The four numbers as whole numbers (what's after the point dropped).
+    pub fn to_int(a: F4) -> [i32; 4] {
+        a.map(|v| v as i32)
+    }
+    /// Four whole numbers of 32 bits (four pixels' colours, or one part of each).
+    pub type I4 = [u32; 4];
+    pub fn to_i4(a: F4) -> I4 {
+        a.map(|v| v as u32)
+    }
+    pub fn splat_i4(v: u32) -> I4 {
+        [v; 4]
+    }
+    /// Four pixels (A8R8G8B8) from their parts, each 0 to 255.
+    pub fn pack(a: I4, r: I4, g: I4, b: I4) -> I4 {
+        core::array::from_fn(|i| a[i] << 24 | r[i] << 16 | g[i] << 8 | b[i])
+    }
+    /// One part of four pixels as numbers 0 to 255: `SHIFT` 16 red, 8 green, 24 alpha.
+    pub fn part<const SHIFT: i32>(px: I4) -> F4 {
+        px.map(|p| ((p >> SHIFT) & 255) as f32)
+    }
+    pub fn part0(px: I4) -> F4 {
+        px.map(|p| (p & 255) as f32)
+    }
+    pub fn load_i4(p: &[u32; 4]) -> I4 {
+        *p
+    }
+    /// # Safety
+    /// `p` to `p + 3` must be writable.
+    pub unsafe fn store_i4(p: *mut u32, a: I4) {
+        for (i, v) in a.iter().enumerate() {
+            unsafe { *p.add(i) = *v };
+        }
+    }
 }
 
 pub use imp::*;
+
+/// One number's square root, by the processor's own instruction (the vector one, on one
+/// number): for inner loops, where a call into the mathematics library costs too much.
+#[inline(always)]
+pub fn sqrt1(v: f32) -> f32 {
+    store(sqrt(splat(v)))[0]
+}

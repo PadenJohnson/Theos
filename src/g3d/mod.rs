@@ -52,9 +52,18 @@
 //! The work is spread over the processor's cores: vertices are shaded in chunks, then the
 //! picture is cut into horizontal bands and each core rasterizes whole bands, every
 //! triangle in the order it was drawn, so the result doesn't depend on how many cores took
-//! part. Each row of a triangle is worked out as a span (where its three edges allow), not
-//! tested pixel by pixel; with samples, only the pixels its edges cross test each sample;
-//! the varyings are interpolated four numbers at a time (`math::f4`: NEON or SSE). This file uses nothing of the kernel but `alloc` and `libm`: `tools/g3dtest` runs
+//! part. Triangles are clipped and set up a part of them a core too.
+//!
+//! How a triangle is drawn quickly: depth, 1/w and every varying over w are planes across
+//! the screen, worked out once a triangle (in double precision, from whole-number edge
+//! values), so a pixel's values are a multiplication and an addition away. Each row is a
+//! span of pixels found by stepping where the edges cross (no division a row, no pixel
+//! tested outside it); with samples, only the pixels the edges cross test each sample. A
+//! shader that can (`Shader::RUNS`) colours up to 64 pixels of a row in one call, four at a
+//! time (`math::f4`: NEON or SSE2), and their depths are tested and written four at a time;
+//! other shaders get a call a pixel. Depth is the same number whichever way a pixel is
+//! drawn (the plane every 64 pixels, single-precision steps between), so something drawn
+//! over the same triangles another way meets them exactly. This file uses nothing of the kernel but `alloc` and `libm`: `tools/g3dtest` runs
 //! it on another computer and checks the rules above pixel by pixel.
 
 // (The whole of the model is here, and `tools/g3dtest` checks all of it; Theos's own first
@@ -387,6 +396,33 @@ pub trait Shader: Sync {
     fn fragment_d(&self, varyings: &Varyings, _dx: &Varyings, _dy: &Varyings, front: bool) -> Option<V4> {
         self.fragment(varyings, front)
     }
+    /// The shader colours runs of pixels along a row itself (`run`), which is much quicker
+    /// than a call a pixel: used where a triangle covers pixels whole and the drawing is
+    /// opaque onto screen colours (or onto depth alone, when `run` isn't even called: such a
+    /// shader must not discard there). Everything else still goes through `fragment`, and the
+    /// two must agree.
+    const RUNS: bool = false;
+    /// Screen colours (A8R8G8B8, as `blend` packs an opaque fragment: the top byte the alpha
+    /// if `write_alpha`, else 255) for the pixels of `r` whose bit in `wanted` is set (bit k:
+    /// the k-th, in `out[k]`). Returns which of them it coloured; one left out is discarded.
+    /// `out` holds a multiple of four pixels (the run's, rounded up), and the others in it may
+    /// be written too, to no effect.
+    fn run(&self, _r: &Run, _wanted: u64, _out: &mut [u32], _write_alpha: bool) -> u64 {
+        0
+    }
+}
+
+/// Up to 64 pixels in a row for `Shader::run`: at the first one's centre the varyings over w
+/// and 1/w, and how each changes a pixel to the right (`dx`) and a pixel down (`dy`, for
+/// derivatives). The k-th pixel's varyings are `(var + k * dx) / (iw + k * iw_dx)`.
+pub struct Run<'a> {
+    pub var: Varyings,
+    pub dx: &'a Varyings,
+    pub dy: &'a Varyings,
+    pub iw: f32,
+    pub iw_dx: f32,
+    pub iw_dy: f32,
+    pub front: bool,
 }
 
 /// What one draw call did.
@@ -422,14 +458,22 @@ struct Shaded {
     var: Varyings,
 }
 
-/// A triangle ready to rasterize: corners in 1/16 pixels (wound so the inside is where
-/// the edge functions are positive), depth, 1/w and the varyings over w at each corner.
+/// A triangle ready to rasterize. Its three edge functions (from corners in 1/16 pixels; each
+/// grows towards the inside, edge k opposite corner k) at the centre of its box's first
+/// pixel, less 1 for an edge that isn't a top or left one (a place exactly on such an edge
+/// isn't the triangle's), and the edges' own steps: a pixel to the right takes `dy * 16`
+/// off, a pixel down adds `dx * 16`. Depth, 1/w and each varying over w are planes (all three are straight
+/// across the screen): the value at that pixel's centre, its change a pixel to the right, and
+/// a pixel down.
 struct Tri {
-    x: [i32; 3],
-    y: [i32; 3],
-    z: [f32; 3],
-    inv_w: [f32; 3],
-    var: [Varyings; 3],
+    e: [i64; 3],
+    dx: [i64; 3],
+    dy: [i64; 3],
+    z: [f64; 3],
+    iw: [f32; 3],
+    v: Varyings,
+    vdx: Varyings,
+    vdy: Varyings,
     front: bool,
     /// Pixels it can touch: x0, y0 (inclusive), x1, y1 (exclusive).
     bbox: [i32; 4],
@@ -506,48 +550,65 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
         Topology::TriangleStrip => count.saturating_sub(2),
         _ => count / 3,
     };
-    let mut tris: Vec<Tri> = Vec::with_capacity(ntri);
-    for n in 0..ntri {
-        let ids = match pipe.topology {
-            // Every other triangle of a strip is wound the other way round.
-            Topology::TriangleStrip if n % 2 == 1 => [index(n + 1), index(n), index(n + 2)],
-            Topology::TriangleStrip => [index(n), index(n + 1), index(n + 2)],
-            _ => [index(n * 3), index(n * 3 + 1), index(n * 3 + 2)],
-        };
-        if ids.iter().any(|&i| i >= shaded.len()) {
-            continue;
-        }
-        stats.triangles += 1;
-        let corners = [shaded[ids[0]], shaded[ids[1]], shaded[ids[2]]];
-        let mut poly = [corners[0]; 9];
-        let sides = clip(&corners, nv, &mut poly);
-        for k in 1..sides.saturating_sub(1) {
-            if let Some(tri) = setup(&[poly[0], poly[k], poly[k + 1]], nv, vp, pipe, scissor, ns == 4) {
-                tris.push(tri);
+    // Assembly, a part of the triangles a core: each part's list in the order drawn.
+    const PART: usize = 256;
+    let nparts = ntri.div_ceil(PART);
+    let mut parts: Vec<(Vec<Tri>, u32)> = (0..nparts).map(|_| (Vec::new(), 0)).collect();
+    {
+        let out = Shared(parts.as_mut_ptr());
+        let (shaded, index) = (&shaded, &index);
+        run(nparts, &|p| {
+            // SAFETY: each part is written by the one call that has its number.
+            let (list, seen) = unsafe { &mut *(&out).0.add(p) };
+            for n in p * PART..((p + 1) * PART).min(ntri) {
+                let ids = match pipe.topology {
+                    // Every other triangle of a strip is wound the other way round.
+                    Topology::TriangleStrip if n % 2 == 1 => [index(n + 1), index(n), index(n + 2)],
+                    Topology::TriangleStrip => [index(n), index(n + 1), index(n + 2)],
+                    _ => [index(n * 3), index(n * 3 + 1), index(n * 3 + 2)],
+                };
+                if ids.iter().any(|&i| i >= shaded.len()) {
+                    continue;
+                }
+                *seen += 1;
+                let corners = [shaded[ids[0]], shaded[ids[1]], shaded[ids[2]]];
+                let mut poly = [corners[0]; 9];
+                let sides = clip(&corners, nv, &mut poly);
+                for k in 1..sides.saturating_sub(1) {
+                    if let Some(tri) = setup(&[poly[0], poly[k], poly[k + 1]], nv, vp, pipe, scissor, ns == 4) {
+                        list.push(tri);
+                    }
+                }
             }
-        }
+        });
     }
-    stats.drawn = tris.len() as u32;
-    if tris.is_empty() {
+    stats.triangles = parts.iter().map(|p| p.1).sum();
+    stats.drawn = parts.iter().map(|p| p.0.len() as u32).sum();
+    if stats.drawn == 0 {
         return stats;
     }
-    // Bands of rows, each rasterized by one core, its triangles in the order drawn.
+    // Bands of rows, each rasterized by one core, its triangles in the order drawn (a
+    // triangle's number: its part, then its place there; a part has at most 7 * PART).
     let band_h = (t.h / (crate::math::par::threads() * 4).max(1)).clamp(16, 128);
     let nbands = t.h.div_ceil(band_h);
     let mut bins: Vec<Vec<u32>> = vec![Vec::new(); nbands];
-    for (k, tri) in tris.iter().enumerate() {
-        for b in tri.bbox[1] as usize / band_h..=((tri.bbox[3] - 1) as usize / band_h).min(nbands - 1) {
-            bins[b].push(k as u32);
+    for (p, (list, _)) in parts.iter().enumerate() {
+        for (k, tri) in list.iter().enumerate() {
+            for b in tri.bbox[1] as usize / band_h..=((tri.bbox[3] - 1) as usize / band_h).min(nbands - 1) {
+                bins[b].push((p as u32) << 11 | k as u32);
+            }
         }
     }
     let h = t.h;
+    let parts = &parts;
     run(nbands, &|b| {
         let rows = ((b * band_h) as i32, ((b + 1) * band_h).min(h) as i32);
         for &k in &bins[b] {
+            let tri = &parts[(k >> 11) as usize].0[(k & 0x7FF) as usize];
             if ns == 4 {
-                raster::<S, 4>(&tris[k as usize], nv, pipe, shader, rows, &att);
+                raster::<S, 4>(tri, nv, pipe, shader, rows, &att);
             } else {
-                raster::<S, 1>(&tris[k as usize], nv, pipe, shader, rows, &att);
+                raster::<S, 1>(tri, nv, pipe, shader, rows, &att);
             }
         }
     });
@@ -589,26 +650,82 @@ impl Attach {
 /// 1/16 pixels.
 pub const SAMPLES4: [(i32, i32); 4] = [(-2, -6), (6, -2), (-6, 2), (2, 6)];
 
-/// The pixels of one row, from `lo` up to (not including) `hi`, where all three edge
-/// functions are at least 0: edge k is `row[k] + off[k]` at pixel `x0` and falls by
-/// `dy[k] * 16` a pixel to the right. (Empty: lo >= hi.)
-#[inline]
-fn span(row: &[i64; 3], dy: &[i64; 3], off: &[i64; 3], lo: i32, hi: i32, x0: i32) -> (i32, i32) {
-    let (mut lo, mut hi) = (lo as i64, hi as i64);
-    for k in 0..3 {
-        let a = row[k] + off[k];
-        let b = dy[k] * 16;
-        if b > 0 {
-            // a - b (x - x0) >= 0 while x - x0 <= a / b.
-            hi = hi.min(x0 as i64 + a.div_euclid(b) + 1);
-        } else if b < 0 {
-            // a + |b| (x - x0) >= 0 from x - x0 >= -a / |b| on (rounded up).
-            lo = lo.max(x0 as i64 + (-a - b - 1).div_euclid(-b));
-        } else if a < 0 {
-            return (0, 0);
+/// Where along each row all three edge functions (each with an offset) are at least 0, row
+/// after row, with no division a row: the place an edge crosses a row is kept as a whole
+/// number and a remainder, and both move by the same amount every row (the way a line is
+/// drawn with whole numbers).
+struct Spans {
+    /// What each edge gives: 0 nothing along the row (it's flat: the whole row is in or
+    /// out), 1 the row's end, 2 its start.
+    kind: [u8; 3],
+    /// The crossing, `n / d` rounded down, as that and what's left over; a row's change.
+    q: [i64; 3],
+    r: [i64; 3],
+    dq: [i64; 3],
+    dr: [i64; 3],
+    d: [i64; 3],
+    /// A flat edge's value, and a row's change in it.
+    a: [i64; 3],
+    da: [i64; 3],
+}
+
+impl Spans {
+    /// Edge k is `row[k] + off[k]` at the first pixel of the first row; a pixel to the right
+    /// takes `dy[k] * 16` off it, a row down adds `dx[k] * 16`.
+    fn new(row: &[i64; 3], dx: &[i64; 3], dy: &[i64; 3], off: &[i64; 3]) -> Spans {
+        let mut s = Spans { kind: [0; 3], q: [0; 3], r: [0; 3], dq: [0; 3], dr: [0; 3], d: [1; 3], a: [0; 3], da: [0; 3] };
+        for k in 0..3 {
+            let (a, b, da) = (row[k] + off[k], dy[k] * 16, dx[k] * 16);
+            // a - b t >= 0 while t <= a / b (b > 0), or from t >= -a / |b| rounded up on.
+            let (n, dn) = if b > 0 {
+                s.kind[k] = 1;
+                (a, da)
+            } else if b < 0 {
+                s.kind[k] = 2;
+                (-a - b - 1, -da)
+            } else {
+                (s.a[k], s.da[k]) = (a, da);
+                continue;
+            };
+            s.d[k] = b.abs();
+            (s.q[k], s.r[k]) = (n.div_euclid(s.d[k]), n.rem_euclid(s.d[k]));
+            (s.dq[k], s.dr[k]) = (dn.div_euclid(s.d[k]), dn.rem_euclid(s.d[k]));
+        }
+        s
+    }
+
+    /// This row's pixels within `lo..hi`: from the first up to (not including) the second;
+    /// (0, 0) if none. `x0`: the pixel the edges were given at.
+    #[inline(always)]
+    fn row(&self, lo: i32, hi: i32, x0: i32) -> (i32, i32) {
+        let (mut lo, mut hi) = (lo as i64, hi as i64);
+        for k in 0..3 {
+            match self.kind[k] {
+                1 => hi = hi.min(x0 as i64 + self.q[k] + 1),
+                2 => lo = lo.max(x0 as i64 + self.q[k]),
+                _ if self.a[k] < 0 => return (0, 0),
+                _ => {}
+            }
+        }
+        if lo >= hi { (0, 0) } else { (lo as i32, hi as i32) }
+    }
+
+    /// On to the next row down.
+    #[inline(always)]
+    fn step(&mut self) {
+        for k in 0..3 {
+            if self.kind[k] == 0 {
+                self.a[k] += self.da[k];
+            } else {
+                self.q[k] += self.dq[k];
+                self.r[k] += self.dr[k];
+                if self.r[k] >= self.d[k] {
+                    self.r[k] -= self.d[k];
+                    self.q[k] += 1;
+                }
+            }
         }
     }
-    if lo >= hi { (0, 0) } else { (lo as i32, hi as i32) }
 }
 
 /// Clip a triangle to the view volume (Sutherland and Hodgman's way, a plane at a time).
@@ -671,55 +788,128 @@ fn clip(tri: &[Shaded; 3], nv: usize, out: &mut [Shaded; 9]) -> usize {
 
 /// From clip space to the screen, and the triangle's set-up. None: culled, or covers nothing.
 fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i32; 4], ms: bool) -> Option<Tri> {
-    let mut tri = Tri { x: [0; 3], y: [0; 3], z: [0.0; 3], inv_w: [0.0; 3], var: [[[0.0; 4]; MAX_VARYINGS]; 3], front: true, bbox: [0; 4] };
+    let (mut x, mut y) = ([0i32; 3], [0i32; 3]);
+    let (mut z, mut iw) = ([0.0f32; 3], [0.0f32; 3]);
     for i in 0..3 {
         let p = c[i].pos;
         if !(p[3] > 0.0) {
             return None;
         }
-        let iw = 1.0 / p[3];
+        iw[i] = 1.0 / p[3];
         // The viewport transform (Vulkan 1.3, 26.9).
-        let xs = vp.x + (p[0] * iw + 1.0) * 0.5 * vp.w;
-        let ys = vp.y + (p[1] * iw + 1.0) * 0.5 * vp.h;
-        tri.x[i] = libm::roundf(xs * SUB) as i32;
-        tri.y[i] = libm::roundf(ys * SUB) as i32;
-        tri.z[i] = vp.min_depth + p[2] * iw * (vp.max_depth - vp.min_depth);
-        tri.inv_w[i] = iw;
-        for j in 0..nv {
-            for k in 0..4 {
-                tri.var[i][j][k] = c[i].var[j][k] * iw;
-            }
-        }
+        let xs = vp.x + (p[0] * iw[i] + 1.0) * 0.5 * vp.w;
+        let ys = vp.y + (p[1] * iw[i] + 1.0) * 0.5 * vp.h;
+        x[i] = libm::roundf(xs * SUB) as i32;
+        y[i] = libm::roundf(ys * SUB) as i32;
+        z[i] = vp.min_depth + p[2] * iw[i] * (vp.max_depth - vp.min_depth);
     }
     // Twice the area, signed; Vulkan's area is minus half of it, and a positive one means
     // counter-clockwise.
-    let area2 = (tri.x[1] - tri.x[0]) as i64 * (tri.y[2] - tri.y[0]) as i64 - (tri.x[2] - tri.x[0]) as i64 * (tri.y[1] - tri.y[0]) as i64;
+    let area2 = (x[1] - x[0]) as i64 * (y[2] - y[0]) as i64 - (x[2] - x[0]) as i64 * (y[1] - y[0]) as i64;
     if area2 == 0 {
         return None;
     }
-    tri.front = (area2 < 0) == pipe.front_ccw;
+    let front = (area2 < 0) == pipe.front_ccw;
     match pipe.cull {
-        Cull::Back if !tri.front => return None,
-        Cull::Front if tri.front => return None,
+        Cull::Back if !front => return None,
+        Cull::Front if front => return None,
         _ => {}
     }
-    if area2 < 0 {
-        tri.x.swap(1, 2);
-        tri.y.swap(1, 2);
-        tri.z.swap(1, 2);
-        tri.inv_w.swap(1, 2);
-        tri.var.swap(1, 2);
-    }
+    // (Wound so the inside is where the edge functions are positive.)
+    let order = if area2 < 0 { [0, 2, 1] } else { [0, 1, 2] };
+    let (x, y, z, iw) = (order.map(|i| x[i]), order.map(|i| y[i]), order.map(|i| z[i]), order.map(|i| iw[i]));
     // The pixels whose centres (or with samples, any of their samples, up to 6/16 of a pixel
     // from the centre) can be inside.
     let g = if ms { 6 } else { 0 };
-    let (xmin, xmax) = (tri.x.iter().min().unwrap() - g, tri.x.iter().max().unwrap() + g);
-    let (ymin, ymax) = (tri.y.iter().min().unwrap() - g, tri.y.iter().max().unwrap() + g);
-    tri.bbox = [((xmin - 8) >> 4).max(scissor[0]), ((ymin - 8) >> 4).max(scissor[1]), (((xmax - 8) >> 4) + 1).min(scissor[2]), (((ymax - 8) >> 4) + 1).min(scissor[3])];
-    if tri.bbox[0] >= tri.bbox[2] || tri.bbox[1] >= tri.bbox[3] {
+    let (xmin, xmax) = (x.iter().min().unwrap() - g, x.iter().max().unwrap() + g);
+    let (ymin, ymax) = (y.iter().min().unwrap() - g, y.iter().max().unwrap() + g);
+    let bbox = [((xmin - 8) >> 4).max(scissor[0]), ((ymin - 8) >> 4).max(scissor[1]), (((xmax - 8) >> 4) + 1).min(scissor[2]), (((ymax - 8) >> 4) + 1).min(scissor[3])];
+    if bbox[0] >= bbox[2] || bbox[1] >= bbox[3] {
         return None;
     }
+    // Edge k runs from corner k+1 to corner k+2, opposite corner k. Its function grows
+    // towards the inside; a place exactly on it counts only for a top or left edge (1 is
+    // taken off the others). Here at the centre of the box's first pixel.
+    let mut tie = [0i64; 3];
+    let mut tri = Tri { e: [0; 3], dx: [0; 3], dy: [0; 3], z: [0.0; 3], iw: [0.0; 3], v: [[0.0; 4]; MAX_VARYINGS], vdx: [[0.0; 4]; MAX_VARYINGS], vdy: [[0.0; 4]; MAX_VARYINGS], front, bbox };
+    let (px, py) = ((bbox[0] * 16 + 8) as i64, (bbox[1] * 16 + 8) as i64);
+    for k in 0..3 {
+        let (a, b) = ((k + 1) % 3, (k + 2) % 3);
+        tri.dx[k] = (x[b] - x[a]) as i64;
+        tri.dy[k] = (y[b] - y[a]) as i64;
+        let top_left = tri.dy[k] < 0 || (tri.dy[k] == 0 && tri.dx[k] > 0);
+        tie[k] = if top_left { 0 } else { 1 };
+        tri.e[k] = tri.dx[k] * (py - y[a] as i64) - tri.dy[k] * (px - x[a] as i64) - tie[k];
+    }
+    // The planes: corners 0 and 1's weights at that pixel (exact whole numbers over the
+    // area), and how they change a pixel to the right and a pixel down. In double precision:
+    // a thin sliver's weights are large and nearly cancel.
+    let inv_area = 1.0 / (tri.dx[2] * (y[2] - y[0]) as i64 - tri.dy[2] * (x[2] - x[0]) as i64) as f64;
+    let (l0, l1) = ((tri.e[0] + tie[0]) as f64 * inv_area, (tri.e[1] + tie[1]) as f64 * inv_area);
+    let gx = [-(tri.dy[0] * 16) as f64 * inv_area, -(tri.dy[1] * 16) as f64 * inv_area];
+    let gy = [(tri.dx[0] * 16) as f64 * inv_area, (tri.dx[1] * 16) as f64 * inv_area];
+    let plane = |a: f32, b: f32, c: f32| -> [f64; 3] {
+        let (a, b, c) = (a as f64, b as f64, c as f64);
+        [c + l0 * (a - c) + l1 * (b - c), gx[0] * (a - c) + gx[1] * (b - c), gy[0] * (a - c) + gy[1] * (b - c)]
+    };
+    tri.z = plane(z[0], z[1], z[2]);
+    tri.iw = plane(iw[0], iw[1], iw[2]).map(|v| v as f32);
+    for j in 0..nv {
+        for k in 0..4 {
+            let at = |i: usize| c[order[i]].var[j][k] * iw[i];
+            let p = plane(at(0), at(1), at(2));
+            (tri.v[j][k], tri.vdx[j][k], tri.vdy[j][k]) = (p[0] as f32, p[1] as f32, p[2] as f32);
+        }
+    }
     Some(tri)
+}
+
+/// `Shader::run` done the long way, a pixel at a time through `fragment` (for a shader whose
+/// quick way doesn't cover everything it can be set to, and for checking one by the other).
+pub fn run_by_fragment<S: Shader>(shader: &S, r: &Run, wanted: u64, out: &mut [u32], write_alpha: bool) -> u64 {
+    let nv = S::VARYINGS.min(MAX_VARYINGS);
+    let mut drawn = 0;
+    for k in 0..out.len().min(64) {
+        if wanted >> k & 1 == 0 {
+            continue;
+        }
+        let kf = k as f32;
+        let w = 1.0 / (r.iw + kf * r.iw_dx);
+        let mut var = [[0.0f32; 4]; MAX_VARYINGS];
+        for j in 0..nv {
+            for c in 0..4 {
+                var[j][c] = (r.var[j][c] + kf * r.dx[j][c]) * w;
+            }
+        }
+        let c = if S::DERIVATIVES {
+            let mut ddx = [[0.0f32; 4]; MAX_VARYINGS];
+            let mut ddy = [[0.0f32; 4]; MAX_VARYINGS];
+            for j in 0..nv {
+                for c in 0..4 {
+                    ddx[j][c] = (r.dx[j][c] - var[j][c] * r.iw_dx) * w;
+                    ddy[j][c] = (r.dy[j][c] - var[j][c] * r.iw_dy) * w;
+                }
+            }
+            shader.fragment_d(&var, &ddx, &ddy, r.front)
+        } else {
+            shader.fragment(&var, r.front)
+        };
+        if let Some(c) = c {
+            out[k] = blend(Blend::Opaque, c, 0, write_alpha);
+            drawn |= 1 << k;
+        }
+    }
+    drawn
+}
+
+/// Whether shaders that colour runs of pixels themselves are let to (`Shader::run`): on,
+/// unless a check found their pictures differ from the pixel-by-pixel way.
+static RUNS: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(true);
+
+/// Switch the run-at-a-time way of colouring on or off (off: every pixel through
+/// `Shader::fragment`, for checking one against the other).
+pub fn use_runs(on: bool) {
+    RUNS.store(on, core::sync::atomic::Ordering::Relaxed);
 }
 
 /// Rasterize the part of a triangle in rows `rows.0 .. rows.1`, `NS` samples a pixel (made
@@ -731,27 +921,11 @@ fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, sha
     if y0 >= y1 {
         return;
     }
-    // Edge k runs from corner k+1 to corner k+2, opposite corner k. Its function grows
-    // towards the inside; a place exactly on it counts only for a top or left edge (`tie`
-    // is taken off the others).
-    let mut dx = [0i64; 3];
-    let mut dy = [0i64; 3];
-    let mut row = [0i64; 3];
-    let mut tie = [0i64; 3];
-    let (px, py) = ((x0 * 16 + 8) as i64, (y0 * 16 + 8) as i64);
-    for k in 0..3 {
-        let (a, b) = ((k + 1) % 3, (k + 2) % 3);
-        dx[k] = (tri.x[b] - tri.x[a]) as i64;
-        dy[k] = (tri.y[b] - tri.y[a]) as i64;
-        let top_left = dy[k] < 0 || (dy[k] == 0 && dx[k] > 0);
-        tie[k] = if top_left { 0 } else { 1 };
-        row[k] = dx[k] * (py - tri.y[a] as i64) - dy[k] * (px - tri.x[a] as i64) - tie[k];
-    }
-    let area2 = (dx[2] * (tri.y[2] - tri.y[0]) as i64 - dy[2] * (tri.x[2] - tri.x[0]) as i64) as f32;
-    let inv_area = 1.0 / area2;
+    let (dx, dy) = (&tri.dx, &tri.dy);
+    let down = (y0 - tri.bbox[1]) as i64 * 16;
+    let mut row = [tri.e[0] + dx[0] * down, tri.e[1] + dx[1] * down, tri.e[2] + dx[2] * down];
     let depth = if pipe.depth_test { att.depth } else { None };
     // The samples: each edge's value at each, from the pixel's centre, and depth there.
-    let ns = NS;
     let ms = NS == 4;
     let offs: [(i32, i32); NS] = core::array::from_fn(|s| if ms { SAMPLES4[s] } else { (0, 0) });
     let mut off = [[0i64; NS]; 3];
@@ -763,53 +937,60 @@ fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, sha
         most[k] = off[k].iter().copied().max().unwrap_or(0);
         least[k] = off[k].iter().copied().min().unwrap_or(0);
     }
-    let mut dz = [0.0f32; NS];
-    for s in 0..ns {
-        let (a, b) = (off[0][s] as f32 * inv_area, off[1][s] as f32 * inv_area);
-        dz[s] = a * (tri.z[0] - tri.z[2]) + b * (tri.z[1] - tri.z[2]);
-    }
-    let all = (1u32 << ns) - 1;
-    // The varyings over w at the corners, four numbers at a time.
-    let tv: [[f4::F4; MAX_VARYINGS]; 3] = core::array::from_fn(|i| core::array::from_fn(|j| f4::load(&tri.var[i][j], 0)));
-    // For derivatives: how the three weights change a pixel across and a pixel down (the
-    // same all over the triangle), and with them the varyings over w and 1/w.
-    let mut slope = ([f4::splat(0.0); MAX_VARYINGS], [f4::splat(0.0); MAX_VARYINGS], 0.0f32, 0.0f32);
-    if S::DERIVATIVES {
-        let gx = [-(dy[0] * 16) as f32 * inv_area, -(dy[1] * 16) as f32 * inv_area];
-        let gy = [(dx[0] * 16) as f32 * inv_area, (dx[1] * 16) as f32 * inv_area];
-        let along = |g: [f32; 2], a: f32, b: f32, c: f32| g[0] * (a - c) + g[1] * (b - c);
-        for j in 0..nv {
-            let (mut sx, mut sy) = ([0.0f32; 4], [0.0f32; 4]);
-            for k in 0..4 {
-                sx[k] = along(gx, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
-                sy[k] = along(gy, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
+    let dz: [f32; NS] = core::array::from_fn(|s| (offs[s].0 as f64 / 16.0 * tri.z[1] + offs[s].1 as f64 / 16.0 * tri.z[2]) as f32);
+    let dz4: [f32; 4] = core::array::from_fn(|s| if s < NS { dz[s] } else { 0.0 });
+    let all = (1u32 << NS) - 1;
+    // Depth at a pixel's centre, `rel` pixels right of the box's first: the plane in double
+    // precision every 64 pixels, single steps between (so it can be worked out for four
+    // pixels at once, and comes out the same whichever way a pixel is drawn).
+    let dzx = tri.z[1] as f32;
+    let depth_base = |zrow: f64, rel: i32| (zrow + (rel & !63) as f64 * tri.z[1]) as f32 + pipe.depth_bias;
+    let depth_at = |zrow: f64, rel: i32| depth_base(zrow, rel) + (rel & 63) as f32 * dzx;
+    let (zero, one) = (f4::splat(0.0), f4::splat(1.0));
+    // Which of four depths pass against what's there (bit k: the k-th).
+    let passes = |z: f4::F4, old: f4::F4| -> u32 {
+        let within = f4::bits(f4::and(f4::le(zero, z), f4::le(z, one)));
+        within
+            & match pipe.depth_compare {
+                Compare::Never => 0,
+                Compare::Less => !f4::bits(f4::le(old, z)) & 15,
+                Compare::Equal => f4::bits(f4::eq(z, old)),
+                Compare::LessOrEqual => f4::bits(f4::le(z, old)),
+                Compare::Greater => !f4::bits(f4::le(z, old)) & 15,
+                Compare::NotEqual => !f4::bits(f4::eq(z, old)) & 15,
+                Compare::GreaterOrEqual => f4::bits(f4::le(old, z)),
+                Compare::Always => 15,
             }
-            slope.0[j] = f4::load(&sx, 0);
-            slope.1[j] = f4::load(&sy, 0);
-        }
-        slope.2 = along(gx, tri.inv_w[0], tri.inv_w[1], tri.inv_w[2]);
-        slope.3 = along(gy, tri.inv_w[0], tri.inv_w[1], tri.inv_w[2]);
-    }
-    // (Spans pay for their divisions on wide triangles; a narrow one's few pixels are each
-    // tested instead.)
-    let wide = x1 - x0 > 12;
-    for y in y0..y1 {
-        // Where on this row some sample can be inside, and where all of them are.
-        let (lo, hi) = if wide { span(&row, &dy, &most, x0, x1, x0) } else { (x0, x1) };
-        let (all_lo, all_hi) = if !wide { (0, 0) } else if ms { span(&row, &dy, &least, lo, hi, x0) } else { (lo, hi) };
-        let line = y as usize * att.width;
+    };
+    // The varyings' planes, four numbers at a time.
+    let pv: [f4::F4; MAX_VARYINGS] = core::array::from_fn(|j| f4::load(&tri.v[j], 0));
+    let pdx: [f4::F4; MAX_VARYINGS] = core::array::from_fn(|j| f4::load(&tri.vdx[j], 0));
+    let pdy: [f4::F4; MAX_VARYINGS] = core::array::from_fn(|j| f4::load(&tri.vdy[j], 0));
+    let (iw_dx, iw_dy) = (tri.iw[1], tri.iw[2]);
+    // Runs of pixels coloured by the shader itself: opaque screen colours (or depth alone).
+    let by_runs = S::RUNS && pipe.blend == Blend::Opaque && att.light.is_none() && RUNS.load(core::sync::atomic::Ordering::Relaxed);
+    // Each row's pixels: those where some sample can be inside, and (with samples) those
+    // where every one is.
+    let mut some = Spans::new(&row, dx, dy, &most);
+    let mut every = ms.then(|| Spans::new(&row, dx, dy, &least));
+    let mut out = [0u32; 64];
+    let mut zs = [0.0f32; 68];
+    let mut pass = [0u8; 64];
+    // Pixels of a row one at a time, through the fragment stage: `xa` up to `xb`, with the
+    // row's edge values, planes and place in the attachments.
+    let scan = |xa: i32, xb: i32, row: &[i64; 3], zrow: f64, iwrow: f32, vrow: &[f4::F4; MAX_VARYINGS], line: usize, all_lo: i32, all_hi: i32| {
         // The edge values stepped along the row (a pixel to the right takes dy * 16 off).
-        let start = (lo - x0) as i64 * 16;
+        let start = (xa - x0) as i64 * 16;
         let mut next = [row[0] - dy[0] * start, row[1] - dy[1] * start, row[2] - dy[2] * start];
         let stride = [dy[0] * 16, dy[1] * 16, dy[2] * 16];
-        for x in lo..hi {
+        for x in xa..xb {
             let e = next;
             next = [e[0] - stride[0], e[1] - stride[1], e[2] - stride[2]];
             let mask = if x >= all_lo && x < all_hi {
                 all
             } else {
                 let mut m = 0;
-                for s in 0..ns {
+                for s in 0..NS {
                     if ((e[0] + off[0][s]) | (e[1] + off[1][s]) | (e[2] + off[2][s])) >= 0 {
                         m |= 1 << s;
                     }
@@ -820,14 +1001,14 @@ fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, sha
                 continue;
             }
             // Depth at the centre (the plane goes on past the edge), then at each sample.
-            let (lc0, lc1) = ((e[0] + tie[0]) as f32 * inv_area, (e[1] + tie[1]) as f32 * inv_area);
-            let zc = lc0 * tri.z[0] + lc1 * tri.z[1] + (1.0 - lc0 - lc1) * tri.z[2] + pipe.depth_bias;
-            let at = (line + x as usize) * ns;
+            let kf = (x - x0) as f32;
+            let zc = depth_at(zrow, x - x0);
+            let at = (line + x as usize) * NS;
             let pass = match depth {
                 None => mask,
                 Some(d) => {
                     let mut pass = 0u32;
-                    for s in 0..ns {
+                    for s in 0..NS {
                         let z = zc + dz[s];
                         if mask & 1 << s != 0 && (0.0..=1.0).contains(&z) && pipe.depth_compare.pass(z, unsafe { *d.add(at + s) }) {
                             pass |= 1 << s;
@@ -840,39 +1021,46 @@ fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, sha
                 continue;
             }
             // Shaded at the centre, or where a covered sample is if the centre is outside.
-            let (l0, l1) = if !ms || (e[0] | e[1] | e[2]) >= 0 {
-                (lc0, lc1)
-            } else {
-                let s = mask.trailing_zeros() as usize;
-                ((e[0] + off[0][s] + tie[0]) as f32 * inv_area, (e[1] + off[1][s] + tie[1]) as f32 * inv_area)
-            };
-            let l2 = 1.0 - l0 - l1;
-            let iw = l0 * tri.inv_w[0] + l1 * tri.inv_w[1] + l2 * tri.inv_w[2];
-            let w = 1.0 / iw;
-            let (a, b, c, ww) = (f4::splat(l0), f4::splat(l1), f4::splat(l2), f4::splat(w));
             let mut vv = [f4::splat(0.0); MAX_VARYINGS];
+            let iw = if !ms || (e[0] | e[1] | e[2]) >= 0 {
+                let kx = f4::splat(kf);
+                for j in 0..nv {
+                    vv[j] = f4::madd(vrow[j], kx, pdx[j]);
+                }
+                iwrow + kf * iw_dx
+            } else {
+                let (ox, oy) = offs[mask.trailing_zeros() as usize];
+                let (kx, ky) = (kf + ox as f32 / 16.0, oy as f32 / 16.0);
+                let (kxv, kyv) = (f4::splat(kx), f4::splat(ky));
+                for j in 0..nv {
+                    vv[j] = f4::madd(f4::madd(vrow[j], kxv, pdx[j]), kyv, pdy[j]);
+                }
+                iwrow + kx * iw_dx + ky * iw_dy
+            };
+            let w = 1.0 / iw;
+            let ww = f4::splat(w);
             let mut var = [[0.0f32; 4]; MAX_VARYINGS];
             for j in 0..nv {
-                vv[j] = f4::mul(f4::madd(f4::madd(f4::mul(a, tv[0][j]), b, tv[1][j]), c, tv[2][j]), ww);
+                vv[j] = f4::mul(vv[j], ww);
                 var[j] = f4::store(vv[j]);
             }
-            let out = if S::DERIVATIVES {
+            let c = if S::DERIVATIVES {
                 // (a / w)' = (a' - a w') / w, with a and w already divided here.
                 let mut ddx = [[0.0f32; 4]; MAX_VARYINGS];
                 let mut ddy = [[0.0f32; 4]; MAX_VARYINGS];
-                let (sx, sy) = (f4::splat(-slope.2), f4::splat(-slope.3));
+                let (sx, sy) = (f4::splat(-iw_dx), f4::splat(-iw_dy));
                 for j in 0..nv {
-                    ddx[j] = f4::store(f4::mul(f4::madd(slope.0[j], vv[j], sx), ww));
-                    ddy[j] = f4::store(f4::mul(f4::madd(slope.1[j], vv[j], sy), ww));
+                    ddx[j] = f4::store(f4::mul(f4::madd(pdx[j], vv[j], sx), ww));
+                    ddy[j] = f4::store(f4::mul(f4::madd(pdy[j], vv[j], sy), ww));
                 }
                 shader.fragment_d(&var, &ddx, &ddy, tri.front)
             } else {
                 shader.fragment(&var, tri.front)
             };
-            if let Some(c) = out {
+            if let Some(c) = c {
                 // (Opaque screen colours: worked out once for all the samples.)
                 let packed = (pipe.blend == Blend::Opaque && att.light.is_none() && !att.color.is_null()).then(|| blend(Blend::Opaque, c, 0, pipe.write_alpha));
-                for s in 0..ns {
+                for s in 0..NS {
                     if pass & 1 << s != 0 {
                         match packed {
                             Some(v) => unsafe { *att.color.add(at + s) = v },
@@ -885,8 +1073,165 @@ fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, sha
                 }
             }
         }
+    };
+    let mut run = Run { var: [[0.0; 4]; MAX_VARYINGS], dx: &tri.vdx, dy: &tri.vdy, iw: 0.0, iw_dx, iw_dy, front: tri.front };
+    let dzv = f4::load(&dz4, 0);
+    let step = f4::splat(dzx);
+    let stored = depth.filter(|_| pipe.depth_write);
+    for y in y0..y1 {
+        // Where on this row some sample can be inside, and where all of them are.
+        let (lo, hi) = some.row(x0, x1, x0);
+        if lo < hi {
+            // The planes at this row's first pixel.
+            let ry = (y - tri.bbox[1]) as f32;
+            let zrow = tri.z[0] + ry as f64 * tri.z[2];
+            let iwrow = tri.iw[0] + ry * iw_dy;
+            let ryv = f4::splat(ry);
+            let mut vrow = pv;
+            for j in 0..nv {
+                vrow[j] = f4::madd(pv[j], ryv, pdy[j]);
+            }
+            let (all_lo, all_hi) = if let Some(s) = &every { s.row(lo, hi, x0) } else { (lo, hi) };
+            let line = y as usize * att.width;
+            if by_runs && all_hi - all_lo >= 4 {
+                // The pixels the edges cross one at a time; between them, where every sample
+                // is inside, runs of up to 64 (each ending where the depth's 64 do): depth
+                // tested four numbers at a time, coloured by the shader, written.
+                if lo < all_lo {
+                    scan(lo, all_lo, &row, zrow, iwrow, &vrow, line, all_lo, all_hi);
+                }
+                let mut x = all_lo;
+                while x < all_hi {
+                    let rel = x - x0;
+                    let k0 = (rel & 63) as usize;
+                    let n = ((all_hi - x) as usize).min(64 - k0);
+                    let at0 = (line + x as usize) * NS;
+                    let zb = f4::splat(depth_base(zrow, rel));
+                    let whole: u64 = if n == 64 { !0 } else { (1u64 << n) - 1 };
+                    let mut wanted = whole;
+                    // Each pixel's depth at its centre, and which pass against what's there.
+                    // SAFETY: zs has room for the last four; the run's samples are inside
+                    // the depth attachment, whose last pixels are read one at a time.
+                    unsafe {
+                        match depth {
+                            Some(d) if !ms => {
+                                let dp = d.add(at0);
+                                wanted = 0;
+                                let mut i = 0;
+                                while i < n {
+                                    let k = (k0 + i) as f32;
+                                    let z = f4::add(zb, f4::mul(f4::load(&[k, k + 1.0, k + 2.0, k + 3.0], 0), step));
+                                    f4::store_ptr(zs.as_mut_ptr().add(i), z);
+                                    if i + 4 <= n {
+                                        wanted |= (passes(z, f4::load_ptr(dp.add(i))) as u64) << i;
+                                    } else {
+                                        for b in i..n {
+                                            wanted |= ((passes(f4::splat(zs[b]), f4::splat(*dp.add(b))) & 1) as u64) << b;
+                                        }
+                                    }
+                                    i += 4;
+                                }
+                            }
+                            _ => {
+                                let mut i = 0;
+                                while i < n {
+                                    let k = (k0 + i) as f32;
+                                    f4::store_ptr(zs.as_mut_ptr().add(i), f4::add(zb, f4::mul(f4::load(&[k, k + 1.0, k + 2.0, k + 3.0], 0), step)));
+                                    i += 4;
+                                }
+                                if let Some(d) = depth {
+                                    let dp = d.add(at0);
+                                    wanted = 0;
+                                    for (k, p) in pass.iter_mut().enumerate().take(n) {
+                                        let m = passes(f4::add(f4::splat(zs[k]), dzv), f4::load_ptr(dp.add(k * 4)));
+                                        *p = m as u8;
+                                        wanted |= ((m != 0) as u64) << k;
+                                    }
+                                } else if ms {
+                                    pass[..n].fill(15);
+                                }
+                            }
+                        }
+                    }
+                    if wanted != 0 {
+                        let drawn = if att.color.is_null() {
+                            wanted
+                        } else {
+                            let kx = f4::splat(rel as f32);
+                            for j in 0..nv {
+                                run.var[j] = f4::store(f4::madd(vrow[j], kx, pdx[j]));
+                            }
+                            run.iw = iwrow + rel as f32 * iw_dx;
+                            shader.run(&run, wanted, &mut out[..(n + 3) & !3], pipe.write_alpha) & wanted
+                        };
+                        let dw = stored.map(|d| unsafe { d.add(at0) });
+                        let cp = if att.color.is_null() { None } else { Some(unsafe { att.color.add(at0) }) };
+                        // SAFETY: every write is to a sample of this run, in this band's rows.
+                        unsafe {
+                            if ms {
+                                let mut left = drawn;
+                                while left != 0 {
+                                    let k = left.trailing_zeros() as usize;
+                                    left &= left - 1;
+                                    let m = pass[k] as u32;
+                                    if m == 15 {
+                                        if let Some(c) = cp {
+                                            (c.add(k * 4) as *mut [u32; 4]).write_unaligned([out[k]; 4]);
+                                        }
+                                        if let Some(d) = dw {
+                                            f4::store_ptr(d.add(k * 4), f4::add(f4::splat(zs[k]), dzv));
+                                        }
+                                    } else {
+                                        for s in 0..4 {
+                                            if m & 1 << s != 0 {
+                                                if let Some(c) = cp {
+                                                    *c.add(k * 4 + s) = out[k];
+                                                }
+                                                if let Some(d) = dw {
+                                                    *d.add(k * 4 + s) = zs[k] + dz4[s];
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if drawn == whole {
+                                // (Every pixel of the run: copied whole.)
+                                if let Some(c) = cp {
+                                    core::ptr::copy_nonoverlapping(out.as_ptr(), c, n);
+                                }
+                                if let Some(d) = dw {
+                                    core::ptr::copy_nonoverlapping(zs.as_ptr(), d, n);
+                                }
+                            } else {
+                                let mut left = drawn;
+                                while left != 0 {
+                                    let k = left.trailing_zeros() as usize;
+                                    left &= left - 1;
+                                    if let Some(c) = cp {
+                                        *c.add(k) = out[k];
+                                    }
+                                    if let Some(d) = dw {
+                                        *d.add(k) = zs[k];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    x += n as i32;
+                }
+                if all_hi < hi {
+                    scan(all_hi, hi, &row, zrow, iwrow, &vrow, line, all_lo, all_hi);
+                }
+            } else {
+                scan(lo, hi, &row, zrow, iwrow, &vrow, line, all_lo, all_hi);
+            }
+        }
         for k in 0..3 {
             row[k] += dx[k] * 16;
+        }
+        some.step();
+        if let Some(s) = every.as_mut() {
+            s.step();
         }
     }
 }
@@ -1096,6 +1441,21 @@ impl Resolve {
         Resolve { lin, srgb }
     }
 
+    /// One pixel from its samples (not all the same), the top bytes averaged as they are.
+    #[inline(always)]
+    pub fn mixed(&self, s: &[u32]) -> u32 {
+        let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0u32);
+        for &p in s {
+            r += self.lin[((p >> 16) & 255) as usize];
+            g += self.lin[((p >> 8) & 255) as usize];
+            b += self.lin[(p & 255) as usize];
+            a += p >> 24;
+        }
+        let k = (RESOLVE_STEPS - 1) as f32 / s.len() as f32;
+        let q = |v: f32| self.srgb[((v * k + 0.5) as usize).min(RESOLVE_STEPS - 1)] as u32;
+        (a / s.len() as u32) << 24 | q(r) << 16 | q(g) << 8 | q(b)
+    }
+
     /// `src` (`w * h` pixels of `n` samples, a pixel's together) into `out` (`w * h`).
     pub fn pixels(&self, w: usize, h: usize, n: usize, src: &[u32], out: &mut [u32]) {
         if n <= 1 || src.len() < w * h * n || out.len() < w * h {
@@ -1110,20 +1470,7 @@ impl Resolve {
             for i in part * ROWS * w..((part + 1) * ROWS).min(h) * w {
                 let s = &src[i * n..i * n + n];
                 // (Inside a triangle all four are the same.)
-                let v = if s.iter().all(|&p| p == s[0]) {
-                    s[0]
-                } else {
-                    let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0u32);
-                    for &p in s {
-                        r += self.lin[((p >> 16) & 255) as usize];
-                        g += self.lin[((p >> 8) & 255) as usize];
-                        b += self.lin[(p & 255) as usize];
-                        a += p >> 24;
-                    }
-                    let k = (RESOLVE_STEPS - 1) as f32 / n as f32;
-                    let q = |v: f32| self.srgb[((v * k + 0.5) as usize).min(RESOLVE_STEPS - 1)] as u32;
-                    (a / n as u32) << 24 | q(r) << 16 | q(g) << 8 | q(b)
-                };
+                let v = if s.iter().all(|&p| p == s[0]) { s[0] } else { self.mixed(s) };
                 // SAFETY: each part writes only its own rows.
                 unsafe { *dst.0.add(i) = v };
             }
