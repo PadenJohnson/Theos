@@ -670,6 +670,25 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Two screens at start: the loader's black screen (2026-12-13, last)
+
+The RTX 3080 PC went black straight after its firmware's logo with the ASUS on HDMI and the
+LG on DisplayPort (no log: Theos never started). Reproduced with
+`QEMU_EXTRA="-device secondary-vga" ./test.sh` (OVMF lights both cards): the loader stopped
+with "the screen has no 32-bit framebuffer". It took the console's graphics output, which with
+two screens is EDK2's ConSplitter: Blt only, no picture memory. Limine (which this PC last
+started with, in November) uses the real outputs.
+- `loader/src/main.rs` `screens()`: every graphics output with 32-bit pixels at an address,
+  the console's first, the same picture only once (at most 4); all are passed on as
+  framebuffers, mapped write-combined, and listed in the memory map (`convert` takes a list
+  and allocates nothing after leaving the firmware).
+- `fail()`: white on red on a cleared screen for 30 s, then `Exit` back to the firmware (its
+  next boot entry) instead of hanging on a dark screen.
+- Kernel: a second framebuffer from the firmware (`display::set_firmware_second`) gets the
+  desktop (`use_second`), as a monitor Theos lights does; with "Main screen only" it's
+  cleared to black. `display::screens()` counts it, so the NVIDIA driver doesn't try to light
+  a monitor the firmware already shows.
+
 ## More NVIDIA cards: HDMI and Turing (2026-12-13, later)
 
 `src/nvidia/light.rs` lights a second monitor on RTX 20 and GTX 16 cards (Turing, chipsets

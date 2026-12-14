@@ -515,9 +515,10 @@ notifier. The snapshot now also covers the rest of the display's channel and hea
   down, with head 0 and window 0 still showing its picture from their armed state. The NVIDIA
   driver is being built on it. Games (3D) would need NVIDIA's GSP
   firmware and a full 3D driver: not planned.
-  A second monitor may still work without a driver if the PC's firmware switches it on: the
-  log says how many screens it set up (`display: the firmware set up N screen(s)`), and
-  Settings > Display shows it.
+  A second monitor works without a driver when the PC's firmware switches it on: the log
+  says how many screens it set up (`display: the firmware set up N screen(s)`), and the
+  desktop spreads onto the second (since 2026-12-13; Theos's boot loader stopped on such a PC
+  before then, with a black screen).
 
 ## What's needed from you
 
