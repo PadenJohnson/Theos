@@ -1,0 +1,10 @@
+-- The sub-languages a program uses, at its top.
+use   graphics   -- for the picture
+
+use data
+let wide=320
+function main()
+    paper( wide,200 )
+    ink(colour(1,2,3))
+    show mean([1,2,3])
+end

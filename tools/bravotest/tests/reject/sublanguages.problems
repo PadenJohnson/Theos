@@ -1,0 +1,75 @@
+# 1
+line 3: there's no function called `circle` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | circle(10, 10, 5)
+line 4: there's no `red` here (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | show red
+line 5: there's no function called `mean` (it's one of the `data` sub-language's words: `use data` at the top of the program brings them in)
+    | show mean([1, 2])
+line 6: `Colour` is the `graphics` sub-language's: put `use graphics` at the top of the program
+    | let c: Colour = 5
+# 2
+line 2: `use graphics` is said twice
+    | use graphics
+line 3: there's no sub-language called `sound` (there are `graphics` and `data`)
+    | use sound
+line 4: the `store` sub-language is planned, and isn't made yet
+    | use store
+# 3
+line 1: a sub-language's name (`use graphics`, `use data`) starts with a small letter (`Graphics` starts with a capital, as records' and choices' names do)
+    | use Graphics
+# 4
+line 6: `box` is one of the `graphics` sub-language's words: choose another name for the case
+    | box(wide: number)
+line 7: `red` is one of the `graphics` sub-language's words: choose another name for the case
+    | red
+line 10: `line` is one of the `graphics` sub-language's words: choose another name
+    | function line(a: whole)
+line 13: `sum` is one of the `data` sub-language's words: choose another name
+    | function sum() returns whole
+line 17: `blue` is one of the `graphics` sub-language's words: choose another name
+    | let blue = 3
+line 20: `green` is one of the `graphics` sub-language's words: choose another name
+    | let green = 4
+# 5
+line 5: `x` needs `number`, but this is `text`
+    | circle("a", 2, 3)
+line 6: `circle` takes 3 things, but 2 are given
+    | circle(1, 2)
+line 7: `colour` needs `Colour`, but this is `whole`
+    | ink(5)
+line 8: `ink` doesn't change this: leave out `change`
+    | ink(change red)
+line 9: this gives nothing back, so there's nothing to show
+    | show circle(1, 2, 3)
+line 10: `n` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | let n: whole = seconds()
+line 11: `numbers` needs a list of numbers, but this is `text`
+    | show mean("abc")
+line 12: an item of this list needs `number`, but this is `text`
+    | show mean(["a"])
+line 13: `sum` takes 1 thing, but 2 are given
+    | show sum(5, 6)
+line 13: `numbers` needs a list of numbers, but this is `whole`
+    | show sum(5, 6)
+line 14: an item of this list needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show tally([1, 2])
+line 15: `+` can't work on `Colour` and `whole`
+    | show red + 1
+line 16: `<` compares two whole numbers, two numbers or two texts, not `Colour` and `Colour`
+    | show red < blue
+line 17: `circle` is a function: to use it write `circle(...)`
+    | show circle
+line 19: this can't match a `Colour`
+    | is 1
+line 24: a table's keys are `whole` or `text`, not `Colour`
+    | let t: table of Colour to whole = [:]
+line 25: the least it may be needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | show random(1.5, 2)
+line 26: `random` takes 2 things, but 1 is given
+    | show random(1)
+line 27: `wide` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | paper(10.5, 20)
+line 28: there's no `red` here to change
+    | red = blue
+line 31: a `let` outside the functions can't call `paper_wide` (only what just works a value out, as `colour` does, can be called there)
+    | let early = paper_wide()

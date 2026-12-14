@@ -1,0 +1,5 @@
+use graphics
+
+function main()
+    paper(0, 100)
+end

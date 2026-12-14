@@ -1,0 +1,52 @@
+-- A picture: a house, a tree and the sun.
+
+use graphics
+
+let sky = colour(150, 200, 245)
+let grass = colour(96, 170, 84)
+
+function house(x: number, y: number, wide: number)
+    ink(colour(246, 226, 170))
+    box(x, y, wide, wide * 0.7)
+    ink(red)
+    triangle(x - 12, y, x + wide / 2, y - wide * 0.45, x + wide + 12, y)
+    ink(brown)
+    box(x + wide * 0.42, y + wide * 0.32, wide * 0.18, wide * 0.38)
+    ink(colour(120, 170, 220))
+    box(x + wide * 0.12, y + wide * 0.18, wide * 0.2, wide * 0.2)
+    box(x + wide * 0.7, y + wide * 0.18, wide * 0.2, wide * 0.2)
+end
+
+function tree(x: number, y: number)
+    ink(brown)
+    box(x - 6, y - 50, 12, 50)
+    ink(colour(40, 130, 60))
+    circle(x, y - 70, 34)
+    circle(x - 22, y - 52, 24)
+    circle(x + 22, y - 52, 24)
+end
+
+function main()
+    paper(640, 400)
+    background(sky)
+    ink(grass)
+    box(0, 300, 640, 100)
+    ink(yellow)
+    circle(560, 70, 36)
+    pen(4)
+    for i from 0 to 11
+        let a = i * pi / 6
+        line(560 + cos(a) * 46, 70 + sin(a) * 46, 560 + cos(a) * 62, 70 + sin(a) * 62)
+    end
+    house(190, 190, 180)
+    tree(470, 310)
+    tree(90, 320)
+    ink(black)
+    letters(22)
+    write("Drawn in Bravo", 20, 16)
+    pen(2)
+    ink(white)
+    ring(560, 70, 70)
+    outline(4, 4, 632, 392)
+    show "A house, two trees and the sun."
+end

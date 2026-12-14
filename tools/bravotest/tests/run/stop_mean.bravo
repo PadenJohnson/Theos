@@ -1,0 +1,7 @@
+use data
+
+function main()
+    let none: list of number = []
+    show sum(none)
+    show mean(none)
+end

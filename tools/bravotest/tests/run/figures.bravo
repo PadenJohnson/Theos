@@ -1,0 +1,42 @@
+-- The `data` sub-language: what a list of numbers adds up to, its middle, its spread.
+
+use data
+
+function main()
+    let rain = [12.5, 0, 3.2, 8.8, 0, 0, 21.4]
+    show "This week: {sum(rain)} mm, {mean(rain)} a day"
+    show "The wettest day had {largest(rain)}, the driest {smallest(rain)}, the middle one {median(rain)}"
+    show spread(rain)
+    show sorted(rain)
+    show running(rain)
+
+    -- Whole numbers will do.
+    let ages = [34, 29, 41, 29]
+    show sum(ages)
+    show mean(ages)
+    show median(ages)
+    show sorted(ages)
+    show spread([2, 4, 4, 4, 5, 5, 7, 9])
+    show sum([])
+    show sorted([3.5])
+
+    show tally(["dry", "wet", "dry", "dry", "snow"])
+    let days = tally(split("mon tue mon wed mon tue", " "))
+    show days["mon"] or else 0
+    show count(tally([]))
+
+    -- Numbers at random are the same every time here (a host may give real ones).
+    var rolls: list of whole = []
+    repeat 8 times
+        add(change rolls, random(1, 6))
+    end
+    show count(rolls)
+    var all_fair = true
+    for each r in rolls
+        if r < 1 or r > 6 then
+            all_fair = false
+        end
+    end
+    show all_fair
+    show random(5, 5)
+end

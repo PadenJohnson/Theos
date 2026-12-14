@@ -1,0 +1,54 @@
+-- The `graphics` sub-language, as far as it can be tried without a picture: every word
+-- reaches whoever runs the program with what it was given (here each is written down).
+
+use graphics
+
+let sky = colour(120, 180, 240)
+
+function house(x: number, y: number, wide: number, walls: Colour)
+    ink(walls)
+    box(x, y, wide, wide * 0.7)
+    ink(red)
+    triangle(x - 10, y, x + wide / 2, y - wide / 2, x + wide + 10, y)
+    ink(brown)
+    box(x + wide / 2 - 10, y + wide * 0.7 - 40, 20, 40)
+end
+
+function main()
+    paper(320, 200)
+    background(sky)
+    show "{paper_wide()} by {paper_tall()}"
+    house(40, 120, 80, yellow)
+    house(180, 130, 60.5, white)
+    ink(black)
+    pen(2.5)
+    line(0, 190, 320, 190)
+    ring(280, 30, 18)
+    circle(280, 30, 12)
+    outline(5, 5, 310, 190)
+    dot(160, 100)
+    letters(20)
+    write("Home", 130, 20)
+
+    -- Colours are values like any other.
+    let mine = colour(300, -5, 128)
+    show mine
+    show red
+    show mine is red
+    show red is colour(224, 53, 43)
+    let pots: list of Colour = [red, green, blue]
+    show count(pots)
+    show pots[2]
+
+    -- Things that move: a frame at a time.
+    var x = 0.0
+    repeat 3 times
+        x = x + 1.5
+        circle(x, 50, 4)
+        next_frame()
+    end
+    show seconds()
+    show key("left")
+    show pointer_down()
+    show pointer_x() + pointer_y()
+end

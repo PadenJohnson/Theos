@@ -1,0 +1,76 @@
+-- A sub-language's words belong to it only where it's used.
+function main()
+    circle(10, 10, 5)
+    show red
+    show mean([1, 2])
+    let c: Colour = 5
+end
+---
+use graphics
+use graphics
+use sound
+use store
+
+function main()
+end
+---
+use Graphics
+---
+-- Its words can't be given other meanings where it's used.
+use graphics
+use data
+
+choice Shape
+    box(wide: number)
+    red
+end
+
+function line(a: whole)
+end
+
+function sum() returns whole
+    return 1
+end
+
+let blue = 3
+
+function main()
+    let green = 4
+    -- (A function's name is free for a value: there's no mistaking `ink` for `ink(...)`.)
+    let ink = 5
+    show ink
+end
+---
+use graphics
+use data
+
+function main()
+    circle("a", 2, 3)
+    circle(1, 2)
+    ink(5)
+    ink(change red)
+    show circle(1, 2, 3)
+    let n: whole = seconds()
+    show mean("abc")
+    show mean(["a"])
+    show sum(5, 6)
+    show tally([1, 2])
+    show red + 1
+    show red < blue
+    show circle
+    when red
+        is 1
+            show 1
+        else
+            show 2
+    end
+    let t: table of Colour to whole = [:]
+    show random(1.5, 2)
+    show random(1)
+    paper(10.5, 20)
+    red = blue
+end
+
+let early = paper_wide()
+let sky = colour(1, 2, 3)
+let average = mean([1, 2, 3])

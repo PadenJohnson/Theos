@@ -1,0 +1,10 @@
+-- A program that draws for ever is stopped like any other.
+use graphics
+
+function main()
+    var n = 0
+    while true
+        n = n + 1
+        next_frame()
+    end
+end

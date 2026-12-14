@@ -1,0 +1,50 @@
+[graphics colour(120, 180, 240)]
+[graphics paper(320, 200)]
+[graphics background(#78b4f0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+320 by 200
+[graphics ink(#f5d327)]
+[graphics box(40, 120, 80, 56)]
+[graphics ink(#e0352b)]
+[graphics triangle(30, 120, 80, 80, 130, 120)]
+[graphics ink(#8a5a2b)]
+[graphics box(70, 136, 20, 40)]
+[graphics ink(#ffffff)]
+[graphics box(180, 130, 60.5, 42.35)]
+[graphics ink(#e0352b)]
+[graphics triangle(170, 130, 210.25, 99.75, 250.5, 130)]
+[graphics ink(#8a5a2b)]
+[graphics box(200.25, 132.35, 20, 40)]
+[graphics ink(#000000)]
+[graphics pen(2.5)]
+[graphics line(0, 190, 320, 190)]
+[graphics ring(280, 30, 18)]
+[graphics circle(280, 30, 12)]
+[graphics outline(5, 5, 310, 190)]
+[graphics dot(160, 100)]
+[graphics letters(20)]
+[graphics write("Home", 130, 20)]
+[graphics colour(300, -5, 128)]
+colour(255, 0, 128)
+colour(224, 53, 43)
+false
+[graphics colour(224, 53, 43)]
+true
+3
+colour(47, 168, 79)
+[graphics circle(1.5, 50, 4)]
+[graphics next_frame()]
+[graphics circle(3, 50, 4)]
+[graphics next_frame()]
+[graphics circle(4.5, 50, 4)]
+[graphics next_frame()]
+[graphics seconds()]
+0.06
+[graphics key("left")]
+false
+[graphics pointer_down()]
+false
+[graphics pointer_x()]
+[graphics pointer_y()]
+0

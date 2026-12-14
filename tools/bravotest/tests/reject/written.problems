@@ -8,7 +8,7 @@ line 3: to say two things differ write `is not`, not `!=`
 line 6: `end` was expected here, not the end of the program
     | 
 # 4
-line 4: `function`, `record`, `choice` or `let` was expected here, not `end`
+line 4: `function`, `record`, `choice`, `let` or `use` was expected here, not `end`
     | end
 # 5
 line 2: `@` isn't something Bravo uses here
@@ -92,7 +92,7 @@ line 3: a value was expected here, not `end`
 line 2: a value was expected here, not `=`
     | x = = 1
 # 32
-line 1: `function`, `record`, `choice` or `let` was expected here, not `show`
+line 1: `function`, `record`, `choice`, `let` or `use` was expected here, not `show`
     | show 1
 # 33
 line 2: the end of the line was expected here, not `show`

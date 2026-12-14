@@ -19,6 +19,7 @@
 //!   the `.problems` file beside them (a file can hold several programs, a line of `---`
 //!   between them);
 //! - `tests/format/*.bravo` each put in the standard form and held against `.formatted`;
+//! - every word of every sub-language (`src/bravo/kit.rs`) found in `docs/language.md`;
 //! - programs nested far too deeply, written here, turned down rather than followed down;
 //! - programs that call themselves for ever, stopped; and how much stack that took;
 //! - the test programs damaged at random, thousands of times: whatever comes out is turned
@@ -36,7 +37,7 @@ use std::time::{Duration, Instant};
 
 use bravotest::bravo::{
     self,
-    run::{Host, Limits, Stopped},
+    run::{Host, Limits, Stopped, Value},
     Problem,
 };
 
@@ -87,11 +88,14 @@ struct Out {
     /// The lowest the stack was seen to reach (and the most memory held).
     lowest: usize,
     most: usize,
+    /// Frames a program that draws has asked for, and its paper's size.
+    frames: u32,
+    paper: (i64, i64),
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400) }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -123,6 +127,48 @@ impl Host for Out {
     fn room(&mut self, bytes: usize) -> bool {
         self.mark();
         LIVE.load(Relaxed).saturating_add(bytes) <= self.memory
+    }
+    /// A sub-language's function that a host does (`graphics`): there's no picture here, so
+    /// what was asked for is written down as a line among what the program shows, and
+    /// answered as a still, empty world would (no key held, the pointer at the corner,
+    /// time going by a fiftieth of a second a frame, two hundred frames and then "stopped").
+    fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
+        self.mark();
+        let said: Vec<String> = args
+            .iter()
+            .map(|a| match a {
+                Value::Whole(w) => w.to_string(),
+                Value::Number(n) => format!("{}", (n * 1000.0).round() / 1000.0),
+                Value::Truth(b) => b.to_string(),
+                Value::Text(t) => format!("{:?}", t.as_str()),
+                Value::Colour(c) => format!("#{:06x}", c),
+                _ => String::from("?"),
+            })
+            .collect();
+        self.show(&format!("[{} {}({})]", kit, function, said.join(", ")));
+        Ok(match (function, args) {
+            ("paper", [Value::Whole(w), Value::Whole(h)]) => {
+                if *w < 1 || *h < 1 || *w > 4000 || *h > 4000 {
+                    return Err(format!("a paper {} by {} was asked for (it can be from 1 to 4,000 each way)", w, h));
+                }
+                self.paper = (*w, *h);
+                Value::Nothing
+            }
+            ("paper_wide", _) => Value::Whole(self.paper.0),
+            ("paper_tall", _) => Value::Whole(self.paper.1),
+            ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
+            ("seconds", _) => Value::Number(self.frames as f64 / 50.0),
+            ("key" | "pointer_down", _) => Value::Truth(false),
+            ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
+            ("next_frame", _) => {
+                self.frames += 1;
+                if self.frames > 200 {
+                    return Err(String::from("stopped"));
+                }
+                Value::Nothing
+            }
+            _ => Value::Nothing,
+        })
     }
 }
 
@@ -378,6 +424,17 @@ fn no_room(score: &mut Score) {
     out.asks = Some(3);
     let got = outcome("function main()\n    var n = 0\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n    end\nend\n", Limits::default(), &mut out);
     score.check("never ending: stopped when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line == 3), || format!("{:?}", got.map_err(|p| p.len())));
+}
+
+/// Every word of every sub-language is in the language's document (`docs/language.md`): a
+/// word nobody is told about might as well not be there.
+fn words_are_written_down(score: &mut Score) {
+    let doc = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/language.md")).unwrap_or_default();
+    for kit in bravo::kit::KITS {
+        let mut missing: Vec<&str> = kit.functions.iter().map(|f| f.name).filter(|name| !doc.contains(&format!("`{}(", name)) && !doc.contains(&format!("`{}`", name))).collect();
+        missing.extend(kit.values.iter().map(|v| v.0).filter(|name| !doc.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == *name)));
+        score.check(&format!("docs/language.md has every word of `{}` ({} of them)", kit.name, kit.functions.len() + kit.values.len()), missing.is_empty(), || format!("not there: {}", missing.join(", ")));
+    }
 }
 
 // ---- damaged programs ---------------------------------------------------------------------------
@@ -720,6 +777,7 @@ fn work(args: Vec<String>) -> i32 {
             let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some() };
             from_files(&mut score);
             if !score.bless {
+                words_are_written_down(&mut score);
                 too_deep(&mut score);
                 for_ever(&mut score, base);
                 no_room(&mut score);
