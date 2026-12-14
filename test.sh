@@ -449,10 +449,13 @@ def button(down, b="left"):
     hmp(f"mouse_button {held}")
 def shot(name): Q("screendump", filename=os.path.join(out, name + ".ppm")); ms(300)
 
-SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '(': '9', ')': '0', '?': 'slash',
-           ':': 'semicolon', '"': 'apostrophe', '_': 'minus', '+': 'equal'}
+SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9',
+           ')': '0', '?': 'slash', ':': 'semicolon', '"': 'apostrophe', '_': 'minus', '+': 'equal',
+           '<': 'comma', '>': 'dot', '{': 'bracket_left', '}': 'bracket_right', '|': 'backslash',
+           '~': 'grave_accent'}
 PLAIN = {' ': 'spc', '=': 'equal', '-': 'minus', '.': 'dot', ',': 'comma', ';': 'semicolon',
-         '/': 'slash', "'": 'apostrophe'}
+         '/': 'slash', "'": 'apostrophe', '[': 'bracket_left', ']': 'bracket_right',
+         '\\': 'backslash', '`': 'grave_accent'}
 
 try:
     if wait_for:
