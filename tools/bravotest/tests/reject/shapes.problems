@@ -1,0 +1,16 @@
+line 3: `Node` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of Node`) instead
+    | record Node
+line 8: `A` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of A`) instead
+    | record A
+line 12: `B` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of B`) instead
+    | record B
+line 16: `Tree` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of Tree`) instead
+    | choice Tree
+line 34: there's no type called `Missing` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | thing: Missing
+line 35: there's no type called `Gone` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | many: list of Gone
+line 36: there's no type called `Whole` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | capital: Whole
+line 39: `main` is where a program starts: it takes nothing and gives nothing back
+    | function main(args: list of text) returns whole

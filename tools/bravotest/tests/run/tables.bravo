@@ -1,0 +1,59 @@
+-- Tables: something for each key.
+
+function main()
+    var ages = ["Ann": 31, "Bob": 27]
+    ages["Cy"] = 44
+    ages["Bob"] = 28
+    show ages
+    show count(ages)
+    show ages["Ann"] or else 0
+    show ages["Dee"] or else 0
+    show has(ages, "Cy")
+    show has(ages, "Dee")
+
+    if have age = ages["Bob"] then
+        show "Bob is {age}"
+    end
+    if have age2 = ages["Zed"] then
+        show "Zed is {age2}"
+    else
+        show "no Zed"
+    end
+
+    -- In the keys' order, always.
+    for each name, age in ages
+        show "{name}: {age}"
+    end
+    show keys(ages)
+    show values(ages)
+
+    remove(change ages, "Ann")
+    remove(change ages, "Nobody")
+    show ages
+
+    -- A copy is a copy.
+    var copy = ages
+    copy["Eve"] = 5
+    show count(ages)
+    show count(copy)
+
+    -- Whole numbers as keys.
+    var squares: table of whole to whole = [:]
+    for i from 1 to 5
+        squares[i] = i * i
+    end
+    show squares
+    show squares[4] or else 0
+
+    -- Counting words.
+    var seen: table of text to whole = [:]
+    for each word in split("the cat and the hat and the bat", " ")
+        seen[word] = (seen[word] or else 0) + 1
+    end
+    show seen
+
+    clear(change copy)
+    show copy
+    show count(copy)
+    show [1: "a"] is [1: "a"]
+end

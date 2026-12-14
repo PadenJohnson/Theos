@@ -1,0 +1,11 @@
+record Row
+    cells: list of whole
+end
+
+function main()
+    var rows = [Row(cells: [1, 2]), Row(cells: [3])]
+    rows[2].cells[1] = 30
+    show rows
+    rows[2].cells[2] = 40
+    show "never"
+end

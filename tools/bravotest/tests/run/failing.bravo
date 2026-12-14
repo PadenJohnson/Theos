@@ -1,0 +1,84 @@
+-- Failing: a function that can't do what it was asked says so, and its caller must answer.
+
+record Account
+    owner: text
+    pounds: whole
+end
+
+function take(change from: Account, pounds: whole) can fail
+    if pounds <= 0 then
+        fail "nothing to take"
+    end
+    if pounds > from.pounds then
+        fail "{from.owner} has only {from.pounds}"
+    end
+    from.pounds = from.pounds - pounds
+end
+
+function share(pounds: whole, among: whole) returns whole can fail
+    if among is 0 then
+        fail "nobody to share among"
+    end
+    return pounds div among
+end
+
+-- Passing a failure on: `try` alone, in a function that can fail itself.
+function move(change from: Account, change to: Account, pounds: whole) can fail
+    try take(change from, pounds)
+    to.pounds = to.pounds + pounds
+end
+
+function answer(a: whole, b: whole) returns text
+    let got = try share(a, b) else -1
+    return "each gets {got}"
+end
+
+function main()
+    var ann = Account(owner: "Ann", pounds: 50)
+    var bob = Account(owner: "Bob", pounds: 5)
+
+    show try share(10, 2) else 0
+    show try share(10, 0) else 0
+    show answer(9, 3)
+    show answer(9, 0)
+
+    -- What went wrong is there to be read, as `problem`.
+    let said = try share(1, 0) else count(problem)
+    show said
+    try move(change ann, change bob, 20) else show_problem(problem)
+    show ann
+    show bob
+    try move(change bob, change ann, 500) else show_problem(problem)
+    try move(change bob, change ann, 0) else show_problem(problem)
+    -- Whatever was handed over is still whole after a failure.
+    show ann
+    show bob
+
+    -- A failure passes up through as many callers as only `try` it.
+    show try third(3) else 0
+    show try third(0) else -1
+    show try third(2) else count(problem)
+end
+
+function first_step(n: whole) returns whole can fail
+    if n is 0 then
+        fail "zero"
+    end
+    return 10 div n
+end
+
+function second(n: whole) returns whole can fail
+    let got = try first_step(n)
+    if got is 5 then
+        fail "five is unlucky"
+    end
+    return got + 1
+end
+
+function third(n: whole) returns whole can fail
+    return (try second(n)) * 2
+end
+
+function show_problem(what: text)
+    show "couldn't: " & what
+end

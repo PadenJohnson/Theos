@@ -1,0 +1,62 @@
+line 15: `b` was handed to this function to look at; to change the caller's, mark the parameter `change`
+    | b.label = "seen"
+line 16: `b` was handed to this function to look at; to change the caller's, mark the parameter `change`
+    | add(change b.items, 1)
+line 31: `a` was made with `let` and stays as it is (make it with `var` to change it)
+    | a = 2
+line 32: `fixed` was made with `let` and stays as it is
+    | fixed = 11
+line 34: `box` was made with `let` and stays as it is (make it with `var` to change it)
+    | box.label = "b"
+line 35: `box` was made with `let` and stays as it is (make it with `var` to change it)
+    | add(change box.items, 1)
+line 36: `box` was made with `let` and stays as it is (make it with `var` to change it)
+    | grow(change box)
+line 39: `b` is changed by this function: write `change` before it, so that's plain here too
+    | grow(mine)
+line 40: this isn't something that can be changed
+    | grow(change Box(items: [], label: "x"))
+line 41: `b` isn't changed by this function: leave out `change`
+    | show look(change mine)
+line 42: `add` changes this: write `change` before it, so that's plain here too
+    | add(mine.items, 1)
+line 43: `count` doesn't change this: leave out `change`
+    | show count(change mine.items)
+line 44: `mine` is handed over twice in the same call to be changed (or one of the two is inside the other)
+    | two(change mine.items, change mine.items)
+line 45: `a` needs `list of whole` to change, but this is `Box`
+    | two(change mine, change mine.items)
+line 45: `mine` is handed over twice in the same call to be changed (or one of the two is inside the other)
+    | two(change mine, change mine.items)
+line 49: `n` needs `whole` to change, but this is `text`
+    | wants_whole(change mine.label)
+line 50: this isn't something that can be changed
+    | wants_whole(change 5)
+line 53: `item` is a copy of the item it stands for, and changing it would change nothing (`for each change item in ...` changes the items in place)
+    | item = item + 1
+line 56: `mine` is being gone through by a `for each change` loop, and can't be touched inside it
+    | add(change mine.items, item)
+line 57: `mine` is being gone through by a `for each change` loop, and can't be used inside it
+    | show count(mine.items)
+line 60: `box` was made with `let` and stays as it is (make it with `var` to change it)
+    | for each change item in box.items
+line 64: `i` counts the loop's rounds and can't be set (a `while` loop can step as it likes)
+    | i = 5
+line 67: this might be nothing: take it out with `if have`, change it, and put it back
+    | maybe_box.label = "x"
+line 69: a table's entry can't be changed in place: take it out, change it, and put it back
+    | add(change table["a"], 2)
+line 70: a table's entry can't be changed in place: take it out, change it, and put it back
+    | table["a"][1] = 5
+line 73: `found` is a copy of what was found, and changing it would change nothing: change the thing itself
+    | found = [9]
+line 76: `fixed` was made with `let` and stays as it is
+    | sort(change fixed)
+line 78: `sort` changes this: write `change` before it, so that's plain here too
+    | sort(words)
+line 80: `sort` works on a list of whole numbers, numbers or texts, and this is `list of Box`
+    | sort(change boxes2)
+line 81: this isn't something that can be changed
+    | 1 = 2
+line 82: this isn't something that can be changed
+    | look(mine) = 3

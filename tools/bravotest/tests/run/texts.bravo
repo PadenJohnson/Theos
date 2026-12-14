@@ -1,0 +1,68 @@
+-- Texts: joined, taken apart, looked into.
+
+function main()
+    let name = "Theos"
+    show "Hello, {name}!"
+    show "1 + 2 is {1 + 2}, and a half is {1 / 2}"
+    show "a brace: \{, a quote: \", a slash: \\, a tab:\tand two\nlines"
+    show "upper {upper(name)} lower {lower(name)} count {count(name)}"
+    show "lists {[1, 2]} tables {["a": 1]} texts in lists {["x"]}"
+    show "nested {"inner {name & "!"} text"} done"
+
+    show count("")
+    show count("héllo wörld")
+    show upper("straße")
+    show part("héllo wörld", 1, 5)
+    show part("héllo wörld", 7, 11)
+    show part("abc", 2, 1)
+    show trim("   spaced out   ") & "|"
+    show trim("none")
+
+    show split("a,b,,c", ",")
+    show split("one two", " ")
+    show split("abc", "")
+    show split("", ",")
+    show join(["x", "y", "z"], "-")
+    show join([], "-") & "|"
+    show join(split("2026-12-14", "-"), "/")
+
+    show starts_with("Theos", "The")
+    show starts_with("Theos", "os")
+    show ends_with("Theos", "os")
+    show contains("Theos", "eo")
+    show contains("Theos", "x")
+    show find("héllo", "l") or else 0
+    show find("héllo", "z") or else 0
+    show replace("a-b-c", "-", " and ")
+    show replace("aaa", "a", "aa")
+    show replace("abc", "x", "y")
+
+    show text(42) & "!"
+    show text(2.5) & "!"
+    show text(true) & "!"
+    show text([1, 2]) & "!"
+    show text("already") & "!"
+
+    show "apple" < "banana"
+    show "apple" < "Apple"
+    show "a" is "a"
+    show "a" & "b" is "ab"
+
+    -- Built a piece at a time.
+    var out = ""
+    for each word in split("the quick brown fox", " ")
+        if out is not "" then
+            out = out & " "
+        end
+        out = out & upper(part(word, 1, 1)) & part(word, 2, count(word))
+    end
+    show out
+
+    -- A text can run over lines inside its brackets.
+    show join([
+        "first",
+        "second",
+    ], ", ")
+    show "long " &
+        "line"
+end

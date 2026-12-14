@@ -1,0 +1,17 @@
+-- Texts and a table: counting the words of a sentence, 20,000 times over.
+
+function main()
+    let sentence = "the quick brown fox jumps over the lazy dog and the dog sleeps while the fox runs"
+    var seen: table of text to whole = [:]
+    repeat 20_000 times
+        for each word in split(sentence, " ")
+            let key = upper(word)
+            seen[key] = (seen[key] or else 0) + 1
+        end
+    end
+    var total = 0
+    for each word, times in seen
+        total = total + times
+    end
+    show total + count(seen)
+end

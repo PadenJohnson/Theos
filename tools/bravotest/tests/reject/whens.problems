@@ -1,0 +1,52 @@
+line 19: this `when` doesn't deal with `dot` (add it, or an `else`)
+    | when s
+line 31: `circle` is already dealt with above
+    | is circle(r2)
+line 33: several cases on one line can't name what they hold: give each its own `is`
+    | is box(w, t), dot
+line 42: `box` holds 2 things, but 1 name is given
+    | is box(w)
+line 44: `dot` holds nothing, but 1 name is given
+    | is dot(x)
+line 46: `red` isn't one of `Shape`'s cases
+    | is red
+line 48: `triangle` isn't one of `Shape`'s cases
+    | is triangle(a)
+line 54: this `when` needs an `else` for everything not listed
+    | when n
+line 64: `1` is already dealt with above
+    | is 1, 1
+line 66: this can't match a `whole`
+    | is "two"
+line 68: this can't match a `whole`
+    | is true
+line 70: this can't match a `whole`
+    | is dot
+line 78: this `when` needs an `else` for everything not listed
+    | when b
+line 86: `when` looks at a choice, a whole number, a text or a truth, not at `Point`
+    | when p
+line 87: this can't match a `Point`
+    | is dot
+line 91: this can't match a `number`
+    | is 1
+line 96: the case `circle` holds 1 thing, but 2 are given
+    | let s = circle(1, 2)
+line 97: the case `dot` holds nothing, but 1 is given
+    | let d = dot(1)
+line 98: the case `box` holds 2 things, but 1 is given
+    | let b = box(1)
+line 99: `radius` needs `number`, but this is `text`
+    | let c = circle("wide")
+line 100: these can't be compared: one is `Light`, the other `Shape`
+    | show red is dot
+line 101: `<` compares two whole numbers, two numbers or two texts, not `Light` and `Light`
+    | show red < green
+line 102: only a record has fields, and this is `Shape`
+    | show circle(1).radius
+line 103: `l` needs `Light`, but this is `Shape`
+    | let l: Light = dot
+line 108: there's no `seen` here
+    | show seen
+line 111: there's already something called `s` here: choose another name
+    | is circle(s)

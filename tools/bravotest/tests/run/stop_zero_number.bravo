@@ -1,0 +1,4 @@
+function main()
+    let n = 2.0
+    show 1 / (n - 2)
+end

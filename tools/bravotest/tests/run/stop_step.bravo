@@ -1,0 +1,6 @@
+function main()
+    let by = 0
+    for i from 1 to 10 step by
+        show i
+    end
+end

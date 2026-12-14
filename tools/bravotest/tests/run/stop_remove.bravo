@@ -1,0 +1,5 @@
+function main()
+    var a = [1, 2]
+    show remove(change a, 2)
+    show remove(change a, 2)
+end

@@ -1,0 +1,55 @@
+-- A maybe is never used without looking.
+
+record Person
+    name: text
+    boss: maybe Person2 = nothing
+    age: maybe whole = nothing
+end
+
+record Person2
+    name: text
+end
+
+function find_age(p: Person) returns maybe whole
+    return p.age
+end
+
+function main()
+    let ann = Person(name: "Ann", age: 30)
+    show ann.age + 1
+    show ann.boss.name
+    let age: whole = ann.age
+    show count(ann.age)
+    if ann.age > 18 then
+        show "adult"
+    end
+    if ann.age then
+        show "has an age"
+    end
+    show ann.name or else "nobody"
+    if have n = ann.name then
+        show n
+    end
+    show find_age(ann) * 2
+    let years = find_age(ann) or else "unknown"
+    let fine = find_age(ann) or else 0
+    show fine + 1
+    var m: maybe whole = 5
+    m = m + 1
+    show m is nothing
+    show m is 5
+    show m is "five"
+    let nested: maybe maybe whole = nothing
+    for each x in find_age(ann)
+        show x
+    end
+    let nums: list of maybe whole = [1, nothing, 3]
+    show nums[1] + 1
+    show first([1, 2]) + 1
+    show find("abc", "b") + 1
+    show whole("12") + 1
+    let t = ["a": 1]
+    show t["a"] + 1
+    show nothing or else 5
+    show nothing
+end

@@ -1,0 +1,68 @@
+line 6: `Point` already has a field called `x`
+    | x: number
+line 9: there's already a type called `Point`
+    | record Point
+line 13: the record `Empty` has no fields
+    | record Empty
+line 19: there's already a case called `red`
+    | red
+line 23: there's already a case called `green`
+    | green
+line 24: `count` is one of Theos's own functions: choose another name for the case
+    | count
+line 27: the choice `Bare` has no cases
+    | choice Bare
+line 31: there's already a `limit`
+    | let limit = 20
+line 32: there's no `sooner` here
+    | let later = sooner + 1
+line 35: `area` has two parameters called `p`
+    | function area(p: Point, p: Point) returns number
+line 36: there's no `q` here
+    | return p.x * q.y
+line 39: there's already a function called `area`
+    | function area() returns number
+line 43: `count` is one of Theos's own functions: choose another name
+    | function count() returns whole
+line 47: `red` is already a case of a choice: choose another name
+    | function red()
+line 51: there's no `missing` here
+    | show missing
+line 52: there's no function called `nobody`
+    | show nobody(1)
+line 54: there's already something called `x` here: choose another name
+    | let x = 2
+line 55: `limit` is already the name of a `let` outside the functions: choose another name
+    | var limit = 3
+line 56: `green` is already a case of a choice: choose another name
+    | let green = 4
+line 58: `Point` has no field called `z`
+    | show p.z
+line 59: only a record has fields, and this is `whole`
+    | show x.y
+line 60: there's no type called `Vector` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | let v: Vector = p
+line 61: there's no record called `Vector`
+    | let made = Vector(x: 1)
+line 62: `Point` has no field called `w`
+    | let q = Point(x: 1, y: 2, w: 3)
+line 63: a `Point` needs its `y`
+    | let r = Point(x: 1)
+line 64: `x` is given twice
+    | let s = Point(x: 1, x: 2, y: 3)
+line 65: `area` is a function: to use it write `area(...)`
+    | show area
+line 66: this gives nothing back, so there's nothing to show
+    | show main()
+line 69: there's already something called `x` here: choose another name
+    | let x = 5
+line 71: there's no `inner` here
+    | show inner
+line 73: there's already something called `i` here: choose another name
+    | let i = 2
+line 75: there's no type called `Nothing` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | let list_of: list of Nothing = []
+line 76: there's no function called `pi`
+    | show pi(1)
+line 77: there's no function called `limit`
+    | show limit()

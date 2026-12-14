@@ -1,0 +1,12 @@
+-- Calls and whole-number sums: the 27th Fibonacci number the slow way.
+
+function fib(n: whole) returns whole
+    if n < 2 then
+        return n
+    end
+    return fib(n - 1) + fib(n - 2)
+end
+
+function main()
+    show fib(27)
+end

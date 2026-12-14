@@ -1,0 +1,55 @@
+-- Lines too wide are spread out at their brackets; comments inside brackets stay beside
+-- what they're about.
+
+record Product
+    name: text
+    pence: whole
+    stock: whole = 0
+    tags: list of text = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+end
+
+let shelf = [Product(name: "Tea", pence: 249, stock: 10), Product(name: "Milk", pence: 95, stock: 3), Product(name: "Biscuits", pence: 120)]
+let short = [1, 2,
+    3]
+
+function main()
+    show join(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], ", ")
+    let total = 1 +
+        2 +
+        3
+    let words = [
+        "a",
+        "b",
+    ]
+    let noted = [
+        -- The first.
+        "a",    -- one
+        "b", -- two
+        --   Indented as written.
+        "c"
+        -- After the last.
+    ]
+    let table = ["a": 1, -- the first
+        "b": 2]
+    var p = Product(
+        name: "Jam", -- what it's called
+        -- In pence.
+        pence: 180)
+    add(change words, -- the list
+        "c")
+    let nested = [[1, 2], [ -- inside
+        3, 4]]
+    if count(join([ -- in a condition
+        "x"], "")) > 0 then
+        show "yes"
+    end
+    for each w in [
+        "x", -- one
+    ]
+        show w
+    end
+    let deep = [Product(name: "A very long name for a product indeed", pence: 1, stock: 1, tags: ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa"]), Product(name: "B", pence: 2)]
+    show total
+    show "a text is never broken, however long it gets: {join(["one", "two", "three", "four", "five", "six", "seven"], ", ")}"
+    return
+end

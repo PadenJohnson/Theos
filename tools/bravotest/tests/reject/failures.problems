@@ -1,0 +1,50 @@
+line 16: only a function that says `can fail` on its first line may `fail`
+    | fail "below zero"
+line 18: `try` alone passes a failure on to whoever called this function, so the function must say `can fail`; or give a fallback: `try ... else ...`
+    | return try risky(n)
+line 22: `fail` (the reason, in words) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | fail 5
+line 26: `risky` can fail: write `try risky(...)` (with `else ...` to give a fallback)
+    | show risky(1)
+line 27: `risky` can fail: write `try risky(...)` (with `else ...` to give a fallback)
+    | let a = risky(2) + 1
+line 28: `try` goes before a call of a function that says `can fail`; nothing here can fail
+    | show try plain(1)
+line 29: `try` goes before a call of a function that says `can fail`; nothing here can fail
+    | show try plain(1) else 0
+line 30: the fallback needs `whole`, but this is `text`
+    | show try risky(1) else "none"
+line 31: `try` alone passes a failure on to whoever called this function, so the function must say `can fail`; or give a fallback: `try ... else ...`
+    | show try risky(1)
+line 32: there's no `problem` here
+    | show problem
+line 34: there's no `problem` here
+    | show problem
+line 35: what's tried gives nothing back, so the fallback is `nothing` or a call that gives nothing back
+    | try wordless() else 5
+line 36: this gives nothing back, so there's nothing to name
+    | let c = try wordless() else nothing
+line 37: `try` goes before a call of a function that says `can fail`; nothing here can fail
+    | show try (risky(1) + 1) else 0
+line 37: `risky` can fail: write `try risky(...)` (with `else ...` to give a fallback)
+    | show try (risky(1) + 1) else 0
+line 39: `risky` can fail: write `try risky(...)` (with `else ...` to give a fallback)
+    | show try risky(risky(1)) else 0
+line 40: `try` goes before a call of a function that says `can fail`; nothing here can fail
+    | try plain(1) else
+line 44: there's already something called `problem` here: choose another name
+    | let problem = "mine"
+line 45: `problem` was made with `let` and stays as it is (make it with `var` to change it)
+    | problem = "changed"
+line 48: there's no `missing` here
+    | show missing
+line 50: there's no `problem` here
+    | show problem
+line 53: `risky` can fail: write `try risky(...)` (with `else ...` to give a fallback)
+    | let top = risky(1)
+line 53: a `let` outside the functions can't call the program's own functions
+    | let top = risky(1)
+line 54: a `let` outside the functions can't call the program's own functions
+    | let top2 = try risky(1) else 0
+line 55: a `let` outside the functions can't call the program's own functions
+    | let top3 = plain(1)

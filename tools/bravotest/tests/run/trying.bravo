@@ -1,0 +1,53 @@
+-- `try ... else` with what to do about a failure under it.
+
+function risky(n: whole) returns whole can fail
+    if n > 2 then
+        fail "{n} is too many"
+    end
+    return n * 10
+end
+
+function careful(n: whole) returns text
+    try risky(n) else
+        -- A failure can be answered by leaving the function.
+        return "gave up: {problem}"
+    end
+    return "fine"
+end
+
+function count_ok(limit: whole) returns whole
+    var ok = 0
+    for i from 1 to limit
+        try risky(i) else
+            if i > 4 then
+                leave
+            end
+            skip
+        end
+        ok = ok + 1
+    end
+    return ok
+end
+
+function nested() returns text
+    var said = ""
+    try risky(5) else
+        said = problem
+        try risky(9) else  -- a failure inside the answer to a failure
+            said = said & " and then " & problem
+        end
+    end
+    return said
+end
+
+function main()
+    show careful(1)
+    show careful(3)
+    show count_ok(10)
+    show nested()
+    try risky(1) else
+        show "never"
+    end
+    let fallback = try risky(7) else -1
+    show fallback
+end

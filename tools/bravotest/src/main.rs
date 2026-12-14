@@ -1,0 +1,744 @@
+//! bravotest: Bravo, Theos's language for apps (src/bravo), checked on the host PC.
+//!
+//! Usage (from this folder):
+//!
+//!   cargo run --release --target <this computer>                    every check
+//!   cargo run --release --target <this computer> -- run FILE        run a program
+//!   cargo run --release --target <this computer> -- check FILE      say what's wrong with it
+//!   cargo run --release --target <this computer> -- format FILE     print it in the standard form
+//!   cargo run --release --target <this computer> -- bench           time the programs in tests/bench
+//!   cargo run --release --target <this computer> -- fuzz [ROUNDS]   more rounds of the damaged-program check
+//!   cargo run --release --target <this computer> -- bless           write the expected results anew
+//!
+//! What "every check" is:
+//!
+//! - `tests/run/*.bravo` each run and what they show (and how they stop, if they do) held
+//!   against the `.out` file beside them; the same program in the standard form must do the
+//!   same, and the standard form of the standard form must be itself;
+//! - `tests/reject/*.bravo` each turned down by the checker with exactly the problems in
+//!   the `.problems` file beside them (a file can hold several programs, a line of `---`
+//!   between them);
+//! - `tests/format/*.bravo` each put in the standard form and held against `.formatted`;
+//! - programs nested far too deeply, written here, turned down rather than followed down;
+//! - programs that call themselves for ever, stopped; and how much stack that took;
+//! - the test programs damaged at random, thousands of times: whatever comes out is turned
+//!   down by the checker or runs and ends or stops with a line and a sentence, never anything
+//!   else.
+//!
+//! Everything runs on a thread with the stack a Theos app has (1 MiB), with a ceiling on the
+//! memory a program may take, as the host on Theos will set one.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::time::{Duration, Instant};
+
+use bravotest::bravo::{
+    self,
+    run::{Host, Limits, Stopped},
+    Problem,
+};
+
+/// The stack a Theos app has (src/appabi.rs, `layout::STACK`).
+const APP_STACK: usize = 1024 * 1024;
+
+// ---- memory, counted ------------------------------------------------------------------------
+
+struct Counting;
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        let p = unsafe { System.alloc(l) };
+        if !p.is_null() {
+            LIVE.fetch_add(l.size(), Relaxed);
+        }
+        p
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        unsafe { System.dealloc(p, l) };
+        LIVE.fetch_sub(l.size(), Relaxed);
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
+        let q = unsafe { System.realloc(p, l, new) };
+        if !q.is_null() {
+            LIVE.fetch_add(new, Relaxed);
+            LIVE.fetch_sub(l.size(), Relaxed);
+        }
+        q
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
+
+// ---- the host a test program runs under --------------------------------------------------------
+
+struct Out {
+    lines: Vec<String>,
+    echo: bool,
+    /// Stop the program then (it's taking too long).
+    until: Option<Instant>,
+    /// Stop the program after it has been asked this many more times whether to carry on.
+    asks: Option<u32>,
+    /// The most memory this whole tool may hold while the program runs.
+    memory: usize,
+    /// The lowest the stack was seen to reach (and the most memory held).
+    lowest: usize,
+    most: usize,
+}
+
+impl Out {
+    fn new(memory: usize) -> Out {
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0 }
+    }
+    #[inline(never)]
+    fn mark(&mut self) {
+        let here = 0u8;
+        self.lowest = self.lowest.min(std::hint::black_box(&here) as *const u8 as usize);
+        self.most = self.most.max(LIVE.load(Relaxed));
+    }
+}
+
+impl Host for Out {
+    fn show(&mut self, line: &str) {
+        self.mark();
+        if self.echo {
+            println!("{}", line);
+        } else {
+            self.lines.push(line.to_string());
+        }
+    }
+    fn carry_on(&mut self) -> bool {
+        self.mark();
+        if let Some(asks) = &mut self.asks {
+            if *asks == 0 {
+                return false;
+            }
+            *asks -= 1;
+        }
+        self.until.is_none_or(|t| Instant::now() < t)
+    }
+    fn room(&mut self, bytes: usize) -> bool {
+        self.mark();
+        LIVE.load(Relaxed).saturating_add(bytes) <= self.memory
+    }
+}
+
+/// A program run: what it showed and how it stopped, or what the checker said.
+fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped>, Vec<Problem>> {
+    let code = bravo::compile(source)?;
+    Ok(bravo::run::run(&code, out, limits).err())
+}
+
+/// The same as the `.out` and `.problems` files have it.
+fn told(source: &str, lines: bool) -> String {
+    let mut out = Out::new(256 << 20);
+    out.until = Some(Instant::now() + Duration::from_secs(20));
+    let mut text = String::new();
+    match outcome(source, Limits::default(), &mut out) {
+        Err(problems) => {
+            for p in problems {
+                let _ = writeln!(text, "line {}: {}", p.line, p.message);
+            }
+        }
+        Ok(stopped) => {
+            for l in &out.lines {
+                let _ = writeln!(text, "{}", l);
+            }
+            match stopped {
+                Some(s) if lines => {
+                    let _ = writeln!(text, "(stopped at line {}: {})", s.line, s.message);
+                }
+                Some(s) => {
+                    let _ = writeln!(text, "(stopped: {})", s.message);
+                }
+                None => {}
+            }
+        }
+    }
+    text
+}
+
+// ---- keeping score ------------------------------------------------------------------------------
+
+struct Score {
+    checks: u32,
+    bad: u32,
+    bless: bool,
+}
+
+impl Score {
+    fn check(&mut self, name: &str, ok: bool, detail: impl FnOnce() -> String) {
+        self.checks += 1;
+        if ok {
+            println!("ok    {}", name);
+        } else {
+            self.bad += 1;
+            println!("FAIL  {}", name);
+            for l in detail().lines().take(40) {
+                println!("        {}", l);
+            }
+        }
+    }
+    /// What happened held against a file (or written there, when blessing).
+    fn held(&mut self, name: &str, got: &str, file: &Path) {
+        if self.bless {
+            std::fs::write(file, got).expect("writing an expected result");
+            println!("wrote {}", file.display());
+            return;
+        }
+        let want = std::fs::read_to_string(file).unwrap_or_default();
+        self.check(name, got == want, || differ(&want, got));
+    }
+}
+
+/// Where two texts first differ, said.
+fn differ(want: &str, got: &str) -> String {
+    let (w, g): (Vec<&str>, Vec<&str>) = (want.lines().collect(), got.lines().collect());
+    for i in 0..w.len().max(g.len()) {
+        let (a, b) = (w.get(i), g.get(i));
+        if a != b {
+            return format!("line {} of the result:\nwanted: {}\ngot:    {}", i + 1, a.unwrap_or(&"(nothing more)"), b.unwrap_or(&"(nothing more)"));
+        }
+    }
+    String::from("(they differ only in how they end)")
+}
+
+fn tests() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
+}
+
+/// The `.bravo` files of one of the test folders, in order.
+fn programs(folder: &str) -> Vec<(String, PathBuf, String)> {
+    let dir = tests().join(folder);
+    let mut found: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "bravo")).collect()).unwrap_or_default();
+    found.sort();
+    found.into_iter().map(|p| (format!("{}/{}", folder, p.file_stem().unwrap().to_string_lossy()), p.clone(), std::fs::read_to_string(&p).expect("reading a test program"))).collect()
+}
+
+/// A test file's programs: one, or several with a line of `---` between them.
+fn parts(source: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for line in source.lines() {
+        if line.trim() == "---" {
+            out.push(String::new());
+        } else {
+            let part = out.last_mut().unwrap();
+            part.push_str(line);
+            part.push('\n');
+        }
+    }
+    out
+}
+
+// ---- the checks ---------------------------------------------------------------------------------
+
+fn from_files(score: &mut Score) {
+    for (name, path, source) in programs("run") {
+        let got = told(&source, true);
+        score.held(&name, &got, &path.with_extension("out"));
+        // In the standard form it's the same program, and the standard form is settled.
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("{} in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => {
+                let again = bravo::format(&formatted).unwrap_or_else(|p| format!("{}", p));
+                score.check(&format!("{}: the standard form is settled", name), again == formatted, || differ(&formatted, &again));
+                let (a, b) = (told(&source, false), told(&formatted, false));
+                score.check(&format!("{}: the same program in the standard form", name), a == b, || differ(&a, &b));
+            }
+        }
+    }
+    for (name, path, source) in programs("reject") {
+        // Each part of the file is a program of its own; every problem with the line it's about.
+        let mut got = String::new();
+        let parts = parts(&source);
+        for (k, part) in parts.iter().enumerate() {
+            if parts.len() > 1 {
+                let _ = writeln!(got, "# {}", k + 1);
+            }
+            // (Every problem, not only the first twenty-five.)
+            match bravo::read(part).map_err(|p| vec![p]).and_then(|tree| bravo::check::check_up_to(&tree, 1000)) {
+                Ok(_) => got.push_str("(the checker found nothing wrong)\n"),
+                Err(problems) => {
+                    for p in problems {
+                        let _ = writeln!(got, "line {}: {}", p.line, p.message);
+                        let _ = writeln!(got, "    | {}", part.lines().nth(p.line.saturating_sub(1) as usize).unwrap_or("").trim());
+                    }
+                }
+            }
+        }
+        score.held(&name, &got, &path.with_extension("problems"));
+    }
+    for (name, path, source) in programs("format") {
+        let got = bravo::format(&source).unwrap_or_else(|p| format!("{}\n", p));
+        score.held(&name, &got, &path.with_extension("formatted"));
+        let again = bravo::format(&got).unwrap_or_else(|p| format!("{}\n", p));
+        score.check(&format!("{}: the standard form is settled", name), again == got, || differ(&got, &again));
+    }
+}
+
+/// Programs nested far deeper than anything follows: each must be turned down with a
+/// sentence (running out of stack on the way would end this tool).
+fn too_deep(score: &mut Score) {
+    let n = 200_000;
+    let wrap = |body: String| format!("function main()\n    {}\nend\n", body);
+    let shapes: Vec<(&str, String)> = vec![
+        ("brackets in brackets", wrap(format!("show {}1{}", "(".repeat(n), ")".repeat(n)))),
+        ("lists in lists", wrap(format!("show {}1{}", "[".repeat(n), "]".repeat(n)))),
+        ("a long row of +", wrap(format!("show 1{}", " + 1".repeat(n)))),
+        ("a long row of and", wrap(format!("show true{}", " and true".repeat(n)))),
+        ("a long row of &", wrap(format!("show \"a\"{}", " & \"a\"".repeat(n)))),
+        ("not not not ...", wrap(format!("show {}true", "not ".repeat(n)))),
+        ("- - - ...", wrap(format!("show {}1", "- ".repeat(n)))),
+        ("fields of fields", wrap(format!("show a{}", ".b".repeat(n)))),
+        ("items of items", wrap(format!("show a{}", "[1]".repeat(n)))),
+        ("calls in calls", wrap(format!("show {}1{}", "abs(".repeat(n), ")".repeat(n)))),
+        ("texts in texts", wrap(format!("show {}1{}", "\"{".repeat(2000), "}\"".repeat(2000)))),
+        ("or else or else ...", wrap(format!("show {}1", "nothing or else (".repeat(n)) + &")".repeat(n))),
+        ("blocks in blocks", wrap(format!("{}show 1\n{}", "if true then\n".repeat(n), "end\n".repeat(n)))),
+        ("whens in whens", wrap(format!("{}show 1\n{}", "when 1\nis 1\n".repeat(n), "end\n".repeat(n)))),
+        ("a list of lists of ...", format!("function f(a: {}whole)\nend\n", "list of ".repeat(n))),
+        ("a maybe of lists of ...", format!("record R\n    a: {}whole\nend\n", "maybe list of ".repeat(n))),
+    ];
+    for (name, source) in shapes {
+        let got = bravo::compile(&source);
+        let turned_down = matches!(&got, Err(p) if !p.is_empty());
+        score.check(&format!("too deep to follow: {}", name), turned_down, || String::from("it was let through"));
+        let _ = bravo::format(&source);
+    }
+    // As deep as is allowed, everything still works: read, put in the standard form, checked, run.
+    let fine = wrap(format!("show {}1{}", "(".repeat(100), ")".repeat(100)));
+    let got = told(&fine, true);
+    score.check("a hundred brackets deep is fine", got == "1\n", || got.clone());
+    let formatted = bravo::format(&fine).unwrap_or_default();
+    score.check("and comes out of the standard form without them", formatted.contains("show 1\n") || formatted.contains("show (1)\n") || formatted.contains("(((1)))"), || formatted.clone());
+}
+
+/// Programs that call themselves for ever, in the shapes that cost the interpreter the most
+/// stack for what they count: each must stop with a sentence, well inside an app's stack.
+fn for_ever(score: &mut Score, base: usize) {
+    let shapes: [(&str, &str); 8] = [
+        ("a call as a statement", "function f(n: whole)\n    f(n + 1)\nend\nfunction main()\n    f(1)\nend\n"),
+        ("a call in a sum", "function f(n: whole) returns whole\n    return 1 + f(n + 1)\nend\nfunction main()\n    show f(1)\nend\n"),
+        ("a call under nots", "function f(n: whole) returns truth\n    return not not not not not not not not f(n + 1)\nend\nfunction main()\n    show f(1)\nend\n"),
+        ("a call in one of Theos's own", "function f(n: whole) returns whole\n    return abs(min(f(n + 1), 2))\nend\nfunction main()\n    show f(1)\nend\n"),
+        ("a call in a text", "function f(n: whole) returns text\n    return \"a{f(n + 1)}b\"\nend\nfunction main()\n    show f(1)\nend\n"),
+        ("a call in an item's number", "function f(n: whole) returns whole\n    var a = [1]\n    a[f(n + 1)] = 2\n    return 1\nend\nfunction main()\n    show f(1)\nend\n"),
+        ("a call in blocks in blocks", "function f(n: whole)\n    if n > 0 then\n        while true\n            for i from 1 to 2\n                repeat 2 times\n                    when n\n                        is 0\n                            show 0\n                        else\n                            f(n + 1)\n                    end\n                end\n            end\n        end\n    end\nend\nfunction main()\n    f(1)\nend\n"),
+        ("a call handed something to change", "record R\n    a: list of whole\nend\nfunction f(change r: R, n: whole) can fail\n    try f(change r, n + 1)\n    r.a[1] = n\nend\nfunction main() can fail\n    var r = R(a: [1])\n    try f(change r, 1)\nend\n"),
+    ];
+    let mut worst = 0usize;
+    for (name, source) in shapes {
+        // (The host is asked at every call, so it sees how far down the stack has got.)
+        let mut out = Out::new(256 << 20);
+        let got = outcome(source, Limits { ask_every: 1, ..Limits::default() }, &mut out);
+        let used = base.saturating_sub(out.lowest.min(base));
+        let stopped = matches!(&got, Ok(Some(s)) if s.message.contains("no room for more") && s.line > 0);
+        // ("... was called with N calls already inside each other ...")
+        let calls = match &got {
+            Ok(Some(s)) => s.message.split(" with ").nth(1).and_then(|rest| rest.split(' ').next()).unwrap_or("?").to_string(),
+            _ => String::from("?"),
+        };
+        score.check(&format!("for ever: {} (stopped {} calls deep; stack reached {} KiB)", name, calls, used / 1024), stopped, || match got {
+            Ok(Some(s)) => format!("line {}: {}", s.line, s.message),
+            Ok(None) => String::from("it ended"),
+            Err(p) => p.iter().map(|p| format!("{}\n", p)).collect(),
+        });
+        worst = worst.max(used);
+    }
+    score.check(&format!("the deepest a program may go fits an app's stack twice over ({} of {} KiB)", worst / 1024, APP_STACK / 1024), worst > 0 && worst <= APP_STACK / 2, String::new);
+}
+
+/// A program that takes memory until there's none must stop with a sentence too.
+fn no_room(score: &mut Score) {
+    let shapes: [(&str, &str); 5] = [
+        ("a text doubled for ever", "function main()\n    var t = \"abcdefgh\"\n    while true\n        t = t & t\n    end\nend\n"),
+        ("a list added to for ever", "function main()\n    var a = [1]\n    while true\n        add(change a, 1)\n    end\nend\n"),
+        ("a table filled for ever", "function main()\n    var t = [1: \"a\"]\n    var n = 1\n    while true\n        n = n + 1\n        t[n] = \"some words to keep\"\n    end\nend\n"),
+        ("a tree grown for ever", "record Tree\n    kids: list of Tree\nend\nfunction main()\n    var t = Tree(kids: [])\n    while true\n        t = Tree(kids: [t, t])\n        t.kids[1].kids = [t]\n    end\nend\n"),
+        ("texts in texts for ever", "function main()\n    var t = \"abcdefgh\"\n    while true\n        t = \"{t}{t}\"\n    end\nend\n"),
+    ];
+    for (name, source) in shapes {
+        let mut out = Out::new(24 << 20);
+        out.until = Some(Instant::now() + Duration::from_secs(30));
+        let before = LIVE.load(Relaxed);
+        let got = outcome(source, Limits::default(), &mut out);
+        let took = out.most.saturating_sub(before);
+        let ok = matches!(&got, Ok(Some(s)) if s.message.contains("no memory left") && s.line > 0) && took <= (26 << 20);
+        score.check(&format!("no memory left: {} (took {} MiB of 24)", name, took >> 20), ok, || match got {
+            Ok(Some(s)) => format!("line {}: {}", s.line, s.message),
+            Ok(None) => String::from("it ended"),
+            Err(p) => p.iter().map(|p| format!("{}\n", p)).collect(),
+        });
+    }
+    // And one that never ends is stopped when the host says so.
+    let mut out = Out::new(24 << 20);
+    out.asks = Some(3);
+    let got = outcome("function main()\n    var n = 0\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n    end\nend\n", Limits::default(), &mut out);
+    score.check("never ending: stopped when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line == 3), || format!("{:?}", got.map_err(|p| p.len())));
+}
+
+// ---- damaged programs ---------------------------------------------------------------------------
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        if n == 0 { 0 } else { (self.next() % n as u64) as usize }
+    }
+}
+
+/// A program's words: names, numbers, texts, signs, each with what's before it.
+fn words(source: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let bytes = source.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let start = i;
+        let c = bytes[i];
+        if c.is_ascii_alphanumeric() || c == b'_' {
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'.') {
+                i += 1;
+            }
+        } else {
+            i += 1;
+            while i < bytes.len() && !source.is_char_boundary(i) {
+                i += 1;
+            }
+        }
+        out.push(&source[start..i]);
+    }
+    out
+}
+
+const SPARE: [&str; 60] = [
+    "and", "change", "choice", "div", "each", "else", "end", "fail", "false", "for", "function", "have", "if", "in", "is", "leave", "let", "maybe", "mod", "not", "nothing", "of", "or", "record", "repeat", "return",
+    "returns", "show", "skip", "then", "to", "true", "try", "var", "when", "while", "from", "step", "times", "list", "table", "can", "whole", "number", "text", "truth", "(", ")", "[", "]", "{", "}", "\"", ",", ":", "=", "\n",
+    "0", "9223372036854775807", "1e308",
+];
+
+fn damaged(source: &str, rng: &mut Rng) -> String {
+    let mut text = source.to_string();
+    for _ in 0..1 + rng.below(3) {
+        let mut lines: Vec<&str> = text.lines().collect();
+        let w = words(&text);
+        let pick = |rng: &mut Rng| if rng.below(3) == 0 { SPARE[rng.below(SPARE.len())] } else { w[rng.below(w.len())] };
+        let next = match rng.below(9) {
+            0 if lines.len() > 1 => {
+                lines.remove(rng.below(lines.len()));
+                lines.join("\n")
+            }
+            1 if !lines.is_empty() => {
+                let l = lines[rng.below(lines.len())];
+                lines.insert(rng.below(lines.len() + 1), l);
+                lines.join("\n")
+            }
+            2 if lines.len() > 1 => {
+                let (a, b) = (rng.below(lines.len()), rng.below(lines.len()));
+                lines.swap(a, b);
+                lines.join("\n")
+            }
+            3 | 4 if !w.is_empty() => {
+                // A word for another.
+                let at = rng.below(w.len());
+                let with = pick(rng);
+                w.iter().enumerate().map(|(k, x)| if k == at { with } else { *x }).collect()
+            }
+            5 if !w.is_empty() => {
+                let at = rng.below(w.len());
+                w.iter().enumerate().filter(|(k, _)| *k != at).map(|(_, x)| *x).collect()
+            }
+            6 if !w.is_empty() => {
+                // A word put in.
+                let at = rng.below(w.len());
+                let with = pick(rng);
+                w.iter().enumerate().flat_map(|(k, x)| if k == at { vec![with, " ", *x] } else { vec![*x] }).collect()
+            }
+            7 if !w.is_empty() => {
+                // Cut short.
+                let at = rng.below(w.len());
+                w[..at].concat()
+            }
+            _ if !w.is_empty() => {
+                // Two words changed over.
+                let (a, b) = (rng.below(w.len()), rng.below(w.len()));
+                let mut v = w.clone();
+                v.swap(a, b);
+                v.concat()
+            }
+            _ => text.clone(),
+        };
+        text = next;
+    }
+    text
+}
+
+/// What one damaged program did, or why that's not allowed.
+fn trial(source: &str) -> Result<&'static str, String> {
+    // Whatever reads, reads again from the standard form, and that form is settled.
+    if let Ok(formatted) = bravo::format(source) {
+        match bravo::format(&formatted) {
+            Ok(again) if again == formatted => {}
+            Ok(again) => return Err(format!("the standard form isn't settled:\n{}", differ(&formatted, &again))),
+            Err(p) => return Err(format!("the standard form doesn't read back: {}", p)),
+        }
+        let (a, b) = (bravo::compile(source).is_ok(), bravo::compile(&formatted).is_ok());
+        if a != b {
+            return Err(String::from("the checker says one thing of the program and another of its standard form"));
+        }
+    }
+    let mut out = Out::new(16 << 20);
+    out.asks = Some(4);
+    let limits = Limits { ask_every: 5_000, ..Limits::default() };
+    match outcome(source, limits, &mut out) {
+        Err(problems) if problems.is_empty() => Err(String::from("turned down without a word")),
+        Err(problems) => match problems.iter().find(|p| p.message.is_empty() || p.line == 0) {
+            Some(p) => Err(format!("a problem without a line or without words: {:?}", p)),
+            None => Ok("turned down"),
+        },
+        Ok(None) => Ok("ran"),
+        Ok(Some(s)) if s.message.contains("Bravo itself") => Err(format!("line {}: {}", s.line, s.message)),
+        Ok(Some(s)) if s.line == 0 && !s.message.contains("no `function main()`") => Err(format!("stopped without a line: {}", s.message)),
+        Ok(Some(_)) => Ok("stopped"),
+    }
+}
+
+fn fuzz(score: &mut Score, rounds: usize) {
+    let mut sources: Vec<(String, String)> = Vec::new();
+    for folder in ["run", "reject", "format", "bench"] {
+        for (name, _, source) in programs(folder) {
+            sources.extend(parts(&source).into_iter().map(|part| (name.clone(), part)));
+        }
+    }
+    if sources.is_empty() {
+        return;
+    }
+    let mut rng = Rng(0x2545_F491_4F6C_DD1D);
+    let (mut down, mut ran, mut stopped) = (0u32, 0u32, 0u32);
+    let mut failures: Vec<String> = Vec::new();
+    let quiet = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    for round in 0..rounds {
+        let (name, source) = &sources[round % sources.len()];
+        let bad = damaged(source, &mut rng);
+        let got = std::panic::catch_unwind(|| trial(&bad)).unwrap_or_else(|panic| {
+            let said = panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+            Err(format!("Bravo's own code gave up: {}", said))
+        });
+        match got {
+            Ok("turned down") => down += 1,
+            Ok("ran") => ran += 1,
+            Ok(_) => stopped += 1,
+            Err(why) => {
+                if failures.len() < 5 {
+                    let file = std::env::temp_dir().join(format!("bravotest-damaged-{}.bravo", failures.len() + 1));
+                    let _ = std::fs::write(&file, &bad);
+                    failures.push(format!("from {} (kept as {}):\n{}", name, file.display(), why));
+                }
+            }
+        }
+    }
+    std::panic::set_hook(quiet);
+    score.check(&format!("{} damaged programs: {} turned down, {} ran to their end, {} stopped with a line and a sentence", rounds, down, ran, stopped), failures.is_empty() && ran + stopped > 0, || failures.join("\n"));
+}
+
+// ---- speed ----------------------------------------------------------------------------------
+
+mod native {
+    //! The bench programs written in Rust, to set the interpreter's times against.
+    pub fn fib(n: i64) -> i64 {
+        if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+    }
+    pub fn primes(limit: usize) -> i64 {
+        let mut gone = vec![false; limit + 1];
+        let mut found = 0;
+        for i in 2..=limit {
+            if !gone[i] {
+                found += 1;
+                let mut j = i * i;
+                while j <= limit {
+                    gone[j] = true;
+                    j += i;
+                }
+            }
+        }
+        found
+    }
+    pub fn balls(steps: usize) -> f64 {
+        struct Ball {
+            x: f64,
+            y: f64,
+            vx: f64,
+            vy: f64,
+        }
+        let mut balls: Vec<Ball> = (1..=100).map(|i| Ball { x: i as f64, y: (i * 2) as f64, vx: (i % 7) as f64 - 3.0, vy: (i % 5) as f64 - 2.0 }).collect();
+        for _ in 0..steps {
+            for b in balls.iter_mut() {
+                b.vy += 0.1;
+                b.x += b.vx * 0.5;
+                b.y += b.vy * 0.5;
+                if b.x < 0.0 || b.x > 200.0 {
+                    b.vx = -b.vx;
+                }
+                if b.y > 200.0 {
+                    b.y = 200.0;
+                    b.vy = -b.vy * 0.9;
+                }
+            }
+        }
+        balls.iter().map(|b| b.x + b.y).sum()
+    }
+    pub fn words(rounds: usize) -> i64 {
+        use std::collections::BTreeMap;
+        let text = "the quick brown fox jumps over the lazy dog and the dog sleeps while the fox runs";
+        let mut seen: BTreeMap<String, i64> = BTreeMap::new();
+        for _ in 0..rounds {
+            for w in text.split(' ') {
+                *seen.entry(w.to_uppercase()).or_insert(0) += 1;
+            }
+        }
+        seen.values().sum::<i64>() + seen.len() as i64
+    }
+}
+
+fn bench() {
+    let natives: [(&str, fn() -> String); 4] = [
+        ("bench/fib", || native::fib(27).to_string()),
+        ("bench/primes", || native::primes(300_000).to_string()),
+        ("bench/balls", || format!("{}", native::balls(2000).round() as i64)),
+        ("bench/words", || native::words(20_000).to_string()),
+    ];
+    println!("{:<16} {:>12} {:>12} {:>8}", "", "Bravo, ms", "Rust, ms", "times");
+    for (name, _, source) in programs("bench") {
+        let code = match bravo::compile(&source) {
+            Ok(code) => code,
+            Err(problems) => {
+                println!("{}: {}", name, problems[0]);
+                continue;
+            }
+        };
+        let mut best = f64::MAX;
+        let mut shown = String::new();
+        for _ in 0..3 {
+            let mut out = Out::new(512 << 20);
+            let t = Instant::now();
+            if let Err(s) = bravo::run::run(&code, &mut out, Limits::default()) {
+                println!("{}: stopped at line {}: {}", name, s.line, s.message);
+            }
+            best = best.min(t.elapsed().as_secs_f64() * 1000.0);
+            shown = out.lines.join(" ");
+        }
+        match natives.iter().find(|n| n.0 == name) {
+            Some((_, native)) => {
+                let mut rust = f64::MAX;
+                let mut same = String::new();
+                for _ in 0..3 {
+                    let t = Instant::now();
+                    same = std::hint::black_box(native());
+                    rust = rust.min(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let agree = if same == shown { String::new() } else { format!("  (Bravo shows {}, Rust {})", shown, same) };
+                println!("{:<16} {:>12.1} {:>12.2} {:>8.0}{}", name, best, rust, best / rust.max(1e-6), agree);
+            }
+            None => println!("{:<16} {:>12.1}   (shows {})", name, best, shown),
+        }
+    }
+}
+
+// ---- main ---------------------------------------------------------------------------------------
+
+fn file(args: &[String]) -> String {
+    let Some(path) = args.get(1) else {
+        eprintln!("which file?");
+        std::process::exit(2);
+    };
+    std::fs::read_to_string(path).unwrap_or_else(|e| {
+        eprintln!("{}: {}", path, e);
+        std::process::exit(2);
+    })
+}
+
+fn work(args: Vec<String>) -> i32 {
+    let base = {
+        let here = 0u8;
+        std::hint::black_box(&here) as *const u8 as usize
+    };
+    match args.first().map(String::as_str) {
+        Some("run") => {
+            let source = file(&args);
+            let mut out = Out::new(1 << 30);
+            out.echo = true;
+            match outcome(&source, Limits::default(), &mut out) {
+                Err(problems) => {
+                    problems.iter().for_each(|p| eprintln!("{}", p));
+                    1
+                }
+                Ok(Some(s)) => {
+                    eprintln!("stopped at line {}: {}", s.line, s.message);
+                    1
+                }
+                Ok(None) => 0,
+            }
+        }
+        Some("check") => match bravo::compile(&file(&args)) {
+            Err(problems) => {
+                problems.iter().for_each(|p| println!("{}", p));
+                1
+            }
+            Ok(_) => {
+                println!("nothing wrong");
+                0
+            }
+        },
+        Some("format") => match bravo::format(&file(&args)) {
+            Err(p) => {
+                eprintln!("{}", p);
+                1
+            }
+            Ok(text) => {
+                print!("{}", text);
+                0
+            }
+        },
+        Some("bench") => {
+            bench();
+            0
+        }
+        Some("fuzz") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            fuzz(&mut score, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(200_000));
+            score.bad as i32
+        }
+        Some("bless") | None => {
+            let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some() };
+            from_files(&mut score);
+            if !score.bless {
+                too_deep(&mut score);
+                for_ever(&mut score, base);
+                no_room(&mut score);
+                fuzz(&mut score, 30_000);
+                println!();
+                println!("{} checks, {} failed", score.checks, score.bad);
+            }
+            (score.bad > 0) as i32
+        }
+        Some(other) => {
+            eprintln!("bravotest: there's no `{}` (run, check, format, bench, fuzz, bless)", other);
+            2
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // Everything on a thread with the stack a Theos app has.
+    let worker = std::thread::Builder::new().stack_size(APP_STACK).spawn(move || work(args)).expect("starting a thread");
+    std::process::exit(worker.join().unwrap_or(101));
+}

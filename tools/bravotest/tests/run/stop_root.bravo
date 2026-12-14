@@ -1,0 +1,4 @@
+function main()
+    show sqrt(4)
+    show sqrt(4 - 5)
+end

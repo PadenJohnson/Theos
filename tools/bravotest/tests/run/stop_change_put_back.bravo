@@ -1,0 +1,16 @@
+-- (Nothing to see after a stop; this checks the program ends cleanly in the middle of
+-- two things handed over to be changed.)
+record Pair
+    a: list of whole
+    b: list of whole
+end
+
+function both(change x: list of whole, change y: list of whole)
+    add(change x, 1)
+    show y[5]
+end
+
+function main()
+    var p = Pair(a: [], b: [])
+    both(change p.a, change p.b)
+end

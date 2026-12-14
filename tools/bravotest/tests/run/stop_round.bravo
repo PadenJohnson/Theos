@@ -1,0 +1,4 @@
+function main()
+    show round(1e18)
+    show round(1e30)
+end

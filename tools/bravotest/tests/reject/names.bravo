@@ -1,0 +1,78 @@
+-- Names nobody made, names made twice.
+
+record Point
+    x: number
+    y: number
+    x: number
+end
+
+record Point
+    z: number
+end
+
+record Empty
+end
+
+choice Light
+    red
+    green
+    red
+end
+
+choice Other
+    green
+    count
+end
+
+choice Bare
+end
+
+let limit = 10
+let limit = 20
+let later = sooner + 1
+let sooner = 1
+
+function area(p: Point, p: Point) returns number
+    return p.x * q.y
+end
+
+function area() returns number
+    return 0
+end
+
+function count() returns whole
+    return 0
+end
+
+function red()
+end
+
+function main()
+    show missing
+    show nobody(1)
+    let x = 1
+    let x = 2
+    var limit = 3
+    let green = 4
+    let p = Point(x: 1, y: 2)
+    show p.z
+    show x.y
+    let v: Vector = p
+    let made = Vector(x: 1)
+    let q = Point(x: 1, y: 2, w: 3)
+    let r = Point(x: 1)
+    let s = Point(x: 1, x: 2, y: 3)
+    show area
+    show main()
+    if true then
+        let inner = 1
+        let x = 5
+    end
+    show inner
+    for i from 1 to 3
+        let i = 2
+    end
+    let list_of: list of Nothing = []
+    show pi(1)
+    show limit()
+end

@@ -1,0 +1,34 @@
+-- Records changed in place, and numbers: a hundred balls bouncing for 2,000 steps.
+
+record Ball
+    x: number
+    y: number
+    vx: number
+    vy: number
+end
+
+function main()
+    var balls: list of Ball = []
+    for i from 1 to 100
+        add(change balls, Ball(x: i, y: i * 2, vx: i mod 7 - 3, vy: i mod 5 - 2))
+    end
+    repeat 2000 times
+        for each change b in balls
+            b.vy = b.vy + 0.1
+            b.x = b.x + b.vx * 0.5
+            b.y = b.y + b.vy * 0.5
+            if b.x < 0 or b.x > 200 then
+                b.vx = -b.vx
+            end
+            if b.y > 200 then
+                b.y = 200
+                b.vy = -b.vy * 0.9
+            end
+        end
+    end
+    var sum = 0.0
+    for each b in balls
+        sum = sum + (b.x + b.y)
+    end
+    show round(sum)
+end

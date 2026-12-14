@@ -1,0 +1,13 @@
+-- A failure nobody answered ends the program, saying what it said.
+function open(name: text) returns text can fail
+    if name is "" then
+        fail "a file needs a name"
+    end
+    return "({name})"
+end
+
+function main() can fail
+    show try open("notes")
+    show try open("")
+    show "never"
+end

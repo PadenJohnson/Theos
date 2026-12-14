@@ -1,0 +1,22 @@
+circle(1) has area 3.14159265358979
+box(2, 3.5) has area 7
+dot has area 0
+[circle(1), box(2, 3.5), dot]
+red
+green
+amber
+red
+false
+true
+true
+false
+none
+one
+a few
+a few
+many
+fruit
+vegetable
+unknown
+yes
+21

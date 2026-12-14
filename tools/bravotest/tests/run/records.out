@@ -1,0 +1,17 @@
+Item(name: "Milk", price: 1.25, count: 1, tags: [])
+Milk
+1
+2
+3.65
+Basket(owner: "Ann", items: [Item(name: "Milk", price: 1.25, count: 2, tags: []), Item(name: "Eggs", price: 0.4, count: 6, tags: ["fresh", "local"])], corner: Point(x: 5, y: 0))
+4.9
+1
+Ann has Milk
+Bob has Oat milk
+Point(x: 11, y: 22)
+Point(x: 6, y: 1)
+Point(x: 111, y: 22)
+Point(x: 11, y: 22)
+true
+false
+9.8

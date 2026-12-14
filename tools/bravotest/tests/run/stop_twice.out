@@ -1,0 +1,2 @@
+[3, 2, 1]
+(stopped at line 12: the same thing was handed over twice to `swap` to be changed (or one of the two is inside the other))

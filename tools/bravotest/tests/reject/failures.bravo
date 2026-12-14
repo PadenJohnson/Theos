@@ -1,0 +1,55 @@
+-- Failing is said out loud at both ends.
+
+function risky(n: whole) returns whole can fail
+    if n < 0 then
+        fail "below zero"
+    end
+    return n
+end
+
+function plain(n: whole) returns whole
+    return n
+end
+
+function quiet(n: whole) returns whole
+    if n < 0 then
+        fail "below zero"
+    end
+    return try risky(n)
+end
+
+function wordless() can fail
+    fail 5
+end
+
+function main()
+    show risky(1)
+    let a = risky(2) + 1
+    show try plain(1)
+    show try plain(1) else 0
+    show try risky(1) else "none"
+    show try risky(1)
+    show problem
+    let b = try risky(1) else count(problem)
+    show problem
+    try wordless() else 5
+    let c = try wordless() else nothing
+    show try (risky(1) + 1) else 0
+    show try risky(try risky(1) else 0) else 0
+    show try risky(risky(1)) else 0
+    try plain(1) else
+        show problem
+    end
+    try risky(1) else
+        let problem = "mine"
+        problem = "changed"
+    end
+    try risky(1) else
+        show missing
+    end
+    show problem
+end
+
+let top = risky(1)
+let top2 = try risky(1) else 0
+let top3 = plain(1)

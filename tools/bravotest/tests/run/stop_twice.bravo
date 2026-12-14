@@ -1,0 +1,14 @@
+function swap(change a: whole, change b: whole)
+    let was = a
+    a = b
+    b = was
+end
+
+function main()
+    var n = [1, 2, 3]
+    swap(change n[1], change n[3])
+    show n
+    let i = 2
+    swap(change n[i], change n[4 - i])
+    show "never"
+end

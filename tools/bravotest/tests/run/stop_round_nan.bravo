@@ -1,0 +1,4 @@
+function main()
+    let nan = power(-1, 0.5)
+    show floor(nan)
+end

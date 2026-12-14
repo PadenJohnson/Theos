@@ -1,0 +1,87 @@
+-- Changing what may not be changed.
+
+record Box
+    items: list of whole
+    label: text
+end
+
+let fixed = 10
+
+function grow(change b: Box)
+    add(change b.items, 1)
+end
+
+function look(b: Box) returns whole
+    b.label = "seen"
+    add(change b.items, 1)
+    return count(b.items)
+end
+
+function two(change a: list of whole, change b: list of whole)
+    add(change a, 1)
+    add(change b, 2)
+end
+
+function wants_whole(change n: whole)
+    n = n + 1
+end
+
+function main()
+    let a = 1
+    a = 2
+    fixed = 11
+    let box = Box(items: [], label: "a")
+    box.label = "b"
+    add(change box.items, 1)
+    grow(change box)
+
+    var mine = Box(items: [], label: "a")
+    grow(mine)
+    grow(change Box(items: [], label: "x"))
+    show look(change mine)
+    add(mine.items, 1)
+    show count(change mine.items)
+    two(change mine.items, change mine.items)
+    two(change mine, change mine.items)
+    var boxes = [mine, mine]
+    two(change boxes[1].items, change boxes[2].items)
+    two(change boxes[1].items, change boxes[1].items)
+    wants_whole(change mine.label)
+    wants_whole(change 5)
+
+    for each item in mine.items
+        item = item + 1
+    end
+    for each change item in mine.items
+        add(change mine.items, item)
+        show count(mine.items)
+        item = item + 1
+    end
+    for each change item in box.items
+        item = 0
+    end
+    for i from 1 to 3
+        i = 5
+    end
+    var maybe_box: maybe Box = nothing
+    maybe_box.label = "x"
+    var table = ["a": [1]]
+    add(change table["a"], 2)
+    table["a"][1] = 5
+    table["b"] = [3]
+    if have found = table["a"] then
+        found = [9]
+    end
+    let made = red(1)
+    sort(change fixed)
+    var words = ["b", "a"]
+    sort(words)
+    var boxes2 = [mine]
+    sort(change boxes2)
+    1 = 2
+    look(mine) = 3
+end
+
+choice Colour
+    red(strength: whole)
+end

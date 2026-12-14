@@ -1,0 +1,156 @@
+-- A small whole program: a shop's till. The kind of thing an app's working parts are.
+
+record Product
+    name: text
+    pence: whole
+    stock: whole
+end
+
+record Line
+    product: text
+    count: whole
+    pence: whole
+end
+
+choice Payment
+    cash(given: whole)
+    card(last_four: text)
+    voucher(code: text, worth: whole)
+end
+
+record Sale
+    lines: list of Line = []
+    paid: maybe Payment = nothing
+end
+
+let vat_percent = 20
+
+function money(pence: whole) returns text
+    let pounds = pence div 100
+    let rest = pence mod 100
+    if rest < 10 then
+        return "£{pounds}.0{rest}"
+    end
+    return "£{pounds}.{rest}"
+end
+
+function find_product(shelf: list of Product, name: text) returns maybe whole
+    for i from 1 to count(shelf)
+        if lower(shelf[i].name) is lower(name) then
+            return i
+        end
+    end
+    return nothing
+end
+
+function sell(change shelf: list of Product, change sale: Sale, name: text, count: whole) can fail
+    if count < 1 then
+        fail "can't sell {count} of anything"
+    end
+    let at = find_product(shelf, name) or else 0
+    if at is 0 then
+        fail "there's no {name} on the shelf"
+    end
+    if shelf[at].stock < count then
+        fail "only {shelf[at].stock} {shelf[at].name} left"
+    end
+    shelf[at].stock = shelf[at].stock - count
+    add(change sale.lines, Line(product: shelf[at].name, count: count, pence: shelf[at].pence * count))
+end
+
+function total(sale: Sale) returns whole
+    var pence = 0
+    for each line in sale.lines
+        pence = pence + line.pence
+    end
+    return pence
+end
+
+function pay(change sale: Sale, with: Payment) returns whole can fail
+    let owed = total(sale)
+    when with
+        is cash(given)
+            if given < owed then
+                fail "{money(given)} isn't enough for {money(owed)}"
+            end
+            sale.paid = with
+            return given - owed
+        is card(digits)
+            if count(digits) is not 4 then
+                fail "a card's last four digits are four digits"
+            end
+            sale.paid = with
+            return 0
+        is voucher(code, worth)
+            if not starts_with(code, "THEOS-") then
+                fail "that voucher isn't one of ours"
+            end
+            sale.paid = with
+            return max(worth - owed, 0)
+    end
+end
+
+function receipt(sale: Sale) returns list of text
+    var out: list of text = []
+    for each line in sale.lines
+        add(change out, "{line.count} x {line.product}  {money(line.pence)}")
+    end
+    let owed = total(sale)
+    add(change out, "Total  {money(owed)}")
+    add(change out, "(of which VAT {money(round(owed * vat_percent / (100 + vat_percent)))})")
+    if have paid = sale.paid then
+        when paid
+            is cash(given)
+                add(change out, "Paid in cash: {money(given)}")
+            is card(digits)
+                add(change out, "Paid by card ending {digits}")
+            is voucher(code, worth)
+                add(change out, "Paid by voucher {code}")
+        end
+    else
+        add(change out, "NOT PAID")
+    end
+    return out
+end
+
+function try_to_sell(change shelf: list of Product, change sale: Sale, name: text, count: whole)
+    try sell(change shelf, change sale, name, count) else say(problem)
+end
+
+function say(what: text)
+    show "! {what}"
+end
+
+function main()
+    var shelf = [
+        Product(name: "Tea", pence: 249, stock: 10),
+        Product(name: "Milk", pence: 95, stock: 3),
+        Product(name: "Biscuits", pence: 120, stock: 0),
+    ]
+    var sale = Sale()
+    try_to_sell(change shelf, change sale, "tea", 2)
+    try_to_sell(change shelf, change sale, "MILK", 4)
+    try_to_sell(change shelf, change sale, "milk", 3)
+    try_to_sell(change shelf, change sale, "biscuits", 1)
+    try_to_sell(change shelf, change sale, "jam", 1)
+    try_to_sell(change shelf, change sale, "tea", 0)
+
+    for each line in receipt(sale)
+        show line
+    end
+
+    let short = try pay(change sale, cash(500)) else -1
+    show short
+    let nonsense = try pay(change sale, card("12")) else -1
+    show nonsense
+    let back = try pay(change sale, cash(1000)) else -1
+    show "change: {money(back)}"
+    for each line in receipt(sale)
+        show line
+    end
+
+    show "left on the shelf:"
+    for each p in shelf
+        show "  {p.name}: {p.stock}"
+    end
+end

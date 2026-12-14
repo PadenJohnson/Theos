@@ -1,0 +1,42 @@
+line 19: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show ann.age + 1
+line 20: this might be nothing: look with `if have` before asking for its `name`
+    | show ann.boss.name
+line 21: `age` needs `whole`, but this is `maybe whole` (it might be nothing: look with `if have`, or give a fallback with `or else`)
+    | let age: whole = ann.age
+line 22: `count` counts a list's items, a table's entries or a text's letters, not `maybe whole`
+    | show count(ann.age)
+line 23: `>` compares two whole numbers, two numbers or two texts, not `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | if ann.age > 18 then
+line 26: `if` needs `truth`, but this is `maybe whole`
+    | if ann.age then
+line 29: `or else` gives a fallback for something that might be nothing, but this always has a value (`text`)
+    | show ann.name or else "nobody"
+line 30: `if have` is for something that might be nothing, but this always has a value (`text`)
+    | if have n = ann.name then
+line 33: `*` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show find_age(ann) * 2
+line 34: the fallback needs `whole`, but this is `text`
+    | let years = find_age(ann) or else "unknown"
+line 38: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | m = m + 1
+line 41: these can't be compared: one is `maybe whole`, the other `text`
+    | show m is "five"
+line 42: `maybe maybe` says no more than `maybe`: write it once
+    | let nested: maybe maybe whole = nothing
+line 43: `for each` goes through a list or a table, but this is `maybe whole`
+    | for each x in find_age(ann)
+line 47: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show nums[1] + 1
+line 48: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show first([1, 2]) + 1
+line 49: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show find("abc", "b") + 1
+line 50: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show whole("12") + 1
+line 52: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at first with `if have`, or given a fallback with `or else`
+    | show t["a"] + 1
+line 53: this is always nothing, so `or else` would always give the fallback: write the fallback alone
+    | show nothing or else 5
+line 54: say what this might be: for instance `var x: maybe whole = nothing`
+    | show nothing

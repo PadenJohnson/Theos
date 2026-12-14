@@ -1,0 +1,3 @@
+function main()
+    show replace("abc", "", "x")
+end

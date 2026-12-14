@@ -1,0 +1,88 @@
+-- Lists: made, read, changed, gone through; each list its owner's alone.
+
+function total(these: list of whole) returns whole
+    var sum = 0
+    for each n in these
+        sum = sum + n
+    end
+    return sum
+end
+
+function double_all(change these: list of whole)
+    for each change n in these
+        n = n * 2
+    end
+end
+
+function main()
+    var primes = [2, 3, 5, 7]
+    show primes
+    show count(primes)
+    show primes[1]
+    show primes[4]
+    show total(primes)
+
+    add(change primes, 11)
+    insert(change primes, 1, 1)
+    show primes
+    let gone = remove(change primes, 1)
+    show "took out {gone}, left {primes}"
+    primes[2] = 33
+    show primes
+
+    -- A copy is a copy: changing one leaves the other.
+    var others = primes
+    others[1] = 100
+    add(change others, 13)
+    show primes
+    show others
+
+    -- Changed by a function only when handed over to be changed.
+    double_all(change others)
+    show others
+    show total(others)
+
+    -- Looked into.
+    show contains(primes, 5)
+    show contains(primes, 6)
+    show find(primes, 7) or else 0
+    show find(primes, 8) or else 0
+    show first(primes) or else 0
+    show last(primes) or else 0
+    let none: list of whole = []
+    show first(none) or else -1
+    show count(none)
+    show none
+
+    -- Put in order, turned round.
+    var mixed = [5, 3, 9, 1]
+    sort(change mixed)
+    show mixed
+    reverse(change mixed)
+    show mixed
+    var names = ["pear", "apple", "fig"]
+    sort(change names)
+    show names
+    var sizes = [2.5, 1, 10, 0.5]
+    sort(change sizes)
+    show sizes
+    clear(change mixed)
+    show mixed
+
+    -- Lists of lists.
+    var grid = [[1, 2, 3], [4, 5, 6]]
+    grid[2][3] = 60
+    add(change grid[1], 30)
+    show grid
+    show grid[2][3] + grid[1][4]
+    show grid is [[1, 2, 3, 30], [4, 5, 60]]
+    show [1, 2] is [1, 2]
+    show [1, 2] is not [2, 1]
+
+    -- A loop goes through the list as it was when it started.
+    var growing = [1, 2, 3]
+    for each g in growing
+        add(change growing, g * 10)
+    end
+    show growing
+end

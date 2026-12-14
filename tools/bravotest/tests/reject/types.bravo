@@ -1,0 +1,130 @@
+-- Things that don't fit.
+
+record Point
+    x: number
+    y: number
+end
+
+function half(n: whole) returns number
+    return n / 2
+end
+
+function name_of(p: Point) returns text
+    return p.x
+end
+
+function nothing_back()
+    return 1
+end
+
+function something_back() returns whole
+    return
+end
+
+function sometimes(n: whole) returns whole
+    if n > 0 then
+        return 1
+    end
+end
+
+function always(n: whole) returns whole
+    if n > 0 then
+        return 1
+    else
+        return 2
+    end
+end
+
+function by_cases(n: whole) returns whole
+    when n
+        is 1
+            return 1
+        else
+            return 2
+    end
+end
+
+function main()
+    let a: whole = "one"
+    let b: text = 1
+    let c: whole = 1.5
+    let d: number = 1
+    let e: truth = 0
+    var n = 1
+    n = "two"
+    n = 2.5
+    show "a" + "b"
+    show "a" + 1
+    show 1 & 2
+    show "n is " & n
+    show not 1
+    show 1 and true
+    show 1.5 div 2
+    show 1.5 mod 2
+    show "a" < 1
+    show true < false
+    show 1 is "1"
+    show [1] is ["a"]
+    show -"a"
+    show -true
+    if n then
+        show 1
+    end
+    while "yes"
+        leave
+    end
+    repeat 2.5 times
+        show 1
+    end
+    for i from 1.5 to 3
+        show i
+    end
+    for each ch in "abc"
+        show ch
+    end
+    for each k, v in [1, 2]
+        show k
+    end
+    for each k in ["a": 1]
+        show k
+    end
+    show half("x")
+    show half(1, 2)
+    show half()
+    let h: whole = half(4)
+    show name_of(3)
+    let mixed = [1, "a", 2.5]
+    let numbers = [1, 2.5]
+    let table = ["a": 1, 2: 2]
+    let keyed: table of number to text = [:]
+    let odd: table of Point to text = [:]
+    let unit = nothing_back()
+    show nothing_back()
+    show whole(2.5)
+    show truth(1)
+    show n[1]
+    show n.x
+    let p = Point(x: "a", y: 2)
+    show p[1]
+    show p.x.y
+    let empty = []
+    let none = nothing
+    let no_table = [:]
+    leave
+    skip
+    show round(1)
+    show round("1")
+    show sqrt("4")
+    show count(5)
+    show upper(1)
+    show join([1, 2], ",")
+    show min(1, "a")
+    show abs("a")
+    show first(5)
+    show keys([1, 2])
+    show contains(5, 1)
+    show contains([1, 2], "a")
+    show part("abc", "1", 2)
+    show text()
+    show sort([3, 1])
+end

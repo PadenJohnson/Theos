@@ -1,0 +1,69 @@
+-- Things inside things, far deeper than any call could follow: made, compared, shown
+-- and thrown away all the same.
+
+record Tree
+    name: text
+    kids: list of Tree = []
+end
+
+choice Chain
+    link(rest: list of Chain)
+    stop
+end
+
+function depth(t: Tree) returns whole
+    var deep = 1
+    var at = t
+    while count(at.kids) > 0
+        at = at.kids[1]
+        deep = deep + 1
+    end
+    return deep
+end
+
+function main()
+    var tree = Tree(name: "leaf")
+    for i from 1 to 200_000
+        tree = Tree(name: "branch", kids: [tree])
+    end
+    show depth(tree)
+
+    -- A second one the same, made separately.
+    var twin = Tree(name: "leaf")
+    for i from 1 to 200_000
+        twin = Tree(name: "branch", kids: [twin])
+    end
+    show tree is twin
+    twin = Tree(name: "top", kids: [twin])
+    show tree is twin
+    show depth(twin)
+
+    -- Shown as far down as is worth reading.
+    var small = Tree(name: "leaf")
+    for i from 1 to 20
+        small = Tree(name: "b{i}", kids: [small])
+    end
+    show small
+
+    var chain = stop
+    for i from 1 to 200_000
+        chain = link([chain])
+    end
+    var links = 0
+    var at = chain
+    while true
+        when at
+            is link(rest)
+                links = links + 1
+                at = rest[1]
+            is stop
+                leave
+        end
+    end
+    show links
+
+    var nested: table of whole to list of Tree = [:]
+    nested[1] = [tree, twin]
+    show count(nested)
+    show "done"
+end

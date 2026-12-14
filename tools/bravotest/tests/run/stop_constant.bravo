@@ -1,0 +1,6 @@
+let none = 0
+let share = 100 div none
+
+function main()
+    show share
+end

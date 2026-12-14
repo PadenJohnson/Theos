@@ -1,0 +1,140 @@
+line 13: what's returned needs `text`, but this is `number` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | return p.x
+line 17: this function doesn't say it returns anything (`returns ...` on its first line)
+    | return 1
+line 21: this function returns `whole`: say what after `return`
+    | return
+line 24: `sometimes` says it returns `whole`, but can reach its `end` without returning anything
+    | function sometimes(n: whole) returns whole
+line 48: `a` needs `whole`, but this is `text`
+    | let a: whole = "one"
+line 49: `b` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | let b: text = 1
+line 50: `c` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | let c: whole = 1.5
+line 52: `e` needs `truth`, but this is `whole`
+    | let e: truth = 0
+line 54: what's put here needs `whole`, but this is `text`
+    | n = "two"
+line 55: what's put here needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | n = 2.5
+line 56: `+` can't work on `text` and `text`: texts are joined with `&`, or put together as "{a}{b}"
+    | show "a" + "b"
+line 57: `+` can't work on `text` and `whole`: texts are joined with `&`, or put together as "{a}{b}"
+    | show "a" + 1
+line 58: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show 1 & 2
+line 59: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show "n is " & n
+line 60: `not` needs `truth`, but this is `whole`
+    | show not 1
+line 61: `and` needs `truth`, but this is `whole`
+    | show 1 and true
+line 62: `div` can't work on `number` and `number`: `div` and `mod` are for whole numbers
+    | show 1.5 div 2
+line 63: `mod` can't work on `number` and `number`: `div` and `mod` are for whole numbers
+    | show 1.5 mod 2
+line 64: `<` compares two whole numbers, two numbers or two texts, not `text` and `whole`
+    | show "a" < 1
+line 65: `<` compares two whole numbers, two numbers or two texts, not `truth` and `truth`
+    | show true < false
+line 66: these can't be compared: one is `whole`, the other `text`
+    | show 1 is "1"
+line 67: an item of this list needs `whole`, but this is `text`
+    | show [1] is ["a"]
+line 68: `-` needs a whole number or a number, but this is `text`
+    | show -"a"
+line 69: `-` needs a whole number or a number, but this is `truth`
+    | show -true
+line 70: `if` needs `truth`, but this is `whole`
+    | if n then
+line 73: `while` needs `truth`, but this is `text`
+    | while "yes"
+line 76: `repeat` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | repeat 2.5 times
+line 79: where the count starts needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | for i from 1.5 to 3
+line 82: `for each` goes through a list or a table, but this is `text`
+    | for each ch in "abc"
+line 85: a list gives one thing at a time: `for each item in ...`
+    | for each k, v in [1, 2]
+line 88: a table gives a key and a value at a time: `for each key, value in ...`
+    | for each k in ["a": 1]
+line 91: `n` needs `whole`, but this is `text`
+    | show half("x")
+line 92: `half` takes 1 thing, but 2 are given
+    | show half(1, 2)
+line 93: `half` takes 1 thing, but none is given
+    | show half()
+line 94: `h` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | let h: whole = half(4)
+line 95: `p` needs `Point`, but this is `whole`
+    | show name_of(3)
+line 96: an item of this list needs `whole`, but this is `text`
+    | let mixed = [1, "a", 2.5]
+line 96: an item of this list needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | let mixed = [1, "a", 2.5]
+line 98: a key of this table needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | let table = ["a": 1, 2: 2]
+line 99: a table's keys are `whole` or `text`, not `number`
+    | let keyed: table of number to text = [:]
+line 100: a table's keys are `whole` or `text`, not `Point`
+    | let odd: table of Point to text = [:]
+line 101: this gives nothing back, so there's nothing to name
+    | let unit = nothing_back()
+line 102: this gives nothing back, so there's nothing to show
+    | show nothing_back()
+line 103: a number becomes a whole number by `round(...)`, `floor(...)` or `ceiling(...)`: say which
+    | show whole(2.5)
+line 104: `truth` is a type; `true` and `false` come from comparing (`is`, `<`...)
+    | show truth(1)
+line 105: only lists and tables have `[...]`, and this is `whole`
+    | show n[1]
+line 106: only a record has fields, and this is `whole`
+    | show n.x
+line 107: `x` needs `number`, but this is `text`
+    | let p = Point(x: "a", y: 2)
+line 108: only lists and tables have `[...]`, and this is `Point`
+    | show p[1]
+line 109: only a record has fields, and this is `number`
+    | show p.x.y
+line 110: say what this is a list of: for instance `var x: list of whole = []`
+    | let empty = []
+line 111: say what this might be: for instance `var x: maybe whole = nothing`
+    | let none = nothing
+line 112: say what this is a table of: for instance `var x: table of text to whole = [:]`
+    | let no_table = [:]
+line 113: `leave` and `skip` only mean something inside a loop
+    | leave
+line 114: `leave` and `skip` only mean something inside a loop
+    | skip
+line 116: `round` needs `number`, but this is `text`
+    | show round("1")
+line 117: `sqrt` needs `number`, but this is `text`
+    | show sqrt("4")
+line 118: `count` counts a list's items, a table's entries or a text's letters, not `whole`
+    | show count(5)
+line 119: the text needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show upper(1)
+line 120: an item of this list needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show join([1, 2], ",")
+line 121: `min` needs two whole numbers or two numbers, not `whole` and `text`
+    | show min(1, "a")
+line 122: `abs` needs a whole number or a number, and this is `text`
+    | show abs("a")
+line 123: `first` gives a list's first item, and this is `whole`
+    | show first(5)
+line 124: `keys` is for a table, and this is `list of whole`
+    | show keys([1, 2])
+line 125: `contains` looks in a list or a text, and this is `whole`
+    | show contains(5, 1)
+line 126: what's looked for needs `whole`, but this is `text`
+    | show contains([1, 2], "a")
+line 127: the first letter's number needs `whole`, but this is `text`
+    | show part("abc", "1", 2)
+line 128: `text` takes 1 thing, but none is given
+    | show text()
+line 129: `sort` changes this: write `change` before it, so that's plain here too
+    | show sort([3, 1])
+line 129: this isn't something that can be changed
+    | show sort([3, 1])

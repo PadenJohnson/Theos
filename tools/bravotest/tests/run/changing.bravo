@@ -1,0 +1,99 @@
+-- What may be changed, by whom: `change` at both ends, and nothing changed behind a back.
+
+record Counter
+    name: text
+    hits: whole = 0
+    log: list of text = []
+end
+
+function hit(change c: Counter)
+    c.hits = c.hits + 1
+    add(change c.log, "hit {c.hits}")
+end
+
+function swap(change a: whole, change b: whole)
+    let was = a
+    a = b
+    b = was
+end
+
+function grow(change rows: list of list of whole)
+    for each change row in rows
+        add(change row, count(row) + 1)
+    end
+    add(change rows, [])
+end
+
+function bump_all(change counters: list of Counter)
+    for each change c in counters
+        hit(change c)
+    end
+end
+
+function busy(change c: Counter) can fail
+    c.hits = 99
+    fail "half way"
+end
+
+-- Looking at something handed over is free: no copy until somebody changes theirs.
+function longest_row(rows: list of list of whole) returns whole
+    var most = 0
+    for each row in rows
+        most = max(most, count(row))
+    end
+    return most
+end
+
+function main()
+    var c = Counter(name: "door")
+    hit(change c)
+    hit(change c)
+    show c
+
+    var x = 1
+    var y = 2
+    swap(change x, change y)
+    show "{x} {y}"
+
+    var numbers = [10, 20, 30]
+    swap(change numbers[1], change numbers[3])
+    show numbers
+
+    var rows = [[1], [1, 2]]
+    grow(change rows)
+    grow(change rows)
+    show rows
+    show longest_row(rows)
+
+    var counters = [Counter(name: "a"), Counter(name: "b")]
+    bump_all(change counters)
+    hit(change counters[2])
+    show counters[1].hits
+    show counters[2].log
+
+    -- What a function that failed half way had changed stays changed, and whole.
+    try busy(change c) else show_it(problem)
+    show c.hits
+    try busy(change counters[1]) else show_it(problem)
+    show counters[1].hits
+    show count(counters)
+
+    -- Each round of `for each change` sees what the one before did.
+    var running = [1, 1, 1, 1]
+    var sum = 0
+    for each change r in running
+        sum = sum + r
+        r = sum
+    end
+    show running
+
+    -- A copy made before a change keeps what it had.
+    let before = rows
+    rows[1][1] = 100
+    show before[1][1]
+    show rows[1][1]
+end
+
+function show_it(what: text)
+    show "it said: {what}"
+end

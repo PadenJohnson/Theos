@@ -1,0 +1,8 @@
+200001
+true
+false
+200002
+Tree(name: "b20", kids: [Tree(name: "b19", kids: [Tree(name: "b18", kids: [Tree(name: "b17", kids: [Tree(name: "b16", kids: [Tree(name: "b15", kids: [...])])])])])])
+200000
+1
+done

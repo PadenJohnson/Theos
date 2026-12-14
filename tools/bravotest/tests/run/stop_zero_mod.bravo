@@ -1,0 +1,4 @@
+function main()
+    let n = 0
+    show 5 mod n
+end

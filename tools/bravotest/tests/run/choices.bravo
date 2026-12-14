@@ -1,0 +1,103 @@
+-- Choices: one of several things, and `when` to tell which.
+
+choice Shape
+    circle(radius: number)
+    box(wide: number, tall: number)
+    dot
+end
+
+choice Light
+    red
+    amber
+    green
+end
+
+function area(shape: Shape) returns number
+    when shape
+        is circle(r)
+            return pi * r * r
+        is box(w, t)
+            return w * t
+        is dot
+            return 0
+    end
+end
+
+function after(light: Light) returns Light
+    when light
+        is red
+            return green
+        is green
+            return amber
+        is amber
+            return red
+    end
+end
+
+function said(n: whole) returns text
+    when n
+        is 0
+            return "none"
+        is 1
+            return "one"
+        is 2, 3
+            return "a few"
+        else
+            return "many"
+    end
+end
+
+function kind(food: text) returns text
+    when food
+        is "apple", "pear"
+            return "fruit"
+        is "leek"
+            return "vegetable"
+        else
+            return "unknown"
+    end
+end
+
+function main()
+    let shapes = [circle(1), box(2, 3.5), dot]
+    for each s in shapes
+        show "{s} has area {area(s)}"
+    end
+    show shapes
+
+    var light = red
+    repeat 4 times
+        show light
+        light = after(light)
+    end
+    show light is red
+    show light is green
+    show circle(2) is circle(2)
+    show circle(2) is box(2, 2)
+
+    for i from 0 to 4
+        show said(i)
+    end
+    show kind("pear")
+    show kind("leek")
+    show kind("stone")
+
+    when 3 > 2
+        is true
+            show "yes"
+        is false
+            show "no"
+    end
+
+    -- Cases that hold the same kind of thing.
+    var hits = 0
+    for each s in shapes
+        when s
+            is circle(r)
+                hits = hits + 1
+            else
+                hits = hits + 10
+        end
+    end
+    show hits
+end

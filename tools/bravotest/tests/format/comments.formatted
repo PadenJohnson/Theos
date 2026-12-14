@@ -1,0 +1,35 @@
+-- First line.
+-- No space after the dashes.
+--   Three spaces after.
+
+-- A comment with a blank line after it, then the function.
+
+function main()
+    -- First in the body.
+
+    show 1  -- after a statement
+
+    -- Two blank lines above become one.
+    if true then  -- after then
+        show 2
+        -- last in the block
+    else
+        -- after else
+        -- first in else
+        show 3
+    end
+    -- after end
+    when 1  -- after when
+        -- before a case
+        is 1  -- after a case
+            show 4
+        else
+            -- after else
+            show 5
+    end
+    while false  -- after while
+    end
+    -- Last in the body.
+end
+
+-- After the function.

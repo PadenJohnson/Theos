@@ -1,0 +1,112 @@
+-- Going round: while, repeat, counting, each; leaving early and skipping.
+
+function main()
+    var n = 1
+    while n < 100
+        n = n * 3
+    end
+    show n
+
+    var stars = ""
+    repeat 5 times
+        stars = stars & "*"
+    end
+    show stars
+    repeat 0 times
+        show "never"
+    end
+    repeat -3 times
+        show "never"
+    end
+
+    var line = ""
+    for i from 1 to 5
+        line = line & "{i} "
+    end
+    show line
+    line = ""
+    for i from 10 to 1 step -3
+        line = line & "{i} "
+    end
+    show line
+    line = ""
+    for i from 0 to 20 step 5
+        line = line & "{i} "
+    end
+    show line
+    for i from 5 to 1
+        show "never"
+    end
+    for i from 3 to 3
+        show "once"
+    end
+
+    -- Leaving a loop early; skipping one round.
+    var found = 0
+    for i from 1 to 1000
+        if i * i > 200 then
+            found = i
+            leave
+        end
+    end
+    show found
+    line = ""
+    for i from 1 to 10
+        if i mod 3 is 0 then
+            skip
+        end
+        line = line & "{i} "
+    end
+    show line
+    var tries = 0
+    while true
+        tries = tries + 1
+        if tries < 4 then
+            skip
+        end
+        leave
+    end
+    show tries
+
+    -- Only the loop it's in.
+    var pairs = 0
+    for a from 1 to 4
+        for b from 1 to 4
+            if b > a then
+                leave
+            end
+            pairs = pairs + 1
+        end
+    end
+    show pairs
+
+    -- Returning from inside loops.
+    show first_square_over(50)
+    show first_square_over(1_000_000)
+
+    -- The same name again, each in its own loop.
+    for each word in ["a", "b"]
+        show word
+    end
+    for each word in ["c"]
+        show word
+    end
+
+    -- A long count: the edges of whole numbers.
+    var last = 0
+    for i from 9223372036854775805 to 9223372036854775807
+        last = i
+    end
+    show last
+end
+
+function first_square_over(limit: whole) returns whole
+    for i from 1 to 100
+        for j from 1 to 100
+            if i is j and i * j > limit then
+                return i * j
+            end
+        end
+    end
+    return -1
+end

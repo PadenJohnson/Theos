@@ -1,0 +1,116 @@
+-- Choices and `when`: every case answered, none twice.
+
+choice Shape
+    circle(radius: number)
+    box(wide: number, tall: number)
+    dot
+end
+
+choice Light
+    red
+    green
+end
+
+record Point
+    x: number
+end
+
+function area(s: Shape) returns number
+    when s
+        is circle(r)
+            return r * r
+        is box(w, t)
+            return w * t
+    end
+end
+
+function twice(s: Shape) returns whole
+    when s
+        is circle(r)
+            return 1
+        is circle(r2)
+            return 2
+        is box(w, t), dot
+            return 3
+    end
+end
+
+function wrong_holds(s: Shape) returns whole
+    when s
+        is circle
+            return 1
+        is box(w)
+            return 2
+        is dot(x)
+            return 3
+        is red
+            return 4
+        is triangle(a)
+            return 5
+    end
+end
+
+function whole_cases(n: whole) returns text
+    when n
+        is 1
+            return "one"
+        is 2
+            return "two"
+    end
+end
+
+function mixed(n: whole) returns text
+    when n
+        is 1, 1
+            return "one"
+        is "two"
+            return "two"
+        is true
+            return "yes"
+        is dot
+            return "dot"
+        else
+            return "many"
+    end
+end
+
+function truths(b: truth) returns text
+    when b
+        is true
+            return "yes"
+    end
+end
+
+function main()
+    let p = Point(x: 1)
+    when p
+        is dot
+            show 1
+    end
+    when 1.5
+        is 1
+            show 1
+        else
+            show 2
+    end
+    let s = circle(1, 2)
+    let d = dot(1)
+    let b = box(1)
+    let c = circle("wide")
+    show red is dot
+    show red < green
+    show circle(1).radius
+    let l: Light = dot
+    when red
+        is red
+            let seen = 1
+        is green
+            show seen
+    end
+    when s
+        is circle(s)
+            show s
+        else
+            show 0
+    end
+end

@@ -1,0 +1,69 @@
+-- Maybe: a value, or nothing; never used without looking first.
+
+record Person
+    name: text
+    boss: maybe text = nothing
+end
+
+function half(n: whole) returns maybe whole
+    if n mod 2 is 0 then
+        return n div 2
+    end
+    return nothing
+end
+
+function longest(words: list of text) returns maybe text
+    var best: maybe text = nothing
+    for each word in words
+        if have b = best then
+            if count(word) > count(b) then
+                best = word
+            end
+        else
+            best = word
+        end
+    end
+    return best
+end
+
+function main()
+    show half(10)
+    show half(7)
+    show half(10) or else 0
+    show half(7) or else 0
+
+    if have h = half(8) then
+        show "half of 8 is {h}"
+    end
+    if have h2 = half(9) then
+        show "half of 9 is {h2}"
+    else if have h3 = half(90) then
+        show "9 has no half, but 90 has {h3}"
+    end
+
+    show longest(["a", "abc", "ab"])
+    show longest([])
+    show longest([]) or else "(none)"
+
+    let ann = Person(name: "Ann")
+    let bob = Person(name: "Bob", boss: "Ann")
+    show ann
+    show bob
+    show bob.boss or else "nobody"
+    show ann.boss or else "nobody"
+    show ann.boss is nothing
+    show bob.boss is nothing
+    show bob.boss is "Ann"
+
+    var found: maybe whole = nothing
+    show found
+    found = 5
+    show found
+    show (found or else 0) + 1
+
+    show number("2.5") or else 0
+    show number("x") or else -1
+    show whole("42") or else 0
+    show whole("4.2") or else -1
+    show whole(" 7 ") or else -1
+end

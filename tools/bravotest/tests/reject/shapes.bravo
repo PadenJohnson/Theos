@@ -1,0 +1,41 @@
+-- Records and choices that could never be made, and `main`.
+
+record Node
+    value: whole
+    next: Node
+end
+
+record A
+    b: B
+end
+
+record B
+    c: maybe A
+end
+
+choice Tree
+    leaf
+    branch(left: Tree, right: Tree)
+end
+
+-- These are fine: through a list or a table.
+record Folder
+    name: text
+    inside: list of Folder
+    named: table of text to Folder
+end
+
+choice Expression
+    literal(value: number)
+    sum(parts: list of Expression)
+end
+
+record Uses
+    thing: Missing
+    many: list of Gone
+    capital: Whole
+end
+
+function main(args: list of text) returns whole
+    return 0
+end

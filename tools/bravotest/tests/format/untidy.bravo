@@ -1,0 +1,94 @@
+
+
+-- A program written carelessly: the standard form puts it straight.
+record   Point
+  x:number
+  y : number=0     -- how far up
+
+
+
+end
+choice Shape
+      circle( radius:number )   -- round
+      box(wide:number,tall:number)
+      dot
+end
+
+
+let   limit=10
+let names:list of text=[ "a","b" ,"c", ]
+let ages : table of text to whole = [ "Ann":31 , "Bob" : 27 ]
+let none:table of whole to text=[:]
+
+function area( s:Shape )returns number
+  when s
+     is circle( r )
+       return pi*r*r
+     is box(w,t)      -- a comment on a case
+       return w*t
+     -- before the last case
+     is dot
+       return 0
+  end
+end
+function tidy(change list:list of whole,n:whole)returns maybe whole can fail
+        if n<0 then
+          fail "below zero" & "!"
+        end
+        if   n is 0   then      -- nothing to do
+            return nothing
+        else if n is not 1 and(n>5 or n<-5)then
+            add(change list,n)
+        else     -- otherwise
+            add( change list , -n )
+        end
+
+
+        -- Brackets that are needed stay; ones that aren't go.
+        let a=(1+2)*3
+        let b=1+(2*3)
+        let c=((1))
+        let d=-(1+2)
+        let e=not (n is 1)
+        let f=(not n is 1)
+        let g=1-(2-3)
+        let h=(1-2)-3
+        let i=2*(3 div 2)
+        let j=(a+b)+(c+d)
+        let k="x"&("y"&"z")
+        let l=(try tidy(change list,1))or else 0
+        let m=[(1),(2+3)]
+        let o=(a)
+        var total=0
+        for i2 from 1 to n step 2
+            total=total+i2
+        end
+        for each x in list
+              total=total+x
+        end
+        for each change x in list
+          x=x*2
+        end
+        for each key,value in ages
+            show "{key}:{value}"
+        end
+        while total>100
+            total=total div 2
+        end
+        repeat 3 times
+            show   "again"
+        end
+        let p=Point( x:1 ,y : 2 )
+        show p.x+list[1]
+        show "text with {  a+b  } inside and {names[ 1 ]}"
+        show 1_000_000+0xFF+1.50+1e3
+        let q=try tidy(change list,1)else nothing
+        return list[1]
+end
+function main()
+    show limit
+end   -- the end
+
+
+
+-- A comment at the very end.

@@ -1,0 +1,2 @@
+[1, 2, 9]
+(stopped at line 5: there's no place 5 to put it: the list has 3 items, so the places go from 1 to 4)

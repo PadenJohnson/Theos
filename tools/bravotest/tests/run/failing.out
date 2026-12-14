@@ -1,0 +1,14 @@
+5
+0
+each gets 3
+each gets -1
+21
+Account(owner: "Ann", pounds: 30)
+Account(owner: "Bob", pounds: 25)
+couldn't: Bob has only 25
+couldn't: nothing to take
+Account(owner: "Ann", pounds: 30)
+Account(owner: "Bob", pounds: 25)
+8
+-1
+15

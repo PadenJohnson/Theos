@@ -1,0 +1,22 @@
+-- Loops and a long list: how many primes below 300,000 (a sieve).
+
+function main()
+    let limit = 300_000
+    -- gone[n + 1] says n has been crossed out.
+    var gone: list of truth = []
+    repeat limit + 1 times
+        add(change gone, false)
+    end
+    var found = 0
+    for i from 2 to limit
+        if not gone[i + 1] then
+            found = found + 1
+            var j = i * i
+            while j <= limit
+                gone[j + 1] = true
+                j = j + i
+            end
+        end
+    end
+    show found
+end

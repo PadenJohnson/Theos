@@ -1,0 +1,8 @@
+-- Stops: an item that isn't there.
+function main()
+    let a = [1, 2, 3]
+    show a[3]
+    let i = 4
+    show a[i]
+    show "never"
+end

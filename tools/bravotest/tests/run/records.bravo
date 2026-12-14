@@ -1,0 +1,83 @@
+-- Records: things with named parts.
+
+record Point
+    x: number
+    y: number
+end
+
+record Item
+    name: text
+    price: number
+    count: whole = 1
+    tags: list of text = []
+end
+
+record Basket
+    owner: text
+    items: list of Item = []
+    corner: Point = Point(x: 0, y: 0)
+end
+
+function worth(basket: Basket) returns number
+    var sum = 0.0
+    for each item in basket.items
+        sum = sum + item.price * item.count
+    end
+    return sum
+end
+
+function move(change p: Point, dx: number, dy: number)
+    p.x = p.x + dx
+    p.y = p.y + dy
+end
+
+function moved(p: Point, dx: number) returns Point
+    var q = p
+    q.x = q.x + dx
+    return q
+end
+
+function main()
+    let milk = Item(name: "Milk", price: 1.25)
+    show milk
+    show milk.name
+    show milk.count
+
+    var basket = Basket(owner: "Ann")
+    add(change basket.items, milk)
+    add(change basket.items, Item(name: "Eggs", price: 0.4, count: 6, tags: ["fresh"]))
+    show count(basket.items)
+    show worth(basket)
+
+    -- Changing what's inside what's inside.
+    basket.items[1].count = 2
+    add(change basket.items[2].tags, "local")
+    basket.corner.x = 5
+    show basket
+    show worth(basket)
+    show milk.count
+
+    -- A copy is a copy, all the way down.
+    var other = basket
+    other.owner = "Bob"
+    other.items[1].name = "Oat milk"
+    show basket.owner & " has " & basket.items[1].name
+    show other.owner & " has " & other.items[1].name
+
+    -- Handed over to be changed, or looked at and a new one given back.
+    var p = Point(x: 1, y: 2)
+    move(change p, 10, 20)
+    show p
+    move(change basket.corner, 1, 1)
+    show basket.corner
+    let q = moved(p, 100)
+    show q
+    show p
+    show p is Point(x: 11, y: 22)
+    show p is q
+
+    for each change item in basket.items
+        item.price = item.price * 2
+    end
+    show worth(basket)
+end

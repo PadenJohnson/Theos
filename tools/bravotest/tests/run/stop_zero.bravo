@@ -1,0 +1,8 @@
+function share(pounds: whole, among: whole) returns whole
+    return pounds div among
+end
+
+function main()
+    show share(10, 5)
+    show share(10, 0)
+end

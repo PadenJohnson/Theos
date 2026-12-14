@@ -1,0 +1,9 @@
+function main()
+    var n = 1
+    for i from 1 to 100
+        n = n * 10
+        if i > 17 then
+            show n
+        end
+    end
+end

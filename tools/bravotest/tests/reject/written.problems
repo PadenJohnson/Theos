@@ -1,0 +1,146 @@
+# 1
+line 3: to compare two things write `is`, not `==`
+    | if x == 1 then
+# 2
+line 3: to say two things differ write `is not`, not `!=`
+    | if x != 1 then
+# 3
+line 6: `end` was expected here, not the end of the program
+    | 
+# 4
+line 4: `function`, `record`, `choice` or `let` was expected here, not `end`
+    | end
+# 5
+line 2: `@` isn't something Bravo uses here
+    | let x = 1 @ 2
+# 6
+line 2: this text has no closing `"` on its line
+    | show "never closed
+# 7
+line 2: `x` needs a first value: `let x = ...`
+    | let x
+# 8
+line 1: outside a function only `let` is allowed: something that changes belongs inside one
+    | var total = 0
+# 9
+line 2: this line doesn't do anything: a statement sets something (`x = ...`), calls a function, or starts with a word such as `let`, `if`, `show`
+    | 1 + 2
+# 10
+line 2: functions, records and choices are written outside other functions (is an `end` missing above?)
+    | function inner()
+# 11
+line 1: a record's name starts with a capital letter (`point` doesn't)
+    | record point
+# 12
+line 2: a name starts with a small letter (`Name` starts with a capital, as records' and choices' names do)
+    | let Name = 1
+# 13
+line 2: `end` is one of Bravo's own words and can't be a name
+    | let end = 1
+# 14
+line 3: comparisons can't be chained: join two with `and`
+    | show 1 < x < 3
+# 15
+line 2: this whole number is too big (the most is 9,223,372,036,854,775,807)
+    | show 9223372036854775808
+# 16
+line 2: there's nothing between `{` and `}` (for a `{` itself write `\{`)
+    | show "nothing in {} here"
+# 17
+line 2: the end of the line was expected here, not `show`
+    | if true then show 1 end
+# 18
+line 3: `then` was expected here, not the end of the line
+    | if x is 1
+# 19
+line 2: `times` was expected here, not the end of the line
+    | repeat 3
+# 20
+line 2: `to` was expected here, not `10`
+    | for i from 1 10
+# 21
+line 2: after `\` in a text comes one of: n, t, ", \, {, }
+    | show "a bad \q escape"
+# 22
+line 3: `)` was expected here, not `show`
+    | show x
+# 23
+line 3: `]` was expected here, not `show`
+    | show x
+# 24
+line 2: `show` is one of Bravo's own words and can't be a parameter's name
+    | show 1
+# 25
+line 3: `is`, `else` or `end` was expected here, not `show`
+    | show 1
+# 26
+line 1: a type (`whole`, `number`, `text`, `truth`, `list of ...`, a record's name...) was expected here, not the end of the line
+    | function main() returns
+# 27
+line 1: `:` was expected here, not `whole`
+    | function f(a whole)
+# 28
+line 2: a field's name was expected here, not `1`
+    | let p = Point(1, 2)
+# 29
+line 2: `Point` is a type: to make one write `Point(field: value, ...)`
+    | let t = Point
+# 30
+line 3: a value was expected here, not `end`
+    | end
+# 31
+line 2: a value was expected here, not `=`
+    | x = = 1
+# 32
+line 1: `function`, `record`, `choice` or `let` was expected here, not `show`
+    | show 1
+# 33
+line 2: the end of the line was expected here, not `show`
+    | let x = 1 show x
+# 34
+line 2: `end` was expected here, not `else`
+    | else
+# 35
+line 2: `0x` needs digits after it
+    | let x = 0x
+# 36
+line 2: a number needs digits after its point (`1.5`, `1.0`)
+    | let x = 1.
+# 37
+line 2: a name can't start with a number
+    | let x = 12abc
+# 38
+line 2: the end of the line was expected here, not `,`
+    | red, green
+# 39
+line 1: a function's name starts with a small letter (`Main` starts with a capital, as records' and choices' names do)
+    | function Main()
+# 40
+line 2: `in` is one of Bravo's own words and can't be a name for each one
+    | for each in [1]
+# 41
+line 2: `try` goes before a call of a function that says `can fail`; nothing here can fail
+    | let a = try 5
+# 42
+line 2: `'` isn't something Bravo uses here
+    | let s = 'single'
+# 43
+line 2: `;` isn't something Bravo uses here
+    | show 1;
+# 44
+(the checker found nothing wrong)
+# 45
+line 2: a value was expected here, not `/`
+    | let x = 3 // 2
+# 46
+line 2: a value was expected here, not the end of the line
+    | fail
+# 47
+line 2: a number needs digits after its point (`1.5`, `1.0`)
+    | let x = 1.
+# 48
+line 8: `end` was expected here, not the end of the program
+    | 
+# 49
+line 5: a value was expected here, not `show`
+    | try f() else show problem

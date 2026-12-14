@@ -1,0 +1,63 @@
+-- A shopping list: what's still to buy, and what it will cost.
+
+record Item
+    name: text
+    price: number
+    count: whole = 1
+    bought: truth = false
+end
+
+function cost(items: list of Item) returns number
+    var sum = 0.0
+    for each item in items
+        if not item.bought then
+            sum = sum + item.price * item.count
+        end
+    end
+    return sum
+end
+
+function cheapest(items: list of Item) returns maybe Item
+    var best: maybe Item = nothing
+    for each item in items
+        if have b = best then
+            if item.price < b.price then
+                best = item
+            end
+        else
+            best = item
+        end
+    end
+    return best
+end
+
+function mark_bought(change items: list of Item, name: text) can fail
+    for each change item in items
+        if item.name is name then
+            item.bought = true
+            return
+        end
+    end
+    fail "there's no {name} on the list"
+end
+
+function main()
+    var shopping = [
+        Item(name: "Milk", price: 1.25, count: 2),
+        Item(name: "Bread", price: 2.4),
+        Item(name: "Eggs", price: 0.35, count: 6),
+    ]
+    show "To pay: {cost(shopping)}"
+
+    try mark_bought(change shopping, "Bread") else
+        show "Couldn't: {problem}"
+    end
+    try mark_bought(change shopping, "Jam") else
+        show "Couldn't: {problem}"
+    end
+    show "To pay: {cost(shopping)}"
+
+    if have item = cheapest(shopping) then
+        show "The cheapest is {item.name}"
+    end
+end

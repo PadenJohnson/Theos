@@ -1,0 +1,21 @@
+! only 3 Milk left
+! only 0 Biscuits left
+! there's no jam on the shelf
+! can't sell 0 of anything
+2 x Tea  £4.98
+3 x Milk  £2.85
+Total  £7.83
+(of which VAT £1.31)
+NOT PAID
+-1
+-1
+change: £2.17
+2 x Tea  £4.98
+3 x Milk  £2.85
+Total  £7.83
+(of which VAT £1.31)
+Paid in cash: £10.00
+left on the shelf:
+  Tea: 8
+  Milk: 0
+  Biscuits: 0

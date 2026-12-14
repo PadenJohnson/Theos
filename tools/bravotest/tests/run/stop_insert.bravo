@@ -1,0 +1,6 @@
+function main()
+    var a = [1, 2]
+    insert(change a, 3, 9)
+    show a
+    insert(change a, 5, 9)
+end

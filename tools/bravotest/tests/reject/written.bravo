@@ -1,0 +1,225 @@
+function main()
+    let x = 1
+    if x == 1 then
+        show x
+    end
+end
+---
+function main()
+    let x = 1
+    if x != 1 then
+        show x
+    end
+end
+---
+function main()
+    let x = 1
+    if x is 1 then
+        show x
+end
+---
+function main()
+    show 1
+end
+end
+---
+function main()
+    let x = 1 @ 2
+end
+---
+function main()
+    show "never closed
+end
+---
+function main()
+    let x
+end
+---
+var total = 0
+
+function main()
+    show total
+end
+---
+function main()
+    1 + 2
+end
+---
+function main()
+    function inner()
+    end
+end
+---
+record point
+    x: number
+end
+---
+function main()
+    let Name = 1
+end
+---
+function main()
+    let end = 1
+end
+---
+function main()
+    let x = 2
+    show 1 < x < 3
+end
+---
+function main()
+    show 9223372036854775808
+end
+---
+function main()
+    show "nothing in {} here"
+end
+---
+function main()
+    if true then show 1 end
+end
+---
+function main()
+    let x = 1
+    if x is 1
+        show x
+    end
+end
+---
+function main()
+    repeat 3
+        show 1
+    end
+end
+---
+function main()
+    for i from 1 10
+        show i
+    end
+end
+---
+function main()
+    show "a bad \q escape"
+end
+---
+function main()
+    let x = (1 + 2
+    show x
+end
+---
+function main()
+    let x = [1, 2
+    show x
+end
+---
+function main(
+    show 1
+end
+---
+function main()
+    when 1
+        show 1
+    end
+end
+---
+function main() returns
+    show 1
+end
+---
+function f(a whole)
+end
+---
+function main()
+    let p = Point(1, 2)
+end
+---
+function main()
+    let t = Point
+end
+---
+function main()
+    show 1 +
+end
+---
+function main()
+    x = = 1
+end
+---
+show 1
+---
+function main()
+    let x = 1 show x
+end
+---
+function main()
+    else
+        show 1
+end
+---
+function main()
+    let x = 0x
+end
+---
+function main()
+    let x = 1.
+end
+---
+function main()
+    let x = 12abc
+end
+---
+choice Light
+    red, green
+end
+---
+function Main()
+end
+---
+function main()
+    for each in [1]
+    end
+end
+---
+function main()
+    let a = try 5
+end
+---
+function main()
+    let s = 'single'
+end
+---
+function main()
+    show 1;
+end
+---
+function main()
+	show "a tab indents this"
+end
+---
+function main()
+    let x = 3 // 2
+end
+---
+function f() can fail
+    fail
+end
+---
+function main()
+    let x = 1.
+end
+---
+function f() can fail
+end
+
+function main()
+    try f() else
+        show problem
+end
+---
+function f() can fail
+end
+
+function main()
+    try f() else show problem
+    end
+end

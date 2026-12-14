@@ -1,0 +1,15 @@
+Counter(name: "door", hits: 2, log: ["hit 1", "hit 2"])
+2 1
+[30, 20, 10]
+[[1, 2, 3], [1, 2, 3, 4], [1], []]
+4
+1
+["hit 1", "hit 2"]
+it said: half way
+99
+it said: half way
+99
+2
+[1, 2, 3, 4]
+1
+100

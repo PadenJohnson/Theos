@@ -1,0 +1,4 @@
+function main()
+    let a = ["only"]
+    show a[0]
+end

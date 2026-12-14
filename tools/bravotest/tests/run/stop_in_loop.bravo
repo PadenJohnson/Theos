@@ -1,0 +1,12 @@
+-- Where it stopped is the line of the smallest thing that went wrong.
+function main()
+    let words = ["a", "b"]
+    var i = 0
+    while true
+        i = i + 1
+        show join([
+            "{i}",
+            words[i],
+        ], ": ")
+    end
+end
