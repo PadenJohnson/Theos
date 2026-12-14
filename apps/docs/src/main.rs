@@ -1,6 +1,7 @@
 //! Theos's document and reading apps as a program of their own, started for one of them in
-//! each window (`theos_app::arg`): Writer, PDF, the Text Editor, Paint, Spreadsheets, Books
-//! and the Encyclopedia. Each is its source as it was written inside the kernel (moved here,
+//! each window (`theos_app::arg`): Writer, PDF, the Text Editor, Paint, Spreadsheets, Books,
+//! the Encyclopedia, and (here because they're built on the Text Editor and on each other)
+//! Bravo's editor and the Terminal. Each is its source as it was written inside the kernel (moved here,
 //! or built from `src/` where the kernel shares it), with what the desktop did for it done
 //! here through Theos's calls: the printers and printing, the window's title, a file opened
 //! from Files or the search, where each book was left, the spelling dictionary.
@@ -16,6 +17,12 @@ pub use theos_app::{apps, clicks, cpu, font, fs, gfx, image, imgfmt, interrupts,
 
 #[allow(dead_code)]
 mod books;
+/// Bravo, the language for apps: read, checked and run here as `tools/bravotest` tests it.
+#[allow(dead_code)]
+#[path = "../../../src/bravo/mod.rs"]
+mod bravo;
+mod bravoedit;
+mod bravorun;
 #[allow(dead_code)]
 mod chartdraw;
 #[allow(dead_code, unused_imports)]
@@ -60,6 +67,7 @@ mod reader;
 mod retouch;
 #[allow(dead_code)]
 mod sheetui;
+mod terminal;
 #[allow(dead_code)]
 #[path = "../../../src/spell.rs"]
 mod spell;
@@ -137,6 +145,7 @@ enum Doc {
     Sheets(documents::DocsApp),
     Books(books::BooksApp),
     Wiki(wiki::WikiApp),
+    Terminal(terminal::Terminal),
 }
 
 struct Window {
@@ -176,7 +185,9 @@ impl Window {
                 b.load_places(t.as_deref().and_then(|t| core::str::from_utf8(t).ok()));
                 Doc::Books(b)
             }
-            _ => Doc::Wiki(wiki::WikiApp::new()),
+            6 => Doc::Wiki(wiki::WikiApp::new()),
+            7 => Doc::Shell(DocShell::new(&bravoedit::KIND, bravoedit::new_doc, bravoedit::load) as Box<dyn DocApp>),
+            _ => Doc::Terminal(terminal::Terminal::new(&mut terminal::Io { storage: &mut storage, usb: &mut usb })),
         };
         let mut w = Window { doc, storage: Storage::new(), usb: Usb::new(), title: None, reading: None, places: None };
         core::mem::swap(&mut w.storage, &mut storage);
@@ -195,6 +206,7 @@ impl Window {
             Doc::Sheets(d) if !d.editing() => d.refresh(storage, usb),
             Doc::Books(b) => b.opened(storage, usb),
             Doc::Wiki(w) => w.opened(storage, usb),
+            Doc::Terminal(t) => t.changed(&mut terminal::Io { storage, usb }),
             _ => {}
         }
     }
@@ -341,6 +353,7 @@ impl theos_app::App for Window {
             Doc::Sheets(d) => d.draw(c, r),
             Doc::Books(b) => b.draw(c, r),
             Doc::Wiki(w) => w.draw(c, r, storage, usb),
+            Doc::Terminal(t) => t.draw(c, r),
         }
     }
 
@@ -369,6 +382,7 @@ impl theos_app::App for Window {
                 self.books(a)
             }
             Doc::Wiki(w) => matches!(w.on_press(x, y, r, storage, usb), wiki::WikiAction::Redraw),
+            Doc::Terminal(_) => false,
         };
         self.after();
         redraw
@@ -399,6 +413,14 @@ impl theos_app::App for Window {
             Doc::Sheets(d) => d.on_key(sc, r, storage, usb).map(|a| self.docs(a)),
             Doc::Books(b) => b.on_key(sc).map(|a| self.books(a)),
             Doc::Wiki(w) => w.on_key(sc, storage, usb).map(|a| matches!(a, wiki::WikiAction::Redraw)),
+            Doc::Terminal(t) => {
+                let k = t.on_key(sc, &mut terminal::Io { storage, usb });
+                if t.wants_close() {
+                    t.closing(&mut terminal::Io { storage, usb });
+                    theos_app::exit("");
+                }
+                k
+            }
         };
         self.after();
         // (A key coming up isn't one the desktop wants passed on.)
@@ -418,6 +440,15 @@ impl theos_app::App for Window {
                 self.books(a)
             }
             Doc::Wiki(w) => w.on_wheel(delta, r),
+            Doc::Terminal(t) => t.on_wheel(delta),
+        }
+    }
+
+    fn wheel_at(&mut self, steps: i32, x: i32, y: i32, r: Rect) -> bool {
+        let delta = (-steps).clamp(-127, 127) as i8;
+        match &mut self.doc {
+            Doc::Shell(d) => d.on_wheel_at(delta, x, y, r),
+            _ => self.wheel(steps, r),
         }
     }
 
@@ -436,6 +467,13 @@ impl theos_app::App for Window {
                 (redraw, soon)
             }
             Doc::Wiki(w) => (w.follow_reading(), speak::reading_for(speak::ENCYCLOPEDIA)),
+            // A program running in Bravo's editor, or its text checked after a pause; what
+            // the Terminal is in the middle of (each asks for its own next frame).
+            Doc::Shell(d) => (d.tick(), false),
+            Doc::Terminal(t) => {
+                let redraw = t.tick(&mut terminal::Io { storage, usb });
+                (redraw, t.busy())
+            }
             _ => (false, false),
         };
         if let Doc::Books(b) = &mut self.doc {
@@ -446,6 +484,7 @@ impl theos_app::App for Window {
         self.after();
         match self.doc {
             Doc::Books(_) | Doc::Wiki(_) => theos_app::frame_in(if soon { 1 } else { 200 }),
+            Doc::Terminal(_) if soon => theos_app::frame_in(1),
             _ => {}
         }
         redraw
@@ -456,7 +495,7 @@ impl theos_app::App for Window {
             Doc::Shell(d) => d.scroll_info(r),
             Doc::Sheets(d) => d.scroll_info(r),
             Doc::Wiki(w) => w.scroll_info(r),
-            Doc::Books(_) => None,
+            Doc::Books(_) | Doc::Terminal(_) => None,
         }
     }
 
@@ -466,13 +505,20 @@ impl theos_app::App for Window {
             Doc::Shell(d) => d.set_scroll(v, Rect::new(0, 0, 0, 0)),
             Doc::Sheets(d) => d.set_scroll(v),
             Doc::Wiki(w) => w.set_scroll(v),
-            Doc::Books(_) => {}
+            Doc::Books(_) | Doc::Terminal(_) => {}
         }
     }
 
     fn changed(&mut self) -> bool {
         self.look_again();
         true
+    }
+
+    fn closing(&mut self) {
+        let (storage, usb) = (&mut self.storage, &mut self.usb);
+        if let Doc::Terminal(t) = &mut self.doc {
+            t.closing(&mut terminal::Io { storage, usb });
+        }
     }
 
     fn open(&mut self, what: theos_app::Open) -> bool {

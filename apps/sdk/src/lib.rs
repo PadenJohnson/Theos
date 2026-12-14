@@ -80,6 +80,7 @@ pub mod clicks;
 pub mod scrollbar;
 mod files;
 pub use files::{fs, keep_from_usb, library, read_own, save_photo, setting, settings_text, usb, write_own};
+pub mod side;
 
 use abi::{call, event, Event};
 
@@ -994,6 +995,11 @@ pub mod render3d {
 /// by the name the Applications menu knows it by.
 pub fn open_in(app: &str, file: u32, dir: u32) {
     sys4(call::OPEN_IN, app.as_ptr() as u64, app.len() as u64, file as u64, dir as u64);
+}
+
+/// Open this file in whichever app opens such files, as a double click in Files does.
+pub fn open_file(file: u32, dir: u32) {
+    open_in("?", file, dir);
 }
 
 pub mod keys {

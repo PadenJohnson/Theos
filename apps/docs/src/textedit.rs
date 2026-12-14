@@ -58,8 +58,10 @@ struct Snapshot {
     cur: (usize, usize),
 }
 
+/// The toolbar's buttons. (The last four aren't the Text Editor's own: an editor built on
+/// this one for a programming language puts them in its toolbar and answers them, `asked`.)
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Btn {
+pub enum Btn {
     Read,
     Back,
     Save,
@@ -72,6 +74,10 @@ enum Btn {
     Spell,
     Smaller,
     Bigger,
+    Run,
+    Stop,
+    Check,
+    Tidy,
 }
 
 const BUTTONS: [(Btn, &str); 12] = [
@@ -123,6 +129,25 @@ pub struct TextEd {
     spell_on: bool,
     /// Spelling suggestions open for the word (line, start, end).
     spell: Option<(crate::spell::Popup, (usize, usize, usize))>,
+    /// The toolbar.
+    buttons: &'static [(Btn, &'static str)],
+    /// For a programming language (`for_code`): a line's letters' colours, and whether a
+    /// line opens a block (the next then starts further in).
+    paint: Option<fn(&[char], &mut Vec<u32>)>,
+    opens: Option<fn(&[char]) -> bool>,
+    /// And whether a line closes one (`end`): typed where the block's inside was, it steps
+    /// back out. The line that just did, in case more is typed and it isn't that word after
+    /// all (`endless = 5`): then it steps back in.
+    closes: Option<fn(&[char]) -> bool>,
+    stepped: Option<usize>,
+    /// Lines marked in the margin (the line counted from 0, the colour), and words for the
+    /// status bar in place of the usual.
+    pub marks: Vec<(usize, u32)>,
+    pub note: Option<String>,
+    /// A button that isn't this editor's own to answer was pressed (or its key).
+    pub asked: Option<Btn>,
+    /// Goes up with every change to the text.
+    stamp: u64,
 }
 
 /// Files that are mostly prose, where spelling starts on.
@@ -151,6 +176,15 @@ pub fn new_doc() -> TextEd {
         view: core::cell::Cell::new((30, 80)),
         spell_on: true,
         spell: None,
+        buttons: &BUTTONS,
+        paint: None,
+        opens: None,
+        closes: None,
+        stepped: None,
+        marks: Vec::new(),
+        note: None,
+        asked: None,
+        stamp: 0,
     }
 }
 
@@ -201,7 +235,79 @@ fn is_word(c: char) -> bool {
 }
 
 impl TextEd {
-    fn text(&self) -> String {
+    /// Make this an editor for a programming language: its own toolbar, its letters coloured
+    /// by `paint`, the line after one that `opens` a block started further in, lines as long
+    /// as they're written, no spelling.
+    pub fn for_code(&mut self, buttons: &'static [(Btn, &'static str)], paint: fn(&[char], &mut Vec<u32>), opens: fn(&[char]) -> bool, closes: fn(&[char]) -> bool) {
+        self.buttons = buttons;
+        self.paint = Some(paint);
+        self.opens = Some(opens);
+        self.closes = Some(closes);
+        self.wrap = false;
+        self.spell_on = false;
+    }
+
+    /// After a letter was typed: a line that has just become a block's closing word, still
+    /// standing where the block's inside is, steps back out to where the block began (and
+    /// back in, if more is typed and it's another word after all).
+    fn step_out(&mut self) {
+        let (Some(opens), Some(closes)) = (self.opens, self.closes) else { return };
+        let l = self.cur.0;
+        let lead = |line: &[char]| line.iter().take_while(|c| **c == ' ').count();
+        if self.stepped.take() == Some(l) && !closes(&self.lines[l]) {
+            self.lines[l].splice(0..0, [' '; 4]);
+            self.cur.1 += 4;
+            return;
+        }
+        if self.cur.1 != self.lines[l].len() || !closes(&self.lines[l]) {
+            return;
+        }
+        let Some(before) = self.lines[..l].iter().rev().find(|p| p.iter().any(|c| !c.is_whitespace())) else { return };
+        let inside = lead(before) + if opens(before) { 4 } else { 0 };
+        if lead(&self.lines[l]) == inside && inside >= 4 {
+            self.lines[l].drain(..4);
+            self.cur.1 -= 4;
+            self.stepped = Some(l);
+        }
+    }
+
+    pub fn set_buttons(&mut self, buttons: &'static [(Btn, &'static str)]) {
+        self.buttons = buttons;
+    }
+
+    /// A number that's different after every change to the text.
+    pub fn stamp(&self) -> u64 {
+        self.stamp
+    }
+
+    /// All of the text put in place of what's there (one step for Undo).
+    pub fn set_text(&mut self, text: &str) {
+        self.snapshot(EditKind::None);
+        self.lines = text.trim_end_matches('\n').split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).chars().collect()).collect();
+        if self.lines.is_empty() {
+            self.lines.push(Vec::new());
+        }
+        let l = self.cur.0.min(self.lines.len() - 1);
+        self.cur = (l, self.cur.1.min(self.lines[l].len()));
+        self.anchor = None;
+        self.top = self.top.min(self.lines.len() - 1);
+    }
+
+    /// The cursor to the start of a line (counted from 0), and that line into view.
+    pub fn go_to(&mut self, line: usize, r: Rect) {
+        let l = line.min(self.lines.len() - 1);
+        let indent = self.lines[l].iter().take_while(|c| c.is_whitespace()).count();
+        self.cur = (l, indent);
+        self.anchor = None;
+        self.want_col = None;
+        // (With a few lines above it, where there are any.)
+        self.cur.0 = l.saturating_sub(3);
+        self.scroll_to_cursor(r);
+        self.cur.0 = l;
+        self.scroll_to_cursor(r);
+    }
+
+    pub fn text(&self) -> String {
         let nl = if self.crlf { "\r\n" } else { "\n" };
         let mut s = String::new();
         for (i, l) in self.lines.iter().enumerate() {
@@ -218,15 +324,17 @@ impl TextEd {
     fn bar(r: Rect) -> Rect {
         Rect::new(r.x, r.y, r.w, BAR_H)
     }
-    fn button_rects(r: Rect) -> Vec<(Btn, Rect)> {
+    fn button_rects(&self, r: Rect) -> Vec<(Btn, &'static str, Rect)> {
         let mut x = r.x + 12;
-        BUTTONS
+        self.buttons
             .iter()
             .map(|&(b, label)| {
                 let w = text_width(label, Size::Small, true) + 26;
                 let rect = Rect::new(x, r.y + 9, w, 34);
-                x += w + if matches!(b, Btn::Read | Btn::Redo | Btn::Spell) { 18 } else { 6 };
-                (b, rect)
+                // (A wider gap after each group.)
+                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Tidy | Btn::Redo | Btn::Print) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
+                x += w + if wide { 18 } else { 6 };
+                (b, label, rect)
             })
             .collect()
     }
@@ -343,6 +451,7 @@ impl TextEd {
         }
         self.last_edit = kind;
         self.dirty = true;
+        self.stamp += 1;
     }
 
     fn delete_selection(&mut self) -> bool {
@@ -582,6 +691,11 @@ impl TextEd {
                 self.scroll_to_cursor(r);
                 EdAction::Redraw
             }
+            // (Whoever put these in the toolbar answers them.)
+            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy => {
+                self.asked = Some(b);
+                EdAction::Redraw
+            }
         }
     }
 
@@ -601,6 +715,7 @@ impl TextEd {
             self.cur = s.cur;
             self.anchor = None;
             self.dirty = true;
+            self.stamp += 1;
             self.last_edit = EditKind::None;
         }
     }
@@ -612,6 +727,7 @@ impl TextEd {
             self.cur = s.cur;
             self.anchor = None;
             self.dirty = true;
+            self.stamp += 1;
             self.last_edit = EditKind::None;
         }
     }
@@ -651,10 +767,9 @@ impl DocEditor for TextEd {
         let bar = Self::bar(r);
         c.fill_rect(bar.x, bar.y, bar.w, bar.h, rgb(244, 246, 249));
         c.fill_rect(bar.x, bar.y + bar.h - 1, bar.w, 1, rgb(222, 226, 232));
-        for (b, rect) in Self::button_rects(r) {
-            let label = BUTTONS.iter().find(|x| x.0 == b).unwrap().1;
+        for (b, label, rect) in self.button_rects(r) {
             let on = (b == Btn::Wrap && self.wrap) || (b == Btn::Find && self.find.is_some()) || (b == Btn::Spell && self.spell_on && crate::spell::enabled());
-            let primary = b == Btn::Save && self.dirty;
+            let primary = (b == Btn::Save && self.dirty) || b == Btn::Run || b == Btn::Stop;
             if on {
                 c.round_rect(rect.x, rect.y, rect.w, rect.h, 8, rgb(214, 224, 240));
                 c.text_centered(rect.x + rect.w / 2, rect.y + 8, label, Size::Small, true, INK);
@@ -699,16 +814,26 @@ impl DocEditor for TextEd {
         let sel = self.selection();
         let check = self.spell_on && crate::spell::enabled();
         let mut spelling: Option<(usize, Vec<(usize, usize)>)> = None;
+        // (A program's letters by what they're part of: worked out a line at a time.)
+        let mut painted: (usize, Vec<u32>) = (usize::MAX, Vec::new());
         for (k, &(l, s, e)) in rows.iter().enumerate().skip(self.top).take(visible) {
             let y = a.y + 6 + (k - self.top) as i32 * lh;
             if s == 0 {
+                let mark = self.marks.iter().find(|m| m.0 == l).map(|m| m.1);
+                if let Some(colour) = mark {
+                    c.fill_rect(a.x, y, 5, lh, colour);
+                }
                 let num = format!("{}", l + 1);
                 let nx = a.x + g - 14 - num.len() as i32 * mono_width(16);
                 for (i, ch) in num.chars().enumerate() {
-                    c.mono_char(nx + i as i32 * mono_width(16), y + (lh - 16) / 2, ch, 16, rgb(160, 166, 176));
+                    c.mono_char(nx + i as i32 * mono_width(16), y + (lh - 16) / 2, ch, 16, mark.unwrap_or(rgb(160, 166, 176)));
                 }
             }
             let line = &self.lines[l];
+            if let (Some(paint), true) = (self.paint, painted.0 != l) {
+                paint(line, &mut painted.1);
+                painted.0 = l;
+            }
             let base = Self::vcol(line, s);
             let mut v = base;
             for i in s..e {
@@ -723,7 +848,8 @@ impl DocEditor for TextEd {
                     c.fill_rect(x, y, cw * w as i32, lh, rgb(196, 216, 246));
                 }
                 if x >= a.x + g - cw && ch != '\t' && ch != ' ' {
-                    c.mono_char(x, y + 2, ch, self.px, INK);
+                    let ink = if self.paint.is_some() { painted.1.get(i).copied().unwrap_or(INK) } else { INK };
+                    c.mono_char(x, y + 2, ch, self.px, ink);
                 }
                 v += w;
             }
@@ -769,7 +895,16 @@ impl DocEditor for TextEd {
             Enc::Latin1 => "Windows",
         };
         let status = format!("Line {}, column {}     {} lines     {}     {}", self.cur.0 + 1, self.cur.1 + 1, self.lines.len(), enc, if self.crlf { "Windows line endings" } else { "Unix line endings" });
-        c.text(r.x + 14, sy + 7, &status, Size::Small, false, DIM);
+        match &self.note {
+            // (Something to say about the text: in place of the usual, in the mark's colour.)
+            Some(note) => {
+                let colour = self.marks.first().map_or(DIM, |m| m.1);
+                c.text(r.x + 14, sy + 7, &crate::photos::ellipsize(note, r.w - 28, Size::Small, false), Size::Small, false, colour);
+            }
+            None => {
+                c.text(r.x + 14, sy + 7, &status, Size::Small, false, DIM);
+            }
+        }
         if let Some((pop, _)) = &self.spell {
             pop.draw(c, r);
         }
@@ -793,7 +928,7 @@ impl DocEditor for TextEd {
             }
             return EdAction::Redraw;
         }
-        if let Some((b, _)) = Self::button_rects(r).into_iter().find(|(_, rect)| rect.contains(x, y)) {
+        if let Some((b, _, _)) = self.button_rects(r).into_iter().find(|(_, _, rect)| rect.contains(x, y)) {
             return self.press_button(b, r);
         }
         if self.find.is_some() {
@@ -1021,6 +1156,7 @@ impl TextEd {
         if matches!(ch, crate::spell::Choice::Replace(_)) {
             self.snapshot(EditKind::None);
             self.dirty = true;
+            self.stamp += 1;
         }
         let mut line = core::mem::take(&mut self.lines[l]);
         let old = line.len();
@@ -1078,6 +1214,7 @@ impl TextEd {
                 self.snapshot(if ch == ' ' { EditKind::None } else { EditKind::Type });
                 let mut b = [0u8; 4];
                 self.insert_str(ch.encode_utf8(&mut b));
+                self.step_out();
             }
             Key::Tab => {
                 self.snapshot(EditKind::None);
@@ -1086,12 +1223,22 @@ impl TextEd {
             Key::Enter => {
                 self.snapshot(EditKind::None);
                 let indent: String = self.lines[self.cur.0].iter().take_while(|c| **c == ' ' || **c == '\t').collect();
+                // (After a line that opens a block, a step further in.)
+                let deeper = self.opens.is_some_and(|opens| opens(&self.lines[self.cur.0][..self.cur.1.min(self.lines[self.cur.0].len())]));
                 self.insert_str("\n");
                 self.insert_str(&indent);
+                if deeper {
+                    self.insert_str("    ");
+                }
             }
             Key::Backspace => {
                 self.snapshot(EditKind::Delete);
-                self.backspace();
+                // (In a program, among the spaces a line starts with: a step out at a time.)
+                let (l, c) = self.cur;
+                let in_lead = self.paint.is_some() && self.anchor.is_none_or(|a| a == self.cur) && c >= 4 && c % 4 == 0 && self.lines[l][..c].iter().all(|x| *x == ' ');
+                for _ in 0..if in_lead { 4 } else { 1 } {
+                    self.backspace();
+                }
             }
             Key::Delete => {
                 self.snapshot(EditKind::Delete);
@@ -1183,6 +1330,15 @@ impl TextEd {
             Key::Ctrl('y') => self.do_redo(),
             Key::Ctrl('=') => return self.press_button(Btn::Bigger, r),
             Key::Ctrl('-') => return self.press_button(Btn::Smaller, r),
+            // (A program's editor: Esc stops what's running before it closes anything, F5 runs.)
+            Key::Esc if self.paint.is_some() => {
+                self.asked = Some(Btn::Stop);
+                return EdAction::Redraw;
+            }
+            Key::F(5) if self.paint.is_some() => {
+                self.asked = Some(Btn::Run);
+                return EdAction::Redraw;
+            }
             Key::Esc => return EdAction::Close,
             Key::F(3) => {
                 if self.find.is_none() {

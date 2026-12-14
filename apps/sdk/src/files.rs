@@ -311,6 +311,31 @@ pub mod library {
             let b = ask(W::new().u8(op::UNRECYCLE).str(name))?;
             R::new(&b).str().ok_or(FsError::Io)
         }
+        /// Another name for a file or folder, where it is (`parent`: the folder it's in).
+        pub fn rename(&mut self, _usb: &mut super::usb::Usb, e: &DirEntry, parent: &DirEntry, new_name: &str) -> Result<DirEntry, FsError> {
+            one(W::new().u8(op::RENAME).u32(parent.first_cluster).u32(e.first_cluster).str(new_name))
+        }
+        /// A file or folder into another folder (given " (2)" if its name is taken there).
+        pub fn move_to(&mut self, _usb: &mut super::usb::Usb, e: &DirEntry, dest: &DirEntry) -> Result<DirEntry, FsError> {
+            one(W::new().u8(op::MOVE).u32(e.first_cluster).u32(dest.first_cluster))
+        }
+        /// How much room is left in Theos storage, and how big it is.
+        pub fn free_bytes(&self) -> u64 {
+            self.space().0
+        }
+        pub fn size(&self) -> u64 {
+            self.space().1
+        }
+        fn space(&self) -> (u64, u64) {
+            let Ok(b) = ask(W::new().u8(op::SPACE)) else { return (0, 0) };
+            let mut r = R::new(&b);
+            (r.u64().unwrap_or(0), r.u64().unwrap_or(0))
+        }
+        /// Is something of this name at the top of Theos storage Theos's own (its settings,
+        /// the Recycle bin...), which Files doesn't show?
+        pub fn is_own(&self, name: &str) -> bool {
+            ask(W::new().u8(op::OWN).str(name)).is_ok_and(|b| b.first() == Some(&1))
+        }
         /// The photos the boot loader loaded with Theos (when there's no Theos storage).
         pub fn loaded_photos(&mut self) -> Vec<DirEntry> {
             many(W::new().u8(op::LOADED_PHOTOS)).unwrap_or_default()

@@ -1,0 +1,1226 @@
+//! Terminal: commands typed a line at a time, to look through folders, move files about
+//! and run Bravo programs. The way computers were worked before windows, for those who
+//! liked it and those who write programs.
+//!
+//! Its commands are plain words (`list`, `go`, `show`, `copy ... to ...`), and the words
+//! people know from DOS and from Unix do the same (`dir`, `cd`, `type`, `ls`, `cat`, `cp`).
+//! A line that isn't a command is worked out as Bravo, so `2 + 3 * 4` answers 14.
+//!
+//! It works in Theos storage and looks through USB drives (which it can copy from, not write
+//! to). `delete` puts things in the Recycle bin, and `undo` takes the last one out again.
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec;
+use alloc::vec::Vec;
+use core::cell::Cell;
+
+use crate::bravorun::Runner;
+use crate::fs::{DirEntry, Pending};
+use crate::gfx::{mono_width, rgb, Canvas, Rect};
+use crate::keys::{self, Key, Keys};
+use crate::library::Storage;
+use crate::usb::Usb;
+
+const BG: u32 = rgb(22, 24, 29);
+const INK: u32 = rgb(222, 226, 232);
+const DIM: u32 = rgb(134, 142, 156);
+const FOLDER: u32 = rgb(124, 180, 255);
+const BAD: u32 = rgb(255, 132, 118);
+const GOOD: u32 = rgb(132, 216, 150);
+const PAD: i32 = 12;
+
+/// Lines kept to scroll back through.
+const KEPT: usize = 5000;
+/// The most of a text file `show` shows, and of a program `run` reads.
+const SHOWN: usize = 256 * 1024;
+const PROGRAM: u64 = 1024 * 1024;
+/// A copy goes this much at a step.
+const STEP: usize = 512 * 1024;
+
+/// Theos storage and the USB drives, as the window has them.
+pub struct Io<'a> {
+    pub storage: &'a mut Storage,
+    pub usb: &'a mut Usb,
+}
+
+#[derive(Clone, PartialEq)]
+enum Drive {
+    Theos,
+    Usb { drive: u32, vol: usize, label: String },
+}
+
+impl Drive {
+    fn name(&self) -> String {
+        match self {
+            Drive::Theos => String::from("Theos"),
+            Drive::Usb { label, .. } if label.is_empty() => String::from("USB drive"),
+            Drive::Usb { label, .. } => label.clone(),
+        }
+    }
+}
+
+/// Something a path leads to: the drive, the folders down to it (the first is the drive's
+/// top), and the file, if the path ends at one.
+struct Found {
+    drive: Drive,
+    way: Vec<DirEntry>,
+    file: Option<DirEntry>,
+}
+
+/// Something that takes more than a moment, done a little each frame.
+enum Job {
+    /// (A program; or, `true`, one line typed here to be worked out.)
+    Run(Runner, bool),
+    Copy { from: Drive, file: DirEntry, to: Pending, at: u64, name: String },
+    /// (`top`: the folder it starts in is its drive's top.)
+    Find { words: Vec<String>, todo: Vec<(String, DirEntry)>, drive: Drive, top: bool, seen: usize, found: usize },
+    /// `selftest`: which of its programs it's on, that program running, the most stack so far.
+    Test { at: usize, runner: Option<Runner>, worst: usize },
+}
+
+pub struct Terminal {
+    lines: Vec<(String, u32)>,
+    input: Vec<char>,
+    cur: usize,
+    history: Vec<String>,
+    /// Which earlier command is shown (and what was being typed before going back).
+    back: Option<(usize, String)>,
+    drive: Drive,
+    way: Vec<DirEntry>,
+    /// Rows scrolled back from the newest.
+    scroll: usize,
+    job: Option<Job>,
+    /// The last thing deleted: its name in the Recycle bin.
+    binned: Option<String>,
+    keys: Keys,
+    px: u8,
+    view: Cell<(usize, usize)>,
+    wants_close: bool,
+}
+
+/// What `selftest` runs: a name, a program, and what it must be stopped for.
+const SELFTEST: [(&str, &str, &str); 6] = [
+    ("a call as a statement", "function f(n: whole)\n    f(n + 1)\nend\nfunction main()\n    f(1)\nend\n", "no room for more"),
+    ("a call under nots", "function f(n: whole) returns truth\n    return not not not not not not not not f(n + 1)\nend\nfunction main()\n    show f(1)\nend\n", "no room for more"),
+    ("a call in one of Theos's own", "function f(n: whole) returns whole\n    return abs(min(f(n + 1), 2))\nend\nfunction main()\n    show f(1)\nend\n", "no room for more"),
+    ("a call in blocks in blocks", "function f(n: whole)\n    if n > 0 then\n        while true\n            for i from 1 to 2\n                repeat 2 times\n                    when n\n                        is 0\n                            show 0\n                        else\n                            f(n + 1)\n                    end\n                end\n            end\n        end\n    end\nend\nfunction main()\n    f(1)\nend\n", "no room for more"),
+    ("a call in a text", "function f(n: whole) returns text\n    return \"a{f(n + 1)}b\"\nend\nfunction main()\n    show f(1)\nend\n", "no room for more"),
+    ("a list added to for ever", "function main()\n    var a = [1]\n    while true\n        add(change a, 1)\n    end\nend\n", "no memory left"),
+];
+
+/// The commands: every name each goes by (the first is the one `help` shows), what follows
+/// it, and what it does.
+const COMMANDS: [(&[&str], &str, &str); 24] = [
+    (&["help", "?"], "", "this list"),
+    (&["list", "dir", "ls"], "[folder]", "what's in this folder, or in another"),
+    (&["go", "cd"], "folder", "into a folder (`go ..` back out, `go /` to the drive's top)"),
+    (&["up"], "", "back out of this folder"),
+    (&["home"], "", "to the top of Theos storage"),
+    (&["where", "pwd"], "", "where this is"),
+    (&["drives"], "", "Theos storage and the USB drives plugged in"),
+    (&["drive"], "name or number", "over to another drive"),
+    (&["show", "type", "cat"], "file", "a text file's words"),
+    (&["open", "start"], "file", "open it in its app"),
+    (&["edit"], "file", "write or change a text file or a Bravo program"),
+    (&["run"], "program", "run a Bravo program"),
+    (&["check"], "program", "what's wrong with a Bravo program, if anything"),
+    (&["tidy"], "program", "put a Bravo program in its standard form"),
+    (&["copy", "cp"], "file to place", "a copy, in another folder or under another name"),
+    (&["move", "mv"], "file to folder", "into another folder"),
+    (&["rename", "ren"], "file to name", "another name"),
+    (&["delete", "del", "rm", "erase"], "file", "into the Recycle bin (`undo` takes it out again)"),
+    (&["undo"], "", "take the last thing deleted out of the Recycle bin"),
+    (&["folder", "mkdir", "md"], "name", "make a folder"),
+    (&["find"], "words", "files and folders with these words in their names, here and below"),
+    (&["space", "free", "df"], "", "how much room is left in Theos storage"),
+    (&["date", "time"], "", "today's date and the time"),
+    (&["clear", "cls"], "", "wipe the screen"),
+];
+
+fn is_word(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// The words of what follows a command: split at spaces, but not inside "quotes".
+fn words(rest: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let (mut quoted, mut any) = (false, false);
+    for c in rest.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            ' ' if !quoted => {
+                if any || !word.is_empty() {
+                    out.push(core::mem::take(&mut word));
+                }
+                any = false;
+            }
+            c => word.push(c),
+        }
+    }
+    if any || !word.is_empty() {
+        out.push(word);
+    }
+    out
+}
+
+/// One name: everything after the command, spaces and all (quotes round it taken off).
+fn one(rest: &str) -> String {
+    let rest = rest.trim();
+    match rest.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        Some(inner) if !inner.contains('"') => String::from(inner),
+        _ => String::from(rest),
+    }
+}
+
+/// Two names: `this to that`, or two words (with "quotes" round one that has spaces).
+fn two(rest: &str) -> Option<(String, String)> {
+    let rest = rest.trim();
+    if !rest.contains('"') {
+        if let Some(at) = rest.rfind(" to ") {
+            let (a, b) = (rest[..at].trim(), rest[at + 4..].trim());
+            if !a.is_empty() && !b.is_empty() {
+                return Some((String::from(a), String::from(b)));
+            }
+        }
+    }
+    let mut w = words(rest);
+    w.retain(|x| !x.is_empty());
+    match w.len() {
+        2 => Some((w.remove(0), w.remove(0))),
+        3 if w[1] == "to" => Some((w.remove(0), w.remove(1))),
+        _ => None,
+    }
+}
+
+/// The app a file opens in, for `edit`.
+fn editor_for(name: &str) -> &'static str {
+    if crate::docshell::has_ext(name, &["bravo"]) {
+        "Bravo"
+    } else {
+        "Text Editor"
+    }
+}
+
+fn message(e: crate::fs::FsError) -> String {
+    String::from(e.message())
+}
+
+/// What's in a folder (`top`: it's its drive's top, where Theos keeps files of its own
+/// that stay out of sight here as they do in Files).
+fn list_in(io: &mut Io, drive: &Drive, dir: &DirEntry, top: bool) -> Result<Vec<DirEntry>, String> {
+    let mut found = match drive {
+        Drive::Theos => {
+            let mut all = io.storage.list(io.usb, dir).map_err(message)?;
+            if top {
+                all.retain(|e| !io.storage.is_own(&e.name));
+            }
+            all
+        }
+        Drive::Usb { drive, vol, .. } => io.usb.list(*drive, *vol, dir).map_err(message)?,
+    };
+    // Folders first, each lot in the order people expect (2 before 10).
+    found.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::fs::natural_cmp(&a.name, &b.name)));
+    Ok(found)
+}
+
+fn top_of(io: &mut Io, drive: &Drive) -> Result<DirEntry, String> {
+    match drive {
+        Drive::Theos => io.storage.root(io.usb).map_err(|_| String::from("Theos storage isn't set up on this computer yet (Files sets it up)")),
+        Drive::Usb { drive, vol, .. } => io.usb.source_root(*drive, *vol).ok_or_else(|| String::from("that drive isn't there any more")),
+    }
+}
+
+fn read_part(io: &mut Io, drive: &Drive, file: &DirEntry, at: u64, len: usize) -> Result<Vec<u8>, String> {
+    match drive {
+        Drive::Theos => io.storage.read_part(io.usb, file, at, len).map_err(message),
+        Drive::Usb { drive, vol, .. } => io.usb.read_span(*drive, *vol, file, at, len).map_err(message),
+    }
+}
+
+impl Terminal {
+    pub fn new(io: &mut Io) -> Terminal {
+        let mut t = Terminal {
+            lines: Vec::new(),
+            input: Vec::new(),
+            cur: 0,
+            history: Vec::new(),
+            back: None,
+            drive: Drive::Theos,
+            way: Vec::new(),
+            scroll: 0,
+            job: None,
+            binned: None,
+            keys: Keys::default(),
+            px: 16,
+            view: Cell::new((24, 80)),
+            wants_close: false,
+        };
+        t.say("Theos Terminal. Type a command and press Enter; `help` lists them.", DIM);
+        match top_of(io, &Drive::Theos) {
+            Ok(top) => t.way = vec![top],
+            Err(why) => t.say(&why, BAD),
+        }
+        t
+    }
+
+    /// The window is to close (`close` was typed).
+    pub fn wants_close(&self) -> bool {
+        self.wants_close
+    }
+
+    /// Something is going on that wants frames.
+    pub fn busy(&self) -> bool {
+        self.job.is_some()
+    }
+
+    fn say(&mut self, text: &str, colour: u32) {
+        for line in text.split('\n') {
+            self.lines.push((String::from(line), colour));
+        }
+        if self.lines.len() > KEPT {
+            let over = self.lines.len() - KEPT;
+            self.lines.drain(..over);
+        }
+        self.scroll = 0;
+    }
+
+    fn here(&self) -> String {
+        let mut s = self.drive.name();
+        for d in self.way.iter().skip(1) {
+            s.push('/');
+            s.push_str(&d.name);
+        }
+        s
+    }
+
+    fn prompt(&self) -> String {
+        format!("{}> ", self.here())
+    }
+
+    // ---- finding things -------------------------------------------------------------------
+
+    /// What a path as typed leads to, from here.
+    fn find(&self, io: &mut Io, path: &str) -> Result<Found, String> {
+        let path = path.trim();
+        let mut found = Found { drive: self.drive.clone(), way: self.way.clone(), file: None };
+        if found.way.is_empty() {
+            found.way.push(top_of(io, &found.drive)?);
+        }
+        if path.starts_with('/') || path.starts_with('\\') {
+            found.way.truncate(1);
+        }
+        let parts: Vec<&str> = path.split(['/', '\\']).filter(|p| !p.is_empty() && *p != ".").collect();
+        for (k, part) in parts.iter().enumerate() {
+            if *part == ".." {
+                if found.way.len() > 1 {
+                    found.way.pop();
+                }
+                continue;
+            }
+            let dir = found.way.last().cloned().ok_or("there's nowhere to look")?;
+            let inside = list_in(io, &found.drive, &dir, found.way.len() == 1)?;
+            let lower = part.to_lowercase();
+            // The name as typed (capitals don't matter); or the one name that starts with it.
+            let hit = inside.iter().find(|e| e.name.to_lowercase() == lower).or_else(|| {
+                let mut starts = inside.iter().filter(|e| e.name.to_lowercase().starts_with(&lower));
+                match (starts.next(), starts.next()) {
+                    (Some(only), None) => Some(only),
+                    _ => None,
+                }
+            });
+            let Some(hit) = hit else {
+                let close: Vec<&str> = inside.iter().filter(|e| e.name.to_lowercase().starts_with(&lower)).map(|e| e.name.as_str()).take(6).collect();
+                let place = if found.way.len() > 1 { dir.name.clone() } else { found.drive.name() };
+                return Err(if close.is_empty() { format!("there's no `{}` in {}", part, place) } else { format!("`{}` could be any of: {}", part, close.join(", ")) });
+            };
+            if hit.is_dir {
+                found.way.push(hit.clone());
+            } else if k + 1 == parts.len() {
+                found.file = Some(hit.clone());
+            } else {
+                return Err(format!("`{}` is a file, not a folder", hit.name));
+            }
+        }
+        Ok(found)
+    }
+
+    /// A file, by its path.
+    fn file(&self, io: &mut Io, path: &str, what: &str) -> Result<(Found, DirEntry), String> {
+        if path.trim().is_empty() {
+            return Err(format!("which file? (`{} name`)", what));
+        }
+        let found = self.find(io, path)?;
+        match found.file.clone() {
+            Some(f) => Ok((found, f)),
+            None => Err(format!("`{}` is a folder (`list` shows what's in it)", found.way.last().map_or("", |d| d.name.as_str()))),
+        }
+    }
+
+    /// A place for something new: the folder a path's beginning leads to, and its last part
+    /// as the new thing's name.
+    fn new_place(&self, io: &mut Io, path: &str) -> Result<(Found, String), String> {
+        let path = path.trim().trim_end_matches(['/', '\\']);
+        let (folder, name) = match path.rfind(['/', '\\']) {
+            Some(at) => (&path[..at + 1], &path[at + 1..]),
+            None => ("", path),
+        };
+        if name.is_empty() || name == "." || name == ".." {
+            return Err(String::from("that needs a name"));
+        }
+        if name.chars().any(|c| "\"*:<>?|".contains(c) || (c as u32) < 32) {
+            return Err(String::from("a name can't have any of \" * : < > ? | in it"));
+        }
+        let found = self.find(io, folder)?;
+        if found.file.is_some() {
+            return Err(String::from("that's a file, not a folder"));
+        }
+        Ok((found, String::from(name)))
+    }
+
+    /// Only Theos storage is written to from here.
+    fn writable(drive: &Drive) -> Result<(), String> {
+        match drive {
+            Drive::Theos => Ok(()),
+            Drive::Usb { .. } => Err(String::from("the Terminal looks through USB drives and copies from them, but doesn't change them (Files copies onto them)")),
+        }
+    }
+
+    // ---- commands -------------------------------------------------------------------------
+
+    fn run_line(&mut self, line: &str, io: &mut Io) {
+        let line = line.trim();
+        if line.is_empty() {
+            return;
+        }
+        let (first, rest) = match line.find(' ') {
+            Some(at) => (&line[..at], line[at + 1..].trim()),
+            None => (line, ""),
+        };
+        let lower = first.to_lowercase();
+        let known = COMMANDS.iter().find(|c| c.0.contains(&lower.as_str())).map(|c| c.0[0]);
+        // (`cd..`, as DOS allowed.)
+        let (known, rest) = match (known, lower.as_str()) {
+            (None, "cd..") => (Some("up"), ""),
+            (None, "exit" | "quit" | "close") => {
+                self.wants_close = true;
+                return;
+            }
+            (None, "say" | "echo") => {
+                self.say(rest, INK);
+                return;
+            }
+            (None, "selftest") => {
+                self.job = Some(Job::Test { at: 0, runner: None, worst: 0 });
+                return;
+            }
+            (k, _) => (k, rest),
+        };
+        let done = match known {
+            Some(command) => self.command(command, rest, io),
+            None => self.bravo(line),
+        };
+        if let Err(why) = done {
+            self.say(&why, BAD);
+        }
+    }
+
+    fn command(&mut self, command: &str, rest: &str, io: &mut Io) -> Result<(), String> {
+        match command {
+            "help" => self.help(rest),
+            "list" => {
+                let found = self.find(io, &one(rest))?;
+                if let Some(f) = &found.file {
+                    self.say(&entry_line(f), INK);
+                    return Ok(());
+                }
+                let dir = found.way.last().cloned().ok_or("there's nowhere to look")?;
+                let inside = list_in(io, &found.drive, &dir, found.way.len() == 1)?;
+                let (mut folders, mut files, mut bytes) = (0, 0, 0u64);
+                for e in &inside {
+                    self.say(&entry_line(e), if e.is_dir { FOLDER } else { INK });
+                    if e.is_dir {
+                        folders += 1;
+                    } else {
+                        files += 1;
+                        bytes += e.size;
+                    }
+                }
+                let count = |n: usize, one: &str| if n == 1 { format!("1 {}", one) } else { format!("{} {}s", n, one) };
+                let sum = if inside.is_empty() { String::from("(nothing here)") } else { format!("{}, {} ({})", count(folders, "folder"), count(files, "file"), crate::disk::human(bytes)) };
+                self.say(&sum, DIM);
+            }
+            "go" => {
+                if rest.is_empty() {
+                    let here = self.here();
+                    self.say(&here, INK);
+                    return Ok(());
+                }
+                let found = self.find(io, &one(rest))?;
+                if let Some(f) = found.file {
+                    return Err(format!("`{}` is a file (`show` shows it, `open` opens it)", f.name));
+                }
+                self.drive = found.drive;
+                self.way = found.way;
+            }
+            "up" => {
+                if self.way.len() > 1 {
+                    self.way.pop();
+                } else {
+                    return Err(String::from("this is the drive's top (`drives` lists the drives)"));
+                }
+            }
+            "home" => {
+                self.way = vec![top_of(io, &Drive::Theos)?];
+                self.drive = Drive::Theos;
+            }
+            "where" => {
+                let here = self.here();
+                self.say(&here, INK);
+            }
+            "drives" => {
+                let room = io.storage.library.is_some().then(|| format!("  {} free of {}", crate::disk::human(io.storage.free_bytes()), crate::disk::human(io.storage.size()))).unwrap_or_else(|| String::from("  (not set up yet)"));
+                self.say(&format!("  1  Theos{}", room), if self.drive == Drive::Theos { GOOD } else { INK });
+                for (k, s) in io.usb.sources().iter().enumerate() {
+                    let kind = if s.phone { "a phone" } else if s.disc { "a disc" } else { "a USB drive" };
+                    let d = Drive::Usb { drive: s.drive, vol: s.vol, label: s.label.clone() };
+                    self.say(&format!("  {}  {}  ({})", k + 2, d.name(), kind), if self.drive == d { GOOD } else { INK });
+                }
+                self.say("`drive 2` (or its name) goes over to one.", DIM);
+            }
+            "drive" => {
+                let want = one(rest).to_lowercase();
+                let want = want.trim_end_matches(':');
+                if want.is_empty() {
+                    return Err(String::from("which drive? (`drives` lists them)"));
+                }
+                let sources = io.usb.sources();
+                let to = if want == "1" || want == "theos" {
+                    Drive::Theos
+                } else {
+                    let by_number = want.parse::<usize>().ok().and_then(|n| n.checked_sub(2)).and_then(|k| sources.get(k));
+                    let Some(s) = by_number.or_else(|| sources.iter().find(|s| s.label.to_lowercase() == want)).or_else(|| sources.iter().find(|s| s.label.to_lowercase().starts_with(want))) else {
+                        return Err(format!("there's no drive `{}` (`drives` lists them)", want));
+                    };
+                    Drive::Usb { drive: s.drive, vol: s.vol, label: s.label.clone() }
+                };
+                self.way = vec![top_of(io, &to)?];
+                self.drive = to;
+            }
+            "show" => {
+                let (found, f) = self.file(io, &one(rest), "show")?;
+                let bytes = read_part(io, &found.drive, &f, 0, (f.size as usize).min(SHOWN))?;
+                if bytes.iter().take(4096).filter(|b| **b == 0).count() > 8 {
+                    return Err(format!("`{}` isn't text (`open {}` opens it in its app)", f.name, f.name));
+                }
+                let (text, _) = crate::textedit::decode_text(&bytes);
+                self.say(text.trim_end_matches(['\r', '\n']), INK);
+                if f.size as usize > SHOWN {
+                    self.say(&format!("... (the first {} of {})", crate::disk::human(SHOWN as u64), crate::disk::human(f.size)), DIM);
+                }
+            }
+            "open" => {
+                let (found, f) = self.file(io, &one(rest), "open")?;
+                let dir = found.way.last().map_or(0, |d| d.first_cluster);
+                theos_app::open_file(f.first_cluster, dir);
+            }
+            "edit" => {
+                let path = one(rest);
+                if path.is_empty() {
+                    return Err(String::from("which file? (`edit name`; a new name starts a new file)"));
+                }
+                // A file that's there; or a new one, made empty first.
+                let (dir, f) = match self.find(io, &path) {
+                    Ok(Found { way, file: Some(f), .. }) => (way.last().map_or(0, |d| d.first_cluster), f),
+                    Ok(_) => return Err(String::from("that's a folder")),
+                    Err(_) => {
+                        let (place, name) = self.new_place(io, &path)?;
+                        Self::writable(&place.drive)?;
+                        let name = if name.contains('.') { name } else { format!("{}.bravo", name) };
+                        let dir = place.way.last().cloned().ok_or("there's nowhere to put it")?;
+                        let starter: &[u8] = if crate::docshell::has_ext(&name, &["bravo"]) { crate::bravoedit::STARTER.as_bytes() } else { b"" };
+                        let f = io.storage.create_in(io.usb, &dir, &name, starter).map_err(message)?;
+                        self.say(&format!("made {}", name), DIM);
+                        (dir.first_cluster, f)
+                    }
+                };
+                theos_app::open_in(editor_for(&f.name), f.first_cluster, dir);
+            }
+            "run" | "check" | "tidy" => {
+                let (found, f) = self.program(io, &one(rest), command)?;
+                if f.size > PROGRAM {
+                    return Err(format!("`{}` is too big to be a program", f.name));
+                }
+                let bytes = read_part(io, &found.drive, &f, 0, f.size as usize)?;
+                let source = String::from_utf8(bytes).map_err(|_| format!("`{}` isn't a Bravo program (it isn't even text)", f.name))?;
+                match command {
+                    "tidy" => {
+                        Self::writable(&found.drive)?;
+                        let tidy = crate::bravo::format(&source).map_err(|p| format!("{}: {}", f.name, p))?;
+                        if tidy == source {
+                            self.say(&format!("{} is in the standard form already", f.name), DIM);
+                        } else {
+                            let dir = found.way.last().cloned().ok_or("there's nowhere to put it")?;
+                            io.storage.save_file(io.usb, &dir, Some(&f), &f.name, tidy.as_bytes()).map_err(message)?;
+                            self.say(&format!("{} is in the standard form now", f.name), GOOD);
+                        }
+                    }
+                    _ => match crate::bravo::compile(&source) {
+                        Err(problems) => {
+                            for p in &problems {
+                                self.say(&format!("{}, {}", f.name, p), BAD);
+                            }
+                        }
+                        Ok(_) if command == "check" => self.say(&format!("nothing wrong with {}", f.name), GOOD),
+                        Ok(code) => self.job = Some(Job::Run(Runner::new(code), false)),
+                    },
+                }
+            }
+            "copy" => {
+                let Some((from, to)) = two(rest) else { return Err(String::from("copy what to where? (`copy notes.txt to Documents`)")) };
+                let (found, f) = self.file(io, &from, "copy")?;
+                // Into a folder that's there, under its own name; or to a new name.
+                let (place, name) = match self.find(io, &to) {
+                    Ok(Found { file: Some(there), .. }) => return Err(format!("there's a `{}` there already (`delete` it first, or give another name)", there.name)),
+                    Ok(place) => (place, f.name.clone()),
+                    Err(_) => self.new_place(io, &to)?,
+                };
+                Self::writable(&place.drive)?;
+                let dir = place.way.last().cloned().ok_or("there's nowhere to put it")?;
+                if list_in(io, &place.drive, &dir, place.way.len() == 1)?.iter().any(|e| e.name.eq_ignore_ascii_case(&name)) {
+                    return Err(format!("there's a `{}` there already (`delete` it first, or give another name)", name));
+                }
+                let to = io.storage.begin_file(io.usb, &dir, &name, f.size).map_err(message)?;
+                self.say(&format!("copying {} ...", f.name), DIM);
+                self.job = Some(Job::Copy { from: found.drive, file: f, to, at: 0, name });
+            }
+            "move" => {
+                let Some((from, to)) = two(rest) else { return Err(String::from("move what to where? (`move notes.txt to Documents`)")) };
+                let found = self.find(io, &from)?;
+                Self::writable(&found.drive)?;
+                let moved = match found.file.clone() {
+                    Some(f) => f,
+                    None if found.way.len() > 1 => found.way.last().cloned().ok_or("what?")?,
+                    None => return Err(String::from("a drive's top can't be moved")),
+                };
+                let place = self.find(io, &to)?;
+                if place.file.is_some() {
+                    return Err(String::from("`move` takes something into a folder (`rename` gives it another name)"));
+                }
+                Self::writable(&place.drive)?;
+                let dest = place.way.last().cloned().ok_or("there's nowhere to put it")?;
+                io.storage.move_to(io.usb, &moved, &dest).map_err(message)?;
+                self.say(&format!("{} is in {} now", moved.name, if place.way.len() > 1 { dest.name.as_str() } else { "Theos storage's top" }), GOOD);
+                self.look_again(io);
+            }
+            "rename" => {
+                let Some((from, to)) = two(rest) else { return Err(String::from("rename what to what? (`rename notes.txt to plans.txt`)")) };
+                let found = self.find(io, &from)?;
+                Self::writable(&found.drive)?;
+                let (named, parent) = match found.file.clone() {
+                    Some(f) => (f, found.way.last().cloned()),
+                    None if found.way.len() > 1 => (found.way[found.way.len() - 1].clone(), found.way.get(found.way.len() - 2).cloned()),
+                    None => return Err(String::from("a drive's top can't be renamed")),
+                };
+                let parent = parent.ok_or("what?")?;
+                if to.contains(['/', '\\']) {
+                    return Err(String::from("`rename` gives another name where it is (`move` takes it elsewhere)"));
+                }
+                let (_, name) = self.new_place(io, &to)?;
+                io.storage.rename(io.usb, &named, &parent, &name).map_err(message)?;
+                self.say(&format!("{} is {} now", named.name, name), GOOD);
+                self.look_again(io);
+            }
+            "delete" => {
+                let path = one(rest);
+                if path.is_empty() {
+                    return Err(String::from("delete what? (`delete name`)"));
+                }
+                let found = self.find(io, &path)?;
+                Self::writable(&found.drive)?;
+                let (gone, parent) = match found.file.clone() {
+                    Some(f) => (f, found.way.last().cloned()),
+                    None if found.way.len() > 1 => (found.way[found.way.len() - 1].clone(), found.way.get(found.way.len() - 2).cloned()),
+                    None => return Err(String::from("a drive's top can't be deleted")),
+                };
+                let parent = parent.ok_or("what?")?;
+                let bin = io.storage.recycle_in(io.usb, &parent, &gone).map_err(message)?;
+                self.binned = Some(bin);
+                self.say(&format!("{} is in the Recycle bin (`undo` takes it out again)", gone.name), GOOD);
+                self.look_again(io);
+            }
+            "undo" => {
+                let Some(bin) = self.binned.take() else { return Err(String::from("nothing has been deleted here to take back")) };
+                let back = io.storage.unrecycle(io.usb, &bin).map_err(message)?;
+                self.say(&format!("{} is back", back), GOOD);
+            }
+            "folder" => {
+                let (place, name) = self.new_place(io, &one(rest))?;
+                Self::writable(&place.drive)?;
+                let dir = place.way.last().cloned().ok_or("there's nowhere to put it")?;
+                io.storage.mkdir_in(io.usb, &dir, &name).map_err(message)?;
+                self.say(&format!("made the folder {}", name), GOOD);
+            }
+            "find" => {
+                let words: Vec<String> = rest.to_lowercase().split_whitespace().map(|w| w.trim_matches('"').to_string()).filter(|w| !w.is_empty()).collect();
+                if words.is_empty() {
+                    return Err(String::from("find what? (`find holiday` finds names with holiday in them)"));
+                }
+                let dir = self.way.last().cloned().ok_or("there's nowhere to look")?;
+                self.job = Some(Job::Find { words, todo: vec![(String::new(), dir)], drive: self.drive.clone(), top: self.way.len() == 1, seen: 0, found: 0 });
+            }
+            "space" => {
+                if io.storage.library.is_none() {
+                    return Err(String::from("Theos storage isn't set up on this computer yet (Files sets it up)"));
+                }
+                self.say(&format!("{} free of {}", crate::disk::human(io.storage.free_bytes()), crate::disk::human(io.storage.size())), INK);
+            }
+            "date" => {
+                let (y, m, d) = crate::rtc::date();
+                let (h, min, _) = crate::rtc::time();
+                const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                self.say(&format!("{} {} {}, {:02}:{:02}", d, MONTHS[(m as usize).clamp(1, 12) - 1], y, h, min), INK);
+            }
+            "clear" => {
+                self.lines.clear();
+                self.scroll = 0;
+            }
+            _ => return Err(format!("there's no command called `{}`", command)),
+        }
+        Ok(())
+    }
+
+    /// A Bravo program by its path (`.bravo` may be left off).
+    fn program(&self, io: &mut Io, path: &str, what: &str) -> Result<(Found, DirEntry), String> {
+        if path.is_empty() {
+            return Err(format!("which program? (`{} name`)", what));
+        }
+        match self.file(io, path, what) {
+            Ok(found) => Ok(found),
+            Err(why) => self.file(io, &format!("{}.bravo", path), what).map_err(|_| why),
+        }
+    }
+
+    fn help(&mut self, about: &str) {
+        let about = about.trim().to_lowercase();
+        if !about.is_empty() {
+            match COMMANDS.iter().find(|c| c.0.contains(&about.as_str())) {
+                Some((names, takes, does)) => {
+                    self.say(&format!("{} {}", names[0], takes), INK);
+                    self.say(&format!("    {}", does), DIM);
+                    if names.len() > 1 {
+                        self.say(&format!("    also: {}", names[1..].join(", ")), DIM);
+                    }
+                }
+                None => self.say(&format!("there's no command called `{}`", about), BAD),
+            }
+            return;
+        }
+        for (names, takes, does) in COMMANDS.iter() {
+            let left = format!("{} {}", names[0], takes);
+            let also = if names.len() > 1 { format!("  ({})", names[1..].join(", ")) } else { String::new() };
+            self.say(&format!("  {:<24}{}{}", left, does, also), INK);
+        }
+        self.say("  close                   close the Terminal  (exit, quit)", INK);
+        self.say("", INK);
+        self.say("Anything else is worked out as Bravo:   2 + 3 * 4    upper(\"hello\")    sqrt(2)", DIM);
+        self.say("A name with spaces needs nothing special after one-name commands (`go My Photos`);", DIM);
+        self.say("between two names write `to` (`copy My notes.txt to Documents`).", DIM);
+        self.say("Up and Down bring back earlier commands, Tab finishes a name, Esc stops a program.", DIM);
+    }
+
+    /// A line that isn't a command: worked out as Bravo, and its value shown.
+    fn bravo(&mut self, line: &str) -> Result<(), String> {
+        let source = format!("function main()\n    show {}\nend\n", line);
+        match crate::bravo::compile(&source) {
+            Ok(code) => {
+                self.job = Some(Job::Run(Runner::new(code), true));
+                Ok(())
+            }
+            Err(problems) => {
+                // One plain word (or words that aren't sums): a command that doesn't exist.
+                let first: String = line.chars().take_while(|c| is_word(*c)).collect();
+                let plain = !first.is_empty() && line.chars().all(|c| is_word(c) || c == ' ' || c == '.' || c == '/' || c == '\\' || c == '-');
+                if plain {
+                    Err(format!("there's no command called `{}` (`help` lists them)", first))
+                } else {
+                    Err(problems.first().map_or_else(|| String::from("that isn't a command or a sum"), |p| p.message.clone()))
+                }
+            }
+        }
+    }
+
+    /// The folders this is in, found again (after something was moved or renamed).
+    fn look_again(&mut self, io: &mut Io) {
+        let names: Vec<String> = self.way.iter().skip(1).map(|d| d.name.clone()).collect();
+        let Ok(top) = top_of(io, &self.drive) else {
+            self.drive = Drive::Theos;
+            self.way = top_of(io, &Drive::Theos).map(|t| vec![t]).unwrap_or_default();
+            return;
+        };
+        let mut way = vec![top];
+        for name in names {
+            let Some(dir) = way.last() else { break };
+            match list_in(io, &self.drive, dir, way.len() == 1).ok().and_then(|l| l.into_iter().find(|e| e.is_dir && e.name == name)) {
+                Some(next) => way.push(next),
+                None => break,
+            }
+        }
+        self.way = way;
+    }
+
+    /// Drives came or went, or files changed.
+    pub fn changed(&mut self, io: &mut Io) {
+        let was = self.here();
+        self.look_again(io);
+        if self.here() != was && self.job.is_none() {
+            let now = self.here();
+            self.say(&format!("({} has gone: this is {} now)", was, now), DIM);
+        }
+    }
+
+    // ---- what takes a while ---------------------------------------------------------------
+
+    /// A little more of what's going on. True: the picture changed.
+    pub fn tick(&mut self, io: &mut Io) -> bool {
+        let Some(mut job) = self.job.take() else { return false };
+        let mut keep = true;
+        // A copy that's over: None if all of it went across, or why it didn't.
+        let mut copied: Option<Option<String>> = None;
+        match &mut job {
+            Job::Run(runner, typed) => {
+                let running = runner.turn(10);
+                let (lost, lines) = runner.take();
+                if lost > 0 {
+                    self.say(&format!("... ({} lines went by)", lost), DIM);
+                }
+                for l in lines {
+                    self.say(&l, INK);
+                }
+                if !running {
+                    if let Some(Err(stopped)) = runner.ended() {
+                        let why = if stopped.message == "stopped" { String::from("stopped") } else if stopped.line > 0 && !*typed { format!("stopped at line {}: {}", stopped.line, stopped.message) } else { stopped.message.clone() };
+                        self.say(&why, BAD);
+                    }
+                    keep = false;
+                }
+            }
+            Job::Copy { from, file, to, at, .. } => {
+                let start = theos_app::cpu::now_us();
+                let mut failed = None;
+                while *at < file.size && theos_app::cpu::now_us() - start < 12_000 {
+                    let n = ((file.size - *at) as usize).min(STEP);
+                    let done = read_part(io, from, file, *at, n).and_then(|bytes| if bytes.len() == n { io.storage.write_part(io.usb, to, *at, &bytes).map_err(message) } else { Err(String::from("the file couldn't all be read")) });
+                    match done {
+                        Ok(()) => *at += n as u64,
+                        Err(why) => {
+                            failed = Some(why);
+                            break;
+                        }
+                    }
+                }
+                let percent = if file.size == 0 { 100 } else { *at * 100 / file.size };
+                if let Some(last) = self.lines.last_mut() {
+                    last.0 = format!("copying {} ... {}%", file.name, percent);
+                }
+                if failed.is_some() || *at >= file.size {
+                    copied = Some(failed);
+                }
+            }
+            Job::Test { at, runner, worst } => keep = self.selftest_step(at, runner, worst),
+            Job::Find { words, todo, drive, top, seen, found } => {
+                let start = theos_app::cpu::now_us();
+                while let Some((path, dir)) = todo.pop() {
+                    let Ok(inside) = list_in(io, drive, &dir, core::mem::take(top)) else { continue };
+                    for e in inside {
+                        *seen += 1;
+                        let full = if path.is_empty() { e.name.clone() } else { format!("{}/{}", path, e.name) };
+                        let lower = e.name.to_lowercase();
+                        if words.iter().all(|w| lower.contains(w.as_str())) {
+                            *found += 1;
+                            self.lines.push((if e.is_dir { format!("{}/", full) } else { full.clone() }, if e.is_dir { FOLDER } else { INK }));
+                        }
+                        if e.is_dir {
+                            todo.push((full, e));
+                        }
+                    }
+                    if *seen > 50_000 || *found >= 500 || theos_app::cpu::now_us() - start > 12_000 {
+                        break;
+                    }
+                }
+                if todo.is_empty() || *seen > 50_000 || *found >= 500 {
+                    let more = if todo.is_empty() { "" } else { " (and there's more: look from further in)" };
+                    let said = match *found {
+                        0 => format!("nothing found{}", more),
+                        1 => format!("1 found{}", more),
+                        n => format!("{} found{}", n, more),
+                    };
+                    self.say(&said, DIM);
+                    keep = false;
+                }
+                self.scroll = 0;
+            }
+        }
+        match (copied, job) {
+            (Some(failed), Job::Copy { to, name, file, .. }) => match failed {
+                Some(why) => {
+                    let _ = io.storage.abort_file(io.usb, to);
+                    self.say(&format!("couldn't copy {}: {}", file.name, why), BAD);
+                }
+                None => match io.storage.finish_file(io.usb, to) {
+                    Ok(_) => self.say(&format!("copied to {}", name), GOOD),
+                    Err(e) => self.say(&format!("couldn't copy {}: {}", file.name, e.message()), BAD),
+                },
+            },
+            (_, job) if keep => self.job = Some(job),
+            _ => {}
+        }
+        true
+    }
+
+    /// (For Theos's own testing, typed as `selftest`: programs that call themselves for
+    /// ever in the shapes that cost the interpreter the most stack, and one that takes
+    /// memory until it's stopped. Each must be stopped with a sentence; how much of the
+    /// interpreter's stack the deepest took is said, for setting `bravorun::LIMITS`. Done a
+    /// turn a frame, as any program is.)
+    fn selftest_step(&mut self, at: &mut usize, runner: &mut Option<Runner>, worst: &mut usize) -> bool {
+        let Some((name, source, wanted)) = SELFTEST.get(*at) else { return false };
+        let on = match runner {
+            Some(r) => r,
+            None => {
+                let Ok(code) = crate::bravo::compile(source) else {
+                    self.say(&format!("FAIL  {}: the checker turned it down", name), BAD);
+                    *at += 1;
+                    return true;
+                };
+                // (The host asked at every step while the stack is being measured, so the
+                // stack's deepest point is seen; as usual for the one that fills memory.)
+                let limits = if wanted.contains("memory") { crate::bravorun::LIMITS } else { crate::bravo::run::Limits { ask_every: 1, ..crate::bravorun::LIMITS } };
+                runner.insert(Runner::with(code, limits, true))
+            }
+        };
+        if on.turn(10) {
+            on.take();
+            return true;
+        }
+        let (deep, all) = on.deepest();
+        *worst = (*worst).max(deep);
+        match on.ended() {
+            Some(Err(s)) if s.message.contains(wanted) && s.line > 0 => self.say(&format!("ok    {}: line {}, {} KiB of stack", name, s.line, deep / 1024), GOOD),
+            Some(Err(s)) => self.say(&format!("FAIL  {}: line {}: {}", name, s.line, s.message), BAD),
+            Some(Ok(())) => self.say(&format!("FAIL  {}: it ran to its end", name), BAD),
+            None => self.say(&format!("FAIL  {}: still running", name), BAD),
+        }
+        *runner = None;
+        *at += 1;
+        if *at == SELFTEST.len() {
+            let fits = *worst * 4 <= all;
+            self.say(&format!("{}  the deepest took {} KiB of the interpreter's {} KiB (it should fit four times over)", if fits { "ok  " } else { "FAIL" }, *worst / 1024, all / 1024), if fits { GOOD } else { BAD });
+            return false;
+        }
+        true
+    }
+
+    /// Stop what's going on (Esc, Ctrl+C).
+    fn stop(&mut self, io: &mut Io) {
+        match self.job.take() {
+            Some(Job::Run(mut runner, typed)) => {
+                runner.stop();
+                self.job = Some(Job::Run(runner, typed));
+            }
+            Some(Job::Copy { to, file, .. }) => {
+                let _ = io.storage.abort_file(io.usb, to);
+                self.say(&format!("stopped: {} wasn't copied", file.name), BAD);
+            }
+            Some(Job::Find { .. }) | Some(Job::Test { .. }) => self.say("stopped", BAD),
+            None => {}
+        }
+    }
+
+    pub fn closing(&mut self, io: &mut Io) {
+        if let Some(Job::Copy { to, .. }) = self.job.take() {
+            let _ = io.storage.abort_file(io.usb, to);
+        }
+    }
+
+    // ---- keys -----------------------------------------------------------------------------
+
+    /// What Tab does: the name being typed, finished as far as there's only one way to.
+    fn complete(&mut self, io: &mut Io) {
+        let typed: String = self.input[..self.cur].iter().collect();
+        // The name starts after the command word (or after ` to `), and may have spaces.
+        let Some(space) = typed.find(' ') else { return };
+        let start = typed.rfind(" to ").map_or(space + 1, |at| at + 4).max(space + 1);
+        let partial = typed[start..].trim_start_matches('"');
+        let (folder, begun) = match partial.rfind(['/', '\\']) {
+            Some(at) => (&partial[..at + 1], &partial[at + 1..]),
+            None => ("", partial),
+        };
+        let Ok(found) = self.find(io, folder) else { return };
+        let Some(dir) = found.way.last() else { return };
+        let Ok(inside) = list_in(io, &found.drive, dir, found.way.len() == 1) else { return };
+        let lower = begun.to_lowercase();
+        let fits: Vec<&DirEntry> = inside.iter().filter(|e| e.name.to_lowercase().starts_with(&lower)).collect();
+        if fits.is_empty() {
+            return;
+        }
+        // As far as they all agree.
+        let first: Vec<char> = fits[0].name.chars().collect();
+        let mut same = first.len();
+        for e in &fits[1..] {
+            let other: Vec<char> = e.name.chars().collect();
+            same = same.min(first.iter().zip(other.iter()).take_while(|(a, b)| a.to_lowercase().eq(b.to_lowercase())).count());
+        }
+        let mut name: String = first[..same].iter().collect();
+        if fits.len() == 1 && fits[0].is_dir {
+            name.push('/');
+        }
+        if fits.len() > 1 && same <= begun.chars().count() {
+            // Nothing more to add: show what there is to choose from.
+            let names: Vec<String> = fits.iter().take(40).map(|e| if e.is_dir { format!("{}/", e.name) } else { e.name.clone() }).collect();
+            self.say(&names.join("   "), DIM);
+            return;
+        }
+        let keep = typed.chars().count() - begun.chars().count();
+        let after: Vec<char> = self.input[self.cur..].to_vec();
+        self.input.truncate(keep);
+        self.input.extend(name.chars());
+        self.cur = self.input.len();
+        self.input.extend(after);
+    }
+
+    pub fn on_key(&mut self, sc: u8, io: &mut Io) -> Option<bool> {
+        let key = self.keys.feed(sc)?;
+        let rows = self.view.get().0.max(2);
+        // While something's going on only stopping it and looking back are listened to.
+        if self.job.is_some() {
+            match key {
+                Key::Esc | Key::Ctrl('c') => self.stop(io),
+                Key::PageUp => self.scroll += rows - 1,
+                Key::PageDown => self.scroll = self.scroll.saturating_sub(rows - 1),
+                _ => return Some(false),
+            }
+            return Some(true);
+        }
+        match key {
+            Key::Char(c) => {
+                self.input.insert(self.cur, c);
+                self.cur += 1;
+                self.scroll = 0;
+            }
+            Key::Enter => {
+                let line: String = self.input.iter().collect();
+                let shown = format!("{}{}", self.prompt(), line);
+                self.say(&shown, GOOD);
+                self.input.clear();
+                self.cur = 0;
+                self.back = None;
+                if !line.trim().is_empty() && self.history.last().map(String::as_str) != Some(line.as_str()) {
+                    self.history.push(line.clone());
+                    if self.history.len() > 200 {
+                        self.history.remove(0);
+                    }
+                }
+                self.run_line(&line, io);
+                if self.job.is_some() {
+                    theos_app::frame_in(1);
+                }
+            }
+            Key::Backspace => {
+                if self.cur > 0 {
+                    self.cur -= 1;
+                    self.input.remove(self.cur);
+                }
+            }
+            Key::Delete => {
+                if self.cur < self.input.len() {
+                    self.input.remove(self.cur);
+                }
+            }
+            Key::Left if self.keys.ctrl => {
+                while self.cur > 0 && self.input[self.cur - 1] == ' ' {
+                    self.cur -= 1;
+                }
+                while self.cur > 0 && self.input[self.cur - 1] != ' ' {
+                    self.cur -= 1;
+                }
+            }
+            Key::Right if self.keys.ctrl => {
+                while self.cur < self.input.len() && self.input[self.cur] != ' ' {
+                    self.cur += 1;
+                }
+                while self.cur < self.input.len() && self.input[self.cur] == ' ' {
+                    self.cur += 1;
+                }
+            }
+            Key::Left => self.cur = self.cur.saturating_sub(1),
+            Key::Right => self.cur = (self.cur + 1).min(self.input.len()),
+            Key::Home => self.cur = 0,
+            Key::End => self.cur = self.input.len(),
+            Key::Up => {
+                if self.history.is_empty() {
+                    return Some(false);
+                }
+                let (at, draft) = match self.back.take() {
+                    Some((at, draft)) => (at.saturating_sub(1), draft),
+                    None => (self.history.len() - 1, self.input.iter().collect()),
+                };
+                self.input = self.history[at].chars().collect();
+                self.cur = self.input.len();
+                self.back = Some((at, draft));
+            }
+            Key::Down => {
+                let Some((at, draft)) = self.back.clone() else { return Some(false) };
+                if at + 1 >= self.history.len() {
+                    self.input = draft.chars().collect();
+                    self.back = None;
+                } else {
+                    self.input = self.history[at + 1].chars().collect();
+                    self.back = Some((at + 1, draft));
+                }
+                self.cur = self.input.len();
+            }
+            Key::Tab => self.complete(io),
+            Key::PageUp => self.scroll += rows - 1,
+            Key::PageDown => self.scroll = self.scroll.saturating_sub(rows - 1),
+            Key::Esc | Key::Ctrl('c') => {
+                self.input.clear();
+                self.cur = 0;
+                self.back = None;
+            }
+            Key::Ctrl('l') => {
+                self.lines.clear();
+                self.scroll = 0;
+            }
+            Key::Ctrl('v') => {
+                let text = keys::paste();
+                for c in text.chars().take_while(|c| *c != '\n' && *c != '\r').take(2000) {
+                    self.input.insert(self.cur, if c == '\t' { ' ' } else { c });
+                    self.cur += 1;
+                }
+            }
+            Key::Ctrl('=') | Key::Ctrl('+') => self.px = if self.px == 16 { 20 } else { 32 },
+            Key::Ctrl('-') => self.px = if self.px == 32 { 20 } else { 16 },
+            _ => return None,
+        }
+        Some(true)
+    }
+
+    pub fn on_wheel(&mut self, delta: i8) -> bool {
+        if delta < 0 {
+            self.scroll += 3;
+        } else {
+            self.scroll = self.scroll.saturating_sub(3);
+        }
+        true
+    }
+
+    // ---- the picture ----------------------------------------------------------------------
+
+    pub fn draw(&self, c: &mut Canvas, r: Rect) {
+        c.fill_rect(r.x, r.y, r.w, r.h, BG);
+        let cw = mono_width(self.px);
+        let lh = self.px as i32 + 5;
+        let cols = ((r.w - 2 * PAD) / cw).max(10) as usize;
+        let rows = ((r.h - 2 * PAD) / lh).max(1) as usize;
+        self.view.set((rows, cols));
+        // Everything as rows of the window's width, the newest last: what's been said, then
+        // the line being typed (or, while something's going on, a word about that).
+        struct Row {
+            chars: Vec<char>,
+            colour: u32,
+            /// How many of its first letters are the prompt.
+            prompt: usize,
+            cursor: Option<usize>,
+        }
+        let prompt = self.prompt();
+        let typing = self.job.is_none();
+        let last: Vec<char> = match &self.job {
+            None => prompt.chars().chain(self.input.iter().copied()).collect(),
+            Some(Job::Run(..)) => "running (Esc stops it)".chars().collect(),
+            Some(Job::Copy { .. }) => "copying (Esc stops it)".chars().collect(),
+            Some(Job::Find { .. }) => "looking (Esc stops it)".chars().collect(),
+            Some(Job::Test { .. }) => "testing (Esc stops it)".chars().collect(),
+        };
+        let cursor = prompt.chars().count() + self.cur;
+        // Gathered from the newest back until the window is full, after the rows scrolled past.
+        let scrolled = self.scroll.min(self.rows_in_all(cols).saturating_sub(rows));
+        let mut skip = scrolled;
+        let mut shown: Vec<Row> = Vec::new();
+        for k in (0..(last.len() + typing as usize).div_ceil(cols).max(1)).rev() {
+            if skip > 0 {
+                skip -= 1;
+                continue;
+            }
+            if shown.len() >= rows {
+                break;
+            }
+            let from = k * cols;
+            shown.push(Row {
+                chars: last.iter().skip(from).take(cols).copied().collect(),
+                colour: if typing { INK } else { DIM },
+                prompt: if typing && k == 0 { prompt.chars().count() } else { 0 },
+                cursor: (typing && cursor >= from && cursor < from + cols).then(|| cursor - from),
+            });
+        }
+        'lines: for (text, colour) in self.lines.iter().rev() {
+            let chars: Vec<char> = text.chars().collect();
+            for k in (0..chars.len().div_ceil(cols).max(1)).rev() {
+                if skip > 0 {
+                    skip -= 1;
+                    continue;
+                }
+                if shown.len() >= rows {
+                    break 'lines;
+                }
+                shown.push(Row { chars: chars.iter().skip(k * cols).take(cols).copied().collect(), colour: *colour, prompt: 0, cursor: None });
+            }
+        }
+        c.set_clip(r);
+        let mut y = r.y + PAD;
+        for row in shown.iter().rev() {
+            for (i, ch) in row.chars.iter().enumerate() {
+                if *ch != ' ' {
+                    c.mono_char(r.x + PAD + i as i32 * cw, y, *ch, self.px, if i < row.prompt { GOOD } else { row.colour });
+                }
+            }
+            if let Some(at) = row.cursor {
+                c.fill_rect(r.x + PAD + at as i32 * cw, y + self.px as i32 + 1, cw, 2, INK);
+            }
+            y += lh;
+        }
+        if scrolled > 0 {
+            let note = format!(" {} rows back (Page Down) ", scrolled);
+            let w = note.chars().count() as i32 * mono_width(16);
+            c.fill_rect(r.x + r.w - w - PAD, r.y + 6, w, 22, rgb(52, 58, 70));
+            for (i, ch) in note.chars().enumerate() {
+                if ch != ' ' {
+                    c.mono_char(r.x + r.w - w - PAD + i as i32 * mono_width(16), r.y + 9, ch, 16, INK);
+                }
+            }
+        }
+        c.reset_clip();
+    }
+
+    /// How many rows everything takes at this width.
+    fn rows_in_all(&self, cols: usize) -> usize {
+        let typing = if self.job.is_some() { 1 } else { (self.prompt().chars().count() + self.input.len() + 1).div_ceil(cols).max(1) };
+        typing + self.lines.iter().map(|(t, _)| t.chars().count().div_ceil(cols).max(1)).sum::<usize>()
+    }
+}
+
+/// A file or folder as `list` shows it: its name, its size, when it was last changed.
+fn entry_line(e: &DirEntry) -> String {
+    let name = if e.is_dir { format!("{}/", e.name) } else { e.name.clone() };
+    let size = if e.is_dir { String::new() } else { crate::disk::human(e.size) };
+    let when = if e.mtime == 0 { String::new() } else { crate::settings::when_text(e.mtime) };
+    if name.chars().count() > 38 {
+        format!("  {}  {}  {}", name, size, when)
+    } else {
+        format!("  {:<38} {:>10}  {}", name, size, when)
+    }
+}
