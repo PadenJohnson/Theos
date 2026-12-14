@@ -671,6 +671,61 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Bravo's editor and the Terminal (2026-12-14, later)
+
+Asked for: "an editor for Bravo and a terminal to run commands and browse folders" (step 2
+of [language.md](language.md)'s plan, and more). What they do: [features.md](features.md),
+"Bravo and the Terminal".
+
+- **Where.** Both are in the docs program (`apps/docs`, started with 7 and 8), because the
+  editor is the Text Editor's editing with things round it and both run programs the same
+  way. `App::Bravo`, `App::Terminal` (the end of `apps::ALL`, so earlier apps keep their
+  numbers); the menu's More folder; `.bravo` files are Bravo's in `docapps`, Files' badge
+  and the search. Bravo opens maximized like the other editors.
+- **Running a program without the app going deaf** (`apps/sdk/src/side.rs`,
+  `apps/docs/src/bravorun.rs`). The interpreter calls itself as deep as the program does, so
+  it can't be stopped half way and carried on later as it is; and an app that doesn't answer
+  for 20 seconds is closed. So it runs on a stack of its own: `Side::resume` steps onto it
+  (a dozen instructions of assembly each for the PC and ARM: the registers a function must
+  keep, on to the stack being left, and off the one arrived at), and `side::pause()` steps
+  back. The interpreter's `Host::carry_on` (asked every 4,000 steps) pauses when its turn's
+  hundredth of a second is up; the app's next frame gives it another. `Runner` holds what's
+  shared between the two sides (lines shown, stop asked for, how it ended) in an
+  `Rc<RefCell>`, never borrowed across a pause.
+- **The stack it needs was measured, not guessed.** `tools/bravotest` had measured 478 KiB
+  at the deepest allowed, on the host, built for speed. Built as apps are (for size) the
+  same took 1,148 KiB: the Terminal's `selftest` (typed like a command; it isn't in `help`)
+  runs the worst shapes and reads how far down the stack's filling was overwritten. Hence
+  12 MiB and a depth of 6,000 (1,973 KiB at the worst on ARM, 2,150 on the PC). The stack's lowest words are
+  checked after every turn, and the app ends itself if they were touched.
+- **`selftest` found its own mistake**: run all at once under the PC's emulation it took
+  longer than 20 seconds, and Theos closed the Terminal for not answering. It's a job now,
+  a turn a frame, as everything long there is (`Job`: a program, a copy, a search, the
+  test).
+- **Memory.** `Host::room` is answered from the app's heap (`heap_use`): a program may hold
+  256 MB more than was in use when it started, and never the last 24 MB the app could have.
+- **The Text Editor's hooks** (`textedit.rs`): `for_code` (its own toolbar, a line's letters'
+  colours, which lines open and close a block), `marks`, `note`, `asked` (a button that's
+  the outer editor's to answer), `stamp`, `set_text`, `go_to`. `DocEditor` got `tick` (a
+  frame the open document asked for) and `on_wheel_at`.
+- **Files from an app** (`appabi::wire`): `RENAME`, `MOVE`, `SPACE`, `OWN` (is this one of
+  Theos's own files at the top of storage?). `call::OPEN_IN` with "?" for the app opens a
+  file in whichever app opens such files, as Files would (`Desktop::open_shown`). What the
+  Terminal or Bravo writes makes the other apps look at the library again.
+- **Letters the fixed-width font hasn't got** (it has English's) are drawn with Theos's own
+  font in the middle of the cell (`Canvas::mono_char`): the shop example's pound sign was a
+  question mark, as an é in the Text Editor has been all along.
+- **A window never opens smaller than its app can be made** where the screen has room
+  (`Desktop::open`): Bravo's, 900 wide, opened 840 wide on a 1024-wide screen and stayed
+  blank until the first click.
+- **Testing** (ARM under KVM, the PC emulated): a library of text files and programs
+  (`mkimg library`), `open=Terminal` or `open=Bravo`, typed with `type:` and `key:ret`
+  (test.sh can now type `* & < > { } [ ] \ |` too). Maximized at 1024x768: the list's rows
+  are at y = 161 + 46 a row, New program (935,72), Run (286,64), Check (355,64), Tidy
+  (427,64); F5 runs, Esc stops.
+- Not done: a program asking for something typed (`ask`), files and windows for programs;
+  the Terminal writing to USB drives, copying folders, selecting text with the mouse.
+
 ## A language for apps: Bravo (2026-12-14)
 
 Asked for: a new language for Theos's app developers, simpler to read and write, safe by
@@ -1340,8 +1395,8 @@ privilege, alongside the desktop on a free core (`src/user.rs`; how it works is 
 with it, and everything it had is handed back when it ends. The Calculator, the six games,
 the Recording Studio, Experiments, Show me how, Mail, the Camera, the Voice Recorder, the
 Clock, the Calendar, Notes, Contacts, Photo Frame, Music, the Sound Editor, the Video
-Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer, PDF, the Text Editor, Paint, Spreadsheets) and the reading apps
-(Books, the Encyclopedia) are.
+Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer, PDF, the Text Editor, Paint, Spreadsheets), the reading apps
+(Books, the Encyclopedia), Bravo's editor and the Terminal are.
 
 - **Where things are.** `apps/sdk` is the library an app is built with; `apps/calculator`,
   `apps/games`, `apps/studio`, `apps/tools` (Experiments, Show me how, Mail, the Camera,

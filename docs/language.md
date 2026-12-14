@@ -1,10 +1,10 @@
 # Bravo: a language for Theos apps
 
-**Status (14 December 2026): the language itself is built and tested, off Theos.** Its
-reader, its formatter, its checker and an interpreter are in `src/bravo`, and
-`tools/bravotest` runs them on an ordinary computer. It isn't in Theos yet: there's no app
-to write programs in, and the part that describes windows isn't built. What's done, what's
-measured and what comes next are at the end.
+**Status (14 December 2026): the language is built, and Theos has it.** Its reader, its
+formatter, its checker and an interpreter are in `src/bravo`; **Bravo** (in the Applications
+menu's More folder) is where programs are written, checked and run, and the **Terminal**
+runs them too. A program can show things; the part that gives it a window, files and sound
+isn't built. What's done, what's measured and what comes next are at the end.
 
 (It was first asked for as "D"; that has been another language's name since 2001. A and C
 were taken too.)
@@ -306,9 +306,10 @@ stops each with a line and a sentence. `tools/bravotest` checks all of these, an
 30,000 test programs damaged at random are each either turned down or run to an end or a
 stop of this kind.
 
-**A program can only do what it's handed.** Today that's `show`. In Theos it will run as
-Theos's apps do, apart from Theos and from other apps, with its own folder and any other
-file only when the person picks it. There's no internet in Theos to reach.
+**A program can only do what it's handed.** Today that's `show`: a program runs inside
+Bravo's editor or the Terminal (themselves apps apart from Theos and from each other), and
+can reach nothing there but what it shows. Files will come as a folder of its own and any
+other file only when the person picks it. There's no internet in Theos to reach.
 
 **Left out on purpose:** pointers, null, inheritance, hidden exceptions, macros, changing
 what `+` means, variables shared between functions or threads.
@@ -380,6 +381,12 @@ for its apps, and for the test tool. A program's text goes through:
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `run.rs` | carries that out |
 
+In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
+program's colours, the checker's marks, Run, Check and Tidy round it), `terminal.rs` the
+Terminal, and `bravorun.rs` what both run a program with: the interpreter on a stack of its
+own (`apps/sdk/src/side.rs`), given a turn of a hundredth of a second each frame, so the
+window stays awake and Stop works however long a program goes on.
+
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
 own. It counts how much is inside something else as a program runs (calls in calls), since
 its own stack follows the program's shape, and turns a call down before the stack could run
@@ -416,9 +423,11 @@ first is built; the others' figures are what such things usually reach, not meas
 4. **Its own optimiser.** Closing that gap on Theos itself is the long part: years of work
    for C's and Rust's compilers. Nothing in the language has to change for it.
 
-The interpreter's limits today: a function can call itself about 175 to 350 deep (depending
-on how it's written) before it's stopped, which keeps the interpreter within half of the
-1 MiB stack a Theos app has (478 KiB at the worst, measured).
+The interpreter's limits in Theos today: a function can call itself about 300 to 600 deep
+(depending on how it's written) before it's stopped, and a program can hold 256 MB of
+things before it's stopped. The first keeps the interpreter within a quarter of the 12 MiB
+stack it's given (the Terminal's `selftest` measures it on the computer it runs on); the
+second keeps a program that never stops making things from taking the computer's memory.
 
 ## Order of work
 
@@ -427,7 +436,10 @@ on how it's written) before it's stopped, which keeps the interpreter within hal
    each also in the standard form; 263 mistakes each turned down with its own sentence;
    programs nested too deeply to follow; programs that call themselves for ever, take all
    the memory or never end; 30,000 damaged programs).
-2. On Theos: a Programs app to write, check and run Bravo programs, kept in Theos storage.
+2. **Done:** on Theos, Bravo's editor to write, check and run programs kept in Theos
+   storage, and the Terminal to run them from ([features.md](features.md), "Bravo and the
+   Terminal"). Tried in the test machine as a PC and as a Raspberry Pi; not yet on a real
+   one.
 3. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
 4. The part for apps: `state` and windows.
 5. Bravo's own compiler in Theos.

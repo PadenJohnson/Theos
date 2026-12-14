@@ -65,7 +65,8 @@ hardware, but haven't been confirmed on a real PC yet.
 - A centred Applications launcher kept simple (new): fifteen tiles, the everyday apps
   themselves (Photos, Videos, Music, Books, Mail, Calendar, Files, Writer, Spreadsheets, Paint,
   the Encyclopedia, Show me how, Settings) and two folders, Games and More (Clock, Notes,
-  Contacts, Calculator, PDF, the 3D Viewer, Experiments, Printers, Backup). Apps that did one
+  Contacts, Calculator, PDF, the 3D Viewer, Experiments, Printers, Backup, Bravo, the
+  Terminal). Apps that did one
   part of another's job are now buttons in it, so each thing has one place: Photos has
   **Bring in photos**, **Camera** and **Slideshow**; Videos has **Bring in videos**, **Make a
   film** (the Video Editor) and **Record the screen** (the Recording Studio); Music has
@@ -1014,6 +1015,61 @@ in 3D have them too):
 - The line at the bottom says how big the sum is and how long it takes on this computer.
   What the mathematics is, for the curious: [development.md](development.md#the-mathematics-core).
 - Kids mode can show it (Settings > Kids), and it's on for a new child's desktop.
+
+## Bravo and the Terminal (new)
+
+For people who'd like to write programs of their own, and for those who like working a
+computer by typing. Both are in the Applications menu's More folder; neither is offered in
+Kids mode.
+
+- **Bravo** is where programs in Bravo, Theos's own language ([language.md](language.md)),
+  are written and run.
+  - It opens on the list of your programs (every `.bravo` file in Theos storage and on USB
+    drives). **New program** starts one with a few lines to try. Programs are saved in
+    Documents as any document is, and a double click on one in Files opens it here.
+  - What's typed is coloured by what it is: Bravo's own words, the names of types, texts,
+    numbers, comments. Lines are numbered. Enter after a line that opens a block (`if ...
+    then`, `for each ...`, `function ...`) starts the next line a step further in, `end`
+    steps back out as it's typed, and Backspace among a line's first spaces takes a step at
+    a time.
+  - **It's checked as you write.** Half a second after the typing stops, every line with
+    something wrong gets a red mark beside its number, and the first is said along the
+    bottom in a sentence: "Line 3: `total` was made with `let` and stays as it is (make it
+    with `var` to change it)".
+  - **Run** (or F5) runs the program. What it shows appears underneath as it runs, and the
+    window stays awake, so a program that goes on too long is stopped with **Stop** (or
+    Esc). A program stopped by a mistake (an item that isn't there, a division by zero)
+    says which line and why, and the line is marked.
+  - **Check** lists everything wrong; a click on a line of the list goes to that line of
+    the program.
+  - **Tidy** puts the program into Bravo's one standard form: indents, spaces round signs,
+    long lines spread out.
+  - Undo and redo, find and replace, bigger and smaller letters, printing, Save and Save as:
+    as in the Text Editor, which it's built on.
+  - A program can't hurt the computer. One that calls itself for ever, or keeps making
+    things until it has taken 256 MB, is stopped with a line and a sentence.
+- **Terminal**: commands typed a line at a time, to look through folders, move files about
+  and run programs.
+  - Plain words, and beside them the ones people know from DOS and Unix: `list` (`dir`,
+    `ls`), `go` (`cd`), `up`, `home`, `where`, `show` (`type`, `cat`), `open`, `edit`,
+    `copy ... to ...` (`cp`), `move ... to ...` (`mv`), `rename ... to ...` (`ren`), `delete`
+    (`del`, `rm`), `undo`, `folder` (`mkdir`, `md`), `find`, `space`, `date`, `clear`
+    (`cls`), `drives`, `drive`, `help`, `close`. `help` lists them with what each does.
+  - Names don't need their capitals or all their letters (`go doc` goes into Documents if
+    nothing else there starts that way), a name with spaces needs no quotes after a
+    one-name command (`go My Photos`), and Tab finishes a name. Up and Down bring earlier
+    commands back; the wheel and Page Up look back over what has gone by.
+  - `open` opens a file in its app as a double click in Files would (a photo in Photos, a
+    song in Music, a document in Writer); `edit` opens a text file in the Text Editor or a
+    program in Bravo, and starts a new one if the name isn't there yet.
+  - `run`, `check` and `tidy` run a Bravo program, say what's wrong with it, or put it in
+    the standard form. Esc (or Ctrl+C) stops a program, a copy or a search.
+  - **A line that isn't a command is worked out as Bravo**: `2 + 3 * 4` answers 14,
+    `upper("hello")` HELLO.
+  - `delete` puts things in the Recycle bin, and `undo` takes the last one out again.
+    Theos's own files (its settings, the bin itself) stay out of sight, as in Files.
+  - It works in Theos storage, and looks through USB drives, phones and discs (`drives`,
+    `drive 2`), which it copies from but doesn't change.
 
 ## Storage, files and backup
 
