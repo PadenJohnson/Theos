@@ -31,6 +31,8 @@ struct Window {
 
 impl Window {
     fn new() -> Window {
+        // (The 3D stage times its pictures, to leave out what there isn't time for.)
+        g3d::stage::set_clock(crate::cpu::now_us);
         let game = Game::from_index(theos_app::arg()).unwrap_or(Game::Mines);
         let mut play = Play::new(game);
         let text = theos_app::read_file(SCORES);

@@ -295,8 +295,11 @@ impl Table3d {
         }
         let same = Mat4::IDENTITY;
         let light = crate::g3d::math::normalize([-0.3, -0.5, 0.82]);
-        if !self.kept {
-            // What never moves, four times over for smooth edges, and kept.
+        // Each picture starts from what never moves, kept; that's drawn first when there's
+        // none (or the stage has changed how it makes pictures): once with samples, which
+        // smooth its edges themselves, else four times over, averaged.
+        if !(self.kept && self.stage.from_kept()) {
+            self.stage.forget();
             for _ in 0..4 {
                 let st = &mut self.stage;
                 st.begin(w, h, 0x7AB1E);
@@ -334,14 +337,18 @@ impl Table3d {
                     st.put(&stage::plate(6.2, 10.0), &same, &Look::with(f));
                 }
                 st.shadows(&[&self.rails, &self.drums, &self.rubbers], 0.0, 0.3);
+                if st.quality_now().samples == 4 {
+                    // (Kept before shadows from the lamp and contact shading: they're laid
+                    // on each picture, over the moving things too.)
+                    break;
+                }
                 st.end();
             }
             self.stage.keep();
             self.kept = true;
+            self.stage.from_kept();
         }
         let st = &mut self.stage;
-        st.back();
-        st.steady();
         st.light = light;
         // The backbox's glass, lit from behind.
         if let Some(g) = &self.glass {
@@ -401,6 +408,7 @@ impl Table3d {
         st.put(&self.ramp, &same, &Look::plain(rgb(255, 150, 205)).clear(0.45).two_sided().shiny(0.6));
         // (A nudge shakes the picture a moment.)
         let (sx, sy) = p.shake();
+        st.end();
         st.show(c, x0 + (sx * w as f32) as i32, y0 + (sy * h as f32) as i32);
         let took = crate::cpu::now_us() - started;
         self.took_us = if self.took_us == 0 { took } else { (self.took_us * 7 + took) / 8 };

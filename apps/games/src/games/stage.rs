@@ -14,13 +14,16 @@ pub fn picture(c: &Canvas) -> Texture {
     Texture::new(c.w, c.h, c.px.iter().map(|p| p | 0xFF00_0000).collect())
 }
 
-/// The stage's picture onto the screen.
+/// The stage's picture onto the screen (and anything it has to say into the log).
 pub trait Show {
-    fn show(&self, c: &mut Canvas, x: i32, y: i32);
+    fn show(&mut self, c: &mut Canvas, x: i32, y: i32);
 }
 
 impl Show for Stage {
-    fn show(&self, c: &mut Canvas, x: i32, y: i32) {
+    fn show(&mut self, c: &mut Canvas, x: i32, y: i32) {
+        if let Some(note) = self.take_note() {
+            kprintln!("3d: games: {}", note);
+        }
         self.show_into(&mut c.px, c.w, c.h, x, y, 0xFF00_0000);
     }
 }

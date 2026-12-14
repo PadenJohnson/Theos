@@ -229,6 +229,8 @@ fn now() -> u64 {
 
 impl Window {
     fn new() -> Window {
+        // (The 3D stage times its pictures, to leave out what there isn't time for.)
+        g3d::stage::set_clock(crate::cpu::now_us);
         let mut storage = Storage::new();
         let mut usb = Usb::new();
         let tool = match theos_app::arg() {
