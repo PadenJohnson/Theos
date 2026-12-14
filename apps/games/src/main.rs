@@ -33,6 +33,10 @@ impl Window {
     fn new() -> Window {
         // (The 3D stage times its pictures, to leave out what there isn't time for.)
         g3d::stage::set_clock(crate::cpu::now_us);
+        // (And its quick way of colouring pixels is checked against its plain way first.)
+        if let Err((worst, over)) = g3d::stage::check_runs() {
+            kprintln!("3d: runs of pixels gave other pictures than the plain way (up to {} of 255 off, {} pixels): not used", worst, over);
+        }
         let game = Game::from_index(theos_app::arg()).unwrap_or(Game::Mines);
         let mut play = Play::new(game);
         let text = theos_app::read_file(SCORES);

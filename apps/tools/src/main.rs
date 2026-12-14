@@ -231,6 +231,10 @@ impl Window {
     fn new() -> Window {
         // (The 3D stage times its pictures, to leave out what there isn't time for.)
         g3d::stage::set_clock(crate::cpu::now_us);
+        // (And its quick way of colouring pixels is checked against its plain way first.)
+        if let Err((worst, over)) = g3d::stage::check_runs() {
+            kprintln!("3d: runs of pixels gave other pictures than the plain way (up to {} of 255 off, {} pixels): not used", worst, over);
+        }
         let mut storage = Storage::new();
         let mut usb = Usb::new();
         let tool = match theos_app::arg() {
