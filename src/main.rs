@@ -480,6 +480,11 @@ extern "C" fn kernel_main() -> ! {
             kprintln!("display:   screen {}: {}x{}, {} bpp, monitor info {}", i + 1, fb.width(), fb.height(), fb.bpp(), if fb.edid().is_some() { "yes" } else { "no" });
         }
         display::set_screens(fbs.len());
+        // A second one (its pixels in the usual order): the desktop spreads onto it, as onto a
+        // monitor Theos's own drivers light.
+        if let Some(fb) = fbs.get(1).filter(|fb| fb.bpp() == 32 && (fb.red_mask_shift(), fb.green_mask_shift(), fb.blue_mask_shift()) == (16, 8, 0)) {
+            display::set_firmware_second((fb.addr() as u64, fb.width() as u32, fb.height() as u32, fb.pitch() as u32), fb.edid());
+        }
     }
     // Boot option "novbe": leave QEMU's graphics alone, as on a real PC (for testing scaling).
     if !EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "novbe")) {
@@ -775,6 +780,15 @@ extern "C" fn kernel_main() -> ! {
         second = display::lit_monitor().map(|found| use_second(found, false));
         // Its sound may be the one chosen.
         hda::choose(settings.sound_out);
+    }
+    // A second monitor the firmware lit itself: the desktop spreads onto it too (with "Main
+    // screen only", it's made black instead of keeping the firmware's last picture).
+    if let Some(found) = display::firmware_second() {
+        if second.is_none() && settings.screens != 2 {
+            second = Some(use_second(found, false));
+        } else if second.is_none() {
+            Screen::raw(found.0 as *mut u8, found.1 as usize, found.2 as usize, found.3 as usize, (16, 8, 0)).clear();
+        }
     }
 
     bootscreen::step(&screen, 96, 100, "Almost ready...");
@@ -1244,6 +1258,9 @@ extern "C" fn kernel_main() -> ! {
                     kprintln!("theos: {}", display::light_waiting());
                     second = display::lit_monitor().map(|found| use_second(found, false));
                     hda::choose(s.sound_out);
+                }
+                if second.is_none() && s.screens != 2 {
+                    second = display::firmware_second().map(|found| use_second(found, false));
                 }
                 let (old, at) = (lay, ps2::mouse_pos());
                 lay = spread(&mut desktop, &mut canvas, (lw, lh), second.as_ref(), scale);

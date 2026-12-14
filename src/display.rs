@@ -185,6 +185,24 @@ pub fn screens() -> usize {
     SCREENS.load(core::sync::atomic::Ordering::Relaxed)
 }
 
+/// A second screen the firmware lit itself (a graphics card showing two monitors at start):
+/// (CPU address, width, height, bytes a row) of its picture, and the monitor's name.
+static FIRMWARE_SECOND: Mutex<Option<((u64, u32, u32, u32), Option<String>)>> = Mutex::new(None);
+
+/// The firmware's second screen (its picture's pixels in the same order as the first's).
+pub fn set_firmware_second(found: (u64, u32, u32, u32), edid: Option<&[u8]>) {
+    let mut info = DisplayInfo::default();
+    if let Some(e) = edid {
+        parse_edid(e, &mut info);
+    }
+    *FIRMWARE_SECOND.lock() = Some((found, info.monitor));
+}
+
+/// The second screen the firmware lit, for the desktop to spread onto.
+pub fn firmware_second() -> Option<(u64, u32, u32, u32)> {
+    FIRMWARE_SECOND.lock().as_ref().map(|f| f.0)
+}
+
 /// The second monitor the desktop is shown on, once there is one: its name and resolution.
 static SECOND: Mutex<Option<(String, (u32, u32))>> = Mutex::new(None);
 
@@ -266,7 +284,10 @@ pub fn refresh_help(want: u32) -> String {
 }
 
 pub fn lit_name() -> Option<String> {
-    crate::nvidia::light::second_name().or_else(crate::nvidia::evo::second_name).or_else(crate::intel::second_name)
+    crate::nvidia::light::second_name()
+        .or_else(crate::nvidia::evo::second_name)
+        .or_else(crate::intel::second_name)
+        .or_else(|| FIRMWARE_SECOND.lock().as_ref().and_then(|f| f.1.clone()))
 }
 
 pub fn init(modes: &[(u32, u32, u16)], current: (u32, u32), edid: Option<&[u8]>) {
