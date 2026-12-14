@@ -90,10 +90,30 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     }
 }
 
+/// Say why Theos can't start, clearly (white on red, on a cleared screen), for half a minute,
+/// then hand the computer back to the firmware, which goes on to its next way of starting
+/// (rather than leaving a screen that looks dead).
 fn fail(what: &str) -> ! {
-    efi().print(&format!("\nTheos couldn't start: {}\n", what));
+    let e = efi();
+    let out = unsafe { (*e.st).con_out };
+    if !out.is_null() {
+        unsafe {
+            ((*out).set_attribute)(out, 0x4f);
+            ((*out).clear_screen)(out);
+        }
+    }
+    e.print(&format!("\n  Theos couldn't start: {}\n\n  The computer goes on in 30 seconds.\n", what));
+    (e.bs().stall)(30_000_000);
+    if !out.is_null() {
+        unsafe {
+            ((*out).set_attribute)(out, 0x07);
+            ((*out).clear_screen)(out);
+        }
+    }
+    // EFI_LOAD_ERROR: the top bit (an error) and 1, at the width of the firmware's words.
+    (e.bs().exit)(e.image, (1 << (usize::BITS - 1)) | 1, 0, core::ptr::null());
     loop {
-        (efi().bs().stall)(1_000_000);
+        (e.bs().stall)(1_000_000);
     }
 }
 
@@ -267,16 +287,81 @@ struct Screen {
     handle: Handle,
 }
 
-fn screen() -> Option<Screen> {
+impl Screen {
+    /// Its picture in memory, if the kernel can draw into it: (address, bytes).
+    fn picture(&self) -> Option<(u64, u64)> {
+        let m = unsafe { &*(*self.gop).mode };
+        let info = unsafe { m.info.as_ref()? };
+        (colours(info).is_some() && m.frame_buffer_base != 0 && info.horizontal_resolution > 0).then(|| {
+            let len = info.pixels_per_scan_line as u64 * 4 * info.vertical_resolution as u64;
+            (m.frame_buffer_base, len.max(m.frame_buffer_size as u64))
+        })
+    }
+
+    /// Its modes the kernel can draw in (32-bit pixels).
+    fn modes(&self) -> Vec<(u32, ModeInfo)> {
+        let gop = self.gop;
+        let mut modes = Vec::new();
+        unsafe {
+            for n in 0..(*(*gop).mode).max_mode {
+                let mut size = 0usize;
+                let mut info: *mut ModeInfo = core::ptr::null_mut();
+                if ((*gop).query_mode)(gop, n, &mut size, &mut info) == SUCCESS && !info.is_null() && colours(&*info).is_some() {
+                    modes.push((n, *info));
+                }
+            }
+        }
+        modes
+    }
+}
+
+/// At most this many screens are passed on.
+const MAX_SCREENS: usize = 4;
+
+/// The screens the firmware lit that the kernel can draw into (each a graphics output with
+/// 32-bit pixels at an address), the console's first. With several monitors lit, many
+/// firmwares give the console a combined output that only copies pictures to the others and
+/// has no picture memory of its own (EDK2's ConSplitter, so OVMF with two graphics cards):
+/// that one is left out, and the real ones are used instead, as Limine does. One whose
+/// picture is another's (the same address) is left out too.
+fn screens() -> Vec<Screen> {
     let mut count = 0usize;
     let mut handles: *mut Handle = core::ptr::null_mut();
     if (efi().bs().locate_handle_buffer)(2, &GRAPHICS_OUTPUT, core::ptr::null_mut(), &mut count, &mut handles) != SUCCESS || count == 0 {
-        return None;
+        return Vec::new();
     }
-    // (The console's own screen when there are several.)
     let con = unsafe { (*efi().st).console_out_handle };
-    let pick = (0..count).map(|i| unsafe { *handles.add(i) }).find(|&h| h == con).unwrap_or(unsafe { *handles });
-    efi().protocol::<GraphicsOutput>(pick, &GRAPHICS_OUTPUT).map(|gop| Screen { gop, handle: pick })
+    let mut all: Vec<Screen> = (0..count)
+        .filter_map(|i| {
+            let h = unsafe { *handles.add(i) };
+            efi().protocol::<GraphicsOutput>(h, &GRAPHICS_OUTPUT).map(|gop| Screen { gop, handle: h })
+        })
+        .collect();
+    all.sort_by_key(|s| s.handle != con);
+    // None can be drawn into as they are: the first that has a mode with 32-bit pixels at an
+    // address, switched to it (the same size if it has one, else the largest).
+    if !all.iter().any(|s| s.picture().is_some()) {
+        for s in &all {
+            let cur = unsafe { (*(*s.gop).mode).info.as_ref().map(|i| (i.horizontal_resolution, i.vertical_resolution)) };
+            let modes = s.modes();
+            let pick = modes.iter().find(|(_, i)| Some((i.horizontal_resolution, i.vertical_resolution)) == cur).or_else(|| modes.iter().max_by_key(|(_, i)| i.horizontal_resolution * i.vertical_resolution));
+            if let Some(&(n, _)) = pick {
+                unsafe { ((*s.gop).set_mode)(s.gop, n) };
+                if s.picture().is_some() {
+                    break;
+                }
+            }
+        }
+    }
+    let mut out: Vec<Screen> = Vec::new();
+    for s in all {
+        if let Some((at, _)) = s.picture() {
+            if out.len() < MAX_SCREENS && !out.iter().any(|o| o.picture().map(|p| p.0) == Some(at)) {
+                out.push(s);
+            }
+        }
+    }
+    out
 }
 
 // ---- start ------------------------------------------------------------------------------
@@ -344,81 +429,95 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         }
     }
 
-    // The screen: the mode the settings ask for, else the one it's in.
-    let scr = screen().unwrap_or_else(|| fail("no screen (UEFI graphics output)"));
-    let gop = scr.gop;
-    let mut modes: Vec<(u32, ModeInfo)> = Vec::new();
-    unsafe {
-        for n in 0..(*(*gop).mode).max_mode {
-            let mut size = 0usize;
-            let mut info: *mut ModeInfo = core::ptr::null_mut();
-            if ((*gop).query_mode)(gop, n, &mut size, &mut info) == SUCCESS && colours(&*info).is_some() {
-                modes.push((n, *info));
-            }
-        }
-        if let Some((w, h)) = conf.resolution {
-            if let Some(&(n, _)) = modes.iter().find(|(_, i)| i.horizontal_resolution == w && i.vertical_resolution == h) {
+    // The screens the firmware lit; the first is the main one, in the mode the settings ask
+    // for, else the one it's in.
+    let scrs = screens();
+    if scrs.is_empty() {
+        fail("the firmware gave no screen with a picture in memory (UEFI graphics output)");
+    }
+    if let Some((w, h)) = conf.resolution {
+        let gop = scrs[0].gop;
+        if let Some(&(n, _)) = scrs[0].modes().iter().find(|(_, i)| i.horizontal_resolution == w && i.vertical_resolution == h) {
+            unsafe {
                 if n != (*(*gop).mode).mode {
                     ((*gop).set_mode)(gop, n);
                 }
             }
         }
     }
-    let (fb_base, fb_size, info) = unsafe { ((*(*gop).mode).frame_buffer_base, (*(*gop).mode).frame_buffer_size as u64, *(*(*gop).mode).info) };
-    let Some(col) = colours(&info) else { fail("the screen has no 32-bit framebuffer") };
-    let pitch = info.pixels_per_scan_line as u64 * 4;
-    let fb_len = (pitch * info.vertical_resolution as u64).max(fb_size);
+    // Each screen's picture (address, bytes), as the page tables and memory map need them.
+    let mut fbs = [(0u64, 0u64); MAX_SCREENS];
+    let mut nfb = 0;
+    for s in &scrs {
+        if let Some(p) = s.picture() {
+            fbs[nfb] = p;
+            nfb += 1;
+        }
+    }
+    let fbs = &mut fbs[..nfb];
+    if fbs.is_empty() {
+        fail("the screen has no 32-bit framebuffer");
+    }
 
     if let Some(r) = wants(FRAMEBUFFER) {
-        let edid = e.protocol::<Edid>(scr.handle, &EDID_ACTIVE).or_else(|| e.protocol::<Edid>(scr.handle, &EDID_DISCOVERED));
-        let (edid_size, edid_ptr) = match edid {
-            Some(ed) if unsafe { (*ed).size > 0 && !(*ed).edid.is_null() } => {
-                let n = unsafe { (*ed).size } as u64;
-                let p = arena.take(n);
-                unsafe { core::ptr::copy_nonoverlapping((*ed).edid, p as *mut u8, n as usize) };
-                (n, arena.virt(p))
+        let fl = arena.take(8 * scrs.len() as u64);
+        let mut given = 0u64;
+        for scr in &scrs {
+            let Some((fb_base, _)) = scr.picture() else { continue };
+            let info = unsafe { *(*(*scr.gop).mode).info };
+            let col = colours(&info).unwrap();
+            let modes = scr.modes();
+            let edid = e.protocol::<Edid>(scr.handle, &EDID_ACTIVE).or_else(|| e.protocol::<Edid>(scr.handle, &EDID_DISCOVERED));
+            let (edid_size, edid_ptr) = match edid {
+                Some(ed) if unsafe { (*ed).size > 0 && !(*ed).edid.is_null() } => {
+                    let n = unsafe { (*ed).size } as u64;
+                    let p = arena.take(n);
+                    unsafe { core::ptr::copy_nonoverlapping((*ed).edid, p as *mut u8, n as usize) };
+                    (n, arena.virt(p))
+                }
+                _ => (0, 0),
+            };
+            let list = arena.take(8 * modes.len().max(1) as u64);
+            for (k, (_, m)) in modes.iter().enumerate() {
+                let c = colours(m).unwrap();
+                let (_, v) = arena.put(VideoMode {
+                    pitch: m.pixels_per_scan_line as u64 * 4,
+                    width: m.horizontal_resolution as u64,
+                    height: m.vertical_resolution as u64,
+                    bpp: 32,
+                    memory_model: 1,
+                    red_size: c[0].0,
+                    red_shift: c[0].1,
+                    green_size: c[1].0,
+                    green_shift: c[1].1,
+                    blue_size: c[2].0,
+                    blue_shift: c[2].1,
+                });
+                unsafe { *((list + 8 * k as u64) as *mut u64) = v };
             }
-            _ => (0, 0),
-        };
-        let list = arena.take(8 * modes.len() as u64);
-        for (k, (_, m)) in modes.iter().enumerate() {
-            let c = colours(m).unwrap();
-            let (_, v) = arena.put(VideoMode {
-                pitch: m.pixels_per_scan_line as u64 * 4,
-                width: m.horizontal_resolution as u64,
-                height: m.vertical_resolution as u64,
+            let (_, fbv) = arena.put(Framebuffer {
+                addr: fb_base + arch::HHDM,
+                width: info.horizontal_resolution as u64,
+                height: info.vertical_resolution as u64,
+                pitch: info.pixels_per_scan_line as u64 * 4,
                 bpp: 32,
                 memory_model: 1,
-                red_size: c[0].0,
-                red_shift: c[0].1,
-                green_size: c[1].0,
-                green_shift: c[1].1,
-                blue_size: c[2].0,
-                blue_shift: c[2].1,
+                red_size: col[0].0,
+                red_shift: col[0].1,
+                green_size: col[1].0,
+                green_shift: col[1].1,
+                blue_size: col[2].0,
+                blue_shift: col[2].1,
+                unused: [0; 7],
+                edid_size,
+                edid: edid_ptr,
+                mode_ct: modes.len() as u64,
+                modes: arena.virt(list),
             });
-            unsafe { *((list + 8 * k as u64) as *mut u64) = v };
+            unsafe { *((fl + 8 * given) as *mut u64) = fbv };
+            given += 1;
         }
-        let (_, fbv) = arena.put(Framebuffer {
-            addr: fb_base + arch::HHDM,
-            width: info.horizontal_resolution as u64,
-            height: info.vertical_resolution as u64,
-            pitch,
-            bpp: 32,
-            memory_model: 1,
-            red_size: col[0].0,
-            red_shift: col[0].1,
-            green_size: col[1].0,
-            green_shift: col[1].1,
-            blue_size: col[2].0,
-            blue_shift: col[2].1,
-            unused: [0; 7],
-            edid_size,
-            edid: edid_ptr,
-            mode_ct: modes.len() as u64,
-            modes: arena.virt(list),
-        });
-        let (fl, _) = arena.put(fbv);
-        let (_, resp) = arena.put(ListResponse { revision: 1, count: 1, list: arena.virt(fl as u64) });
+        let (_, resp) = arena.put(ListResponse { revision: 1, count: given, list: arena.virt(fl) });
         r.set_response(resp);
     }
 
@@ -505,16 +604,23 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     let tables_pages = 512;
     let pool = e.pages(tables_pages, THEOS_RECLAIMABLE).unwrap_or_else(|| fail("no memory for page tables"));
     let mut t = arch::Tables::new(pool, tables_pages as u64);
+    // (The screens' pictures are mapped with their own memory type below.)
+    fbs.sort_unstable();
     for (base, len, ty) in map.ranges() {
         if mapped_at_hhdm(ty) {
-            // (The framebuffer's part is mapped with its own memory type below.)
-            for (b, l) in minus(base, len, fb_base, fb_len) {
+            let mut parts = Vec::from([(base, len)]);
+            for &(fb, fb_len) in fbs.iter() {
+                parts = parts.into_iter().flat_map(|(b, l)| minus(b, l, fb, fb_len)).collect();
+            }
+            for (b, l) in parts {
                 t.map(arch::HHDM + b, b, l, Kind::Data);
             }
         }
     }
-    let fb_start = fb_base & !0xfff;
-    t.map(arch::HHDM + fb_start, fb_start, (fb_base + fb_len - fb_start + 0xfff) & !0xfff, Kind::Framebuffer);
+    for &(fb_base, fb_len) in fbs.iter() {
+        let fb_start = fb_base & !0xfff;
+        t.map(arch::HHDM + fb_start, fb_start, (fb_base + fb_len - fb_start + 0xfff) & !0xfff, Kind::Framebuffer);
+    }
     for s in &elf.segments {
         let kind = if s.flags & 1 != 0 { Kind::Code } else if s.flags & 2 != 0 { Kind::Data } else { Kind::ReadOnly };
         let start = s.vaddr & !0xfff;
@@ -551,7 +657,7 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
     // From here: no firmware, no allocations. The final memory map for the kernel.
     if let Some((resp, entries, ptrs)) = memmap_resp {
-        let n = map.convert(entries as *mut MemoryMapEntry, (fb_base, fb_len), arch::HHDM, ptrs as *mut u64);
+        let n = map.convert(entries as *mut MemoryMapEntry, fbs, arch::HHDM, ptrs as *mut u64);
         unsafe { (*resp).entry_ct = n as u64 };
     }
     arch::enter(&t, stack_top, entry, gdtr)
@@ -607,12 +713,13 @@ impl MemoryMap {
         })
     }
 
-    /// The protocol's memory map from UEFI's: types translated, the framebuffer its own,
-    /// sorted and joined. Returns how many entries.
-    fn convert(&self, out: *mut MemoryMapEntry, fb: (u64, u64), hhdm: u64, ptrs: *mut u64) -> usize {
+    /// The protocol's memory map from UEFI's: types translated, each screen's picture its own
+    /// (`fbs`: address and bytes, sorted, not overlapping), sorted and joined. Returns how many
+    /// entries. (After leaving the firmware: nothing allocated.)
+    fn convert(&self, out: *mut MemoryMapEntry, fbs: &[(u64, u64)], hhdm: u64, ptrs: *mut u64) -> usize {
         let out = unsafe { core::slice::from_raw_parts_mut(out, MAX_ENTRIES) };
         let mut n = 0;
-        let fb = (fb.0 & !0xfff, (fb.0 + fb.1 + 0xfff) & !0xfff);
+        let span = |fb: &(u64, u64)| (fb.0 & !0xfff, (fb.0 + fb.1 + 0xfff) & !0xfff);
         let mut push = |base: u64, len: u64, ty: u64, out: &mut [MemoryMapEntry]| {
             if len > 0 && n < MAX_ENTRIES {
                 out[n] = MemoryMapEntry { base, length: len, ty };
@@ -629,19 +736,24 @@ impl MemoryMap {
                 UNUSABLE => BAD_MEMORY,
                 _ => RESERVED,
             };
-            // The framebuffer's part (when it's in memory the map lists) as its own.
+            // A picture's part (when it's in memory the map lists) as its own.
             let end = base + len;
-            if fb.0 < end && fb.1 > base {
-                push(base, fb.0.saturating_sub(base).min(len), t, out);
-                push(fb.0.max(base), fb.1.min(end) - fb.0.max(base), FRAMEBUFFER_MEMORY, out);
-                push(fb.1.min(end), end.saturating_sub(fb.1), t, out);
-            } else {
-                push(base, len, t, out);
+            let mut at = base;
+            for fb in fbs.iter().map(span) {
+                if fb.1 <= at || fb.0 >= end {
+                    continue;
+                }
+                push(at, fb.0.saturating_sub(at), t, out);
+                push(fb.0.max(at), fb.1.min(end) - fb.0.max(at), FRAMEBUFFER_MEMORY, out);
+                at = fb.1.min(end);
             }
+            push(at, end - at, t, out);
         }
-        // The framebuffer itself, when the map doesn't list its memory (a graphics card's).
-        if !self.ranges().any(|(b, l, _)| fb.0 < b + l && fb.1 > b) {
-            push(fb.0, fb.1 - fb.0, FRAMEBUFFER_MEMORY, out);
+        // A picture itself, when the map doesn't list its memory (a graphics card's).
+        for fb in fbs.iter().map(span) {
+            if !self.ranges().any(|(b, l, _)| fb.0 < b + l && fb.1 > b) {
+                push(fb.0, fb.1 - fb.0, FRAMEBUFFER_MEMORY, out);
+            }
         }
         // Sorted (insertion: no allocating now), then neighbours of one type joined.
         let list = &mut out[..n];

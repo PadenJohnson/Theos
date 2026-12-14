@@ -30,14 +30,19 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 3. Places the kernel's parts where its ELF addresses say, in one run of memory, and finds its
    requests (the protocol's IDs, 8 bytes at a time).
 4. Loads the files to start with (the photos the boot screen shows).
-5. Chooses the screen mode: the settings' resolution, else the one the firmware set (UEFI),
-   or the monitor's own from its EDID (BIOS).
-6. Answers: framebuffer (with the modes and EDID), memory map, HHDM, stack size, command line,
+5. Chooses the screens and mode (UEFI): every graphics output the firmware lit that has a
+   picture in memory, the console's first, in the settings' resolution, else the one the
+   firmware set (BIOS: the monitor's own from its EDID). With several monitors lit, the
+   console's output is often a combined one with no picture memory (EDK2's ConSplitter):
+   that one is skipped for the real ones behind it, as Limine does. (Before 2026-12-13 the
+   loader took the console's output only, and stopped with "the screen has no 32-bit
+   framebuffer" when a card lit two monitors.)
+6. Answers: framebuffers (each with its modes and EDID), memory map, HHDM, stack size, command line,
    ACPI RSDP, SMBIOS, the date (ARM), the kernel's file and the disk it came from (GPT disk
    and partition IDs, which Theos uses to find its own stick), the modules, and on ARM the
    other cores.
 7. Builds page tables: all memory at the HHDM (0xffff800000000000 on a PC,
-   0xffff000000000000 on ARM), the framebuffer write-combined, the kernel where it's linked
+   0xffff000000000000 on ARM), the framebuffers write-combined, the kernel where it's linked
    (code read-only and executable, data not executable), the switch-over code one to one.
 8. Leaves the firmware and starts the kernel with the machine as the protocol describes it
    (PC: long mode, the protocol's GDT, the PAT with write-combining in entry 5, NX and write
@@ -93,5 +98,12 @@ and where the signing key is kept.
 - Old BIOS (SeaBIOS): the release image, the screen at the monitor's 1280x800.
 - ARM (QEMU's "virt", AAVMF): under KVM at EL1 (PSCI by HVC), and emulated with EL2
   (`-machine virtualization=on`, PSCI by SMC), 4 cores each.
+- Two screens (2026-12-13): `QEMU_EXTRA="-device secondary-vga" ./test.sh`, OVMF lighting
+  two graphics cards.
 
-Not yet tried on real hardware.
+If it can't start, it says why in white on red for 30 seconds, then hands the computer back
+to the firmware (which goes on to its next way of starting).
+
+Real hardware: a Dell Latitude E6530 starts Theos from its disk and from a stick (whether
+through UEFI or the BIOS stages isn't logged). An ASUS B550 PC with an RTX 3080 and two
+monitors (HDMI and DisplayPort) went black (2026-12-13): the two-screen case above.

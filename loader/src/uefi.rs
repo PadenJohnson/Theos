@@ -64,6 +64,11 @@ pub struct ConfigurationTable {
 pub struct TextOutput {
     pub reset: extern "efiapi" fn(*mut TextOutput, bool) -> Status,
     pub output_string: extern "efiapi" fn(*mut TextOutput, *const u16) -> Status,
+    pub test_string: Unused,
+    pub query_mode: Unused,
+    pub set_mode: Unused,
+    pub set_attribute: extern "efiapi" fn(*mut TextOutput, usize) -> Status,
+    pub clear_screen: extern "efiapi" fn(*mut TextOutput) -> Status,
 }
 
 type Unused = usize;
@@ -95,7 +100,7 @@ pub struct BootServices {
     pub install_configuration_table: Unused,
     pub load_image: Unused,
     pub start_image: Unused,
-    pub exit: Unused,
+    pub exit: extern "efiapi" fn(Handle, Status, usize, *const u16) -> Status,
     pub unload_image: Unused,
     pub exit_boot_services: extern "efiapi" fn(Handle, usize) -> Status,
     pub get_next_monotonic_count: Unused,
