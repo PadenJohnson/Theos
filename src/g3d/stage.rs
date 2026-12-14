@@ -9,13 +9,23 @@
 //!   not 480. Pictures for their faces (a card's face, a tile's number) are drawn into one
 //!   sheet (an atlas), and each face shows its part of it.
 //! - **Light**: one lamp far away and some light from all round, a highlight, and for metal
-//!   a reflection of a simple room (bright above, dark below, the lamp's glint). Shadows
-//!   are the things themselves flattened onto the table along the light's direction and
-//!   drawn dark and see-through (each pixel darkened once however many overlap). Anything
+//!   a reflection of a simple room (bright above, dark below, the lamp's glint). Anything
 //!   else (water, a coat's pattern) brings its own shader (`draw`).
-//! - **Smooth edges**: while nothing moves, the same picture is drawn again a fraction of a
-//!   pixel aside each time and the pictures averaged (`post::Gather`), so a board at rest
-//!   has no jagged edges; while things move there's no time for that and no need.
+//! - **Shadows**: on the table, the things themselves flattened onto it along the light's
+//!   direction (each place darkened once however many overlap); and from the lamp on
+//!   everything solid, with soft edges: a shadow map (the solid things seen from the lamp)
+//!   looked up for each sample after the picture is drawn, taking away the share of its light
+//!   that's the lamp's (each solid thing's shader leaves that share in the pixel's top byte;
+//!   table shadows set it to none, so nothing is darkened twice). Not when things were put
+//!   under different lamps (each planet has its own sun).
+//! - **Contact shading**: darker where things meet and in corners (ambient occlusion from
+//!   the depth, at half size, smoothed).
+//! - **Smooth edges**: four samples a pixel (multisampling) all the time; and while nothing
+//!   moves, the same picture drawn again a fraction of a pixel aside each time and the
+//!   pictures averaged (`post::Gather`), so a board at rest is smoother still.
+//! - **Quality** (`quality`, `auto_quality`): each of those can be left out, and while
+//!   pictures take long they're left out a step at a time (contact shading first, samples
+//!   last), and come back when there's time.
 //! - **Where the pointer is**: a pixel's line of sight into the scene (`ray`), where it
 //!   meets the table (`on_table`), and where a place on the table is on the screen (`spot`).
 //!
@@ -119,7 +129,7 @@ impl Look<'_> {
 /// (bilinear), in whole numbers, from the picture at full size. (The 3D core's own sampler
 /// does more: smaller copies, slanted surfaces; the games' pictures are seen nearly face
 /// on and about their own size, and this is three times as quick.)
-#[inline]
+#[inline(always)]
 fn sample(t: &Texture, u: f32, v: f32) -> V4 {
     let (w, h) = (t.w as i32, t.h as i32);
     // (In 1/256 pixels; pixel centres are at the half.)
@@ -140,7 +150,7 @@ fn sample(t: &Texture, u: f32, v: f32) -> V4 {
 }
 
 /// The same, the picture repeating if its sampler says so.
-#[inline]
+#[inline(always)]
 fn sample_in(t: &Texture, s: Sampler, u: f32, v: f32) -> V4 {
     if matches!(s.address, Address::Repeat) {
         sample(t, u - libm::floorf(u), v - libm::floorf(v))
@@ -149,12 +159,49 @@ fn sample_in(t: &Texture, s: Sampler, u: f32, v: f32) -> V4 {
     }
 }
 
+/// The same where the picture is shrunk on the screen (ground running into the distance):
+/// from its two smaller copies nearest the screen's pixels in size, mixed (trilinear), so it
+/// doesn't shimmer as things move. `ddx`, `ddy`: how fast (u, v) change a pixel across and
+/// down. A picture without smaller copies, or shown at its own size or bigger, is sampled as
+/// it is.
+#[inline(always)]
+fn sample_mip(t: &Texture, s: Sampler, u: f32, v: f32, ddx: [f32; 2], ddy: [f32; 2]) -> V4 {
+    let (w, h) = (t.w as f32, t.h as f32);
+    // How many of the picture's pixels a screen pixel spans, squared (the larger way).
+    let (ax, ay, bx, by) = (ddx[0] * w, ddx[1] * h, ddy[0] * w, ddy[1] * h);
+    let r2 = (ax * ax + ay * ay).max(bx * bx + by * by);
+    if !(r2 > 1.0) || t.mips.is_empty() {
+        return sample_in(t, s, u, v);
+    }
+    // Half its logarithm to base 2 is the level: the number's exponent, and its mantissa
+    // taken as a straight line (within 0.05 of a level).
+    let bits = r2.to_bits();
+    let lod = 0.5 * (((bits >> 23) & 255) as f32 - 127.0 + (bits & 0x7F_FFFF) as f32 * (1.0 / 8_388_608.0));
+    let lod = lod.min(t.mips.len() as f32);
+    let l0 = lod as usize;
+    let f = lod - l0 as f32;
+    let a = sample_in(t.level(l0), s, u, v);
+    if f < 0.03 || l0 >= t.mips.len() {
+        return a;
+    }
+    let b = sample_in(t.level(l0 + 1), s, u, v);
+    core::array::from_fn(|k| a[k] + (b[k] - a[k]) * f)
+}
+
+/// The whole number at or below `v` (quicker than `libm::floorf` here, where numbers are small).
+#[inline(always)]
+fn floor(v: f32) -> f32 {
+    let t = v as i32 as f32;
+    if t > v { t - 1.0 } else { t }
+}
+
 fn rgb_v(c: u32) -> V3 {
     [((c >> 16) & 255) as f32 / 255.0, ((c >> 8) & 255) as f32 / 255.0, (c & 255) as f32 / 255.0]
 }
 
 /// The games' fragment stage. Varyings: 0 the normal, 1 the place (both in the world), 2
-/// the picture's coordinates.
+/// the picture's coordinates. A solid thing's alpha is how much of its light comes from the
+/// lamp (the stage takes that away where the lamp is hidden: `Stage::end`).
 struct Surface<'a> {
     mvp: Mat4,
     model: Mat4,
@@ -200,6 +247,9 @@ impl Shader for Surface<'_> {
         let diffuse = math::dot(n, self.light).max(0.0);
         let lit = self.ambient + (1.0 - self.ambient) * diffuse;
         let mut out = [c[0] * lit, c[1] * lit, c[2] * lit];
+        // How much is the lamp's: its share of the light, then the highlight and glint.
+        let mut from_lamp = (lit - self.ambient) * (1.0 - self.chrome);
+        let mut total = lit;
         if self.shine > 0.0 || self.chrome > 0.0 {
             let view = math::normalize(math::sub(self.eye, [var[1][0], var[1][1], var[1][2]]));
             if self.chrome > 0.0 {
@@ -217,6 +267,8 @@ impl Shader for Surface<'_> {
                 for k in 0..3 {
                     out[k] += (c[k] * m - out[k]) * self.chrome;
                 }
+                from_lamp += 1.2 * glint * self.chrome;
+                total += (m - lit) * self.chrome;
             }
             if self.shine > 0.0 && diffuse > 0.0 {
                 let h = math::normalize(math::add(view, self.light));
@@ -226,22 +278,27 @@ impl Shader for Surface<'_> {
                 }
                 let s = s * self.shine;
                 out = [out[0] + s, out[1] + s, out[2] + s];
+                from_lamp += s;
+                total += s;
             }
         }
         if self.glow > 0.0 {
             for k in 0..3 {
                 out[k] += (c[k] - out[k]) * self.glow;
             }
+            from_lamp *= 1.0 - self.glow;
         }
-        Some([out[0], out[1], out[2], alpha])
+        let a = if self.alpha >= 1.0 { (from_lamp / total.max(1e-3)).clamp(0.0, 1.0) } else { alpha };
+        Some([out[0], out[1], out[2], a])
     }
 }
 
 /// The quick stage for most things: the light is worked out at the corners (for a flat face
 /// that's the same as at every pixel, and for a round thing far off near enough) and each
 /// pixel only takes it, with the picture's colour. One varying: the picture's coordinates,
-/// the light, and the highlight.
-struct Matt<'a> {
+/// the light, and the highlight. A solid thing's alpha is the lamp's share of its light.
+/// `MIP`: its picture has smaller copies, chosen by how fast it changes across the screen.
+struct Matt<'a, const MIP: bool> {
     mvp: Mat4,
     model: Mat4,
     light: V3,
@@ -252,11 +309,23 @@ struct Matt<'a> {
     ambient: f32,
     shine: f32,
     glow: f32,
+    /// Leave the lamp's share in the alpha (for shadows from it); else 1.
+    share: bool,
 }
 
-impl Shader for Matt<'_> {
+impl<const MIP: bool> Matt<'_, MIP> {
+    /// The lamp's share of light `lit` (glow included) with highlight `shine` added.
+    #[inline]
+    fn from_lamp(&self, lit: f32, shine: f32) -> f32 {
+        let base = self.ambient + (1.0 - self.ambient) * self.glow;
+        (((lit - base) * (1.0 - self.glow) + shine) / (lit + shine).max(1e-3)).clamp(0.0, 1.0)
+    }
+}
+
+impl<const MIP: bool> Shader for Matt<'_, MIP> {
     type Vertex = Vertex;
     const VARYINGS: usize = 1;
+    const DERIVATIVES: bool = MIP;
 
     fn vertex(&self, v: &Vertex, out: &mut Varyings) -> V4 {
         let n = math::normalize(self.model.direction(v.normal));
@@ -275,29 +344,40 @@ impl Shader for Matt<'_> {
         self.mvp.transform([v.pos[0], v.pos[1], v.pos[2], 1.0])
     }
 
-    fn fragment(&self, var: &Varyings, _front: bool) -> Option<V4> {
+    #[inline(always)]
+    fn fragment(&self, var: &Varyings, front: bool) -> Option<V4> {
+        self.fragment_d(var, &[[0.0; 4]; super::MAX_VARYINGS], &[[0.0; 4]; super::MAX_VARYINGS], front)
+    }
+
+    #[inline(always)]
+    fn fragment_d(&self, var: &Varyings, dx: &Varyings, dy: &Varyings, _front: bool) -> Option<V4> {
         let (lit, shine) = (var[0][2], var[0][3]);
+        let solid = self.alpha >= 1.0;
         match self.picture {
             Some((t, s)) => {
-                let x = sample_in(t, s, var[0][0], var[0][1]);
+                let x = if MIP { sample_mip(t, s, var[0][0], var[0][1], [dx[0][0], dx[0][1]], [dy[0][0], dy[0][1]]) } else { sample_in(t, s, var[0][0], var[0][1]) };
                 let alpha = self.alpha * x[3];
                 if alpha < 0.004 {
                     return None;
                 }
-                Some([self.colour[0] * x[0] * lit + shine, self.colour[1] * x[1] * lit + shine, self.colour[2] * x[2] * lit + shine, alpha])
+                let a = if !solid { alpha } else if self.share { self.from_lamp(lit, shine) } else { 1.0 };
+                Some([self.colour[0] * x[0] * lit + shine, self.colour[1] * x[1] * lit + shine, self.colour[2] * x[2] * lit + shine, a])
             }
-            None => Some([self.colour[0] * lit + shine, self.colour[1] * lit + shine, self.colour[2] * lit + shine, self.alpha]),
+            None => {
+                let a = if !solid { self.alpha } else if self.share { self.from_lamp(lit, shine) } else { 1.0 };
+                Some([self.colour[0] * lit + shine, self.colour[1] * lit + shine, self.colour[2] * lit + shine, a])
+            }
         }
     }
 }
 
-/// A shadow: one flat colour, see-through.
-struct Shade {
+/// Shadows on the table: each sample they fall on marked with one number (`Stage::shade`).
+struct Mark {
     mvp: Mat4,
-    dark: f32,
+    colour: V4,
 }
 
-impl Shader for Shade {
+impl Shader for Mark {
     type Vertex = Vertex;
     const VARYINGS: usize = 0;
 
@@ -305,24 +385,79 @@ impl Shader for Shade {
         self.mvp.transform([v.pos[0], v.pos[1], v.pos[2], 1.0])
     }
 
+    #[inline(always)]
     fn fragment(&self, _var: &Varyings, _front: bool) -> Option<V4> {
-        Some([0.0, 0.0, 0.02, self.dark])
+        Some(self.colour)
+    }
+}
+
+/// The lamp's view of solid things, for the shadow map: depth only.
+struct Caster {
+    vp: Mat4,
+}
+
+impl Shader for Caster {
+    type Vertex = V3;
+    const VARYINGS: usize = 0;
+
+    fn vertex(&self, p: &V3, _out: &mut Varyings) -> V4 {
+        self.vp.transform([p[0], p[1], p[2], 1.0])
+    }
+
+    fn fragment(&self, _var: &Varyings, _front: bool) -> Option<V4> {
+        Some([0.0; 4])
     }
 }
 
 const SMOOTH: u32 = 4;
 
+/// How the stage's pictures are made.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Quality {
+    /// Samples a pixel: 1, or 4 (smooth edges while things move: multisampling).
+    pub samples: usize,
+    /// Shadows from the lamp on all solid things (a shadow map), as well as the ones the
+    /// scene puts on the table.
+    pub shadows: bool,
+    /// Shading where things meet and in corners (ambient occlusion, from the depth).
+    pub contact: bool,
+}
+
+impl Quality {
+    pub const BEST: Quality = Quality { samples: 4, shadows: true, contact: true };
+    pub const PLAIN: Quality = Quality { samples: 1, shadows: false, contact: false };
+    /// The steps `auto_quality` takes down from the best while pictures take too long.
+    const STEPS: [Quality; 4] = [Quality::BEST, Quality { samples: 4, shadows: true, contact: false }, Quality { samples: 4, shadows: false, contact: false }, Quality::PLAIN];
+
+    fn and(self, o: Quality) -> Quality {
+        Quality { samples: self.samples.min(o.samples), shadows: self.shadows && o.shadows, contact: self.contact && o.contact }
+    }
+}
+
+/// How much of the lamp's light a shadow from it takes away (the rest stands for light
+/// coming round from the room).
+const SHADOW: f32 = 0.7;
+/// How dark contact shading gets at most.
+const CONTACT: f32 = 0.55;
+
 pub struct Stage {
     pub w: usize,
     pub h: usize,
+    /// The finished picture.
     px: Vec<u32>,
+    /// What things are drawn into: colours and depths, `now.samples` a pixel side by side.
+    /// A solid thing's top byte holds how much of its light is the lamp's.
+    work: Vec<u32>,
     depth: Vec<f32>,
     /// The part of the picture that doesn't change, kept to start each frame from.
     kept: Vec<u32>,
     kept_depth: Vec<f32>,
-    /// Where shadows fall this picture (`shadows`), each pixel darkened once however many
-    /// fall on it.
+    kept_casters: (Vec<V3>, Vec<V3>, Option<V3>, bool),
+    /// How pictures were made when it was kept (a change since means it's drawn again).
+    kept_now: Quality,
+    /// Where shadows fall on the table: each sample marked with the call's number.
     shade: Vec<u32>,
+    stamp: u32,
     /// The key of the last picture finished.
     ended: Option<u64>,
     has_kept: bool,
@@ -332,6 +467,10 @@ pub struct Stage {
     right: V3,
     up: V3,
     tan_half: f32,
+    near: f32,
+    far: f32,
+    /// How far the camera is from what it looks at.
+    focus: f32,
     /// Towards the lamp.
     pub light: V3,
     aside: (f32, f32),
@@ -342,6 +481,35 @@ pub struct Stage {
     pub took_us: u64,
     pub triangles: u32,
     started: u64,
+    /// Of that: drawing the things, shadows from the lamp, making samples into pixels, and
+    /// contact shading (microseconds).
+    pub phases_us: [u64; 4],
+    /// The most the pictures may have (`Quality::BEST` unless a scene says), and whether it's
+    /// lowered a step at a time while pictures take long (and raised again when they're quick).
+    pub quality: Quality,
+    pub auto_quality: bool,
+    /// What this picture has.
+    now: Quality,
+    level: usize,
+    slow_avg: u64,
+    cooldown: u32,
+    /// Pictures to go before a step up is tried again (after one proved too slow).
+    wait_up: u32,
+    /// Pictures finished, and what there is to say about them for the log (`take_note`).
+    pictures: u32,
+    noted: u32,
+    note: Option<alloc::string::String>,
+    /// `px` was drawn on directly (`pixels_mut`) since the samples were made from it.
+    px_newer: bool,
+    resolve: super::Resolve,
+    /// Solid things' triangles this picture, in the world (seen from one side; from both),
+    /// and the lamp they were put under (`mixed`: more than one, so no shadow map).
+    casters: Vec<V3>,
+    casters_both: Vec<V3>,
+    caster_light: Option<V3>,
+    mixed: bool,
+    map: Vec<f32>,
+    contact_buf: (Vec<f32>, Vec<f32>, Vec<f32>),
 }
 
 impl Stage {
@@ -350,11 +518,15 @@ impl Stage {
             w: 0,
             h: 0,
             px: Vec::new(),
+            work: Vec::new(),
             depth: Vec::new(),
             kept: Vec::new(),
             kept_depth: Vec::new(),
+            kept_casters: (Vec::new(), Vec::new(), None, false),
+            kept_now: Quality::BEST,
             has_kept: false,
             shade: Vec::new(),
+            stamp: 0,
             ended: None,
             view_proj: Mat4::IDENTITY,
             eye: [0.0, -10.0, 10.0],
@@ -362,6 +534,9 @@ impl Stage {
             right: [1.0, 0.0, 0.0],
             up: [0.0, 0.7, 0.7],
             tan_half: 0.4,
+            near: 0.7,
+            far: 170.0,
+            focus: 14.0,
             light: math::normalize([-0.35, -0.45, 0.82]),
             aside: (0.0, 0.0),
             gather: Gather::new(1, 1),
@@ -370,7 +545,110 @@ impl Stage {
             took_us: 0,
             triangles: 0,
             started: 0,
+            phases_us: [0; 4],
+            quality: Quality::BEST,
+            auto_quality: true,
+            now: Quality::BEST,
+            level: 0,
+            slow_avg: 0,
+            cooldown: 0,
+            wait_up: 0,
+            pictures: 0,
+            noted: 0,
+            note: None,
+            px_newer: false,
+            resolve: super::Resolve::new(),
+            casters: Vec::new(),
+            casters_both: Vec::new(),
+            caster_light: None,
+            mixed: false,
+            map: Vec::new(),
+            contact_buf: (Vec::new(), Vec::new(), Vec::new()),
         }
+    }
+
+    /// What this picture gets: `quality`, lowered a step while the last pictures took over
+    /// 45 ms on average, raised a step again once they take under 15 ms (and not for some
+    /// 1,500 pictures after a step proved too slow, so nothing comes and goes).
+    fn choose_quality(&mut self) {
+        let before = self.level;
+        if !self.auto_quality {
+            self.level = 0;
+            self.now = self.quality;
+        } else {
+            self.slow_avg = (self.slow_avg * 3 + self.took_us) / 4;
+            self.wait_up = self.wait_up.saturating_sub(1);
+            if self.cooldown > 0 {
+                self.cooldown -= 1;
+            } else if self.slow_avg > 45_000 && self.level + 1 < Quality::STEPS.len() {
+                self.level += 1;
+                self.cooldown = 6;
+                self.wait_up = 1500;
+            } else if self.slow_avg < 15_000 && self.level > 0 && self.wait_up == 0 {
+                self.level -= 1;
+                self.cooldown = 30;
+            }
+            self.now = self.quality.and(Quality::STEPS[self.level]);
+        }
+        if self.now.samples != 4 {
+            self.now.samples = 1;
+        }
+        if self.level != before && self.noted < 12 {
+            self.noted += 1;
+            self.note = Some(self.describe(if self.level > before { "pictures took long: now" } else { "pictures are quick: now" }));
+        }
+        if self.has_kept && self.kept_now != self.now {
+            self.has_kept = false;
+        }
+    }
+
+    /// One line about how pictures are made and how long the last took.
+    fn describe(&self, why: &str) -> alloc::string::String {
+        let q = self.now;
+        let mut with = Vec::new();
+        if q.samples == 4 {
+            with.push("4 samples a pixel");
+        }
+        if q.shadows {
+            with.push("shadows from the lamp");
+        }
+        if q.contact {
+            with.push("contact shading");
+        }
+        let ms = |us: u64| us / 1000;
+        alloc::format!(
+            "{} {} ({}x{}; the last picture {} ms: {} drawing, {} shadows, {} samples into pixels, {} contact shading)",
+            why, if with.is_empty() { alloc::string::String::from("plain") } else { with.join(", ") }, self.w, self.h, ms(self.took_us), ms(self.phases_us[0]), ms(self.phases_us[1]), ms(self.phases_us[2]), ms(self.phases_us[3])
+        )
+    }
+
+    /// Something worth a line in the log, once: how pictures are made after the first few,
+    /// and each time that changes.
+    pub fn take_note(&mut self) -> Option<alloc::string::String> {
+        self.note.take()
+    }
+
+    /// A new picture that starts from the kept part, in place of `begin` and `back`. False if
+    /// there's none to start from (nothing kept, or how pictures are made has changed since):
+    /// draw the part that stays with `begin`, `keep` it, and ask again. Nothing is drawn aside
+    /// or averaged (the picture is of things moving).
+    pub fn from_kept(&mut self) -> bool {
+        self.choose_quality();
+        if !self.has_kept || self.kept.len() != self.w * self.h * self.now.samples {
+            self.has_kept = false;
+            return false;
+        }
+        self.back();
+        self.aside = (0.0, 0.0);
+        self.gather.count = SMOOTH;
+        self.triangles = 0;
+        self.started = now_us();
+        true
+    }
+
+    /// The quality this picture is made with.
+    pub fn quality_now(&self) -> Quality {
+        self.now
     }
 
     /// A new picture, `w` by `h` pixels. `key` stands for everything that's in it: while
@@ -378,14 +656,20 @@ impl Stage {
     /// the ones before (smooth edges), and when it changes that starts again.
     pub fn begin(&mut self, w: usize, h: usize, key: u64) {
         let (w, h) = (w.max(1), h.max(1));
+        self.choose_quality();
+        let ns = self.now.samples;
         if w != self.w || h != self.h {
             self.w = w;
             self.h = h;
             self.px = vec![0; w * h];
-            self.depth = vec![1.0; w * h];
             self.gather = Gather::new(w, h);
             self.has_kept = false;
             self.key = !key;
+        }
+        if self.work.len() != w * h * ns {
+            self.work = vec![0; w * h * ns];
+            self.depth = vec![1.0; w * h * ns];
+            self.has_kept = false;
         }
         self.still = key == self.key && self.gather.count > 0 && self.gather.count < SMOOTH;
         if key != self.key {
@@ -394,12 +678,60 @@ impl Stage {
         }
         self.aside = if self.gather.count > 0 { self.gather.aside() } else { (0.0, 0.0) };
         self.depth.fill(1.0);
+        self.casters.clear();
+        self.casters_both.clear();
+        self.caster_light = None;
+        self.mixed = false;
+        self.px_newer = false;
         self.triangles = 0;
         self.started = now_us();
     }
 
-    /// The picture is done: averaged with the ones before it if nothing has changed.
+    /// The samples made from `px` after it was drawn on directly.
+    fn spread(&mut self) {
+        let ns = self.now.samples;
+        if ns > 1 && self.px_newer {
+            for (i, &p) in self.px.iter().enumerate() {
+                self.work[i * ns..i * ns + ns].fill(p);
+            }
+        }
+        self.px_newer = false;
+    }
+
+    /// Where things are drawn: the samples (or pixels) and their depth.
+    fn target(&mut self) -> Target<'_> {
+        self.spread();
+        if self.now.samples == 4 {
+            Target::multisampled(self.w, self.h, &mut self.work, Some(&mut self.depth))
+        } else {
+            Target::new(self.w, self.h, &mut self.work, Some(&mut self.depth))
+        }
+    }
+
+    /// The picture is done: shadows from the lamp, the samples made into pixels, contact
+    /// shading, and averaged with the ones before it if nothing has changed.
     pub fn end(&mut self) {
+        self.spread();
+        let t0 = now_us();
+        if self.now.shadows && !self.mixed && !(self.casters.is_empty() && self.casters_both.is_empty()) {
+            self.cast_shadows();
+        }
+        let t1 = now_us();
+        if self.now.samples == 4 {
+            self.resolve.pixels(self.w, self.h, 4, &self.work, &mut self.px);
+        } else {
+            self.px.copy_from_slice(&self.work);
+        }
+        let t2 = now_us();
+        if self.now.contact {
+            self.contact();
+        }
+        let t3 = now_us();
+        self.phases_us = [t0 - self.started, t1 - t0, t2 - t1, t3 - t2];
+        // (The top bytes held the lamp's share of each pixel's light.)
+        for p in self.px.iter_mut() {
+            *p |= 0xFF00_0000;
+        }
         if self.gather.count < SMOOTH {
             self.gather.add_screen(&self.px);
             if self.gather.count > 1 {
@@ -408,6 +740,10 @@ impl Stage {
         }
         self.took_us = now_us() - self.started;
         self.ended = Some(self.key);
+        self.pictures += 1;
+        if self.pictures == 40 && self.note.is_none() {
+            self.note = Some(self.describe("pictures with"));
+        }
     }
 
     /// The picture for `key` at this size is done, its edges smoothed as far as they go:
@@ -444,6 +780,9 @@ impl Stage {
         self.right = math::normalize(math::cross(self.forward, up));
         self.up = math::cross(self.right, self.forward);
         self.tan_half = libm::tanf(fovy / 2.0);
+        self.near = near;
+        self.far = far;
+        self.focus = math::length(math::sub(at, eye)).max(1e-3);
     }
 
     /// The camera over the table, tilted `tilt` from straight down towards the player (who
@@ -475,15 +814,43 @@ impl Stage {
     /// The background: one colour at the top going to another at the bottom.
     pub fn backdrop(&mut self, top: u32, bottom: u32) {
         let (t, b) = (rgb_v(top), rgb_v(bottom));
+        let ns = self.now.samples;
+        self.px_newer = false;
         for y in 0..self.h {
             let k = y as f32 / self.h.max(1) as f32;
             let c: [u32; 3] = core::array::from_fn(|i| ((t[i] + (b[i] - t[i]) * k) * 255.0 + 0.5) as u32);
-            self.px[y * self.w..(y + 1) * self.w].fill(0xFF00_0000 | c[0] << 16 | c[1] << 8 | c[2]);
+            self.work[y * self.w * ns..(y + 1) * self.w * ns].fill(0xFF00_0000 | c[0] << 16 | c[1] << 8 | c[2]);
         }
     }
 
     fn viewport(&self) -> Viewport {
         Viewport { x: self.aside.0, y: self.aside.1, w: self.w as f32, h: self.h as f32, min_depth: 0.0, max_depth: 1.0 }
+    }
+
+    /// A solid thing's triangles kept (in the world) to cast shadows from the lamp.
+    fn cast(&mut self, mesh: &Mesh, model: &Mat4, both: bool) {
+        match self.caster_light {
+            None => self.caster_light = Some(self.light),
+            Some(l) if l != self.light => self.mixed = true,
+            _ => {}
+        }
+        let world: Vec<V3> = mesh.vertices.iter().map(|v| model.point(v.pos)).collect();
+        // (A flat sheet, a floor say, shadows nothing above it, and would stretch the map
+        // over all of itself.)
+        let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for p in &world {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        let size: [f32; 3] = core::array::from_fn(|k| hi[k] - lo[k]);
+        let (most, least) = (size[0].max(size[1]).max(size[2]), size[0].min(size[1]).min(size[2]));
+        if !(least > most * 1e-4) {
+            return;
+        }
+        let out = if both { &mut self.casters_both } else { &mut self.casters };
+        out.extend(mesh.indices.iter().filter_map(|&i| world.get(i as usize).copied()));
     }
 
     /// A thing put on the stage: `mesh`, moved by `model` (which may turn it and size it
@@ -494,24 +861,27 @@ impl Stage {
         }
         let vp = self.viewport();
         let solid = look.alpha >= 1.0;
-        let pipe = Pipeline { cull: if look.both { Cull::None } else { Cull::Back }, blend: if solid { Blend::Opaque } else { Blend::Alpha }, depth_write: solid, depth_compare: Compare::LessOrEqual, ..Pipeline::SOLID };
+        let pipe = Pipeline { cull: if look.both { Cull::None } else { Cull::Back }, blend: if solid { Blend::Opaque } else { Blend::Alpha }, depth_write: solid, depth_compare: Compare::LessOrEqual, write_alpha: true, ..Pipeline::SOLID };
+        if solid && look.glow < 0.5 && self.now.shadows {
+            self.cast(mesh, model, look.both);
+        }
+        let sampler = Sampler::new(Filter::Linear, if look.tile { Address::Repeat } else { Address::ClampToEdge });
         // (Only chrome, and thin things seen from both sides, need the light worked out at
         // every pixel.)
         if look.chrome <= 0.0 && !look.both {
-            let shader = Matt {
-                mvp: self.view_proj.mul(model),
-                model: *model,
-                light: self.light,
-                eye: self.eye,
-                colour: rgb_v(look.colour),
-                alpha: look.alpha,
-                picture: look.picture.map(|t| (t, Sampler::new(Filter::Linear, if look.tile { Address::Repeat } else { Address::ClampToEdge }))),
-                ambient: look.ambient,
-                shine: look.shine,
-                glow: look.glow,
+            let (mvp, light, eye, share) = (self.view_proj.mul(model), self.light, self.eye, self.now.shadows);
+            macro_rules! matt {
+                ($mip:literal) => {
+                    Matt::<$mip> { mvp, model: *model, light, eye, colour: rgb_v(look.colour), alpha: look.alpha, picture: look.picture.map(|t| (t, sampler)), ambient: look.ambient, shine: look.shine, glow: look.glow, share }
+                };
+            }
+            // (A picture with smaller copies: sampled by how much it's shrunk on the screen.)
+            let st = if look.picture.is_some_and(|t| !t.mips.is_empty()) {
+                super::draw(&mut self.target(), &vp, &pipe, &matt!(true), &mesh.vertices, Some(&mesh.indices))
+            } else {
+                super::draw(&mut self.target(), &vp, &pipe, &matt!(false), &mesh.vertices, Some(&mesh.indices))
             };
-            let mut t = Target::new(self.w, self.h, &mut self.px, Some(&mut self.depth));
-            self.triangles += super::draw(&mut t, &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices)).triangles;
+            self.triangles += st.triangles;
             return;
         }
         let shader = Surface {
@@ -521,14 +891,14 @@ impl Stage {
             eye: self.eye,
             colour: rgb_v(look.colour),
             alpha: look.alpha,
-            picture: look.picture.map(|t| (t, Sampler::new(Filter::Linear, if look.tile { Address::Repeat } else { Address::ClampToEdge }))),
+            picture: look.picture.map(|t| (t, sampler)),
             ambient: look.ambient,
             shine: look.shine,
             glow: look.glow,
             chrome: look.chrome,
         };
-        let mut t = Target::new(self.w, self.h, &mut self.px, Some(&mut self.depth));
-        self.triangles += super::draw(&mut t, &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices)).triangles;
+        let st = super::draw(&mut self.target(), &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices));
+        self.triangles += st.triangles;
     }
 
     /// A picture laid flat on something (a label, a lamp's light): drawn over what's there
@@ -540,42 +910,28 @@ impl Stage {
         let vp = self.viewport();
         // (No nudge towards the camera, which at these distances would lift it over low
         // things in front: the mesh is given a little above what it lies on.)
-        let pipe = Pipeline { cull: Cull::None, blend: if look.glow >= 1.0 && look.alpha < 1.0 { Blend::Add } else { Blend::Alpha }, depth_write: false, depth_compare: Compare::LessOrEqual, ..Pipeline::SOLID };
+        let pipe = Pipeline { cull: Cull::None, blend: if look.glow >= 1.0 && look.alpha < 1.0 { Blend::Add } else { Blend::Alpha }, depth_write: false, depth_compare: Compare::LessOrEqual, write_alpha: true, ..Pipeline::SOLID };
         let shader = Surface {
             mvp: self.view_proj.mul(model),
             model: *model,
             light: self.light,
             eye: self.eye,
             colour: rgb_v(look.colour),
-            alpha: look.alpha,
+            alpha: look.alpha.min(0.999),
             picture: look.picture.map(|t| (t, Sampler::new(Filter::Linear, if look.tile { Address::Repeat } else { Address::ClampToEdge }))),
             ambient: look.ambient,
             shine: 0.0,
             glow: look.glow.min(1.0),
             chrome: 0.0,
         };
-        let mut t = Target::new(self.w, self.h, &mut self.px, Some(&mut self.depth));
-        self.triangles += super::draw(&mut t, &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices)).triangles;
+        let st = super::draw(&mut self.target(), &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices));
+        self.triangles += st.triangles;
     }
 
     /// The thing's shadow on the table at height `z`: itself flattened along the light,
     /// `dark` from 0 to 1.
     pub fn shadow(&mut self, mesh: &Mesh, model: &Mat4, z: f32, dark: f32) {
-        if mesh.indices.is_empty() || self.light[2] <= 0.05 {
-            return;
-        }
-        let (kx, ky) = (self.light[0] / self.light[2], self.light[1] / self.light[2]);
-        let flat = Mat4([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [-kx, -ky, 0.0, 0.0], [kx * z, ky * z, z, 1.0]]);
-        let vp = self.viewport();
-        // (Depth is written, and only what's nearer drawn: every bit of the shadow is at the
-        // same depth, so where two overlap the second isn't drawn and nothing gets darker
-        // twice.)
-        // (No nudge towards the camera: at this distance the smallest would lift the shadow
-        // over a card lying on the table. `z` is given a little above what it falls on.)
-        let pipe = Pipeline { cull: Cull::None, blend: Blend::Alpha, depth_write: true, depth_compare: Compare::Less, ..Pipeline::SOLID };
-        let shader = Shade { mvp: self.view_proj.mul(&flat).mul(model), dark };
-        let mut t = Target::new(self.w, self.h, &mut self.px, Some(&mut self.depth));
-        self.triangles += super::draw(&mut t, &vp, &pipe, &shader, &mesh.vertices, Some(&mesh.indices)).triangles;
+        self.flat_shadows(&[(mesh, *model)], z, dark);
     }
 
     /// Everything drawn so far is behind whatever comes next (the floor, far off: so the
@@ -588,42 +944,76 @@ impl Stage {
     /// thing (`mesh`, already in its place) flattened along the light, every place in any
     /// of them darkened once (whole solids can be given: their faces overlap in shadow).
     pub fn shadows(&mut self, meshes: &[&Mesh], z: f32, dark: f32) {
+        let list: Vec<(&Mesh, Mat4)> = meshes.iter().map(|m| (*m, Mat4::IDENTITY)).collect();
+        self.flat_shadows(&list, z, dark);
+    }
+
+    /// Shadows on the table: the things flattened along the light onto height `z`, each
+    /// sample they fall on (where nothing nearer hides the table) marked with this call's
+    /// number, then those samples darkened once. Their lamp light is then taken as gone, so
+    /// the shadow map doesn't darken them again.
+    fn flat_shadows(&mut self, things: &[(&Mesh, Mat4)], z: f32, dark: f32) {
         if self.light[2] <= 0.05 {
             return;
         }
+        self.spread();
         let (kx, ky) = (self.light[0] / self.light[2], self.light[1] / self.light[2]);
         let flat = Mat4([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [-kx, -ky, 0.0, 0.0], [kx * z, ky * z, z, 1.0]]);
-        let n = self.w * self.h;
-        if self.shade.len() != n {
-            self.shade = vec![0; n];
-        } else {
-            self.shade.fill(0);
+        let (w, h, ns) = (self.w, self.h, self.now.samples);
+        // (The numbers go on from picture to picture, so the marks needn't be cleared.)
+        if self.shade.len() != w * h * ns {
+            self.shade = vec![0; w * h * ns];
+            self.stamp = 0;
         }
+        self.stamp += 1;
+        if self.stamp >= 1 << 24 {
+            self.shade.fill(0);
+            self.stamp = 1;
+        }
+        let stamp = self.stamp;
+        let colour = [((stamp >> 16) & 255) as f32 / 255.0, ((stamp >> 8) & 255) as f32 / 255.0, (stamp & 255) as f32 / 255.0, 1.0];
         let vp = self.viewport();
-        // (Marked where nothing nearer hides the floor; nothing written to the depth.)
-        let pipe = Pipeline { cull: Cull::None, blend: Blend::Opaque, depth_write: false, depth_compare: Compare::Less, ..Pipeline::SOLID };
-        let shader = Shade { mvp: self.view_proj.mul(&flat), dark: 1.0 };
-        for m in meshes {
+        // (Only the faces turned to the lamp: for a closed solid their shadows are its whole
+        // shadow, the faces turned away fall in the same place again.)
+        let pipe = Pipeline { cull: Cull::Back, blend: Blend::Opaque, depth_write: false, depth_compare: Compare::Less, ..Pipeline::SOLID };
+        // Which rows and columns they can fall in.
+        let (mut x0, mut y0, mut x1, mut y1) = (w as f32, h as f32, 0.0f32, 0.0f32);
+        for (m, model) in things {
             if m.indices.is_empty() {
                 continue;
             }
-            let mut t = Target::new(self.w, self.h, &mut self.shade, Some(&mut self.depth));
+            let mvp = self.view_proj.mul(&flat).mul(model);
+            for v in &m.vertices {
+                let c = mvp.transform([v.pos[0], v.pos[1], v.pos[2], 1.0]);
+                if c[3] <= 1e-6 {
+                    (x0, y0, x1, y1) = (0.0, 0.0, w as f32, h as f32);
+                    break;
+                }
+                let (sx, sy) = ((c[0] / c[3] + 1.0) * 0.5 * w as f32 + vp.x, (c[1] / c[3] + 1.0) * 0.5 * h as f32 + vp.y);
+                (x0, y0, x1, y1) = (x0.min(sx), y0.min(sy), x1.max(sx), y1.max(sy));
+            }
+            let shader = Mark { mvp, colour };
+            let mut t = if ns == 4 { Target::multisampled(w, h, &mut self.shade, Some(&mut self.depth)) } else { Target::new(w, h, &mut self.shade, Some(&mut self.depth)) };
             self.triangles += super::draw(&mut t, &vp, &pipe, &shader, &m.vertices, Some(&m.indices)).triangles;
         }
+        let (x0, x1) = ((x0 - 1.0).max(0.0) as usize, ((x1 + 2.0).max(0.0) as usize).min(w));
+        let (y0, y1) = ((y0 - 1.0).max(0.0) as usize, ((y1 + 2.0).max(0.0) as usize).min(h));
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
         let keep = ((1.0 - dark.clamp(0.0, 1.0)) * 256.0) as u32;
-        let dst = Shared(self.px.as_mut_ptr());
+        let dst = Shared(self.work.as_mut_ptr());
         let shade = &self.shade;
-        let w = self.w;
-        crate::math::par::run(self.h.div_ceil(16), &|part| {
+        crate::math::par::run((y1 - y0).div_ceil(16), &|part| {
             let dst = &dst;
-            for y in part * 16..((part + 1) * 16).min(shade.len() / w) {
-                for x in y * w..(y + 1) * w {
-                    if shade[x] != 0 {
+            for y in y0 + part * 16..(y0 + (part + 1) * 16).min(y1) {
+                for i in (y * w + x0) * ns..(y * w + x1) * ns {
+                    if shade[i] & 0xFF_FFFF == stamp {
                         // SAFETY: each part writes only its own rows.
                         unsafe {
-                            let p = dst.0.add(x);
+                            let p = dst.0.add(i);
                             let c = *p;
-                            *p = (c & 0xFF00_0000) | ((((c & 0x00FF_00FF) * keep) >> 8) & 0x00FF_00FF) | ((((c & 0x0000_FF00) * keep) >> 8) & 0x0000_FF00);
+                            *p = ((((c & 0x00FF_00FF) * keep) >> 8) & 0x00FF_00FF) | ((((c & 0x0000_FF00) * keep) >> 8) & 0x0000_FF00);
                         }
                     }
                 }
@@ -631,25 +1021,327 @@ impl Stage {
         });
     }
 
+    /// Shadows from the lamp on everything solid: the solid things seen from the lamp (their
+    /// sides facing away from it, so a lit face never shadows itself) give a map of how far
+    /// the light gets; each sample something is drawn at is found in the world from its depth,
+    /// then in the map, and where something nearer the lamp is in the way it loses the lamp's
+    /// share of its light (`SHADOW` of it; the edges soft: four looks at the map, each between
+    /// four of its pixels).
+    fn cast_shadows(&mut self) {
+        let l = self.light;
+        let f = math::scale(l, -1.0);
+        let hint = if l[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
+        let s = math::normalize(math::cross(f, hint));
+        let u = math::cross(s, f);
+        let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for p in self.casters.iter().chain(&self.casters_both) {
+            let q = [math::dot(*p, s), math::dot(*p, u), math::dot(*p, l)];
+            for k in 0..3 {
+                lo[k] = lo[k].min(q[k]);
+                hi[k] = hi[k].max(q[k]);
+            }
+        }
+        let pad: [f32; 3] = core::array::from_fn(|k| (hi[k] - lo[k]) * 0.01 + 1e-3);
+        let (hs, hu, dr) = ((hi[0] - lo[0]) / 2.0 + pad[0], (hi[1] - lo[1]) / 2.0 + pad[1], hi[2] - lo[2] + 2.0 * pad[2]);
+        let (sc, uc, dmax) = ((hi[0] + lo[0]) / 2.0, (hi[1] + lo[1]) / 2.0, hi[2] + pad[2]);
+        let vp = Mat4([[s[0] / hs, -u[0] / hu, -l[0] / dr, 0.0], [s[1] / hs, -u[1] / hu, -l[1] / dr, 0.0], [s[2] / hs, -u[2] / hu, -l[2] / dr, 0.0], [-sc / hs, uc / hu, dmax / dr, 1.0]]);
+        let n = if self.w * self.h > 1_200_000 { 2048 } else { 1024 };
+        if self.map.len() != n * n {
+            self.map = vec![1.0; n * n];
+        } else {
+            self.map.fill(1.0);
+        }
+        {
+            let mut none: [u32; 0] = [];
+            let mut t = Target { w: n, h: n, samples: 1, color: &mut none, depth: Some(&mut self.map), hdr: None };
+            let view = Viewport { x: 0.0, y: 0.0, w: n as f32, h: n as f32, min_depth: 0.0, max_depth: 1.0 };
+            let caster = Caster { vp };
+            let back = Pipeline { cull: Cull::Front, ..Pipeline::SOLID };
+            super::draw(&mut t, &view, &back, &caster, &self.casters, None);
+            super::draw(&mut t, &view, &Pipeline { cull: Cull::None, ..Pipeline::SOLID }, &caster, &self.casters_both, None);
+        }
+        // From a sample's place and depth to the world: along its line of sight, as far as the
+        // depth says (Vulkan's perspective depth undone).
+        let (w, h, ns) = (self.w, self.h, self.now.samples);
+        let (near, far) = (self.near, self.far);
+        let aspect = w as f32 / h as f32;
+        let (eye, fwd, right, up, tan) = (self.eye, self.forward, self.right, self.up, self.tan_half);
+        let aside = self.aside;
+        let offs: &[(i32, i32)] = if ns == 4 { &super::SAMPLES4 } else { &[(0, 0)] };
+        let map = &self.map;
+        let depth = &self.depth;
+        let bias = 0.002;
+        // Each column's and row's slant of the line of sight (for each sample's place).
+        let across: Vec<f32> = (0..w * ns).map(|k| ((k / ns) as f32 + 0.5 + offs[k % ns].0 as f32 / 16.0 - aside.0) / w as f32 * 2.0 - 1.0).map(|v| v * tan * aspect).collect();
+        let down: Vec<f32> = (0..h * ns).map(|k| -(((k / ns) as f32 + 0.5 + offs[k % ns].1 as f32 / 16.0 - aside.1) / h as f32 * 2.0 - 1.0) * tan).collect();
+        // The map's place (in its pixels) and depth are then the camera's, plus distance times
+        // the line of sight, all through the lamp's matrix: worked out for each part once.
+        let lin = |v: V3| -> [f32; 3] { let q = vp.transform([v[0], v[1], v[2], 0.0]); [q[0], q[1], q[2]] };
+        let at_eye = vp.transform([eye[0], eye[1], eye[2], 1.0]);
+        let (mf, mr, mu) = (lin(fwd), lin(right), lin(up));
+        let half = 0.5 * n as f32;
+        let to_map = |c: [f32; 3], k: usize| -> f32 { if k < 2 { c[k] * half } else { c[k] } };
+        let (ef, rf, uf): ([f32; 3], [f32; 3], [f32; 3]) = (core::array::from_fn(|k| to_map(mf, k)), core::array::from_fn(|k| to_map(mr, k)), core::array::from_fn(|k| to_map(mu, k)));
+        let base: [f32; 3] = [(at_eye[0] + 1.0) * half - 0.5, (at_eye[1] + 1.0) * half - 0.5, at_eye[2] - bias];
+        let shadowed = |x: usize, y: usize, si: usize, z: f32| -> f32 {
+            let (nx, ny) = (across[x * ns + si], down[y * ns + si]);
+            let d = far * near / (far - z * (far - near));
+            let (tx, ty, rz) = (
+                base[0] + d * (ef[0] + rf[0] * nx + uf[0] * ny),
+                base[1] + d * (ef[1] + rf[1] * nx + uf[1] * ny),
+                base[2] + d * (mf[2] + mr[2] * nx + mu[2] * ny),
+            );
+            // Three by three of the map's pixels round the place, weighed as four looks each
+            // between four of them (one a pixel further each way): soft over about two pixels.
+            let (fx, fy) = (floor(tx), floor(ty));
+            let (ax, ay) = (tx - fx, ty - fy);
+            let (ix, iy) = (fx as i64 - 1, fy as i64 - 1);
+            if ix < -2 || iy < -2 || ix >= n as i64 + 1 || iy >= n as i64 + 1 {
+                return 0.0;
+            }
+            let wx = [1.0 - ax, 1.0, ax];
+            let wy = [1.0 - ay, 1.0, ay];
+            // (Wholly inside the map, the usual case: no checks.)
+            if ix >= 0 && iy >= 0 && ix + 2 < n as i64 && iy + 2 < n as i64 {
+                let mut sum = 0.0;
+                for (b, &wb) in wy.iter().enumerate() {
+                    let row = &map[(iy as usize + b) * n + ix as usize..][..3];
+                    let mut r = 0.0;
+                    for a in 0..3 {
+                        if row[a] < rz {
+                            r += wx[a];
+                        }
+                    }
+                    sum += r * wb;
+                }
+                return sum * 0.25;
+            }
+            let mut sum = 0.0;
+            for (b, &wb) in wy.iter().enumerate() {
+                let j = iy + b as i64 + 1;
+                if j < 0 || j >= n as i64 {
+                    continue;
+                }
+                let row = &map[j as usize * n..j as usize * n + n];
+                for (a, &wa) in wx.iter().enumerate() {
+                    let i = ix + a as i64 + 1;
+                    if i >= 0 && i < n as i64 && row[i as usize] < rz {
+                        sum += wa * wb;
+                    }
+                }
+            }
+            sum * 0.25
+        };
+        let dst = Shared(self.work.as_mut_ptr());
+        crate::math::par::run(h.div_ceil(8), &|part| {
+            let dst = &dst;
+            for y in part * 8..((part + 1) * 8).min(h) {
+                for x in 0..w {
+                    let base = (y * w + x) * ns;
+                    // (A pixel's samples from one fragment, the same colour: one look for all.)
+                    let one = ns > 1 && unsafe { (1..ns).all(|k| *dst.0.add(base + k) == *dst.0.add(base)) };
+                    let mut last: Option<(f32, f32)> = None;
+                    for si in 0..ns {
+                        let z = depth[base + si];
+                        // SAFETY: each part writes only its own rows.
+                        let p = unsafe { dst.0.add(base + si) };
+                        let c = unsafe { *p };
+                        let share = c >> 24;
+                        if z >= 1.0 || share == 0 {
+                            continue;
+                        }
+                        // (Samples at nearly the same depth are on the same thing: one look.)
+                        let k = match last {
+                            Some((_, lk)) if one => lk,
+                            Some((lz, lk)) if (lz - z).abs() < 2e-5 => lk,
+                            _ => shadowed(x, y, si, z),
+                        };
+                        last = Some((z, k));
+                        let keep = (256.0 * (1.0 - SHADOW * k * share as f32 / 255.0)) as u32;
+                        unsafe { *p = ((((c & 0x00FF_00FF) * keep) >> 8) & 0x00FF_00FF) | ((((c & 0x0000_FF00) * keep) >> 8) & 0x0000_FF00) };
+                    }
+                }
+            }
+        });
+    }
+
+    /// Contact shading: darker where things meet and in corners, where light from the room
+    /// reaches less (ambient occlusion from the depth, as games do it). At half the size: each
+    /// place's distance from the camera and the way its surface faces (from its neighbours),
+    /// then eight places round it within a reach that suits the scene, each counting for how
+    /// much it rises above the surface; smoothed over four by four (only among places at much
+    /// the same distance), then laid over the picture.
+    fn contact(&mut self) {
+        let (w, h, ns) = (self.w, self.h, self.now.samples);
+        let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
+        let (near, far) = (self.near, self.far);
+        let aspect = w as f32 / h as f32;
+        let tan = self.tan_half;
+        let aside = self.aside;
+        let reach = 0.06 * self.focus;
+        let (mut dist, mut raw, mut soft) = core::mem::take(&mut self.contact_buf);
+        dist.resize(hw * hh, 0.0);
+        raw.resize(hw * hh, 0.0);
+        soft.resize(hw * hh, 0.0);
+        let depth = &self.depth;
+        {
+            let out = Shared(dist.as_mut_ptr());
+            crate::math::par::run(hh.div_ceil(16), &|part| {
+                let out = &out;
+                for j in part * 16..((part + 1) * 16).min(hh) {
+                    for i in 0..hw {
+                        let z = depth[((2 * j).min(h - 1) * w + (2 * i).min(w - 1)) * ns];
+                        let d = if z >= 1.0 { 0.0 } else { far * near / (far - z * (far - near)) };
+                        // SAFETY: each part writes only its own rows.
+                        unsafe { *out.0.add(j * hw + i) = d };
+                    }
+                }
+            });
+        }
+        // A half-size place in the camera's space: right, up, and away from it.
+        let ax: Vec<f32> = (0..hw).map(|i| (((2 * i) as f32 + 0.5 - aside.0) / w as f32 * 2.0 - 1.0) * tan * aspect).collect();
+        let by: Vec<f32> = (0..hh).map(|j| -(((2 * j) as f32 + 0.5 - aside.1) / h as f32 * 2.0 - 1.0) * tan).collect();
+        let at = |i: i64, j: i64, d: f32| -> V3 { [ax[i as usize] * d, by[j as usize] * d, d] };
+        let get = |i: i64, j: i64| -> f32 { if i < 0 || j < 0 || i >= hw as i64 || j >= hh as i64 { 0.0 } else { dist[j as usize * hw + i as usize] } };
+        const TAPS: [f32; 8] = [0.3, 0.62, 0.45, 0.92, 0.36, 0.78, 0.54, 1.0];
+        // Each place's eight directions, turned by one of 16 angles (four by four places).
+        let dirs: [[(f32, f32); 8]; 16] = core::array::from_fn(|t| core::array::from_fn(|k| {
+            let ang = t as f32 * (core::f32::consts::TAU / 16.0) + k as f32 * core::f32::consts::FRAC_PI_4;
+            (libm::cosf(ang) * TAPS[k], libm::sinf(ang) * TAPS[k])
+        }));
+        {
+            let out = Shared(raw.as_mut_ptr());
+            crate::math::par::run(hh.div_ceil(8), &|part| {
+                let out = &out;
+                for j in (part * 8) as i64..(((part + 1) * 8).min(hh)) as i64 {
+                    for i in 0..hw as i64 {
+                        let d = get(i, j);
+                        let mut a = 0.0;
+                        if d > 0.0 {
+                            let p = at(i, j, d);
+                            // The surface's way: towards the nearer neighbour each way.
+                            let side = |a: i64, b: i64, c: i64, e: i64| -> Option<V3> {
+                                let (da, db) = (get(a, b), get(c, e));
+                                let pick = match (da > 0.0, db > 0.0) {
+                                    (true, true) => if (da - d).abs() <= (db - d).abs() { 0 } else { 1 },
+                                    (true, false) => 0,
+                                    (false, true) => 1,
+                                    _ => return None,
+                                };
+                                Some(if pick == 0 { math::sub(at(a, b, da), p) } else { math::sub(p, at(c, e, db)) })
+                            };
+                            if let (Some(sx), Some(sy)) = (side(i + 1, j, i - 1, j), side(i, j + 1, i, j - 1)) {
+                                let mut nrm = math::normalize(math::cross(sx, sy));
+                                if math::dot(nrm, p) > 0.0 {
+                                    nrm = math::scale(nrm, -1.0);
+                                }
+                                let r = (reach * hh as f32 / (2.0 * tan * d)).clamp(1.5, 24.0);
+                                for &(cx, cy) in &dirs[((i & 3) * 4 + (j & 3)) as usize] {
+                                    let (ti, tj) = (i + floor(cx * r + 0.5) as i64, j + floor(cy * r + 0.5) as i64);
+                                    let dt = get(ti, tj);
+                                    if dt <= 0.0 {
+                                        continue;
+                                    }
+                                    let v = math::sub(at(ti, tj, dt), p);
+                                    let len = math::length(v);
+                                    if len < 1e-6 || len > 2.0 * reach {
+                                        continue;
+                                    }
+                                    a += (math::dot(nrm, v) / len - 0.15).max(0.0) * (1.0 - len / (2.0 * reach));
+                                }
+                                a = (a / 8.0 / 0.85).min(1.0);
+                            }
+                        }
+                        // SAFETY: each part writes only its own rows.
+                        unsafe { *out.0.add(j as usize * hw + i as usize) = a };
+                    }
+                }
+            });
+        }
+        {
+            let raw = &raw;
+            let out = Shared(soft.as_mut_ptr());
+            crate::math::par::run(hh.div_ceil(16), &|part| {
+                let out = &out;
+                for j in (part * 16) as i64..(((part + 1) * 16).min(hh)) as i64 {
+                    for i in 0..hw as i64 {
+                        let d = get(i, j);
+                        let (mut sum, mut n) = (0.0, 0.0);
+                        if d > 0.0 {
+                            for b in j - 1..j + 3 {
+                                for a in i - 1..i + 3 {
+                                    let dt = get(a, b);
+                                    if dt > 0.0 && (dt - d).abs() < 0.05 * d {
+                                        sum += raw[b as usize * hw + a as usize];
+                                        n += 1.0;
+                                    }
+                                }
+                            }
+                        }
+                        // SAFETY: each part writes only its own rows.
+                        unsafe { *out.0.add(j as usize * hw + i as usize) = if n > 0.0 { sum / n } else { 0.0 } };
+                    }
+                }
+            });
+        }
+        {
+            let soft = &soft;
+            let dst = Shared(self.px.as_mut_ptr());
+            crate::math::par::run(h.div_ceil(16), &|part| {
+                let dst = &dst;
+                for y in part * 16..((part + 1) * 16).min(h) {
+                    for x in 0..w {
+                        let a = soft[(y / 2) * hw + x / 2];
+                        if a > 0.0 {
+                            let keep = (256.0 * (1.0 - CONTACT * a)) as u32;
+                            // SAFETY: each part writes only its own rows.
+                            unsafe {
+                                let p = dst.0.add(y * w + x);
+                                let c = *p;
+                                *p = (c & 0xFF00_0000) | ((((c & 0x00FF_00FF) * keep) >> 8) & 0x00FF_00FF) | ((((c & 0x0000_FF00) * keep) >> 8) & 0x0000_FF00);
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        self.contact_buf = (dist, raw, soft);
+    }
+
     /// What's drawn so far is the part that stays: `back` starts later pictures from it.
+    /// (After `end` with plain pictures, the finished picture is kept, edges averaged and
+    /// all; otherwise the samples as they are, shadows and contact shading still to come.)
     pub fn keep(&mut self) {
-        self.kept.clone_from(&self.px);
+        self.spread();
+        self.kept_now = self.now;
+        if self.now == Quality::PLAIN && self.ended == Some(self.key) {
+            self.kept.clone_from(&self.px);
+        } else {
+            self.kept.clone_from(&self.work);
+        }
         self.kept_depth.clone_from(&self.depth);
+        self.kept_casters = (self.casters.clone(), self.casters_both.clone(), self.caster_light, self.mixed);
         self.has_kept = true;
     }
 
     /// Start again from the kept part (false if there's none of this size: draw it all).
     pub fn back(&mut self) -> bool {
-        if !self.has_kept || self.kept.len() != self.px.len() {
+        if !self.has_kept || self.kept.len() != self.work.len() {
             return false;
         }
-        self.px.copy_from_slice(&self.kept);
+        self.work.copy_from_slice(&self.kept);
         self.depth.copy_from_slice(&self.kept_depth);
+        self.casters.clone_from(&self.kept_casters.0);
+        self.casters_both.clone_from(&self.kept_casters.1);
+        (self.caster_light, self.mixed) = (self.kept_casters.2, self.kept_casters.3);
+        self.px_newer = false;
         true
     }
 
+    /// Nothing is kept any more, and the averaging of pictures starts again.
     pub fn forget(&mut self) {
         self.has_kept = false;
+        self.gather.clear();
     }
 
     /// What's drawn from now on is drawn where it is, not a fraction of a pixel aside (the
@@ -720,13 +1412,22 @@ impl Stage {
         }
     }
 
-    /// The picture so far.
+    /// The finished picture.
     pub fn pixels(&self) -> &[u32] {
         &self.px
     }
 
-    /// The picture so far, to draw on directly (stars, say, before anything else).
+    /// The picture so far, `w` by `h`, to draw on directly (stars, say, before anything
+    /// else). With samples, what's drawn so far is made into pixels for it first, and the
+    /// samples are made from them again before anything more is drawn.
     pub fn pixels_mut(&mut self) -> &mut [u32] {
+        if self.now.samples == 1 {
+            return &mut self.work;
+        }
+        if !self.px_newer {
+            self.resolve.pixels(self.w, self.h, self.now.samples, &self.work, &mut self.px);
+            self.px_newer = true;
+        }
         &mut self.px
     }
 
@@ -744,8 +1445,8 @@ impl Stage {
     /// smooth-edges nudge and the depth buffer the stage's things are drawn with.
     pub fn draw<S: Shader>(&mut self, shader: &S, pipe: &Pipeline, vertices: &[S::Vertex], indices: Option<&[u32]>) {
         let vp = self.viewport();
-        let mut t = Target::new(self.w, self.h, &mut self.px, Some(&mut self.depth));
-        self.triangles += super::draw(&mut t, &vp, pipe, shader, vertices, indices).triangles;
+        let st = super::draw(&mut self.target(), &vp, pipe, shader, vertices, indices);
+        self.triangles += st.triangles;
     }
 }
 

@@ -39,13 +39,22 @@
 //! triangles, on the core that asks (there are few of them). A constant depth bias moves a
 //! primitive's depth before the test (edges drawn over the faces they belong to).
 //!
-//! Not here yet: SPIR-V shaders, multisampling, mipmaps, stencil, several colour
-//! attachments, a graphics chip doing any of it.
+//! Multisampling (VK_SAMPLE_COUNT_4_BIT, `Target::multisampled`): four places in each pixel
+//! at Vulkan's standard positions, each with its own depth and colour; a pixel a triangle
+//! covers any of is shaded once (at its centre, or at a covered sample when the centre is
+//! outside: centroid), and what comes out goes to the samples it covers and passes the depth
+//! test at. `Resolve` then averages each pixel's four, in linear light, so edges are smooth
+//! while things move. Textures have smaller copies (mipmaps) and anisotropic filtering.
+//!
+//! Not here yet: SPIR-V shaders, stencil, several colour attachments, a graphics chip doing
+//! any of it.
 //!
 //! The work is spread over the processor's cores: vertices are shaded in chunks, then the
 //! picture is cut into horizontal bands and each core rasterizes whole bands, every
 //! triangle in the order it was drawn, so the result doesn't depend on how many cores took
-//! part. This file uses nothing of the kernel but `alloc` and `libm`: `tools/g3dtest` runs
+//! part. Each row of a triangle is worked out as a span (where its three edges allow), not
+//! tested pixel by pixel; with samples, only the pixels its edges cross test each sample;
+//! the varyings are interpolated four numbers at a time (`math::f4`: NEON or SSE). This file uses nothing of the kernel but `alloc` and `libm`: `tools/g3dtest` runs
 //! it on another computer and checks the rules above pixel by pixel.
 
 // (The whole of the model is here, and `tools/g3dtest` checks all of it; Theos's own first
@@ -146,14 +155,19 @@ pub struct Pipeline {
     /// Lines' width and points' size, in pixels.
     pub line_width: f32,
     pub point_size: f32,
+    /// Opaque fragments' alpha goes into the colour attachment's top byte (as an A8R8G8B8
+    /// attachment keeps it); otherwise it's set to 255. Blending leaves the top byte as it
+    /// was (what's under a see-through thing keeps its own). (The stage keeps how much of
+    /// each pixel's light comes from its lamp there.)
+    pub write_alpha: bool,
 }
 
 impl Pipeline {
     /// Solid things whose triangles go counter-clockwise seen from outside (as model files
     /// have them), through a `math::Mat4::perspective` camera.
-    pub const SOLID: Pipeline = Pipeline { topology: Topology::TriangleList, cull: Cull::Back, front_ccw: true, depth_test: true, depth_write: true, depth_compare: Compare::Less, blend: Blend::Opaque, depth_bias: 0.0, line_width: 1.0, point_size: 1.0 };
+    pub const SOLID: Pipeline = Pipeline { topology: Topology::TriangleList, cull: Cull::Back, front_ccw: true, depth_test: true, depth_write: true, depth_compare: Compare::Less, blend: Blend::Opaque, depth_bias: 0.0, line_width: 1.0, point_size: 1.0, write_alpha: false };
     /// Lines over solid things: depth-tested, not written, pulled a little nearer.
-    pub const OVERLAY_LINES: Pipeline = Pipeline { topology: Topology::LineList, cull: Cull::None, front_ccw: true, depth_test: true, depth_write: false, depth_compare: Compare::LessOrEqual, blend: Blend::Opaque, depth_bias: -0.0002, line_width: 1.0, point_size: 1.0 };
+    pub const OVERLAY_LINES: Pipeline = Pipeline { topology: Topology::LineList, cull: Cull::None, front_ccw: true, depth_test: true, depth_write: false, depth_compare: Compare::LessOrEqual, blend: Blend::Opaque, depth_bias: -0.0002, line_width: 1.0, point_size: 1.0, write_alpha: false };
 }
 
 /// Where in the target the picture goes (VkViewport), in pixels.
@@ -174,9 +188,13 @@ impl Viewport {
 }
 
 /// What's drawn onto: rows of X8R8G8B8 pixels, and depth values if there's a depth test.
+/// With `samples` 4 each pixel has four of each, side by side (`resolve` makes the picture);
+/// `color` may be empty when only depth is wanted (a shadow map).
 pub struct Target<'a> {
     pub w: usize,
     pub h: usize,
+    /// Samples a pixel: 1, or 4 (multisampling).
+    pub samples: usize,
     pub color: &'a mut [u32],
     pub depth: Option<&'a mut [f32]>,
     /// Light instead of screen colours: a floating-point attachment (as Vulkan's
@@ -189,7 +207,13 @@ pub struct Target<'a> {
 impl<'a> Target<'a> {
     /// Screen colours and, if wanted, depth.
     pub fn new(w: usize, h: usize, color: &'a mut [u32], depth: Option<&'a mut [f32]>) -> Target<'a> {
-        Target { w, h, color, depth, hdr: None }
+        Target { w, h, samples: 1, color, depth, hdr: None }
+    }
+
+    /// Four samples a pixel: `color` and `depth` hold `w * h * 4` values, a pixel's four
+    /// together (`Resolve` averages them into a picture).
+    pub fn multisampled(w: usize, h: usize, color: &'a mut [u32], depth: Option<&'a mut [f32]>) -> Target<'a> {
+        Target { w, h, samples: 4, color, depth, hdr: None }
     }
 
     pub fn clear(&mut self, color: Option<u32>, depth: Option<f32>) {
@@ -416,12 +440,24 @@ const SUB: f32 = 16.0;
 /// Draw triangles from `vertices` (taken three at a time, or as `indices` say).
 pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &S, vertices: &[S::Vertex], indices: Option<&[u32]>) -> Stats {
     let mut stats = Stats::default();
-    let pixels = t.w * t.h;
-    if t.w == 0 || t.h == 0 || vertices.is_empty() || (t.color.len() < pixels && !t.hdr.as_ref().is_some_and(|h| h.len() >= pixels)) {
+    let ns = if t.samples == 4 { 4 } else { 1 };
+    let pixels = t.w * t.h * ns;
+    let has_depth = t.depth.as_ref().is_some_and(|d| d.len() >= pixels);
+    let has_light = t.hdr.as_ref().is_some_and(|h| h.len() >= pixels);
+    // (No colour attachment at all is allowed with depth: a shadow map.)
+    let has_color = t.color.len() >= pixels;
+    if t.w == 0 || t.h == 0 || vertices.is_empty() || !(has_color || has_light || (t.color.is_empty() && has_depth)) {
         return stats;
     }
     // Where colours go: light if there's a floating-point attachment, else screen pixels.
     let hdr = t.hdr.as_deref_mut().filter(|h| h.len() >= pixels).map(|h| h.as_mut_ptr());
+    let att = Attach {
+        width: t.w,
+        samples: ns,
+        color: if has_color { t.color.as_mut_ptr() } else { core::ptr::null_mut() },
+        light: hdr,
+        depth: t.depth.as_deref_mut().filter(|d| d.len() >= pixels).map(|d| d.as_mut_ptr()),
+    };
     let nv = S::VARYINGS.min(MAX_VARYINGS);
     // The vertex stage, each vertex once, a chunk a core.
     let mut shaded = vec![Shaded { pos: [0.0; 4], var: [[0.0; 4]; MAX_VARYINGS] }; vertices.len()];
@@ -442,7 +478,7 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
     let index = |k: usize| indices.map_or(k, |i| i[k] as usize);
     let scissor = [(libm::floorf(vp.x) as i32).max(0), (libm::floorf(vp.y) as i32).max(0), (libm::ceilf(vp.x + vp.w) as i32).min(t.w as i32), (libm::ceilf(vp.y + vp.h) as i32).min(t.h as i32)];
     if matches!(pipe.topology, Topology::LineList | Topology::LineStrip | Topology::PointList) {
-        let mut out = Small { w: t.w, scissor, color: t.color.as_mut_ptr(), hdr, depth: t.depth.as_deref_mut().filter(|d| d.len() >= t.w * t.h).map(|d| d.as_mut_ptr()) };
+        let mut out = Small { scissor, att };
         match pipe.topology {
             Topology::PointList => {
                 for k in 0..count {
@@ -486,7 +522,7 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
         let mut poly = [corners[0]; 9];
         let sides = clip(&corners, nv, &mut poly);
         for k in 1..sides.saturating_sub(1) {
-            if let Some(tri) = setup(&[poly[0], poly[k], poly[k + 1]], nv, vp, pipe, scissor) {
+            if let Some(tri) = setup(&[poly[0], poly[k], poly[k + 1]], nv, vp, pipe, scissor, ns == 4) {
                 tris.push(tri);
             }
         }
@@ -504,18 +540,75 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
             bins[b].push(k as u32);
         }
     }
-    let color = Shared(t.color.as_mut_ptr());
-    let light = hdr.map(Shared);
-    let depth = t.depth.as_deref_mut().filter(|d| d.len() >= t.w * t.h).map(|d| Shared(d.as_mut_ptr()));
-    let (w, h) = (t.w, t.h);
+    let h = t.h;
     run(nbands, &|b| {
-        let (color, light, depth) = (&color, &light, &depth);
         let rows = ((b * band_h) as i32, ((b + 1) * band_h).min(h) as i32);
         for &k in &bins[b] {
-            raster(&tris[k as usize], nv, pipe, shader, rows, w, color.0, light.as_ref().map(|l| l.0), depth.as_ref().map(|d| d.0));
+            if ns == 4 {
+                raster::<S, 4>(&tris[k as usize], nv, pipe, shader, rows, &att);
+            } else {
+                raster::<S, 1>(&tris[k as usize], nv, pipe, shader, rows, &att);
+            }
         }
     });
     stats
+}
+
+/// Where a draw's fragments go: colour (screen pixels; null when there's none), light,
+/// depth, and how many samples a pixel has (they lie side by side).
+#[derive(Clone, Copy)]
+struct Attach {
+    width: usize,
+    samples: usize,
+    color: *mut u32,
+    light: Option<*mut math::V3>,
+    depth: Option<*mut f32>,
+}
+// SAFETY: each core writes only the rows of its own band (lines and points: the calling core).
+unsafe impl Sync for Attach {}
+
+impl Attach {
+    /// A fragment's colour into sample `at`.
+    #[inline(always)]
+    fn put(&self, pipe: &Pipeline, at: usize, c: V4) {
+        unsafe {
+            match self.light {
+                Some(l) => blend_light(pipe.blend, c, &mut *l.add(at)),
+                None if !self.color.is_null() => {
+                    let p = self.color.add(at);
+                    *p = blend(pipe.blend, c, *p, pipe.write_alpha);
+                }
+                None => {}
+            }
+        }
+    }
+}
+
+/// Vulkan's standard places for four samples in a pixel (VK_SAMPLE_COUNT_4_BIT: 0.375, 0.125;
+/// 0.875, 0.375; 0.125, 0.625; 0.625, 0.875 of the way across and down), from its centre, in
+/// 1/16 pixels.
+pub const SAMPLES4: [(i32, i32); 4] = [(-2, -6), (6, -2), (-6, 2), (2, 6)];
+
+/// The pixels of one row, from `lo` up to (not including) `hi`, where all three edge
+/// functions are at least 0: edge k is `row[k] + off[k]` at pixel `x0` and falls by
+/// `dy[k] * 16` a pixel to the right. (Empty: lo >= hi.)
+#[inline]
+fn span(row: &[i64; 3], dy: &[i64; 3], off: &[i64; 3], lo: i32, hi: i32, x0: i32) -> (i32, i32) {
+    let (mut lo, mut hi) = (lo as i64, hi as i64);
+    for k in 0..3 {
+        let a = row[k] + off[k];
+        let b = dy[k] * 16;
+        if b > 0 {
+            // a - b (x - x0) >= 0 while x - x0 <= a / b.
+            hi = hi.min(x0 as i64 + a.div_euclid(b) + 1);
+        } else if b < 0 {
+            // a + |b| (x - x0) >= 0 from x - x0 >= -a / |b| on (rounded up).
+            lo = lo.max(x0 as i64 + (-a - b - 1).div_euclid(-b));
+        } else if a < 0 {
+            return (0, 0);
+        }
+    }
+    if lo >= hi { (0, 0) } else { (lo as i32, hi as i32) }
 }
 
 /// Clip a triangle to the view volume (Sutherland and Hodgman's way, a plane at a time).
@@ -577,7 +670,7 @@ fn clip(tri: &[Shaded; 3], nv: usize, out: &mut [Shaded; 9]) -> usize {
 }
 
 /// From clip space to the screen, and the triangle's set-up. None: culled, or covers nothing.
-fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i32; 4]) -> Option<Tri> {
+fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i32; 4], ms: bool) -> Option<Tri> {
     let mut tri = Tri { x: [0; 3], y: [0; 3], z: [0.0; 3], inv_w: [0.0; 3], var: [[[0.0; 4]; MAX_VARYINGS]; 3], front: true, bbox: [0; 4] };
     for i in 0..3 {
         let p = c[i].pos;
@@ -617,9 +710,11 @@ fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i
         tri.inv_w.swap(1, 2);
         tri.var.swap(1, 2);
     }
-    // The pixels whose centres can be inside.
-    let (xmin, xmax) = (tri.x.iter().min().unwrap(), tri.x.iter().max().unwrap());
-    let (ymin, ymax) = (tri.y.iter().min().unwrap(), tri.y.iter().max().unwrap());
+    // The pixels whose centres (or with samples, any of their samples, up to 6/16 of a pixel
+    // from the centre) can be inside.
+    let g = if ms { 6 } else { 0 };
+    let (xmin, xmax) = (tri.x.iter().min().unwrap() - g, tri.x.iter().max().unwrap() + g);
+    let (ymin, ymax) = (tri.y.iter().min().unwrap() - g, tri.y.iter().max().unwrap() + g);
     tri.bbox = [((xmin - 8) >> 4).max(scissor[0]), ((ymin - 8) >> 4).max(scissor[1]), (((xmax - 8) >> 4) + 1).min(scissor[2]), (((ymax - 8) >> 4) + 1).min(scissor[3])];
     if tri.bbox[0] >= tri.bbox[2] || tri.bbox[1] >= tri.bbox[3] {
         return None;
@@ -627,106 +722,167 @@ fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i
     Some(tri)
 }
 
-/// Rasterize the part of a triangle in rows `rows.0 .. rows.1`.
-#[allow(clippy::too_many_arguments)]
-fn raster<S: Shader>(tri: &Tri, nv: usize, pipe: &Pipeline, shader: &S, rows: (i32, i32), width: usize, color: *mut u32, light: Option<*mut math::V3>, depth: Option<*mut f32>) {
+/// Rasterize the part of a triangle in rows `rows.0 .. rows.1`, `NS` samples a pixel (made
+/// for 1 and 4 separately, so each is as quick as it can be).
+fn raster<S: Shader, const NS: usize>(tri: &Tri, nv: usize, pipe: &Pipeline, shader: &S, rows: (i32, i32), att: &Attach) {
+    use crate::math::f4;
     let (y0, y1) = (tri.bbox[1].max(rows.0), tri.bbox[3].min(rows.1));
     let (x0, x1) = (tri.bbox[0], tri.bbox[2]);
     if y0 >= y1 {
         return;
     }
     // Edge k runs from corner k+1 to corner k+2, opposite corner k. Its function grows
-    // towards the inside; a centre exactly on it counts only for a top or left edge.
+    // towards the inside; a place exactly on it counts only for a top or left edge (`tie`
+    // is taken off the others).
     let mut dx = [0i64; 3];
     let mut dy = [0i64; 3];
     let mut row = [0i64; 3];
+    let mut tie = [0i64; 3];
     let (px, py) = ((x0 * 16 + 8) as i64, (y0 * 16 + 8) as i64);
     for k in 0..3 {
         let (a, b) = ((k + 1) % 3, (k + 2) % 3);
         dx[k] = (tri.x[b] - tri.x[a]) as i64;
         dy[k] = (tri.y[b] - tri.y[a]) as i64;
         let top_left = dy[k] < 0 || (dy[k] == 0 && dx[k] > 0);
-        row[k] = dx[k] * (py - tri.y[a] as i64) - dy[k] * (px - tri.x[a] as i64) - if top_left { 0 } else { 1 };
+        tie[k] = if top_left { 0 } else { 1 };
+        row[k] = dx[k] * (py - tri.y[a] as i64) - dy[k] * (px - tri.x[a] as i64) - tie[k];
     }
     let area2 = (dx[2] * (tri.y[2] - tri.y[0]) as i64 - dy[2] * (tri.x[2] - tri.x[0]) as i64) as f32;
     let inv_area = 1.0 / area2;
-    let depth = if pipe.depth_test { depth } else { None };
+    let depth = if pipe.depth_test { att.depth } else { None };
+    // The samples: each edge's value at each, from the pixel's centre, and depth there.
+    let ns = NS;
+    let ms = NS == 4;
+    let offs: [(i32, i32); NS] = core::array::from_fn(|s| if ms { SAMPLES4[s] } else { (0, 0) });
+    let mut off = [[0i64; NS]; 3];
+    let (mut most, mut least) = ([0i64; 3], [0i64; 3]);
+    for k in 0..3 {
+        for (s, &(ox, oy)) in offs.iter().enumerate() {
+            off[k][s] = dx[k] * oy as i64 - dy[k] * ox as i64;
+        }
+        most[k] = off[k].iter().copied().max().unwrap_or(0);
+        least[k] = off[k].iter().copied().min().unwrap_or(0);
+    }
+    let mut dz = [0.0f32; NS];
+    for s in 0..ns {
+        let (a, b) = (off[0][s] as f32 * inv_area, off[1][s] as f32 * inv_area);
+        dz[s] = a * (tri.z[0] - tri.z[2]) + b * (tri.z[1] - tri.z[2]);
+    }
+    let all = (1u32 << ns) - 1;
+    // The varyings over w at the corners, four numbers at a time.
+    let tv: [[f4::F4; MAX_VARYINGS]; 3] = core::array::from_fn(|i| core::array::from_fn(|j| f4::load(&tri.var[i][j], 0)));
     // For derivatives: how the three weights change a pixel across and a pixel down (the
     // same all over the triangle), and with them the varyings over w and 1/w.
-    let mut slope = ([[0.0f32; 4]; MAX_VARYINGS], [[0.0f32; 4]; MAX_VARYINGS], 0.0f32, 0.0f32);
+    let mut slope = ([f4::splat(0.0); MAX_VARYINGS], [f4::splat(0.0); MAX_VARYINGS], 0.0f32, 0.0f32);
     if S::DERIVATIVES {
         let gx = [-(dy[0] * 16) as f32 * inv_area, -(dy[1] * 16) as f32 * inv_area];
         let gy = [(dx[0] * 16) as f32 * inv_area, (dx[1] * 16) as f32 * inv_area];
         let along = |g: [f32; 2], a: f32, b: f32, c: f32| g[0] * (a - c) + g[1] * (b - c);
         for j in 0..nv {
+            let (mut sx, mut sy) = ([0.0f32; 4], [0.0f32; 4]);
             for k in 0..4 {
-                slope.0[j][k] = along(gx, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
-                slope.1[j][k] = along(gy, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
+                sx[k] = along(gx, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
+                sy[k] = along(gy, tri.var[0][j][k], tri.var[1][j][k], tri.var[2][j][k]);
             }
+            slope.0[j] = f4::load(&sx, 0);
+            slope.1[j] = f4::load(&sy, 0);
         }
         slope.2 = along(gx, tri.inv_w[0], tri.inv_w[1], tri.inv_w[2]);
         slope.3 = along(gy, tri.inv_w[0], tri.inv_w[1], tri.inv_w[2]);
     }
+    // (Spans pay for their divisions on wide triangles; a narrow one's few pixels are each
+    // tested instead.)
+    let wide = x1 - x0 > 12;
     for y in y0..y1 {
-        let mut e = row;
-        let line = y as usize * width;
-        let mut inside = false;
-        for x in x0..x1 {
-            if (e[0] | e[1] | e[2]) >= 0 {
-                inside = true;
-                // Barycentric weights (the edge values without the tie-breaking step).
-                let l0 = (e[0] + (dy[0] >= 0 && !(dy[0] == 0 && dx[0] > 0)) as i64) as f32 * inv_area;
-                let l1 = (e[1] + (dy[1] >= 0 && !(dy[1] == 0 && dx[1] > 0)) as i64) as f32 * inv_area;
-                let l2 = 1.0 - l0 - l1;
-                let z = l0 * tri.z[0] + l1 * tri.z[1] + l2 * tri.z[2] + pipe.depth_bias;
-                let at = line + x as usize;
-                let pass = match depth {
-                    Some(d) => (0.0..=1.0).contains(&z) && pipe.depth_compare.pass(z, unsafe { *d.add(at) }),
-                    None => true,
-                };
-                if pass {
-                    let iw = l0 * tri.inv_w[0] + l1 * tri.inv_w[1] + l2 * tri.inv_w[2];
-                    let w = 1.0 / iw;
-                    let mut var = [[0.0f32; 4]; MAX_VARYINGS];
-                    for j in 0..nv {
-                        for k in 0..4 {
-                            var[j][k] = (l0 * tri.var[0][j][k] + l1 * tri.var[1][j][k] + l2 * tri.var[2][j][k]) * w;
+        // Where on this row some sample can be inside, and where all of them are.
+        let (lo, hi) = if wide { span(&row, &dy, &most, x0, x1, x0) } else { (x0, x1) };
+        let (all_lo, all_hi) = if !wide { (0, 0) } else if ms { span(&row, &dy, &least, lo, hi, x0) } else { (lo, hi) };
+        let line = y as usize * att.width;
+        // The edge values stepped along the row (a pixel to the right takes dy * 16 off).
+        let start = (lo - x0) as i64 * 16;
+        let mut next = [row[0] - dy[0] * start, row[1] - dy[1] * start, row[2] - dy[2] * start];
+        let stride = [dy[0] * 16, dy[1] * 16, dy[2] * 16];
+        for x in lo..hi {
+            let e = next;
+            next = [e[0] - stride[0], e[1] - stride[1], e[2] - stride[2]];
+            let mask = if x >= all_lo && x < all_hi {
+                all
+            } else {
+                let mut m = 0;
+                for s in 0..ns {
+                    if ((e[0] + off[0][s]) | (e[1] + off[1][s]) | (e[2] + off[2][s])) >= 0 {
+                        m |= 1 << s;
+                    }
+                }
+                m
+            };
+            if mask == 0 {
+                continue;
+            }
+            // Depth at the centre (the plane goes on past the edge), then at each sample.
+            let (lc0, lc1) = ((e[0] + tie[0]) as f32 * inv_area, (e[1] + tie[1]) as f32 * inv_area);
+            let zc = lc0 * tri.z[0] + lc1 * tri.z[1] + (1.0 - lc0 - lc1) * tri.z[2] + pipe.depth_bias;
+            let at = (line + x as usize) * ns;
+            let pass = match depth {
+                None => mask,
+                Some(d) => {
+                    let mut pass = 0u32;
+                    for s in 0..ns {
+                        let z = zc + dz[s];
+                        if mask & 1 << s != 0 && (0.0..=1.0).contains(&z) && pipe.depth_compare.pass(z, unsafe { *d.add(at + s) }) {
+                            pass |= 1 << s;
                         }
                     }
-                    let out = if S::DERIVATIVES {
-                        // (a / w)' = (a' - a w') / w, with a and w already divided here.
-                        let mut ddx = [[0.0f32; 4]; MAX_VARYINGS];
-                        let mut ddy = [[0.0f32; 4]; MAX_VARYINGS];
-                        for j in 0..nv {
-                            for k in 0..4 {
-                                ddx[j][k] = (slope.0[j][k] - var[j][k] * slope.2) * w;
-                                ddy[j][k] = (slope.1[j][k] - var[j][k] * slope.3) * w;
-                            }
+                    pass
+                }
+            };
+            if pass == 0 {
+                continue;
+            }
+            // Shaded at the centre, or where a covered sample is if the centre is outside.
+            let (l0, l1) = if !ms || (e[0] | e[1] | e[2]) >= 0 {
+                (lc0, lc1)
+            } else {
+                let s = mask.trailing_zeros() as usize;
+                ((e[0] + off[0][s] + tie[0]) as f32 * inv_area, (e[1] + off[1][s] + tie[1]) as f32 * inv_area)
+            };
+            let l2 = 1.0 - l0 - l1;
+            let iw = l0 * tri.inv_w[0] + l1 * tri.inv_w[1] + l2 * tri.inv_w[2];
+            let w = 1.0 / iw;
+            let (a, b, c, ww) = (f4::splat(l0), f4::splat(l1), f4::splat(l2), f4::splat(w));
+            let mut vv = [f4::splat(0.0); MAX_VARYINGS];
+            let mut var = [[0.0f32; 4]; MAX_VARYINGS];
+            for j in 0..nv {
+                vv[j] = f4::mul(f4::madd(f4::madd(f4::mul(a, tv[0][j]), b, tv[1][j]), c, tv[2][j]), ww);
+                var[j] = f4::store(vv[j]);
+            }
+            let out = if S::DERIVATIVES {
+                // (a / w)' = (a' - a w') / w, with a and w already divided here.
+                let mut ddx = [[0.0f32; 4]; MAX_VARYINGS];
+                let mut ddy = [[0.0f32; 4]; MAX_VARYINGS];
+                let (sx, sy) = (f4::splat(-slope.2), f4::splat(-slope.3));
+                for j in 0..nv {
+                    ddx[j] = f4::store(f4::mul(f4::madd(slope.0[j], vv[j], sx), ww));
+                    ddy[j] = f4::store(f4::mul(f4::madd(slope.1[j], vv[j], sy), ww));
+                }
+                shader.fragment_d(&var, &ddx, &ddy, tri.front)
+            } else {
+                shader.fragment(&var, tri.front)
+            };
+            if let Some(c) = out {
+                // (Opaque screen colours: worked out once for all the samples.)
+                let packed = (pipe.blend == Blend::Opaque && att.light.is_none() && !att.color.is_null()).then(|| blend(Blend::Opaque, c, 0, pipe.write_alpha));
+                for s in 0..ns {
+                    if pass & 1 << s != 0 {
+                        match packed {
+                            Some(v) => unsafe { *att.color.add(at + s) = v },
+                            None => att.put(pipe, at + s, c),
                         }
-                        shader.fragment_d(&var, &ddx, &ddy, tri.front)
-                    } else {
-                        shader.fragment(&var, tri.front)
-                    };
-                    if let Some(c) = out {
-                        unsafe {
-                            match light {
-                                Some(l) => blend_light(pipe.blend, c, &mut *l.add(at)),
-                                None => {
-                                    let p = color.add(at);
-                                    *p = blend(pipe.blend, c, *p);
-                                }
-                            }
-                            if let (Some(d), true) = (depth, pipe.depth_write) {
-                                *d.add(at) = z;
-                            }
+                        if let (Some(d), true) = (depth, pipe.depth_write) {
+                            unsafe { *d.add(at + s) = zc + dz[s] };
                         }
                     }
                 }
-            } else if inside {
-                break; // past the triangle on this row
-            }
-            for k in 0..3 {
-                e[k] -= dy[k] * 16;
             }
         }
         for k in 0..3 {
@@ -739,11 +895,8 @@ fn raster<S: Shader>(tri: &Tri, nv: usize, pipe: &Pipeline, shader: &S, rows: (i
 
 /// Where lines and points are drawn (by the calling core alone).
 struct Small {
-    w: usize,
     scissor: [i32; 4],
-    color: *mut u32,
-    hdr: Option<*mut math::V3>,
-    depth: Option<*mut f32>,
+    att: Attach,
 }
 
 /// A clip-space vertex on the screen: x, y in pixels, depth, 1/w, and the varyings over w.
@@ -782,25 +935,27 @@ fn fragment_at<S: Shader>(px: i32, py: i32, z: f32, var: &Varyings, pipe: &Pipel
     if px < out.scissor[0] || py < out.scissor[1] || px >= out.scissor[2] || py >= out.scissor[3] {
         return;
     }
-    let at = py as usize * out.w + px as usize;
+    let ns = out.att.samples;
+    let at = (py as usize * out.att.width + px as usize) * ns;
     let z = z + pipe.depth_bias;
-    let depth = if pipe.depth_test { out.depth } else { None };
-    if let Some(d) = depth {
-        if !(0.0..=1.0).contains(&z) || !pipe.depth_compare.pass(z, unsafe { *d.add(at) }) {
-            return;
+    let depth = if pipe.depth_test { out.att.depth } else { None };
+    // (Every sample of the pixel, at the line's depth.)
+    let mut pass = 0u32;
+    for s in 0..ns {
+        if depth.is_none_or(|d| (0.0..=1.0).contains(&z) && pipe.depth_compare.pass(z, unsafe { *d.add(at + s) })) {
+            pass |= 1 << s;
         }
     }
+    if pass == 0 {
+        return;
+    }
     if let Some(c) = shader.fragment(var, true) {
-        unsafe {
-            match out.hdr {
-                Some(l) => blend_light(pipe.blend, c, &mut *l.add(at)),
-                None => {
-                    let p = out.color.add(at);
-                    *p = blend(pipe.blend, c, *p);
+        for s in 0..ns {
+            if pass & 1 << s != 0 {
+                out.att.put(pipe, at + s, c);
+                if let (Some(d), true) = (depth, pipe.depth_write) {
+                    unsafe { *d.add(at + s) = z };
                 }
-            }
-            if let (Some(d), true) = (depth, pipe.depth_write) {
-                *d.add(at) = z;
             }
         }
     }
@@ -894,18 +1049,19 @@ fn point<S: Shader>(s: &Shaded, nv: usize, vp: &Viewport, pipe: &Pipeline, shade
     true
 }
 
-fn blend(mode: Blend, c: V4, old: u32) -> u32 {
+fn blend(mode: Blend, c: V4, old: u32, write_alpha: bool) -> u32 {
     let to8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
     let from = |shift: u32| ((old >> shift) & 255) as f32 / 255.0;
-    let (r, g, b) = match mode {
-        Blend::Opaque => (c[0], c[1], c[2]),
+    let (r, g, b, top) = match mode {
+        Blend::Opaque => (c[0], c[1], c[2], if write_alpha { to8(c[3]) } else { 255 }),
         Blend::Alpha => {
             let a = c[3].clamp(0.0, 1.0);
-            (c[0] * a + from(16) * (1.0 - a), c[1] * a + from(8) * (1.0 - a), c[2] * a + from(0) * (1.0 - a))
+            let top = if write_alpha { old >> 24 } else { 255 };
+            (c[0] * a + from(16) * (1.0 - a), c[1] * a + from(8) * (1.0 - a), c[2] * a + from(0) * (1.0 - a), top)
         }
-        Blend::Add => (c[0] + from(16), c[1] + from(8), c[2] + from(0)),
+        Blend::Add => (c[0] + from(16), c[1] + from(8), c[2] + from(0), if write_alpha { old >> 24 } else { 255 }),
     };
-    0xFF00_0000 | to8(r) << 16 | to8(g) << 8 | to8(b)
+    top << 24 | to8(r) << 16 | to8(g) << 8 | to8(b)
 }
 
 /// The same for a floating-point attachment: nothing is clamped.
@@ -918,6 +1074,79 @@ fn blend_light(mode: Blend, c: V4, old: &mut math::V3) {
         }
         Blend::Add => [c[0] + old[0], c[1] + old[1], c[2] + old[2]],
     };
+}
+
+// ---- multisampling's resolve -------------------------------------------------------------
+
+/// Each pixel's samples made into one (vkCmdResolveImage), in linear light, as a resolve into
+/// an sRGB image is: an edge half over a bright thing gets half its light, not the darker mix
+/// that averaging the stored values gives. The top bytes are averaged as they are. Made once
+/// (its tables), used for every picture.
+pub struct Resolve {
+    lin: [f32; 256],
+    srgb: Vec<u8>,
+}
+
+const RESOLVE_STEPS: usize = 4096;
+
+impl Resolve {
+    pub fn new() -> Resolve {
+        let lin = core::array::from_fn(|k| pbr::srgb_to_linear(k as f32 / 255.0));
+        let srgb = (0..RESOLVE_STEPS).map(|i| (pbr::linear_to_srgb(i as f32 / (RESOLVE_STEPS - 1) as f32) * 255.0 + 0.5) as u8).collect();
+        Resolve { lin, srgb }
+    }
+
+    /// `src` (`w * h` pixels of `n` samples, a pixel's together) into `out` (`w * h`).
+    pub fn pixels(&self, w: usize, h: usize, n: usize, src: &[u32], out: &mut [u32]) {
+        if n <= 1 || src.len() < w * h * n || out.len() < w * h {
+            let k = (w * h).min(src.len()).min(out.len());
+            out[..k].copy_from_slice(&src[..k]);
+            return;
+        }
+        let dst = Shared(out.as_mut_ptr());
+        const ROWS: usize = 16;
+        run(h.div_ceil(ROWS), &|part| {
+            let dst = &dst;
+            for i in part * ROWS * w..((part + 1) * ROWS).min(h) * w {
+                let s = &src[i * n..i * n + n];
+                // (Inside a triangle all four are the same.)
+                let v = if s.iter().all(|&p| p == s[0]) {
+                    s[0]
+                } else {
+                    let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0u32);
+                    for &p in s {
+                        r += self.lin[((p >> 16) & 255) as usize];
+                        g += self.lin[((p >> 8) & 255) as usize];
+                        b += self.lin[(p & 255) as usize];
+                        a += p >> 24;
+                    }
+                    let k = (RESOLVE_STEPS - 1) as f32 / n as f32;
+                    let q = |v: f32| self.srgb[((v * k + 0.5) as usize).min(RESOLVE_STEPS - 1)] as u32;
+                    (a / n as u32) << 24 | q(r) << 16 | q(g) << 8 | q(b)
+                };
+                // SAFETY: each part writes only its own rows.
+                unsafe { *dst.0.add(i) = v };
+            }
+        });
+    }
+
+    /// The same for light (a floating-point attachment): each pixel's samples averaged.
+    pub fn light(w: usize, h: usize, n: usize, src: &[math::V3], out: &mut [math::V3]) {
+        let n = n.max(1);
+        for i in 0..(w * h).min(out.len()).min(src.len() / n) {
+            let mut c = [0.0f32; 3];
+            for p in &src[i * n..i * n + n] {
+                c = [c[0] + p[0], c[1] + p[1], c[2] + p[2]];
+            }
+            out[i] = c.map(|v| v / n as f32);
+        }
+    }
+}
+
+impl Default for Resolve {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 // ---- a shader for lit, solid things ------------------------------------------------------

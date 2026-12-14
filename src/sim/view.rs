@@ -17,6 +17,9 @@ use crate::math::seq::{hash, unit};
 /// The picture is done: onto `out` (`w` by `h`), each pixel's top byte `mark`.
 pub fn finish(stage: &mut Stage, out: &mut [u32], w: usize, h: usize, mark: u32) {
     stage.end();
+    if let Some(note) = stage.take_note() {
+        kprintln!("3d: Experiments: {}", note);
+    }
     stage.show_into(out, w, h, 0, 0, mark);
 }
 
@@ -241,6 +244,8 @@ pub fn wood(w: usize, h: usize, boards: usize, seed: u32) -> Texture {
         let seam = if seam_y < 1.5 || end < 0.004 { 0.62 } else { 1.0 };
         rgb_f(212.0 * g * seam, 176.0 * g * seam, 132.0 * g * seam)
     })
+    // (Smaller copies: floors run into the distance.)
+    .with_mips()
 }
 
 /// Grass, seen from above: blades of a few greens over darker ground.
@@ -254,6 +259,7 @@ pub fn grass(w: usize, h: usize, seed: u32) -> Texture {
         let (r, g, b) = (70.0 + 50.0 * patch, 118.0 + 40.0 * patch, 52.0 + 10.0 * patch);
         rgb_f(r * lit, g * lit, b * lit)
     })
+    .with_mips()
 }
 
 /// Points spread evenly over a ball's surface (`n` of them, Fibonacci's spiral).
