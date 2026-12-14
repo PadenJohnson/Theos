@@ -188,6 +188,9 @@ pub mod programs {
     pub static SPREADSHEETS: Program = doc("Spreadsheets", &[], rgb(250, 250, 252));
     pub static BOOKS: Program = doc("Books", &["Books.txt"], rgb(250, 248, 244));
     pub static ENCYCLOPEDIA: Program = doc("Encyclopedia", &[], rgb(250, 250, 252));
+    /// Bravo's editor and the Terminal (in the same program: both run Bravo programs).
+    pub static BRAVO: Program = doc("Bravo", &[], rgb(250, 250, 252));
+    pub static TERMINAL: Program = doc("Terminal", &[], rgb(22, 24, 29));
 
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.
@@ -2093,6 +2096,22 @@ impl Files {
                     Err(e) => return alloc::vec![code(e)],
                 }
             }
+            op::RENAME => {
+                let (Some((_, dir)), Some((_, e)), Some(name)) = (handle(&mut r, Some(Origin::Storage)), handle(&mut r, Some(Origin::Storage)), r.str()) else { return bad() };
+                entry_or!(storage.rename(usb, &e, &dir, &name), Origin::Storage)
+            }
+            op::MOVE => {
+                let (Some((_, e)), Some((_, dest))) = (handle(&mut r, Some(Origin::Storage)), handle(&mut r, Some(Origin::Storage))) else { return bad() };
+                entry_or!(storage.move_to(usb, &e, &dest), Origin::Storage)
+            }
+            op::SPACE => {
+                w.u8(OK).u64(storage.free_bytes()).u64(storage.size());
+            }
+            op::OWN => {
+                let Some(name) = r.str() else { return bad() };
+                let own = crate::library::is_theos_file(&name) || [crate::library::BIN, "Originals"].iter().any(|h| h.eq_ignore_ascii_case(&name));
+                w.u8(OK).u8(own as u8);
+            }
             op::UNRECYCLE => {
                 let Some(name) = r.str() else { return bad() };
                 match storage.unrecycle(usb, &name) {
@@ -2321,6 +2340,24 @@ pub enum ToOpen {
 
 /// A folder or file one app was shown, to be shown to another (`ToOpen::Shown`).
 pub struct Shown(Origin, crate::fs::DirEntry);
+
+impl Shown {
+    pub fn name(&self) -> &str {
+        &self.1.name
+    }
+    pub fn size(&self) -> u64 {
+        self.1.size
+    }
+    /// As a document's place: in Theos storage with the folder it's in (`dir`), or on a USB
+    /// drive. None for anything else (on the drive Theos started from, or without its folder).
+    pub fn doc(self, dir: Option<Shown>) -> Option<crate::docshell::DocSrc> {
+        match (self.0, dir) {
+            (Origin::Storage, Some(Shown(Origin::Storage, dir))) => Some(crate::docshell::DocSrc::Library { dir, entry: self.1 }),
+            (Origin::Usb(drive, vol), _) => Some(crate::docshell::DocSrc::Usb { drive, vol, entry: self.1 }),
+            _ => None,
+        }
+    }
+}
 
 impl Hosted {
     pub const fn new(name: &'static str, program: &'static Program, arg: u64) -> Hosted {
@@ -3029,7 +3066,7 @@ impl Hosted {
                         _ => {
                             use crate::appabi::wire::{op, OK};
                             let reply = self.files.serve(storage, usb, &req);
-                            let writes = [op::SAVE, op::CREATE, op::MKDIR, op::FINISH, op::REPLACE, op::SAVE_COPY, op::REVERT, op::RECYCLE, op::UNRECYCLE];
+                            let writes = [op::SAVE, op::CREATE, op::MKDIR, op::FINISH, op::REPLACE, op::SAVE_COPY, op::REVERT, op::RECYCLE, op::UNRECYCLE, op::RENAME, op::MOVE];
                             if reply.first() == Some(&OK) && req.first().is_some_and(|o| writes.contains(o)) {
                                 self.files.stored = true;
                             }

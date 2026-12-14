@@ -10,6 +10,8 @@ use crate::docshell::has_ext;
 
 pub const WRITER: &[&str] = &["docx"];
 pub const PDF: &[&str] = &["pdf"];
+/// Bravo programs (`docs/language.md`).
+pub const BRAVO: &[&str] = &["bravo"];
 pub const TEXT: &[&str] = &["txt", "text", "md", "log", "ini", "cfg", "conf", "json", "xml", "html", "htm", "css", "js", "py", "rs", "c", "h", "cpp", "sh", "bat", "toml", "yaml", "yml", "srt", "nfo"];
 
 /// The app a document opens in (Spreadsheets for anything else).
@@ -18,6 +20,8 @@ pub fn app_for(name: &str) -> App {
         App::Writer
     } else if has_ext(name, PDF) {
         App::Pdf
+    } else if has_ext(name, BRAVO) {
+        App::Bravo
     } else if has_ext(name, TEXT) {
         App::TextEdit
     } else {
@@ -27,7 +31,7 @@ pub fn app_for(name: &str) -> App {
 
 /// Does Writer, PDF or the Text Editor open this file?
 pub fn opens_any(name: &str) -> bool {
-    has_ext(name, WRITER) || has_ext(name, PDF) || has_ext(name, TEXT)
+    has_ext(name, WRITER) || has_ext(name, PDF) || has_ext(name, TEXT) || has_ext(name, BRAVO)
 }
 
 /// A title from a file name, until the book's own is read: "the-wind-in-the-willows.epub"

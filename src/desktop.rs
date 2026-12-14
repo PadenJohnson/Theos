@@ -63,7 +63,7 @@ fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // The document and reading apps (`apps/docs` numbers them in this order).
-    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA)].into_iter().enumerate() {
+    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     v
@@ -187,7 +187,7 @@ impl Folder {
     fn apps(self) -> &'static [App] {
         match self {
             Folder::Games => &[App::Solitaire, App::Mines, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter],
-            Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup],
+            Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup, App::Bravo, App::Terminal],
         }
     }
     fn icon(self) -> icons::Icon {
@@ -2127,6 +2127,14 @@ impl Desktop {
                     redraw = true;
                     continue;
                 }
+                // ("?" for the app: whichever opens such files, as Files would choose.)
+                if name == "?" {
+                    let (f, d) = (self.hosted[i].1.file(*file), self.hosted[i].1.file(*dir));
+                    if let Some(f) = f {
+                        redraw |= self.open_shown(f, d, now);
+                    }
+                    continue;
+                }
                 let (Some(target), Some(f)) = (app_named(name), self.hosted[i].1.file(*file)) else { continue };
                 let d = if *dir == 0 { None } else { self.hosted[i].1.file(*dir) };
                 self.open(target);
@@ -2141,7 +2149,8 @@ impl Desktop {
                 self.everyday_written(&name);
             }
             // (The 3D Editor saved a model or a picture: the apps showing the library look again.)
-            if self.hosted[i].1.take_stored() && app == App::Editor3d {
+            // (And the Terminal and Bravo: what they make, move and delete is in Files at once.)
+            if self.hosted[i].1.take_stored() && matches!(app, App::Editor3d | App::Terminal | App::Bravo) {
                 self.library_changed();
             }
             // Notices, apps to open, things to point at.
@@ -4506,6 +4515,44 @@ impl Desktop {
     }
 
     /// Open a document from the Files app, in whichever app handles it.
+    /// A file an app was shown (the Terminal's `open`), opened in whichever app opens such
+    /// files, as a double click in Files does.
+    fn open_shown(&mut self, f: crate::user::Shown, dir: Option<crate::user::Shown>, now: u64) -> bool {
+        use crate::photos::Source;
+        let name = String::from(f.name());
+        let size = f.size();
+        if crate::library::is_document(&name) || crate::docapps::opens_any(&name) {
+            return match f.doc(dir) {
+                Some(src) => self.open_document(src, now),
+                None => false,
+            };
+        }
+        let lower = name.to_ascii_lowercase();
+        let app = if crate::import::is_photo(&lower) {
+            let Some(src) = f.doc(dir) else { return false };
+            let source = match src {
+                DocSrc::Library { dir, entry } => Source::Library { dir, entry },
+                DocSrc::Usb { drive, vol, entry } => Source::Usb { drive, vol, entry },
+            };
+            self.show_photos(name.clone(), alloc::vec![(name, source)], Some(0));
+            return true;
+        } else if crate::movie::is_video(&name) {
+            App::Videos
+        } else if crate::movie::is_music(&name) {
+            App::Music
+        } else if lower.ends_with(".epub") {
+            App::Books
+        } else {
+            self.toast = Some((String::from("Theos can't open this kind of file yet."), now + 5 * HZ));
+            return true;
+        };
+        self.open(app);
+        if let Some(h) = self.hosted(app) {
+            h.open(crate::user::ToOpen::Named(name, size));
+        }
+        true
+    }
+
     fn open_document(&mut self, src: DocSrc, now: u64) -> bool {
         let name = match &src {
             DocSrc::Library { entry, .. } | DocSrc::Usb { entry, .. } => entry.name.clone(),
@@ -5017,6 +5064,9 @@ impl Desktop {
         } else {
             ((work.w * 82 / 100).clamp(560.min(work.w), work.w), (work.h * 86 / 100).clamp(360.min(work.h), work.h))
         };
+        // (Never smaller than the app can be made, where the screen has the room.)
+        let (min_w, min_h) = app.min_size();
+        let (w, h) = (w.max(min_w.min(work.w)), h.max(min_h.min(work.h)));
         // Centred; each further window a step down and to the right, so none hides another.
         let step = (n % 6) * 28;
         let x = work.x + ((work.w - w) / 2 + step).clamp(0, (work.w - w).max(0));
@@ -5024,7 +5074,7 @@ impl Desktop {
         self.windows.push(Window { app, x, y, w, h, minimized: false, restore: None });
         self.order.push(app);
         // The editors want all the room they can get.
-        if matches!(app, App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Calendar | App::Paint | App::Books | App::Encyclopedia) {
+        if matches!(app, App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Bravo | App::Calendar | App::Paint | App::Books | App::Encyclopedia) {
             self.set_maximized(app, true);
         }
         kprintln!("theos: open {}", app.name());

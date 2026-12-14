@@ -97,6 +97,7 @@ pub fn app_for(name: &str) -> Option<App> {
         "zim" => App::Encyclopedia,
         "xlsx" | "csv" => App::Documents,
         "pdf" => App::Pdf,
+        "bravo" => App::Bravo,
         "txt" | "md" => App::TextEdit,
         _ if crate::docapps::opens_any(name) => App::Writer,
         _ => return None,
@@ -112,6 +113,7 @@ fn kind_word(app: App) -> &'static str {
         App::Documents => "Spreadsheet",
         App::Pdf => "PDF",
         App::TextEdit => "Text",
+        App::Bravo => "Program",
         _ => "Document",
     }
 }

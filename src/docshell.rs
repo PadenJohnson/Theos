@@ -73,7 +73,16 @@ pub trait DocEditor {
         false
     }
     fn on_wheel(&mut self, delta: i8, r: Rect) -> bool;
+    /// The wheel, with where the pointer is (for an editor with more than one part to scroll).
+    fn on_wheel_at(&mut self, delta: i8, _x: i32, _y: i32, r: Rect) -> bool {
+        self.on_wheel(delta, r)
+    }
     fn on_key(&mut self, sc: u8, r: Rect) -> EdAction;
+    /// A frame the editor asked for (something going on by itself: a program running).
+    /// True: draw again.
+    fn tick(&mut self) -> bool {
+        false
+    }
     fn dirty(&self) -> bool;
     fn mark_saved(&mut self);
     /// The file's bytes, in the format for this extension.
@@ -263,7 +272,10 @@ pub trait DocApp {
     fn on_drag(&mut self, x: i32, y: i32, r: Rect) -> bool;
     fn on_release(&mut self) -> bool;
     fn on_wheel(&mut self, delta: i8, r: Rect) -> bool;
+    fn on_wheel_at(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool;
     fn on_key(&mut self, sc: u8, r: Rect, storage: &mut Storage, usb: &mut Usb) -> Option<DocsAction>;
+    /// A frame the open document asked for. True: draw again.
+    fn tick(&mut self) -> bool;
     /// For the desktop's scroll bar: (area, how far it scrolls, where it is).
     fn scroll_info(&self, r: Rect) -> Option<(Rect, i32, i32)>;
     fn set_scroll(&mut self, v: i32, r: Rect);
@@ -953,6 +965,20 @@ impl<E: DocEditor> DocApp for DocShell<E> {
         match &mut self.doc {
             Some(o) => o.ed.set_scroll(v, r),
             None => self.scroll = v.max(0),
+        }
+    }
+
+    fn tick(&mut self) -> bool {
+        match &mut self.doc {
+            Some(o) => o.ed.tick(),
+            None => false,
+        }
+    }
+
+    fn on_wheel_at(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool {
+        match &mut self.doc {
+            Some(o) if matches!(self.dialog, Dialog::None) => o.ed.on_wheel_at(delta, x, y, r),
+            _ => self.on_wheel(delta, r),
         }
     }
 

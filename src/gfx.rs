@@ -1234,7 +1234,20 @@ impl Canvas {
     #[allow(dead_code)] // (the separate apps use it)
     pub fn mono_char(&mut self, x: i32, y: i32, ch: char, px: u8, c: u32) {
         use noto_sans_mono_bitmap::{get_raster, FontWeight};
-        let g = get_raster(ch, FontWeight::Regular, mono_raster(px)).or_else(|| get_raster('?', FontWeight::Regular, mono_raster(px)));
+        let own = get_raster(ch, FontWeight::Regular, mono_raster(px));
+        if own.is_none() && !ch.is_ascii() {
+            // A letter the fixed-width font hasn't got (it has English's): Theos's own letter
+            // for it, in the middle of the cell, so that £, é and ü are themselves in a text
+            // file and not question marks.
+            let size = (px as u16 * 13 / 16).max(10);
+            let face = ui_face(false);
+            let mut bytes = [0u8; 4];
+            let wide = crate::font::width(ch.encode_utf8(&mut bytes), face, size);
+            let cell = mono_width(px);
+            self.text_face(x * 64 + (cell - wide).max(0) * 32, y + px as i32 * 13 / 16, ch.encode_utf8(&mut bytes), face, size, c);
+            return;
+        }
+        let g = own.or_else(|| get_raster('?', FontWeight::Regular, mono_raster(px)));
         if let (true, Some(g)) = (self.scaled(), &g) {
             // (A bitmap font: its pixels enlarged into place.)
             let (w, h) = (g.width(), g.height());

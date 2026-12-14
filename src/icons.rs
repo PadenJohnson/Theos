@@ -48,6 +48,8 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Recorder => (rgb(255, 110, 100), rgb(205, 40, 70)),
         App::Camera => (rgb(86, 92, 108), rgb(32, 34, 42)),
         App::Studio => (rgb(64, 70, 92), rgb(22, 24, 34)),
+        App::Bravo => (rgb(74, 150, 236), rgb(28, 88, 180)),
+        App::Terminal => (rgb(58, 62, 74), rgb(18, 20, 26)),
     }
 }
 
@@ -306,6 +308,25 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.triangle([(x + 40, y + 10), (x + 40, y + 20), (x + 48, y + 20)], rgb(255, 200, 200));
             c.round_rect(x + 10, y + 30, 36, 16, 3, rgb(150, 20, 20));
             c.text_centered(x + 28, y + 30, "PDF", crate::gfx::Size::Small, true, WHITE);
+        }
+        App::Bravo => {
+            // A page of a program: lines stepping in and out, and a "run" triangle.
+            c.round_rect(x + 12, y + 10, 40, 44, 5, WHITE);
+            for (k, (dx, w)) in [(0, 18), (6, 20), (12, 12), (6, 16), (0, 8)].iter().enumerate() {
+                c.fill_rect(x + 17 + dx, y + 17 + k as i32 * 7, *w, 3, if k == 0 || k == 4 { bg } else { rgb(150, 190, 240) });
+            }
+            c.triangle([(x + 38, y + 38), (x + 38, y + 52), (x + 50, y + 45)], rgb(40, 180, 100));
+        }
+        App::Terminal => {
+            // A dark screen with a prompt: an arrow and the line where typing goes.
+            c.round_rect(x + 9, y + 13, 46, 38, 5, rgb(12, 14, 18));
+            c.round_rect(x + 9, y + 13, 46, 8, 5, rgb(90, 96, 112));
+            c.fill_rect(x + 9, y + 18, 46, 3, rgb(90, 96, 112));
+            for k in 0..5 {
+                c.fill_rect(x + 15 + k, y + 27 + k, 3, 2, rgb(132, 216, 150));
+                c.fill_rect(x + 15 + k, y + 37 - k, 3, 2, rgb(132, 216, 150));
+            }
+            c.fill_rect(x + 26, y + 39, 14, 3, rgb(222, 226, 232));
         }
         App::TextEdit => {
             // A notepad: binding rings and lines.

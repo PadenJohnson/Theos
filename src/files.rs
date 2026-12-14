@@ -155,6 +155,7 @@ fn doc_badge(name: &str) -> Option<(App, &'static str)> {
         "doc" | "docx" | "odt" | "rtf" => (App::Writer, "W"),
         "xls" | "xlsx" | "xlsm" | "ods" | "csv" => (App::Documents, "X"),
         "pdf" => (App::Pdf, "P"),
+        "bravo" => (App::Bravo, "B"),
         "epub" => (App::Books, "B"),
         "zim" => (App::Encyclopedia, "W"),
         _ => return None,

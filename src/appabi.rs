@@ -196,7 +196,8 @@ pub mod call {
     /// ten seconds (`event::UNDO` if it's pressed).
     pub const OFFER_UNDO: u64 = 55;
     /// (app's name, bytes, file's handle, its folder's handle or 0): open that file in that
-    /// app (Music's "Edit" in the Sound Editor).
+    /// app (Music's "Edit" in the Sound Editor). "?" for the name: in whichever app opens such
+    /// files, as Files would (the Terminal's `open`).
     pub const OPEN_IN: u64 = 56;
     /// (file's handle): use this photo as the desktop's background (`SET_PICTURE`: as the
     /// person's picture, for People). The files right.
@@ -415,6 +416,16 @@ pub mod wire {
         pub const SAVE_COPY: u8 = 21;
         pub const RECYCLE: u8 = 22;
         pub const UNRECYCLE: u8 = 23;
+        /// Moving things about in Theos storage (the Terminal): another name where it is
+        /// (`RENAME`: folder, file or folder, name -> its entry); into another folder (`MOVE`:
+        /// file or folder, folder -> its entry); how much room there is (`SPACE` -> u64 free,
+        /// u64 in all).
+        pub const RENAME: u8 = 24;
+        pub const MOVE: u8 = 25;
+        pub const SPACE: u8 = 26;
+        /// (name) -> whether something of this name at the top of Theos storage is Theos's
+        /// own (its settings, the Recycle bin...), which Files doesn't show.
+        pub const OWN: u8 = 27;
     }
 
     /// A reply's first byte: 0 all went well; 1-8 the file system's error (`FsError`, in its
