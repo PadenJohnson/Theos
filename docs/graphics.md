@@ -44,6 +44,27 @@ So Theos grows support a feature and a card family at a time, starting with what
 | **Compositing and 3D** (the render engine) | **Started** on Ivy Bridge (see below): scaled and blended rectangles, depth-tested textured triangles; Theos's own shaders stay on the processor (running them on the chip needs a shader compiler) | Same | Same, and firmware-limited |
 | **Video on an overlay plane** | **Started** on Ivy Bridge (see below) | - | - |
 
+### The long-term goal: games, natively (Steam later)
+
+Theos is to become a system that runs games itself, Steam's among them, without handing over to
+Windows or Linux or running them in a virtual machine (the goal set on 2026-12-13; not started,
+and it comes after the family-computer basics). What that will take, roughly in order:
+
+- **3D on the graphics card**: on RTX 20/30 cards, starting NVIDIA's GSP firmware and talking
+  to it as nouveau does, then a Vulkan driver (as Mesa's NVK, which meets Vulkan 1.3 on these
+  cards). Theos's own 3D core (`src/g3d`) already follows Vulkan's model, so programs written
+  for it would move across.
+- **Running Linux programs** (Steam's client and most of its games are Linux or Windows
+  programs): a loader for them and their shared libraries, the Linux system calls they use,
+  and the files and devices they expect; Proton (Wine with DXVK) then runs Windows games.
+- **A window system** games talk to (Wayland, with X11 for older games), sound through the
+  interface Linux programs use, and gamepads (USB ones already work).
+- **The internet**: Steam signs in, downloads and updates over it. Theos can't reach the
+  internet today, by design; whether and how it may is still to be decided.
+
+Designs made now try not to block this path. Only the RTX 3080 PC among the test machines could
+run modern games (the laptop's chips have no full Vulkan).
+
 Each driver step starts read-only: the driver reads the card's current state and logs it (so
 a report from your PC shows what Theos sees, without risk), then takes over mode setting,
 with the firmware's picture kept as the fallback if anything fails.
@@ -513,8 +534,8 @@ notifier. The snapshot now also covers the rest of the display's channel and hea
   firmware's copy byte for byte) and an LG ULTRAGEAR on DisplayPort 3 (DisplayPort 1.2,
   4 lanes at 5.4 Gbit/s, 2560x1440 at 144 Hz). The firmware's display channels are found shut
   down, with head 0 and window 0 still showing its picture from their armed state. The NVIDIA
-  driver is being built on it. Games (3D) would need NVIDIA's GSP
-  firmware and a full 3D driver: not planned.
+  driver is being built on it. Games (3D) need NVIDIA's GSP firmware and a full 3D driver:
+  part of the long-term goal below, not started.
   A second monitor works without a driver when the PC's firmware switches it on: the log
   says how many screens it set up (`display: the firmware set up N screen(s)`), and the
   desktop spreads onto the second (since 2026-12-13; Theos's boot loader stopped on such a PC
