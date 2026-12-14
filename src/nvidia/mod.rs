@@ -200,8 +200,16 @@ pub fn probe(bar0: (u64, u64), bar1: Option<(u64, u64)>, fb: u64, at: (u8, u8, u
         optimus::old_chip(&r, chipset);
         return;
     }
-    // Video memory in MiB (Ampere: nouveau ga102_fb_vidmem_size).
-    let vram_mb = if chipset >= 0x170 { r.rd(0x1183a4) } else { 0 };
+    // Video memory in MiB (Ampere: nouveau ga102_fb_vidmem_size; Turing: gp102_fb_vidmem_size,
+    // whose register reads 0x288 on the RTX 3080 too: 40 << 8 MiB).
+    let vram_mb = if chipset >= 0x170 {
+        r.rd(0x1183a4)
+    } else {
+        let d = r.rd(0x100ce0);
+        let mb = ((d >> 4) & 0x3f) << (d & 0xf);
+        if d & 0x4000_0000 != 0 { mb / 16 * 15 } else { mb }
+    };
+    let vram_mb = if vram_mb == u32::MAX { 0 } else { vram_mb };
     *CARD.lock() = Some(Card { bar0: r.base, at, fb: fb_virt, pitch, chipset, vram_mb, bar1 });
     if vram_mb != 0 {
         kprintln!("nvidia: {} MiB video memory", vram_mb);
@@ -264,17 +272,37 @@ pub fn probe(bar0: (u64, u64), bar1: Option<(u64, u64)>, fb: u64, at: (u8, u8, u
     }
 
     let vbios = read_vbios(&r, chipset);
-    // The hot-plug pins' levels (bit 14 of each line's register).
-    let level = |line: u8| Some(r.rd(0x021200 + line as u32 * 4) & 0x4000 != 0);
+    // The hot-plug pins' levels (bit 14 of each line's register: nouveau ga102_gpio_sense on
+    // Ampere, gf119_gpio_sense before).
+    let gpio = if chipset >= 0x170 { 0x021200 } else { 0x00d610 };
+    let level = |line: u8| Some(r.rd(gpio + line as u32 * 4) & 0x4000 != 0);
     let mut connectors = if vbios.is_empty() { Vec::new() } else { connectors(&vbios, &level) };
     let plugged = connectors.iter().filter(|c| c.plugged == Some(true)).count();
     if !connectors.is_empty() {
         kprintln!("nvidia: {} connectors, monitors plugged into {}", connectors.len(), plugged);
     }
-    // Stage 2: ask each DisplayPort monitor about itself.
+    // Stage 2: ask each DisplayPort monitor about itself, and each HDMI or DVI monitor for its
+    // EDID over the socket's I2C lines.
+    let outs = if vbios.is_empty() { Vec::new() } else { bios::Bios { b: &vbios }.dcb_outputs() };
     for c in connectors.iter_mut().filter(|c| c.plugged != Some(false)) {
         if let Some(ch) = c.aux {
             talk_to_monitor(&r, ch, c);
+        } else if let Some(o) = outs.iter().find(|o| o.connector == c.index && o.ty == 2) {
+            match optimus::ddc_edid(&r, &bios::Bios { b: &vbios }, o, chipset) {
+                Ok(e) => {
+                    let (name, mode) = parse_edid(&e);
+                    kprintln!(
+                        "nvidia:   {}: monitor \"{}\", best {}",
+                        c.label,
+                        name.as_deref().unwrap_or("?"),
+                        mode.map(|(w, h, hz)| format!("{}x{} at {}.{:02} Hz", w, h, hz / 100, hz % 100)).unwrap_or_else(|| String::from("?"))
+                    );
+                    c.monitor = name;
+                    c.mode = mode;
+                    c.edid = e;
+                }
+                Err(e) => kprintln!("nvidia:   {}: EDID over I2C: {}", c.label, e),
+            }
         }
     }
 

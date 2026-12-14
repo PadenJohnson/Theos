@@ -1,10 +1,12 @@
-//! Stage 3c: light another monitor with the card's own display engine (RTX 30 series, GA10x),
-//! when Theos starts (unless Settings say to use the main screen only), or from the
-//! diagnostics screen (F12, then L).
+//! Stage 3c: light another monitor with the card's own display engine (RTX 30 series, GA10x;
+//! RTX 20 and GTX 16, TU10x and TU11x, the same way with Turing's few differences), when
+//! Theos starts (unless Settings say to use the main screen only), or from the diagnostics
+//! screen (F12, then L). DisplayPort monitors, and HDMI or DVI ones shown as DVI does it.
 //!
 //! Ported from nouveau (MIT licence), in nouveau's order:
-//! 1. Pick a DisplayPort monitor the firmware left dark (one that answers on AUX), a free head,
-//!    its first window and a free output resource (SOR) (nvkm/engine/disp/outp.c).
+//! 1. Pick a monitor the firmware left dark (DisplayPort: one that answers on AUX; HDMI or DVI:
+//!    one that gives its EDID over the socket's I2C lines), a free head, its first window and
+//!    a free output resource (SOR) (nvkm/engine/disp/outp.c).
 //! 2. Set up the display engine as tu102_disp_init does, with Theos's own instance memory in
 //!    video memory: an object table (core/ramht.c) and a memory handle for the picture
 //!    (dma/usergv100.c). The video memory is tested first and written through BAR1: on the
@@ -13,11 +15,14 @@
 //! 3. Start the core, window and window-immediate channels (gv100.c), their command buffers in
 //!    system memory.
 //! 4. Route the SOR to the connector's pads and train the DisplayPort link (dp.c, ga102.c,
-//!    gm200.c, gm107.c, g94.c, the VBIOS's scripts and nouveau_dp.c's choice of link).
+//!    tu102.c, gm200.c, gm107.c, g94.c, the VBIOS's scripts and nouveau_dp.c's choice of
+//!    link). HDMI and DVI need no training: their packets are switched off instead (gv100.c),
+//!    so the monitor gets plain DVI (no sound) at up to 340 MHz.
 //! 5. Core channel: the output, the head's mode and window ownership, then UPDATE
 //!    (dispnv50 corec57d.c, headc57d.c, headc37d.c, sorc37d.c, disp.c); answer the engine's three
-//!    "supervisor" requests: pixel clock (devinit/ga100.c, clk/pllgt215.c), the VBIOS's output
-//!    scripts and DisplayPort stream settings (nv50.c, gv100.c).
+//!    "supervisor" requests: pixel clock (devinit/ga100.c, tu102.c, clk/pllgt215.c), the
+//!    VBIOS's output scripts, DisplayPort stream settings and the output's clock (nv50.c,
+//!    gv100.c, ga102.c, gf119.c).
 //! 6. Draw a picture into video memory (through BAR1) and point the window at it (wndwc67e.c,
 //!    wndwc57e.c, wndwc37e.c, wimmc37b.c).
 //! The firmware's monitor (head 0, its window and output) isn't touched. Everything goes to the
@@ -299,6 +304,29 @@ fn edid_modes(e: &[u8]) -> Vec<Mode> {
     out
 }
 
+/// An HDMI monitor (EDID CTA extension with HDMI's vendor block, IEEE OUI 00-0C-03): the most
+/// pixel clock it takes in kHz (the block's byte 7, in 5 MHz steps; 340 MHz if it doesn't say).
+/// None: not HDMI (DVI).
+fn hdmi_max_khz(e: &[u8]) -> Option<u32> {
+    if e.len() < 256 || e[128] != 2 {
+        return None;
+    }
+    let end = (e[130] as usize).min(127);
+    let mut o = 4;
+    while o < end {
+        let (tag, len) = (e[128 + o] >> 5, (e[128 + o] & 31) as usize);
+        let b = &e[128 + o..(129 + o + len).min(256)];
+        if tag == 3 && len >= 5 && b[1..4] == [0x03, 0x0c, 0x00] {
+            return Some(match b.get(7) {
+                Some(&m) if len >= 7 && m != 0 => m as u32 * 5000,
+                _ => 340_000,
+            });
+        }
+        o += 1 + len;
+    }
+    None
+}
+
 /// Whether the monitor takes audio (EDID CTA extension: basic audio, or an audio block), which
 /// nouveau uses to choose an output resource with audio.
 fn edid_audio(e: &[u8]) -> bool {
@@ -345,8 +373,12 @@ struct Light<'a, 'b> {
     bios: &'a Bios<'b>,
     at: (u8, u8, u8),
     vram: u64,
-    /// The chosen monitor's output path, its DP table entry and AUX channel.
+    /// The card's chipset: Turing (0x162..=0x168) or Ampere (0x172..=0x177).
+    chipset: u32,
+    /// The chosen monitor's output path, its DP table entry and AUX channel (DisplayPort).
     outp: DcbOut,
+    /// An HDMI or DVI monitor (TMDS), shown as DVI does it: no link training, no infoframes.
+    tmds: bool,
     dpout: DpOut,
     aux: u8,
     dpcd: [u8; 16],
@@ -381,8 +413,11 @@ pub fn light_second() -> String {
     }
     let card = CARD.lock();
     let Some(c) = card.as_ref() else { return String::from("No NVIDIA card (or the driver is off)") };
-    if !(0x172..=0x177).contains(&c.chipset) {
-        return format!("Lighting more monitors works on RTX 30-series cards (GA10x) so far; this card is chipset {:#x}", c.chipset);
+    if !(0x162..=0x168).contains(&c.chipset) && !(0x172..=0x177).contains(&c.chipset) {
+        return format!("Lighting more monitors works on RTX 20, GTX 16 and RTX 30-series cards (TU10x, TU11x, GA10x) so far; this card is chipset {:#x}", c.chipset);
+    }
+    if c.vram_mb == 0 {
+        return String::from("The card's video memory size couldn't be read");
     }
     let vbios = REPORT.lock().as_ref().map(|r| r.vbios.clone()).unwrap_or_default();
     if vbios.is_empty() {
@@ -392,7 +427,7 @@ pub fn light_second() -> String {
     let r = Bar0 { base: c.bar0 };
     let bios = Bios { b: &vbios };
     kprintln!("nvidia: lighting another monitor (stage 3c)");
-    let mut l = match Light::choose(&r, &bios, c.at, c.vram_mb as u64 * 1024 * 1024) {
+    let mut l = match Light::choose(&r, &bios, c.at, c.vram_mb as u64 * 1024 * 1024, c.chipset) {
         Ok(l) => l,
         Err(e) => {
             kprintln!("nvidia: {}", e);
@@ -419,7 +454,7 @@ pub fn light_second() -> String {
 
 impl<'a, 'b> Light<'a, 'b> {
     /// Step 1: the monitor, head, window and output resource.
-    fn choose(r: &'a Bar0, bios: &'a Bios<'b>, at: (u8, u8, u8), vram: u64) -> Result<Light<'a, 'b>, String> {
+    fn choose(r: &'a Bar0, bios: &'a Bios<'b>, at: (u8, u8, u8), vram: u64, chipset: u32) -> Result<Light<'a, 'b>, String> {
         let (m0, cnt) = (r.rd(0x610060), r.rd(0x610074));
         let (heads, sors) = (m0 & 0xff, (m0 >> 8) & 0xff);
         let wndws = r.rd(0x610064);
@@ -439,16 +474,36 @@ impl<'a, 'b> Light<'a, 'b> {
             kprintln!("nvidia:   pad link {} ({}): route {:#x}", m / 2, if m & 1 == 0 { "A" } else { "B" }, r.rd(0x612308 + m * 0x80));
         }
         let outs = bios.dcb_outputs();
-        // A DP output whose monitor answers on AUX and that no head is showing.
+        // A DP output whose monitor answers on AUX, or an HDMI/DVI output whose monitor gives
+        // its EDID over I2C, that no head is showing (in the VBIOS's order).
         let mut chosen = None;
-        for o in outs.iter().filter(|o| o.ty == 6 && o.location == 0) {
-            let Some(aux) = bios.aux_channel(o.i2c_index) else { continue };
+        let mut tmds_edid = None;
+        for o in outs.iter().filter(|o| matches!(o.ty, 2 | 6) && o.location == 0) {
             if let Some(s) = route_get(r, o) {
                 if s < 8 && armed_heads(s) != 0 {
                     kprintln!("nvidia:   DCB output {} (connector {}) is lit by the firmware through output {}", o.index, o.connector, s);
                     continue;
                 }
             }
+            if o.ty == 2 {
+                // An HDMI or DVI socket (or a DisplayPort one with an HDMI adapter).
+                if outs.iter().any(|d| d.ty == 6 && d.connector == o.connector && route_get(r, d).is_some_and(|s| s < 8 && armed_heads(s) != 0)) {
+                    continue;
+                }
+                match super::optimus::ddc_edid(r, bios, o, chipset) {
+                    Ok(e) => {
+                        kprintln!("nvidia:   DCB output {} (connector {}, HDMI/DVI): a monitor answers on I2C", o.index, o.connector);
+                        chosen = Some((*o, 0, [0u8; 16]));
+                        tmds_edid = Some(e);
+                        break;
+                    }
+                    Err(e) => {
+                        kprintln!("nvidia:   DCB output {} (connector {}, HDMI/DVI): {}", o.index, o.connector, e);
+                        continue;
+                    }
+                }
+            }
+            let Some(aux) = bios.aux_channel(o.i2c_index) else { continue };
             aux_pad_on(r, aux);
             // A monitor asleep since start can take a while to answer on AUX at all (the LG
             // UltraGear needed a second try): keep asking a plugged-in one for a second or so.
@@ -474,21 +529,39 @@ impl<'a, 'b> Light<'a, 'b> {
                 _ => kprintln!("nvidia:   DCB output {} (connector {}, AUX {}): no monitor answers", o.index, o.connector, aux),
             }
         }
-        let (outp, aux, dpcd) = chosen.ok_or_else(|| String::from("no dark DisplayPort monitor answered"))?;
-        let dpout = bios
-            .dpout_match(outp.hasht, outp.hashm)
-            .ok_or_else(|| format!("the VBIOS has no DisplayPort data for output {} ({:#x}:{:#x})", outp.index, outp.hasht, outp.hashm))?;
-        kprintln!("nvidia:   DP table {:#x}: scripts {:04x?}, link-rate scripts {:#x}, flags {:#x}", dpout.addr, dpout.script, dpout.lnkcmp, dpout.flags);
+        let (outp, aux, dpcd) = chosen.ok_or_else(|| String::from("no dark DisplayPort, HDMI or DVI monitor answered"))?;
+        let tmds = outp.ty == 2;
+        let dpout = if tmds {
+            DpOut::default()
+        } else {
+            let d = bios
+                .dpout_match(outp.hasht, outp.hashm)
+                .ok_or_else(|| format!("the VBIOS has no DisplayPort data for output {} ({:#x}:{:#x})", outp.index, outp.hasht, outp.hashm))?;
+            kprintln!("nvidia:   DP table {:#x}: scripts {:04x?}, link-rate scripts {:#x}, flags {:#x}", d.addr, d.script, d.lnkcmp, d.flags);
+            d
+        };
         // The monitor's modes; the largest at no more than 61 Hz that the link can carry.
-        let e = super::edid(r, aux).map_err(|e| format!("the monitor's EDID: {}", e))?;
+        let e = match tmds_edid {
+            Some(e) => e,
+            None => super::edid(r, aux).map_err(|e| format!("the monitor's EDID: {}", e))?,
+        };
         let max_bw = dpcd[1].min(outp.dp_bw);
         let max_nr = (dpcd[2] & 0x1f).min(outp.dp_nr);
         let capacity = max_bw as u64 * 27_000 * max_nr as u64; // kB/s
+        // TMDS, as nouveau's get_tmds_link_bandwidth: an HDMI monitor up to what it says (at
+        // most 340 MHz: no scrambling), a DVI one 165 MHz (one link).
+        let tmds_max = match hdmi_max_khz(&e) {
+            Some(k) => k.min(340_000),
+            None => 165_000,
+        };
+        if tmds {
+            kprintln!("nvidia:   {} monitor: pixel clock up to {} MHz", if hdmi_max_khz(&e).is_some() { "HDMI" } else { "DVI" }, tmds_max / 1000);
+        }
         let modes = edid_modes(&e);
         for m in &modes {
             kprintln!("nvidia:   mode {}x{} at {}.{:02} Hz ({} kHz)", m.hdisplay, m.vdisplay, m.refresh() / 100, m.refresh() % 100, m.khz);
         }
-        let carries = |khz: u32| (khz as u64 * 24 + 7) / 8 <= capacity;
+        let carries = |khz: u32| if tmds { khz <= tmds_max } else { (khz as u64 * 24 + 7) / 8 <= capacity };
         let want = crate::display::REFRESH.load(core::sync::atomic::Ordering::Relaxed);
         // A refresh rate asked for (Settings > Display): the biggest picture the link
         // carries, at the rate nearest it, from everything the monitor offers.
@@ -528,7 +601,9 @@ impl<'a, 'b> Light<'a, 'b> {
             bios,
             at,
             vram,
+            chipset,
             outp,
+            tmds,
             dpout,
             aux,
             dpcd,
@@ -549,9 +624,19 @@ impl<'a, 'b> Light<'a, 'b> {
         })
     }
 
-    /// The sub-link the output uses on its SOR: 1 = A, 2 = B (nouveau ior->asy.link).
+    /// The sub-link the output uses on its SOR: 1 = A, 2 = B (nouveau ior->asy.link; one link
+    /// for TMDS too, as Theos doesn't drive dual-link DVI).
     fn link(&self) -> u32 {
-        self.outp.link as u32
+        if self.tmds {
+            if self.outp.link & 1 != 0 { 1 } else { 2 }
+        } else {
+            self.outp.link as u32
+        }
+    }
+
+    /// Turing (RTX 20, GTX 16) rather than Ampere: a few registers and VBIOS habits differ.
+    fn turing(&self) -> bool {
+        self.chipset < 0x170
     }
     fn soff(&self) -> u32 {
         self.sor * 0x800
@@ -562,7 +647,7 @@ impl<'a, 'b> Light<'a, 'b> {
     }
 
     fn init(&self, or: i32, link: i32, head: i32) -> Init<'a, 'b> {
-        Init::new(self.r, self.bios, Some(self.outp), Some(self.aux), or, link, head)
+        Init::new(self.r, self.bios, Some(self.outp), (!self.tmds).then_some(self.aux), or, link, head)
     }
 
     /// Run a VBIOS script for the output (on its SOR and sub-link).
@@ -608,10 +693,14 @@ impl<'a, 'b> Light<'a, 'b> {
         started?;
         self.log_window_state();
 
-        // Step 4: the link.
+        // Step 4: the link (TMDS has no training: the monitor follows the pixel clock).
         self.sor_power();
         self.acquire()?;
-        self.train()?;
+        if self.tmds {
+            self.dvi_mode();
+        } else {
+            self.train()?;
+        }
 
         // Step 5: the mode.
         self.modeset()?;
@@ -657,10 +746,10 @@ impl<'a, 'b> Light<'a, 'b> {
                 }
             }
         };
-        let vpll = r.rd(0xef18 + self.head * 0x40);
+        let vpll = r.rd(if self.turing() { 0xef04 } else { 0xef18 } + self.head * 0x40);
         let msg = format!(
-            "Lit the second monitor{}: {}x{} at {}.{:02} Hz on head {} through output {}, DisplayPort {} lanes at {}.{} Gbit/s (pixel clock {:#x})",
-            olut, w, h, m.refresh() / 100, m.refresh() % 100, self.head, self.sor, self.nr, self.bw as u32 * 27 / 100, self.bw as u32 * 27 / 10 % 10, vpll
+            "Lit the second monitor{}: {}x{} at {}.{:02} Hz on head {} through output {}, {} (pixel clock {:#x})",
+            olut, w, h, m.refresh() / 100, m.refresh() % 100, self.head, self.sor, self.link_words(), vpll
         );
         let chans = core::mem::take(&mut self.chans);
         Ok((msg, Lit { name: self.name.clone(), head: self.head, sor: self.sor, w, h, pitch, virt, chans, edid: self.edid.clone() }))
@@ -669,10 +758,18 @@ impl<'a, 'b> Light<'a, 'b> {
     /// One line about the monitor and link, for the test picture.
     fn describe(&self) -> String {
         format!(
-            "{}x{} at {}.{:02} Hz  |  head {}, output {}  |  DisplayPort, {} lanes at {}.{} Gbit/s",
-            self.mode.hdisplay, self.mode.vdisplay, self.mode.refresh() / 100, self.mode.refresh() % 100, self.head, self.sor, self.nr,
-            self.bw as u32 * 27 / 100, self.bw as u32 * 27 / 10 % 10
+            "{}x{} at {}.{:02} Hz  |  head {}, output {}  |  {}",
+            self.mode.hdisplay, self.mode.vdisplay, self.mode.refresh() / 100, self.mode.refresh() % 100, self.head, self.sor, self.link_words()
         )
+    }
+
+    /// The link in words: "DisplayPort, 4 lanes at 8.1 Gbit/s", "HDMI (as DVI)", "DVI".
+    fn link_words(&self) -> String {
+        if self.tmds {
+            String::from(if hdmi_max_khz(&self.edid).is_some() { "HDMI (as DVI: no sound)" } else { "DVI" })
+        } else {
+            format!("DisplayPort, {} lanes at {}.{} Gbit/s", self.nr, self.bw as u32 * 27 / 100, self.bw as u32 * 27 / 10 % 10)
+        }
     }
 
     /// Step 2a: nouveau tu102_disp_init (the firmware did most of this already; differences
@@ -941,7 +1038,7 @@ impl<'a, 'b> Light<'a, 'b> {
         let r = self.r;
         if let Some(s) = route_get(r, &self.outp) {
             let ctrl = r.rd(0x688300 + s * 0x20);
-            if ctrl & 0xff == 0 {
+            if ctrl & 0xff == 0 && !self.tmds {
                 // nouveau runs the DisableLT script on it, with the link from its armed protocol.
                 let link = match (ctrl >> 8) & 0xf {
                     2 | 9 => 2,
@@ -956,6 +1053,23 @@ impl<'a, 'b> Light<'a, 'b> {
         self.undo.routed = true;
         kprintln!("nvidia:   routed output {} to pad link {} ({:#x})", self.sor, self.outp.or.trailing_zeros(), route_get(r, &self.outp).map(|s| s as i64).unwrap_or(-1));
         Ok(())
+    }
+
+    /// HDMI and DVI monitors are shown as DVI (as nouveau does for a monitor that isn't HDMI):
+    /// the head's HDMI packets off (gv100_sor_hdmi_ctrl), no scrambling (gm200_sor_hdmi_scdc:
+    /// Theos stays at 340 MHz or under), so full-range RGB and no sound.
+    fn dvi_mode(&self) {
+        let r = self.r;
+        let (hoff, hdmi) = (self.head * 0x800, self.head * 0x400);
+        kprintln!(
+            "nvidia:   HDMI packets were {:#x} (general {:#x}, control {:#x}), scrambling {:#x}: off, shown as DVI",
+            r.rd(0x6165c0 + hoff), r.rd(0x6f00c0 + hdmi), r.rd(0x6f0000 + hdmi), r.rd(0x61c5bc + self.soff())
+        );
+        r.mask(0x6165c0 + hoff, 0x4000_0000, 0);
+        r.mask(0x6f0100 + hdmi, 1, 0);
+        r.mask(0x6f00c0 + hdmi, 1, 0);
+        r.mask(0x6f0000 + hdmi, 1, 0);
+        r.mask(0x61c5bc + self.soff(), 3, 0);
     }
 
     /// DisplayPort link training, nouveau nouveau_dp_train: wake the monitor, then the most
@@ -998,6 +1112,10 @@ impl<'a, 'b> Light<'a, 'b> {
         // nvkm_dp_train_init: spread spectrum on or off, as the monitor allows.
         let spread = if self.dpcd[3] & 1 != 0 { self.dpout.script[2] } else { self.dpout.script[3] };
         self.script(spread, "spread spectrum")?;
+        // Before Ampere, BeforeLinkTraining is one script, run here (AMPERE_IED_HACK).
+        if self.turing() {
+            self.script(self.dpout.script[0], "before link training")?;
+        }
         let r = self.train_links();
         // nvkm_dp_train_fini.
         let fini = self.script(self.dpout.script[1], "after link training");
@@ -1017,7 +1135,7 @@ impl<'a, 'b> Light<'a, 'b> {
             }
             b.rd16(table + 1)
         };
-        if self.dpout.script[0] != 0 {
+        if self.dpout.script[0] != 0 && !self.turing() {
             self.script(by_rate(self.dpout.script[0] as u32), "before link training")?;
         }
         if self.dpout.lnkcmp != 0 {
@@ -1031,10 +1149,10 @@ impl<'a, 'b> Light<'a, 'b> {
         self.train_link()
     }
 
-    /// nouveau ga102_sor_dp_links.
+    /// nouveau ga102_sor_dp_links (tu102_sor_dp_links on Turing: the rate as it is).
     fn sor_dp_links(&self) -> Result<(), String> {
         let (r, soff, loff) = (self.r, self.soff(), self.loff());
-        let clksor = match self.bw {
+        let clksor = if self.turing() { (self.bw as u32) << 18 } else { match self.bw {
             0x06 => 0,
             0x0a => 0x40000,
             0x14 => 0x80000,
@@ -1044,7 +1162,7 @@ impl<'a, 'b> Light<'a, 'b> {
             0x0c => 0x180000,
             0x10 => 0x1c0000,
             _ => return Err(format!("link rate {:#x} not supported", self.bw)),
-        };
+        } };
         let mut dpctrl = ((1u32 << self.nr) - 1) << 16;
         if self.ef {
             dpctrl |= 0x4000;
@@ -1287,8 +1405,14 @@ impl<'a, 'b> Light<'a, 'b> {
         // input LUT allowed, 2-tap scaler, no upscaling.
         cmds.push((0x1004 + woff, Vec::from([0xf, 0])));
         cmds.push((0x1010 + woff, Vec::from([0x7fff | 1 << 16 | 1 << 20])));
-        // The output: owned by the head, DisplayPort on its sub-link (sorc37d_ctrl).
-        let proto = if self.link() & 1 != 0 { 8 } else { 9 };
+        // The output: owned by the head, DisplayPort or single-link TMDS on its sub-link
+        // (sorc37d_ctrl, nv50_sor_atomic_enable).
+        let proto = match (self.tmds, self.link() & 1 != 0) {
+            (true, true) => 1,
+            (true, false) => 2,
+            (false, true) => 8,
+            (false, false) => 9,
+        };
         cmds.push((0x300 + self.sor * 0x20, Vec::from([1 << i | proto << 8])));
         // The head (headc37d_view, headc57d_mode, headc37d_dither, headc57d_procamp,
         // headc57d_or).
@@ -1398,18 +1522,27 @@ impl<'a, 'b> Light<'a, 'b> {
         result
     }
 
-    /// Supervisor 2.1: the head's pixel clock (nouveau ga100_devinit_pll_set).
+    /// Supervisor 2.1: the head's pixel clock (nouveau ga100_devinit_pll_set, and
+    /// tu102_devinit_pll_set on Turing).
     fn vpll(&self, khz: u32) -> Result<(), String> {
         let r = self.r;
         let info = self.bios.pll(0x80 + self.head as u8).ok_or_else(|| String::from("no pixel clock limits in the VBIOS"))?;
         let (n, f, m, p) = bios::pll_calc(&info, khz).ok_or_else(|| format!("no pixel clock settings for {} kHz", khz))?;
         let o = self.head * 0x40;
-        kprintln!("nvidia:   pixel clock {} kHz: N {} fN {:#x} M {} P {} (limits {:?}; was {:#x} {:#x} {:#x})", khz, n, f, m, p, info, r.rd(0xef00 + o), r.rd(0xef18 + o), r.rd(0xef04 + o));
-        r.wr(0xef00 + o, 0x0208_0004);
-        r.wr(0xef18 + o, n << 16 | f);
-        r.wr(0xef04 + o, p << 16 | m);
-        r.wr(0xe9c0 + self.head * 4, 1);
-        kprintln!("nvidia:   pixel clock set: {:#x} {:#x} {:#x}", r.rd(0xef00 + o), r.rd(0xef18 + o), r.rd(0xef04 + o));
+        let regs = |r: &Bar0| [0xef00, 0xef04, 0xef0c, 0xef10, 0xef18].map(|a| r.rd(a + o));
+        kprintln!("nvidia:   pixel clock {} kHz: N {} fN {:#x} M {} P {} (limits {:?}; was {:x?})", khz, n, f, m, p, info, regs(r));
+        if self.turing() {
+            r.wr(0xef10 + o, f << 16);
+            r.wr(0xef04 + o, p << 16 | n << 8 | m);
+            r.wr(0xef0c + o, 0x900);
+            r.wr(0xef00 + o, 0x0200_0014);
+        } else {
+            r.wr(0xef00 + o, 0x0208_0004);
+            r.wr(0xef18 + o, n << 16 | f);
+            r.wr(0xef04 + o, p << 16 | m);
+            r.wr(0xe9c0 + self.head * 4, 1);
+        }
+        kprintln!("nvidia:   pixel clock set: {:x?}", regs(r));
         Ok(())
     }
 
@@ -1424,7 +1557,8 @@ impl<'a, 'b> Light<'a, 'b> {
             return Ok(());
         };
         let proto = (self.r.rd(0x680300 + self.sor * 0x20) >> 8) & 0xf;
-        let flags = if self.link() == 3 { 1 } else { 0 };
+        // Both sub-links (dual-link TMDS, protocol 5) never happens here.
+        let flags = if proto == 5 { 1 } else { 0 };
         let Some(clkcmp) = self.bios.ocfg_match(&iedt, proto as u8, flags) else {
             kprintln!("nvidia:   no output script settings for protocol {:#x}", proto);
             return Ok(());
@@ -1437,12 +1571,33 @@ impl<'a, 'b> Light<'a, 'b> {
         self.init(self.sor as i32, self.link() as i32, self.head as i32).run(script, if id == 0 { "output on (2)" } else { "output on (3)" })
     }
 
-    /// Supervisor 2.2 (nouveau nv50_disp_super_2_2 and _2_2_dp, ga102_sor_clock).
+    /// Supervisor 2.2 (nouveau nv50_disp_super_2_2 and _2_2_dp, ga102_sor_clock and
+    /// gf119_sor_clock).
     fn super_2_2(&self, khz: u32) -> Result<(), String> {
         let r = self.r;
         self.ied_on(0, khz)?;
         // The raster generator's clock divider (gf119_head_rgclk): no division.
         r.mask(0x612200 + self.head * 0x800, 0xf, 0);
+        if !self.tmds {
+            self.super_2_2_dp(khz);
+        }
+        // The output's clock, no division: TMDS at the low speed (up to 340 MHz).
+        if self.turing() {
+            if self.tmds {
+                r.mask(0x612300 + self.soff(), 0x007c_0000, 0x0a << 18);
+            }
+            r.mask(0x612300 + self.soff(), 0x707, 0);
+        } else {
+            r.wr(0x00ec08 + self.sor * 0x10, 0);
+            r.wr(0x00ec04 + self.sor * 0x10, 0);
+        }
+        kprintln!("nvidia:   output clock {:#x}", if self.turing() { r.rd(0x612300 + self.soff()) } else { r.rd(0x00ec04 + self.sor * 0x10) });
+        Ok(())
+    }
+
+    /// Supervisor 2.2's DisplayPort stream settings (nouveau nv50_disp_super_2_2_dp).
+    fn super_2_2_dp(&self, khz: u32) {
+        let r = self.r;
         // DisplayPort stream settings (no "activesym" on these chips: the transfer unit is 64).
         let hoff = self.head * 0x400;
         let (total, bend, bstart) = (r.rd(0x682064 + hoff), r.rd(0x68206c + hoff), r.rd(0x682070 + hoff));
@@ -1471,10 +1626,6 @@ impl<'a, 'b> Light<'a, 'b> {
         unk = unk / symbol / symbol + 6;
         r.mask(0x616550 + s, 0x0c00_003f, 0x0800_0000 | (unk as u32 & 0x3f));
         kprintln!("nvidia:   DisplayPort stream: hblank symbols {}, vblank symbols {}, watermark {} (head SF {:#x})", h, v, unk, r.rd(0x616540 + s));
-        // The output's clock (ga102_sor_clock: DisplayPort, no division).
-        r.wr(0x00ec08 + self.sor * 0x10, 0);
-        r.wr(0x00ec04 + self.sor * 0x10, 0);
-        Ok(())
     }
 
     /// Exceptions the display engine reported (nouveau gv100_disp_intr_exc_*), cleared.
@@ -1573,10 +1724,12 @@ impl<'a, 'b> Light<'a, 'b> {
         self.send(2, &[(0x208, &[0], "position 0,0"), (0x200, &[1], "update")])?;
         let placed = super::poll_ms(r, 50_000_000, 500, |r| r.rd(imm + 0x808) == 0);
         kprintln!("nvidia:   window position: {:#x} (armed {:#x}{}), status {}", r.rd(imm + 0x208), r.rd(imm + 0x808), if placed { "" } else { ", not taken" }, chan_status(r.rd(0x6106e4 + self.wndw * 4)));
-        // The surface: the same for every try.
+        // The surface: the same for every try. Turing's window class (C57E) says the picture
+        // is in rows (MEMORY_LAYOUT = PITCH, bit 4); Ampere's (C67E) has no such field.
+        let storage = if self.turing() { 1 << 4 } else { 0 };
         let surface: [(u32, &[u32], &str); 7] = [
             (0x218, &[0, 0], "no semaphore, no notifier"),
-            (0x224, &[size, 0, 0xcf, pitch >> 6], "size, storage, A8R8G8B8, pitch"),
+            (0x224, &[size, storage, 0xcf, pitch >> 6], "size, storage, A8R8G8B8, pitch"),
             (0x240, &[H_VRAM], "the picture's memory handle"),
             (0x260, &[pic], "the picture's offset"),
             (0x290, &[0], "source position"),

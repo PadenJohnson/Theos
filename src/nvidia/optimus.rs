@@ -538,6 +538,21 @@ impl I2c<'_> {
     }
 }
 
+/// The EDID of the monitor on a TMDS (HDMI or DVI) output, over its I2C lines (nouveau
+/// gf119_i2c_bus, from Kepler to Ampere). Pins shared with a DisplayPort AUX channel are
+/// switched to I2C for the read and put back afterwards.
+pub(super) fn ddc_edid(r: &Bar0, bios: &Bios, o: &super::bios::DcbOut, chipset: u32) -> Result<Vec<u8>, &'static str> {
+    let (drive, share) = bios.i2c_port(o.i2c_index).ok_or("the VBIOS gives it no I2C port")?;
+    let pad = share.filter(|&p| p < 8).map(|p| if chipset >= 0x120 { 0x00d970 } else { 0x00e500 } + p as u32 * 0x50);
+    let saved = pad.map(|b| (r.rd(b), r.rd(b + 0x0c)));
+    let e = edid(r, chipset >= 0xd0, chipset, drive, share);
+    if let (Some(b), Some((mode, off))) = (pad, saved) {
+        r.wr(b, mode);
+        r.wr(b + 0x0c, off);
+    }
+    e
+}
+
 /// The EDID of the monitor on I2C port `drive` (address 0x50): its first block, and the
 /// first extension if it has one.
 fn edid(r: &Bar0, newer: bool, chipset: u32, drive: u8, share: Option<u8>) -> Result<Vec<u8>, &'static str> {

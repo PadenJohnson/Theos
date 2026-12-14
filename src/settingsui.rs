@@ -1248,7 +1248,7 @@ impl SettingsApp {
             } else if crate::nvidia::present() {
                 "Plug a second monitor into the graphics card and the desktop spreads onto it"
             } else {
-                "A second monitor needs Intel graphics (2011 on) or an NVIDIA RTX 30 card; not this one yet"
+                "A second monitor needs Intel graphics (2011 on) or an NVIDIA RTX 20, GTX 16 or RTX 30 card; not this one yet"
             };
             ui.row("One screen", how, ROW + 8);
             ui.end_card();

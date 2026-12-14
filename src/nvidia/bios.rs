@@ -37,7 +37,7 @@ pub struct DcbOut {
 }
 
 /// DisplayPort output data from the DP table (nouveau struct nvbios_dpout).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct DpOut {
     pub addr: u32,
     pub flags: u8,
