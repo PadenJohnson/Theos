@@ -450,17 +450,66 @@ pixel's first 16 samples filling 16 cells, too. So each pixel keeps its own sequ
 **Still noted for later**: a deeper light tree for scenes with hundreds of lamps;
 reprojection of the grain filter's own state (what it learnt) as well as the light.
 
+## Smooth edges, shadows from the lamp, contact shading, quicker drawing (2026-12-14)
+
+Asked whether leaving Vulkan's model would give better graphics: no, the model isn't what
+limits the pictures, the processor is; so these are built inside it.
+
+- **Multisampling** (`Target::multisampled`, `SAMPLES4`, `Resolve`): Vulkan's
+  VK_SAMPLE_COUNT_4_BIT with its standard sample places; coverage, the top-left rule and the
+  depth test per sample, a pixel shaded once (at its centre, or centroid when that's outside
+  the triangle), lines and points on all four; the resolve averages in linear light (half
+  covered white comes out 188, not 128). Checked in `tools/g3dtest` (the edge pixel's two
+  samples, depth per sample, eight triangles round a point covering every sample once, a
+  sliver between pixel centres).
+- **The rasterizer**: each row of a wide triangle is a span worked out from its edges (no
+  pixels tested outside it); with samples, only the pixels its edges cross test each sample;
+  edge values stepped along the row; varyings four numbers at a time (`math::f4`, NEON or
+  SSE); made separately for one and four samples; opaque colours packed once for all a
+  pixel's samples. Pixels the same as before (one byte of 2.7 million differed by 1).
+- **The stage** (the games and the Experiments): all of that, plus shadows from the lamp on
+  every solid thing (a 1024 by 1024 shadow map of their sides facing away from the lamp, soft
+  over about two of its pixels, taking `SHADOW` = 0.7 of the lamp's share of each pixel's
+  light, which the stage's shaders leave in the top byte; table shadows mark their pixels so
+  nothing is darkened twice, and a frame lit by several lamps gets none), and contact shading
+  (ambient occlusion from the depth at half size, eight looks a place within 0.06 of the
+  camera's distance, smoothed four by four). `Stage::quality` says which; `auto_quality`
+  drops contact shading, then shadows, then samples while pictures take over 45 ms, and
+  brings them back under 15 ms (not for 1,500 pictures after a step proved too slow, so
+  nothing comes and goes). Each change, and the settled state after 40 pictures, is a line
+  in the log (`3d: games: ...`, `3d: Experiments: ...`) with the time each part took.
+- **Ground that doesn't shimmer**: a stage picture with smaller copies
+  (`Texture::with_mips`: the Experiments' wood and grass) is sampled from the two copies
+  nearest the screen's pixels in size, mixed (`sample_mip`: the level from the float's
+  exponent, no logarithm). Checked: fine checks far off spread 30+ grey levels without,
+  under 6 with.
+- **A kept background** (`keep`, `back`, `from_kept`): the pinball table's and the pond's
+  still parts are kept as samples before shadows and contact shading, which are laid on each
+  finished picture, so a moving ball's shadow falls on the kept table. `from_kept` starts a
+  picture from it and says when it must be drawn again (the quality changed).
+- **Timings** (`g3dtest stagebench`: a table with a picture, 400 blocks, six balls and their
+  table shadows at 1280x720, each frame new; Raspberry Pi 4): the old core 162 ms on one core
+  and 67 ms on four threads; now 140 and 61 ms as plain, 266 and 103 ms with samples, 410 and
+  151 ms with shadows, 518 and 181 ms with contact shading too. On the Pi the stage keeps
+  only some of them; a desktop processor is several times faster per core.
+- In QEMU on the Pi (ARM, KVM, 4 cores, 692x655): the pinball table took 89 ms with
+  everything, 60 ms without contact shading, 28 ms with samples only, and settled there by
+  itself.
+- Known: a few faint specks along some shadow edges; the 3D shooter draws with the core
+  directly and has no samples yet; the path tracer's grain filter was there already
+  (`post::denoise`), so nothing was added to it.
+
 ## What comes next
 
 1. **SPIR-V shaders**: the same `Shader` slots filled by an interpreter (later a compiler)
    for SPIR-V modules, so shaders written in GLSL or HLSL for other systems run unchanged.
-2. The rest of a first Vulkan profile: multisampling as Vulkan has it (the averaged
-   pictures do its job for a still view), stencil, several colour attachments, the scissor.
+2. The rest of a first Vulkan profile: stencil, several colour attachments, the scissor.
 3. Ray tracing further: textures and bumps on ray traced things, the noise filter
    keeping what it learnt from the picture before while things move, a sun and sky that can
    be set, a lens to focus in the Editor; and the mathematics noted above.
 4. For the editor: a 3D cursor, snapping, loop cuts, bevels, modifiers (mirror,
    subdivision surface), materials with textures.
-5. Speed: four pixels at a time with SSE2/AVX2, whole tiles accepted or rejected at once.
+5. Speed: whole pixels four at a time (the shaders written for it), AVX2 once Theos saves
+   apps' 256-bit registers (it keeps only the 128-bit ones now), whole tiles at once.
 6. A chip behind it, where a driver is possible (Intel's is the open one to start from).
 7. Programs loaded from files; only then Vulkan's own entry points for them to call.

@@ -923,7 +923,10 @@ Things made of mathematics to watch and play with, in the Drawing & 3D folder. C
 the list down the left; each has its own buttons along the top. New: each is a little world
 in 3D, drawn by Theos's own 3D graphics core (the one the 3D Viewer and the games use), lit
 by a lamp, with shadows on the floor, and the pointer's line of sight followed into it, so
-you grab, stir and pour things where they are:
+you grab, stir and pour things where they are. New: smooth edges while things move, soft
+shadows from the lamp on everything (not only the floor), and shading where things meet; on
+a slow computer they're left out a step at a time to keep things moving smoothly (the games
+in 3D have them too):
 
 - **Ink**: drag the pointer to stir ink into water in a white dish on a table. The water
   flows as water does (it can't be squeezed, so a push curls into a pair of whirls and jets

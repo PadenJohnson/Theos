@@ -670,6 +670,27 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Smoother edges, shadows, contact shading in 3D (2026-12-14)
+
+The user asked for the three steps offered after "would leaving Vulkan's design give better
+graphics?" (no: the processor is the limit). Details and timings in
+[3d-graphics.md](3d-graphics.md).
+- `src/g3d/mod.rs`: `Target::samples` (1 or 4), `Target::multisampled`, `Resolve`,
+  `SAMPLES4`, `Pipeline::write_alpha`; `raster::<S, NS>` with spans, stepped edges, `f4`
+  varyings; a depth-only target (empty `color`) for shadow maps.
+- `src/g3d/stage.rs`: `Quality`, `auto_quality`, `phases_us`, `take_note`; buffers split
+  into `work` (samples) and `px` (the finished picture, only after `end`); `flat_shadows`
+  (table shadows by numbered marks, turned-away faces culled), `cast_shadows` (shadow map),
+  `contact` (ambient occlusion), `sample_mip`, `from_kept` (the pinball's per-picture start;
+  it now calls `end` each picture). The apps set the stage's clock themselves
+  (`g3d::stage::set_clock` in apps/games and apps/tools: each app has its own copy of the
+  core), or pictures time as 0 ms and nothing is ever left out.
+- `tools/g3dtest`: `multisampling()`, `stage_rules()` (150 checks), `g3dtest stagebench
+  [out]` (per phase; `STAGE_ONLY=plain` etc. for one setting). The old core's timing came
+  from a copy of `src/g3d` at the last commit with the same scene.
+- AVX2 wasn't used: apps' registers are saved with FXSAVE (128 bits), so 256-bit code in the
+  shared core could be corrupted on a task switch; `math::f4` (SSE/NEON) instead.
+
 ## Two screens at start: the loader's black screen (2026-12-13, last)
 
 The RTX 3080 PC went black straight after its firmware's logo with the ASUS on HDMI and the
