@@ -105,6 +105,75 @@ fn threads(n: usize, f: &(dyn Fn(usize) + Sync)) {
     });
 }
 
+/// The same with threads that wait between calls, as the kernel's cores do (starting four
+/// threads a call costs more than many of the calls themselves): for timings.
+fn waiting(n: usize, f: &(dyn Fn(usize) + Sync)) {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use std::sync::{Condvar, Mutex, OnceLock};
+    struct Pool {
+        // The job's number, how many parts, and the function (its two words).
+        job: Mutex<(u64, usize, [usize; 2])>,
+        wake: Condvar,
+        next: AtomicUsize,
+        resting: Mutex<usize>,
+        rested: Condvar,
+    }
+    static POOL: OnceLock<&'static Pool> = OnceLock::new();
+    const HELPERS: usize = 3;
+    let pool = *POOL.get_or_init(|| {
+        let pool: &'static Pool = Box::leak(Box::new(Pool { job: Mutex::new((0, 0, [0; 2])), wake: Condvar::new(), next: AtomicUsize::new(0), resting: Mutex::new(HELPERS), rested: Condvar::new() }));
+        for _ in 0..HELPERS {
+            std::thread::spawn(move || {
+                let mut seen = 0;
+                loop {
+                    let (n, words) = {
+                        let mut j = pool.job.lock().unwrap();
+                        while j.0 == seen {
+                            j = pool.wake.wait(j).unwrap();
+                        }
+                        seen = j.0;
+                        (j.1, j.2)
+                    };
+                    // SAFETY: the caller waits for every helper to rest before `f` goes away.
+                    let f: &(dyn Fn(usize) + Sync) = unsafe { std::mem::transmute(words) };
+                    loop {
+                        let i = pool.next.fetch_add(1, SeqCst);
+                        if i >= n {
+                            break;
+                        }
+                        f(i);
+                    }
+                    *pool.resting.lock().unwrap() += 1;
+                    pool.rested.notify_all();
+                }
+            });
+        }
+        pool
+    });
+    if n <= 1 {
+        (0..n).for_each(f);
+        return;
+    }
+    pool.next.store(0, SeqCst);
+    *pool.resting.lock().unwrap() = 0;
+    {
+        let mut j = pool.job.lock().unwrap();
+        *j = (j.0 + 1, n, unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), [usize; 2]>(f) });
+    }
+    pool.wake.notify_all();
+    loop {
+        let i = pool.next.fetch_add(1, SeqCst);
+        if i >= n {
+            break;
+        }
+        f(i);
+    }
+    let mut r = pool.resting.lock().unwrap();
+    while *r < HELPERS {
+        r = pool.rested.wait(r).unwrap();
+    }
+}
+
 fn rules() {
     const W: V4 = [1.0, 1.0, 1.0, 1.0];
     // The whole clip square as two triangles covers every pixel, each once.
@@ -1743,6 +1812,86 @@ fn multisampling() {
 
 static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// `g3dtest parts`: what the pieces of a picture cost on one core: a pixel of a big triangle
+/// (plain, with a picture, a shadow mark), and a small triangle's own cost (the 400 blocks,
+/// drawn and with every triangle turned away so only the work before the pixels is left).
+fn parts_bench() {
+    use g3d::stage::{self, Batch, Look, Quality, Stage};
+    START.get_or_init(std::time::Instant::now);
+    stage::set_clock(|| START.get().unwrap().elapsed().as_micros() as u64);
+    let (w, h) = (1280usize, 720usize);
+    let tex = g3d::Texture::new(64, 64, (0..64 * 64).map(|i| if ((i % 64) / 8 + (i / 64) / 8) % 2 == 0 { 0xFFD8_C8A8 } else { 0xFF8A_6A48 }).collect());
+    let floor = stage::plate(26.0, 18.0);
+    let block = stage::block(0.9, 0.9, 0.6, 0.08);
+    let mut blocks = Batch::default();
+    for i in 0..400 {
+        let (x, y) = ((i % 20) as f32 - 9.5, (i / 20) as f32 - 9.5);
+        blocks.add(&block, &Mat4::translate([x * 1.1, y * 0.78, 0.0]));
+    }
+    println!("{} triangles in the 400 blocks", blocks.mesh.indices.len() / 3);
+    if let Ok(only) = std::env::var("PARTS_ONLY") {
+        // One thing drawn many times on one core, plain, for a profiler.
+        g3d::set_runner(|n, f| (0..n).for_each(f), 1);
+        let mut st = Stage::new();
+        st.quality = Quality::PLAIN;
+        st.auto_quality = false;
+        let t = std::time::Instant::now();
+        for k in 0..60 {
+            st.begin(w, h, k as u64 + 1);
+            st.restless();
+            st.look_down([0.0, 0.0, 0.0], 12.0, 8.5, 1.2, 0.55, 0.6, 0.95);
+            match only.as_str() {
+                "blocks" => st.put(&blocks.mesh, &Mat4::IDENTITY, &Look::plain(0xFF4A_78C0).shiny(0.4)),
+                "shadows" => st.shadows(&[&blocks.mesh], 0.004, 0.36),
+                "picture" => st.put(&floor, &Mat4::IDENTITY, &Look::with(&tex)),
+                _ => st.put(&floor, &Mat4::IDENTITY, &Look::plain(0xFFC0_B090)),
+            }
+        }
+        println!("{only}: {:.1} ms each", t.elapsed().as_secs_f64() * 1000.0 / 60.0);
+        return;
+    }
+    for (name, runner, nt) in [("one core", None, 1), ("four threads", Some(waiting as fn(usize, &(dyn Fn(usize) + Sync))), 4)] {
+        match runner {
+            Some(r) => g3d::set_runner(r, nt),
+            None => g3d::set_runner(|n, f| (0..n).for_each(f), 1),
+        }
+        for (qname, q) in [("plain", Quality::PLAIN), ("4 samples", Quality { samples: 4, shadows: false, contact: false })] {
+            let time = |what: &dyn Fn(&mut Stage)| -> (f64, usize) {
+                let mut st = Stage::new();
+                st.quality = q;
+                st.auto_quality = false;
+                let reps = 8;
+                let mut best = f64::MAX;
+                let mut lit = 0;
+                for k in 0..reps {
+                    st.begin(w, h, k as u64 + 1);
+                    st.restless();
+                    st.backdrop(0xFF00_0000, 0xFF00_0000);
+                    st.look_down([0.0, 0.0, 0.0], 12.0, 8.5, 1.2, 0.55, 0.6, 0.95);
+                    let t = std::time::Instant::now();
+                    what(&mut st);
+                    best = best.min(t.elapsed().as_secs_f64() * 1000.0);
+                    st.end();
+                    lit = st.pixels().iter().filter(|&&p| p & 0xFF_FFFF != 0).count();
+                }
+                (best, lit)
+            };
+            let (t_plain, n_plain) = time(&|st| st.put(&floor, &Mat4::IDENTITY, &Look::plain(0xFFC0_B090)));
+            let (t_tex, n_tex) = time(&|st| st.put(&floor, &Mat4::IDENTITY, &Look::with(&tex)));
+            let (t_blocks, n_blocks) = time(&|st| st.put(&blocks.mesh, &Mat4::IDENTITY, &Look::plain(0xFF4A_78C0).shiny(0.4)));
+            // (Shrunk to nothing: every triangle is shaded at its corners, clipped and set up,
+            // and covers no pixel.)
+            let (t_setup, _) = time(&|st| st.put(&blocks.mesh, &Mat4::scale([1e-4, 1e-4, 1e-4]), &Look::plain(0xFF4A_78C0).shiny(0.4)));
+            let (t_shadow, _) = time(&|st| st.shadows(&[&blocks.mesh], 0.004, 0.36));
+            let nt = (blocks.mesh.indices.len() / 3) as f64;
+            println!(
+                "{name}, {qname}: floor plain {:.1} ms ({:.1} ns a pixel), with a picture {:.1} ms ({:.1} ns); blocks {:.1} ms ({} pixels; before the pixels {:.1} ms = {:.0} ns a triangle); their table shadows {:.1} ms",
+                t_plain, t_plain * 1e6 / n_plain as f64, t_tex, t_tex * 1e6 / n_tex as f64, t_blocks, n_blocks, t_setup, t_setup * 1e6 / nt, t_shadow
+            );
+        }
+    }
+}
+
 /// `g3dtest stagebench [out]`: a game's scene through the stage (a picture on a table, 400
 /// blocks, six balls, their shadows on the table), each frame new (no averaging at rest), on
 /// one core and four threads, plain and with each of the stage's ways of looking better; the
@@ -1768,7 +1917,7 @@ fn stage_bench(out: Option<&str>) {
         ("shadows", Quality { samples: 4, shadows: true, contact: false }),
         ("contact", Quality { samples: 4, shadows: true, contact: true }),
     ];
-    for (name, runner) in [("one core", None), ("four threads", Some(threads as fn(usize, &(dyn Fn(usize) + Sync))))] {
+    for (name, runner) in [("one core", None), ("four threads", Some(waiting as fn(usize, &(dyn Fn(usize) + Sync))))] {
         match runner {
             Some(r) => g3d::set_runner(r, 4),
             None => g3d::set_runner(|n, f| (0..n).for_each(f), 1),
@@ -1922,6 +2071,44 @@ fn stage_rules() {
             check("best: the moving thing's shadow from the lamp falls on the kept part", ball_shadow > 60, ball_shadow);
         }
     }
+    // Runs of pixels coloured by the stage's shaders themselves against the same pixel by
+    // pixel through the fragment stage: the same picture (a level of 255 apart at most, the
+    // one in whole numbers, the other not), plain, with samples, and with everything.
+    {
+        let tex = g3d::Texture::new(64, 64, (0..64 * 64).map(|i| 0xFF00_0000 | ((i * 37) % 256) << 16 | ((i * 91) % 256) << 8 | (i * 13) % 256).collect());
+        let mip = g3d::Texture::new(64, 64, (0..64 * 64).map(|i| 0xFF00_0000 | ((i * 37) % 256) << 16 | ((i * 91) % 256) << 8 | (i * 13) % 256).collect()).with_mips();
+        let ball = Mesh::sphere(12, 24);
+        for (name, q) in [("plain", Quality::PLAIN), ("four samples", Quality { samples: 4, shadows: false, contact: false }), ("everything", Quality::BEST)] {
+            let draw = |runs: bool| -> Vec<u32> {
+                g3d::use_runs(runs);
+                let mut st = Stage::new();
+                st.quality = q;
+                st.auto_quality = false;
+                st.restless();
+                st.begin(w, h, 11);
+                st.backdrop(0xFF30_3840, 0xFF10_1418);
+                st.look_down([0.0, 0.0, 0.0], 5.0, 3.5, 1.2, 0.5, 0.6, 0.95);
+                st.put(&floor, &Mat4::IDENTITY, &Look::with(&tex));
+                let mut far = stage::plate(30.0, 30.0);
+                for v in far.vertices.iter_mut() {
+                    v.uv = [v.uv[0] * 9.0, v.uv[1] * 9.0];
+                }
+                st.put(&far, &Mat4::translate([0.0, 14.0, -0.01]), &Look::with(&mip).tiled());
+                st.put(&block, &Mat4::translate([-1.0, 0.0, 0.0]), &Look::plain(0xFF40_70C0).shiny(0.5));
+                st.put(&block, &Mat4::translate([1.5, 0.5, 0.0]), &Look::with(&tex).glowing(0.3));
+                st.put(&ball, &Mat4::translate([0.4, -1.2, 0.5]).mul(&Mat4::scale([0.5, 0.5, 0.5])), &Look::plain(0xFFC0_4040).shiny(0.9));
+                st.shadows(&[&block], 0.003, 0.4);
+                st.end();
+                g3d::use_runs(true);
+                st.pixels().to_vec()
+            };
+            let (a, b) = (draw(true), draw(false));
+            let worst = a.iter().zip(&b).map(|(x, y)| (0..3).map(|k| ((x >> (k * 8)) & 255).abs_diff((y >> (k * 8)) & 255)).max().unwrap()).max().unwrap();
+            let off = a.iter().zip(&b).filter(|(x, y)| (0..3).any(|k| ((*x >> (k * 8)) & 255).abs_diff((*y >> (k * 8)) & 255) > 2)).count();
+            check(&format!("{name}: runs of pixels give the picture the fragment stage gives (within 2 of 255)"), worst <= 3 && off < w * h / 2000, (worst, off));
+        }
+    }
+    check("the start-up check of runs passes here", stage::check_runs().is_ok(), stage::check_runs());
     // A floor of fine checks running into the distance: with smaller copies of its picture
     // the far part is an even grey; without, it's speckled (and would shimmer when moved).
     let checks: Vec<u32> = (0..64 * 64).map(|i| if (i % 64 + i / 64) % 2 == 0 { 0xFFFF_FFFF } else { 0xFF00_0000 }).collect();
@@ -1991,6 +2178,10 @@ fn picture(path: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("parts") {
+        parts_bench();
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("stagebench") {
         stage_bench(std::env::args().nth(2).as_deref());
         return;
