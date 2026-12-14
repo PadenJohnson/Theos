@@ -58,6 +58,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   starts on a 2012 laptop.
 - **Something to play.** Pinball, Solitaire, FreeCell, Mines and Sudoku, and Experiments: ink
   in water, a pond, a beach, planets and more, worked out from real physics as you watch.
+- **Programs of your own.** Bravo, a language made for Theos that reads like plain
+  instructions, with an editor that checks a program as it's written and says what's wrong
+  in a sentence; and a Terminal, for those who like to type their commands.
 
 Everything, app by app, is in [docs/features.md](docs/features.md).
 
