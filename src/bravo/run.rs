@@ -1,0 +1,1472 @@
+//! Bravo's interpreter: a checked program (`code`) carried out.
+//!
+//! Every value is its owner's alone. Lists, tables, records and texts are shared behind the
+//! scenes until one of the sharers changes its own (then that one gets a copy first), so
+//! handing a list to a function costs nothing and nobody ever sees another's change. A
+//! `change` argument is taken out of the caller's variable, worked on, and put back.
+//!
+//! Whatever goes wrong while running stops the program at a known line with a sentence
+//! saying what (`Stopped`): there is no other way for it to go wrong. That takes three
+//! limits besides the checks on each operation:
+//!
+//! - how much can be inside something else while it runs (calls in calls) is counted, since
+//!   the interpreter's own stack follows the program's shape (`Limits::depth`);
+//! - what's thrown away, compared or shown can be as deep as a program made it, so those
+//!   three never follow a value down with calls of their own;
+//! - before the program makes much (and every so often while it makes little things), the
+//!   host is asked whether there's the memory for it (`Host::room`), and every so often
+//!   whether to carry on at all (`Host::carry_on`), so a program that never ends can be
+//!   stopped.
+
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::rc::Rc;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use super::code::{Arg, Block, Builtin, Code, Cond, Expr, Op, Pattern, Place, Stmt, TextPiece};
+
+/// What a running program reaches the world through.
+pub trait Host {
+    /// A line the program shows.
+    fn show(&mut self, line: &str);
+    /// Asked now and then: false stops the program.
+    fn carry_on(&mut self) -> bool {
+        true
+    }
+    /// Asked before the program makes something of this many bytes (little things are
+    /// added up, and asked about together): false if there isn't the memory, which stops
+    /// the program.
+    fn room(&mut self, _bytes: usize) -> bool {
+        true
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// How much may be inside something else while the program runs: every call adds what
+    /// the function called has inside itself (its blocks in blocks, its values in values).
+    /// Each costs some of the stack the interpreter runs on; `tools/bravotest` measures how
+    /// much, and that this many fit the stack a Theos app has.
+    pub depth: u32,
+    /// How many steps (loop rounds and calls) between asking the host whether to carry on.
+    pub ask_every: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Limits {
+        Limits { depth: 3500, ask_every: 20_000 }
+    }
+}
+
+/// Why and where a program stopped before its end.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stopped {
+    pub line: u32,
+    pub message: String,
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Key {
+    Whole(i64),
+    Text(Rc<String>),
+}
+
+/// A value: sixteen bytes, whatever it is.
+#[derive(Clone)]
+pub enum Value {
+    Whole(i64),
+    Number(f64),
+    Truth(bool),
+    Text(Rc<String>),
+    List(Rc<Items>),
+    Table(Rc<Entries>),
+    /// Which record, and its fields in order.
+    Record(u32, Rc<Items>),
+    /// Which choice, which of its cases, and what the case holds (if it holds anything).
+    Case(u16, u16, Option<Rc<Items>>),
+    /// A `maybe` without a value (and what a function that gives nothing back gives).
+    Nothing,
+}
+
+const _: () = assert!(core::mem::size_of::<Value>() <= 16);
+
+/// A list's items, a record's fields, or what a case holds.
+#[derive(Clone, Default)]
+pub struct Items(pub Vec<Value>);
+
+/// A table's keys and their values, in the keys' order.
+#[derive(Clone, Default)]
+pub struct Entries(pub BTreeMap<Key, Value>);
+
+impl core::ops::Deref for Items {
+    type Target = Vec<Value>;
+    fn deref(&self) -> &Vec<Value> {
+        &self.0
+    }
+}
+impl core::ops::DerefMut for Items {
+    fn deref_mut(&mut self) -> &mut Vec<Value> {
+        &mut self.0
+    }
+}
+impl core::ops::Deref for Entries {
+    type Target = BTreeMap<Key, Value>;
+    fn deref(&self) -> &BTreeMap<Key, Value> {
+        &self.0
+    }
+}
+impl core::ops::DerefMut for Entries {
+    fn deref_mut(&mut self) -> &mut BTreeMap<Key, Value> {
+        &mut self.0
+    }
+}
+
+impl Value {
+    /// Does it hold other values?
+    fn holds(&self) -> bool {
+        matches!(self, Value::List(_) | Value::Table(_) | Value::Record(..) | Value::Case(_, _, Some(_)))
+    }
+}
+
+/// Values can be inside each other as deeply as a program likes (a tree's branches hold
+/// branches): throwing one away mustn't go as deep as it does, or a deep enough one would
+/// run the interpreter out of stack. What's inside goes on a pile and is thrown away from
+/// there.
+fn take_apart(mut pile: Vec<Value>) {
+    while let Some(v) = pile.pop() {
+        match v {
+            Value::List(rc) | Value::Record(_, rc) | Value::Case(_, _, Some(rc)) => {
+                if let Some(mut items) = Rc::into_inner(rc) {
+                    pile.append(&mut items.0);
+                }
+            }
+            Value::Table(rc) => {
+                if let Some(mut entries) = Rc::into_inner(rc) {
+                    pile.extend(core::mem::take(&mut entries.0).into_values());
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Drop for Items {
+    fn drop(&mut self) {
+        if self.0.iter().any(Value::holds) {
+            take_apart(core::mem::take(&mut self.0));
+        }
+    }
+}
+
+impl Drop for Entries {
+    fn drop(&mut self) {
+        if self.0.values().any(Value::holds) {
+            take_apart(core::mem::take(&mut self.0).into_values().collect());
+        }
+    }
+}
+
+enum Halt {
+    Stop(Stopped),
+    /// A function's `fail` (what it said, and the line), on its way up to a `try ... else`.
+    Fail(Rc<String>, u32),
+}
+
+enum Flow {
+    Next,
+    Leave,
+    Skip,
+    Return(Value),
+}
+
+/// A step from a variable to something inside it.
+enum Step {
+    Field(u32),
+    Item(i64, u32),
+    Entry(Key),
+}
+
+type Res<T> = Result<T, Halt>;
+
+/// Stop the program. (A line of 0 becomes the line of the statement being carried out.)
+fn stop<T>(line: u32, message: impl Into<String>) -> Res<T> {
+    Err(Halt::Stop(Stopped { line, message: message.into() }))
+}
+
+/// (The checker lets nothing through that gets here.)
+fn broken<T>() -> Res<T> {
+    stop(0, "Bravo itself went wrong here (the checker let through something it shouldn't have)")
+}
+
+/// The program has made this much since the host was last asked: time to ask again.
+const ASK_ROOM: usize = 64 * 1024;
+/// What a value takes in a list; what a list or a text takes besides what's in it; what a
+/// table's entry takes (near enough).
+const VALUE: usize = core::mem::size_of::<Value>();
+const HEAD: usize = 48;
+const ENTRY: usize = 64;
+/// How deep into a value showing it goes, and how long what's shown of a list, table or
+/// record gets, before the rest is `...`.
+const SHOWN_DEEP: u32 = 12;
+const SHOWN_LONG: usize = 64 * 1024;
+
+const TOO_BIG: &str = "a whole number went past what it can hold (about nine million million million)";
+
+/// Keeps count of what the program makes, and asks the host whether there's room for it.
+struct Room<'a> {
+    host: &'a mut dyn Host,
+    made: usize,
+}
+
+impl Room<'_> {
+    /// The program is about to make this much.
+    #[inline]
+    fn takes(&mut self, bytes: usize) -> Res<()> {
+        self.made = self.made.saturating_add(bytes);
+        if self.made >= ASK_ROOM {
+            self.ask()
+        } else {
+            Ok(())
+        }
+    }
+    #[cold]
+    fn ask(&mut self) -> Res<()> {
+        let bytes = core::mem::take(&mut self.made);
+        if self.host.room(bytes) {
+            Ok(())
+        } else {
+            stop(0, "there's no memory left for what the program is making")
+        }
+    }
+}
+
+struct Machine<'a> {
+    code: &'a Code,
+    room: Room<'a>,
+    /// Every running function's places, one frame after another.
+    stack: Vec<Value>,
+    constants: Vec<Value>,
+    /// What each function has inside itself, at its deepest (see `Limits::depth`).
+    deeps: Vec<u32>,
+    /// How much is inside something else right now, and how many calls.
+    deep: u32,
+    calls: u32,
+    limits: Limits,
+    steps: u32,
+    /// The steps to the place last put into, kept so the next needn't ask for memory.
+    scratch: Vec<Step>,
+}
+
+/// Run a program from its `main`.
+pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopped> {
+    let Some((main, _)) = code.main else {
+        return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at") });
+    };
+    let deeps = code.functions.iter().map(|f| 1 + deep_block(&f.body)).collect();
+    let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, scratch: Vec::new() };
+    let mut done = Ok(Value::Nothing);
+    for (line, c) in &code.constants {
+        match m.eval(c, 0) {
+            Ok(v) => m.constants.push(v),
+            Err(Halt::Stop(mut s)) => {
+                if s.line == 0 {
+                    s.line = *line;
+                }
+                done = Err(Halt::Stop(s));
+                break;
+            }
+            Err(other) => {
+                done = Err(other);
+                break;
+            }
+        }
+    }
+    if done.is_ok() {
+        done = m.call(main as u32, &[], 0, code.functions[main].line);
+    }
+    match done {
+        Ok(_) => Ok(()),
+        Err(Halt::Stop(s)) => Err(s),
+        Err(Halt::Fail(why, line)) => Err(Stopped { line, message: format!("the program failed: {}", why) }),
+    }
+}
+
+/// Are two values the same, through and through? (Pairs still to be looked at wait on a
+/// pile: values can be deeper than the stack could follow.)
+fn same(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Whole(x), Value::Whole(y)) => return x == y,
+        (Value::Number(x), Value::Number(y)) => return x == y,
+        (Value::Truth(x), Value::Truth(y)) => return x == y,
+        (Value::Text(x), Value::Text(y)) => return x == y,
+        (Value::Nothing, Value::Nothing) => return true,
+        (Value::Case(c, k, None), Value::Case(d, l, None)) => return c == d && k == l,
+        _ => {}
+    }
+    let mut pile: Vec<(&Value, &Value)> = alloc::vec![(a, b)];
+    while let Some((a, b)) = pile.pop() {
+        match (a, b) {
+            (Value::Whole(x), Value::Whole(y)) if x == y => {}
+            (Value::Number(x), Value::Number(y)) if x == y => {}
+            (Value::Truth(x), Value::Truth(y)) if x == y => {}
+            (Value::Text(x), Value::Text(y)) if x == y => {}
+            (Value::Nothing, Value::Nothing) => {}
+            (Value::List(x), Value::List(y)) if x.len() == y.len() => {
+                if !Rc::ptr_eq(x, y) {
+                    pile.extend(x.iter().zip(y.iter()));
+                }
+            }
+            (Value::Table(x), Value::Table(y)) if x.len() == y.len() => {
+                if !Rc::ptr_eq(x, y) {
+                    for ((k, p), (l, q)) in x.iter().zip(y.iter()) {
+                        if k != l {
+                            return false;
+                        }
+                        pile.push((p, q));
+                    }
+                }
+            }
+            (Value::Record(r, x), Value::Record(t, y)) if r == t => {
+                if !Rc::ptr_eq(x, y) {
+                    pile.extend(x.iter().zip(y.iter()));
+                }
+            }
+            (Value::Case(c, k, x), Value::Case(d, l, y)) if c == d && k == l => {
+                if let (Some(x), Some(y)) = (x, y) {
+                    pile.extend(x.iter().zip(y.iter()));
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn key_of(v: Value) -> Res<Key> {
+    match v {
+        Value::Whole(w) => Ok(Key::Whole(w)),
+        Value::Text(t) => Ok(Key::Text(t)),
+        _ => broken(),
+    }
+}
+
+fn of_key(k: &Key) -> Value {
+    match k {
+        Key::Whole(w) => Value::Whole(*w),
+        Key::Text(t) => Value::Text(t.clone()),
+    }
+}
+
+/// A number as people write it (and as Bravo reads it back), to fifteen figures.
+fn number_text(v: f64, out: &mut String) {
+    use core::fmt::Write;
+    let size = libm::fabs(v);
+    if v == 0.0 {
+        out.push('0');
+    } else if v.is_nan() {
+        out.push_str("not a number");
+    } else if v.is_infinite() {
+        out.push_str(if v > 0.0 { "infinity" } else { "-infinity" });
+    } else {
+        // Fifteen figures: what a number holds for sure (so 0.1 + 0.2 shows as 0.3).
+        let mut figures = String::new();
+        let _ = write!(figures, "{:.14e}", v);
+        let v = figures.parse::<f64>().unwrap_or(v);
+        if size != 0.0 && (size >= 1e15 || size < 1e-5) {
+            let _ = write!(out, "{:e}", v);
+        } else {
+            let _ = write!(out, "{}", v);
+        }
+    }
+}
+
+/// A value as shown: `[1, 2]`, `Item(name: "Milk", price: 2.5)`, `circle(2)`. A text inside
+/// something else gets its quotes. What's inside what's inside... is shown `SHOWN_DEEP`
+/// deep, and a list, table or record until `out` is `limit` long: the rest is `...`.
+fn text_in(code: &Code, v: &Value, quoted: bool, depth: u32, limit: usize, out: &mut String) {
+    use core::fmt::Write;
+    if v.holds() && (depth >= SHOWN_DEEP || out.len() >= limit) {
+        out.push_str("...");
+        return;
+    }
+    // Things in a row, with commas between: false once there's no room for more.
+    fn between(k: usize, limit: usize, out: &mut String) -> bool {
+        if k > 0 {
+            out.push_str(", ");
+        }
+        if out.len() >= limit {
+            out.push_str("...");
+        }
+        out.len() < limit
+    }
+    match v {
+        Value::Whole(w) => {
+            let _ = write!(out, "{}", w);
+        }
+        Value::Number(n) => number_text(*n, out),
+        Value::Truth(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Text(t) if quoted => {
+            out.push('"');
+            for c in t.chars() {
+                if out.len() >= limit {
+                    out.push_str("...");
+                    break;
+                }
+                match c {
+                    '"' => out.push_str("\\\""),
+                    '\\' => out.push_str("\\\\"),
+                    '\n' => out.push_str("\\n"),
+                    '\t' => out.push_str("\\t"),
+                    c => out.push(c),
+                }
+            }
+            out.push('"');
+        }
+        Value::Text(t) => out.push_str(t),
+        Value::Nothing => out.push_str("nothing"),
+        Value::List(items) => {
+            out.push('[');
+            for (k, i) in items.iter().enumerate() {
+                if !between(k, limit, out) {
+                    break;
+                }
+                text_in(code, i, true, depth + 1, limit, out);
+            }
+            out.push(']');
+        }
+        Value::Table(t) => {
+            out.push('[');
+            if t.is_empty() {
+                out.push(':');
+            }
+            for (k, (key, v)) in t.iter().enumerate() {
+                if !between(k, limit, out) {
+                    break;
+                }
+                text_in(code, &of_key(key), true, depth + 1, limit, out);
+                out.push_str(": ");
+                text_in(code, v, true, depth + 1, limit, out);
+            }
+            out.push(']');
+        }
+        Value::Record(r, fields) => {
+            let info = &code.records[*r as usize];
+            out.push_str(&info.name);
+            out.push('(');
+            for (k, f) in fields.iter().enumerate() {
+                if !between(k, limit, out) {
+                    break;
+                }
+                out.push_str(&info.fields[k].0);
+                out.push_str(": ");
+                text_in(code, f, true, depth + 1, limit, out);
+            }
+            out.push(')');
+        }
+        Value::Case(c, k, held) => {
+            out.push_str(&code.choices[*c as usize].cases[*k as usize].name);
+            if let Some(held) = held {
+                out.push('(');
+                for (i, h) in held.iter().enumerate() {
+                    if !between(i, limit, out) {
+                        break;
+                    }
+                    text_in(code, h, true, depth + 1, limit, out);
+                }
+                out.push(')');
+            }
+        }
+    }
+}
+
+/// Whole division that rounds down, and the remainder that goes with it (it has the
+/// divisor's sign): -7 div 2 is -4, -7 mod 2 is 1.
+fn div_floor(a: i64, b: i64) -> Option<(i64, i64)> {
+    let (q, r) = (a.checked_div(b)?, a.checked_rem(b)?);
+    if r != 0 && ((r < 0) != (b < 0)) {
+        Some((q - 1, r + b))
+    } else {
+        Some((q, r))
+    }
+}
+
+/// A list's items (or a record's fields) to change: its own copy first, if it's shared.
+fn own<'a>(items: &'a mut Rc<Items>, room: &mut Room) -> Res<&'a mut Items> {
+    if Rc::strong_count(items) > 1 {
+        room.takes(items.len() * VALUE + HEAD)?;
+    }
+    Ok(Rc::make_mut(items))
+}
+
+/// A list about to get one more item: when it's full it moves to a place twice the size,
+/// and that's what there has to be room for.
+#[inline]
+fn grows(items: &Rc<Items>, room: &mut Room) -> Res<()> {
+    if items.len() == items.capacity() {
+        room.takes(items.len().max(4) * 2 * VALUE)?;
+    }
+    Ok(())
+}
+
+/// A table's entries to change, likewise.
+fn own_entries<'a>(entries: &'a mut Rc<Entries>, room: &mut Room) -> Res<&'a mut Entries> {
+    if Rc::strong_count(entries) > 1 {
+        room.takes(entries.len() * ENTRY + HEAD)?;
+    }
+    Ok(Rc::make_mut(entries))
+}
+
+/// The place itself, to put something in or take something out (whatever shares the way
+/// there gets its own copy first).
+fn place<'s>(stack: &'s mut [Value], room: &mut Room, base: usize, root: u32, steps: &[Step]) -> Res<&'s mut Value> {
+    let mut cur = &mut stack[base + root as usize];
+    for s in steps {
+        cur = match (cur, s) {
+            (Value::Record(_, fields), Step::Field(k)) => &mut own(fields, room)?[*k as usize],
+            (Value::List(items), Step::Item(i, line)) => {
+                let n = items.len();
+                if *i < 1 || *i as u64 > n as u64 {
+                    return stop(*line, no_item(*i, n));
+                }
+                &mut own(items, room)?[(*i - 1) as usize]
+            }
+            (Value::Table(t), Step::Entry(key)) => {
+                if !t.contains_key(key) {
+                    room.takes(ENTRY)?;
+                }
+                own_entries(t, room)?.entry(key.clone()).or_insert(Value::Nothing)
+            }
+            _ => return broken(),
+        };
+    }
+    Ok(cur)
+}
+
+fn no_item(i: i64, n: usize) -> String {
+    match n {
+        0 => format!("item {} was asked for, but the list is empty", i),
+        1 => format!("item {} was asked for, but the list has only item 1", i),
+        _ => format!("item {} was asked for, but the list has items 1 to {}", i, n),
+    }
+}
+
+impl Machine<'_> {
+    /// One more step: every so often the host says whether to carry on.
+    #[inline]
+    fn step(&mut self, line: u32) -> Res<()> {
+        self.steps += 1;
+        if self.steps >= self.limits.ask_every {
+            self.steps = 0;
+            if !self.room.host.carry_on() {
+                return stop(line, "stopped");
+            }
+        }
+        Ok(())
+    }
+
+    /// A value as a text (`text(...)`, and what `show` shows).
+    #[inline(never)]
+    fn shown(&mut self, v: &Value) -> Res<Rc<String>> {
+        if let Value::Text(t) = v {
+            return Ok(t.clone());
+        }
+        let mut out = String::new();
+        text_in(self.code, v, false, 0, SHOWN_LONG, &mut out);
+        self.room.takes(out.len() + HEAD)?;
+        Ok(Rc::new(out))
+    }
+
+    // ---- places -----------------------------------------------------------------------------
+
+    /// The steps from a place's variable to the place (its item numbers and keys worked
+    /// out now), and the variable's slot.
+    fn steps(&mut self, p: &Place, base: usize, out: &mut Vec<Step>) -> Res<u32> {
+        match p {
+            Place::Local(s) => Ok(*s),
+            Place::Field(inner, k) => {
+                let root = self.steps(inner, base, out)?;
+                out.push(Step::Field(*k));
+                Ok(root)
+            }
+            Place::Item(inner, index, line) => {
+                let root = self.steps(inner, base, out)?;
+                let Value::Whole(i) = self.eval(index, base)? else { return broken() };
+                out.push(Step::Item(i, *line));
+                Ok(root)
+            }
+            Place::Entry(inner, key) => {
+                let root = self.steps(inner, base, out)?;
+                let key = key_of(self.eval(key, base)?)?;
+                out.push(Step::Entry(key));
+                Ok(root)
+            }
+        }
+    }
+
+    /// A value put in a place inside a variable.
+    #[inline(never)]
+    fn put(&mut self, p: &Place, base: usize, v: Value) -> Res<()> {
+        let mut steps = core::mem::take(&mut self.scratch);
+        let done = match self.steps(p, base, &mut steps) {
+            Ok(root) => place(&mut self.stack, &mut self.room, base, root, &steps).map(|there| *there = v),
+            Err(e) => Err(e),
+        };
+        steps.clear();
+        self.scratch = steps;
+        done
+    }
+
+    // ---- statements -------------------------------------------------------------------------
+
+    fn exec(&mut self, stmts: &Block, base: usize) -> Res<Flow> {
+        for (line, s) in stmts {
+            match self.stmt(s, base) {
+                Ok(Flow::Next) => {}
+                Ok(other) => return Ok(other),
+                // (Whatever stopped it without knowing where: it was here.)
+                Err(Halt::Stop(mut stopped)) if stopped.line == 0 => {
+                    stopped.line = *line;
+                    return Err(Halt::Stop(stopped));
+                }
+                Err(Halt::Fail(why, 0)) => return Err(Halt::Fail(why, *line)),
+                Err(other) => return Err(other),
+            }
+        }
+        Ok(Flow::Next)
+    }
+
+    fn stmt(&mut self, s: &Stmt, base: usize) -> Res<Flow> {
+        match s {
+            Stmt::Let(slot, e) => {
+                let v = self.eval(e, base)?;
+                self.stack[base + *slot as usize] = v;
+            }
+            Stmt::Assign(p, e) => {
+                let v = self.eval(e, base)?;
+                match p {
+                    Place::Local(slot) => self.stack[base + *slot as usize] = v,
+                    // A variable's own field or item, straight there.
+                    Place::Field(inner, k) if matches!(**inner, Place::Local(_)) => {
+                        let Place::Local(slot) = **inner else { return broken() };
+                        let Value::Record(_, fields) = &mut self.stack[base + slot as usize] else { return broken() };
+                        own(fields, &mut self.room)?[*k as usize] = v;
+                    }
+                    Place::Item(inner, index, line) if matches!(**inner, Place::Local(_)) => {
+                        let Place::Local(slot) = **inner else { return broken() };
+                        let Value::Whole(i) = self.eval(index, base)? else { return broken() };
+                        let Value::List(items) = &mut self.stack[base + slot as usize] else { return broken() };
+                        if i < 1 || i as u64 > items.len() as u64 {
+                            return stop(*line, no_item(i, items.len()));
+                        }
+                        own(items, &mut self.room)?[(i - 1) as usize] = v;
+                    }
+                    _ => self.put(p, base, v)?,
+                }
+            }
+            Stmt::If(branches, otherwise) => {
+                for (cond, body) in branches {
+                    let yes = match cond {
+                        Cond::Expr(e) => matches!(self.eval(e, base)?, Value::Truth(true)),
+                        Cond::Have(slot, e) => match self.eval(e, base)? {
+                            Value::Nothing => false,
+                            v => {
+                                self.stack[base + *slot as usize] = v;
+                                true
+                            }
+                        },
+                    };
+                    if yes {
+                        return self.exec(body, base);
+                    }
+                }
+                if let Some(body) = otherwise {
+                    return self.exec(body, base);
+                }
+            }
+            Stmt::While(cond, body) => loop {
+                if !matches!(self.eval(cond, base)?, Value::Truth(true)) {
+                    break;
+                }
+                self.step(0)?;
+                match self.exec(body, base)? {
+                    Flow::Leave => break,
+                    Flow::Return(v) => return Ok(Flow::Return(v)),
+                    _ => {}
+                }
+            },
+            Stmt::Repeat(count, body, _) => {
+                let Value::Whole(n) = self.eval(count, base)? else { return broken() };
+                for _ in 0..n.max(0) {
+                    self.step(0)?;
+                    match self.exec(body, base)? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                }
+            }
+            Stmt::ForEach(slot, list, body) => {
+                // (The list as it is now: what the loop does to its own can't upset this.)
+                let Value::List(items) = self.eval(list, base)? else { return broken() };
+                for item in items.iter() {
+                    self.step(0)?;
+                    self.stack[base + *slot as usize] = item.clone();
+                    match self.exec(body, base)? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                }
+            }
+            Stmt::ForEachEntry(key, value, table, body) => {
+                let Value::Table(t) = self.eval(table, base)? else { return broken() };
+                for (k, v) in t.iter() {
+                    self.step(0)?;
+                    self.stack[base + *key as usize] = of_key(k);
+                    self.stack[base + *value as usize] = v.clone();
+                    match self.exec(body, base)? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                }
+            }
+            Stmt::ForEachChange(slot, p, body) => {
+                let mut steps = Vec::new();
+                let root = self.steps(p, base, &mut steps)?;
+                let Value::List(items) = place(&mut self.stack, &mut self.room, base, root, &steps)? else { return broken() };
+                let n = items.len();
+                for i in 0..n {
+                    self.step(0)?;
+                    // The item out of the list, worked on, and back in, whatever happens.
+                    steps.push(Step::Item(i as i64 + 1, 0));
+                    let item = core::mem::replace(place(&mut self.stack, &mut self.room, base, root, &steps)?, Value::Nothing);
+                    self.stack[base + *slot as usize] = item;
+                    let flow = self.exec(body, base);
+                    let item = core::mem::replace(&mut self.stack[base + *slot as usize], Value::Nothing);
+                    *place(&mut self.stack, &mut self.room, base, root, &steps)? = item;
+                    steps.pop();
+                    match flow? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                }
+            }
+            Stmt::ForRange(slot, from, to, step, body, _) => {
+                let (Value::Whole(from), Value::Whole(to)) = (self.eval(from, base)?, self.eval(to, base)?) else { return broken() };
+                let by = match step {
+                    Some(e) => match self.eval(e, base)? {
+                        Value::Whole(0) => return stop(0, "a step of 0 would never get there"),
+                        Value::Whole(s) => s,
+                        _ => return broken(),
+                    },
+                    None => 1,
+                };
+                let mut i = from;
+                while (by > 0 && i <= to) || (by < 0 && i >= to) {
+                    self.step(0)?;
+                    self.stack[base + *slot as usize] = Value::Whole(i);
+                    match self.exec(body, base)? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                    match i.checked_add(by) {
+                        Some(next) => i = next,
+                        None => break,
+                    }
+                }
+            }
+            Stmt::When(subject, arms, otherwise) => {
+                let v = self.eval(subject, base)?;
+                for (patterns, body) in arms {
+                    for p in patterns {
+                        let hit = match (p, &v) {
+                            (Pattern::Case(k, slots), Value::Case(_, case, held)) if *k == *case as u32 => {
+                                if let Some(held) = held {
+                                    for (slot, h) in slots.iter().zip(held.iter()) {
+                                        self.stack[base + *slot as usize] = h.clone();
+                                    }
+                                }
+                                true
+                            }
+                            (Pattern::Whole(a), Value::Whole(b)) => a == b,
+                            (Pattern::Text(a), Value::Text(b)) => **a == ***b,
+                            (Pattern::Truth(a), Value::Truth(b)) => a == b,
+                            _ => false,
+                        };
+                        if hit {
+                            return self.exec(body, base);
+                        }
+                    }
+                }
+                if let Some(body) = otherwise {
+                    return self.exec(body, base);
+                }
+            }
+            Stmt::Return(None) => return Ok(Flow::Return(Value::Nothing)),
+            Stmt::Return(Some(e)) => return Ok(Flow::Return(self.eval(e, base)?)),
+            Stmt::Leave => return Ok(Flow::Leave),
+            Stmt::Skip => return Ok(Flow::Skip),
+            Stmt::Show(e) => {
+                let v = self.eval(e, base)?;
+                let line = self.shown(&v)?;
+                self.room.host.show(&line);
+            }
+            Stmt::Fail(e) => {
+                let Value::Text(why) = self.eval(e, base)? else { return broken() };
+                return Err(Halt::Fail(why, 0));
+            }
+            Stmt::Expr(e) => {
+                self.eval(e, base)?;
+            }
+            Stmt::Try(call, slot, body) => {
+                let (top, deep, calls) = (self.stack.len(), self.deep, self.calls);
+                match self.eval(call, base) {
+                    Err(Halt::Fail(why, _)) => {
+                        // (Back to how things stood here, whatever was under way above.)
+                        self.stack.truncate(top);
+                        self.deep = deep;
+                        self.calls = calls;
+                        self.stack[base + *slot as usize] = Value::Text(why);
+                        return self.exec(body, base);
+                    }
+                    other => {
+                        other?;
+                    }
+                }
+            }
+        }
+        Ok(Flow::Next)
+    }
+
+    // ---- calls ------------------------------------------------------------------------------
+
+    #[inline(never)]
+    fn call(&mut self, f: u32, args: &[Arg], base: usize, line: u32) -> Res<Value> {
+        let code = self.code;
+        let func = &code.functions[f as usize];
+        self.step(line)?;
+        let need = self.deeps[f as usize];
+        if self.deep + need > self.limits.depth {
+            return stop(line, format!("`{}` was called with {} calls already inside each other, and there's no room for more (does something keep calling itself?)", func.name, self.calls));
+        }
+        // The new frame's first places: the arguments. What's handed over to be changed is
+        // found first (its item numbers worked out), and taken only once nothing can fail.
+        let top = self.stack.len();
+        let mut changed: Vec<(usize, u32, Vec<Step>)> = Vec::new();
+        for (k, a) in args.iter().enumerate() {
+            let v = match a {
+                Arg::Value(e) => self.eval(e, base),
+                Arg::Change(p) => {
+                    let mut steps = Vec::new();
+                    self.steps(p, base, &mut steps).map(|root| {
+                        changed.push((k, root, steps));
+                        Value::Nothing
+                    })
+                }
+            };
+            match v {
+                Ok(v) => self.stack.push(v),
+                Err(e) => {
+                    self.stack.truncate(top);
+                    return Err(e);
+                }
+            }
+        }
+        // Two things handed over to be changed mustn't be the same thing, or one inside the
+        // other (the checker has told fields apart; item numbers are only known now).
+        for (n, (_, root, steps)) in changed.iter().enumerate() {
+            for (_, other_root, other) in changed.iter().skip(n + 1) {
+                let apart = root != other_root
+                    || steps.iter().zip(other.iter()).any(|(a, b)| match (a, b) {
+                        (Step::Field(x), Step::Field(y)) => x != y,
+                        (Step::Item(x, _), Step::Item(y, _)) => x != y,
+                        (Step::Entry(x), Step::Entry(y)) => x != y,
+                        _ => true,
+                    });
+                if !apart {
+                    self.stack.truncate(top);
+                    return stop(line, format!("the same thing was handed over twice to `{}` to be changed (or one of the two is inside the other)", func.name));
+                }
+            }
+        }
+        for (k, root, steps) in &changed {
+            let taken = match place(&mut self.stack, &mut self.room, base, *root, steps) {
+                Ok(p) => core::mem::replace(p, Value::Nothing),
+                Err(e) => {
+                    // (What was already taken goes back.)
+                    for (j, root, steps) in changed.iter().take_while(|c| c.0 != *k) {
+                        let v = core::mem::replace(&mut self.stack[top + j], Value::Nothing);
+                        if let Ok(p) = place(&mut self.stack, &mut self.room, base, *root, steps) {
+                            *p = v;
+                        }
+                    }
+                    self.stack.truncate(top);
+                    return Err(e);
+                }
+            };
+            self.stack[top + k] = taken;
+        }
+        self.stack.resize(top + func.slots as usize, Value::Nothing);
+        self.deep += need;
+        self.calls += 1;
+        let done = self.exec(&func.body, top);
+        self.deep -= need;
+        self.calls -= 1;
+        // What was to be changed goes back where it came from, however the call ended.
+        for (k, root, steps) in &changed {
+            let v = core::mem::replace(&mut self.stack[top + k], Value::Nothing);
+            if let Ok(p) = place(&mut self.stack, &mut self.room, base, *root, steps) {
+                *p = v;
+            }
+        }
+        self.stack.truncate(top);
+        match done? {
+            Flow::Return(v) => Ok(v),
+            _ => Ok(Value::Nothing),
+        }
+    }
+
+    // ---- expressions ------------------------------------------------------------------------
+
+    /// A value worked out. (This calls itself as deep as values are written inside each other,
+    /// so it's kept small: whatever needs room of its own to work in is done elsewhere.)
+    fn eval(&mut self, e: &Expr, base: usize) -> Res<Value> {
+        Ok(match e {
+            Expr::Whole(v) => Value::Whole(*v),
+            Expr::Number(v) => Value::Number(*v),
+            Expr::Truth(v) => Value::Truth(*v),
+            Expr::Text(t) => Value::Text(t.clone()),
+            Expr::Nothing => Value::Nothing,
+            Expr::Local(s) => self.stack[base + *s as usize].clone(),
+            Expr::Constant(k) => match self.constants.get(*k as usize) {
+                Some(v) => v.clone(),
+                None => return broken(),
+            },
+            Expr::Field(inner, k) => {
+                // (A local's field without first sharing the whole record.)
+                if let Expr::Local(s) = &**inner {
+                    if let Value::Record(_, fields) = &self.stack[base + *s as usize] {
+                        return Ok(fields[*k as usize].clone());
+                    }
+                }
+                match self.eval(inner, base)? {
+                    Value::Record(_, fields) => fields[*k as usize].clone(),
+                    _ => return broken(),
+                }
+            }
+            Expr::Item(list, index, line) => {
+                let Value::Whole(i) = self.eval(index, base)? else { return broken() };
+                if let Expr::Local(s) = &**list {
+                    if let Value::List(items) = &self.stack[base + *s as usize] {
+                        return item(items, i, *line);
+                    }
+                }
+                match self.eval(list, base)? {
+                    Value::List(items) => return item(&items, i, *line),
+                    _ => return broken(),
+                }
+            }
+            Expr::Entry(table, key) => {
+                let key = self.eval(key, base)?;
+                if let Expr::Local(s) = &**table {
+                    if let Value::Table(t) = &self.stack[base + *s as usize] {
+                        return entry(t, key);
+                    }
+                }
+                match self.eval(table, base)? {
+                    Value::Table(t) => return entry(&t, key),
+                    _ => return broken(),
+                }
+            }
+            Expr::Call(f, args, line) => return self.call(*f, args, base, *line),
+            Expr::Builtin(b, args, line) => return self.builtin(*b, args, base, *line),
+            Expr::Record(..) | Expr::Case(..) | Expr::List(_) | Expr::Table(_) | Expr::Pieces(_) => return self.make(e, base),
+            Expr::Neg(inner, _, line) => match self.eval(inner, base)? {
+                Value::Whole(w) => match w.checked_neg() {
+                    Some(n) => Value::Whole(n),
+                    None => return stop(*line, TOO_BIG),
+                },
+                Value::Number(n) => Value::Number(-n),
+                _ => return broken(),
+            },
+            Expr::Not(inner) => Value::Truth(!matches!(self.eval(inner, base)?, Value::Truth(true))),
+            Expr::And(l, r) => Value::Truth(matches!(self.eval(l, base)?, Value::Truth(true)) && matches!(self.eval(r, base)?, Value::Truth(true))),
+            Expr::Or(l, r) => Value::Truth(matches!(self.eval(l, base)?, Value::Truth(true)) || matches!(self.eval(r, base)?, Value::Truth(true))),
+            Expr::Binary(op, l, r, line) => {
+                let a = self.eval(l, base)?;
+                let b = self.eval(r, base)?;
+                // The commonest, done here; everything else (and whatever goes past what a
+                // whole number holds) in `binary`.
+                match (op, &a, &b) {
+                    (Op::AddW, Value::Whole(x), Value::Whole(y)) => {
+                        if let Some(v) = x.checked_add(*y) {
+                            return Ok(Value::Whole(v));
+                        }
+                    }
+                    (Op::SubW, Value::Whole(x), Value::Whole(y)) => {
+                        if let Some(v) = x.checked_sub(*y) {
+                            return Ok(Value::Whole(v));
+                        }
+                    }
+                    (Op::LtW, Value::Whole(x), Value::Whole(y)) => return Ok(Value::Truth(x < y)),
+                    (Op::LeW, Value::Whole(x), Value::Whole(y)) => return Ok(Value::Truth(x <= y)),
+                    (Op::GtW, Value::Whole(x), Value::Whole(y)) => return Ok(Value::Truth(x > y)),
+                    (Op::AddN, Value::Number(x), Value::Number(y)) => return Ok(Value::Number(x + y)),
+                    (Op::SubN, Value::Number(x), Value::Number(y)) => return Ok(Value::Number(x - y)),
+                    (Op::MulN, Value::Number(x), Value::Number(y)) => return Ok(Value::Number(x * y)),
+                    (Op::LtN, Value::Number(x), Value::Number(y)) => return Ok(Value::Truth(x < y)),
+                    (Op::GtN, Value::Number(x), Value::Number(y)) => return Ok(Value::Truth(x > y)),
+                    _ => {}
+                }
+                return binary(*op, a, b, *line, &mut self.room);
+            }
+            Expr::OrElse(l, r) => match self.eval(l, base)? {
+                Value::Nothing => return self.eval(r, base),
+                v => v,
+            },
+            Expr::Try(inner, fallback, slot) => {
+                let (top, deep, calls) = (self.stack.len(), self.deep, self.calls);
+                match self.eval(inner, base) {
+                    Err(Halt::Fail(why, _)) => {
+                        // (Back to how things stood here, whatever was under way above.)
+                        self.stack.truncate(top);
+                        self.deep = deep;
+                        self.calls = calls;
+                        self.stack[base + *slot as usize] = Value::Text(why);
+                        return self.eval(fallback, base);
+                    }
+                    other => return other,
+                }
+            }
+        })
+    }
+
+    /// Something made of other values: a record, a case that holds things, a list, a table,
+    /// a text with worked-out parts.
+    #[inline(never)]
+    fn make(&mut self, e: &Expr, base: usize) -> Res<Value> {
+        let all = |m: &mut Self, of: &[Expr]| -> Res<Rc<Items>> {
+            m.room.takes(of.len() * VALUE + HEAD)?;
+            let mut out = Vec::with_capacity(of.len());
+            for e in of {
+                out.push(m.eval(e, base)?);
+            }
+            Ok(Rc::new(Items(out)))
+        };
+        Ok(match e {
+            Expr::Record(r, fields) => Value::Record(*r, all(self, fields)?),
+            Expr::Case(c, k, held) if held.is_empty() => Value::Case(*c as u16, *k as u16, None),
+            Expr::Case(c, k, held) => Value::Case(*c as u16, *k as u16, Some(all(self, held)?)),
+            Expr::List(items) => Value::List(all(self, items)?),
+            Expr::Table(pairs) => {
+                self.room.takes(pairs.len() * ENTRY + HEAD)?;
+                let mut out = BTreeMap::new();
+                for (k, v) in pairs {
+                    let key = key_of(self.eval(k, base)?)?;
+                    out.insert(key, self.eval(v, base)?);
+                }
+                Value::Table(Rc::new(Entries(out)))
+            }
+            Expr::Pieces(pieces) => {
+                let mut out = String::new();
+                for p in pieces {
+                    match p {
+                        TextPiece::Lit(s) => {
+                            self.room.takes(s.len())?;
+                            out.push_str(s);
+                        }
+                        TextPiece::Code(e) => match self.eval(e, base)? {
+                            Value::Text(t) => {
+                                self.room.takes(t.len())?;
+                                out.push_str(&t);
+                            }
+                            v => {
+                                let before = out.len();
+                                text_in(self.code, &v, false, 0, before + SHOWN_LONG, &mut out);
+                                self.room.takes(out.len() - before)?;
+                            }
+                        },
+                    }
+                }
+                Value::Text(Rc::new(out))
+            }
+            _ => return broken(),
+        })
+    }
+
+    // ---- Theos's own functions --------------------------------------------------------------
+
+    #[inline(never)]
+    fn builtin(&mut self, b: Builtin, args: &[Arg], base: usize, line: u32) -> Res<Value> {
+        // The plain values first; then the list or table to be changed, if there is one.
+        let mut vals: [Value; 3] = [Value::Nothing, Value::Nothing, Value::Nothing];
+        let mut target: Option<(u32, Vec<Step>)> = None;
+        for (k, a) in args.iter().enumerate().take(3) {
+            match a {
+                Arg::Value(e) => vals[k] = self.eval(e, base)?,
+                Arg::Change(p) => {
+                    let mut steps = Vec::new();
+                    let root = self.steps(p, base, &mut steps)?;
+                    target = Some((root, steps));
+                }
+            }
+        }
+        let [a, b2, c] = vals;
+        if let Some((root, steps)) = target {
+            let room = &mut self.room;
+            let target = place(&mut self.stack, room, base, root, &steps)?;
+            return Ok(match (b, target) {
+                (Builtin::Add, Value::List(items)) => {
+                    grows(items, room)?;
+                    own(items, room)?.push(b2);
+                    Value::Nothing
+                }
+                (Builtin::Insert, Value::List(items)) => {
+                    let Value::Whole(at) = b2 else { return broken() };
+                    let n = items.len();
+                    if at < 1 || at as u64 > n as u64 + 1 {
+                        return stop(line, format!("there's no place {} to put it: the list has {} item{}, so the places go from 1 to {}", at, n, if n == 1 { "" } else { "s" }, n + 1));
+                    }
+                    grows(items, room)?;
+                    own(items, room)?.insert((at - 1) as usize, c);
+                    Value::Nothing
+                }
+                (Builtin::RemoveItem, Value::List(items)) => {
+                    let Value::Whole(at) = b2 else { return broken() };
+                    if at < 1 || at as u64 > items.len() as u64 {
+                        return stop(line, no_item(at, items.len()));
+                    }
+                    own(items, room)?.remove((at - 1) as usize)
+                }
+                (Builtin::RemoveKey, Value::Table(t)) => {
+                    let key = key_of(b2)?;
+                    if t.contains_key(&key) {
+                        own_entries(t, room)?.remove(&key);
+                    }
+                    Value::Nothing
+                }
+                (Builtin::Clear, Value::List(items)) => {
+                    *items = Rc::new(Items::default());
+                    Value::Nothing
+                }
+                (Builtin::Clear, Value::Table(t)) => {
+                    *t = Rc::new(Entries::default());
+                    Value::Nothing
+                }
+                (Builtin::Reverse, Value::List(items)) => {
+                    own(items, room)?.reverse();
+                    Value::Nothing
+                }
+                (Builtin::Sort, Value::List(items)) => {
+                    // (Sorting borrows half as much again to work in.)
+                    room.takes(items.len() * VALUE / 2)?;
+                    own(items, room)?.sort_by(|x, y| match (x, y) {
+                        (Value::Whole(p), Value::Whole(q)) => p.cmp(q),
+                        (Value::Number(p), Value::Number(q)) => p.partial_cmp(q).unwrap_or(core::cmp::Ordering::Equal),
+                        (Value::Text(p), Value::Text(q)) => p.cmp(q),
+                        _ => core::cmp::Ordering::Equal,
+                    });
+                    Value::Nothing
+                }
+                _ => return broken(),
+            });
+        }
+        let number = |v: &Value| match v {
+            Value::Number(n) => Ok(*n),
+            _ => broken(),
+        };
+        let text = |v: &Value| match v {
+            Value::Text(t) => Ok(t.clone()),
+            _ => broken(),
+        };
+        // A number as a whole one, if it is one that fits.
+        let whole = |n: f64| -> Res<Value> {
+            if n.is_finite() && n >= -9.2e18 && n <= 9.2e18 {
+                Ok(Value::Whole(n as i64))
+            } else if n.is_nan() {
+                stop(line, "this isn't a number at all, so it can't be a whole number")
+            } else {
+                stop(line, "a number this big can't be a whole number")
+            }
+        };
+        Ok(match b {
+            Builtin::Count => Value::Whole(match &a {
+                Value::List(items) => items.len() as i64,
+                Value::Table(t) => t.len() as i64,
+                Value::Text(t) => t.chars().count() as i64,
+                _ => return broken(),
+            }),
+            Builtin::Contains => Value::Truth(match (&a, &b2) {
+                (Value::List(items), x) => items.iter().any(|i| same(i, x)),
+                (Value::Text(t), Value::Text(x)) => t.contains(x.as_str()),
+                _ => return broken(),
+            }),
+            Builtin::Find => match (&a, &b2) {
+                (Value::List(items), x) => items.iter().position(|i| same(i, x)).map_or(Value::Nothing, |k| Value::Whole(k as i64 + 1)),
+                (Value::Text(t), Value::Text(x)) => t.find(x.as_str()).map_or(Value::Nothing, |at| Value::Whole(t[..at].chars().count() as i64 + 1)),
+                _ => return broken(),
+            },
+            Builtin::First | Builtin::Last => match &a {
+                Value::List(items) => (if b == Builtin::First { items.first() } else { items.last() }).cloned().unwrap_or(Value::Nothing),
+                _ => return broken(),
+            },
+            Builtin::Keys | Builtin::Values => match &a {
+                Value::Table(t) => {
+                    self.room.takes(t.len() * VALUE + HEAD)?;
+                    Value::List(Rc::new(Items(if b == Builtin::Keys { t.keys().map(of_key).collect() } else { t.values().cloned().collect() })))
+                }
+                _ => return broken(),
+            },
+            Builtin::Has => match &a {
+                Value::Table(t) => Value::Truth(t.contains_key(&key_of(b2)?)),
+                _ => return broken(),
+            },
+            Builtin::Join => match (&a, &b2) {
+                (Value::List(items), Value::Text(between)) => {
+                    let mut long = between.len().saturating_mul(items.len());
+                    for i in items.iter() {
+                        long = long.saturating_add(text(i)?.len());
+                    }
+                    self.room.takes(long.saturating_add(HEAD))?;
+                    let mut out = String::new();
+                    for (k, i) in items.iter().enumerate() {
+                        if k > 0 {
+                            out.push_str(between);
+                        }
+                        out.push_str(&text(i)?);
+                    }
+                    Value::Text(Rc::new(out))
+                }
+                _ => return broken(),
+            },
+            Builtin::Split => {
+                let (t, by) = (text(&a)?, text(&b2)?);
+                let parts = if by.is_empty() { t.chars().count() } else { t.matches(by.as_str()).count() + 1 };
+                self.room.takes(parts.saturating_mul(VALUE + 2 * HEAD).saturating_add(t.len()))?;
+                let parts: Vec<Value> = if by.is_empty() {
+                    t.chars().map(|c| Value::Text(Rc::new(String::from(c)))).collect()
+                } else {
+                    t.split(by.as_str()).map(|p| Value::Text(Rc::new(String::from(p)))).collect()
+                };
+                Value::List(Rc::new(Items(parts)))
+            }
+            Builtin::Upper | Builtin::Lower => {
+                let t = text(&a)?;
+                self.room.takes(t.len() + HEAD)?;
+                Value::Text(Rc::new(if b == Builtin::Upper { t.to_uppercase() } else { t.to_lowercase() }))
+            }
+            Builtin::Trim => {
+                let t = text(&a)?;
+                let trimmed = t.trim();
+                if trimmed.len() == t.len() {
+                    Value::Text(t)
+                } else {
+                    self.room.takes(trimmed.len() + HEAD)?;
+                    Value::Text(Rc::new(String::from(trimmed)))
+                }
+            }
+            Builtin::Part => {
+                let t = text(&a)?;
+                let (Value::Whole(from), Value::Whole(to)) = (&b2, &c) else { return broken() };
+                let n = t.chars().count() as i64;
+                if *from < 1 || *to > n {
+                    return stop(line, format!("letters {} to {} were asked for, but the text has {}", from, to, if n == 0 { String::from("none") } else { format!("letters 1 to {}", n) }));
+                }
+                self.room.takes(t.len() + HEAD)?;
+                Value::Text(Rc::new(t.chars().skip((*from - 1) as usize).take((*to - *from + 1).max(0) as usize).collect::<String>()))
+            }
+            Builtin::StartsWith => Value::Truth(text(&a)?.starts_with(text(&b2)?.as_str())),
+            Builtin::EndsWith => Value::Truth(text(&a)?.ends_with(text(&b2)?.as_str())),
+            Builtin::Replace => {
+                let (t, from, to) = (text(&a)?, text(&b2)?, text(&c)?);
+                if from.is_empty() {
+                    return stop(line, "there's nothing to replace: the text to look for is empty");
+                }
+                let times = t.matches(from.as_str()).count();
+                self.room.takes(t.len().saturating_add(times.saturating_mul(to.len())).saturating_add(HEAD))?;
+                Value::Text(Rc::new(t.replace(from.as_str(), &to)))
+            }
+            Builtin::WholeToNumber => match a {
+                Value::Whole(w) => Value::Number(w as f64),
+                _ => return broken(),
+            },
+            Builtin::TextToNumber => {
+                let t = text(&a)?;
+                let t = t.trim();
+                // (Digits, with a sign, a point and an exponent if wanted: not "inf" or "nan".)
+                let plain = !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | 'e' | 'E'));
+                match t.parse::<f64>() {
+                    Ok(n) if plain && n.is_finite() => Value::Number(n),
+                    _ => Value::Nothing,
+                }
+            }
+            Builtin::TextToWhole => text(&a)?.trim().parse::<i64>().map_or(Value::Nothing, Value::Whole),
+            Builtin::ToText => Value::Text(self.shown(&a)?),
+            Builtin::Round => whole(libm::round(number(&a)?))?,
+            Builtin::Floor => whole(libm::floor(number(&a)?))?,
+            Builtin::Ceiling => whole(libm::ceil(number(&a)?))?,
+            Builtin::AbsW => match a {
+                Value::Whole(w) => match w.checked_abs() {
+                    Some(v) => Value::Whole(v),
+                    None => return stop(line, TOO_BIG),
+                },
+                _ => return broken(),
+            },
+            Builtin::AbsN => Value::Number(libm::fabs(number(&a)?)),
+            Builtin::MinW | Builtin::MaxW => match (a, b2) {
+                (Value::Whole(x), Value::Whole(y)) => Value::Whole(if b == Builtin::MinW { x.min(y) } else { x.max(y) }),
+                _ => return broken(),
+            },
+            Builtin::MinN => Value::Number(number(&a)?.min(number(&b2)?)),
+            Builtin::MaxN => Value::Number(number(&a)?.max(number(&b2)?)),
+            Builtin::Sqrt => {
+                let n = number(&a)?;
+                if n < 0.0 {
+                    let mut said = String::new();
+                    number_text(n, &mut said);
+                    return stop(line, format!("the square root of a number below zero ({}) was asked for", said));
+                }
+                Value::Number(libm::sqrt(n))
+            }
+            Builtin::Sin => Value::Number(libm::sin(number(&a)?)),
+            Builtin::Cos => Value::Number(libm::cos(number(&a)?)),
+            Builtin::Tan => Value::Number(libm::tan(number(&a)?)),
+            Builtin::Atan2 => Value::Number(libm::atan2(number(&a)?, number(&b2)?)),
+            Builtin::Power => Value::Number(libm::pow(number(&a)?, number(&b2)?)),
+            Builtin::Add | Builtin::Insert | Builtin::RemoveItem | Builtin::RemoveKey | Builtin::Clear | Builtin::Sort | Builtin::Reverse => return broken(),
+        })
+    }
+}
+
+/// A list's item (counted from 1).
+#[inline(never)]
+fn item(items: &Rc<Items>, i: i64, line: u32) -> Res<Value> {
+    if i < 1 || i as u64 > items.len() as u64 {
+        return stop(line, no_item(i, items.len()));
+    }
+    Ok(items[(i - 1) as usize].clone())
+}
+
+/// A table's entry for a key: the value, or nothing.
+#[inline(never)]
+fn entry(table: &Rc<Entries>, key: Value) -> Res<Value> {
+    Ok(table.get(&key_of(key)?).cloned().unwrap_or(Value::Nothing))
+}
+
+#[inline(never)]
+fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> {
+    let fits = |v: Option<i64>| match v {
+        Some(v) => Ok(Value::Whole(v)),
+        None => stop(line, TOO_BIG),
+    };
+    Ok(match (op, a, b) {
+        (Op::AddW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_add(y))?,
+        (Op::SubW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_sub(y))?,
+        (Op::MulW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_mul(y))?,
+        (Op::DivW | Op::ModW | Op::DivWN, Value::Whole(_), Value::Whole(0)) => return stop(line, "something was divided by zero"),
+        (Op::DivW, Value::Whole(x), Value::Whole(y)) => fits(div_floor(x, y).map(|d| d.0))?,
+        (Op::ModW, Value::Whole(x), Value::Whole(y)) => fits(div_floor(x, y).map(|d| d.1))?,
+        (Op::DivWN, Value::Whole(x), Value::Whole(y)) => Value::Number(x as f64 / y as f64),
+        (Op::AddN, Value::Number(x), Value::Number(y)) => Value::Number(x + y),
+        (Op::SubN, Value::Number(x), Value::Number(y)) => Value::Number(x - y),
+        (Op::MulN, Value::Number(x), Value::Number(y)) => Value::Number(x * y),
+        (Op::DivN, Value::Number(_), Value::Number(y)) if y == 0.0 => return stop(line, "something was divided by zero"),
+        (Op::DivN, Value::Number(x), Value::Number(y)) => Value::Number(x / y),
+        (Op::Join, Value::Text(x), Value::Text(y)) => {
+            room.takes(x.len() + y.len() + HEAD)?;
+            let mut out = String::with_capacity(x.len() + y.len());
+            out.push_str(&x);
+            out.push_str(&y);
+            Value::Text(Rc::new(out))
+        }
+        (Op::Eq, x, y) => Value::Truth(same(&x, &y)),
+        (Op::Ne, x, y) => Value::Truth(!same(&x, &y)),
+        (Op::LtW, Value::Whole(x), Value::Whole(y)) => Value::Truth(x < y),
+        (Op::LeW, Value::Whole(x), Value::Whole(y)) => Value::Truth(x <= y),
+        (Op::GtW, Value::Whole(x), Value::Whole(y)) => Value::Truth(x > y),
+        (Op::GeW, Value::Whole(x), Value::Whole(y)) => Value::Truth(x >= y),
+        (Op::LtN, Value::Number(x), Value::Number(y)) => Value::Truth(x < y),
+        (Op::LeN, Value::Number(x), Value::Number(y)) => Value::Truth(x <= y),
+        (Op::GtN, Value::Number(x), Value::Number(y)) => Value::Truth(x > y),
+        (Op::GeN, Value::Number(x), Value::Number(y)) => Value::Truth(x >= y),
+        (Op::LtT, Value::Text(x), Value::Text(y)) => Value::Truth(x < y),
+        (Op::LeT, Value::Text(x), Value::Text(y)) => Value::Truth(x <= y),
+        (Op::GtT, Value::Text(x), Value::Text(y)) => Value::Truth(x > y),
+        (Op::GeT, Value::Text(x), Value::Text(y)) => Value::Truth(x >= y),
+        _ => return broken(),
+    })
+}
+
+// ---- how much a function has inside itself ------------------------------------------------
+//
+// The interpreter follows a program's shape with its own calls: a block is `exec` and `stmt`,
+// a value `eval`, a place `steps`, a call `call` (or `builtin`, and what those use). These
+// count them at their deepest, so a call can be turned down before it would run out of stack.
+
+fn deep_block(b: &Block) -> u32 {
+    2 + b.iter().map(|s| deep_stmt(&s.1)).max().unwrap_or(0)
+}
+
+fn deep_stmt(s: &Stmt) -> u32 {
+    let or = |b: &Option<Block>| b.as_ref().map_or(0, deep_block);
+    match s {
+        Stmt::Let(_, e) | Stmt::Fail(e) | Stmt::Expr(e) | Stmt::Return(Some(e)) => deep_expr(e),
+        // (And what showing a value uses.)
+        Stmt::Show(e) => 2 + deep_expr(e),
+        Stmt::Return(None) | Stmt::Leave | Stmt::Skip => 0,
+        Stmt::Assign(p, e) => deep_place(p).max(deep_expr(e)),
+        Stmt::If(branches, otherwise) => {
+            let most = branches.iter().map(|(c, b)| {
+                let (Cond::Expr(e) | Cond::Have(_, e)) = c;
+                deep_expr(e).max(deep_block(b))
+            });
+            most.max().unwrap_or(0).max(or(otherwise))
+        }
+        Stmt::While(e, b) | Stmt::Repeat(e, b, _) | Stmt::ForEach(_, e, b) | Stmt::ForEachEntry(_, _, e, b) => deep_expr(e).max(deep_block(b)),
+        Stmt::ForEachChange(_, p, b) => deep_place(p).max(deep_block(b)),
+        Stmt::Try(e, _, b) => deep_expr(e).max(deep_block(b)),
+        Stmt::ForRange(_, from, to, step, b, _) => deep_expr(from).max(deep_expr(to)).max(step.as_ref().map_or(0, deep_expr)).max(deep_block(b)),
+        Stmt::When(e, arms, otherwise) => arms.iter().map(|(_, b)| deep_block(b)).max().unwrap_or(0).max(deep_expr(e)).max(or(otherwise)),
+    }
+}
+
+fn deep_place(p: &Place) -> u32 {
+    1 + match p {
+        Place::Local(_) => 0,
+        Place::Field(inner, _) => deep_place(inner),
+        Place::Item(inner, e, _) | Place::Entry(inner, e) => deep_place(inner).max(deep_expr(e)),
+    }
+}
+
+fn deep_expr(e: &Expr) -> u32 {
+    let args = |a: &[Arg]| {
+        let each = a.iter().map(|a| match a {
+            Arg::Value(e) => deep_expr(e),
+            Arg::Change(p) => deep_place(p),
+        });
+        each.max().unwrap_or(0)
+    };
+    let all = |a: &[Expr]| a.iter().map(deep_expr).max().unwrap_or(0);
+    1 + match e {
+        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Constant(_) => 0,
+        Expr::Field(inner, _) | Expr::Not(inner) | Expr::Neg(inner, ..) => deep_expr(inner),
+        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => deep_expr(a).max(deep_expr(b)),
+        // (And `binary` under it.)
+        Expr::Binary(_, a, b, _) => 1 + deep_expr(a).max(deep_expr(b)),
+        // (`call` or `builtin`, and what they use to get at a place or show a value.)
+        Expr::Call(_, a, _) | Expr::Builtin(_, a, _) => 3 + args(a),
+        Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => all(v),
+        Expr::Table(pairs) => pairs.iter().map(|(k, v)| deep_expr(k).max(deep_expr(v))).max().unwrap_or(0),
+        Expr::Pieces(pieces) => {
+            let each = pieces.iter().map(|p| match p {
+                TextPiece::Lit(_) => 0,
+                TextPiece::Code(e) => deep_expr(e),
+            });
+            2 + each.max().unwrap_or(0)
+        }
+    }
+}

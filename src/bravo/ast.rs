@@ -1,0 +1,268 @@
+//! A Bravo program as it was written: its tree, with the comments and blank lines the
+//! writer put in and numbers as they were spelt, so the formatter can write it out again.
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// What stands on the lines before something: comments, and blank lines.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Lead {
+    Comment(String),
+    Blank,
+}
+
+#[derive(Clone, Debug)]
+pub struct Program {
+    pub items: Vec<Item>,
+    /// After the last item.
+    pub tail: Vec<Lead>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub lead: Vec<Lead>,
+    pub kind: ItemKind,
+    pub line: u32,
+    /// A comment at the end of its first line.
+    pub trail: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub enum ItemKind {
+    Record(RecordDecl),
+    Choice(ChoiceDecl),
+    Function(FunctionDecl),
+    /// `let name = value` outside any function.
+    Constant { name: String, ty: Option<TypeExpr>, value: Expr },
+}
+
+#[derive(Clone, Debug)]
+pub struct RecordDecl {
+    pub name: String,
+    pub fields: Vec<FieldDecl>,
+    pub tail: Vec<Lead>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FieldDecl {
+    pub lead: Vec<Lead>,
+    pub name: String,
+    pub ty: TypeExpr,
+    pub default: Option<Expr>,
+    pub line: u32,
+    pub trail: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ChoiceDecl {
+    pub name: String,
+    pub cases: Vec<CaseDecl>,
+    pub tail: Vec<Lead>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CaseDecl {
+    pub lead: Vec<Lead>,
+    pub name: String,
+    pub fields: Vec<(String, TypeExpr)>,
+    pub line: u32,
+    pub trail: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Param {
+    pub change: bool,
+    pub name: String,
+    pub ty: TypeExpr,
+    pub line: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct FunctionDecl {
+    pub name: String,
+    pub params: Vec<Param>,
+    pub returns: Option<TypeExpr>,
+    pub can_fail: bool,
+    pub body: Block,
+}
+
+/// A type as written.
+#[derive(Clone, Debug)]
+pub enum TypeExpr {
+    /// `whole`, `number`, `truth`, `text`, or a record's or choice's name.
+    Name(String, u32),
+    List(Box<TypeExpr>),
+    Table(Box<TypeExpr>, Box<TypeExpr>),
+    Maybe(Box<TypeExpr>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Block {
+    pub stmts: Vec<Stmt>,
+    /// Comments after the last statement, before what closes the block.
+    pub tail: Vec<Lead>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Stmt {
+    pub lead: Vec<Lead>,
+    pub kind: StmtKind,
+    pub line: u32,
+    pub trail: Option<String>,
+}
+
+/// What an `if` asks: something true or false, or whether a `maybe` has a value (which then
+/// gets a name).
+#[derive(Clone, Debug)]
+pub enum Cond {
+    Expr(Expr),
+    Have { name: String, value: Expr },
+}
+
+#[derive(Clone, Debug)]
+pub struct Arm {
+    pub lead: Vec<Lead>,
+    pub patterns: Vec<Pattern>,
+    pub body: Block,
+    pub line: u32,
+    pub trail: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Pattern {
+    /// One of a choice's cases, with names for what it holds (none: not looked at).
+    Case { name: String, bindings: Vec<String>, line: u32 },
+    Whole(i64, String),
+    Text(String),
+    Truth(bool),
+}
+
+#[derive(Clone, Debug)]
+pub enum StmtKind {
+    Let { var: bool, name: String, ty: Option<TypeExpr>, value: Expr },
+    Assign { place: Expr, value: Expr },
+    If { branches: Vec<(Cond, Block)>, otherwise: Option<Block> },
+    While { cond: Expr, body: Block },
+    Repeat { count: Expr, body: Block },
+    /// `for each x in list`, `for each key, value in table`, `for each change x in list`.
+    ForEach { change: bool, name: String, second: Option<String>, over: Expr, body: Block },
+    ForRange { name: String, from: Expr, to: Expr, step: Option<Expr>, body: Block },
+    When { subject: Expr, arms: Vec<Arm>, otherwise: Option<Block> },
+    Return(Option<Expr>),
+    Leave,
+    Skip,
+    Show(Expr),
+    Fail(Expr),
+    /// A call on a line of its own.
+    Call(Expr),
+    /// `try call else`, with what's done if it fails under it.
+    Try { call: Expr, body: Block },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum UnOp {
+    Neg,
+    Not,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    WholeDiv,
+    Mod,
+    Join,
+    Is,
+    IsNot,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    And,
+    Or,
+}
+
+impl BinOp {
+    pub fn text(self) -> &'static str {
+        match self {
+            BinOp::Add => "+",
+            BinOp::Sub => "-",
+            BinOp::Mul => "*",
+            BinOp::Div => "/",
+            BinOp::WholeDiv => "div",
+            BinOp::Mod => "mod",
+            BinOp::Join => "&",
+            BinOp::Is => "is",
+            BinOp::IsNot => "is not",
+            BinOp::Lt => "<",
+            BinOp::Le => "<=",
+            BinOp::Gt => ">",
+            BinOp::Ge => ">=",
+            BinOp::And => "and",
+            BinOp::Or => "or",
+        }
+    }
+    /// How tightly it holds its two sides (more: tighter).
+    pub fn strength(self) -> u8 {
+        match self {
+            BinOp::Or => 1,
+            BinOp::And => 2,
+            BinOp::Is | BinOp::IsNot | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => 4,
+            BinOp::Join => 5,
+            BinOp::Add | BinOp::Sub => 6,
+            BinOp::Mul | BinOp::Div | BinOp::WholeDiv | BinOp::Mod => 7,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum TextPiece {
+    Lit(String),
+    Code(Box<Expr>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Arg {
+    pub change: bool,
+    pub value: Expr,
+}
+
+#[derive(Clone, Debug)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub line: u32,
+    pub col: u32,
+}
+
+#[derive(Clone, Debug)]
+pub enum ExprKind {
+    Whole(i64, String),
+    Number(f64, String),
+    Text(Vec<TextPiece>),
+    Truth(bool),
+    Nothing,
+    Name(String),
+    /// `name(arguments)`: a function, one of Theos's own, or a choice's case.
+    Call { name: String, args: Vec<Arg> },
+    /// `Record(field: value, ...)`.
+    Construct { ty: String, fields: Vec<(String, Expr)> },
+    Field(Box<Expr>, String),
+    Index(Box<Expr>, Box<Expr>),
+    List(Vec<Expr>),
+    /// `[key: value, ...]`; `[:]` is the empty one.
+    Table(Vec<(Expr, Expr)>),
+    Unary(UnOp, Box<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+    /// `maybe or else fallback`.
+    OrElse(Box<Expr>, Box<Expr>),
+    /// `try call`, `try call else fallback`.
+    Try(Box<Expr>, Option<Box<Expr>>),
+    Paren(Box<Expr>),
+    /// One of the things in brackets (a list's item, something handed to a function...)
+    /// with the comments written round it: on the lines above it, at the end of its own
+    /// line, and (after the last one) on the lines below it.
+    Noted { before: Vec<String>, value: Box<Expr>, after: Option<String>, below: Vec<String> },
+}

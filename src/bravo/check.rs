@@ -1,0 +1,1752 @@
+//! Bravo's checker: a program's tree made sure of, and turned into `code`.
+//!
+//! What it makes sure of: every name is known and used for what it is; every value is of
+//! the type its place needs (nothing turns into another type by itself, except a whole
+//! number written out where a number is needed, and a value where a `maybe` is); something
+//! that might be nothing is looked at before it's used; a `when` covers every case; only
+//! what was made with `var` (or handed over with `change`) is changed, and nothing is
+//! handed over to be changed and used a second time in the same call; a function that says
+//! it gives something back does so whichever way it runs; what can fail is tried.
+//! Everything wrong is reported (up to a limit), each in a sentence with its line.
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::rc::Rc;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use super::ast::{self, BinOp, ExprKind, ItemKind, StmtKind, UnOp};
+use super::code::{self, Arg, Builtin, CaseInfo, ChoiceInfo, Code, Op, Place, RecordInfo, Type};
+use super::Problem;
+
+/// How many records, choices, or cases in a choice a program can have.
+const MOST_TYPES: usize = 60_000;
+
+/// No more problems than this are reported at once (the first few are what gets read).
+const MOST: usize = 25;
+
+/// Theos's own functions' names (a program can't have functions or cases of these names).
+const BUILTINS: [&str; 39] = [
+    "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
+    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth",
+];
+
+struct Sig {
+    name: String,
+    params: Vec<(String, Type, bool)>,
+    returns: Type,
+    can_fail: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Let,
+    Var,
+    Param,
+    ChangeParam,
+    /// A `for each` loop's item: a copy, not to be changed.
+    Item,
+    /// What a counting loop counts with.
+    Count,
+    /// What an `if have`, a `when` or a `try ... else` named: a copy of what was found.
+    Held,
+    /// `for each change x`: changed in its place.
+    ChangeItem,
+}
+
+struct Local {
+    name: String,
+    slot: u32,
+    ty: Type,
+    kind: Kind,
+    /// A `for each change` loop is going through it: not to be touched meanwhile.
+    locked: bool,
+}
+
+struct Checker {
+    /// No more problems than this are reported.
+    most: usize,
+    records: Vec<RecordInfo>,
+    defaults: Vec<Vec<Option<code::Expr>>>,
+    choices: Vec<ChoiceInfo>,
+    sigs: Vec<Sig>,
+    constants: Vec<(String, Type)>,
+    /// How many of the constants can be used yet (one being worked out can't use itself or
+    /// a later one).
+    ready: usize,
+    problems: Vec<Problem>,
+    // The function being checked.
+    locals: Vec<Local>,
+    scopes: Vec<usize>,
+    slots: u32,
+    loops: u32,
+    returns: Type,
+    can_fail: bool,
+    in_function: bool,
+    /// The call about to be checked stands right after `try`.
+    tried: bool,
+}
+
+pub fn check(p: &ast::Program) -> Result<Code, Vec<Problem>> {
+    check_up_to(p, MOST)
+}
+
+/// The same, reporting as many problems as asked for.
+pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> {
+    let mut c = Checker {
+        most,
+        records: Vec::new(),
+        defaults: Vec::new(),
+        choices: Vec::new(),
+        sigs: Vec::new(),
+        constants: Vec::new(),
+        ready: 0,
+        problems: Vec::new(),
+        locals: Vec::new(),
+        scopes: Vec::new(),
+        slots: 0,
+        loops: 0,
+        returns: Type::Unit,
+        can_fail: false,
+        in_function: false,
+        tried: false,
+    };
+    let code = c.program(p);
+    if c.problems.is_empty() {
+        Ok(code)
+    } else {
+        c.problems.sort_by_key(|p| (p.line, p.col));
+        Err(c.problems)
+    }
+}
+
+/// Is this a whole number written out (perhaps with a minus, perhaps in brackets)?
+/// "nothing", "1 thing", "3 things".
+fn things(n: usize) -> String {
+    match n {
+        0 => String::from("nothing"),
+        1 => String::from("1 thing"),
+        n => format!("{} things", n),
+    }
+}
+
+/// "none is given", "1 name is given", "3 are given".
+fn given(n: usize, what: &str) -> String {
+    let (gap, s) = if what.is_empty() { ("", "") } else { (" ", "s") };
+    match n {
+        0 => String::from("none is given"),
+        1 => format!("1{}{} is given", gap, what),
+        n => format!("{}{}{}{} are given", n, gap, what, s),
+    }
+}
+
+/// A whole number where a number is wanted, as a number.
+fn widen(c: code::Expr, line: u32) -> code::Expr {
+    match c {
+        code::Expr::Whole(v) => code::Expr::Number(v as f64),
+        c => code::Expr::Builtin(Builtin::WholeToNumber, vec![Arg::Value(c)], line),
+    }
+}
+
+/// The way from a variable to a place inside it, as far as it's known before the program
+/// runs: a field's name, or (for an item, whose number isn't known yet) nothing.
+fn way(e: &ast::Expr) -> Option<(&str, Vec<Option<&str>>)> {
+    let mut steps = Vec::new();
+    let mut at = e;
+    loop {
+        match &at.kind {
+            ExprKind::Paren(inner) | ExprKind::Noted { value: inner, .. } => at = inner,
+            ExprKind::Field(inner, name) => {
+                steps.push(Some(name.as_str()));
+                at = inner;
+            }
+            ExprKind::Index(inner, _) => {
+                steps.push(None);
+                at = inner;
+            }
+            ExprKind::Name(root) => {
+                steps.reverse();
+                return Some((root.as_str(), steps));
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Does every way through the block end in `return` or `fail`?
+fn always_returns(b: &ast::Block) -> bool {
+    b.stmts.iter().any(|s| match &s.kind {
+        StmtKind::Return(_) | StmtKind::Fail(_) => true,
+        StmtKind::If { branches, otherwise: Some(o) } => branches.iter().all(|(_, b)| always_returns(b)) && always_returns(o),
+        StmtKind::When { arms, otherwise, .. } => arms.iter().all(|a| always_returns(&a.body)) && otherwise.as_ref().is_none_or(always_returns),
+        _ => false,
+    })
+}
+
+impl Checker {
+    fn problem(&mut self, line: u32, col: u32, message: String) {
+        // (The same thing about the same line is said once.)
+        if self.problems.len() < self.most && !self.problems.iter().any(|p| p.line == line && p.message == message) {
+            self.problems.push(Problem::new(line, col, message));
+        }
+    }
+    fn at(&mut self, e: &ast::Expr, message: String) {
+        self.problem(e.line, e.col, message);
+    }
+    fn wrong(&mut self, e: &ast::Expr, message: String) -> (code::Expr, Type) {
+        self.at(e, message);
+        (code::Expr::Nothing, Type::Wrong)
+    }
+
+    /// A type in Bravo's own words.
+    fn say(&self, t: &Type) -> String {
+        match t {
+            Type::Whole => String::from("whole"),
+            Type::Number => String::from("number"),
+            Type::Truth => String::from("truth"),
+            Type::Text => String::from("text"),
+            Type::List(t) => format!("list of {}", self.say(t)),
+            Type::Table(k, v) => format!("table of {} to {}", self.say(k), self.say(v)),
+            Type::Maybe(t) => format!("maybe {}", self.say(t)),
+            Type::Record(r) => self.records[*r].name.clone(),
+            Type::Choice(c) => self.choices[*c].name.clone(),
+            Type::Unit => String::from("nothing at all"),
+            Type::NothingYet => String::from("nothing"),
+            Type::EmptyList => String::from("an empty list"),
+            Type::EmptyTable => String::from("an empty table"),
+            Type::Wrong => String::from("?"),
+        }
+    }
+
+    /// Can a value of type `have` go where `want` is needed?
+    fn fits(have: &Type, want: &Type) -> bool {
+        if have == want || *have == Type::Wrong || *want == Type::Wrong {
+            return true;
+        }
+        match (have, want) {
+            (Type::NothingYet, Type::Maybe(_)) => true,
+            (Type::EmptyList, Type::List(_)) => true,
+            (Type::EmptyTable, Type::Table(..)) => true,
+            (h, Type::Maybe(inner)) => Self::fits(h, inner),
+            _ => false,
+        }
+    }
+
+    fn ty(&mut self, t: &ast::TypeExpr) -> Type {
+        match t {
+            ast::TypeExpr::Name(n, line) => match n.as_str() {
+                "whole" => Type::Whole,
+                "number" => Type::Number,
+                "truth" => Type::Truth,
+                "text" => Type::Text,
+                _ => {
+                    if let Some(r) = self.records.iter().position(|r| r.name == *n) {
+                        Type::Record(r)
+                    } else if let Some(c) = self.choices.iter().position(|c| c.name == *n) {
+                        Type::Choice(c)
+                    } else {
+                        self.problem(*line, 1, format!("there's no type called `{}` (the built-in ones are `whole`, `number`, `text` and `truth`)", n));
+                        Type::Wrong
+                    }
+                }
+            },
+            ast::TypeExpr::List(t) => Type::List(Rc::new(self.ty(t))),
+            ast::TypeExpr::Table(k, v) => {
+                let (line, key) = (first_line(k), self.ty(k));
+                if !matches!(key, Type::Whole | Type::Text | Type::Wrong) {
+                    self.problem(line, 1, format!("a table's keys are `whole` or `text`, not `{}`", self.say(&key)));
+                }
+                Type::Table(Rc::new(key), Rc::new(self.ty(v)))
+            }
+            ast::TypeExpr::Maybe(t) => {
+                let inner = self.ty(t);
+                if matches!(inner, Type::Maybe(_)) {
+                    self.problem(first_line(t), 1, String::from("`maybe maybe` says no more than `maybe`: write it once"));
+                    return inner;
+                }
+                Type::Maybe(Rc::new(inner))
+            }
+        }
+    }
+
+    // ---- the whole program ------------------------------------------------------------------
+
+    fn program(&mut self, p: &ast::Program) -> Code {
+        // The types' names first, so they can hold each other.
+        for item in &p.items {
+            let (name, record) = match &item.kind {
+                ItemKind::Record(r) => (&r.name, true),
+                ItemKind::Choice(c) => (&c.name, false),
+                _ => continue,
+            };
+            if self.records.iter().any(|r| r.name == *name) || self.choices.iter().any(|c| c.name == *name) {
+                self.problem(item.line, 1, format!("there's already a type called `{}`", name));
+                continue;
+            }
+            if record {
+                self.records.push(RecordInfo { name: name.clone(), fields: Vec::new() });
+                self.defaults.push(Vec::new());
+            } else {
+                self.choices.push(ChoiceInfo { name: name.clone(), cases: Vec::new() });
+            }
+        }
+        // What they hold.
+        for item in &p.items {
+            match &item.kind {
+                ItemKind::Record(r) => {
+                    let Some(at) = self.records.iter().position(|x| x.name == r.name) else { continue };
+                    if !self.records[at].fields.is_empty() {
+                        continue;
+                    }
+                    let mut fields: Vec<(String, Type)> = Vec::new();
+                    for f in &r.fields {
+                        if fields.iter().any(|x| x.0 == f.name) {
+                            self.problem(f.line, 1, format!("`{}` already has a field called `{}`", r.name, f.name));
+                            continue;
+                        }
+                        let t = self.ty(&f.ty);
+                        fields.push((f.name.clone(), t));
+                    }
+                    if fields.is_empty() {
+                        self.problem(item.line, 1, format!("the record `{}` has no fields", r.name));
+                    }
+                    self.records[at].fields = fields;
+                }
+                ItemKind::Choice(c) => {
+                    let Some(at) = self.choices.iter().position(|x| x.name == c.name) else { continue };
+                    if !self.choices[at].cases.is_empty() {
+                        continue;
+                    }
+                    let mut cases: Vec<CaseInfo> = Vec::new();
+                    for case in &c.cases {
+                        if BUILTINS.contains(&case.name.as_str()) {
+                            self.problem(case.line, 1, format!("`{}` is one of Theos's own functions: choose another name for the case", case.name));
+                        }
+                        let taken = cases.iter().any(|x| x.name == case.name) || self.choices.iter().any(|ch| ch.cases.iter().any(|x| x.name == case.name));
+                        if taken {
+                            self.problem(case.line, 1, format!("there's already a case called `{}`", case.name));
+                            continue;
+                        }
+                        let mut fields: Vec<(String, Type)> = Vec::new();
+                        for (n, t) in &case.fields {
+                            let t = self.ty(t);
+                            fields.push((n.clone(), t));
+                        }
+                        cases.push(CaseInfo { name: case.name.clone(), fields });
+                    }
+                    if cases.is_empty() {
+                        self.problem(item.line, 1, format!("the choice `{}` has no cases", c.name));
+                    }
+                    self.choices[at].cases = cases;
+                }
+                _ => {}
+            }
+        }
+        self.no_holding_itself(p);
+        // (A value says which choice and which case it is in sixteen bits each.)
+        if self.records.len() > MOST_TYPES || self.choices.len() > MOST_TYPES || self.choices.iter().any(|c| c.cases.len() > MOST_TYPES) {
+            self.problem(1, 1, format!("a program can have {} records, {} choices and {} cases in a choice at the most", MOST_TYPES, MOST_TYPES, MOST_TYPES));
+        }
+        // The functions' first lines.
+        for item in &p.items {
+            let ItemKind::Function(f) = &item.kind else { continue };
+            if BUILTINS.contains(&f.name.as_str()) {
+                self.problem(item.line, 1, format!("`{}` is one of Theos's own functions: choose another name", f.name));
+            } else if self.sigs.iter().any(|s| s.name == f.name) {
+                self.problem(item.line, 1, format!("there's already a function called `{}`", f.name));
+            } else if self.case(&f.name).is_some() {
+                self.problem(item.line, 1, format!("`{}` is already a case of a choice: choose another name", f.name));
+            }
+            let mut params: Vec<(String, Type, bool)> = Vec::new();
+            for p in &f.params {
+                if params.iter().any(|x| x.0 == p.name) {
+                    self.problem(p.line, 1, format!("`{}` has two parameters called `{}`", f.name, p.name));
+                }
+                let t = self.ty(&p.ty);
+                params.push((p.name.clone(), t, p.change));
+            }
+            let returns = f.returns.as_ref().map_or(Type::Unit, |t| self.ty(t));
+            self.sigs.push(Sig { name: f.name.clone(), params, returns, can_fail: f.can_fail });
+        }
+        // The `let`s outside functions, in order, and the records' own first values.
+        let mut constants = Vec::new();
+        for item in &p.items {
+            let ItemKind::Constant { name, ty, value } = &item.kind else { continue };
+            if self.constants.iter().any(|c| c.0 == *name) {
+                self.problem(item.line, 1, format!("there's already a `{}`", name));
+            } else if self.case(name).is_some() {
+                self.problem(item.line, 1, format!("`{}` is already a case of a choice: choose another name", name));
+            }
+            let want = ty.as_ref().map(|t| self.ty(t));
+            let (e, t) = self.value(value, want.as_ref(), "this");
+            constants.push((item.line, e));
+            self.constants.push((name.clone(), want.unwrap_or(t)));
+            self.ready = self.constants.len();
+        }
+        for item in &p.items {
+            let ItemKind::Record(r) = &item.kind else { continue };
+            let Some(at) = self.records.iter().position(|x| x.name == r.name) else { continue };
+            if !self.defaults[at].is_empty() {
+                continue;
+            }
+            let mut defaults = Vec::new();
+            for (name, t) in self.records[at].fields.clone() {
+                let d = r.fields.iter().find(|f| f.name == name).and_then(|f| f.default.as_ref());
+                defaults.push(d.map(|d| self.value(d, Some(&t), "this field").0));
+            }
+            self.defaults[at] = defaults;
+        }
+        // The functions themselves.
+        let mut functions = Vec::new();
+        let mut k = 0;
+        for item in &p.items {
+            let ItemKind::Function(f) = &item.kind else { continue };
+            functions.push(self.function(f, k, item.line));
+            k += 1;
+        }
+        let main = self.sigs.iter().position(|s| s.name == "main").map(|m| {
+            if !self.sigs[m].params.is_empty() || self.sigs[m].returns != Type::Unit {
+                let line = functions[m].line;
+                self.problem(line, 1, String::from("`main` is where a program starts: it takes nothing and gives nothing back"));
+            }
+            (m, self.sigs[m].can_fail)
+        });
+        Code { records: self.records.clone(), choices: self.choices.clone(), functions, constants, main }
+    }
+
+    /// A record or choice that held itself directly would have no end: it may only do so
+    /// inside a list or a table.
+    fn no_holding_itself(&mut self, p: &ast::Program) {
+        // Each type's number: records first, then choices.
+        let nr = self.records.len();
+        let total = nr + self.choices.len();
+        let mut holds: Vec<Vec<usize>> = vec![Vec::new(); total];
+        fn direct(t: &Type, nr: usize, out: &mut Vec<usize>) {
+            match t {
+                Type::Record(r) => out.push(*r),
+                Type::Choice(c) => out.push(nr + *c),
+                Type::Maybe(inner) => direct(inner, nr, out),
+                _ => {}
+            }
+        }
+        for (r, info) in self.records.iter().enumerate() {
+            info.fields.iter().for_each(|f| direct(&f.1, nr, &mut holds[r]));
+        }
+        for (c, info) in self.choices.iter().enumerate() {
+            info.cases.iter().for_each(|case| case.fields.iter().for_each(|f| direct(&f.1, nr, &mut holds[nr + c])));
+        }
+        for start in 0..total {
+            // Can `start` be reached from what it holds?
+            let mut seen = vec![false; total];
+            let mut todo = holds[start].clone();
+            let mut found = false;
+            while let Some(t) = todo.pop() {
+                if t == start {
+                    found = true;
+                    break;
+                }
+                if !core::mem::replace(&mut seen[t], true) {
+                    todo.extend(holds[t].iter().copied());
+                }
+            }
+            if found {
+                let name = if start < nr { self.records[start].name.clone() } else { self.choices[start - nr].name.clone() };
+                let line = p.items.iter().find(|i| matches!(&i.kind, ItemKind::Record(r) if r.name == name) || matches!(&i.kind, ItemKind::Choice(c) if c.name == name)).map_or(1, |i| i.line);
+                self.problem(line, 1, format!("`{}` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of {}`) instead", name, name));
+            }
+        }
+    }
+
+    fn case(&self, name: &str) -> Option<(usize, usize)> {
+        self.choices.iter().enumerate().find_map(|(c, info)| info.cases.iter().position(|x| x.name == name).map(|k| (c, k)))
+    }
+
+    // ---- functions and statements -----------------------------------------------------------
+
+    fn function(&mut self, f: &ast::FunctionDecl, k: usize, line: u32) -> code::Function {
+        self.locals.clear();
+        self.scopes.clear();
+        self.slots = 0;
+        self.loops = 0;
+        self.in_function = true;
+        let (params, returns, can_fail) = {
+            let s = &self.sigs[k.min(self.sigs.len() - 1)];
+            (s.params.clone(), s.returns.clone(), s.can_fail)
+        };
+        self.returns = returns;
+        self.can_fail = can_fail;
+        for (name, t, change) in &params {
+            // (Two parameters of one name have been reported already.)
+            if !self.locals.iter().any(|l| l.name == *name) {
+                self.declare(name, t.clone(), if *change { Kind::ChangeParam } else { Kind::Param }, line);
+            } else {
+                self.slots += 1;
+            }
+        }
+        let body = self.block(&f.body);
+        if self.returns != Type::Unit && !always_returns(&f.body) {
+            self.problem(line, 1, format!("`{}` says it returns `{}`, but can reach its `end` without returning anything", f.name, self.say(&self.returns)));
+        }
+        self.in_function = false;
+        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line }
+    }
+
+    fn declare(&mut self, name: &str, ty: Type, kind: Kind, line: u32) -> u32 {
+        if self.locals.iter().any(|l| l.name == name) {
+            self.problem(line, 1, format!("there's already something called `{}` here: choose another name", name));
+        } else if self.constants.iter().any(|c| c.0 == name) {
+            self.problem(line, 1, format!("`{}` is already the name of a `let` outside the functions: choose another name", name));
+        } else if self.case(name).is_some() {
+            self.problem(line, 1, format!("`{}` is already a case of a choice: choose another name", name));
+        }
+        let slot = self.slots;
+        self.slots += 1;
+        self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false });
+        slot
+    }
+
+    /// `problem`, for what answers a failure: the one name that may hide an earlier one of
+    /// the same name (a failure answered inside the answer to another).
+    fn declare_problem(&mut self) -> u32 {
+        let slot = self.slots;
+        self.slots += 1;
+        self.locals.push(Local { name: String::from("problem"), slot, ty: Type::Text, kind: Kind::Held, locked: false });
+        slot
+    }
+
+    fn open(&mut self) {
+        self.scopes.push(self.locals.len());
+    }
+    fn close(&mut self) {
+        let n = self.scopes.pop().unwrap_or(0);
+        self.locals.truncate(n);
+    }
+
+    fn block(&mut self, b: &ast::Block) -> code::Block {
+        self.open();
+        let out = self.stmts(b);
+        self.close();
+        out
+    }
+
+    fn stmts(&mut self, b: &ast::Block) -> code::Block {
+        b.stmts.iter().filter_map(|s| self.stmt(s).map(|made| (s.line, made))).collect()
+    }
+
+    fn stmt(&mut self, s: &ast::Stmt) -> Option<code::Stmt> {
+        let line = s.line;
+        Some(match &s.kind {
+            StmtKind::Let { var, name, ty, value } => {
+                let want = ty.as_ref().map(|t| self.ty(t));
+                let (e, t) = self.value(value, want.as_ref(), &format!("`{}`", name));
+                let slot = self.declare(name, want.unwrap_or(t), if *var { Kind::Var } else { Kind::Let }, line);
+                code::Stmt::Let(slot, e)
+            }
+            StmtKind::Assign { place, value } => {
+                let (p, t, _) = self.place(place, true)?;
+                let e = self.need(value, &t, "what's put here");
+                code::Stmt::Assign(p, e)
+            }
+            StmtKind::If { branches, otherwise } => {
+                let mut out = Vec::new();
+                for (cond, body) in branches {
+                    match cond {
+                        ast::Cond::Expr(e) => {
+                            let c = self.need(e, &Type::Truth, "`if`");
+                            out.push((code::Cond::Expr(c), self.block(body)));
+                        }
+                        ast::Cond::Have { name, value } => {
+                            let (v, t) = self.expr(value, None);
+                            let inner = match t {
+                                Type::Maybe(inner) => (*inner).clone(),
+                                Type::Wrong => Type::Wrong,
+                                Type::NothingYet => {
+                                    self.at(value, String::from("this is always nothing"));
+                                    Type::Wrong
+                                }
+                                other => {
+                                    self.at(value, format!("`if have` is for something that might be nothing, but this always has a value (`{}`)", self.say(&other)));
+                                    other
+                                }
+                            };
+                            self.open();
+                            let slot = self.declare(name, inner, Kind::Held, line);
+                            let body = self.stmts(body);
+                            self.close();
+                            out.push((code::Cond::Have(slot, v), body));
+                        }
+                    }
+                }
+                code::Stmt::If(out, otherwise.as_ref().map(|b| self.block(b)))
+            }
+            StmtKind::While { cond, body } => {
+                let c = self.need(cond, &Type::Truth, "`while`");
+                self.loops += 1;
+                let body = self.block(body);
+                self.loops -= 1;
+                code::Stmt::While(c, body)
+            }
+            StmtKind::Repeat { count, body } => {
+                let c = self.need(count, &Type::Whole, "`repeat`");
+                self.loops += 1;
+                let body = self.block(body);
+                self.loops -= 1;
+                code::Stmt::Repeat(c, body, line)
+            }
+            StmtKind::ForEach { change: false, name, second, over, body } => {
+                let (o, t) = self.expr(over, None);
+                self.open();
+                self.loops += 1;
+                let out = match (&t, second) {
+                    (Type::List(item), None) => {
+                        let slot = self.declare(name, (**item).clone(), Kind::Item, line);
+                        code::Stmt::ForEach(slot, o, self.stmts(body))
+                    }
+                    (Type::Table(k, v), Some(second)) => {
+                        let ks = self.declare(name, (**k).clone(), Kind::Item, line);
+                        let vs = self.declare(second, (**v).clone(), Kind::Item, line);
+                        code::Stmt::ForEachEntry(ks, vs, o, self.stmts(body))
+                    }
+                    _ => {
+                        match &t {
+                            Type::Wrong => {}
+                            Type::List(_) => self.at(over, String::from("a list gives one thing at a time: `for each item in ...`")),
+                            Type::Table(..) => self.at(over, String::from("a table gives a key and a value at a time: `for each key, value in ...`")),
+                            Type::EmptyList | Type::EmptyTable => self.at(over, String::from("there's nothing in this to go through")),
+                            other => self.at(over, format!("`for each` goes through a list or a table, but this is `{}`", self.say(other))),
+                        }
+                        self.declare(name, Type::Wrong, Kind::Item, line);
+                        if let Some(second) = second {
+                            self.declare(second, Type::Wrong, Kind::Item, line);
+                        }
+                        self.stmts(body);
+                        code::Stmt::Skip
+                    }
+                };
+                self.loops -= 1;
+                self.close();
+                out
+            }
+            StmtKind::ForEach { change: true, name, second, over, body } => {
+                if second.is_some() {
+                    self.at(over, String::from("`for each change` goes through a list, one item at a time"));
+                }
+                let (p, t, root) = self.place(over, false)?;
+                let item = match &t {
+                    Type::List(item) => (**item).clone(),
+                    Type::Wrong => Type::Wrong,
+                    other => {
+                        self.at(over, format!("`for each change` goes through a list, but this is `{}`", self.say(other)));
+                        Type::Wrong
+                    }
+                };
+                // While its items are being changed the list itself isn't to be touched.
+                let was = self.lock(&root, true);
+                self.open();
+                self.loops += 1;
+                let slot = self.declare(name, item, Kind::ChangeItem, line);
+                let body = self.stmts(body);
+                self.loops -= 1;
+                self.close();
+                self.lock(&root, was);
+                code::Stmt::ForEachChange(slot, p, body)
+            }
+            StmtKind::ForRange { name, from, to, step, body } => {
+                let f = self.need(from, &Type::Whole, "where the count starts");
+                let t = self.need(to, &Type::Whole, "where the count ends");
+                let st = step.as_ref().map(|s| self.need(s, &Type::Whole, "the step"));
+                self.open();
+                self.loops += 1;
+                let slot = self.declare(name, Type::Whole, Kind::Count, line);
+                let body = self.stmts(body);
+                self.loops -= 1;
+                self.close();
+                code::Stmt::ForRange(slot, f, t, st, body, line)
+            }
+            StmtKind::When { subject, arms, otherwise } => self.when(subject, arms, otherwise, line),
+            StmtKind::Return(value) => {
+                if !self.in_function {
+                    return None;
+                }
+                match (value, self.returns.clone()) {
+                    (None, Type::Unit) => code::Stmt::Return(None),
+                    (None, want) => {
+                        self.problem(line, 1, format!("this function returns `{}`: say what after `return`", self.say(&want)));
+                        code::Stmt::Return(None)
+                    }
+                    (Some(v), Type::Unit) => {
+                        self.at(v, String::from("this function doesn't say it returns anything (`returns ...` on its first line)"));
+                        code::Stmt::Return(None)
+                    }
+                    (Some(v), want) => code::Stmt::Return(Some(self.need(v, &want, "what's returned"))),
+                }
+            }
+            StmtKind::Leave | StmtKind::Skip => {
+                if self.loops == 0 {
+                    self.problem(line, 1, String::from("`leave` and `skip` only mean something inside a loop"));
+                }
+                if matches!(s.kind, StmtKind::Leave) { code::Stmt::Leave } else { code::Stmt::Skip }
+            }
+            StmtKind::Show(e) => {
+                let (c, t) = self.expr(e, None);
+                self.settled(e, &t);
+                if t == Type::Unit {
+                    self.at(e, String::from("this gives nothing back, so there's nothing to show"));
+                }
+                code::Stmt::Show(c)
+            }
+            StmtKind::Fail(e) => {
+                if !self.can_fail {
+                    self.problem(line, 1, String::from("only a function that says `can fail` on its first line may `fail`"));
+                }
+                code::Stmt::Fail(self.need(e, &Type::Text, "`fail` (the reason, in words)"))
+            }
+            StmtKind::Call(e) => code::Stmt::Expr(self.expr(e, None).0),
+            StmtKind::Try { call, body } => {
+                let mut inner = call;
+                while let ExprKind::Paren(i) | ExprKind::Noted { value: i, .. } = &inner.kind {
+                    inner = i;
+                }
+                let fails = matches!(&inner.kind, ExprKind::Call { name, .. } if self.sigs.iter().any(|s| s.name == *name && s.can_fail));
+                if !fails {
+                    self.at(call, String::from("`try` goes before a call of a function that says `can fail`; nothing here can fail"));
+                }
+                self.tried = fails;
+                let (c, _) = self.expr(call, None);
+                self.tried = false;
+                // What's under it can use `problem`: the reason, in words.
+                self.open();
+                let slot = self.declare_problem();
+                let body = self.stmts(body);
+                self.close();
+                code::Stmt::Try(c, slot, body)
+            }
+        })
+    }
+
+    fn lock(&mut self, root: &str, on: bool) -> bool {
+        match self.locals.iter_mut().find(|l| l.name == root) {
+            Some(l) => core::mem::replace(&mut l.locked, on),
+            None => false,
+        }
+    }
+
+    fn when(&mut self, subject: &ast::Expr, arms: &[ast::Arm], otherwise: &Option<ast::Block>, line: u32) -> code::Stmt {
+        let (s, t) = self.expr(subject, None);
+        let mut out = Vec::new();
+        // Which cases (or true and false) are dealt with.
+        let mut covered: Vec<u32> = Vec::new();
+        let mut wholes: Vec<i64> = Vec::new();
+        let mut texts: Vec<&str> = Vec::new();
+        for arm in arms {
+            let mut patterns = Vec::new();
+            self.open();
+            for p in &arm.patterns {
+                let pattern = match (p, &t) {
+                    (ast::Pattern::Case { name, bindings, line }, Type::Choice(c)) => {
+                        let Some(k) = self.choices[*c].cases.iter().position(|x| x.name == *name) else {
+                            self.problem(*line, 1, format!("`{}` isn't one of `{}`'s cases", name, self.choices[*c].name));
+                            continue;
+                        };
+                        if covered.contains(&(k as u32)) {
+                            self.problem(*line, 1, format!("`{}` is already dealt with above", name));
+                        }
+                        covered.push(k as u32);
+                        let fields = self.choices[*c].cases[k].fields.clone();
+                        let mut slots = Vec::new();
+                        if !bindings.is_empty() {
+                            if arm.patterns.len() > 1 {
+                                self.problem(*line, 1, String::from("several cases on one line can't name what they hold: give each its own `is`"));
+                            }
+                            if bindings.len() != fields.len() {
+                                self.problem(*line, 1, format!("`{}` holds {}, but {}", name, things(fields.len()), given(bindings.len(), "name")));
+                            }
+                            for (b, f) in bindings.iter().zip(&fields) {
+                                slots.push(self.declare(b, f.1.clone(), Kind::Held, *line));
+                            }
+                        }
+                        code::Pattern::Case(k as u32, slots)
+                    }
+                    (ast::Pattern::Whole(v, _), Type::Whole) => {
+                        if wholes.contains(v) {
+                            self.problem(arm.line, 1, format!("`{}` is already dealt with above", v));
+                        }
+                        wholes.push(*v);
+                        code::Pattern::Whole(*v)
+                    }
+                    (ast::Pattern::Text(v), Type::Text) => {
+                        if texts.contains(&v.as_str()) {
+                            self.problem(arm.line, 1, format!("\"{}\" is already dealt with above", v));
+                        }
+                        texts.push(v.as_str());
+                        code::Pattern::Text(Rc::from(v.as_str()))
+                    }
+                    (ast::Pattern::Truth(v), Type::Truth) => {
+                        if covered.contains(&(*v as u32)) {
+                            self.problem(arm.line, 1, format!("`{}` is already dealt with above", v));
+                        }
+                        covered.push(*v as u32);
+                        code::Pattern::Truth(*v)
+                    }
+                    (_, Type::Wrong) => continue,
+                    _ => {
+                        self.problem(arm.line, 1, format!("this can't match a `{}`", self.say(&t)));
+                        continue;
+                    }
+                };
+                patterns.push(pattern);
+            }
+            let body = self.stmts(&arm.body);
+            self.close();
+            out.push((patterns, body));
+        }
+        let otherwise = otherwise.as_ref().map(|b| self.block(b));
+        if otherwise.is_none() {
+            match &t {
+                Type::Choice(c) => {
+                    let missing: Vec<String> = self.choices[*c].cases.iter().enumerate().filter(|(k, _)| !covered.contains(&(*k as u32))).map(|(_, x)| format!("`{}`", x.name)).collect();
+                    if !missing.is_empty() {
+                        self.problem(line, 1, format!("this `when` doesn't deal with {} (add {}, or an `else`)", missing.join(", "), if missing.len() == 1 { "it" } else { "them" }));
+                    }
+                }
+                Type::Truth if covered.contains(&0) && covered.contains(&1) => {}
+                Type::Whole | Type::Text | Type::Truth => self.problem(line, 1, String::from("this `when` needs an `else` for everything not listed")),
+                Type::Wrong => {}
+                other => self.problem(line, 1, format!("`when` looks at a choice, a whole number, a text or a truth, not at `{}`", self.say(other))),
+            }
+        }
+        code::Stmt::When(s, out, otherwise)
+    }
+
+    // ---- places -----------------------------------------------------------------------------
+
+    /// Something that can be changed: where it is, its type, and the variable it's in.
+    /// `entry`: a table's entry may be the last step (to put something in).
+    fn place(&mut self, e: &ast::Expr, entry: bool) -> Option<(Place, Type, String)> {
+        match &e.kind {
+            ExprKind::Paren(inner) | ExprKind::Noted { value: inner, .. } => self.place(inner, entry),
+            ExprKind::Name(n) => {
+                let Some(l) = self.locals.iter().rev().find(|l| l.name == *n) else {
+                    let what = if self.constants.iter().any(|c| c.0 == *n) { format!("`{}` was made with `let` and stays as it is", n) } else { format!("there's no `{}` here to change", n) };
+                    self.at(e, what);
+                    return None;
+                };
+                let (slot, ty, kind, locked) = (l.slot, l.ty.clone(), l.kind, l.locked);
+                if locked {
+                    self.at(e, format!("`{}` is being gone through by a `for each change` loop, and can't be touched inside it", n));
+                }
+                match kind {
+                    Kind::Var | Kind::ChangeParam | Kind::ChangeItem => {}
+                    Kind::Let => self.at(e, format!("`{}` was made with `let` and stays as it is (make it with `var` to change it)", n)),
+                    Kind::Param => self.at(e, format!("`{}` was handed to this function to look at; to change the caller's, mark the parameter `change`", n)),
+                    Kind::Item => self.at(e, format!("`{}` is a copy of the item it stands for, and changing it would change nothing (`for each change {} in ...` changes the items in place)", n, n)),
+                    Kind::Count => self.at(e, format!("`{}` counts the loop's rounds and can't be set (a `while` loop can step as it likes)", n)),
+                    Kind::Held => self.at(e, format!("`{}` is a copy of what was found, and changing it would change nothing: change the thing itself", n)),
+                }
+                Some((Place::Local(slot), ty, n.clone()))
+            }
+            ExprKind::Field(inner, field) => {
+                let (p, t, root) = self.place(inner, false)?;
+                match &t {
+                    Type::Record(r) => match self.records[*r].fields.iter().position(|f| f.0 == *field) {
+                        Some(k) => Some((Place::Field(Box::new(p), k as u32), self.records[*r].fields[k].1.clone(), root)),
+                        None => {
+                            self.at(e, format!("`{}` has no field called `{}`", self.records[*r].name, field));
+                            None
+                        }
+                    },
+                    Type::Wrong => None,
+                    Type::Maybe(_) => {
+                        self.at(e, String::from("this might be nothing: take it out with `if have`, change it, and put it back"));
+                        None
+                    }
+                    other => {
+                        self.at(e, format!("only a record has fields, and this is `{}`", self.say(other)));
+                        None
+                    }
+                }
+            }
+            ExprKind::Index(inner, index) => {
+                let (p, t, root) = self.place(inner, false)?;
+                match &t {
+                    Type::List(item) => {
+                        let i = self.need(index, &Type::Whole, "an item's number");
+                        Some((Place::Item(Box::new(p), Box::new(i), e.line), (**item).clone(), root))
+                    }
+                    Type::Table(k, v) if entry => {
+                        let key = self.need(index, k, "the key");
+                        Some((Place::Entry(Box::new(p), Box::new(key)), (**v).clone(), root))
+                    }
+                    Type::Table(..) => {
+                        self.at(e, String::from("a table's entry can't be changed in place: take it out, change it, and put it back"));
+                        None
+                    }
+                    Type::Wrong => None,
+                    other => {
+                        self.at(e, format!("only lists and tables have `[...]`, and this is `{}`", self.say(other)));
+                        None
+                    }
+                }
+            }
+            _ => {
+                self.at(e, String::from("this isn't something that can be changed"));
+                None
+            }
+        }
+    }
+
+    // ---- expressions ------------------------------------------------------------------------
+
+    /// `e`, which must fit `want`; `what` names the place, for the message.
+    fn need(&mut self, e: &ast::Expr, want: &Type, what: &str) -> code::Expr {
+        let (c, t) = self.expr(e, Some(want));
+        self.fit(e, c, t, want, what)
+    }
+
+    /// `e`, already checked (it came to `c`, of type `t`), made to fit `want`, or reported.
+    fn fit(&mut self, e: &ast::Expr, mut c: code::Expr, mut t: Type, want: &Type, what: &str) -> code::Expr {
+        // A whole number where a number is wanted becomes one (never the other way round).
+        let number_wanted = match want {
+            Type::Number => true,
+            Type::Maybe(inner) => **inner == Type::Number,
+            _ => false,
+        };
+        if t == Type::Whole && number_wanted {
+            (c, t) = (widen(c, e.line), Type::Number);
+        }
+        if !Self::fits(&t, want) {
+            let hint = match (&t, want) {
+                (Type::Number, Type::Whole) => " (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)",
+                (Type::Maybe(inner), w) if **inner == *w => " (it might be nothing: look with `if have`, or give a fallback with `or else`)",
+                (_, Type::Text) => " (`text(...)` turns it into text, or put it in a text as `{...}`)",
+                _ => "",
+            };
+            self.at(e, format!("{} needs `{}`, but this is `{}`{}", what, self.say(want), self.say(&t), hint));
+        }
+        c
+    }
+
+    /// `e` for a new name: with the type asked for, or one that's plain from `e` itself.
+    fn value(&mut self, e: &ast::Expr, want: Option<&Type>, what: &str) -> (code::Expr, Type) {
+        match want {
+            Some(w) => (self.need(e, w, what), w.clone()),
+            None => {
+                let (c, t) = self.expr(e, None);
+                self.settled(e, &t);
+                if t == Type::Unit {
+                    self.at(e, String::from("this gives nothing back, so there's nothing to name"));
+                    return (c, Type::Wrong);
+                }
+                (c, t)
+            }
+        }
+    }
+
+    /// A type that isn't plain yet (`nothing`, `[]`) needs saying.
+    fn settled(&mut self, e: &ast::Expr, t: &Type) {
+        match t {
+            Type::NothingYet => self.at(e, String::from("say what this might be: for instance `var x: maybe whole = nothing`")),
+            Type::EmptyList => self.at(e, String::from("say what this is a list of: for instance `var x: list of whole = []`")),
+            Type::EmptyTable => self.at(e, String::from("say what this is a table of: for instance `var x: table of text to whole = [:]`")),
+            _ => {}
+        }
+    }
+
+    /// Two sides of a sign: a whole number on one side becomes a number if the other side
+    /// is one.
+    fn pair(&mut self, l: &ast::Expr, r: &ast::Expr, hint: Option<&Type>) -> (code::Expr, Type, code::Expr, Type) {
+        let (mut cl, mut tl) = self.expr(l, hint);
+        let (mut cr, mut tr) = self.expr(r, Some(&tl));
+        match (&tl, &tr) {
+            (Type::Whole, Type::Number) => (cl, tl) = (widen(cl, l.line), Type::Number),
+            (Type::Number, Type::Whole) => (cr, tr) = (widen(cr, r.line), Type::Number),
+            _ => {}
+        }
+        (cl, tl, cr, tr)
+    }
+
+    fn expr(&mut self, e: &ast::Expr, want: Option<&Type>) -> (code::Expr, Type) {
+        // What's wanted, looked through a `maybe` (a value fits where a maybe is wanted).
+        let inner_want = match want {
+            Some(Type::Maybe(inner)) => Some(&**inner),
+            other => other,
+        };
+        match &e.kind {
+            ExprKind::Whole(v, _) => match inner_want {
+                Some(Type::Number) => (code::Expr::Number(*v as f64), Type::Number),
+                _ => (code::Expr::Whole(*v), Type::Whole),
+            },
+            ExprKind::Number(v, _) => (code::Expr::Number(*v), Type::Number),
+            ExprKind::Truth(b) => (code::Expr::Truth(*b), Type::Truth),
+            ExprKind::Nothing => match want {
+                Some(t @ Type::Maybe(_)) => (code::Expr::Nothing, t.clone()),
+                _ => (code::Expr::Nothing, Type::NothingYet),
+            },
+            ExprKind::Text(pieces) => {
+                let mut out = Vec::new();
+                for p in pieces {
+                    match p {
+                        ast::TextPiece::Lit(s) => out.push(code::TextPiece::Lit(Rc::from(s.as_str()))),
+                        ast::TextPiece::Code(inner) => {
+                            let (c, t) = self.expr(inner, None);
+                            if t == Type::Unit {
+                                self.at(inner, String::from("this gives nothing back, so there's nothing to put in the text"));
+                            }
+                            out.push(code::TextPiece::Code(c));
+                        }
+                    }
+                }
+                match out.as_slice() {
+                    [code::TextPiece::Lit(s)] => (code::Expr::Text(Rc::new(String::from(&**s))), Type::Text),
+                    _ => (code::Expr::Pieces(out), Type::Text),
+                }
+            }
+            ExprKind::Paren(inner) | ExprKind::Noted { value: inner, .. } => self.expr(inner, want),
+            ExprKind::Name(n) => self.name(e, n),
+            ExprKind::Call { name, args } => self.call(e, name, args, want),
+            ExprKind::Construct { ty, fields } => self.construct(e, ty, fields),
+            ExprKind::Field(inner, field) => {
+                let (c, t) = self.expr(inner, None);
+                match &t {
+                    Type::Record(r) => match self.records[*r].fields.iter().position(|f| f.0 == *field) {
+                        Some(k) => (code::Expr::Field(Box::new(c), k as u32), self.records[*r].fields[k].1.clone()),
+                        None => self.wrong(e, format!("`{}` has no field called `{}`", self.records[*r].name, field)),
+                    },
+                    Type::Wrong => (code::Expr::Nothing, Type::Wrong),
+                    Type::Maybe(_) => self.wrong(e, format!("this might be nothing: look with `if have` before asking for its `{}`", field)),
+                    other => self.wrong(e, format!("only a record has fields, and this is `{}`", self.say(other))),
+                }
+            }
+            ExprKind::Index(inner, index) => {
+                let (c, t) = self.expr(inner, None);
+                match &t {
+                    Type::List(item) => {
+                        let i = self.need(index, &Type::Whole, "an item's number");
+                        (code::Expr::Item(Box::new(c), Box::new(i), e.line), (**item).clone())
+                    }
+                    Type::Table(k, v) => {
+                        let key = self.need(index, k, "the key");
+                        (code::Expr::Entry(Box::new(c), Box::new(key)), Type::Maybe(v.clone()))
+                    }
+                    Type::Wrong => (code::Expr::Nothing, Type::Wrong),
+                    Type::Text => self.wrong(e, String::from("to take letters out of a text use `part(text, from, to)`")),
+                    Type::Maybe(_) => self.wrong(e, String::from("this might be nothing: look with `if have` first")),
+                    other => self.wrong(e, format!("only lists and tables have `[...]`, and this is `{}`", self.say(other))),
+                }
+            }
+            ExprKind::List(items) => {
+                let item_want = match inner_want {
+                    Some(Type::List(t)) => Some((**t).clone()),
+                    _ => None,
+                };
+                if items.is_empty() {
+                    return match item_want {
+                        Some(t) => (code::Expr::List(Vec::new()), Type::List(Rc::new(t))),
+                        None => (code::Expr::List(Vec::new()), Type::EmptyList),
+                    };
+                }
+                // Each item with the type asked for; or, if none was, with the first item's
+                // (whole numbers among numbers are numbers).
+                let mut found: Vec<(code::Expr, Type)> = Vec::new();
+                for i in items {
+                    let hint = item_want.clone().or_else(|| found.first().map(|f| f.1.clone()));
+                    found.push(self.expr(i, hint.as_ref()));
+                }
+                let item_ty = item_want.unwrap_or_else(|| {
+                    self.settled(&items[0], &found[0].1);
+                    let numbers = found.iter().all(|f| matches!(f.1, Type::Whole | Type::Number)) && found.iter().any(|f| f.1 == Type::Number);
+                    if numbers { Type::Number } else { found[0].1.clone() }
+                });
+                let out = items.iter().zip(found).map(|(i, (c, t))| self.fit(i, c, t, &item_ty, "an item of this list")).collect();
+                (code::Expr::List(out), Type::List(Rc::new(item_ty)))
+            }
+            ExprKind::Table(pairs) => {
+                let (mut kt, mut vt) = match inner_want {
+                    Some(Type::Table(k, v)) => (Some((**k).clone()), Some((**v).clone())),
+                    _ => (None, None),
+                };
+                if pairs.is_empty() {
+                    return match (kt, vt) {
+                        (Some(k), Some(v)) => (code::Expr::Table(Vec::new()), Type::Table(Rc::new(k), Rc::new(v))),
+                        _ => (code::Expr::Table(Vec::new()), Type::EmptyTable),
+                    };
+                }
+                let mut out = Vec::new();
+                for (k, v) in pairs {
+                    let ck = match &kt {
+                        Some(t) => self.need(k, &t.clone(), "a key of this table"),
+                        None => {
+                            let (c, t) = self.expr(k, None);
+                            if !matches!(t, Type::Whole | Type::Text | Type::Wrong) {
+                                self.at(k, format!("a table's keys are `whole` or `text`, not `{}`", self.say(&t)));
+                            }
+                            kt = Some(t);
+                            c
+                        }
+                    };
+                    let cv = match &vt {
+                        Some(t) => self.need(v, &t.clone(), "a value of this table"),
+                        None => {
+                            let (c, t) = self.expr(v, None);
+                            self.settled(v, &t);
+                            vt = Some(t);
+                            c
+                        }
+                    };
+                    out.push((ck, cv));
+                }
+                (code::Expr::Table(out), Type::Table(Rc::new(kt.unwrap_or(Type::Wrong)), Rc::new(vt.unwrap_or(Type::Wrong))))
+            }
+            ExprKind::Unary(UnOp::Neg, inner) => {
+                let (c, t) = self.expr(inner, inner_want);
+                match t {
+                    Type::Whole => (code::Expr::Neg(Box::new(c), false, e.line), Type::Whole),
+                    Type::Number => (code::Expr::Neg(Box::new(c), true, e.line), Type::Number),
+                    Type::Wrong => (c, Type::Wrong),
+                    other => self.wrong(e, format!("`-` needs a whole number or a number, but this is `{}`", self.say(&other))),
+                }
+            }
+            ExprKind::Unary(UnOp::Not, inner) => {
+                let c = self.need(inner, &Type::Truth, "`not`");
+                (code::Expr::Not(Box::new(c)), Type::Truth)
+            }
+            ExprKind::Binary(op, l, r) => self.binary(e, *op, l, r, inner_want),
+            ExprKind::OrElse(l, r) => {
+                let (cl, tl) = self.expr(l, None);
+                match tl {
+                    Type::Maybe(inner) => {
+                        let cr = self.need(r, &inner, "the fallback");
+                        (code::Expr::OrElse(Box::new(cl), Box::new(cr)), (*inner).clone())
+                    }
+                    Type::Wrong => {
+                        self.expr(r, None);
+                        (code::Expr::Nothing, Type::Wrong)
+                    }
+                    other => {
+                        self.expr(r, None);
+                        if other == Type::NothingYet {
+                            self.wrong(l, String::from("this is always nothing, so `or else` would always give the fallback: write the fallback alone"))
+                        } else {
+                            self.wrong(l, format!("`or else` gives a fallback for something that might be nothing, but this always has a value (`{}`)", self.say(&other)))
+                        }
+                    }
+                }
+            }
+            ExprKind::Try(inner, fallback) => self.try_(e, inner, fallback, want),
+        }
+    }
+
+    fn name(&mut self, e: &ast::Expr, n: &str) -> (code::Expr, Type) {
+        if let Some(l) = self.locals.iter().rev().find(|l| l.name == n) {
+            let (slot, ty, locked) = (l.slot, l.ty.clone(), l.locked);
+            if locked {
+                self.at(e, format!("`{}` is being gone through by a `for each change` loop, and can't be used inside it", n));
+            }
+            return (code::Expr::Local(slot), ty);
+        }
+        if let Some(k) = self.constants.iter().position(|c| c.0 == n) {
+            if k >= self.ready && !self.in_function {
+                return self.wrong(e, format!("`{}` isn't worked out yet here: it comes further down", n));
+            }
+            return (code::Expr::Constant(k as u32), self.constants[k].1.clone());
+        }
+        if let Some((c, k)) = self.case(n) {
+            if !self.choices[c].cases[k].fields.is_empty() {
+                return self.wrong(e, format!("the case `{}` holds something: write `{}(...)`", n, n));
+            }
+            return (code::Expr::Case(c as u32, k as u32, Vec::new()), Type::Choice(c));
+        }
+        if n == "pi" {
+            return (code::Expr::Number(core::f64::consts::PI), Type::Number);
+        }
+        if self.sigs.iter().any(|s| s.name == n) || BUILTINS.contains(&n) {
+            return self.wrong(e, format!("`{}` is a function: to use it write `{}(...)`", n, n));
+        }
+        self.wrong(e, format!("there's no `{}` here", n))
+    }
+
+    fn construct(&mut self, e: &ast::Expr, ty: &str, fields: &[(String, ast::Expr)]) -> (code::Expr, Type) {
+        let Some(r) = self.records.iter().position(|x| x.name == ty) else {
+            let what = if self.choices.iter().any(|c| c.name == ty) { format!("`{}` is a choice: make one by writing one of its cases", ty) } else { format!("there's no record called `{}`", ty) };
+            for f in fields {
+                self.expr(&f.1, None);
+            }
+            return self.wrong(e, what);
+        };
+        let info = self.records[r].fields.clone();
+        let mut out: Vec<Option<code::Expr>> = vec![None; info.len()];
+        for (name, value) in fields {
+            match info.iter().position(|f| f.0 == *name) {
+                Some(k) if out[k].is_some() => self.at(value, format!("`{}` is given twice", name)),
+                Some(k) => out[k] = Some(self.need(value, &info[k].1, &format!("`{}`", name))),
+                None => {
+                    self.expr(value, None);
+                    self.at(value, format!("`{}` has no field called `{}`", ty, name));
+                }
+            }
+        }
+        let mut values = Vec::new();
+        for (k, v) in out.into_iter().enumerate() {
+            match v.or_else(|| self.defaults[r].get(k).cloned().flatten()) {
+                Some(v) => values.push(v),
+                None => {
+                    // (A record's own first values are worked out after the `let`s: one
+                    // made inside a `let` can't lean on them.)
+                    self.at(e, format!("a `{}` needs its `{}`", ty, info[k].0));
+                    values.push(code::Expr::Nothing);
+                }
+            }
+        }
+        (code::Expr::Record(r as u32, values), Type::Record(r))
+    }
+
+    fn binary(&mut self, e: &ast::Expr, op: BinOp, l: &ast::Expr, r: &ast::Expr, want: Option<&Type>) -> (code::Expr, Type) {
+        let line = e.line;
+        let both = |op: Op, cl: code::Expr, cr: code::Expr| code::Expr::Binary(op, Box::new(cl), Box::new(cr), line);
+        match op {
+            BinOp::And | BinOp::Or => {
+                let cl = self.need(l, &Type::Truth, &format!("`{}`", op.text()));
+                let cr = self.need(r, &Type::Truth, &format!("`{}`", op.text()));
+                let c = if op == BinOp::And { code::Expr::And(Box::new(cl), Box::new(cr)) } else { code::Expr::Or(Box::new(cl), Box::new(cr)) };
+                (c, Type::Truth)
+            }
+            BinOp::Join => {
+                let cl = self.need(l, &Type::Text, "`&` (which joins two texts)");
+                let cr = self.need(r, &Type::Text, "`&` (which joins two texts)");
+                (both(Op::Join, cl, cr), Type::Text)
+            }
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::WholeDiv | BinOp::Mod => {
+                let hint = match want {
+                    Some(Type::Number) if !matches!(op, BinOp::WholeDiv | BinOp::Mod) => Some(&Type::Number),
+                    _ => None,
+                };
+                let (cl, tl, cr, tr) = self.pair(l, r, hint);
+                let found = match (op, &tl, &tr) {
+                    (_, Type::Wrong, _) | (_, _, Type::Wrong) => return (code::Expr::Nothing, Type::Wrong),
+                    (BinOp::Add, Type::Whole, Type::Whole) => Some((Op::AddW, Type::Whole)),
+                    (BinOp::Sub, Type::Whole, Type::Whole) => Some((Op::SubW, Type::Whole)),
+                    (BinOp::Mul, Type::Whole, Type::Whole) => Some((Op::MulW, Type::Whole)),
+                    (BinOp::Div, Type::Whole, Type::Whole) => Some((Op::DivWN, Type::Number)),
+                    (BinOp::WholeDiv, Type::Whole, Type::Whole) => Some((Op::DivW, Type::Whole)),
+                    (BinOp::Mod, Type::Whole, Type::Whole) => Some((Op::ModW, Type::Whole)),
+                    (BinOp::Add, Type::Number, Type::Number) => Some((Op::AddN, Type::Number)),
+                    (BinOp::Sub, Type::Number, Type::Number) => Some((Op::SubN, Type::Number)),
+                    (BinOp::Mul, Type::Number, Type::Number) => Some((Op::MulN, Type::Number)),
+                    (BinOp::Div, Type::Number, Type::Number) => Some((Op::DivN, Type::Number)),
+                    _ => None,
+                };
+                match found {
+                    Some((op, t)) => (both(op, cl, cr), t),
+                    None => {
+                        let hint = match (&tl, &tr) {
+                            (Type::Maybe(_), _) | (_, Type::Maybe(_)) => ": what might be nothing is looked at first with `if have`, or given a fallback with `or else`",
+                            (Type::Text, _) | (_, Type::Text) if op == BinOp::Add => ": texts are joined with `&`, or put together as \"{a}{b}\"",
+                            (Type::Number, _) | (_, Type::Number) => ": `div` and `mod` are for whole numbers",
+                            _ => "",
+                        };
+                        self.wrong(e, format!("`{}` can't work on `{}` and `{}`{}", op.text(), self.say(&tl), self.say(&tr), hint))
+                    }
+                }
+            }
+            BinOp::Is | BinOp::IsNot => {
+                let (cl, tl, cr, tr) = self.pair(l, r, None);
+                if !Self::fits(&tr, &tl) && !Self::fits(&tl, &tr) {
+                    self.at(e, format!("these can't be compared: one is `{}`, the other `{}`", self.say(&tl), self.say(&tr)));
+                }
+                (both(if op == BinOp::Is { Op::Eq } else { Op::Ne }, cl, cr), Type::Truth)
+            }
+            BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                let (cl, tl, cr, tr) = self.pair(l, r, None);
+                let k = match op {
+                    BinOp::Lt => 0,
+                    BinOp::Le => 1,
+                    BinOp::Gt => 2,
+                    _ => 3,
+                };
+                let ops = match (&tl, &tr) {
+                    (Type::Wrong, _) | (_, Type::Wrong) => return (code::Expr::Nothing, Type::Truth),
+                    (Type::Whole, Type::Whole) => [Op::LtW, Op::LeW, Op::GtW, Op::GeW],
+                    (Type::Number, Type::Number) => [Op::LtN, Op::LeN, Op::GtN, Op::GeN],
+                    (Type::Text, Type::Text) => [Op::LtT, Op::LeT, Op::GtT, Op::GeT],
+                    _ => {
+                        let hint = if matches!(tl, Type::Maybe(_)) || matches!(tr, Type::Maybe(_)) { ": what might be nothing is looked at first with `if have`, or given a fallback with `or else`" } else { "" };
+                        self.at(e, format!("`{}` compares two whole numbers, two numbers or two texts, not `{}` and `{}`{}", op.text(), self.say(&tl), self.say(&tr), hint));
+                        return (code::Expr::Nothing, Type::Truth);
+                    }
+                };
+                (both(ops[k], cl, cr), Type::Truth)
+            }
+        }
+    }
+
+    fn try_(&mut self, e: &ast::Expr, inner: &ast::Expr, fallback: &Option<Box<ast::Expr>>, want: Option<&Type>) -> (code::Expr, Type) {
+        // What's tried is a call of a function that can fail.
+        let mut call = inner;
+        while let ExprKind::Paren(i) | ExprKind::Noted { value: i, .. } = &call.kind {
+            call = i;
+        }
+        let fails = matches!(&call.kind, ExprKind::Call { name, .. } if self.sigs.iter().any(|s| s.name == *name && s.can_fail));
+        if !fails {
+            self.at(e, String::from("`try` goes before a call of a function that says `can fail`; nothing here can fail"));
+        }
+        self.tried = fails;
+        let (c, t) = self.expr(inner, want);
+        self.tried = false;
+        match fallback {
+            None => {
+                if fails && (!self.can_fail || !self.in_function) {
+                    self.at(e, String::from("`try` alone passes a failure on to whoever called this function, so the function must say `can fail`; or give a fallback: `try ... else ...`"));
+                }
+                (c, t)
+            }
+            Some(f) => {
+                // The fallback can use `problem`: the reason, in words.
+                self.open();
+                let slot = self.declare_problem();
+                let cf = if t == Type::Unit {
+                    let (cf, tf) = self.expr(f, None);
+                    if !matches!(tf, Type::Unit | Type::NothingYet | Type::Wrong) {
+                        self.at(f, String::from("what's tried gives nothing back, so the fallback is `nothing` or a call that gives nothing back"));
+                    }
+                    cf
+                } else {
+                    self.need(f, &t, "the fallback")
+                };
+                self.close();
+                (code::Expr::Try(Box::new(c), Box::new(cf), slot), t)
+            }
+        }
+    }
+
+    // ---- calls ------------------------------------------------------------------------------
+
+    fn call(&mut self, e: &ast::Expr, name: &str, args: &[ast::Arg], want: Option<&Type>) -> (code::Expr, Type) {
+        let tried = core::mem::take(&mut self.tried);
+        // Two things handed over to be changed in one call mustn't be the same thing, or one
+        // inside the other. Fields are told apart here; item numbers only once the program
+        // runs, where the same check is made on the numbers themselves.
+        let ways: Vec<(usize, &str, Vec<Option<&str>>)> = args.iter().enumerate().filter(|a| a.1.change).filter_map(|(k, a)| way(&a.value).map(|(root, steps)| (k, root, steps))).collect();
+        for (n, (_, root, steps)) in ways.iter().enumerate() {
+            for (k, other_root, other) in ways.iter().skip(n + 1) {
+                if root != other_root {
+                    continue;
+                }
+                let apart = steps.iter().zip(other.iter()).any(|(a, b)| match (a, b) {
+                    (Some(x), Some(y)) => x != y,
+                    _ => true,
+                });
+                if !apart {
+                    self.at(&args[*k].value, format!("`{}` is handed over twice in the same call to be changed (or one of the two is inside the other)", root));
+                }
+            }
+        }
+        if let Some(f) = self.sigs.iter().position(|s| s.name == name) {
+            let (params, returns, can_fail) = (self.sigs[f].params.clone(), self.sigs[f].returns.clone(), self.sigs[f].can_fail);
+            if can_fail && !tried {
+                self.at(e, format!("`{}` can fail: write `try {}(...)` (with `else ...` to give a fallback)", name, name));
+            }
+            if !self.in_function {
+                self.at(e, String::from("a `let` outside the functions can't call the program's own functions"));
+            }
+            if args.len() != params.len() {
+                self.at(e, format!("`{}` takes {}, but {}", name, things(params.len()), given(args.len(), "")));
+            }
+            let mut out = Vec::new();
+            for (a, (pname, pt, change)) in args.iter().zip(&params) {
+                out.push(self.arg(a, pt, *change, &format!("`{}`", pname)));
+            }
+            for a in args.iter().skip(params.len()) {
+                self.expr(&a.value, None);
+            }
+            return (code::Expr::Call(f as u32, out, e.line), returns);
+        }
+        if let Some((c, k)) = self.case(name) {
+            let fields = self.choices[c].cases[k].fields.clone();
+            if args.len() != fields.len() {
+                self.at(e, format!("the case `{}` holds {}, but {}", name, things(fields.len()), given(args.len(), "")));
+            }
+            let mut out = Vec::new();
+            for (a, (fname, ft)) in args.iter().zip(&fields) {
+                if a.change {
+                    self.at(&a.value, String::from("a case holds values: leave out `change`"));
+                }
+                out.push(self.need(&a.value, ft, &format!("`{}`", fname)));
+            }
+            return (code::Expr::Case(c as u32, k as u32, out), Type::Choice(c));
+        }
+        if let Some(found) = self.builtin(e, name, args, want) {
+            return found;
+        }
+        for a in args {
+            self.expr(&a.value, None);
+        }
+        self.wrong(e, format!("there's no function called `{}`", name))
+    }
+
+    /// One thing handed to a function: a value, or (for a `change` parameter) a place.
+    fn arg(&mut self, a: &ast::Arg, want: &Type, change: bool, what: &str) -> Arg {
+        if change {
+            if !a.change {
+                self.at(&a.value, format!("{} is changed by this function: write `change` before it, so that's plain here too", what));
+            }
+            match self.place(&a.value, false) {
+                Some((p, t, _)) => {
+                    if t != *want && t != Type::Wrong && *want != Type::Wrong {
+                        self.at(&a.value, format!("{} needs `{}` to change, but this is `{}`", what, self.say(want), self.say(&t)));
+                    }
+                    Arg::Change(p)
+                }
+                None => Arg::Value(code::Expr::Nothing),
+            }
+        } else {
+            if a.change {
+                self.at(&a.value, format!("{} isn't changed by this function: leave out `change`", what));
+            }
+            Arg::Value(self.need(&a.value, want, what))
+        }
+    }
+
+    /// One of Theos's own functions, if `name` is one.
+    fn builtin(&mut self, e: &ast::Expr, name: &str, args: &[ast::Arg], want: Option<&Type>) -> Option<(code::Expr, Type)> {
+        if !BUILTINS.contains(&name) {
+            return None;
+        }
+        let line = e.line;
+        let n = args.len();
+        let takes = |c: &mut Checker, k: usize| -> bool {
+            if n != k {
+                c.at(e, format!("`{}` takes {}, but {}", name, things(k), given(n, "")));
+                for a in args {
+                    c.expr(&a.value, None);
+                }
+            }
+            n == k
+        };
+        let wrong = Some((code::Expr::Nothing, Type::Wrong));
+        let made = |b: Builtin, args: Vec<Arg>, t: Type| Some((code::Expr::Builtin(b, args, line), t));
+        // A plain value, of any type.
+        let any = |c: &mut Checker, k: usize| -> (code::Expr, Type) {
+            if args[k].change {
+                c.at(&args[k].value, format!("`{}` doesn't change this: leave out `change`", name));
+            }
+            c.expr(&args[k].value, None)
+        };
+        let of = |c: &mut Checker, k: usize, t: &Type, what: &str| -> Arg { c.arg(&args[k], t, false, what) };
+        // A list or table to be changed.
+        let changed = |c: &mut Checker, k: usize| -> Option<(Place, Type)> {
+            if !args[k].change {
+                c.at(&args[k].value, format!("`{}` changes this: write `change` before it, so that's plain here too", name));
+            }
+            c.place(&args[k].value, false).map(|(p, t, _)| (p, t))
+        };
+        let number_fn = |c: &mut Checker, b: Builtin| {
+            if !takes(c, 1) {
+                return wrong.clone();
+            }
+            let a = of(c, 0, &Type::Number, &format!("`{}`", name));
+            made(b, vec![a], Type::Number)
+        };
+        match name {
+            "count" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                if !matches!(t, Type::List(_) | Type::Table(..) | Type::Text | Type::EmptyList | Type::EmptyTable | Type::Wrong) {
+                    self.at(&args[0].value, format!("`count` counts a list's items, a table's entries or a text's letters, not `{}`", self.say(&t)));
+                }
+                made(Builtin::Count, vec![Arg::Value(c)], Type::Whole)
+            }
+            "add" | "insert" => {
+                let k = if name == "add" { 2 } else { 3 };
+                if !takes(self, k) {
+                    return wrong;
+                }
+                let Some((p, t)) = changed(self, 0) else { return wrong };
+                let Type::List(item) = &t else {
+                    if t != Type::Wrong {
+                        self.at(&args[0].value, format!("`{}` puts something in a list, and this is `{}`", name, self.say(&t)));
+                    }
+                    return wrong;
+                };
+                let mut out = vec![Arg::Change(p)];
+                if name == "insert" {
+                    out.push(of(self, 1, &Type::Whole, "where it goes"));
+                }
+                out.push(of(self, k - 1, item, "what's put in"));
+                made(if name == "add" { Builtin::Add } else { Builtin::Insert }, out, Type::Unit)
+            }
+            "remove" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let Some((p, t)) = changed(self, 0) else { return wrong };
+                match &t {
+                    Type::List(item) => {
+                        let at = of(self, 1, &Type::Whole, "which item");
+                        made(Builtin::RemoveItem, vec![Arg::Change(p), at], (**item).clone())
+                    }
+                    Type::Table(k, _) => {
+                        let key = of(self, 1, k, "the key");
+                        made(Builtin::RemoveKey, vec![Arg::Change(p), key], Type::Unit)
+                    }
+                    Type::Wrong => wrong,
+                    other => {
+                        self.at(&args[0].value, format!("`remove` takes something out of a list or a table, and this is `{}`", self.say(other)));
+                        wrong
+                    }
+                }
+            }
+            "clear" | "sort" | "reverse" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let Some((p, t)) = changed(self, 0) else { return wrong };
+                let ok = match (name, &t) {
+                    (_, Type::Wrong) => true,
+                    ("clear", Type::List(_) | Type::Table(..)) | ("reverse", Type::List(_)) => true,
+                    ("sort", Type::List(item)) => matches!(**item, Type::Whole | Type::Number | Type::Text | Type::Wrong),
+                    _ => false,
+                };
+                if !ok {
+                    let needs = match name {
+                        "clear" => "a list or a table",
+                        "sort" => "a list of whole numbers, numbers or texts",
+                        _ => "a list",
+                    };
+                    self.at(&args[0].value, format!("`{}` works on {}, and this is `{}`", name, needs, self.say(&t)));
+                }
+                made(
+                    match name {
+                        "clear" => Builtin::Clear,
+                        "sort" => Builtin::Sort,
+                        _ => Builtin::Reverse,
+                    },
+                    vec![Arg::Change(p)],
+                    Type::Unit,
+                )
+            }
+            "contains" | "find" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                let second = match &t {
+                    Type::List(item) => of(self, 1, item, "what's looked for"),
+                    Type::Text => of(self, 1, &Type::Text, "what's looked for"),
+                    Type::EmptyList | Type::Wrong => Arg::Value(self.expr(&args[1].value, None).0),
+                    other => {
+                        self.at(&args[0].value, format!("`{}` looks in a list or a text, and this is `{}`", name, self.say(other)));
+                        Arg::Value(self.expr(&args[1].value, None).0)
+                    }
+                };
+                if name == "contains" {
+                    made(Builtin::Contains, vec![Arg::Value(c), second], Type::Truth)
+                } else {
+                    made(Builtin::Find, vec![Arg::Value(c), second], Type::Maybe(Rc::new(Type::Whole)))
+                }
+            }
+            "first" | "last" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                let item = match &t {
+                    Type::List(item) => (**item).clone(),
+                    Type::Wrong => Type::Wrong,
+                    other => {
+                        self.at(&args[0].value, format!("`{}` gives a list's {} item, and this is `{}`", name, name, self.say(other)));
+                        Type::Wrong
+                    }
+                };
+                let item = if matches!(item, Type::Maybe(_)) { item } else { Type::Maybe(Rc::new(item)) };
+                made(if name == "first" { Builtin::First } else { Builtin::Last }, vec![Arg::Value(c)], item)
+            }
+            "keys" | "values" | "has" => {
+                if !takes(self, if name == "has" { 2 } else { 1 }) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                let (k, v) = match &t {
+                    Type::Table(k, v) => ((**k).clone(), (**v).clone()),
+                    Type::Wrong => (Type::Wrong, Type::Wrong),
+                    other => {
+                        self.at(&args[0].value, format!("`{}` is for a table, and this is `{}`", name, self.say(other)));
+                        (Type::Wrong, Type::Wrong)
+                    }
+                };
+                match name {
+                    "keys" => made(Builtin::Keys, vec![Arg::Value(c)], Type::List(Rc::new(k))),
+                    "values" => made(Builtin::Values, vec![Arg::Value(c)], Type::List(Rc::new(v))),
+                    _ => {
+                        let key = of(self, 1, &k, "the key");
+                        made(Builtin::Has, vec![Arg::Value(c), key], Type::Truth)
+                    }
+                }
+            }
+            "join" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let list = of(self, 0, &Type::List(Rc::new(Type::Text)), "what's joined");
+                let between = of(self, 1, &Type::Text, "what goes between");
+                made(Builtin::Join, vec![list, between], Type::Text)
+            }
+            "split" | "starts_with" | "ends_with" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Text, "the text");
+                let b = of(self, 1, &Type::Text, &format!("what `{}` looks for", name));
+                match name {
+                    "split" => made(Builtin::Split, vec![a, b], Type::List(Rc::new(Type::Text))),
+                    "starts_with" => made(Builtin::StartsWith, vec![a, b], Type::Truth),
+                    _ => made(Builtin::EndsWith, vec![a, b], Type::Truth),
+                }
+            }
+            "upper" | "lower" | "trim" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Text, "the text");
+                made(
+                    match name {
+                        "upper" => Builtin::Upper,
+                        "lower" => Builtin::Lower,
+                        _ => Builtin::Trim,
+                    },
+                    vec![a],
+                    Type::Text,
+                )
+            }
+            "part" => {
+                if !takes(self, 3) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Text, "the text");
+                let from = of(self, 1, &Type::Whole, "the first letter's number");
+                let to = of(self, 2, &Type::Whole, "the last letter's number");
+                made(Builtin::Part, vec![a, from, to], Type::Text)
+            }
+            "replace" => {
+                if !takes(self, 3) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Text, "the text");
+                let from = of(self, 1, &Type::Text, "what's replaced");
+                let to = of(self, 2, &Type::Text, "what replaces it");
+                made(Builtin::Replace, vec![a, from, to], Type::Text)
+            }
+            "number" | "whole" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                match (name, &t) {
+                    ("number", Type::Whole) => made(Builtin::WholeToNumber, vec![Arg::Value(c)], Type::Number),
+                    ("number", Type::Number) | ("whole", Type::Whole) => Some((c, t)),
+                    ("number", Type::Text) => made(Builtin::TextToNumber, vec![Arg::Value(c)], Type::Maybe(Rc::new(Type::Number))),
+                    ("whole", Type::Text) => made(Builtin::TextToWhole, vec![Arg::Value(c)], Type::Maybe(Rc::new(Type::Whole))),
+                    ("whole", Type::Number) => {
+                        self.at(e, String::from("a number becomes a whole number by `round(...)`, `floor(...)` or `ceiling(...)`: say which"));
+                        wrong
+                    }
+                    (_, Type::Wrong) => wrong,
+                    (_, other) => {
+                        self.at(e, format!("`{}` can't be made from `{}`", name, self.say(other)));
+                        wrong
+                    }
+                }
+            }
+            "text" | "truth" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                if name == "truth" {
+                    self.at(e, String::from("`truth` is a type; `true` and `false` come from comparing (`is`, `<`...)"));
+                    return wrong;
+                }
+                self.settled(&args[0].value, &t);
+                made(Builtin::ToText, vec![Arg::Value(c)], Type::Text)
+            }
+            "round" | "floor" | "ceiling" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Number, &format!("`{}`", name));
+                made(
+                    match name {
+                        "round" => Builtin::Round,
+                        "floor" => Builtin::Floor,
+                        _ => Builtin::Ceiling,
+                    },
+                    vec![a],
+                    Type::Whole,
+                )
+            }
+            "abs" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                if args[0].change {
+                    self.at(&args[0].value, String::from("`abs` doesn't change this: leave out `change`"));
+                }
+                let hint = if matches!(want, Some(Type::Number)) { Some(&Type::Number) } else { None };
+                let (c, t) = self.expr(&args[0].value, hint);
+                match t {
+                    Type::Whole => made(Builtin::AbsW, vec![Arg::Value(c)], Type::Whole),
+                    Type::Number => made(Builtin::AbsN, vec![Arg::Value(c)], Type::Number),
+                    Type::Wrong => wrong,
+                    other => {
+                        self.at(e, format!("`abs` needs a whole number or a number, and this is `{}`", self.say(&other)));
+                        wrong
+                    }
+                }
+            }
+            "min" | "max" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let hint = if matches!(want, Some(Type::Number)) { Some(&Type::Number) } else { None };
+                let (cl, tl, cr, tr) = self.pair(&args[0].value, &args[1].value, hint);
+                let found = match (&tl, &tr) {
+                    (Type::Whole, Type::Whole) => Some((if name == "min" { Builtin::MinW } else { Builtin::MaxW }, Type::Whole)),
+                    (Type::Number, Type::Number) => Some((if name == "min" { Builtin::MinN } else { Builtin::MaxN }, Type::Number)),
+                    _ => None,
+                };
+                match found {
+                    Some((b, t)) => made(b, vec![Arg::Value(cl), Arg::Value(cr)], t),
+                    None => {
+                        if tl != Type::Wrong && tr != Type::Wrong {
+                            self.at(e, format!("`{}` needs two whole numbers or two numbers, not `{}` and `{}`", name, self.say(&tl), self.say(&tr)));
+                        }
+                        wrong
+                    }
+                }
+            }
+            "sqrt" => number_fn(self, Builtin::Sqrt),
+            "sin" => number_fn(self, Builtin::Sin),
+            "cos" => number_fn(self, Builtin::Cos),
+            "tan" => number_fn(self, Builtin::Tan),
+            "atan2" | "power" => {
+                if !takes(self, 2) {
+                    return wrong;
+                }
+                let a = of(self, 0, &Type::Number, &format!("`{}`", name));
+                let b = of(self, 1, &Type::Number, &format!("`{}`", name));
+                made(if name == "atan2" { Builtin::Atan2 } else { Builtin::Power }, vec![a, b], Type::Number)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The line a written type starts on.
+fn first_line(t: &ast::TypeExpr) -> u32 {
+    match t {
+        ast::TypeExpr::Name(_, line) => *line,
+        ast::TypeExpr::List(t) | ast::TypeExpr::Maybe(t) | ast::TypeExpr::Table(t, _) => first_line(t),
+    }
+}
