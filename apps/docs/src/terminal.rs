@@ -802,6 +802,10 @@ impl Terminal {
                     self.say(&l, INK);
                 }
                 if !running {
+                    // (There's no picture in a terminal.)
+                    if runner.paper().is_some() {
+                        self.say("(it drew a picture: `edit` opens a program in Bravo, where Run shows what it draws)", DIM);
+                    }
                     if let Some(Err(stopped)) = runner.ended() {
                         let why = if stopped.message == "stopped" { String::from("stopped") } else if stopped.line > 0 && !*typed { format!("stopped at line {}: {}", stopped.line, stopped.message) } else { stopped.message.clone() };
                         self.say(&why, BAD);

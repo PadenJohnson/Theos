@@ -23,6 +23,7 @@ mod books;
 mod bravo;
 mod bravoedit;
 mod bravorun;
+mod paper;
 #[allow(dead_code)]
 mod chartdraw;
 #[allow(dead_code, unused_imports)]
@@ -386,6 +387,13 @@ impl theos_app::App for Window {
         };
         self.after();
         redraw
+    }
+
+    fn hover(&mut self, x: i32, y: i32, r: Rect) -> bool {
+        match &mut self.doc {
+            Doc::Shell(d) => d.on_hover(x, y, r),
+            _ => false,
+        }
     }
 
     fn drag(&mut self, x: i32, y: i32, r: Rect) -> bool {

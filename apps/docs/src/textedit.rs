@@ -271,6 +271,12 @@ impl TextEd {
         }
     }
 
+    /// A key that's somebody else's just now (a running program's): what key it is, with
+    /// nothing done about it here but Shift and the like kept track of.
+    pub fn note_key(&mut self, sc: u8) -> Option<Key> {
+        self.keys.feed(sc)
+    }
+
     pub fn set_buttons(&mut self, buttons: &'static [(Btn, &'static str)]) {
         self.buttons = buttons;
     }

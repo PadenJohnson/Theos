@@ -1,0 +1,227 @@
+//! What a Bravo program draws on (the `graphics` sub-language): a picture, and drawing that
+//! is safe whatever it's asked for.
+//!
+//! Theos's own drawing (`gfx.rs`) trusts who calls it: it works over the whole box a shape
+//! fits in, and a line a million dots long would have it ask for a gigabyte to think in. A
+//! program is anybody's, so everything here is cut to the paper first and costs no more than
+//! the part of the paper it covers: a shape is filled a row at a time, each row from where
+//! the shape says it starts to where it says it ends, with soft edges from looking at four
+//! fine rows in each row of dots.
+
+use alloc::vec;
+use alloc::vec::Vec;
+
+use crate::gfx::Canvas;
+
+/// Nothing is drawn further from the paper than this (and no shape is bigger).
+const FAR: f64 = 30_000.0;
+
+pub struct Paper {
+    pub canvas: Canvas,
+    pub ink: u32,
+    pub pen: f64,
+    pub letters: u16,
+    /// How much of each dot of the row being filled is covered.
+    row: Vec<f32>,
+    /// Dots drawn since this was last asked (`take_drawn`), for sharing the time out.
+    drawn: usize,
+}
+
+fn near(v: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(-FAR, FAR)
+    } else {
+        0.0
+    }
+}
+
+impl Paper {
+    pub fn new(w: usize, h: usize) -> Paper {
+        let mut canvas = Canvas::new(w, h);
+        canvas.fill_rect(0, 0, w as i32, h as i32, 0xFF_FFFF);
+        Paper { canvas, ink: 0, pen: 2.0, letters: 18, row: vec![0.0; w + 1], drawn: 0 }
+    }
+
+    pub fn size(&self) -> (usize, usize) {
+        (self.canvas.w, self.canvas.h)
+    }
+
+    /// How many dots have been drawn since this was last asked.
+    pub fn take_drawn(&mut self) -> usize {
+        core::mem::take(&mut self.drawn)
+    }
+
+    pub fn background(&mut self, colour: u32) {
+        let (w, h) = self.size();
+        self.canvas.fill_rect(0, 0, w as i32, h as i32, colour);
+        self.drawn += w * h;
+    }
+
+    /// A shape filled with the ink: for each fine row between `top` and `bottom`, `spans`
+    /// says where the shape starts and ends on it (up to two stretches; how many it gave).
+    fn fill(&mut self, top: f64, bottom: f64, spans: impl Fn(f64, &mut [(f64, f64); 2]) -> usize) {
+        let (w, h) = self.size();
+        let y0 = (libm::floor(top) as i64).clamp(0, h as i64);
+        let y1 = (libm::ceil(bottom) as i64).clamp(0, h as i64);
+        let ink = self.ink;
+        for y in y0..y1 {
+            let (mut first, mut last) = (w, 0usize);
+            for fine in 0..4 {
+                let mut out = [(0.0, 0.0); 2];
+                let n = spans(y as f64 + (fine as f64 + 0.5) / 4.0, &mut out);
+                for &(a, b) in out.iter().take(n) {
+                    let (a, b) = (a.max(0.0), b.min(w as f64));
+                    if b <= a {
+                        continue;
+                    }
+                    let (ia, ib) = (a as usize, (b as usize).min(w - 1));
+                    first = first.min(ia);
+                    last = last.max(ib);
+                    if ia == ib {
+                        self.row[ia] += (b - a) as f32 * 0.25;
+                    } else {
+                        // The two ends by how much of their dot is inside; all between whole.
+                        self.row[ia] += (ia as f64 + 1.0 - a) as f32 * 0.25;
+                        self.row[ib] += (b - ib as f64) as f32 * 0.25;
+                        for cover in &mut self.row[ia + 1..ib] {
+                            *cover += 0.25;
+                        }
+                    }
+                }
+            }
+            if first > last {
+                continue;
+            }
+            for x in first..=last {
+                let cover = core::mem::take(&mut self.row[x]);
+                if cover > 0.004 {
+                    self.canvas.blend(x as i32, y as i32, ink, (cover.min(1.0) * 255.0) as u32);
+                }
+            }
+            self.drawn += last - first + 1;
+        }
+    }
+
+    /// A shape with straight sides and no dents, by its corners.
+    fn corners(&mut self, p: &[(f64, f64)]) {
+        let top = p.iter().map(|q| q.1).fold(f64::MAX, f64::min);
+        let bottom = p.iter().map(|q| q.1).fold(f64::MIN, f64::max);
+        self.fill(top, bottom, |y, out| {
+            // Where the row crosses the sides: the shape is between the first and the last.
+            let (mut a, mut b) = (f64::MAX, f64::MIN);
+            for k in 0..p.len() {
+                let ((x0, y0), (x1, y1)) = (p[k], p[(k + 1) % p.len()]);
+                if (y0 <= y && y < y1) || (y1 <= y && y < y0) {
+                    let x = x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+                    a = a.min(x);
+                    b = b.max(x);
+                }
+            }
+            if a > b {
+                return 0;
+            }
+            out[0] = (a, b);
+            1
+        });
+    }
+
+    fn disc(&mut self, cx: f64, cy: f64, r: f64, hollow: f64) {
+        let (cx, cy, r) = (near(cx), near(cy), near(r).max(0.0));
+        if r <= 0.0 {
+            return;
+        }
+        let inner = (r - hollow).max(0.0);
+        self.fill(cy - r, cy + r, |y, out| {
+            let dy = y - cy;
+            let reach = r * r - dy * dy;
+            if reach <= 0.0 {
+                return 0;
+            }
+            let half = libm::sqrt(reach);
+            let hole = inner * inner - dy * dy;
+            if hollow > 0.0 && hole > 0.0 {
+                // (A ring: the outside's stretch with the inside's taken out of its middle.)
+                let gap = libm::sqrt(hole);
+                out[0] = (cx - half, cx - gap);
+                out[1] = (cx + gap, cx + half);
+                2
+            } else {
+                out[0] = (cx - half, cx + half);
+                1
+            }
+        });
+    }
+
+    /// A filled circle.
+    pub fn circle(&mut self, x: f64, y: f64, r: f64) {
+        self.disc(x, y, r, 0.0);
+    }
+
+    /// A circle's line, as thick as the pen.
+    pub fn ring(&mut self, x: f64, y: f64, r: f64) {
+        let pen = self.pen;
+        self.disc(x, y, near(r) + pen / 2.0, pen);
+    }
+
+    pub fn dot(&mut self, x: f64, y: f64) {
+        let r = (self.pen / 2.0).max(0.6);
+        self.disc(x, y, r, 0.0);
+    }
+
+    /// A line as thick as the pen, with rounded ends when it's thick enough to tell.
+    pub fn line(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) {
+        let (x0, y0, x1, y1) = (near(x0), near(y0), near(x1), near(y1));
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let len = libm::sqrt(dx * dx + dy * dy);
+        let half = self.pen / 2.0;
+        if len < 0.01 {
+            return self.disc(x0, y0, half.max(0.6), 0.0);
+        }
+        let (nx, ny) = (-dy / len * half, dx / len * half);
+        self.corners(&[(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]);
+        if half >= 1.5 {
+            self.disc(x0, y0, half, 0.0);
+            self.disc(x1, y1, half, 0.0);
+        }
+    }
+
+    pub fn triangle(&mut self, p: [(f64, f64); 3]) {
+        self.corners(&p.map(|(x, y)| (near(x), near(y))));
+    }
+
+    /// A box with its sides straight up and across: filled, or only its outline.
+    pub fn rect(&mut self, x: f64, y: f64, wide: f64, tall: f64, filled: bool) {
+        // (Given backwards, a width or a height still makes the same box.)
+        let (mut x, mut y, mut wide, mut tall) = (near(x), near(y), near(wide), near(tall));
+        if wide < 0.0 {
+            (x, wide) = (x + wide, -wide);
+        }
+        if tall < 0.0 {
+            (y, tall) = (y + tall, -tall);
+        }
+        let side = |me: &mut Paper, x: f64, y: f64, w: f64, h: f64| me.corners(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)]);
+        if filled {
+            return side(self, x, y, wide, tall);
+        }
+        let pen = self.pen.min(wide / 2.0 + 0.5).min(tall / 2.0 + 0.5).max(1.0);
+        side(self, x, y, wide, pen);
+        side(self, x, y + tall - pen, wide, pen);
+        side(self, x, y + pen, pen, tall - 2.0 * pen);
+        side(self, x + wide - pen, y + pen, pen, tall - 2.0 * pen);
+    }
+
+    /// Words, their top left corner at (x, y).
+    pub fn write(&mut self, words: &str, x: f64, y: f64) {
+        let (w, h) = self.size();
+        let (x, y, tall) = (near(x), near(y), self.letters);
+        // (Nothing of them would be on the paper: nothing to do.)
+        if x > w as f64 || y > h as f64 || y < -(tall as f64) * 2.0 {
+            return;
+        }
+        // (As many letters as could fit across the paper, and no more.)
+        let most = (w / 2 + 64).min(4000);
+        let shown: alloc::string::String = words.chars().filter(|c| !c.is_control()).take(most).collect();
+        self.canvas.text_face(libm::round(x * 64.0) as i32, libm::round(y) as i32 + tall as i32 * 4 / 5, &shown, crate::font::Face::Sans, tall, self.ink);
+        self.drawn += shown.len() * tall as usize * tall as usize / 2;
+    }
+}
