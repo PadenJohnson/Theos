@@ -670,6 +670,26 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## 3D speed (2026-12-14, later)
+
+"Please continue working on the speed." What and how fast: [3d-graphics.md](3d-graphics.md).
+- `src/g3d/mod.rs`: `Tri` holds edge values and planes; `Spans`; `raster::<S, NS>` with the
+  `scan` (a call a pixel) and run paths; `Shader::RUNS`/`run`, `Run`, `run_by_fragment`,
+  `use_runs`; assembly in parallel parts (a triangle's number: part << 11 | place).
+- `src/math/f4.rs`: `to_int`, `I4` with `to_i4`, `splat_i4`, `pack`, `part::<SHIFT>`, `part0`,
+  `load_i4`, `store_i4`, and `sqrt1`.
+- `src/g3d/stage.rs`: `Matt::run`, `Mark::run`, `Caster` runs; `mixed_px`, `sample_mip_px`;
+  `Lamp` (the shadow map and `hidden`), `finish` (samples into pixels with shadows),
+  `fill`, `check_runs`; `first_waits` (lazy averaging). `post::Gather` keeps its tables.
+- `tools/g3dtest`: `parts` (a pixel's and a triangle's cost; `PARTS_ONLY=floor|picture|
+  blocks|shadows` for a profiler), a waiting-thread runner for timings, checks of runs
+  against the fragment stage (160 checks).
+- Found by the apps' overflow checks in QEMU, not by g3dtest: `1u64 << 64`. g3dtest was then
+  run once with `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
+  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` (checks, `stagebench`, `parts`): clean.
+- Profiling on the Pi: `. ~/.cache/theos-vp9/perfenv`, then perf record/annotate on
+  `target/.../g3dtest parts` built with `CARGO_PROFILE_RELEASE_DEBUG=true`.
+
 ## Smoother edges, shadows, contact shading in 3D (2026-12-14)
 
 The user asked for the three steps offered after "would leaving Vulkan's design give better

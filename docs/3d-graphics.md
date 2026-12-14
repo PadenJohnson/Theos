@@ -499,6 +499,43 @@ limits the pictures, the processor is; so these are built inside it.
   directly and has no samples yet; the path tracer's grain filter was there already
   (`post::denoise`), so nothing was added to it.
 
+## Speed: planes, runs of pixels, every core (2026-12-14, later)
+
+Asked to go on with the speed. Measured first (`g3dtest parts`): a plain pixel of a big
+triangle cost 45 ns on one Pi core and one with a picture 91 ns; triangle set-up ran on one
+core; and with four samples the Pi spends its time reading and writing the sample buffers
+(its memory is slow and its cache 1 MiB), which a PC does far less. So:
+
+- **Planes** (`setup`): depth, 1/w and each varying over w as value, change a pixel right and
+  a pixel down, once a triangle, in double precision from the whole-number edge values (a
+  thin sliver's weights nearly cancel). Pixels need no weights of their own any more.
+- **Spans without divisions** (`Spans`): where each edge crosses a row, kept as quotient and
+  remainder and stepped row to row; used for every triangle (narrow ones used to test every
+  pixel of their box: half the work in a scene of small blocks).
+- **Runs** (`Shader::RUNS`, `Shader::run`, `Run`): the stage's shaders colour up to 64 pixels
+  of a row in a call, four at a time with `math::f4` (new there: whole-number vectors `I4`,
+  `pack`, `part`); pictures are mixed packed, two parts to a 32-bit half (`mixed_px`). Depth
+  tests and writes four at a time. Depth-only drawing (the shadow map) calls no shader.
+  `g3d::use_runs(false)` gives the pixel-by-pixel way; `stage::check_runs` compares the two
+  at start-up and switches runs off if they differ (they agree on ARM and, in QEMU, on x86).
+- **Every core**: triangle set-up in parts of 256; the stage's clearing, backdrop and
+  averaging; a still picture's first frame is no longer added up unless a second follows.
+- **The stage's passes**: shadows from the lamp are laid on while the samples are made into
+  pixels (one pass, the samples left as they are; a coarse map says "lit" for most places at
+  once); contact shading is worked out at every other half-size place and the smoothing
+  spreads it.
+- **Timings** (Pi 4; `g3dtest parts` and `stagebench`, the test tool's threads now waiting
+  between calls as the kernel's cores do, the earlier code timed the same way): a plain pixel
+  45 -> 16 ns, with a picture 91 -> 43 ns, with four samples 81 -> 30 ns. The scene of a
+  table, 400 blocks and six balls at 1280x720, on one core and on four threads: plain 139
+  -> 93 and 59 -> 34 ms; with samples 266 -> 186 and 99 -> 73; with shadows 410 -> 304 and
+  148 -> 103; with contact shading too 518 -> 365 and 179 -> 127. The pinball table in QEMU
+  (ARM, four cores, 692x655) with everything: 89 -> 67 ms.
+- **Not done**: eight pixels at a time with AVX2. Apps' registers are saved with FXSAVE, so
+  256-bit code needs XSAVE in the app switch first, and of the test PCs only the Ryzen has
+  AVX2 (the laptop's Ivy Bridge hasn't); the four-at-a-time path serves both. Still a call a
+  pixel: shaders without `run` (the 3D Viewer's, the shooter's, water and the like).
+
 ## What comes next
 
 1. **SPIR-V shaders**: the same `Shader` slots filled by an interpreter (later a compiler)
