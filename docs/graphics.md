@@ -152,8 +152,17 @@ without NVIDIA's signed firmware, so screen modes and several monitors are possi
      without errors for the ASUS VG249 (head 0, output 2: audio symbols 487 and 1896 for
      1920x1080 at 148.5 MHz over 2 lanes at 2.7 Gbit/s), and the card's sound function then
      reported the monitor present with a valid description (ELD).
-   - Next: more connectors (HDMI, and its sound); turning the second monitor's signal off with
-     "Main screen only" instead of showing black.
+   - 4d (done, waiting for a try): HDMI and DVI sockets, and RTX 20 / GTX 16 cards
+     (Turing). A monitor on an HDMI or DVI socket is found by asking for its EDID over the
+     socket's I2C lines, and shown as DVI shows it: no link training, the head's HDMI packets
+     off, one TMDS link at up to 340 MHz (165 MHz for a DVI monitor), so full-range colour and
+     no sound over HDMI yet. Turing works as Ampere does but for a few registers, all from
+     nouveau: the pixel clock's (tu102), the output's clock (gf119), the DisplayPort link
+     clock, the VBIOS's BeforeLinkTraining script (one script, not a table by link rate) and
+     the window's memory layout bit. RTX 40 cards (Ada) can't follow: nouveau drives their
+     display only through NVIDIA's GSP firmware.
+   - Next: sound over HDMI (infoframes and audio packets); turning the second monitor's
+     signal off with "Main screen only" instead of showing black.
 
 Each stage is tried on a real card before it's switched on by default.
 

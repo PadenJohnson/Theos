@@ -670,6 +670,33 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## More NVIDIA cards: HDMI and Turing (2026-12-13, later)
+
+`src/nvidia/light.rs` lights a second monitor on RTX 20 and GTX 16 cards (Turing, chipsets
+0x162..=0x168) as well as RTX 30 (0x172..=0x177), and on HDMI or DVI sockets as well as
+DisplayPort. Followed nouveau; nvdriver was only looked at for facts (its HDMI goes through
+NVIDIA's GSP firmware, so nothing there was used). Neither is tried on hardware yet.
+- HDMI/DVI: `choose()` takes DCB outputs of type 2 (TMDS) too, in the VBIOS's order, asking
+  for the EDID over the socket's I2C lines (`optimus::ddc_edid`: gf119 bit-banged port
+  0x00d014 + port * 0x20; a pad shared with an AUX channel switched to I2C and put back).
+  No link training; the head's HDMI packets and scrambling off (`dvi_mode`, gv100
+  `hdmi_ctrl` disabled and gm200 `scdc` 0), protocol 1/2 (TMDS A/B, one link); pixel clock
+  up to 340 MHz for an HDMI monitor (its vendor block's limit if lower; `hdmi_max_khz`),
+  165 MHz for DVI. So no sound and full-range RGB, as DVI.
+- Turing's differences from Ampere (`turing()`): pixel clock registers (tu102
+  `devinit_pll_set`: 0xef10/0xef04/0xef0c/0xef00), output clock (gf119 `sor_clock`:
+  0x612300, TMDS speed 0x0a << 18), DisplayPort link clock (`bw << 18`), BeforeLinkTraining
+  one script after the spread script (Ampere's table by rate is `AMPERE_IED_HACK`), and
+  window storage MEMORY_LAYOUT = PITCH (C57E bit 4; C67E has no such field).
+- `mod.rs`: Turing's video memory size from 0x100ce0 (gp102 `fb_vidmem_size`; the RTX 3080
+  reads 0x288 = 10240 MiB there too), hot-plug pins at 0x00d610 before Ampere, and HDMI/DVI
+  monitors' EDIDs in the connector report (names in Settings, and "waiting" monitors).
+- Checked on the host: `hdmi_max_khz` on the EDIDs saved from earlier tries (ASUS VG249
+  340 MHz, the LG's HDMI EDID 300 MHz, its DisplayPort EDID and laptop panels none).
+- Read in a first log: "DCB output N (connector C, HDMI/DVI): a monitor answers on I2C",
+  "HDMI monitor: pixel clock up to 340 MHz", "HDMI packets were ...: off", the supervisor
+  steps, "output clock ...", then the window's lines as on DisplayPort.
+
 ## Raspberry Pi 5 (2026-12-13)
 
 Written from the community firmware's sources (worproject/rpi5-uefi v0.3 and its

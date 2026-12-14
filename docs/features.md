@@ -1335,7 +1335,8 @@ you grab, stir and pour things where they are:
   by itself after 15 seconds.
 - The NVIDIA driver (GeForce RTX 20 series and newer) reads the card, its display engine and
   which connectors have monitors, and on RTX 30 series cards lights a second DisplayPort
-  monitor when Theos starts. The desktop spreads across both: the pointer and windows move
+  monitor when Theos starts. New, not yet tried on a card: HDMI and DVI monitors too (shown as
+  DVI: no sound over HDMI yet), and RTX 20 and GTX 16 series cards. The desktop spreads across both: the pointer and windows move
   between them, windows maximize on the screen they're on, and each screen has its own
   wallpaper. Settings > Display > Screens: Extend (the default), Mirror or Main screen only;
   which screen is the main one; where the second one stands and how they line up. See

@@ -130,6 +130,10 @@ means approving once more.) With Secure Boot off, none of this appears.
   (lines starting `intel:`) to the stick. On laptops that also have an NVIDIA chip, the HDMI
   and DisplayPort sockets may be wired to that chip, which Theos can't light yet (the log's
   `nvidia:` lines say which sockets are its): use VGA there for now.
+- **A second monitor on an NVIDIA card** is lit on RTX 30 series cards over DisplayPort
+  (works on an RTX 3080); HDMI and DVI sockets, and RTX 20 and GTX 16 series cards, are new
+  and not yet tried. If it stays dark, press F12, then L to try again, then S to save the log
+  (lines starting `nvidia:`) to the stick. RTX 40 series cards can't be lit by Theos.
 - **Very high-resolution screens** (4K): choose Large or Extra large text in Settings.
 - **Built-in SD card slots** work when they're the standard kind (most laptops); Realtek's
   own card readers (many laptops since about 2014) don't yet: use a USB card reader there.
