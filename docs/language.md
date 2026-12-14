@@ -1,0 +1,434 @@
+# Bravo: a language for Theos apps
+
+**Status (14 December 2026): the language itself is built and tested, off Theos.** Its
+reader, its formatter, its checker and an interpreter are in `src/bravo`, and
+`tools/bravotest` runs them on an ordinary computer. It isn't in Theos yet: there's no app
+to write programs in, and the part that describes windows isn't built. What's done, what's
+measured and what comes next are at the end.
+
+(It was first asked for as "D"; that has been another language's name since 2001. A and C
+were taken too.)
+
+## Why
+
+Every Theos app is written in Rust on another computer and built into the image. Nobody can
+write a program on Theos itself, and Rust asks a lot of whoever writes one. Bravo is to be
+the language apps for Theos are written in:
+
+- **simple to read and write**: it reads like plain instructions, in the line of BASIC and
+  Pascal, which fits Theos's idea (the most advanced, yet acceptable to people remembering
+  the past);
+- **safe by design**: a program can't corrupt memory, use something that isn't there, or
+  do anything Theos didn't hand it;
+- **usable on Theos itself**: it's part of Theos, programs are files in Theos storage,
+  written and run there;
+- **able to match C and Rust later**: nothing in it stands in the way of compiling it to
+  machine code as good as theirs;
+- **ready for drag and drop**: a program is built of pieces a visual builder can show as
+  blocks and screens, the same file seen another way.
+
+It doesn't replace Rust inside Theos: the kernel, the drivers and the engines stay as they
+are, and Bravo programs will call them.
+
+## A program
+
+This runs today (it's `tools/bravotest/tests/run/shopping.bravo`):
+
+```
+-- A shopping list: what's still to buy, and what it will cost.
+
+record Item
+    name: text
+    price: number
+    count: whole = 1
+    bought: truth = false
+end
+
+function cost(items: list of Item) returns number
+    var sum = 0.0
+    for each item in items
+        if not item.bought then
+            sum = sum + item.price * item.count
+        end
+    end
+    return sum
+end
+
+function cheapest(items: list of Item) returns maybe Item
+    var best: maybe Item = nothing
+    for each item in items
+        if have b = best then
+            if item.price < b.price then
+                best = item
+            end
+        else
+            best = item
+        end
+    end
+    return best
+end
+
+function mark_bought(change items: list of Item, name: text) can fail
+    for each change item in items
+        if item.name is name then
+            item.bought = true
+            return
+        end
+    end
+    fail "there's no {name} on the list"
+end
+
+function main()
+    var shopping = [
+        Item(name: "Milk", price: 1.25, count: 2),
+        Item(name: "Bread", price: 2.4),
+        Item(name: "Eggs", price: 0.35, count: 6),
+    ]
+    show "To pay: {cost(shopping)}"
+
+    try mark_bought(change shopping, "Bread") else
+        show "Couldn't: {problem}"
+    end
+    try mark_bought(change shopping, "Jam") else
+        show "Couldn't: {problem}"
+    end
+    show "To pay: {cost(shopping)}"
+
+    if have item = cheapest(shopping) then
+        show "The cheapest is {item.name}"
+    end
+end
+```
+
+It shows:
+
+```
+To pay: 7
+Couldn't: there's no Jam on the list
+To pay: 4.6
+The cheapest is Eggs
+```
+
+## The language
+
+A program is a file of **records**, **choices**, **functions** and `let`s, in any order. It
+starts at `function main()`.
+
+### How it's written
+
+- One statement to a line. A line carries on to the next inside brackets, and after a sign
+  or word that needs something after it (`+`, `&`, `and`, a comma...).
+- Blocks open with a word (`function`, `if ... then`, `for each`, `while`, `repeat`, `when`,
+  `try ... else`) and close with `end`. How far in a line stands means nothing.
+- `--` starts a comment, to the end of the line.
+- A name starts with a small letter; a record's or choice's name with a capital.
+- Bravo's own words can't be names: `and change choice div each else end fail false for
+  function have if in is leave let maybe mod not nothing of or record repeat return returns
+  show skip then true try var when while`. (`from`, `to`, `step`, `times`, `list`, `table`
+  and `can` only mean something in their own places, and can be names.)
+
+### Values and their types
+
+| Type | What it is | Written |
+|---|---|---|
+| `whole` | a whole number (64 bits) | `42`, `-7`, `1_000_000`, `0xff` |
+| `number` | a number with a fraction (64-bit floating point) | `2.5`, `1e9` |
+| `truth` | yes or no | `true`, `false` |
+| `text` | words | `"Hello, {name}!"` |
+| `list of T` | things in order, counted from 1 | `[1, 2, 3]`, `[]` |
+| `table of K to V` | a value for each key (keys are `whole` or `text`) | `["Ann": 31]`, `[:]` |
+| `maybe T` | a `T`, or nothing | `nothing`, or any `T` |
+| a record | things with names | `Item(name: "Milk", price: 1.25)` |
+| a choice | one of several cases | `circle(2.5)`, `dot` |
+
+`let` names a value that stays; `var` one that changes. The type is worked out from the
+value, or written when the value doesn't say (`var best: maybe Item = nothing`,
+`let none: list of whole = []`). Parameters and a record's fields always say theirs.
+
+Nothing turns into something else silently, with one exception: a whole number where a
+number is wanted becomes one (`price * count`). The other way round is asked for by name:
+`round(x)`, `floor(x)`, `ceiling(x)`.
+
+Inside a text, `{...}` holds anything to be worked out and put there. `\n`, `\t`, `\"`,
+`\\` and `\{` are a new line, a tab, a quote, a backslash and a brace.
+
+### Signs
+
+| | |
+|---|---|
+| `+` `-` `*` | sums, on two wholes or two numbers |
+| `/` | division: always gives a number (`7 / 2` is `3.5`) |
+| `div` `mod` | whole division, rounding down, and what's left (`7 div 2` is `3`, `7 mod 2` is `1`) |
+| `&` | joins two texts |
+| `is` `is not` | the same, or not: on anything, through and through |
+| `<` `<=` `>` `>=` | on two wholes, two numbers or two texts |
+| `and` `or` `not` | on truths |
+| `or else` | a maybe's value, or a fallback: `find(names, "Ann") or else 0` |
+
+`=` only ever sets something; it never compares. (`==` and `!=` are turned down with a
+sentence saying to write `is` and `is not`.)
+
+### Statements
+
+```
+let name = value                     var name = value
+place = value                        -- a variable, a field, an item: basket.items[2].count = 3
+show value
+
+if condition then ... else if ... then ... else ... end
+if have x = something_that_might_be_nothing then ... else ... end
+when value
+    is case(a, b)
+        ...
+    is other, another
+        ...
+    else
+        ...
+end
+
+while condition ... end
+repeat 10 times ... end
+for i from 1 to 10 step 2 ... end
+for each item in list ... end
+for each key, value in table ... end
+for each change item in list ... end    -- changes the list's items in place
+leave                                    -- out of the loop
+skip                                     -- on to the loop's next round
+
+return value
+fail "why"
+try call(...) else ... end
+```
+
+`when` takes a choice, a whole number, a text or a truth, and must answer every case: all of
+a choice's, or an `else`. A case's `(a, b)` names what the case holds.
+
+### Records and choices
+
+```
+record Point
+    x: number
+    y: number = 0          -- a field can have a value it starts with
+end
+
+choice Shape
+    circle(radius: number)
+    box(wide: number, tall: number)
+    dot
+end
+```
+
+A record is made with its fields' names, `Point(x: 1.5)`; a case with what it holds in
+order, `box(2, 3)`. A record or choice can hold itself only through a list or a table (a
+folder's `inside: list of Folder`).
+
+### Functions
+
+```
+function name(a: whole, change b: list of text) returns number can fail
+```
+
+A function looks at what it's given. To change the caller's variable, the parameter says
+`change`, and so does every call: `add(change names, "Ann")`. Nothing is ever changed that
+the line doing it doesn't say is.
+
+A function that might not be able to do what it's asked says `can fail`, and stops with
+`fail "why"`. Whoever calls it has to answer, and there are three ways:
+
+```
+let n = try parse(line) else 0           -- a fallback value
+try save(document) else                  -- or something to do about it;
+    show "Couldn't save: {problem}"      -- `problem` is what the function said
+end
+let n = try parse(line)                  -- or pass it on (this function `can fail` too)
+```
+
+### What every program has
+
+| | |
+|---|---|
+| Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse` |
+| Tables | `count`, `t[key]` (a maybe), `t[key] = value`, `has`, `remove(change t, key)`, `keys`, `values`, `clear` |
+| Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
+| Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi` |
+| Turning one thing into another | `text(x)` from anything; `number(t)` and `whole(t)` from a text (maybes: not every text is a number); `number(w)` from a whole |
+
+Numbers are shown to fifteen figures, so `0.1 + 0.2` shows as `0.3`.
+
+## Safe by design, and fast for the same reason
+
+**Every variable holds its own value.** There are no pointers and no references kept inside
+data. Giving a list another name gives that name its own list:
+
+```
+var mine = [1, 2, 3]
+var yours = mine
+yours[1] = 100          -- mine is still [1, 2, 3]
+```
+
+(Theos shares the memory behind the scenes until one of them changes, so handing a long list
+to a function costs nothing.) Things refer to each other by a number or a key (the third
+item, the contact called "Ann"), as rows in a table do.
+
+What follows from that one rule:
+
+- no use of freed memory, no two parts of a program changing the same thing behind each
+  other's backs, no data races: none of it can be written down;
+- no garbage collector and no pauses: memory is given back the moment its owner goes;
+- a compiler knows exactly where every value is and that nothing else touches it, which is
+  what C compilers have to guess and Rust makes its programmers prove. This is the part
+  that lets Bravo be compiled as well as they are.
+
+Two things handed over in one call to be changed can't be the same thing, or one inside the
+other. Fields are told apart before the program runs (`swap(change p.x, change p.y)` is
+fine, `f(change p, change p.x)` is turned down); item numbers when it does
+(`swap(change a[i], change a[j])` stops the program if `i` is `j`).
+
+**Nothing is ever "null".** Something that might not be there is a `maybe`, and the checker
+won't let it be used until it has been looked at (`if have`) or given a fallback (`or else`).
+
+**The checker speaks plainly.** Every problem is a line number and a sentence:
+
+```
+line 5: `total` was made with `let` and stays as it is (make it with `var` to change it)
+line 9: this `when` doesn't deal with `dot` (add it, or an `else`)
+line 12: `+` can't work on `maybe whole` and `whole`: what might be nothing is looked at
+         first with `if have`, or given a fallback with `or else`
+line 14: `load` can fail: write `try load(...)` (with `else ...` to give a fallback)
+```
+
+**Mistakes while running stop the program at a known place**, with a sentence: an item that
+isn't there (`item 4 was asked for, but the list has items 1 to 3`), a whole number past what
+64 bits hold, a division by zero, the square root of a number below zero, a failure nobody
+answered. Never a wrong answer or damaged memory. The same goes for a program that calls
+itself for ever, one that takes memory until there's none, and one that never ends: Theos
+stops each with a line and a sentence. `tools/bravotest` checks all of these, and that
+30,000 test programs damaged at random are each either turned down or run to an end or a
+stop of this kind.
+
+**A program can only do what it's handed.** Today that's `show`. In Theos it will run as
+Theos's apps do, apart from Theos and from other apps, with its own folder and any other
+file only when the person picks it. There's no internet in Theos to reach.
+
+**Left out on purpose:** pointers, null, inheritance, hidden exceptions, macros, changing
+what `+` means, variables shared between functions or threads.
+
+## One way to write each thing
+
+Every program has one standard form, and the formatter puts any program into it: four spaces
+a level, one space round signs, a blank line between functions, comments kept where they
+were. A line wider than a hundred letters is spread out at its brackets, one thing to a
+line. Putting a program into the standard form never changes what it does (the tests run
+every program both ways), and doing it twice changes nothing more.
+
+That's also what will make blocks and text the same thing: a visual builder can turn its
+blocks into this form and back and lose nothing.
+
+## Designed, not built yet
+
+**Apps.** A program with a window is to be its `state`, its windows, and functions:
+
+```
+app "Tally"
+
+state
+    count: whole = 0
+end
+
+window "Tally" size 320 by 200
+    column
+        label "Count: {count}"
+        row
+            button "Add one" does
+                count = count + 1
+            end
+            button "Start again" does
+                count = 0
+            end
+        end
+    end
+end
+```
+
+`state` is what the app remembers. The `window` part says what's on the screen in terms of
+the state, and is drawn again whenever the state changes; what a button `does` is ordinary
+code. For games and drawing there's to be a canvas, with what to draw each frame and what to
+do on a key or the pointer; Theos's drawing, 3D stage, sound and files are its library.
+
+**More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
+`float32`, and `array 16 of T` (a fixed size).
+
+**Programs in several files**, and loops that run on every core (safe because values aren't
+shared).
+
+**Drag and drop.** The visual builder won't be a second language. It will be another way of
+looking at the same file, and the design is what makes that possible: a screen is a
+description (rows, columns, buttons), so it can be laid out by dragging; every statement is a
+block with a clear beginning and `end`, every expression a slot; every slot has a type known
+without running the program, so only pieces that fit can be dropped in; and there's one
+standard written form.
+
+## How it's built
+
+`src/bravo` uses nothing of the kernel (only `alloc` and `libm`), so it builds for Theos,
+for its apps, and for the test tool. A program's text goes through:
+
+| File | What it does |
+|---|---|
+| `lex.rs`, `parse.rs` | read the text into a tree that still has everything the writer wrote (`ast.rs`: comments, blank lines, numbers as they were spelt) |
+| `fmt.rs` | writes that tree out in the standard form |
+| `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
+| `run.rs` | carries that out |
+
+The interpreter keeps the promise that nothing else can go wrong with three limits of its
+own. It counts how much is inside something else as a program runs (calls in calls), since
+its own stack follows the program's shape, and turns a call down before the stack could run
+out. It never follows a value down with calls of its own to throw it away, compare it or
+show it, since a program may build a tree a million levels deep. And it asks its host before
+the program makes anything big, and every so often otherwise, whether there's the memory and
+whether to carry on.
+
+## How fast
+
+Measured on a Raspberry Pi 4 (14 December 2026) with `bravotest bench`: four programs, each
+also written in Rust and built with full optimisation.
+
+| | Bravo's interpreter | Rust | Times slower |
+|---|---|---|---|
+| The 27th Fibonacci number the slow way (calls, whole-number sums) | 153 ms | 2.6 ms | 60 |
+| The primes below 300,000 (loops, a long list) | 283 ms | 2.2 ms | 130 |
+| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 187 ms | 1.4 ms | 130 |
+| A sentence's words counted 20,000 times (texts, a table) | 458 ms | 58 ms | 8 |
+
+So: a plain interpreter, 60 to 130 times slower than Rust at sums and loops, 8 times at work
+done by Theos's own functions. That's enough for most of what an app does between two
+key presses, and not for a game's inner loops. The ways to the rest, in order (only the
+first is built; the others' figures are what such things usually reach, not measurements):
+
+1. **This interpreter.**
+2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
+   with known types, each construct has a direct equivalent in Rust. A translator on the
+   computer that builds Theos turns a Bravo app into Rust, and Rust's optimiser does the
+   rest: the speed of an app written in Rust by hand, without Theos needing that optimiser
+   itself. This is the near way to "matches Rust".
+3. **Bravo's own compiler in Theos** (PC and ARM), from the checked form the interpreter
+   runs: perhaps 2 to 5 times slower than Rust at first.
+4. **Its own optimiser.** Closing that gap on Theos itself is the long part: years of work
+   for C's and Rust's compilers. Nothing in the language has to change for it.
+
+The interpreter's limits today: a function can call itself about 175 to 350 deep (depending
+on how it's written) before it's stopped, which keeps the interpreter within half of the
+1 MiB stack a Theos app has (478 KiB at the worst, measured).
+
+## Order of work
+
+1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
+   `tools/bravotest` (162 checks: 38 programs run and held against what they should show,
+   each also in the standard form; 263 mistakes each turned down with its own sentence;
+   programs nested too deeply to follow; programs that call themselves for ever, take all
+   the memory or never end; 30,000 damaged programs).
+2. On Theos: a Programs app to write, check and run Bravo programs, kept in Theos storage.
+3. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+4. The part for apps: `state` and windows.
+5. Bravo's own compiler in Theos.
+6. The visual builder: screens first, then blocks for code.

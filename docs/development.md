@@ -79,6 +79,7 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/pdftest`, `tools/doctest`, `tools/printtest` | PDF reading and writing, Word/Excel files (the spreadsheet engine: 367 checks, with the trend-line, matrix, loan and probability functions and Goal Seek against Excel's own examples, SciPy and numpy-financial; the functions added for everyday work against Excel's help; filling series; charts, sizes, borders and frozen panes kept in .xlsx files; the formula help covering exactly the functions the engine knows), printer languages |
 | `tools/make-keymaps.py` | Makes `src/keymaps.rs` (the 40 keyboard layouts and what each accent makes with each letter) from xkeyboard-config's layouts with `xkbcomp` and X11's `keysymdef.h`. New layouts go at the end of its list: Settings keeps the chosen one by its place |
 | `tools/edittest` | Keyboard layouts typed through (22 checks: a dozen layouts, AltGr, accents that wait, two layouts switched, Ctrl shortcuts by the Latin letter), ZIP archives (16 checks: made and unpacked again, old DOS names, locked and damaged members, names that climb out), and Writer and Spreadsheets themselves (235 checks): every control on screen, in every tab and with every menu and dialog open, at four window sizes (820x520 to 1920x1000), wholly inside the window, not on another, at least 24 pixels and with room for its words; then every tool used by clicking its own button (found by name) or pressing its keys, the result looked for in the document, Word and Excel files saved and read back, a PDF read by Theos's own PDF reader; pictures of each step go in the folder given. `edittest layout <folder>` draws one window at 1.5 and 2 times both ways (enlarged as the screen does it now, and drawn from its layout: `docs/drawing.md`'s pictures) |
+| `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 38 programs run and held against what they should show, also in the standard form; 263 mistakes each turned down with its own sentence; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
 | `tools/g3dtest` | The 3D graphics core against Vulkan's rasterization rules, pixel by pixel (triangles, lines, points), its ray tracing, materials, path tracer (lamps aimed at and the two ways to a light weighed, against sums worked out by hand) and picture developing against what can be worked out by hand, simplifying meshes, and the 3D Editor's mesh operations and files; with a file name, a picture and how long it takes; `traced out.ppm` path traces a scene and says how many rays a second |
 | `tools/nvtest` | A laptop's second NVIDIA chip: its VBIOS scripts walked and run, and an HDMI monitor lit, against a pretend chip and display engine (needs the chip's VBIOS, which Theos saves on its stick); the EDID reader's timings and refresh rates (24 checks with `light`; `nvtest edid <file>` lists a saved EDID's timings) |
 | `tools/heaptest` | The heap's allocator for big blocks (`src/tlsf.rs`): 1.5 million random allocations, frees and resizes checked block by block and the whole heap walked every 25,000 steps; then timed against the list allocator it replaced, on a heap in pieces |
@@ -669,6 +670,49 @@ cards cover most of the table). The games' rules were not touched. A harness out
 tree compiles these files with the real canvas, fonts, `g3d` and `math` on the build
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
+
+## A language for apps: Bravo (2026-12-14)
+
+Asked for: a new language for Theos's app developers, simpler to read and write, safe by
+design, usable on Theos itself, able to match C or Rust in future, and simple enough for
+drag and drop later (first asked for as "D", which is another language's name; then named
+Bravo, with "document and start on the steps"). What it is: [language.md](language.md).
+
+Step 1 of its plan is done: the language itself, off Theos.
+- `src/bravo` (`mod.rs`: `read`, `format`, `compile`): `lex`, `parse` → `ast` (everything
+  the writer wrote, comments included); `fmt` (the standard form); `check` → `code` (names
+  looked up, operations settled by type); `run` (the interpreter: `Host` with `show`,
+  `carry_on`, `room`; `Limits`; `Stopped`). Only `alloc` and `libm`. **Not yet a module of
+  the kernel or of an app**: `tools/bravotest` is what builds it (`#[path]`, from a
+  `#![no_std]` library, so anything from `std` wouldn't compile).
+- Decided while building it (the first sketch differed): a statement is a line; item numbers
+  start at 1; `&` joins texts; `/` always gives a number, `div` and `mod` are for wholes; a
+  whole becomes a number where one is wanted, never the reverse; `leave` and `skip`; `when`'s
+  cases are `is ...` lines with a block under each; `try call else` + block; a comma may
+  close a row in brackets; comments are kept on the things in brackets they stand beside.
+- The hand-over rule ended up as: two `change` arguments of one call mustn't overlap
+  (fields told apart by the checker, item numbers at run time). The first version also
+  forbade reading the variable elsewhere in the call, which turned down
+  `add(change c.log, "hit {c.hits}")` and `swap(change a[1], change a[3])` for nothing:
+  the other arguments are values worked out before anything is taken.
+- What makes "nothing else can go wrong" true in `run.rs`, each found by asking what a
+  hostile program could do: nesting counted per function before it runs (`deep_*`) and
+  charged at each call; `Items`/`Entries` thrown away from a pile, `same` from a pile,
+  `text_in` to a depth; `Room::takes` before anything is made. `eval` is kept small on the
+  stack (`make`, `item`, `entry`, `binary`, `call`, `builtin` are their own functions):
+  that took the worst case from 665 KiB to under 200 at the same limit.
+- `tools/bravotest`: `tests/run` (`.out`), `tests/reject` (`.problems`, several programs to
+  a file with `---` between), `tests/format` (`.formatted`), `tests/bench`; `bless` writes
+  the expected files from what happens now (read them before committing); `bench`, `fuzz N`,
+  `run|check|format FILE`. It runs everything on a 1 MiB thread (an app's stack) with a
+  counting allocator behind `Host::room`.
+- Speed (Pi 4): 60 to 130 times slower than Rust at sums and loops, 8 at texts and tables.
+  What was tried: the commonest sums done in `eval` itself and a variable's own field or
+  item set without working out a path (balls 322 → 187 ms, primes 380 → 283). The rest is
+  what walking a tree costs; the plan's answer is the translator to Rust.
+- Next (step 2): a Programs app. To settle then: the interpreter's stack (an app has 1 MiB;
+  the limit of 3,500 fits half of it on ARM, **not measured on the PC build**), what
+  `Host::room` asks Theos's heap, and where programs are kept.
 
 ## 3D speed (2026-12-14, later)
 
