@@ -1046,8 +1046,15 @@ Kids mode.
     long lines spread out.
   - Undo and redo, find and replace, bigger and smaller letters, printing, Save and Save as:
     as in the Text Editor, which it's built on.
+  - **Programs that draw.** With `use graphics` at its top a program has a paper: shapes,
+    words and colours, frames for things that move, the arrow keys and the pointer to steer
+    them. The picture appears under the program as it's drawn, and while it runs the keys
+    are the program's (Esc stops it). `use data` brings in the words for figures: `sum`,
+    `mean`, `median`, `spread`, `tally`. What each sub-language has, and the two still to
+    come (keeping records, the computer itself): [language.md](language.md).
   - A program can't hurt the computer. One that calls itself for ever, or keeps making
-    things until it has taken 256 MB, is stopped with a line and a sentence.
+    things until it has taken 256 MB, is stopped with a line and a sentence; a line drawn
+    to a million dots away is cut to the paper.
 - **Terminal**: commands typed a line at a time, to look through folders, move files about
   and run programs.
   - Plain words, and beside them the ones people know from DOS and Unix: `list` (`dir`,

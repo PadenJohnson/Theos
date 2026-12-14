@@ -3,8 +3,9 @@
 **Status (14 December 2026): the language is built, and Theos has it.** Its reader, its
 formatter, its checker and an interpreter are in `src/bravo`; **Bravo** (in the Applications
 menu's More folder) is where programs are written, checked and run, and the **Terminal**
-runs them too. A program can show things; the part that gives it a window, files and sound
-isn't built. What's done, what's measured and what comes next are at the end.
+runs them too. A program can show words, and with the `graphics` sub-language draw
+pictures, move things and be steered by the keys and the pointer; files, sound and windows
+of its own aren't built. What's done, what's measured and what comes next are at the end.
 
 (It was first asked for as "D"; that has been another language's name since 2001. A and C
 were taken too.)
@@ -124,7 +125,7 @@ starts at `function main()`.
 - A name starts with a small letter; a record's or choice's name with a capital.
 - Bravo's own words can't be names: `and change choice div each else end fail false for
   function have if in is leave let maybe mod not nothing of or record repeat return returns
-  show skip then true try var when while`. (`from`, `to`, `step`, `times`, `list`, `table`
+  show skip then true try use var when while`. (`from`, `to`, `step`, `times`, `list`, `table`
   and `can` only mean something in their own places, and can be names.)
 
 ### Values and their types
@@ -250,10 +251,138 @@ let n = try parse(line)                  -- or pass it on (this function `can fa
 | Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse` |
 | Tables | `count`, `t[key]` (a maybe), `t[key] = value`, `has`, `remove(change t, key)`, `keys`, `values`, `clear` |
 | Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
-| Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi` |
+| Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
 | Turning one thing into another | `text(x)` from anything; `number(t)` and `whole(t)` from a text (maybes: not every text is a number); `number(w)` from a whole |
 
 Numbers are shown to fifteen figures, so `0.1 + 0.2` shows as `0.3`.
+
+## Sub-languages: the words for one kind of work
+
+Different work wants different words. A program that draws thinks in shapes and colours; one
+that looks after a club's members thinks in records and questions about them. Bravo has a
+sub-language for each kind of work, brought in by a line at the top of the program:
+
+```
+use graphics
+```
+
+They aren't languages apart, each to be learnt from the beginning. A program that draws and
+one that works out an average are the same Bravo, checked by the same checker, tidied by the
+same formatter, written in the same editor; what `use` adds is a vocabulary. Without the
+line those words are the program's own to use as it likes, so a new sub-language can never
+break a program written before it; with it, the checker won't let the program give them
+another meaning. A program can use several.
+
+| | For | Today |
+|---|---|---|
+| `graphics` | pictures, things that move, games | made: drawing, frames, the keys and the pointer |
+| `data` | figures: adding up, the middle, the spread, counting | its first words made; tables of records, charts and files to come |
+| `store` | keeping things from one run to the next, and asking questions of them | designed |
+| `machine` | the computer itself: exact numbers, bits and bytes, what the computer has | designed |
+
+### graphics
+
+A program that says `use graphics` has a **paper**: a picture, measured in dots from its top
+left corner, x to the right and y down. Bravo's editor shows it under the program as it's
+drawn. (The Terminal has nowhere to show a picture, and says so.)
+
+```
+use graphics
+
+function main()
+    paper(480, 300)
+    var x = 240.0
+    var y = 60.0
+    var dx = 3.0
+    var dy = 0.0
+    while true
+        -- The arrows push the ball, Space kicks it up.
+        if key("left") then
+            dx = dx - 0.3
+        end
+        if key("right") then
+            dx = dx + 0.3
+        end
+        if key("space") then
+            dy = -9
+        end
+        dy = dy + 0.4
+        x = x + dx
+        y = y + dy
+        if x < 16 or x > 464 then
+            dx = -dx
+            x = max(16, min(x, 464))
+        end
+        if y > 284 then
+            y = 284
+            dy = -dy * 0.85
+        end
+        background(colour(24, 28, 44))
+        ink(orange)
+        circle(x, y, 16)
+        ink(white)
+        write("Arrows and Space", 10, 8)
+        next_frame()
+    end
+end
+```
+
+| | |
+|---|---|
+| The paper | `paper(wide, tall)` a fresh white one (640 by 400 if the program never asks; 2,000 each way at the most); `paper_wide()`, `paper_tall()`; `background(colour)` paints it all |
+| How things are drawn | `ink(colour)` the colour of what's drawn next; `pen(wide)` how thick lines are; `letters(tall)` how tall words are |
+| Shapes | `dot(x, y)`, `line(x1, y1, x2, y2)`, `box(x, y, wide, tall)` and `outline(x, y, wide, tall)`, `circle(x, y, radius)` and `ring(x, y, radius)`, `triangle(x1, y1, x2, y2, x3, y3)`, `write(words, x, y)` |
+| Colours | `black white grey red orange yellow green blue purple pink brown`, and `colour(red, green, blue)` for any other (each from 0 to 255). A colour is a value of type `Colour`, to be named, kept in lists and handed to functions like any other |
+| Things that move | `next_frame()` shows the picture as it now is and waits for the next frame, a fiftieth of a second after the last; `seconds()` since the program started |
+| Steering | `key(name)`: is that key down? (`"left"`, `"right"`, `"up"`, `"down"`, `"space"`, `"enter"`, a letter or a digit); `pointer_x()`, `pointer_y()` where the pointer is on the paper, `pointer_down()` whether its button is held |
+
+While a program that draws is running, the keys are its own (so the arrows steer the ball
+and don't walk through the program's text), and Esc stops it. Shapes have smooth edges.
+Nothing a program asks for can hurt: a line to a million dots away is cut to the paper, and
+drawing shares the time out as everything else a program does.
+
+### data
+
+```
+use data
+
+function main()
+    let rain = [12.5, 0, 3.2, 8.8, 0, 0, 21.4]
+    show "This week: {sum(rain)} mm, {mean(rain)} a day"
+    show "The wettest day had {largest(rain)}, the middle one {median(rain)}"
+    show tally(["dry", "wet", "dry", "dry"])
+end
+```
+
+| | |
+|---|---|
+| A list of numbers (whole ones too) | `sum`, `mean`, `median`, `smallest`, `largest`, `spread` (how far they lie from their mean as a rule: the standard deviation), `sorted` (in order, as a new list), `running` (each added to all before it) |
+| A list of texts | `tally`: how many there are of each, as a table |
+
+These are done by Bravo itself, so they answer the same in the editor, in the Terminal and
+in `tools/bravotest`. Still to come for it: questions asked of lists of records (below),
+charts drawn on the paper, tables read from files.
+
+### store and machine (designed, not made)
+
+**`store`** is for what a program must still know tomorrow: `keep("members", members)`
+writes any value into the program's own folder, as words a person can read too, and
+`kept("members")` gives it back as a maybe (nothing, if it was never kept or what's there
+no longer fits what the program says it is). With it comes a way of asking questions of
+lists of records, which will be part of Bravo itself since `data` wants it as much:
+
+```
+let owing = from members where not paid sort by name
+```
+
+**`machine`** is for programs about the computer: numbers of an exact size (`byte`, `int16`,
+`int32`, `uint32`, `float32`), a fixed row of them (`array 16 of byte`), their bits
+(and, or, shifting), bytes taken apart and put together for files of other makes, and what
+the computer has to say for itself (its memory, its processor's cores, its drives, its
+battery), to read. What it won't be for some time is a way to reach hardware from a
+program: that needs Bravo compiled (a driver can't wait for an interpreter) and a way for
+Theos to hand one device to one program as it hands apps their files. Asking for either
+today is answered "planned, and isn't made yet".
 
 ## Safe by design, and fast for the same reason
 
@@ -380,6 +509,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `fmt.rs` | writes that tree out in the standard form |
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `run.rs` | carries that out |
+| `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: `graphics`, in `apps/docs/src/bravorun.rs` and `paper.rs`) |
 
 In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
 program's colours, the checker's marks, Run, Check and Tidy round it), `terminal.rs` the
@@ -432,15 +562,18 @@ second keeps a program that never stops making things from taking the computer's
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (162 checks: 38 programs run and held against what they should show,
-   each also in the standard form; 263 mistakes each turned down with its own sentence;
+   `tools/bravotest` (188 checks: 45 programs run and held against what they should show,
+   each also in the standard form; 298 mistakes each turned down with its own sentence;
    programs nested too deeply to follow; programs that call themselves for ever, take all
    the memory or never end; 30,000 damaged programs).
 2. **Done:** on Theos, Bravo's editor to write, check and run programs kept in Theos
    storage, and the Terminal to run them from ([features.md](features.md), "Bravo and the
    Terminal"). Tried in the test machine as a PC and as a Raspberry Pi; not yet on a real
    one.
-3. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-4. The part for apps: `state` and windows.
-5. Bravo's own compiler in Theos.
-6. The visual builder: screens first, then blocks for code.
+3. **Begun:** the sub-languages. `graphics` is made and `data` has its first words; `store`
+   and `machine` are designed. Next for them: questions asked of lists of records
+   (`from ... where ... sort by ...`), `store`'s keeping, charts.
+4. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+5. The part for apps: `state` and windows.
+6. Bravo's own compiler in Theos.
+7. The visual builder: screens first, then blocks for code.

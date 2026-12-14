@@ -79,7 +79,7 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/pdftest`, `tools/doctest`, `tools/printtest` | PDF reading and writing, Word/Excel files (the spreadsheet engine: 367 checks, with the trend-line, matrix, loan and probability functions and Goal Seek against Excel's own examples, SciPy and numpy-financial; the functions added for everyday work against Excel's help; filling series; charts, sizes, borders and frozen panes kept in .xlsx files; the formula help covering exactly the functions the engine knows), printer languages |
 | `tools/make-keymaps.py` | Makes `src/keymaps.rs` (the 40 keyboard layouts and what each accent makes with each letter) from xkeyboard-config's layouts with `xkbcomp` and X11's `keysymdef.h`. New layouts go at the end of its list: Settings keeps the chosen one by its place |
 | `tools/edittest` | Keyboard layouts typed through (22 checks: a dozen layouts, AltGr, accents that wait, two layouts switched, Ctrl shortcuts by the Latin letter), ZIP archives (16 checks: made and unpacked again, old DOS names, locked and damaged members, names that climb out), and Writer and Spreadsheets themselves (235 checks): every control on screen, in every tab and with every menu and dialog open, at four window sizes (820x520 to 1920x1000), wholly inside the window, not on another, at least 24 pixels and with room for its words; then every tool used by clicking its own button (found by name) or pressing its keys, the result looked for in the document, Word and Excel files saved and read back, a PDF read by Theos's own PDF reader; pictures of each step go in the folder given. `edittest layout <folder>` draws one window at 1.5 and 2 times both ways (enlarged as the screen does it now, and drawn from its layout: `docs/drawing.md`'s pictures) |
-| `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 38 programs run and held against what they should show, also in the standard form; 263 mistakes each turned down with its own sentence; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
+| `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 45 programs run and held against what they should show, also in the standard form (those that draw with every drawing word written down as it reaches the host); 298 mistakes each turned down with its own sentence; every sub-language's every word found in `docs/language.md`; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
 | `tools/g3dtest` | The 3D graphics core against Vulkan's rasterization rules, pixel by pixel (triangles, lines, points), its ray tracing, materials, path tracer (lamps aimed at and the two ways to a light weighed, against sums worked out by hand) and picture developing against what can be worked out by hand, simplifying meshes, and the 3D Editor's mesh operations and files; with a file name, a picture and how long it takes; `traced out.ppm` path traces a scene and says how many rays a second |
 | `tools/nvtest` | A laptop's second NVIDIA chip: its VBIOS scripts walked and run, and an HDMI monitor lit, against a pretend chip and display engine (needs the chip's VBIOS, which Theos saves on its stick); the EDID reader's timings and refresh rates (24 checks with `light`; `nvtest edid <file>` lists a saved EDID's timings) |
 | `tools/heaptest` | The heap's allocator for big blocks (`src/tlsf.rs`): 1.5 million random allocations, frees and resizes checked block by block and the whole heap walked every 25,000 steps; then timed against the list allocator it replaced, on a heap in pieces |
@@ -670,6 +670,47 @@ cards cover most of the table). The games' rules were not touched. A harness out
 tree compiles these files with the real canvas, fonts, `g3d` and `math` on the build
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
+
+## Bravo's sub-languages (2026-12-14, later still)
+
+Asked for: "multiple sub languages for different usages. For example a simplified graphics,
+math/data science, systems hardware, database management". What they are:
+[language.md](language.md), "Sub-languages".
+
+- **One language, several vocabularies.** Four languages would be four things to learn, four
+  checkers and formatters to keep, and values that can't pass between them. A sub-language
+  here is a `use` line that brings in words: functions, values (the colours' names), a type
+  (`Colour`). `src/bravo/kit.rs` is the whole of what the checker needs: each word, what it
+  takes, what it gives, whether it only works a value out (`pure`: a `let` outside the
+  functions may call it). Without its `use` line a word is the program's own, so adding a
+  sub-language or a word can't break an older program; with it, the checker refuses the
+  word another meaning (a case or a function for a function's name, a variable or a case
+  for a value's: variables and functions don't share names in Bravo, so `let line = 5`
+  beside `line(...)` is fine).
+- **Who does the work.** `data` is done in `kit.rs` itself (`native`), so it's the same
+  wherever Bravo runs. `graphics` is `Host::kit(kit, function, args)`: whoever runs the
+  program has the picture. `tools/bravotest`'s host writes each call down among what the
+  program shows (`[graphics circle(280, 30, 12)]`), which is how the words are tested
+  without a screen; the Terminal's and the editor's are `bravorun.rs`.
+- **Drawing that can't hurt** (`apps/docs/src/paper.rs`). Theos's own drawing trusts its
+  callers: `line_thick` asks for a raster the size of the line's box (a line to (100000,
+  100000) would be 10 GB), `circle` and `triangle` walk the whole box, and their sums
+  overflow past a few thousand dots, which stops an app built with overflow checks. So a
+  program's paper fills shapes itself, a row at a time between where the shape starts and
+  ends on that row, cut to the paper, four fine rows a row for soft edges. Drawing counts
+  towards the turn's time (a few million dots, then the clock is looked at).
+- **Frames.** `next_frame()` marks the picture fresh and pauses the program's side until a
+  fiftieth of a second after the last frame; the editor draws the paper when it's fresh.
+- **The keys are the program's while it draws** (`BravoEd::steer`): the Text Editor's `Keys`
+  still sees every key (`note_key`) so Shift is right afterwards; which keys are down is
+  kept by each key's own number, since a key coming up doesn't say what letter it was.
+  Pointer moves with no button held reach Bravo as they do Photos (`Desktop`'s hover).
+- `random(low, high)` is Bravo's own (not a sub-language's): `Host::random`, or the same
+  numbers every run where the host has none (the tests).
+- Tried (ARM under KVM): `Programs/picture.bravo` and `ball.bravo` in the test library;
+  the list's rows are now ball 161, broken 207, forever 253, hello 299, picture 345.
+- Not made: `store`, `machine`; `from ... where ... sort by`; charts; sound; a picture in a
+  window of its own, or saved as a photo.
 
 ## Bravo's editor and the Terminal (2026-12-14, later)
 
