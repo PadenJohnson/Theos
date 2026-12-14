@@ -83,7 +83,7 @@ impl Frame {
     }
 }
 
-const FLAT: Pipeline = Pipeline { topology: Topology::TriangleList, cull: Cull::None, front_ccw: true, depth_test: false, depth_write: false, depth_compare: Compare::Less, blend: Blend::Opaque, depth_bias: 0.0, line_width: 1.0, point_size: 1.0 };
+const FLAT: Pipeline = Pipeline { topology: Topology::TriangleList, cull: Cull::None, front_ccw: true, depth_test: false, depth_write: false, depth_compare: Compare::Less, blend: Blend::Opaque, depth_bias: 0.0, line_width: 1.0, point_size: 1.0, write_alpha: false };
 
 fn v(x: f32, y: f32, z: f32, col: V4) -> PV {
     PV { pos: [x, y, z, 1.0], col }
@@ -1438,7 +1438,7 @@ fn light_and_textures() {
     let mut light = vec![[0.0f32; 3]; w * h];
     let quad = |col: V4| [v(-1.0, -1.0, 0.5, col), v(1.0, -1.0, 0.5, col), v(1.0, 1.0, 0.5, col), v(-1.0, 1.0, 0.5, col)];
     {
-        let mut t = Target { w, h, color: &mut color, depth: None, hdr: Some(&mut light) };
+        let mut t = Target { w, h, samples: 1, color: &mut color, depth: None, hdr: Some(&mut light) };
         let vp = Viewport::whole(&t);
         g3d::draw(&mut t, &vp, &FLAT, &Plain, &quad([5.0, 0.25, 40.0, 1.0]), Some(&[0, 1, 2, 0, 2, 3]));
         g3d::draw(&mut t, &vp, &Pipeline { blend: Blend::Add, ..FLAT }, &Plain, &quad([5.0, 0.25, 40.0, 1.0]), Some(&[0, 1, 2, 0, 2, 3]));
@@ -1450,7 +1450,7 @@ fn light_and_textures() {
     let ramp = [PV { pos: [-1.0, -1.0, 0.5, 1.0], col: [0.0, 0.0, 0.0, 1.0] }, PV { pos: [1.0, -1.0, 0.5, 1.0], col: [1.0, 0.0, 0.0, 1.0] }, PV { pos: [1.0, 1.0, 0.5, 1.0], col: [1.0, 3.0, 0.0, 1.0] }, PV { pos: [-1.0, 1.0, 0.5, 1.0], col: [0.0, 3.0, 0.0, 1.0] }];
     for (k, buf) in flat.iter_mut().enumerate() {
         let mut none = [0u32; 0];
-        let mut t = Target { w: 64, h: 64, color: &mut none, depth: None, hdr: Some(buf) };
+        let mut t = Target { w: 64, h: 64, samples: 1, color: &mut none, depth: None, hdr: Some(buf) };
         let vp = Viewport::whole(&t);
         g3d::draw(&mut t, &vp, &FLAT, &Rates { which: k as u8 }, &ramp, Some(&[0, 1, 2, 0, 2, 3]));
     }
@@ -1466,7 +1466,7 @@ fn light_and_textures() {
     for (k, buf) in persp.iter_mut().enumerate() {
         let mut none = [0u32; 0];
         covered.fill(1.0);
-        let mut t = Target { w: 64, h: 64, color: &mut none, depth: Some(&mut covered), hdr: Some(buf) };
+        let mut t = Target { w: 64, h: 64, samples: 1, color: &mut none, depth: Some(&mut covered), hdr: Some(buf) };
         let vp = Viewport::whole(&t);
         g3d::draw(&mut t, &vp, &Pipeline { depth_test: true, depth_write: true, ..FLAT }, &Rates { which: k as u8 }, &far, Some(&[0, 1, 2, 0, 2, 3]));
     }
@@ -1524,7 +1524,7 @@ fn light_and_textures() {
         let mut light = vec![[0.0f32; 3]; 64 * 64];
         let mut depth = vec![1.0f32; 64 * 64];
         let mut none = [0u32; 0];
-        let mut t = Target { w: 64, h: 64, color: &mut none, depth: Some(&mut depth), hdr: Some(&mut light) };
+        let mut t = Target { w: 64, h: 64, samples: 1, color: &mut none, depth: Some(&mut depth), hdr: Some(&mut light) };
         let vp = Viewport::whole(&t);
         let shader = g3d::Pbr { mvp: vp_m, model: Mat4::IDENTITY, normals: Mat4::IDENTITY, eye, material: grey, sky, texture: None, shadows, develop: None };
         g3d::draw(&mut t, &vp, &Pipeline { cull: Cull::None, ..Pipeline::SOLID }, &shader, &meshes[0].vertices, Some(&meshes[0].indices));
@@ -1546,7 +1546,7 @@ fn light_and_textures() {
         asides.push((ax, ay));
         let mut light = vec![[0.0f32; 3]; 32 * 32];
         let mut none = [0u32; 0];
-        let mut t = Target { w: 32, h: 32, color: &mut none, depth: None, hdr: Some(&mut light) };
+        let mut t = Target { w: 32, h: 32, samples: 1, color: &mut none, depth: None, hdr: Some(&mut light) };
         let vp = Viewport { x: ax, y: ay, w: 32.0, h: 32.0, min_depth: 0.0, max_depth: 1.0 };
         g3d::draw(&mut t, &vp, &FLAT, &Plain, &tri, None);
         gather.add(&light);
@@ -1656,6 +1656,313 @@ fn refining() {
     check("refining: turned a long way, reusing is no worse than starting afresh", e2m <= e2f * 1.02, (e2m, e2f));
 }
 
+/// Multisampling: four samples a pixel at Vulkan's places, each with its own depth and colour,
+/// a pixel shaded once, and the picture resolved in linear light.
+fn multisampling() {
+    println!("multisampling:");
+    let (w, h) = (8usize, 8usize);
+    let clip = |p: f32| -1.0 + 2.0 * p / 8.0;
+    let rect = |x0: f32, x1: f32, z: f32, col: V4| -> Vec<PV> {
+        let (a, b) = (clip(x0), clip(x1));
+        vec![v(a, -1.0, z, col), v(b, -1.0, z, col), v(b, 1.0, z, col), v(a, -1.0, z, col), v(b, 1.0, z, col), v(a, 1.0, z, col)]
+    };
+    let white = [1.0, 1.0, 1.0, 1.0];
+    let mut color = vec![0xFF00_0000u32; w * h * 4];
+    let mut depth = vec![1.0f32; w * h * 4];
+    {
+        let mut t = Target::multisampled(w, h, &mut color, Some(&mut depth));
+        let vp = Viewport::whole(&t);
+        g3d::draw(&mut t, &vp, &FLAT, &Plain, &rect(0.0, 4.5, 0.5, white), None);
+    }
+    let lit = |c: &[u32], px: usize, py: usize| -> Vec<usize> { (0..4).filter(|&s| c[(py * w + px) * 4 + s] & 0xFF_FFFF != 0).collect() };
+    check("a pixel wholly inside a triangle has all four samples", (0..4).all(|x| lit(&color, x, 3).len() == 4), lit(&color, 0, 3));
+    check("a pixel an edge halves has its two samples left of the edge (0.375 and 0.125 across)", lit(&color, 4, 3) == vec![0, 2], lit(&color, 4, 3));
+    check("a pixel past the edge has none", lit(&color, 5, 3).is_empty(), lit(&color, 5, 3));
+    let resolve = g3d::Resolve::new();
+    let mut out = vec![0u32; w * h];
+    resolve.pixels(w, h, 4, &color, &mut out);
+    let half = (pbr::linear_to_srgb(0.5) * 255.0 + 0.5) as u32;
+    check("resolved in linear light: half covered white is half the light (188), not 128", (out[3 * w + 4] & 255).abs_diff(half) <= 1, out[3 * w + 4] & 255);
+    check("resolved: wholly covered pixels are the colour itself", out[3 * w + 1] & 0xFF_FFFF == 0xFF_FFFF && out[3 * w + 6] & 0xFF_FFFF == 0, (out[3 * w + 1], out[3 * w + 6]));
+    // Depth is each sample's: a nearer rectangle over half a pixel hides only those samples.
+    let mut color = vec![0xFF00_0000u32; w * h * 4];
+    let mut depth = vec![1.0f32; w * h * 4];
+    {
+        let mut t = Target::multisampled(w, h, &mut color, Some(&mut depth));
+        let vp = Viewport::whole(&t);
+        let solid = Pipeline { depth_test: true, depth_write: true, ..FLAT };
+        g3d::draw(&mut t, &vp, &solid, &Plain, &rect(0.0, 8.0, 0.6, [0.0, 1.0, 0.0, 1.0]), None);
+        g3d::draw(&mut t, &vp, &solid, &Plain, &rect(0.0, 4.5, 0.2, [1.0, 0.0, 0.0, 1.0]), None);
+        g3d::draw(&mut t, &vp, &solid, &Plain, &rect(0.0, 8.0, 0.9, [0.0, 0.0, 1.0, 1.0]), None);
+    }
+    let px: Vec<u32> = (0..4).map(|s| color[(3 * w + 4) * 4 + s] & 0xFF_FFFF).collect();
+    check("depth is tested at each sample: the edge pixel keeps red on two samples and green on two, the far blue on none", px == vec![0xFF_0000, 0x00_FF00, 0xFF_0000, 0x00_FF00], &px);
+    // Triangles sharing edges cover every sample exactly once (the top-left rule at each
+    // sample): a fan of six round a point off the middle, adding 1/255 each.
+    let mut color = vec![0xFF00_0000u32; w * h * 4];
+    {
+        let mut t = Target::multisampled(w, h, &mut color, None);
+        let vp = Viewport::whole(&t);
+        let add = Pipeline { blend: Blend::Add, ..FLAT };
+        let one = [1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 1.0];
+        let c = (0.137, -0.291);
+        let ring = [(-1.0, -1.0), (0.31, -1.0), (1.0, -1.0), (1.0, 0.43), (1.0, 1.0), (-0.57, 1.0), (-1.0, 1.0), (-1.0, -0.12)];
+        let mut tris = Vec::new();
+        for k in 0..ring.len() {
+            let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+            tris.extend_from_slice(&[v(c.0, c.1, 0.5, one), v(a.0, a.1, 0.5, one), v(b.0, b.1, 0.5, one)]);
+        }
+        g3d::draw(&mut t, &vp, &add, &Plain, &tris, None);
+    }
+    let counts: std::collections::BTreeMap<u32, usize> = color.iter().fold(Default::default(), |mut m, &c| { *m.entry(c & 255).or_insert(0) += 1; m });
+    check("eight triangles round a point: every sample of every pixel drawn exactly once", counts.len() == 1 && counts.contains_key(&1), &counts);
+    // A line: every sample of each pixel it crosses.
+    let mut color = vec![0xFF00_0000u32; w * h * 4];
+    {
+        let mut t = Target::multisampled(w, h, &mut color, None);
+        let vp = Viewport::whole(&t);
+        let line = Pipeline { topology: Topology::LineList, ..FLAT };
+        g3d::draw(&mut t, &vp, &line, &Plain, &[v(-0.9, -0.3, 0.5, white), v(0.9, 0.2, 0.5, white)], None);
+    }
+    let partial = (0..w * h).filter(|&i| { let n = (0..4).filter(|&s| color[i * 4 + s] & 0xFF_FFFF != 0).count(); n != 0 && n != 4 }).count();
+    let drawn = (0..w * h).filter(|&i| color[i * 4] & 0xFF_FFFF != 0).count();
+    check("a line covers all four samples of the pixels it's drawn in", partial == 0 && drawn >= 7, (partial, drawn));
+    // Shaded once a pixel, at a covered place: a thin sliver missing every pixel centre still
+    // gets its own colour (not one from past its edge).
+    let mut color = vec![0xFF00_0000u32; w * h * 4];
+    {
+        let mut t = Target::multisampled(w, h, &mut color, None);
+        let vp = Viewport::whole(&t);
+        let (a, b) = (clip(4.1), clip(4.3));
+        let red = [1.0, 0.0, 0.0, 1.0];
+        g3d::draw(&mut t, &vp, &FLAT, &Plain, &[v(a, -1.0, 0.5, red), v(b, -1.0, 0.5, red), v(b, 1.0, 0.5, red), v(a, -1.0, 0.5, red), v(b, 1.0, 0.5, red), v(a, 1.0, 0.5, red)], None);
+    }
+    let got: Vec<u32> = (0..4).map(|s| color[(3 * w + 4) * 4 + s] & 0xFF_FFFF).collect();
+    check("a sliver between the pixel centres covers just its sample (0.125 across), shaded red", got == vec![0, 0, 0xFF_0000, 0], &got);
+}
+
+static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// `g3dtest stagebench [out]`: a game's scene through the stage (a picture on a table, 400
+/// blocks, six balls, their shadows on the table), each frame new (no averaging at rest), on
+/// one core and four threads, plain and with each of the stage's ways of looking better; the
+/// pictures of the last as `<out>-<setting>.ppm`.
+fn stage_bench(out: Option<&str>) {
+    use g3d::stage::{self, Batch, Look, Quality, Stage};
+    START.get_or_init(std::time::Instant::now);
+    stage::set_clock(|| START.get().unwrap().elapsed().as_micros() as u64);
+    let (w, h) = (1280, 720);
+    let tex = g3d::Texture::new(64, 64, (0..64 * 64).map(|i| if ((i % 64) / 8 + (i / 64) / 8) % 2 == 0 { 0xFFD8_C8A8 } else { 0xFF8A_6A48 }).collect());
+    let floor = stage::plate(26.0, 18.0);
+    let block = stage::block(0.9, 0.9, 0.6, 0.08);
+    let ball = Mesh::sphere(16, 32);
+    let mut blocks = Batch::default();
+    for i in 0..400 {
+        let (x, y) = ((i % 20) as f32 - 9.5, (i / 20) as f32 - 9.5);
+        let lift = if (i * 7) % 11 == 0 { 0.6 } else { 0.0 };
+        blocks.add(&block, &Mat4::translate([x * 1.1, y * 0.78, lift]));
+    }
+    let settings = [
+        ("plain", Quality { samples: 1, shadows: false, contact: false }),
+        ("samples", Quality { samples: 4, shadows: false, contact: false }),
+        ("shadows", Quality { samples: 4, shadows: true, contact: false }),
+        ("contact", Quality { samples: 4, shadows: true, contact: true }),
+    ];
+    for (name, runner) in [("one core", None), ("four threads", Some(threads as fn(usize, &(dyn Fn(usize) + Sync))))] {
+        match runner {
+            Some(r) => g3d::set_runner(r, 4),
+            None => g3d::set_runner(|n, f| (0..n).for_each(f), 1),
+        }
+        let mut line = Vec::new();
+        for (label, q) in settings {
+            if std::env::var("STAGE_ONLY").is_ok_and(|o| o != label) {
+                continue;
+            }
+            let mut st = Stage::new();
+            st.quality = q;
+            st.auto_quality = false;
+            let frames = 6;
+            let mut took = 0u64;
+            let mut phases = [0u64; 4];
+            for k in 0..frames {
+                st.begin(w, h, k as u64 + 1);
+                st.backdrop(0xFF34_3C4A, 0xFF18_1C24);
+                st.look_down([0.0, 0.0, 0.0], 12.0, 8.5, 1.2, 0.55, 0.6, 0.95);
+                st.put(&floor, &Mat4::IDENTITY, &Look::with(&tex));
+                st.put(&blocks.mesh, &Mat4::IDENTITY, &Look::plain(0xFF4A_78C0).shiny(0.4));
+                for b in 0..6 {
+                    let m = Mat4::translate([b as f32 * 3.0 - 7.5, -2.0 + (b % 2) as f32 * 4.0, 1.6]).mul(&Mat4::scale([0.9, 0.9, 0.9]));
+                    st.put(&ball, &m, &Look::plain(0xFFC8_4040).shiny(0.8));
+                }
+                st.shadows(&[&blocks.mesh], 0.004, 0.36);
+                st.end();
+                if k > 0 {
+                    took += st.took_us;
+                    for i in 0..4 {
+                        phases[i] += st.phases_us[i];
+                    }
+                }
+            }
+            let ms = |v: u64| v as f64 / 1000.0 / (frames - 1) as f64;
+            line.push(format!("{} {:.1} ms ({:.0} drawing, {:.0} shadows, {:.0} resolve, {:.0} contact)", label, ms(took), ms(phases[0]), ms(phases[1]), ms(phases[2]), ms(phases[3])));
+            if let (Some(path), true) = (out, runner.is_some()) {
+                write_ppm(&format!("{}-{}.ppm", path.trim_end_matches(".ppm"), label), w, h, st.pixels());
+            }
+        }
+        println!("stage, 1280x720, a table, 400 blocks and 6 balls on {}: {}", name, line.join(", "));
+    }
+}
+
+/// The stage's own rules: a kept picture drawn again comes out the same (no shadow or contact
+/// shading laid on twice), something drawn into the pixels directly survives the samples,
+/// and table shadows aren't darkened again by the lamp's.
+fn stage_rules() {
+    use g3d::stage::{self, Look, Quality, Stage};
+    println!("the stage:");
+    START.get_or_init(std::time::Instant::now);
+    stage::set_clock(|| START.get().unwrap().elapsed().as_micros() as u64);
+    g3d::set_runner(threads, 4);
+    let (w, h) = (320, 200);
+    let floor = stage::plate(12.0, 8.0);
+    let block = stage::block(1.5, 1.5, 1.2, 0.1);
+    let scene = |st: &mut Stage, key: u64| {
+        st.begin(w, h, key);
+        st.backdrop(0xFF30_3840, 0xFF10_1418);
+        st.look_down([0.0, 0.0, 0.0], 5.0, 3.5, 1.2, 0.5, 0.6, 0.95);
+        st.put(&floor, &Mat4::IDENTITY, &Look::plain(0xFFC0_B090));
+        st.put(&block, &Mat4::translate([-1.0, 0.0, 0.0]), &Look::plain(0xFF40_70C0));
+        st.put(&block, &Mat4::translate([0.6, 0.4, 0.0]).mul(&Mat4::scale([0.5, 0.5, 2.0])), &Look::plain(0xFFC0_4040));
+    };
+    let mut st = Stage::new();
+    st.quality = Quality::BEST;
+    st.auto_quality = false;
+    st.restless();
+    scene(&mut st, 1);
+    st.end();
+    let first = st.pixels().to_vec();
+    st.keep();
+    for key in 2..4 {
+        st.begin(w, h, key);
+        st.restless();
+        st.back();
+        st.end();
+    }
+    let again = st.pixels().to_vec();
+    let worst = first.iter().zip(&again).map(|(a, b)| (0..3).map(|k| ((a >> (k * 8)) & 255).abs_diff((b >> (k * 8)) & 255)).max().unwrap()).max().unwrap();
+    check("a kept picture shown again twice is the same (shadows and contact shading not laid on again)", worst <= 1, worst);
+    // The lamp's shadow and contact shading darken something: the floor beside the blocks.
+    let mut plain = Stage::new();
+    plain.quality = Quality::PLAIN;
+    plain.auto_quality = false;
+    plain.restless();
+    scene(&mut plain, 1);
+    plain.end();
+    let lum = |p: u32| ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255);
+    let darker = first.iter().zip(plain.pixels()).filter(|&(a, b)| lum(*a) + 30 < lum(*b)).count();
+    check("shadows from the lamp and contact shading darken part of the picture (and not most of it)", darker > 200 && darker < w * h / 3, darker);
+    // Table shadows: where one falls, the lamp's shadow doesn't darken it again.
+    let mut both = Stage::new();
+    both.quality = Quality { samples: 1, shadows: true, contact: false };
+    both.auto_quality = false;
+    both.restless();
+    scene(&mut both, 1);
+    both.shadows(&[&block], 0.003, 0.4);
+    both.end();
+    let mut table_only = Stage::new();
+    table_only.quality = Quality::PLAIN;
+    table_only.auto_quality = false;
+    table_only.restless();
+    scene(&mut table_only, 1);
+    table_only.shadows(&[&block], 0.003, 0.4);
+    table_only.end();
+    let doubled = both.pixels().iter().zip(table_only.pixels()).filter(|&(a, b)| lum(*a) + 12 < lum(*b) && (b >> 16 & 255) < 150).count();
+    check("where a table shadow falls the lamp's doesn't darken it again", doubled < 40, doubled);
+    // The pinball's way: what stays is kept before the picture is finished, each picture then
+    // starts from it (no `begin`), a moving thing is put on, and it's finished. The same
+    // thing in the same place gives the same picture each time, and the same as all drawn at
+    // once; plain pictures keep the finished (averaged) picture instead.
+    for (name, q) in [("best", Quality::BEST), ("plain", Quality::PLAIN)] {
+        let mut st = Stage::new();
+        st.quality = q;
+        st.auto_quality = false;
+        let ball = Mesh::sphere(12, 24);
+        let at = Mat4::translate([2.5, -1.0, 0.6]).mul(&Mat4::scale([0.6, 0.6, 0.6]));
+        let mut pictures = Vec::new();
+        for _ in 0..3 {
+            if !st.from_kept() {
+                st.forget();
+                for _ in 0..4 {
+                    scene(&mut st, 99);
+                    if st.quality_now().samples == 4 {
+                        break;
+                    }
+                    st.end();
+                }
+                st.keep();
+                assert!(st.from_kept());
+            }
+            st.put(&ball, &at, &Look::plain(0xFFE0_E0E0));
+            st.end();
+            pictures.push(st.pixels().to_vec());
+        }
+        let differ = |a: &[u32], b: &[u32]| a.iter().zip(b).filter(|(x, y)| (0..3).any(|k| ((*x >> (k * 8)) & 255).abs_diff((*y >> (k * 8)) & 255) > 1)).count();
+        check(&format!("{name}: pictures started from the kept part are the same each time"), differ(&pictures[0], &pictures[1]) == 0 && differ(&pictures[1], &pictures[2]) == 0, (differ(&pictures[0], &pictures[1]), differ(&pictures[1], &pictures[2])));
+        let mut whole = Stage::new();
+        whole.quality = q;
+        whole.auto_quality = false;
+        whole.restless();
+        scene(&mut whole, 5);
+        whole.put(&ball, &at, &Look::plain(0xFFE0_E0E0));
+        whole.end();
+        let d = differ(&pictures[2], whole.pixels());
+        // (Plain: the kept part's edges are averaged, the whole picture's aren't.)
+        check(&format!("{name}: and the same as everything drawn at once{}", if q == Quality::PLAIN { " (but for the kept part's smoothed edges)" } else { "" }), if q == Quality::PLAIN { d < w * h / 20 } else { d == 0 }, d);
+        let ball_shadow = pictures[2].iter().zip(&first).filter(|&(a, b)| lum(*a) + 30 < lum(*b)).count();
+        if q == Quality::BEST {
+            check("best: the moving thing's shadow from the lamp falls on the kept part", ball_shadow > 60, ball_shadow);
+        }
+    }
+    // A floor of fine checks running into the distance: with smaller copies of its picture
+    // the far part is an even grey; without, it's speckled (and would shimmer when moved).
+    let checks: Vec<u32> = (0..64 * 64).map(|i| if (i % 64 + i / 64) % 2 == 0 { 0xFFFF_FFFF } else { 0xFF00_0000 }).collect();
+    let far_spread = |tex: &g3d::Texture| -> f64 {
+        let mut st = Stage::new();
+        st.quality = Quality::PLAIN;
+        st.auto_quality = false;
+        st.restless();
+        st.begin(w, h, 3);
+        st.backdrop(0xFF00_0000, 0xFF00_0000);
+        st.camera([0.0, -6.0, 1.2], [0.0, 30.0, 0.0], [0.0, 0.0, 1.0], 0.7);
+        let mut floor = stage::plate(60.0, 120.0);
+        for v in floor.vertices.iter_mut() {
+            v.uv = [v.uv[0] * 40.0, v.uv[1] * 80.0];
+        }
+        st.put(&floor, &Mat4::translate([0.0, 40.0, 0.0]), &Look::with(tex).tiled().shiny(0.0));
+        st.end();
+        // (A band of rows a little below the horizon.)
+        let rows: Vec<f64> = (h / 2 + 6..h / 2 + 16).flat_map(|y| (40..w - 40).map(move |x| (x, y))).map(|(x, y)| (st.pixels()[y * w + x] & 255) as f64).collect();
+        let mean = rows.iter().sum::<f64>() / rows.len() as f64;
+        (rows.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / rows.len() as f64).sqrt()
+    };
+    let plain_tex = g3d::Texture::new(64, 64, checks.clone());
+    let mip_tex = g3d::Texture::new(64, 64, checks).with_mips();
+    let (rough, even) = (far_spread(&plain_tex), far_spread(&mip_tex));
+    check("a fine pattern far off: speckled without smaller copies, even with them", rough > 30.0 && even < 6.0, (rough, even));
+    // Stars drawn into the pixels directly, then a block: the stars stay, with samples on.
+    let mut st = Stage::new();
+    st.quality = Quality::BEST;
+    st.auto_quality = false;
+    st.restless();
+    st.begin(w, h, 7);
+    st.backdrop(0xFF00_0000, 0xFF00_0000);
+    st.look_down([0.0, 0.0, 0.0], 5.0, 3.5, 1.2, 0.5, 0.6, 0.95);
+    st.pixels_mut()[5 * w + 7] = 0xFFFF_FFFF;
+    st.put(&block, &Mat4::IDENTITY, &Look::plain(0xFF40_70C0));
+    st.end();
+    check("something drawn into the pixels directly survives the samples", st.pixels()[5 * w + 7] & 0xFF_FFFF == 0xFF_FFFF, st.pixels()[5 * w + 7]);
+    g3d::set_runner(|n, f| (0..n).for_each(f), 1);
+}
+
 fn picture(path: &str) {
     let (w, h) = (1280, 720);
     let mesh = Mesh::torus(0.7, 0.3, 160, 80);
@@ -1684,6 +1991,10 @@ fn picture(path: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("stagebench") {
+        stage_bench(std::env::args().nth(2).as_deref());
+        return;
+    }
     rules();
     solids();
     models();
@@ -1697,6 +2008,8 @@ fn main() {
     developing();
     light_and_textures();
     refining();
+    multisampling();
+    stage_rules();
     g3d::set_runner(|n, f| (0..n).for_each(f), 1);
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(|s| s.as_str()) == Some("sampling") {
