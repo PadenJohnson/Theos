@@ -1066,6 +1066,18 @@ Kids mode.
     follows from the state. From the menu an app opens in a window the size it asks for,
     all its own, like any other app's; in Bravo, Run shows its window under the program.
     Tab moves between the lines to type on, Enter presses the button after the line.
+  - **The guide is in Bravo itself (new).** **Help** opens Bravo's guide under the
+    program: how the language is written, each kind of thing a program can do with a
+    program to try, and every word of the language on a line of its own. A click on a
+    line of its contents goes to that part; a click on a program in it copies the
+    program, for Ctrl+V to put into your own. With the caret on a word, **F1** goes to
+    what the guide says about that word. It's the same text as the project's
+    [bravo-guide.md](bravo-guide.md), and every program in it is checked whenever Theos
+    is tested.
+  - **Bigger programs (new).** `use "shapes"` brings in another file of the program
+    (`shapes.bravo`, beside it), and what's wrong in it is said with its name.
+    `from m in members where not m.paid sort by m.name` asks a question of a list. A
+    function can take a list of anything (`list of any T`).
   - **Programs that ask, remember and make a sound (new).** `ask("What's your name?")`
     shows the question under the program with a line to type the answer on, and the
     program waits for Enter. With `use store` a program keeps things from one run to the

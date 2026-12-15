@@ -671,6 +671,61 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Bigger Bravo programs, and the guide in Theos (2026-12-14, late)
+
+Asked for: the third step ("room for bigger programs"), and then "good documentation for
+developers conveniently in the OS and current status/future to do in the project and
+GitHub". The language's side: [language.md](language.md); the guide:
+[bravo-guide.md](bravo-guide.md); the status page: [STATUS.md](../STATUS.md).
+
+- **Questions asked of lists** are one expression (`ExprKind::From`, `code::Query`):
+  `from x in list where ... sort by ... select ...`. The name is explicit (`from m in
+  members`, as `for each m in members`), so it works on lists of anything and nothing in
+  the question is ambiguous between a field and a variable. Each item sits in a place of
+  the function's frame while it's looked at, which is why a `let` outside the functions
+  can't ask one. The sort is stable. `from` stays a name unless a name and `in` follow.
+- **`any T`** is the checker's alone (`Type::Var`): the interpreter's values say what they
+  are, so a function with `any` types is carried out like any other. A call learns each
+  `any` type from what's handed over (`learn`), puts it in (`put_in`: a maybe of a maybe
+  is one maybe), and then everything handed over must fit. The first thing that says
+  what a type is settles it. Inside the function such a value can be moved, kept in lists
+  and tables, shown and compared; nothing else.
+- **Several files** are joined before the checker sees them (`compile_with`): a used
+  file's items are added to the program's (its `main` left behind, an app turned down),
+  each file once however often it's asked for. Which file a line is in rides in the high
+  bits of the line's number (`LINE_BITS`), so nothing that carries a line had to change;
+  `Problem` and `Stopped` get the file's name apart again on the way out. A `use
+  graphics` is its own file's (`Checker::file_uses`, `enter`), or a file that draws would
+  take `circle` away from every file that uses it. Whoever runs the program finds the
+  files: `tools/bravotest` in `tests/used`, the Terminal and the program window in the
+  program's folder, the editor in the folder its own file is found in (by name; a
+  program not saved yet, anywhere in Theos storage).
+- **The interpreter's stack, again.** Adding the question's arm to `eval` grew the frames
+  of `exec` and `call` by a sixth (the optimiser chose differently what to put inside
+  what), and a `Stopped` with a file's name in it made every `Result` on the way bigger:
+  the deepest test went from 478 to 878 KiB of the 1 MiB it runs on. Two changes put it
+  back to 486: a stop is boxed (`Halt::Stop(Box<Stopped>)`: stops are rare, and every
+  step carried room for one), and the statements that need the most room to carry out
+  (`other`: assignment into places, `when`, `try ... else`, the two rarer loops, `show`,
+  `fail`) have a frame of their own, so the one every nested block adds to stays small.
+  `objdump -d` on `tools/bravotest`'s binary shows each function's frame (`sub sp, sp`).
+  On Theos the Terminal's `selftest` now measures 1,491 KiB at the deepest on ARM and
+  1,611 KiB on a PC, of the interpreter's 12 MiB (they were 1,973 and 2,150).
+- **The guide** is one Markdown file, `docs/bravo-guide.md`, built into the docs program
+  (`include_str!`) and shown by `apps/docs/src/bravoguide.rs` in the editor's pane:
+  headings, paragraphs, lists and programs are all of Markdown it uses. `bravotest` checks
+  that every program fenced with ```` ```bravo ```` passes the checker and is in the
+  standard form, and that every one of Theos's own functions and every sub-language's
+  word is in it. F1 looks up the word the caret is on (`TextEd::word_at_caret`,
+  `Guide::look_up`: a word's own line in the lists of every word, or the part of the
+  guide a word like `while` belongs to).
+- **STATUS.md** at the top of the project is the one page that says where things stand
+  and what's next; it's to be brought up to date with each piece of work, like the
+  feature list.
+- Not made: a place for files many programs share; `sort by` backwards; `any` types that
+  can be compared or added (a way to say "any type that can be put in order"); searching
+  the guide; the guide for the Terminal.
+
 ## A Bravo program as an app (2026-12-14, night)
 
 Asked for: the second step, "let a program be an app (in the Applications menu with a

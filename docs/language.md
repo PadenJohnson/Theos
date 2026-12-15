@@ -9,7 +9,14 @@ sub-languages it can draw pictures, move things and be steered by the keys and t
 the date and the time (`time`) and play notes (`sound`). A program can be put in the
 Applications menu and runs there in a window of its own; and a program can be an **app**:
 what it remembers, and a window of labels, buttons, lines to type on and boxes to tick,
-described in terms of it. What's done, what's measured and what comes next are at the end.
+described in terms of it. A program can be in several files, ask questions of its lists,
+and have functions that work on a list of anything. What's done, what's measured and what
+comes next are at the end.
+
+This document is the language's rules in full, why they are as they are, and how it's
+built. **The guide for people writing programs is [bravo-guide.md](bravo-guide.md)**: the
+same text Bravo's Help button shows on Theos, with every word of the language in a line
+of its own.
 
 (It was first asked for as "D"; that has been another language's name since 2001. A and C
 were taken too.)
@@ -116,8 +123,8 @@ The cheapest is Eggs
 
 ## The language
 
-A program is a file of **records**, **choices**, **functions** and `let`s, in any order. It
-starts at `function main()`; or it's an app, which has a window in place of a `main`
+A program is a file (or several: `use "name"`) of **records**, **choices**, **functions**
+and `let`s, in any order. It starts at `function main()`; or it's an app, which has a window in place of a `main`
 (below, "Apps").
 
 ### How it's written
@@ -134,7 +141,8 @@ starts at `function main()`; or it's an app, which has a window in place of a `m
   and `can` only mean something in their own places, and can be names. So can an app's
   words: `app`, `state` and `window` at a line's start outside the functions, and inside a
   window `column`, `row`, `label`, `button`, `field`, `tick`, `space`, `does`, `into`,
-  `size`, `by`.)
+  `size`, `by`; and `where`, `sort by` and `select` in a question asked of a list, and
+  `any` before a type's name.)
 
 ### Values and their types
 
@@ -251,6 +259,75 @@ try save(document) else                  -- or something to do about it;
 end
 let n = try parse(line)                  -- or pass it on (this function `can fail` too)
 ```
+
+**A function for lists of anything** says `any` and a name where the type would be. The
+name stands for whatever type the function is handed there, and is that type from then on:
+
+```
+function last_of(items: list of any T, fallback: T) returns T
+    if count(items) is 0 then
+        return fallback
+    end
+    return items[count(items)]
+end
+
+show last_of([3, 1, 4], 0)            -- 4
+show last_of(["a", "b"], "none")      -- b
+```
+
+In the first call `T` is `whole`, in the second `text`, and the checker holds each call to
+it: `last_of([3, 1, 4], "none")` is turned down, because the fallback isn't a whole number.
+Inside the function, something of type `T` can be named, handed on, put in lists and
+tables, shown, and compared with `is`; it can't be added up or put in order, since not
+every type can. `any` goes only in a function's parameters (what's handed over is what
+says what `T` is), and each name is introduced once.
+
+### Questions asked of lists
+
+```
+let owing = from m in members where not m.paid sort by m.name
+let names = from m in members select m.name
+show sum(from o in orders where o.month is 12 select o.price)
+```
+
+`from m in members` goes through the list, each item in turn being `m`. `where` keeps the
+ones it's true of; `sort by` puts them in the order of what it gives (a whole number, a
+number or a text; those it gives the same for stay as they stood); `select` says what to
+make of each, and without it the answer is the items themselves. All three are optional,
+and come in that order. The answer is a list like any other, so it can be counted, gone
+through with `for each`, handed to a function, or asked another question. The list asked
+isn't changed.
+
+A long question goes in brackets, a part to a line:
+
+```
+let report = (
+    from m in members
+    where m.age >= 18 and not m.paid
+    sort by m.owes
+    select "{m.name} owes {m.owes}"
+)
+```
+
+(For the other way round, `reverse(change answer)`.)
+
+### A program in several files
+
+```
+use "shapes"
+```
+
+brings in another file of the program: `shapes.bravo`, beside the program's own file. Its
+records, choices, functions and `let`s become the program's, as if they were written in
+it. A file is brought in once however many of the program's files use it, and two files
+may use each other.
+
+A file that's used can have a `main` of its own, for trying it out by itself: a program
+that uses the file doesn't get that `main`. A `use graphics` (or any sub-language) is its
+own file's: a file that draws doesn't make `circle` mean drawing in the others. What's
+wrong in a used file is said with the file's name ("shapes.bravo, line 4: ..."), and so is
+where a program stopped. Two files of one program can't both have a function, a type or a
+`let` of the same name. An app can use files; a file that is itself an app can't be used.
 
 ### What every program has
 
@@ -653,17 +730,11 @@ blocks into this form and back and lose nothing.
 what to do on a key or the pointer (for games), lists and menus, and Theos's 3D stage as
 part of the library.
 
-**Questions asked of lists of records**, for `data` and for what `store` keeps:
-
-```
-let owing = from members where not paid sort by name
-```
-
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
 
-**Programs in several files**, and loops that run on every core (safe because values aren't
-shared).
+**Loops that run on every core** (safe because values aren't shared), and a place for files
+that many programs share (today a program's other files are beside it).
 
 **Drag and drop.** The visual builder won't be a second language. It will be another way of
 looking at the same file, and the design is what makes that possible: a screen is a
@@ -685,6 +756,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `run.rs` | carries that out |
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
+| `mod.rs` | reading, formatting and `compile`; `compile_with` for a program in several files: whoever runs it gives each used file's text, a line's number says which file it's in (its high bits), and what's handed out (`Problem`, `Stopped`) has the file's name apart again |
 | `ui.rs` | what an app's window holds (columns, rows, labels, buttons, fields, ticks) and what a person can do to it; the interpreter makes the first from the window's description and takes the second from whoever runs the program (`Host::window`) |
 
 In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
@@ -697,7 +769,8 @@ answer, the time has come, or a note has finished. `stage.rs` is what a running 
 looks like in a place on the screen (its words, its picture, the line an answer is typed
 on, an app's window laid out and drawn), which the editor shows under the program's text
 and `player.rs` shows as a whole window: the window a program opens in from the
-Applications menu.
+Applications menu. `bravoguide.rs` shows [bravo-guide.md](bravo-guide.md), which is built
+into the program, in the editor's pane.
 
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
 own. It counts how much is inside something else as a program runs (calls in calls), since
@@ -744,23 +817,30 @@ second keeps a program that never stops making things from taking the computer's
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (234 checks: 59 programs run and held against what they should show,
-   each also in the standard form; 346 mistakes each turned down with its own sentence;
-   programs nested too deeply to follow; programs that call themselves for ever, take all
-   the memory or never end; 30,000 damaged programs).
+   `tools/bravotest` (256 checks: 63 programs run and held against what they should show,
+   each also in the standard form; 392 mistakes each turned down with its own sentence;
+   every program in the guide and every word of the language being in it; programs
+   nested too deeply to follow; programs that call themselves for ever, take all the
+   memory or never end; 30,000 damaged programs).
 2. **Done:** on Theos, Bravo's editor to write, check and run programs kept in Theos
    storage, and the Terminal to run them from ([features.md](features.md), "Bravo and the
    Terminal"). Tried in the test machine as a PC and as a Raspberry Pi; not yet on a real
    one.
 3. **Begun:** the sub-languages. `graphics`, `store`, `time` and `sound` are made and
-   `data` has its first words; `machine` is designed. Next for them: questions asked of
-   lists of records (`from ... where ... sort by ...`), charts.
+   `data` has its first words; `machine` is designed. Next for them: charts, `machine`.
 4. **Done, a first version:** programs that reach the world (`ask`, files of their own, the
    clock, notes), programs in the Applications menu with a window of their own, and apps:
    `state` and a window described in terms of it. Next for apps: more than one window, a
    canvas to draw on in a window, lists to pick from.
-5. Room for bigger programs: a program in several files, questions asked of lists, and
-   functions that work on a list of anything.
-6. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-7. Bravo's own compiler in Theos.
-8. The visual builder: screens first, then blocks for code.
+5. **Done, a first version:** room for bigger programs: a program in several files,
+   questions asked of lists (`from ... where ... sort by ... select`), and functions that
+   work on a list of anything (`any T`).
+6. **Done:** the guide, in Theos itself ([bravo-guide.md](bravo-guide.md): Bravo's Help
+   button, F1 on a word).
+7. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+8. Bravo's own compiler in Theos.
+9. Tools for the writer (stepping through a program, looking at its values), and a written
+   definition of the language with a version 1 that programs can rely on.
+10. The visual builder: screens first, then blocks for code.
+
+The project's whole status and to-do list: [STATUS.md](../STATUS.md).

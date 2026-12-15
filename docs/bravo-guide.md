@@ -1,0 +1,542 @@
+# Bravo: the guide
+
+Bravo is the language Theos programs are written in. This guide is in Theos itself (in
+Bravo, the **Help** button or F1) and in the project's documents; it's the same text in
+both. Every whole program in it is run through the checker whenever Theos is tested, so
+what's shown here works.
+
+## Start here
+
+Open **Bravo** (Applications, More). **New program** starts one with a few lines to try.
+
+- **Run** (F5) runs the program. What it shows, draws or asks appears under it.
+- **Stop** (Esc) stops it.
+- **Check** lists everything that's wrong, each with its line; a click goes to the line.
+  A red mark beside a line means the checker has something to say about it.
+- **Tidy** puts the program in Bravo's one standard form.
+- **Menu** puts the program in the Applications menu, under My programs.
+- **Help** opens this guide. With the caret on a word, F1 goes to that word.
+
+```bravo
+function main()
+    show "Hello from Theos!"
+end
+```
+
+A program starts at `function main()`. One statement to a line; a block opens with a word
+(`function`, `if`, `while`, `for`) and closes with `end`. `--` starts a comment.
+
+## Names and values
+
+`let` names a value that stays. `var` names one that changes.
+
+```bravo
+function main()
+    let name = "Ann"
+    var count = 3
+    count = count + 1
+    show "{name} has {count} apples"
+end
+```
+
+- `whole`: a whole number. `42`, `-7`, `1_000_000`
+- `number`: a number with a fraction. `2.5`, `1e9`
+- `truth`: `true` or `false`
+- `text`: words between quotes. Inside a text, `{...}` holds anything worked out and put
+  there. `\n` is a new line, `\"` a quote, `\{` a brace.
+- `list of T`: things in order, counted from 1. `[1, 2, 3]`
+- `table of K to V`: a value for each key. `["Ann": 31]`, and `[:]` for an empty one
+- `maybe T`: a `T`, or `nothing`
+
+The type is worked out from the value. Write it when the value doesn't say:
+`var best: maybe whole = nothing`, `let none: list of text = []`.
+
+A whole number becomes a number where one is wanted. Nothing else changes type by itself:
+`round(x)`, `floor(x)` and `ceiling(x)` make a number whole, `text(x)` makes a text of
+anything, `whole("12")` and `number("2.5")` read a text (as maybes: not every text is one).
+
+## Sums and comparing
+
+- `+` `-` `*`: on two wholes or two numbers
+- `/`: division, always a number (`7 / 2` is `3.5`)
+- `div` `mod`: whole division and what's left (`7 div 2` is `3`, `7 mod 2` is `1`)
+- `&`: joins two texts
+- `is` `is not`: the same, or not (on anything)
+- `<` `<=` `>` `>=`: on two wholes, two numbers or two texts
+- `and` `or` `not`: on truths
+- `or else`: a maybe's value, or a fallback
+
+`=` only ever sets something. To compare, write `is`.
+
+## Deciding and repeating
+
+```bravo
+function main()
+    let age = 12
+    if age < 13 then
+        show "a child"
+    else if age < 20 then
+        show "a teenager"
+    else
+        show "grown up"
+    end
+
+    var n = 1
+    while n < 100
+        n = n * 2
+    end
+    show n
+
+    repeat 3 times
+        show "hip hip"
+    end
+    for i from 1 to 10 step 3
+        show i
+    end
+    for each word in ["red", "green", "blue"]
+        if word is "green" then
+            skip
+        end
+        show word
+    end
+end
+```
+
+`leave` goes out of a loop; `skip` goes on to its next round.
+
+## Lists and tables
+
+```bravo
+function main()
+    var names = ["Carl", "Ann"]
+    add(change names, "Ben")
+    sort(change names)
+    show names
+    show names[1]
+    show count(names)
+    names[2] = "Bea"
+    remove(change names, 3)
+    show contains(names, "Ann")
+
+    var ages = ["Ann": 31, "Bea": 7]
+    ages["Carl"] = 64
+    show ages["Ann"] or else 0
+    for each name, age in ages
+        show "{name} is {age}"
+    end
+end
+```
+
+Whatever changes a list or a table says `change` before it, so a line that changes
+something always shows that it does. `ages["Ann"]` is a maybe: there might be no Ann.
+
+## Something that might be nothing
+
+```bravo
+function main()
+    let found = find(["a", "b", "c"], "b")
+    if have place = found then
+        show "at {place}"
+    else
+        show "not there"
+    end
+    show whole("12") or else 0
+end
+```
+
+A `maybe` has to be looked at before it's used: with `if have`, which names the value
+when there is one, or with `or else`, which gives a fallback.
+
+## Records and choices
+
+```bravo
+record Item
+    name: text
+    price: number
+    count: whole = 1
+end
+
+choice Shape
+    disc(radius: number)
+    box(wide: number, tall: number)
+    dot
+end
+
+function area(s: Shape) returns number
+    when s
+        is disc(r)
+            return pi * r * r
+        is box(w, t)
+            return w * t
+        is dot
+            return 0
+    end
+end
+
+function main()
+    var milk = Item(name: "Milk", price: 1.25)
+    milk.count = 2
+    show milk.price * milk.count
+    show area(box(2, 3))
+end
+```
+
+A record is things with names; a field can say what it starts as. A choice is one of
+several cases. `when` must answer every case (or have an `else`), so a new case can't be
+forgotten somewhere.
+
+## Functions
+
+```bravo
+function double(n: whole) returns whole
+    return n * 2
+end
+
+function tidy_up(change names: list of text)
+    sort(change names)
+end
+
+function share(amount: whole, between: whole) returns whole can fail
+    if between is 0 then
+        fail "nobody to share with"
+    end
+    return amount div between
+end
+
+function main()
+    show double(21)
+    var names = ["b", "a"]
+    tidy_up(change names)
+    show names
+    show try share(10, 0) else -1
+    try share(10, 0) else
+        show "couldn't: {problem}"
+    end
+end
+```
+
+A function looks at what it's given. To change the caller's variable, the parameter says
+`change`, and so does the call. A function that might not manage says `can fail` and
+stops with `fail "why"`; whoever calls it answers with `try ... else`.
+
+A function for lists of anything says `any` and a name where the type would be:
+
+```bravo
+function last_of(items: list of any T, fallback: T) returns T
+    if count(items) is 0 then
+        return fallback
+    end
+    return items[count(items)]
+end
+
+function main()
+    show last_of([3, 1, 4], 0)
+    show last_of(["a", "b"], "none")
+end
+```
+
+## Questions asked of lists
+
+```bravo
+record Member
+    name: text
+    age: whole
+    paid: truth = false
+end
+
+function main()
+    let members = [
+        Member(name: "Dora", age: 41, paid: true),
+        Member(name: "Ann", age: 12),
+        Member(name: "Carl", age: 67),
+    ]
+    show from m in members select m.name
+    show from m in members where not m.paid sort by m.name select m.name
+    show count(from m in members where m.age >= 18)
+end
+```
+
+`from m in list` goes through the list, each item in turn being `m`. `where` keeps some,
+`sort by` puts them in order, `select` says what to make of each. All three are optional
+and come in that order. The answer is a list. A long question goes in brackets, a part to
+a line.
+
+## Asking
+
+```bravo
+function main()
+    let name = ask("What's your name?")
+    let age = whole(ask("How old are you?")) or else 0
+    show "Hello, {name}. Next year you'll be {age + 1}."
+end
+```
+
+`ask` shows the question and waits; what's typed comes back as a text.
+
+## Sub-languages
+
+A line at the top of the program brings in the words for one kind of work. Without the
+line those words are yours to use as names.
+
+- `use graphics`: drawing, things that move, the keys and the pointer
+- `use store`: keeping things from one run to the next
+- `use time`: the date, the time, waiting
+- `use sound`: notes and tunes
+- `use data`: sums over lists of numbers
+
+## Drawing
+
+```bravo
+use graphics
+
+function main()
+    paper(320, 200)
+    background(colour(24, 28, 44))
+    ink(yellow)
+    circle(160, 100, 40)
+    ink(white)
+    write("Sun", 140, 150)
+end
+```
+
+The paper is measured in dots from its top left corner: x to the right, y down.
+
+For things that move, draw a frame, call `next_frame()`, and draw the next:
+
+```bravo
+use graphics
+
+function main()
+    var x = 20.0
+    while x < 300
+        background(white)
+        ink(red)
+        circle(x, 100, 12)
+        if key("space") then
+            x = 20
+        end
+        x = x + 2
+        next_frame()
+    end
+end
+```
+
+While a program that draws is running, the keys are the program's; Esc stops it.
+
+## Keeping things
+
+```bravo
+use store
+
+function main()
+    let runs: whole = kept("runs") or else 0
+    keep("runs", runs + 1)
+    show "This program has been run {runs + 1} times."
+end
+```
+
+`keep(name, value)` keeps a value of any type; `kept(name)` gives it back as a maybe (the
+program says the type where it uses it). They go in a folder of the program's own,
+Documents, Bravo, and the program's name, as text files anyone can read. A program can
+reach no other folder.
+
+## Apps
+
+A program that begins `app "Name"` is an app: it has no `main`, but a `state` (what it
+remembers) and a `window` that says what's on the screen in terms of the state.
+
+```bravo
+app "Tally"
+
+state
+    count: whole = 0
+end
+
+window "Tally" size 320 by 200
+    column
+        label "Count: {count}"
+        row
+            button "Add one" does
+                count = count + 1
+            end
+            button "Start again" does
+                count = 0
+            end
+        end
+    end
+end
+```
+
+The window is described, not built: whenever a button has been pressed, the description
+is carried out again, so what's on the screen always follows from the state. Anything
+Bravo can do can be used in a description: `if` to put something there only sometimes,
+loops to make a row for every item of a list.
+
+```bravo
+use store
+
+app "List"
+
+state
+    items: list of text = kept("items") or else []
+    typed: text = ""
+end
+
+window "List: {count(items)}"
+    column
+        row
+            field "New" into typed
+            button "Add" does
+                add(change items, typed)
+                typed = ""
+                keep("items", items)
+            end
+        end
+        for i from 1 to count(items)
+            row
+                label items[i]
+                button "Remove" does
+                    remove(change items, i)
+                    keep("items", items)
+                end
+            end
+        end
+    end
+end
+```
+
+Only what a button `does` may change the state. Functions don't see the state: a button
+hands them what they need. Tab goes from one line to type on to the next; Enter presses
+the first button after the line.
+
+Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
+or with `launch` in the Terminal.
+
+## A program in several files
+
+`use "shapes"` brings in `shapes.bravo`, a file beside the program: its records, choices,
+functions and `let`s become the program's. A used file can have a `main` of its own for
+trying it out; a program that uses the file doesn't get it.
+
+## When something is wrong
+
+The checker reads the whole program before any of it runs, and says what's wrong in a
+sentence with the line. A program that goes wrong while running (an item that isn't
+there, a division by zero) stops with its line and a sentence. A program can't hurt the
+computer: one that calls itself for ever, or keeps making things until it has taken 256
+MB, is stopped the same way.
+
+## Every word
+
+What every program has:
+
+- `show value`: shows a value on a line of its own
+- `ask(question)`: shows the question, waits, and gives what's typed as a text
+- `count(x)`: how many items a list has, entries a table has, or letters a text has
+- `add(change list, item)`: puts an item at the end of a list
+- `insert(change list, place, item)`: puts an item in a list at a place
+- `remove(change list, place)`: takes an item out of a list; `remove(change table, key)` an entry out of a table
+- `clear(change x)`: empties a list or a table
+- `contains(x, y)`: is the item in the list, or the words in the text?
+- `find(x, y)`: where the item is in the list, or the words in the text (a maybe)
+- `first(list)`: a list's first item (a maybe)
+- `last(list)`: a list's last item (a maybe)
+- `sort(change list)`: puts a list of numbers or texts in order
+- `reverse(change list)`: turns a list back to front
+- `keys(table)`: a table's keys, as a list
+- `values(table)`: a table's values, as a list
+- `has(table, key)`: is there an entry for the key?
+- `join(list, between)`: a list of texts made one text
+- `split(words, by)`: a text made a list of texts
+- `upper(words)`: the text in capitals
+- `lower(words)`: the text in small letters
+- `trim(words)`: the text without spaces at its ends
+- `part(words, from, to)`: the letters from one place to another
+- `starts_with(words, start)`: does the text begin so?
+- `ends_with(words, ending)`: does the text end so?
+- `replace(words, old, new)`: the text with one thing put for another
+- `text(x)`: anything as a text
+- `whole(x)`: a text read as a whole number (a maybe)
+- `number(x)`: a text read as a number (a maybe), or a whole number as a number
+- `round(n)`: the nearest whole number
+- `floor(n)`: the whole number below
+- `ceiling(n)`: the whole number above
+- `abs(n)`: without its minus sign
+- `min(a, b)`: the smaller
+- `max(a, b)`: the bigger
+- `sqrt(n)`: the square root
+- `power(n, p)`: n to the power p
+- `sin(n)`, `cos(n)`, `tan(n)`, `atan2(y, x)`: angles, in radians; `pi`
+- `random(low, high)`: a whole number from one to the other, at random
+
+`use graphics`:
+
+- `paper(wide, tall)`: a fresh white paper (640 by 400 if the program never asks)
+- `paper_wide()`: how wide the paper is
+- `paper_tall()`: how tall the paper is
+- `background(colour)`: paints the whole paper
+- `ink(colour)`: the colour of what's drawn next
+- `pen(wide)`: how thick lines are
+- `letters(tall)`: how tall written words are
+- `colour(red, green, blue)`: a colour, each part from 0 to 255
+- `black` `white` `grey` `red` `orange` `yellow` `green` `blue` `purple` `pink` `brown`: the colours that have names
+- `dot(x, y)`: a dot
+- `line(x1, y1, x2, y2)`: a line
+- `box(x, y, wide, tall)`: a filled box
+- `outline(x, y, wide, tall)`: a box's edge
+- `circle(x, y, radius)`: a filled circle
+- `ring(x, y, radius)`: a circle's edge
+- `triangle(x1, y1, x2, y2, x3, y3)`: a filled triangle
+- `write(words, x, y)`: words on the paper
+- `next_frame()`: shows the picture and waits for the next frame (a fiftieth of a second)
+- `seconds()`: how long the program has been running
+- `key(name)`: is the key down? `"left"`, `"right"`, `"up"`, `"down"`, `"space"`, `"enter"`, a letter or a digit
+- `pointer_x()`: where the pointer is on the paper, across
+- `pointer_y()`: where the pointer is on the paper, down
+- `pointer_down()`: is the pointer's button held?
+
+`use store`:
+
+- `keep(name, value)`: keeps a value under a name
+- `kept(name)`: what was kept under the name (a maybe)
+- `forget(name)`: puts what was kept in the Recycle bin
+- `write_file(name, words)`: writes a file of words in the program's folder
+- `read_file(name)`: a file's words (a maybe)
+- `file_names()`: the files in the program's folder
+
+`use time`:
+
+- `year()`, `month()`, `day()`: the date
+- `weekday()`: the day's name
+- `hour()`, `minute()`, `second()`: the time of day
+- `wait(seconds)`: stands still that long
+
+`use sound`:
+
+- `note(name, seconds)`: a note by its name (`"C4"`, `"F#3"`, `"Bb5"`, `"rest"`), played after the notes before it
+- `tone(hertz, seconds)`: the same by how many times a second it sounds
+- `beep(hertz, seconds)`: a sound at once, over the tune
+- `quiet()`: stops all sound
+- `sounding()`: is anything still playing?
+
+`use data`:
+
+- `sum(numbers)`: a list of numbers added up
+- `mean(numbers)`: their average
+- `median(numbers)`: the middle one
+- `smallest(numbers)`: the smallest
+- `largest(numbers)`: the largest
+- `spread(numbers)`: how far they lie from their mean, as a rule
+- `sorted(numbers)`: in order, as a new list
+- `running(numbers)`: each added to all before it
+- `tally(texts)`: how many there are of each, as a table
+
+In an app's window:
+
+- `column`: what's inside, one under another, down to its `end`
+- `row`: what's inside, side by side, down to its `end`
+- `label words`: words
+- `button words does`: a button, and under it what pressing it does, down to its `end`
+- `field words into name`: a line to type on; `name` is a text in the state
+- `tick words into name`: a box to tick; `name` is a truth in the state
+- `space`: a little room
