@@ -37,6 +37,8 @@ on it yet. The feature list marks each *waiting for a try*.
 - A second monitor on Intel graphics other than the E6530's VGA socket; laptops whose HDMI
   socket belongs to a second, NVIDIA chip (lighting it is still being built)
 - NVIDIA: HDMI and DVI monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
+- The games' and Experiments' 3D pictures filled in by the graphics chip (Intel Ivy Bridge:
+  the first of the six advances below)
 - Laptop touchpads on I2C
 - A Raspberry Pi's own random-number generator (mixed in, and counted as nothing until
   it's been seen working)
@@ -145,6 +147,21 @@ for you.
    processor today. This is the largest single gain for games and for the desktop, and
    running Steam's games natively rests on it
    ([docs/graphics.md](docs/graphics.md), [docs/3d-graphics.md](docs/3d-graphics.md)).
+   **Begun (2026-12-15):** on Intel's Ivy Bridge the chip fills in the 3D stage's scenes
+   (the games, the Experiments, a Bravo program's 3D view): solid things, see-through
+   things, labels and shadows on a table, with one of the X driver's own pixel programs.
+   Checked against a player of the chip's commands, which gives the answers the real chip
+   gave for the two tests it has passed; **untried on the chip itself**. Still the
+   processor's: chrome, water and other shaders of a scene's own, and the copies between
+   the two. Left of this advance, in the order I'd take them:
+   - the laptop's log of it, and what it says about the copies;
+   - the picture and its depths kept in the chip's memory instead of copied, and the
+     chip's own four samples a pixel and smaller copies of pictures;
+   - the stage's shaders as the chip's own programs (an assembler for it, checked by the
+     same player), so chrome and water go to the chip too;
+   - the desktop's windows as layers the chip puts together;
+   - other chips: Sandy Bridge and Haswell onwards need their own states. NVIDIA and AMD
+     3D is much further off (their newer cards need the makers' signed firmware).
 2. **Storage that checks itself and can go back in time**: a check sum on everything
    written, so a failing drive is caught and not believed, and snapshots, so any file can
    be had back as it was on another day ([docs/storage-plans.md](docs/storage-plans.md)).
