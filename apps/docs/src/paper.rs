@@ -223,6 +223,11 @@ impl Paper {
         let darker = (part(16) * 7 / 10) << 16 | (part(8) * 7 / 10) << 8 | part(0) * 7 / 10;
         let bright = part(16) * 3 + part(8) * 6 + part(0) > 1150;
         match &d.outline {
+            // (A rod or a rope between two things.)
+            Outline::Line(from, to) => {
+                self.pen = 2.0;
+                self.line(from[0], from[1], to[0], to[1]);
+            }
             Outline::Corners(c) => self.corners(&c.map(|p| (near(p[0]), near(p[1])))),
             Outline::Round(at, r, turned) => {
                 self.disc(at[0], at[1], *r, 0.0);
