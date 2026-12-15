@@ -1050,8 +1050,31 @@ Kids mode.
     words and colours, frames for things that move, the arrow keys and the pointer to steer
     them. The picture appears under the program as it's drawn, and while it runs the keys
     are the program's (Esc stops it). `use data` brings in the words for figures: `sum`,
-    `mean`, `median`, `spread`, `tally`. What each sub-language has, and the two still to
-    come (keeping records, the computer itself): [language.md](language.md).
+    `mean`, `median`, `spread`, `tally`. What each sub-language has, and the one still to
+    come (the computer itself): [language.md](language.md).
+  - **Your programs in the Applications menu (new).** **Menu** puts the program you're
+    writing into the Applications menu, in a folder called **My programs** that appears
+    with the first one (each person has their own); pressed again it takes the program
+    out. A click there runs the program in a window of its own, named after it, with
+    what it shows, what it draws and the line its questions are answered on; along the
+    bottom, **Run again** (F5) and **Open in Bravo**. The menu knows a program by its
+    file's name and runs it as it was last saved, wherever in Theos storage it is.
+  - **Apps (new).** A program that begins `app "Name"` is an app: a `state` (what it
+    remembers) and a `window` described in terms of it, out of labels, buttons, lines to
+    type on and boxes to tick, in columns and rows. Pressing a button does what the
+    button says and the window is described again, so what's on the screen always
+    follows from the state. From the menu an app opens in a window the size it asks for,
+    all its own, like any other app's; in Bravo, Run shows its window under the program.
+    Tab moves between the lines to type on, Enter presses the button after the line.
+  - **Programs that ask, remember and make a sound (new).** `ask("What's your name?")`
+    shows the question under the program with a line to type the answer on, and the
+    program waits for Enter. With `use store` a program keeps things from one run to the
+    next: `keep("scores", scores)` and `kept("scores")` for any value, `write_file` and
+    `read_file` for words. They go in a folder of the program's own, `Documents/Bravo/` and
+    its name, as text files that Files shows and the Text Editor opens; a program can reach
+    no other folder. `use time` gives the date, the time of day and `wait(seconds)`;
+    `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
+    game's sounds are (while the window is in front and no music is playing).
   - A program can't hurt the computer. One that calls itself for ever, or keeps making
     things until it has taken 256 MB, is stopped with a line and a sentence; a line drawn
     to a million dots away is cut to the paper.
@@ -1070,7 +1093,10 @@ Kids mode.
     song in Music, a document in Writer); `edit` opens a text file in the Text Editor or a
     program in Bravo, and starts a new one if the name isn't there yet.
   - `run`, `check` and `tidy` run a Bravo program, say what's wrong with it, or put it in
-    the standard form. Esc (or Ctrl+C) stops a program, a copy or a search.
+    the standard form. Esc (or Ctrl+C) stops a program, a copy or a search. When a program
+    asks something, the question takes the prompt's place and the answer is typed there.
+    `launch` runs a program in a window of its own, as the Applications menu does (the
+    way to run an app, which needs a window).
   - **A line that isn't a command is worked out as Bravo**: `2 + 3 * 4` answers 14,
     `upper("hello")` HELLO.
   - `delete` puts things in the Recycle bin, and `undo` takes the last one out again.

@@ -3,9 +3,13 @@
 **Status (14 December 2026): the language is built, and Theos has it.** Its reader, its
 formatter, its checker and an interpreter are in `src/bravo`; **Bravo** (in the Applications
 menu's More folder) is where programs are written, checked and run, and the **Terminal**
-runs them too. A program can show words, and with the `graphics` sub-language draw
-pictures, move things and be steered by the keys and the pointer; files, sound and windows
-of its own aren't built. What's done, what's measured and what comes next are at the end.
+runs them too. A program can show words and ask for an answer to be typed; with its
+sub-languages it can draw pictures, move things and be steered by the keys and the pointer
+(`graphics`), keep things from one run to the next in a folder of its own (`store`), tell
+the date and the time (`time`) and play notes (`sound`). A program can be put in the
+Applications menu and runs there in a window of its own; and a program can be an **app**:
+what it remembers, and a window of labels, buttons, lines to type on and boxes to tick,
+described in terms of it. What's done, what's measured and what comes next are at the end.
 
 (It was first asked for as "D"; that has been another language's name since 2001. A and C
 were taken too.)
@@ -113,7 +117,8 @@ The cheapest is Eggs
 ## The language
 
 A program is a file of **records**, **choices**, **functions** and `let`s, in any order. It
-starts at `function main()`.
+starts at `function main()`; or it's an app, which has a window in place of a `main`
+(below, "Apps").
 
 ### How it's written
 
@@ -126,7 +131,10 @@ starts at `function main()`.
 - Bravo's own words can't be names: `and change choice div each else end fail false for
   function have if in is leave let maybe mod not nothing of or record repeat return returns
   show skip then true try use var when while`. (`from`, `to`, `step`, `times`, `list`, `table`
-  and `can` only mean something in their own places, and can be names.)
+  and `can` only mean something in their own places, and can be names. So can an app's
+  words: `app`, `state` and `window` at a line's start outside the functions, and inside a
+  window `column`, `row`, `label`, `button`, `field`, `tick`, `space`, `does`, `into`,
+  `size`, `by`.)
 
 ### Values and their types
 
@@ -253,8 +261,107 @@ let n = try parse(line)                  -- or pass it on (this function `can fa
 | Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
 | Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
 | Turning one thing into another | `text(x)` from anything; `number(t)` and `whole(t)` from a text (maybes: not every text is a number); `number(w)` from a whole |
+| Asking | `ask(question)`: the question is shown, the program waits, and what's typed in answer comes back as a text |
 
 Numbers are shown to fifteen figures, so `0.1 + 0.2` shows as `0.3`.
+
+```
+let name = ask("What's your name?")
+let age = whole(ask("And how old are you?")) or else 0
+show "Hello, {name}. Next year you'll be {age + 1}."
+```
+
+In Bravo's editor the question appears under the program with a line to type the answer
+on; in the Terminal it's typed where commands are. Enter ends the answer; the program
+waits as long as that takes (Esc stops it instead). What comes back is always a text:
+`whole` and `number` make a number of it, as maybes, because not everything typed is one.
+
+## Apps: what it remembers, and its window
+
+A program that begins `app "Name"` is an app. It has no `main`. It has a **state**, which
+is what it remembers while it's open, and a **window**, which says what's on the screen in
+terms of the state:
+
+```
+app "Tally"
+
+state
+    count: whole = 0
+end
+
+window "Tally" size 320 by 200
+    column
+        label "Count: {count}"
+        row
+            button "Add one" does
+                count = count + 1
+            end
+            button "Start again" does
+                count = 0
+            end
+        end
+    end
+end
+```
+
+The window isn't built once and then poked at. It's **described**, and Bravo carries the
+description out again whenever something has been done: the person presses "Add one", what
+the button `does` is done, the description is carried out afresh, and the label that says
+`"Count: {count}"` says the new count. There's nothing to keep in step by hand, because
+nothing on the screen has a life of its own; it all follows from the state.
+
+| In a window | |
+|---|---|
+| `column` ... `end`, `row` ... `end` | what's between them, one under another or side by side |
+| `label "words"` | words (as long as they like: they wrap) |
+| `button "words" does` ... `end` | a button, and what pressing it does |
+| `field "words" into name` | a line to type on, with those words beside it; `name` is a text in the state, and follows the typing letter by letter |
+| `tick "words" into name` | a box to tick; `name` is a truth in the state |
+| `space` | a little room |
+
+Everything else in a description is ordinary Bravo, which is what makes it more than a
+picture: `if` puts something on the screen only when it belongs there, `for each` and
+`for ... from ... to` make a row for every item of a list, `let` names something worked out
+on the way, and functions do the sums.
+
+```
+for i from 1 to count(items)
+    row
+        label items[i].name
+        button "Remove" does
+            remove(change items, i)
+        end
+    end
+end
+```
+
+Each of those buttons removes its own item: what a button does can look at everything the
+description had named when it came to the button (here `i`), as it was then.
+
+**Who may change what.** The state is changed only by what a button does (and by the
+typing and ticking that go `into` it). The description only looks: `count = count + 1`
+among the labels is turned down by the checker, as is a button that tries to change one of
+the description's own names. Functions don't see the state at all: a button hands them
+what they need, and `change` marks what they're to change
+(`add_item(change items, typed)`). So a function means the same in an app as anywhere
+else, and what changes an app's state can always be found: it's in a `does`.
+
+**What the state starts as** is said where it's declared, and can come from what was kept
+last time: `items: list of Item = kept("items") or else []`. A button keeps it again
+(`keep("items", items)`).
+
+**The title** is a text like any other, so it can say something too:
+`window "Shopping: {left(items)} to get"`. `size 320 by 200` is how big the window would
+like to be, in dots (480 by 360 if it doesn't say).
+
+In a window, Tab goes from one line to type on to the next, Enter presses the first button
+after the line being typed on, and Esc closes the app, which ends it. A mistake in what a
+button does (an item that isn't there, a division by zero) stops the app with its line
+and a sentence, as it would any program.
+
+Not made yet: more than one window, pictures and a canvas to draw on in a window (for
+games), lists to pick from, menus, things that happen by the clock, and a field that goes
+into part of something (`into person.name`).
 
 ## Sub-languages: the words for one kind of work
 
@@ -277,7 +384,9 @@ another meaning. A program can use several.
 |---|---|---|
 | `graphics` | pictures, things that move, games | made: drawing, frames, the keys and the pointer |
 | `data` | figures: adding up, the middle, the spread, counting | its first words made; tables of records, charts and files to come |
-| `store` | keeping things from one run to the next, and asking questions of them | designed |
+| `store` | keeping things from one run to the next | made: values kept under a name, and files of words, in a folder of the program's own |
+| `time` | the date, the time of day, waiting | made |
+| `sound` | tunes, and sounds for games | made: notes by name, tones, beeps |
 | `machine` | the computer itself: exact numbers, bits and bytes, what the computer has | designed |
 
 ### graphics
@@ -363,17 +472,101 @@ These are done by Bravo itself, so they answer the same in the editor, in the Te
 in `tools/bravotest`. Still to come for it: questions asked of lists of records (below),
 charts drawn on the paper, tables read from files.
 
-### store and machine (designed, not made)
+### store
 
-**`store`** is for what a program must still know tomorrow: `keep("members", members)`
-writes any value into the program's own folder, as words a person can read too, and
-`kept("members")` gives it back as a maybe (nothing, if it was never kept or what's there
-no longer fits what the program says it is). With it comes a way of asking questions of
-lists of records, which will be part of Bravo itself since `data` wants it as much:
+What a program must still know tomorrow, it keeps:
 
 ```
-let owing = from members where not paid sort by name
+use store
+
+record Member
+    name: text
+    paid: truth = false
+end
+
+function main()
+    var members: list of Member = kept("members") or else []
+    add(change members, Member(name: ask("Who has joined?")))
+    keep("members", members)
+    show "{count(members)} members now."
+end
 ```
+
+| | |
+|---|---|
+| Values | `keep(name, value)` keeps a value of any type under a name; `kept(name)` gives it back, as a maybe; `forget(name)` |
+| Files of words | `write_file(name, words)`, `read_file(name)` (a maybe: nothing if there's no such file), `file_names()` |
+
+`kept` gives a maybe because there may be nothing to give: nothing was ever kept under that
+name, or what's there isn't a value of the type the program now says it is. The program
+says the type where it uses `kept`, since it could be anything
+(`let scores: list of whole = kept("scores") or else []`), and what comes back is always
+either a whole, proper value of that type or nothing, never something half right. A record
+that has gained a field since it was kept comes back with what the field starts as, if the
+record says; one that has lost a field comes back without it.
+
+What's kept is words anyone can read, written the way the value would be written in a
+program, a list's or a table's items a line each:
+
+```
+[
+    Member(name: "Ann", paid: true),
+    Member(name: "Ben", paid: false),
+]
+```
+
+Each program has a folder of its own for this, `Documents/Bravo/` and then the program's
+name, in Theos storage, and that folder is all a program can reach: a name that would lead
+anywhere else (one with `/`, `\` or `:` in it) stops the program where it stands. A name with
+no ending of its own gets `.txt`, so what's kept as `"members"` is the file `members.txt`
+there, which Files shows, the Text Editor opens, and a person can put right by hand. What a
+program forgets goes to the Recycle bin, like anything deleted on Theos. One file can hold
+4 MB of words and the folder 500 files.
+
+### time
+
+| | |
+|---|---|
+| The date | `year()`, `month()`, `day()`, and `weekday()`, its name (`"Monday"`) |
+| The time of day | `hour()` (0 to 23), `minute()`, `second()` |
+| Waiting | `wait(seconds)`: the program stands still that long (parts of a second too: `wait(0.5)`) |
+
+The clock is the one in the corner of the screen. (`seconds()`, in `graphics`, is how long
+the program has been running.)
+
+### sound
+
+```
+use sound
+
+function main()
+    for each name in ["C4", "E4", "G4", "C5"]
+        note(name, 0.25)
+    end
+    note("rest", 0.25)
+    note("G4", 0.5)
+end
+```
+
+| | |
+|---|---|
+| A tune | `note(name, seconds)`: a note by its name, played after the notes before it; `tone(hertz, seconds)`: the same by how many times a second it sounds |
+| Sounds on top | `beep(hertz, seconds)`: heard at once, over the tune (a game's bumps and bleeps) |
+| | `sounding()`: is anything still playing? `quiet()`: stop it all |
+
+A note's name is its letter (A to G), `#` or `b` after it for a sharp or a flat, and its
+octave: `"C4"` is middle C, `"A4"` the A that sounds 440 times a second, `"F#3"`, `"Bb5"`;
+`"rest"` is a silence as long. The program doesn't wait for its notes: it lines them up and
+carries on, so a game can draw while its tune plays, and a program that wants to wait says
+so (`while sounding() ... wait(0.1) ... end`). A tune still playing when the program reaches
+its end is played out; Esc or Stop ends it. A note can last 30 seconds, and 256 can wait in
+line (a program with more to play waits its turn).
+
+A program's sounds are heard as a game's are on Theos: while its window is in front, and
+not over music or a video that's playing. When they can't be heard the notes go by in
+their own time all the same, so the program behaves no differently.
+
+### machine (designed, not made)
 
 **`machine`** is for programs about the computer: numbers of an exact size (`byte`, `int16`,
 `int32`, `uint32`, `float32`), a fixed row of them (`array 16 of byte`), their bits
@@ -381,8 +574,8 @@ let owing = from members where not paid sort by name
 the computer has to say for itself (its memory, its processor's cores, its drives, its
 battery), to read. What it won't be for some time is a way to reach hardware from a
 program: that needs Bravo compiled (a driver can't wait for an interpreter) and a way for
-Theos to hand one device to one program as it hands apps their files. Asking for either
-today is answered "planned, and isn't made yet".
+Theos to hand one device to one program as it hands apps their files. Asking for it today
+is answered "planned, and isn't made yet".
 
 ## Safe by design, and fast for the same reason
 
@@ -456,34 +649,15 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**Apps.** A program with a window is to be its `state`, its windows, and functions:
+**More for apps:** several windows, a canvas in a window with what to draw each frame and
+what to do on a key or the pointer (for games), lists and menus, and Theos's 3D stage as
+part of the library.
+
+**Questions asked of lists of records**, for `data` and for what `store` keeps:
 
 ```
-app "Tally"
-
-state
-    count: whole = 0
-end
-
-window "Tally" size 320 by 200
-    column
-        label "Count: {count}"
-        row
-            button "Add one" does
-                count = count + 1
-            end
-            button "Start again" does
-                count = 0
-            end
-        end
-    end
-end
+let owing = from members where not paid sort by name
 ```
-
-`state` is what the app remembers. The `window` part says what's on the screen in terms of
-the state, and is drawn again whenever the state changes; what a button `does` is ordinary
-code. For games and drawing there's to be a canvas, with what to draw each frame and what to
-do on a key or the pointer; Theos's drawing, 3D stage, sound and files are its library.
 
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
@@ -509,13 +683,21 @@ for its apps, and for the test tool. A program's text goes through:
 | `fmt.rs` | writes that tree out in the standard form |
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `run.rs` | carries that out |
-| `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: `graphics`, in `apps/docs/src/bravorun.rs` and `paper.rs`) |
+| `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
+| `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
+| `ui.rs` | what an app's window holds (columns, rows, labels, buttons, fields, ticks) and what a person can do to it; the interpreter makes the first from the window's description and takes the second from whoever runs the program (`Host::window`) |
 
 In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
 program's colours, the checker's marks, Run, Check and Tidy round it), `terminal.rs` the
 Terminal, and `bravorun.rs` what both run a program with: the interpreter on a stack of its
 own (`apps/sdk/src/side.rs`), given a turn of a hundredth of a second each frame, so the
-window stays awake and Stop works however long a program goes on.
+window stays awake and Stop works however long a program goes on. A program that asks
+something, waits, or has a full line of notes is paused the same way until there's an
+answer, the time has come, or a note has finished. `stage.rs` is what a running program
+looks like in a place on the screen (its words, its picture, the line an answer is typed
+on, an app's window laid out and drawn), which the editor shows under the program's text
+and `player.rs` shows as a whole window: the window a program opens in from the
+Applications menu.
 
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
 own. It counts how much is inside something else as a program runs (calls in calls), since
@@ -562,18 +744,23 @@ second keeps a program that never stops making things from taking the computer's
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (188 checks: 45 programs run and held against what they should show,
-   each also in the standard form; 298 mistakes each turned down with its own sentence;
+   `tools/bravotest` (234 checks: 59 programs run and held against what they should show,
+   each also in the standard form; 346 mistakes each turned down with its own sentence;
    programs nested too deeply to follow; programs that call themselves for ever, take all
    the memory or never end; 30,000 damaged programs).
 2. **Done:** on Theos, Bravo's editor to write, check and run programs kept in Theos
    storage, and the Terminal to run them from ([features.md](features.md), "Bravo and the
    Terminal"). Tried in the test machine as a PC and as a Raspberry Pi; not yet on a real
    one.
-3. **Begun:** the sub-languages. `graphics` is made and `data` has its first words; `store`
-   and `machine` are designed. Next for them: questions asked of lists of records
-   (`from ... where ... sort by ...`), `store`'s keeping, charts.
-4. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-5. The part for apps: `state` and windows.
-6. Bravo's own compiler in Theos.
-7. The visual builder: screens first, then blocks for code.
+3. **Begun:** the sub-languages. `graphics`, `store`, `time` and `sound` are made and
+   `data` has its first words; `machine` is designed. Next for them: questions asked of
+   lists of records (`from ... where ... sort by ...`), charts.
+4. **Done, a first version:** programs that reach the world (`ask`, files of their own, the
+   clock, notes), programs in the Applications menu with a window of their own, and apps:
+   `state` and a window described in terms of it. Next for apps: more than one window, a
+   canvas to draw on in a window, lists to pick from.
+5. Room for bigger programs: a program in several files, questions asked of lists, and
+   functions that work on a list of anything.
+6. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+7. Bravo's own compiler in Theos.
+8. The visual builder: screens first, then blocks for code.

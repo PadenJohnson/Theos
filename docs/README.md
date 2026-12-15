@@ -7,7 +7,7 @@
 | [under-the-hood.md](under-the-hood.md) | The measured figures (memory, size, start-up, cores), every highlight in full, the hardware Theos runs on and how the code is laid out |
 | [credits.md](credits.md) | What Theos is built on and where its photos, music, films and books come from |
 | [app-plans.md](app-plans.md) | The apps still to come, why, and what each needs |
-| [language.md](language.md) | Bravo, a language for writing Theos apps: simple to read, safe by design, made so it can be compiled as well as C and Rust, and ready for a drag-and-drop builder. What it looks like, its rules, what's built (the language itself, with an interpreter, tested off Theos) and what isn't yet (running on Theos, windows), and how fast |
+| [language.md](language.md) | Bravo, a language for writing Theos apps: simple to read, safe by design, made so it can be compiled as well as C and Rust, and ready for a drag-and-drop builder. What it looks like, its rules, its sub-languages (drawing, figures, keeping things, the clock, sound), apps with a window, what's built and what isn't yet, and how fast |
 | [storage-plans.md](storage-plans.md) | Storage and USB still to come: NTFS writing, a mirror for Theos storage, phones, floppies and more, why, and what each needs |
 | [real-pc-guide.md](real-pc-guide.md) | Making a USB stick and starting a real PC from it, Secure Boot included |
 | [raspberry-pi.md](raspberry-pi.md) | Theos on a Raspberry Pi 4: the stick, what works, how it starts |

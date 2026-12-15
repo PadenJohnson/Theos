@@ -671,6 +671,120 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## A Bravo program as an app (2026-12-14, night)
+
+Asked for: the second step, "let a program be an app (in the Applications menu with a
+window of its own; the `state`/`window` part)". What it does: [features.md](features.md),
+"Bravo and the Terminal"; the language's side: [language.md](language.md), "Apps".
+
+- **One more app for the kernel: `App::Program`** (the docs program started with 9,
+  `apps/docs/src/player.rs`): a window whose inside is a `Stage`. It's told what to run
+  with the events every hosted app already has: `Open::Item(k)` (the k-th of the person's
+  menu programs), or a file another app was shown (`Open::Library`/`Usb`: the Terminal's
+  `launch` is `open_in("Program", file, folder)`). One window: a program started while
+  another is running takes its place. (`App` is one window an app; several program
+  windows at once would want that changed first.)
+- **The menu's programs are a file**, the person's own `Programs.txt` (in
+  `people::OWN_FILES`, so each person has theirs): a file's name to a line. Bravo's
+  editor writes it (the Menu button; `Program::own_files` lets both programs reach it),
+  the desktop reads it when storage appears and whenever an app writes it
+  (`everyday_written`), and the Applications menu shows a third folder, `Folder::Mine`,
+  when the list isn't empty: `MenuEntry::Program(k)`, named and drawn from the list
+  (`entry_name`, `entry_icon`: a letter on one of eight tiles chosen by the name's sum,
+  `icons::program_icon`). Typing in the menu finds them by name. The program window
+  looks the file up by name in Theos storage each time (`all_files`), so a program moved
+  to another folder still runs, and one renamed or deleted says so.
+- **A window the size the app says**: a new call, `WINDOW_SIZE` (68). The desktop fits
+  the window's inside to what's asked, about its middle, within the screen and the app's
+  smallest size (`fit_window`); a window that fills the screen stays. The program window
+  asks when an app first describes itself, and asks for the usual size back when a
+  program that isn't an app is run after one.
+- **An app's window is described, not built** (`src/bravo/ui.rs`). The description is a
+  block of ordinary statements in which seven more are allowed (`column`, `row`, `label`,
+  `button`, `field`, `tick`, `space`), so `if` and the loops need nothing new to make a
+  window that depends on the state. The interpreter runs it into a list of `Widget`s,
+  hands that to `Host::window`, and gets back an `Event`; it does what the event calls
+  for and describes the window again. Nothing on the screen has state of its own that
+  could fall out of step with the program's.
+- **The state lives in the first places of the description's frame**, so assignment,
+  `change` and `for each change` work on it with the code they already had, and the
+  checker's one place for "may this be changed here?" (`place`) is where the rule lives:
+  the description may not change the state, a button may, and a button may not change
+  what the description named (`Kind::State`, `In::Window`/`In::Button`, `floor`).
+  Functions never see the state: it isn't in their scope, and a function that names one
+  of its names is told why.
+- **A button knows what the description knew.** When the description comes to a button
+  it copies its own places (not the state) beside the button's number
+  (`Action::Press(does, kept)`); pressing puts them back before the button's block runs.
+  So the `i` of a loop that made ten buttons is each button's own. The blocks themselves
+  are hoisted into `App::does` by the checker, so the interpreter holds only a number.
+- **In an app**, the stage lays the widgets out (`lay`: columns stack; rows give each
+  thing the width it likes, hand what's over to the lines to type on and take what's
+  short from them and the labels), draws them, and turns a press or a key into the
+  event. The line being typed on keeps its own letters and caret and tells the app at
+  every letter (the app's state then says the same, so the next description changes
+  nothing); when a button empties the state's text, the description says so and the line
+  follows. An app opened from the menu has the whole window (no strip along the bottom
+  until it's closed or stopped), and Esc is just a key to it; in the editor's pane Esc
+  closes it.
+- `tools/bravotest` writes each description down as an indented list and takes what's
+  done from the test's `.in` file (`press Add one`, `type Add: Milk`, `tick ...`,
+  `press Remove #2`), so apps are tested without a screen like everything else.
+- Tried (ARM under KVM): `tally` and `shopping` from the test library, by `launch` and by
+  the editor's Run; a program put in the menu with the Menu button and started from My
+  programs; a program with a mistake, and one that draws, in the program window.
+- Not made: several windows; pictures or a canvas in a window; a way to choose a
+  program's icon; programs on USB drives in the menu; a program window per program.
+
+## Bravo reaching the world: ask, store, time, sound (2026-12-14, evening)
+
+Asked for: the first steps of "what's needed for Bravo to become a full language": programs
+that reach the world, then programs as apps. This is the first. What the words are:
+[language.md](language.md).
+
+- **`ask` is Bravo's own word**, not a sub-language's (every program may want it):
+  `Host::ask(question) -> Result<String, String>`. A host with nobody to answer stops the
+  program with a sentence; `tools/bravotest` answers from a `.in` file beside the test (and
+  from the keyboard under `bravotest run`). A `let` outside the functions can't `ask`.
+- **In an app, asking is pausing.** `bravorun.rs`'s `Hand::ask` puts the question in the
+  link and pauses the interpreter's side until `Runner::answer` has put an answer there
+  (or the program is stopped). `Runner::next_in` says how many ticks until the program
+  wants its next turn, so a program waiting for an answer in silence costs no frames at
+  all, and one in `wait(60)` wakes five times a second (to hear Stop) and not a hundred.
+- **`keep` and `kept` are words on files.** `keep.rs` writes a value the way it would be
+  written in a program (a list's or table's items a line each) and reads words back as a
+  value *of a type*: the checker has to know what `kept(...)` gives, so it takes it from
+  where it's used (`let x: list of whole = kept("x") or else []`; `or else` hands its left
+  side the hint) and says so in a sentence when there's nothing to take it from. Reading
+  is all or nothing: a record's fields by name in any order, a missing one from the
+  record's own starting value (`RecordInfo::defaults`, worked out by the interpreter),
+  an unknown one passed over whatever it holds; anything else and `kept` gives nothing.
+- **A host only ever sees a file's name and words.** `run.rs` turns `keep` into
+  `write_file` and `kept` into `read_file` before the host is asked, and looks the name
+  over itself (`kit::file_name`: no `/ \ : * ? " < > |`, no dot or space at either end, 60
+  letters; `.txt` added when there's no ending), so every host refuses the same names and
+  none has to remember to. The same for a note's name (`kit::pitch`).
+- **The folder** is `Documents/Bravo/<program's name>` (`Runner::new(code, name)`: the
+  file's name without `.bravo`; the editor learns it from `load` and `DocEditor::renamed`).
+  Made at the first write, never for a read. Every call lists the folder afresh (another
+  window may have changed it), which also finds the file a write replaces. `forget` is
+  `recycle_in`. 4 MB a file, 500 files.
+- **Sound** is made in `bravorun.rs` (`Tune`): a line of notes played one after another and
+  up to eight sounds on top, a sine with a little of its second and third harmonics, each
+  note faded in over 4 ms and out over 25 so they don't click. Played as owner `GAMES`
+  (no right needed: the kernel lets a game be heard while its window is in front and
+  nothing else plays), kept 0.12 s ahead of the speakers (`hda::write_pos - played`), not
+  the 0.3 s `wanted` allows, so a `beep` on a key press is heard at once. When it can't be
+  heard the line moves on by the clock, so `while sounding()` behaves the same. `turn`
+  answers "still going" until the last note has played, so a tune isn't cut off by the
+  program's last line.
+- **`stage.rs`**: what a running program looks like in a rectangle (its words, its
+  picture, the line an answer is typed on, which keys and pointer moves are its own),
+  taken out of `bravoedit.rs` so that the program window to come is the same thing with a
+  different frame round it.
+- Not made: picking a file to read from elsewhere (a program reaches only its own folder);
+  bytes; the microphone; a picture kept as a photo.
+
 ## Bravo's sub-languages (2026-12-14, later still)
 
 Asked for: "multiple sub languages for different usages. For example a simplified graphics,
@@ -709,8 +823,9 @@ math/data science, systems hardware, database management". What they are:
   numbers every run where the host has none (the tests).
 - Tried (ARM under KVM): `Programs/picture.bravo` and `ball.bravo` in the test library;
   the list's rows are now ball 161, broken 207, forever 253, hello 299, picture 345.
-- Not made: `store`, `machine`; `from ... where ... sort by`; charts; sound; a picture in a
-  window of its own, or saved as a photo.
+- Not made then: `store`, `machine`; `from ... where ... sort by`; charts; sound; a picture
+  in a window of its own, or saved as a photo. (`store`, `time` and `sound` came the same
+  evening: above.)
 
 ## Bravo's editor and the Terminal (2026-12-14, later)
 

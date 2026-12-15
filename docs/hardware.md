@@ -1641,13 +1641,14 @@ in the kernel.
   so an app can't mask interrupts, and CNTKCTL_EL1 lets it read the counter (its clock,
   with no call).
 - *Calls.* `appabi.rs` is the whole agreement, one file that is part of both sides:
-  sixty-two calls (the next event, frames, hand over a picture, the look chosen in
+  sixty-nine calls (the next event, frames, hand over a picture, the look chosen in
   Settings, what a key types, clipboard, ticks, the date and time, pass a key back, sound
   room, sound, sound off, how the sound is doing and its clock, read a file, write a file,
   work on every core, a part done, more memory, the log, what it's doing, exit, a notice,
   open another app, point at something on the desktop, read aloud, Settings' text, the
   person's own files, the window's title, what's being read, what to open, ring, offer
-  Undo, open a file in another app, start the photos full screen, and those that need a
+  Undo, open a file in another app, start the photos full screen, the size it would like its
+  window to be, and those that need a
   right, below) and seventeen
   events (the window's size, press
   with which button, drag, release, key down or up, the wheel with where the pointer is,
