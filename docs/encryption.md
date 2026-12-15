@@ -65,8 +65,15 @@ Poly1305 (RFC 8439), with XChaCha20's long nonce. It was chosen because:
   reach. What such computers break is public-key cryptography, which locked files don't
   use at all.)
 
-Measured on a Raspberry Pi 4, on one core, in plain Rust (nothing yet done four at a time,
-or on several cores): 121 MB/s.
+ChaCha20 is done four blocks at a time in the processor's vector registers (NEON on a
+Raspberry Pi, SSE2 on a PC), Poly1305 on 64-bit numbers two blocks at a time, and a
+file's pieces, none of which depends on another, are shared among the cores. Measured
+on a Raspberry Pi 4: the cipher alone 189 MB/s on one core (`tools/mathtest`); a file
+locked at 420 MB/s and unlocked at 434 MB/s on its four cores, in memory (`theoslock
+speed`; 147 and 150 MB/s on one). On Theos itself in the test machine on the same Pi, in
+the build used for testing, which has its checks left in: 185 and 148 MB/s on four
+cores, 91 and 81 on one. Theos asks the cipher for the standards' own answers at every
+start, as it does AES, and locks nothing if they aren't given.
 
 **The passphrase: Argon2id.** A key is made from a passphrase by Argon2id (RFC 9106),
 which is slow and needs a lot of memory on purpose: whoever tries passphrases by the
@@ -201,8 +208,8 @@ Plainly, so nobody relies on what isn't there:
   and date are inside, locked; `Letter.txt.locked` renamed to `x.locked` gives nothing
   away but its length.) The date is kept but not yet put back: an unlocked file is dated
   the day it was unlocked.
-- **Quick, not yet as quick as it can be.** The cipher runs on one core, one block at a
-  time; four blocks at a time and every core are still to come.
+- **Quick, not yet as quick as it can be.** Poly1305 is the slower half now and isn't in
+  the vector registers yet, and a PC with AVX2 could do ChaCha20 eight blocks at a time.
 - **What it was made from may linger on the drive.** Theos deletes the original once the
   locked file has been checked, but a deleted file's bytes stay on a drive until
   something is written over them, and on USB sticks and SSDs even writing over them

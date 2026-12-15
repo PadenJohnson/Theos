@@ -1213,9 +1213,12 @@ Kids mode.
   Argon2id; [encryption.md](encryption.md) has all of it, the file's layout byte by byte,
   what it doesn't protect against, and what comes next (locked folders that stay
   folders, a person's own things, the whole drive, the security chip). A locked file
-  doesn't need Theos: `tools/theoslock` opens one on any computer. *Checked: the ciphers
-  and the passphrase work against their standards' own examples; the format by 167
-  checks and by a second reader written with other people's code; and on Theos itself
+  doesn't need Theos: `tools/theoslock` opens one on any computer. Quick: the cipher works
+  four blocks at a time and a file's pieces are shared among the processor's cores (on
+  a Raspberry Pi 4's four, 420 MB/s locking in the tool; 185 MB/s on Theos in the test
+  machine, in the build with its checks left in). *Checked: the ciphers
+  and the passphrase work against their standards' own examples, at every start too; the
+  format by 183 checks and by a second reader written with other people's code; and on Theos itself
   by `selftest=lock`, which locks and unlocks a 3 MiB file at each setting, tries a wrong
   passphrase and changes a byte. In the test machine on a Raspberry Pi 4 a try at a
   passphrase takes 0.17 s (Quick), 0.8 s (Standard) or 4.1 s (Strong).*
