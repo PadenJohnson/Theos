@@ -121,8 +121,8 @@ impl Station {
         Station { mac, phase: Phase::Idle, found: Vec::new(), channels: Vec::new(), target: None, bss: None, problem: None, seq: 0, ptk: None, tx_pn: 0, rx_pn: 0, gtk: None, anonce: [0; 32], snonce: [0; 32], replay: None, pending_ptk: None, inbox: VecDeque::new(), rng: s.finish(), counter: 0, heard: 0, retry_at: None, attempts: 0, said: Vec::new(), tuned: 0 }
     }
 
-    /// Mix something unpredictable into the random numbers (the kernel gives the processor's
-    /// cycle counter now and then).
+    /// Mix something unpredictable into the random numbers (the kernel gives some of its
+    /// own, the ones keys are drawn from, at every tick).
     pub fn stir(&mut self, x: u64) {
         let mut s = Sha1::new();
         s.update(&self.rng);

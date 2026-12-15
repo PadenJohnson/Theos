@@ -87,6 +87,7 @@ mod wifi;
 mod desktop;
 mod disk;
 mod raid;
+mod random;
 mod recover;
 mod drivecheck;
 mod display;
@@ -139,6 +140,10 @@ mod interrupts;
 mod keymaps;
 mod keys;
 mod library;
+// The locked file (kept free of the kernel: tools/theoslock builds this file too).
+#[allow(dead_code)]
+mod lock;
+mod lockjob;
 mod memory;
 // The media files' helpers, shared with the media apps (apps/media builds this file too).
 #[allow(dead_code)]
@@ -507,6 +512,9 @@ extern "C" fn kernel_main() -> ! {
 
     bootscreen::step(&screen, 18, 26, "Getting the keyboard and mouse ready...");
     interrupts::init(!boot_option("legacytimer"));
+    // Random numbers nobody can guess (for keys; Wi-Fi's and Bluetooth's come from here
+    // too): gathered now that there's a clock, and the log says where from.
+    random::init();
     // The application layer: apps that run as programs of their own.
     user::init();
     ps2::set_bounds(w, h);
@@ -706,8 +714,9 @@ extern "C" fn kernel_main() -> ! {
     };
     kprintln!("settings: {:?}", settings);
     // The system's random numbers (games, shuffles, RAND): seeded from the processor's cycle
-    // counter, the clock and when the computer started.
-    math::rand::seed(cpu::timestamp() ^ (rtc::fat_timestamp() as u64) << 20 ^ cpu::now_us().rotate_left(40));
+    // counter, the clock and when the computer started, and from the random numbers keys
+    // are drawn from (so a game's deal can't be worked out from the time of day).
+    math::rand::seed(cpu::timestamp() ^ (rtc::fat_timestamp() as u64) << 20 ^ cpu::now_us().rotate_left(40) ^ random::number().unwrap_or(0));
     // Boot options "keyboard=<layout>" and "keyboard2=<layout>" (underscores for spaces, as
     // "keyboard=German" or "keyboard2=Russian"): those layouts, as if chosen in Settings.
     {
@@ -1061,6 +1070,16 @@ extern "C" fn kernel_main() -> ! {
             Ok(what) => kprintln!("selftest: retouch PASSED ({})", what),
             Err(e) => kprintln!("selftest: retouch FAILED: {}", e),
         }
+    }
+    // Boot option "selftest=random": random numbers drawn for keys, and where this
+    // computer's come from.
+    if cmdline.split_whitespace().any(|w| w == "selftest=random") {
+        random::self_test();
+    }
+    // Boot option "selftest=lock": a file locked and unlocked in Theos storage at each
+    // setting (timed), a wrong passphrase refused, a changed byte found.
+    if cmdline.split_whitespace().any(|w| w == "selftest=lock") {
+        desktop.self_test_lock();
     }
     // Boot option "selftest=people": each person's own notes, a photo as a picture, the PIN
     // after sleep.

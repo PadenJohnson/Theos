@@ -871,7 +871,7 @@ impl Usb {
                 to44: crate::bta2dp::To44::default(),
                 audio_heard: alloc::collections::VecDeque::new(),
             };
-            a.stack.seed(crate::cpu::timestamp());
+            a.stack.seed(crate::random::number().unwrap_or_else(crate::cpu::timestamp));
             hc.queue(slot, a.ev_dci, a.ev_buf.phys(), a.ev_mps)?;
             hc.queue(slot, a.in_dci, a.in_buf.phys(), 1024)?;
             kprintln!("usb:   Bluetooth adapter \"{}\" {:04x}:{:04x}{}", product, vid, pid, if a.fw.is_some() { " (its firmware is looked at first)" } else { "" });
@@ -1526,6 +1526,9 @@ impl Usb {
             if let Some(l) = a.fw.as_mut() {
                 fw_acts.extend(l.tick(10));
             } else {
+                // (Fresh random numbers before whatever this tick starts: a pairing's are
+                // made from them.)
+                a.stack.seed(crate::random::number().unwrap_or_else(crate::cpu::timestamp));
                 acts.extend(a.stack.tick(10));
                 Self::bt_sound(a, &mut acts);
             }

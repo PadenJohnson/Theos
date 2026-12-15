@@ -379,7 +379,9 @@ impl Net {
             Ok(radio) => {
                 let mac = wifi::Radio::mac(&radio);
                 kprintln!("net: the Wi-Fi started in {} ms; only this link is ever talked to", (crate::cpu::now_us() - t) / 1000);
-                let seed = (crate::cpu::now_us() ^ crate::rtc::fat_timestamp() as u64).to_le_bytes();
+                // (Its random numbers start from ones nobody can guess; the clock only if this
+                // computer can't make any.)
+                let seed = crate::random::key().map(|k| k.to_vec()).unwrap_or_else(|| (crate::cpu::now_us() ^ crate::rtc::fat_timestamp() as u64).to_le_bytes().to_vec());
                 let mut w = Wifi::new(radio, &seed, ms);
                 // The network joined last time, or a look round.
                 match self.saved.first() {
@@ -600,7 +602,8 @@ impl Net {
         let mut joined = None;
         if let Card::Wifi(w) = card {
             let before = (core::mem::discriminant(&w.sta.phase), w.sta.found.len(), w.sta.problem);
-            w.sta.stir(crate::cpu::now_us());
+            // (Its random numbers, for joining a network: from the ones keys are drawn from.)
+            w.sta.stir(crate::random::number().unwrap_or_else(crate::cpu::now_us));
             w.tick();
             for l in w.sta.said.drain(..) {
                 kprintln!("{}", l);

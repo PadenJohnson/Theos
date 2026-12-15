@@ -2,7 +2,8 @@
 //! (new folder, rename, move, delete to the Recycle bin); copy between USB drives and
 //! Theos storage. USB drives are only ever added to, never changed. ZIP archives are unpacked
 //! into a new folder of Theos storage (from there or from a USB drive), and a file or folder
-//! of Theos storage is packed into one.
+//! of Theos storage is packed into one. A file or folder of Theos storage is locked with a
+//! passphrase, and unlocked with it (`lockjob.rs`; docs/encryption.md).
 
 use alloc::format;
 use alloc::string::String;
@@ -16,8 +17,10 @@ use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
 use crate::icons;
 use crate::import::is_photo;
 use crate::library::{Storage, BIN};
+use crate::lockjob::{is_locked_name, LockJob, Outcome, Plain};
+use crate::math::argon2::Cost;
 use crate::photos::Source;
-use crate::textfield::{TextEvent, TextField};
+use crate::textfield::{PassField, TextEvent, TextField};
 use crate::usb::Usb;
 
 const SIDE_W: i32 = 210;
@@ -108,7 +111,30 @@ enum Dialog {
     Pick(Picker),
     Confirm(Confirm),
     Message(String),
+    /// Lock what's picked: the passphrase, typed twice, and how hard it's made to try.
+    Lock(LockAsk),
+    /// Unlock the locked file that's picked: its passphrase, and whether the last one
+    /// typed didn't open it.
+    Unlock(PassField, bool),
 }
+
+/// What the Lock dialog holds.
+struct LockAsk {
+    fields: [PassField; 2],
+    /// Which of the two is being typed on.
+    at: usize,
+    /// How hard each try is made: 0 quick, 1 standard, 2 strong.
+    hard: usize,
+    /// What was wrong with what was typed, when Lock was pressed and something was.
+    problem: Option<&'static str>,
+}
+
+/// The three settings: a name, what it costs, and a line about it.
+const HARD: [(&str, Cost, &str); 3] = [
+    ("Quick", crate::lock::QUICK, "19 MiB of memory for each try. For a small computer."),
+    ("Standard", crate::lock::STANDARD, "64 MiB of memory and some three times the work for each try."),
+    ("Strong", crate::lock::STRONG, "256 MiB and far more work for each try: seconds to open, every time."),
+];
 
 pub struct Files {
     place: Place,
@@ -326,8 +352,29 @@ impl Files {
                 let h = 360.min(r.h - 20);
                 Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
             }
+            Dialog::Lock(_) => {
+                let w = 620.min(r.w - 40);
+                let h = 452.min(r.h - 10);
+                Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
+            }
+            Dialog::Unlock(..) => {
+                let w = 560.min(r.w - 40);
+                let h = 250.min(r.h - 20);
+                Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
+            }
             _ => Self::dialog(r, false),
         }
+    }
+    /// In the Lock dialog: the two lines to type on, the "Show" button, and the three
+    /// settings.
+    fn lock_field(d: Rect, k: usize) -> Rect {
+        Rect::new(d.x + 24, d.y + 84 + k as i32 * 72, d.w - 48, 38)
+    }
+    fn pass_show(d: Rect) -> Rect {
+        Rect::new(d.x + d.w - 24 - 84, d.y + 54, 84, 26)
+    }
+    fn lock_hard(d: Rect, k: usize) -> Rect {
+        Rect::new(d.x + 24 + k as i32 * 130, d.y + 262, 122, 34)
     }
     fn dlg_ok(d: Rect) -> Rect {
         Rect::new(d.x + d.w - 24 - 150, d.y + d.h - 58, 150, 38)
@@ -340,6 +387,7 @@ impl Files {
     fn tools(&self, usb: &Usb) -> Vec<(&'static str, bool)> {
         let sel = self.selected.is_some();
         let zip = self.selected_entry().is_some_and(|e| is_zip(&e));
+        let locked = self.selected_entry().is_some_and(|e| !e.is_dir && is_locked_name(&e.name));
         match self.place {
             Place::Library => Vec::from([
                 ("New folder", true),
@@ -348,6 +396,8 @@ impl Files {
                 ("Copy to USB", sel && !copy_targets(usb).is_empty()),
                 // (A ZIP is unpacked; anything else is packed into one.)
                 (if zip { "Unpack" } else { "Make ZIP" }, sel),
+                // (A locked file is unlocked; anything else is locked.)
+                (if locked { "Unlock" } else { "Lock" }, sel),
                 ("Delete", sel),
             ]),
             Place::Bin => Vec::from([("Restore", sel), ("Delete forever", sel), ("Empty bin", !self.entries.is_empty())]),
@@ -359,6 +409,10 @@ impl Files {
     // ---- drawing ----------------------------------------------------------------
 
     pub fn draw(&self, c: &mut Canvas, r: Rect, storage: &Storage, usb: &Usb) {
+        // Its own ground under the list (the window's colour): when only the window's
+        // inside is drawn again, as at every letter typed in a dialog, the dialog's shade
+        // would otherwise be laid over itself and go black.
+        c.fill_rect(r.x + SIDE_W, r.y, r.w - SIDE_W, r.h, rgb(251, 251, 253));
         // Sidebar
         c.fill_rect(r.x, r.y, SIDE_W, r.h, SIDE_BG);
         let mut items: Vec<(Place, String, bool)> = Vec::new();
@@ -481,6 +535,13 @@ impl Files {
             if e.is_dir {
                 c.round_rect(gx, gy + 2, 13, 8, 2, rgb(240, 180, 40));
                 c.round_rect(gx, gy + 6, 28, 20, 3, rgb(250, 196, 60));
+            } else if is_locked_name(&e.name) {
+                // A locked file: a padlock.
+                c.round_rect(gx + 2, gy, 24, 26, 4, rgb(70, 78, 94));
+                c.circle(gx + 14, gy + 10, 6, rgb(255, 255, 255));
+                c.circle(gx + 14, gy + 10, 4, rgb(70, 78, 94));
+                c.round_rect(gx + 7, gy + 11, 14, 11, 2, rgb(255, 255, 255));
+                c.fill_rect(gx + 13, gy + 14, 2, 5, rgb(70, 78, 94));
             } else if is_photo(&e.name) {
                 c.round_rect(gx + 2, gy, 24, 26, 4, icons::tile_color(App::Photos));
                 c.triangle([(gx + 6, gy + 21), (gx + 12, gy + 12), (gx + 18, gy + 21)], rgb(255, 255, 255));
@@ -512,7 +573,8 @@ impl Files {
             } else {
                 // When it was last changed, and its size.
                 let when = crate::settings::when_text(e.mtime);
-                if when.is_empty() { human(e.size) } else { format!("{}     {}", when, human(e.size)) }
+                let size = if is_locked_name(&e.name) { format!("Locked     {}", human(e.size)) } else { human(e.size) };
+                if when.is_empty() { size } else { format!("{}     {}", when, size) }
             };
             let rw = text_width(&right, Size::Small, false);
             let name = crate::photos::ellipsize(&e.name, rr.w - 80 - rw, Size::Small, e.is_dir);
@@ -563,13 +625,15 @@ impl Files {
             Dialog::Confirm(Confirm::EmptyBin) => (false, String::from("Empty the Recycle bin?"), String::from("Everything in it is deleted for good. This can't be undone."), "Empty bin"),
             Dialog::Confirm(Confirm::Unpack) => (false, String::from("Unpack this ZIP?"), String::from("Its files go into a new folder here, named after it."), "Unpack"),
             Dialog::Message(m) => (false, String::from("Files"), m.clone(), "OK"),
+            Dialog::Lock(_) => (false, format!("Lock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::new(), "Lock"),
+            Dialog::Unlock(..) => (false, format!("Unlock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::from("Its passphrase:"), "Unlock"),
         };
         c.fill_rect_alpha(r.x, r.y, r.w, r.h, 0, 110);
         let _ = tall;
         let d = self.dialog_box(r);
         c.round_rect_alpha(d.x + 3, d.y + 6, d.w, d.h, 12, 0, 90);
         c.round_rect(d.x, d.y, d.w, d.h, 12, rgb(255, 255, 255));
-        c.text(d.x + 24, d.y + 20, &title, Size::Medium, true, INK);
+        c.text(d.x + 24, d.y + 20, &crate::photos::ellipsize(&title, d.w - 48, Size::Medium, true), Size::Medium, true, INK);
         if !body.is_empty() {
             // On as many lines as it takes (three at most, where nothing else is under it).
             let room = if matches!(self.dialog, Dialog::Message(_) | Dialog::Confirm(_)) { 3 } else { 1 };
@@ -593,6 +657,47 @@ impl Files {
         match &self.dialog {
             Dialog::Name(_, f) => f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38)),
             Dialog::Pick(p) => self.draw_picker(c, d, p, usb),
+            Dialog::Unlock(f, failed) => {
+                f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38), true);
+                button(c, Self::pass_show(d), if f.shown { "Hide" } else { "Show" }, false, true);
+                if *failed {
+                    c.text(d.x + 24, d.y + 138, "That passphrase doesn't open it. Check it and try again.", Size::Small, true, rgb(210, 70, 60));
+                } else if f.caps() {
+                    c.text(d.x + 24, d.y + 138, "Caps Lock is on.", Size::Small, false, DIM);
+                }
+            }
+            Dialog::Lock(a) => {
+                let red = rgb(210, 70, 60);
+                button(c, Self::pass_show(d), if a.fields[0].shown { "Hide" } else { "Show" }, false, true);
+                for (k, label) in ["A passphrase for it:", "The same again:"].iter().enumerate() {
+                    let f = Self::lock_field(d, k);
+                    c.text(f.x, f.y - 24, label, Size::Small, false, DIM);
+                    a.fields[k].draw(c, f, a.at == k);
+                }
+                // What's wrong, or a word about what's typed.
+                let typed = a.fields[0].text.chars().count();
+                let (note, colour, bold) = match a.problem {
+                    Some(p) => (p, red, true),
+                    None if a.fields[a.at].caps() => ("Caps Lock is on.", DIM, false),
+                    None if typed > 0 && typed < 10 => ("Short passphrases are easy to guess. Four or five unrelated words are far harder.", DIM, false),
+                    None => ("", DIM, false),
+                };
+                c.text(d.x + 24, d.y + 202, &crate::photos::ellipsize(note, d.w - 48, Size::Small, bold), Size::Small, bold, colour);
+                c.text(d.x + 24, d.y + 236, "How hard each try is made, for you and for anyone guessing:", Size::Small, false, DIM);
+                for (k, (name, _, _)) in HARD.iter().enumerate() {
+                    let b = Self::lock_hard(d, k);
+                    if a.hard == k {
+                        c.round_rect(b.x, b.y, b.w, b.h, 8, crate::gfx::accent());
+                        c.text_centered(b.x + b.w / 2, b.y + 8, name, Size::Small, true, rgb(255, 255, 255));
+                    } else {
+                        button(c, b, name, false, true);
+                    }
+                }
+                c.text(d.x + 24, d.y + 306, &crate::photos::ellipsize(HARD[a.hard].2, d.w - 48, Size::Small, false), Size::Small, false, DIM);
+                // What can't be undone, said before it's done.
+                c.text(d.x + 24, d.y + 338, "If the passphrase is forgotten, nobody can open this again.", Size::Small, true, INK);
+                c.text(d.x + 24, d.y + 360, "Not Theos, and not the people who made it: there is no other key.", Size::Small, false, DIM);
+            }
             _ => {}
         }
         // Where the recovery key is: the drive's key number, and the places Windows keeps it.
@@ -752,6 +857,15 @@ impl Files {
             FilesAction::OpenNamed(App::Videos, e.name.clone(), e.size)
         } else if crate::movie::is_music(&e.name) {
             FilesAction::OpenNamed(App::Music, e.name.clone(), e.size)
+        } else if is_locked_name(&e.name) {
+            // A locked file is opened by unlocking it (which asks for its passphrase).
+            self.selected = Some(i);
+            if self.place == Place::Library {
+                self.tool_action("Unlock", storage, usb)
+            } else {
+                self.dialog = Dialog::Message(String::from("This file is locked. Copy it to Theos, and unlock it there."));
+                FilesAction::Redraw
+            }
         } else if is_zip(&e) {
             // A ZIP is opened by unpacking it (after asking).
             self.selected = Some(i);
@@ -804,6 +918,18 @@ impl Files {
                     }
                 };
             }
+            ("Lock", Some(e)) => {
+                self.dialog = if e.name.starts_with('.') || HIDDEN.contains(&e.name.as_str()) {
+                    Dialog::Message(String::from("That's one of Theos's own, and can't be locked."))
+                } else if storage.kept_by_kids(&e) {
+                    Dialog::Message(String::from("Kids mode keeps this as it is, so it can't be locked here."))
+                } else if !crate::random::fill(&mut [0u8; 8]) {
+                    Dialog::Message(String::from("This computer has no way to make a key nobody could guess, so nothing can be locked on it."))
+                } else {
+                    Dialog::Lock(LockAsk { fields: [PassField::new(), PassField::new()], at: 0, hard: 1, problem: None })
+                };
+            }
+            ("Unlock", Some(e)) if is_locked_name(&e.name) => self.dialog = Dialog::Unlock(PassField::new(), false),
             ("Delete", Some(_)) => self.dialog = Dialog::Confirm(Confirm::Recycle),
             ("Delete forever", Some(_)) => self.dialog = Dialog::Confirm(Confirm::DeleteForever),
             ("Empty bin", _) => self.dialog = Dialog::Confirm(Confirm::EmptyBin),
@@ -849,6 +975,49 @@ impl Files {
         let sel = self.selected_entry();
         let result: Result<String, &'static str> = match dialog {
             Dialog::None | Dialog::Message(_) => return FilesAction::Redraw,
+            Dialog::Lock(mut ask) => {
+                let (Some(e), Some(dir)) = (sel, parent) else { return FilesAction::Redraw };
+                let problem = if ask.fields[0].text.is_empty() {
+                    Some("Type a passphrase.")
+                } else if ask.fields[0].text != ask.fields[1].text {
+                    Some(if ask.fields[1].text.is_empty() { "Type it again on the second line, to be sure of it." } else { "The two aren't the same. Type the second again." })
+                } else {
+                    None
+                };
+                if problem.is_some() {
+                    if !ask.fields[0].text.is_empty() {
+                        ask.fields[1].forget();
+                        ask.at = 1;
+                    }
+                    ask.problem = problem;
+                    self.dialog = Dialog::Lock(ask);
+                    return FilesAction::Redraw;
+                }
+                let words = ask.fields[0].text.clone();
+                ask.fields.iter_mut().for_each(|f| f.forget());
+                let cost = HARD[ask.hard].1;
+                let from = self.path_text();
+                self.selected = None;
+                let msg = format!("Locking \"{}\"...", e.name);
+                return match CopyJob::lock(e, dir, from, words, cost) {
+                    Ok(job) => FilesAction::Job(job, msg),
+                    Err(why) => {
+                        self.dialog = Dialog::Message(why);
+                        FilesAction::Redraw
+                    }
+                };
+            }
+            Dialog::Unlock(mut field, _) => {
+                let (Some(e), Some(dir)) = (sel, parent) else { return FilesAction::Redraw };
+                if field.text.is_empty() {
+                    self.dialog = Dialog::Unlock(field, false);
+                    return FilesAction::Redraw;
+                }
+                let words = field.text.clone();
+                field.forget();
+                let msg = format!("Unlocking \"{}\"...", e.name);
+                return FilesAction::Job(CopyJob::unlock(e, dir, self.path_text(), words), msg);
+            }
             Dialog::Name(kind, field) => {
                 let name = String::from(field.text.trim());
                 let parent = parent.unwrap();
@@ -953,8 +1122,34 @@ impl Files {
                 return self.confirm_dialog(storage, usb);
             }
             if Self::dlg_cancel(d).contains(x, y) && !matches!(self.dialog, Dialog::Message(_)) {
-                self.dialog = Dialog::None;
+                self.close_dialog();
                 return FilesAction::Redraw;
+            }
+            match &mut self.dialog {
+                Dialog::Lock(a) => {
+                    if Self::pass_show(d).contains(x, y) {
+                        let shown = !a.fields[0].shown;
+                        a.fields.iter_mut().for_each(|f| f.shown = shown);
+                        return FilesAction::Redraw;
+                    }
+                    for k in 0..2 {
+                        if Self::lock_field(d, k).contains(x, y) {
+                            a.at = k;
+                            return FilesAction::Redraw;
+                        }
+                    }
+                    for k in 0..HARD.len() {
+                        if Self::lock_hard(d, k).contains(x, y) {
+                            a.hard = k;
+                            return FilesAction::Redraw;
+                        }
+                    }
+                }
+                Dialog::Unlock(f, _) if Self::pass_show(d).contains(x, y) => {
+                    f.shown = !f.shown;
+                    return FilesAction::Redraw;
+                }
+                _ => {}
             }
             if let Dialog::Pick(p) = &mut self.dialog {
                 if Self::can_switch(p, usb) && Self::other_drive(d).contains(x, y) {
@@ -1064,6 +1259,44 @@ impl Files {
 
     /// None = not handled (Esc closes the window when no dialog is open).
     pub fn on_key(&mut self, sc: u8, r: Rect, storage: &mut Storage, usb: &mut Usb) -> Option<FilesAction> {
+        // A passphrase being typed: Tab and the arrows go between the two lines, Enter on
+        // the first goes to the second.
+        let typed = match &mut self.dialog {
+            Dialog::Lock(a) => {
+                if matches!(sc, 0x0F | 0x48 | 0x50) {
+                    a.at = if sc == 0x48 { 0 } else if sc == 0x50 { 1 } else { 1 - a.at };
+                    return Some(FilesAction::Redraw);
+                }
+                let at = a.at;
+                let event = a.fields[at].on_key(sc);
+                // (Every key goes to both lines' sense of Shift and Caps Lock.)
+                if !matches!(event, TextEvent::Changed) {
+                    let _ = a.fields[1 - at].on_key(sc);
+                } else {
+                    a.problem = None;
+                }
+                match event {
+                    TextEvent::Submit if at == 0 => {
+                        a.at = 1;
+                        Some(TextEvent::Changed)
+                    }
+                    e => Some(e),
+                }
+            }
+            Dialog::Unlock(f, _) => Some(f.on_key(sc)),
+            _ => None,
+        };
+        if let Some(event) = typed {
+            return Some(match event {
+                TextEvent::Submit => self.confirm_dialog(storage, usb),
+                TextEvent::Cancel => {
+                    self.close_dialog();
+                    FilesAction::Redraw
+                }
+                TextEvent::Changed => FilesAction::Redraw,
+                TextEvent::None => FilesAction::None,
+            });
+        }
         if let Dialog::Name(_, field) = &mut self.dialog {
             return Some(match field.on_key(sc) {
                 TextEvent::Submit => self.confirm_dialog(storage, usb),
@@ -1131,6 +1364,38 @@ impl Files {
     }
 
     /// USB drives came or went.
+    /// The dialog closed, and any passphrase typed in it emptied out of memory.
+    fn close_dialog(&mut self) {
+        match &mut self.dialog {
+            Dialog::Lock(a) => a.fields.iter_mut().for_each(|f| f.forget()),
+            Dialog::Unlock(f, _) => f.forget(),
+            _ => {}
+        }
+        self.dialog = Dialog::None;
+    }
+
+    /// A lock or unlock is over (the desktop says so): a wrong passphrase is asked for
+    /// again, with the file picked as it was; anything else that went wrong is said in
+    /// full. True if a dialog was put up.
+    pub fn lock_ended(&mut self, outcome: &Outcome, name: &str) -> bool {
+        match outcome {
+            Outcome::WrongPassphrase => {
+                self.selected = self.entries.iter().position(|e| e.name == name);
+                if self.selected.is_some() && self.place == Place::Library {
+                    self.dialog = Dialog::Unlock(PassField::new(), true);
+                } else {
+                    self.dialog = Dialog::Message(String::from("That passphrase doesn't open it."));
+                }
+                true
+            }
+            Outcome::Failed(why) => {
+                self.dialog = Dialog::Message(why.clone());
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub fn drives_changed(&mut self, storage: &mut Storage, usb: &mut Usb) {
         self.refresh(storage, usb);
     }
@@ -1202,6 +1467,20 @@ pub struct CopyJob {
     stream: Option<(crate::fs::Pending, DirEntry, u64)>,
     /// Not a copy: a ZIP being unpacked or made.
     zip: Option<ZipWork>,
+    /// Not a copy: something being locked or unlocked (`lockjob.rs`).
+    lock: Option<LockJob>,
+    /// A folder being locked is packed first: what it's locked with once it is.
+    lock_next: Option<LockNext>,
+    /// A locked folder, unlocked, is a ZIP: unpacked next, and this (the ZIP) deleted after.
+    unpacked_from: Option<DirEntry>,
+}
+
+/// What a folder is locked with, kept while it's being packed.
+struct LockNext {
+    source: DirEntry,
+    from: String,
+    words: String,
+    cost: Cost,
 }
 
 /// A ZIP being unpacked (a member a step) or made (a file a step).
@@ -1241,11 +1520,75 @@ impl CopyJob {
         let top_name = spec.item.name.clone();
         let mut queue = alloc::collections::VecDeque::new();
         queue.push_back((spec.item, spec.dest));
-        CopyJob { from: spec.from, to: spec.to, queue, copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None }
+        CopyJob { from: spec.from, to: spec.to, queue, copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None }
     }
 
     fn zip_job(from: Place, top_name: String, work: ZipWork) -> CopyJob {
-        CopyJob { from, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: Some(work) }
+        CopyJob { from, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: Some(work), lock: None, lock_next: None, unpacked_from: None }
+    }
+
+    /// A job that's neither a copy nor a ZIP (yet).
+    fn other(top_name: String) -> CopyJob {
+        CopyJob { from: Place::Library, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None }
+    }
+
+    /// Lock `item` (a file or folder of Theos storage, in `dir`, which is at `from`) with a
+    /// passphrase. A file is locked as it's read; a folder is packed into a ZIP in memory
+    /// first, and that is what's locked.
+    pub fn lock(item: DirEntry, dir: DirEntry, from: String, words: String, cost: Cost) -> Result<CopyJob, String> {
+        if !item.is_dir {
+            let mut job = CopyJob::other(item.name.clone());
+            job.lock = Some(LockJob::lock(Plain::File(item.clone()), item, dir, from, words, cost));
+            return Ok(job);
+        }
+        let mut queue = alloc::collections::VecDeque::new();
+        queue.push_back((item.clone(), item.name.clone()));
+        kprintln!("files: packing \"{}\" to lock it", item.name);
+        let mut job = CopyJob::zip_job(Place::Library, item.name.clone(), ZipWork::Pack { queue, writer: Some(zip::Writer::new(crate::rtc::fat_timestamp())), dest: dir, name: item.name.clone(), gave_up: None });
+        job.lock_next = Some(LockNext { source: item, from, words, cost });
+        Ok(job)
+    }
+
+    /// Unlock the locked file `locked` (in `dir`, which is at `from`) with a passphrase.
+    pub fn unlock(locked: DirEntry, dir: DirEntry, from: String, words: String) -> CopyJob {
+        let mut job = CopyJob::other(locked.name.clone());
+        job.lock = Some(LockJob::unlock(locked, dir, from, words));
+        job
+    }
+
+    /// How a lock or unlock ended, and what it was working on (None: this job isn't one,
+    /// or it went on to unpack a folder).
+    pub fn lock_outcome(&self) -> Option<(&Outcome, &str)> {
+        self.lock.as_ref().map(|l| (&l.outcome, l.name()))
+    }
+
+    /// The last things done when a job is over: an unlocked folder's ZIP, unpacked, is
+    /// deleted.
+    pub fn wrap_up(&mut self, storage: &mut Storage, usb: &mut Usb) {
+        if let Some(zip) = self.unpacked_from.take() {
+            if let Err(e) = storage.delete_forever(usb, &zip) {
+                kprintln!("files: \"{}\" couldn't be deleted after unpacking: {:?}", zip.name, e);
+            }
+        }
+    }
+
+    /// A step of locking or unlocking. An unlocked folder (a ZIP) goes on to be unpacked.
+    fn lock_step(&mut self, storage: &mut Storage, usb: &mut Usb) {
+        let Some(l) = self.lock.as_mut() else { return };
+        l.step(storage, usb);
+        if let (Outcome::Made(name), false, crate::lock::What::Folder) = (&l.outcome, l.locking(), l.what()) {
+            let (name, dir) = (name.clone(), l.dir().clone());
+            let found = storage.list(usb, &dir).ok().and_then(|all| all.into_iter().find(|e| e.name == name));
+            let Some(zip) = found else { return };
+            match CopyJob::unpack(Place::Library, zip.clone(), dir, storage, usb) {
+                Ok(job) => {
+                    self.zip = job.zip;
+                    self.unpacked_from = Some(zip);
+                    self.lock = None;
+                }
+                Err(why) => kprintln!("files: \"{}\" was unlocked but can't be unpacked: {}", name, why),
+            }
+        }
     }
 
     /// Unpack the ZIP `archive` (in `from`) into a new folder, named after it, of `dest` in
@@ -1302,6 +1645,9 @@ impl CopyJob {
     }
 
     pub fn finished(&self) -> bool {
+        if let Some(l) = &self.lock {
+            return l.finished();
+        }
         match &self.zip {
             Some(ZipWork::Unpack { members, .. }) => members.is_empty() || self.stop,
             Some(ZipWork::Pack { writer, .. }) => writer.is_none(),
@@ -1380,8 +1726,14 @@ impl CopyJob {
             ZipWork::Pack { queue, writer, dest, name, gave_up } => {
                 let Some(w) = writer.as_mut() else { return };
                 let Some((src, path)) = queue.pop_front() else {
-                    // Everything is in: the archive goes into Theos storage in one piece.
+                    // Everything is in: the archive goes into Theos storage in one piece (or,
+                    // for a folder being locked, is what's locked).
                     let bytes = writer.take().unwrap().finish();
+                    if let Some(next) = self.lock_next.take() {
+                        self.lock = Some(LockJob::lock(Plain::Bytes(bytes), next.source, dest.clone(), next.from, next.words, next.cost));
+                        self.zip = None;
+                        return;
+                    }
                     match storage.create_in(usb, dest, name, &bytes) {
                         Ok(_) => kprintln!("files: \"{}\" made ({})", name, human(bytes.len() as u64)),
                         Err(e) => {
@@ -1426,6 +1778,9 @@ impl CopyJob {
 
     /// Copy the next item. Folders are created (under a free name) and their contents queued.
     pub fn step(&mut self, storage: &mut Storage, usb: &mut Usb) {
+        if self.lock.is_some() {
+            return self.lock_step(storage, usb);
+        }
         if self.zip.is_some() {
             return self.zip_step(storage, usb);
         }
@@ -1491,6 +1846,9 @@ impl CopyJob {
 
     pub fn summary(&self) -> String {
         let files = |n: usize| format!("{} file{}", n, if n == 1 { "" } else { "s" });
+        if let Some(l) = &self.lock {
+            return l.summary();
+        }
         match &self.zip {
             Some(ZipWork::Unpack { top, locked, .. }) => {
                 let mut msg = format!("Unpacked {} into \"{}\"", files(self.copied), top.name);
@@ -1507,6 +1865,7 @@ impl CopyJob {
             }
             Some(ZipWork::Pack { name, gave_up, .. }) => {
                 return match gave_up {
+                    Some(why) if self.lock_next.is_some() => format!("\"{}\" wasn't locked: {} (a folder is packed in memory to be locked)", name, why),
                     Some(why) => format!("\"{}\" wasn't made: {}", name, why),
                     None if self.failed > 0 => format!("Made \"{}\" with {}; {} couldn't be read", name, files(self.copied), files(self.failed)),
                     None => format!("Made \"{}\" with {}", name, files(self.copied)),

@@ -3432,6 +3432,9 @@ impl Desktop {
     /// Back from sleep: someone with a PIN is asked for it before their desktop shows again
     /// (or someone else can be picked).
     fn lock_after_sleep(&mut self) {
+        // (And the random numbers keys are drawn from start again from what's gathered
+        // now: memory that was put away mustn't give the same numbers twice.)
+        crate::random::woke();
         if self.people.get(self.person).is_some_and(|p| p.has_pin()) && self.who.is_none() {
             let at = self.people.list.iter().position(|p| p.id == self.person).unwrap_or(0);
             self.who = Some(crate::people::WhoScreen::new(true, at));
@@ -3857,6 +3860,12 @@ impl Desktop {
         Ok(())
     }
 
+    /// Boot option "selftest=lock": a file locked and unlocked in Theos storage at each
+    /// setting, a wrong passphrase, a changed byte.
+    pub fn self_test_lock(&mut self) {
+        crate::lockjob::self_test(&mut self.storage, &mut self.usb);
+    }
+
     pub fn self_test_kids(&mut self) {
         let r = self.storage.self_test_kids(&mut self.usb);
         kprintln!("selftest: kids {}", if r.is_ok() { "PASSED" } else { "FAILED" });
@@ -4117,14 +4126,34 @@ impl Desktop {
         let Some(job) = &mut self.copy else { return false };
         job.step(&mut self.storage, &mut self.usb);
         if !job.finished() {
+            // (A lock or unlock says how far it's got.)
+            if job.lock_outcome().is_some() {
+                let msg = job.summary();
+                if self.toast.as_ref().map(|t| &t.0) != Some(&msg) {
+                    self.toast = Some((msg, now + 600 * HZ));
+                    return true;
+                }
+            }
             return false;
         }
+        job.wrap_up(&mut self.storage, &mut self.usb);
         let msg = job.summary();
         let to = job.to;
+        let lock = job.lock_outcome().map(|(o, n)| (o.clone(), String::from(n)));
         kprintln!("files: {}", msg);
         self.copy = None;
-        self.toast = Some((msg, now + 6 * HZ));
         self.files.refresh(&mut self.storage, &mut self.usb);
+        // (A lock or unlock that didn't go through says why in Files itself, where it can
+        // be read in full and a passphrase typed again; anything else is a notice.)
+        match lock {
+            Some((outcome, name)) if self.files.lock_ended(&outcome, &name) => {
+                self.toast = None;
+                if !self.is_open(App::Files) {
+                    self.open(App::Files);
+                }
+            }
+            _ => self.toast = Some((msg, now + 6 * HZ)),
+        }
         if to == crate::files::Place::Library {
             self.library_changed();
         }
@@ -6461,6 +6490,7 @@ impl Desktop {
 
     /// Returns true if the screen needs redrawing.
     pub fn on_mouse(&mut self, x: i32, y: i32, buttons: u8, prev: u8, wheel: i8, now: u64) -> bool {
+        crate::random::event(1 ^ (x as u32) << 8 ^ (y as u32) << 20);
         if self.apps_menu.is_none() && !self.menu_find.is_empty() {
             self.menu_find.clear();
             self.find_hits.clear();
@@ -6993,6 +7023,7 @@ impl Desktop {
 
     /// Scancode set 1. Returns true if the screen needs redrawing.
     pub fn on_key(&mut self, sc: u8) -> bool {
+        crate::random::event(2 ^ (sc as u32) << 8);
         self.last_input = Self::now();
         // (What was typed in the Applications menu goes when it closes.)
         if self.apps_menu.is_none() && !self.menu_find.is_empty() {

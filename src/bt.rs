@@ -244,7 +244,8 @@ impl Stack {
             .collect()
     }
 
-    /// Random numbers for pairing (seeded from the processor's clock by usb.rs).
+    /// Random numbers for pairing: usb.rs mixes in ones nobody can guess (`random.rs`) when
+    /// the adapter is set up and again before every tick.
     pub fn seed(&mut self, s: u64) {
         self.rng ^= s | 1;
     }

@@ -100,6 +100,14 @@
 //! - `sdf`: shapes as distances (rounded boxes, circles, rings, lines with round ends): exact
 //!   edges at any position, size or scale, outlines and soft Gaussian shadows from the same
 //!   distance, four pixels at a time.
+//! - `chacha`: ChaCha20 and Poly1305 and the two together (RFC 8439), with XChaCha20's long
+//!   nonce: what locked files are locked with. Quick on every processor, with or without
+//!   AES built in.
+//! - `blake2`: BLAKE2b (RFC 7693), a hash of up to sixty-four bytes.
+//! - `argon2`: Argon2id (RFC 9106): a key made from a passphrase, slowly and with a lot of
+//!   memory on purpose.
+//! - `strongrand`: random numbers nobody can guess, for keys: a pool, a ChaCha20 generator
+//!   on it, and unpredictability gathered from the time work takes.
 //!
 //! Not here: what belongs to one part (the codecs' transforms).
 
@@ -107,9 +115,12 @@
 #![allow(dead_code)]
 
 pub mod aes;
+pub mod argon2;
 pub mod audio;
 pub mod basin;
+pub mod blake2;
 pub mod blur;
+pub mod chacha;
 pub mod check;
 pub mod colour;
 pub mod contact;
@@ -153,6 +164,7 @@ pub mod solve;
 pub mod spectral;
 pub mod stats;
 pub mod stretch;
+pub mod strongrand;
 pub mod sun;
 pub mod trig;
 pub mod wave;

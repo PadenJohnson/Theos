@@ -339,6 +339,12 @@ impl Storage {
         Ok(())
     }
 
+    /// Whether kids mode keeps this as it is (so it can't be deleted, and so not locked,
+    /// which ends by deleting what was locked).
+    pub fn kept_by_kids(&self, e: &DirEntry) -> bool {
+        KIDS_LOCK.load(Relaxed) && !KIDS_MADE.lock().contains(&(e.first_cluster, e.name.clone()))
+    }
+
     pub fn root(&mut self, usb: &mut Usb) -> Result<DirEntry, FsError> {
         self.with(usb, |vol, _| Ok(vol.root()))
     }
@@ -618,6 +624,10 @@ impl Storage {
 
     /// Replace a small file at the top of the library.
     pub fn write_root_file(&mut self, usb: &mut Usb, name: &str, data: &[u8]) -> Result<(), FsError> {
+        // (What Photos and Videos remember of a file that's been locked since isn't
+        // written back: `lockjob::without_forgotten`.)
+        let kept = crate::lockjob::without_forgotten(name, data);
+        let data = kept.as_deref().unwrap_or(data);
         self.with(usb, |vol, d| {
             let root = vol.root();
             if let Some(old) = vol.find(d, &root, name)? {

@@ -200,3 +200,76 @@ impl TextField {
         p.draw(c, Rect::new(r.x - 200, r.y - 420, r.w + 400, r.h + 840));
     }
 }
+
+/// A line for a passphrase. What's typed is what the keyboard's layout says (accents,
+/// AltGr and Caps Lock included: the same letters come out here as anywhere else on
+/// Theos), it shows as dots unless asked, and no spelling is checked.
+pub struct PassField {
+    pub text: String,
+    keys: crate::keys::Keys,
+    pub shown: bool,
+    max: usize,
+}
+
+impl PassField {
+    pub fn new() -> PassField {
+        PassField { text: String::new(), keys: crate::keys::Keys::default(), shown: false, max: 200 }
+    }
+
+    /// Caps Lock was pressed while typing here (worth saying beside a line of dots).
+    pub fn caps(&self) -> bool {
+        self.keys.caps
+    }
+
+    pub fn on_key(&mut self, sc: u8) -> TextEvent {
+        use crate::keys::Key;
+        match self.keys.feed(sc) {
+            Some(Key::Char(c)) if !c.is_control() && self.text.chars().count() < self.max => {
+                self.text.push(c);
+                TextEvent::Changed
+            }
+            Some(Key::Backspace) => {
+                self.text.pop();
+                TextEvent::Changed
+            }
+            Some(Key::Ctrl('v')) => {
+                for c in crate::keys::paste().chars().filter(|c| !c.is_control()) {
+                    if self.text.chars().count() < self.max {
+                        self.text.push(c);
+                    }
+                }
+                TextEvent::Changed
+            }
+            Some(Key::Enter) => TextEvent::Submit,
+            Some(Key::Esc) => TextEvent::Cancel,
+            _ => TextEvent::None,
+        }
+    }
+
+    /// The letters typed, emptied out of memory (not only let go of).
+    pub fn forget(&mut self) {
+        // SAFETY: every byte set to nought leaves valid text.
+        unsafe { self.text.as_bytes_mut() }.iter_mut().for_each(|b| *b = 0);
+        self.text.clear();
+    }
+
+    /// `active`: this is the line being typed on (it has the caret and the blue edge).
+    pub fn draw(&self, c: &mut Canvas, r: Rect, active: bool) {
+        c.round_rect(r.x, r.y, r.w, r.h, 6, rgb(255, 255, 255));
+        c.outline_rect(r.x, r.y, r.w, r.h, if active { rgb(46, 134, 222) } else { rgb(190, 196, 206) });
+        let end = if self.shown {
+            let shown = crate::photos::ellipsize_left(&self.text, r.w - 24, Size::Small, false);
+            r.x + 11 + c.text(r.x + 10, r.y + (r.h - 16) / 2, &shown, Size::Small, false, rgb(40, 44, 52))
+        } else {
+            // A dot a letter (the last ones, if there are more than fit).
+            let n = (self.text.chars().count() as i32).min(((r.w - 28) / 11).max(1));
+            for k in 0..n {
+                c.circle(r.x + 15 + k * 11, r.y + r.h / 2, 3, rgb(40, 44, 52));
+            }
+            r.x + 11 + n * 11
+        };
+        if active {
+            c.fill_rect(end, r.y + 8, 2, r.h - 16, rgb(46, 134, 222));
+        }
+    }
+}
