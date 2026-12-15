@@ -196,7 +196,7 @@ impl App {
             App::Pinball | App::Shooter => (480, 400),
             // Long toolbars.
             App::Writer | App::Pdf | App::TextEdit | App::Documents => (820, 520),
-            App::Bravo => (960, 560),
+            App::Bravo => (1024, 560),
             App::Program => (260, 150),
             App::Terminal => (560, 360),
             App::Movie => (960, 600),

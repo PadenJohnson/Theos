@@ -37,6 +37,9 @@ pub enum ItemKind {
     Constant { name: String, ty: Option<TypeExpr>, value: Expr },
     /// `use graphics`: a sub-language's words brought in (`kit.rs`).
     Use { name: String },
+    /// `use "shapes"`: another of the program's files, with its records, choices, functions
+    /// and `let`s.
+    UseFile { name: String },
     /// `app "Name"`: the program is an app, with a window in place of a `main`.
     App { name: String },
     /// `state ... end`: what an app remembers while it's open (each with what it starts as).
@@ -101,6 +104,9 @@ pub struct FunctionDecl {
 pub enum TypeExpr {
     /// `whole`, `number`, `truth`, `text`, or a record's or choice's name.
     Name(String, u32),
+    /// `any T`, in a function's parameters: whatever type the function is handed there,
+    /// called `T` from then on.
+    Any(String, u32),
     List(Box<TypeExpr>),
     Table(Box<TypeExpr>, Box<TypeExpr>),
     Maybe(Box<TypeExpr>),
@@ -284,6 +290,11 @@ pub enum ExprKind {
     /// `try call`, `try call else fallback`.
     Try(Box<Expr>, Option<Box<Expr>>),
     Paren(Box<Expr>),
+    /// A question asked of a list: `from x in list where ... sort by ... select ...`. Each
+    /// item in turn has the name; those the `where` is true of are kept, put in the order
+    /// of what `sort by` gives, and the answer is a list of what `select` makes of each
+    /// (or of the items themselves).
+    From { name: String, over: Box<Expr>, filter: Option<Box<Expr>>, sort: Option<Box<Expr>>, select: Option<Box<Expr>> },
     /// One of the things in brackets (a list's item, something handed to a function...)
     /// with the comments written round it: on the lines above it, at the end of its own
     /// line, and (after the last one) on the lines below it.

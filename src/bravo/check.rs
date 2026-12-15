@@ -25,10 +25,10 @@ use super::Problem;
 const MOST_TYPES: usize = 60_000;
 
 /// No more problems than this are reported at once (the first few are what gets read).
-const MOST: usize = 25;
+pub const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-const BUILTINS: [&str; 41] = [
+pub const BUILTINS: [&str; 41] = [
     "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
     "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random", "ask",
 ];
@@ -38,6 +38,58 @@ struct Sig {
     params: Vec<(String, Type, bool)>,
     returns: Type,
     can_fail: bool,
+    /// The names of its `any` types (`Type::Var(k)` is the k-th).
+    vars: Vec<String>,
+}
+
+/// Does a type have one of a function's `any` types in it?
+fn has_var(t: &Type) -> bool {
+    match t {
+        Type::Var(_) => true,
+        Type::List(t) | Type::Maybe(t) => has_var(t),
+        Type::Table(k, v) => has_var(k) || has_var(v),
+        _ => false,
+    }
+}
+
+/// What a call's `any` types are, learnt from what's handed over: a parameter's type (with
+/// the function's `any` types in it) set against the type of what's given for it.
+fn learn(param: &Type, given: &Type, bound: &mut [Option<Type>]) {
+    match (param, given) {
+        (Type::Var(k), g) => {
+            let slot = &mut bound[*k as usize];
+            match (&slot, g) {
+                (_, Type::Wrong | Type::NothingYet | Type::EmptyList | Type::EmptyTable | Type::Unit) => {}
+                // (The first thing that says what it is settles it; the rest must fit.)
+                (None, _) => *slot = Some(g.clone()),
+                _ => {}
+            }
+        }
+        (Type::List(p), Type::List(g)) => learn(p, g, bound),
+        (Type::Table(pk, pv), Type::Table(gk, gv)) => {
+            learn(pk, gk, bound);
+            learn(pv, gv, bound);
+        }
+        (Type::Maybe(p), Type::Maybe(g)) => learn(p, g, bound),
+        (Type::Maybe(p), g) => learn(p, g, bound),
+        _ => {}
+    }
+}
+
+/// A function's type with what its `any` types are in this call put in (`Wrong` for one
+/// nothing said anything about).
+fn put_in(t: &Type, bound: &[Option<Type>]) -> Type {
+    match t {
+        Type::Var(k) => bound[*k as usize].clone().unwrap_or(Type::Wrong),
+        Type::List(t) => Type::List(Rc::new(put_in(t, bound))),
+        Type::Table(k, v) => Type::Table(Rc::new(put_in(k, bound)), Rc::new(put_in(v, bound))),
+        // (A maybe of what's already a maybe says no more than the one.)
+        Type::Maybe(t) => match put_in(t, bound) {
+            inner @ Type::Maybe(_) => inner,
+            inner => Type::Maybe(Rc::new(inner)),
+        },
+        other => other.clone(),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -103,8 +155,11 @@ struct Checker {
     in_function: bool,
     /// The call about to be checked stands right after `try`.
     tried: bool,
-    /// The sub-languages the program has said it uses (their places in `kit::KITS`).
+    /// The sub-languages the file being looked at has said it uses (their places in
+    /// `kit::KITS`), and each of the program's files' (a `use` line is its own file's: a
+    /// file that draws doesn't make `circle` mean drawing in the others).
     uses: Vec<usize>,
+    file_uses: Vec<Vec<usize>>,
     /// Which part of an app is being checked; and, in what a button does, how many of the
     /// frame's places the description had named when it came to the button.
     within: In,
@@ -114,6 +169,10 @@ struct Checker {
     /// The names in the app's state (for telling a function that reaches for one why it
     /// can't).
     state_names: Vec<String>,
+    /// The `any` types of the function being looked at, by name; and whether it's its
+    /// parameters that are being read (the one place `any` may be said).
+    type_vars: Vec<String>,
+    in_params: bool,
 }
 
 pub fn check(p: &ast::Program) -> Result<Code, Vec<Problem>> {
@@ -140,10 +199,13 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         in_function: false,
         tried: false,
         uses: Vec::new(),
+        file_uses: Vec::new(),
         within: In::Code,
         floor: 0,
         does: Vec::new(),
         state_names: Vec::new(),
+        type_vars: Vec::new(),
+        in_params: false,
     };
     let code = c.program(p);
     if c.problems.is_empty() {
@@ -245,6 +307,7 @@ impl Checker {
             Type::Record(r) => self.records[*r].name.clone(),
             Type::Choice(c) => self.choices[*c].name.clone(),
             Type::Colour => String::from("Colour"),
+            Type::Var(k) => self.type_vars.get(*k as usize).cloned().unwrap_or_else(|| String::from("?")),
             Type::Unit => String::from("nothing at all"),
             Type::NothingYet => String::from("nothing"),
             Type::EmptyList => String::from("an empty list"),
@@ -280,7 +343,9 @@ impl Checker {
                     Type::Wrong
                 }
                 _ => {
-                    if let Some(r) = self.records.iter().position(|r| r.name == *n) {
+                    if let Some(k) = self.type_vars.iter().position(|v| v == n) {
+                        Type::Var(k as u8)
+                    } else if let Some(r) = self.records.iter().position(|r| r.name == *n) {
                         Type::Record(r)
                     } else if let Some(c) = self.choices.iter().position(|c| c.name == *n) {
                         Type::Choice(c)
@@ -290,6 +355,24 @@ impl Checker {
                     }
                 }
             },
+            ast::TypeExpr::Any(n, line) => {
+                if !self.in_params {
+                    self.problem(*line, 1, format!("`any {}` goes in a function's parameters: what the function is handed says what `{}` is", n, n));
+                    Type::Wrong
+                } else if self.records.iter().any(|r| r.name == *n) || self.choices.iter().any(|c| c.name == *n) {
+                    self.problem(*line, 1, format!("`{}` is a type already: `any` wants a name of its own (`any T`)", n));
+                    Type::Wrong
+                } else if let Some(k) = self.type_vars.iter().position(|v| v == n) {
+                    self.problem(*line, 1, format!("`any {}` is said once, where `{}` first comes; after that it's `{}`", n, n, n));
+                    Type::Var(k as u8)
+                } else if self.type_vars.len() >= 16 {
+                    self.problem(*line, 1, String::from("a function can have sixteen `any` types at the most"));
+                    Type::Wrong
+                } else {
+                    self.type_vars.push(n.clone());
+                    Type::Var(self.type_vars.len() as u8 - 1)
+                }
+            }
             ast::TypeExpr::List(t) => Type::List(Rc::new(self.ty(t))),
             ast::TypeExpr::Table(k, v) => {
                 let (line, key) = (first_line(k), self.ty(k));
@@ -311,6 +394,11 @@ impl Checker {
 
     // ---- the whole program ------------------------------------------------------------------
 
+    /// The file a line is in is the one being looked at now: its `use` lines count.
+    fn enter(&mut self, line: u32) {
+        self.uses = self.file_uses.get(super::file_of(line)).cloned().unwrap_or_default();
+    }
+
     fn uses_kit(&self, name: &str) -> bool {
         self.uses.iter().any(|k| kit::KITS[*k].name == name)
     }
@@ -326,12 +414,16 @@ impl Checker {
                 self.state_names.extend(fields.iter().map(|f| f.name.clone()));
             }
         }
-        // The sub-languages asked for.
+        // The sub-languages asked for, file by file.
         for item in &p.items {
             let ItemKind::Use { name } = &item.kind else { continue };
+            let file = super::file_of(item.line);
+            if self.file_uses.len() <= file {
+                self.file_uses.resize(file + 1, Vec::new());
+            }
             match kit::named(name) {
-                Some(k) if self.uses.contains(&k) => self.problem(item.line, 1, format!("`use {}` is said twice", name)),
-                Some(k) => self.uses.push(k),
+                Some(k) if self.file_uses[file].contains(&k) => self.problem(item.line, 1, format!("`use {}` is said twice", name)),
+                Some(k) => self.file_uses[file].push(k),
                 None if kit::PLANNED.contains(&name.as_str()) => self.problem(item.line, 1, format!("the `{}` sub-language is planned, and isn't made yet", name)),
                 None => {
                     let there: Vec<String> = kit::KITS.iter().map(|k| format!("`{}`", k.name)).collect();
@@ -359,6 +451,7 @@ impl Checker {
         }
         // What they hold.
         for item in &p.items {
+            self.enter(item.line);
             match &item.kind {
                 ItemKind::Record(r) => {
                     let Some(at) = self.records.iter().position(|x| x.name == r.name) else { continue };
@@ -418,6 +511,7 @@ impl Checker {
         }
         // The functions' first lines.
         for item in &p.items {
+            self.enter(item.line);
             let ItemKind::Function(f) = &item.kind else { continue };
             if BUILTINS.contains(&f.name.as_str()) {
                 self.problem(item.line, 1, format!("`{}` is one of Theos's own functions: choose another name", f.name));
@@ -429,6 +523,8 @@ impl Checker {
                 self.problem(item.line, 1, format!("`{}` is already a case of a choice: choose another name", f.name));
             }
             let mut params: Vec<(String, Type, bool)> = Vec::new();
+            self.type_vars.clear();
+            self.in_params = true;
             for p in &f.params {
                 if params.iter().any(|x| x.0 == p.name) {
                     self.problem(p.line, 1, format!("`{}` has two parameters called `{}`", f.name, p.name));
@@ -436,12 +532,14 @@ impl Checker {
                 let t = self.ty(&p.ty);
                 params.push((p.name.clone(), t, p.change));
             }
+            self.in_params = false;
             let returns = f.returns.as_ref().map_or(Type::Unit, |t| self.ty(t));
-            self.sigs.push(Sig { name: f.name.clone(), params, returns, can_fail: f.can_fail });
+            self.sigs.push(Sig { name: f.name.clone(), params, returns, can_fail: f.can_fail, vars: core::mem::take(&mut self.type_vars) });
         }
         // The `let`s outside functions, in order, and the records' own first values.
         let mut constants = Vec::new();
         for item in &p.items {
+            self.enter(item.line);
             let ItemKind::Constant { name, ty, value } = &item.kind else { continue };
             if self.constants.iter().any(|c| c.0 == *name) {
                 self.problem(item.line, 1, format!("there's already a `{}`", name));
@@ -457,6 +555,7 @@ impl Checker {
             self.ready = self.constants.len();
         }
         for item in &p.items {
+            self.enter(item.line);
             let ItemKind::Record(r) = &item.kind else { continue };
             let Some(at) = self.records.iter().position(|x| x.name == r.name) else { continue };
             if !self.defaults[at].is_empty() {
@@ -473,6 +572,7 @@ impl Checker {
         let mut functions = Vec::new();
         let mut k = 0;
         for item in &p.items {
+            self.enter(item.line);
             let ItemKind::Function(f) = &item.kind else { continue };
             functions.push(self.function(f, k, item.line));
             k += 1;
@@ -494,7 +594,7 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new() }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -519,6 +619,7 @@ impl Checker {
             return None;
         };
         let ItemKind::App { name } = &first.kind else { return None };
+        self.enter(first.line);
         if name.trim().is_empty() {
             self.problem(first.line, 1, String::from("an app's name has letters in it"));
         }
@@ -657,6 +758,7 @@ impl Checker {
             let s = &self.sigs[k.min(self.sigs.len() - 1)];
             (s.params.clone(), s.returns.clone(), s.can_fail)
         };
+        self.type_vars = self.sigs[k.min(self.sigs.len() - 1)].vars.clone();
         self.returns = returns;
         self.can_fail = can_fail;
         for (name, t, change) in &params {
@@ -672,6 +774,7 @@ impl Checker {
             self.problem(line, 1, format!("`{}` says it returns `{}`, but can reach its `end` without returning anything", f.name, self.say(&self.returns)));
         }
         self.in_function = false;
+        self.type_vars.clear();
         code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line }
     }
 
@@ -1369,7 +1472,56 @@ impl Checker {
                 }
             }
             ExprKind::Try(inner, fallback) => self.try_(e, inner, fallback, want),
+            ExprKind::From { name, over, filter, sort, select } => self.query(e, name, over, filter.as_deref(), sort.as_deref(), select.as_deref()),
         }
+    }
+
+    /// A question asked of a list: `from x in list where ... sort by ... select ...`.
+    fn query(&mut self, e: &ast::Expr, name: &str, over: &ast::Expr, filter: Option<&ast::Expr>, sort: Option<&ast::Expr>, select: Option<&ast::Expr>) -> (code::Expr, Type) {
+        let (o, t) = self.expr(over, None);
+        let item = match &t {
+            Type::List(item) => (**item).clone(),
+            Type::Wrong => Type::Wrong,
+            Type::EmptyList => {
+                self.at(over, String::from("this list is always empty, so there's nothing to ask of it"));
+                Type::Wrong
+            }
+            Type::Table(..) => {
+                self.at(over, String::from("`from` goes through a list, and this is a table: `keys(...)` and `values(...)` are lists of what's in it"));
+                Type::Wrong
+            }
+            other => {
+                self.at(over, format!("`from` goes through a list, and this is `{}`", self.say(other)));
+                Type::Wrong
+            }
+        };
+        // (Each item needs a place while it's looked at: a function's frame has them.)
+        if !self.in_function {
+            return self.wrong(e, String::from("a `let` outside the functions can't ask a question of a list: that's done inside a function"));
+        }
+        self.open();
+        let slot = self.declare(name, item.clone(), Kind::Item, e.line);
+        let filter = filter.map(|f| self.need(f, &Type::Truth, "`where`"));
+        let sort = sort.map(|s| {
+            let (c, t) = self.expr(s, None);
+            if !matches!(t, Type::Whole | Type::Number | Type::Text | Type::Wrong) {
+                self.at(s, format!("things are put in order by a whole number, a number or a text, and this is `{}`", self.say(&t)));
+            }
+            c
+        });
+        let mut gives = item;
+        let select = select.map(|s| {
+            let (c, t) = self.expr(s, None);
+            self.settled(s, &t);
+            if t == Type::Unit {
+                self.at(s, String::from("this gives nothing back, so there's nothing to select"));
+            }
+            gives = t;
+            c
+        });
+        self.close();
+        let made = code::Expr::From(Box::new(code::Query { slot, over: o, filter, sort, select, line: e.line }));
+        (made, if gives == Type::Wrong { Type::Wrong } else { Type::List(Rc::new(gives)) })
     }
 
     fn name(&mut self, e: &ast::Expr, n: &str) -> (code::Expr, Type) {
@@ -1589,6 +1741,10 @@ impl Checker {
             }
         }
         if let Some(f) = self.sigs.iter().position(|s| s.name == name) {
+            // (Only across files: in one file the checker lets no function have such a name.)
+            if let Some(k) = self.kit_word(name, true, false) {
+                self.at(e, format!("`{}` is one of the `{}` sub-language's words in this file, and a function in another of the program's files: one of the two needs another name", name, k.name));
+            }
             let (params, returns, can_fail) = (self.sigs[f].params.clone(), self.sigs[f].returns.clone(), self.sigs[f].can_fail);
             if can_fail && !tried {
                 self.at(e, format!("`{}` can fail: write `try {}(...)` (with `else ...` to give a fallback)", name, name));
@@ -1598,6 +1754,10 @@ impl Checker {
             }
             if args.len() != params.len() {
                 self.at(e, format!("`{}` takes {}, but {}", name, things(params.len()), given(args.len(), "")));
+            }
+            let vars = self.sigs[f].vars.clone();
+            if !vars.is_empty() {
+                return self.call_any(e, f, args, &params, &returns, &vars);
             }
             let mut out = Vec::new();
             for (a, (pname, pt, change)) in args.iter().zip(&params) {
@@ -1702,6 +1862,12 @@ impl Checker {
                     Type::Wrong
                 }
             };
+            let gives = if has_var(&gives) {
+                self.at(e, format!("what's kept can't be read back as `{}`, which is another type each time the function is called: read it where the type is known, and hand it over", self.say(&gives)));
+                Type::Wrong
+            } else {
+                gives
+            };
             let Some(first) = out.into_iter().next() else { return Some((code::Expr::Nothing, Type::Wrong)) };
             let whole = Type::Maybe(Rc::new(gives.clone()));
             return Some((code::Expr::Kept(Box::new(first), gives, e.line), whole));
@@ -1710,6 +1876,65 @@ impl Checker {
     }
 
     /// One thing handed to a function: a value, or (for a `change` parameter) a place.
+    /// A call of a function with `any` types: what each of them is in this call is learnt
+    /// from what's handed over, and then everything handed over must fit.
+    fn call_any(&mut self, e: &ast::Expr, f: usize, args: &[ast::Arg], params: &[(String, Type, bool)], returns: &Type, vars: &[String]) -> (code::Expr, Type) {
+        enum Given {
+            Value(code::Expr, Type),
+            Place(Option<(Place, Type)>),
+        }
+        let mut bound: Vec<Option<Type>> = alloc::vec![None; vars.len()];
+        let mut given = Vec::new();
+        for (a, (pname, pt, change)) in args.iter().zip(params) {
+            let what = format!("`{}`", pname);
+            if *change {
+                if !a.change {
+                    self.at(&a.value, format!("{} is changed by this function: write `change` before it, so that's plain here too", what));
+                }
+                let place = self.place(&a.value, false).map(|(p, t, _)| (p, t));
+                if let Some((_, t)) = &place {
+                    learn(pt, t, &mut bound);
+                }
+                given.push(Given::Place(place));
+            } else {
+                if a.change {
+                    self.at(&a.value, format!("{} isn't changed by this function: leave out `change`", what));
+                }
+                // (A parameter with no `any` in it says what it wants, as in any call.)
+                let (c, t) = self.expr(&a.value, if has_var(pt) { None } else { Some(pt) });
+                learn(pt, &t, &mut bound);
+                given.push(Given::Value(c, t));
+            }
+        }
+        for a in args.iter().skip(params.len()) {
+            self.expr(&a.value, None);
+        }
+        // (One that nothing handed over says anything about: an empty list for `list of any
+        // T`, and no other `T` in sight.)
+        if args.len() >= params.len() {
+            for (k, name) in vars.iter().enumerate() {
+                if bound[k].is_none() {
+                    self.at(e, format!("nothing handed over here says what `{}` is (an empty list or `nothing` doesn't): name what's handed over first, with its type", name));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for ((a, (pname, pt, _)), g) in args.iter().zip(params).zip(given) {
+            let (want, what) = (put_in(pt, &bound), format!("`{}`", pname));
+            match g {
+                Given::Value(c, t) => out.push(Arg::Value(self.fit(&a.value, c, t, &want, &what))),
+                Given::Place(Some((p, t))) => {
+                    if t != want && t != Type::Wrong && want != Type::Wrong {
+                        self.at(&a.value, format!("{} needs `{}` to change, but this is `{}`", what, self.say(&want), self.say(&t)));
+                    }
+                    out.push(Arg::Change(p));
+                }
+                Given::Place(None) => out.push(Arg::Value(code::Expr::Nothing)),
+            }
+        }
+        (code::Expr::Call(f as u32, out, e.line), put_in(returns, &bound))
+    }
+
     fn arg(&mut self, a: &ast::Arg, want: &Type, change: bool, what: &str) -> Arg {
         if change {
             if !a.change {
@@ -2091,7 +2316,7 @@ impl Checker {
 /// The line a written type starts on.
 fn first_line(t: &ast::TypeExpr) -> u32 {
     match t {
-        ast::TypeExpr::Name(_, line) => *line,
+        ast::TypeExpr::Name(_, line) | ast::TypeExpr::Any(_, line) => *line,
         ast::TypeExpr::List(t) | ast::TypeExpr::Maybe(t) | ast::TypeExpr::Table(t, _) => first_line(t),
     }
 }

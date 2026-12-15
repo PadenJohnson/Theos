@@ -91,6 +91,8 @@ impl Default for Limits {
 pub struct Stopped {
     pub line: u32,
     pub message: String,
+    /// The file the line is in, if that's one the program uses and not the program itself.
+    pub file: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -197,7 +199,8 @@ impl Drop for Entries {
 }
 
 enum Halt {
-    Stop(Stopped),
+    /// (Boxed: a stop is rare, and every step of the interpreter carries room for one.)
+    Stop(alloc::boxed::Box<Stopped>),
     /// A function's `fail` (what it said, and the line), on its way up to a `try ... else`.
     Fail(Rc<String>, u32),
 }
@@ -220,7 +223,7 @@ type Res<T> = Result<T, Halt>;
 
 /// Stop the program. (A line of 0 becomes the line of the statement being carried out.)
 fn stop<T>(line: u32, message: impl Into<String>) -> Res<T> {
-    Err(Halt::Stop(Stopped { line, message: message.into() }))
+    Err(Halt::Stop(alloc::boxed::Box::new(Stopped { line, message: message.into(), file: None })))
 }
 
 /// (The checker lets nothing through that gets here.)
@@ -310,7 +313,7 @@ const THINGS_MOST: u32 = 5000;
 /// Run a program from its `main`.
 pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopped> {
     if code.main.is_none() && code.app.is_none() {
-        return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at") });
+        return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at"), file: None });
     }
     let deeps = code.functions.iter().map(|f| 1 + deep_block(&f.body)).collect();
     let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, chance: 0x9E37_79B9_7F4A_7C15, scratch: Vec::new(), building: Vec::new(), actions: Vec::new(), things: 0 };
@@ -338,10 +341,19 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
             (None, None) => Ok(Value::Nothing),
         };
     }
+    // (Where it stopped, as a file and a line in it.)
+    let placed = |mut s: Stopped| {
+        let file = super::file_of(s.line);
+        if file > 0 {
+            s.file = code.files.get(file).map(|f| format!("{}.bravo", f));
+        }
+        s.line = super::line_of(s.line);
+        s
+    };
     match done {
         Ok(_) => Ok(()),
-        Err(Halt::Stop(s)) => Err(s),
-        Err(Halt::Fail(why, line)) => Err(Stopped { line, message: format!("the program failed: {}", why) }),
+        Err(Halt::Stop(s)) => Err(placed(*s)),
+        Err(Halt::Fail(why, line)) => Err(placed(Stopped { line, message: format!("the program failed: {}", why), file: None })),
     }
 }
 
@@ -847,28 +859,6 @@ impl Machine<'_> {
                 let v = self.eval(e, base)?;
                 self.stack[base + *slot as usize] = v;
             }
-            Stmt::Assign(p, e) => {
-                let v = self.eval(e, base)?;
-                match p {
-                    Place::Local(slot) => self.stack[base + *slot as usize] = v,
-                    // A variable's own field or item, straight there.
-                    Place::Field(inner, k) if matches!(**inner, Place::Local(_)) => {
-                        let Place::Local(slot) = **inner else { return broken() };
-                        let Value::Record(_, fields) = &mut self.stack[base + slot as usize] else { return broken() };
-                        own(fields, &mut self.room)?[*k as usize] = v;
-                    }
-                    Place::Item(inner, index, line) if matches!(**inner, Place::Local(_)) => {
-                        let Place::Local(slot) = **inner else { return broken() };
-                        let Value::Whole(i) = self.eval(index, base)? else { return broken() };
-                        let Value::List(items) = &mut self.stack[base + slot as usize] else { return broken() };
-                        if i < 1 || i as u64 > items.len() as u64 {
-                            return stop(*line, no_item(i, items.len()));
-                        }
-                        own(items, &mut self.room)?[(i - 1) as usize] = v;
-                    }
-                    _ => self.put(p, base, v)?,
-                }
-            }
             Stmt::If(branches, otherwise) => {
                 for (cond, body) in branches {
                     let yes = match cond {
@@ -924,6 +914,73 @@ impl Machine<'_> {
                     }
                 }
             }
+            Stmt::ForRange(slot, from, to, step, body, _) => {
+                let (Value::Whole(from), Value::Whole(to)) = (self.eval(from, base)?, self.eval(to, base)?) else { return broken() };
+                let by = match step {
+                    Some(e) => match self.eval(e, base)? {
+                        Value::Whole(0) => return stop(0, "a step of 0 would never get there"),
+                        Value::Whole(s) => s,
+                        _ => return broken(),
+                    },
+                    None => 1,
+                };
+                let mut i = from;
+                while (by > 0 && i <= to) || (by < 0 && i >= to) {
+                    self.step(0)?;
+                    self.stack[base + *slot as usize] = Value::Whole(i);
+                    match self.exec(body, base)? {
+                        Flow::Leave => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                    match i.checked_add(by) {
+                        Some(next) => i = next,
+                        None => break,
+                    }
+                }
+            }
+            Stmt::Return(None) => return Ok(Flow::Return(Value::Nothing)),
+            Stmt::Return(Some(e)) => return Ok(Flow::Return(self.eval(e, base)?)),
+            Stmt::Leave => return Ok(Flow::Leave),
+            Stmt::Skip => return Ok(Flow::Skip),
+            Stmt::Expr(e) => {
+                self.eval(e, base)?;
+            }
+            Stmt::Column(_) | Stmt::Row(_) | Stmt::Label(_) | Stmt::Button(..) | Stmt::Field(..) | Stmt::Tick(..) | Stmt::Space => return self.widget(s, base),
+            // (The rest are carried out in a frame of their own, so that this one, which every
+            // block inside a block adds to the stack, stays small.)
+            _ => return self.other(s, base),
+        }
+        Ok(Flow::Next)
+    }
+
+    /// The statements that need more room to carry out than the ones a program nests
+    /// deeply (`stmt`), each in this frame of its own.
+    #[inline(never)]
+    fn other(&mut self, s: &Stmt, base: usize) -> Res<Flow> {
+        match s {
+            Stmt::Assign(p, e) => {
+                let v = self.eval(e, base)?;
+                match p {
+                    Place::Local(slot) => self.stack[base + *slot as usize] = v,
+                    // A variable's own field or item, straight there.
+                    Place::Field(inner, k) if matches!(**inner, Place::Local(_)) => {
+                        let Place::Local(slot) = **inner else { return broken() };
+                        let Value::Record(_, fields) = &mut self.stack[base + slot as usize] else { return broken() };
+                        own(fields, &mut self.room)?[*k as usize] = v;
+                    }
+                    Place::Item(inner, index, line) if matches!(**inner, Place::Local(_)) => {
+                        let Place::Local(slot) = **inner else { return broken() };
+                        let Value::Whole(i) = self.eval(index, base)? else { return broken() };
+                        let Value::List(items) = &mut self.stack[base + slot as usize] else { return broken() };
+                        if i < 1 || i as u64 > items.len() as u64 {
+                            return stop(*line, no_item(i, items.len()));
+                        }
+                        own(items, &mut self.room)?[(i - 1) as usize] = v;
+                    }
+                    _ => self.put(p, base, v)?,
+                }
+            }
             Stmt::ForEachEntry(key, value, table, body) => {
                 let Value::Table(t) = self.eval(table, base)? else { return broken() };
                 for (k, v) in t.iter() {
@@ -959,31 +1016,6 @@ impl Machine<'_> {
                     }
                 }
             }
-            Stmt::ForRange(slot, from, to, step, body, _) => {
-                let (Value::Whole(from), Value::Whole(to)) = (self.eval(from, base)?, self.eval(to, base)?) else { return broken() };
-                let by = match step {
-                    Some(e) => match self.eval(e, base)? {
-                        Value::Whole(0) => return stop(0, "a step of 0 would never get there"),
-                        Value::Whole(s) => s,
-                        _ => return broken(),
-                    },
-                    None => 1,
-                };
-                let mut i = from;
-                while (by > 0 && i <= to) || (by < 0 && i >= to) {
-                    self.step(0)?;
-                    self.stack[base + *slot as usize] = Value::Whole(i);
-                    match self.exec(body, base)? {
-                        Flow::Leave => break,
-                        Flow::Return(v) => return Ok(Flow::Return(v)),
-                        _ => {}
-                    }
-                    match i.checked_add(by) {
-                        Some(next) => i = next,
-                        None => break,
-                    }
-                }
-            }
             Stmt::When(subject, arms, otherwise) => {
                 let v = self.eval(subject, base)?;
                 for (patterns, body) in arms {
@@ -1011,10 +1043,6 @@ impl Machine<'_> {
                     return self.exec(body, base);
                 }
             }
-            Stmt::Return(None) => return Ok(Flow::Return(Value::Nothing)),
-            Stmt::Return(Some(e)) => return Ok(Flow::Return(self.eval(e, base)?)),
-            Stmt::Leave => return Ok(Flow::Leave),
-            Stmt::Skip => return Ok(Flow::Skip),
             Stmt::Show(e) => {
                 let v = self.eval(e, base)?;
                 let line = self.shown(&v)?;
@@ -1023,9 +1051,6 @@ impl Machine<'_> {
             Stmt::Fail(e) => {
                 let Value::Text(why) = self.eval(e, base)? else { return broken() };
                 return Err(Halt::Fail(why, 0));
-            }
-            Stmt::Expr(e) => {
-                self.eval(e, base)?;
             }
             Stmt::Try(call, slot, body) => {
                 let (top, deep, calls) = (self.stack.len(), self.deep, self.calls);
@@ -1043,7 +1068,7 @@ impl Machine<'_> {
                     }
                 }
             }
-            Stmt::Column(_) | Stmt::Row(_) | Stmt::Label(_) | Stmt::Button(..) | Stmt::Field(..) | Stmt::Tick(..) | Stmt::Space => return self.widget(s, base),
+            _ => return broken(),
         }
         Ok(Flow::Next)
     }
@@ -1192,6 +1217,7 @@ impl Machine<'_> {
             Expr::Builtin(b, args, line) => return self.builtin(*b, args, base, *line),
             Expr::Kit(k, f, args, line) => return self.kit(*k, *f, args, base, *line),
             Expr::Kept(name, ty, line) => return self.kept(name, ty, base, *line),
+            Expr::From(q) => return self.query(q, base),
             Expr::Colour(c) => Value::Colour(*c),
             Expr::Record(..) | Expr::Case(..) | Expr::List(_) | Expr::Table(_) | Expr::Pieces(_) => return self.make(e, base),
             Expr::Neg(inner, _, line) => match self.eval(inner, base)? {
@@ -1366,6 +1392,48 @@ impl Machine<'_> {
             Ok(v) => Ok(v),
             Err(why) => stop(line, why),
         }
+    }
+
+    /// A question asked of a list: each item in turn in its place, those the `where` is
+    /// true of kept (as what `select` makes of them), in the order of what `sort by` gives
+    /// (those it gives the same for stay in the list's order).
+    #[cold]
+    #[inline(never)]
+    fn query(&mut self, q: &super::code::Query, base: usize) -> Res<Value> {
+        let Value::List(items) = self.eval(&q.over, base)? else { return broken() };
+        let at = base + q.slot as usize;
+        let mut found: Vec<(Value, Value)> = Vec::new();
+        for item in items.iter() {
+            self.step(q.line)?;
+            self.stack[at] = item.clone();
+            if let Some(filter) = &q.filter {
+                let Value::Truth(keep) = self.eval(filter, base)? else { return broken() };
+                if !keep {
+                    continue;
+                }
+            }
+            let key = match &q.sort {
+                Some(key) => self.eval(key, base)?,
+                None => Value::Nothing,
+            };
+            let value = match &q.select {
+                Some(select) => self.eval(select, base)?,
+                None => item.clone(),
+            };
+            self.room.takes(2 * VALUE)?;
+            found.push((key, value));
+        }
+        self.stack[at] = Value::Nothing;
+        if q.sort.is_some() {
+            found.sort_by(|x, y| match (&x.0, &y.0) {
+                (Value::Whole(p), Value::Whole(q)) => p.cmp(q),
+                (Value::Number(p), Value::Number(q)) => p.partial_cmp(q).unwrap_or(core::cmp::Ordering::Equal),
+                (Value::Text(p), Value::Text(q)) => p.cmp(q),
+                _ => core::cmp::Ordering::Equal,
+            });
+        }
+        self.room.takes(HEAD)?;
+        Ok(Value::List(Rc::new(Items(found.into_iter().map(|f| f.1).collect()))))
     }
 
     /// `kept(name)`: the words kept under a name, read as a value of the type the program
@@ -1781,6 +1849,10 @@ fn deep_expr(e: &Expr) -> u32 {
         // (`kit`, and what does the work under it.)
         Expr::Kit(_, _, a, _) => 3 + all(a),
         Expr::Kept(name, ..) => 3 + deep_expr(name),
+        Expr::From(q) => {
+            let part = |p: &Option<Expr>| p.as_ref().map_or(0, deep_expr);
+            3 + deep_expr(&q.over).max(part(&q.filter)).max(part(&q.sort)).max(part(&q.select))
+        }
         Expr::Field(inner, _) | Expr::Not(inner) | Expr::Neg(inner, ..) => deep_expr(inner),
         Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => deep_expr(a).max(deep_expr(b)),
         // (And `binary` under it.)

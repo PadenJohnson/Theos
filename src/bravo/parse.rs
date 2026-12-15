@@ -336,9 +336,15 @@ impl Parser {
                 let trail = self.line_end()?;
                 Ok(Item { lead, kind: ItemKind::Constant { name, ty, value }, line, trail })
             }
+            Tok::Key(Kw::Use) if matches!(self.peek2(), Tok::Text(_)) => {
+                self.next();
+                let name = self.plain_text("a file's name")?;
+                let trail = self.line_end()?;
+                Ok(Item { lead, kind: ItemKind::UseFile { name }, line, trail })
+            }
             Tok::Key(Kw::Use) => {
                 self.next();
-                let name = self.name("a sub-language's name (`use graphics`, `use data`)")?;
+                let name = self.name("a sub-language's name (`use graphics`, `use data`), or a file's between quotes (`use \"shapes\"`)")?;
                 let trail = self.line_end()?;
                 Ok(Item { lead, kind: ItemKind::Use { name }, line, trail })
             }
@@ -500,6 +506,10 @@ impl Parser {
                 let k = self.ty()?;
                 self.word("to")?;
                 TypeExpr::Table(Box::new(k), Box::new(self.ty()?))
+            }
+            Tok::Name(n) if n == "any" && matches!(self.peek2(), Tok::TypeName(_)) => {
+                self.next();
+                TypeExpr::Any(self.type_name("a name for the type")?, line)
             }
             Tok::Name(n) | Tok::TypeName(n) => {
                 self.next();
@@ -1016,6 +1026,36 @@ impl Parser {
                     });
                 }
                 ExprKind::Text(pieces)
+            }
+            // A question asked of a list. (`from` is a name like any other unless a name
+            // and `in` follow it.)
+            Tok::Name(word) if word == "from" && matches!(self.peek(), Tok::Name(_)) && matches!(self.peek2(), Tok::Key(Kw::In)) => {
+                self.deeper()?;
+                let name = self.name("a name for each one")?;
+                self.kw(Kw::In)?;
+                let over = Box::new(self.expr()?);
+                let part = |p: &mut Self, word: &str, second: Option<&str>| -> Res<Option<Box<Expr>>> {
+                    if !p.is_word(word) {
+                        return Ok(None);
+                    }
+                    p.next();
+                    if let Some(second) = second {
+                        p.word(second)?;
+                    }
+                    Ok(Some(Box::new(p.expr()?)))
+                };
+                let filter = part(self, "where", None)?;
+                let sort = part(self, "sort", Some("by"))?;
+                let select = part(self, "select", None)?;
+                // (Said in another order, or twice.)
+                for word in ["where", "sort", "select"] {
+                    if self.is_word(word) {
+                        let (line, col) = self.here();
+                        return Err(Problem::new(line, col, format!("a question's parts come once each and in this order: `from x in list`, `where ...`, `sort by ...`, `select ...` (`{}` is out of place here)", word)));
+                    }
+                }
+                self.depth -= 1;
+                ExprKind::From { name, over, filter, sort, select }
             }
             Tok::Name(name) => {
                 if self.eat_sym(Sym::LParen) {

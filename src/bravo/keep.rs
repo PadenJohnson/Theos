@@ -289,6 +289,8 @@ impl Reader<'_> {
                     self.value(inner, depth)?
                 }
             }
+            // (The checker lets nothing be kept or read back as "whatever type this is".)
+            Type::Var(_) => return None,
             Type::Colour => {
                 if self.next() != Tok::Name(String::from("colour")) {
                     return None;

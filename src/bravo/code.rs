@@ -23,6 +23,9 @@ pub enum Type {
     Choice(usize),
     /// A colour (the `graphics` sub-language's).
     Colour,
+    /// Inside a function that takes `any T`: that type, whatever it is in a call (which
+    /// of the function's such types).
+    Var(u8),
     /// A function that gives nothing back.
     Unit,
     /// `nothing`, `[]` and `[:]` before what's round them says what they're of.
@@ -81,6 +84,9 @@ pub struct Code {
     pub main: Option<(usize, bool)>,
     /// What the program is, if it's an app.
     pub app: Option<App>,
+    /// The program's files by name, without `.bravo` (the first is the program itself):
+    /// which one a line is in is in the line's number (`super::file_of`).
+    pub files: Vec<String>,
 }
 
 /// An app: what it remembers, and its window.
@@ -116,6 +122,18 @@ pub enum Place {
     Item(Box<Place>, Box<Expr>, u32),
     /// A table's entry for a key (only where something is put in).
     Entry(Box<Place>, Box<Expr>),
+}
+
+/// A question asked of a list (`from x in list where ... sort by ... select ...`): the
+/// frame's place each item has in turn, and the parts.
+#[derive(Clone, Debug)]
+pub struct Query {
+    pub slot: u32,
+    pub over: Expr,
+    pub filter: Option<Expr>,
+    pub sort: Option<Expr>,
+    pub select: Option<Expr>,
+    pub line: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -232,6 +250,8 @@ pub enum Expr {
     Kit(u16, u16, Vec<Expr>, u32),
     /// `kept(name)`: what was kept under a name, read as a value of this type.
     Kept(Box<Expr>, Type, u32),
+    /// A question asked of a list.
+    From(Box<Query>),
     Colour(u32),
     Record(u32, Vec<Expr>),
     Case(u32, u32, Vec<Expr>),

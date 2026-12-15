@@ -18,7 +18,8 @@ pub fn program(p: &Program) -> String {
         // A blank line before everything but the first thing; two constants in a row only if
         // the writer left one.
         // (Likewise two `use` lines.)
-        let alike = |a: &ItemKind, b: &ItemKind| matches!((a, b), (ItemKind::Constant { .. }, ItemKind::Constant { .. }) | (ItemKind::Use { .. }, ItemKind::Use { .. }));
+        let uses = |k: &ItemKind| matches!(k, ItemKind::Use { .. } | ItemKind::UseFile { .. });
+        let alike = |a: &ItemKind, b: &ItemKind| matches!((a, b), (ItemKind::Constant { .. }, ItemKind::Constant { .. })) || (uses(a) && uses(b));
         let both_constants = k > 0 && alike(&item.kind, &p.items[k - 1].kind);
         let wrote_blank = item.lead.contains(&Lead::Blank);
         if k > 0 && (!both_constants || wrote_blank) {
@@ -48,6 +49,7 @@ struct Writer {
 fn ty(t: &TypeExpr) -> String {
     match t {
         TypeExpr::Name(n, _) => n.clone(),
+        TypeExpr::Any(n, _) => format!("any {}", n),
         TypeExpr::List(t) => format!("list of {}", ty(t)),
         TypeExpr::Table(k, v) => format!("table of {} to {}", ty(k), ty(v)),
         TypeExpr::Maybe(t) => format!("maybe {}", ty(t)),
@@ -73,6 +75,7 @@ pub(crate) fn quoted(s: &str, out: &mut String) {
 fn strength(e: &Expr) -> u8 {
     match &e.kind {
         ExprKind::OrElse(..) => 0,
+        ExprKind::From { .. } => 0,
         ExprKind::Try(_, Some(_)) => 0,
         ExprKind::Binary(op, ..) => op.strength(),
         ExprKind::Unary(UnOp::Not, _) => 3,
@@ -194,6 +197,29 @@ fn flow(e: &Expr, least: u8, level: usize, spread: bool) -> String {
         ExprKind::OrElse(l, r) => format!("{} or else {}", go(l, 1), go(r, 1)),
         ExprKind::Try(inner, None) => format!("try {}", flow(inner, 9, level, spread)),
         ExprKind::Try(inner, Some(fallback)) => format!("try {} else {}", go(inner, 9), go(fallback, 0)),
+        ExprKind::From { name, over, filter, sort, select } => {
+            let mut out = format!("from {} in {}", name, go(over, 1));
+            for (word, part) in [("where", filter), ("sort by", sort), ("select", select)] {
+                if let Some(part) = part {
+                    out.push_str(&format!(" {} {}", word, go(part, 1)));
+                }
+            }
+            out
+        }
+        // A question in brackets that's too wide for its line: a part to a line.
+        ExprKind::Paren(inner) if spread && matches!(inner.kind, ExprKind::From { .. }) => {
+            let ExprKind::From { name, over, filter, sort, select } = &inner.kind else { return String::new() };
+            let inside = pad(level + 1);
+            let mut out = format!("(\n{}from {} in {}\n", inside, name, flow(over, 1, level + 1, false));
+            for (word, part) in [("where", filter), ("sort by", sort), ("select", select)] {
+                if let Some(part) = part {
+                    out.push_str(&format!("{}{} {}\n", inside, word, flow(part, 1, level + 1, false)));
+                }
+            }
+            out.push_str(&pad(level));
+            out.push(')');
+            return out;
+        }
         ExprKind::Paren(inner) => return format!("({})", go(inner, 0)),
         // (Its comments are written by the brackets it stands in.)
         ExprKind::Noted { value, .. } => return flow(value, least, level, spread),
@@ -260,6 +286,12 @@ impl Writer {
     fn item(&mut self, item: &Item) {
         match &item.kind {
             ItemKind::Use { name } => self.line(0, &format!("use {}", name), &item.trail),
+            ItemKind::UseFile { name } => {
+                let mut words = String::from("use \"");
+                quoted(name, &mut words);
+                words.push('"');
+                self.line(0, &words, &item.trail);
+            }
             ItemKind::Constant { name, ty: t, value } => {
                 let t = t.as_ref().map(|t| format!(": {}", ty(t))).unwrap_or_default();
                 self.with(0, &format!("let {}{} = ", name, t), value, "", &item.trail);
