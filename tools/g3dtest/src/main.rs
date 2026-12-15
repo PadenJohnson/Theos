@@ -14,6 +14,12 @@ extern crate alloc;
 mod g3d;
 #[path = "../../../src/math/mod.rs"]
 mod math;
+// The graphics chip's commands for a scene, and their player (which stands in for the chip).
+#[path = "../../../src/intel3d.rs"]
+mod intel3d;
+#[path = "../../../src/intel3dplay.rs"]
+mod intel3dplay;
+mod chip;
 
 use std::sync::Arc;
 
@@ -2177,6 +2183,17 @@ fn picture(path: &str) {
     }
 }
 
+/// The graphics chip's path: its commands played, then whole scenes both ways (on four
+/// threads, as the stage's work is spread).
+fn by_chip(out: Option<&str>) {
+    START.get_or_init(std::time::Instant::now);
+    g3d::stage::set_clock(|| START.get().unwrap().elapsed().as_micros() as u64);
+    g3d::set_runner(waiting, 4);
+    let mut c = chip::Checks;
+    chip::commands(&mut c);
+    chip::scenes(&mut c, out);
+}
+
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("parts") {
         parts_bench();
@@ -2185,6 +2202,13 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("stagebench") {
         stage_bench(std::env::args().nth(2).as_deref());
         return;
+    }
+    // `g3dtest chip [out]`: only the graphics chip's path (and the pictures, both ways).
+    if std::env::args().nth(1).as_deref() == Some("chip") {
+        by_chip(std::env::args().nth(2).as_deref());
+        let (bad, checks) = unsafe { (BAD, CHECKS) };
+        println!("{} checks, {} failed", checks, bad);
+        std::process::exit(if bad > 0 { 1 } else { 0 });
     }
     rules();
     solids();
@@ -2201,6 +2225,7 @@ fn main() {
     refining();
     multisampling();
     stage_rules();
+    by_chip(None);
     g3d::set_runner(|n, f| (0..n).for_each(f), 1);
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(|s| s.as_str()) == Some("sampling") {
