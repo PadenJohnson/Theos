@@ -41,7 +41,7 @@ So Theos grows support a feature and a card family at a time, starting with what
 | **Multiple monitors** | Same driver: more pipes and ports | Same, per card | Same, older cards |
 | **Faster drawing** (the card copies and fills) | Blitter: **started** (Sandy and Ivy Bridge, see below) | SDMA engine | Older cards' 2D engine |
 | **Video decoding** (the card's video engine) | H.264 on Ivy Bridge: **started** (see below) | UVD/VCN | NVDEC (firmware-limited) |
-| **Compositing and 3D** (the render engine) | **Started** on Ivy Bridge (see below): scaled and blended rectangles, depth-tested textured triangles; Theos's own shaders stay on the processor (running them on the chip needs a shader compiler) | Same | Same, and firmware-limited |
+| **Compositing and 3D** (the render engine) | **Started** on Ivy Bridge (see below): scaled and blended rectangles, depth-tested textured triangles, and since 2026-12-15 **whole scenes of the games' and Experiments' 3D stage** (untried on a real chip); a scene's own shaders (water, chrome) stay on the processor (running them on the chip needs a shader compiler) | Same | Same, and firmware-limited |
 | **Video on an overlay plane** | **Started** on Ivy Bridge (see below) | - | - |
 
 ### The long-term goal: games, natively (Steam later)
@@ -300,6 +300,9 @@ same set for its line "The graphics chip", so what it says is what's in use.
 | `Decode` | video engine | six test pictures are the same as Theos's own decoder's | H.264 videos (each one's first 48 pictures decoded both ways) | test passed (E6530); a film not yet |
 | `Rects` | render engine | a copy is exact, a blend and an enlargement right to a step or two | the desktop shown at another size than it's drawn at | test passed (E6530); the enlarged desktop itself not yet seen there |
 | `Triangles` | render engine | a picture in perspective, depth order and brightness are as worked out by hand | the 3D Viewer's models | test passed (E6530); the 3D Viewer not yet opened there |
+| `Scenes` | render engine | a small scene comes out as worked out by hand, a step at a time: two squares in one job, a picture times a coloured light, its highlight, the depths read back where they were drawn and put back, glass over it | the 3D stage's solid things, see-through things and labels (games, Experiments, a Bravo program's 3D view) | **untried** (written 2026-12-15) |
+| `Holes` | render engine | a picture's clear part is left out | solid things whose pictures have holes (without it the processor draws those) | **untried** |
+| `Marks` | render engine | a shadow in two overlapping pieces darkens each pixel once | the 3D stage's shadows on a table (without it the processor shades tables) | **untried** |
 
 (The overlay plane for videos belongs to the display engine, not to these three: it's tried
 on its first frame, see below; it showed a film on the E6530. Sandy Bridge gets `Copy` and
@@ -446,6 +449,118 @@ opacity multiplies it, the result written.
   half brightness, and a second pass by numbered corners adding it again. Only what passes
   is granted (`Can::Rects`, `Can::Triangles`; the log: `intelrender: rectangles work`,
   `triangles work`).
+
+### Whole scenes: the 3D stage drawn by the chip (2026-12-15)
+
+The first of the six advances in [STATUS.md](../STATUS.md), begun: **the games' and
+Experiments' 3D pictures filled in by the graphics chip**, where there is one Theos draws
+with (Ivy Bridge so far). **Untried on a real chip**: it was written and checked on a
+Raspberry Pi, against a player of the chip's commands (below). On the E6530 the processor
+took 30 to 160 ms to draw an Experiments picture of 1724x917 (the log of 15 December),
+nearly all of it filling in triangles, which is the part the chip takes over.
+
+**No shader of Theos's runs on the chip.** A scene is drawn with one of the X driver's
+programs, the one for a picture times a coloured mask, right in perspective
+(`ps_kernel_maskca_projective`), which that driver uses for text on this chip:
+`colour = picture(s, t) x light(u, v)`. The 3D stage's everyday shader works its light out
+at the corners (`Matt` in `src/g3d/stage.rs`), so that program is enough:
+
+- **A solid thing** is its picture (or one white pixel) times a row of the *light picture*:
+  64 pixels wide, a row for each look in the scene, holding the thing's colour from black
+  to full. The light at each corner says how far along the row a pixel looks. The row's
+  opacity is the lamp's share of that light, which the stage's lamp shadows go by.
+- **Its highlight** is a second pass over the same triangles, where the depth is exactly
+  what the first pass left: white times a row from black to white, added.
+- **See-through things and labels** are the same, laid over by their opacity or added (a
+  lamp's glow), remembering no depth. A thin thing seen from both sides is drawn twice, the
+  light worked out for each side.
+- **A picture with holes** (a ring, a fence) is tested by the chip: where the result is
+  clear nothing is drawn and no depth remembered.
+- **A shadow on a table** is the thing flattened along the light, black laid over by the
+  shadow's darkness, each pixel once however many of its triangles overlap: the chip's
+  stencil buffer holds the number of the shadow that last fell there.
+
+The corners are worked out by the processor on every core as before (`g3d::assemble`: the
+vertex stage, clipping, which way a triangle faces); what the chip saves is the filling
+in. The stage queues what a scene puts, in the scene's order, and gives it to the chip as
+one job (`g3d::chip`); the picture comes back once, at the end.
+
+**What the chip isn't given**, and the processor draws as before: chrome (a mirror of the
+room, worked out at every pixel), a scene's own shader (water, a pond, a coat's pattern),
+a picture with smaller copies (the Experiments' far ground), and anything drawn straight
+onto the picture. When one of those comes in the middle of a scene the picture and its
+depths are brought back from the chip first, and go to it again if more for the chip
+follows. Each such hand-over is a copy of the picture and of its depths, so a scene made of
+plain things gains the most and a scene that is mostly water gains nothing. The stage
+measures: a scene with nothing for the chip three pictures running, or whose pictures take
+over 45 ms even plain, is drawn by the processor again for a while (longer each time). The
+chip's pictures have one sample a pixel (still pictures are smoothed over four as before);
+the lamp's shadows and contact shading are still the processor's, from the depths the chip
+drew.
+
+**Where it is** (all free of the kernel but the last two, so they're checked on any computer):
+
+| File | What |
+|---|---|
+| `src/g3d/chip.rs` | What the stage asks of a chip: the queue, the light picture, the pictures given to the chip (once, and again when one has changed), where the latest picture and depths are (processor, chip or both), the four calls a chip gives (`Hooks`) |
+| `src/g3d/stage.rs` | `chip_put`, `chip_shadows`, `settle` (bring back what the processor is about to read), `touched`; `use_chip` to keep a stage on the processor |
+| `src/g3d/mod.rs` | `assemble`: the vertex stage and assembly without the drawing |
+| `src/intel3d.rs` | A scene as Ivy Bridge's commands and states (`scene`), an app's parts checked (`parts`), the depth buffer's tiled layout, the X driver's programs |
+| `src/intel3dplay.rs` | Those commands carried out by the processor: the pretend chip |
+| `src/intelrender.rs` | `Stage3d` (a stage's memory on the chip and its jobs), the start-up test `test_scene` |
+| `src/user.rs`, `src/appabi.rs` | `call::RENDER3D`'s `SCENES`, `PICTURE`, `FORGET`, `SCENE`: every corner number and picture an app names is checked in the engines' memory, where the app can't change it afterwards, before the chip sees it |
+
+**Checked without the chip.** `intel3dplay` carries out a render job's commands as the
+chip's manuals say, and refuses what it doesn't know: an unknown command, a wrong length, a
+state pointing outside the job's memory, a program that isn't made of the X driver's pieces.
+Given the two tests that passed on the real E6530 (rectangles and triangles, unchanged), it
+gives the same answers the chip gave, to the last step of 255, which is the reason to
+believe its reading of the commands. `tools/g3dtest chip` then draws ten scenes both ways
+(the processor's, and through the stage's calls to the pretend chip) and compares: the
+pictures differ by 0.2 of 255 on average, 0.1% of pixels by more than 24 (edges). With the
+boot option `fakeengines` QEMU does the same from an app to its window: Mines, Solitaire,
+Sudoku, Neon Grill and Experiments were opened so in the ARM build under KVM. (The PC
+build under QEMU's emulation runs the driver's three start-up tests through the player
+with the same answers, but an app's whole scene takes the player over 20 seconds there,
+and the guard stops an app that long without an answer.) What this can't
+check is the chip itself: whether Ivy Bridge takes these states as written (the stencil
+buffer, the opacity test, several draws in one job are new), and how long the copies take.
+So the start-up test on the real chip is the judge, and it's made to lose as little as it
+can: what's proven is tried first, a picture's holes and the shadows' marks last and each
+granted apart (the stage leaves a thing with holes, or a table's shadows, to the processor
+where the chip lacks one), and a job that stops the engine costs only what that job tried.
+
+**What the next log from the E6530 must show** (build after 2026-12-15, `intelgt::REV` 4, so
+the engines get a fresh trial):
+
+- `intelrender: scenes work (two draws in a job, a picture times a coloured light,
+  highlights, glass; depths read back and put back; a 64x48 job of two draws in N us);
+  holes in pictures too; shadows on a table too`. The test goes a step at a time, so what's
+  off is named: `scenes aren't drawn by the chip: <which step> was 0x.. (worked out: about
+  0x..)`, `the depths read back aren't where they were drawn`, `glass was remembered in the
+  depths`, or `a scene's job didn't finish` with the render engine's registers before it.
+  The two newest states are tried last and granted apart: `a hole in a picture wasn't left
+  out (...)` or `a shadow in two pieces didn't darken each pixel once (...)` leave the rest
+  in use, with `things whose pictures have holes are the processor's` or `shadows on a
+  table are the processor's`. If a job stopped the engine it's started again (`a scene's
+  job stopped the render engine: started again, for what worked before`), so nothing that
+  worked before is lost.
+- With Mines, Solitaire, Sudoku, Neon Grill or Experiments open: `<app>: its 3D scenes are
+  drawn by the graphics chip (the first: WxH, N draws of C corners and T triangles, P
+  pictures; the chip took N us)`.
+- The stage's line after forty pictures: `3d: games: pictures with ... by the graphics chip
+  (N ms in its calls, copied back Kx) (WxH; the last picture N ms: ...)`: the time to
+  compare with the processor's 30 to 160 ms. Or `the graphics chip's pictures took long:
+  now ...` if the copies cost more than the chip saves.
+
+**Not done:** four samples a pixel on the chip (it can; or the picture drawn at twice the
+size and halved by `rects`), the far ground's smaller copies (the chip's samplers take
+them, laid out its own way), the stage's picture and depths kept in the engines' memory
+instead of copied (the kept part of a pinball table is sent to the chip every picture
+now), chrome as a looked-up picture, the lamp's shadow map drawn by the chip, and Theos's
+own shaders as the chip's programs (an assembler for its execution units; `intel3dplay`
+would then check each program). The desktop's windows as layers is a separate piece (above).
+Sandy Bridge, Haswell and later chips need their own states.
 
 **The overlay plane** (`intel::overlay_*`, used by Videos). Each pipe can lay one more
 picture into its main one: the sprite plane. It takes video as decoders make it (YUV 4:2:2,

@@ -1293,6 +1293,17 @@ Kids mode.
   right now (new): putting the desktop on the screen, decoding H.264 videos, enlarging the
   desktop, drawing 3D models, showing videos on its overlay plane. If a part ever stops
   answering, it drops out of that line and Theos does that work itself again.
+- **The games' and Experiments' 3D pictures filled in by the graphics chip** (new; Intel
+  Ivy Bridge; *waiting for a try*: written and checked without the chip): Mines,
+  Solitaire, Sudoku, Neon Grill, the Experiments and a Bravo program's 3D view hand the
+  chip their solid things, see-through things, labels and shadows on a table, and it fills
+  them in; the processor still works out where every corner goes and how much light
+  falls there, and still draws chrome, water and anything else with a shader of its own.
+  Nothing to switch on: it's used only where a test at start-up comes out right, a scene
+  it doesn't speed up goes back to the processor by itself, and the picture is the same
+  either way (compared on ten scenes: 0.2 of 255 apart on average). On the E6530 the
+  processor took 30 to 160 ms over an Experiments picture, nearly all of it filling in;
+  what the chip takes isn't measured yet.
 - **The timer no longer ticks when nothing happens** (new): Theos used to be woken a hundred
   times a second to look whether anything needed doing. Now, when the desktop is quiet, it
   sets its timer for when it next needs to look (a tenth of a second ahead, a quarter with the

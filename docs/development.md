@@ -1995,6 +1995,41 @@ frame took 32 ms in the one and 6 ms in the other):
   the next refresh: no tearing). Boot option `testflip` tries the two pictures in ordinary
   memory on the first screen: the same pixels as one picture in every screenshot compared.
 
+### The 3D stage's scenes by the graphics chip (2026-12-15)
+
+The first of STATUS.md's six advances, begun. What it is and what the laptop's log must
+show: [graphics.md](graphics.md), "Whole scenes"; the 3D core's side:
+[3d-graphics.md](3d-graphics.md). For whoever changes it:
+
+- **Three layers, two of them free of the kernel.** `g3d::chip` (what a stage asks of any
+  chip) and `intel3d` (that as Ivy Bridge's commands) build with the host tools;
+  `intelrender::Stage3d` and `user.rs` are the kernel's glue: memory, copies, the job.
+  An app reaches it by `call::RENDER3D` (`SCENES`, `PICTURE`, `FORGET`, `SCENE`).
+- **Nothing an app sends reaches the chip unlooked at.** Corners and corner numbers are
+  copied into the engines' memory first and checked there (`intel3d::parts`: every number
+  names a corner of the job, every picture is one the app gave, every bit of a part is one
+  that's known, and nothing the chip doesn't do here is asked of it); a corner's place is
+  brought onto the chip's sheet (`safe_place`). The app's memory is read once.
+- **Change a command, run the player.** `intel3dplay` knows the length of every command
+  Theos sends and refuses the rest, so a miscounted command fails in `g3dtest chip` (and in
+  QEMU with `fakeengines`) and not as a hung engine on a laptop. A new program must be made
+  of the X driver's pieces (`intel3d::kernels`), which the player recognises by their words.
+- **What the engines are made to do changed, so `intelgt::REV` went to 4**: the saved trial
+  mark is for the old revision and the engines get a careful first start again.
+- **The start-up test is in steps** (`intelrender::test_scene`), each with its own
+  sentence for the log, the proven states first; `Can::Holes` and `Can::Marks` are granted
+  apart from `Can::Scenes`, and a job that stops the engine is followed by
+  `intelgt::render_again`. Worked-out colours in it are for the test's own order of draws:
+  change a step and work them out again (the pretend chip in QEMU says if they're right).
+- **Each app has its own copy of the stage** (`#[path]`), so its `main` gives the stage
+  the chip's calls (`g3d::chip::set_hooks`), as it gives it the clock. An app that doesn't
+  draws as before.
+- **Lessons from writing it**: the first pictures through the player came out speckled and
+  with a black floor, both the test bed's faults (the player's place for a depth within a
+  16-byte piece; pictures kept in other memory than the scene), not the commands'. A test
+  bed for hardware nobody has to hand needs its own checks worked out by hand first
+  (`chip::commands`), before whole pictures are compared.
+
 ## The look: glass, light and motion
 
 How the desktop's surfaces are drawn (`src/gfx.rs`, `src/icons.rs`, `src/desktop.rs`):
@@ -2219,7 +2254,7 @@ Boot options (`--cmdline`):
 | `cursor=software` | The pointer drawn in the picture, never by the graphics chip's pointer plane |
 | `oldscale` | Settings > Size's Large and Extra large drawn small and enlarged on the way to the screen, as before, instead of at the screen's own pixels (`Canvas::scale`): for comparing |
 | `noengines`, `tryengines` | Leave the Intel graphics chip's blitter, video engine and render engine alone (`src/intelgt.rs`: nothing in `intelgt::Can` is granted); try them again although an earlier trial failed |
-| `fakeengines` | QEMU: the processor plays the Intel blitter (its commands carried out as the chip would), so the desktop is put on the screen through the blitter's path: kept in the engines' memory, sent as rectangles |
+| `fakeengines` | QEMU: the processor plays the Intel blitter (its commands carried out as the chip would), so the desktop is put on the screen through the blitter's path: kept in the engines' memory, sent as rectangles; and the render engine (`intel3dplay`: its 3D pipeline's commands), so its three start-up tests run and the games' and Experiments' scenes go through the chip's path, e.g. `--cmdline "fakeengines open=Mines"`. The player is slow (0.1 to 0.7 s a picture in the debug kernel on ARM under KVM), so after a few pictures the stage says `the graphics chip's pictures took long` and draws by itself again: the first screenshots are the chip's path. Open apps this way with `--arm` only: emulating a PC, one scene takes the player over 20 seconds and the guard stops the app (the start-up tests run there too) |
 | `selftest=graphics` | Graphics: OKLab and D65, a blur's spread, resizing, a mitred L through the rasteriser, a PDF's three kinds of join, a page found and flattened, glow, background blur, auto white balance, a highlight colour (logs "selftest: graphics PASSED (...)") |
 | `selftest=sound` | Sound: a filter as its formula, BS.1770's loudness check, a tone resampled cleanly, slower at the same pitch, a click mended, everything turned up never past full (logs "selftest: sound PASSED (...)") |
 | `selftest=retouch` | The Photos editor's Fix tab and noise reduction: a spot's cover found lined up with a pattern and blended in, a cover from brighter light meeting its edge, twenty specks of dust filled, a big spot built up from patches, noise taken out (logs "selftest: retouch PASSED (...)") |

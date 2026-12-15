@@ -33,7 +33,8 @@ What it honestly isn't, and what stands between Theos and a Windows game:
 2. **A graphics chip doing the work.** `g3d` draws with the processor. It works on every
    PC, driver or none, and it is fast enough for models and simple scenes, not for games.
    A chip's 3D side needs a driver per family, and on NVIDIA's newer chips NVIDIA's signed
-   firmware as well (see [graphics.md](graphics.md)).
+   firmware as well (see [graphics.md](graphics.md)). Begun on 2026-12-15 for one family
+   (Intel's Ivy Bridge): the stage's scenes filled in by the chip (below).
 3. **For Proton, Windows itself**, as Wine rebuilds it: thousands of functions on top of
    an ordinary operating system's files, threads and memory.
 
@@ -536,6 +537,33 @@ core; and with four samples the Pi spends its time reading and writing the sampl
   AVX2 (the laptop's Ivy Bridge hasn't); the four-at-a-time path serves both. Still a call a
   pixel: shaders without `run` (the 3D Viewer's, the shooter's, water and the like).
 
+## The stage's scenes filled in by a graphics chip (2026-12-15)
+
+The stage (`g3d::stage`) can hand a picture's things to a graphics chip, where Theos
+draws with one: so far Intel's Ivy Bridge, written and checked without the chip and
+**untried on it** ([graphics.md](graphics.md) has the chip's side, what it was checked
+against, and what a log from the laptop must show). What changes in the 3D core:
+
+- **`g3d::assemble`** is `draw` without the drawing: the vertex stage on every core,
+  clipping, which way each triangle faces, and then the corners on the screen and the
+  triangles left, told to whoever asked. The chip fills them in.
+- **`g3d::chip`** is what the stage asks of a chip, free of any one chip: a job is corners
+  (twelve floats: a place, the picture's coordinates, the light's and the highlight's, each
+  divided through for perspective by the chip), corner numbers and parts (a picture, how its
+  colours meet what's there, how it uses depth, a shadow's number). A chip is four calls
+  (`Hooks`): what it does, a picture given, a picture let go, a job. The kernel's are
+  `intelrender`'s; an app's are `theos_app::render3d`'s, set in its `main`.
+- **The stage** queues what the chip can draw in the scene's own order, so a scene needn't
+  know: `put` (all looks but chrome and pictures with smaller copies), `decal`, the table's
+  shadows, `behind`. Whatever else is drawn (`draw` with a scene's shader, `pixels_mut`)
+  first brings back what the chip has (`settle`). `use_chip = false` keeps a stage on the
+  processor. The light is the same as the processor's everyday way has it (worked out at
+  the corners); a thin thing seen from both sides, which the processor lights at every
+  pixel, is lit at its corners for each side.
+- **How it's checked**: `g3dtest chip [out.ppm]` draws ten scenes both ways, the chip's
+  through a player of its commands, and compares the pictures (121 checks with the
+  commands' own; `<out>-<scene>-chip.ppm` and `-cpu.ppm` are the pictures).
+
 ## What comes next
 
 1. **SPIR-V shaders**: the same `Shader` slots filled by an interpreter (later a compiler)
@@ -548,5 +576,8 @@ core; and with four samples the Pi spends its time reading and writing the sampl
    subdivision surface), materials with textures.
 5. Speed: whole pixels four at a time (the shaders written for it), AVX2 once Theos saves
    apps' 256-bit registers (it keeps only the 128-bit ones now), whole tiles at once.
-6. A chip behind it, where a driver is possible (Intel's is the open one to start from).
+6. A chip behind it, where a driver is possible (Intel's is the open one to start from):
+   begun (above). Next there: the chip's own four samples a pixel and smaller copies of
+   pictures, the picture kept in the chip's memory instead of copied, and the stage's
+   shaders as the chip's programs.
 7. Programs loaded from files; only then Vulkan's own entry points for them to call.
