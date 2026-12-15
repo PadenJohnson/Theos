@@ -279,7 +279,7 @@ impl Guide {
             return false;
         }
         // The words that are in no list of their own: the part of the guide each is in.
-        const PARTS: [(&str, &str); 34] = [
+        const PARTS: [(&str, &str); 35] = [
             ("let", "Names and values"),
             ("var", "Names and values"),
             ("if", "Deciding and repeating"),
@@ -314,6 +314,7 @@ impl Guide {
             ("select", "Questions asked of lists"),
             ("use", "Sub-languages"),
             ("app", "Apps"),
+            ("together", "Several things at once"),
         ];
         // A word's own line in the lists of every word first ("circle(x, y, radius): ...":
         // the names before the colon are what the line is about); then its part.

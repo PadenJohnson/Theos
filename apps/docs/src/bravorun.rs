@@ -39,11 +39,12 @@ use crate::usb::Usb;
 use theos_app::hda;
 use theos_app::side::{self, Side};
 
-/// The interpreter's stack. What a program may have inside something else (`LIMITS.depth`)
-/// is set so that the deepest fits it four times over: the Terminal's `selftest` measures
-/// it (a function calling itself is stopped 300 to 600 calls deep, by how it's written).
-const STACK: usize = 12 * 1024 * 1024;
-pub const LIMITS: Limits = Limits { depth: 6000, ask_every: 4000 };
+/// The interpreter's stack. A program's own calls aren't on it (they're frames in the
+/// program's memory: `LIMITS.depth` is how many may be inside each other); what is, is a
+/// value being worked out, as deep as it's written, and whatever of Theos does the work
+/// under a word. The Terminal's `selftest` measures how much the deepest takes.
+const STACK: usize = 2 * 1024 * 1024;
+pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000 };
 /// Lines shown and not yet taken by the app: past this the oldest go (a program can show
 /// faster than anybody can read).
 const WAITING: usize = 4000;
@@ -262,6 +263,13 @@ struct Link {
     answer: Option<String>,
     /// The program is waiting until then (`wait`).
     wake_at: Option<u64>,
+    /// A program doing several things at once (`together`): which of its tasks are waiting
+    /// until when, which for the next frame (and whether the picture they drew has been
+    /// shown), and which one is asking.
+    waits: Vec<(u32, u64)>,
+    frame_waits: Vec<u32>,
+    frame_shown: bool,
+    asker: Option<u32>,
     tune: Tune,
     /// An app's window as it last described it, whether the app is waiting for something
     /// to be done to it, and what was done.
@@ -638,6 +646,103 @@ impl Host for Hand {
             }
         }
     }
+    /// One task of several comes to a word that waits. It isn't made to wait here (the
+    /// others have their turn first): what it's waiting for is noted, and it's asked again.
+    fn kit_soon(&mut self, task: u32, again: bool, kit: &str, function: &str, args: &[Value]) -> Result<Option<Value>, String> {
+        let now = theos_app::cpu::now_us();
+        match (kit, function) {
+            ("time", "wait") => {
+                let mut l = self.0.borrow_mut();
+                if !again {
+                    let seconds = match args.first() {
+                        Some(Value::Number(n)) if n.is_finite() => n.clamp(0.0, 86_400.0),
+                        Some(Value::Whole(w)) => (*w).clamp(0, 86_400) as f64,
+                        _ => 0.0,
+                    };
+                    l.waits.retain(|w| w.0 != task);
+                    l.waits.push((task, now + (seconds * 1_000_000.0) as u64));
+                    return Ok(None);
+                }
+                match l.waits.iter().position(|w| w.0 == task) {
+                    Some(k) if now < l.waits[k].1 => Ok(None),
+                    Some(k) => {
+                        l.waits.swap_remove(k);
+                        Ok(Some(Value::Nothing))
+                    }
+                    None => Ok(Some(Value::Nothing)),
+                }
+            }
+            // A frame: the picture is shown once every task has drawn its part (when none
+            // of them can go on: `idle`), and they all go on when the next frame is due.
+            ("graphics", "next_frame") => {
+                let mut l = self.0.borrow_mut();
+                if !again {
+                    l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+                    if l.frame_waits.is_empty() {
+                        l.frame_at = (l.frame_at + FRAME_US).max(now);
+                        l.frame_shown = false;
+                    }
+                    if !l.frame_waits.contains(&task) {
+                        l.frame_waits.push(task);
+                    }
+                    return Ok(None);
+                }
+                Ok(if l.frame_waits.contains(&task) { None } else { Some(Value::Nothing) })
+            }
+            // (A note, with the line of notes full: when one has finished.)
+            ("sound", "note") if self.0.borrow().tune.line.len() >= LINE_MOST => Ok(None),
+            _ => self.kit(kit, function, args).map(Some),
+        }
+    }
+    /// One task of several asks something. The line an answer is typed on is one task's at
+    /// a time: another that asks waits its turn.
+    fn ask_soon(&mut self, task: u32, _again: bool, question: &str) -> Result<Option<String>, String> {
+        let mut l = self.0.borrow_mut();
+        match l.asker {
+            None => {
+                l.asking = Some(String::from(question));
+                l.answer = None;
+                l.keys.clear();
+                l.asker = Some(task);
+                Ok(None)
+            }
+            Some(asker) if asker == task => match l.answer.take() {
+                Some(answer) => {
+                    l.asking = None;
+                    l.asker = None;
+                    Ok(Some(answer))
+                }
+                None => Ok(None),
+            },
+            Some(_) => Ok(None),
+        }
+    }
+    /// Every task is waiting: the picture is shown if any of them is waiting for a frame,
+    /// and the program rests until the soonest thing any of them waits for.
+    fn idle(&mut self) -> bool {
+        {
+            let mut l = self.0.borrow_mut();
+            let mut soonest = l.waits.iter().map(|w| w.1).min();
+            if !l.frame_waits.is_empty() {
+                if !l.frame_shown {
+                    l.frame_shown = true;
+                    l.fresh = true;
+                }
+                soonest = Some(soonest.map_or(l.frame_at, |s| s.min(l.frame_at)));
+            }
+            l.wake_at = soonest;
+        }
+        side::pause();
+        let mut l = self.0.borrow_mut();
+        l.wake_at = None;
+        if l.stop {
+            return false;
+        }
+        if !l.frame_waits.is_empty() && theos_app::cpu::now_us() >= l.frame_at {
+            l.frame_waits.clear();
+        }
+        true
+    }
     fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
         {
             let mut l = self.0.borrow_mut();
@@ -809,6 +914,10 @@ impl Runner {
             asking: None,
             answer: None,
             wake_at: None,
+            waits: Vec::new(),
+            frame_waits: Vec::new(),
+            frame_shown: false,
+            asker: None,
             tune: Tune::default(),
             window: None,
             at_window: false,
@@ -845,7 +954,8 @@ impl Runner {
         if l.tune.sounding() || l.tune.on {
             return 1;
         }
-        if l.asking.is_some() || (l.at_window && l.did.is_none()) {
+        // (Waiting for the person, unless other tasks have a time or a frame to wait for.)
+        if (l.asking.is_some() || (l.at_window && l.did.is_none())) && l.waits.is_empty() && l.frame_waits.is_empty() {
             return 0;
         }
         match l.wake_at {

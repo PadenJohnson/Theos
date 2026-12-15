@@ -137,7 +137,9 @@ fn paint(line: &[char], out: &mut Vec<u32>) {
                 i += 1;
             }
             let word: String = line[start..i].iter().collect();
-            let colour = if crate::bravo::lex::is_keyword(&word) || PLACED.contains(&word.as_str()) {
+            // (`together` is Bravo's own only alone on its line.)
+            let alone = word == "together" && line[..start].iter().all(|c| *c == ' ') && line[i..].iter().all(|c| *c == ' ');
+            let colour = if crate::bravo::lex::is_keyword(&word) || PLACED.contains(&word.as_str()) || alone {
                 KEYWORD
             } else if c.is_uppercase() || BUILT_IN_TYPES.contains(&word.as_str()) {
                 TYPE
@@ -160,7 +162,7 @@ fn opens(line: &[char]) -> bool {
     };
     let text = text.trim();
     let first = text.split(' ').next().unwrap_or("");
-    matches!(first, "function" | "record" | "choice" | "while" | "repeat" | "for" | "when" | "is" | "else") || text.ends_with(" then") || text.ends_with(" else")
+    matches!(first, "function" | "record" | "choice" | "while" | "repeat" | "for" | "when" | "is" | "else") || text.ends_with(" then") || text.ends_with(" else") || text == "together"
 }
 
 /// Is this line a block's closing word and nothing else?
