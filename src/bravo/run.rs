@@ -1338,7 +1338,7 @@ impl Machine<'_> {
     #[inline(never)]
     fn kit(&mut self, k: u16, f: u16, args: &[Expr], base: usize, line: u32) -> Res<Value> {
         self.step(line)?;
-        let mut given: [Value; 6] = core::array::from_fn(|_| Value::Nothing);
+        let mut given: [Value; 8] = core::array::from_fn(|_| Value::Nothing);
         let n = args.len().min(given.len());
         for (slot, a) in given.iter_mut().zip(args) {
             *slot = self.eval(a, base)?;

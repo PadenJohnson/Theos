@@ -291,6 +291,8 @@ impl Reader<'_> {
             }
             // (The checker lets nothing be kept or read back as "whatever type this is".)
             Type::Var(_) => return None,
+            // (A thing is in the world of one run: its number means nothing in the next.)
+            Type::Thing => return None,
             Type::Colour => {
                 if self.next() != Tok::Name(String::from("colour")) {
                     return None;

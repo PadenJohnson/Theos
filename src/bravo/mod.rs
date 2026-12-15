@@ -26,6 +26,7 @@ pub mod keep;
 pub mod kit;
 pub mod lex;
 pub mod parse;
+pub mod play;
 pub mod run;
 pub mod ui;
 

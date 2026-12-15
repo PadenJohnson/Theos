@@ -36,6 +36,10 @@ pub enum T {
     Tally,
     /// A text, or nothing.
     MaybeText,
+    /// A thing in a game's world; a list of them; one, or nothing.
+    Thing,
+    Things,
+    MaybeThing,
     /// Taken: a value of any type. (`keep` keeps whatever it's given.)
     Anything,
     /// Given: a maybe of whatever type is wanted where the call stands (`kept`: the
@@ -193,7 +197,111 @@ pub const SOUND: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 5] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND];
+/// Games in a flat world: things (blocks and balls) that fall, slide, roll, stack and
+/// bounce as they would, which the program makes, moves and asks about. Where (0, 0) is
+/// the paper's top left corner, x goes right and y down, in dots; speeds are dots a second,
+/// angles degrees. (The doing of it is `crate::game`, on the mathematics core's solid
+/// bodies; `play.rs` is these words handed to it.)
+pub const GAME: Kit = Kit {
+    name: "game",
+    about: "games",
+    native: false,
+    functions: &[
+        f("block", &[("kind", Text), ("x", Number), ("y", Number), ("wide", Number), ("tall", Number)], Thing),
+        f("ball", &[("kind", Text), ("x", Number), ("y", Number), ("radius", Number)], Thing),
+        f("fixed", &[("thing", Thing)], Nothing),
+        f("upright", &[("thing", Thing)], Nothing),
+        f("ghost", &[("thing", Thing)], Nothing),
+        f("driven", &[("thing", Thing)], Nothing),
+        f("paint", &[("thing", Thing), ("colour", Colour)], Nothing),
+        f("caption", &[("thing", Thing), ("words", Text)], Nothing),
+        f("layer", &[("thing", Thing), ("layer", Whole)], Nothing),
+        f("hidden", &[("thing", Thing), ("hidden", Truth)], Nothing),
+        f("x_of", &[("thing", Thing)], Number),
+        f("y_of", &[("thing", Thing)], Number),
+        f("angle_of", &[("thing", Thing)], Number),
+        f("speed_x", &[("thing", Thing)], Number),
+        f("speed_y", &[("thing", Thing)], Number),
+        f("put", &[("thing", Thing), ("x", Number), ("y", Number)], Nothing),
+        f("turn", &[("thing", Thing), ("degrees", Number)], Nothing),
+        f("go", &[("thing", Thing), ("x", Number), ("y", Number)], Nothing),
+        f("push", &[("thing", Thing), ("x", Number), ("y", Number)], Nothing),
+        f("spin", &[("thing", Thing), ("degrees", Number)], Nothing),
+        f("bouncy", &[("thing", Thing), ("amount", Number)], Nothing),
+        f("grip", &[("thing", Thing), ("amount", Number)], Nothing),
+        f("heavy", &[("thing", Thing), ("times", Number)], Nothing),
+        f("gravity", &[("x", Number), ("y", Number)], Nothing),
+        f("advance", &[], Nothing),
+        f("draw", &[], Nothing),
+        f("look_at", &[("x", Number), ("y", Number)], Nothing),
+        f("follow", &[("thing", Thing)], Nothing),
+        f("touching", &[("thing", Thing), ("kind", Text)], Things),
+        f("touches", &[("thing", Thing), ("other", Thing)], Truth),
+        f("on_ground", &[("thing", Thing)], Truth),
+        f("bump", &[("thing", Thing)], Number),
+        f("things", &[("kind", Text)], Things),
+        f("thing_at", &[("x", Number), ("y", Number)], MaybeThing),
+        f("kind_of", &[("thing", Thing)], Text),
+        f("there", &[("thing", Thing)], Truth),
+        f("take_away", &[("thing", Thing)], Nothing),
+        f("scene", &[], Text),
+        f("load_scene", &[("words", Text)], Nothing),
+    ],
+    values: &[],
+};
+
+/// Games in space: the same words with depth. x goes across, y away from the eye, z up; a
+/// block is as wide, deep and tall as it's told; `turn` and `spin` are about the upward
+/// direction.
+pub const GAME3D: Kit = Kit {
+    name: "game3d",
+    about: "games in space",
+    native: false,
+    functions: &[
+        f("block", &[("kind", Text), ("x", Number), ("y", Number), ("z", Number), ("wide", Number), ("deep", Number), ("tall", Number)], Thing),
+        f("ball", &[("kind", Text), ("x", Number), ("y", Number), ("z", Number), ("radius", Number)], Thing),
+        f("fixed", &[("thing", Thing)], Nothing),
+        f("upright", &[("thing", Thing)], Nothing),
+        f("ghost", &[("thing", Thing)], Nothing),
+        f("driven", &[("thing", Thing)], Nothing),
+        f("paint", &[("thing", Thing), ("colour", Colour)], Nothing),
+        f("hidden", &[("thing", Thing), ("hidden", Truth)], Nothing),
+        f("x_of", &[("thing", Thing)], Number),
+        f("y_of", &[("thing", Thing)], Number),
+        f("z_of", &[("thing", Thing)], Number),
+        f("angle_of", &[("thing", Thing)], Number),
+        f("speed_x", &[("thing", Thing)], Number),
+        f("speed_y", &[("thing", Thing)], Number),
+        f("speed_z", &[("thing", Thing)], Number),
+        f("put", &[("thing", Thing), ("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("turn", &[("thing", Thing), ("degrees", Number)], Nothing),
+        f("go", &[("thing", Thing), ("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("push", &[("thing", Thing), ("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("spin", &[("thing", Thing), ("degrees", Number)], Nothing),
+        f("bouncy", &[("thing", Thing), ("amount", Number)], Nothing),
+        f("grip", &[("thing", Thing), ("amount", Number)], Nothing),
+        f("heavy", &[("thing", Thing), ("times", Number)], Nothing),
+        f("gravity", &[("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("advance", &[], Nothing),
+        f("draw", &[], Nothing),
+        f("eye", &[("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("look_at", &[("x", Number), ("y", Number), ("z", Number)], Nothing),
+        f("follow", &[("thing", Thing)], Nothing),
+        f("touching", &[("thing", Thing), ("kind", Text)], Things),
+        f("touches", &[("thing", Thing), ("other", Thing)], Truth),
+        f("on_ground", &[("thing", Thing)], Truth),
+        f("bump", &[("thing", Thing)], Number),
+        f("things", &[("kind", Text)], Things),
+        f("kind_of", &[("thing", Thing)], Text),
+        f("there", &[("thing", Thing)], Truth),
+        f("take_away", &[("thing", Thing)], Nothing),
+        f("scene", &[], Text),
+        f("load_scene", &[("words", Text)], Nothing),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 7] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 1] = ["machine"];

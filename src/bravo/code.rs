@@ -23,6 +23,9 @@ pub enum Type {
     Choice(usize),
     /// A colour (the `graphics` sub-language's).
     Colour,
+    /// A thing in a game's world (the `game` sub-languages'): which one, as a number the
+    /// program can't do sums with.
+    Thing,
     /// Inside a function that takes `any T`: that type, whatever it is in a call (which
     /// of the function's such types).
     Var(u8),

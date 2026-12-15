@@ -781,6 +781,17 @@ impl Body {
         b
     }
 
+    /// The mass, and the way it's spread, of another body of the same shape (the same
+    /// thing made heavier or lighter). `moved`: false for one that forces don't move;
+    /// `turns`: false for one that never turns, whatever pushes it (a figure that stays on
+    /// its feet).
+    pub fn weigh_as(&mut self, like: &Body, moved: bool, turns: bool) {
+        self.inv_mass = if moved { like.inv_mass } else { 0.0 };
+        self.inertia = like.inertia;
+        self.inv_inertia = if moved && turns { like.inv_inertia } else { [[0.0; 3]; 3] };
+        self.faced();
+    }
+
     /// Not moved by anything: the ground, a wall.
     pub fn fixed(mut self) -> Body {
         self.inv_mass = 0.0;

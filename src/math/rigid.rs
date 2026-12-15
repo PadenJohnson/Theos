@@ -1455,6 +1455,15 @@ impl Touches {
 
 /// Where two bodies touch (or nearly: within `look`). `slop` is a small length (the
 /// world's margin) for telling "level" from "not quite".
+/// Where two bodies touch, or will within `look`: for each point (up to two) the normal from
+/// the first to the second, and the point on each, in the world. (What the world's steps
+/// use; here for anything that wants to ask: two things neither of which forces move
+/// aren't looked at by the steps.)
+pub fn touching(a: &Body, b: &Body, look: f64) -> Vec<(V2, V2, V2)> {
+    let found = collide(a, b, look, 0.0);
+    found.t[..found.count].iter().map(|t| (t.n, t.pa, t.pb)).collect()
+}
+
 fn collide(a: &Body, b: &Body, look: f64, slop: f64) -> Touches {
     match (&a.shape, &b.shape) {
         (Shape::Circle(ra), Shape::Circle(rb)) => {

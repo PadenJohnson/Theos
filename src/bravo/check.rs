@@ -307,6 +307,7 @@ impl Checker {
             Type::Record(r) => self.records[*r].name.clone(),
             Type::Choice(c) => self.choices[*c].name.clone(),
             Type::Colour => String::from("Colour"),
+            Type::Thing => String::from("Thing"),
             Type::Var(k) => self.type_vars.get(*k as usize).cloned().unwrap_or_else(|| String::from("?")),
             Type::Unit => String::from("nothing at all"),
             Type::NothingYet => String::from("nothing"),
@@ -340,6 +341,11 @@ impl Checker {
                 "Colour" if self.uses_kit("graphics") => Type::Colour,
                 "Colour" => {
                     self.problem(*line, 1, String::from("`Colour` is the `graphics` sub-language's: put `use graphics` at the top of the program"));
+                    Type::Wrong
+                }
+                "Thing" if self.uses_kit("game") || self.uses_kit("game3d") => Type::Thing,
+                "Thing" if !self.records.iter().any(|r| r.name == "Thing") && !self.choices.iter().any(|c| c.name == "Thing") => {
+                    self.problem(*line, 1, String::from("`Thing` is the `game` sub-languages': put `use game` (or `use game3d`) at the top of the program"));
                     Type::Wrong
                 }
                 _ => {
@@ -423,6 +429,10 @@ impl Checker {
             }
             match kit::named(name) {
                 Some(k) if self.file_uses[file].contains(&k) => self.problem(item.line, 1, format!("`use {}` is said twice", name)),
+                // (The two have the same words, with and without depth.)
+                Some(k) if (name == "game" || name == "game3d") && self.file_uses[file].iter().any(|&u| u != k && matches!(kit::KITS[u].name, "game" | "game3d")) => {
+                    self.problem(item.line, 1, String::from("a game's world is flat (`use game`) or in space (`use game3d`), not both"));
+                }
                 Some(k) => self.file_uses[file].push(k),
                 None if kit::PLANNED.contains(&name.as_str()) => self.problem(item.line, 1, format!("the `{}` sub-language is planned, and isn't made yet", name)),
                 None => {
@@ -1819,6 +1829,9 @@ impl Checker {
             T::Texts => Type::List(Rc::new(Type::Text)),
             T::Tally => Type::Table(Rc::new(Type::Text), Rc::new(Type::Whole)),
             T::MaybeText => Type::Maybe(Rc::new(Type::Text)),
+            T::Thing => Type::Thing,
+            T::Things => Type::List(Rc::new(Type::Thing)),
+            T::MaybeThing => Type::Maybe(Rc::new(Type::Thing)),
             // (Settled below: what's taken is whatever it is, what's given is what's wanted.)
             T::Anything | T::FromContext => Type::Wrong,
             T::Nothing => Type::Unit,
@@ -1834,6 +1847,10 @@ impl Checker {
                 self.settled(&a.value, &t);
                 if t == Type::Unit {
                     self.at(&a.value, String::from("this gives nothing back, so there's nothing to keep"));
+                }
+                let of_things = |t: &Type| matches!(t, Type::List(i) | Type::Maybe(i) if **i == Type::Thing);
+                if t == Type::Thing || of_things(&t) {
+                    self.at(&a.value, String::from("a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are"));
                 }
                 out.push(c);
             } else if *pt == T::Numbers {
@@ -1862,7 +1879,10 @@ impl Checker {
                     Type::Wrong
                 }
             };
-            let gives = if has_var(&gives) {
+            let gives = if gives == Type::Thing || gives == Type::List(Rc::new(Type::Thing)) {
+                self.at(e, String::from("a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are"));
+                return Some((code::Expr::Nothing, Type::Wrong));
+            } else if has_var(&gives) {
                 self.at(e, format!("what's kept can't be read back as `{}`, which is another type each time the function is called: read it where the type is known, and hand it over", self.say(&gives)));
                 Type::Wrong
             } else {
