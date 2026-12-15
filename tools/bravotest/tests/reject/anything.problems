@@ -1,0 +1,46 @@
+# 1
+line 3: `any T` goes in a function's parameters: what the function is handed says what `T` is
+    | inside: any T
+line 7: `+` can't work on `T` and `T`
+    | return x + x
+line 11: `>` compares two whole numbers, two numbers or two texts, not `T` and `T`
+    | if a > b then
+line 17: `any T` goes in a function's parameters: what the function is handed says what `T` is
+    | function make() returns any T
+line 21: a table's keys are `whole` or `text`, not `K`
+    | function keys_of(t: table of any K to whole) returns list of K
+line 25: `any T` is said once, where `T` first comes; after that it's `T`
+    | function twice(a: any T, b: any T)
+line 26: `any U` goes in a function's parameters: what the function is handed says what `U` is
+    | let c: any U = a
+# 2
+line 15: `b` needs `whole`, but this is `text`
+    | show pair(1, "one")
+line 16: `b` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | show pair("one", 1)
+line 18: `with` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | fill(change words, 5)
+line 19: `items` is changed by this function: write `change` before it, so that's plain here too
+    | fill(words, "b")
+line 20: nothing handed over here says what `T` is (an empty list or `nothing` doesn't): name what's handed over first, with its type
+    | show none_of([])
+line 21: `n` needs `text`, but this is `list of whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | let n: text = pair(1, 2)
+line 22: `pair` takes 2 things, but 1 is given
+    | show pair(1)
+line 23: nothing handed over here says what `T` is (an empty list or `nothing` doesn't): name what's handed over first, with its type
+    | show pair(nothing, nothing)
+line 24: `b` needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | show pair(1, 2.5)
+# 3
+line 10: there's no type called `T` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | function other(x: T) returns T
+line 14: `Point` is a type already: `any` wants a name of its own (`any T`)
+    | function third(x: any Point)
+line 19: there's no type called `T` (the built-in ones are `whole`, `number`, `text` and `truth`)
+    | let v: T = one(1)
+# 4
+line 5: what's kept can't be read back as `T`, which is another type each time the function is called: read it where the type is known, and hand it over
+    | let found: maybe T = kept(name)
+line 5: `found` needs `maybe T`, but this is `maybe ?`
+    | let found: maybe T = kept(name)

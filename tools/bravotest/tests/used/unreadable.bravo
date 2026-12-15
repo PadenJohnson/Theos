@@ -1,0 +1,2 @@
+function half(n: whole) returns whole
+    return n div 2

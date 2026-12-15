@@ -303,9 +303,35 @@ impl Host for Out {
     }
 }
 
+/// The folder of the program named on the command line (`run FILE`, `check FILE`).
+static BESIDE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+static NAMED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Where a program's other files are: beside the program named on the command line; for the
+/// tests, `tests/used` (`use "shapes"` in a test is `tests/used/shapes.bravo`).
+fn used() -> PathBuf {
+    BESIDE.get().cloned().unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/used"))
+}
+
+/// A program's text made ready to run, its other files looked for in `folder`.
+fn compiled(source: &str, folder: &Path) -> Result<bravo::code::Code, Vec<Problem>> {
+    // (The program's own name, when it's one named on the command line: a file it uses
+    // may use it back.)
+    let own = NAMED.get().cloned().unwrap_or_default();
+    bravo::compile_with(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)))
+}
+
+/// Where something is, as it's said: a line, with its file if that's not the program itself.
+fn place(file: &Option<String>, line: u32) -> String {
+    match file {
+        Some(file) => format!("{}, line {}", file, line),
+        None => format!("line {}", line),
+    }
+}
+
 /// A program run: what it showed and how it stopped, or what the checker said.
 fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped>, Vec<Problem>> {
-    let code = bravo::compile(source)?;
+    let code = compiled(source, &used())?;
     Ok(bravo::run::run(&code, out, limits).err())
 }
 
@@ -319,7 +345,7 @@ fn told(source: &str, lines: bool, answers: &str) -> String {
     match outcome(source, Limits::default(), &mut out) {
         Err(problems) => {
             for p in problems {
-                let _ = writeln!(text, "line {}: {}", p.line, p.message);
+                let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
             }
         }
         Ok(stopped) => {
@@ -328,7 +354,7 @@ fn told(source: &str, lines: bool, answers: &str) -> String {
             }
             match stopped {
                 Some(s) if lines => {
-                    let _ = writeln!(text, "(stopped at line {}: {})", s.line, s.message);
+                    let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
                 }
                 Some(s) => {
                     let _ = writeln!(text, "(stopped: {})", s.message);
@@ -440,12 +466,19 @@ fn from_files(score: &mut Score) {
                 let _ = writeln!(got, "# {}", k + 1);
             }
             // (Every problem, not only the first twenty-five.)
-            match bravo::read(part).map_err(|p| vec![p]).and_then(|tree| bravo::check::check_up_to(&tree, 1000)) {
+            // (A program that uses other files goes the way programs do on Theos; one by
+            // itself has every problem said, not only the first twenty-five.)
+            let checked = if part.contains("\nuse \"") || part.starts_with("use \"") { compiled(part, &used()).map(|_| ()) } else { bravo::read(part).map_err(|p| vec![p]).and_then(|tree| bravo::check::check_up_to(&tree, 1000)).map(|_| ()) };
+            match checked {
                 Ok(_) => got.push_str("(the checker found nothing wrong)\n"),
                 Err(problems) => {
                     for p in problems {
-                        let _ = writeln!(got, "line {}: {}", p.line, p.message);
-                        let _ = writeln!(got, "    | {}", part.lines().nth(p.line.saturating_sub(1) as usize).unwrap_or("").trim());
+                        let _ = writeln!(got, "{}: {}", place(&p.file, p.line), p.message);
+                        let text = match &p.file {
+                            Some(file) => std::fs::read_to_string(used().join(file)).unwrap_or_default(),
+                            None => part.to_string(),
+                        };
+                        let _ = writeln!(got, "    | {}", text.lines().nth(p.line.saturating_sub(1) as usize).unwrap_or("").trim());
                     }
                 }
             }
@@ -564,12 +597,53 @@ fn no_room(score: &mut Score) {
 /// Every word of every sub-language is in the language's document (`docs/language.md`): a
 /// word nobody is told about might as well not be there.
 fn words_are_written_down(score: &mut Score) {
-    let doc = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/language.md")).unwrap_or_default();
-    for kit in bravo::kit::KITS {
-        let mut missing: Vec<&str> = kit.functions.iter().map(|f| f.name).filter(|name| !doc.contains(&format!("`{}(", name)) && !doc.contains(&format!("`{}`", name))).collect();
-        missing.extend(kit.values.iter().map(|v| v.0).filter(|name| !doc.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == *name)));
-        score.check(&format!("docs/language.md has every word of `{}` ({} of them)", kit.name, kit.functions.len() + kit.values.len()), missing.is_empty(), || format!("not there: {}", missing.join(", ")));
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    for file in ["language.md", "bravo-guide.md"] {
+        let doc = std::fs::read_to_string(docs.join(file)).unwrap_or_default();
+        let there = |name: &str| doc.contains(&format!("`{}(", name)) || doc.contains(&format!("`{}`", name));
+        for kit in bravo::kit::KITS {
+            let mut missing: Vec<&str> = kit.functions.iter().map(|f| f.name).filter(|name| !there(name)).collect();
+            missing.extend(kit.values.iter().map(|v| v.0).filter(|name| !doc.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == *name)));
+            score.check(&format!("docs/{} has every word of `{}` ({} of them)", file, kit.name, kit.functions.len() + kit.values.len()), missing.is_empty(), || format!("not there: {}", missing.join(", ")));
+        }
+        // (The guide is what people on Theos read: every one of Theos's own functions is in it too.)
+        if file == "bravo-guide.md" {
+            let missing: Vec<&str> = bravo::check::BUILTINS.iter().copied().filter(|name| !there(name)).collect();
+            score.check(&format!("docs/{} has every one of Theos's own functions ({} of them)", file, bravo::check::BUILTINS.len()), missing.is_empty(), || format!("not there: {}", missing.join(", ")));
+        }
     }
+}
+
+/// The guide people read on Theos (`docs/bravo-guide.md`, shown by Bravo's Help): every
+/// whole program in it (the parts fenced with ```bravo) passes the checker, and is in the
+/// standard form already, so what the guide shows is what Tidy would leave.
+fn the_guide_is_right(score: &mut Score) {
+    let guide = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/bravo-guide.md")).unwrap_or_default();
+    let mut programs: Vec<(usize, String)> = Vec::new();
+    let mut inside: Option<(usize, String)> = None;
+    for (k, line) in guide.lines().enumerate() {
+        match &mut inside {
+            None if line.trim() == "```bravo" => inside = Some((k + 2, String::new())),
+            None => {}
+            Some(_) if line.trim() == "```" => programs.extend(inside.take()),
+            Some((_, text)) => {
+                text.push_str(line);
+                text.push('\n');
+            }
+        }
+    }
+    let mut wrong: Vec<String> = Vec::new();
+    for (line, text) in &programs {
+        match bravo::compile(text) {
+            Err(problems) => wrong.push(format!("the program at line {} of the guide: {}", line, problems[0])),
+            Ok(_) => match bravo::format(text) {
+                Ok(tidy) if tidy == *text => {}
+                Ok(tidy) => wrong.push(format!("the program at line {} of the guide isn't in the standard form:\n{}", line, differ(text, &tidy))),
+                Err(p) => wrong.push(format!("the program at line {} of the guide: {}", line, p)),
+            },
+        }
+    }
+    score.check(&format!("docs/bravo-guide.md: every program in it is right ({} of them)", programs.len()), !programs.is_empty() && wrong.is_empty(), || wrong.join("\n"));
 }
 
 // ---- damaged programs ---------------------------------------------------------------------------
@@ -851,6 +925,8 @@ fn file(args: &[String]) -> String {
         eprintln!("which file?");
         std::process::exit(2);
     };
+    let _ = BESIDE.set(Path::new(path).parent().map(PathBuf::from).unwrap_or_default());
+    let _ = NAMED.set(Path::new(path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
     std::fs::read_to_string(path).unwrap_or_else(|e| {
         eprintln!("{}: {}", path, e);
         std::process::exit(2);
@@ -873,13 +949,13 @@ fn work(args: Vec<String>) -> i32 {
                     1
                 }
                 Ok(Some(s)) => {
-                    eprintln!("stopped at line {}: {}", s.line, s.message);
+                    eprintln!("stopped at {}: {}", place(&s.file, s.line), s.message);
                     1
                 }
                 Ok(None) => 0,
             }
         }
-        Some("check") => match bravo::compile(&file(&args)) {
+        Some("check") => match compiled(&file(&args), &used()) {
             Err(problems) => {
                 problems.iter().for_each(|p| println!("{}", p));
                 1
@@ -913,6 +989,7 @@ fn work(args: Vec<String>) -> i32 {
             from_files(&mut score);
             if !score.bless {
                 words_are_written_down(&mut score);
+                the_guide_is_right(&mut score);
                 too_deep(&mut score);
                 for_ever(&mut score, base);
                 no_room(&mut score);

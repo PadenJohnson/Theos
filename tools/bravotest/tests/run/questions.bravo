@@ -1,0 +1,71 @@
+-- Questions asked of lists: from, where, sort by, select.
+
+use data
+
+record Member
+    name: text
+    age: whole
+    paid: truth = false
+    owes: number = 0
+end
+
+function grown_up(m: Member) returns truth
+    return m.age >= 18
+end
+
+function main()
+    let members = [
+        Member(name: "Dora", age: 41, paid: true),
+        Member(name: "Ann", age: 12, owes: 4.5),
+        Member(name: "Carl", age: 67, owes: 12),
+        Member(name: "Ben", age: 30, paid: true),
+        Member(name: "Eve", age: 12, owes: 4.5),
+    ]
+
+    -- Each part by itself.
+    show from m in members select m.name
+    show from m in members where not m.paid select m.name
+    show from m in members sort by m.name select m.name
+    show from m in members sort by m.age select "{m.name} ({m.age})"
+    show count(from m in members where m.paid)
+
+    -- All of them at once; the answer is a list like any other.
+    let owing = from m in members where not m.paid sort by m.name
+    for each m in owing
+        show "{m.name} owes {m.owes}"
+    end
+    show sum(from m in members select m.owes)
+    show reverse_names(from m in members where grown_up(m) sort by m.age select m.name)
+
+    -- Lists of plain things; a question inside a question; nothing found.
+    let scores = [40, 7, 23, 7, 91]
+    show from s in scores where s > 10 sort by s
+    show from s in scores sort by -s select s * 2
+    show from w in ["pear", "fig", "banana"] sort by count(w) select upper(w)
+    show from s in scores where s > count(from t in scores where t < s) * 20
+    show from s in scores where s > 1000
+    let nobody: list of Member = []
+    show from m in nobody select m.name
+
+    -- Spread over lines, in brackets.
+    let long = (
+        from m in members
+        where m.age > 10 and m.age < 100 and count(m.name) > 0
+        sort by m.owes
+        select "{m.name} is {m.age} years old and owes {m.owes}"
+    )
+    show count(long)
+    show long[5]
+
+    -- `from` is still a name like any other.
+    let from = 3
+    for i from from to 5
+        show i
+    end
+end
+
+function reverse_names(names: list of text) returns list of text
+    var out = names
+    reverse(change out)
+    return out
+end

@@ -1,0 +1,13 @@
+app "Not for sharing"
+
+state
+    n: whole = 0
+end
+
+function helper() returns whole
+    return 1
+end
+
+window "Not for sharing"
+    label "x"
+end

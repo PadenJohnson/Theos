@@ -1,0 +1,31 @@
+# 1
+line 2: `nowhere` can't be used: there's no `nowhere.bravo` beside the program
+    | use "nowhere"
+line 3: "../shapes" can't be a file's name (a program's other files are beside it, and are used by their names alone)
+    | use "../shapes"
+# 2
+line 6: there's no function called `nothing_there`
+    | show nothing_there(1)
+broken_part.bravo, line 2: what's returned needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | return n / 2
+broken_part.bravo, line 6: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | return "number " & n
+# 3
+unreadable.bravo, line 3: `end` was expected here, not the end of the program
+    | 
+# 4
+an_app.bravo, line 1: this file is an app, and an app can't be used by another program: put what's to be shared in a file of its own
+    | app "Not for sharing"
+# 5
+sums.bravo, line 5: there's already a function called `squared`
+    | function squared(n: number) returns number
+# 6
+line 6: there's no function called `circle` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | circle(1, 2, 3)
+line 7: there's no function called `ink` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | ink(red)
+line 7: there's no `red` here (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | ink(red)
+# 7
+line 6: `day` is one of the `time` sub-language's words in this file, and a function in another of the program's files: one of the two needs another name
+    | show day()

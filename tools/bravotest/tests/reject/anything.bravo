@@ -1,0 +1,93 @@
+-- What can't be done with something of any type; `any` in the wrong places.
+record Box
+    inside: any T
+end
+
+function double(x: any T) returns T
+    return x + x
+end
+
+function bigger(a: any T, b: T) returns T
+    if a > b then
+        return a
+    end
+    return b
+end
+
+function make() returns any T
+    return 1
+end
+
+function keys_of(t: table of any K to whole) returns list of K
+    return keys(t)
+end
+
+function twice(a: any T, b: any T)
+    let c: any U = a
+    show b
+end
+
+function main()
+    show double(2)
+end
+---
+-- Calls that don't fit, or don't say.
+function pair(a: any T, b: T) returns list of T
+    return [a, b]
+end
+
+function fill(change items: list of any T, with: T)
+    add(change items, with)
+end
+
+function none_of(items: list of any T) returns whole
+    return count(items)
+end
+
+function main()
+    show pair(1, "one")
+    show pair("one", 1)
+    var words = ["a"]
+    fill(change words, 5)
+    fill(words, "b")
+    show none_of([])
+    let n: text = pair(1, 2)
+    show pair(1)
+    show pair(nothing, nothing)
+    show pair(1, 2.5)
+    show pair(1.5, 2)
+end
+---
+-- `T` is a type only in the function that says `any T`; a record's name can't be one.
+record Point
+    x: whole
+end
+
+function one(x: any T) returns T
+    return x
+end
+
+function other(x: T) returns T
+    return x
+end
+
+function third(x: any Point)
+    show x
+end
+
+function main()
+    let v: T = one(1)
+    show v
+end
+---
+-- What's kept is read where its type is known.
+use store
+
+function load(name: text, fallback: any T) returns T
+    let found: maybe T = kept(name)
+    return found or else fallback
+end
+
+function main()
+    show load("x", 0)
+end

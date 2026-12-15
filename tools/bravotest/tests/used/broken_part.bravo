@@ -1,0 +1,7 @@
+function half(n: whole) returns whole
+    return n / 2
+end
+
+function label_for(n: whole) returns text
+    return "number " & n
+end

@@ -1,0 +1,56 @@
+-- A file that isn't there; a name that can't be a file's.
+use "nowhere"
+use "../shapes"
+use ""
+
+function main()
+    show 1
+end
+---
+-- A mistake in a file that's used is said with the file's name.
+use "broken_part"
+
+function main()
+    show half(4)
+    show nothing_there(1)
+end
+---
+use "unreadable"
+
+function main()
+    show half(4)
+end
+---
+-- An app can't be used; a name that two files both give something.
+use "an_app"
+
+function main()
+    show helper()
+end
+---
+use "sums"
+
+function squared(n: number) returns number
+    return n * n * 1
+end
+
+function main()
+    show squared(2)
+end
+---
+-- A sub-language is the file's that says so: `drawing` draws, this file doesn't.
+use "drawing"
+
+function main()
+    badge(1, 2)
+    circle(1, 2, 3)
+    ink(red)
+end
+---
+-- ... and a word that's a function in one file and a sub-language's in another.
+use "words"
+use time
+
+function main()
+    show day()
+end

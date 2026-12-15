@@ -1,0 +1,43 @@
+-- Shapes and their sizes: a file other programs use (`use "shapes"`).
+
+use "sums"
+
+record Rectangle
+    wide: number
+    tall: number
+end
+
+choice Shape
+    disc(radius: number)
+    square(side: number)
+    oblong(sides: Rectangle)
+end
+
+let corners = 4
+
+function area(s: Shape) returns number
+    when s
+        is disc(r)
+            return pi * squared(r)
+        is square(side)
+            return squared(side)
+        is oblong(sides)
+            return sides.wide * sides.tall
+    end
+end
+
+function named(s: Shape) returns text
+    when s
+        is disc
+            return "a circle"
+        is square
+            return "a square with {corners} corners"
+        is oblong
+            return "an oblong"
+    end
+end
+
+-- (Tried out by itself, this file has a `main` of its own; a program that uses it doesn't get it.)
+function main()
+    show area(square(2))
+end

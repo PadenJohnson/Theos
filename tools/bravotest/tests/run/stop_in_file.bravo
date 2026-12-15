@@ -1,0 +1,8 @@
+-- A stop in another of the program's files says which.
+
+use "sums"
+
+function main()
+    show share(10, 3)
+    show share(10, 0)
+end

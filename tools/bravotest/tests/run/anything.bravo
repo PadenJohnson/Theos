@@ -1,0 +1,116 @@
+-- Functions that work on a list of anything: `any T`.
+
+record Point
+    x: whole
+    y: whole
+end
+
+choice Suit
+    hearts
+    spades
+end
+
+function last_of(items: list of any T, fallback: T) returns T
+    if count(items) is 0 then
+        return fallback
+    end
+    return items[count(items)]
+end
+
+function swap(change items: list of any T, a: whole, b: whole)
+    let held: T = items[a]
+    items[a] = items[b]
+    items[b] = held
+end
+
+function head_of(items: list of any T) returns maybe T
+    if count(items) is 0 then
+        return nothing
+    end
+    return items[1]
+end
+
+function times(thing: any T, n: whole) returns list of T
+    var out: list of T = []
+    repeat n times
+        add(change out, thing)
+    end
+    return out
+end
+
+function place_of(items: list of any T, wanted: T) returns maybe whole
+    for i from 1 to count(items)
+        if items[i] is wanted then
+            return i
+        end
+    end
+    return nothing
+end
+
+function zip(names: list of text, things: list of any V) returns table of text to V
+    var out: table of text to V = [:]
+    for i from 1 to min(count(names), count(things))
+        out[names[i]] = things[i]
+    end
+    return out
+end
+
+function both(a: list of any A, b: list of any B) returns text
+    return "{count(a)} of one, {count(b)} of the other: {last_two(a)} and {last_two(b)}"
+end
+
+function last_two(items: list of any T) returns list of T
+    var out: list of T = []
+    for i from max(1, count(items) - 1) to count(items)
+        add(change out, items[i])
+    end
+    return out
+end
+
+function rotate(change items: list of any T)
+    -- (A function with `any` calling others, and itself.)
+    if count(items) < 2 then
+        return
+    end
+    for i from 1 to count(items) - 1
+        swap(change items, i, i + 1)
+    end
+end
+
+function main()
+    show last_of([3, 1, 4], 0)
+    show last_of(["a", "b"], "none")
+    let nobody: list of text = []
+    show last_of(nobody, "none")
+    show last_of([Point(x: 1, y: 2)], Point(x: 0, y: 0))
+    show last_of([hearts, spades], hearts)
+
+    var names = ["Ann", "Ben", "Carl"]
+    swap(change names, 1, 3)
+    show names
+    var grid = [[1, 2], [3, 4]]
+    swap(change grid, 1, 2)
+    show grid
+    swap(change grid[1], 1, 2)
+    show grid
+
+    show head_of([2.5, 3]) or else 0
+    show head_of(nobody) or else "nobody"
+    let maybes: list of maybe whole = [nothing, 5]
+    show head_of(maybes) or else -1
+
+    show times("ab", 3)
+    show times(Point(x: 1, y: 1), 2)
+    show count(times(times(0, 2), 3))
+
+    show place_of(names, "Ben")
+    show place_of([Point(x: 1, y: 2), Point(x: 3, y: 4)], Point(x: 3, y: 4))
+    show place_of([1.5, 2.5], 2)
+
+    show zip(["one", "two"], [1, 2])
+    show zip(["p"], [Point(x: 5, y: 6)])
+    show both([1, 2, 3], ["x"])
+
+    rotate(change names)
+    show names
+end

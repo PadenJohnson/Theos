@@ -11,7 +11,7 @@ line 6: `Colour` is the `graphics` sub-language's: put `use graphics` at the top
 line 2: `use graphics` is said twice
     | use graphics
 # 3
-line 1: a sub-language's name (`use graphics`, `use data`) starts with a small letter (`Graphics` starts with a capital, as records' and choices' names do)
+line 1: a sub-language's name (`use graphics`, `use data`), or a file's between quotes (`use "shapes"`) starts with a small letter (`Graphics` starts with a capital, as records' and choices' names do)
     | use Graphics
 # 4
 line 6: `box` is one of the `graphics` sub-language's words: choose another name for the case

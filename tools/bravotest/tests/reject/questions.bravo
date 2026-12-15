@@ -1,0 +1,50 @@
+-- Asked of what isn't a list; a `where` that isn't true or false; an order nobody can keep.
+record Point
+    x: whole
+    y: whole
+end
+
+function main()
+    let points = [Point(x: 1, y: 2)]
+    let ages = ["Ann": 12]
+    show from p in 5 select p
+    show from a in ages select a
+    show from p in points where p.x select p
+    show from p in points sort by p select p.x
+    show from p in points select show_it(p)
+    show from p in [] select p
+end
+
+function show_it(p: Point)
+    show p.x
+end
+---
+-- The name is its own, and only there; the parts in their order.
+function main()
+    let n = [1, 2, 3]
+    let x = 5
+    show from x in n select x
+    show from i in n select i
+    show i
+end
+---
+function main()
+    let n = [1, 2, 3]
+    show from i in n select i where i > 1
+end
+---
+function main()
+    let n = [1, 2, 3]
+    show from i in n sort i
+end
+---
+-- Outside the functions; and the answer has its type.
+let n = [3, 1, 2]
+let sorted = from i in n sort by i
+
+function main()
+    let words: list of text = from i in n select i * 2
+    let first: whole = from i in n where i > 1
+    show words
+    show first
+end

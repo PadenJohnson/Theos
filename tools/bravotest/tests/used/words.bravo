@@ -1,0 +1,5 @@
+-- A file with a function called `day`: fine here, where `time` isn't used.
+
+function day() returns whole
+    return 7
+end

@@ -1,0 +1,31 @@
+# 1
+line 10: `from` goes through a list, and this is `whole`
+    | show from p in 5 select p
+line 11: `from` goes through a list, and this is a table: `keys(...)` and `values(...)` are lists of what's in it
+    | show from a in ages select a
+line 12: `where` needs `truth`, but this is `whole`
+    | show from p in points where p.x select p
+line 13: things are put in order by a whole number, a number or a text, and this is `Point`
+    | show from p in points sort by p select p.x
+line 14: this gives nothing back, so there's nothing to select
+    | show from p in points select show_it(p)
+line 15: this list is always empty, so there's nothing to ask of it
+    | show from p in [] select p
+# 2
+line 5: there's already something called `x` here: choose another name
+    | show from x in n select x
+line 7: there's no `i` here
+    | show i
+# 3
+line 3: a question's parts come once each and in this order: `from x in list`, `where ...`, `sort by ...`, `select ...` (`where` is out of place here)
+    | show from i in n select i where i > 1
+# 4
+line 3: `by` was expected here, not `i`
+    | show from i in n sort i
+# 5
+line 3: a `let` outside the functions can't ask a question of a list: that's done inside a function
+    | let sorted = from i in n sort by i
+line 6: `words` needs `list of text`, but this is `list of whole`
+    | let words: list of text = from i in n select i * 2
+line 7: `first` needs `whole`, but this is `list of whole`
+    | let first: whole = from i in n where i > 1

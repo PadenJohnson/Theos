@@ -1,0 +1,19 @@
+-- Sums: used by `shapes`, and by programs themselves. It uses `shapes` back, which is allowed.
+
+use "shapes"
+
+function squared(n: number) returns number
+    return n * n
+end
+
+function total_area(shapes: list of Shape) returns number
+    var total = 0.0
+    for each s in shapes
+        total = total + area(s)
+    end
+    return total
+end
+
+function share(amount: whole, between: whole) returns whole
+    return amount div between
+end

@@ -1,0 +1,8 @@
+-- A file that draws: its `use graphics` is its own.
+
+use graphics
+
+function badge(x: number, y: number)
+    ink(red)
+    circle(x, y, 10)
+end
