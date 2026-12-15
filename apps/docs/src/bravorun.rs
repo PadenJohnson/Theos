@@ -271,6 +271,12 @@ struct Link {
     frame_waits: Vec<u32>,
     frame_shown: bool,
     asker: Option<u32>,
+    /// An app's window being described: the pictures its canvases have drawn so far, and,
+    /// while one is being drawn, the program's own paper put aside (its drawing words go
+    /// on the canvas meanwhile). And when each of the window's `every`s next comes round.
+    canvases: Vec<Paper>,
+    aside: Option<Option<Paper>>,
+    clocks: Vec<u64>,
     tune: Tune,
     /// An app's window as it last described it, whether the app is waiting for something
     /// to be done to it, and what was done.
@@ -291,6 +297,9 @@ pub struct Window {
     pub title: String,
     pub size: (u32, u32),
     pub inside: Vec<Widget>,
+    /// The pictures its canvases drew, in the order they were drawn (a `Widget::Canvas`
+    /// says which is its own).
+    pub pictures: Vec<Paper>,
 }
 
 /// Where a program's other files (`use "shapes"`) are looked for.
@@ -744,27 +753,90 @@ impl Host for Hand {
         }
         true
     }
+    /// A canvas of an app's window is about to be drawn: the program's drawing words go
+    /// on a paper of its own until it's done.
+    fn canvas(&mut self, wide: u32, tall: u32) -> Result<u32, String> {
+        let mut l = self.0.borrow_mut();
+        if !l.windows {
+            return Err(String::from("this program is an app, and the Terminal has no window for it: `launch` and its name opens it in one"));
+        }
+        if l.aside.is_some() || l.canvases.len() >= 64 {
+            return Err(String::from("a window can have 64 canvases at the most"));
+        }
+        let own = l.paper.take();
+        l.aside = Some(own);
+        l.paper = Some(Paper::new(wide.clamp(1, 2000) as usize, tall.clamp(1, 2000) as usize));
+        Ok(l.canvases.len() as u32)
+    }
+    fn canvas_done(&mut self) {
+        let mut l = self.0.borrow_mut();
+        if let Some(own) = l.aside.take() {
+            if let Some(drawn) = core::mem::replace(&mut l.paper, own) {
+                l.canvases.push(drawn);
+            }
+        }
+    }
     fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
+        // The window's clocks, in the order they come: how often each comes round.
+        fn clocks(things: &[Widget], out: &mut Vec<(f64, u32)>) {
+            for t in things {
+                match t {
+                    Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => clocks(inside, out),
+                    Widget::Every(seconds, id) => out.push((*seconds, *id)),
+                    _ => {}
+                }
+            }
+        }
+        let mut every = Vec::new();
+        clocks(inside, &mut every);
         {
             let mut l = self.0.borrow_mut();
             if !l.windows {
                 return Err(String::from("this program is an app, and the Terminal has no window for it: `launch` and its name opens it in one"));
             }
-            l.window = Some(Window { title: String::from(title), size, inside: inside.to_vec() });
+            // (A canvas left open by a description that was cut short.)
+            if let Some(own) = l.aside.take() {
+                l.paper = own;
+            }
+            let pictures = core::mem::take(&mut l.canvases);
+            l.window = Some(Window { title: String::from(title), size, inside: inside.to_vec(), pictures });
             l.fresh = true;
             l.at_window = true;
-            l.keys.clear();
+            // (A clock that wasn't there before starts from now.)
+            let now = theos_app::cpu::now_us();
+            l.clocks.truncate(every.len());
+            for (seconds, _) in every.iter().skip(l.clocks.len()) {
+                let due = now + (seconds * 1_000_000.0) as u64;
+                l.clocks.push(due);
+            }
         }
         loop {
+            {
+                let mut l = self.0.borrow_mut();
+                l.wake_at = l.clocks.iter().copied().min();
+            }
             side::pause();
             let mut l = self.0.borrow_mut();
             if l.stop {
                 l.at_window = false;
+                l.wake_at = None;
                 return Err(String::from("stopped"));
             }
             if let Some(event) = l.did.take() {
                 l.at_window = false;
+                l.wake_at = None;
                 return Ok(event);
+            }
+            // A clock come round (the one longest due): it's next due its own time on
+            // from when it was, or from now if that's already gone by.
+            let now = theos_app::cpu::now_us();
+            let due = l.clocks.iter().enumerate().filter(|c| *c.1 <= now).min_by_key(|c| *c.1).map(|c| c.0);
+            if let Some(k) = due {
+                let (seconds, id) = every[k];
+                l.clocks[k] = (l.clocks[k] + (seconds * 1_000_000.0) as u64).max(now + 1000);
+                l.at_window = false;
+                l.wake_at = None;
+                return Ok(Event::Tick(id));
             }
         }
     }
@@ -928,6 +1000,9 @@ impl Runner {
             frame_waits: Vec::new(),
             frame_shown: false,
             asker: None,
+            canvases: Vec::new(),
+            aside: None,
+            clocks: Vec::new(),
             tune: Tune::default(),
             window: None,
             at_window: false,
@@ -969,8 +1044,9 @@ impl Runner {
         if l.tune.sounding() || l.tune.on {
             return 1;
         }
-        // (Waiting for the person, unless other tasks have a time or a frame to wait for.)
-        if (l.asking.is_some() || (l.at_window && l.did.is_none())) && l.waits.is_empty() && l.frame_waits.is_empty() {
+        // (Waiting for the person, unless other tasks have a time or a frame to wait for, or
+        // the window has something to do by the clock.)
+        if (l.asking.is_some() || (l.at_window && l.did.is_none())) && l.waits.is_empty() && l.frame_waits.is_empty() && l.wake_at.is_none() {
             return 0;
         }
         match l.wake_at {

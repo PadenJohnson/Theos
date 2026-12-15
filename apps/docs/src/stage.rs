@@ -80,6 +80,11 @@ const EDGE: i32 = 16;
 const LINE: i32 = 22;
 const BUTTON: i32 = 34;
 const BOX: i32 = 20;
+/// A row of a list to pick from, how many rows it shows at the most, and how tall the bar
+/// of a window's menus is (and a row of a menu let down from it).
+const PICK_ROW: i32 = 26;
+const PICK_MOST: usize = 8;
+const MENU: i32 = 30;
 /// A line to type on: how wide at the least, as a rule, and at the most.
 const FIELD: (i32, i32, i32) = (90, 220, 460);
 
@@ -101,11 +106,48 @@ fn wide(w: &Widget) -> (i32, i32) {
         }
         Widget::Space => (GAP, GAP),
         Widget::Row(inside) => {
-            let gaps = GAP * (inside.len() as i32 - 1).max(0);
-            inside.iter().map(wide).fold((gaps, gaps), |a, b| (a.0 + b.0, a.1 + b.1))
+            let gaps = GAP * (inside.iter().filter(|w| placed(w)).count() as i32 - 1).max(0);
+            inside.iter().filter(|w| placed(w)).map(wide).fold((gaps, gaps), |a, b| (a.0 + b.0, a.1 + b.1))
         }
-        Widget::Column(inside) => inside.iter().map(wide).fold((0, 0), |a, b| (a.0.max(b.0), a.1.max(b.1))),
+        Widget::Column(inside) => inside.iter().filter(|w| placed(w)).map(wide).fold((0, 0), |a, b| (a.0.max(b.0), a.1.max(b.1))),
+        Widget::Pick(words, _, _) => {
+            let widest = words.iter().map(|w| text_width(w, Size::Small, false)).max().unwrap_or(0);
+            ((widest + 28).clamp(120, 420), 100)
+        }
+        Widget::Canvas(w, _, _, _) => (*w as i32, (*w as i32).min(60)),
+        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) => (0, 0),
     }
+}
+
+/// Does a thing take room where it's written? (A clock has nothing to see; a menu is on
+/// the window's bar; a dialog is over the window.)
+fn placed(w: &Widget) -> bool {
+    !matches!(w, Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..))
+}
+
+/// A window's menus, wherever in it they're written, in that order.
+fn menus<'a>(things: &'a [Widget], out: &mut Vec<(&'a str, &'a [Widget])>) {
+    for t in things {
+        match t {
+            Widget::Column(inside) | Widget::Row(inside) => menus(inside, out),
+            Widget::Menu(name, items) => out.push((name.as_str(), &items[..])),
+            _ => {}
+        }
+    }
+}
+
+/// A window's dialog, if its description came to one: its title and what's in it.
+fn dialog(things: &[Widget]) -> Option<(&str, &[Widget])> {
+    things.iter().find_map(|t| match t {
+        Widget::Dialog(title, inside) => Some((title.as_str(), &inside[..])),
+        Widget::Column(inside) | Widget::Row(inside) => dialog(inside),
+        _ => None,
+    })
+}
+
+/// What of a window can be used now: what's in its dialog if it has one up, or all of it.
+fn usable_now(things: &[Widget]) -> &[Widget] {
+    dialog(things).map_or(things, |d| d.1)
 }
 
 /// A thing put in its place: where its top left corner is and how wide it may be. What
@@ -114,7 +156,7 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
     match w {
         Widget::Column(inside) => {
             let mut at = y;
-            for (k, thing) in inside.iter().enumerate() {
+            for (k, thing) in inside.iter().filter(|w| placed(w)).enumerate() {
                 if k > 0 {
                     at += GAP;
                 }
@@ -125,7 +167,8 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
         Widget::Row(inside) => {
             // Each as wide as it likes if there's the room; what's over goes to the lines
             // to type on, and what's short comes off them and the labels.
-            let likes: Vec<(i32, i32)> = inside.iter().map(wide).collect();
+            let inside: Vec<&Widget> = inside.iter().filter(|w| placed(w)).collect();
+            let likes: Vec<(i32, i32)> = inside.iter().map(|w| wide(w)).collect();
             let gaps = GAP * (inside.len() as i32 - 1).max(0);
             let mut widths: Vec<i32> = likes.iter().map(|l| l.0).collect();
             let over = room - gaps - widths.iter().sum::<i32>();
@@ -147,13 +190,13 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             let mut at = x;
             for (thing, w) in inside.iter().zip(&widths) {
                 let mut unused = Vec::new();
-                tall.push(lay(thing, at, y, *w, &mut unused));
+                tall.push(lay(*thing, at, y, *w, &mut unused));
                 at += w + GAP;
             }
             let most = tall.iter().copied().max().unwrap_or(0);
             let mut at = x;
             for ((thing, w), h) in inside.iter().zip(&widths).zip(&tall) {
-                lay(thing, at, y + (most - h) / 2, *w, out);
+                lay(*thing, at, y + (most - h) / 2, *w, out);
                 at += w + GAP;
             }
             most
@@ -178,6 +221,19 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             BOX + 8
         }
         Widget::Space => GAP,
+        Widget::Pick(words, _, _) => {
+            let tall = words.len().clamp(1, PICK_MOST) as i32 * PICK_ROW + 2;
+            out.push((Rect::new(x, y, room.min(wide(w).0), tall), w));
+            tall
+        }
+        Widget::Canvas(cw, ch, _, _) => {
+            // (As big as it asks, or as wide as there's room, keeping its shape.)
+            let wide = (*cw as i32).min(room.max(16));
+            let tall = (*ch as i64 * wide as i64 / (*cw).max(1) as i64).max(1) as i32;
+            out.push((Rect::new(x, y, wide, tall), w));
+            tall
+        }
+        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) => 0,
     }
 }
 
@@ -241,6 +297,14 @@ pub struct Stage {
     field_text: Vec<char>,
     field_cur: usize,
     scrolled: i32,
+    /// Which of the window's menus is let down; where the pointer last was; and, for each
+    /// list to pick from that has more words than it shows, the first one shown.
+    menu_open: Option<usize>,
+    pointer_at: (i32, i32),
+    pick_first: Vec<(u32, usize)>,
+    /// Where each such list was last drawn, with its number and how many words it has
+    /// (for the wheel).
+    picks: core::cell::RefCell<Vec<(Rect, u32, usize)>>,
     /// The window has been shown before (the first time, its first line to type on is
     /// made ready for typing).
     seen_window: bool,
@@ -250,7 +314,7 @@ pub struct Stage {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, seen_window: false, late_end: None }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None }
     }
 
     /// The program is going (running, or its last notes still playing).
@@ -396,7 +460,7 @@ impl Stage {
                 fn fields(things: &[Widget], out: &mut Vec<(u32, String)>) {
                     for t in things {
                         match t {
-                            Widget::Column(inside) | Widget::Row(inside) => fields(inside, out),
+                            Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => fields(inside, out),
                             Widget::Field(_, now, id) => out.push((*id, String::from(now.as_str()))),
                             _ => {}
                         }
@@ -570,14 +634,152 @@ impl Stage {
     /// The things in an app's window, each with its place (scrolled as the window is).
     fn laid<'a>(&self, inside: &'a [Widget], at: Rect) -> Vec<(Rect, &'a Widget)> {
         let mut out = Vec::new();
-        let mut y = at.y + EDGE - self.scrolled;
-        for (k, thing) in inside.iter().enumerate() {
+        let mut bar = Vec::new();
+        menus(inside, &mut bar);
+        let mut y = at.y + EDGE - self.scrolled + if bar.is_empty() { 0 } else { MENU };
+        for (k, thing) in inside.iter().filter(|w| placed(w)).enumerate() {
             if k > 0 {
                 y += GAP;
             }
             y += lay(thing, at.x + EDGE, y, at.w - 2 * EDGE, &mut out);
         }
         out
+    }
+
+    /// The names on the window's bar of menus, each with its place and its items.
+    fn bar<'a>(&self, inside: &'a [Widget], at: Rect) -> Vec<(Rect, &'a str, &'a [Widget])> {
+        let mut all = Vec::new();
+        menus(inside, &mut all);
+        let mut x = at.x + 6;
+        all.into_iter()
+            .map(|(name, items)| {
+                let wide = text_width(name, Size::Small, false) + 20;
+                let place = Rect::new(x, at.y, wide, MENU);
+                x += wide;
+                (place, name, items)
+            })
+            .collect()
+    }
+
+    /// The menu that's let down: its place, and each of its items with its own.
+    fn let_down<'a>(&self, inside: &'a [Widget], at: Rect) -> Option<(Rect, Vec<(Rect, &'a str, u32)>)> {
+        let bar = self.bar(inside, at);
+        let (place, _, items) = *bar.get(self.menu_open?)?;
+        let words: Vec<(&str, u32)> = items.iter().filter_map(|i| if let Widget::Button(w, id) = i { Some((w.as_str(), *id)) } else { None }).collect();
+        let wide = words.iter().map(|w| text_width(w.0, Size::Small, false)).max().unwrap_or(0) + 32;
+        let panel = Rect::new(place.x.min(at.x + at.w - wide - 4).max(at.x + 2), at.y + MENU, wide.max(120), words.len() as i32 * MENU + 8);
+        let rows = words.iter().enumerate().map(|(k, (w, id))| (Rect::new(panel.x + 4, panel.y + 4 + k as i32 * MENU, panel.w - 8, MENU), *w, *id)).collect();
+        Some((panel, rows))
+    }
+
+    /// A dialog's place over the window, and what's in it with each thing's place.
+    fn laid_dialog<'a>(&self, inside: &'a [Widget], at: Rect) -> Option<(Rect, &'a str, Vec<(Rect, &'a Widget)>)> {
+        let (title, things) = dialog(inside)?;
+        let likes = things.iter().filter(|w| placed(w)).map(wide).map(|w| w.0).max().unwrap_or(0);
+        let room = likes.max(text_width(title, Size::Small, true)).clamp(200, (at.w - 2 * EDGE - 24).max(200));
+        // (Laid out once to learn how tall it is, then where it goes.)
+        let lay_at = |x: i32, y: i32| {
+            let mut out = Vec::new();
+            let mut at_y = y;
+            for (k, thing) in things.iter().filter(|w| placed(w)).enumerate() {
+                if k > 0 {
+                    at_y += GAP;
+                }
+                at_y += lay(thing, x, at_y, room, &mut out);
+            }
+            (out, at_y - y)
+        };
+        let tall = lay_at(0, 0).1;
+        let panel = Rect::new(at.x + (at.w - room - 2 * EDGE) / 2, at.y + ((at.h - tall - 44 - EDGE) / 2).max(MENU + 4), room + 2 * EDGE, tall + 44 + EDGE);
+        let (things, _) = lay_at(panel.x + EDGE, panel.y + 44);
+        Some((panel, title, things))
+    }
+
+    /// The first word a list to pick from shows (its words scrolled by the wheel).
+    fn first_shown(&self, id: u32, words: usize) -> usize {
+        let first = self.pick_first.iter().find(|p| p.0 == id).map_or(0, |p| p.1);
+        first.min(words.saturating_sub(PICK_MOST))
+    }
+
+    /// One of a window's things drawn in its place.
+    fn draw_thing(&self, c: &mut Canvas, r: Rect, thing: &Widget, pictures: &[crate::paper::Paper]) {
+        match thing {
+            Widget::Label(words) => {
+                for (k, line) in theos_app::text::wrap_lines(words, r.w.max(40), 40).iter().enumerate() {
+                    c.text(r.x, r.y + k as i32 * LINE + 1, line, Size::Small, false, INK);
+                }
+            }
+            Widget::Button(words, _) => {
+                c.round_rect(r.x, r.y, r.w, r.h, 8, if self.live { rgb(226, 231, 240) } else { rgb(238, 240, 244) });
+                let words = crate::photos::ellipsize(words, r.w - 16, Size::Small, true);
+                c.text_centered(r.x + r.w / 2, r.y + (r.h - 20) / 2, &words, Size::Small, true, if self.live { INK } else { DIM });
+            }
+            Widget::Field(words, now, id) => {
+                c.text(r.x, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
+                let b = field_box(r, words);
+                let on = self.live && self.field == Some(*id);
+                c.round_rect(b.x, b.y, b.w, b.h, 7, if on { crate::gfx::accent() } else { rgb(186, 193, 205) });
+                c.round_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 6, rgb(255, 255, 255));
+                // (What's typed and not yet the app's is shown as typed.)
+                let text: String = if on { self.field_text.iter().collect() } else { String::from(now.as_str()) };
+                let inner = Rect::new(b.x + 8, b.y + 2, b.w - 16, b.h - 4);
+                let caret = if on { text_width(&self.field_text.iter().take(self.field_cur).collect::<String>(), Size::Small, false) } else { 0 };
+                // (Long words slide left so the place being typed at stays in sight.)
+                let slide = (caret - inner.w + 4).max(0);
+                let outer = c.clip_rect();
+                c.set_clip(both(inner, outer));
+                c.text(inner.x - slide, b.y + (b.h - 20) / 2, &text, Size::Small, false, INK);
+                if on {
+                    c.fill_rect(inner.x - slide + caret, b.y + 7, 2, b.h - 14, crate::gfx::accent());
+                }
+                c.set_clip(outer);
+            }
+            Widget::Tick(words, ticked, _) => {
+                let y = r.y + (r.h - BOX) / 2;
+                c.round_rect(r.x, y, BOX, BOX, 5, if *ticked { crate::gfx::accent() } else { rgb(150, 158, 172) });
+                if *ticked {
+                    c.line_thick(r.x + 5, y + 10, r.x + 9, y + 14, 3, rgb(255, 255, 255));
+                    c.line_thick(r.x + 9, y + 14, r.x + 15, y + 6, 3, rgb(255, 255, 255));
+                } else {
+                    c.round_rect(r.x + 2, y + 2, BOX - 4, BOX - 4, 3, rgb(255, 255, 255));
+                }
+                c.text(r.x + BOX + 8, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
+            }
+            Widget::Pick(words, chosen, id) => {
+                c.round_rect(r.x, r.y, r.w, r.h, 7, rgb(186, 193, 205));
+                c.round_rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, rgb(255, 255, 255));
+                let first = self.first_shown(*id, words.len());
+                for (k, word) in words.iter().enumerate().skip(first).take(PICK_MOST) {
+                    let row = Rect::new(r.x + 2, r.y + 1 + (k - first) as i32 * PICK_ROW, r.w - 4, PICK_ROW);
+                    let picked = k as i64 + 1 == *chosen;
+                    if picked {
+                        c.round_rect(row.x, row.y + 1, row.w, row.h - 2, 5, crate::gfx::accent());
+                    }
+                    let word = crate::photos::ellipsize(word, row.w - 16, Size::Small, false);
+                    c.text(row.x + 8, row.y + (PICK_ROW - 20) / 2, &word, Size::Small, false, if picked { rgb(255, 255, 255) } else { INK });
+                }
+                // (More than it shows: a mark at its side for where in them it is.)
+                if words.len() > PICK_MOST {
+                    let all = r.h - 8;
+                    let bar = (all * PICK_MOST as i32 / words.len() as i32).max(12);
+                    let at = (all - bar) * first as i32 / (words.len() - PICK_MOST).max(1) as i32;
+                    c.round_rect(r.x + r.w - 6, r.y + 4 + at, 3, bar, 1, rgb(150, 158, 172));
+                    self.picks.borrow_mut().push((r, *id, words.len()));
+                }
+            }
+            Widget::Canvas(_, _, picture, _) => {
+                c.fill_rect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, rgb(196, 202, 212));
+                match pictures.get(*picture as usize) {
+                    Some(p) if p.canvas.w as i32 == r.w && p.canvas.h as i32 == r.h => c.put_pixels(&p.canvas.px, p.canvas.w, p.canvas.h, r.x, r.y),
+                    Some(p) => {
+                        let (px, w, h) = fitted(&p.canvas.px, p.canvas.w, p.canvas.h, r.w.max(1) as usize, r.h.max(1) as usize);
+                        c.put_pixels(&px, w, h, r.x, r.y);
+                    }
+                    None => c.fill_rect(r.x, r.y, r.w, r.h, rgb(255, 255, 255)),
+                }
+            }
+            _ => {}
+        }
     }
 
     /// An app's window, drawn.
@@ -589,54 +791,44 @@ impl Stage {
         c.fill_rect(at.x, at.y, at.w, at.h, rgb(255, 255, 255));
         let before = c.clip_rect();
         c.set_clip(both(at, before));
+        self.picks.borrow_mut().clear();
         run.with_window(|w| {
             for (r, thing) in self.laid(&w.inside, at) {
                 if r.y > at.y + at.h || r.y + r.h < at.y {
                     continue;
                 }
-                match thing {
-                    Widget::Label(words) => {
-                        for (k, line) in theos_app::text::wrap_lines(words, r.w.max(40), 40).iter().enumerate() {
-                            c.text(r.x, r.y + k as i32 * LINE + 1, line, Size::Small, false, INK);
-                        }
+                self.draw_thing(c, r, thing, &w.pictures);
+            }
+            // The bar of menus over the top, with the one that's let down.
+            let bar = self.bar(&w.inside, at);
+            if !bar.is_empty() {
+                c.fill_rect(at.x, at.y, at.w, MENU, rgb(244, 246, 250));
+                c.fill_rect(at.x, at.y + MENU - 1, at.w, 1, rgb(214, 219, 228));
+                for (k, (place, name, _)) in bar.iter().enumerate() {
+                    if self.menu_open == Some(k) {
+                        c.round_rect(place.x + 2, place.y + 3, place.w - 4, place.h - 7, 6, rgb(222, 228, 238));
                     }
-                    Widget::Button(words, _) => {
-                        c.round_rect(r.x, r.y, r.w, r.h, 8, if self.live { rgb(226, 231, 240) } else { rgb(238, 240, 244) });
-                        let words = crate::photos::ellipsize(words, r.w - 16, Size::Small, true);
-                        c.text_centered(r.x + r.w / 2, r.y + (r.h - 20) / 2, &words, Size::Small, true, if self.live { INK } else { DIM });
+                    c.text(place.x + 10, place.y + (MENU - 20) / 2, name, Size::Small, false, if self.live { INK } else { DIM });
+                }
+            }
+            // A dialog over it all: what's under it greyed, and only it to be used.
+            if let Some((panel, title, things)) = self.laid_dialog(&w.inside, at) {
+                c.fill_rect_alpha(at.x, at.y, at.w, at.h, rgb(40, 46, 58), 90);
+                c.elevation(panel.x, panel.y, panel.w, panel.h, 12, 3);
+                c.round_rect(panel.x, panel.y, panel.w, panel.h, 12, rgb(255, 255, 255));
+                c.text(panel.x + EDGE, panel.y + 12, title, Size::Small, true, INK);
+                for (r, thing) in things {
+                    self.draw_thing(c, r, thing, &w.pictures);
+                }
+            }
+            if let Some((panel, rows)) = self.let_down(&w.inside, at) {
+                c.elevation(panel.x, panel.y, panel.w, panel.h, 8, 2);
+                c.round_rect(panel.x, panel.y, panel.w, panel.h, 8, rgb(255, 255, 255));
+                for (row, words, _) in rows {
+                    if row.contains(self.pointer_at.0, self.pointer_at.1) {
+                        c.round_rect(row.x, row.y + 2, row.w, row.h - 4, 6, rgb(226, 231, 240));
                     }
-                    Widget::Field(words, now, id) => {
-                        c.text(r.x, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
-                        let b = field_box(r, words);
-                        let on = self.live && self.field == Some(*id);
-                        c.round_rect(b.x, b.y, b.w, b.h, 7, if on { crate::gfx::accent() } else { rgb(186, 193, 205) });
-                        c.round_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 6, rgb(255, 255, 255));
-                        // (What's typed and not yet the app's is shown as typed.)
-                        let text: String = if on { self.field_text.iter().collect() } else { String::from(now.as_str()) };
-                        let inner = Rect::new(b.x + 8, b.y + 2, b.w - 16, b.h - 4);
-                        let caret = if on { text_width(&self.field_text.iter().take(self.field_cur).collect::<String>(), Size::Small, false) } else { 0 };
-                        // (Long words slide left so the place being typed at stays in sight.)
-                        let slide = (caret - inner.w + 4).max(0);
-                        let outer = c.clip_rect();
-                        c.set_clip(both(inner, outer));
-                        c.text(inner.x - slide, b.y + (b.h - 20) / 2, &text, Size::Small, false, INK);
-                        if on {
-                            c.fill_rect(inner.x - slide + caret, b.y + 7, 2, b.h - 14, crate::gfx::accent());
-                        }
-                        c.set_clip(outer);
-                    }
-                    Widget::Tick(words, ticked, _) => {
-                        let y = r.y + (r.h - BOX) / 2;
-                        c.round_rect(r.x, y, BOX, BOX, 5, if *ticked { crate::gfx::accent() } else { rgb(150, 158, 172) });
-                        if *ticked {
-                            c.line_thick(r.x + 5, y + 10, r.x + 9, y + 14, 3, rgb(255, 255, 255));
-                            c.line_thick(r.x + 9, y + 14, r.x + 15, y + 6, 3, rgb(255, 255, 255));
-                        } else {
-                            c.round_rect(r.x + 2, y + 2, BOX - 4, BOX - 4, 3, rgb(255, 255, 255));
-                        }
-                        c.text(r.x + BOX + 8, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
-                    }
-                    _ => {}
+                    c.text(row.x + 10, row.y + (MENU - 20) / 2, words, Size::Small, false, INK);
                 }
             }
         });
@@ -702,14 +894,37 @@ impl Stage {
         if !self.live || !at.contains(x, y) {
             return;
         }
+        self.pointer_at = (x, y);
         enum Hit {
             Did(Event),
             Field(u32, String, i32),
+            /// A menu's name on the bar (which), or nothing of a menu's while one is down.
+            Menu(Option<usize>),
             Nothing,
         }
         let hit = self.run.as_ref().and_then(|run| {
             run.with_window(|w| {
-                for (r, thing) in self.laid(&w.inside, at) {
+                // A menu that's let down takes the press: one of its items, or it's put up.
+                if let Some((_, rows)) = self.let_down(&w.inside, at) {
+                    if let Some((_, _, id)) = rows.iter().find(|row| row.0.contains(x, y)) {
+                        return Hit::Did(Event::Pressed(*id));
+                    }
+                }
+                let with_dialog = self.laid_dialog(&w.inside, at);
+                if with_dialog.is_none() {
+                    if let Some(k) = self.bar(&w.inside, at).iter().position(|m| m.0.contains(x, y)) {
+                        return Hit::Menu(if self.menu_open == Some(k) { None } else { Some(k) });
+                    }
+                }
+                if self.menu_open.is_some() {
+                    return Hit::Menu(None);
+                }
+                // What can be used now: what's in the dialog, if there's one up.
+                let things = match with_dialog {
+                    Some((_, _, things)) => things,
+                    None => self.laid(&w.inside, at),
+                };
+                for (r, thing) in things {
                     if !r.contains(x, y) {
                         continue;
                     }
@@ -717,12 +932,23 @@ impl Stage {
                         Widget::Button(_, id) => Hit::Did(Event::Pressed(*id)),
                         Widget::Tick(_, on, id) => Hit::Did(Event::Ticked(*id, !*on)),
                         Widget::Field(words, now, id) => Hit::Field(*id, String::from(now.as_str()), field_box(r, words).x + 8),
+                        Widget::Pick(words, _, id) => {
+                            let row = ((y - r.y - 1) / PICK_ROW).max(0) as usize + self.first_shown(*id, words.len());
+                            if row < words.len() { Hit::Did(Event::Picked(*id, row as i64 + 1)) } else { Hit::Nothing }
+                        }
+                        // (Where on it, in its own dots, however big it's shown.)
+                        Widget::Canvas(cw, ch, _, Some(id)) => Hit::Did(Event::PressedAt(*id, ((x - r.x) as f64 + 0.5) * *cw as f64 / r.w.max(1) as f64, ((y - r.y) as f64 + 0.5) * *ch as f64 / r.h.max(1) as f64)),
                         _ => Hit::Nothing,
                     };
                 }
                 Hit::Nothing
             })
         });
+        if let Some(Hit::Menu(which)) = hit {
+            self.menu_open = which;
+            return;
+        }
+        self.menu_open = None;
         match hit {
             Some(Hit::Did(event)) => {
                 if let Some(run) = &mut self.run {
@@ -774,7 +1000,7 @@ impl Stage {
                         }
                     }
                     let mut out = Vec::new();
-                    usable(&w.inside, &mut out);
+                    usable(usable_now(&w.inside), &mut out);
                     out
                 })
             })
@@ -792,7 +1018,7 @@ impl Stage {
             let now = self.field.and_then(|id| self.run.as_ref().and_then(|run| run.with_window(|w| {
                 fn find(things: &[Widget], id: u32) -> Option<String> {
                     things.iter().find_map(|t| match t {
-                        Widget::Column(inside) | Widget::Row(inside) => find(inside, id),
+                        Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => find(inside, id),
                         Widget::Field(_, now, n) if *n == id => Some(String::from(now.as_str())),
                         _ => None,
                     })
@@ -894,12 +1120,23 @@ impl Stage {
     }
 
     pub fn on_hover(&mut self, x: i32, y: i32, r: Rect) {
+        self.pointer_at = (x, y);
         if self.live && self.has_picture() {
             self.point(x, y, r, None);
         }
     }
 
     pub fn on_wheel(&mut self, delta: i8) {
+        // (A list with more words than it shows, under the pointer: its words move.)
+        let over = self.picks.borrow().iter().find(|p| p.0.contains(self.pointer_at.0, self.pointer_at.1)).map(|p| (p.1, p.2));
+        if let (true, Some((id, words))) = (self.has_window(), over) {
+            let most = words.saturating_sub(PICK_MOST);
+            let first = self.first_shown(id, words);
+            let next = if delta < 0 { (first + 2).min(most) } else { first.saturating_sub(2) };
+            self.pick_first.retain(|p| p.0 != id);
+            self.pick_first.push((id, next));
+            return;
+        }
         // (An app's window with more in it than fits is what the wheel moves.)
         if self.has_window() && self.lines.is_empty() {
             self.scrolled = (self.scrolled - delta as i32 * 40).clamp(0, 4000);
@@ -938,10 +1175,11 @@ impl Stage {
         if self.asking.is_some() {
             return self.type_answer(key);
         }
-        if self.has_window() {
+        let in_window = self.has_window();
+        if in_window && (self.field.is_some() || matches!(key, Some(Key::Tab | Key::Enter))) {
             return self.type_in_window(key);
         }
-        if self.sent || !self.has_picture() {
+        if self.sent || !(in_window || self.has_picture()) {
             return false;
         }
         let name = match key {
