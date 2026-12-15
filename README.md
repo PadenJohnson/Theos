@@ -62,7 +62,8 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   instructions, with an editor that checks a program as it's written and says what's wrong
   in a sentence. Programs draw, ask, remember and play notes with one more line at their
   top; a program can be an app, with buttons and lines to type on, and sits in the
-  Applications menu beside the others. And a Terminal, for those who like to type their
+  Applications menu beside the others; or a game, in a world of things that fall, roll
+  and bump into each other, flat or in 3D. And a Terminal, for those who like to type their
   commands.
 
 Everything, app by app, is in [docs/features.md](docs/features.md). Where the project
