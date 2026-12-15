@@ -31,6 +31,7 @@ use core::cell::RefCell;
 
 use crate::bravo::code::Code;
 use crate::bravo::run::{Host, Items, Limits, Stopped, Value};
+use crate::bravo::share::Counted;
 use crate::bravo::ui::{Event, Widget};
 use crate::fs::DirEntry;
 use crate::library::Storage;
@@ -44,7 +45,7 @@ use theos_app::side::{self, Side};
 /// value being worked out, as deep as it's written, and whatever of Theos does the work
 /// under a word. The Terminal's `selftest` measures how much the deepest takes.
 const STACK: usize = 2 * 1024 * 1024;
-pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000 };
+pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true };
 /// Lines shown and not yet taken by the app: past this the oldest go (a program can show
 /// faster than anybody can read).
 const WAITING: usize = 4000;
@@ -438,7 +439,7 @@ impl Hand {
             "file_names" => {
                 let mut names: Vec<&str> = files.iter().filter(|e| !e.is_dir).map(|e| e.name.as_str()).collect();
                 names.sort_by(|a, b| crate::fs::natural_cmp(a, b));
-                Value::List(Rc::new(Items(names.into_iter().map(|n| Value::Text(Rc::new(String::from(n)))).collect())))
+                Value::List(Counted::new(Items(names.into_iter().map(|n| Value::Text(Counted::new(String::from(n)))).collect())))
             }
             "read_file" => match there {
                 Some(e) if e.is_dir => Value::Nothing,
@@ -446,7 +447,7 @@ impl Hand {
                 Some(e) => {
                     let bytes = storage.read_file(&mut usb, e).map_err(said)?;
                     let words = String::from_utf8_lossy(&bytes);
-                    Value::Text(Rc::new(String::from(words.strip_prefix('\u{FEFF}').unwrap_or(&words))))
+                    Value::Text(Counted::new(String::from(words.strip_prefix('\u{FEFF}').unwrap_or(&words))))
                 }
                 None => Value::Nothing,
             },
@@ -527,7 +528,7 @@ impl Hand {
             "hour" => hour as i64,
             "minute" => minute as i64,
             "second" => second as i64,
-            "weekday" => return Ok(Value::Text(Rc::new(String::from(crate::bravo::kit::weekday(year as i64, month as i64, day as i64))))),
+            "weekday" => return Ok(Value::Text(Counted::new(String::from(crate::bravo::kit::weekday(year as i64, month as i64, day as i64))))),
             "wait" => {
                 // (A day at the most: long enough for anything, and no sum goes wrong.)
                 let seconds = match args.first() {
