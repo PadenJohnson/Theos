@@ -738,6 +738,83 @@ Only what a button `does` may change the state. Functions don't see the state: a
 hands them what they need. Tab goes from one line to type on to the next; Enter presses
 the first button after the line.
 
+There's more a window can have. A **list to pick from** keeps which of its words is
+picked in a whole number of the state (0 while none is). Something can be done **by the
+clock**. A **canvas** is a picture drawn with the `graphics` words, and can say what a
+press on it does. A **menu** goes on the bar along the window's top. A **dialog** is a
+window over the window, which is there for as long as the description comes to it:
+
+```bravo
+use graphics
+
+app "Dots"
+
+record Dot
+    x: number
+    y: number
+end
+
+state
+    colours: list of text = ["red", "green", "blue"]
+    chosen: whole = 1
+    dots: list of Dot = []
+    seconds: whole = 0
+    asking: truth = false
+    name: text = "My dots"
+end
+
+function colour_of(which: whole) returns Colour
+    when which
+        is 1
+            return red
+        is 2
+            return green
+        else
+            return blue
+    end
+end
+
+window "{name}: {count(dots)} dots, {seconds} s" size 420 by 380
+    menu "Picture"
+        item "Clear" does
+            clear(change dots)
+        end
+        item "Name it" does
+            asking = true
+        end
+    end
+    row
+        pick colours into chosen
+        label "Press the picture to put a dot there."
+    end
+    canvas 380 by 200
+        background(white)
+        ink(colour_of(chosen))
+        for each d in dots
+            circle(d.x, d.y, 5)
+        end
+    pressed x, y does
+        add(change dots, Dot(x: x, y: y))
+    end
+    every 1 seconds does
+        seconds = seconds + 1
+    end
+    if asking then
+        dialog "A name for the picture"
+            field "Name" into name
+            button "Done" does
+                asking = false
+            end
+        end
+    end
+end
+```
+
+Like a button, a menu's item, a clock and a press each have a `does`, and that's where the
+state may change. To stop a clock, or take a dialog down, make the description stop
+coming to it (`if running then every ... end`, `asking = false`). What a clock does can
+ask which keys are down (`key("left")`), which is how something on a canvas is steered.
+
 Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
 or with `launch` in the Terminal.
 
@@ -918,3 +995,9 @@ In an app's window:
 - `field words into name`: a line to type on; `name` is a text in the state
 - `tick words into name`: a box to tick; `name` is a truth in the state
 - `space`: a little room
+- `pick words into name`: a list of words to pick one of; `name` is a whole number in the state (which one, from 1; 0 for none)
+- `every 2 seconds does`: something done by the clock, down to its `end`
+- `canvas 300 by 200`: a picture, drawn by the lines under it with the `graphics` words, down to its `end`
+- `pressed x, y does`: before a canvas's `end`: what a press on it does, and where it was
+- `menu name`: a menu on the window's bar, down to its `end`, with an `item words does` ... `end` for each thing in it
+- `dialog title`: a window over the window, with what's in it, down to its `end`

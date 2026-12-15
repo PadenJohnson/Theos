@@ -474,6 +474,12 @@ nothing on the screen has a life of its own; it all follows from the state.
 | `field "words" into name` | a line to type on, with those words beside it; `name` is a text in the state, and follows the typing letter by letter |
 | `tick "words" into name` | a box to tick; `name` is a truth in the state |
 | `space` | a little room |
+| `pick words into name` | a list of words to pick one of; `name` is a whole number in the state: which is picked, counted from 1, and 0 for none |
+| `every 2 seconds does` ... `end` | something done by the clock, for as long as the description comes to it |
+| `canvas 300 by 200` ... `end` | a picture, drawn by the lines under it with the `graphics` words each time the window is described |
+| ... `pressed x, y does` ... `end` | (before a canvas's `end`) what a press on it does; `x` and `y` are where, in the canvas's own dots |
+| `menu "Name"` ... `end` | a menu on the bar along the window's top, with `item "words" does` ... `end` for each thing in it |
+| `dialog "Title"` ... `end` | a window over the window, with what's between in it; while the description comes to it, only what's in it can be used |
 
 Everything else in a description is ordinary Bravo, which is what makes it more than a
 picture: `if` puts something on the screen only when it belongs there, `for each` and
@@ -493,6 +499,49 @@ end
 
 Each of those buttons removes its own item: what a button does can look at everything the
 description had named when it came to the button (here `i`), as it was then.
+
+The same goes for everything else that has a `does`: a menu's item, a clock, a press on a
+canvas. And because these are part of the description, `if` works on them as on anything:
+
+```
+if running then
+    every 0.5 seconds does
+        seconds = seconds + 0.5
+    end
+end
+if asking then
+    dialog "A name for the picture"
+        field "Name" into name
+        button "Done" does
+            asking = false
+        end
+    end
+end
+```
+
+A clock that the description stops coming to stops; a dialog is up for as long as the
+truth that brings the description to it is true, and what closes it is a button that makes
+it false. Nothing is opened, closed, started or stopped by a word of its own.
+
+**A canvas** is drawn afresh with the rest: the lines under `canvas` are ordinary Bravo
+that may use every `graphics` word (and `draw()`, for a game's world), and they look at
+the state as the rest of the description does. A press tells where; what a clock does can
+ask which keys are down (`key("left")`), so a thing that moves by itself and is steered
+needs nothing more:
+
+```
+canvas 300 by 200
+    background(white)
+    circle(x, 100, 10)
+pressed px, py does
+    x = px
+end
+every 0.02 seconds does
+    if key("right") then
+        x = x + 2
+    end
+end
+```
 
 **Who may change what.** The state is changed only by what a button does (and by the
 typing and ticking that go `into` it). The description only looks: `count = count + 1`
@@ -901,9 +950,9 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**More for apps:** several windows, a canvas in a window with what to draw each frame and
-what to do on a key or the pointer (for games), lists and menus, and Theos's 3D stage as
-part of the library.
+**More for apps:** a real second window (a dialog is over the first); a place for more
+than a line of text; sliders; pictures from files; a canvas told where the pointer is
+while it's held down (today: where it was pressed); and Theos's 3D stage in a canvas.
 
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
@@ -1096,9 +1145,9 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (399 checks: 80 programs run and held against what they should show,
+   `tools/bravotest` (404 checks: 81 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
-   alone, and those whose work goes to the cores held against the same on one core; 427 mistakes each turned down with its own sentence;
+   alone, and those whose work goes to the cores held against the same on one core; 447 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -1113,8 +1162,10 @@ stops making things from taking the computer's memory.
    pictures for a game's things, charts, `machine`.
 4. **Done, a first version:** programs that reach the world (`ask`, files of their own, the
    clock, notes), programs in the Applications menu with a window of their own, and apps:
-   `state` and a window described in terms of it. Next for apps: more than one window, a
-   canvas to draw on in a window, lists to pick from.
+   `state` and a window described in terms of it, with labels, buttons, lines to type on,
+   boxes to tick, lists to pick from, canvases to draw on and press, things done by the
+   clock, menus and dialogs. Next for apps: a real second window, bigger text to type in,
+   sliders, pictures from files, the pointer over a canvas while it's held down.
 5. **Done, a first version:** room for bigger programs: a program in several files,
    questions asked of lists (`from ... where ... sort by ... select`), and functions that
    work on a list of anything (`any T`).

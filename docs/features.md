@@ -1097,6 +1097,11 @@ Kids mode.
     no other folder. `use time` gives the date, the time of day and `wait(seconds)`;
     `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
     game's sounds are (while the window is in front and no music is playing).
+  - **More in an app's window (new).** A list to pick from, a canvas drawn with the drawing
+    words that can be pressed, things done by the clock (`every 1 seconds does`), menus
+    along the top, and dialogs over the window. All of them are part of the window's
+    description, so what's on the screen still follows from the app's state and nothing
+    else: a dialog is up while the truth that brings the description to it is true.
   - **Several things at once (new).** Under `together`, each line starts one of the
     program's functions, and they all go on at once: a guard walks his rounds while a
     clock counts down, a tune plays and the player is asked something. One has its turn

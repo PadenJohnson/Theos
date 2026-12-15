@@ -671,6 +671,48 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## More in an app's window (2026-12-15, after the three)
+
+Asked for: "work on the next few Bravo steps to complete app capability". What an app's
+writer sees: [language.md](language.md), "Apps", and the guide's example.
+
+- **Five more things in a window's description**, all words that are only words in a
+  window (`parse.rs`: `WIDGETS`): `pick words into name`, `every N seconds does ... end`,
+  `canvas W by H ... [pressed x, y does ...] end`, `menu "Name"` with `item "Words" does
+  ... end`, `dialog "Title" ... end`. In the checker, everything with a `does` goes
+  through `Checker::does` (as a button always did: it may change the state, and sees what
+  the description had named so far). A canvas's drawing is part of the description, so
+  it may not change anything; `pressed`'s two names are two places in a row
+  (`Checker::pressed_at`).
+- **Instructions:** `Ins::Every`, `Pick`, `CanvasOpen`/`CanvasClose`, `DialogClose`,
+  `MenuClose` (a dialog and a menu open as a column does, with `ColumnOpen`; a menu's
+  items are `Ins::Button`). `lower::Scope::Open(Ins)` remembers what closes each, so a
+  `return` on the way closes it.
+- **`ui.rs`:** `Widget::{Pick, Every, Canvas, Dialog, Menu}`, `Event::{Picked, PressedAt,
+  Tick}`. `Host::canvas` / `canvas_done`: between them the program's drawing words go on
+  the canvas. In `bravorun.rs` that's done by putting the program's own paper aside
+  (`Link::aside`) and a new one in its place, so every drawing word, and a game's
+  `draw()`, works on a canvas with no code of its own. The pictures go to the stage with
+  the window (`Window::pictures`).
+- **By the clock:** `Hand::window` keeps when each `every` is next due (`Link::clocks`, by
+  the order they come in the description; a new one starts from now) and answers
+  `Event::Tick` when one is; `Runner::next_in` no longer says "wait for the person" while
+  there's one.
+- **`stage.rs`:** `placed` (a clock, a menu and a dialog take no room where they're
+  written), `menus` and `bar` (the names along the top), `let_down` (the open one),
+  `laid_dialog`, `draw_thing` (one thing drawn, used for the window and for a dialog's
+  inside), `usable_now` (with a dialog up, only what's in it). The wheel moves a long
+  list's words when the pointer is over it (`picks`, noted as they're drawn). With no line
+  being typed on, an app's window is told which keys are down, as a program that draws
+  is, so `key("left")` works in what a clock does.
+- **`tools/bravotest`:** `.in` lines `choose N`, `at X Y`, `wait S` (the pretend clock:
+  whatever comes round in the time is done, soonest first); a canvas is written as its
+  drawing words between `[canvas N: W by H]` and `[canvas done]`.
+- **Tried** in the test machine as a Pi and as a PC with `dots.bravo` (the guide's
+  example): pick at (375,291), canvas pressed, menu "Picture" at (369,220), its items at
+  (367,255) and (380,287), the dialog's field (565,390) and Done (435,432), in a window
+  launched from the Terminal at 1024x768.
+
 ## Machine code from Bravo's instructions (2026-12-15, last)
 
 The third of the three. What it is and what it isn't: [language.md](language.md),
