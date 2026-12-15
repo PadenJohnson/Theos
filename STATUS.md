@@ -66,20 +66,27 @@ Done:
 - Games, a first version: a world of things on the mathematics core's solid bodies, flat
   (`use game`) and in space (`use game3d`, drawn by the 3D core), with levels kept as text
   files ([docs/games.md](docs/games.md)).
+- Several things at once, the first half: `together` starts several of a program's
+  functions as tasks that take turns at the words that wait (a guard on his rounds, a
+  clock, a tune and the game itself, each with a loop of its own). Under it, a program is
+  now carried out as a list of simple instructions and not as a tree, which is also what
+  let go of the limit on how deep a program may call (a few hundred before, ten thousand
+  now), made it up to 1.6 times quicker, and is the first half of a compiler.
 
 To do, in order:
 
-1. Several things at once, built into the language: tasks that take turns (`together`),
-   and work shared out over every core. Designed
-   ([docs/language.md](docs/language.md), "Designed, not built yet"); not built.
+1. Several things at once, the second half: work that only works values out shared over
+   every core of the processor, by Bravo itself. Then machine code made from the
+   instructions, on Theos, for the PC and for ARM
+   ([docs/language.md](docs/language.md), "Designed, not built yet" and "How fast").
 2. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
    for things, joints and more shapes, behaviour that belongs to a kind of thing, then
    the studio itself (scenes laid out by hand, Play).
 3. More for apps: several windows, a canvas to draw on in a window, lists to pick from,
    menus, things that happen by the clock. A window for each program that's running
    (today one program window at a time).
-4. Speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
-   Theos's small apps rewritten in Bravo to prove it; then Bravo's own compiler on Theos.
+4. More speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
+   Theos's small apps rewritten in Bravo to prove it.
 5. Tools for the writer: stepping through a program a line at a time, looking at its
    values while it's stopped, searching the guide.
 6. The `machine` sub-language (exact number types, bytes, what the computer has); charts
