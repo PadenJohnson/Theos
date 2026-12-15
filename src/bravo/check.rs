@@ -11,7 +11,7 @@
 
 use alloc::boxed::Box;
 use alloc::format;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -81,12 +81,12 @@ fn learn(param: &Type, given: &Type, bound: &mut [Option<Type>]) {
 fn put_in(t: &Type, bound: &[Option<Type>]) -> Type {
     match t {
         Type::Var(k) => bound[*k as usize].clone().unwrap_or(Type::Wrong),
-        Type::List(t) => Type::List(Rc::new(put_in(t, bound))),
-        Type::Table(k, v) => Type::Table(Rc::new(put_in(k, bound)), Rc::new(put_in(v, bound))),
+        Type::List(t) => Type::List(Counted::new(put_in(t, bound))),
+        Type::Table(k, v) => Type::Table(Counted::new(put_in(k, bound)), Counted::new(put_in(v, bound))),
         // (A maybe of what's already a maybe says no more than the one.)
         Type::Maybe(t) => match put_in(t, bound) {
             inner @ Type::Maybe(_) => inner,
-            inner => Type::Maybe(Rc::new(inner)),
+            inner => Type::Maybe(Counted::new(inner)),
         },
         other => other.clone(),
     }
@@ -383,13 +383,13 @@ impl Checker {
                     Type::Var(self.type_vars.len() as u8 - 1)
                 }
             }
-            ast::TypeExpr::List(t) => Type::List(Rc::new(self.ty(t))),
+            ast::TypeExpr::List(t) => Type::List(Counted::new(self.ty(t))),
             ast::TypeExpr::Table(k, v) => {
                 let (line, key) = (first_line(k), self.ty(k));
                 if !matches!(key, Type::Whole | Type::Text | Type::Wrong) {
                     self.problem(line, 1, format!("a table's keys are `whole` or `text`, not `{}`", self.say(&key)));
                 }
-                Type::Table(Rc::new(key), Rc::new(self.ty(v)))
+                Type::Table(Counted::new(key), Counted::new(self.ty(v)))
             }
             ast::TypeExpr::Maybe(t) => {
                 let inner = self.ty(t);
@@ -397,7 +397,7 @@ impl Checker {
                     self.problem(first_line(t), 1, String::from("`maybe maybe` says no more than `maybe`: write it once"));
                     return inner;
                 }
-                Type::Maybe(Rc::new(inner))
+                Type::Maybe(Counted::new(inner))
             }
         }
     }
@@ -608,7 +608,7 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new() }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new() }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -1198,7 +1198,7 @@ impl Checker {
                             self.problem(arm.line, 1, format!("\"{}\" is already dealt with above", v));
                         }
                         texts.push(v.as_str());
-                        code::Pattern::Text(Rc::from(v.as_str()))
+                        code::Pattern::Text(Box::from(v.as_str()))
                     }
                     (ast::Pattern::Truth(v), Type::Truth) => {
                         if covered.contains(&(*v as u32)) {
@@ -1419,7 +1419,7 @@ impl Checker {
                 let mut out = Vec::new();
                 for p in pieces {
                     match p {
-                        ast::TextPiece::Lit(s) => out.push(code::TextPiece::Lit(Rc::from(s.as_str()))),
+                        ast::TextPiece::Lit(s) => out.push(code::TextPiece::Lit(Box::from(s.as_str()))),
                         ast::TextPiece::Code(inner) => {
                             let (c, t) = self.expr(inner, None);
                             if t == Type::Unit {
@@ -1430,7 +1430,7 @@ impl Checker {
                     }
                 }
                 match out.as_slice() {
-                    [code::TextPiece::Lit(s)] => (code::Expr::Text(Rc::new(String::from(&**s))), Type::Text),
+                    [code::TextPiece::Lit(s)] => (code::Expr::Text(Counted::new(String::from(&**s))), Type::Text),
                     _ => (code::Expr::Pieces(out), Type::Text),
                 }
             }
@@ -1474,7 +1474,7 @@ impl Checker {
                 };
                 if items.is_empty() {
                     return match item_want {
-                        Some(t) => (code::Expr::List(Vec::new()), Type::List(Rc::new(t))),
+                        Some(t) => (code::Expr::List(Vec::new()), Type::List(Counted::new(t))),
                         None => (code::Expr::List(Vec::new()), Type::EmptyList),
                     };
                 }
@@ -1491,7 +1491,7 @@ impl Checker {
                     if numbers { Type::Number } else { found[0].1.clone() }
                 });
                 let out = items.iter().zip(found).map(|(i, (c, t))| self.fit(i, c, t, &item_ty, "an item of this list")).collect();
-                (code::Expr::List(out), Type::List(Rc::new(item_ty)))
+                (code::Expr::List(out), Type::List(Counted::new(item_ty)))
             }
             ExprKind::Table(pairs) => {
                 let (mut kt, mut vt) = match inner_want {
@@ -1500,7 +1500,7 @@ impl Checker {
                 };
                 if pairs.is_empty() {
                     return match (kt, vt) {
-                        (Some(k), Some(v)) => (code::Expr::Table(Vec::new()), Type::Table(Rc::new(k), Rc::new(v))),
+                        (Some(k), Some(v)) => (code::Expr::Table(Vec::new()), Type::Table(Counted::new(k), Counted::new(v))),
                         _ => (code::Expr::Table(Vec::new()), Type::EmptyTable),
                     };
                 }
@@ -1528,7 +1528,7 @@ impl Checker {
                     };
                     out.push((ck, cv));
                 }
-                (code::Expr::Table(out), Type::Table(Rc::new(kt.unwrap_or(Type::Wrong)), Rc::new(vt.unwrap_or(Type::Wrong))))
+                (code::Expr::Table(out), Type::Table(Counted::new(kt.unwrap_or(Type::Wrong)), Counted::new(vt.unwrap_or(Type::Wrong))))
             }
             ExprKind::Unary(UnOp::Neg, inner) => {
                 let (c, t) = self.expr(inner, inner_want);
@@ -1550,7 +1550,7 @@ impl Checker {
                 let hint = match (want, &l.kind) {
                     (_, ExprKind::Nothing) | (None, _) => None,
                     (Some(w @ Type::Maybe(_)), _) => Some(w.clone()),
-                    (Some(w), _) => Some(Type::Maybe(Rc::new(w.clone()))),
+                    (Some(w), _) => Some(Type::Maybe(Counted::new(w.clone()))),
                 };
                 let (cl, tl) = self.expr(l, hint.as_ref());
                 match tl {
@@ -1622,7 +1622,7 @@ impl Checker {
         });
         self.close();
         let made = code::Expr::From(Box::new(code::Query { slot, over: o, filter, sort, select, line: e.line }));
-        (made, if gives == Type::Wrong { Type::Wrong } else { Type::List(Rc::new(gives)) })
+        (made, if gives == Type::Wrong { Type::Wrong } else { Type::List(Counted::new(gives)) })
     }
 
     fn name(&mut self, e: &ast::Expr, n: &str) -> (code::Expr, Type) {
@@ -1919,13 +1919,13 @@ impl Checker {
             T::Truth => Type::Truth,
             T::Text => Type::Text,
             T::Colour => Type::Colour,
-            T::Numbers => Type::List(Rc::new(Type::Number)),
-            T::Texts => Type::List(Rc::new(Type::Text)),
-            T::Tally => Type::Table(Rc::new(Type::Text), Rc::new(Type::Whole)),
-            T::MaybeText => Type::Maybe(Rc::new(Type::Text)),
+            T::Numbers => Type::List(Counted::new(Type::Number)),
+            T::Texts => Type::List(Counted::new(Type::Text)),
+            T::Tally => Type::Table(Counted::new(Type::Text), Counted::new(Type::Whole)),
+            T::MaybeText => Type::Maybe(Counted::new(Type::Text)),
             T::Thing => Type::Thing,
-            T::Things => Type::List(Rc::new(Type::Thing)),
-            T::MaybeThing => Type::Maybe(Rc::new(Type::Thing)),
+            T::Things => Type::List(Counted::new(Type::Thing)),
+            T::MaybeThing => Type::Maybe(Counted::new(Type::Thing)),
             // (Settled below: what's taken is whatever it is, what's given is what's wanted.)
             T::Anything | T::FromContext => Type::Wrong,
             T::Nothing => Type::Unit,
@@ -1973,7 +1973,7 @@ impl Checker {
                     Type::Wrong
                 }
             };
-            let gives = if gives == Type::Thing || gives == Type::List(Rc::new(Type::Thing)) {
+            let gives = if gives == Type::Thing || gives == Type::List(Counted::new(Type::Thing)) {
                 self.at(e, String::from("a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are"));
                 return Some((code::Expr::Nothing, Type::Wrong));
             } else if has_var(&gives) {
@@ -1983,7 +1983,7 @@ impl Checker {
                 gives
             };
             let Some(first) = out.into_iter().next() else { return Some((code::Expr::Nothing, Type::Wrong)) };
-            let whole = Type::Maybe(Rc::new(gives.clone()));
+            let whole = Type::Maybe(Counted::new(gives.clone()));
             return Some((code::Expr::Kept(Box::new(first), gives, e.line), whole));
         }
         Some((code::Expr::Kit(k as u16, f as u16, out, e.line), of(function.gives)))
@@ -2208,7 +2208,7 @@ impl Checker {
                 if name == "contains" {
                     made(Builtin::Contains, vec![Arg::Value(c), second], Type::Truth)
                 } else {
-                    made(Builtin::Find, vec![Arg::Value(c), second], Type::Maybe(Rc::new(Type::Whole)))
+                    made(Builtin::Find, vec![Arg::Value(c), second], Type::Maybe(Counted::new(Type::Whole)))
                 }
             }
             "first" | "last" => {
@@ -2224,7 +2224,7 @@ impl Checker {
                         Type::Wrong
                     }
                 };
-                let item = if matches!(item, Type::Maybe(_)) { item } else { Type::Maybe(Rc::new(item)) };
+                let item = if matches!(item, Type::Maybe(_)) { item } else { Type::Maybe(Counted::new(item)) };
                 made(if name == "first" { Builtin::First } else { Builtin::Last }, vec![Arg::Value(c)], item)
             }
             "keys" | "values" | "has" => {
@@ -2241,8 +2241,8 @@ impl Checker {
                     }
                 };
                 match name {
-                    "keys" => made(Builtin::Keys, vec![Arg::Value(c)], Type::List(Rc::new(k))),
-                    "values" => made(Builtin::Values, vec![Arg::Value(c)], Type::List(Rc::new(v))),
+                    "keys" => made(Builtin::Keys, vec![Arg::Value(c)], Type::List(Counted::new(k))),
+                    "values" => made(Builtin::Values, vec![Arg::Value(c)], Type::List(Counted::new(v))),
                     _ => {
                         let key = of(self, 1, &k, "the key");
                         made(Builtin::Has, vec![Arg::Value(c), key], Type::Truth)
@@ -2253,7 +2253,7 @@ impl Checker {
                 if !takes(self, 2) {
                     return wrong;
                 }
-                let list = of(self, 0, &Type::List(Rc::new(Type::Text)), "what's joined");
+                let list = of(self, 0, &Type::List(Counted::new(Type::Text)), "what's joined");
                 let between = of(self, 1, &Type::Text, "what goes between");
                 made(Builtin::Join, vec![list, between], Type::Text)
             }
@@ -2264,7 +2264,7 @@ impl Checker {
                 let a = of(self, 0, &Type::Text, "the text");
                 let b = of(self, 1, &Type::Text, &format!("what `{}` looks for", name));
                 match name {
-                    "split" => made(Builtin::Split, vec![a, b], Type::List(Rc::new(Type::Text))),
+                    "split" => made(Builtin::Split, vec![a, b], Type::List(Counted::new(Type::Text))),
                     "starts_with" => made(Builtin::StartsWith, vec![a, b], Type::Truth),
                     _ => made(Builtin::EndsWith, vec![a, b], Type::Truth),
                 }
@@ -2310,8 +2310,8 @@ impl Checker {
                 match (name, &t) {
                     ("number", Type::Whole) => made(Builtin::WholeToNumber, vec![Arg::Value(c)], Type::Number),
                     ("number", Type::Number) | ("whole", Type::Whole) => Some((c, t)),
-                    ("number", Type::Text) => made(Builtin::TextToNumber, vec![Arg::Value(c)], Type::Maybe(Rc::new(Type::Number))),
-                    ("whole", Type::Text) => made(Builtin::TextToWhole, vec![Arg::Value(c)], Type::Maybe(Rc::new(Type::Whole))),
+                    ("number", Type::Text) => made(Builtin::TextToNumber, vec![Arg::Value(c)], Type::Maybe(Counted::new(Type::Number))),
+                    ("whole", Type::Text) => made(Builtin::TextToWhole, vec![Arg::Value(c)], Type::Maybe(Counted::new(Type::Whole))),
                     ("whole", Type::Number) => {
                         self.at(e, String::from("a number becomes a whole number by `round(...)`, `floor(...)` or `ceiling(...)`: say which"));
                         wrong

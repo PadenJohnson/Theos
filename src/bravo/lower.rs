@@ -19,15 +19,21 @@ use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Ins, Op, Pattern, Place, Query, Stmt, TextPiece, NOWHERE};
+use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Ins, Op, Pattern, Place, Query, Share, Stmt, TextPiece, NOWHERE};
 use super::kit;
+use super::pure;
 
 /// Every function of a program (and an app's parts) as instructions. The trees they were
 /// made from are used up.
 pub fn lower(code: &mut Code) {
-    let mut chunks = Vec::with_capacity(code.functions.len() + 3);
+    // Which functions only work values out (read off the trees, before they're used up),
+    // and where the questions' own instructions will go: after everything else's.
+    let first = code.functions.len() + code.app.as_ref().map_or(0, |a| 2 + a.does.len());
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new() };
+    let all = &mut all;
+    let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
-        let mut l = Lower::new(f.slots, false);
+        let mut l = Lower::new(f.slots, false, all);
         l.line = f.line;
         l.block(core::mem::take(&mut f.body));
         l.line = f.line;
@@ -40,17 +46,28 @@ pub fn lower(code: &mut Code) {
         chunks.push(chunk);
     }
     if let Some(app) = &mut code.app {
-        lower_app(app, &mut chunks);
+        lower_app(app, &mut chunks, all);
     }
+    chunks.append(&mut all.extra);
     code.chunks = chunks;
+    code.pure = core::mem::take(&mut all.pure);
+}
+
+/// What turning every function into instructions shares: which functions only work values
+/// out, and the instructions made for questions that can be shared out over the cores
+/// (they go after everything else's: the first's place, and the ones made so far).
+struct All {
+    pure: Vec<bool>,
+    first: u32,
+    extra: Vec<Chunk>,
 }
 
 /// An app's parts: what makes its state, what describes its window (which ends by giving
 /// the window's title), and what each button does. They share one frame.
-fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>) {
+fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     let mut parts = Vec::new();
     // The state: each thing worked out into its own place.
-    let mut l = Lower::new(app.slots, true);
+    let mut l = Lower::new(app.slots, true, all);
     app.remembers = app.state.len() as u32;
     for (k, (line, start)) in core::mem::take(&mut app.state).into_iter().enumerate() {
         l.line = line;
@@ -66,7 +83,7 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>) {
     l.emit(Ins::ReturnNothing);
     parts.push(l.done());
     // The window, and its title.
-    let mut l = Lower::new(app.slots, true);
+    let mut l = Lower::new(app.slots, true, all);
     l.window = true;
     l.line = app.line;
     l.block(core::mem::take(&mut app.body));
@@ -80,7 +97,7 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>) {
     l.emit(Ins::Return(t));
     parts.push(l.done());
     for does in core::mem::take(&mut app.does) {
-        let mut l = Lower::new(app.slots, true);
+        let mut l = Lower::new(app.slots, true, all);
         l.line = app.line;
         l.block(does);
         l.line = app.line;
@@ -107,7 +124,12 @@ enum Scope {
     Column(bool),
 }
 
-struct Lower {
+struct Lower<'a> {
+    all: &'a mut All,
+    /// These are a question's own instructions (a question inside it isn't shared out in
+    /// its turn).
+    inner: bool,
+    shares: Vec<Share>,
     ops: Vec<Ins>,
     lines: Vec<u32>,
     exprs: Vec<Expr>,
@@ -238,13 +260,13 @@ fn of_numbers(op: Op) -> bool {
     matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN)
 }
 
-impl Lower {
-    fn new(locals: u32, part: bool) -> Lower {
-        Lower { ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new() }
+impl<'a> Lower<'a> {
+    fn new(locals: u32, part: bool, all: &'a mut All) -> Lower<'a> {
+        Lower { all, inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new() }
     }
 
     fn done(self) -> Chunk {
-        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part }
+        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares }
     }
 
     // ---- the small things ---------------------------------------------------------------------
@@ -517,6 +539,7 @@ impl Lower {
                 let here = self.here();
                 self.patch(over, here);
             }
+            Expr::From(q) if !self.inner && pure::question(&q, &self.all.pure) => self.shared(*q, dst),
             Expr::From(q) if busy_query(&q) => self.query(*q, dst),
             e if !busy(&e) => {
                 let tree = self.tree(e);
@@ -621,6 +644,59 @@ impl Lower {
             }
         }
         self.emit_at(Ins::Call(f, at, dst), line);
+    }
+
+    /// A question whose parts only work values out: the cores may answer it between them.
+    /// Its own instructions are made (for a core to run an item at a time), and here, the
+    /// list worked out, an instruction that hands it to the cores if there's enough of it,
+    /// followed by the question asked the ordinary way for when there isn't.
+    fn shared(&mut self, q: Query, dst: u32) {
+        let line = core::mem::replace(&mut self.line, q.line);
+        let list = self.temp();
+        let Query { slot, over, filter, sort, select, line: at } = q;
+        self.value(over, list);
+        let q = Query { slot, over: Expr::Take(list), filter, sort, select, line: at };
+        // The question's own instructions, in a frame laid out as this function's is (so
+        // what it reads of the function is where it always is): the two places after the
+        // function's names are for what an item is sorted by and what's made of it.
+        let (key, made) = (self.locals, self.locals + 1);
+        let mut inner = Lower::new(self.locals, true, &mut *self.all);
+        inner.inner = true;
+        inner.line = at;
+        inner.temps(2);
+        let mut no = Vec::new();
+        if let Some(filter) = q.filter.clone() {
+            no = inner.jump_if(filter, false);
+        }
+        if let Some(sort) = q.sort.clone() {
+            inner.value(sort, key);
+        }
+        match q.select.clone() {
+            Some(select) => inner.value(select, made),
+            None => {
+                inner.emit(Ins::Move(made, slot));
+            }
+        }
+        let yes = inner.temp();
+        inner.value(Expr::Truth(true), yes);
+        inner.emit(Ins::Return(yes));
+        let here = inner.here();
+        inner.patch_all(no, here);
+        inner.emit(Ins::ReturnNothing);
+        let chunk = inner.done();
+        let share = Share { chunk: self.all.first + self.all.extra.len() as u32, slot, reads: pure::reads(&q), sorted: q.sort.is_some(), weight: pure::weight(&q), to: 0 };
+        self.all.extra.push(chunk);
+        self.shares.push(share);
+        let which = self.shares.len() - 1;
+        self.emit(Ins::Shared(which as u32, list, dst));
+        if busy_query(&q) {
+            self.query(q, dst);
+        } else {
+            let tree = self.tree(Expr::From(Box::new(q)));
+            self.emit(Ins::Eval(tree, dst));
+        }
+        self.shares[which].to = self.here();
+        self.line = line;
     }
 
     /// A question asked of a list, whose parts call the program's functions: a loop.
@@ -984,7 +1060,7 @@ impl Lower {
                             },
                             Pattern::Text(words) => {
                                 let t = self.temp();
-                                self.value(Expr::Text(alloc::rc::Rc::new(alloc::string::String::from(&*words))), t);
+                                self.value(Expr::Text(super::share::Counted::new(alloc::string::String::from(&*words))), t);
                                 hits.push(self.emit(Ins::IfOp(Op::Eq, subject, t, 0)));
                                 self.emit(Ins::Clear(t));
                             }

@@ -14,7 +14,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::format;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -418,7 +418,7 @@ fn numbers(v: &Value) -> Result<Vec<f64>, String> {
 }
 
 fn list(of: Vec<f64>) -> Value {
-    Value::List(Rc::new(Items(of.into_iter().map(Value::Number).collect())))
+    Value::List(Counted::new(Items(of.into_iter().map(Value::Number).collect())))
 }
 
 /// One of `data`'s functions, done.
@@ -435,7 +435,7 @@ pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {
                 }
             }
         }
-        return Ok(Value::Table(Rc::new(Entries(count))));
+        return Ok(Value::Table(Counted::new(Entries(count))));
     }
     let mut n = numbers(args.first().unwrap_or(&Value::Nothing))?;
     Ok(match function {

@@ -4,7 +4,7 @@
 //! be wrong about types. `run` carries this out; a compiler would start from it too.
 
 use alloc::boxed::Box;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -15,9 +15,9 @@ pub enum Type {
     Number,
     Truth,
     Text,
-    List(Rc<Type>),
-    Table(Rc<Type>, Rc<Type>),
-    Maybe(Rc<Type>),
+    List(Counted<Type>),
+    Table(Counted<Type>, Counted<Type>),
+    Maybe(Counted<Type>),
     /// A record or a choice: its place in `Code::records` or `Code::choices`.
     Record(usize),
     Choice(usize),
@@ -91,8 +91,11 @@ pub struct Code {
     /// which one a line is in is in the line's number (`super::file_of`).
     pub files: Vec<String>,
     /// The program as instructions (`lower.rs`): each function's, in the functions' order,
-    /// then an app's (`App::start`, `App::draw` and what its buttons do).
+    /// then an app's (`App::start`, `App::draw` and what its buttons do), then those of
+    /// the questions that can be shared out over the cores (`Share::chunk`).
     pub chunks: Vec<Chunk>,
+    /// For each function: it only works values out (`pure.rs`).
+    pub pure: Vec<bool>,
 }
 
 /// An app: what it remembers, and its window.
@@ -240,7 +243,7 @@ pub enum Builtin {
 
 #[derive(Clone, Debug)]
 pub enum TextPiece {
-    Lit(Rc<str>),
+    Lit(Box<str>),
     Code(Expr),
 }
 
@@ -249,7 +252,7 @@ pub enum Expr {
     Whole(i64),
     Number(f64),
     Truth(bool),
-    Text(Rc<String>),
+    Text(Counted<String>),
     Nothing,
     Local(u32),
     /// A place the instructions use to work in, emptied as it's read (`lower.rs` writes
@@ -292,7 +295,7 @@ pub enum Pattern {
     /// A case (its number in its choice), and where what it holds goes.
     Case(u32, Vec<u32>),
     Whole(i64),
-    Text(Rc<str>),
+    Text(Box<str>),
     Truth(bool),
 }
 
@@ -407,6 +410,11 @@ pub enum Ins {
     /// What a question found, put in order: where the list goes, the place of the list of
     /// what each was sorted by, the place of the list of what was found.
     Sorted(u32, u32, u32),
+    /// A question whose parts only work values out, with its list in a place: if there's
+    /// enough of it, it's shared out over the cores (which of `Chunk::shares` says how),
+    /// the answer goes where it's wanted, and the instructions that would have asked it
+    /// here are passed over. Which share, the list's place, where the answer goes.
+    Shared(u32, u32, u32),
 
     // ---- which instruction is next ----
     Jump(u32),
@@ -516,5 +524,27 @@ pub struct Chunk {
     /// Which parameters are handed over to be changed (empty if none is).
     pub changes: Vec<bool>,
     /// It's one of an app's parts: it runs in the app's frame, which stays when it's done.
+    /// (And a question's own instructions, which a core runs an item at a time: `shares`.)
     pub part: bool,
+    /// The questions in it that can be shared out over the cores.
+    pub shares: Vec<Share>,
+}
+
+/// A question that can be shared out over the cores: its parts only work values out, so
+/// each item can be worked on by itself, anywhere.
+#[derive(Clone, Debug, Default)]
+pub struct Share {
+    /// The question's own instructions (one of `Code::chunks`): run with an item in its
+    /// place, they say whether it's kept (true), and leave what it's sorted by and what's
+    /// made of it in the two places after the function's own names. They use the same
+    /// frame the function has, so what they read of it is where it always is.
+    pub chunk: u32,
+    /// The place each item has in turn, and the function's places the question reads.
+    pub slot: u32,
+    pub reads: Vec<u32>,
+    pub sorted: bool,
+    /// How much there is to work out for an item, by how much is written.
+    pub weight: u32,
+    /// The instruction to go on from when the cores have answered.
+    pub to: u32,
 }

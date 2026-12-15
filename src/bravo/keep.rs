@@ -12,7 +12,7 @@
 //! over.
 
 use alloc::collections::BTreeMap;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write;
@@ -280,7 +280,7 @@ impl Reader<'_> {
                 Tok::Key(Kw::False) => Value::Truth(false),
                 _ => return None,
             },
-            Type::Text => Value::Text(Rc::new(self.text()?)),
+            Type::Text => Value::Text(Counted::new(self.text()?)),
             Type::Maybe(inner) => {
                 if *self.peek() == Tok::Key(Kw::Nothing) {
                     self.at += 1;
@@ -321,7 +321,7 @@ impl Reader<'_> {
                         break;
                     }
                 }
-                Value::List(Rc::new(Items(out)))
+                Value::List(Counted::new(Items(out)))
             }
             Type::Table(k, v) => {
                 self.sym(Sym::LBracket)?;
@@ -329,7 +329,7 @@ impl Reader<'_> {
                 if self.is(Sym::Colon) {
                     self.at += 1;
                     self.sym(Sym::RBracket)?;
-                    return Some(Value::Table(Rc::new(Entries(out))));
+                    return Some(Value::Table(Counted::new(Entries(out))));
                 }
                 loop {
                     if self.is(Sym::RBracket) {
@@ -338,7 +338,7 @@ impl Reader<'_> {
                     }
                     let key = match &**k {
                         Type::Whole => Key::Whole(self.whole()?),
-                        Type::Text => Key::Text(Rc::new(self.text()?)),
+                        Type::Text => Key::Text(Counted::new(self.text()?)),
                         _ => return None,
                     };
                     self.sym(Sym::Colon)?;
@@ -347,7 +347,7 @@ impl Reader<'_> {
                         break;
                     }
                 }
-                Value::Table(Rc::new(Entries(out)))
+                Value::Table(Counted::new(Entries(out)))
             }
             Type::Record(r) => {
                 let info = &self.code.records[*r];
@@ -379,7 +379,7 @@ impl Reader<'_> {
                         None => (self.default)(info.defaults.get(k)?.as_ref()?)?,
                     });
                 }
-                Value::Record(*r as u32, Rc::new(Items(out)))
+                Value::Record(*r as u32, Counted::new(Items(out)))
             }
             Type::Choice(c) => {
                 let info = &self.code.choices[*c];
@@ -398,7 +398,7 @@ impl Reader<'_> {
                     out.push(self.value(t, depth + 1)?);
                 }
                 self.after_one(Sym::RParen)?.then_some(())?;
-                Value::Case(*c as u16, k as u16, Some(Rc::new(Items(out))))
+                Value::Case(*c as u16, k as u16, Some(Counted::new(Items(out))))
             }
             Type::Unit | Type::NothingYet | Type::EmptyList | Type::EmptyTable | Type::Wrong => return None,
         })

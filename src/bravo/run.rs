@@ -29,7 +29,7 @@
 
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::format;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -95,6 +95,10 @@ pub trait Host {
     fn idle(&mut self) -> bool {
         true
     }
+    /// Told when a piece of work was shared out over the processor's cores: how many
+    /// things there were to work on, and how many cores. (Nothing depends on it; it's for
+    /// whoever wants to know.)
+    fn shared(&mut self, _things: usize, _cores: usize) {}
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -105,11 +109,13 @@ pub struct Limits {
     pub depth: u32,
     /// How many steps (loop rounds and calls) between asking the host whether to carry on.
     pub ask_every: u32,
+    /// Work that only works values out may be shared over the processor's cores.
+    pub share: bool,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { depth: 10_000, ask_every: 20_000 }
+        Limits { depth: 10_000, ask_every: 20_000, share: true }
     }
 }
 
@@ -125,7 +131,7 @@ pub struct Stopped {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Whole(i64),
-    Text(Rc<String>),
+    Text(Counted<String>),
 }
 
 /// A value: sixteen bytes, whatever it is.
@@ -134,13 +140,13 @@ pub enum Value {
     Whole(i64),
     Number(f64),
     Truth(bool),
-    Text(Rc<String>),
-    List(Rc<Items>),
-    Table(Rc<Entries>),
+    Text(Counted<String>),
+    List(Counted<Items>),
+    Table(Counted<Entries>),
     /// Which record, and its fields in order.
-    Record(u32, Rc<Items>),
+    Record(u32, Counted<Items>),
     /// Which choice, which of its cases, and what the case holds (if it holds anything).
-    Case(u16, u16, Option<Rc<Items>>),
+    Case(u16, u16, Option<Counted<Items>>),
     /// A `maybe` without a value (and what a function that gives nothing back gives).
     Nothing,
     /// A colour (the `graphics` sub-language's), as red, green and blue in 24 bits.
@@ -195,12 +201,12 @@ fn take_apart(mut pile: Vec<Value>) {
     while let Some(v) = pile.pop() {
         match v {
             Value::List(rc) | Value::Record(_, rc) | Value::Case(_, _, Some(rc)) => {
-                if let Some(mut items) = Rc::into_inner(rc) {
+                if let Some(mut items) = Counted::into_inner(rc) {
                     pile.append(&mut items.0);
                 }
             }
             Value::Table(rc) => {
-                if let Some(mut entries) = Rc::into_inner(rc) {
+                if let Some(mut entries) = Counted::into_inner(rc) {
                     pile.extend(core::mem::take(&mut entries.0).into_values());
                 }
             }
@@ -225,11 +231,14 @@ impl Drop for Entries {
     }
 }
 
-enum Halt {
+pub(super) enum Halt {
     /// (Boxed: a stop is rare, and every step of the interpreter carries room for one.)
     Stop(alloc::boxed::Box<Stopped>),
     /// A function's `fail` (what it said, and the line), on its way up to a `try ... else`.
-    Fail(Rc<String>, u32),
+    Fail(Counted<String>, u32),
+    /// A core's machine has done its share for now (only ever said at a loop's round or
+    /// a call, where the task can be put down).
+    Pause,
 }
 
 /// A step from a variable to something inside it.
@@ -239,15 +248,15 @@ enum Step {
     Entry(Key),
 }
 
-type Res<T> = Result<T, Halt>;
+pub(super) type Res<T> = Result<T, Halt>;
 
 /// Stop the program. (A line of 0 becomes the line of the statement being carried out.)
-fn stop<T>(line: u32, message: impl Into<String>) -> Res<T> {
+pub(super) fn stop<T>(line: u32, message: impl Into<String>) -> Res<T> {
     Err(Halt::Stop(alloc::boxed::Box::new(Stopped { line, message: message.into(), file: None })))
 }
 
 /// (The checker lets nothing through that gets here.)
-fn broken<T>() -> Res<T> {
+pub(super) fn broken<T>() -> Res<T> {
     stop(0, "Bravo itself went wrong here (the checker let through something it shouldn't have)")
 }
 
@@ -255,8 +264,8 @@ fn broken<T>() -> Res<T> {
 const ASK_ROOM: usize = 64 * 1024;
 /// What a value takes in a list; what a list or a text takes besides what's in it; what a
 /// table's entry takes (near enough).
-const VALUE: usize = core::mem::size_of::<Value>();
-const HEAD: usize = 48;
+pub(super) const VALUE: usize = core::mem::size_of::<Value>();
+pub(super) const HEAD: usize = 48;
 const ENTRY: usize = 64;
 /// How deep into a value showing it goes, and how long what's shown of a list, table or
 /// record gets, before the rest is `...`.
@@ -266,15 +275,15 @@ const SHOWN_LONG: usize = 64 * 1024;
 const TOO_BIG: &str = "a whole number went past what it can hold (about nine million million million)";
 
 /// Keeps count of what the program makes, and asks the host whether there's room for it.
-struct Room<'a> {
-    host: &'a mut dyn Host,
+pub(super) struct Room<'a> {
+    pub(super) host: &'a mut dyn Host,
     made: usize,
 }
 
 impl Room<'_> {
     /// The program is about to make this much.
     #[inline]
-    fn takes(&mut self, bytes: usize) -> Res<()> {
+    pub(super) fn takes(&mut self, bytes: usize) -> Res<()> {
         self.made = self.made.saturating_add(bytes);
         if self.made >= ASK_ROOM {
             self.ask()
@@ -297,11 +306,11 @@ impl Room<'_> {
 /// to date when it calls, waits or gives way), where its frame begins in the stack, and the
 /// place in its caller's frame its answer goes.
 #[derive(Clone, Copy)]
-struct Frame {
-    chunk: u32,
-    pc: u32,
-    base: u32,
-    dst: u32,
+pub(super) struct Frame {
+    pub(super) chunk: u32,
+    pub(super) pc: u32,
+    pub(super) base: u32,
+    pub(super) dst: u32,
 }
 
 /// A `try` that's waiting to see whether what it tries fails: how things stood when it
@@ -337,21 +346,21 @@ struct Out {
 /// put down where it is and picked up again. (A program that never says `together` is one
 /// task.)
 #[derive(Default)]
-struct Task {
-    id: u32,
+pub(super) struct Task {
+    pub(super) id: u32,
     /// Every running function's places, one frame after another. (The running task's are
     /// in `Machine::stack` meanwhile.)
-    stack: Vec<Value>,
-    frames: Vec<Frame>,
+    pub(super) stack: Vec<Value>,
+    pub(super) frames: Vec<Frame>,
     handlers: Vec<Handler>,
     outs: Vec<Out>,
     /// Places found for a call whose other arguments are still being worked out.
     found: Vec<(usize, Vec<Step>)>,
     /// Who started it (0: nobody), and where in that one's stack its answer goes.
-    parent: u32,
-    into: usize,
+    pub(super) parent: u32,
+    pub(super) into: usize,
     /// How many it has started that aren't done, and whether it's waiting for them.
-    children: u32,
+    pub(super) children: u32,
     joining: bool,
     /// It's waiting for something it has already asked whoever runs the program for.
     again: bool,
@@ -368,6 +377,8 @@ enum Turn {
     Parked,
     /// It's waiting for the tasks it started.
     Joining,
+    /// It has done its share for now (a core's machine, given so much to do: `pause_at`).
+    Paused,
 }
 
 /// The most tasks a program can have going at once, and the most places one task's stack
@@ -375,22 +386,30 @@ enum Turn {
 const TASKS_MOST: usize = 1000;
 const STACK_MOST: usize = 4_000_000;
 
-struct Machine<'a> {
-    code: &'a Code,
-    room: Room<'a>,
+pub(super) struct Machine<'a> {
+    pub(super) code: &'a Code,
+    pub(super) room: Room<'a>,
     /// The running task's stack: every running function's places, a frame after another.
-    stack: Vec<Value>,
+    pub(super) stack: Vec<Value>,
     /// The running task (its stack apart, above), and the others in the order they'll have
     /// their turns.
-    now: Task,
-    queue: VecDeque<Task>,
+    pub(super) now: Task,
+    pub(super) queue: VecDeque<Task>,
     /// How many tasks aren't waiting for tasks of their own, and the number the next one
     /// started gets.
-    awake: u32,
+    pub(super) awake: u32,
     next_id: u32,
-    constants: Vec<Value>,
-    limits: Limits,
+    pub(super) constants: Vec<Value>,
+    pub(super) limits: Limits,
     steps: u32,
+    /// How many steps it has done in all (how a core's share of work is measured), and
+    /// the count at which it puts its task down for now (0: never).
+    pub(super) worked: u64,
+    pub(super) pause_at: u64,
+    /// It may share work out over the cores (a core that's doing a share of it may not),
+    /// and has marked the program's own values for the other cores to read.
+    pub(super) shares: bool,
+    pub(super) shown: bool,
     /// For `random(...)` when the host has no numbers at random of its own.
     chance: u64,
     /// The steps to the place last put into, kept so the next needn't ask for memory.
@@ -420,23 +439,8 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
     if code.main.is_none() && code.app.is_none() {
         return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at"), file: None });
     }
-    let mut m = Machine {
-        code,
-        room: Room { host, made: 0 },
-        stack: Vec::new(),
-        now: Task { id: 1, ..Task::default() },
-        queue: VecDeque::new(),
-        awake: 1,
-        next_id: 2,
-        constants: Vec::new(),
-        limits,
-        steps: 0,
-        chance: 0x9E37_79B9_7F4A_7C15,
-        scratch: Vec::new(),
-        building: Vec::new(),
-        actions: Vec::new(),
-        things: 0,
-    };
+    let mut m = Machine::new(code, host, limits);
+    m.shares = limits.share;
     let mut done = Ok(Value::Nothing);
     for (line, c) in &code.constants {
         match m.eval(c, 0) {
@@ -467,6 +471,8 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
         Ok(_) => Ok(()),
         Err(Halt::Stop(s)) => Err(placed(*s)),
         Err(Halt::Fail(why, line)) => Err(placed(Stopped { line, message: format!("the program failed: {}", why), file: None })),
+        // (Only a core's machine is told to pause, and it isn't run from here.)
+        Err(Halt::Pause) => Err(Stopped { line: 0, message: String::from("Bravo itself went wrong here (a task was put down where none is)"), file: None }),
     }
 }
 
@@ -508,12 +514,12 @@ fn same(a: &Value, b: &Value) -> bool {
             (Value::Nothing, Value::Nothing) => {}
             (Value::Colour(x), Value::Colour(y)) if x == y => {}
             (Value::List(x), Value::List(y)) if x.len() == y.len() => {
-                if !Rc::ptr_eq(x, y) {
+                if !Counted::ptr_eq(x, y) {
                     pile.extend(x.iter().zip(y.iter()));
                 }
             }
             (Value::Table(x), Value::Table(y)) if x.len() == y.len() => {
-                if !Rc::ptr_eq(x, y) {
+                if !Counted::ptr_eq(x, y) {
                     for ((k, p), (l, q)) in x.iter().zip(y.iter()) {
                         if k != l {
                             return false;
@@ -523,7 +529,7 @@ fn same(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Record(r, x), Value::Record(t, y)) if r == t => {
-                if !Rc::ptr_eq(x, y) {
+                if !Counted::ptr_eq(x, y) {
                     pile.extend(x.iter().zip(y.iter()));
                 }
             }
@@ -700,17 +706,17 @@ fn div_floor(a: i64, b: i64) -> Option<(i64, i64)> {
 }
 
 /// A list's items (or a record's fields) to change: its own copy first, if it's shared.
-fn own<'a>(items: &'a mut Rc<Items>, room: &mut Room) -> Res<&'a mut Items> {
-    if Rc::strong_count(items) > 1 {
+fn own<'a>(items: &'a mut Counted<Items>, room: &mut Room) -> Res<&'a mut Items> {
+    if !Counted::alone(items) {
         room.takes(items.len() * VALUE + HEAD)?;
     }
-    Ok(Rc::make_mut(items))
+    Ok(Counted::make_mut(items))
 }
 
 /// A list about to get one more item: when it's full it moves to a place twice the size,
 /// and that's what there has to be room for.
 #[inline]
-fn grows(items: &Rc<Items>, room: &mut Room) -> Res<()> {
+fn grows(items: &Counted<Items>, room: &mut Room) -> Res<()> {
     if items.len() == items.capacity() {
         room.takes(items.len().max(4) * 2 * VALUE)?;
     }
@@ -718,11 +724,11 @@ fn grows(items: &Rc<Items>, room: &mut Room) -> Res<()> {
 }
 
 /// A table's entries to change, likewise.
-fn own_entries<'a>(entries: &'a mut Rc<Entries>, room: &mut Room) -> Res<&'a mut Entries> {
-    if Rc::strong_count(entries) > 1 {
+fn own_entries<'a>(entries: &'a mut Counted<Entries>, room: &mut Room) -> Res<&'a mut Entries> {
+    if !Counted::alone(entries) {
         room.takes(entries.len() * ENTRY + HEAD)?;
     }
-    Ok(Rc::make_mut(entries))
+    Ok(Counted::make_mut(entries))
 }
 
 /// The place itself, to put something in or take something out (whatever shares the way
@@ -759,30 +765,83 @@ fn no_item(i: i64, n: usize) -> String {
     }
 }
 
-impl Machine<'_> {
+impl<'a> Machine<'a> {
+    /// A machine for a program, with nothing running yet.
+    pub(super) fn new(code: &'a Code, host: &'a mut dyn Host, limits: Limits) -> Machine<'a> {
+        Machine {
+            code,
+            room: Room { host, made: 0 },
+            stack: Vec::new(),
+            now: Task { id: 1, ..Task::default() },
+            queue: VecDeque::new(),
+            awake: 1,
+            next_id: 2,
+            constants: Vec::new(),
+            limits,
+            steps: 0,
+            worked: 0,
+            pause_at: 0,
+            shares: false,
+            shown: false,
+            chance: 0x9E37_79B9_7F4A_7C15,
+            scratch: Vec::new(),
+            building: Vec::new(),
+            actions: Vec::new(),
+            things: 0,
+        }
+    }
+
     /// One more step: every so often the host says whether to carry on.
     #[inline]
     fn step(&mut self, line: u32) -> Res<()> {
         self.steps += 1;
         if self.steps >= self.limits.ask_every {
-            self.steps = 0;
-            if !self.room.host.carry_on() {
-                return stop(line, "stopped");
-            }
+            return self.asked(line, false);
         }
         Ok(())
     }
 
+    /// The same at a loop's round or a call, where a core's machine that has done its
+    /// share can put its task down (`Halt::Pause`).
+    #[inline]
+    fn round(&mut self, line: u32) -> Res<()> {
+        self.steps += 1;
+        if self.steps >= self.limits.ask_every {
+            return self.asked(line, true);
+        }
+        Ok(())
+    }
+
+    /// Every so many steps: the host says whether to carry on, and a core's machine sees
+    /// whether it has done its share.
+    #[cold]
+    fn asked(&mut self, line: u32, may_pause: bool) -> Res<()> {
+        self.worked += self.steps as u64;
+        self.steps = 0;
+        if !self.room.host.carry_on() {
+            return stop(line, "stopped");
+        }
+        if may_pause && self.pause_at != 0 && self.worked >= self.pause_at {
+            return Err(Halt::Pause);
+        }
+        Ok(())
+    }
+
+    /// How many steps it has done in all.
+    pub(super) fn worked(&self) -> u64 {
+        self.worked + self.steps as u64
+    }
+
     /// A value as a text (`text(...)`, and what `show` shows).
     #[inline(never)]
-    fn shown(&mut self, v: &Value) -> Res<Rc<String>> {
+    fn shown(&mut self, v: &Value) -> Res<Counted<String>> {
         if let Value::Text(t) = v {
             return Ok(t.clone());
         }
         let mut out = String::new();
         text_in(self.code, v, false, 0, SHOWN_LONG, &mut out);
         self.room.takes(out.len() + HEAD)?;
-        Ok(Rc::new(out))
+        Ok(Counted::new(out))
     }
 
     // ---- places -----------------------------------------------------------------------------
@@ -884,7 +943,7 @@ impl Machine<'_> {
                 }
                 (Event::Typed(_, words), Action::Set(slot)) => {
                     self.room.takes(words.len() + HEAD)?;
-                    self.stack[slot as usize] = Value::Text(Rc::new(words));
+                    self.stack[slot as usize] = Value::Text(Counted::new(words));
                 }
                 (Event::Ticked(_, on), Action::Set(slot)) => self.stack[slot as usize] = Value::Truth(on),
                 // (An answer about something that isn't what it says: nothing happens.)
@@ -912,7 +971,7 @@ impl Machine<'_> {
 
     /// One of the program's chunks carried out by the first task, from its beginning to its
     /// end (with every task it starts on the way): what it gives back.
-    fn go(&mut self, chunk: u32) -> Res<Value> {
+    pub(super) fn go(&mut self, chunk: u32) -> Res<Value> {
         let code = self.code;
         let c = &code.chunks[chunk as usize];
         let base = if c.part { 0 } else { self.stack.len() };
@@ -984,6 +1043,8 @@ impl Machine<'_> {
                     self.next_task();
                     stuck = 0;
                 }
+                // (Only a core's machine is ever told to pause, and it doesn't come here.)
+                Turn::Paused => return broken(),
                 Turn::Parked | Turn::Joining => {
                     if self.queue.is_empty() {
                         // (Alone, and waiting.)
@@ -1004,6 +1065,42 @@ impl Machine<'_> {
                 }
             }
         }
+    }
+
+    /// The one task this machine has, carried on until it's done (what it gave back) or
+    /// has done its share for now (`None`). For a core's machine: no other task is going.
+    pub(super) fn run_some(&mut self) -> Res<Option<Value>> {
+        match self.run_task()? {
+            Turn::Done(v) => Ok(Some(v)),
+            Turn::Paused => Ok(None),
+            _ => broken(),
+        }
+    }
+
+    /// The number the next task gets.
+    pub(super) fn next_task_id(&mut self) -> u32 {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1).max(2);
+        id
+    }
+
+    /// A task given its number.
+    pub(super) fn numbered(mut task: Task, id: u32) -> Task {
+        task.id = id;
+        task
+    }
+
+    /// The task this machine is on, put down (to be picked up by another machine).
+    pub(super) fn put_down(&mut self) -> Task {
+        let mut task = core::mem::take(&mut self.now);
+        task.stack = core::mem::take(&mut self.stack);
+        task
+    }
+
+    /// A task picked up, to be carried on from where it was.
+    pub(super) fn pick_up(&mut self, mut task: Task) {
+        self.stack = core::mem::take(&mut task.stack);
+        self.now = task;
     }
 
     /// The line the running task is on.
@@ -1030,7 +1127,7 @@ impl Machine<'_> {
     /// A `fail` caught: everything back as it stood when the `try` began, what the failure
     /// said in its place, and on from where the `try` says.
     #[cold]
-    fn caught(&mut self, h: Handler, why: Rc<String>) -> Res<()> {
+    fn caught(&mut self, h: Handler, why: Counted<String>) -> Res<()> {
         while self.now.outs.len() > h.outs as usize {
             if let Some(o) = self.now.outs.pop() {
                 self.put_back(o);
@@ -1136,6 +1233,20 @@ impl Machine<'_> {
                 ($pc:expr) => {
                     if let Some(f) = self.now.frames.last_mut() {
                         f.pc = $pc as u32;
+                    }
+                };
+            }
+            // A loop's round or a call counted: a core's machine that has done its share
+            // puts its task down here, to go on from the instruction named.
+            macro_rules! round {
+                ($pc:expr) => {
+                    match self.round(0) {
+                        Ok(()) => {}
+                        Err(Halt::Pause) => {
+                            keep_place!($pc);
+                            return Ok(Turn::Paused);
+                        }
+                        Err(e) => return Err(at_line(e, chunk.lines[pc - 1])),
                     }
                 };
             }
@@ -1300,6 +1411,21 @@ impl Machine<'_> {
                         tri!(grows(items, &mut self.room));
                         tri!(own(items, &mut self.room)).push(v);
                     }
+                    Ins::Shared(which, list, dst) => {
+                        let share = &chunk.shares[which as usize];
+                        let items = match &at!(list) {
+                            Value::List(items) if self.shares && items.len() >= super::cores::LEAST => Some(items.clone()),
+                            _ => None,
+                        };
+                        if let Some(items) = items {
+                            if let Some(answer) = tri!(self.share_question(share, base, &items, chunk.lines[pc - 1])) {
+                                drop(items);
+                                at!(list) = Value::Nothing;
+                                at!(dst) = answer;
+                                pc = share.to as usize;
+                            }
+                        }
+                    }
                     Ins::Sorted(dst, keys, found) => {
                         let keys = core::mem::replace(&mut at!(keys), Value::Nothing);
                         let found = core::mem::replace(&mut at!(found), Value::Nothing);
@@ -1307,7 +1433,7 @@ impl Machine<'_> {
                         tri!(self.room.takes(found.len() * 3 * VALUE + HEAD));
                         let mut pairs: Vec<(Value, Value)> = keys.iter().cloned().zip(found.iter().cloned()).collect();
                         pairs.sort_by(|x, y| by_key(&x.0, &y.0));
-                        at!(dst) = Value::List(Rc::new(Items(pairs.into_iter().map(|p| p.1).collect())));
+                        at!(dst) = Value::List(Counted::new(Items(pairs.into_iter().map(|p| p.1).collect())));
                     }
 
                     // ---- which instruction is next ----
@@ -1362,7 +1488,7 @@ impl Machine<'_> {
                             pc = to as usize;
                         }
                     }
-                    Ins::Round => tri!(self.step(0)),
+                    Ins::Round => round!(pc),
 
                     // ---- loops ----
                     Ins::EachNext(list, slot, to) => {
@@ -1373,7 +1499,7 @@ impl Machine<'_> {
                                 let v = v.clone();
                                 at!(slot) = v;
                                 at!(list + 1) = Value::Whole(i + 1);
-                                tri!(self.step(0));
+                                round!(pc);
                             }
                             None => pc = to as usize,
                         }
@@ -1392,7 +1518,7 @@ impl Machine<'_> {
                                 at!(table + 1) = k.clone();
                                 at!(table + 2) = k;
                                 at!(table + 3) = v;
-                                tri!(self.step(0));
+                                round!(pc);
                             }
                             None => pc = to as usize,
                         }
@@ -1407,7 +1533,7 @@ impl Machine<'_> {
                         let (i, end, by) = (*i, *end, *by);
                         if (by > 0 && i <= end) || (by < 0 && i >= end) {
                             at!(slot) = Value::Whole(i);
-                            tri!(self.step(0));
+                            round!(pc);
                         } else {
                             pc = to as usize;
                         }
@@ -1423,7 +1549,7 @@ impl Machine<'_> {
                         let Value::Whole(n) = at!(left) else { return broken() };
                         if n > 0 {
                             at!(left) = Value::Whole(n - 1);
-                            tri!(self.step(0));
+                            round!(pc);
                         } else {
                             pc = to as usize;
                         }
@@ -1494,8 +1620,10 @@ impl Machine<'_> {
                         self.now.found.push((root, steps));
                     }
                     Ins::Call(f, args, dst) => {
+                        // (Counted before anything is moved: a task put down here comes
+                        // back to this instruction.)
+                        round!(pc - 1);
                         let line = chunk.lines[pc - 1];
-                        tri!(self.step(line));
                         let callee = &code.chunks[f as usize];
                         let top = self.stack.len();
                         if self.now.frames.len() as u32 >= self.limits.depth || top > STACK_MOST {
@@ -1582,7 +1710,7 @@ impl Machine<'_> {
                                 if !alone && question >= locals {
                                     at!(question) = Value::Nothing;
                                 }
-                                at!(dst) = Value::Text(Rc::new(answer));
+                                at!(dst) = Value::Text(Counted::new(answer));
                                 self.now.again = false;
                                 if !alone {
                                     keep_place!(pc);
@@ -1616,8 +1744,7 @@ impl Machine<'_> {
                             stack.push(core::mem::replace(&mut at!(args + k), Value::Nothing));
                         }
                         stack.resize(callee.slots as usize, Value::Nothing);
-                        let id = self.next_id;
-                        self.next_id = self.next_id.wrapping_add(1).max(2);
+                        let id = self.next_task_id();
                         let into = if dst == NOWHERE { usize::MAX } else { base + dst as usize };
                         let frames = alloc::vec![Frame { chunk: f, pc: 0, base: 0, dst: NOWHERE }];
                         self.queue.push_back(Task { id, stack, frames, parent: self.now.id, into, ..Task::default() });
@@ -1625,6 +1752,11 @@ impl Machine<'_> {
                         self.awake += 1;
                     }
                     Ins::Join => {
+                        // (Tasks that only work values out are done on the cores, if there
+                        // are cores: then there's nothing left to wait for.)
+                        if self.now.children > 1 && self.shares {
+                            tri!(self.share_tasks(chunk.lines[pc - 1]));
+                        }
                         if self.now.children > 0 {
                             keep_place!(pc);
                             self.now.joining = true;
@@ -1782,13 +1914,13 @@ impl Machine<'_> {
     /// a text with worked-out parts.
     #[inline(never)]
     fn make(&mut self, e: &Expr, base: usize) -> Res<Value> {
-        let all = |m: &mut Self, of: &[Expr]| -> Res<Rc<Items>> {
+        let all = |m: &mut Self, of: &[Expr]| -> Res<Counted<Items>> {
             m.room.takes(of.len() * VALUE + HEAD)?;
             let mut out = Vec::with_capacity(of.len());
             for e in of {
                 out.push(m.eval(e, base)?);
             }
-            Ok(Rc::new(Items(out)))
+            Ok(Counted::new(Items(out)))
         };
         Ok(match e {
             Expr::Record(r, fields) => Value::Record(*r, all(self, fields)?),
@@ -1802,7 +1934,7 @@ impl Machine<'_> {
                     let key = key_of(self.eval(k, base)?)?;
                     out.insert(key, self.eval(v, base)?);
                 }
-                Value::Table(Rc::new(Entries(out)))
+                Value::Table(Counted::new(Entries(out)))
             }
             Expr::Pieces(pieces) => {
                 let mut out = String::new();
@@ -1825,7 +1957,7 @@ impl Machine<'_> {
                         },
                     }
                 }
-                Value::Text(Rc::new(out))
+                Value::Text(Counted::new(out))
             }
             _ => return broken(),
         })
@@ -1862,14 +1994,14 @@ impl Machine<'_> {
                 _ => None,
             };
             match file {
-                Some(file) => given[0] = Value::Text(Rc::new(file)),
+                Some(file) => given[0] = Value::Text(Counted::new(file)),
                 None => return stop(line, format!("{} can't be a name to keep things under", in_quotes(&given[0]))),
             }
             if function == "keep" {
                 match super::keep::write(self.code, &given[1]) {
                     Ok(words) => {
                         self.room.takes(words.len() + HEAD)?;
-                        given[1] = Value::Text(Rc::new(words));
+                        given[1] = Value::Text(Counted::new(words));
                     }
                     Err(why) => return stop(line, format!("this can't be kept: {}", why)),
                 }
@@ -1938,7 +2070,7 @@ impl Machine<'_> {
             found.sort_by(|x, y| by_key(&x.0, &y.0));
         }
         self.room.takes(HEAD)?;
-        Ok(Value::List(Rc::new(Items(found.into_iter().map(|f| f.1).collect()))))
+        Ok(Value::List(Counted::new(Items(found.into_iter().map(|f| f.1).collect()))))
     }
 
     /// `kept(name)`: the words kept under a name, read as a value of the type the program
@@ -1952,7 +2084,7 @@ impl Machine<'_> {
             _ => None,
         };
         let Some(file) = file else { return stop(line, format!("{} can't be a name to keep things under", in_quotes(&name))) };
-        let file = Value::Text(Rc::new(file));
+        let file = Value::Text(Counted::new(file));
         let words = match self.room.host.kit("store", "read_file", core::slice::from_ref(&file)) {
             Ok(Value::Text(words)) => words,
             Ok(_) => return Ok(Value::Nothing),
@@ -2016,11 +2148,11 @@ impl Machine<'_> {
                     Value::Nothing
                 }
                 (Builtin::Clear, Value::List(items)) => {
-                    *items = Rc::new(Items::default());
+                    *items = Counted::new(Items::default());
                     Value::Nothing
                 }
                 (Builtin::Clear, Value::Table(t)) => {
-                    *t = Rc::new(Entries::default());
+                    *t = Counted::new(Entries::default());
                     Value::Nothing
                 }
                 (Builtin::Reverse, Value::List(items)) => {
@@ -2083,7 +2215,7 @@ impl Machine<'_> {
             Builtin::Keys | Builtin::Values => match &a {
                 Value::Table(t) => {
                     self.room.takes(t.len() * VALUE + HEAD)?;
-                    Value::List(Rc::new(Items(if b == Builtin::Keys { t.keys().map(of_key).collect() } else { t.values().cloned().collect() })))
+                    Value::List(Counted::new(Items(if b == Builtin::Keys { t.keys().map(of_key).collect() } else { t.values().cloned().collect() })))
                 }
                 _ => return broken(),
             },
@@ -2105,7 +2237,7 @@ impl Machine<'_> {
                         }
                         out.push_str(&text(i)?);
                     }
-                    Value::Text(Rc::new(out))
+                    Value::Text(Counted::new(out))
                 }
                 _ => return broken(),
             },
@@ -2114,16 +2246,16 @@ impl Machine<'_> {
                 let parts = if by.is_empty() { t.chars().count() } else { t.matches(by.as_str()).count() + 1 };
                 self.room.takes(parts.saturating_mul(VALUE + 2 * HEAD).saturating_add(t.len()))?;
                 let parts: Vec<Value> = if by.is_empty() {
-                    t.chars().map(|c| Value::Text(Rc::new(String::from(c)))).collect()
+                    t.chars().map(|c| Value::Text(Counted::new(String::from(c)))).collect()
                 } else {
-                    t.split(by.as_str()).map(|p| Value::Text(Rc::new(String::from(p)))).collect()
+                    t.split(by.as_str()).map(|p| Value::Text(Counted::new(String::from(p)))).collect()
                 };
-                Value::List(Rc::new(Items(parts)))
+                Value::List(Counted::new(Items(parts)))
             }
             Builtin::Upper | Builtin::Lower => {
                 let t = text(&a)?;
                 self.room.takes(t.len() + HEAD)?;
-                Value::Text(Rc::new(if b == Builtin::Upper { t.to_uppercase() } else { t.to_lowercase() }))
+                Value::Text(Counted::new(if b == Builtin::Upper { t.to_uppercase() } else { t.to_lowercase() }))
             }
             Builtin::Trim => {
                 let t = text(&a)?;
@@ -2132,7 +2264,7 @@ impl Machine<'_> {
                     Value::Text(t)
                 } else {
                     self.room.takes(trimmed.len() + HEAD)?;
-                    Value::Text(Rc::new(String::from(trimmed)))
+                    Value::Text(Counted::new(String::from(trimmed)))
                 }
             }
             Builtin::Part => {
@@ -2143,7 +2275,7 @@ impl Machine<'_> {
                     return stop(line, format!("letters {} to {} were asked for, but the text has {}", from, to, if n == 0 { String::from("none") } else { format!("letters 1 to {}", n) }));
                 }
                 self.room.takes(t.len() + HEAD)?;
-                Value::Text(Rc::new(t.chars().skip((*from - 1) as usize).take((*to - *from + 1).max(0) as usize).collect::<String>()))
+                Value::Text(Counted::new(t.chars().skip((*from - 1) as usize).take((*to - *from + 1).max(0) as usize).collect::<String>()))
             }
             Builtin::StartsWith => Value::Truth(text(&a)?.starts_with(text(&b2)?.as_str())),
             Builtin::EndsWith => Value::Truth(text(&a)?.ends_with(text(&b2)?.as_str())),
@@ -2154,7 +2286,7 @@ impl Machine<'_> {
                 }
                 let times = t.matches(from.as_str()).count();
                 self.room.takes(t.len().saturating_add(times.saturating_mul(to.len())).saturating_add(HEAD))?;
-                Value::Text(Rc::new(t.replace(from.as_str(), &to)))
+                Value::Text(Counted::new(t.replace(from.as_str(), &to)))
             }
             Builtin::WholeToNumber => match a {
                 Value::Whole(w) => Value::Number(w as f64),
@@ -2194,7 +2326,7 @@ impl Machine<'_> {
                 match self.room.host.ask(&question) {
                     Ok(answer) => {
                         self.room.takes(answer.len() + HEAD)?;
-                        Value::Text(Rc::new(answer))
+                        Value::Text(Counted::new(answer))
                     }
                     Err(why) => return stop(line, why),
                 }
@@ -2237,7 +2369,7 @@ impl Machine<'_> {
 }
 
 /// The order of two things a question's answers are sorted by.
-fn by_key(a: &Value, b: &Value) -> core::cmp::Ordering {
+pub(super) fn by_key(a: &Value, b: &Value) -> core::cmp::Ordering {
     match (a, b) {
         (Value::Whole(p), Value::Whole(q)) => p.cmp(q),
         (Value::Number(p), Value::Number(q)) => p.partial_cmp(q).unwrap_or(core::cmp::Ordering::Equal),
@@ -2298,7 +2430,7 @@ fn compare_f(op: Op, a: &Value, k: f64) -> bool {
 
 /// A list's item (counted from 1).
 #[inline(never)]
-fn item(items: &Rc<Items>, i: i64, line: u32) -> Res<Value> {
+fn item(items: &Counted<Items>, i: i64, line: u32) -> Res<Value> {
     if i < 1 || i as u64 > items.len() as u64 {
         return stop(line, no_item(i, items.len()));
     }
@@ -2307,7 +2439,7 @@ fn item(items: &Rc<Items>, i: i64, line: u32) -> Res<Value> {
 
 /// A table's entry for a key: the value, or nothing.
 #[inline(never)]
-fn entry(table: &Rc<Entries>, key: Value) -> Res<Value> {
+fn entry(table: &Counted<Entries>, key: Value) -> Res<Value> {
     Ok(table.get(&key_of(key)?).cloned().unwrap_or(Value::Nothing))
 }
 
@@ -2335,7 +2467,7 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
             let mut out = String::with_capacity(x.len() + y.len());
             out.push_str(&x);
             out.push_str(&y);
-            Value::Text(Rc::new(out))
+            Value::Text(Counted::new(out))
         }
         (Op::Eq, x, y) => Value::Truth(same(&x, &y)),
         (Op::Ne, x, y) => Value::Truth(!same(&x, &y)),

@@ -21,6 +21,7 @@ use alloc::vec::Vec;
 pub mod ast;
 pub mod check;
 pub mod code;
+pub mod cores;
 pub mod fmt;
 pub mod keep;
 pub mod kit;
@@ -28,7 +29,9 @@ pub mod lex;
 pub mod lower;
 pub mod parse;
 pub mod play;
+pub mod pure;
 pub mod run;
+pub mod share;
 pub mod ui;
 
 /// A program can be in several files (`use "shapes"`). Every line's number says which file

@@ -7,7 +7,7 @@
 //! that calls for (what the button `does`, the state's text or truth set) and describes the
 //! window again.
 
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -19,12 +19,12 @@ pub enum Widget {
     Column(Vec<Widget>),
     /// What's inside, side by side.
     Row(Vec<Widget>),
-    Label(Rc<String>),
-    Button(Rc<String>, u32),
+    Label(Counted<String>),
+    Button(Counted<String>, u32),
     /// A line to type on: the words beside it, and what's on it now.
-    Field(Rc<String>, Rc<String>, u32),
+    Field(Counted<String>, Counted<String>, u32),
     /// A box to tick: the words beside it, and whether it's ticked.
-    Tick(Rc<String>, bool, u32),
+    Tick(Counted<String>, bool, u32),
     /// A little room.
     Space,
 }

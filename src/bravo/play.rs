@@ -9,7 +9,7 @@
 //! To a program a thing is a `Thing`; here it's its number in the world.
 
 use alloc::format;
-use alloc::rc::Rc;
+use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -45,11 +45,11 @@ fn a_thing(id: u32) -> Value {
 }
 
 fn list(ids: Vec<u32>) -> Value {
-    Value::List(Rc::new(Items(ids.into_iter().map(a_thing).collect())))
+    Value::List(Counted::new(Items(ids.into_iter().map(a_thing).collect())))
 }
 
 fn text(words: String) -> Value {
-    Value::Text(Rc::new(words))
+    Value::Text(Counted::new(words))
 }
 
 /// One of the `game` sub-language's words (all but `draw`).
