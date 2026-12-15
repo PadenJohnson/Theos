@@ -151,6 +151,10 @@ struct Checker {
     slots: u32,
     /// The type of each of the frame's places so far.
     slot_types: Vec<Type>,
+    /// The first of the two places a canvas's press puts where it was; and whether a
+    /// dialog is being described.
+    pressed_at: u32,
+    in_dialog: bool,
     loops: u32,
     returns: Type,
     can_fail: bool,
@@ -199,6 +203,8 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         scopes: Vec::new(),
         slots: 0,
         slot_types: Vec::new(),
+        pressed_at: 0,
+        in_dialog: false,
         loops: 0,
         returns: Type::Unit,
         can_fail: false,
@@ -693,9 +699,38 @@ impl Checker {
         Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types) })
     }
 
+    /// What something on the screen does when it's used (a clock's time coming round, a
+    /// menu's item, a press on a canvas): ordinary code, which may change the state, and
+    /// can look at what the description has named so far. Which of `App::does` it is, and
+    /// how many of the frame's places were in use. `names`: a press's two names for where
+    /// (their first place is left in `pressed_at`).
+    fn does(&mut self, does: &ast::Block, names: Option<(&str, &str, u32)>) -> (u32, u32) {
+        let (was, floor, loops) = (self.within, self.floor, self.loops);
+        self.within = In::Button;
+        self.floor = self.slots;
+        self.loops = 0;
+        self.open();
+        if let Some((x, y, line)) = names {
+            self.pressed_at = self.declare(x, Type::Number, Kind::Let, line);
+            self.declare(y, Type::Number, Kind::Let, line);
+        }
+        let body = self.stmts(does);
+        self.close();
+        self.does.push(body);
+        let made = (self.does.len() as u32 - 1, self.floor);
+        self.within = was;
+        self.floor = floor;
+        self.loops = loops;
+        made
+    }
+
     /// The name after `into`: one of the state's, of the type the thing on the screen keeps.
     fn into(&mut self, into: &ast::Expr, want: Type, word: &str) -> Option<u32> {
-        let example = if want == Type::Text { "name: text = \"\"" } else { "done: truth = false" };
+        let example = match want {
+            Type::Text => "name: text = \"\"",
+            Type::Whole => "chosen: whole = 0",
+            _ => "done: truth = false",
+        };
         let found = match &into.kind {
             ExprKind::Name(n) => self.locals.iter().find(|l| l.name == *n && l.kind == Kind::State).map(|l| (l.slot, l.ty.clone())),
             _ => None,
@@ -1148,6 +1183,76 @@ impl Checker {
                 code::Stmt::Tick(words, self.into(into, Type::Truth, "tick")?)
             }
             StmtKind::Space => code::Stmt::Space,
+            StmtKind::Every { seconds, does } => {
+                // (Every so many seconds: a whole number will do.)
+                let (e, t) = self.expr(seconds, None);
+                let every = match t {
+                    Type::Number | Type::Wrong => e,
+                    Type::Whole => code::Expr::Builtin(code::Builtin::WholeToNumber, vec![code::Arg::Value(e)], line),
+                    other => {
+                        self.at(seconds, format!("`every` wants how many seconds (a number), and this is `{}`", self.say(&other)));
+                        e
+                    }
+                };
+                let (does, floor) = self.does(does, None);
+                code::Stmt::Every(every, does, floor)
+            }
+            StmtKind::Pick { items, into } => {
+                let words = self.need(items, &Type::List(Counted::new(Type::Text)), "what's picked from");
+                code::Stmt::Pick(words, self.into(into, Type::Whole, "pick")?)
+            }
+            StmtKind::Canvas { wide, tall, draws, pressed } => {
+                if !(16..=2000).contains(&wide.0) || !(16..=2000).contains(&tall.0) {
+                    self.problem(line, 1, format!("a canvas {} by {} is asked for (it can be from 16 by 16 to 2,000 by 2,000 dots)", wide.0, tall.0));
+                }
+                if !self.uses_kit("graphics") {
+                    self.problem(line, 1, String::from("a canvas is drawn with the `graphics` sub-language's words: `use graphics` at the top of the program brings them in"));
+                }
+                // What draws it is part of describing the window: it changes nothing.
+                let loops = core::mem::replace(&mut self.loops, 0);
+                let drawn = self.block(draws);
+                self.loops = loops;
+                let press = pressed.as_ref().map(|p| {
+                    let (does, floor, at) = {
+                        let names = Some((p.x.as_str(), p.y.as_str(), p.line));
+                        let (does, floor) = self.does(&p.does, names);
+                        (does, floor, self.pressed_at)
+                    };
+                    (does, floor, at)
+                });
+                code::Stmt::Canvas(wide.0.clamp(16, 2000) as u32, tall.0.clamp(16, 2000) as u32, drawn, press)
+            }
+            StmtKind::Dialog { title, body } => {
+                let words = self.need(title, &Type::Text, "a dialog's title");
+                if core::mem::replace(&mut self.in_dialog, true) {
+                    self.problem(line, 1, String::from("a dialog can't have another dialog in it"));
+                }
+                let inside = self.block(body);
+                self.in_dialog = false;
+                code::Stmt::Dialog(words, inside)
+            }
+            StmtKind::Menu { title, body } => {
+                let name = self.need(title, &Type::Text, "a menu's name");
+                let mut items = Vec::new();
+                for s in &body.stmts {
+                    match &s.kind {
+                        StmtKind::Item { label, does } => {
+                            let words = self.need(label, &Type::Text, "a menu's item");
+                            let (does, floor) = self.does(does, None);
+                            items.push((s.line, words, does, floor));
+                        }
+                        _ => self.problem(s.line, 1, String::from("a menu holds items and nothing else: `item \"Words\" does`, the lines of what it does, `end`")),
+                    }
+                }
+                if items.is_empty() {
+                    self.problem(line, 1, String::from("a menu needs at least one item: `item \"Words\" does`, the lines of what it does, `end`"));
+                }
+                code::Stmt::Menu(name, items)
+            }
+            StmtKind::Item { .. } => {
+                self.problem(line, 1, String::from("an `item` belongs in a menu: `menu \"Name\"`, its items, `end`"));
+                return None;
+            }
         })
     }
 

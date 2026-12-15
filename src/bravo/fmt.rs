@@ -469,6 +469,31 @@ impl Writer {
                 self.block(does, level + 1);
                 end(self);
             }
+            StmtKind::Every { seconds, does } => {
+                self.with(level, "every ", seconds, " seconds does", &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
+            StmtKind::Pick { items, into } => self.with(level, "pick ", items, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
+            StmtKind::Canvas { wide, tall, draws, pressed } => {
+                self.line(level, &format!("canvas {} by {}", wide.1, tall.1), &s.trail);
+                self.block(draws, level + 1);
+                if let Some(p) = pressed {
+                    self.line(level, &format!("pressed {}, {} does", p.x, p.y), &p.trail);
+                    self.block(&p.does, level + 1);
+                }
+                end(self);
+            }
+            StmtKind::Dialog { title, body } | StmtKind::Menu { title, body } => {
+                self.with(level, if matches!(s.kind, StmtKind::Dialog { .. }) { "dialog " } else { "menu " }, title, "", &s.trail);
+                self.block(body, level + 1);
+                end(self);
+            }
+            StmtKind::Item { label, does } => {
+                self.with(level, "item ", label, " does", &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
             StmtKind::Field { label, into } => self.with(level, "field ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
             StmtKind::Tick { label, into } => self.with(level, "tick ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
             StmtKind::Space => self.line(level, "space", &s.trail),

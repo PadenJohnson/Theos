@@ -349,6 +349,19 @@ pub enum Stmt {
     Field(Expr, u32),
     Tick(Expr, u32),
     Space,
+    /// Something done by the clock: every how many seconds, which of `App::does`, and how
+    /// many of the frame's places were in use (as a button has).
+    Every(Expr, u32, u32),
+    /// A list to pick from: its words, and the state's place that says which is picked.
+    Pick(Expr, u32),
+    /// A canvas: how wide and tall, what draws it, and what a press does (which of
+    /// `App::does`, how many places were in use, and the first of the two places for
+    /// where it was pressed).
+    Canvas(u32, u32, Block, Option<(u32, u32, u32)>),
+    /// A dialog: its title, and what's in it.
+    Dialog(Expr, Block),
+    /// A menu: its name, and each item's words with what it does (as a button).
+    Menu(Expr, Vec<(u32, Expr, u32, u32)>),
     /// `together`: the calls started side by side (each a function, what it's handed, the
     /// place its answer goes if it's named, and its line); over when they all are.
     Together(Vec<Started>),
@@ -516,6 +529,20 @@ pub enum Ins {
     TypeOn(u32, u32),
     Tick(u32, u32),
     Space,
+    /// Something done by the clock: the seconds' place, which of the app's `does`, and how
+    /// many of the frame's places were in use.
+    Every(u32, u32, u32),
+    /// A list to pick from: its words' place, and the state's place that follows it.
+    Pick(u32, u32),
+    /// A canvas begun (how wide, how tall: what's drawn from here goes on it), and ended:
+    /// which of the app's `does` a press does (`NOWHERE`: none), how many places were in
+    /// use, and the first of the two places where it was pressed goes.
+    CanvasOpen(u32, u32),
+    CanvasClose(u32, u32, u32),
+    /// A dialog's end, and a menu's (what's between `ColumnOpen` and here is what's in
+    /// it): the place of its title, or of its name.
+    DialogClose(u32),
+    MenuClose(u32),
 }
 
 const _: () = assert!(core::mem::size_of::<Ins>() <= 16);

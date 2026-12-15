@@ -30,15 +30,17 @@ struct Parser {
     /// `tick` and `space` are the things on the screen (and not inside a button's `does`,
     /// which is ordinary code).
     in_window: bool,
+    /// Inside a canvas's drawing (how many deep), where `pressed x, y does` ends it.
+    in_canvas: u32,
 }
 
 /// The words that are things on the screen, in a window's description.
-const WIDGETS: [&str; 7] = ["column", "row", "label", "button", "field", "tick", "space"];
+const WIDGETS: [&str; 13] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item"];
 
 type Res<T> = Result<T, Problem>;
 
 pub fn program(toks: Vec<Token>) -> Res<Program> {
-    let mut p = Parser { toks, at: 0, depth: 0, in_text: false, cols: Vec::new(), spare: Vec::new(), in_window: false };
+    let mut p = Parser { toks, at: 0, depth: 0, in_text: false, cols: Vec::new(), spare: Vec::new(), in_window: false, in_canvas: 0 };
     let mut items = Vec::new();
     loop {
         let lead = p.leads()?;
@@ -51,7 +53,7 @@ pub fn program(toks: Vec<Token>) -> Res<Program> {
 
 /// What's in a text's `{...}`, as an expression.
 fn inside_text(code: &str, line: u32, col: u32, depth: u32) -> Res<Expr> {
-    let mut p = Parser { toks: lex::lex(code, line, col)?, at: 0, depth, in_text: true, cols: Vec::new(), spare: Vec::new(), in_window: false };
+    let mut p = Parser { toks: lex::lex(code, line, col)?, at: 0, depth, in_text: true, cols: Vec::new(), spare: Vec::new(), in_window: false, in_canvas: 0 };
     if p.peek() == &Tok::Eof {
         return Err(Problem::new(line, col, "there's nothing between `{` and `}` (for a `{` itself write `\\{`)"));
     }
@@ -431,6 +433,22 @@ impl Parser {
         }
     }
 
+    /// `does`, the lines of what's done, and `end` (after an `every` or an `item`). What's
+    /// done is ordinary code: nothing in it goes on the screen.
+    fn does(&mut self, word: &str, trail: &mut Option<String>) -> Res<Block> {
+        if !self.is_word("does") {
+            return Err(self.wanted(&format!("`does` (what it does: `{} ... does`, the lines of it, `end`)", word)));
+        }
+        self.next();
+        *trail = self.line_end()?;
+        self.in_window = false;
+        let does = self.block();
+        self.in_window = true;
+        let does = does?;
+        self.block_end(word)?;
+        Ok(does)
+    }
+
     /// One of the things on the screen, in a window's description.
     fn widget(&mut self, word: &str, trail: &mut Option<String>) -> Res<StmtKind> {
         self.next();
@@ -460,6 +478,84 @@ impl Parser {
                 let does = does?;
                 self.block_end("button")?;
                 StmtKind::Button { label, does }
+            }
+            "every" => {
+                let seconds = self.expr()?;
+                if !self.is_word("seconds") {
+                    return Err(self.wanted("`seconds` (how often: `every 2 seconds does`, the lines of it, `end`)"));
+                }
+                self.next();
+                let does = self.does(word, trail)?;
+                StmtKind::Every { seconds, does }
+            }
+            "pick" => {
+                let items = self.expr()?;
+                if !self.is_word("into") {
+                    return Err(self.wanted("`into` and the name in the state that says which is picked (`pick names into chosen`)"));
+                }
+                self.next();
+                let into = self.postfix()?;
+                *trail = self.line_end()?;
+                StmtKind::Pick { items, into }
+            }
+            "canvas" => {
+                let wide = self.whole("how wide the canvas is, in dots (`canvas 300 by 200`)")?;
+                self.word("by")?;
+                let tall = self.whole("how tall the canvas is, in dots")?;
+                *trail = self.line_end()?;
+                // (What draws it is ordinary code: nothing in it goes on the screen but
+                // by the `graphics` words.)
+                self.in_window = false;
+                self.in_canvas += 1;
+                let draws = self.block();
+                self.in_canvas -= 1;
+                let draws = match draws {
+                    Ok(draws) => draws,
+                    Err(e) => {
+                        self.in_window = true;
+                        return Err(e);
+                    }
+                };
+                let pressed = if self.is_word("pressed") {
+                    let (line, _) = self.here();
+                    self.next();
+                    let named = (|| {
+                        let x = self.name("a name for how far across it was pressed (`pressed x, y does`)")?;
+                        self.sym(Sym::Comma)?;
+                        let y = self.name("a name for how far down it was pressed")?;
+                        if !self.is_word("does") {
+                            return Err(self.wanted("`does` (`pressed x, y does`, the lines of it, `end`)"));
+                        }
+                        self.next();
+                        let trail = self.line_end()?;
+                        let does = self.block()?;
+                        Ok(crate::bravo::ast::Pressed { x, y, does, line, trail })
+                    })();
+                    match named {
+                        Ok(p) => Some(p),
+                        Err(e) => {
+                            self.in_window = true;
+                            return Err(e);
+                        }
+                    }
+                } else {
+                    None
+                };
+                self.in_window = true;
+                self.block_end(word)?;
+                StmtKind::Canvas { wide, tall, draws, pressed }
+            }
+            "dialog" | "menu" => {
+                let title = self.expr()?;
+                *trail = self.line_end()?;
+                let body = self.block()?;
+                self.block_end(word)?;
+                if word == "dialog" { StmtKind::Dialog { title, body } } else { StmtKind::Menu { title, body } }
+            }
+            "item" => {
+                let label = self.expr()?;
+                let does = self.does(word, trail)?;
+                StmtKind::Item { label, does }
             }
             "field" | "tick" => {
                 let label = self.expr()?;
@@ -532,6 +628,8 @@ impl Parser {
             let mut lead = self.leads()?;
             match self.peek() {
                 Tok::Key(Kw::End) => break lead,
+                // (What a press on a canvas does comes after what draws it.)
+                Tok::Name(n) if n == "pressed" && self.in_canvas > 0 && matches!(self.peek2(), Tok::Name(_)) => break lead,
                 Tok::Key(Kw::Else) | Tok::Key(Kw::Is) => {
                     // Comments standing no further in than the `is` or `else` after them are
                     // about that, not the last words of this block.

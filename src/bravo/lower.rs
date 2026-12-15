@@ -176,8 +176,9 @@ enum Scope {
     /// A loop: the jumps still to be pointed at where `leave` goes and where `skip` goes,
     /// and whether it's a `for each change` (whose item has to go back in first).
     Loop { leaves: Vec<usize>, skips: Vec<usize>, change: bool },
-    /// A column or a row of a window (true: a row), which has to be closed.
-    Column(bool),
+    /// Something of a window that's been opened, and the instruction that closes it (a
+    /// column, a row, a canvas, a dialog, a menu).
+    Open(Ins),
 }
 
 struct Lower<'a> {
@@ -899,7 +900,7 @@ impl<'a> Lower<'a> {
         let mut closes = Vec::new();
         for s in self.scopes.iter().rev() {
             match s {
-                Scope::Column(row) => closes.push(Ins::ColumnClose(*row)),
+                Scope::Open(close) => closes.push(*close),
                 Scope::Loop { change, .. } => {
                     if !all {
                         break;
@@ -916,14 +917,20 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// A column or a row of a window, with what's in it.
-    fn column(&mut self, body: Block, row: bool, line: u32) {
-        self.emit(Ins::ColumnOpen);
-        self.scopes.push(Scope::Column(row));
+    /// What's in something that's been opened, and its closing (which a `return` on the
+    /// way does too).
+    fn opened(&mut self, body: Block, close: Ins, line: u32) {
+        self.scopes.push(Scope::Open(close));
         self.block(body);
         self.scopes.pop();
         self.line = line;
-        self.emit(Ins::ColumnClose(row));
+        self.emit(close);
+    }
+
+    /// A column or a row of a window, with what's in it.
+    fn column(&mut self, body: Block, row: bool, line: u32) {
+        self.emit(Ins::ColumnOpen);
+        self.opened(body, Ins::ColumnClose(row), line);
     }
 
     /// A loop's body, and where its `leave`s and `skip`s are to go: the jumps.
@@ -1152,7 +1159,7 @@ impl<'a> Lower<'a> {
                 }
             }
             Stmt::Return(value) => {
-                let leaving = self.scopes.iter().any(|s| matches!(s, Scope::Column(_) | Scope::Loop { change: true, .. }));
+                let leaving = self.scopes.iter().any(|s| matches!(s, Scope::Open(_) | Scope::Loop { change: true, .. }));
                 let at = value.map(|e| {
                     // (What's given back is worked out before anything is closed.)
                     if leaving || self.window {
@@ -1242,6 +1249,40 @@ impl<'a> Lower<'a> {
             }
             Stmt::Space => {
                 self.emit(Ins::Space);
+            }
+            Stmt::Every(seconds, does, floor) => {
+                let every = self.operand(seconds, false);
+                self.emit(Ins::Every(every, does, floor));
+            }
+            Stmt::Pick(words, slot) => {
+                let w = self.operand(words, false);
+                self.emit(Ins::Pick(w, slot));
+            }
+            Stmt::Canvas(wide, tall, draws, pressed) => {
+                self.emit(Ins::CanvasOpen(wide, tall));
+                let (does, floor, at) = pressed.unwrap_or((NOWHERE, 0, 0));
+                self.opened(draws, Ins::CanvasClose(does, floor, at), line);
+            }
+            Stmt::Dialog(title, inside) => {
+                // (The title into a place of its own, which stays until the dialog is closed.)
+                let words = self.temp();
+                self.value(title, words);
+                self.emit(Ins::ColumnOpen);
+                self.opened(inside, Ins::DialogClose(words), line);
+            }
+            Stmt::Menu(name, items) => {
+                let words = self.temp();
+                self.value(name, words);
+                self.emit(Ins::ColumnOpen);
+                for (at, label, does, floor) in items {
+                    let mark = self.temp;
+                    self.line = at;
+                    let w = self.operand(label, false);
+                    self.emit(Ins::Button(w, does, floor));
+                    self.temp = mark;
+                }
+                self.line = line;
+                self.emit(Ins::MenuClose(words));
             }
             Stmt::Together(started) => {
                 // What each is handed is worked out first, in the order written; then

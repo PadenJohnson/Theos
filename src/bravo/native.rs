@@ -498,7 +498,8 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 put!(question, Holds::Empty);
                 put!(d, Holds::Other);
             }
-            Ins::Show(r) | Ins::Label(r) | Ins::Button(r, ..) | Ins::TypeOn(r, _) | Ins::Tick(r, _) => put!(r, Holds::Empty),
+            Ins::Show(r) | Ins::Label(r) | Ins::Button(r, ..) | Ins::TypeOn(r, _) | Ins::Tick(r, _) | Ins::Every(r, ..) | Ins::Pick(r, _) | Ins::DialogClose(r) | Ins::MenuClose(r) => put!(r, Holds::Empty),
+            Ins::CanvasOpen(..) | Ins::CanvasClose(..) => {}
         }
         // What's held there joins what's held along every other way to where it goes.
         let mut reach = |pc: usize, with: &[Holds], todo: &mut Vec<usize>| {

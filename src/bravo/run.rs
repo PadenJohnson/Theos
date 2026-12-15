@@ -58,6 +58,14 @@ pub trait Host {
     fn kit(&mut self, kit: &str, function: &str, _args: &[Value]) -> Result<Value, String> {
         Err(alloc::format!("`{}` is one of the `{}` sub-language's words, and what's running this program has no {} to do it with", function, kit, kit))
     }
+    /// A canvas of an app's window is about to be drawn: so wide and tall, in dots. Until
+    /// `canvas_done`, what the `graphics` words draw goes on it and nowhere else. The
+    /// answer is its number among the pictures of this description of the window (which
+    /// `ui::Widget::Canvas` then names). `Err`: why not, which stops the program.
+    fn canvas(&mut self, _wide: u32, _tall: u32) -> Result<u32, String> {
+        Err(String::from("this program draws on a canvas in a window, and what's running it has no window to show it in"))
+    }
+    fn canvas_done(&mut self) {}
     /// An app's window, as it is now: its title, the size it asks for, what's in it. The
     /// answer is the next thing the person does to it (the program waits for it here).
     /// `Err`: why there's no window, which stops the program with those words ("stopped",
@@ -426,6 +434,9 @@ pub(super) struct Machine<'a> {
     building: Vec<Vec<Widget>>,
     actions: Vec<Action>,
     things: u32,
+    /// The canvases being drawn (one in another can't be, but a list is no harder): how
+    /// wide and tall each is, and its number among the description's pictures.
+    canvases: Vec<(u32, u32, u32)>,
 }
 
 /// What something on the screen calls for when the person uses it.
@@ -433,8 +444,12 @@ enum Action {
     /// What a button does (which of `App::does`), and the description's own places as they
     /// were when it came to the button.
     Press(u32, Vec<Value>),
-    /// The state's place a field's text or a tick's truth goes into.
+    /// The state's place a field's text or a tick's truth goes into (or the number of what
+    /// was picked from a list).
     Set(u32),
+    /// What a press on a canvas does: as a button, and the first of the two places where
+    /// it was pressed goes.
+    PressAt(u32, Vec<Value>, u32),
 }
 
 /// The most things a window can have in it.
@@ -794,6 +809,7 @@ impl<'a> Machine<'a> {
             building: Vec::new(),
             actions: Vec::new(),
             things: 0,
+            canvases: Vec::new(),
         }
     }
 
@@ -919,6 +935,7 @@ impl<'a> Machine<'a> {
             self.building.push(Vec::new());
             self.actions.clear();
             self.things = 0;
+            self.canvases.clear();
             let Value::Text(title) = self.go(app.draw)? else { return broken() };
             let inside = self.building.pop().unwrap_or_default();
             let event = match self.room.host.window(&title, app.size, &inside) {
@@ -928,7 +945,7 @@ impl<'a> Machine<'a> {
             drop(inside);
             let action = match &event {
                 Event::Closed => return Ok(()),
-                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) => {
+                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) => {
                     if *id as usize >= self.actions.len() {
                         continue;
                     }
@@ -936,7 +953,23 @@ impl<'a> Machine<'a> {
                 }
             };
             match (event, action) {
-                (Event::Pressed(_), Action::Press(does, kept)) => {
+                (Event::PressedAt(_, x, y), Action::PressAt(does, kept, at)) => {
+                    // As a button, with where it was pressed in the two places for it.
+                    for place in &mut self.stack[n..] {
+                        *place = Value::Nothing;
+                    }
+                    for (k, v) in kept.into_iter().enumerate() {
+                        self.stack[n + k] = v;
+                    }
+                    let finite = |v: f64| if v.is_finite() { v } else { 0.0 };
+                    if (at as usize) + 1 < self.stack.len() {
+                        self.stack[at as usize] = Value::Number(finite(x));
+                        self.stack[at as usize + 1] = Value::Number(finite(y));
+                    }
+                    self.go(app.does_at + does)?;
+                }
+                (Event::Picked(_, which), Action::Set(slot)) => self.stack[slot as usize] = Value::Whole(which.max(0)),
+                (Event::Pressed(_) | Event::Tick(_), Action::Press(does, kept)) => {
                     // What the description had named when it came to this button is put
                     // back as it was; then what the button does is done.
                     for place in &mut self.stack[n..] {
@@ -1835,6 +1868,58 @@ impl<'a> Machine<'a> {
                         tri!(self.thing(Widget::Tick(words, on, self.actions.len() as u32 - 1)));
                     }
                     Ins::Space => tri!(self.thing(Widget::Space)),
+                    Ins::Every(seconds, does, floor) => {
+                        let Value::Number(every) = grab!(seconds) else { return broken() };
+                        if !(every >= 0.01 && every <= 86_400.0) {
+                            return stop(chunk.lines[pc - 1], "`every` wants from a hundredth of a second to a day");
+                        }
+                        let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
+                        let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
+                        tri!(self.room.takes(kept.len() * VALUE + HEAD));
+                        self.actions.push(Action::Press(does, kept));
+                        tri!(self.thing(Widget::Every(every, self.actions.len() as u32 - 1)));
+                    }
+                    Ins::Pick(words, slot) => {
+                        let Value::List(items) = grab!(words) else { return broken() };
+                        let Value::Whole(now) = at!(slot) else { return broken() };
+                        tri!(self.room.takes(items.len() * VALUE + HEAD));
+                        let mut list = Vec::with_capacity(items.len());
+                        for item in items.iter() {
+                            let Value::Text(t) = item else { return broken() };
+                            list.push(t.clone());
+                        }
+                        self.actions.push(Action::Set(slot));
+                        tri!(self.thing(Widget::Pick(list, now, self.actions.len() as u32 - 1)));
+                    }
+                    Ins::CanvasOpen(wide, tall) => {
+                        let line = chunk.lines[pc - 1];
+                        if !self.canvases.is_empty() {
+                            return stop(line, "a canvas can't be drawn while another is being drawn");
+                        }
+                        match self.room.host.canvas(wide, tall) {
+                            Ok(picture) => self.canvases.push((wide, tall, picture)),
+                            Err(why) => return stop(line, why),
+                        }
+                    }
+                    Ins::CanvasClose(does, floor, at) => {
+                        let Some((wide, tall, picture)) = self.canvases.pop() else { return broken() };
+                        self.room.host.canvas_done();
+                        let press = if does == NOWHERE {
+                            None
+                        } else {
+                            let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
+                            let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
+                            tri!(self.room.takes(kept.len() * VALUE + HEAD));
+                            self.actions.push(Action::PressAt(does, kept, at));
+                            Some(self.actions.len() as u32 - 1)
+                        };
+                        tri!(self.thing(Widget::Canvas(wide, tall, picture, press)));
+                    }
+                    Ins::DialogClose(title) | Ins::MenuClose(title) => {
+                        let Value::Text(words) = grab!(title) else { return broken() };
+                        let inside = self.building.pop().unwrap_or_default();
+                        tri!(self.thing(if matches!(ins, Ins::DialogClose(_)) { Widget::Dialog(words, inside) } else { Widget::Menu(words, inside) }));
+                    }
                 }
                 ins = quick[pc];
             }

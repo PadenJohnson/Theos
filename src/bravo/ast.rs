@@ -190,6 +190,31 @@ pub enum StmtKind {
     Tick { label: Expr, into: Expr },
     /// `space`: a little room.
     Space,
+    /// `every 2 seconds does ... end`: something done by the clock, for as long as the
+    /// window's description comes to it.
+    Every { seconds: Expr, does: Block },
+    /// `pick names into chosen`: a list of words to pick one of, which a whole number of
+    /// the state follows (which one; 0 for none).
+    Pick { items: Expr, into: Expr },
+    /// `canvas 300 by 200 ... end`: a picture, drawn by what's under it with the `graphics`
+    /// words. And what a press on it does, with names for where it was pressed.
+    Canvas { wide: (i64, String), tall: (i64, String), draws: Block, pressed: Option<Pressed> },
+    /// `dialog "Title" ... end`: a window over the window, for as long as the description
+    /// comes to it.
+    Dialog { title: Expr, body: Block },
+    /// `menu "File" ... end`, with `item "Open" does ... end` in it.
+    Menu { title: Expr, body: Block },
+    Item { label: Expr, does: Block },
+}
+
+/// What a press on a canvas does: the names for where (across, and down), and the lines.
+#[derive(Clone, Debug)]
+pub struct Pressed {
+    pub x: String,
+    pub y: String,
+    pub does: Block,
+    pub line: u32,
+    pub trail: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

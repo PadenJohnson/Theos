@@ -27,6 +27,20 @@ pub enum Widget {
     Tick(Counted<String>, bool, u32),
     /// A little room.
     Space,
+    /// A list of words to pick one of: the words, which is picked now (counted from 1; 0:
+    /// none), and its number.
+    Pick(Vec<Counted<String>>, i64, u32),
+    /// Nothing to see: something to be done every so many seconds (its number says which).
+    Every(f64, u32),
+    /// A picture the program drew: how wide and tall, which of the pictures whoever runs
+    /// the program was handed for this description (`Host::canvas`), and the number to
+    /// answer with when it's pressed, if the program wants to know.
+    Canvas(u32, u32, u32, Option<u32>),
+    /// A window over the window: its title, and what's in it. While there is one, only
+    /// what's in it can be used.
+    Dialog(Counted<String>, Vec<Widget>),
+    /// A menu: its name, and its items (each as a button is: its words and its number).
+    Menu(Counted<String>, Vec<Widget>),
 }
 
 /// What the person did.
@@ -36,6 +50,12 @@ pub enum Event {
     /// What's on a field now.
     Typed(u32, String),
     Ticked(u32, bool),
+    /// Which of a list's words was picked (counted from 1).
+    Picked(u32, i64),
+    /// A canvas pressed: where, across and down, in its own dots.
+    PressedAt(u32, f64, f64),
+    /// The time has come round for something done by the clock.
+    Tick(u32),
     /// The window was closed: the app is over.
     Closed,
 }
