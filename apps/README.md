@@ -23,7 +23,7 @@ without the right. If it goes wrong, whatever way, only it is closed, and all it
 | `app.ld` | Where a program sits in its own address space (from 4 MiB: code, then what it only reads, then what it writes) |
 | `x86_64-theos-app.json` | The build target for PC apps: bare-metal x86-64 like the kernel's, but for an app's place in memory (ARM apps use Rust's own `aarch64-unknown-none`) |
 
-The agreement between an app and the kernel (sixty-nine calls, seventeen events, the little
+The agreement between an app and the kernel (seventy calls, seventeen events, the little
 format file requests are written in, and where an app's memory is) is one file,
 [`src/appabi.rs`](../src/appabi.rs), which both sides compile.
 

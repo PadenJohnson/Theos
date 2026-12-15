@@ -45,7 +45,7 @@ use theos_app::side::{self, Side};
 /// value being worked out, as deep as it's written, and whatever of Theos does the work
 /// under a word. The Terminal's `selftest` measures how much the deepest takes.
 const STACK: usize = 2 * 1024 * 1024;
-pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true };
+pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true, native: true };
 /// Lines shown and not yet taken by the app: past this the oldest go (a program can show
 /// faster than anybody can read).
 const WAITING: usize = 4000;
@@ -880,6 +880,8 @@ impl Host for Hand {
 pub struct Runner {
     side: Box<Side>,
     link: Rc<RefCell<Link>>,
+    /// Machine code was made for some of the program.
+    machine_code: bool,
 }
 
 impl Runner {
@@ -890,7 +892,14 @@ impl Runner {
     }
 
     /// With limits of its own; `measured`: so that `deepest` can say how much stack it used.
-    pub fn with(code: Code, name: &str, limits: Limits, measured: bool) -> Runner {
+    pub fn with(mut code: Code, name: &str, limits: Limits, measured: bool) -> Runner {
+        // Machine code for the parts of it a processor can do directly, in memory Theos
+        // lets this app run (if there's none to be had, the program is simply without).
+        // Made here, when it's about to run, and not each time it's only checked.
+        if limits.native {
+            crate::bravo::native::make(&mut code, &mut |bytes| theos_app::code(bytes));
+        }
+        let machine_code = code.enter != 0;
         // (The folder's name: the program's, without its ending; one that can't be a
         // folder's name shares a folder with the others like it.)
         let name = name.strip_suffix(".bravo").unwrap_or(name).trim();
@@ -935,7 +944,12 @@ impl Runner {
             theirs.borrow_mut().ended = Some(ended);
         });
         let side = if measured { Side::measured(STACK, work) } else { Side::new(STACK, work) };
-        Runner { side, link }
+        Runner { side, link, machine_code }
+    }
+
+    /// Was machine code made for some of the program?
+    pub fn has_machine_code(&self) -> bool {
+        self.machine_code
     }
 
     /// Run for about this long. True: it's still going (running, or its last notes are

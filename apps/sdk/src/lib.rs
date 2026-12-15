@@ -1292,6 +1292,15 @@ pub fn video_off() {
     sys(call::VIDEO_OFF, 0, 0, 0);
 }
 
+/// Machine code this app has made, put by Theos in memory that may be run (and may not be
+/// written): where it is, or `None` if it couldn't be. It stays until the app ends.
+pub fn code(bytes: &[u8]) -> Option<usize> {
+    match sys(call::CODE, bytes.as_ptr() as u64, bytes.len() as u64, 0).0 {
+        0 => None,
+        at => Some(at as usize),
+    }
+}
+
 /// How big the program would like its window's inside to be, in dots. Theos fits that to
 /// the screen; a window that fills the screen stays as it is.
 pub fn window_size(wide: u32, tall: u32) {

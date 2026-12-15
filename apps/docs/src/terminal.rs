@@ -96,6 +96,10 @@ pub struct Terminal {
     asking: Option<String>,
     /// The last thing deleted: its name in the Recycle bin.
     binned: Option<String>,
+    /// `selftest`'s second half: what the program being tried has shown so far, and what it
+    /// showed the first time round (with machine code).
+    test_lines: Vec<String>,
+    test_first: Option<Vec<String>>,
     keys: Keys,
     px: u8,
     view: Cell<(usize, usize)>,
@@ -110,6 +114,15 @@ const SELFTEST: [(&str, &str, &str); 6] = [
     ("a call in blocks in blocks", "function f(n: whole)\n    if n > 0 then\n        while true\n            for i from 1 to 2\n                repeat 2 times\n                    when n\n                        is 0\n                            show 0\n                        else\n                            f(n + 1)\n                    end\n                end\n            end\n        end\n    end\nend\nfunction main()\n    f(1)\nend\n", "no room for more"),
     ("a call in a text", "function f(n: whole) returns text\n    return \"a{f(n + 1)}b\"\nend\nfunction main()\n    show f(1)\nend\n", "no room for more"),
     ("a list added to for ever", "function main()\n    var a = [1]\n    while true\n        add(change a, 1)\n    end\nend\n", "no memory left"),
+];
+
+/// (And programs made of what machine code is made for: the same ones `tools/bravotest`
+/// holds against the interpreter off Theos.)
+const MACHINE_CODE_TEST: [(&str, &str); 4] = [
+    ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
+    ("a whole number too big", include_str!("../../../tools/bravotest/tests/run/native_past.bravo")),
+    ("an item that isn't there", include_str!("../../../tools/bravotest/tests/run/native_item.bravo")),
+    ("dividing by nothing", include_str!("../../../tools/bravotest/tests/run/native_zero.bravo")),
 ];
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
@@ -260,6 +273,8 @@ impl Terminal {
             job: None,
             asking: None,
             binned: None,
+            test_lines: Vec::new(),
+            test_first: None,
             keys: Keys::default(),
             px: 16,
             view: Cell::new((24, 80)),
@@ -942,6 +957,9 @@ impl Terminal {
     /// interpreter's stack the deepest took is said, for setting `bravorun::LIMITS`. Done a
     /// turn a frame, as any program is.)
     fn selftest_step(&mut self, at: &mut usize, runner: &mut Option<Runner>, worst: &mut usize) -> bool {
+        if *at >= SELFTEST.len() {
+            return self.machine_code_step(at, runner);
+        }
         let Some((name, source, wanted)) = SELFTEST.get(*at) else { return false };
         let on = match runner {
             Some(r) => r,
@@ -974,7 +992,64 @@ impl Terminal {
         if *at == SELFTEST.len() {
             let fits = *worst * 4 <= all;
             self.say(&format!("{}  the deepest took {} KiB of the interpreter's {} KiB (it should fit four times over)", if fits { "ok  " } else { "FAIL" }, *worst / 1024, all / 1024), if fits { GOOD } else { BAD });
-            return false;
+            self.test_lines.clear();
+            self.test_first = None;
+        }
+        true
+    }
+
+    /// (`selftest`'s second half: programs made of what machine code is made for, each run
+    /// with its machine code and then by the interpreter alone. They must show the same,
+    /// to the letter, on the processor this is running on.)
+    fn machine_code_step(&mut self, at: &mut usize, runner: &mut Option<Runner>) -> bool {
+        let Some((name, source)) = MACHINE_CODE_TEST.get(*at - SELFTEST.len()) else { return false };
+        let with = self.test_first.is_none();
+        let on = match runner {
+            Some(r) => r,
+            None => {
+                let Ok(code) = crate::bravorun::compile(source, "", &crate::bravorun::Beside::Nowhere("")) else {
+                    self.say(&format!("FAIL  machine code, {}: the checker turned it down", name), BAD);
+                    *at += 1;
+                    return true;
+                };
+                let limits = crate::bravo::run::Limits { native: with, ..crate::bravorun::LIMITS };
+                let made = Runner::with(code, "", limits, false);
+                if with && !made.has_machine_code() {
+                    self.say(&format!("FAIL  machine code, {}: none was made", name), BAD);
+                    theos_app::log(&format!("bravo selftest: machine code, {}: none was made", name));
+                    *at += 1;
+                    return true;
+                }
+                runner.insert(made)
+            }
+        };
+        let going = on.turn(10);
+        let (_, mut lines) = on.take();
+        self.test_lines.append(&mut lines);
+        if going {
+            return true;
+        }
+        if let Some(Err(s)) = on.ended() {
+            self.test_lines.push(format!("stopped at line {}: {}", s.line, s.message));
+        }
+        *runner = None;
+        let said = core::mem::take(&mut self.test_lines);
+        match self.test_first.take() {
+            // (Now the same by the interpreter alone.)
+            None => self.test_first = Some(said),
+            Some(first) => {
+                let same = first == said && !said.is_empty();
+                let verdict = format!("{}  machine code, {}: {} lines, {}", if same { "ok  " } else { "FAIL" }, name, first.len(), if same { "the same as the interpreter alone shows" } else { "NOT what the interpreter alone shows" });
+                self.say(&verdict, if same { GOOD } else { BAD });
+                if !same {
+                    for (a, b) in first.iter().zip(&said).filter(|(a, b)| a != b).take(3) {
+                        self.say(&format!("      with: {}", a), BAD);
+                        self.say(&format!("      without: {}", b), BAD);
+                    }
+                }
+                theos_app::log(&format!("bravo selftest: {}", verdict));
+                *at += 1;
+            }
         }
         true
     }
