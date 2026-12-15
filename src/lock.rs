@@ -41,7 +41,8 @@
 //! another file, and a header that's been changed opens nothing.
 //!
 //! Pieces are locked and unlocked one at a time (`Sealer`, `Opener`), so a file never has
-//! to fit in memory, and any part of a locked file can be read without the rest.
+//! to fit in memory, and any part of a locked file can be read without the rest. No piece
+//! depends on another, so several are done at once, one to a core (`pieces`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -49,6 +50,7 @@ use alloc::vec::Vec;
 use crate::math::argon2::{argon2id, Cost};
 use crate::math::blake2::blake2b;
 use crate::math::chacha::{xopen, xseal, KEY, TAG, XNONCE};
+use crate::math::par;
 
 const MAGIC: &[u8; 10] = b"THEOSLOCK\0";
 const VERSION: u8 = 1;
@@ -455,6 +457,39 @@ impl Sealer {
         Some(out)
     }
 
+    /// The next pieces, locked, all at once and on every core: `plain` is those pieces one
+    /// after another (each `chunk` bytes; if `last`, the file's last piece is among them
+    /// and may be shorter, or empty), and what comes back is what to write after what's
+    /// been written. The same bytes as `piece` gives, piece by piece. `None`: bytes that
+    /// aren't whole pieces, pieces after the last, or no memory.
+    pub fn pieces(&mut self, plain: &[u8], last: bool) -> Option<Vec<u8>> {
+        let n = if last { plain.len().div_ceil(self.chunk).max(1) } else { plain.len() / self.chunk };
+        if self.ended || (!last && plain.len() % self.chunk != 0) || n == 0 || self.next as u64 + n as u64 >= ABOUT_PIECE as u64 {
+            return None;
+        }
+        let whole = self.chunk + TAG;
+        let mut out = Vec::new();
+        out.try_reserve_exact(plain.len() + n * TAG).ok()?;
+        out.resize(plain.len() + n * TAG, 0);
+        let to = par::Shared(out.as_mut_ptr());
+        let (first, chunk) = (self.next, self.chunk);
+        let (key, prefix, covered) = (&self.key, &self.prefix, &self.covered);
+        par::run(n, &|k| {
+            let to = &to;
+            let piece = &plain[(k * chunk).min(plain.len())..plain.len().min((k + 1) * chunk)];
+            // SAFETY: each piece has its own place in `out`: `whole` bytes from k times
+            // `whole` on (the last, what's left), within what was laid out above.
+            let place = unsafe { core::slice::from_raw_parts_mut(to.0.add(k * whole), piece.len() + TAG) };
+            place[..piece.len()].copy_from_slice(piece);
+            let is_last = last && k + 1 == n;
+            let tag = xseal(key, &piece_nonce(prefix, first + k as u32, is_last as u8), covered, &mut place[..piece.len()]);
+            place[piece.len()..].copy_from_slice(&tag);
+        });
+        self.next += n as u32;
+        self.ended = last;
+        Some(out)
+    }
+
     /// Whether the last piece has been given.
     pub fn ended(&self) -> bool {
         self.ended
@@ -633,6 +668,45 @@ impl Opener {
         let mut tag = [0u8; TAG];
         tag.copy_from_slice(&sealed[cut..]);
         if !xopen(&self.key, &piece_nonce(&self.prefix, number, last as u8), &self.covered, &mut out, &tag) {
+            return Err(Why::Damaged);
+        }
+        Ok(out)
+    }
+
+    /// Several pieces unlocked at once, on every core: `sealed` is pieces `first` and on
+    /// as they lie in the file, one after another with their tags; `last`: the file's
+    /// last piece is the last of them. Nothing is given unless every one of them opened.
+    pub fn pieces_from(&self, first: u32, sealed: &[u8], last: bool) -> Result<Vec<u8>, Why> {
+        let whole = self.chunk + TAG;
+        let n = sealed.len().div_ceil(whole);
+        let short = sealed.len() - (n.max(1) - 1) * whole;
+        if n == 0 || short < TAG || (!last && short != whole) || first as u64 + n as u64 >= ABOUT_PIECE as u64 {
+            return Err(Why::Damaged);
+        }
+        let len = sealed.len() - n * TAG;
+        let mut out = Vec::new();
+        out.try_reserve_exact(len).map_err(|_| Why::NoMemory)?;
+        out.resize(len, 0);
+        let to = par::Shared(out.as_mut_ptr());
+        let chunk = self.chunk;
+        let failed = core::sync::atomic::AtomicBool::new(false);
+        par::run(n, &|k| {
+            let to = &to;
+            let piece = &sealed[k * whole..sealed.len().min((k + 1) * whole)];
+            let cut = piece.len() - TAG;
+            // SAFETY: each piece has its own place in `out`: `chunk` bytes from k times
+            // `chunk` on (the last, what's left), within what was laid out above.
+            let place = unsafe { core::slice::from_raw_parts_mut(to.0.add(k * chunk), cut) };
+            place.copy_from_slice(&piece[..cut]);
+            let mut tag = [0u8; TAG];
+            tag.copy_from_slice(&piece[cut..]);
+            let is_last = last && k + 1 == n;
+            if !xopen(&self.key, &piece_nonce(&self.prefix, first + k as u32, is_last as u8), &self.covered, place, &tag) {
+                failed.store(true, core::sync::atomic::Ordering::Relaxed);
+            }
+        });
+        if failed.load(core::sync::atomic::Ordering::Relaxed) {
+            wipe(&mut out);
             return Err(Why::Damaged);
         }
         Ok(out)

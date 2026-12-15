@@ -368,27 +368,16 @@ impl LockJob {
             }
             Stage::Sealing { mut sealer, mut out, mut at, mut hash } => {
                 let len = self.plain.len();
-                let chunk = sealer.chunk();
-                let n = (len - at).min(STEP as u64) as usize;
+                let n = (len - at).min((STEP / sealer.chunk()).max(1) as u64 * sealer.chunk() as u64) as usize;
                 let r: Result<(), FsError> = (|| {
                     let mut plain = self.plain.read(storage, usb, at, n)?;
                     if plain.len() != n {
                         return Err(FsError::Io);
                     }
                     hash.update(&plain);
-                    let mut sealed = Vec::new();
-                    sealed.try_reserve_exact(n + (n / chunk + 1) * 16).map_err(|_| FsError::Io)?;
-                    // (An empty file still has its one, empty, last piece.)
-                    let mut k = 0;
-                    loop {
-                        let piece = &plain[k.min(n)..n.min(k + chunk)];
-                        let last = at + (k + piece.len()) as u64 == len;
-                        sealed.extend_from_slice(&sealer.piece(piece, last).ok_or(FsError::Io)?);
-                        k += chunk;
-                        if k >= n {
-                            break;
-                        }
-                    }
+                    // (A step's pieces at once, one to a core. An empty file still has
+                    // its one, empty, last piece.)
+                    let sealed = sealer.pieces(&plain, at + n as u64 == len).ok_or(FsError::Io)?;
                     plain.iter_mut().for_each(|b| *b = 0);
                     out.push(storage, usb, &sealed)?;
                     at += n as u64;
@@ -430,23 +419,21 @@ impl LockJob {
                 }
             }
             Stage::Checking { opener, locked, mut piece, pieces, mut hash, want } => {
+                // (A step's pieces read in one go and opened at once, one to a core.)
                 let per = (STEP / (opener.chunk() + 16)).max(1) as u32;
                 let to = pieces.min(piece + per);
-                let mut ok = true;
-                while piece < to && ok {
-                    let (at, n) = opener.place(piece);
-                    let n = (n as u64).min(locked.size - at) as usize;
-                    ok = match storage.read_part(usb, &locked, at, n).ok().and_then(|sealed| opener.piece(piece, piece + 1 == pieces, &sealed).ok()) {
-                        Some(mut plain) => {
-                            hash.update(&plain);
-                            self.done += plain.len() as u64;
-                            plain.iter_mut().for_each(|b| *b = 0);
-                            true
-                        }
-                        None => false,
-                    };
-                    piece += 1;
-                }
+                let (at, _) = opener.place(piece);
+                let n = (opener.place(to).0.min(locked.size) - at) as usize;
+                let ok = match storage.read_part(usb, &locked, at, n).ok().and_then(|sealed| opener.pieces_from(piece, &sealed, to == pieces).ok()) {
+                    Some(mut plain) => {
+                        hash.update(&plain);
+                        self.done += plain.len() as u64;
+                        plain.iter_mut().for_each(|b| *b = 0);
+                        true
+                    }
+                    None => false,
+                };
+                piece = to;
                 if ok && piece < pieces {
                     return Some(Stage::Checking { opener, locked, piece, pieces, hash, want });
                 }
@@ -541,23 +528,14 @@ impl LockJob {
                 let locked = self.source.clone();
                 let per = (STEP / (opener.chunk() + 16)).max(1) as u32;
                 let to = pieces.min(piece + per);
-                let mut opened = Vec::new();
-                let mut why = None;
-                while piece < to {
-                    let (place, n) = opener.place(piece);
-                    let n = (n as u64).min(locked.size - place) as usize;
-                    match storage.read_part(usb, &locked, place, n).map_err(|_| Why::Damaged).and_then(|sealed| opener.piece(piece, piece + 1 == pieces, &sealed)) {
-                        Ok(mut plain) => {
-                            opened.extend_from_slice(&plain);
-                            plain.iter_mut().for_each(|b| *b = 0);
-                        }
-                        Err(w) => {
-                            why = Some(w);
-                            break;
-                        }
-                    }
-                    piece += 1;
-                }
+                let (place, _) = opener.place(piece);
+                let n = (opener.place(to).0.min(locked.size) - place) as usize;
+                let read = storage.read_part(usb, &locked, place, n).map_err(|_| Why::Damaged).and_then(|sealed| opener.pieces_from(piece, &sealed, to == pieces));
+                let (mut opened, why) = match read {
+                    Ok(plain) => (plain, None),
+                    Err(w) => (Vec::new(), Some(w)),
+                };
+                piece = to;
                 let wrote = match why {
                     None => out.push(storage, usb, &opened).map_err(|e| String::from(e.message())),
                     Some(w) => Err(String::from(says(w))),
@@ -759,6 +737,32 @@ pub fn self_test(storage: &mut Storage, usb: &mut Usb) -> bool {
         run(&mut job, storage, usb);
         if job.outcome != Outcome::Made(String::from("Nothing.txt")) || find(storage, usb, "Nothing.txt").map(|e| e.size) != Some(0) {
             return Err(alloc::format!("an empty file, renamed while locked: {:?}", job.outcome));
+        }
+        // How quick, in memory: 32 MiB in the steps the job takes them in, each step's
+        // pieces shared among the cores.
+        {
+            let key = [7u8; 32];
+            let (header, mut sealer) = lock::begin(&[(Secret::Key(&key), "key")], &How::default(), &About::file("speed", 0), &mut |b| {
+                let _ = crate::random::fill(b);
+            }, &mut room).ok_or("the speed trial couldn't begin")?;
+            let opener = lock::open(&header, &Secret::Key(&key), &mut room).map_err(|w| alloc::format!("the speed trial: {:?}", w))?;
+            let step = alloc::vec![0x5Au8; STEP];
+            let pieces_a_step = (STEP / sealer.chunk()) as u32;
+            let t = crate::cpu::now_us();
+            let mut sealed = Vec::new();
+            for _ in 0..16 {
+                sealed = sealer.pieces(&step, false).ok_or("the speed trial: no memory")?;
+            }
+            let lock_us = (crate::cpu::now_us() - t).max(1);
+            let t = crate::cpu::now_us();
+            for _ in 0..16 {
+                if opener.pieces_from(15 * pieces_a_step, &sealed, false).as_deref() != Ok(&step[..]) {
+                    return Err(String::from("the speed trial: what was locked didn't open the same"));
+                }
+            }
+            let unlock_us = (crate::cpu::now_us() - t).max(1);
+            let bytes = 16 * STEP as u64;
+            kprintln!("lock selftest: in memory, on {} core(s): {} MB/s locking, {} MB/s unlocking", crate::math::par::threads(), bytes * 1_000_000 / lock_us >> 20, bytes * 1_000_000 / unlock_us >> 20);
         }
         // Tidied away: the folder, and the locked files the unlocking put in the bin.
         storage.delete_forever(usb, &dir).map_err(io)?;

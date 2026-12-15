@@ -50,6 +50,10 @@ enum Timing {
 
 static STATE: spin::Mutex<State> = spin::Mutex::new(State { pool: Pool::new(), generator: Generator::new(), jitter: None, keyed: 0, processor: None, board: false, timing: Timing::Untried });
 
+/// Whether the cipher gave the standards' answers when it was asked at start
+/// (`math::chacha::check`): the generator is made of it, and so is every lock.
+static SOUND: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(true);
+
 /// When things happened, folded together until the generator next takes a key.
 static EVENTS: AtomicU64 = AtomicU64::new(0);
 static EVENT_COUNT: AtomicU32 = AtomicU32::new(0);
@@ -257,6 +261,13 @@ impl State {
     fn keyed(&mut self) -> bool {
         let now = crate::cpu::now_us();
         if !self.generator.seeded() {
+            // The cipher first (the generator is made of it, and so is every lock): asked
+            // for the standards' own answers on this processor, as AES is.
+            if !crate::math::chacha::check() {
+                SOUND.store(false, Relaxed);
+                kprintln!("random: ChaCha20-Poly1305 does NOT give the standards' answers on this processor; nothing will be locked, and no random numbers are drawn for keys");
+                return false;
+            }
             self.gather(ENOUGH);
             if self.pool.gathered() < ENOUGH {
                 return false;
@@ -266,7 +277,7 @@ impl State {
             drawn.iter_mut().for_each(|b| *b = 0);
             self.keyed = now;
             let (good, stuck) = self.jitter.as_ref().map(|j| j.readings()).unwrap_or((0, 0));
-            kprintln!("random: ready ({}; {} timings counted, {} not)", self.describe(), good, stuck);
+            kprintln!("random: ready ({}; {} timings counted, {} not; the cipher gave the standards' answers)", self.describe(), good, stuck);
         } else if now.saturating_sub(self.keyed) > KEY_LIFE_US || self.generator.given() > KEY_BYTES {
             // (A little of everything again; what was there stays in.)
             self.gather(32);
@@ -303,6 +314,9 @@ impl State {
 /// Fill `out` with bytes nobody can guess. False (and `out` left as it was) only if this
 /// computer has no way to gather any.
 pub fn fill(out: &mut [u8]) -> bool {
+    if !SOUND.load(Relaxed) {
+        return false;
+    }
     let mut s = STATE.lock();
     if !s.keyed() {
         return false;
@@ -327,7 +341,7 @@ pub fn number() -> Option<u64> {
 /// computer's random numbers come from.
 pub fn init() {
     let mut b = [0u8; 8];
-    if !fill(&mut b) {
+    if !fill(&mut b) && SOUND.load(Relaxed) {
         kprintln!("random: this computer has no generator and no clock fine enough to time work by; nothing can be locked on it");
     }
 }
