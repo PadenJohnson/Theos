@@ -118,6 +118,30 @@ pub fn run() -> i32 {
     let (at, n) = o.place(1);
     let sealed = &file[at as usize..at as usize + n];
     check("a stream: a piece read as another, or as the last, doesn't open", o.piece(2, false, sealed) == Err(Why::Damaged) && o.piece(1, true, sealed) == Err(Why::Damaged));
+    // Several pieces at once (one to a core, where cores are to be had) give the bytes one
+    // at a time gives, and open the same; a changed byte among them, and nothing is given.
+    for len in [0usize, 1, 4095, 4096, 4097, 5 * 4096, 5 * 4096 + 77, 32 * 4096] {
+        let mut plain = vec![0u8; len];
+        fake.fill(&mut plain);
+        let (mut f1, mut f2) = (Fake(len as u64 + 9), Fake(len as u64 + 9));
+        let (h1, mut one) = begin(&[(Secret::Key(&[9; 32]), "k")], &how, &about, &mut |b| f1.fill(b), &mut room).unwrap();
+        let (h2, mut many) = begin(&[(Secret::Key(&[9; 32]), "k")], &how, &about, &mut |b| f2.fill(b), &mut room).unwrap();
+        let n = len.div_ceil(4096).max(1);
+        let mut a = Vec::new();
+        for k in 0..n {
+            a.extend_from_slice(&one.piece(&plain[(k * 4096).min(len)..len.min((k + 1) * 4096)], k + 1 == n).unwrap());
+        }
+        let cut = if n > 2 { n / 2 * 4096 } else { 0 };
+        let mut b = if cut > 0 { many.pieces(&plain[..cut], false).unwrap() } else { Vec::new() };
+        b.extend_from_slice(&many.pieces(&plain[cut..], true).unwrap());
+        let o = open(&h1, &Secret::Key(&[9; 32]), &mut room).unwrap();
+        let mut changed = b.clone();
+        let at = changed.len() / 2;
+        changed[at] ^= 1;
+        let middle = n <= 2 || o.pieces_from(1, &b[4112..3 * 4112], false) == Ok(plain[4096..3 * 4096].to_vec());
+        check(&format!("{} bytes: pieces at once are the same as one at a time, and open the same", len), h1 == h2 && a == b && o.pieces_from(0, &b, true) == Ok(plain.clone()) && middle && many.ended() && many.pieces(&plain, true).is_none());
+        check(&format!("{} bytes: a changed byte among pieces opened at once, and nothing is given", len), o.pieces_from(0, &changed, true) == Err(Why::Damaged) && (n < 2 || o.pieces_from(0, &b[..b.len() - 1], true).is_err()));
+    }
     let (_, mut s2) = begin(&[(Secret::Passphrase("pass"), "me")], &how, &about, &mut |b| fake.fill(b), &mut room).unwrap();
     check("a stream: a short piece that isn't the last is refused", s2.piece(&long[..100], false).is_none() && s2.piece(&long[..5000], true).is_none());
     // Several ways in.

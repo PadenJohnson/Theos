@@ -2664,6 +2664,43 @@ fn secret_checks() {
     let mut mac = Poly1305::new(&key32("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b"));
     mac.update(b"Cryptographic Forum Research Group");
     check("chacha: Poly1305 as RFC 8439's example (2.5.2)", mac.finish()[..] == unhex("a8061dc1305136c6c22b8baf0c0127a9")[..], ());
+    // Four blocks at once are the four one at a time (which the example above checks),
+    // at every length, and where the block's number runs out and starts again.
+    let key = key32("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+    let four_same = [1usize, 63, 64, 65, 255, 256, 257, 511, 512, 1000, 4096].iter().all(|&len| {
+        [5u32, u32::MAX - 2].iter().all(|&from| {
+            let mut whole: Vec<u8> = (0..len).map(|k| (k * 7 + 3) as u8).collect();
+            let mut pieces = whole.clone();
+            chacha20(&key, &[9; 12], from, &mut whole);
+            for (k, piece) in pieces.chunks_mut(64).enumerate() {
+                chacha20(&key, &[9; 12], from.wrapping_add(k as u32), piece);
+            }
+            whole == pieces
+        })
+    });
+    check("chacha: four blocks at once (NEON, SSE2) give what one at a time gives, at every length", four_same, ());
+    // RFC 8439, appendix A.3, examples 5 to 11: where the sums carry and wrap.
+    let z16 = "00".repeat(16);
+    let edges = [
+        (format!("02{}{}", "00".repeat(15), z16), "ff".repeat(16), format!("03{}", "00".repeat(15))),
+        (format!("02{}{}", "00".repeat(15), "ff".repeat(16)), format!("02{}", "00".repeat(15)), format!("03{}", "00".repeat(15))),
+        (format!("01{}{}", "00".repeat(15), z16), format!("{}f0{}11{}", "ff".repeat(16), "ff".repeat(15), "00".repeat(15)), format!("05{}", "00".repeat(15))),
+        (format!("01{}{}", "00".repeat(15), z16), format!("{}fb{}{}", "ff".repeat(16), "fe".repeat(15), "01".repeat(16)), "00".repeat(16)),
+        (format!("02{}{}", "00".repeat(15), z16), format!("fd{}", "ff".repeat(15)), format!("fa{}", "ff".repeat(15))),
+        (format!("01{}04{}{}", "00".repeat(7), "00".repeat(7), z16), format!("e33594d7505e43b9{}3394d7505e4379cd01{}{}01{}{}", "00".repeat(8), "00".repeat(7), "00".repeat(16), "00".repeat(7), "00".repeat(8)), format!("14{}55{}", "00".repeat(7), "00".repeat(7))),
+        (format!("01{}04{}{}", "00".repeat(7), "00".repeat(7), z16), format!("e33594d7505e43b9{}3394d7505e4379cd01{}{}", "00".repeat(8), "00".repeat(7), "00".repeat(16)), format!("13{}", "00".repeat(15))),
+    ];
+    let wrong: Vec<usize> = edges
+        .iter()
+        .enumerate()
+        .filter(|(_, (k, data, tag))| {
+            let mut m = Poly1305::new(&key32(k));
+            m.update(&unhex(data));
+            m.finish()[..] != unhex(tag)[..]
+        })
+        .map(|(n, _)| n + 5)
+        .collect();
+    check("chacha: Poly1305 where its sums carry and wrap (RFC 8439's examples A.3, 5 to 11)", wrong.is_empty(), wrong);
     // (Poly1305 in pieces of every size is the same as at once.)
     let whole = {
         let mut m = Poly1305::new(&[7; 32]);
@@ -2705,6 +2742,7 @@ fn secret_checks() {
          2f8c9ba40db5d945b11b69b982c1bb9e 3f3fac2bc369488f76b2383565d3fff9 21f9664c97637da9768812f615c68b13 b52e c0875924c1c7987947deafd8780acf49",
     );
     check("chacha: XChaCha20-Poly1305 as the draft's example (A.3.1), and back", sealed == want && xopen_from(&key, &xnonce, &aad, &sealed).as_deref() == Some(&sunscreen[..]), ());
+    check("chacha: the check Theos makes of it at every start passes here", math::chacha::check(), ());
     // How quick, on this computer.
     let mut big = vec![0x5Au8; 32 << 20];
     let t = Instant::now();

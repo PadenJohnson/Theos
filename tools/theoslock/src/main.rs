@@ -9,6 +9,7 @@
 //!     theoslock lock FILE [--quick|--strong]  asks a passphrase twice; writes FILE.locked
 //!     theoslock about FILE.locked             what opens it, how it's locked, its size
 //!     theoslock check                         the format's checks (as `cargo test` would)
+//!     theoslock speed                         how quickly this computer locks and unlocks
 //!
 //! `--key-file K` opens (or locks) with 32 bytes kept in a file, instead of a passphrase;
 //! `--passphrase-file P` takes the passphrase from a file's first line (for scripts).
@@ -49,6 +50,23 @@ pub fn random(out: &mut [u8]) {
             assert!(status >= 0, "Windows gave no random numbers");
         }
     }
+}
+
+/// Work spread over this computer's cores (pieces of a file are locked and unlocked
+/// several at once: `math::par`).
+fn spread(n: usize, f: &(dyn Fn(usize) + Sync)) {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..math::par::threads().min(n) {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if k >= n {
+                    break;
+                }
+                f(k);
+            });
+        }
+    });
 }
 
 fn fail(why: &str) -> ! {
@@ -197,12 +215,16 @@ fn unlock(o: &Options) {
     let part = out_path.with_extension("theoslock-part");
     let mut out = File::create(&part).unwrap_or_else(|e| fail(&format!("{}: {}", part.display(), e)));
     let mut sealed = Vec::new();
-    for k in 0..pieces {
-        let (at, n) = opener.place(k);
-        let n = (n as u64).min(len - at) as usize;
+    // (Thirty-two pieces at a go, which the cores share.)
+    let mut k = 0;
+    while k < pieces {
+        let to = pieces.min(k + 32);
+        let at = opener.place(k).0;
+        let n = (opener.place(to).0.min(len) - at) as usize;
         sealed.resize(n, 0);
         let read = f.seek(SeekFrom::Start(at)).and_then(|_| f.read_exact(&mut sealed));
-        let piece = read.map_err(|_| Why::Damaged).and_then(|()| opener.piece(k, k + 1 == pieces, &sealed));
+        let piece = read.map_err(|_| Why::Damaged).and_then(|()| opener.pieces_from(k, &sealed, to == pieces));
+        k = to;
         match piece {
             Ok(p) => out.write_all(&p).unwrap_or_else(|e| {
                 let _ = std::fs::remove_file(&part);
@@ -244,14 +266,15 @@ fn lock_file(o: &Options) {
     let mut out = File::create(&out_path).unwrap_or_else(|e| fail(&format!("{}: {}", out_path.display(), e)));
     let io = |r: std::io::Result<()>| r.unwrap_or_else(|e| fail(&format!("{}", e)));
     io(out.write_all(&header));
-    let chunk = sealer.chunk();
-    let mut piece = vec![0u8; chunk];
+    // (Thirty-two pieces at a go, which the cores share.)
+    let go = sealer.chunk() * 32;
+    let mut piece = vec![0u8; go];
     let mut left = len;
     loop {
-        let n = left.min(chunk as u64) as usize;
+        let n = left.min(go as u64) as usize;
         io(f.read_exact(&mut piece[..n]));
         left -= n as u64;
-        io(out.write_all(&sealer.piece(&piece[..n], left == 0).unwrap()));
+        io(out.write_all(&sealer.pieces(&piece[..n], left == 0).unwrap()));
         if left == 0 {
             break;
         }
@@ -273,7 +296,36 @@ fn about(o: &Options) {
     }
 }
 
+/// How quickly this computer locks and unlocks, in memory: 64 MiB in goes of thirty-two
+/// pieces, on one core and on all of them.
+fn speed() {
+    let key = [7u8; 32];
+    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    for threads in [1, cores] {
+        math::par::set_runner(spread, threads);
+        let (header, mut sealer) = lock::begin(&[(Secret::Key(&key), "key")], &How::default(), &About::file("speed", 0), &mut random, &mut |_| true).unwrap();
+        let opener = lock::open(&header, &Secret::Key(&key), &mut |_| true).unwrap_or_else(|w| fail(why(w)));
+        let go = vec![0x5Au8; sealer.chunk() * 32];
+        let t = std::time::Instant::now();
+        let mut sealed = Vec::new();
+        for _ in 0..32 {
+            sealed = sealer.pieces(std::hint::black_box(&go), false).unwrap();
+        }
+        let locking = 64.0 / t.elapsed().as_secs_f64();
+        let t = std::time::Instant::now();
+        for _ in 0..32 {
+            assert!(opener.pieces_from(31 * 32, std::hint::black_box(&sealed), false).is_ok());
+        }
+        let unlocking = 64.0 / t.elapsed().as_secs_f64();
+        println!("{} core{}: locking {:.0} MB/s, unlocking {:.0} MB/s", threads, if threads == 1 { "" } else { "s" }, locking, unlocking);
+        if cores == 1 {
+            break;
+        }
+    }
+}
+
 fn main() {
+    math::par::set_runner(spread, std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let o = options(args.get(1..).unwrap_or(&[]));
     match args.first().map(String::as_str) {
@@ -281,8 +333,9 @@ fn main() {
         Some("lock") => lock_file(&o),
         Some("about") => about(&o),
         Some("check") => std::process::exit(checks::run()),
+        Some("speed") => speed(),
         _ => {
-            eprintln!("theoslock unlock FILE.locked [FOLDER] | lock FILE [OUT] [--quick|--strong] | about FILE.locked | check");
+            eprintln!("theoslock unlock FILE.locked [FOLDER] | lock FILE [OUT] [--quick|--strong] | about FILE.locked | check | speed");
             eprintln!("  --key-file K: open or lock with 32 bytes kept in a file    --passphrase-file P: the passphrase from a file's first line");
             std::process::exit(2);
         }
