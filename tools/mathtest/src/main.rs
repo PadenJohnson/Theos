@@ -7,9 +7,16 @@
 
 extern crate alloc;
 
+/// The kernel's line in its log, here: printed. (The Experiments' stage says when it
+/// changes how finely it draws.)
+macro_rules! kprintln {
+    ($($a:tt)*) => { println!($($a)*) };
+}
+
 #[path = "../../../src/math/mod.rs"]
 mod math;
 #[path = "../../../src/sim/mod.rs"]
+#[allow(dead_code)]
 mod sim;
 #[path = "../../../src/g3d/mod.rs"]
 #[allow(dead_code)]
@@ -2610,6 +2617,218 @@ fn solve_checks() {
     let t = stats::t_inv(0.975, 10.0).unwrap();
     check(&format!("stats: NORM.S.INV there and back within {:.0e} of the chance (1e-9 to 1); t at 97.5% with 10 degrees 2.228139", worst), worst < 1e-12 && (t - 2.228_138_851_986_274).abs() < 1e-9, (worst, t));
 }
+/// The finest clock this computer has, as Theos reads it (`cpu::timestamp`).
+fn cycle_counter() -> u64 {
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        let v: u64;
+        core::arch::asm!("mrs {v}, cntvct_el0", v = out(reg) v);
+        v
+    }
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        core::arch::x86_64::_rdtsc()
+    }
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0)
+    }
+}
+
+/// What locking stands on: ChaCha20, Poly1305 and the two together (RFC 8439 and the
+/// XChaCha20 draft's own examples), BLAKE2b (RFC 7693), Argon2id (RFC 9106), and the random
+/// numbers keys are drawn from.
+fn secret_checks() {
+    use math::argon2::{argon2id, Cost};
+    use math::blake2::blake2b;
+    use math::chacha::{chacha20, hchacha20, open, seal, xopen_from, xseal_to, Poly1305};
+    use math::strongrand::{plausible, From, Generator, Jitter, Pool, Unfit, ENOUGH};
+    fn unhex(s: &str) -> Vec<u8> {
+        let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        (0..s.len() / 2).map(|k| u8::from_str_radix(&s[2 * k..2 * k + 2], 16).unwrap()).collect()
+    }
+    fn key32(s: &str) -> [u8; 32] {
+        unhex(s)[..].try_into().unwrap()
+    }
+    let sunscreen = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+
+    // RFC 8439, 2.4.2.
+    let mut data = sunscreen.to_vec();
+    chacha20(&key32("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), unhex("000000000000004a00000000")[..].try_into().unwrap(), 1, &mut data);
+    let want = unhex(
+        "6e2e359a2568f98041ba0728dd0d6981 e97e7aec1d4360c20a27afccfd9fae0b f91b65c5524733ab8f593dabcd62b357 1639d624e65152ab8f530c359f0861d8
+         07ca0dbf500d6a6156a38e088a22b65e 52bc514d16ccf806818ce91ab7793736 5af90bbf74a35be6b40b8eedf2785e42 874d",
+    );
+    check("chacha: ChaCha20 as RFC 8439's example (2.4.2)", data == want, ());
+    // RFC 8439, 2.5.2.
+    let mut mac = Poly1305::new(&key32("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b"));
+    mac.update(b"Cryptographic Forum Research Group");
+    check("chacha: Poly1305 as RFC 8439's example (2.5.2)", mac.finish()[..] == unhex("a8061dc1305136c6c22b8baf0c0127a9")[..], ());
+    // (Poly1305 in pieces of every size is the same as at once.)
+    let whole = {
+        let mut m = Poly1305::new(&[7; 32]);
+        m.update(&want);
+        m.finish()
+    };
+    let pieces_same = (1..40).all(|n| {
+        let mut m = Poly1305::new(&[7; 32]);
+        want.chunks(n).for_each(|p| m.update(p));
+        m.finish() == whole
+    });
+    check("chacha: Poly1305 fed in pieces of any size gives what it gives at once", pieces_same, ());
+    // RFC 8439, 2.8.2.
+    let key = key32("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+    let aad = unhex("50515253c0c1c2c3c4c5c6c7");
+    let nonce: [u8; 12] = unhex("070000004041424344454647")[..].try_into().unwrap();
+    let mut data = sunscreen.to_vec();
+    let tag = seal(&key, &nonce, &aad, &mut data);
+    let want = unhex(
+        "d31a8d34648e60db7b86afbc53ef7ec2 a4aded51296e08fea9e2b5a736ee62d6 3dbea45e8ca9671282fafb69da92728b 1a71de0a9e060b2905d6a5b67ecd3b36
+         92ddbd7f2d778b8c9803aee328091b58 fab324e4fad675945585808b4831d7bc 3ff4def08e4b7a9de576d26586cec64b 6116",
+    );
+    check("chacha: ChaCha20-Poly1305 as RFC 8439's example (2.8.2)", data == want && tag[..] == unhex("1ae10b594f09e26a7e902ecbd0600691")[..], ());
+    let back = open(&key, &nonce, &aad, &mut data, &tag);
+    check("chacha: and back again", back && data == sunscreen, ());
+    let mut changed = want.clone();
+    changed[5] ^= 1;
+    let mut other_aad = aad.clone();
+    other_aad[0] ^= 1;
+    let refused = !open(&key, &nonce, &aad, &mut changed, &tag) && !open(&key, &nonce, &other_aad, &mut want.clone(), &tag) && changed[5] == want[5] ^ 1;
+    check("chacha: a changed byte, or a changed header, isn't opened (and nothing is unlocked)", refused, ());
+    // The XChaCha20 draft (draft-irtf-cfrg-xchacha-03), 2.2.1 and A.3.1.
+    let sub = hchacha20(&key32("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), unhex("000000090000004a0000000031415927")[..].try_into().unwrap());
+    check("chacha: HChaCha20 as the XChaCha20 draft's example", sub[..] == unhex("82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc")[..], ());
+    let xnonce: [u8; 24] = unhex("404142434445464748494a4b4c4d4e4f5051525354555657")[..].try_into().unwrap();
+    let sealed = xseal_to(&key, &xnonce, &aad, sunscreen);
+    let want = unhex(
+        "bd6d179d3e83d43b9576579493c0e939 572a1700252bfaccbed2902c21396cbb 731c7f1b0b4aa6440bf3a82f4eda7e39 ae64c6708c54c216cb96b72e1213b452
+         2f8c9ba40db5d945b11b69b982c1bb9e 3f3fac2bc369488f76b2383565d3fff9 21f9664c97637da9768812f615c68b13 b52e c0875924c1c7987947deafd8780acf49",
+    );
+    check("chacha: XChaCha20-Poly1305 as the draft's example (A.3.1), and back", sealed == want && xopen_from(&key, &xnonce, &aad, &sealed).as_deref() == Some(&sunscreen[..]), ());
+    // How quick, on this computer.
+    let mut big = vec![0x5Au8; 32 << 20];
+    let t = Instant::now();
+    let tag = seal(&key, &nonce, &[], std::hint::black_box(&mut big));
+    let mb = 32.0 / t.elapsed().as_secs_f64();
+    check(&format!("chacha: {:.0} MB/s locking (ChaCha20-Poly1305, one core)", mb), mb > 20.0, mb);
+    std::hint::black_box(tag);
+
+    // RFC 7693, appendix A.
+    let mut h = [0u8; 64];
+    blake2b(&mut h, &[b"abc"]);
+    let want = unhex("ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1 7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923");
+    check("blake2: BLAKE2b of \"abc\" as RFC 7693's example", h[..] == want[..], ());
+    let mut a = [0u8; 32];
+    let mut b = [0u8; 32];
+    blake2b(&mut a, &[b"ab", b"c"]);
+    blake2b(&mut b, &[b"abc"]);
+    let mut long = [0u8; 32];
+    blake2b(&mut long, &[&vec![3u8; 1000]]);
+    let mut pieces = [0u8; 32];
+    let thousand = vec![3u8; 1000];
+    blake2b(&mut pieces, &thousand.chunks(127).collect::<Vec<_>>());
+    check("blake2: pieces one after another are the same as the whole, and a shorter hash isn't the longer one cut", a == b && long == pieces && a[..] != h[..32], ());
+
+    // RFC 9106, 5.3.
+    let mut tag = [0u8; 32];
+    let done = argon2id(&mut tag, &[1; 32], &[2; 16], &[3; 8], &[4; 12], Cost { memory: 32, passes: 3, lanes: 4 }, &mut |_| true);
+    check("argon2: Argon2id as RFC 9106's example (5.3)", done.is_some() && tag[..] == unhex("0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659")[..], ());
+    let refused = argon2id(&mut tag, b"pass", &[2; 16], &[], &[], Cost { memory: 64 * 1024, passes: 3, lanes: 1 }, &mut |_| false).is_none()
+        && argon2id(&mut tag, b"pass", &[2; 4], &[], &[], Cost { memory: 64, passes: 1, lanes: 1 }, &mut |_| true).is_none()
+        && argon2id(&mut tag, b"pass", &[2; 16], &[], &[], Cost { memory: 4, passes: 1, lanes: 1 }, &mut |_| true).is_none();
+    check("argon2: no memory, a salt too short, or too little memory asked for: refused", refused, ());
+    for (name, cost) in [("quick (19 MiB, twice through)", Cost { memory: 19 * 1024, passes: 2, lanes: 1 }), ("standard (64 MiB, three times through)", Cost { memory: 64 * 1024, passes: 3, lanes: 1 }), ("strong (256 MiB, four times through)", Cost { memory: 256 * 1024, passes: 4, lanes: 1 })] {
+        let t = Instant::now();
+        let done = argon2id(&mut tag, b"correct horse battery staple", &[9; 16], &[], b"Theos lock 1", cost, &mut |_| true);
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        check(&format!("argon2: a passphrase tried at {} takes {:.0} ms here", name, ms), done.is_some(), ms);
+    }
+
+    // The generator: what's given is ChaCha20's stream from its second block, and the next
+    // key is the first half of its first.
+    let mut g = Generator::new();
+    let unseeded = !g.seeded();
+    g.reseed(&[7; 32]);
+    let mut first = [0u8; 100];
+    g.fill(&mut first);
+    let mut key = [0u8; 32];
+    blake2b(&mut key, &[b"theos reseed", &[0u8; 32], &[7u8; 32]]);
+    let mut block0 = [0u8; 64];
+    chacha20(&key, &[0; 12], 0, &mut block0);
+    let mut want = [0u8; 100];
+    chacha20(&key, &[0; 12], 1, &mut want);
+    let mut second = [0u8; 64];
+    g.fill(&mut second);
+    let mut want2 = [0u8; 64];
+    chacha20(block0[..32].try_into().unwrap(), &[0; 12], 1, &mut want2);
+    check("strongrand: the generator gives ChaCha20's stream, under a key it replaces before giving anything", unseeded && g.seeded() && first == want && second == want2, ());
+    let mut long = vec![0u8; 200_000];
+    let mut l = Generator::new();
+    l.reseed(&[9; 32]);
+    l.fill(&mut long);
+    let ones: u32 = long.iter().map(|b| b.count_ones()).sum();
+    check("strongrand: as many ones as noughts in 1.6 million bits (within 4,000)", (ones as i64 - 800_000).abs() < 4000 && l.given() == 200_000, ones);
+    // The pool.
+    let (mut p, mut q) = (Pool::new(), Pool::new());
+    p.mix(From::Start, b"abc", 0);
+    q.mix(From::Events, b"abc", 0);
+    let by_source = p.draw() != q.draw();
+    let (mut p, mut q) = (Pool::new(), Pool::new());
+    p.mix(From::Start, b"ab", 0);
+    p.mix(From::Start, b"c", 0);
+    q.mix(From::Start, b"a", 0);
+    q.mix(From::Start, b"bc", 0);
+    let by_piece = p.draw() != q.draw();
+    let mut p = Pool::new();
+    p.mix(From::Processor, &[1; 8], 1000);
+    let capped = p.gathered() == 64;
+    for _ in 0..10 {
+        p.mix(From::Processor, &[3; 32], 256);
+    }
+    let full = p.gathered() == ENOUGH * 2;
+    let (d1, d2) = (p.draw(), p.draw());
+    check("strongrand: the pool tells sources and pieces apart, counts no more bits than it was given, and never gives the same twice", by_source && by_piece && capped && full && d1 != d2 && p.gathered() == 0 && p.has(From::Processor) && !p.has(From::Jitter), ());
+    // Timing, with this computer's own counter.
+    let mut j = Jitter::new();
+    let mut pool = Pool::new();
+    let t = Instant::now();
+    let r = j.gather(&mut pool, 256, &mut cycle_counter);
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let (good, stuck) = j.readings();
+    let mut pool2 = Pool::new();
+    let _ = Jitter::new().gather(&mut pool2, 256, &mut cycle_counter);
+    check(&format!("strongrand: 256 bits from the time work takes here in {:.1} ms ({} timings counted, {} not), and not the same twice", ms, good, stuck), r.is_ok() && pool.gathered() == 256 && pool.draw() != pool2.draw(), r);
+    let mut still = || 5u64;
+    let mut t = 0u64;
+    let mut even = || {
+        t += 1000;
+        t
+    };
+    let (mut t2, mut k) = (0u64, 0u64);
+    let mut ramp = || {
+        k += 3;
+        t2 += k;
+        t2
+    };
+    let mut coarse = || cycle_counter() / 54_000;
+    let refused = Jitter::new().gather(&mut Pool::new(), 256, &mut still) == Err(Unfit::Still)
+        && Jitter::new().gather(&mut Pool::new(), 256, &mut even).is_err()
+        && Jitter::new().gather(&mut Pool::new(), 256, &mut ramp).is_err()
+        && Jitter::new().gather(&mut Pool::new(), 256, &mut coarse).is_err();
+    let round_refused = [&[10u64, 13][..], &[10, 13, 11, 17, 12], &[5, 9, 6, 14, 7, 21, 8, 30]].iter().all(|pattern| {
+        let (mut t, mut k) = (0u64, 0usize);
+        let mut round = || {
+            t += pattern[k % pattern.len()];
+            k += 1;
+            t
+        };
+        Jitter::new().gather(&mut Pool::new(), 256, &mut round) == Err(Unfit::Even)
+    });
+    check("strongrand: a clock that stands still, steps evenly, grows evenly, goes round the same few steps, or is too coarse is refused", refused && round_refused, ());
+    let looks = plausible(&[0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321, 3, 4]) && !plausible(&[1, 2, u64::MAX, 4]) && !plausible(&[1, 0, 3, 4]) && !plausible(&[1, 2, 3, 1]) && !plausible(&[1, 2]) && !plausible(&[0xffff_ffff_0000_0001, 2, 3, 4]);
+    check("strongrand: a processor's generator that answers all ones, nought, or the same again is found out", looks, ());
+}
+
 
 fn aes_checks() {
     use math::aes::{check as fips, set_hardware, Aes};
@@ -4941,6 +5160,7 @@ fn main() {
     fuzzy_checks();
     solve_checks();
     aes_checks();
+    secret_checks();
     hough_checks();
     typeset_checks();
     holiday_checks();
