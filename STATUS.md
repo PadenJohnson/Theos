@@ -58,8 +58,9 @@ Done:
 - Sub-languages: drawing, figures, keeping things, the clock, sound.
 - Programs that ask and are answered, keep files in a folder of their own, sit in the
   Applications menu and run in a window of their own.
-- Apps: what an app remembers, and a window of labels, buttons, lines to type on and
-  boxes to tick described in terms of it.
+- Apps: what an app remembers, and a window described in terms of it: labels, buttons,
+  lines to type on, boxes to tick, lists to pick from, canvases to draw on and press,
+  things done by the clock, menus and dialogs.
 - Bigger programs: several files, questions asked of lists, functions for lists of
   anything.
 - The guide, inside Theos.
@@ -87,8 +88,9 @@ Done:
 
 To do, in order:
 
-1. More for apps (asked for on 15 December): lists to pick from, things that happen by
-   the clock, a canvas to draw on in a window, menus, several windows.
+1. More for apps still (asked for on 15 December; lists to pick from, clocks, canvases,
+   menus and dialogs are done): a real second window, a place for more than a line of
+   text, sliders, pictures from files, the pointer over a canvas while it's held down.
 2. More of a program as machine code: calls, `for each change`, texts and tables
    ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops that
    change each item of a list by itself, and a way to see what was shared out.
