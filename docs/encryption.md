@@ -193,7 +193,10 @@ out.
   leave the timing, and the other way about.
 
 `selftest=random` on the boot line draws some and says in the log where this computer's
-come from.
+come from. On a real PC (a Dell Latitude E6530, 15 December 2026) the log read: `random:
+ready (from the processor's generator (RDRAND), the time work takes; 1024 timings
+counted, 4 not; the cipher gave the standards' answers)`. Locking a file hasn't been
+tried on a real computer yet.
 
 ## What it doesn't do
 
