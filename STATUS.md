@@ -66,7 +66,8 @@ Done:
 - The guide, inside Theos.
 - Games, a first version: a world of things on the mathematics core's solid bodies, flat
   (`use game`) and in space (`use game3d`, drawn by the 3D core), with levels kept as text
-  files ([docs/games.md](docs/games.md)).
+  files ([docs/games.md](docs/games.md)). Things can be joined in a flat world: hinges,
+  pins, rods and ropes.
 - Several things at once: `together` starts several of a program's functions as tasks
   that take turns at the words that wait (a guard on his rounds, a clock, a tune and the
   game itself, each with a loop of its own). Under it, a program is now carried out as a
