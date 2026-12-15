@@ -53,6 +53,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   your email program saved, read without the internet.
 - **Private and careful.** No internet, no accounts, no ads and nothing collected. Deleting
   goes to a recycle bin, backups keep older versions, and other systems' files are never touched.
+  A file or a folder can be locked with a passphrase that only you have: there is no
+  other key. (A small tool that comes with Theos's source opens locked files on other
+  computers, so they never depend on Theos.)
 - **Runs on what you have.** 64-bit PCs old and new (UEFI or BIOS, Secure Boot on or off) and
   the Raspberry Pi 4; the whole desktop in 256 MB of memory, working 2.6 seconds after Theos
   starts on a 2012 laptop.
