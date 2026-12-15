@@ -78,6 +78,8 @@ pub enum Btn {
     Stop,
     Check,
     Tidy,
+    /// (Bravo's: the program into the Applications menu, or out of it.)
+    Menu,
 }
 
 const BUTTONS: [(Btn, &str); 12] = [
@@ -146,6 +148,8 @@ pub struct TextEd {
     pub note: Option<String>,
     /// A button that isn't this editor's own to answer was pressed (or its key).
     pub asked: Option<Btn>,
+    /// (Bravo's: the program is in the Applications menu, so its Menu button shows as on.)
+    pub in_menu: bool,
     /// Goes up with every change to the text.
     stamp: u64,
 }
@@ -184,6 +188,7 @@ pub fn new_doc() -> TextEd {
         marks: Vec::new(),
         note: None,
         asked: None,
+        in_menu: false,
         stamp: 0,
     }
 }
@@ -338,7 +343,7 @@ impl TextEd {
                 let w = text_width(label, Size::Small, true) + 26;
                 let rect = Rect::new(x, r.y + 9, w, 34);
                 // (A wider gap after each group.)
-                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Tidy | Btn::Redo | Btn::Print) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
+                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Menu | Btn::Redo | Btn::Print) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
                 x += w + if wide { 18 } else { 6 };
                 (b, label, rect)
             })
@@ -698,7 +703,7 @@ impl TextEd {
                 EdAction::Redraw
             }
             // (Whoever put these in the toolbar answers them.)
-            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy => {
+            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy | Btn::Menu => {
                 self.asked = Some(b);
                 EdAction::Redraw
             }
@@ -774,7 +779,7 @@ impl DocEditor for TextEd {
         c.fill_rect(bar.x, bar.y, bar.w, bar.h, rgb(244, 246, 249));
         c.fill_rect(bar.x, bar.y + bar.h - 1, bar.w, 1, rgb(222, 226, 232));
         for (b, label, rect) in self.button_rects(r) {
-            let on = (b == Btn::Wrap && self.wrap) || (b == Btn::Find && self.find.is_some()) || (b == Btn::Spell && self.spell_on && crate::spell::enabled());
+            let on = (b == Btn::Wrap && self.wrap) || (b == Btn::Find && self.find.is_some()) || (b == Btn::Spell && self.spell_on && crate::spell::enabled()) || (b == Btn::Menu && self.in_menu);
             let primary = (b == Btn::Save && self.dirty) || b == Btn::Run || b == Btn::Stop;
             if on {
                 c.round_rect(rect.x, rect.y, rect.w, rect.h, 8, rgb(214, 224, 240));

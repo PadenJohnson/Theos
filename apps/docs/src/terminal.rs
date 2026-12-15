@@ -91,6 +91,9 @@ pub struct Terminal {
     /// Rows scrolled back from the newest.
     scroll: usize,
     job: Option<Job>,
+    /// A running program is asking something: the question (its last line), which the
+    /// answer is typed after.
+    asking: Option<String>,
     /// The last thing deleted: its name in the Recycle bin.
     binned: Option<String>,
     keys: Keys,
@@ -111,7 +114,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
 /// it, and what it does.
-const COMMANDS: [(&[&str], &str, &str); 24] = [
+const COMMANDS: [(&[&str], &str, &str); 25] = [
     (&["help", "?"], "", "this list"),
     (&["list", "dir", "ls"], "[folder]", "what's in this folder, or in another"),
     (&["go", "cd"], "folder", "into a folder (`go ..` back out, `go /` to the drive's top)"),
@@ -124,6 +127,7 @@ const COMMANDS: [(&[&str], &str, &str); 24] = [
     (&["open", "start"], "file", "open it in its app"),
     (&["edit"], "file", "write or change a text file or a Bravo program"),
     (&["run"], "program", "run a Bravo program"),
+    (&["launch"], "program", "run a Bravo program in a window of its own"),
     (&["check"], "program", "what's wrong with a Bravo program, if anything"),
     (&["tidy"], "program", "put a Bravo program in its standard form"),
     (&["copy", "cp"], "file to place", "a copy, in another folder or under another name"),
@@ -254,6 +258,7 @@ impl Terminal {
             way: Vec::new(),
             scroll: 0,
             job: None,
+            asking: None,
             binned: None,
             keys: Keys::default(),
             px: 16,
@@ -271,11 +276,6 @@ impl Terminal {
     /// The window is to close (`close` was typed).
     pub fn wants_close(&self) -> bool {
         self.wants_close
-    }
-
-    /// Something is going on that wants frames.
-    pub fn busy(&self) -> bool {
-        self.job.is_some()
     }
 
     fn say(&mut self, text: &str, colour: u32) {
@@ -298,8 +298,12 @@ impl Terminal {
         s
     }
 
+    /// What's typed is typed after this: where this is, or a running program's question.
     fn prompt(&self) -> String {
-        format!("{}> ", self.here())
+        match &self.asking {
+            Some(question) => question.clone(),
+            None => format!("{}> ", self.here()),
+        }
     }
 
     // ---- finding things -------------------------------------------------------------------
@@ -550,6 +554,12 @@ impl Terminal {
                 };
                 theos_app::open_in(editor_for(&f.name), f.first_cluster, dir);
             }
+            // (In a window of its own, as the Applications menu starts the person's programs.)
+            "launch" => {
+                let (found, f) = self.program(io, &one(rest), command)?;
+                let dir = found.way.last().map_or(0, |d| d.first_cluster);
+                theos_app::open_in("Program", f.first_cluster, dir);
+            }
             "run" | "check" | "tidy" => {
                 let (found, f) = self.program(io, &one(rest), command)?;
                 if f.size > PROGRAM {
@@ -576,7 +586,7 @@ impl Terminal {
                             }
                         }
                         Ok(_) if command == "check" => self.say(&format!("nothing wrong with {}", f.name), GOOD),
-                        Ok(code) => self.job = Some(Job::Run(Runner::new(code), false)),
+                        Ok(code) => self.job = Some(Job::Run(Runner::new(code, &f.name), false)),
                     },
                 }
             }
@@ -738,7 +748,7 @@ impl Terminal {
         let source = format!("function main()\n    show {}\nend\n", line);
         match crate::bravo::compile(&source) {
             Ok(code) => {
-                self.job = Some(Job::Run(Runner::new(code), true));
+                self.job = Some(Job::Run(Runner::new(code, ""), true));
                 Ok(())
             }
             Err(problems) => {
@@ -789,19 +799,44 @@ impl Terminal {
     pub fn tick(&mut self, io: &mut Io) -> bool {
         let Some(mut job) = self.job.take() else { return false };
         let mut keep = true;
+        // (How many ticks until the next turn is wanted; none, for a program that waits
+        // for its answer. And whether there's anything new to draw: a program that's
+        // working, waiting or playing a tune has nothing new most frames.)
+        let mut next = 1;
+        let mut changed = true;
         // A copy that's over: None if all of it went across, or why it didn't.
         let mut copied: Option<Option<String>> = None;
         match &mut job {
             Job::Run(runner, typed) => {
                 let running = runner.turn(10);
                 let (lost, lines) = runner.take();
+                changed = !running || lost > 0 || !lines.is_empty() || runner.asking().is_some() != self.asking.is_some();
                 if lost > 0 {
                     self.say(&format!("... ({} lines went by)", lost), DIM);
                 }
                 for l in lines {
                     self.say(&l, INK);
                 }
+                // It's asking something: all of the question but its last line is said, and
+                // the last is what the answer is typed after.
+                match (runner.asking(), self.asking.is_some()) {
+                    (Some(q), false) => {
+                        let mut parts: Vec<&str> = q.split('\n').collect();
+                        let last = parts.pop().unwrap_or("");
+                        for p in parts {
+                            self.say(p, INK);
+                        }
+                        self.asking = Some(if last.is_empty() || last.ends_with(' ') { String::from(last) } else { format!("{} ", last) });
+                        self.input.clear();
+                        self.cur = 0;
+                        self.scroll = 0;
+                    }
+                    (None, true) => self.asking = None,
+                    _ => {}
+                }
+                next = runner.next_in();
                 if !running {
+                    self.asking = None;
                     // (There's no picture in a terminal.)
                     if runner.paper().is_some() {
                         self.say("(it drew a picture: `edit` opens a program in Bravo, where Run shows what it draws)", DIM);
@@ -883,7 +918,10 @@ impl Terminal {
             (_, job) if keep => self.job = Some(job),
             _ => {}
         }
-        true
+        if self.job.is_some() && next > 0 {
+            theos_app::frame_in(next);
+        }
+        changed
     }
 
     /// (For Theos's own testing, typed as `selftest`: programs that call themselves for
@@ -904,7 +942,7 @@ impl Terminal {
                 // (The host asked at every step while the stack is being measured, so the
                 // stack's deepest point is seen; as usual for the one that fills memory.)
                 let limits = if wanted.contains("memory") { crate::bravorun::LIMITS } else { crate::bravo::run::Limits { ask_every: 1, ..crate::bravorun::LIMITS } };
-                runner.insert(Runner::with(code, limits, true))
+                runner.insert(Runner::with(code, "", limits, true))
             }
         };
         if on.turn(10) {
@@ -935,6 +973,7 @@ impl Terminal {
             Some(Job::Run(mut runner, typed)) => {
                 runner.stop();
                 self.job = Some(Job::Run(runner, typed));
+                theos_app::frame_in(1);
             }
             Some(Job::Copy { to, file, .. }) => {
                 let _ = io.storage.abort_file(io.usb, to);
@@ -1000,8 +1039,34 @@ impl Terminal {
     pub fn on_key(&mut self, sc: u8, io: &mut Io) -> Option<bool> {
         let key = self.keys.feed(sc)?;
         let rows = self.view.get().0.max(2);
-        // While something's going on only stopping it and looking back are listened to.
-        if self.job.is_some() {
+        // While something's going on only stopping it and looking back are listened to;
+        // unless it's a program asking something, when what's typed is its answer.
+        if self.asking.is_some() {
+            match key {
+                Key::Enter => {
+                    let answer: String = self.input.iter().collect();
+                    let shown = format!("{}{}", self.asking.take().unwrap_or_default(), answer);
+                    self.say(&shown, INK);
+                    self.input.clear();
+                    self.cur = 0;
+                    self.scroll = 0;
+                    if let Some(Job::Run(runner, _)) = &mut self.job {
+                        runner.answer(&answer);
+                    }
+                    theos_app::frame_in(1);
+                    return Some(true);
+                }
+                Key::Esc | Key::Ctrl('c') => {
+                    self.input.clear();
+                    self.cur = 0;
+                    self.stop(io);
+                    return Some(true);
+                }
+                Key::Up | Key::Down | Key::Tab | Key::Ctrl('l') => return Some(false),
+                // (Anything else is typing, as at the prompt.)
+                _ => {}
+            }
+        } else if self.job.is_some() {
             match key {
                 Key::Esc | Key::Ctrl('c') => self.stop(io),
                 Key::PageUp => self.scroll += rows - 1,
@@ -1142,7 +1207,7 @@ impl Terminal {
             cursor: Option<usize>,
         }
         let prompt = self.prompt();
-        let typing = self.job.is_none();
+        let typing = self.job.is_none() || self.asking.is_some();
         let last: Vec<char> = match &self.job {
             None => prompt.chars().chain(self.input.iter().copied()).collect(),
             Some(Job::Run(..)) => "running (Esc stops it)".chars().collect(),
@@ -1212,7 +1277,7 @@ impl Terminal {
 
     /// How many rows everything takes at this width.
     fn rows_in_all(&self, cols: usize) -> usize {
-        let typing = if self.job.is_some() { 1 } else { (self.prompt().chars().count() + self.input.len() + 1).div_ceil(cols).max(1) };
+        let typing = if self.job.is_some() && self.asking.is_none() { 1 } else { (self.prompt().chars().count() + self.input.len() + 1).div_ceil(cols).max(1) };
         typing + self.lines.iter().map(|(t, _)| t.chars().count().div_ceil(cols).max(1)).sum::<usize>()
     }
 }

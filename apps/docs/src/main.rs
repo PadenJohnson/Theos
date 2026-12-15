@@ -24,6 +24,8 @@ mod bravo;
 mod bravoedit;
 mod bravorun;
 mod paper;
+mod player;
+mod stage;
 #[allow(dead_code)]
 mod chartdraw;
 #[allow(dead_code, unused_imports)]
@@ -147,6 +149,8 @@ enum Doc {
     Books(books::BooksApp),
     Wiki(wiki::WikiApp),
     Terminal(terminal::Terminal),
+    /// A Bravo program in a window of its own.
+    Program(player::Player),
 }
 
 struct Window {
@@ -188,6 +192,7 @@ impl Window {
             }
             6 => Doc::Wiki(wiki::WikiApp::new()),
             7 => Doc::Shell(DocShell::new(&bravoedit::KIND, bravoedit::new_doc, bravoedit::load) as Box<dyn DocApp>),
+            9 => Doc::Program(player::Player::new()),
             _ => Doc::Terminal(terminal::Terminal::new(&mut terminal::Io { storage: &mut storage, usb: &mut usb })),
         };
         let mut w = Window { doc, storage: Storage::new(), usb: Usb::new(), title: None, reading: None, places: None };
@@ -265,6 +270,7 @@ impl Window {
         let title = match &self.doc {
             Doc::Shell(d) => d.title(),
             Doc::Sheets(d) => d.title(),
+            Doc::Program(p) => p.title(),
             _ => None,
         };
         if title != self.title {
@@ -355,6 +361,7 @@ impl theos_app::App for Window {
             Doc::Books(b) => b.draw(c, r),
             Doc::Wiki(w) => w.draw(c, r, storage, usb),
             Doc::Terminal(t) => t.draw(c, r),
+            Doc::Program(p) => p.draw(c, r),
         }
     }
 
@@ -384,6 +391,7 @@ impl theos_app::App for Window {
             }
             Doc::Wiki(w) => matches!(w.on_press(x, y, r, storage, usb), wiki::WikiAction::Redraw),
             Doc::Terminal(_) => false,
+            Doc::Program(p) => p.on_press(x, y, r, storage, usb),
         };
         self.after();
         redraw
@@ -392,6 +400,7 @@ impl theos_app::App for Window {
     fn hover(&mut self, x: i32, y: i32, r: Rect) -> bool {
         match &mut self.doc {
             Doc::Shell(d) => d.on_hover(x, y, r),
+            Doc::Program(p) => p.on_hover(x, y, r),
             _ => false,
         }
     }
@@ -400,6 +409,7 @@ impl theos_app::App for Window {
         match &mut self.doc {
             Doc::Shell(d) => d.on_drag(x, y, r),
             Doc::Sheets(d) => d.on_drag(x, y, r),
+            Doc::Program(p) => p.on_drag(x, y, r),
             _ => false,
         }
     }
@@ -408,6 +418,7 @@ impl theos_app::App for Window {
         let redraw = match &mut self.doc {
             Doc::Shell(d) => d.on_release(),
             Doc::Sheets(d) => d.on_release(),
+            Doc::Program(p) => p.on_release(),
             _ => false,
         };
         self.after();
@@ -429,6 +440,7 @@ impl theos_app::App for Window {
                 }
                 k
             }
+            Doc::Program(p) => p.on_key(sc, storage, usb),
         };
         self.after();
         // (A key coming up isn't one the desktop wants passed on.)
@@ -449,6 +461,7 @@ impl theos_app::App for Window {
             }
             Doc::Wiki(w) => w.on_wheel(delta, r),
             Doc::Terminal(t) => t.on_wheel(delta),
+            Doc::Program(p) => p.on_wheel(delta),
         }
     }
 
@@ -478,10 +491,8 @@ impl theos_app::App for Window {
             // A program running in Bravo's editor, or its text checked after a pause; what
             // the Terminal is in the middle of (each asks for its own next frame).
             Doc::Shell(d) => (d.tick(), false),
-            Doc::Terminal(t) => {
-                let redraw = t.tick(&mut terminal::Io { storage, usb });
-                (redraw, t.busy())
-            }
+            Doc::Terminal(t) => (t.tick(&mut terminal::Io { storage, usb }), false),
+            Doc::Program(p) => (p.tick(), false),
             _ => (false, false),
         };
         if let Doc::Books(b) = &mut self.doc {
@@ -492,7 +503,6 @@ impl theos_app::App for Window {
         self.after();
         match self.doc {
             Doc::Books(_) | Doc::Wiki(_) => theos_app::frame_in(if soon { 1 } else { 200 }),
-            Doc::Terminal(_) if soon => theos_app::frame_in(1),
             _ => {}
         }
         redraw
@@ -503,7 +513,7 @@ impl theos_app::App for Window {
             Doc::Shell(d) => d.scroll_info(r),
             Doc::Sheets(d) => d.scroll_info(r),
             Doc::Wiki(w) => w.scroll_info(r),
-            Doc::Books(_) | Doc::Terminal(_) => None,
+            Doc::Books(_) | Doc::Terminal(_) | Doc::Program(_) => None,
         }
     }
 
@@ -513,7 +523,7 @@ impl theos_app::App for Window {
             Doc::Shell(d) => d.set_scroll(v, Rect::new(0, 0, 0, 0)),
             Doc::Sheets(d) => d.set_scroll(v),
             Doc::Wiki(w) => w.set_scroll(v),
-            Doc::Books(_) | Doc::Terminal(_) => {}
+            Doc::Books(_) | Doc::Terminal(_) | Doc::Program(_) => {}
         }
     }
 
@@ -526,6 +536,9 @@ impl theos_app::App for Window {
         let (storage, usb) = (&mut self.storage, &mut self.usb);
         if let Doc::Terminal(t) = &mut self.doc {
             t.closing(&mut terminal::Io { storage, usb });
+        }
+        if let Doc::Program(p) = &mut self.doc {
+            p.closing();
         }
     }
 
@@ -559,6 +572,20 @@ impl theos_app::App for Window {
             }
             (Doc::Wiki(w), Open::LookUp(q)) => {
                 w.look_up(&q, storage, usb);
+                true
+            }
+            // A program to run: from the menu (by its place in the list of the person's
+            // programs), or a file another app was shown (the Terminal's `launch`).
+            (Doc::Program(p), Open::Item(place)) => {
+                p.open_menu(place, storage, usb);
+                true
+            }
+            (Doc::Program(p), Open::Library { dir, entry }) => {
+                p.open_library(dir, entry, storage, usb);
+                true
+            }
+            (Doc::Program(p), Open::Usb { drive, vol, entry }) => {
+                p.open_usb(drive, vol, entry, storage, usb);
                 true
             }
             _ => false,

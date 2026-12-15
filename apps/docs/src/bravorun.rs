@@ -5,9 +5,21 @@
 //! few thousand steps it asks whether to carry on, and that's where it's paused when its
 //! turn's time is up; the app's next frame gives it another turn.
 //!
-//! This is also where the `graphics` sub-language's words are done (`src/bravo/kit.rs` says
-//! what they are): a program's paper is a picture kept here, drawn on with Theos's own
-//! drawing, which whoever runs the program shows.
+//! This is also where the words of the sub-languages that need Theos are done
+//! (`src/bravo/kit.rs` says what they are):
+//!
+//! - `graphics`: a program's paper is a picture kept here, which whoever runs the program
+//!   shows.
+//! - `store`: files in a folder of the program's own, `Documents/Bravo/<its name>`. Bravo
+//!   has looked the names over before they get here, so a program can't name its way out.
+//! - `time`: Theos's clock.
+//! - `sound`: a line of notes and sounds on top, made here and played as a game's sounds
+//!   are (heard while the window is in front and no music or video is playing).
+//!
+//! A program that asks something (`ask`) waits, paused, until whoever runs it hands it what
+//! was typed (`asking`, `answer`). An app (`src/bravo/ui.rs`) hands over what's in its
+//! window each time it has described it, and waits the same way for what the person does
+//! next (`with_window`, `did`).
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -18,8 +30,13 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use crate::bravo::code::Code;
-use crate::bravo::run::{Host, Limits, Stopped, Value};
+use crate::bravo::run::{Host, Items, Limits, Stopped, Value};
+use crate::bravo::ui::{Event, Widget};
+use crate::fs::DirEntry;
+use crate::library::Storage;
 use crate::paper::Paper;
+use crate::usb::Usb;
+use theos_app::hda;
 use theos_app::side::{self, Side};
 
 /// The interpreter's stack. What a program may have inside something else (`LIMITS.depth`)
@@ -39,6 +56,187 @@ const MOST: usize = 256 * 1024 * 1024;
 const PAPER: (usize, usize) = (640, 400);
 const PAPER_MOST: i64 = 2000;
 const FRAME_US: u64 = 20_000;
+/// The most words in one of a program's files, and the most files in its folder.
+const FILE_MOST: usize = 4 * 1024 * 1024;
+const FILES_MOST: usize = 500;
+/// The least time from one write to the next (microseconds).
+const WRITE_EVERY_US: u64 = 100_000;
+/// The folder under Documents where each program has a folder of its own.
+const KEPT_IN: &str = "Bravo";
+
+// ---- sound ----------------------------------------------------------------------------------
+
+/// Sound's rate (frames a second), how far ahead of the speakers it's kept made (at the
+/// least, and at the most: further on a computer whose frames come slowly), the most notes
+/// that wait in line (a program with more to play waits itself) and the most sounds on top
+/// at once.
+const RATE: f64 = 48_000.0;
+const AHEAD: u64 = 5760;
+const AHEAD_MOST: u64 = 14_400;
+const LINE_MOST: usize = 256;
+const OVER_MOST: usize = 8;
+const WAVE: usize = 1024;
+
+/// One note or sound: how many times a second (0: a rest), how many frames of it are still
+/// to play and how many it has in all, and where in its wave it is.
+struct Voice {
+    hertz: f32,
+    left: u32,
+    all: u32,
+    phase: f32,
+}
+
+impl Voice {
+    fn new(hertz: f64, seconds: f64) -> Voice {
+        let hertz = if hertz.is_finite() && hertz >= 20.0 { hertz.min(12_000.0) as f32 } else { 0.0 };
+        let seconds = if seconds.is_finite() { seconds.clamp(0.0, 30.0) } else { 0.0 };
+        let all = (seconds * RATE) as u32;
+        Voice { hertz, left: all, all, phase: 0.0 }
+    }
+
+    /// Its next frames added into `out` (stereo, from frame `from`), as loud as `loud`.
+    /// How many frames it filled.
+    fn add(&mut self, out: &mut [i16], from: usize, wave: &[f32], loud: f32) -> usize {
+        let frames = (out.len() / 2 - from).min(self.left as usize);
+        if self.hertz > 0.0 {
+            let step = self.hertz * WAVE as f32 / RATE as f32;
+            // (It comes in over a few thousandths of a second and goes out over a few more,
+            // so that notes don't click; a little softer as it goes on.)
+            let (rise, fall) = (192.min(self.all / 4).max(1), 1200.min(self.all / 3).max(1));
+            for k in 0..frames {
+                let at = self.all - self.left + k as u32;
+                let edge = (at as f32 / rise as f32).min((self.all - at) as f32 / fall as f32).min(1.0);
+                let level = edge * (1.0 - 0.35 * at as f32 / self.all as f32) * loud;
+                let v = (wave[self.phase as usize % WAVE] * level) as i16;
+                self.phase += step;
+                if self.phase >= WAVE as f32 {
+                    self.phase -= WAVE as f32;
+                }
+                let i = (from + k) * 2;
+                out[i] = out[i].saturating_add(v);
+                out[i + 1] = out[i + 1].saturating_add(v);
+            }
+        }
+        self.left -= frames as u32;
+        frames
+    }
+}
+
+/// What a program's `sound` words play.
+#[derive(Default)]
+struct Tune {
+    /// The notes in line, each played after the one before.
+    line: VecDeque<Voice>,
+    /// Sounds on top, all at once.
+    over: Vec<Voice>,
+    /// A note's shape, made the first time one is played.
+    wave: Vec<f32>,
+    /// The sound card is this program's now; and how many turns it has had nothing to play.
+    on: bool,
+    idle: u32,
+    /// When the notes were last moved on while they couldn't be heard.
+    unheard_at: u64,
+    /// When the sound card was last fed, and how long the turns have been taking lately
+    /// (microseconds: the longest of late, forgotten slowly).
+    fed_at: u64,
+    slow: u64,
+}
+
+impl Tune {
+    fn sounding(&self) -> bool {
+        !self.line.is_empty() || !self.over.is_empty()
+    }
+
+    fn quiet(&mut self) {
+        self.line.clear();
+        self.over.clear();
+        if self.on {
+            hda::stop(hda::GAMES);
+            self.on = false;
+        }
+    }
+
+    /// Frames made and thrown away, or made into `out`.
+    fn make(&mut self, out: &mut [i16]) {
+        let frames = out.len() / 2;
+        let mut at = 0;
+        while at < frames {
+            let Some(note) = self.line.front_mut() else { break };
+            at += note.add(out, at, &self.wave, 7000.0);
+            if note.left == 0 {
+                self.line.pop_front();
+            }
+        }
+        for v in &mut self.over {
+            v.add(out, 0, &self.wave, 5500.0);
+        }
+        self.over.retain(|v| v.left > 0);
+    }
+
+    /// Keep the sound card fed (every turn).
+    fn pump(&mut self) {
+        let now = theos_app::cpu::now_us();
+        if !self.sounding() {
+            self.unheard_at = now;
+            if self.on {
+                self.idle += 1;
+                if self.idle > 60 {
+                    hda::stop(hda::GAMES);
+                    self.on = false;
+                }
+            }
+            return;
+        }
+        self.idle = 0;
+        if self.wave.is_empty() {
+            // A plain wave with a little of the two above it: softer on the ear than a
+            // square one, and still heard from a small speaker.
+            self.wave = (0..WAVE)
+                .map(|k| {
+                    let x = k as f32 * core::f32::consts::TAU / WAVE as f32;
+                    (libm::sinf(x) + 0.28 * libm::sinf(2.0 * x) + 0.12 * libm::sinf(3.0 * x)) / 1.3
+                })
+                .collect();
+        }
+        // No sound card, or it's another's (music playing, or this window isn't in front):
+        // the notes go by unheard, in their own time, so a program that waits for its tune
+        // still carries on.
+        if !hda::available() || hda::busy_for(hda::GAMES) {
+            self.on = false;
+            let frames = ((now.saturating_sub(self.unheard_at)) as f64 * RATE / 1_000_000.0) as usize;
+            if frames >= 480 {
+                self.unheard_at = now;
+                let mut nowhere = alloc::vec![0i16; frames.min(48_000) * 2];
+                self.make(&mut nowhere);
+            }
+            return;
+        }
+        self.unheard_at = now;
+        if !self.on {
+            hda::start(hda::GAMES);
+            self.on = true;
+            self.fed_at = now;
+            self.slow = 0;
+        }
+        // Far enough ahead to last until the next turn and the one after, however long
+        // turns are taking: a hundredth of a second each as a rule (and then a `beep` is
+        // heard about a tenth of a second after it's asked for), a fifth where a window
+        // takes that long to draw.
+        self.slow = (self.slow * 15 / 16).max(now.saturating_sub(self.fed_at).min(400_000));
+        self.fed_at = now;
+        let lead = (self.slow * 48 / 1000 * 5 / 2).clamp(AHEAD, AHEAD_MOST);
+        let ahead = hda::write_pos().saturating_sub(hda::played());
+        let frames = (lead.saturating_sub(ahead) as usize).min(hda::wanted(hda::GAMES));
+        if frames == 0 {
+            return;
+        }
+        let mut out = alloc::vec![0i16; frames * 2];
+        self.make(&mut out);
+        hda::queue(hda::GAMES, &out);
+    }
+}
+
+// ---- the link between the program and whoever runs it -------------------------------------------
 
 struct Link {
     out: VecDeque<String>,
@@ -59,10 +257,241 @@ struct Link {
     pointer: (f64, f64, bool),
     /// Dots drawn since the clock was last looked at (drawing shares the time out too).
     drawn: usize,
+    /// What the program is asking (it waits until it's answered), and the answer.
+    asking: Option<String>,
+    answer: Option<String>,
+    /// The program is waiting until then (`wait`).
+    wake_at: Option<u64>,
+    tune: Tune,
+    /// An app's window as it last described it, whether the app is waiting for something
+    /// to be done to it, and what was done.
+    window: Option<Window>,
+    at_window: bool,
+    did: Option<Event>,
+    /// Whoever runs the program has somewhere to show a window (the Terminal hasn't).
+    windows: bool,
 }
 
-/// The program's end of the link, and how much of the heap was in use when it started.
-struct Hand(Rc<RefCell<Link>>, usize);
+/// An app's window: its title, the size it asks for, and what's in it.
+pub struct Window {
+    pub title: String,
+    pub size: (u32, u32),
+    pub inside: Vec<Widget>,
+}
+
+/// The program's end of the link, how much of the heap was in use when it started, and
+/// the name of its own folder.
+struct Hand(Rc<RefCell<Link>>, usize, String, Written);
+
+/// What the program has written in this run: each file's name with a sum of the words last
+/// written to it, and when the last write was.
+#[derive(Default)]
+struct Written {
+    files: Vec<(String, u64)>,
+    at: u64,
+}
+
+/// A sum of some words (FNV-1a), to tell whether they've changed.
+fn sum_of(words: &str) -> u64 {
+    words.bytes().fold(0xCBF2_9CE4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01B3))
+}
+
+fn text_of(v: Option<&Value>) -> &str {
+    match v {
+        Some(Value::Text(t)) => t.as_str(),
+        _ => "",
+    }
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+impl Hand {
+    /// Between two things that take a while: the turn ends here if its time is up.
+    fn breathe(&mut self) -> Result<(), String> {
+        if theos_app::cpu::now_us() >= self.0.borrow().until {
+            side::pause();
+        }
+        if self.0.borrow().stop {
+            return Err(String::from("stopped"));
+        }
+        Ok(())
+    }
+
+    /// The program's own folder (`Documents/Bravo/<its name>`), made if it isn't there and
+    /// `make` says so.
+    fn folder(&self, storage: &mut Storage, usb: &mut Usb, make: bool) -> Result<Option<DirEntry>, String> {
+        storage.refresh();
+        if storage.library.is_none() {
+            return Err(String::from("there's no Theos storage here to keep things in"));
+        }
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        let mut dir = storage.documents_dir(usb).map_err(said)?;
+        for name in [KEPT_IN, self.2.as_str()] {
+            let inside = storage.list(usb, &dir).map_err(said)?;
+            dir = match inside.into_iter().find(|e| same_name(&e.name, name)) {
+                Some(e) if e.is_dir => e,
+                Some(_) => return Err(format!("there's a file called `{}` where this program's folder would be", name)),
+                None if make => storage.mkdir_in(usb, &dir, name).map_err(said)?,
+                None => return Ok(None),
+            };
+        }
+        Ok(Some(dir))
+    }
+
+    /// The `store` sub-language: files of words in the program's folder. (`keep` and `kept`
+    /// arrive as `write_file` and `read_file`: Bravo turns values into words and back.)
+    fn store(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
+        let (mut storage, mut usb) = (Storage::new(), Usb::new());
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        let name = text_of(args.first());
+        // A drive only takes so much writing in its life, and a program may keep its score
+        // every frame without a thought. So the same words written to the same file again
+        // aren't written, and no more than ten writes are made in a second (the program
+        // waits its turn).
+        if function == "write_file" {
+            let sum = sum_of(text_of(args.get(1)));
+            if self.3.files.iter().any(|(n, s)| same_name(n, name) && *s == sum) {
+                return Ok(Value::Nothing);
+            }
+            while theos_app::cpu::now_us() < self.3.at + WRITE_EVERY_US {
+                side::pause();
+                if self.0.borrow().stop {
+                    return Err(String::from("stopped"));
+                }
+            }
+        }
+        let dir = self.folder(&mut storage, &mut usb, function == "write_file")?;
+        let files = match &dir {
+            Some(dir) => storage.list(&mut usb, dir).map_err(said)?,
+            None => Vec::new(),
+        };
+        let there = files.iter().find(|e| same_name(&e.name, name));
+        let done = match function {
+            "file_names" => {
+                let mut names: Vec<&str> = files.iter().filter(|e| !e.is_dir).map(|e| e.name.as_str()).collect();
+                names.sort_by(|a, b| crate::fs::natural_cmp(a, b));
+                Value::List(Rc::new(Items(names.into_iter().map(|n| Value::Text(Rc::new(String::from(n)))).collect())))
+            }
+            "read_file" => match there {
+                Some(e) if e.is_dir => Value::Nothing,
+                Some(e) if e.size as usize > FILE_MOST => return Err(format!("`{}` is too big to read (over 4 MB)", e.name)),
+                Some(e) => {
+                    let bytes = storage.read_file(&mut usb, e).map_err(said)?;
+                    let words = String::from_utf8_lossy(&bytes);
+                    Value::Text(Rc::new(String::from(words.strip_prefix('\u{FEFF}').unwrap_or(&words))))
+                }
+                None => Value::Nothing,
+            },
+            "write_file" => {
+                let words = text_of(args.get(1));
+                let Some(dir) = &dir else { return Err(String::from("the program's folder couldn't be made")) };
+                if words.len() > FILE_MOST {
+                    return Err(format!("that's too much to keep in one file ({} MB; up to 4 can be)", words.len() / (1024 * 1024)));
+                }
+                match there {
+                    Some(e) if e.is_dir => return Err(format!("`{}` is a folder", e.name)),
+                    None if files.len() >= FILES_MOST => return Err(format!("the program's folder is full ({} files): it must `forget` some first", files.len())),
+                    _ => {}
+                }
+                storage.save_file(&mut usb, dir, there, name, words.as_bytes()).map_err(said)?;
+                self.3.files.retain(|(n, _)| !same_name(n, name));
+                self.3.files.push((String::from(name), sum_of(words)));
+                self.3.at = theos_app::cpu::now_us();
+                Value::Nothing
+            }
+            "forget" => {
+                // (Into the Recycle bin, as anything deleted on Theos goes.)
+                if let (Some(dir), Some(e)) = (&dir, there.filter(|e| !e.is_dir)) {
+                    storage.recycle_in(&mut usb, dir, e).map_err(said)?;
+                }
+                self.3.files.retain(|(n, _)| !same_name(n, name));
+                Value::Nothing
+            }
+            _ => return Err(format!("Bravo itself went wrong here (`store` has no `{}`)", function)),
+        };
+        self.breathe()?;
+        Ok(done)
+    }
+
+    /// The `time` sub-language.
+    fn time(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
+        let (year, month, day) = theos_app::rtc::date();
+        let (hour, minute, second) = theos_app::rtc::time();
+        Ok(Value::Whole(match function {
+            "year" => year as i64,
+            "month" => month as i64,
+            "day" => day as i64,
+            "hour" => hour as i64,
+            "minute" => minute as i64,
+            "second" => second as i64,
+            "weekday" => return Ok(Value::Text(Rc::new(String::from(crate::bravo::kit::weekday(year as i64, month as i64, day as i64))))),
+            "wait" => {
+                // (A day at the most: long enough for anything, and no sum goes wrong.)
+                let seconds = match args.first() {
+                    Some(Value::Number(n)) if n.is_finite() => n.clamp(0.0, 86_400.0),
+                    Some(Value::Whole(w)) => (*w).clamp(0, 86_400) as f64,
+                    _ => 0.0,
+                };
+                let until = theos_app::cpu::now_us() + (seconds * 1_000_000.0) as u64;
+                loop {
+                    if theos_app::cpu::now_us() >= until {
+                        self.0.borrow_mut().wake_at = None;
+                        return Ok(Value::Nothing);
+                    }
+                    self.0.borrow_mut().wake_at = Some(until);
+                    side::pause();
+                    if self.0.borrow().stop {
+                        self.0.borrow_mut().wake_at = None;
+                        return Err(String::from("stopped"));
+                    }
+                }
+            }
+            _ => return Err(format!("Bravo itself went wrong here (`time` has no `{}`)", function)),
+        }))
+    }
+
+    /// The `sound` sub-language.
+    fn sound(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
+        let number = |k: usize| match args.get(k) {
+            Some(Value::Number(n)) => *n,
+            Some(Value::Whole(w)) => *w as f64,
+            _ => 0.0,
+        };
+        match function {
+            "note" | "tone" => {
+                let hertz = if function == "note" { crate::bravo::kit::pitch(text_of(args.first())).unwrap_or(0.0) } else { number(0) };
+                let voice = Voice::new(hertz, number(1));
+                if voice.all == 0 {
+                    return Ok(Value::Nothing);
+                }
+                // (The line is full: the program waits for a note to finish.)
+                while self.0.borrow().tune.line.len() >= LINE_MOST {
+                    side::pause();
+                    if self.0.borrow().stop {
+                        return Err(String::from("stopped"));
+                    }
+                }
+                self.0.borrow_mut().tune.line.push_back(voice);
+            }
+            "beep" => {
+                let voice = Voice::new(number(0), number(1));
+                let mut l = self.0.borrow_mut();
+                if voice.all > 0 && voice.hertz > 0.0 {
+                    if l.tune.over.len() >= OVER_MOST {
+                        l.tune.over.remove(0);
+                    }
+                    l.tune.over.push(voice);
+                }
+            }
+            "quiet" => self.0.borrow_mut().tune.quiet(),
+            "sounding" => return Ok(Value::Truth(self.0.borrow().tune.sounding())),
+            _ => return Err(format!("Bravo itself went wrong here (`sound` has no `{}`)", function)),
+        }
+        Ok(Value::Nothing)
+    }
+}
 
 impl Host for Hand {
     fn show(&mut self, line: &str) {
@@ -93,9 +522,60 @@ impl Host for Hand {
         x ^= x << 17;
         Some(x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11)
     }
+    fn ask(&mut self, question: &str) -> Result<String, String> {
+        {
+            let mut l = self.0.borrow_mut();
+            l.asking = Some(String::from(question));
+            l.answer = None;
+            // (No key is held down for the program while its answer is typed.)
+            l.keys.clear();
+        }
+        loop {
+            side::pause();
+            let mut l = self.0.borrow_mut();
+            if l.stop {
+                l.asking = None;
+                return Err(String::from("stopped"));
+            }
+            if let Some(answer) = l.answer.take() {
+                l.asking = None;
+                // (Its frames start again from now: the time spent answering isn't made up.)
+                l.frame_at = theos_app::cpu::now_us();
+                return Ok(answer);
+            }
+        }
+    }
+    fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
+        {
+            let mut l = self.0.borrow_mut();
+            if !l.windows {
+                return Err(String::from("this program is an app, and the Terminal has no window for it: `launch` and its name opens it in one"));
+            }
+            l.window = Some(Window { title: String::from(title), size, inside: inside.to_vec() });
+            l.fresh = true;
+            l.at_window = true;
+            l.keys.clear();
+        }
+        loop {
+            side::pause();
+            let mut l = self.0.borrow_mut();
+            if l.stop {
+                l.at_window = false;
+                return Err(String::from("stopped"));
+            }
+            if let Some(event) = l.did.take() {
+                l.at_window = false;
+                return Ok(event);
+            }
+        }
+    }
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
-        if kit != "graphics" {
-            return Err(format!("the `{}` sub-language can't be used here yet", kit));
+        match kit {
+            "graphics" => {}
+            "store" => return self.store(function, args),
+            "time" => return self.time(function, args),
+            "sound" => return self.sound(function, args),
+            _ => return Err(format!("the `{}` sub-language can't be used here yet", kit)),
         }
         // A frame: the picture as it is now is shown, and the program waits until the next
         // is due (stopping here if it's been asked to).
@@ -203,13 +683,21 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// A checked program, ready to run: nothing of it happens until `turn`.
-    pub fn new(code: Code) -> Runner {
-        Runner::with(code, LIMITS, false)
+    /// A checked program, ready to run: nothing of it happens until `turn`. `name`: what
+    /// it's called (its file's name will do), which names the folder it keeps things in.
+    pub fn new(code: Code, name: &str) -> Runner {
+        Runner::with(code, name, LIMITS, false)
     }
 
     /// With limits of its own; `measured`: so that `deepest` can say how much stack it used.
-    pub fn with(code: Code, limits: Limits, measured: bool) -> Runner {
+    pub fn with(code: Code, name: &str, limits: Limits, measured: bool) -> Runner {
+        // (The folder's name: the program's, without its ending; one that can't be a
+        // folder's name shares a folder with the others like it.)
+        let name = name.strip_suffix(".bravo").unwrap_or(name).trim();
+        let name = match crate::bravo::kit::file_name(name) {
+            Some(_) => String::from(name),
+            None => String::from("Unnamed program"),
+        };
         let now = theos_app::cpu::now_us();
         let link = Rc::new(RefCell::new(Link {
             out: VecDeque::new(),
@@ -224,10 +712,18 @@ impl Runner {
             keys: Vec::new(),
             pointer: (0.0, 0.0, false),
             drawn: 0,
+            asking: None,
+            answer: None,
+            wake_at: None,
+            tune: Tune::default(),
+            window: None,
+            at_window: false,
+            did: None,
+            windows: false,
         }));
         let theirs = link.clone();
         let work = Box::new(move || {
-            let mut hand = Hand(theirs.clone(), theos_app::heap_use().1);
+            let mut hand = Hand(theirs.clone(), theos_app::heap_use().1, name, Written::default());
             let ended = crate::bravo::run::run(&code, &mut hand, limits);
             theirs.borrow_mut().ended = Some(ended);
         });
@@ -235,10 +731,70 @@ impl Runner {
         Runner { side, link }
     }
 
-    /// Run for about this long. True: it's still running.
+    /// Run for about this long. True: it's still going (running, or its last notes are
+    /// still playing).
     pub fn turn(&mut self, ms: u64) -> bool {
         self.link.borrow_mut().until = theos_app::cpu::now_us() + ms * 1000;
-        self.side.resume()
+        let running = self.side.resume();
+        let mut l = self.link.borrow_mut();
+        l.tune.pump();
+        running || l.tune.sounding()
+    }
+
+    /// How many of Theos's ticks (a hundredth of a second) until it needs its next turn.
+    /// 0: none until something's typed (it's waiting for an answer, in silence).
+    pub fn next_in(&self) -> u64 {
+        let l = self.link.borrow();
+        if l.tune.sounding() || l.tune.on {
+            return 1;
+        }
+        if l.asking.is_some() || (l.at_window && l.did.is_none()) {
+            return 0;
+        }
+        match l.wake_at {
+            Some(at) => (at.saturating_sub(theos_app::cpu::now_us()) / 10_000).clamp(1, 20),
+            None => 1,
+        }
+    }
+
+    /// There's somewhere to show an app's window (without this an app is stopped at once,
+    /// with words about where it can be run).
+    pub fn allow_windows(&mut self) {
+        self.link.borrow_mut().windows = true;
+    }
+
+    /// An app's window, as the app last described it.
+    pub fn with_window<R>(&self, look: impl FnOnce(&Window) -> R) -> Option<R> {
+        self.link.borrow().window.as_ref().map(look)
+    }
+
+    /// The app is waiting for something to be done to its window.
+    pub fn at_window(&self) -> bool {
+        let l = self.link.borrow();
+        l.at_window && l.did.is_none()
+    }
+
+    /// What the person did to the window: the app carries on at its next turn. (Only
+    /// while it waits at its window with nothing else to take in: what's done is done to
+    /// the window as the app last described it.)
+    pub fn did(&mut self, event: Event) {
+        let mut l = self.link.borrow_mut();
+        if l.at_window && l.did.is_none() {
+            l.did = Some(event);
+        }
+    }
+
+    /// What the program is asking, while it waits for the answer.
+    pub fn asking(&self) -> Option<String> {
+        self.link.borrow().asking.clone()
+    }
+
+    /// The answer to what it asked: it carries on at its next turn.
+    pub fn answer(&mut self, words: &str) {
+        let mut l = self.link.borrow_mut();
+        if l.asking.is_some() {
+            l.answer = Some(String::from(words));
+        }
     }
 
     /// The lines shown since they were last taken (and how many went unseen before them).
@@ -249,7 +805,9 @@ impl Runner {
 
     /// Ask the program to stop: it does within a turn or two, as if stopped by a mistake.
     pub fn stop(&mut self) {
-        self.link.borrow_mut().stop = true;
+        let mut l = self.link.borrow_mut();
+        l.stop = true;
+        l.tune.quiet();
     }
 
     /// Stop it and see it out (so what it holds is given back).
@@ -318,5 +876,6 @@ impl Drop for Runner {
         if self.running() {
             self.finish();
         }
+        self.link.borrow_mut().tune.quiet();
     }
 }

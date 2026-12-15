@@ -1292,6 +1292,12 @@ pub fn video_off() {
     sys(call::VIDEO_OFF, 0, 0, 0);
 }
 
+/// How big the program would like its window's inside to be, in dots. Theos fits that to
+/// the screen; a window that fills the screen stays as it is.
+pub fn window_size(wide: u32, tall: u32) {
+    sys(call::WINDOW_SIZE, wide as u64, tall as u64, 0);
+}
+
 /// The window fills the main screen (a video full screen), or not.
 pub fn fullscreen(on: bool) {
     sys(call::FULLSCREEN, on as u64, 0, 0);

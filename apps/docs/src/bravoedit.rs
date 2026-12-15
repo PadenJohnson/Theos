@@ -9,15 +9,13 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::bravorun::Runner;
 use crate::docshell::{DocEditor, EdAction, Kind, DIM, INK};
-use crate::gfx::{mono_width, rgb, Canvas, Rect, Size};
+use crate::gfx::{rgb, Canvas, Rect, Size};
 use crate::print::Paper;
+use crate::stage::{Stage, BAD, GOOD};
 use crate::textedit::{Btn, TextEd};
 
 const ACCENT: u32 = rgb(36, 112, 196);
-const BAD: u32 = rgb(196, 48, 40);
-const GOOD: u32 = rgb(30, 130, 76);
 const PANE_BG: u32 = rgb(248, 249, 251);
 
 /// What a new program starts as.
@@ -42,13 +40,14 @@ pub static KIND: Kind = Kind {
     icon,
 };
 
-const BUTTONS: [(Btn, &str); 12] = [
+const BUTTONS: [(Btn, &str); 13] = [
     (Btn::Back, "< Files"),
     (Btn::Save, "Save"),
     (Btn::SaveAs, "Save as"),
     (Btn::Run, "Run"),
     (Btn::Check, "Check"),
     (Btn::Tidy, "Tidy"),
+    (Btn::Menu, "Menu"),
     (Btn::Undo, "Undo"),
     (Btn::Redo, "Redo"),
     (Btn::Find, "Find"),
@@ -58,13 +57,14 @@ const BUTTONS: [(Btn, &str); 12] = [
 ];
 
 /// The same while a program runs: Stop where Run was.
-const BUTTONS_RUNNING: [(Btn, &str); 12] = [
+const BUTTONS_RUNNING: [(Btn, &str); 13] = [
     (Btn::Back, "< Files"),
     (Btn::Save, "Save"),
     (Btn::SaveAs, "Save as"),
     (Btn::Stop, "Stop"),
     (Btn::Check, "Check"),
     (Btn::Tidy, "Tidy"),
+    (Btn::Menu, "Menu"),
     (Btn::Undo, "Undo"),
     (Btn::Redo, "Redo"),
     (Btn::Find, "Find"),
@@ -167,29 +167,14 @@ fn closes(line: &[char]) -> bool {
     matches!(text.trim(), "end" | "else")
 }
 
-/// What's under the program: what it showed, or what's wrong with it.
-struct Pane {
-    title: String,
-    /// Each line, its colour, and the program's line it's about (a click goes there).
-    lines: Vec<(String, u32, Option<u32>)>,
-    /// Rows scrolled back from the newest.
-    back: usize,
-}
-
-const PANE_KEPT: usize = 5000;
-
 pub struct BravoEd {
     ed: TextEd,
-    pane: Option<Pane>,
-    /// The program last run: running still (`live`), or kept for the picture it drew.
-    run: Option<Runner>,
-    live: bool,
-    /// The keys a running program that draws has been told are down: each key's own
-    /// number, and the name the program knows it by.
-    held: Vec<((bool, u8), String)>,
-    /// (The last key's number began with the mark of the keys added to keyboards later:
-    /// the arrows among them.)
-    extended: bool,
+    /// What the program is called (its file's name; nothing until it's been saved).
+    name: String,
+    /// What's under the program, when something is: its title, and in the stage either
+    /// the program last run (what it showed, what it drew) or what's wrong with it.
+    pane: Option<String>,
+    stage: Stage,
     /// The text's stamp when it was last checked, and when to check next (after a pause in
     /// the typing).
     checked: u64,
@@ -197,128 +182,45 @@ pub struct BravoEd {
 }
 
 pub fn new_doc() -> BravoEd {
-    make(crate::textedit::load("program.bravo", STARTER.as_bytes()).unwrap_or_else(|_| crate::textedit::new_doc()))
+    make(crate::textedit::load("program.bravo", STARTER.as_bytes()).unwrap_or_else(|_| crate::textedit::new_doc()), "")
 }
 
 pub fn load(name: &str, b: &[u8]) -> Result<BravoEd, String> {
     if b.len() > 2 * 1024 * 1024 {
         return Err(String::from("it's too big to be a Bravo program (over 2 MB)"));
     }
-    Ok(make(crate::textedit::load(name, b)?))
+    Ok(make(crate::textedit::load(name, b)?, name))
 }
 
-fn make(mut ed: TextEd) -> BravoEd {
+fn make(mut ed: TextEd, name: &str) -> BravoEd {
     ed.for_code(&BUTTONS, paint, opens, closes);
-    let mut b = BravoEd { ed, pane: None, run: None, live: false, held: Vec::new(), extended: false, checked: u64::MAX, check_at: None };
+    let mut b = BravoEd { ed, name: String::from(name), pane: None, stage: Stage::new(), checked: u64::MAX, check_at: None };
     b.check_quietly();
+    b.ed.in_menu = b.in_menu();
     b
 }
 
-/// A picture's dots made to fit a place: whole times bigger where there's the room (so
-/// small pictures stay crisp), smaller where there isn't (each dot shown the average of
-/// those it stands for).
-fn fitted(px: &[u32], w: usize, h: usize, wide: usize, tall: usize) -> (Vec<u32>, usize, usize) {
-    if w == 0 || h == 0 || wide == 0 || tall == 0 {
-        return (Vec::new(), 0, 0);
-    }
-    let times = (wide / w).min(tall / h).min(4);
-    if times >= 1 {
-        let (sw, sh) = (w * times, h * times);
-        let mut out = Vec::with_capacity(sw * sh);
-        for y in 0..sh {
-            let row = &px[(y / times) * w..][..w];
-            for x in 0..sw {
-                out.push(row[x / times]);
-            }
-        }
-        return (out, sw, sh);
-    }
-    // Smaller: as much smaller as the tighter of the two ways needs.
-    let (sw, sh) = if w * tall > h * wide { (wide, (h * wide / w).max(1)) } else { ((w * tall / h).max(1), tall) };
-    let mut out = Vec::with_capacity(sw * sh);
-    for y in 0..sh {
-        let (y0, y1) = (y * h / sh, ((y + 1) * h / sh).max(y * h / sh + 1).min(h));
-        for x in 0..sw {
-            let (x0, x1) = (x * w / sw, ((x + 1) * w / sw).max(x * w / sw + 1).min(w));
-            let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
-            for row in y0..y1 {
-                for p in &px[row * w + x0..row * w + x1] {
-                    r += (p >> 16) & 255;
-                    g += (p >> 8) & 255;
-                    b += p & 255;
-                    n += 1;
-                }
-            }
-            out.push((r / n) << 16 | (g / n) << 8 | (b / n));
-        }
-    }
-    (out, sw, sh)
-}
-
 impl BravoEd {
-    fn has_picture(&self) -> bool {
-        self.run.as_ref().is_some_and(|r| r.paper().is_some())
-    }
-
     /// The editor's part of the window, and the pane's under it (most of the window when
     /// there's a picture to show).
     fn split(&self, r: Rect) -> (Rect, Option<Rect>) {
         if self.pane.is_none() {
             return (r, None);
         }
-        let share = if self.has_picture() { 62 } else { 36 };
+        let share = if self.stage.has_picture() { 62 } else { 36 };
         let h = (r.h * share / 100).clamp(120, 2000).min(r.h - 150).max(60);
         (Rect::new(r.x, r.y, r.w, r.h - h), Some(Rect::new(r.x, r.y + r.h - h, r.w, h)))
     }
 
-    /// Where in the pane the words go, and (if the program draws) where the picture can.
-    fn parts(&self, pr: Rect) -> (Rect, Option<Rect>) {
-        let inside = Rect::new(pr.x + 14, pr.y + 32, pr.w - 28, pr.h - 38);
-        if !self.has_picture() {
-            return (inside, None);
-        }
-        // (No words yet: the picture has the pane to itself.)
-        if self.pane.as_ref().is_none_or(|p| p.lines.is_empty()) {
-            return (Rect::new(inside.x, inside.y, 0, 0), Some(inside));
-        }
-        let words = (inside.w * 32 / 100).clamp(220, 420).min(inside.w / 2);
-        (Rect::new(inside.x + inside.w - words, inside.y, words, inside.h), Some(Rect::new(inside.x, inside.y, inside.w - words - 12, inside.h)))
+    /// The stage's place in the pane (under the pane's title).
+    fn inside(pr: Rect) -> Rect {
+        Rect::new(pr.x + 14, pr.y + 32, pr.w - 28, pr.h - 38)
     }
 
-    /// Where the picture is shown in its place (centred, fitted), and its own size.
-    fn shown(&self, place: Rect) -> Option<(Rect, usize, usize)> {
-        let (w, h) = self.run.as_ref()?.paper()?;
-        let (wide, tall) = (place.w.max(1) as usize, place.h.max(1) as usize);
-        let times = (wide / w).min(tall / h).min(4);
-        let (sw, sh) = if times >= 1 {
-            (w * times, h * times)
-        } else if w * tall > h * wide {
-            (wide, (h * wide / w).max(1))
-        } else {
-            ((w * tall / h).max(1), tall)
-        };
-        Some((Rect::new(place.x + (place.w - sw as i32) / 2, place.y + (place.h - sh as i32) / 2, sw as i32, sh as i32), w, h))
-    }
-
-    /// The pointer at (x, y) of the window, told to a program that draws (in its paper's
-    /// own dots). True if the pointer is on the picture.
-    fn point(&mut self, x: i32, y: i32, r: Rect, down: Option<bool>) -> bool {
-        let (_, under) = self.split(r);
-        let Some(pr) = under else { return false };
-        let (_, Some(place)) = self.parts(pr) else { return false };
-        let Some((at, w, h)) = self.shown(place) else { return false };
-        let inside = at.contains(x, y);
-        if let Some(run) = &mut self.run {
-            let px = ((x - at.x) as f64 + 0.5) * w as f64 / at.w.max(1) as f64;
-            let py = ((y - at.y) as f64 + 0.5) * h as f64 / at.h.max(1) as f64;
-            run.pointer(px, py, down.unwrap_or(false) && inside);
-        }
-        inside
-    }
-
-    fn say(&mut self, title: &str) -> &mut Pane {
-        self.pane = Some(Pane { title: String::from(title), lines: Vec::new(), back: 0 });
-        self.pane.as_mut().unwrap()
+    /// The pane opened anew under this title, with nothing in it yet.
+    fn say(&mut self, title: &str) {
+        self.stage.forget();
+        self.pane = Some(String::from(title));
     }
 
     /// The checker's marks beside the lines, without a word (after a pause in the typing).
@@ -348,12 +250,12 @@ impl BravoEd {
             Err(problems) => {
                 self.forget();
                 let first = problems.first().map(|p| p.line);
-                let pane = self.say(if problems.len() == 1 { "1 thing to put right" } else { "Things to put right" });
+                self.say(if problems.len() == 1 { "1 thing to put right" } else { "Things to put right" });
                 for p in &problems {
-                    pane.lines.push((format!("Line {}: {}", p.line, p.message), BAD, Some(p.line)));
+                    self.stage.line(format!("Line {}: {}", p.line, p.message), BAD, Some(p.line));
                 }
                 if problems.len() >= 25 {
-                    pane.lines.push((String::from("(and perhaps more: these are the first)"), DIM, None));
+                    self.stage.line(String::from("(and perhaps more: these are the first)"), DIM, None);
                 }
                 if let Some(line) = first {
                     let (top, _) = self.split(r);
@@ -366,13 +268,7 @@ impl BravoEd {
 
     /// The program last run, stopped if it's running, and put away with its picture.
     fn forget(&mut self) {
-        if let Some(mut old) = self.run.take() {
-            if self.live {
-                old.finish();
-            }
-        }
-        self.live = false;
-        self.held.clear();
+        self.stage.forget();
         self.ed.set_buttons(&BUTTONS);
     }
 
@@ -383,19 +279,15 @@ impl BravoEd {
                 self.forget();
                 self.check_quietly();
                 self.say("What it shows");
-                self.run = Some(Runner::new(code));
-                self.live = true;
+                self.stage.start(code, &self.name);
                 self.ed.set_buttons(&BUTTONS_RUNNING);
-                theos_app::frame_in(1);
                 EdAction::Redraw
             }
         }
     }
 
     fn stop(&mut self) -> EdAction {
-        if let Some(run) = &mut self.run {
-            run.stop();
-        }
+        self.stage.stop();
         EdAction::Redraw
     }
 
@@ -414,15 +306,48 @@ impl BravoEd {
         }
     }
 
+    /// Whether the program is one of those in the Applications menu.
+    fn in_menu(&self) -> bool {
+        !self.name.is_empty() && crate::player::menu_programs().iter().any(|n| n.eq_ignore_ascii_case(&self.name))
+    }
+
+    /// The program put into the Applications menu (under My programs), where a click runs
+    /// it in a window of its own; or taken out again. The menu knows a program by its
+    /// file's name, and runs it as it was last saved.
+    fn menu(&mut self) -> EdAction {
+        use crate::player::{menu_programs, shown_name, MENU_FILE};
+        if self.name.is_empty() {
+            return EdAction::Toast(String::from("Save the program first: the menu knows a program by its name"));
+        }
+        let mut list = menu_programs();
+        let had = list.iter().position(|n| n.eq_ignore_ascii_case(&self.name));
+        match had {
+            Some(k) => {
+                list.remove(k);
+            }
+            None if list.len() >= 100 => return EdAction::Toast(String::from("The menu has a hundred programs already: take one out first")),
+            None => list.push(self.name.clone()),
+        }
+        let mut text = list.join("\n");
+        text.push('\n');
+        if !theos_app::write_own(MENU_FILE, text.as_bytes()) {
+            return EdAction::Toast(String::from("The menu couldn't be changed (it's kept in Theos storage)"));
+        }
+        self.ed.in_menu = had.is_none();
+        let name = shown_name(&self.name);
+        EdAction::Toast(if had.is_none() { format!("{} is in the Applications menu now, under My programs", name) } else { format!("{} is out of the Applications menu", name) })
+    }
+
     /// What a button of this editor's own, or its key, asked for.
     fn asked(&mut self, r: Rect) -> Option<EdAction> {
         Some(match self.ed.asked.take()? {
             Btn::Run => self.start(r),
             // (Esc too: with nothing running it closes the program, as it does any document.)
-            Btn::Stop if !self.live => EdAction::Close,
+            Btn::Stop if !self.stage.live() => EdAction::Close,
             Btn::Stop => self.stop(),
             Btn::Check => self.check(r),
             Btn::Tidy => self.tidy(r),
+            Btn::Menu => self.menu(),
             _ => EdAction::Redraw,
         })
     }
@@ -436,117 +361,32 @@ impl BravoEd {
             self.check_at = Some(theos_app::cpu::now_us() + 500_000);
         }
     }
-
-    fn pane_rows(words: Rect) -> usize {
-        (words.h / 20).max(1) as usize
-    }
-
-    /// A key while a program that draws is running: the program is told which are down
-    /// (the keys it can ask about: the arrows, Space, Enter, letters and digits), and the
-    /// program's text is left alone. Esc stops the program.
-    fn steer(&mut self, sc: u8) -> EdAction {
-        use crate::keys::Key;
-        if sc == 0xE0 {
-            self.extended = true;
-            self.ed.note_key(sc);
-            return EdAction::None;
-        }
-        let which = (core::mem::take(&mut self.extended), sc & 0x7F);
-        let key = self.ed.note_key(sc);
-        if sc & 0x80 != 0 {
-            // Up again.
-            if let Some(k) = self.held.iter().position(|h| h.0 == which) {
-                let (_, name) = self.held.remove(k);
-                if let Some(run) = &mut self.run {
-                    run.key(&name, false);
-                }
-            }
-            return EdAction::None;
-        }
-        let name = match key {
-            Some(Key::Esc) => return self.stop(),
-            Some(Key::Left) => String::from("left"),
-            Some(Key::Right) => String::from("right"),
-            Some(Key::Up) => String::from("up"),
-            Some(Key::Down) => String::from("down"),
-            Some(Key::Enter) => String::from("enter"),
-            Some(Key::Tab) => String::from("tab"),
-            Some(Key::Char(' ')) => String::from("space"),
-            Some(Key::Char(c)) => c.to_lowercase().collect(),
-            _ => return EdAction::None,
-        };
-        if let Some(run) = &mut self.run {
-            run.key(&name, true);
-        }
-        self.held.retain(|h| h.0 != which);
-        self.held.push((which, name));
-        EdAction::None
-    }
 }
 
 impl DocEditor for BravoEd {
     fn draw(&self, c: &mut Canvas, r: Rect) {
         let (top, under) = self.split(r);
         self.ed.draw(c, top);
-        let (Some(pr), Some(pane)) = (under, &self.pane) else { return };
+        let (Some(pr), Some(title)) = (under, &self.pane) else { return };
         c.set_clip(pr);
         c.fill_rect(pr.x, pr.y, pr.w, pr.h, PANE_BG);
         c.fill_rect(pr.x, pr.y, pr.w, 1, rgb(206, 211, 220));
-        let (words, picture) = self.parts(pr);
-        let title = match (self.live, picture.is_some()) {
-            (true, true) => String::from("What it draws (running: its keys are the program's, Esc stops it)"),
-            (true, false) => format!("{} (running)", pane.title),
-            (false, true) => String::from("What it drew"),
-            (false, false) => pane.title.clone(),
+        let live = self.stage.live();
+        let title = match (live, self.stage.asking(), self.stage.has_picture()) {
+            (true, true, _) => String::from("It's asking (type the answer, then Enter; Esc stops it)"),
+            (true, false, _) if self.stage.has_window() => String::from("Its window (open: the keys are the app's, Esc closes it)"),
+            (false, _, _) if self.stage.has_window() => String::from("Its window, as it was when it closed"),
+            (true, false, true) => String::from("What it draws (running: its keys are the program's, Esc stops it)"),
+            (true, false, false) => format!("{} (running)", title),
+            (false, _, true) => String::from("What it drew"),
+            (false, _, false) => title.clone(),
         };
-        c.text(pr.x + 14, pr.y + 7, &title, Size::Small, true, if self.live { GOOD } else { DIM });
+        c.text(pr.x + 14, pr.y + 7, &title, Size::Small, true, if live { GOOD } else { DIM });
         // Close, at the right.
         let x = Rect::new(pr.x + pr.w - 34, pr.y + 4, 24, 24);
         c.round_rect(x.x, x.y, x.w, x.h, 6, rgb(232, 235, 240));
         c.text_centered(x.x + x.w / 2, x.y + 3, "x", Size::Small, true, DIM);
-        // The picture, fitted to its place, with a thin line round it.
-        if let (Some(place), Some(run)) = (picture, &self.run) {
-            if let Some((at, _, _)) = self.shown(place) {
-                let fit = run.with_paper(|px, w, h| fitted(px, w, h, place.w.max(1) as usize, place.h.max(1) as usize));
-                if let Some((px, sw, sh)) = fit {
-                    c.fill_rect(at.x - 1, at.y - 1, at.w + 2, at.h + 2, rgb(196, 202, 212));
-                    c.put_pixels(&px, sw, sh, at.x, at.y);
-                }
-            }
-        }
-        if words.w <= 0 {
-            c.reset_clip();
-            return;
-        }
-        let rows = Self::pane_rows(words);
-        let cw = mono_width(16);
-        let cols = (words.w / cw).max(10) as usize;
-        // The newest at the bottom; long lines carry on underneath themselves.
-        let mut shown: Vec<(Vec<char>, u32)> = Vec::new();
-        let mut skip = pane.back;
-        'lines: for (text, colour, _) in pane.lines.iter().rev() {
-            let chars: Vec<char> = text.chars().collect();
-            let parts = chars.len().div_ceil(cols).max(1);
-            for k in (0..parts).rev() {
-                if skip > 0 {
-                    skip -= 1;
-                    continue;
-                }
-                if shown.len() >= rows {
-                    break 'lines;
-                }
-                shown.push((chars.iter().skip(k * cols).take(cols).copied().collect(), *colour));
-            }
-        }
-        let mut y = words.y;
-        for (chars, colour) in shown.iter().rev() {
-            for (i, ch) in chars.iter().enumerate() {
-                if *ch != ' ' {
-                    c.mono_char(words.x + i as i32 * cw, y, *ch, 16, *colour);
-                }
-            }
-            y += 20;
-        }
+        self.stage.draw(c, Self::inside(pr));
         c.reset_clip();
     }
 
@@ -558,32 +398,8 @@ impl DocEditor for BravoEd {
                 self.pane = None;
                 return EdAction::Redraw;
             }
-            if self.point(x, y, r, Some(true)) {
-                return EdAction::None;
-            }
-            // A click on a line that's about a line of the program goes there. (Rows are
-            // counted as they're drawn: the newest at the bottom.)
-            let (words, _) = self.parts(pr);
-            let rows = Self::pane_rows(words);
-            let cols = (words.w / mono_width(16)).max(10) as usize;
-            let Some(pane) = &self.pane else { return EdAction::None };
-            let mut drawn: Vec<Option<u32>> = Vec::new();
-            let mut skip = pane.back;
-            'lines: for (text, _, about) in pane.lines.iter().rev() {
-                for _ in 0..text.chars().count().div_ceil(cols).max(1) {
-                    if skip > 0 {
-                        skip -= 1;
-                        continue;
-                    }
-                    if drawn.len() >= rows {
-                        break 'lines;
-                    }
-                    drawn.push(*about);
-                }
-            }
-            drawn.reverse();
-            let row = (y - words.y).div_euclid(20);
-            if let Some(Some(line)) = drawn.get(row.max(0) as usize).filter(|_| row >= 0 && words.contains(x, y)) {
+            // A click on a line that's about a line of the program goes there.
+            if let Some(line) = self.stage.on_press(x, y, Self::inside(pr)) {
                 self.ed.go_to(line.saturating_sub(1) as usize, top);
                 return EdAction::Redraw;
             }
@@ -601,23 +417,21 @@ impl DocEditor for BravoEd {
     }
 
     fn on_drag(&mut self, x: i32, y: i32, r: Rect) -> bool {
-        if self.live && self.has_picture() && self.point(x, y, r, Some(true)) {
+        let (top, under) = self.split(r);
+        if under.is_some_and(|pr| self.stage.on_drag(x, y, Self::inside(pr))) {
             return false;
         }
-        let (top, _) = self.split(r);
         self.ed.on_drag(x, y, top)
     }
 
     fn on_release(&mut self) -> bool {
-        if let Some(run) = &mut self.run {
-            run.pointer_up();
-        }
+        self.stage.on_release();
         self.ed.on_release()
     }
 
     fn on_hover(&mut self, x: i32, y: i32, r: Rect) -> bool {
-        if self.live && self.has_picture() {
-            self.point(x, y, r, None);
+        if let (_, Some(pr)) = self.split(r) {
+            self.stage.on_hover(x, y, Self::inside(pr));
         }
         false
     }
@@ -629,19 +443,21 @@ impl DocEditor for BravoEd {
 
     fn on_wheel_at(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool {
         let (top, under) = self.split(r);
-        match (under.filter(|pr| pr.contains(x, y)), &mut self.pane) {
-            (Some(_), Some(pane)) => {
-                pane.back = if delta < 0 { (pane.back + 3).min(pane.lines.len().saturating_sub(1)) } else { pane.back.saturating_sub(3) };
+        match under.filter(|pr| pr.contains(x, y)) {
+            Some(_) => {
+                self.stage.on_wheel(delta);
                 true
             }
-            _ => self.ed.on_wheel(delta, top),
+            None => self.ed.on_wheel(delta, top),
         }
     }
 
     fn on_key(&mut self, sc: u8, r: Rect) -> EdAction {
-        // (While a program that draws is running, the keys are its own.)
-        if self.live && self.has_picture() {
-            return self.steer(sc);
+        // (While a program that draws is running, or one waits for an answer, the keys are
+        // its own, and the program's text is left alone.)
+        if self.stage.wants_keys() {
+            let key = self.ed.note_key(sc);
+            return if self.stage.on_key(sc, key) { EdAction::Redraw } else { EdAction::None };
         }
         let (top, _) = self.split(r);
         let a = self.ed.on_key(sc, top);
@@ -651,57 +467,22 @@ impl DocEditor for BravoEd {
     }
 
     fn tick(&mut self) -> bool {
-        let mut redraw = false;
-        if let (true, Some(run)) = (self.live, &mut self.run) {
-            let running = run.turn(10);
-            let (lost, lines) = run.take();
-            let ended = if running { None } else { run.ended() };
-            let drew = run.take_fresh();
-            let said = lost > 0 || !lines.is_empty() || ended.is_some();
-            let has_picture = run.paper().is_some();
-            if let Some(pane) = &mut self.pane {
-                if lost > 0 {
-                    pane.lines.push((format!("... ({} lines went by)", lost), DIM, None));
-                }
-                for l in lines {
-                    pane.lines.push((l, INK, None));
-                }
-                match &ended {
-                    Some(Ok(())) if !has_picture || !pane.lines.is_empty() => pane.lines.push((String::from("(it ran to its end)"), DIM, None)),
-                    Some(Ok(())) => {}
-                    Some(Err(s)) if s.message == "stopped" => pane.lines.push((String::from("Stopped."), BAD, None)),
-                    Some(Err(s)) if s.line > 0 => pane.lines.push((format!("Stopped at line {}: {}", s.line, s.message), BAD, Some(s.line))),
-                    Some(Err(s)) => pane.lines.push((format!("Stopped: {}", s.message), BAD, None)),
-                    None => {}
-                }
-                if pane.lines.len() > PANE_KEPT {
-                    let over = pane.lines.len() - PANE_KEPT;
-                    pane.lines.drain(..over);
-                }
-                if said {
-                    pane.back = 0;
+        let was = self.stage.live();
+        let turn = self.stage.tick();
+        let mut redraw = turn.redraw;
+        if was && !self.stage.live() {
+            // Where it stopped is marked beside its line.
+            if let Some(Err(s)) = &turn.ended {
+                if s.line > 0 && s.message != "stopped" {
+                    self.ed.marks.push((s.line as usize - 1, BAD));
                 }
             }
-            if !running {
-                // Where it stopped is marked beside its line. (The program is kept, for the
-                // picture it drew.)
-                if let Some(Err(s)) = &ended {
-                    if s.line > 0 && s.message != "stopped" {
-                        self.ed.marks.push((s.line as usize - 1, BAD));
-                    }
-                }
-                self.live = false;
-                self.held.clear();
-                self.ed.set_buttons(&BUTTONS);
-                redraw = true;
-            } else {
-                theos_app::frame_in(1);
-            }
-            redraw |= said || drew;
+            self.ed.set_buttons(&BUTTONS);
+            redraw = true;
         }
         if let Some(at) = self.check_at {
             if theos_app::cpu::now_us() >= at {
-                if !self.live {
+                if !self.stage.live() {
                     self.check_quietly();
                     redraw = true;
                 } else {
@@ -720,6 +501,11 @@ impl DocEditor for BravoEd {
 
     fn mark_saved(&mut self) {
         self.ed.mark_saved()
+    }
+
+    fn renamed(&mut self, name: &str) {
+        self.name = String::from(name);
+        self.ed.in_menu = self.in_menu();
     }
 
     fn encode(&mut self, ext: &str) -> Result<Vec<u8>, String> {
