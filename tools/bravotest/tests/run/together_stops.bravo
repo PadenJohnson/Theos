@@ -1,0 +1,23 @@
+-- Something going wrong in one task stops the whole program, with its line.
+
+use time
+
+function fine()
+    repeat 3 times
+        show "fine"
+        wait(1)
+    end
+end
+
+function wrong(by: whole)
+    wait(1.5)
+    show 10 div by
+end
+
+function main()
+    together
+        fine()
+        wrong(0)
+    end
+    show "never reached"
+end

@@ -1,0 +1,120 @@
+-- More of `together`: tasks inside tasks, answers named, loops, failures dealt with inside
+-- a task, things changed in a task's own variables, and a task that never waits.
+
+use time
+
+record Score
+    name: text
+    points: whole
+end
+
+function slow_sum(numbers: list of whole, pause: number) returns whole
+    var total = 0
+    for each n in numbers
+        total = total + n
+        wait(pause)
+    end
+    return total
+end
+
+function quick(n: whole) returns whole
+    -- Never waits: it's done before the next one starts.
+    show "quick {n}"
+    return n * n
+end
+
+function halves(numbers: list of whole) returns whole
+    -- Tasks started by a task.
+    let middle = count(numbers) div 2
+    var first: list of whole = []
+    var second: list of whole = []
+    for i from 1 to count(numbers)
+        if i <= middle then
+            add(change first, numbers[i])
+        else
+            add(change second, numbers[i])
+        end
+    end
+    together
+        let a = slow_sum(first, 0.1)
+        let b = slow_sum(second, 0.1)
+    end
+    return a + b
+end
+
+function risky(n: whole) returns whole can fail
+    wait(0.2)
+    if n mod 2 is 1 then
+        fail "{n} is odd"
+    end
+    return n
+end
+
+function careful(n: whole) returns text
+    -- A failure dealt with inside the task, while others are part way through theirs.
+    try risky(n) else
+        return "no: {problem}"
+    end
+    return "yes: {try risky(n + 2) else -1}"
+end
+
+function raise(scores: list of Score, by: whole) returns list of Score
+    var mine = scores
+    for each change s in mine
+        s.points = s.points + by
+        wait(0.05)
+    end
+    return mine
+end
+
+function depth(n: whole) returns whole
+    if n is 0 then
+        wait(0.3)
+        return 0
+    end
+    return 1 + depth(n - 1)
+end
+
+function main()
+    together
+        let whole_sum = halves([1, 2, 3, 4, 5, 6, 7, 8])
+        let nine = quick(3)
+        let sixteen = quick(4)
+    end
+    show "{whole_sum} {nine} {sixteen}"
+
+    together
+        let a = careful(1)
+        let b = careful(2)
+        let c = careful(4)
+    end
+    show a
+    show b
+    show c
+
+    let scores = [Score(name: "Ada", points: 1), Score(name: "Bo", points: 2)]
+    together
+        let up = raise(scores, 10)
+        let more = raise(scores, 100)
+        let deep = depth(200)
+    end
+    show up
+    show more
+    show scores
+    show deep
+
+    -- One after another in a loop: each round's two are both done before the next.
+    for round from 1 to 2
+        together
+            let x = slow_sum([round, round], 0.5)
+            let y = slow_sum([round], 0.25)
+        end
+        show "round {round}: {x} and {y}"
+    end
+
+    -- One alone is the same as calling it.
+    together
+        let alone = slow_sum([5, 5], 1)
+    end
+    show alone
+end

@@ -1,0 +1,15 @@
+-- More going on at once than there's room for.
+
+use time
+
+function sleeper(n: whole)
+    wait(1)
+    together
+        sleeper(n + 1)
+        sleeper(n + 1)
+    end
+end
+
+function main()
+    sleeper(1)
+end

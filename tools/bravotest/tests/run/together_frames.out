@@ -1,0 +1,27 @@
+[graphics paper(100, 100)]
+[graphics seconds()]
+ball frame 1 at 0
+[graphics next_frame()]
+[graphics seconds()]
+bat frame 1 at 0
+[graphics next_frame()]
+[time wait(0.03)]
+[asked "Who's there?", answered "Ada"]
+[time wait(0.01)]
+[graphics seconds()]
+ball frame 2 at 0.02
+[graphics next_frame()]
+[graphics seconds()]
+bat frame 2 at 0.02
+[graphics next_frame()]
+[graphics seconds()]
+tick at 0.03
+[time wait(0.03)]
+[graphics seconds()]
+ball frame 3 at 0.04
+[graphics next_frame()]
+[graphics seconds()]
+tick at 0.06
+hello, Ada
+[graphics seconds()]
+over at 0.06

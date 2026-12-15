@@ -1,0 +1,37 @@
+# 1
+line 26: each line under `together` starts one of the program's functions: `name(...)`, or `let answer = name(...)` to keep what it gives back
+    | show "hello"
+line 27: each line under `together` starts one of the program's functions: `name(...)`, or `let answer = name(...)` to keep what it gives back
+    | n = n + 1
+line 28: each line under `together` starts one of the program's own functions: `name(...)`, or `let answer = name(...)` to keep what it gives back
+    | wait(1)
+line 29: each line under `together` starts one of the program's own functions: `name(...)`, or `let answer = name(...)` to keep what it gives back
+    | count(xs)
+line 30: what a call under `together` gives back is named with `let`: `let v = ...`
+    | var v = tick(1)
+line 31: what's started under `together` can't be handed something to change yet (two of them might want the same thing): hand it values, and name what it gives back
+    | grow(change xs)
+line 32: `risky` can fail, and a function that can fail can't be started under `together` yet: start one that deals with the failure itself
+    | risky()
+line 34: `a` is what another line under this `together` gives back: it's there once they're all done, after the `end`
+    | let b = tick(a)
+line 35: this gives nothing back, so there's nothing to name
+    | let c = nothing_back()
+line 36: `d` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | let d: text = tick(1)
+line 37: `n` needs `whole`, but this is `text`
+    | let e = tick("one")
+line 38: each line under `together` starts one of the program's functions: `name(...)`, or `let answer = name(...)` to keep what it gives back
+    | if n > 0 then
+line 43: nothing is started under this `together`: each line under it is a call, `name(...)`
+    | together
+line 45: `try` alone passes a failure on to whoever called this function, so the function must say `can fail`; or give a fallback: `try ... else ...`
+    | show try risky()
+line 45: this gives nothing back, so there's nothing to show
+    | show try risky()
+# 2
+line 12: a window's description only says what's on the screen: things are started `together` in what a button does, or in a function
+    | together
+# 3
+line 7: `end` was expected here, not the end of the program
+    | 

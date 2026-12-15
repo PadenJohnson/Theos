@@ -1,0 +1,76 @@
+-- What can't go under `together`.
+
+use time
+
+function tick(n: whole) returns whole
+    wait(1)
+    return n + 1
+end
+
+function grow(change xs: list of whole)
+    add(change xs, 1)
+end
+
+function risky() can fail
+    fail "no"
+end
+
+function nothing_back()
+    wait(1)
+end
+
+function main()
+    var xs = [1]
+    var n = 0
+    together
+        show "hello"
+        n = n + 1
+        wait(1)
+        count(xs)
+        var v = tick(1)
+        grow(change xs)
+        risky()
+        let a = tick(1)
+        let b = tick(a)
+        let c = nothing_back()
+        let d: text = tick(1)
+        let e = tick("one")
+        if n > 0 then
+            tick(1)
+        end
+    end
+    show a + b
+    together
+    end
+    show try risky()
+end
+---
+app "Wrong"
+
+state
+    n: whole = 0
+end
+
+function tick(n: whole) returns whole
+    return n + 1
+end
+
+window "Wrong"
+    together
+        tick(1)
+    end
+    label "n is {n}"
+    button "Go" does
+        together
+            let m = tick(n)
+        end
+        n = m
+    end
+end
+---
+-- `together` is still a name anywhere but alone at a line's start.
+function main()
+    let together = 5
+    show together + 1
+    together
+        main()

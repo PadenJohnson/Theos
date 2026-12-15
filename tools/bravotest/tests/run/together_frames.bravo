@@ -1,0 +1,37 @@
+-- Tasks in a program that draws: each has a loop of its own, a frame at a time, and one
+-- asks something on the way.
+
+use graphics
+use time
+
+function mover(name: text, frames: whole)
+    for f from 1 to frames
+        show "{name} frame {f} at {seconds()}"
+        next_frame()
+    end
+end
+
+function clock(ticks: whole)
+    repeat ticks times
+        wait(0.03)
+        show "tick at {seconds()}"
+    end
+end
+
+function asker() returns text
+    let name = ask("Who's there?")
+    wait(0.01)
+    return "hello, {name}"
+end
+
+function main()
+    paper(100, 100)
+    together
+        mover("ball", 3)
+        mover("bat", 2)
+        clock(2)
+        let greeting = asker()
+    end
+    show greeting
+    show "over at {seconds()}"
+end

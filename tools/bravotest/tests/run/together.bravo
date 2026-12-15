@@ -1,0 +1,34 @@
+-- Several things at once: tasks take turns at the words that wait, by the clock.
+
+use time
+
+function count_down(from: whole)
+    for n from from to 1 step -1
+        show "{n}..."
+        wait(1)
+    end
+    show "Go!"
+end
+
+function patrol(name: text, rounds: whole)
+    repeat rounds times
+        show "{name} goes left"
+        wait(1.5)
+        show "{name} goes right"
+        wait(1.5)
+    end
+end
+
+function double(n: whole) returns whole
+    wait(0.5)
+    return n * 2
+end
+
+function main()
+    together
+        count_down(3)
+        patrol("The guard", 2)
+        let twice = double(21)
+    end
+    show "all done; twice is {twice}"
+end

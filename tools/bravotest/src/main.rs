@@ -100,11 +100,17 @@ struct Out {
     /// A game's world: flat, and in space.
     world: bravotest::game::World,
     space: bravotest::game::space::Space,
+    /// The pretend clock, in millionths of a second (a frame is a fiftieth of a second, and
+    /// a wait takes as long as it says), and what each waiting task is waiting for: a
+    /// time, or a frame.
+    clock: u64,
+    due: std::collections::BTreeMap<u32, u64>,
+    frame_due: std::collections::BTreeMap<u32, u32>,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default() }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default() }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -338,11 +344,16 @@ impl Host for Out {
             ("paper_wide", _) => Value::Whole(self.paper.0),
             ("paper_tall", _) => Value::Whole(self.paper.1),
             ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
-            ("seconds", _) => Value::Number(self.frames as f64 / 50.0),
+            ("seconds", _) => Value::Number(self.clock as f64 / 1e6),
+            ("wait", [Value::Number(s)]) => {
+                self.clock += (s.clamp(0.0, 1e9) * 1e6) as u64;
+                Value::Nothing
+            }
             ("key" | "pointer_down" | "sounding", _) => Value::Truth(false),
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
             ("next_frame", _) => {
                 self.frames += 1;
+                self.clock += 20_000;
                 if self.frames > 200 {
                     return Err(String::from("stopped"));
                 }
@@ -350,6 +361,56 @@ impl Host for Out {
             }
             _ => Value::Nothing,
         })
+    }
+    /// One task of several comes to a word that waits: it's told "not yet" until the
+    /// pretend clock (which `idle` moves on when every task is waiting) says so.
+    fn kit_soon(&mut self, task: u32, again: bool, kit: &str, function: &str, args: &[Value]) -> Result<Option<Value>, String> {
+        self.mark();
+        match (function, args) {
+            ("wait", [Value::Number(s)]) => {
+                if !again {
+                    self.show(&format!("[time wait({})]", (s * 1000.0).round() / 1000.0));
+                    self.due.insert(task, self.clock + (s.clamp(0.0, 1e9) * 1e6) as u64);
+                    return Ok(None);
+                }
+                if self.due.get(&task).is_none_or(|due| *due <= self.clock) {
+                    self.due.remove(&task);
+                    return Ok(Some(Value::Nothing));
+                }
+                Ok(None)
+            }
+            ("next_frame", _) => {
+                if !again {
+                    self.show("[graphics next_frame()]");
+                    self.frame_due.insert(task, self.frames + 1);
+                    return Ok(None);
+                }
+                if self.frame_due.get(&task).is_none_or(|due| *due <= self.frames) {
+                    self.frame_due.remove(&task);
+                    return Ok(Some(Value::Nothing));
+                }
+                Ok(None)
+            }
+            _ => self.kit(kit, function, args).map(Some),
+        }
+    }
+    /// Every task is waiting: the pretend clock goes on to the next thing any of them is
+    /// waiting for (the next frame, or the soonest wait's end).
+    fn idle(&mut self) -> bool {
+        self.mark();
+        let frame = if self.frame_due.is_empty() { u64::MAX } else { (self.frames as u64 + 1) * 20_000 };
+        let wait = self.due.values().min().copied().unwrap_or(u64::MAX);
+        if frame == u64::MAX && wait == u64::MAX {
+            return false;
+        }
+        if frame <= wait {
+            self.frames += 1;
+            if self.frames > 200 {
+                return false;
+            }
+        }
+        self.clock = self.clock.max(frame.min(wait));
+        self.carry_on()
     }
 }
 
@@ -1029,6 +1090,26 @@ fn work(args: Vec<String>) -> i32 {
             bench();
             0
         }
+        // The program as the instructions it's carried out as (for whoever works on Bravo).
+        Some("ins") => match compiled(&file(&args), &used()) {
+            Err(problems) => {
+                problems.iter().for_each(|p| println!("{}", p));
+                1
+            }
+            Ok(code) => {
+                for (k, chunk) in code.chunks.iter().enumerate() {
+                    let name = code.functions.get(k).map_or_else(|| format!("(the app's part {})", k - code.functions.len()), |f| f.name.clone());
+                    println!("{}: {} places, {} of them its names", name, chunk.slots, chunk.locals);
+                    for (at, ins) in chunk.ops.iter().enumerate() {
+                        println!("  {:4}  line {:<4} {:?}", at, bravo::line_of(chunk.lines[at]), ins);
+                    }
+                    for (at, tree) in chunk.exprs.iter().enumerate() {
+                        println!("  tree {}: {:?}", at, tree);
+                    }
+                }
+                0
+            }
+        },
         Some("fuzz") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             fuzz(&mut score, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(200_000));
@@ -1050,7 +1131,7 @@ fn work(args: Vec<String>) -> i32 {
             (score.bad > 0) as i32
         }
         Some(other) => {
-            eprintln!("bravotest: there's no `{}` (run, check, format, bench, fuzz, bless)", other);
+            eprintln!("bravotest: there's no `{}` (run, check, format, ins, bench, fuzz, bless)", other);
             2
         }
     }
