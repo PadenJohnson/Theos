@@ -1195,6 +1195,36 @@ Kids mode.
   written to a pipe, a comment at the end) and the other way round with Python and `unzip
   -t`; in the emulator the unpacked files were read back off the disk and compared.*
   The toolbar now takes a second row in a narrow window (Delete used to be cut off).
+- **Locked files** (new): pick a file or a folder in Theos storage and press **Lock**. Files
+  asks for a passphrase, twice (shown as dots unless you press Show; typed with whatever
+  keyboard layout is in use, accents and all), and how hard each try at it should be made
+  (Quick, Standard or Strong: more memory and more work for anyone guessing, and a longer
+  wait for you). It writes "Name.locked" beside the original, reads that back from the
+  drive and opens it with the passphrase you typed, and only when every piece has come
+  back the same deletes the original, for good, together with the small picture Photos
+  or Videos kept of it. A locked file shows with a padlock;
+  **Unlock** (or a double-click) asks for the passphrase and puts the file back under its
+  own name, even if the locked file was renamed meanwhile. A wrong passphrase is asked
+  for again; a locked file that's been changed or cut short is refused whole, and nothing
+  of it is written. A folder is locked as one file and comes back as a folder. **There is
+  no other key:** a forgotten passphrase means the file stays locked, for anyone, and the
+  dialog says so before it locks. Nothing is locked unless you lock it. Locked with
+  XChaCha20-Poly1305 under a key of the file's own, the passphrase turned into a key by
+  Argon2id; [encryption.md](encryption.md) has all of it, the file's layout byte by byte,
+  what it doesn't protect against, and what comes next (locked folders that stay
+  folders, a person's own things, the whole drive, the security chip). A locked file
+  doesn't need Theos: `tools/theoslock` opens one on any computer. *Checked: the ciphers
+  and the passphrase work against their standards' own examples; the format by 167
+  checks and by a second reader written with other people's code; and on Theos itself
+  by `selftest=lock`, which locks and unlocks a 3 MiB file at each setting, tries a wrong
+  passphrase and changes a byte. In the test machine on a Raspberry Pi 4 a try at a
+  passphrase takes 0.17 s (Quick), 0.8 s (Standard) or 4.1 s (Strong).*
+- **Random numbers nobody can guess** (new): what keys are drawn from. Gathered from the
+  processor's own generator where it has one (looked over first), a Raspberry Pi's (*waiting
+  for a try*), and always from the time work takes, so no one source has to be trusted;
+  given out by a generator that can't be run backwards. Wi-Fi's and Bluetooth's random
+  numbers come from it now too: they used to come from the clock. `selftest=random` says
+  where this computer's come from.
 - **Drives** (in Files, at the bottom left; it was called Disks): every disk inside the PC
   and plugged in, with its partitions, sizes and free space; set up Theos storage; a storage health check with a safe repair; erase and format a
   USB drive (never an internal disk or the Theos stick); find deleted photos on a card or
