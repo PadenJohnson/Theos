@@ -1,0 +1,11 @@
+-- A question with very little to work out for each item, of a very long list.
+
+function main()
+    var numbers: list of number = []
+    for i from 1 to 400000
+        add(change numbers, i * 0.5)
+    end
+    let picked = from n in numbers where n * n - 3 * n > 1000 and n < 150000 select n * 2 + 1
+    show count(picked)
+    show round(picked[1] + picked[count(picked)])
+end

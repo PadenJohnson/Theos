@@ -1,0 +1,19 @@
+-- A question asked of a long list, each item some work: the cores share it.
+
+function slow(n: whole) returns whole
+    var total = 0
+    for i from 1 to 300
+        total = total + (n * i) mod 7
+    end
+    return total
+end
+
+function main()
+    var numbers: list of whole = []
+    for i from 1 to 20000
+        add(change numbers, i)
+    end
+    let sums = from n in numbers where n mod 2 is 0 sort by slow(n) select slow(n) + n
+    show count(sums)
+    show sums[1] + sums[count(sums)]
+end

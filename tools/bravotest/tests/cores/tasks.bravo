@@ -1,0 +1,29 @@
+-- Four tasks that only work values out: a core each.
+
+function primes_between(low: whole, high: whole) returns whole
+    var found = 0
+    for n from low to high
+        var prime = n > 1
+        var d = 2
+        while prime and d * d <= n
+            if n mod d is 0 then
+                prime = false
+            end
+            d = d + 1
+        end
+        if prime then
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function main()
+    together
+        let a = primes_between(1, 60000)
+        let b = primes_between(60001, 110000)
+        let c = primes_between(110001, 150000)
+        let d = primes_between(150001, 185000)
+    end
+    show a + b + c + d
+end

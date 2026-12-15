@@ -106,11 +106,13 @@ struct Out {
     clock: u64,
     due: std::collections::BTreeMap<u32, u64>,
     frame_due: std::collections::BTreeMap<u32, u32>,
+    /// How many pieces of work went to the cores.
+    shared: u32,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default() }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -301,12 +303,12 @@ impl Host for Out {
                     self.files.insert(name, text(1));
                     Value::Nothing
                 }
-                "read_file" => self.files.get(&name).map_or(Value::Nothing, |t| Value::Text(std::rc::Rc::new(t.clone()))),
+                "read_file" => self.files.get(&name).map_or(Value::Nothing, |t| Value::Text(bravo::share::Counted::new(t.clone()))),
                 "forget" => {
                     self.files.remove(&name);
                     Value::Nothing
                 }
-                _ => Value::List(std::rc::Rc::new(Items(self.files.keys().map(|k| Value::Text(std::rc::Rc::new(k.clone()))).collect()))),
+                _ => Value::List(bravo::share::Counted::new(Items(self.files.keys().map(|k| Value::Text(bravo::share::Counted::new(k.clone()))).collect()))),
             });
         }
         // The clock: always the same moment here (a Monday afternoon).
@@ -318,7 +320,7 @@ impl Host for Out {
                 "hour" => Value::Whole(15),
                 "minute" => Value::Whole(4),
                 "second" => Value::Whole(5),
-                _ => Value::Text(std::rc::Rc::new(bravo::kit::weekday(2026, 12, 14).to_string())),
+                _ => Value::Text(bravo::share::Counted::new(bravo::kit::weekday(2026, 12, 14).to_string())),
             });
         }
         let said: Vec<String> = args
@@ -394,6 +396,9 @@ impl Host for Out {
             _ => self.kit(kit, function, args).map(Some),
         }
     }
+    fn shared(&mut self, _things: usize, _cores: usize) {
+        self.shared += 1;
+    }
     /// Every task is waiting: the pretend clock goes on to the next thing any of them is
     /// waiting for (the next frame, or the soonest wait's end).
     fn idle(&mut self) -> bool {
@@ -449,11 +454,17 @@ fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped
 /// The same as the `.out` and `.problems` files have it (`answers`: what the program is
 /// told when it asks, a line each time).
 fn told(source: &str, lines: bool, answers: &str) -> String {
+    told_on(source, lines, answers, true).0
+}
+
+/// The same, with work shared out over the cores or not; and how many pieces of work went
+/// to them.
+fn told_on(source: &str, lines: bool, answers: &str, share: bool) -> (String, u32) {
     let mut out = Out::new(256 << 20);
     out.answers = answers.lines().map(String::from).collect();
     out.until = Some(Instant::now() + Duration::from_secs(20));
     let mut text = String::new();
-    match outcome(source, Limits::default(), &mut out) {
+    match outcome(source, Limits { share, ..Limits::default() }, &mut out) {
         Err(problems) => {
             for p in problems {
                 let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
@@ -474,7 +485,7 @@ fn told(source: &str, lines: bool, answers: &str) -> String {
             }
         }
     }
-    text
+    (text, out.shared)
 }
 
 // ---- keeping score ------------------------------------------------------------------------------
@@ -555,8 +566,15 @@ fn from_files(score: &mut Score) {
     for (name, path, source) in programs("run") {
         // (What it's told when it asks: the lines of the `.in` file beside it, if there's one.)
         let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
-        let got = told(&source, true, &answers);
+        let (got, shared) = told_on(&source, true, &answers, true);
         score.held(&name, &got, &path.with_extension("out"));
+        // What went to the cores came out as it does on one. (A program named `shared...`
+        // is there to try that: some of it has to have gone, where there are cores.)
+        if shared > 0 || name.contains("shared") {
+            let cores = bravotest::math::par::threads();
+            let alone = told_on(&source, true, &answers, false).0;
+            score.check(&format!("{}: the same on one core as on {} ({} pieces of work shared out)", name, cores, shared), alone == got && (shared > 0 || cores < 2), || differ(&alone, &got));
+        }
         // In the standard form it's the same program, and the standard form is settled.
         match bravo::format(&source) {
             Err(p) => score.check(&format!("{} in the standard form", name), false, || format!("{}", p)),
@@ -703,6 +721,33 @@ fn no_room(score: &mut Score) {
     out.asks = Some(3);
     let got = outcome("function main()\n    var n = 0\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n    end\nend\n", Limits::default(), &mut out);
     score.check("never ending: stopped when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line == 3), || format!("{:?}", got.map_err(|p| p.len())));
+    // The same of work shared out over the cores: too much made is stopped with the
+    // sentence, without the memory having been taken; and it stops when the host says so.
+    let cores = bravotest::math::par::threads();
+    let numbers = "    var numbers: list of whole = []\n    for i from 1 to 30000\n        add(change numbers, i)\n    end\n";
+    let big = format!("function big(n: whole) returns text\n    var t = \"abcdefgh\"\n    repeat 12 times\n        t = t & t\n    end\n    return t\nend\nfunction main()\n{}    let all = from n in numbers select big(n)\n    show count(all)\nend\n", numbers);
+    let mut out = Out::new(24 << 20);
+    out.until = Some(Instant::now() + Duration::from_secs(60));
+    let before = LIVE.load(Relaxed);
+    let got = outcome(&big, Limits::default(), &mut out);
+    let took = out.most.saturating_sub(before);
+    let ok = matches!(&got, Ok(Some(s)) if s.message.contains("no memory left") && s.line > 0) && took <= (30 << 20) && (out.shared > 0 || cores < 2);
+    score.check(&format!("no memory left: a question shared out over {} cores (took {} MiB of 24)", cores, took >> 20), ok, || match got {
+        Ok(Some(s)) => format!("line {}: {} ({} shared)", s.line, s.message, out.shared),
+        Ok(None) => String::from("it ended"),
+        Err(p) => p.iter().map(|p| format!("{}\n", p)).collect(),
+    });
+    let long = "function slow(n: whole) returns whole\n    var total = 0\n    for i from 1 to 20000\n        total = total + (n * i) mod 7\n    end\n    return total\nend\n";
+    let asked = format!("{}function main()\n{}    let all = from n in numbers select slow(n)\n    show count(all)\nend\n", long, numbers);
+    let mut out = Out::new(64 << 20);
+    out.asks = Some(4);
+    let got = outcome(&asked, Limits::default(), &mut out);
+    score.check(&format!("never ending: a question shared out over {} cores stops when the host says so", cores), matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line > 0) && (out.shared > 0 || cores < 2), || format!("{:?} ({} shared)", got.map_err(|p| p.len()), out.shared));
+    let tasks = format!("function spin(n: whole) returns whole\n    var total = 0\n    while true\n        total = (total + n) mod 1000\n    end\n    return total\nend\nfunction main()\n    together\n        let a = spin(1)\n        let b = spin(2)\n    end\n    show a + b\nend\n");
+    let mut out = Out::new(64 << 20);
+    out.asks = Some(4);
+    let got = outcome(&tasks, Limits::default(), &mut out);
+    score.check(&format!("never ending: tasks on {} cores stop when the host says so", cores), matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line > 0) && (out.shared > 0 || cores < 2), || format!("{:?} ({} shared)", got.map_err(|p| p.len()), out.shared));
 }
 
 /// Every word of every sub-language is in the language's document (`docs/language.md`): a
@@ -1029,6 +1074,39 @@ fn bench() {
     }
 }
 
+/// How long the programs in `tests/cores` take with their work shared out over the cores,
+/// and on one.
+fn cores() {
+    let threads = bravotest::math::par::threads();
+    println!("{:<16} {:>14} {:>12} {:>8}", "", format!("{} cores, ms", threads), "one, ms", "times");
+    for (name, _, source) in programs("cores") {
+        let code = match bravo::compile(&source) {
+            Ok(code) => code,
+            Err(problems) => {
+                println!("{}: {}", name, problems[0]);
+                continue;
+            }
+        };
+        let mut times = [f64::MAX; 2];
+        let mut shown = [String::new(), String::new()];
+        let mut shared = 0;
+        for (k, share) in [true, false].into_iter().enumerate() {
+            for _ in 0..3 {
+                let mut out = Out::new(1 << 30);
+                let t = Instant::now();
+                if let Err(s) = bravo::run::run(&code, &mut out, Limits { share, ..Limits::default() }) {
+                    println!("{}: stopped at line {}: {}", name, s.line, s.message);
+                }
+                times[k] = times[k].min(t.elapsed().as_secs_f64() * 1000.0);
+                shown[k] = out.lines.join(" ");
+                shared = shared.max(out.shared);
+            }
+        }
+        let note = if shown[0] != shown[1] { format!("  (DIFFERENT: {} and {})", shown[0], shown[1]) } else if shared == 0 { String::from("  (nothing was shared out)") } else { String::new() };
+        println!("{:<16} {:>14.1} {:>12.1} {:>8.2}{}", name, times[0], times[1], times[1] / times[0].max(1e-6), note);
+    }
+}
+
 // ---- main ---------------------------------------------------------------------------------------
 
 fn file(args: &[String]) -> String {
@@ -1090,6 +1168,10 @@ fn work(args: Vec<String>) -> i32 {
             bench();
             0
         }
+        Some("cores") => {
+            cores();
+            0
+        }
         // The program as the instructions it's carried out as (for whoever works on Bravo).
         Some("ins") => match compiled(&file(&args), &used()) {
             Err(problems) => {
@@ -1131,13 +1213,29 @@ fn work(args: Vec<String>) -> i32 {
             (score.bad > 0) as i32
         }
         Some(other) => {
-            eprintln!("bravotest: there's no `{}` (run, check, format, ins, bench, fuzz, bless)", other);
+            eprintln!("bravotest: there's no `{}` (run, check, format, ins, bench, cores, fuzz, bless)", other);
             2
         }
     }
 }
 
+/// The cores, for work Bravo shares out: a thread for each piece but the first, which this
+/// thread does itself (as Theos's own runner does).
+fn on_cores(n: usize, work: &(dyn Fn(usize) + Sync)) {
+    std::thread::scope(|s| {
+        for k in 1..n {
+            s.spawn(move || work(k));
+        }
+        work(0);
+    });
+}
+
 fn main() {
+    // As many cores as the computer has (`BRAVO_CORES=1` for none but this one).
+    let cores = std::env::var("BRAVO_CORES").ok().and_then(|c| c.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+    if cores > 1 {
+        bravotest::math::par::set_runner(on_cores, cores.min(16));
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     // Everything on a thread with the stack a Theos app has.
     let worker = std::thread::Builder::new().stack_size(APP_STACK).spawn(move || work(args)).expect("starting a thread");

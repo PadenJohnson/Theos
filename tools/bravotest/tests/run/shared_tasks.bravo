@@ -1,0 +1,110 @@
+-- Tasks under `together` that only work values out are done on the processor's cores (one
+-- each, while there are cores): what comes out is what taking turns on one core gives.
+
+use time
+
+record Tally
+    low: whole
+    high: whole
+    found: whole
+end
+
+function primes_between(low: whole, high: whole) returns Tally
+    var found = 0
+    for n from low to high
+        var prime = n > 1
+        var d = 2
+        while prime and d * d <= n
+            if n mod d is 0 then
+                prime = false
+            end
+            d = d + 1
+        end
+        if prime then
+            found = found + 1
+        end
+    end
+    return Tally(low: low, high: high, found: found)
+end
+
+function quick(n: whole) returns whole
+    return n * 2
+end
+
+function longest(words: list of text) returns text
+    var best = ""
+    repeat 300 times
+        for each w in words
+            if count(w) > count(best) then
+                best = w
+            end
+        end
+    end
+    return best
+end
+
+function fails_on(n: whole, bad: whole) returns whole can fail
+    if n is bad then
+        fail "{n}"
+    end
+    return n
+end
+
+function checked(upto: whole, bad: whole) returns text
+    var sum = 0
+    for n from 1 to upto
+        sum = sum + (try fails_on(n, bad) else -1000)
+    end
+    return "{upto}: {sum}"
+end
+
+function waits(n: whole) returns whole
+    wait(0.1)
+    return n
+end
+
+function divides(n: whole, by: whole) returns whole
+    var total = 0
+    for i from 1 to n
+        total = total + i div by
+    end
+    return total
+end
+
+function main()
+    -- Each on a core of its own.
+    together
+        let a = primes_between(1, 8000)
+        let b = primes_between(8001, 16000)
+        let c = primes_between(16001, 24000)
+        let d = primes_between(24001, 32000)
+        let e = quick(21)
+    end
+    show a
+    show b
+    show "{c.found} {d.found} {e}"
+
+    -- Lists and texts handed over, texts handed back.
+    let words = split("the quick brown fox jumps over the lazy dog", " ")
+    together
+        let first = longest(words)
+        let second = longest(["a", "bb", "ccc"])
+        let third = checked(6000, 77)
+    end
+    show "{first} {second} {third}"
+    show words
+
+    -- One that waits isn't such a task: these take their turns here.
+    together
+        let slow = waits(1)
+        let fast = divides(9000, 3)
+    end
+    show "{slow} {fast}"
+
+    -- Something wrong on a core is said as it is here.
+    together
+        let fine = divides(9000, 2)
+        let wrong = divides(9000, 0)
+    end
+    show "never reached: {fine} {wrong}"
+end

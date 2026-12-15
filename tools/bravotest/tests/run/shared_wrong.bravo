@@ -1,0 +1,21 @@
+-- Something going wrong in a question that was shared out: said as on one core, about the
+-- first item in the list that goes wrong.
+
+function piece(n: whole) returns whole
+    var total = 0
+    for i from 1 to 30
+        total = total + i
+    end
+    return total div (n mod 2500 - 2400)
+end
+
+function main()
+    var numbers: list of whole = []
+    for i from 1 to 9000
+        add(change numbers, i)
+    end
+    let before = from n in numbers where n < 2000 select piece(n)
+    show count(before)
+    let all = from n in numbers select piece(n)
+    show count(all)
+end

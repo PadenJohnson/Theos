@@ -1,0 +1,8 @@
+Tally(low: 1, high: 8000, found: 1007)
+Tally(low: 8001, high: 16000, found: 855)
+806 764 42
+quick ccc 6000: 18001923
+["the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"]
+[time wait(0.1)]
+1 13498500
+(stopped at line 69: something was divided by zero)

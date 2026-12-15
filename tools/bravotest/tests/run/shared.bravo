@@ -1,0 +1,79 @@
+-- Questions big enough to be shared out over the processor's cores: what comes out is what
+-- one core would give, in the list's order, whatever each core's share was.
+
+record Point
+    x: number
+    y: number
+end
+
+choice Size
+    small
+    big(by: whole)
+end
+
+let scale = 3
+let names = ["none", "one", "two"]
+
+function slow(n: whole) returns whole
+    var total = 0
+    for i from 1 to 40
+        total = total + (n * i) mod 7
+    end
+    return total
+end
+
+function far(p: Point, from: Point) returns number
+    let dx = p.x - from.x
+    let dy = p.y - from.y
+    return sqrt(dx * dx + dy * dy)
+end
+
+function size_of(n: whole) returns Size
+    if n mod 5 is 0 then
+        return big(n div 5)
+    end
+    return small
+end
+
+function label(n: whole) returns text
+    -- A question inside a function a core is running: asked on that core.
+    let digits = from d in split("{n}", "") where d is not "0" select d
+    return "{names[n mod 3 + 1]}/{join(digits, "")}"
+end
+
+function main()
+    var numbers: list of whole = []
+    for i from 1 to 6000
+        add(change numbers, i)
+    end
+
+    -- Kept in the list's order.
+    let sums = from n in numbers where n mod 3 is 0 select slow(n) * scale
+    show count(sums)
+    show "{sums[1]} {sums[2]} {sums[1000]} {sums[count(sums)]}"
+
+    -- Sorted, with those that tie staying in the list's order.
+    let by_sum = from n in numbers where n <= 3000 sort by slow(n) select n
+    show "{by_sum[1]} {by_sum[2]} {by_sum[3]} {by_sum[2999]} {by_sum[3000]}"
+
+    -- What the question reads of this function's variables, and of the `let`s outside.
+    var points: list of Point = []
+    for i from 1 to 4000
+        add(change points, Point(x: (i * 37) mod 1000, y: (i * 91) mod 1000))
+    end
+    let home = Point(x: 500, y: 500)
+    let reach = 60.5
+    let near = from p in points where far(p, home) < reach sort by far(p, home) select "{p.x},{p.y}"
+    show near
+
+    -- Records, choices and texts made on the cores.
+    let sizes = from n in numbers where n > 5990 select size_of(n)
+    show sizes
+    let labels = from n in numbers select label(n)
+    show "{labels[1]} {labels[10]} {labels[4005]} {labels[6000]}"
+
+    -- The list itself is as it was.
+    show "{count(numbers)} {numbers[1]} {numbers[6000]}"
+    add(change numbers, 0)
+    show count(from n in numbers where slow(n) is 0)
+end
