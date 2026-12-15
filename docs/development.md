@@ -671,6 +671,64 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Bravo on every core (2026-12-15, night)
+
+The second of the three: "values that can cross cores, then work that only works values
+out shared out automatically". What a program's writer sees is in
+[language.md](language.md) ("Work on every core", "Values and cores").
+
+- **`src/bravo/share.rs`: `Counted<T>`** takes `Rc`'s place for every text, list, table,
+  record and case (and the texts written in a program). Its count is an `AtomicUsize`
+  whose top bit says "other cores may see this". Unmarked, cloning and dropping are a
+  plain load and store; marked, `fetch_add`/`fetch_sub`. `Counted::show` marks; the
+  interpreter's rule is that whatever another core can reach is marked, with all that's
+  in it, before that core starts (`cores::show`, which stops at what's already marked: a
+  marked value's insides are always marked, because changing a value in place goes
+  through `make_mut` on every value on the way to it, and `make_mut` unmarks). This is
+  the only `unsafe` in `src/bravo` (the pointer itself, and `Places`: a row of cells each
+  written by one core). Tried first: `Arc` everywhere, 6% to 32% slower on one core;
+  with the rare paths out of line (`let_go`), `Counted` measures the same as `Rc` did.
+- **`pure.rs`** reads purity off the checked trees before `lower.rs` uses them up: a
+  function is impure if it has a `change` parameter, shows, starts tasks, asks, takes a
+  number at random, uses a sub-language word not marked `pure` in `kit.rs`, reads what's
+  kept, or calls one that is (round and round until nothing changes). `fail` and `try`
+  are allowed: a failure nobody catches on a core is "something went wrong", below.
+- **A question that can be shared** (`pure::question`: its parts pure, and nothing of the
+  function's changed in them) is lowered twice. Its *own instructions* are a chunk of
+  their own (`code::Share::chunk`, after all the others): run with an item in its place
+  they give true if it's kept, and leave what it's sorted by and what's made of it in the
+  two places after the function's names. They use the function's own frame layout, so
+  what they read of the function is where it always is (`Share::reads`). In the function
+  itself: the list into a place, `Ins::Shared`, then the question the ordinary way
+  (reading the list from that place). `Shared` either does the whole thing on the cores
+  and jumps past, or falls through.
+- **`cores.rs`.** `share_question`: `crate::math::par::run(threads, &work)` (the runner
+  Theos's apps already have; `tools/bravotest` gives it threads). Each core makes a
+  `Machine` with a host that has nothing (`Quiet`), takes the next run of items
+  (`next.fetch_add(take)`: four at first, then about a sixteenth of a round's worth by
+  how many steps an item took), runs the chunk for each, and puts what it found in its
+  place. A round is about 200,000 steps; between rounds this core asks the real host for
+  room and whether to carry on. `share_tasks` (at `Ins::Join`): the tasks just started,
+  if all are pure functions not yet begun, are each carried on by a core's machine
+  (`carry_on`), a round at a time; a machine told to pause (`Halt::Pause`, only from
+  `Machine::round`, at a loop's round or a call) puts its task down (`put_down`) for
+  another to pick up. 3,000 steps of each are done here first, so quick ones never wake
+  a core.
+- **When anything goes wrong on a core** (a stop, memory, more than forty rounds in one
+  item, anything said to the host) the cores' work is dropped and the ordinary way is
+  taken: the question's instructions that follow `Shared`, or the tasks put back in the
+  row as they were when started. The ordinary way then says what's wrong, about the
+  first item, with the line. Nothing about sharing has a sentence of its own.
+- **Is it worth it?** `pure::weight` (how much is written in the question's parts; a call
+  counts sixty) times the items must pass 150,000, and there must be thirty-two items.
+  Set by measuring on the Pi, where waking three threads costs about 0.15 ms.
+- **Pitfall met:** counting steps for the cores in every loop round (`worked += 1`, and a
+  compare for pausing) made everything 5% to 10% slower on one core. It's all in the
+  path taken every thousand steps now (`Machine::asked`).
+- **Measured** (Pi 4, `bravotest cores`): question 222 ms on four cores, 846 on one;
+  tasks 286 and 1,019; the light question 203 and 268 (most of that program is making the
+  list, which isn't shared).
+
 ## Bravo as instructions, and tasks (2026-12-15, later)
 
 Asked for: "work on what you've recommended three first under the order you'd take" (the

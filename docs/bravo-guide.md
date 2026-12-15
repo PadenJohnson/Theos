@@ -588,13 +588,86 @@ end
 Good to know:
 
 - A function that never comes to a word that waits (a long sum) finishes before the
-  others go on.
+  others go on; unless all of them only work values out, when each gets a core of its own
+  (the next part).
 - When several of them draw, each ends its turn with `next_frame()`; the picture is shown
   once they all have.
 - If something goes wrong in one of them, the whole program stops, with the line.
 - Under `together` a function can't be handed something to `change`, and a function that
   `can fail` can't be started (start one that deals with the failure itself). A function
   started this way can start others with a `together` of its own.
+
+## Big work, on every core
+
+A computer's processor has several cores, each of which can work at the same time as the
+others. Bravo uses them for you. There is nothing to write: when work can be shared out
+over the cores without anything coming out differently, it is.
+
+That takes work that **only works values out**. A function does if it's handed values and
+gives one back, and that's all: it changes nothing it's handed (no `change`), shows
+nothing, asks nothing, draws nothing, keeps nothing, waits for nothing, uses no `random`,
+and calls only functions that are the same. What such a function gives depends only on
+what it's handed, so it makes no difference which core works it out, or when.
+
+Two things are shared out. The first is **a question asked of a long list**, when what it
+asks of each item only works values out. Each core takes some of the items, and the
+answers are put together in the list's order:
+
+```bravo
+function score(word: text) returns whole
+    var total = 0
+    for each letter in split(lower(word), "")
+        total = total + (find("abcdefghijklmnopqrstuvwxyz", letter) or else 0)
+    end
+    return total
+end
+
+function main()
+    let words = split("the quick brown fox jumps over the lazy dog", " ")
+    show from w in words sort by score(w) select "{w}: {score(w)}"
+end
+```
+
+With nine words it's done on one core: waking the others would take longer than the work.
+With thirty thousand it's shared out. The program is the same.
+
+The second is **tasks under `together`**, when each is such a function. Instead of taking
+turns, each is given a core of its own:
+
+```bravo
+function primes_between(low: whole, high: whole) returns whole
+    var found = 0
+    for n from low to high
+        var prime = n > 1
+        var d = 2
+        while prime and d * d <= n
+            if n mod d is 0 then
+                prime = false
+            end
+            d = d + 1
+        end
+        if prime then
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function main()
+    together
+        let first = primes_between(1, 50000)
+        let second = primes_between(50001, 100000)
+    end
+    show first + second
+end
+```
+
+What comes out is exactly what one core would give: the same answers in the same order,
+and if something goes wrong part way (a sum divided by zero for the thousandth item), the
+same sentence about the same line. A program can't tell how many cores it ran on.
+
+A loop isn't shared out: each round of a loop can change what the next one sees. Where
+each item is worked on by itself, say it as a question (`from ... select ...`).
 
 ## Apps
 

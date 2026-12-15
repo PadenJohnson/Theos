@@ -252,8 +252,8 @@ that waits, then the next has its turn, and so on round. The words that wait are
 - a frame belongs to all of them: each task that draws ends its turn with `next_frame()`,
   the picture is shown once they all have, and they all go on at the next frame;
 - a task that never comes to such a word (a long sum) runs to its end before the others
-  go on. That's as it's meant to be; sharing big sums out over the processor's cores is the
-  other half, below ("Designed, not built yet").
+  go on; unless every task under the `together` only works values out, when each is given
+  a core of its own (next).
 
 A task is handed values, as any function is, and each task's variables are its own. What
 tasks share is what the whole program shares: a game's world, the paper, what's kept, the
@@ -264,6 +264,40 @@ A task can start tasks of its own (it goes on when those are done). Something th
 wrong in any task stops the whole program, with the line, as always. Not yet: a function
 that `can fail` can't be started this way (start one that deals with the failure), nor one
 that's handed something to `change`; and a program can have a thousand tasks going at once.
+
+### Work on every core
+
+There are no words for this: Bravo does it. A processor has several cores, each able to
+work while the others do, and some work can be shared out over them without anything
+coming out differently. That is work that **only works values out**. A function does if
+it's handed values and gives one back and that's all: it changes nothing it's handed (no
+`change`), shows nothing, asks nothing, draws nothing, keeps nothing, waits for nothing,
+uses no number at random, starts no tasks, and calls only functions of which the same is
+true. What it gives depends on what it's handed and on nothing else, so it makes no
+difference which core works it out, when, or how often.
+
+Two things are shared out:
+
+- **A question asked of a list** (`from x in list where ... sort by ... select ...`) whose
+  parts only work values out and change none of the function's variables, when there's
+  enough of it: at least thirty-two items, and enough to work out for each that the whole
+  is more than waking the other cores costs. Each core takes the next run of items that's
+  left and answers for those; the answers are put together in the list's order.
+- **Tasks under `together`** when each is a function that only works values out. A little
+  of each is done first (what's quickly done isn't worth a core); those still going are
+  then each carried on by a core of its own, all at once, in place of taking turns.
+
+What comes out is exactly what one core gives: the same answers in the same order, and if
+something goes wrong for the thousandth item (a sum divided by zero), the same sentence
+about the same line, said about the first item in the list that goes wrong. Whoever runs
+the program is still asked about memory and whether to carry on, many times a second, so
+a window stays awake and Stop works. A program can't tell how many cores it ran on, which
+is why this needs no words and can't put a mistake into a program that was right.
+
+Not shared out: a loop. Each round of a loop may change what the next one sees, so its
+rounds can't be done at once; where each item is worked on by itself, a question says so.
+(A loop that changes each item of a list in place, `for each change`, touching nothing
+else, could be shared out too. It isn't yet.)
 
 ### Records and choices
 
@@ -867,27 +901,6 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**Work shared out over every core.** The other half of "several things at once" (tasks,
-above, are the first: asked for on 15 December 2026, "multi threading or multiple running
-at a time will need built into the language overall"). Tasks are for several things going
-on; this is for work that's simply big. A question asked of a list, or a loop, whose parts
-only work values out (the checker knows which functions do: they change nothing handed to
-them and ask nothing of the world) can be shared out over the processor's cores by Bravo
-itself, with no new words, the answers put back in order. The program that was right on
-one core is right on eight, because nothing in it could see the difference. For bigger
-pieces, tasks under `together` that only work values out run on different cores.
-
-What it needs under the words: values that can be handed from core to core (counted in a
-way two cores can both count, or copied across); the checker knowing which functions only
-work values out; and whoever runs the program giving it the cores, as Theos's apps are
-given them now. Bravo is in a good place for it, because the thing that makes this
-dangerous in other languages, two pieces of code changing the same thing, is what Bravo's
-rules already keep from happening: values aren't shared, and whatever changes something
-says so (`change`).
-
-(Already so today, under the language: every program runs apart from the others, on
-whichever core is free, and the 3D drawing under `game3d` is spread over every core.)
-
 **More for apps:** several windows, a canvas in a window with what to draw each frame and
 what to do on a key or the pointer (for games), lists and menus, and Theos's 3D stage as
 part of the library.
@@ -917,6 +930,9 @@ for its apps, and for the test tool. A program's text goes through:
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `lower.rs` | turns that into instructions: each function a list of simple steps (go to, call, add, compare...), with only the values that are merely worked out left as trees |
 | `run.rs` | carries the instructions out: a loop, a stack of frames for each task, and the tasks taking turns |
+| `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
+| `cores.rs` | shares such work out: a machine without a host on each core, a round's worth of work at a time |
+| `share.rs` | the count every list, table, record and text has of how many hold it: a plain number until its value is shown to another core, kept the way that's safe for several cores from then on |
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
 | `play.rs` | the `game` and `game3d` words handed to the game layer (`src/game`: a world of things on the mathematics core's solid bodies, flat and in space, and scenes as words), which whoever runs the program keeps; only `draw` is the host's own |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
@@ -961,6 +977,25 @@ comparisons of whole numbers and numbers, a record's field, a list's item, and a
 decides which step is next have instructions of their own. `tools/bravotest ins FILE`
 prints a program's.
 
+**Values and cores.** Lists, tables, records and texts are shared behind the scenes until
+one of the sharers changes its own, so each has a count of how many hold it. A count that
+several cores may change at once has to be kept in a way that's safe for that, and that
+costs: with every count kept so, the four programs under "How fast" took 6% to 32% longer
+on one core (measured, 15 December 2026). So a count here (`share.rs`) starts as a plain
+number, and is marked the moment before its value is shown to another core; only marked
+counts are kept the safe way. A program that never shares work out pays one test of a bit
+where it paid nothing (the four programs took the same, to within what two runs differ
+by); one that does pays for the values the cores were shown and no others. The other way would have been to copy whatever crosses to another core, which
+keeps counts plain but makes handing a long list to four cores cost four copies of it.
+
+What makes sharing safe isn't the counts, though: it's that work which only works values
+out can be thrown away. A core's machine has no host (`cores.rs`): it can't show, ask or
+keep, and it's given a round's worth of steps at a time. If anything at all goes wrong on
+a core (a sum that stops the program, memory, an item that takes longer than a round
+allows) the cores' work is dropped and the same work is done the ordinary way on one
+core, where what's wrong is found again and said as it always is. So the sharing has no
+way to say anything of its own, and nothing it does can be seen.
+
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
 own. It counts how many calls are inside each other, and stops a program that passes ten
 thousand (a function calling itself for ever) with a sentence. It never follows a value
@@ -984,9 +1019,19 @@ as it was the day before, walking the tree, measured again in the same hour.
 So: still an interpreter, 50 to 90 times slower than Rust at sums and loops, 7 times at
 work done by Theos's own functions. The instructions made it up to 1.6 times quicker,
 which wasn't their purpose (tasks, and machine code later, were). That's enough for most
-of what an app does between two key presses, and not for a game's inner loops. The ways to
-the rest, in order (only the first is built; the others' figures are what such things
-usually reach, not measurements):
+of what an app does between two key presses, and not for a game's inner loops.
+
+Work shared out over the Pi's four cores (`bravotest cores`, 15 December 2026; the same
+program with sharing off for the middle column):
+
+| | Four cores | One core | Times quicker |
+|---|---|---|---|
+| A question asked of 20,000 items, a function with a loop of 300 rounds for each (twice: to sort by, and to give) | 222 ms | 846 ms | 3.8 |
+| Four tasks under `together`, each counting primes in its own range | 286 ms | 1019 ms | 3.6 |
+| A question asked of 400,000 numbers with only a sum and two comparisons for each (the list's making, which isn't shared, is most of it) | 203 ms | 268 ms | 1.3 |
+
+The ways to the rest of the speed, in order (only the first is built; the others' figures
+are what such things usually reach, not measurements):
 
 1. **This interpreter.**
 2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
@@ -1007,8 +1052,9 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (292 checks: 73 programs run and held against what they should show,
-   each also in the standard form; 427 mistakes each turned down with its own sentence;
+   `tools/bravotest` (307 checks: 76 programs run and held against what they should show,
+   each also in the standard form, and those whose work goes to the cores held against
+   the same on one core; 427 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -1030,9 +1076,11 @@ stops making things from taking the computer's memory.
    work on a list of anything (`any T`).
 6. **Done:** the guide, in Theos itself ([bravo-guide.md](bravo-guide.md): Bravo's Help
    button, F1 on a word).
-7. **Begun:** several things at once. Done: the program as instructions (`lower.rs`), and
-   tasks on them (`together`). Next: values that can be handed from core to core, and work
-   that only works values out shared over every core ("Designed, not built yet", above).
+7. **Done, a first version:** several things at once. The program as instructions
+   (`lower.rs`), tasks on them (`together`), and work that only works values out shared
+   over every core (questions asked of lists, and such tasks). Next for it: loops that
+   change each item of a list by itself, and a way for a program's writer to see what was
+   shared out.
 8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
 9. Bravo's own compiler in Theos: machine code for the PC and for ARM, made from the
    instructions.
