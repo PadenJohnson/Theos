@@ -391,6 +391,8 @@ struct Matt<'a, const MIP: bool> {
     glow: f32,
     /// Leave the lamp's share in the alpha (for shadows from it); else 1.
     share: bool,
+    /// 1, or -1 for the light on a thin thing's back (the graphics chip's path).
+    flip: f32,
 }
 
 impl<const MIP: bool> Matt<'_, MIP> {
@@ -408,7 +410,7 @@ impl<const MIP: bool> Shader for Matt<'_, MIP> {
     const DERIVATIVES: bool = MIP;
 
     fn vertex(&self, v: &Vertex, out: &mut Varyings) -> V4 {
-        let n = math::normalize(self.model.direction(v.normal));
+        let n = math::scale(math::normalize(self.model.direction(v.normal)), self.flip);
         let diffuse = math::dot(n, self.light).max(0.0);
         let lit = self.ambient + (1.0 - self.ambient) * diffuse;
         let mut shine = 0.0;
@@ -791,6 +793,24 @@ pub struct Stage {
     mixed: bool,
     map: Vec<f32>,
     contact_buf: (Vec<f32>, Vec<f32>, Vec<f32>),
+    /// The graphics chip may draw this stage's pictures, where there is one Theos draws
+    /// with (`chip`); and whether it draws this picture.
+    pub use_chip: bool,
+    on_chip: bool,
+    chip: super::chip::Queue,
+    /// Pictures to go before the chip is tried again (it was slower than the processor, or
+    /// stopped), this picture's time in the chip's calls, and how often the picture was
+    /// brought back from it.
+    chip_rest: u32,
+    chip_slow: u32,
+    chip_us: u64,
+    chip_back: u32,
+    /// Parts given to the chip this picture, and pictures in a row it was given none.
+    chip_parts: u32,
+    chip_idle: u32,
+    /// A part of this picture was lost (the chip stopped half-way): it's drawn again.
+    spoilt: bool,
+    kept_chip: bool,
 }
 
 impl Stage {
@@ -846,6 +866,17 @@ impl Stage {
             mixed: false,
             map: Vec::new(),
             contact_buf: (Vec::new(), Vec::new(), Vec::new()),
+            use_chip: true,
+            on_chip: false,
+            chip: super::chip::Queue::new(),
+            chip_rest: 0,
+            chip_slow: 0,
+            chip_us: 0,
+            chip_back: 0,
+            chip_parts: 0,
+            chip_idle: 0,
+            spoilt: false,
+            kept_chip: false,
         }
     }
 
@@ -872,14 +903,36 @@ impl Stage {
             }
             self.now = self.quality.and(Quality::STEPS[self.level]);
         }
+        // The graphics chip draws this picture, if there is one and the stage may use it:
+        // one sample a pixel then. Where its pictures take long even plain (a scene whose
+        // things mostly have to come back to the processor), it's left out for a while.
+        let was = self.on_chip;
+        self.chip_rest = self.chip_rest.saturating_sub(1);
+        if was && self.auto_quality && self.slow_avg > 45_000 && self.level + 1 == Quality::STEPS.len() && self.cooldown == 0 {
+            // (Longer each time it proves slow again, so trying it doesn't keep interrupting.)
+            self.chip_rest = 3000 << self.chip_slow.min(5);
+            self.chip_slow += 1;
+            self.level = 0;
+            self.cooldown = 6;
+            self.now = self.quality.and(Quality::STEPS[0]);
+        }
+        self.on_chip = self.use_chip && self.chip_rest == 0 && super::chip::able() & super::chip::can::SCENES != 0;
+        if self.on_chip {
+            self.now.samples = 1;
+        }
         if self.now.samples != 4 {
             self.now.samples = 1;
         }
-        if self.level != before && self.noted < 12 {
+        // (Said when it changes; the first pictures' line says who draws them anyway.)
+        if was != self.on_chip && self.pictures > 0 && self.noted < 12 {
+            self.noted += 1;
+            self.note = Some(self.describe(if self.on_chip { "now" } else if self.chip_rest > 0 { "the graphics chip's pictures took long: now" } else { "the graphics chip stopped: now" }));
+        }
+        if self.level != before && was == self.on_chip && self.noted < 12 {
             self.noted += 1;
             self.note = Some(self.describe(if self.level > before { "pictures took long: now" } else { "pictures are quick: now" }));
         }
-        if self.has_kept && self.kept_now != self.now {
+        if self.has_kept && (self.kept_now != self.now || self.kept_chip != self.on_chip) {
             self.has_kept = false;
         }
     }
@@ -898,9 +951,12 @@ impl Stage {
             with.push("contact shading");
         }
         let ms = |us: u64| us / 1000;
+        // (How long the chip's calls took, and how often the picture or its depths were
+        // copied back from it: once is the finished picture.)
+        let chip = if self.on_chip { alloc::format!(" by the graphics chip ({} ms in its calls, copied back {}x)", ms(self.chip_us), self.chip_back) } else { alloc::string::String::new() };
         alloc::format!(
-            "{} {} ({}x{}; the last picture {} ms: {} drawing, {} shadows, {} samples into pixels, {} contact shading)",
-            why, if with.is_empty() { alloc::string::String::from("plain") } else { with.join(", ") }, self.w, self.h, ms(self.took_us), ms(self.phases_us[0]), ms(self.phases_us[1]), ms(self.phases_us[2]), ms(self.phases_us[3])
+            "{} {}{} ({}x{}; the last picture {} ms: {} drawing, {} shadows, {} samples into pixels, {} contact shading)",
+            why, if with.is_empty() { alloc::string::String::from("plain") } else { with.join(", ") }, chip, self.w, self.h, ms(self.took_us), ms(self.phases_us[0]), ms(self.phases_us[1]), ms(self.phases_us[2]), ms(self.phases_us[3])
         )
     }
 
@@ -920,6 +976,7 @@ impl Stage {
             self.has_kept = false;
             return false;
         }
+        self.chip_begin();
         self.back();
         self.aside = (0.0, 0.0);
         self.gather.count = SMOOTH;
@@ -968,7 +1025,11 @@ impl Stage {
         }
         self.first_waits = false;
         self.aside = if self.gather.count > 0 { self.gather.aside() } else { (0.0, 0.0) };
-        fill(&mut self.depth, 1.0);
+        self.chip_begin();
+        // (With the chip, the depths are only set here once the processor needs them.)
+        if !self.on_chip {
+            fill(&mut self.depth, 1.0);
+        }
         self.casters.clear();
         self.casters_both.clear();
         self.caster_light = None;
@@ -991,6 +1052,8 @@ impl Stage {
 
     /// Where things are drawn: the samples (or pixels) and their depth.
     fn target(&mut self) -> Target<'_> {
+        self.settle(true, true);
+        self.touched(true, true);
         self.spread();
         if self.now.samples == 4 {
             Target::multisampled(self.w, self.h, &mut self.work, Some(&mut self.depth))
@@ -1002,6 +1065,9 @@ impl Stage {
     /// The picture is done: shadows from the lamp, the samples made into pixels, contact
     /// shading, and averaged with the ones before it if nothing has changed.
     pub fn end(&mut self) {
+        // (What the chip drew comes back: the picture, and its depths if the shadows or
+        // the contact shading are to be worked out from them.)
+        self.settle(true, self.now.shadows || self.now.contact);
         self.spread();
         let t0 = now_us();
         let lamp = (self.now.shadows && !self.mixed && !(self.casters.is_empty() && self.casters_both.is_empty())).then(|| self.lamp());
@@ -1027,6 +1093,21 @@ impl Stage {
         }
         self.took_us = now_us() - self.started;
         self.ended = Some(self.key);
+        // (A scene with nothing for the chip, three pictures running: the processor's way
+        // again for a while, which has four samples a pixel to give.)
+        if self.on_chip {
+            self.chip_idle = if self.chip_parts == 0 { self.chip_idle + 1 } else { 0 };
+            if self.chip_idle >= 3 {
+                (self.chip_idle, self.chip_rest) = (0, 900);
+            }
+        }
+        if self.spoilt {
+            // (Part of it was lost with the chip: not a picture to rest on.)
+            self.spoilt = false;
+            self.ended = None;
+            self.gather.count = 0;
+            self.first_waits = false;
+        }
         self.pictures += 1;
         if self.pictures == 40 && self.note.is_none() {
             self.note = Some(self.describe("pictures with"));
@@ -1103,6 +1184,11 @@ impl Stage {
         let (t, b) = (rgb_v(top), rgb_v(bottom));
         let (w, h, ns) = (self.w, self.h, self.now.samples);
         self.px_newer = false;
+        // (Whatever waits for the chip is drawn first, for its depths; its colours go.)
+        if self.on_chip && self.chip.waiting() {
+            self.chip_run(false, false);
+        }
+        self.touched(true, false);
         let dst = Shared(self.work.as_mut_ptr());
         crate::math::par::run(h.div_ceil(32), &|part| {
             let dst = &dst;
@@ -1157,6 +1243,10 @@ impl Stage {
         if solid && look.glow < 0.5 && self.now.shadows {
             self.cast(mesh, model, look.both);
         }
+        // The graphics chip draws all but chrome and pictures with smaller copies.
+        if self.on_chip && look.chrome <= 0.0 && self.chip_put(mesh, model, look, false) {
+            return;
+        }
         let sampler = Sampler::new(Filter::Linear, if look.tile { Address::Repeat } else { Address::ClampToEdge });
         // (Only chrome, and thin things seen from both sides, need the light worked out at
         // every pixel.)
@@ -1164,7 +1254,7 @@ impl Stage {
             let (mvp, light, eye, share) = (self.view_proj.mul(model), self.light, self.eye, self.now.shadows);
             macro_rules! matt {
                 ($mip:literal) => {
-                    Matt::<$mip> { mvp, model: *model, light, eye, colour: rgb_v(look.colour), alpha: look.alpha, picture: look.picture.map(|t| (t, sampler)), ambient: look.ambient, shine: look.shine, glow: look.glow, share }
+                    Matt::<$mip> { mvp, model: *model, light, eye, colour: rgb_v(look.colour), alpha: look.alpha, picture: look.picture.map(|t| (t, sampler)), ambient: look.ambient, shine: look.shine, glow: look.glow, share, flip: 1.0 }
                 };
             }
             // (A picture with smaller copies: sampled by how much it's shrunk on the screen.)
@@ -1199,6 +1289,9 @@ impl Stage {
         if mesh.indices.is_empty() {
             return;
         }
+        if self.on_chip && self.chip_put(mesh, model, look, true) {
+            return;
+        }
         let vp = self.viewport();
         // (No nudge towards the camera, which at these distances would lift it over low
         // things in front: the mesh is given a little above what it lies on.)
@@ -1229,6 +1322,10 @@ impl Stage {
     /// Everything drawn so far is behind whatever comes next (the floor, far off: so the
     /// things on it and their shadows needn't be told from it by depth).
     pub fn behind(&mut self) {
+        if self.on_chip {
+            self.chip.behind();
+            return;
+        }
         fill(&mut self.depth, 1.0);
     }
 
@@ -1248,9 +1345,14 @@ impl Stage {
         if self.light[2] <= 0.05 {
             return;
         }
-        self.spread();
         let (kx, ky) = (self.light[0] / self.light[2], self.light[1] / self.light[2]);
         let flat = Mat4([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [-kx, -ky, 0.0, 0.0], [kx * z, ky * z, z, 1.0]]);
+        if self.on_chip && self.chip_shadows(things, &flat, dark) {
+            return;
+        }
+        self.settle(true, true);
+        self.touched(true, false);
+        self.spread();
         let (w, h, ns) = (self.w, self.h, self.now.samples);
         // (The numbers go on from picture to picture, so the marks needn't be cleared.)
         if self.shade.len() != w * h * ns {
@@ -1646,12 +1748,216 @@ impl Stage {
         self.contact_buf = (dist, raw, soft);
     }
 
+    // ---- the graphics chip's part (`chip`) ----------------------------------------------
+
+    /// A new picture: nothing waits for the chip, nothing is on it.
+    fn chip_begin(&mut self) {
+        self.chip_us = 0;
+        self.chip_back = 0;
+        self.chip_parts = 0;
+        if self.on_chip {
+            self.chip.begin();
+        }
+    }
+
+    /// The job that's waiting given to the chip; `colour` and `depth`: brought back too.
+    /// If the chip can't, the processor draws from here on (this picture has lost what
+    /// waited, and is drawn again).
+    fn chip_run(&mut self, colour: bool, depth: bool) {
+        use super::chip::{Colour, Deep};
+        let t0 = now_us();
+        let was = (self.chip.colour, self.chip.depth);
+        self.chip_parts += (self.chip.parts.len() / super::chip::PART) as u32;
+        let ok = self.chip.run(self.w, self.h, &mut self.work, &mut self.depth, colour, depth);
+        self.chip_us += now_us() - t0;
+        if (self.chip.colour == Colour::Both && was.0 != Colour::Both) || (self.chip.depth == Deep::Both && was.1 != Deep::Both) {
+            self.chip_back += 1;
+        }
+        if !ok {
+            self.on_chip = false;
+            self.spoilt = true;
+            self.chip_rest = u32::MAX;
+            if matches!(was.1, Deep::Far | Deep::There) {
+                fill(&mut self.depth, 1.0);
+            }
+        }
+    }
+
+    /// The processor is about to read the picture (`colour`) or the depths (`depth`): what
+    /// the chip has of them that's newer is brought back first.
+    fn settle(&mut self, colour: bool, depth: bool) {
+        use super::chip::{Colour, Deep};
+        if !self.on_chip {
+            return;
+        }
+        if self.chip.waiting() || (colour && self.chip.colour == Colour::There) || (depth && self.chip.depth == Deep::There) {
+            self.chip_run(colour, depth);
+        }
+        if self.on_chip && depth && self.chip.depth == Deep::Far {
+            fill(&mut self.depth, 1.0);
+            self.chip.depth = Deep::HereFar;
+        }
+    }
+
+    /// The processor has drawn on the picture, or changed the depths: its are the latest.
+    fn touched(&mut self, colour: bool, depth: bool) {
+        use super::chip::{Colour, Deep};
+        if !self.on_chip {
+            return;
+        }
+        if colour {
+            self.chip.colour = Colour::Here;
+        }
+        if depth {
+            self.chip.depth = Deep::Here;
+        }
+    }
+
+    /// A thing for the chip: its corners worked out here (the light at each, on every
+    /// core), its triangles left to the chip. `decal`: a label, laid over or added. False:
+    /// the chip can't draw this one (the processor does).
+    fn chip_put(&mut self, mesh: &Mesh, model: &Mat4, look: &Look, decal: bool) -> bool {
+        use super::chip::{how, Opacity, Queue, CORNER, MOST_CORNERS, MOST_INDICES};
+        if look.picture.is_some_and(|t| !t.mips.is_empty()) {
+            return false;
+        }
+        let both = decal || look.both;
+        let sides = if both { 2 } else { 1 };
+        // (At most: every corner, and nine more for each triangle the view's edge cuts.)
+        let (most_corners, most_indices) = (sides * (mesh.vertices.len() + mesh.indices.len() * 3), sides * mesh.indices.len() * 7);
+        if most_corners > MOST_CORNERS || most_indices > MOST_INDICES {
+            return false;
+        }
+        if !self.chip.fits(most_corners, most_indices, 4, 2) {
+            self.chip_run(false, false);
+            if !self.on_chip {
+                return false;
+            }
+        }
+        let (picture, holes) = match look.picture {
+            Some(t) => match self.chip.picture(t) {
+                Some(p) => p,
+                None => return false,
+            },
+            None => (0, false),
+        };
+        let solid = !decal && look.alpha >= 1.0;
+        // (A solid thing whose picture has holes, on a chip that can't leave them out.)
+        if solid && holes && super::chip::able() & super::chip::can::HOLES == 0 {
+            return false;
+        }
+        let alpha = if decal { look.alpha.min(0.999) } else { look.alpha };
+        let glow = if decal { look.glow.min(1.0) } else { look.glow };
+        let shine = if decal { 0.0 } else { look.shine };
+        // The light picture's rows: the thing's colour (its opacity the lamp's share of the
+        // light, or how solid it is), and white for the highlight.
+        let opacity = if !solid {
+            Opacity::Plain(alpha)
+        } else if self.now.shadows && !holes {
+            Opacity::Share { ambient: look.ambient, glow }
+        } else {
+            Opacity::Plain(1.0)
+        };
+        let row = Queue::down(self.chip.row(look.colour, opacity));
+        // (A see-through picture's highlight would show where the picture is clear: left out.)
+        let highlight = shine > 0.0 && (solid || look.picture.is_none());
+        let white = if highlight { Queue::down(self.chip.row(0xFF_FFFF, Opacity::Plain(if solid { 1.0 } else { alpha }))) } else { 0.0 };
+        let filter = match look.picture {
+            Some(_) if look.tile => how::LINEAR | how::REPEAT,
+            Some(_) => how::LINEAR,
+            None => 0,
+        };
+        let main = filter
+            | if solid {
+                how::COPY | how::SOLID | if holes { how::CUTOUT } else { 0 }
+            } else if decal && look.glow >= 1.0 && look.alpha < 1.0 {
+                how::ADD | how::SEEN
+            } else {
+                how::OVER | how::SEEN
+            };
+        let vp = self.viewport();
+        let (mvp, light, eye) = (self.view_proj.mul(model), self.light, self.eye);
+        for side in 0..sides {
+            let matt = Matt::<false> { mvp, model: *model, light, eye, colour: [1.0; 3], alpha, picture: None, ambient: look.ambient, shine, glow, share: false, flip: if side == 0 { 1.0 } else { -1.0 } };
+            let pipe = Pipeline { cull: if side == 0 { Cull::Back } else { Cull::Front }, ..Pipeline::SOLID };
+            let (base, first) = (self.chip.corners.len() / CORNER, self.chip.indices.len());
+            let (corners, indices) = (&mut self.chip.corners, &mut self.chip.indices);
+            let seen = super::assemble(
+                &vp,
+                &pipe,
+                &matt,
+                &mesh.vertices,
+                &mesh.indices,
+                &mut |at, var| {
+                    let (q, v) = (at[3], &var[0]);
+                    corners.extend_from_slice(&[at[0], at[1], at[2], v[0] * q, v[1] * q, q, Queue::along(v[2]) * q, row * q, q, Queue::along(v[3]) * q, white * q, q]);
+                },
+                &mut |t, _| indices.extend_from_slice(&t),
+            );
+            self.triangles += seen;
+            let count = self.chip.indices.len() - first;
+            self.chip.part(picture, main, 0, first, count, base);
+            if highlight {
+                self.chip.part(0, if solid { how::ADD | how::SAME } else { how::ADD_OVER | how::SEEN } | how::HIGHLIGHT, 0, first, count, base);
+            }
+        }
+        true
+    }
+
+    /// Shadows on the table for the chip: each thing flattened along the light (`flat`),
+    /// black laid over by `dark`, every pixel once (the chip's marks). False: this chip
+    /// keeps no marks (the processor does them).
+    fn chip_shadows(&mut self, things: &[(&Mesh, Mat4)], flat: &Mat4, dark: f32) -> bool {
+        use super::chip::{can, how, Opacity, Queue, CORNER, MOST_CORNERS, MOST_INDICES};
+        if super::chip::able() & can::MARKS == 0 {
+            return false;
+        }
+        let (corners, indices): (usize, usize) = things.iter().fold((0, 0), |(c, i), (m, _)| (c + m.vertices.len() + m.indices.len() * 3, i + m.indices.len() * 7));
+        if corners > MOST_CORNERS || indices > MOST_INDICES {
+            return false;
+        }
+        if !self.chip.fits(corners, indices, things.len(), 2) {
+            self.chip_run(false, false);
+        }
+        let mark = match self.chip.next_mark() {
+            Some(m) => m,
+            None => {
+                // (The numbers have run out: what waits is drawn, and they start again.)
+                self.chip_run(false, false);
+                self.chip.marks_again();
+                self.chip.next_mark().unwrap_or(1)
+            }
+        };
+        if !self.on_chip {
+            return false;
+        }
+        let row = Queue::down(self.chip.row(0, Opacity::Plain(dark.clamp(0.0, 1.0))));
+        let vp = self.viewport();
+        // (Only the faces turned to the lamp, as the processor's way has it.)
+        let pipe = Pipeline { cull: Cull::Back, ..Pipeline::SOLID };
+        let along = Queue::along(1.0);
+        for (m, model) in things {
+            if m.indices.is_empty() {
+                continue;
+            }
+            let shader = Mark { mvp: self.view_proj.mul(flat).mul(model), colour: [0.0; 4] };
+            let (base, first) = (self.chip.corners.len() / CORNER, self.chip.indices.len());
+            let (corners, indices) = (&mut self.chip.corners, &mut self.chip.indices);
+            self.triangles += super::assemble(&vp, &pipe, &shader, &m.vertices, &m.indices, &mut |at, _| corners.extend_from_slice(&[at[0], at[1], at[2], 0.0, 0.0, at[3], along * at[3], row * at[3], at[3], 0.0, 0.0, at[3]]), &mut |t, _| indices.extend_from_slice(&t));
+            let count = self.chip.indices.len() - first;
+            self.chip.part(0, how::SHADE | how::NEARER, mark, first, count, base);
+        }
+        true
+    }
+
     /// What's drawn so far is the part that stays: `back` starts later pictures from it.
     /// (After `end` with plain pictures, the finished picture is kept, edges averaged and
     /// all; otherwise the samples as they are, shadows and contact shading still to come.)
     pub fn keep(&mut self) {
+        self.settle(true, true);
         self.spread();
         self.kept_now = self.now;
+        self.kept_chip = self.on_chip;
         if self.now == Quality::PLAIN && self.ended == Some(self.key) {
             self.kept.clone_from(&self.px);
         } else {
@@ -1667,8 +1973,12 @@ impl Stage {
         if !self.has_kept || self.kept.len() != self.work.len() {
             return false;
         }
+        if self.on_chip && self.chip.waiting() {
+            self.chip_run(false, false);
+        }
         self.work.copy_from_slice(&self.kept);
         self.depth.copy_from_slice(&self.kept_depth);
+        self.touched(true, true);
         self.casters.clone_from(&self.kept_casters.0);
         self.casters_both.clone_from(&self.kept_casters.1);
         (self.caster_light, self.mixed) = (self.kept_casters.2, self.kept_casters.3);
@@ -1760,6 +2070,8 @@ impl Stage {
     /// else). With samples, what's drawn so far is made into pixels for it first, and the
     /// samples are made from them again before anything more is drawn.
     pub fn pixels_mut(&mut self) -> &mut [u32] {
+        self.settle(true, false);
+        self.touched(true, false);
         if self.now.samples == 1 {
             return &mut self.work;
         }
@@ -1803,6 +2115,7 @@ pub fn check_runs() -> Result<(), (u32, usize)> {
     let draw = |runs: bool, q: Quality| -> Vec<u32> {
         super::use_runs(runs);
         let mut st = Stage::new();
+        st.use_chip = false;
         st.quality = q;
         st.auto_quality = false;
         st.begin(w, h, 1);

@@ -365,6 +365,30 @@ impl Memory {
         .then_some(out)
     }
 
+    /// The app's memory at `addr` copied into `out` (all of it, or nothing and false).
+    fn read_into(&self, addr: u64, out: &mut [u8]) -> bool {
+        if !self.pieces(addr, out.len(), false, |_, _| {}) {
+            return false;
+        }
+        let mut done = 0;
+        self.pieces(addr, out.len(), false, |p, n| {
+            out[done..done + n].copy_from_slice(unsafe { core::slice::from_raw_parts(p, n) });
+            done += n;
+        })
+    }
+
+    /// Where Theos sees `len` bytes of the app's memory at `addr`, if they're in one piece
+    /// (and, to `write`, the app's to write).
+    fn span(&self, addr: u64, len: usize, write: bool) -> Option<*mut u8> {
+        let mut at = None;
+        let mut pieces = 0;
+        let ok = self.pieces(addr, len, write, |p, _| {
+            pieces += 1;
+            at.get_or_insert(p);
+        });
+        if ok && pieces == 1 { at } else { None }
+    }
+
     /// `data` into the app's memory at `addr`.
     fn write(&self, addr: u64, data: &[u8]) -> bool {
         // (Looked up first, so nothing is written if part of it isn't the app's.)
@@ -563,6 +587,16 @@ struct ScreenCopy {
     pointer: (i32, i32),
 }
 
+/// What the graphics chip draws of a 3D stage's scenes here (`g3d::chip::can`'s bits).
+fn scenes_can() -> u32 {
+    use crate::g3d::chip::can as bit;
+    use crate::intelgt::{can, Can};
+    if !can(Can::Scenes) {
+        return 0;
+    }
+    bit::SCENES | if can(Can::Marks) { bit::MARKS } else { 0 } | if can(Can::Holes) { bit::HOLES } else { 0 }
+}
+
 /// The graphics chip's memory an app's models are drawn in (`call::RENDER3D`): the picture
 /// and its depths, the texture, and the light's and the highlights' ramps.
 struct Chip3d {
@@ -593,8 +627,13 @@ struct Process {
     /// it didn't have room for yet.
     h264: Option<Box<dyn crate::media::dec::VideoDec>>,
     h264_out: Option<Vec<u8>>,
-    /// What the graphics chip's render engine draws its models in (`call::RENDER3D`).
+    /// What the graphics chip's render engine draws its models in (`call::RENDER3D`), and
+    /// what it draws its 3D stage's scenes with (and rows of depths on their way).
     chip3d: Option<Chip3d>,
+    stage3d: Option<crate::intelrender::Stage3d>,
+    stage_rows: Vec<u32>,
+    /// Its first scene by the chip has had its line in the log.
+    stage_said: bool,
     /// A call waiting for the desktop.
     desk: Option<DeskCall>,
     /// Keys it had no use for.
@@ -760,6 +799,9 @@ impl Process {
             h264: None,
             h264_out: None,
             chip3d: None,
+            stage3d: None,
+            stage_rows: Vec::new(),
+            stage_said: false,
             desk: None,
             passed: Vec::new(),
             stopped: None,
@@ -1100,12 +1142,34 @@ impl Process {
             call::H264 => return self.h264(a, b, c, d),
             call::RENDER3D => {
                 use crate::appabi::render3d as op;
+                use crate::intelgt::{can, Can};
+                if a == op::SCENES {
+                    self.regs.answer(scenes_can() as u64);
+                    return After::Run;
+                }
                 let ok = match a {
-                    op::CAN => crate::intelgt::can(crate::intelgt::Can::Triangles),
+                    op::CAN => can(Can::Triangles),
                     op::DRAW => self.render3d(b, c),
                     op::FREE => {
                         self.chip3d = None;
+                        self.stage3d = None;
+                        self.stage_rows = Vec::new();
                         true
+                    }
+                    op::PICTURE => self.stage_picture(b, c),
+                    op::FORGET => {
+                        if let Some(s) = self.stage3d.as_mut() {
+                            s.forget(b as u32);
+                        }
+                        true
+                    }
+                    op::SCENE => {
+                        let ok = self.stage_scene(b, c);
+                        if !ok {
+                            // (Whatever went wrong, the app's stage draws by itself now.)
+                            self.stage3d = None;
+                        }
+                        ok
                     }
                     _ => false,
                 };
@@ -1291,6 +1355,166 @@ impl Process {
         // SAFETY: the words' bytes.
         let bytes = unsafe { core::slice::from_raw_parts(out.as_ptr() as *const u8, out.len() * 4) };
         self.mem.lock().write(pic.0, bytes)
+    }
+
+    /// A picture for the app's 3D stage given to the graphics chip (`render3d::PICTURE`).
+    fn stage_picture(&mut self, a: u64, b: u64) -> bool {
+        if !crate::intelgt::can(crate::intelgt::Can::Scenes) {
+            return false;
+        }
+        let req = (b as usize <= 64).then(|| self.mem.lock().read(a, b as usize)).flatten().unwrap_or_default();
+        let mut r = crate::appabi::wire::R::new(&req);
+        let (Some(id), Some(w), Some(h), Some(at)) = (r.u32(), r.u32(), r.u32(), r.u64()) else { return false };
+        if self.stage3d.is_none() {
+            self.stage3d = crate::intelrender::Stage3d::new(8, 8);
+        }
+        let Some(stage) = self.stage3d.as_mut() else { return false };
+        let Some(px) = stage.picture(id, w, h) else { return false };
+        // SAFETY: the pixels' bytes.
+        let bytes = unsafe { core::slice::from_raw_parts_mut(px.as_mut_ptr() as *mut u8, px.len() * 4) };
+        let ok = self.mem.lock().read_into(at, bytes);
+        if !ok {
+            stage.forget(id);
+        }
+        ok
+    }
+
+    /// A scene of the app's 3D stage drawn by the graphics chip (`render3d::SCENE`): the
+    /// picture and depths taken from the app as the flags say, its corners and corner
+    /// numbers copied into the engines' memory and checked there (a corner number or a
+    /// picture that isn't there, and nothing is drawn), the parts drawn, and what's asked
+    /// brought back.
+    fn stage_scene(&mut self, a: u64, b: u64) -> bool {
+        use crate::g3d::chip::{flag, CORNER, LIGHT_ROWS, LIGHT_W, MOST_CORNERS, MOST_INDICES, MOST_PARTS, PART};
+        use crate::intel3d;
+        if !crate::intelgt::can(crate::intelgt::Can::Scenes) {
+            return false;
+        }
+        let req = (b as usize <= 128).then(|| self.mem.lock().read(a, b as usize)).flatten().unwrap_or_default();
+        let mut r = crate::appabi::wire::R::new(&req);
+        let (Some(w), Some(h), Some(flags)) = (r.u32(), r.u32(), r.u32()) else { return false };
+        let (Some(colour), Some(depth), Some(light)) = (r.u64(), r.u64(), r.u64()) else { return false };
+        let pair = |r: &mut crate::appabi::wire::R| Some((r.u64()?, r.u32()? as usize));
+        let (Some(corners), Some(indices), Some(parts)) = (pair(&mut r), pair(&mut r), pair(&mut r)) else { return false };
+        if corners.1 % CORNER != 0 || corners.1 > MOST_CORNERS * CORNER || indices.1 > MOST_INDICES || parts.1 % PART != 0 || parts.1 > MOST_PARTS * PART {
+            return false;
+        }
+        if self.stage3d.is_none() {
+            self.stage3d = crate::intelrender::Stage3d::new(w, h);
+        }
+        let Some(stage) = self.stage3d.as_mut() else { return false };
+        if !stage.resize(w, h) {
+            return false;
+        }
+        let pixels = (w * h) as usize;
+        let mem = self.mem.lock();
+        // The parts, then the corners and corner numbers into the engines' memory, where
+        // the app can't change them once they're checked.
+        let Some(words) = mem.read_words(parts.0, parts.1) else { return false };
+        {
+            let Some(cs) = stage.corners(corners.1.max(CORNER)) else { return false };
+            // SAFETY: the words' bytes.
+            let bytes = unsafe { core::slice::from_raw_parts_mut(cs.as_mut_ptr() as *mut u8, corners.1 * 4) };
+            if !mem.read_into(corners.0, bytes) {
+                return false;
+            }
+            for c in cs[..corners.1].chunks_exact_mut(CORNER) {
+                let at = intel3d::safe_place(f32::from_bits(c[0]), f32::from_bits(c[1]), f32::from_bits(c[2]));
+                (c[0], c[1], c[2]) = (at[0].to_bits(), at[1].to_bits(), at[2].to_bits());
+            }
+        }
+        let lists = {
+            let Some(ix) = stage.indices(indices.1.max(3)) else { return false };
+            // SAFETY: the words' bytes.
+            let bytes = unsafe { core::slice::from_raw_parts_mut(ix.as_mut_ptr() as *mut u8, indices.1 * 4) };
+            if !mem.read_into(indices.0, bytes) {
+                return false;
+            }
+            let ix: &[u32] = &ix[..indices.1];
+            // The scene's pictures, each once, in the order first used.
+            let mut ids: Vec<u32> = Vec::new();
+            let lists = intel3d::parts(&words, corners.1 / CORNER, ix, scenes_can(), &mut |id| {
+                Some(match ids.iter().position(|&i| i == id) {
+                    Some(k) => k as u32,
+                    None => {
+                        ids.push(id);
+                        ids.len() as u32 - 1
+                    }
+                })
+            });
+            match lists {
+                Ok(l) => (l, ids),
+                Err(_) => return false,
+            }
+        };
+        let (lists, ids) = lists;
+        let Some(pictures) = ids.iter().map(|&id| stage.surf(id)).collect::<Option<Vec<_>>>() else { return false };
+        // What the chip starts from.
+        if flags & flag::COLOUR_UP != 0 && !mem.read_into(colour, stage.colour_bytes()) {
+            return false;
+        }
+        if flags & flag::DEPTH_CLEAR != 0 {
+            stage.depth_far();
+        } else if flags & flag::DEPTH_UP != 0 {
+            // (Straight from the app's memory if it's in one piece there.)
+            match mem.span(depth, pixels * 4, false).filter(|p| *p as usize % 4 == 0) {
+                // SAFETY: `span` answered for all of it; floats are read as their bits.
+                Some(p) => stage.depth_in(unsafe { core::slice::from_raw_parts(p as *const u32, pixels) }),
+                None => {
+                    self.stage_rows.resize(pixels, 0);
+                    // SAFETY: the words' bytes.
+                    let bytes = unsafe { core::slice::from_raw_parts_mut(self.stage_rows.as_mut_ptr() as *mut u8, pixels * 4) };
+                    if !mem.read_into(depth, bytes) {
+                        return false;
+                    }
+                    stage.depth_in(&self.stage_rows);
+                }
+            }
+        }
+        if flags & flag::MARKS_CLEAR != 0 {
+            stage.marks_none();
+        }
+        if !lists.iter().all(|l| l.is_empty()) && !mem.read_into(light, stage.light_bytes()) {
+            return false;
+        }
+        let _ = (LIGHT_W, LIGHT_ROWS);
+        let t0 = crate::cpu::now_us();
+        for (k, draws) in lists.iter().enumerate() {
+            // ("Everything so far is behind what comes next.")
+            if k > 0 {
+                stage.depth_far();
+            }
+            if !stage.draw(&pictures, draws, corners.1, indices.1, crate::intelgt::can(crate::intelgt::Can::Marks)) {
+                return false;
+            }
+        }
+        // (Once for each app, with something in the job: what a scene is and how long the
+        // chip takes over it.)
+        let draws: usize = lists.iter().map(|l| l.len()).sum();
+        if !self.stage_said && draws > 0 {
+            self.stage_said = true;
+            kprintln!("{}: its 3D scenes are drawn by the graphics chip (the first: {}x{}, {} draws of {} corners and {} triangles, {} pictures; the chip took {} us)", self.name, w, h, draws, corners.1 / CORNER, indices.1 / 3, pictures.len(), crate::cpu::now_us() - t0);
+        }
+        // What's asked back.
+        if flags & flag::COLOUR_DOWN != 0 && !mem.write(colour, stage.colour_bytes()) {
+            return false;
+        }
+        if flags & flag::DEPTH_DOWN != 0 {
+            match mem.span(depth, pixels * 4, true).filter(|p| *p as usize % 4 == 0) {
+                // SAFETY: `span` answered for all of it, the app's to write.
+                Some(p) => stage.depth_out(unsafe { core::slice::from_raw_parts_mut(p as *mut u32, pixels) }),
+                None => {
+                    self.stage_rows.resize(pixels, 0);
+                    stage.depth_out(&mut self.stage_rows);
+                    // SAFETY: the words' bytes.
+                    let bytes = unsafe { core::slice::from_raw_parts(self.stage_rows.as_ptr() as *const u8, pixels * 4) };
+                    if !mem.write(depth, bytes) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
     }
 
     /// H.264 with the graphics chip's video engine (`call::H264`), on whatever core it runs.

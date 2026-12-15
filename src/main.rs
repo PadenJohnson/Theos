@@ -65,6 +65,8 @@ mod mmio;
 mod ramfb;
 mod firmware;
 mod intel;
+mod intel3d;
+mod intel3dplay;
 mod intelgt;
 mod intelrender;
 mod cpuspeed;

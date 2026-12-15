@@ -368,11 +368,26 @@ pub mod h264 {
 /// light being the shine; 0 for none) and the triangles (three corner numbers each); then
 /// the texture's width and height (up to 256 each), its address and count, and 1 if it
 /// repeats) -> 0, or `NONE` if it couldn't this time. `FREE`: the engine's memory for it let
-/// go.
+/// go (a 3D stage's too).
+///
+/// A 3D stage's whole scenes (what `g3d::chip` describes; an app's stage is given these
+/// calls as its chip): `SCENES` -> what the chip draws of them here (`g3d::chip::can`'s
+/// bits; 0: nothing). `PICTURE` (request, bytes; `wire`: the picture's number, width,
+/// height, and the address of its 32-bit pixels) -> 0: the chip has it under that number
+/// from now on. `FORGET` (the number). `SCENE` (request, bytes; `wire`: width, height,
+/// flags (`g3d::chip::flag`), the addresses of the picture, its depths (floats) and the
+/// light picture, then as (address, count) pairs the corners (floats, twelve a corner), the
+/// corner numbers and the parts (words, eight a part)) -> 0 once it's drawn and whatever was
+/// asked back is in the app's memory; `NONE`: it couldn't (the app's stage then draws by
+/// itself). Every corner number and picture is checked before the chip sees it.
 pub mod render3d {
     pub const CAN: u64 = 1;
     pub const DRAW: u64 = 2;
     pub const FREE: u64 = 3;
+    pub const SCENES: u64 = 4;
+    pub const PICTURE: u64 = 5;
+    pub const FORGET: u64 = 6;
+    pub const SCENE: u64 = 7;
 }
 
 /// How file requests and replies are put (`call::FS`): little-endian numbers, text as a

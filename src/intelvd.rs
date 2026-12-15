@@ -39,6 +39,10 @@ pub fn set_swizzle(on: bool) {
     SWIZZLE.store(on, Relaxed);
 }
 
+pub fn swizzled() -> bool {
+    SWIZZLE.load(Relaxed)
+}
+
 const fn mfx(pipeline: u32, op: u32, sub_a: u32, sub_b: u32) -> u32 {
     3 << 29 | pipeline << 27 | op << 24 | sub_a << 21 | sub_b << 16
 }

@@ -29,183 +29,15 @@ use spin::Mutex;
 
 use crate::intelgt::{self, Can, Engine, Mem, MI_BATCH_BUFFER_END, MI_NOOP};
 
-// The pixel shader programs: machine code for the chip's execution units, as assembled for
-// Ivy Bridge in xf86-video-intel (src/render_program/exa_wm_*.g7b, and exa_wm_noca.g6b):
-//
-// Copyright © 2010 Intel Corporation
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy of this
-// software and associated documentation files (the "Software"), to deal in the Software
-// without restriction, including without limitation the rights to use, copy, modify, merge,
-// publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons
-// to whom the Software is furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice (including the next paragraph) shall
-// be included in all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
-// INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
-// PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
-// FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-// DEALINGS IN THE SOFTWARE.
-//
-// Each piece does one step: where in the picture a pixel looks (plain, or divided through
-// for perspective), fetching the colour there, the same for a second picture ("mask"),
-// multiplying the colour by the mask's opacity, writing the result.
-#[rustfmt::skip]
-mod kernels {
-    pub const SRC_AFFINE: [[u32; 4]; 4] = [
-        [0x0060005a, 0x284077bd, 0x000000c0, 0x008d0040],
-        [0x0060005a, 0x286077bd, 0x000000c0, 0x008d0080],
-        [0x0060005a, 0x288077bd, 0x000000d0, 0x008d0040],
-        [0x0060005a, 0x28a077bd, 0x000000d0, 0x008d0080],
-    ];
-    pub const SRC_PROJECTIVE: [[u32; 4]; 12] = [
-        [0x0060005a, 0x23c077bd, 0x000000e0, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x000000e0, 0x008d0080],
-        [0x01600038, 0x218003bd, 0x008d03c0, 0x00000000],
-        [0x01600038, 0x21a003bd, 0x008d03e0, 0x00000000],
-        [0x0060005a, 0x23c077bd, 0x000000c0, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x000000c0, 0x008d0080],
-        [0x00600041, 0x284077bd, 0x008d03c0, 0x008d0180],
-        [0x00600041, 0x286077bd, 0x008d03e0, 0x008d01a0],
-        [0x0060005a, 0x23c077bd, 0x000000d0, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x000000d0, 0x008d0080],
-        [0x00600041, 0x288077bd, 0x008d03c0, 0x008d0180],
-        [0x00600041, 0x28a077bd, 0x008d03e0, 0x008d01a0],
-    ];
-    pub const SRC_SAMPLE_ARGB: [[u32; 4]; 3] = [
-        [0x00000201, 0x20080061, 0x00000000, 0x00000000],
-        [0x00600001, 0x28200021, 0x008d0000, 0x00000000],
-        [0x02800031, 0x21c01ca9, 0x00000820, 0x0a8c0001],
-    ];
-    #[allow(dead_code)]
-    pub const MASK_AFFINE: [[u32; 4]; 4] = [
-        [0x0060005a, 0x290077bd, 0x00000100, 0x008d0040],
-        [0x0060005a, 0x292077bd, 0x00000100, 0x008d0080],
-        [0x0060005a, 0x294077bd, 0x00000110, 0x008d0040],
-        [0x0060005a, 0x296077bd, 0x00000110, 0x008d0080],
-    ];
-    pub const MASK_PROJECTIVE: [[u32; 4]; 12] = [
-        [0x0060005a, 0x23c077bd, 0x00000120, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x00000120, 0x008d0080],
-        [0x01600038, 0x218003bd, 0x008d03c0, 0x00000000],
-        [0x01600038, 0x21a003bd, 0x008d03e0, 0x00000000],
-        [0x0060005a, 0x23c077bd, 0x00000100, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x00000100, 0x008d0080],
-        [0x00600041, 0x290077bd, 0x008d03c0, 0x008d0180],
-        [0x00600041, 0x292077bd, 0x008d03e0, 0x008d01a0],
-        [0x0060005a, 0x23c077bd, 0x00000110, 0x008d0040],
-        [0x0060005a, 0x23e077bd, 0x00000110, 0x008d0080],
-        [0x00600041, 0x294077bd, 0x008d03c0, 0x008d0180],
-        [0x00600041, 0x296077bd, 0x008d03e0, 0x008d01a0],
-    ];
-    pub const MASK_SAMPLE_A: [[u32; 4]; 3] = [
-        [0x00000201, 0x20080061, 0x00000000, 0x00007000],
-        [0x00600001, 0x28e00021, 0x008d0000, 0x00000000],
-        [0x02800031, 0x23801ca9, 0x000008e0, 0x0a2c0102],
-    ];
-    pub const NOCA: [[u32; 4]; 4] = [
-        [0x00800041, 0x21c077bd, 0x008d01c0, 0x008d0380],
-        [0x00800041, 0x220077bd, 0x008d0200, 0x008d0380],
-        [0x00800041, 0x224077bd, 0x008d0240, 0x008d0380],
-        [0x00800041, 0x228077bd, 0x008d0280, 0x008d0380],
-    ];
-    pub const WRITE: [[u32; 4]; 17] = [
-        [0x00600001, 0x284003bd, 0x008d01c0, 0x00000000],
-        [0x00600001, 0x286003bd, 0x008d01e0, 0x00000000],
-        [0x00600001, 0x288003bd, 0x008d0200, 0x00000000],
-        [0x00600001, 0x28a003bd, 0x008d0220, 0x00000000],
-        [0x00600001, 0x28c003bd, 0x008d0240, 0x00000000],
-        [0x00600001, 0x28e003bd, 0x008d0260, 0x00000000],
-        [0x00600001, 0x290003bd, 0x008d0280, 0x00000000],
-        [0x00600001, 0x292003bd, 0x008d02a0, 0x00000000],
-        [0x05800031, 0x24001ca8, 0x00000840, 0x90031000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-        [0x0000007e, 0x00000000, 0x00000000, 0x00000000],
-    ];
-}
-use kernels::*;
-
-const fn op(pipeline: u32, opcode: u32, sub: u32) -> u32 {
-    3 << 29 | pipeline << 27 | opcode << 24 | sub << 16
-}
-const PIPELINE_SELECT: u32 = op(1, 1, 4);
-const STATE_BASE_ADDRESS: u32 = op(0, 1, 1);
-const STATE_SIP: u32 = op(0, 1, 2);
-const PIPE_CONTROL: u32 = op(3, 2, 0);
-const VERTEX_BUFFERS: u32 = op(3, 0, 8);
-const INDEX_BUFFER: u32 = op(3, 0, 0x0A);
-const VERTEX_ELEMENTS: u32 = op(3, 0, 9);
-const DRAWING_RECTANGLE: u32 = op(3, 1, 0);
-const PRIMITIVE: u32 = op(3, 3, 0);
-const MULTISAMPLE: u32 = op(3, 1, 0x0D);
-const SAMPLE_MASK: u32 = op(3, 0, 0x18);
-const CC_STATE_POINTERS: u32 = op(3, 0, 0x0E);
-const VS: u32 = op(3, 0, 0x10);
-const GS: u32 = op(3, 0, 0x11);
-const CLIP: u32 = op(3, 0, 0x12);
-const SF: u32 = op(3, 0, 0x13);
-const WM: u32 = op(3, 0, 0x14);
-const CONSTANT_VS: u32 = op(3, 0, 0x15);
-const CONSTANT_GS: u32 = op(3, 0, 0x16);
-const CONSTANT_PS: u32 = op(3, 0, 0x17);
-const CLEAR_PARAMS: u32 = op(3, 0, 0x04);
-const DEPTH_BUFFER: u32 = op(3, 0, 0x05);
-const STENCIL_BUFFER: u32 = op(3, 0, 0x06);
-const HIER_DEPTH_BUFFER: u32 = op(3, 0, 0x07);
-const CONSTANT_HS: u32 = op(3, 0, 0x19);
-const CONSTANT_DS: u32 = op(3, 0, 0x1A);
-const HS: u32 = op(3, 0, 0x1B);
-const TE: u32 = op(3, 0, 0x1C);
-const DS: u32 = op(3, 0, 0x1D);
-const STREAMOUT: u32 = op(3, 0, 0x1E);
-const SBE: u32 = op(3, 0, 0x1F);
-const PS: u32 = op(3, 0, 0x20);
-const VIEWPORT_POINTERS_SF_CL: u32 = op(3, 0, 0x21);
-const VIEWPORT_POINTERS_CC: u32 = op(3, 0, 0x23);
-const BLEND_STATE_POINTERS: u32 = op(3, 0, 0x24);
-const DEPTH_STENCIL_STATE_POINTERS: u32 = op(3, 0, 0x25);
-const BINDING_TABLE_POINTERS_HS: u32 = op(3, 0, 0x27);
-const BINDING_TABLE_POINTERS_DS: u32 = op(3, 0, 0x28);
-const BINDING_TABLE_POINTERS_GS: u32 = op(3, 0, 0x29);
-const BINDING_TABLE_POINTERS_PS: u32 = op(3, 0, 0x2A);
-const SAMPLER_STATE_POINTERS_PS: u32 = op(3, 0, 0x2F);
-const URB_VS: u32 = op(3, 0, 0x30);
-const URB_HS: u32 = op(3, 0, 0x31);
-const URB_DS: u32 = op(3, 0, 0x32);
-const URB_GS: u32 = op(3, 0, 0x33);
-const PUSH_CONSTANT_ALLOC_PS: u32 = op(3, 1, 0x16);
-
-/// Pixel formats (the chip's surface format numbers).
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Format {
-    /// 0xAARRGGBB with the opacity used.
-    Bgra = 0x0C0,
-    /// 0x00RRGGBB (opaque).
-    Bgrx = 0x0E9,
-    /// One byte of opacity a pixel.
-    A8 = 0x144,
-}
-const R32G32_FLOAT: u32 = 0x085;
-const R32G32B32_FLOAT: u32 = 0x040;
-
-/// A picture in the engines' memory: where, its size and bytes a row.
-#[derive(Clone, Copy, Debug)]
-pub struct Surf {
-    pub gtt: u32,
-    pub w: u32,
-    pub h: u32,
-    pub pitch: u32,
-    pub format: Format,
-}
+// The pixel shader programs (the X driver's, with its licence), the commands' numbers and
+// the pictures' descriptions are with the scene's commands, which need them too.
+use crate::intel3d::kernels::*;
+use crate::intel3d::{
+    BINDING_TABLE_POINTERS_DS, BINDING_TABLE_POINTERS_GS, BINDING_TABLE_POINTERS_HS, BINDING_TABLE_POINTERS_PS, BLEND_STATE_POINTERS, CC_STATE_POINTERS, CLEAR_PARAMS, CLIP, CONSTANT_DS, CONSTANT_GS, CONSTANT_HS, CONSTANT_PS,
+    CONSTANT_VS, DEPTH_BUFFER, DEPTH_STENCIL_STATE_POINTERS, DRAWING_RECTANGLE, DS, GS, HIER_DEPTH_BUFFER, HS, INDEX_BUFFER, MULTISAMPLE, PIPELINE_SELECT, PIPE_CONTROL, PRIMITIVE, PS, PUSH_CONSTANT_ALLOC_PS, R32G32B32_FLOAT, R32G32_FLOAT,
+    SAMPLER_STATE_POINTERS_PS, SAMPLE_MASK, SBE, SF, STATE_BASE_ADDRESS, STATE_SIP, STENCIL_BUFFER, STREAMOUT, TE, URB_DS, URB_GS, URB_HS, URB_VS, VERTEX_BUFFERS, VERTEX_ELEMENTS, VIEWPORT_POINTERS_CC, VIEWPORT_POINTERS_SF_CL, VS, WM,
+};
+pub use crate::intel3d::{Filter, Format, Surf};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Blend {
@@ -215,14 +47,6 @@ pub enum Blend {
     Over,
     /// Added to what's there.
     Add,
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Filter {
-    Nearest,
-    Linear,
-    /// Bilinear, the picture repeating beyond its edges.
-    LinearRepeat,
 }
 
 /// A depth buffer (32-bit float, in the chip's own tiled layout, which it insists on).
@@ -266,10 +90,14 @@ struct Set {
 
 struct Render {
     _programs: Mem,
-    /// The programs' addresses: plain coordinates; perspective; perspective times a mask.
+    /// The programs' addresses: plain coordinates; perspective; perspective times a mask;
+    /// and a scene's (perspective times a coloured mask).
     affine: u32,
     projective: u32,
     lit: u32,
+    scene: u32,
+    /// One white pixel (what a thing without a picture shows).
+    white: Mem,
     sets: Vec<Set>,
     which: usize,
 }
@@ -334,12 +162,15 @@ impl Render {
         let affine = add(&[&SRC_AFFINE, &SRC_SAMPLE_ARGB, &WRITE]);
         let projective = add(&[&SRC_PROJECTIVE, &SRC_SAMPLE_ARGB, &WRITE]);
         let lit = add(&[&SRC_PROJECTIVE, &SRC_SAMPLE_ARGB, &MASK_PROJECTIVE, &MASK_SAMPLE_A, &NOCA, &WRITE]);
+        let scene = add(&SCENE);
         let base = programs.gtt();
+        let mut white = Mem::new(4096)?;
+        white.words_mut()[0] = 0xFFFF_FFFF;
         let mut sets = Vec::new();
         for _ in 0..2 {
             sets.push(Set { state: Mem::new(8192)?, batch: Mem::new(8192)?, verts: Mem::new(64 * 1024)?, indices: Mem::new(64 * 1024)?, job: None });
         }
-        Some(Render { _programs: programs, affine: base + affine, projective: base + projective, lit: base + lit, sets, which: 0 })
+        Some(Render { _programs: programs, affine: base + affine, projective: base + projective, lit: base + lit, scene: base + scene, white, sets, which: 0 })
     }
 
     /// One draw as a job: the states, the corners and the commands written into the next set
@@ -574,6 +405,219 @@ pub fn wait(job: u32) -> bool {
     RCS.wait(job)
 }
 
+// ---- whole scenes (the 3D stage's) ---------------------------------------------------------------
+
+use crate::g3d::chip::{LIGHT_ROWS, LIGHT_W};
+use crate::intel3d::{self, Part};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+/// Whether the depths' tiled layout is the swizzled one (found by the start-up test).
+static DEPTH_SWIZZLED: AtomicBool = AtomicBool::new(false);
+
+/// The most of the engines' memory one stage's pictures may take.
+const PICTURES_MOST: usize = 128 << 20;
+
+/// What one 3D stage is drawn with on the chip: what's drawn into, its depths and the
+/// shadows' marks, the light picture, the pictures the stage's things show, and a job's own
+/// memory (corners, corner numbers, states, commands).
+pub struct Stage3d {
+    pub w: u32,
+    pub h: u32,
+    target: Mem,
+    depth: Mem,
+    marks: Mem,
+    light: Mem,
+    pictures: Vec<(u32, Mem, u32, u32)>,
+    corners: Mem,
+    indices: Mem,
+    state: Mem,
+    batch: Mem,
+}
+
+/// Memory of at least `bytes`, kept if it's already that large.
+fn room(m: &mut Mem, bytes: usize) -> bool {
+    if m.len() >= bytes {
+        return true;
+    }
+    match Mem::new(bytes.next_power_of_two()) {
+        Some(n) => {
+            *m = n;
+            true
+        }
+        None => false,
+    }
+}
+
+impl Stage3d {
+    /// For pictures `w` x `h` (see `resize`).
+    pub fn new(w: u32, h: u32) -> Option<Stage3d> {
+        let mut s = Stage3d {
+            w: 0,
+            h: 0,
+            target: Mem::new(4096)?,
+            depth: Mem::new(4096)?,
+            marks: Mem::new(4096)?,
+            light: Mem::new(LIGHT_W * LIGHT_ROWS * 4)?,
+            pictures: Vec::new(),
+            corners: Mem::new(64 * 1024)?,
+            indices: Mem::new(64 * 1024)?,
+            state: Mem::new(16 * 1024)?,
+            batch: Mem::new(16 * 1024)?,
+        };
+        s.resize(w, h).then_some(s)
+    }
+
+    /// What's drawn into, its depths and marks made for pictures `w` x `h` (what they held
+    /// is gone if that's a change). False: too large or too small for the chip, or no memory.
+    pub fn resize(&mut self, w: u32, h: u32) -> bool {
+        if (w, h) == (self.w, self.h) {
+            return true;
+        }
+        if !(8..=4096).contains(&w) || !(8..=4096).contains(&h) {
+            return false;
+        }
+        let (dp, dr) = intel3d::depth_layout(w, h);
+        let (mp, mr) = intel3d::marks_layout(w, h);
+        // (The old ones go first: the engines' memory needn't hold both.)
+        (self.w, self.h) = (0, 0);
+        for (m, bytes) in [(&mut self.target, (w * h * 4) as usize), (&mut self.depth, (dp * dr) as usize), (&mut self.marks, (mp * mr) as usize)] {
+            match Mem::new(4096) {
+                Some(small) => *m = small,
+                None => return false,
+            }
+            match Mem::new(bytes) {
+                Some(n) => *m = n,
+                None => return false,
+            }
+        }
+        (self.w, self.h) = (w, h);
+        true
+    }
+
+    /// The picture drawn into: rows of `w` pixels.
+    pub fn colour(&mut self) -> &mut [u32] {
+        let n = (self.w * self.h) as usize;
+        &mut self.target.words_mut()[..n]
+    }
+
+    /// The light picture: `LIGHT_ROWS` rows of `LIGHT_W` pixels.
+    pub fn light(&mut self) -> &mut [u32] {
+        &mut self.light.words_mut()[..LIGHT_W * LIGHT_ROWS]
+    }
+
+    /// The same as bytes, for copying.
+    pub fn colour_bytes(&mut self) -> &mut [u8] {
+        let n = (self.w * self.h * 4) as usize;
+        &mut self.target.bytes_mut()[..n]
+    }
+    pub fn light_bytes(&mut self) -> &mut [u8] {
+        &mut self.light.bytes_mut()[..LIGHT_W * LIGHT_ROWS * 4]
+    }
+
+    /// Everything as far away as can be (every place the same, so the layout doesn't matter).
+    pub fn depth_far(&mut self) {
+        self.depth.words_mut().fill(1.0f32.to_bits());
+    }
+
+    /// No shadow has fallen anywhere.
+    pub fn marks_none(&mut self) {
+        self.marks.bytes_mut().fill(0);
+    }
+
+    /// The depths from rows of floats (as their bits), and back into them.
+    pub fn depth_in(&mut self, rows: &[u32]) {
+        let (pitch, _) = intel3d::depth_layout(self.w, self.h);
+        intel3d::to_tiles(rows, self.w as usize, self.h as usize, self.depth.words_mut(), pitch as usize, DEPTH_SWIZZLED.load(Relaxed));
+    }
+    pub fn depth_out(&self, rows: &mut [u32]) {
+        let (pitch, _) = intel3d::depth_layout(self.w, self.h);
+        intel3d::from_tiles(self.depth.words(), pitch as usize, DEPTH_SWIZZLED.load(Relaxed), rows, self.w as usize, self.h as usize);
+    }
+
+    /// Room for picture `id`, `w` x `h` (it replaces one of that number): its pixels to fill
+    /// in. None: no memory for it, or the stage's pictures would take too much.
+    pub fn picture(&mut self, id: u32, w: u32, h: u32) -> Option<&mut [u32]> {
+        if id == 0 || !(1..=4096).contains(&w) || !(1..=4096).contains(&h) {
+            return None;
+        }
+        let bytes = (w * h * 4) as usize;
+        let k = match self.pictures.iter().position(|p| p.0 == id) {
+            Some(k) if self.pictures[k].1.len() >= bytes => {
+                (self.pictures[k].2, self.pictures[k].3) = (w, h);
+                k
+            }
+            found => {
+                if let Some(k) = found {
+                    self.pictures.swap_remove(k);
+                }
+                let held: usize = self.pictures.iter().map(|p| p.1.len()).sum();
+                if self.pictures.len() >= 256 || held + bytes > PICTURES_MOST {
+                    return None;
+                }
+                self.pictures.push((id, Mem::new(bytes)?, w, h));
+                self.pictures.len() - 1
+            }
+        };
+        Some(&mut self.pictures[k].1.words_mut()[..(w * h) as usize])
+    }
+
+    pub fn forget(&mut self, id: u32) {
+        self.pictures.retain(|p| p.0 != id);
+    }
+
+    /// Picture `id` as the chip is told of it.
+    pub fn surf(&self, id: u32) -> Option<Surf> {
+        self.pictures.iter().find(|p| p.0 == id).map(|p| Surf { gtt: p.1.gtt(), w: p.2, h: p.3, pitch: p.2 * 4, format: Format::Bgra })
+    }
+
+    /// Room for a job's corners (`floats` of them, as their bits) and corner numbers.
+    pub fn corners(&mut self, floats: usize) -> Option<&mut [u32]> {
+        room(&mut self.corners, floats * 4).then(|| &mut self.corners.words_mut()[..floats])
+    }
+    pub fn indices(&mut self, n: usize) -> Option<&mut [u32]> {
+        room(&mut self.indices, n * 4).then(|| &mut self.indices.words_mut()[..n])
+    }
+
+    /// `parts` drawn, in order, and waited for: their corners (`floats` of them) and corner
+    /// numbers (`numbers`) as put in `corners` and `indices`, their pictures from `pictures`.
+    /// `marks`: the chip is given the shadows' marks to test and write (else none of the
+    /// parts may be a shadow). False: the render engine isn't working (it's stopped then,
+    /// and not used again).
+    pub fn draw(&mut self, pictures: &[Surf], parts: &[Part], floats: usize, numbers: usize, marks: bool) -> bool {
+        if parts.is_empty() {
+            return true;
+        }
+        let mut g = RENDER.lock();
+        let Some(r) = g.as_mut() else { return false };
+        if !room(&mut self.state, intel3d::state_words(parts.len(), pictures.len()) * 4) || !room(&mut self.batch, intel3d::batch_words(parts.len()) * 4) {
+            return false;
+        }
+        // (The rectangles' and triangles' own jobs use other memory; the engine does one job
+        // after another whoever gave it.)
+        let to = Surf { gtt: self.target.gtt(), w: self.w, h: self.h, pitch: self.w * 4, format: Format::Bgra };
+        let (dp, _) = intel3d::depth_layout(self.w, self.h);
+        let (mp, _) = intel3d::marks_layout(self.w, self.h);
+        if !marks && parts.iter().any(|p| p.mark != 0) {
+            return false;
+        }
+        let buffers = intel3d::Buffers { depth: self.depth.gtt(), depth_pitch: dp, marks: marks.then(|| (self.marks.gtt(), mp)) };
+        let light = Surf { gtt: self.light.gtt(), w: LIGHT_W as u32, h: LIGHT_ROWS as u32, pitch: LIGHT_W as u32 * 4, format: Format::Bgra };
+        let white = Surf { gtt: r.white.gtt(), w: 1, h: 1, pitch: 4, format: Format::Bgra };
+        let at = intel3d::Places { state: self.state.gtt(), program: r.scene, corners: self.corners.gtt(), corner_bytes: floats as u32 * 4, indices: self.indices.gtt(), index_bytes: numbers as u32 * 4 };
+        let (states, commands) = intel3d::scene(&to, &buffers, &light, &white, pictures, parts, &at);
+        if states.len() * 4 > self.state.len() || commands.len() * 4 > self.batch.len() {
+            return false;
+        }
+        self.state.words_mut()[..states.len()].copy_from_slice(&states);
+        self.batch.words_mut()[..commands.len()].copy_from_slice(&commands);
+        let done = RCS.run(self.batch.gtt()).is_some_and(|job| RCS.wait(job));
+        if !done {
+            *g = None;
+        }
+        done
+    }
+}
+
 // ---- start-up tests -----------------------------------------------------------------------------
 
 fn surf(m: &Mem, w: u32, h: u32, format: Format) -> Surf {
@@ -729,8 +773,164 @@ fn test_3d() -> Result<String, String> {
     Ok(format!("a picture in perspective, nearer over farther in either order, brightness multiplied in (furthest off: {} of 255)", worst))
 }
 
-/// Start the renderer and try it (after the render engine's ring is running).
-pub fn init() {
+/// What the scenes' test found: what to say, and whether holes in pictures and the shadows'
+/// marks came out right (each is done without where it didn't).
+struct Scenes {
+    said: String,
+    holes: bool,
+    marks: bool,
+}
+
+/// Scenes, as the 3D stage's are made, a step at a time so that what's off is known: a
+/// plain square in front of a sloping one (two draws in a job); a picture times a coloured
+/// light; its highlight added in a second pass; the depths read back and put back; glass
+/// laid over. That much must be right. Then a picture's hole left out, and a shadow in two
+/// overlapping pieces: each is granted on its own.
+fn test_scene() -> Result<Scenes, String> {
+    use crate::g3d::chip::Queue;
+    use intel3d::{Depth as Use, Mix, WHITE};
+    let (w, h) = (64u32, 48u32);
+    let mut s = Stage3d::new(w, h).ok_or("no memory")?;
+    // The light picture's rows: orange at three quarters opaque, white, black at half, blue
+    // at half.
+    for (k, (c, a)) in [([1.0f32, 0.5, 0.25], 0.75f32), ([1.0, 1.0, 1.0], 1.0), ([0.0, 0.0, 0.0], 0.5), ([0.2, 0.4, 0.8], 0.5)].into_iter().enumerate() {
+        for (i, p) in s.light()[k * LIGHT_W..(k + 1) * LIGHT_W].iter_mut().enumerate() {
+            let l = i as f32 / (LIGHT_W - 1) as f32;
+            let part = |v: f32| ((v * l).clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
+            *p = ((a * 255.0 + 0.5) as u32) << 24 | part(c[0]) << 16 | part(c[1]) << 8 | part(c[2]);
+        }
+    }
+    let lit = |l: f32, row: u32| [Queue::along(l), Queue::down(row)];
+    // A picture of four plain quarters, the last a hole.
+    const QUARTERS: [u32; 4] = [0xFFC0_8040, 0xFF40_C080, 0xFF80_40C0, 0x0000_0000];
+    for (i, p) in s.picture(1, 16, 16).ok_or("no memory")?.iter_mut().enumerate() {
+        *p = QUARTERS[(i / 16 / 8) * 2 + (i % 16) / 8];
+    }
+    let pictures = [s.surf(1).ok_or("no picture")?];
+    // A square: corners with their own depths (`z` at left top, right top, right bottom,
+    // left bottom), the picture across it, one place in the light picture and one for shine.
+    let square = |x0: f32, y0: f32, x1: f32, y1: f32, z: [f32; 4], l: [f32; 2], sh: [f32; 2]| -> Vec<f32> {
+        let c = |x: f32, y: f32, z: f32, u: f32, v: f32| [x, y, z, u, v, 1.0, l[0], l[1], 1.0, sh[0], sh[1], 1.0];
+        [c(x0, y0, z[0], 0.0, 0.0), c(x1, y0, z[1], 1.0, 0.0), c(x1, y1, z[2], 1.0, 1.0), c(x0, y1, z[3], 0.0, 1.0)].concat()
+    };
+    let job = |s: &mut Stage3d, corners: &[f32], parts: &[Part], marks: bool| -> Result<(), String> {
+        let numbers = [0u32, 1, 2, 0, 2, 3];
+        for (o, f) in s.corners(corners.len()).ok_or("no memory")?.iter_mut().zip(corners) {
+            *o = f.to_bits();
+        }
+        s.indices(6).ok_or("no memory")?.copy_from_slice(&numbers);
+        if s.draw(&pictures, parts, corners.len(), 6, marks) { Ok(()) } else { Err(String::from("a scene's job didn't finish")) }
+    };
+    let solid = |picture: u32, base: u32| Part { picture, filter: Filter::Linear, mix: Mix::Copy, depth: Use::Solid, cutout: false, mark: 0, highlight: false, first: 0, count: 6, base };
+    let plain = |base: u32| Part { filter: Filter::Nearest, ..solid(WHITE, base) };
+    let at = |s: &mut Stage3d, x: u32, y: u32| s.colour()[(y * w + x) as usize];
+    let near = |got: u32, want: u32, by: u32, what: &str| if apart(got, want) <= by { Ok(()) } else { Err(format!("{} was {:#010x} (worked out: about {:#010x})", what, got, want)) };
+    let depth_at = |s: &Stage3d, rows: &mut [u32], x: u32, y: u32| {
+        s.depth_out(rows);
+        f32::from_bits(rows[(y * w + x) as usize])
+    };
+    s.colour().fill(0xFF00_0000);
+    s.depth_far();
+    s.marks_none();
+    // 1. Two plain squares in one job: a far one that slopes (each pixel its own depth, to
+    // tell where each is kept), and a nearer one over part of it, its corners after the far
+    // one's in the buffer.
+    let far_z = |x: f32, y: f32| 0.6 + 0.3 * x / 64.0 + 0.1 * y / 48.0;
+    let near_square = square(8.0, 8.0, 40.0, 40.0, [0.5; 4], lit(0.5, 0), lit(0.25, 1));
+    let far_square = square(0.0, 0.0, 64.0, 48.0, [far_z(0.0, 0.0), far_z(64.0, 0.0), far_z(64.0, 48.0), far_z(0.0, 48.0)], lit(1.0, 3), lit(0.0, 1));
+    let both = [far_square.clone(), near_square.clone()].concat();
+    let t0 = crate::cpu::now_us();
+    job(&mut s, &both, &[plain(4), plain(0)], false)?;
+    let us = crate::cpu::now_us() - t0;
+    near(at(&mut s, 50, 10), 0x8033_66CC, 6, "a plain square times a colour")?;
+    near(at(&mut s, 12, 12), 0xBF80_4020, 6, "a second square in the same job, nearer and at half light,")?;
+    // 2. A picture times the coloured light (no hole test yet: the hole comes out black).
+    job(&mut s, &near_square, &[solid(0, 0)], false)?;
+    near(at(&mut s, 12, 12), 0xBF60_2008, 6, "a picture times a coloured light")?;
+    near(at(&mut s, 36, 12), 0xBF20_3010, 6, "the picture's second quarter")?;
+    // 3. Its highlight: a second pass where the same surface is, white at a quarter, added;
+    // the top byte kept.
+    job(&mut s, &near_square, &[Part { mix: Mix::Add, depth: Use::Same, highlight: true, ..plain(0) }], false)?;
+    near(at(&mut s, 12, 12), 0xBFA0_6048, 8, "a highlight added in a second pass")?;
+    near(at(&mut s, 50, 10), 0x8033_66CC, 6, "what's beside the highlight")?;
+    // 4. The depths, read back: the layout the chip keeps them in, as its registers said or
+    // the other way.
+    let places = [(12u32, 12u32, 0.5f32), (50, 10, far_z(50.5, 10.5)), (3, 44, far_z(3.5, 44.5)), (61, 2, far_z(61.5, 2.5)), (45, 30, far_z(45.5, 30.5)), (33, 5, far_z(33.5, 5.5))];
+    let mut rows = alloc::vec![0u32; (w * h) as usize];
+    let mut found = None;
+    for swz in [crate::intelvd::swizzled(), !crate::intelvd::swizzled()] {
+        DEPTH_SWIZZLED.store(swz, Relaxed);
+        s.depth_out(&mut rows);
+        let off = places.iter().map(|&(x, y, z)| libm::fabsf(f32::from_bits(rows[(y * w + x) as usize]) - z)).fold(0.0f32, f32::max);
+        if off < 0.003 {
+            found = Some(swz);
+            break;
+        }
+    }
+    let Some(swz) = found else {
+        return Err(format!("the depths read back aren't where they were drawn (at 12,12: {}; at 50,10: {}, worked out {})", f32::from_bits(rows[12 * 64 + 12]), f32::from_bits(rows[10 * 64 + 50]), far_z(50.5, 10.5)));
+    };
+    // And put back as rows, they must still hide what's behind them: a square between the
+    // two is seen only beside the near one.
+    s.depth_in(&rows);
+    job(&mut s, &square(0.0, 0.0, 64.0, 48.0, [0.55; 4], lit(1.0, 0), lit(0.0, 1)), &[plain(0)], false)?;
+    near(at(&mut s, 12, 12), 0xBFA0_6048, 8, "the near square, after its depths were put back,")?;
+    near(at(&mut s, 50, 10), 0xBFFF_8040, 6, "a square in front of the far one")?;
+    // 5. Glass over part of it (blue at half): laid over, the top byte kept, no depth
+    // remembered.
+    job(&mut s, &square(8.0, 8.0, 40.0, 40.0, [0.3; 4], lit(1.0, 3), lit(0.0, 1)), &[Part { mix: Mix::Over, depth: Use::Seen, ..plain(0) }], false)?;
+    near(at(&mut s, 20, 20), 0xBF6A_638A, 8, "glass over a lit picture")?;
+    let d = depth_at(&s, &mut rows, 20, 20);
+    if libm::fabsf(d - 0.5) > 0.003 {
+        return Err(format!("glass was remembered in the depths ({} where 0.5 was)", d));
+    }
+    let mut said = format!("two draws in a job, a picture times a coloured light, highlights, glass; depths read back and put back{}; a 64x48 job of two draws in {} us", if swz { " (tiled memory swizzled)" } else { "" }, us);
+    // 6. A picture's hole left out: the picture drawn again, this time nothing where it's
+    // clear. (From here on a job that doesn't finish only loses what it tried.)
+    let hole = job(&mut s, &near_square, &[Part { cutout: true, depth: Use::Seen, ..solid(0, 0) }], false);
+    let holes = match &hole {
+        Ok(()) => {
+            // (At 30,30, where the hole is, what was there stays: the glass over the black the
+            // hole was drawn as in step 2 and the highlight on it. Beside it the picture again.)
+            let (through, beside) = (at(&mut s, 30, 30), at(&mut s, 12, 12));
+            let ok = apart(through, 0x003A_5386) <= 8 && apart(beside, 0xBF60_2008) <= 8;
+            if !ok {
+                said.push_str(&format!("; a hole in a picture wasn't left out ({:#010x} through it, worked out about 0x003a5386; {:#010x} beside it, about 0xbf602008)", through, beside));
+            }
+            ok
+        }
+        Err(e) => {
+            said.push_str(&format!("; with a hole in a picture, {}", e));
+            false
+        }
+    };
+    if !RCS.working() {
+        return Ok(Scenes { said, holes: false, marks: false });
+    }
+    // 7. A shadow in two overlapping pieces (black at half): each pixel darkened once, its
+    // top byte 0. (What's there, from step 6 or without it, is read first.)
+    let before = [at(&mut s, 30, 30), at(&mut s, 50, 40), at(&mut s, 12, 12), at(&mut s, 60, 4)];
+    let half = |c: u32| ((c >> 16 & 255) / 2) << 16 | ((c >> 8 & 255) / 2) << 8 | (c & 255) / 2;
+    let mut marks = true;
+    for piece in [(8.0, 8.0, 40.0, 40.0), (24.0, 24.0, 56.0, 44.0)] {
+        if let Err(e) = job(&mut s, &square(piece.0, piece.1, piece.2, piece.3, [0.2; 4], lit(1.0, 2), lit(0.0, 1)), &[Part { mix: Mix::Shade, depth: Use::Nearer, mark: 1, ..plain(0) }], true) {
+            said.push_str(&format!("; with a shadow's marks, {}", e));
+            marks = false;
+            break;
+        }
+    }
+    if marks {
+        let after = [at(&mut s, 30, 30), at(&mut s, 50, 40), at(&mut s, 12, 12), at(&mut s, 60, 4)];
+        marks = (0..3).all(|k| apart(after[k], half(before[k])) <= 8) && apart(after[3], before[3]) <= 2;
+        if !marks {
+            said.push_str(&format!("; a shadow in two pieces didn't darken each pixel once (where both fall {:#010x} became {:#010x}, where one does {:#010x} became {:#010x}, beside them {:#010x} became {:#010x})", before[0], after[0], before[1], after[1], before[3], after[3]));
+        }
+    }
+    Ok(Scenes { said, holes, marks })
+}
+
+/// The renderer started and tried on rectangles and triangles: what passes is granted.
+fn basics() {
     match Render::new() {
         Some(r) => *RENDER.lock() = Some(r),
         None => {
@@ -757,5 +957,43 @@ pub fn init() {
             kprintln!("intelrender: triangles work ({})", msg);
         }
         Err(e) => kprintln!("intelrender: triangles aren't used: {}", e),
+    }
+}
+
+/// Start the renderer and try it (after the render engine's ring is running): rectangles,
+/// triangles, then whole scenes. If a scene's job stops the engine, it's started again for
+/// what worked before that job.
+pub fn init() {
+    basics();
+    if !intelgt::can(Can::Triangles) {
+        return;
+    }
+    let found = test_scene();
+    if !RCS.working() {
+        *RENDER.lock() = None;
+        if intelgt::render_again() {
+            kprintln!("intelrender: a scene's job stopped the render engine: started again, for what worked before");
+            basics();
+        }
+    }
+    match found {
+        Ok(t) => {
+            if RCS.working() && RENDER.lock().is_some() {
+                intelgt::grant(Can::Scenes);
+                if t.holes {
+                    intelgt::grant(Can::Holes);
+                }
+                if t.marks {
+                    intelgt::grant(Can::Marks);
+                }
+            }
+            kprintln!(
+                "intelrender: scenes work ({}){}{}",
+                t.said,
+                if t.holes { "; holes in pictures too" } else { "; things whose pictures have holes are the processor's" },
+                if t.marks { "; shadows on a table too" } else { "; shadows on a table are the processor's" }
+            );
+        }
+        Err(e) => kprintln!("intelrender: scenes aren't drawn by the chip: {}", e),
     }
 }

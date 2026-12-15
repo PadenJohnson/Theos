@@ -48,7 +48,7 @@ use spin::Mutex;
 /// Which revision of this code a saved trial mark is about (`Settings::engines`): raise it when
 /// what the engines are made to do changes, so the new code gets a careful first start of its
 /// own (at most 63).
-pub const REV: u8 = 3;
+pub const REV: u8 = 4;
 
 /// The engines' registers start here: the blitter (BCS), the video engine (VCS) and the
 /// render engine (RCS).
@@ -143,8 +143,14 @@ pub enum Can {
     Decode = 4,
     /// The render engine copies, scales and blends rectangles...
     Rects = 8,
-    /// ...and draws triangles with a depth buffer.
+    /// ...and draws triangles with a depth buffer...
     Triangles = 16,
+    /// ...and a 3D stage's whole scenes (`intelrender::Stage3d`)...
+    Scenes = 32,
+    /// ...with their shadows on a table (a mark a pixel)...
+    Marks = 64,
+    /// ...and solid things whose pictures have holes.
+    Holes = 128,
 }
 
 static CAN: AtomicU32 = AtomicU32::new(0);
@@ -354,7 +360,7 @@ struct Kind {
 static KINDS: [Kind; 3] = [
     Kind { name: "blitter", base: BCS, hws_ivb: 0x4280, domain: 1 << 3, fault: 0x4294, forget: MI_INVALIDATE_TLB, patience: 250, work: "putting the desktop on the screen", can: Can::Copy as u32 | Can::Screen as u32 },
     Kind { name: "video engine", base: VCS, hws_ivb: 0x4180, domain: 1 << 2, fault: 0x4194, forget: MI_INVALIDATE_TLB | MI_INVALIDATE_BSD, patience: 500, work: "decoding", can: Can::Decode as u32 },
-    Kind { name: "render engine", base: RCS, hws_ivb: 0x4080, domain: 1 << 1, fault: 0x4094, forget: 0, patience: 1000, work: "drawing", can: Can::Rects as u32 | Can::Triangles as u32 },
+    Kind { name: "render engine", base: RCS, hws_ivb: 0x4080, domain: 1 << 1, fault: 0x4094, forget: 0, patience: 1000, work: "drawing", can: Can::Rects as u32 | Can::Triangles as u32 | Can::Scenes as u32 | Can::Marks as u32 | Can::Holes as u32 },
 ];
 
 /// Each engine's ring, while it's working.
@@ -586,7 +592,17 @@ impl Ring {
         self.seqno = self.seqno.wrapping_add(1);
         let s = self.seqno;
         if FAKE.load(Relaxed) {
-            play(cmds);
+            if self.kind.base == RCS {
+                // (The render engine's jobs are whole batches of its 3D pipeline's commands.)
+                if let [MI_BATCH_BUFFER_START, batch] = *cmds {
+                    if let Err(e) = play_3d(batch) {
+                        kprintln!("intelgt: (played by the processor) a render job isn't one the chip would take: {}", e);
+                        return None;
+                    }
+                }
+            } else {
+                play(cmds);
+            }
             unsafe { write_volatile(self.hws.ptr::<u32>().add(HWS_SEQNO as usize / 4), s) };
             return Some(s);
         }
@@ -882,6 +898,54 @@ pub fn init_fake() {
     let scratch = crate::memory::Dma::new(4096, 4096);
     *TABLE.lock() = Some(Table { virt: table.as_mut_ptr() as u64, free: alloc::vec![(16, entries - 16)], scratch, live: Vec::new() });
     Engine::Blit.try_out(true, Can::Copy, "works", blit_test);
+    // The render engine too: its 3D pipeline played by `intel3dplay`, with the same tests.
+    if Engine::Render.start(true) {
+        crate::intelrender::init();
+    }
+}
+
+/// The render engine started again after a job of a new kind stopped it (it was reset
+/// then): for what it did before.
+pub fn render_again() -> bool {
+    if !FAKE.load(Relaxed) {
+        if let Some(chip) = crate::intel::engine_chip() {
+            render_workarounds(chip.device);
+        }
+    }
+    Engine::Render.start(true)
+}
+
+/// The engines' memory as the pretend render engine reaches it: only what the table says
+/// the chip was given, and only a stretch that's in one piece for the processor too.
+struct FakeMemory<'a>(&'a Table);
+
+impl crate::intel3dplay::Memory for FakeMemory<'_> {
+    fn at(&self, gtt: u32, bytes: usize) -> Option<*mut u8> {
+        let t = self.0;
+        let phys_of = |page: u32| -> Option<u64> {
+            if page >= 1 << 18 {
+                return None;
+            }
+            let e = unsafe { read_volatile((t.virt + page as u64 * 4) as *const u32) };
+            let phys = (e & 0xFFFF_F000) as u64 | ((e & 0xFF0) as u64) << 28;
+            (e & 1 != 0 && phys != t.scratch.phys()).then_some(phys)
+        };
+        let (first, last) = (gtt / 4096, ((gtt as u64 + bytes.max(1) as u64 - 1) / 4096) as u32);
+        let base = phys_of(first)?;
+        for page in first + 1..=last {
+            if phys_of(page)? != base + (page - first) as u64 * 4096 {
+                return None;
+            }
+        }
+        Some((crate::memory::hhdm() + base + (gtt & 0xFFF) as u64) as *mut u8)
+    }
+}
+
+/// A render job carried out as the chip would (fake mode), or why the chip wouldn't.
+fn play_3d(batch: u32) -> Result<(), alloc::string::String> {
+    let tl = TABLE.lock();
+    let Some(t) = tl.as_ref() else { return Err(alloc::string::String::from("no table")) };
+    crate::intel3dplay::play(&FakeMemory(t), batch, false).map(|_| ())
 }
 
 /// A GPU address as the processor reaches it, through the table (fake mode).
@@ -1193,7 +1257,9 @@ pub fn summary() -> Option<String> {
     if can(Can::Rects) {
         does.push("enlarges the desktop");
     }
-    if can(Can::Triangles) {
+    if can(Can::Scenes) {
+        does.push("draws 3D models and the games' and Experiments' scenes");
+    } else if can(Can::Triangles) {
         does.push("draws 3D models");
     }
     if crate::intel::overlay_shown() {

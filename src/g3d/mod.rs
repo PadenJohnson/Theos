@@ -82,6 +82,7 @@ pub mod post;
 pub mod rt;
 pub mod simplify;
 pub mod stage;
+pub mod chip;
 
 pub type V4 = [f32; 4];
 /// How many interpolated vectors a shader may pass from vertex to fragment stage.
@@ -613,6 +614,102 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
         }
     });
     stats
+}
+
+/// The vertex stage and the assembly without the drawing, for something else to fill the
+/// triangles in (the graphics chip). `corner` is told every corner on the screen: x and y in
+/// pixels, z from 0 (near) to 1, one over its distance, and its varyings as the vertex stage
+/// left them (not divided). First each of `vertices` in turn (one behind the camera as
+/// nothing: no triangle told of uses it), then the new corners of triangles the view's edges
+/// cut. `triangle` is told each triangle left after clipping and culling, as three corner
+/// numbers in the order the corners were told, and whether it faces the viewer. Which
+/// triangles are left is as `draw` has it (a triangle list's). Answers how many triangles
+/// were looked at.
+pub fn assemble<S: Shader>(vp: &Viewport, pipe: &Pipeline, shader: &S, vertices: &[S::Vertex], indices: &[u32], corner: &mut dyn FnMut([f32; 4], &Varyings), triangle: &mut dyn FnMut([u32; 3], bool)) -> u32 {
+    let nv = S::VARYINGS.min(MAX_VARYINGS);
+    let mut shaded = vec![Shaded { pos: [0.0; 4], var: [[0.0; 4]; MAX_VARYINGS] }; vertices.len()];
+    {
+        const CHUNK: usize = 2048;
+        let out = Shared(shaded.as_mut_ptr());
+        run(vertices.len().div_ceil(CHUNK), &|c| {
+            let out = &out;
+            for i in c * CHUNK..((c + 1) * CHUNK).min(vertices.len()) {
+                let mut var = [[0.0; 4]; MAX_VARYINGS];
+                let pos = shader.vertex(&vertices[i], &mut var);
+                // SAFETY: each chunk writes only its own vertices.
+                unsafe { out.0.add(i).write(Shaded { pos, var }) };
+            }
+        });
+    }
+    // The viewport transform, as `setup` has it.
+    let place = |p: &V4| -> [f32; 4] {
+        if !(p[3] > 0.0) {
+            return [0.0; 4];
+        }
+        let iw = 1.0 / p[3];
+        [vp.x + (p[0] * iw + 1.0) * 0.5 * vp.w, vp.y + (p[1] * iw + 1.0) * 0.5 * vp.h, vp.min_depth + p[2] * iw * (vp.max_depth - vp.min_depth), iw]
+    };
+    // Whether a triangle on the screen is drawn, and which way it faces (from its corners in
+    // 1/16 pixels, as the drawing rounds them).
+    let facing = |a: &[f32; 4], b: &[f32; 4], c: &[f32; 4]| -> Option<bool> {
+        let r = |v: f32| libm::roundf(v * SUB) as i64;
+        let area2 = (r(b[0]) - r(a[0])) * (r(c[1]) - r(a[1])) - (r(c[0]) - r(a[0])) * (r(b[1]) - r(a[1]));
+        if area2 == 0 {
+            return None;
+        }
+        let front = (area2 < 0) == pipe.front_ccw;
+        match pipe.cull {
+            Cull::Back if !front => None,
+            Cull::Front if front => None,
+            _ => Some(front),
+        }
+    };
+    let inside = |p: &V4| p[3] + p[0] >= 0.0 && p[3] - p[0] >= 0.0 && p[3] + p[1] >= 0.0 && p[3] - p[1] >= 0.0 && p[2] >= 0.0 && p[3] - p[2] >= 0.0 && p[3] > 0.0;
+    let placed: Vec<[f32; 4]> = shaded.iter().map(|s| place(&s.pos)).collect();
+    for (s, at) in shaded.iter().zip(&placed) {
+        corner(*at, &s.var);
+    }
+    let mut next = shaded.len() as u32;
+    let mut seen = 0;
+    for t in indices.chunks_exact(3) {
+        let ids = [t[0] as usize, t[1] as usize, t[2] as usize];
+        if ids.iter().any(|&i| i >= shaded.len()) {
+            continue;
+        }
+        seen += 1;
+        // Wholly in view (the usual case): its own corners.
+        if ids.iter().all(|&i| inside(&shaded[i].pos)) {
+            if let Some(front) = facing(&placed[ids[0]], &placed[ids[1]], &placed[ids[2]]) {
+                triangle([t[0], t[1], t[2]], front);
+            }
+            continue;
+        }
+        let corners = [shaded[ids[0]], shaded[ids[1]], shaded[ids[2]]];
+        let mut poly = [corners[0]; 9];
+        let sides = clip(&corners, nv, &mut poly);
+        if sides < 3 {
+            continue;
+        }
+        let at: [[f32; 4]; 9] = core::array::from_fn(|k| if k < sides { place(&poly[k].pos) } else { [0.0; 4] });
+        let mut told = false;
+        for k in 1..sides - 1 {
+            if poly[0].pos[3] > 0.0 && poly[k].pos[3] > 0.0 && poly[k + 1].pos[3] > 0.0 {
+                if let Some(front) = facing(&at[0], &at[k], &at[k + 1]) {
+                    if !told {
+                        for j in 0..sides {
+                            corner(at[j], &poly[j].var);
+                        }
+                        told = true;
+                    }
+                    triangle([next, next + k as u32, next + k as u32 + 1], front);
+                }
+            }
+        }
+        if told {
+            next += sides as u32;
+        }
+    }
+    seen
 }
 
 /// Where a draw's fragments go: colour (screen pixels; null when there's none), light,
