@@ -149,9 +149,10 @@ for you.
    written, so a failing drive is caught and not believed, and snapshots, so any file can
    be had back as it was on another day ([docs/storage-plans.md](docs/storage-plans.md)).
    It belongs beside the locking above.
-3. **Wide instructions and every core in the hot loops**: AVX2 and NEON in the 3D core,
-   the video decoders and the new cipher (121 MB/s on one Raspberry Pi 4 core today, one
-   block at a time).
+3. **Wide instructions and every core in the hot loops**: AVX2 and NEON in the 3D core
+   and the video decoders. Begun with the new cipher, which is done: four blocks at a
+   time and a file's pieces on every core took locking from 121 MB/s at best to 420 MB/s
+   on a Raspberry Pi 4.
 4. **Bravo compiled further**: calls, `for each change`, texts and tables as machine code
    (item 2 of Bravo's list above).
 5. **Permissions for each app**: an app reaches only what it was given (its own folder,
