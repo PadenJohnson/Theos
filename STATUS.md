@@ -1,0 +1,106 @@
+# Theos: where it stands, and what's next
+
+*Kept up to date with the code. Last brought up to date: 14 December 2026.*
+
+This page is the short answer to "what works, what hasn't been tried, and what's being done
+next". The long answers are linked from each part.
+
+## Where it stands
+
+- **What it does.** Everything in [docs/features.md](docs/features.md) works today in the
+  test machine (QEMU), as a PC and as a 64-bit ARM computer. The README has the short
+  version and the screenshots.
+- **How that's known.** Every push builds Theos for both kinds of computer, starts each in
+  the test machine (a PC from UEFI and from BIOS), and only then publishes the USB images
+  as the release `latest`. The host tools under [tools/](tools/README.md) check the parts
+  that can be checked without a computer to run on (file systems, the maths, printing,
+  the 3D core, the language).
+- **Real computers it has run on:** an AMD Ryzen 7 5800X on an ASUS ROG STRIX B550-F with a
+  GeForce RTX 3080 and two monitors, and a 2012 Dell Latitude E6530 laptop
+  ([docs/under-the-hood.md](docs/under-the-hood.md), [docs/graphics.md](docs/graphics.md)
+  "Tested PCs").
+- **Offline, on purpose.** Theos reaches the printers in the house and nothing further
+  ([docs/network.md](docs/network.md)). Whether it ever reaches the internet is undecided.
+
+## Waiting for a try on a real computer
+
+These work in the test machine and are written for real hardware, but nobody has seen them
+on it yet. The feature list marks each *waiting for a try*.
+
+- Raspberry Pi 4, Pi 400 and Pi 5 ([docs/raspberry-pi.md](docs/raspberry-pi.md))
+- 32-bit UEFI computers (some tablets and mini PCs, the first Intel Macs)
+- NVMe drives behind Intel VMD; RAID volumes made by Linux's mdadm
+- Writing to Linux and Mac drives, with a real Mac or NAS drive
+- A real phone over USB; real printers and scanners; real USB sound devices
+- Processors and motherboards beyond the two above (sensors, speed control, cores without
+  MWAIT)
+- A second monitor on Intel graphics other than the E6530's VGA socket; laptops whose HDMI
+  socket belongs to a second, NVIDIA chip (lighting it is still being built)
+- NVIDIA: HDMI and DVI monitors, and RTX 20 and GTX 16 cards
+- Laptop touchpads on I2C
+- Bravo, its editor, the Terminal and programs as apps (new this month)
+
+What a log from such a computer should show, and how to send one:
+[docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
+
+## Being worked on now: Bravo, the language for Theos apps
+
+Programs for Theos can be written on Theos, in a language made for it
+([docs/language.md](docs/language.md); the guide people read on Theos itself is
+[docs/bravo-guide.md](docs/bravo-guide.md), which Bravo's Help button shows).
+
+Done:
+
+- The language: reader, formatter, checker, interpreter; tested off Theos by
+  `tools/bravotest`.
+- An editor (Bravo) and a Terminal on Theos.
+- Sub-languages: drawing, figures, keeping things, the clock, sound.
+- Programs that ask and are answered, keep files in a folder of their own, sit in the
+  Applications menu and run in a window of their own.
+- Apps: what an app remembers, and a window of labels, buttons, lines to type on and
+  boxes to tick described in terms of it.
+- Bigger programs: several files, questions asked of lists, functions for lists of
+  anything.
+- The guide, inside Theos.
+
+To do, in order:
+
+1. More for apps: several windows, a canvas to draw on in a window (games), lists to pick
+   from, menus, things that happen by the clock.
+2. Speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
+   Theos's small apps rewritten in Bravo to prove it; then Bravo's own compiler on Theos.
+3. Tools for the writer: stepping through a program a line at a time, looking at its
+   values while it's stopped, searching the guide.
+4. The `machine` sub-language (exact number types, bytes, what the computer has); charts
+   in `data`; a place for files many programs share.
+5. A written definition of the language and a version 1 that programs can rely on.
+6. The visual builder: screens laid out by dragging, then blocks for code.
+
+## To do elsewhere
+
+- **Apps still to come**, why, and what each needs: [docs/app-plans.md](docs/app-plans.md).
+- **Storage and USB still to come** (writing to Windows drives, a mirror for Theos storage
+  and more): [docs/storage-plans.md](docs/storage-plans.md).
+- **Graphics drivers**, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
+  [docs/graphics.md](docs/graphics.md).
+- **Hardware**, stage by stage: [docs/hardware.md](docs/hardware.md).
+- **3D**: what Theos's own 3D core does and what it leaves out:
+  [docs/3d-graphics.md](docs/3d-graphics.md).
+
+## Further off
+
+- Theos fully native, and able to run Steam games natively. What that would take is in
+  [docs/3d-graphics.md](docs/3d-graphics.md); it comes after the drivers.
+- Whether Theos ever has the internet.
+
+## For people writing code
+
+- Writing programs **on Theos, in Bravo**: [docs/bravo-guide.md](docs/bravo-guide.md) (the
+  same guide Bravo's Help shows), then [docs/language.md](docs/language.md) for the rules
+  in full and how the language is built.
+- Building Theos, running it in the test machine, its boot options and the release hook:
+  [docs/development.md](docs/development.md).
+- Writing an app in Rust that runs separately, and the calls it can make:
+  [apps/README.md](apps/README.md) and [docs/hardware.md](docs/hardware.md), "The app
+  engine".
+- Everything else: [docs/README.md](docs/README.md).
