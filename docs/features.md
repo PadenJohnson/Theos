@@ -1110,6 +1110,11 @@ Kids mode.
     the same order, and so is the sentence if something goes wrong. On a Raspberry Pi 4 a
     question with real work for each of 20,000 items took 0.22 s where it took 0.85 s on
     one core.
+  - **Machine code (new).** When a program is run, Theos makes machine code for its sums,
+    comparisons and loops, and for numbers read and written in lists and records, on PCs
+    and on the Raspberry Pi alike; the rest of the program is carried out as before, and
+    whatever goes wrong is said in the same words on the same line. A loop over numbers
+    runs more than twice as fast for it.
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots

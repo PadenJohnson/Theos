@@ -930,6 +930,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `lower.rs` | turns that into instructions: each function a list of simple steps (go to, call, add, compare...), with only the values that are merely worked out left as trees |
 | `run.rs` | carries the instructions out: a loop, a stack of frames for each task, and the tasks taking turns |
+| `native.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
 | `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
 | `cores.rs` | shares such work out: a machine without a host on each core, a round's worth of work at a time |
 | `share.rs` | the count every list, table, record and text has of how many hold it: a plain number until its value is shown to another core, kept the way that's safe for several cores from then on |
@@ -977,6 +978,46 @@ comparisons of whole numbers and numbers, a record's field, a list's item, and a
 decides which step is next have instructions of their own. `tools/bravotest ins FILE`
 prints a program's.
 
+**Machine code.** When a program is about to run on Theos, machine code is made for the
+parts of it a processor can do in an instruction or two of its own (`native.rs`): sums
+and comparisons of whole numbers, numbers and truths; which instruction is next; loops
+that count (`repeat`, `for ... from ... to`, `while`), and `for each` over a list of such
+values; reading and writing such values as a list's items and a record's fields. Those
+are where an interpreter loses most, because it spends dozens of the processor's
+instructions finding out what to do for each one it does.
+
+Everything else is still the interpreter's: calls of functions, texts, tables, lists of
+lists, everything of Theos's own. The two hand over to each other. The interpreter goes
+into machine code where two or more instructions in a row have some (`Ins::Native`), and
+machine code comes back when it reaches one that hasn't, giving the number of that
+instruction. It also comes back, at the instruction it couldn't do, whenever something
+can't simply be done: a sum past what a whole number holds, dividing by nothing, an item
+that isn't there, a list that's held twice and has to be copied before it's changed, a
+loop that has gone round often enough that whoever runs the program is to be asked whether
+to carry on. The interpreter then carries that instruction out as it always has, with
+every check and every sentence it has. So machine code decides nothing a program can
+see: it's only the quick way through what goes right, and a program that goes wrong goes
+wrong in the same words on the same line.
+
+What it has to know for that is what kind of value each place of a frame holds. For a
+function's own names the checker says (their types). The places the instructions work in
+are used for different things at different times, so `native.rs` follows them
+(`follow`): along every way the instructions can be gone through, what each working place
+holds at each instruction, and where two ways meet, only what's true of both. Every
+instruction that puts anything anywhere is gone through there by name, with no catch-all,
+and where nothing can be said (after a failure is caught) nothing is assumed.
+
+How values are laid out in memory is written down for this (`Value` is `repr(u8)`, a
+counted value's count comes first) and then looked at, not assumed: `native::layout`
+makes a few values and reads where their parts are; if anything isn't where machine code
+would look for it, no machine code is made.
+
+On Theos an app can't make memory that can be both written and run. It hands the bytes
+of its machine code to the kernel (`call::CODE`), which puts them in memory of the app's
+that can be run and can't be written; they stay until the app closes. Off Theos,
+`tools/bravotest` asks Linux for such memory. Where there's none to be had, a program
+simply has no machine code and runs as before.
+
 **Values and cores.** Lists, tables, records and texts are shared behind the scenes until
 one of the sharers changes its own, so each has a count of how many hold it. A count that
 several cores may change at once has to be kept in a way that's safe for that, and that
@@ -1006,23 +1047,25 @@ big, and every so often otherwise, whether there's the memory and whether to car
 ## How fast
 
 Measured on a Raspberry Pi 4 (15 December 2026) with `bravotest bench`: four programs, each
-also written in Rust and built with full optimisation. The middle column is the interpreter
-as it was the day before, walking the tree, measured again in the same hour.
+also written in Rust and built with full optimisation. "As a tree" is the interpreter as
+it was on 14 December; "as instructions" is the interpreter alone, with no machine code.
 
-| | As instructions | As a tree | Rust | Times slower than Rust |
-|---|---|---|---|---|
-| The 27th Fibonacci number the slow way (calls, whole-number sums) | 131 ms | 154 ms | 2.8 ms | 47 |
-| The primes below 300,000 (loops, a long list) | 170 ms | 277 ms | 2.0 ms | 87 |
-| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 127 ms | 190 ms | 1.4 ms | 88 |
-| A sentence's words counted 20,000 times (texts, a table) | 430 ms | 446 ms | 59 ms | 7 |
+| | With machine code | As instructions | As a tree | Rust | Times slower than Rust |
+|---|---|---|---|---|---|
+| The 27th Fibonacci number the slow way (calls, whole-number sums) | 126 ms | 128 ms | 154 ms | 2.6 ms | 48 |
+| The primes below 300,000 (loops, a long list) | 78 ms | 163 ms | 277 ms | 2.2 ms | 35 |
+| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 57 ms | 137 ms | 190 ms | 1.4 ms | 41 |
+| A sentence's words counted 20,000 times (texts, a table) | 433 ms | 433 ms | 446 ms | 63 ms | 7 |
 
-So: still an interpreter, 50 to 90 times slower than Rust at sums and loops, 7 times at
-work done by Theos's own functions. The instructions made it up to 1.6 times quicker,
-which wasn't their purpose (tasks, and machine code later, were). That's enough for most
-of what an app does between two key presses, and not for a game's inner loops.
+So machine code takes loops over numbers, lists and records to within about 41 times
+of Rust, from 90 to 140 times as a tree. It does nothing yet for a program that's mostly
+calls (the first) or mostly texts and tables (the last): calls are still the
+interpreter's, and so is everything of Theos's own. On Theos itself (the Pi's image in
+the test machine) a function counting primes below 92,000 took 59 ms with machine code
+and 742 ms the day before without.
 
-Work shared out over the Pi's four cores (`bravotest cores`, 15 December 2026; the same
-program with sharing off for the middle column):
+Work shared out over the Pi's four cores (`bravotest cores`, 15 December 2026, before
+there was machine code; the same program with sharing off for the middle column):
 
 | | Four cores | One core | Times quicker |
 |---|---|---|---|
@@ -1030,19 +1073,20 @@ program with sharing off for the middle column):
 | Four tasks under `together`, each counting primes in its own range | 286 ms | 1019 ms | 3.6 |
 | A question asked of 400,000 numbers with only a sum and two comparisons for each (the list's making, which isn't shared, is most of it) | 203 ms | 268 ms | 1.3 |
 
-The ways to the rest of the speed, in order (only the first is built; the others' figures
-are what such things usually reach, not measurements):
+What's left of the speed, in order:
 
-1. **This interpreter.**
+1. **More of a program as machine code.** Calls from machine code to machine code (today
+   every call goes back through the interpreter), `for each change`, texts and tables by
+   way of the interpreter's own functions called from machine code, values kept in the
+   processor's registers across instructions. Each widens what the first version covers;
+   none needs anything of the language changed.
 2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
    with known types, each construct has a direct equivalent in Rust. A translator on the
    computer that builds Theos turns a Bravo app into Rust, and Rust's optimiser does the
    rest: the speed of an app written in Rust by hand, without Theos needing that optimiser
-   itself. This is the near way to "matches Rust".
-3. **Bravo's own compiler in Theos** (PC and ARM), from the instructions the interpreter
-   runs: perhaps 2 to 5 times slower than Rust at first.
-4. **Its own optimiser.** Closing that gap on Theos itself is the long part: years of work
-   for C's and Rust's compilers. Nothing in the language has to change for it.
+   itself.
+3. **Its own optimiser.** Closing the last of the gap on Theos itself is the long part:
+   years of work for C's and Rust's compilers.
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1052,9 +1096,9 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (307 checks: 76 programs run and held against what they should show,
-   each also in the standard form, and those whose work goes to the cores held against
-   the same on one core; 427 mistakes each turned down with its own sentence;
+   `tools/bravotest` (399 checks: 80 programs run and held against what they should show,
+   each also in the standard form, each with machine code held against the interpreter
+   alone, and those whose work goes to the cores held against the same on one core; 427 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -1082,8 +1126,10 @@ stops making things from taking the computer's memory.
    change each item of a list by itself, and a way for a program's writer to see what was
    shared out.
 8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-9. Bravo's own compiler in Theos: machine code for the PC and for ARM, made from the
-   instructions.
+9. **Begun:** Bravo's own compiler in Theos. Machine code is made, for the PC and for ARM,
+   from the instructions for sums, comparisons, loops and plain values in lists and
+   records; the rest is still the interpreter's ("How it's built", "How fast"). Next:
+   calls, and more of what loops do.
 10. Tools for the writer (stepping through a program, looking at its values), and a written
    definition of the language with a version 1 that programs can rely on.
 11. The visual builder: screens first, then blocks for code.

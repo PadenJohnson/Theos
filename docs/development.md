@@ -671,6 +671,67 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Machine code from Bravo's instructions (2026-12-15, last)
+
+The third of the three. What it is and what it isn't: [language.md](language.md),
+"Machine code" under "How it's built", and "How fast".
+
+- **The shape: a trampoline.** `native::make` writes one stretch of machine code for all
+  of a program's chunks. For each instruction there's a label; an instruction that has
+  machine code (`Maker::one` returns true) is its code, one that hasn't is "back to the
+  interpreter at this instruction" (`Asm::leave(pc)`). So every jump is between labels,
+  and falling into an instruction without machine code leaves by itself. Anything that
+  can't simply be done jumps to a second label for its instruction (`Maker::out`) that
+  leaves at that same instruction, which the interpreter then carries out whole. The
+  interpreter side is one instruction, `Ins::Native(offset)`, standing in a copy of the
+  chunk's instructions (`Chunk::fast`) wherever two or more in a row have machine code
+  and the interpreter can arrive (the first of a run, or a jump's target). After machine
+  code comes back, the instruction it named is taken from the instructions themselves
+  (`ops`), not the copy, so a way in can't be re-entered for the instruction it gave up on.
+- **Nothing is called from machine code.** It reads and writes the frame (x0 / rdi) and
+  the items of lists and records, and returns. Rounds of loops are counted down in
+  `native::Ctx::left` (given as the rounds left before the host is next asked); at nothing
+  it leaves at the loop's instruction, and the interpreter does the asking.
+- **What kind of value is where** (`native::follow`): a forward pass over the
+  instructions, a row of `Holds` (nothing, whole, number, truth, "one of those", other)
+  for each instruction and working place, joined where ways meet. Named places are by
+  type (`Chunk::kinds`, from `Function::types`, which the checker now records as it
+  declares). What a field or an item read gives is by type too (`Chunk::reads`). First
+  tried with one kind for each place for the whole function: the working places are
+  reused for different kinds from statement to statement, so almost nothing qualified
+  (only the sieve got quicker). Following them instruction by instruction is what made
+  records and lists work. **It has to list every instruction that writes a place**: the
+  match in `follow` has no catch-all for that reason; a new instruction that writes must
+  be added there. A place wrongly said to hold a number would be read as one.
+- **A question's own instructions** (`cores.rs`) run many times in one frame; the working
+  places are emptied before each item now, so `follow` may take them as empty at the top.
+- **Layout.** `Value` is `repr(u8)`, `Items` `repr(transparent)`, `share::Inner`
+  `repr(C)`; `native::layout` then checks all of it on values made for the purpose and
+  finds which of a `Vec`'s three words are its pointer and its length (not something Rust
+  promises). Anything unexpected: no machine code.
+- **The assemblers** (`arm64.rs`, `x64.rs`) implement `native::Asm`: about thirty pieces
+  (load and store a place, sums that jump on overflow, divide rounding down, compare and
+  jump, numbers' sums and comparisons with "not a number" going the right way, a round).
+  Both build on any computer; which one `make` uses is by the processor it's built for.
+- **Runnable memory on Theos:** `call::CODE` (the seventieth call): the app hands the
+  bytes over, the kernel copies them into new memory of the app's mapped to run and not
+  to write (`Memory::code`, at `layout::CODE`, 32 MiB in all, never given back while the
+  app runs), and tells the processor (`arch::code_written`). Machine code is made in
+  `bravorun::Runner::with`, when a program is about to run, not when it's only checked
+  (the editor checks at every pause in typing). After some thousands of runs in one
+  sitting an app has used its 32 MiB and programs run without machine code.
+- **Checked:** `tools/bravotest` makes machine code for every program it runs and holds
+  each test program against the interpreter alone; `tests/run/native_*.bravo` are aimed at
+  it (and at each way it hands back: too big, no such item, divided by nothing). The
+  Terminal's `selftest` runs the same four with and without machine code on the computer
+  it's on and writes the verdicts to the log (`bravo selftest: ok ...`): that's how the
+  PC's assembler was tried, in the test machine, since this computer can't run it.
+- **Pitfall met:** `follow` went round for ever on a function with no working places
+  (nothing "changed", so it couldn't tell it had been there): `come`.
+- **Measured** (Pi 4, `bravotest bench`, with machine code against without): sieve 78 ms
+  and 163, balls 57 and 137, fib 126 and 128, words 433 and 433. In Theos on the Pi's
+  image: counting primes below 92,000, 59 ms (742 the day before).
+
 ## Bravo on every core (2026-12-15, night)
 
 The second of the three: "values that can cross cores, then work that only works values
