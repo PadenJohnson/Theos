@@ -1,0 +1,25 @@
+[graphics paper(400, 300)]
+bob 60 from its nail, below it: true
+door hangs under its pin: true, near it: true
+crates 40 apart
+weight no further than its rope: true
+lamp 30 by 6, the bob 16 across
+true In
+[game draw: 13 to see]
+    block "ground" at (200, 290) 400 by 20 turned 0 #8a8f98
+    ball "bob" at (109.7, 93.7) radius 8 turned 0 #8a8f98
+    block "door" at (304.7, 119.7) 10 by 80 turned -6.7 #8a8f98 "In"
+    block "post" at (200, 240) 10 by 80 turned 0 #8a8f98
+    block "lamp" at (185.3, 203.2) 30 by 6 turned 167.8 #f5d327
+    block "crate" at (40, 270) 20 by 20 turned 0 #8a8f98
+    block "crate" at (80, 270) 20 by 20 turned 0 #8a8f98
+    ball "weight" at (80, 254) radius 6 turned 0 #8a8f98
+    line from (109.7, 93.7) to (60, 60)
+    hinge at (300, 80)
+    hinge at (200, 200)
+    line from (40, 270) to (80, 270)
+    line from (80, 254) to (80, 270)
+5
+true
+true
+(stopped at line 62: a thing can't be joined to itself)

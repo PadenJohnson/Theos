@@ -351,6 +351,9 @@ impl Host for Out {
                     let kind = self.world.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
                     let caption = if d.caption.is_empty() { String::new() } else { format!(" {:?}", d.caption) };
                     let line = match d.outline {
+                        Outline::Line(from, to) => format!("    line from ({}, {}) to ({}, {})", tenth(from[0]), tenth(from[1]), tenth(to[0]), tenth(to[1])),
+                        // (A hinge's mark: no thing of its own.)
+                        Outline::Round(at, _, _) if d.id == 0 => format!("    hinge at ({}, {})", tenth(at[0]), tenth(at[1])),
                         Outline::Round(at, r, turned) => format!("    ball {:?} at ({}, {}) radius {} turned {} #{:06x}{}", kind, tenth(at[0]), tenth(at[1]), tenth(r), tenth(turned), d.colour, caption),
                         Outline::Corners(c) => {
                             let (wide, tall) = (((c[1][0] - c[0][0]).powi(2) + (c[1][1] - c[0][1]).powi(2)).sqrt(), ((c[2][0] - c[1][0]).powi(2) + (c[2][1] - c[1][1]).powi(2)).sqrt());
@@ -885,6 +888,14 @@ fn no_room(score: &mut Score) {
     out.asks = Some(3);
     let got = outcome("function main()\n    var n = 0\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n    end\nend\n", Limits::default(), &mut out);
     score.check("never ending: stopped when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line == 3), || format!("{:?}", got.map_err(|p| p.len())));
+    // (A loop of which only part is machine code: each time round goes into the machine
+    // code and out again, and the rounds have to be counted, and the host asked, all the
+    // same.)
+    let mut out = Out::new(24 << 20);
+    out.asks = Some(3);
+    out.until = Some(Instant::now() + Duration::from_secs(20));
+    let got = outcome("function main()\n    var n = 0\n    var word = \"\"\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n        word = upper(\"a\")\n    end\nend\n", Limits::default(), &mut out);
+    score.check("never ending: a loop that's partly machine code stops when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line > 0), || format!("{:?}", got.map_err(|p| p.len())));
     // The same of work shared out over the cores: too much made is stopped with the
     // sentence, without the memory having been taken; and it stops when the host says so.
     let cores = bravotest::math::par::threads();

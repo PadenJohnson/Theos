@@ -1,0 +1,63 @@
+-- Things joined: a pendulum hung from the world, a door on a hinge, a chain of rods, a
+-- weight on a rope; a join let go of; and a scene written with its joins and read back.
+
+use game
+use graphics
+
+function main()
+    paper(400, 300)
+    let ground = block("ground", 200, 290, 400, 20)
+    fixed(ground)
+
+    -- A pendulum: a ball hung from a point, let swing.
+    let bob = ball("bob", 120, 60, 8)
+    hang(bob, 60, 60)
+    -- A door: a block pinned at its top corner.
+    let door = block("door", 300, 120, 10, 80)
+    pin(door, 300, 80)
+    push(door, 60, 0)
+    -- A post, and a lamp hinged to its top.
+    let post = block("post", 200, 240, 10, 80)
+    fixed(post)
+    let lamp = block("lamp", 215, 200, 30, 6)
+    hinge(lamp, post, 200, 200)
+    -- Two crates on a rod, and a weight on a rope from one of them.
+    let left = block("crate", 40, 270, 20, 20)
+    let right = block("crate", 80, 270, 20, 20)
+    rod(left, right)
+    let weight = ball("weight", 80, 200, 6)
+    rope(weight, right, 80)
+
+    repeat 100 times
+        advance()
+    end
+    -- The bob has swung through the bottom and is no further from its nail than it was.
+    let dx = x_of(bob) - 60
+    let dy = y_of(bob) - 60
+    show "bob {round(sqrt(dx * dx + dy * dy))} from its nail, below it: {y_of(bob) > 60}"
+    -- The door's top corner is where it was pinned.
+    show "door hangs under its pin: {y_of(door) > 80}, near it: {abs(x_of(door) - 300) < 45}"
+    -- The crates are as far apart as they were.
+    show "crates {round(abs(x_of(right) - x_of(left)))} apart"
+    show "weight no further than its rope: {sqrt((x_of(weight) - x_of(right)) * (x_of(weight) - x_of(right)) + (y_of(weight) - y_of(right)) * (y_of(weight) - y_of(right))) <= 81}"
+    show "lamp {round(wide_of(lamp))} by {round(tall_of(lamp))}, the bob {round(wide_of(bob))} across"
+    paint(lamp, yellow)
+    caption(door, "In")
+    show "{colour_of(lamp) is yellow} {caption_of(door)}"
+    draw()
+
+    -- A scene keeps its joins.
+    let words = scene()
+    show count(from l in split(words, "\n") where starts_with(l, "hang") or starts_with(l, "pin") or starts_with(l, "hinge") or starts_with(l, "rod") or starts_with(l, "rope"))
+    load_scene(words)
+    show scene() is words
+
+    -- Let go of, the bob falls to the ground.
+    let bobs = things("bob")
+    let_go(bobs[1])
+    repeat 150 times
+        advance()
+    end
+    show on_ground(bobs[1])
+    rod(left, left)
+end
