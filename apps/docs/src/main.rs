@@ -177,6 +177,9 @@ impl Window {
     fn new() -> Window {
         // (The 3D stage, which draws a Bravo game's world in space, times its pictures.)
         g3d::stage::set_clock(crate::cpu::now_us);
+        // (And the graphics chip, where Theos draws with one: the stage's scenes go to it.)
+        static CHIP: g3d::chip::Hooks = g3d::chip::Hooks { can: theos_app::render3d::scenes, picture: theos_app::render3d::picture, forget: theos_app::render3d::forget, scene: theos_app::render3d::scene };
+        g3d::chip::set_hooks(&CHIP);
         let mut storage = Storage::new();
         let mut usb = Usb::new();
         // Spelling and clicks as chosen in Settings, and the words added to the dictionary.

@@ -989,6 +989,47 @@ pub mod render3d {
     pub fn free() {
         sys(call::RENDER3D, abi::render3d::FREE, 0, 0);
     }
+
+    // A 3D stage's whole scenes: the four calls `g3d::chip` asks of a chip, as an app's
+    // main gives them to its stage (`g3d::chip::set_hooks`).
+
+    /// What the chip draws of a stage's scenes on this computer (`g3d::chip::can`'s bits; 0:
+    /// nothing, the stage draws by itself).
+    pub fn scenes() -> u32 {
+        match sys(call::RENDER3D, abi::render3d::SCENES, 0, 0).0 {
+            v @ 0..=7 => v as u32,
+            _ => 0,
+        }
+    }
+
+    /// Picture `id` (not 0) is these pixels on the chip from now on.
+    pub fn picture(id: u32, w: usize, h: usize, px: &[u32]) -> bool {
+        if px.len() < w * h {
+            return false;
+        }
+        let mut q = abi::wire::W::new();
+        q.u32(id).u32(w as u32).u32(h as u32).u64(px.as_ptr() as u64);
+        sys(call::RENDER3D, abi::render3d::PICTURE, q.0.as_ptr() as u64, q.0.len() as u64).0 == 0
+    }
+
+    pub fn forget(id: u32) {
+        sys(call::RENDER3D, abi::render3d::FORGET, id as u64, 0);
+    }
+
+    /// A job of the stage's (`g3d::chip::Hooks::scene`). False: the chip couldn't.
+    #[allow(clippy::too_many_arguments)]
+    pub fn scene(w: usize, h: usize, flags: u32, colour: &mut [u32], depth: &mut [f32], light: &[u32], corners: &[f32], indices: &[u32], parts: &[u32]) -> bool {
+        if colour.len() < w * h || depth.len() < w * h {
+            return false;
+        }
+        let mut q = abi::wire::W::new();
+        q.u32(w as u32).u32(h as u32).u32(flags);
+        q.u64(colour.as_mut_ptr() as u64).u64(depth.as_mut_ptr() as u64).u64(light.as_ptr() as u64);
+        q.u64(corners.as_ptr() as u64).u32(corners.len() as u32);
+        q.u64(indices.as_ptr() as u64).u32(indices.len() as u32);
+        q.u64(parts.as_ptr() as u64).u32(parts.len() as u32);
+        sys(call::RENDER3D, abi::render3d::SCENE, q.0.as_ptr() as u64, q.0.len() as u64).0 == 0
+    }
 }
 
 /// Open this file (as the app was given it: a handle, and its folder's or 0) in another app,
