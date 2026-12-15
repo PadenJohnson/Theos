@@ -672,6 +672,32 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)
+
+[graphics.md](graphics.md) has the account; this is how it was worked out.
+
+- **Reading the laptop's dump.** `NVREGS.BIN` is ranges of (start, count, values). The
+  engine's copy of each head setting is at the address nouveau's own table gives
+  (`g84_disp_core_mthd_head`, kept as `evo::HEAD_REGS`): the value being put together
+  there, the one in use four bytes on, head 1 0x540 further. Reading that table from
+  memory had several addresses wrong, which is why the 7 December notes disagree with
+  the 15 December ones about what was kept; the 15 December ones are right. The reset
+  values are worth knowing (a raster of 8 by 5, a cursor control of 0x20000000, usage
+  bounds 0x300 and 0x100): a setting that "was kept" may only have been sent its own
+  reset value. Head 1, never touched, shows them.
+- **Comparing with nouveau means all of nouveau.** The mode set's commands had been
+  held against `head507d.c` and found the same more than once. The step that was missing
+  is in none of the display files' mode-setting code but at the end of the engine's
+  start-up in `nvkm/engine/disp/base.c`.
+- **`tools/nvtest`** says what a VBIOS's start-up scripts leave undone (`nvtest ROM run`
+  prints each I2C step passed over and each clock asked for), and its pretend engine now
+  has heads that drop their timing (`Faults::timing`, `Faults::head1`). The ROM is the
+  laptop's own, from the stick's log folder; it's never put in the repository.
+- **Sound over HDMI** is `nvidia/hdmi.rs` (the sums: kernel-free, checked) and
+  `audio.rs` (`hdmi_on`). envytools' register files for this engine are kept beside the
+  other references (`~/.cache/theos-nv/ref/envy`): they name the head-in-use flags
+  (0x610050) and the register for single commands (0x610300) used above.
+
 ## Locking things (2026-12-15)
 
 The first two steps of [encryption.md](encryption.md)'s plan: what locking stands on, and

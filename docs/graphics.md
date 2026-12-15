@@ -182,8 +182,22 @@ without NVIDIA's signed firmware, so screen modes and several monitors are possi
      clock, the VBIOS's BeforeLinkTraining script (one script, not a table by link rate) and
      the window's memory layout bit. RTX 40 cards (Ada) can't follow: nouveau drives their
      display only through NVIDIA's GSP firmware.
-   - Next: sound over HDMI (infoframes and audio packets); turning the second monitor's
-     signal off with "Main screen only" instead of showing black.
+   - 4e (done 15 December 2026, waiting for a try): sound over HDMI. A monitor on an HDMI
+     socket that says it's HDMI (its EDID's vendor block) and takes sound is listed in
+     Settings > Sound like a DisplayPort one, whether the firmware lit it or Theos did.
+     Choosing it switches HDMI's own packets on for its head, as nouveau does for an HDMI
+     monitor (`nv50_hdmi_enable`): the general control packet, audio clock regeneration,
+     the control word with how many sound packets a line's blanking holds (6 at 1080p60),
+     and the picture's description (the AVI infoframe: RGB, shown whole, a computer's
+     picture with no mode number, so the monitor takes it in full range as it did as DVI;
+     the range said outright where the monitor's EDID lets it be). Then the card's sound
+     function is told the monitor is there and what it takes, as for DisplayPort. The
+     monitor is found by the socket its output is wired to (the VBIOS's table and the
+     pads' routing), not by name, so two monitors lit by the firmware each get their own.
+     The arithmetic is checked by `tools/nvtest` (5 checks); nothing of it has run on a card.
+   - Next: turning the second monitor's signal off with "Main screen only" instead of
+     showing black; a monitor plugged in or pulled out while Theos runs; the monitors
+     after sleep.
 
 Each stage is tried on a real card before it's switched on by default.
 
@@ -521,7 +535,46 @@ each time it's refused, in turn, all in one boot (capabilities; cursor channels;
 channel allowed; the base channel started; the older nouveau's own value for that, 0x311
 on both heads), and the log says each refusal's code and what the engine wrote into the
 notifier. The snapshot now also covers the rest of the display's channel and head state.
-*Waiting for the next log* to say which, if any, the engine wanted.
+
+**13 and 15 December: the engine takes everything and keeps no timing.** Sent in parts
+(an update with nothing new, then the output alone, then the head's timing, then the
+picture), nothing was refused any more, the socket's two VBIOS scripts ran, and still the
+monitor stayed dark. The log of what the engine held after each update says why: it
+kept the picture's place, size, format and viewport, and the output, but none of the
+head's timing: not the pixel clock, not the raster, not the cursor's control. And the
+output alone, attached to a head with no timing, had made that head count as in use (at
+the engine's own start-up raster, 8 by 5), which is why the full mode set after it went
+through without lighting anything. So the question is no longer "which update does it
+refuse" but "what does a head want before it keeps a timing".
+
+What was looked at for that, and what came of it:
+
+- *The chip's start-up scripts.* They ask for no clock (Theos now sets a pixel clock a
+  script asks for, as nouveau's `gf100_devinit_pll_set` does, but the E6530's ask for
+  none). What Theos leaves out of them is four things on the board's own I2C lines
+  (a chip at addresses 0x30 and 0x31 given some values; a question to one at 0x54 that
+  can't come out true), now said in the log; none is the display's.
+- *The VGA registers' lock.* nouveau unlocks them before the scripts; Theos does now too,
+  though the E6530's scripts unlock them themselves, 43 writes in.
+- **Each output's power for normal use.** The last thing nouveau does at start-up
+  (`nvkm_disp_init`) is to set every output it has to "fully on when attached to a head"
+  (`nv50_sor_power`, `nv50_dac_power`). Theos never did, and the laptop's logs show it:
+  "SOR 3 power 0x0". It does now (`evo::powers`). Whether this is what the head was
+  waiting for can't be told from here.
+
+So the next start settles it either way. Before anything is attached to a head, each
+head is sent a pixel clock, a raster, a cursor control and a viewport size, with no
+update, and read back (`evo::keeps`). If it keeps no timing, one more thing is done and
+it's asked again, in turn: the cursor channels started; the display taken from the
+chip's VGA side whether it asked to hand it over or not (nouveau does that only when
+asked); the head's pixel clock PLL set beforehand; both base channels started; the raster
+handed over through the engine's register for single commands. The first that makes a
+head keep its timing is said in the log, the mode is then set once, whole, on that head
+(head 1 if only it will), and what the unused head was sent is put back first.
+`tools/nvtest light` has a pretend head for each of these (it keeps no timing until
+that one thing is done) and one that never does: 36 checks. *Waiting for the next log*:
+the lines to read are `nvidia:   the outputs' power for normal use: ...`, then
+`nvidia:   head 0 as it is after start-up: it keeps ...` and those after it.
 
 ## Tested PCs
 
