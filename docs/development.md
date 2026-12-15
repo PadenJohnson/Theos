@@ -671,6 +671,54 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## The game layer, and Bravo's `game` and `game3d` (2026-12-15)
+
+Asked for: "start working on the game support side of software with the math core,
+graphics engine and sub Bravo prepared for a game studio to be built on top", and then
+"I would like the sub language to be 3d as well for games". The layers, what was decided
+and the order of work towards the studio: [games.md](games.md).
+
+- **`src/game`** (kernel-free, like `src/math` and `src/bravo`): `World` (flat, on
+  `math::rigid`) and `space::Space` (on `math::rigid3`), each a list of `Thing`s beside
+  the physics' own list of bodies, the two kept in step (`things[i]` is `bodies[i]`; the
+  physics moves bodies down when one is removed, and so does the list). A thing's number
+  only ever goes up, so the list is in order and a number is found by halving
+  (`place_of`); a number that isn't there is a thing that was taken away.
+- **What a game's words become**: *fixed* is no mass; *upright* is no moment of inertia
+  (`rigid3::Body::weigh_as`, new, since the 3D body keeps its inertia to itself);
+  *driven* is a kinematic body; a *ghost* is a sensor that is also kinematic (a sensor
+  with mass would fall for ever). `weigh` sets all of it afresh from what the thing now
+  is.
+- **Two things the physics doesn't do that a game needs**: it puts resting bodies to
+  sleep and then reports no contacts for them (switched off: `sleeps = false`), and it
+  only tests pairs one of which forces can move (the layer tests the others itself after
+  each step, with `rigid::touching`, new, and `rigid3::touching`, after a quick check of
+  how far apart their middles are).
+- **Scenes** (`scene.rs`): a line a thing; what's said about a thing after its place and
+  size is read by one function for both kinds of world (`said`), each world then doing
+  what was said. A scene is read into a fresh world and only then takes the old one's
+  place, so a scene that can't be read changes nothing.
+- **Bravo's side**: `Thing` is a type only the checker knows (`Type::Thing`); to the
+  interpreter a thing is its number, a whole. So nothing in the interpreter changed but
+  the room for what a word is handed (eight things now: a block in space takes seven).
+  `game` and `game3d` have the same words with other numbers of things; a file uses one
+  or the other, which the checker holds it to. `play.rs` hands each word to the world;
+  whoever runs the program keeps the worlds and does `draw` itself.
+- **Drawing**: flat, `Paper::thing` (a block by its corners, a ball with a mark that
+  shows it rolling, its caption in black or white, whichever shows); in space,
+  `apps/docs/src/view3.rs` puts the things on `g3d`'s stage (a block's mesh made once a
+  size, the core's sphere scaled) and hands the picture to the paper, so what a program
+  writes over it with the `graphics` words still works. The docs program now builds the
+  3D core in.
+- **Checked** by `tools/bravotest` (which now builds `src/math` and `src/game` too): a
+  ball's fall lands in the frame the sum says (43), a tower of five bricks stands, a
+  driven cart takes four coins in the frames it reaches them, a scene comes back the
+  same, a crate in space comes to rest on the ground at its own half height. Tried in the
+  test machine as a Raspberry Pi and as a PC: `roll` and `space` from the test library,
+  by `launch`.
+- Not made: pictures for things, joints, other shapes, tiles, behaviour that belongs to a
+  kind of thing, picking through the eye in space; see games.md's table.
+
 ## Bigger Bravo programs, and the guide in Theos (2026-12-14, late)
 
 Asked for: the third step ("room for bigger programs"), and then "good documentation for

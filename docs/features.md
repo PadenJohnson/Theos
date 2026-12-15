@@ -1066,6 +1066,16 @@ Kids mode.
     follows from the state. From the menu an app opens in a window the size it asks for,
     all its own, like any other app's; in Bravo, Run shows its window under the program.
     Tab moves between the lines to type on, Enter presses the button after the line.
+  - **Games (new).** With `use game` a program has a world of things, blocks and balls,
+    that fall, slide, roll, stack and bounce by themselves (they're the solid bodies of
+    Theos's mathematics core, the ones its own pinball table runs on). The program makes
+    them, pushes them and asks what touches what: `touching(hero, "coin")`,
+    `on_ground(hero)`. A thing can be fixed (the ground), upright (a figure that stays on
+    its feet), a ghost (a coin: things pass through it and it's still told what touches
+    it) or driven (a lift). `use game3d` is the same world in space, drawn by Theos's 3D
+    core with a lamp and shadows, seen from an eye the program places. A whole world can
+    be written as words and read back (`scene()`, `load_scene`), so a level is a text
+    file. This is the ground a game studio is to be built on: [games.md](games.md).
   - **The guide is in Bravo itself (new).** **Help** opens Bravo's guide under the
     program: how the language is written, each kind of thing a program can do with a
     program to try, and every word of the language on a line of its own. A click on a

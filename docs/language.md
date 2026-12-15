@@ -464,6 +464,8 @@ another meaning. A program can use several.
 | `store` | keeping things from one run to the next | made: values kept under a name, and files of words, in a folder of the program's own |
 | `time` | the date, the time of day, waiting | made |
 | `sound` | tunes, and sounds for games | made: notes by name, tones, beeps |
+| `game` | games in a flat world: things that fall, roll, stack and bounce, and what touches what | made, a first version: blocks and balls; pictures for them to come |
+| `game3d` | the same in space | made, a first version |
 | `machine` | the computer itself: exact numbers, bits and bytes, what the computer has | designed |
 
 ### graphics
@@ -643,6 +645,100 @@ A program's sounds are heard as a game's are on Theos: while its window is in fr
 not over music or a video that's playing. When they can't be heard the notes go by in
 their own time all the same, so the program behaves no differently.
 
+### game
+
+A game's world, kept for the program: things in it fall, slide, roll, stack and bounce as
+they would, and the program makes them, pushes them and asks what touches what. (It's the
+mathematics core's solid bodies under these words; how the layers fit, and the game studio
+they're for: [games.md](games.md).)
+
+```
+use graphics
+use game
+
+function main()
+    paper(480, 300)
+    let ground = block("ground", 240, 290, 480, 20)
+    fixed(ground)
+    let hero = ball("hero", 80, 200, 14)
+    paint(hero, blue)
+    while true
+        if key("right") then
+            push(hero, 12, 0)
+        end
+        if key("space") and on_ground(hero) then
+            push(hero, 0, -260)
+        end
+        advance()
+        background(white)
+        draw()
+        next_frame()
+    end
+end
+```
+
+A thing is a value of type `Thing`. It can be named, handed to functions, kept in lists
+and records and compared with `is`; it isn't a number, and the checker says so.
+
+| | |
+|---|---|
+| Making things | `block(kind, x, y, wide, tall)` and `ball(kind, x, y, radius)` give a `Thing`: its kind is a word of the game's own (`"coin"`), the place is its middle's; `take_away(thing)`; `there(thing)`: is it still in the world? |
+| How it behaves | `fixed(thing)`: it never moves (the ground); `upright(thing)`: it never turns (a figure on its feet); `ghost(thing)`: other things pass through it, and what touches it is still told (a coin); `driven(thing)`: it goes as the program says and pushes what it meets (a lift) |
+| How it looks | `paint(thing, colour)`, `caption(thing, words)`, `layer(thing, n)` (higher over lower), `hidden(thing, truth)` |
+| Where it is | `x_of(thing)`, `y_of(thing)`, `angle_of(thing)` (degrees), `speed_x(thing)`, `speed_y(thing)` (dots a second); `put(thing, x, y)` and `turn(thing, degrees)` at once, pushing nothing |
+| Moving it | `go(thing, x, y)`: the speed it goes at from now; `push(thing, x, y)`: speed added to what it has (a kick, a jump); `spin(thing, degrees)`: how fast it turns |
+| What it's made of | `bouncy(thing, amount)` (0: not at all, 1: it keeps all its speed), `grip(thing, amount)` (0: ice, 1: rubber), `heavy(thing, times)` |
+| The world | `gravity(x, y)` (dots a second, every second: 0, 600 to begin with; 0, 0 for a world seen from above); `advance()`: the world a fiftieth of a second later; `draw()`: the world onto the paper; `look_at(x, y)`: that place in the paper's middle; `follow(thing)` |
+| What happened | `touching(thing, kind)`: the things of a kind it met in the last `advance`, as a list; `touches(thing, other)`; `on_ground(thing)`: is something solid under it?; `bump(thing)`: how fast its hardest meeting was (for a sound as loud as the bump) |
+| Finding things | `things(kind)`: every thing of a kind; `thing_at(x, y)`: the thing at a place (a maybe); `kind_of(thing)` |
+| Scenes | `scene()`: the whole world as words; `load_scene(words)`: those words made the world again. With `store`, a level is a file: `write_file("level one.scene", scene())` |
+
+Asking about a thing that's been taken away stops the program with a sentence (a thing's
+number is never used again, so it can't be mistaken for another). A world holds 2,000
+things.
+
+### game3d
+
+The same world with depth: x goes across, y away from the eye, z up. The words are the
+flat world's with one more number wherever there's a place, a size or a speed, and an eye:
+
+```
+use graphics
+use game3d
+
+function main()
+    let ground = block("ground", 0, 0, -10, 700, 700, 20)
+    fixed(ground)
+    let crate_one = block("crate", 120, 0, 21, 40, 40, 40)
+    paint(crate_one, brown)
+    let hero = ball("hero", -150, 0, 20, 20)
+    eye(0, -520, 300)
+    look_at(0, 0, 40)
+    while true
+        if key("right") then
+            push(hero, 10, 0, 0)
+        end
+        advance()
+        draw()
+        next_frame()
+    end
+end
+```
+
+| | |
+|---|---|
+| Making things | `block(kind, x, y, z, wide, deep, tall)`, `ball(kind, x, y, z, radius)`; `take_away(thing)`, `there(thing)` |
+| How it behaves and looks | `fixed(thing)`, `upright(thing)`, `ghost(thing)`, `driven(thing)`; `paint(thing, colour)`, `hidden(thing, truth)` |
+| Where it is | `x_of(thing)`, `y_of(thing)`, `z_of(thing)`, `angle_of(thing)` (about the upward direction), `speed_x(thing)`, `speed_y(thing)`, `speed_z(thing)`; `put(thing, x, y, z)`, `turn(thing, degrees)` |
+| Moving it | `go(thing, x, y, z)`, `push(thing, x, y, z)`, `spin(thing, degrees)` |
+| What it's made of | `bouncy(thing, amount)`, `grip(thing, amount)`, `heavy(thing, times)` |
+| The world | `gravity(x, y, z)` (0, 0, -600 to begin with); `advance()`; `draw()`: the world as the eye sees it, with a lamp and shadows, over the whole paper; `eye(x, y, z)`: where the eye is; `look_at(x, y, z)`: what it looks at; `follow(thing)`: it looks at the thing and keeps its distance |
+| What happened, finding things | `touching(thing, kind)`, `touches(thing, other)`, `on_ground(thing)`, `bump(thing)`; `things(kind)`, `kind_of(thing)` |
+| Scenes | `scene()`, `load_scene(words)` (a scene in space begins `space 1`) |
+
+A program's world is flat or in space, not both. Not made in space yet: words on things,
+and finding the thing under the pointer.
+
 ### machine (designed, not made)
 
 **`machine`** is for programs about the computer: numbers of an exact size (`byte`, `int16`,
@@ -726,6 +822,58 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
+**Several things at once.** Asked for on 15 December 2026: "multi threading or multiple
+running at a time will need built into the language overall". It's the next piece of the
+language itself. Bravo is in a good place for it, because the thing that makes doing
+several things at once dangerous in other languages, two pieces of code changing the same
+thing, is what Bravo's rules already keep from happening: values aren't shared, and
+whatever changes something says so (`change`). Two forms, which answer two different
+needs:
+
+*Tasks*, for several things going on in one program (a guard walking his rounds while a
+clock counts down and the player is asked something):
+
+```
+together
+    patrol(guard)
+    count_down(60)
+end
+```
+
+Each line under `together` is started, and the block is over when all of them are. Tasks
+take turns: one runs until it has to wait (`wait`, `next_frame`, `advance`, `ask`), then
+the next. So there's never an instant at which two tasks are both in the middle of
+changing something, nothing to lock, and a program does the same thing every time it's
+run. What tasks share is what's already shared by design: an app's `state`, a game's
+world.
+
+*Every core*, for work that's simply big. A question asked of a list, or a loop, whose
+parts only work values out (the checker knows which functions do: they change nothing
+handed to them and ask nothing of the world) can be shared out over the processor's cores
+by Bravo itself, with no new words, the answers put back in order. The program that was
+right on one core is right on eight, because nothing in it could see the difference. For
+bigger pieces, tasks under `together` that only work values out run on different cores.
+
+What it needs under the words: each task a machine and a stack of its own (the
+interpreter follows a program's shape with its own stack, so a task that waits has to keep
+its place); values that can be handed from core to core (counted in a way two cores can
+both count, or copied across); and whoever runs the program giving it the cores, as
+Theos's apps are given them now. The same two forms mean the same thing once Bravo is
+compiled, where they cost nothing extra.
+
+The route proposed (15 December 2026; not yet agreed, not begun): before either form, a
+checked program is turned into a list of simple instructions carried out by a loop, in
+place of the tree the interpreter walks now. A running program is then a list of frames
+that can be put down and picked up, which is all a task is; the limits on how deep a
+program may go, which exist because the interpreter leans on its own stack, go away; and
+the same instructions are what machine code is later made from, so it's the compiler's
+first half and nothing of it is thrown away. A compiler by itself wouldn't give either
+form: compiled code meets the same two walls (a place kept on one stack, values one core
+alone may count).
+
+(Already so today, under the language: every program runs apart from the others, on
+whichever core is free, and the 3D drawing under `game3d` is spread over every core.)
+
 **More for apps:** several windows, a canvas in a window with what to draw each frame and
 what to do on a key or the pointer (for games), lists and menus, and Theos's 3D stage as
 part of the library.
@@ -755,6 +903,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `run.rs` | carries that out |
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
+| `play.rs` | the `game` and `game3d` words handed to the game layer (`src/game`: a world of things on the mathematics core's solid bodies, flat and in space, and scenes as words), which whoever runs the program keeps; only `draw` is the host's own |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
 | `mod.rs` | reading, formatting and `compile`; `compile_with` for a program in several files: whoever runs it gives each used file's text, a line's number says which file it's in (its high bits), and what's handed out (`Problem`, `Stopped`) has the file's name apart again |
 | `ui.rs` | what an app's window holds (columns, rows, labels, buttons, fields, ticks) and what a person can do to it; the interpreter makes the first from the window's description and takes the second from whoever runs the program (`Host::window`) |
@@ -817,8 +966,8 @@ second keeps a program that never stops making things from taking the computer's
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (256 checks: 63 programs run and held against what they should show,
-   each also in the standard form; 392 mistakes each turned down with its own sentence;
+   `tools/bravotest` (276 checks: 68 programs run and held against what they should show,
+   each also in the standard form; 410 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -826,8 +975,11 @@ second keeps a program that never stops making things from taking the computer's
    storage, and the Terminal to run them from ([features.md](features.md), "Bravo and the
    Terminal"). Tried in the test machine as a PC and as a Raspberry Pi; not yet on a real
    one.
-3. **Begun:** the sub-languages. `graphics`, `store`, `time` and `sound` are made and
-   `data` has its first words; `machine` is designed. Next for them: charts, `machine`.
+3. **Begun:** the sub-languages. `graphics`, `store`, `time` and `sound` are made, `data`
+   has its first words, and `game` and `game3d` a first version (blocks and balls on the
+   mathematics core's solid bodies, scenes as words: [games.md](games.md), which also has
+   the order of work towards a game studio); `machine` is designed. Next for them:
+   pictures for a game's things, charts, `machine`.
 4. **Done, a first version:** programs that reach the world (`ask`, files of their own, the
    clock, notes), programs in the Applications menu with a window of their own, and apps:
    `state` and a window described in terms of it. Next for apps: more than one window, a
@@ -837,10 +989,12 @@ second keeps a program that never stops making things from taking the computer's
    work on a list of anything (`any T`).
 6. **Done:** the guide, in Theos itself ([bravo-guide.md](bravo-guide.md): Bravo's Help
    button, F1 on a word).
-7. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-8. Bravo's own compiler in Theos.
-9. Tools for the writer (stepping through a program, looking at its values), and a written
+7. **Next:** several things at once: tasks (`together`), and work shared out over every
+   core ("Designed, not built yet", above).
+8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+9. Bravo's own compiler in Theos.
+10. Tools for the writer (stepping through a program, looking at its values), and a written
    definition of the language with a version 1 that programs can rely on.
-10. The visual builder: screens first, then blocks for code.
+11. The visual builder: screens first, then blocks for code.
 
 The project's whole status and to-do list: [STATUS.md](../STATUS.md).

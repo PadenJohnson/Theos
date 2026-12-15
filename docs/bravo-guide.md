@@ -283,6 +283,8 @@ line those words are yours to use as names.
 - `use time`: the date, the time, waiting
 - `use sound`: notes and tunes
 - `use data`: sums over lists of numbers
+- `use game`: games in a flat world, where things fall, roll and bump into each other
+- `use game3d`: the same, in space
 
 ## Drawing
 
@@ -339,6 +341,138 @@ end
 program says the type where it uses it). They go in a folder of the program's own,
 Documents, Bravo, and the program's name, as text files anyone can read. A program can
 reach no other folder.
+
+## Games
+
+`use game` gives the program a world. Things in it are solid: they fall, slide, roll,
+stack and bounce by themselves. The program makes them, pushes them, and asks what
+touches what. Each time round its loop it calls `advance()`, which moves the world on a
+fiftieth of a second, and `draw()`, which puts the world on the paper.
+
+```bravo
+use graphics
+use game
+
+function main()
+    paper(480, 300)
+    let ground = block("ground", 240, 290, 480, 20)
+    fixed(ground)
+    paint(ground, green)
+    for i from 1 to 4
+        let brick = block("brick", 340, 282 - i * 26, 40, 24)
+        paint(brick, orange)
+    end
+    let hero = ball("hero", 80, 200, 14)
+    paint(hero, blue)
+    var score = 0
+    while true
+        if key("left") then
+            push(hero, -12, 0)
+        end
+        if key("right") then
+            push(hero, 12, 0)
+        end
+        if key("space") and on_ground(hero) then
+            push(hero, 0, -260)
+        end
+        advance()
+        score = score + count(touching(hero, "brick"))
+        background(colour(214, 232, 250))
+        draw()
+        ink(black)
+        write("Bumps: {score}", 10, 8)
+        next_frame()
+    end
+end
+```
+
+Every thing has a kind, a word of your own (`"brick"`), and `touching(hero, "brick")`
+gives the bricks the hero met. A thing is a value of type `Thing`: name it, hand it to
+functions, keep it in lists.
+
+How a thing behaves is said once, when it's made:
+
+- `fixed`: it never moves (the ground, a wall)
+- `upright`: it never turns (a figure that stays on its feet)
+- `ghost`: other things pass through it, and you're still told what touches it (a coin)
+- `driven`: it goes as the program says and pushes what it meets (a lift, a bat)
+
+```bravo
+use graphics
+use game
+
+function main()
+    gravity(0, 0)
+    let cart = block("cart", 40, 150, 30, 30)
+    upright(cart)
+    for i from 1 to 5
+        let coin = ball("coin", 60 + i * 70, 150, 8)
+        ghost(coin)
+        paint(coin, yellow)
+    end
+    var got = 0
+    while count(things("coin")) > 0
+        go(cart, 0, 0)
+        if key("right") then
+            go(cart, 150, 0)
+        end
+        advance()
+        for each coin in touching(cart, "coin")
+            take_away(coin)
+            got = got + 1
+        end
+        background(white)
+        draw()
+        next_frame()
+    end
+    show "All {got} coins."
+end
+```
+
+`gravity(0, 0)` makes a world seen from above, where nothing falls. `go` sets how fast a
+thing goes; `push` adds to its speed (a kick, a jump).
+
+The whole world can be written as words with `scene()` and made again with
+`load_scene(words)`; with `use store` that's a level kept in a file.
+
+`use game3d` is the same world with depth: x across, y away from you, z up, and one more
+number wherever there's a place, a size or a speed. `eye` says where you look from.
+
+```bravo
+use graphics
+use game3d
+
+function main()
+    let ground = block("ground", 0, 0, -10, 700, 700, 20)
+    fixed(ground)
+    paint(ground, green)
+    for i from 1 to 4
+        let crate_one = block("crate", 120, 0, i * 42 - 21, 40, 40, 40)
+        paint(crate_one, brown)
+    end
+    let hero = ball("hero", -150, 0, 20, 20)
+    paint(hero, red)
+    eye(0, -520, 300)
+    look_at(0, 0, 40)
+    while true
+        if key("left") then
+            push(hero, -10, 0, 0)
+        end
+        if key("right") then
+            push(hero, 10, 0, 0)
+        end
+        if key("up") then
+            push(hero, 0, 10, 0)
+        end
+        if key("down") then
+            push(hero, 0, -10, 0)
+        end
+        advance()
+        draw()
+        next_frame()
+    end
+end
+```
 
 ## Apps
 
@@ -530,6 +664,55 @@ What every program has:
 - `sorted(numbers)`: in order, as a new list
 - `running(numbers)`: each added to all before it
 - `tally(texts)`: how many there are of each, as a table
+
+`use game` (things in a flat world; places are in dots, speeds in dots a second):
+
+- `block(kind, x, y, wide, tall)`: a block, its middle at (x, y); gives a `Thing`
+- `ball(kind, x, y, radius)`: a ball; gives a `Thing`
+- `fixed(thing)`: it never moves
+- `upright(thing)`: it never turns
+- `ghost(thing)`: things pass through it; what touches it is still told
+- `driven(thing)`: it goes as the program says, and pushes what it meets
+- `paint(thing, colour)`: its colour
+- `caption(thing, words)`: words on it
+- `layer(thing, n)`: what's drawn over what (higher over lower)
+- `hidden(thing, truth)`: not drawn, or drawn again
+- `x_of(thing)`, `y_of(thing)`: where its middle is
+- `angle_of(thing)`: how far it has turned, in degrees
+- `speed_x(thing)`, `speed_y(thing)`: how fast it's going
+- `put(thing, x, y)`: puts it somewhere at once
+- `turn(thing, degrees)`: turns it to an angle at once
+- `go(thing, x, y)`: the speed it goes at from now
+- `push(thing, x, y)`: speed added to what it has
+- `spin(thing, degrees)`: how fast it turns, degrees a second
+- `bouncy(thing, amount)`: 0 doesn't bounce, 1 keeps all its speed
+- `grip(thing, amount)`: 0 is ice, 1 is rubber
+- `heavy(thing, times)`: how many times as heavy as usual for its size
+- `gravity(x, y)`: which way things fall and how fast they gather speed (0, 600 to begin with)
+- `advance()`: the world a fiftieth of a second later
+- `draw()`: the world onto the paper
+- `look_at(x, y)`: that place of the world in the paper's middle
+- `follow(thing)`: the thing kept in the paper's middle
+- `touching(thing, kind)`: the things of a kind it met in the last `advance`, as a list
+- `touches(thing, other)`: did the two meet?
+- `on_ground(thing)`: is something solid under it?
+- `bump(thing)`: how fast its hardest meeting was
+- `things(kind)`: every thing of a kind, as a list
+- `thing_at(x, y)`: the thing at a place (a maybe)
+- `kind_of(thing)`: its kind
+- `there(thing)`: is it still in the world?
+- `take_away(thing)`: takes it out of the world
+- `scene()`: the whole world as words
+- `load_scene(words)`: those words made the world
+
+`use game3d` (the same in space: x across, y away, z up):
+
+- `block(kind, x, y, z, wide, deep, tall)` and `ball(kind, x, y, z, radius)` in space
+- `z_of(thing)`, `speed_z(thing)`: its height, and how fast it rises
+- `put(thing, x, y, z)`, `go(thing, x, y, z)`, `push(thing, x, y, z)`, `gravity(x, y, z)`: as in a flat world, with depth
+- `eye(x, y, z)`: where the world is seen from
+- `look_at(x, y, z)`: what the eye looks at
+- the rest as in a flat world: `fixed`, `upright`, `ghost`, `driven`, `paint`, `hidden`, `x_of`, `y_of`, `angle_of`, `speed_x`, `speed_y`, `turn`, `spin`, `bouncy`, `grip`, `heavy`, `advance`, `draw`, `follow`, `touching`, `touches`, `on_ground`, `bump`, `things`, `kind_of`, `there`, `take_away`, `scene`, `load_scene`
 
 In an app's window:
 
