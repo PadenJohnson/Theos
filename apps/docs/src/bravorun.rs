@@ -270,6 +270,11 @@ struct Link {
     did: Option<Event>,
     /// Whoever runs the program has somewhere to show a window (the Terminal hasn't).
     windows: bool,
+    /// A game's world: flat, and in space; and what draws the one in space (made when
+    /// it's first drawn).
+    world: crate::game::World,
+    space: crate::game::space::Space,
+    view3: Option<crate::view3::View3>,
 }
 
 /// An app's window: its title, the size it asks for, and what's in it.
@@ -468,6 +473,41 @@ impl Hand {
         Ok(done)
     }
 
+    /// The `game` and `game3d` sub-languages: the words are the world's (`bravo/play.rs`);
+    /// `draw` puts the world on the paper.
+    fn game(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
+        if function != "draw" {
+            let done = {
+                let mut l = self.0.borrow_mut();
+                if kit == "game" { crate::bravo::play::flat(&mut l.world, function, args) } else { crate::bravo::play::space(&mut l.space, function, args) }
+            };
+            // (A step of the world, or a scene read, takes a while: the turn may end here.)
+            if matches!(function, "advance" | "load_scene") {
+                self.breathe()?;
+            }
+            return done;
+        }
+        {
+            let mut l = self.0.borrow_mut();
+            let Link { paper, world, space, view3, fresh, .. } = &mut *l;
+            let paper = paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+            if kit == "game" {
+                let (w, h) = paper.size();
+                for d in world.draws(w as f64, h as f64) {
+                    paper.thing(&d);
+                }
+            } else {
+                let view = view3.get_or_insert_with(crate::view3::View3::new);
+                let (px, w, h) = paper.whole();
+                view.draw(space, px, w, h);
+            }
+            *fresh = true;
+            paper.take_drawn();
+        }
+        self.breathe()?;
+        Ok(Value::Nothing)
+    }
+
     /// The `time` sub-language.
     fn time(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
         let (year, month, day) = theos_app::rtc::date();
@@ -625,6 +665,7 @@ impl Host for Hand {
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
         match kit {
             "graphics" => {}
+            "game" | "game3d" => return self.game(kit, function, args),
             "store" => return self.store(function, args),
             "time" => return self.time(function, args),
             "sound" => return self.sound(function, args),
@@ -773,6 +814,9 @@ impl Runner {
             at_window: false,
             did: None,
             windows: false,
+            world: crate::game::World::new(),
+            space: crate::game::space::Space::new(),
+            view3: None,
         }));
         let theirs = link.clone();
         let work = Box::new(move || {

@@ -210,6 +210,49 @@ impl Paper {
         side(self, x + wide - pen, y + pen, pen, tall - 2.0 * pen);
     }
 
+    /// One of a game's things, as its world says it's to be drawn (`game::World::draws`): a
+    /// block by its corners, a ball with a mark that shows how far it has rolled; its
+    /// caption, if it has one, in its middle. The ink is left as it was.
+    pub fn thing(&mut self, d: &crate::game::Draw) {
+        use crate::game::Outline;
+        let (ink, pen) = (self.ink, self.pen);
+        self.ink = d.colour & 0xFF_FFFF;
+        // (A little darker than the thing: for a ball's mark; and black or white, whichever
+        // shows on it, for its words.)
+        let part = |shift: u32| (d.colour >> shift) & 255;
+        let darker = (part(16) * 7 / 10) << 16 | (part(8) * 7 / 10) << 8 | part(0) * 7 / 10;
+        let bright = part(16) * 3 + part(8) * 6 + part(0) > 1150;
+        match &d.outline {
+            Outline::Corners(c) => self.corners(&c.map(|p| (near(p[0]), near(p[1])))),
+            Outline::Round(at, r, turned) => {
+                self.disc(at[0], at[1], *r, 0.0);
+                if *r >= 5.0 {
+                    let a = turned * core::f64::consts::PI / 180.0;
+                    self.ink = darker;
+                    self.pen = (r / 6.0).clamp(1.5, 4.0);
+                    self.line(at[0] + r * 0.25 * libm::cos(a), at[1] + r * 0.25 * libm::sin(a), at[0] + r * 0.8 * libm::cos(a), at[1] + r * 0.8 * libm::sin(a));
+                }
+            }
+        }
+        if !d.caption.is_empty() {
+            let tall = self.letters;
+            let shown: alloc::string::String = d.caption.chars().filter(|c| !c.is_control()).take(80).collect();
+            let wide = crate::font::width(&shown, crate::font::Face::Sans, tall) as f64;
+            self.ink = if bright { 0x101418 } else { 0xFFFFFF };
+            self.write(&shown, d.middle[0] - wide / 2.0, d.middle[1] - tall as f64 * 0.6);
+        }
+        self.ink = ink;
+        self.pen = pen;
+    }
+
+    /// The whole paper's dots given over to be drawn into (a world in space draws itself),
+    /// counted as drawn.
+    pub fn whole(&mut self) -> (&mut [u32], usize, usize) {
+        let (w, h) = self.size();
+        self.drawn += w * h;
+        (&mut self.canvas.px, w, h)
+    }
+
     /// Words, their top left corner at (x, y).
     pub fn write(&mut self, words: &str, x: f64, y: f64) {
         let (w, h) = self.size();

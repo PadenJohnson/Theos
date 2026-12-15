@@ -23,6 +23,14 @@ mod books;
 mod bravo;
 mod bravoedit;
 mod bravoguide;
+#[allow(dead_code, unused_imports)]
+#[path = "../../../src/g3d/mod.rs"]
+pub mod g3d;
+// (The game layer is a library: a studio to come uses the rest of it.)
+#[allow(dead_code)]
+#[path = "../../../src/game/mod.rs"]
+mod game;
+mod view3;
 mod bravorun;
 mod paper;
 mod player;
@@ -167,6 +175,8 @@ struct Window {
 
 impl Window {
     fn new() -> Window {
+        // (The 3D stage, which draws a Bravo game's world in space, times its pictures.)
+        g3d::stage::set_clock(crate::cpu::now_us);
         let mut storage = Storage::new();
         let mut usb = Usb::new();
         // Spelling and clicks as chosen in Settings, and the words added to the dictionary.
