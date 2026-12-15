@@ -818,12 +818,13 @@ and records and compared with `is`; it isn't a number, and the checker says so.
 | What it's made of | `bouncy(thing, amount)` (0: not at all, 1: it keeps all its speed), `grip(thing, amount)` (0: ice, 1: rubber), `heavy(thing, times)` |
 | The world | `gravity(x, y)` (dots a second, every second: 0, 600 to begin with; 0, 0 for a world seen from above); `advance()`: the world a fiftieth of a second later; `draw()`: the world onto the paper; `look_at(x, y)`: that place in the paper's middle; `follow(thing)` |
 | What happened | `touching(thing, kind)`: the things of a kind it met in the last `advance`, as a list; `touches(thing, other)`; `on_ground(thing)`: is something solid under it?; `bump(thing)`: how fast its hardest meeting was (for a sound as loud as the bump) |
-| Finding things | `things(kind)`: every thing of a kind; `thing_at(x, y)`: the thing at a place (a maybe); `kind_of(thing)` |
+| Joining things | `hinge(thing, other, x, y)`: the two turn about that point of the world and stay together there (a wheel on its axle, a lid); `pin(thing, x, y)`: the thing turns about a point of the world itself (a door, a see-saw); `rod(thing, other)`: their middles stay as far apart as they are; `rope(thing, other, length)`: no further apart than that; `hang(thing, x, y)`: on a rope from that point of the world, as long as the thing is far from it; `let_go(thing)`: everything it's joined to, let go of. Rods and ropes are drawn; hinged things don't bump into each other |
+| Finding things | `things(kind)`: every thing of a kind; `thing_at(x, y)`: the thing at a place (a maybe); `kind_of(thing)`; and what a thing looks like, read back: `colour_of(thing)`, `caption_of(thing)`, `wide_of(thing)`, `tall_of(thing)` |
 | Scenes | `scene()`: the whole world as words; `load_scene(words)`: those words made the world again. With `store`, a level is a file: `write_file("level one.scene", scene())` |
 
 Asking about a thing that's been taken away stops the program with a sentence (a thing's
 number is never used again, so it can't be mistaken for another). A world holds 2,000
-things.
+things and 4,000 joins. (Joins are in a flat world only, so far.)
 
 ### game3d
 
@@ -1145,7 +1146,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (404 checks: 81 programs run and held against what they should show,
+   `tools/bravotest` (409 checks: 82 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, and those whose work goes to the cores held against the same on one core; 447 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs

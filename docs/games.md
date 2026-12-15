@@ -133,13 +133,13 @@ They share the world, which is how the lift's moving shows in what `play` draws.
 | A studio does this | It needs | There? |
 |---|---|---|
 | Shows the scene and lets things be picked and dragged | what there is to draw, and the thing at a place | yes (`draws`, `thing_at`); for space, picking through the eye isn't made |
-| Changes a thing's properties in a panel | every property readable and settable, one at a time | yes, in the layer (`look`, `set_*`); Bravo has no words to *read* a look back yet |
+| Changes a thing's properties in a panel | every property readable and settable, one at a time | yes, in the layer (`look`, `set_*`), and in Bravo for its look (`colour_of`, `caption_of`, `wide_of`, `tall_of`, new); how it behaves (fixed, bouncy...) can't be read back in Bravo yet |
 | Saves a level and opens it again | scenes as words | yes |
 | Plays the level | the same world run by the same code | yes: a studio and a game share `src/game` |
 | Gives things behaviour | Bravo run against the world | yes, as a program with its own loop, and (new) as several loops at once: `together` starts a function for the world and one for each thing that does something by itself (a lift, a guard), which take turns at `wait` and `next_frame`. A behaviour for *every thing of a kind* ("every coin spins") wants a task started for each of a list of things, which `together` can't say yet (its lines are written out) |
 | Pictures for things | sprites: a picture file shown on a thing, turned and sized with it | **no** |
 | Sounds on events | `use sound` beside `use game` | yes (`bump` says how hard) |
-| Things joined together | hinges, ropes | the core has them (`Joint`); the layer and Bravo don't yet |
+| Things joined together | hinges, ropes | yes, in a flat world (new): `hinge`, `pin`, `rod`, `rope`, `hang`, `let_go`; a scene keeps them (`hinge 2 3 200 200`, by the things' places among its lines). Not in space yet |
 | Ground made of tiles | a grid of blocks drawn and collided as one | **no** (many fixed blocks work, slowly) |
 | Shapes other than blocks and balls | the core's polygons, capsules and hulls | the core has them; the layer doesn't yet |
 
@@ -149,8 +149,9 @@ They share the world, which is how the lift's moving shows in what `play` draws.
    drawn in Bravo's editor and a program's own window; checked by `tools/bravotest`.
 2. Pictures for things (sprites) in a flat world, and a picture on a block's faces in
    space.
-3. More of the core brought up: joints, polygons and capsules, a pointer that picks things
-   up (the core's `hand`), picking through the eye in space.
+3. More of the core brought up. **Done:** joints in a flat world. Still to do: polygons and
+   capsules, a pointer that picks things up (the core's `hand`), picking through the eye
+   in space, joints in space.
 4. Behaviour that belongs to a kind of thing, so a scene's things can be given their
    Bravo in a studio (tasks, new, are what it will run on: a task for each thing that
    does something by itself).

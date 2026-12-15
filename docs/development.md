@@ -671,6 +671,28 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Things joined in a game (2026-12-15, evening)
+
+The game-studio list's third item, the first half ([games.md](games.md)).
+
+- **`src/game`:** `World::{hinge, pin, rod, rope, hang, let_go, joined}` on the core's
+  `rigid::Joint` (`Link::Pin`, `Rod`, `Rope`): a hinge is a pin between two bodies at a
+  point of the world (each body's own point for it worked out with `Body::local`), a pin
+  the same against the world itself, a rod and a rope between middles. Taking a thing
+  away takes its joins (the core's `remove` already did). `draws` adds a line for each
+  rod and rope and a small mark at each hinge (`Outline::Line`; a mark is a `Round` with
+  `id` 0), over the things.
+- **Scenes** keep joins as lines after the things, naming them by their place among the
+  lines above: `hinge 5 4 200 200`, `pin 3 300 80`, `rod 6 7`, `rope 8 7 80`,
+  `hang 2 60 60 60`. An older Theos stops at the first of these with "isn't something
+  this Theos knows", as a scene from a newer one is meant to.
+- **Bravo:** `hinge`, `pin`, `rod`, `rope`, `hang`, `let_go` in `use game`, and four words
+  that read a thing's look back for a studio's panel: `colour_of`, `caption_of`,
+  `wide_of`, `tall_of`. Not in `game3d` yet.
+- **Tried** with `tests/run/game_joined.bravo` (a pendulum stays its rope's length from
+  its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
+  back give the same words) and `swing.bravo` in the test machine.
+
 ## More in an app's window (2026-12-15, after the three)
 
 Asked for: "work on the next few Bravo steps to complete app capability". What an app's
@@ -770,6 +792,17 @@ The third of the three. What it is and what it isn't: [language.md](language.md)
   PC's assembler was tried, in the test machine, since this computer can't run it.
 - **Pitfall met:** `follow` went round for ever on a function with no working places
   (nothing "changed", so it couldn't tell it had been there): `come`.
+- **A fault that got out (in edea33b, put right the same day):** going into machine code,
+  the interpreter gave it "the rounds left before the host is asked, or one if there are
+  none". A loop whose every round goes into machine code and comes out again (its body
+  has an instruction machine code doesn't do) then always had that one round, so the
+  count never passed through the interpreter's own asking, and the host was never asked:
+  the program couldn't be stopped and its window stopped answering. None left now means
+  none: machine code comes straight back at its round, and the interpreter counts it and
+  asks. Found by `bravotest`'s damaged programs (one of them was such a loop with its
+  `leave` moved away); `never ending: a loop that's partly machine code stops when the
+  host says so` is the check for it, and `spin.bravo` in the test library tries it with
+  Esc. A loop that's all machine code, which the first checks had, was never affected.
 - **Measured** (Pi 4, `bravotest bench`, with machine code against without): sieve 78 ms
   and 163, balls 57 and 137, fib 126 and 128, words 433 and 433. In Theos on the Pi's
   image: counting primes below 92,000, 59 ms (742 the day before).

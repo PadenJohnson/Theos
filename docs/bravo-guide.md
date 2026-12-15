@@ -974,6 +974,16 @@ What every program has:
 - `kind_of(thing)`: its kind
 - `there(thing)`: is it still in the world?
 - `take_away(thing)`: takes it out of the world
+- `hinge(thing, other, x, y)`: joins two things at a point; each turns about it
+- `pin(thing, x, y)`: pins a thing to the world at a point, to turn about it
+- `rod(thing, other)`: keeps two things as far apart as they are
+- `rope(thing, other, length)`: keeps two things no further apart than that
+- `hang(thing, x, y)`: hangs a thing from a point by a rope
+- `let_go(thing)`: lets go of everything a thing is joined to
+- `colour_of(thing)`: its colour
+- `caption_of(thing)`: the words on it
+- `wide_of(thing)`: how wide it is
+- `tall_of(thing)`: how tall it is
 - `scene()`: the whole world as words
 - `load_scene(words)`: those words made the world
 

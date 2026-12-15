@@ -1097,6 +1097,10 @@ Kids mode.
     no other folder. `use time` gives the date, the time of day and `wait(seconds)`;
     `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
     game's sounds are (while the window is in front and no music is playing).
+  - **Things joined in a game (new).** A ball hung from a point swings; a door turns on its
+    pin; a lamp hinges on a post; two crates stay a rod apart; a weight hangs on a rope
+    from one of them (`hang`, `pin`, `hinge`, `rod`, `rope`, `let_go`). A level's file
+    keeps its joins.
   - **More in an app's window (new).** A list to pick from, a canvas drawn with the drawing
     words that can be pressed, things done by the clock (`every 1 seconds does`), menus
     along the top, and dialogs over the window. All of them are part of the window's
