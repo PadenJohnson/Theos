@@ -78,25 +78,32 @@ Done:
   Raspberry Pi 4's four cores: 3.8 times quicker for a question with real work for each
   item, 3.6 for four tasks.
 
+- Machine code, a first version: when a program is about to run, the parts a processor can
+  do directly (sums, comparisons, loops, and plain values read and written in lists and
+  records) are made into machine code, for the PC and for ARM, by Theos itself. The rest
+  is still done by the interpreter, and anything that goes wrong is still said by it, in
+  the same words. Loops over numbers run 2.1 to 2.4 times quicker for it (Raspberry Pi
+  4); a program that's mostly calls or mostly text, no quicker yet.
+
 To do, in order:
 
-1. Machine code made from the instructions, on Theos, for the PC and for ARM
+1. More for apps (asked for on 15 December): lists to pick from, things that happen by
+   the clock, a canvas to draw on in a window, menus, several windows.
+2. More of a program as machine code: calls, `for each change`, texts and tables
    ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops that
    change each item of a list by itself, and a way to see what was shared out.
-2. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
+3. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
    for things, joints and more shapes, behaviour that belongs to a kind of thing, then
    the studio itself (scenes laid out by hand, Play).
-3. More for apps: several windows, a canvas to draw on in a window, lists to pick from,
-   menus, things that happen by the clock. A window for each program that's running
-   (today one program window at a time).
-4. More speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
+4. A window for each program that's running (today one program window at a time).
+5. More speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
    Theos's small apps rewritten in Bravo to prove it.
-5. Tools for the writer: stepping through a program a line at a time, looking at its
+6. Tools for the writer: stepping through a program a line at a time, looking at its
    values while it's stopped, searching the guide.
-6. The `machine` sub-language (exact number types, bytes, what the computer has); charts
+7. The `machine` sub-language (exact number types, bytes, what the computer has); charts
    in `data`; a place for files many programs share.
-7. A written definition of the language and a version 1 that programs can rely on.
-8. The visual builder: screens laid out by dragging, then blocks for code.
+8. A written definition of the language and a version 1 that programs can rely on.
+9. The visual builder: screens laid out by dragging, then blocks for code.
 
 ## To do elsewhere
 
