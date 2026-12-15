@@ -97,11 +97,14 @@ struct Out {
     /// kept, by their files' names.
     answers: std::collections::VecDeque<String>,
     files: std::collections::BTreeMap<String, String>,
+    /// A game's world: flat, and in space.
+    world: bravotest::game::World,
+    space: bravotest::game::space::Space,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default() }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default() }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -228,6 +231,53 @@ impl Host for Out {
     }
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
         self.mark();
+        // A game's world. There's nothing to draw on here, so `draw` writes down what there
+        // is to see: each thing's kind, where it is (to a tenth of a dot) and how it's turned.
+        if kit == "game" || kit == "game3d" {
+            use bravotest::game::{space::Space, Form, Outline};
+            let tenth = |v: f64| {
+                let r = (v * 10.0).round() / 10.0;
+                if r == 0.0 { 0.0 } else { r }
+            };
+            if function != "draw" {
+                return if kit == "game" { bravo::play::flat(&mut self.world, function, args) } else { bravo::play::space(&mut self.space, function, args) };
+            }
+            if kit == "game" {
+                let (w, h) = (self.paper.0 as f64, self.paper.1 as f64);
+                let draws = self.world.draws(w, h);
+                self.show(&format!("[game draw: {} to see]", draws.len()));
+                for d in draws {
+                    let kind = self.world.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
+                    let caption = if d.caption.is_empty() { String::new() } else { format!(" {:?}", d.caption) };
+                    let line = match d.outline {
+                        Outline::Round(at, r, turned) => format!("    ball {:?} at ({}, {}) radius {} turned {} #{:06x}{}", kind, tenth(at[0]), tenth(at[1]), tenth(r), tenth(turned), d.colour, caption),
+                        Outline::Corners(c) => {
+                            let (wide, tall) = (((c[1][0] - c[0][0]).powi(2) + (c[1][1] - c[0][1]).powi(2)).sqrt(), ((c[2][0] - c[1][0]).powi(2) + (c[2][1] - c[1][1]).powi(2)).sqrt());
+                            let turned = (c[1][1] - c[0][1]).atan2(c[1][0] - c[0][0]).to_degrees();
+                            format!("    block {:?} at ({}, {}) {} by {} turned {} #{:06x}{}", kind, tenth(d.middle[0]), tenth(d.middle[1]), tenth(wide), tenth(tall), tenth(turned), d.colour, caption)
+                        }
+                    };
+                    self.show(&line);
+                }
+            } else {
+                let space: &Space = &self.space;
+                let (eye, at) = space.view();
+                let mut lines = vec![format!("[game3d draw: {} to see, from ({}, {}, {}) towards ({}, {}, {})]", space.draws().len(), tenth(eye[0]), tenth(eye[1]), tenth(eye[2]), tenth(at[0]), tenth(at[1]), tenth(at[2]))];
+                for d in space.draws() {
+                    let kind = space.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
+                    let what = match d.form {
+                        Form::Ball { radius } => format!("ball {:?} radius {}", kind, tenth(radius)),
+                        Form::Solid { wide, deep, tall } => format!("block {:?} {} by {} by {}", kind, tenth(wide), tenth(deep), tenth(tall)),
+                        Form::Block { wide, tall } => format!("block {:?} {} by {}", kind, tenth(wide), tenth(tall)),
+                    };
+                    lines.push(format!("    {} at ({}, {}, {}) #{:06x}", what, tenth(d.at[0]), tenth(d.at[1]), tenth(d.at[2]), d.colour));
+                }
+                for l in lines {
+                    self.show(&l);
+                }
+            }
+            return Ok(Value::Nothing);
+        }
         // Kept things and files: in memory here, and what's written shown as it's written.
         // (The names are files' names by now: Bravo has looked them over.)
         if kit == "store" {

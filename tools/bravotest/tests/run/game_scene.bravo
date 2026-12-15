@@ -1,0 +1,47 @@
+-- A world written as words (a scene), and made again from them.
+
+use graphics
+use game
+use store
+
+function main()
+    let floor = block("floor", 240, 290, 480, 20)
+    fixed(floor)
+    let hero = block("hero", 100, 200, 20, 40)
+    upright(hero)
+    paint(hero, blue)
+    caption(hero, "A \"hero\"")
+    layer(hero, 2)
+    let lift = block("lift", 300, 250, 80, 10)
+    driven(lift)
+    go(lift, 0, -40)
+    let coin = ball("coin", 150.5, 180, 8)
+    ghost(coin)
+    paint(coin, colour(245, 211, 39))
+    let crate_one = block("crate", 400, 100, 30, 30)
+    turn(crate_one, 30)
+    heavy(crate_one, 3)
+    grip(crate_one, 0.9)
+    bouncy(crate_one, 0.25)
+    look_at(240, 150)
+    gravity(0, 900)
+
+    let words = scene()
+    show words
+    write_file("level one.scene", words)
+
+    -- Everything taken away, then the scene read back: the same world.
+    for each kind in ["floor", "hero", "lift", "coin", "crate"]
+        for each t in things(kind)
+            take_away(t)
+        end
+    end
+    show count(things("hero"))
+    load_scene(read_file("level one.scene") or else "")
+    show scene() is words
+    show count(things("coin"))
+    show kind_of(thing_at(400, 100) or else floor)
+
+    -- Words that aren't a scene leave the world as it is, and say why.
+    load_scene("scene 1\nblock \"wall\" 10 10 5 5 wobbly")
+end

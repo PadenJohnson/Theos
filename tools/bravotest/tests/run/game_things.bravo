@@ -1,0 +1,61 @@
+-- Things as values: handed to functions, kept in lists and records, compared.
+
+use graphics
+use game
+
+record Player
+    body: Thing
+    lives: whole = 3
+end
+
+function highest(all: list of Thing) returns maybe Thing
+    var best: maybe Thing = nothing
+    for each t in all
+        if have b = best then
+            if y_of(t) < y_of(b) then
+                best = t
+            end
+        else
+            best = t
+        end
+    end
+    return best
+end
+
+function stack(change tower: list of Thing, kind: text, how_many: whole)
+    for i from 1 to how_many
+        add(change tower, block(kind, 200, 280 - i * 30, 40, 28))
+    end
+end
+
+function main()
+    let ground = block("ground", 200, 295, 400, 10)
+    fixed(ground)
+    var tower: list of Thing = []
+    stack(change tower, "brick", 5)
+    repeat 100 times
+        advance()
+    end
+    -- The tower stands: each brick is on the one below, the top one highest.
+    show count(tower)
+    show (highest(tower) or else ground) is tower[5]
+    show "{round(y_of(tower[1]))} {round(y_of(tower[5]))}"
+    show "{touches(tower[1], ground)} {touches(tower[1], tower[2])} {touches(tower[1], tower[3])}"
+    show on_ground(tower[5])
+
+    let player = Player(body: ball("player", 60, 100, 10))
+    upright(player.body)
+    show "{kind_of(player.body)} {player.lives}"
+    show contains(things("brick"), tower[2])
+    show find(tower, tower[4])
+
+    -- A driven thing pushes what it meets and isn't pushed back.
+    let ram = block("ram", 20, 262, 20, 20)
+    driven(ram)
+    go(ram, 300, 0)
+    repeat 40 times
+        advance()
+    end
+    show round(x_of(ram))
+    show x_of(tower[1]) > 215
+end

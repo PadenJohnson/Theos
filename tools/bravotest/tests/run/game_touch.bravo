@@ -1,0 +1,39 @@
+-- Coins are ghosts: a block driven across them touches each, and takes it away.
+
+use graphics
+use game
+
+function main()
+    gravity(0, 0)
+    let cart = block("cart", 20, 100, 30, 30)
+    driven(cart)
+    go(cart, 200, 0)
+    for i from 1 to 4
+        let coin = ball("coin", 60 + i * 60, 100, 8)
+        ghost(coin)
+        paint(coin, yellow)
+        caption(coin, "{i}")
+    end
+    let far = ball("coin", 200, 250, 8)
+    ghost(far)
+    show count(things("coin"))
+
+    var got = 0
+    for frame from 1 to 80
+        advance()
+        for each coin in touching(cart, "coin")
+            got = got + 1
+            show "frame {frame}: a coin at {round(x_of(coin))}"
+            take_away(coin)
+        end
+    end
+    show "{got} coins got, {count(things("coin"))} left"
+    show there(far)
+    show round(x_of(cart))
+    show thing_at(200, 250) is far
+    show thing_at(5, 5)
+    draw()
+    take_away(far)
+    show there(far)
+    show x_of(far)
+end

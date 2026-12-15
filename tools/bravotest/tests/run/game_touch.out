@@ -1,0 +1,15 @@
+5
+frame 20: a coin at 120
+frame 35: a coin at 180
+frame 50: a coin at 240
+frame 65: a coin at 300
+4 coins got, 1 left
+true
+340
+true
+nothing
+[game draw: 2 to see]
+    block "cart" at (340, 100) 30 by 30 turned 0 #8a8f98
+    ball "coin" at (200, 250) radius 8 turned 0 #8a8f98
+false
+(stopped at line 38: that thing isn't in the world any more (it was taken away))

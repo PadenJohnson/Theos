@@ -1,0 +1,41 @@
+# 1
+line 7: `+` can't work on `Thing` and `whole`
+    | show a + 1
+line 8: `<` compares two whole numbers, two numbers or two texts, not `Thing` and `Thing`
+    | show a < a
+line 9: `n` needs `whole`, but this is `Thing`
+    | let n: whole = a
+line 10: `colour` needs `Colour`, but this is `text`
+    | paint(a, "red")
+line 11: `thing` needs `Thing`, but this is `whole`
+    | paint(5, red)
+line 12: `go` takes 3 things, but 2 are given
+    | go(a, 1)
+line 13: a table's keys are `whole` or `text`, not `Thing`
+    | let t: table of Thing to whole = [:]
+line 14: `there` takes 1 thing, but 2 are given
+    | show there(a, a)
+# 2
+line 2: there's no function called `block` (it's one of the `game` sub-language's words: `use game` at the top of the program brings them in)
+    | let a = block("a", 0, 0, 10, 10)
+line 3: `Thing` is the `game` sub-languages': put `use game` (or `use game3d`) at the top of the program
+    | let t: Thing = a
+line 4: there's no function called `advance` (it's one of the `game` sub-language's words: `use game` at the top of the program brings them in)
+    | advance()
+# 3
+line 3: a game's world is flat (`use game`) or in space (`use game3d`), not both
+    | use game3d
+# 4
+line 4: `block` takes 7 things, but 5 are given
+    | let a = block("a", 0, 0, 10, 10)
+line 5: `put` takes 4 things, but 3 are given
+    | put(a, 1, 2)
+line 7: there's no function called `caption` (it's one of the `game` sub-language's words: `use game` at the top of the program brings them in)
+    | caption(a, "no captions in space yet")
+# 5
+line 7: a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are
+    | keep("a", a)
+line 8: a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are
+    | let b: maybe Thing = kept("a")
+line 13: `advance` is one of the `game` sub-language's words: choose another name
+    | function advance()

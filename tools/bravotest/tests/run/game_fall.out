@@ -1,0 +1,12 @@
+[graphics paper(480, 300)]
+false
+landed in frame 43, at speed 511
+resting at 100, 268; moving 0
+true
+drop
+1
+[game draw: 2 to see]
+    block "floor" at (240, 290) 480 by 20 turned 0 #8a8f98
+    ball "drop" at (100, 268) radius 12 turned 0 #e0352b
+true
+true

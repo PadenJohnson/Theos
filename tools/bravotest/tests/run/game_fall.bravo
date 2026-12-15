@@ -1,0 +1,41 @@
+-- A flat world: a ball dropped on a floor falls, bounces a little and comes to rest.
+
+use graphics
+use game
+
+function tenth(n: number) returns number
+    return round(n * 10) / 10
+end
+
+function main()
+    paper(480, 300)
+    let floor = block("floor", 240, 290, 480, 20)
+    fixed(floor)
+    paint(floor, grey)
+    let drop = ball("drop", 100, 50, 12)
+    paint(drop, red)
+    bouncy(drop, 0.5)
+    show on_ground(drop)
+
+    var landed = 0
+    for frame from 1 to 200
+        advance()
+        if landed is 0 and on_ground(drop) then
+            landed = frame
+            show "landed in frame {frame}, at speed {round(bump(drop))}"
+        end
+    end
+    show "resting at {tenth(x_of(drop))}, {tenth(y_of(drop))}; moving {tenth(speed_y(drop))}"
+    show on_ground(drop)
+    show kind_of(drop)
+    show count(touching(drop, "floor"))
+    draw()
+
+    -- Pushed sideways it rolls; the floor's grip turns it.
+    push(drop, 120, 0)
+    repeat 50 times
+        advance()
+    end
+    show x_of(drop) > 120
+    show angle_of(drop) > 10
+end

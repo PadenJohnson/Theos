@@ -1,0 +1,54 @@
+-- A thing isn't a number, and the words need their line.
+use graphics
+use game
+
+function main()
+    let a = block("a", 0, 0, 10, 10)
+    show a + 1
+    show a < a
+    let n: whole = a
+    paint(a, "red")
+    paint(5, red)
+    go(a, 1)
+    let t: table of Thing to whole = [:]
+    show there(a, a)
+end
+---
+function main()
+    let a = block("a", 0, 0, 10, 10)
+    let t: Thing = a
+    advance()
+end
+---
+-- Flat or in space, not both; a world in space takes its depth.
+use game
+use game3d
+
+function main()
+    advance()
+end
+---
+use game3d
+
+function main()
+    let a = block("a", 0, 0, 10, 10)
+    put(a, 1, 2)
+    show z_of(a)
+    caption(a, "no captions in space yet")
+end
+---
+-- A thing can't be kept; the words are the sub-language's once it's used.
+use game
+use store
+
+function main()
+    let a = ball("a", 0, 0, 5)
+    keep("a", a)
+    let b: maybe Thing = kept("a")
+    let block = 3
+    show b
+end
+
+function advance()
+    show 1
+end

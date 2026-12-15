@@ -1,0 +1,21 @@
+false
+space 1
+gravity 0 0 -600
+eye 0 -500 260
+look 0 0 30
+block "ground" 0 0 -10 600 600 20 fixed colour 2fa84f
+block "crate" 0 0 100 40 40 40 colour 8a5a2b
+ball "ball" 120 0 150 20 colour e0352b bouncy 0.6
+
+crate at 0.5, 0.5, 20
+ball at height 20
+true
+1
+[game3d draw: 3 to see, from (0, -500, 260) towards (0, 0, 30)]
+    block "ground" 600 by 600 by 20 at (0, 0, -10) #2fa84f
+    block "crate" 40 by 40 by 40 at (0.5, 0.5, 20) #8a5a2b
+    ball "ball" radius 20 at (120, 0, 20) #e0352b
+true
+0
+1
+(stopped at line 44: this scene is a flat world: a program that says `use game` reads it)

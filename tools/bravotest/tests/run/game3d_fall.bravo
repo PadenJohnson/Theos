@@ -1,0 +1,45 @@
+-- A world in space: a crate and a ball dropped on the ground.
+
+use graphics
+use game3d
+
+function tenth(n: number) returns number
+    return round(n * 10) / 10
+end
+
+function main()
+    let ground = block("ground", 0, 0, -10, 600, 600, 20)
+    fixed(ground)
+    paint(ground, green)
+    let box_one = block("crate", 0, 0, 100, 40, 40, 40)
+    paint(box_one, brown)
+    let drop = ball("ball", 120, 0, 150, 20)
+    bouncy(drop, 0.6)
+    paint(drop, red)
+    eye(0, -500, 260)
+    look_at(0, 0, 30)
+    show on_ground(box_one)
+    show scene()
+
+    for frame from 1 to 250
+        advance()
+    end
+    show "crate at {tenth(x_of(box_one))}, {tenth(y_of(box_one))}, {tenth(z_of(box_one))}"
+    show "ball at height {tenth(z_of(drop))}"
+    show on_ground(box_one)
+    show count(touching(box_one, "ground"))
+    draw()
+
+    -- Kicked along the ground, the crate slides and stops; the eye follows it.
+    push(box_one, 300, 0, 0)
+    follow(box_one)
+    repeat 100 times
+        advance()
+    end
+    show x_of(box_one) > 20
+    show tenth(speed_x(box_one))
+    -- A scene made for space is read back; one made for a flat world is turned down.
+    load_scene("space 1\ngravity 0 0 -300\nball \"moon\" 0 0 50 10 colour ffffff")
+    show count(things("moon")) + count(things("crate"))
+    load_scene("scene 1\ngravity 0 600")
+end
