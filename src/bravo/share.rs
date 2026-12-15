@@ -26,6 +26,8 @@ use core::sync::atomic::{fence, AtomicBool, AtomicUsize, Ordering};
 /// The count's top bit: other cores may see this value.
 const SEEN: usize = 1 << (usize::BITS - 1);
 
+/// (The count first, then the value: machine code made from a program looks at both.)
+#[repr(C)]
 struct Inner<T> {
     count: AtomicUsize,
     value: T,
@@ -61,6 +63,11 @@ impl<T> Counted<T> {
     #[inline]
     pub fn alone(this: &Counted<T>) -> bool {
         this.inner().count.load(Ordering::Acquire) & !SEEN == 1
+    }
+
+    /// Where the count is kept in memory (the value comes straight after it).
+    pub fn address(this: &Counted<T>) -> usize {
+        this.at.as_ptr() as usize
     }
 
     /// Are these the same value in the same place?

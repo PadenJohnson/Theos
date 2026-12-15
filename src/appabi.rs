@@ -242,6 +242,11 @@ pub mod call {
     /// screen and to the smallest the app's window may be made; a window that fills the
     /// screen stays as it is.
     pub const WINDOW_SIZE: u64 = 68;
+    /// Machine code the app has made (a = where its bytes are, b = how many: 4 MiB at the
+    /// most), put by Theos in memory of the app's that may be run and may not be written,
+    /// which is the only way an app comes by any. Answers where it is (0: it couldn't be,
+    /// or the app has had 32 MiB of it). It stays until the app ends.
+    pub const CODE: u64 = 69;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
@@ -578,6 +583,10 @@ pub mod layout {
     pub const TURN: u64 = 0x40_8001_0000;
     /// Stacks for parts of shared work: one for each core, `PART_STACK` long, a gap of
     /// nothing below each.
+    /// Machine code an app has made (`call::CODE`), one piece after another with a page of
+    /// nothing between.
+    pub const CODE: u64 = 0x40_A000_0000;
+    pub const CODE_END: u64 = 0x40_A200_0000;
     pub const PARTS: u64 = 0x40_8100_0000;
     pub const PART_STACK: u64 = 512 * 1024;
     pub const PART_GAP: u64 = 1024 * 1024;

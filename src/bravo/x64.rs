@@ -1,0 +1,355 @@
+//! Machine code for the PC's processors (x86-64): what `native.rs` asks for, as the
+//! processor's own instructions.
+//!
+//! The frame's address stays in rdi, as it arrives. The `Ctx`'s arrives in rdx, which
+//! dividing needs, so it's moved to r9 on the way in. The four registers for whole numbers
+//! are rax, rcx, rdx and rsi, the two for numbers xmm0 and xmm1; r8 and xmm2 are used
+//! inside a piece and never kept across one. None of these has to be put back before going
+//! back.
+
+use alloc::vec::Vec;
+
+use super::native::{Asm, Cond, Label, Sum};
+
+#[derive(Default)]
+pub struct X64 {
+    code: Vec<u8>,
+    /// Where each label was bound, and the jumps still to be pointed: where the four bytes
+    /// of "how far" are, and the label.
+    bound: Vec<Option<u32>>,
+    jumps: Vec<(u32, Label)>,
+}
+
+const RDI: u8 = 7;
+const R8: u8 = 8;
+
+fn r(reg: u8) -> u8 {
+    [0, 1, 2, 6][reg as usize & 3]
+}
+
+impl X64 {
+    fn put(&mut self, bytes: &[u8]) {
+        self.code.extend_from_slice(bytes);
+    }
+
+    /// The byte before an instruction that says it's 64 bits wide and which of the upper
+    /// eight registers it names.
+    fn rex(&mut self, wide: bool, reg: u8, base: u8) {
+        self.code.push(0x40 | (wide as u8) << 3 | (reg >> 3) << 2 | (base >> 3));
+    }
+
+    /// The bytes that say "register `reg`, and memory at `base` + `at`".
+    fn mem(&mut self, reg: u8, base: u8, at: u32) {
+        self.code.push(0x80 | (reg & 7) << 3 | (base & 7));
+        self.put(&at.to_le_bytes());
+    }
+
+    /// The byte that says "register `reg` and register `other`".
+    fn regs(&mut self, reg: u8, other: u8) {
+        self.code.push(0xC0 | (reg & 7) << 3 | (other & 7));
+    }
+
+    /// A jump of the long kind (the bytes of its instruction, then how far, filled in
+    /// when the label is bound).
+    fn far(&mut self, op: &[u8], to: Label) {
+        self.put(op);
+        self.jumps.push((self.code.len() as u32, to));
+        self.put(&[0; 4]);
+    }
+
+    /// Flags from `a - b`.
+    fn cmp(&mut self, a: u8, b: u8) {
+        self.rex(true, b, a);
+        self.code.push(0x39);
+        self.regs(b, a);
+    }
+
+    /// Numbers compared: `a` with `b`.
+    fn ucomisd(&mut self, a: u8, b: u8) {
+        self.put(&[0x66, 0x0F, 0x2E]);
+        self.regs(a, b);
+    }
+}
+
+impl Asm for X64 {
+    fn bytes(&mut self) -> Vec<u8> {
+        for (at, label) in core::mem::take(&mut self.jumps) {
+            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else { continue };
+            let by = (to as i64 - (at as i64 + 4)) as i32;
+            self.code[at as usize..at as usize + 4].copy_from_slice(&by.to_le_bytes());
+        }
+        self.code.clone()
+    }
+
+    fn here(&self) -> usize {
+        self.code.len()
+    }
+
+    fn way_in(&mut self) {
+        // mov r9, rdx; jmp rsi
+        self.put(&[0x49, 0x89, 0xD1, 0xFF, 0xE6]);
+    }
+
+    fn label(&mut self) -> Label {
+        self.bound.push(None);
+        Label(self.bound.len() as u32 - 1)
+    }
+
+    fn bind(&mut self, l: Label) {
+        self.bound[l.0 as usize] = Some(self.code.len() as u32);
+    }
+
+    fn bound(&self, l: Label) -> Option<usize> {
+        self.bound.get(l.0 as usize).copied().flatten().map(|at| at as usize)
+    }
+
+    fn jump(&mut self, to: Label) {
+        self.far(&[0xE9], to);
+    }
+
+    fn leave(&mut self, pc: u32) {
+        // mov eax, pc; ret
+        self.code.push(0xB8);
+        self.put(&pc.to_le_bytes());
+        self.code.push(0xC3);
+    }
+
+    fn round(&mut self, out: Label) {
+        // mov r8, [r9]; test r8, r8; jz out; dec r8; mov [r9], r8
+        self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);
+        self.far(&[0x0F, 0x84], out);
+        self.put(&[0x49, 0xFF, 0xC8, 0x4D, 0x89, 0x01]);
+    }
+
+    fn load(&mut self, reg: u8, slot: u32, at: u32) {
+        self.rex(true, r(reg), RDI);
+        self.code.push(0x8B);
+        self.mem(r(reg), RDI, slot * 16 + at);
+    }
+
+    fn store(&mut self, slot: u32, at: u32, reg: u8) {
+        self.rex(true, r(reg), RDI);
+        self.code.push(0x89);
+        self.mem(r(reg), RDI, slot * 16 + at);
+    }
+
+    fn load_byte(&mut self, reg: u8, slot: u32, at: u32) {
+        // movzx r32, byte [rdi + at]
+        self.put(&[0x0F, 0xB6]);
+        self.mem(r(reg), RDI, slot * 16 + at);
+    }
+
+    fn store_byte(&mut self, slot: u32, at: u32, reg: u8) {
+        // (The byte before says "the low byte of the register", whichever it is.)
+        self.rex(false, r(reg), RDI);
+        self.code.push(0x88);
+        self.mem(r(reg), RDI, slot * 16 + at);
+    }
+
+    fn store_kind(&mut self, slot: u32, kind: u8) {
+        self.code.push(0xC6);
+        self.mem(0, RDI, slot * 16);
+        self.code.push(kind);
+    }
+
+    fn number(&mut self, reg: u8, v: i64) {
+        self.rex(true, 0, r(reg));
+        self.code.push(0xB8 | (r(reg) & 7));
+        self.put(&v.to_le_bytes());
+    }
+
+    fn add(&mut self, a: u8, b: u8, over: Label) {
+        self.rex(true, r(b), r(a));
+        self.code.push(0x01);
+        self.regs(r(b), r(a));
+        self.far(&[0x0F, 0x80], over);
+    }
+
+    fn sub(&mut self, a: u8, b: u8, over: Label) {
+        self.rex(true, r(b), r(a));
+        self.code.push(0x29);
+        self.regs(r(b), r(a));
+        self.far(&[0x0F, 0x80], over);
+    }
+
+    fn mul(&mut self, a: u8, b: u8, over: Label) {
+        // imul a, b; jo over
+        self.rex(true, r(a), r(b));
+        self.put(&[0x0F, 0xAF]);
+        self.regs(r(a), r(b));
+        self.far(&[0x0F, 0x80], over);
+    }
+
+    fn div(&mut self, rest: bool, hard: Label) {
+        // test rcx, rcx; jz hard; cmp rcx, -1; je hard
+        self.put(&[0x48, 0x85, 0xC9]);
+        self.far(&[0x0F, 0x84], hard);
+        self.put(&[0x48, 0x83, 0xF9, 0xFF]);
+        self.far(&[0x0F, 0x84], hard);
+        // cqo; idiv rcx: how many times in rax, what's left over in rdx.
+        self.put(&[0x48, 0x99, 0x48, 0xF7, 0xF9]);
+        // Rounded towards nothing so far: one further down if there's something left over
+        // and it's on the other side of nothing from the divisor.
+        let done = self.label();
+        // test rdx, rdx; jz done; mov r8, rdx; xor r8, rcx; jns done; dec rax; add rdx, rcx
+        self.put(&[0x48, 0x85, 0xD2]);
+        self.far(&[0x0F, 0x84], done);
+        self.put(&[0x49, 0x89, 0xD0, 0x49, 0x31, 0xC8]);
+        self.far(&[0x0F, 0x89], done);
+        self.put(&[0x48, 0xFF, 0xC8, 0x48, 0x01, 0xCA]);
+        self.bind(done);
+        if rest {
+            // mov rax, rdx
+            self.put(&[0x48, 0x89, 0xD0]);
+        }
+    }
+
+    fn if_cmp(&mut self, c: Cond, a: u8, b: u8, to: Label) {
+        self.cmp(r(a), r(b));
+        let op = match c {
+            Cond::Eq => 0x84,
+            Cond::Ne => 0x85,
+            Cond::Lt => 0x8C,
+            Cond::Le => 0x8E,
+            Cond::Gt => 0x8F,
+            Cond::Ge => 0x8D,
+        };
+        self.far(&[0x0F, op], to);
+    }
+
+    fn if_below(&mut self, a: u8, b: u8, below: bool, to: Label) {
+        self.cmp(r(a), r(b));
+        self.far(&[0x0F, if below { 0x82 } else { 0x83 }], to);
+    }
+
+    fn set_cmp(&mut self, c: Cond, a: u8, b: u8) {
+        self.cmp(r(a), r(b));
+        let op = match c {
+            Cond::Eq => 0x94,
+            Cond::Ne => 0x95,
+            Cond::Lt => 0x9C,
+            Cond::Le => 0x9E,
+            Cond::Gt => 0x9F,
+            Cond::Ge => 0x9D,
+        };
+        // setcc r8b; movzx a, r8b
+        self.put(&[0x41, 0x0F, op, 0xC0]);
+        self.rex(true, r(a), R8);
+        self.put(&[0x0F, 0xB6]);
+        self.regs(r(a), R8);
+    }
+
+    fn if_zero(&mut self, reg: u8, zero: bool, to: Label) {
+        // test reg, reg
+        self.rex(true, r(reg), r(reg));
+        self.code.push(0x85);
+        self.regs(r(reg), r(reg));
+        self.far(&[0x0F, if zero { 0x84 } else { 0x85 }], to);
+    }
+
+    fn flip(&mut self, reg: u8) {
+        // xor reg, 1
+        self.rex(true, 0, r(reg));
+        self.code.push(0x83);
+        self.regs(6, r(reg));
+        self.code.push(1);
+    }
+
+    fn load_at(&mut self, reg: u8, base: u8, at: u32) {
+        self.rex(true, r(reg), r(base));
+        self.code.push(0x8B);
+        self.mem(r(reg), r(base), at);
+    }
+
+    fn store_at(&mut self, base: u8, at: u32, reg: u8) {
+        self.rex(true, r(reg), r(base));
+        self.code.push(0x89);
+        self.mem(r(reg), r(base), at);
+    }
+
+    fn step_on(&mut self, base: u8, count: u8) {
+        // mov r8, count; shl r8, 4; add base, r8
+        self.rex(true, r(count), R8);
+        self.code.push(0x89);
+        self.regs(r(count), R8);
+        self.put(&[0x49, 0xC1, 0xE0, 0x04]);
+        self.rex(true, R8, r(base));
+        self.code.push(0x01);
+        self.regs(R8, r(base));
+    }
+
+    fn load_n(&mut self, f: u8, slot: u32) {
+        self.put(&[0xF2, 0x0F, 0x10]);
+        self.mem(f, RDI, slot * 16 + 8);
+    }
+
+    fn store_n(&mut self, slot: u32, f: u8) {
+        self.put(&[0xF2, 0x0F, 0x11]);
+        self.mem(f, RDI, slot * 16 + 8);
+    }
+
+    fn number_n(&mut self, f: u8, bits: u64) {
+        // mov r8, bits; movq xmm, r8
+        self.put(&[0x49, 0xB8]);
+        self.put(&bits.to_le_bytes());
+        self.put(&[0x66, 0x49, 0x0F, 0x6E]);
+        self.regs(f, R8);
+    }
+
+    fn sum_n(&mut self, s: Sum, a: u8, b: u8) {
+        let op = match s {
+            Sum::Add => 0x58,
+            Sum::Sub => 0x5C,
+            Sum::Mul => 0x59,
+            Sum::Div => 0x5E,
+        };
+        self.put(&[0xF2, 0x0F, op]);
+        self.regs(a, b);
+    }
+
+    fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
+        // ("Not a number" leaves the flags a comparison "below or the same" leaves, with
+        // one more set; so "more" is asked for, turned round for "less".)
+        match c {
+            Cond::Gt | Cond::Ge | Cond::Lt | Cond::Le => {
+                if matches!(c, Cond::Gt | Cond::Ge) {
+                    self.ucomisd(a, b);
+                } else {
+                    self.ucomisd(b, a);
+                }
+                let strict = matches!(c, Cond::Gt | Cond::Lt);
+                let op = match (strict, so) {
+                    (true, true) => 0x87,
+                    (true, false) => 0x86,
+                    (false, true) => 0x83,
+                    (false, false) => 0x82,
+                };
+                self.far(&[0x0F, op], to);
+            }
+            Cond::Eq | Cond::Ne => {
+                self.ucomisd(a, b);
+                if (c == Cond::Eq) == so {
+                    // The same, and both numbers: jp past; je to.
+                    let past = self.label();
+                    self.far(&[0x0F, 0x8A], past);
+                    self.far(&[0x0F, 0x84], to);
+                    self.bind(past);
+                } else {
+                    // Different, or one isn't a number: jp to; jne to.
+                    self.far(&[0x0F, 0x8A], to);
+                    self.far(&[0x0F, 0x85], to);
+                }
+            }
+        }
+    }
+
+    fn if_zero_n(&mut self, f: u8, to: Label) {
+        // xorpd xmm2, xmm2; ucomisd f, xmm2; jp past; je to
+        self.put(&[0x66, 0x0F, 0x57, 0xD2]);
+        self.ucomisd(f, 2);
+        let past = self.label();
+        self.far(&[0x0F, 0x8A], past);
+        self.far(&[0x0F, 0x84], to);
+        self.bind(past);
+    }
+}

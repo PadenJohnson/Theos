@@ -74,6 +74,8 @@ pub struct Function {
     pub slots: u32,
     pub body: Block,
     pub line: u32,
+    /// The type of what each of those places holds.
+    pub types: Vec<Type>,
 }
 
 #[derive(Clone, Debug)]
@@ -96,6 +98,8 @@ pub struct Code {
     pub chunks: Vec<Chunk>,
     /// For each function: it only works values out (`pure.rs`).
     pub pure: Vec<bool>,
+    /// Where the program's machine code is gone into, if it has any (`native.rs`).
+    pub enter: usize,
 }
 
 /// An app: what it remembers, and its window.
@@ -129,6 +133,8 @@ pub struct App {
     pub frame: u32,
     /// How many things the state has (the frame's first places).
     pub remembers: u32,
+    /// The type of what each of the frame's named places holds.
+    pub types: Vec<Type>,
 }
 
 /// Somewhere a value can be put: a local, or a field or item inside one.
@@ -379,9 +385,10 @@ pub enum Ins {
     /// The same, leaving nothing behind.
     Take(u32, u32),
     Clear(u32),
-    /// A whole number, written in the instruction; and a number.
+    /// A whole number, written in the instruction; a number; a truth.
     Small(u32, i32),
     Number(u32, f64),
+    Truth(u32, bool),
     /// Where the answer goes, and the two places worked on.
     Binary(Op, u32, u32, u32),
     /// The same with a whole number for the right-hand side; and with a number (one that
@@ -491,6 +498,12 @@ pub enum Ins {
     /// Wait here until every task started from this one is done.
     Join,
 
+    // ---- machine code ----
+    /// Here the instructions that follow have been made into machine code: where it begins
+    /// (counted from the chunk's own beginning in the program's machine code). It runs
+    /// until it comes to something it has none for, and says which instruction that is.
+    Native(u32),
+
     // ---- a window's description ----
     ColumnOpen,
     /// (True: it was a row.)
@@ -528,6 +541,28 @@ pub struct Chunk {
     pub part: bool,
     /// The questions in it that can be shared out over the cores.
     pub shares: Vec<Share>,
+    /// What each of the function's named places holds, by its type (`Kind`; the working
+    /// places hold different things at different times: `native.rs` follows them); and for
+    /// each instruction, the kind of value it reads or works out, where the types say.
+    pub kinds: Vec<Kind>,
+    pub reads: Vec<Kind>,
+    /// With machine code made (`native.rs`): the instructions again, with `Ins::Native`
+    /// where machine code can be gone into (empty: there's none); and where this chunk's
+    /// machine code is in memory.
+    pub fast: Vec<Ins>,
+    pub native: usize,
+}
+
+/// What a place of a frame holds, where it's known to be one of the kinds machine code
+/// works on directly (and so is never anything that's counted).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum Kind {
+    /// Anything, or not always the same.
+    #[default]
+    Other,
+    Whole,
+    Number,
+    Truth,
 }
 
 /// A question that can be shared out over the cores: its parts only work values out, so

@@ -370,6 +370,10 @@ impl Machine<'_> {
                     }
                     let mut out = Vec::new();
                     for item in &items[from..to] {
+                        // (The working places as a fresh frame's are: nothing in them.)
+                        for place in &mut m.stack[key_at..] {
+                            *place = Value::Nothing;
+                        }
                         m.stack[item_at] = item.clone();
                         match m.go(share.chunk) {
                             Ok(Value::Truth(true)) => {

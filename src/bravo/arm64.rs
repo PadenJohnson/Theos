@@ -1,0 +1,316 @@
+//! Machine code for 64-bit ARM processors (a Raspberry Pi's): what `native.rs` asks for,
+//! as the processor's own instructions, four bytes each.
+//!
+//! The frame's address stays in x0 and the `Ctx`'s in x2, as they arrive. The four
+//! registers for whole numbers are x9 to x12, the two for numbers d16 and d17; x13 to x15
+//! are used inside a piece and never kept across one. None of these has to be put back
+//! before going back.
+
+use alloc::vec::Vec;
+
+use super::native::{Asm, Cond, Label, Sum};
+
+#[derive(Default)]
+pub struct Arm64 {
+    code: Vec<u32>,
+    /// Where each label was bound (in instructions), and the jumps still to be pointed:
+    /// the instruction's place, its label, and whether it's the short kind.
+    bound: Vec<Option<u32>>,
+    jumps: Vec<(u32, Label, bool)>,
+}
+
+const FRAME: u32 = 0;
+const CTX: u32 = 2;
+const T: u32 = 13;
+
+fn x(r: u8) -> u32 {
+    9 + r as u32
+}
+
+fn d(f: u8) -> u32 {
+    16 + f as u32
+}
+
+/// The condition codes a processor's comparisons leave.
+const EQ: u32 = 0;
+const NE: u32 = 1;
+const HS: u32 = 2;
+const LO: u32 = 3;
+const MI: u32 = 4;
+const PL: u32 = 5;
+const VS: u32 = 6;
+const HI: u32 = 8;
+const LS: u32 = 9;
+const GE: u32 = 10;
+const LT: u32 = 11;
+const GT: u32 = 12;
+const LE: u32 = 13;
+
+fn signed(c: Cond) -> u32 {
+    match c {
+        Cond::Eq => EQ,
+        Cond::Ne => NE,
+        Cond::Lt => LT,
+        Cond::Le => LE,
+        Cond::Gt => GT,
+        Cond::Ge => GE,
+    }
+}
+
+impl Arm64 {
+    fn put(&mut self, word: u32) {
+        self.code.push(word);
+    }
+
+    /// A 64-bit number into a register, sixteen bits at a time.
+    fn wide(&mut self, reg: u32, v: u64) {
+        let parts = [v & 0xFFFF, (v >> 16) & 0xFFFF, (v >> 32) & 0xFFFF, (v >> 48) & 0xFFFF];
+        // movz for the first, movk for whichever of the rest aren't nothing.
+        self.put(0xD280_0000 | (parts[0] as u32) << 5 | reg);
+        for (k, part) in parts.iter().enumerate().skip(1) {
+            if *part != 0 {
+                self.put(0xF280_0000 | (k as u32) << 21 | (*part as u32) << 5 | reg);
+            }
+        }
+    }
+
+    /// Go to a label if a condition holds.
+    fn b_cond(&mut self, cond: u32, to: Label) {
+        self.jumps.push((self.code.len() as u32, to, true));
+        self.put(0x5400_0000 | cond);
+    }
+
+    fn cmp(&mut self, a: u32, b: u32) {
+        self.put(0xEB00_001F | b << 16 | a << 5);
+    }
+
+    /// Eight bytes at `base + at` into or out of a register (`at` a multiple of 8).
+    fn ldr(&mut self, r: u32, base: u32, at: u32) {
+        self.put(0xF940_0000 | (at / 8) << 10 | base << 5 | r);
+    }
+
+    fn str(&mut self, r: u32, base: u32, at: u32) {
+        self.put(0xF900_0000 | (at / 8) << 10 | base << 5 | r);
+    }
+}
+
+impl Asm for Arm64 {
+    fn bytes(&mut self) -> Vec<u8> {
+        for (at, label, short) in core::mem::take(&mut self.jumps) {
+            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else { continue };
+            let by = to as i64 - at as i64;
+            let word = &mut self.code[at as usize];
+            if short {
+                *word |= ((by as u32) & 0x7_FFFF) << 5;
+            } else {
+                *word |= (by as u32) & 0x3FF_FFFF;
+            }
+        }
+        self.code.iter().flat_map(|w| w.to_le_bytes()).collect()
+    }
+
+    fn here(&self) -> usize {
+        self.code.len() * 4
+    }
+
+    fn way_in(&mut self) {
+        // br x1
+        self.put(0xD61F_0020);
+    }
+
+    fn label(&mut self) -> Label {
+        self.bound.push(None);
+        Label(self.bound.len() as u32 - 1)
+    }
+
+    fn bind(&mut self, l: Label) {
+        self.bound[l.0 as usize] = Some(self.code.len() as u32);
+    }
+
+    fn bound(&self, l: Label) -> Option<usize> {
+        self.bound.get(l.0 as usize).copied().flatten().map(|at| at as usize * 4)
+    }
+
+    fn jump(&mut self, to: Label) {
+        self.jumps.push((self.code.len() as u32, to, false));
+        self.put(0x1400_0000);
+    }
+
+    fn leave(&mut self, pc: u32) {
+        // mov w0, pc; ret
+        self.put(0x5280_0000 | (pc & 0xFFFF) << 5);
+        if pc >> 16 != 0 {
+            self.put(0x72A0_0000 | (pc >> 16) << 5);
+        }
+        self.put(0xD65F_03C0);
+    }
+
+    fn round(&mut self, out: Label) {
+        self.ldr(T, CTX, 0);
+        // cbz x13, out
+        self.jumps.push((self.code.len() as u32, out, true));
+        self.put(0xB400_0000 | T);
+        // sub x13, x13, #1
+        self.put(0xD100_0400 | T << 5 | T);
+        self.str(T, CTX, 0);
+    }
+
+    fn load(&mut self, r: u8, slot: u32, at: u32) {
+        self.ldr(x(r), FRAME, slot * 16 + at);
+    }
+
+    fn store(&mut self, slot: u32, at: u32, r: u8) {
+        self.str(x(r), FRAME, slot * 16 + at);
+    }
+
+    fn load_byte(&mut self, r: u8, slot: u32, at: u32) {
+        // ldrb w, [x0, #at]
+        self.put(0x3940_0000 | (slot * 16 + at) << 10 | FRAME << 5 | x(r));
+    }
+
+    fn store_byte(&mut self, slot: u32, at: u32, r: u8) {
+        self.put(0x3900_0000 | (slot * 16 + at) << 10 | FRAME << 5 | x(r));
+    }
+
+    fn store_kind(&mut self, slot: u32, kind: u8) {
+        // mov w13, #kind; strb w13, [x0, #slot]
+        self.put(0x5280_0000 | (kind as u32) << 5 | T);
+        self.put(0x3900_0000 | (slot * 16) << 10 | FRAME << 5 | T);
+    }
+
+    fn number(&mut self, r: u8, v: i64) {
+        self.wide(x(r), v as u64);
+    }
+
+    fn add(&mut self, a: u8, b: u8, over: Label) {
+        // adds a, a, b; b.vs over
+        self.put(0xAB00_0000 | x(b) << 16 | x(a) << 5 | x(a));
+        self.b_cond(VS, over);
+    }
+
+    fn sub(&mut self, a: u8, b: u8, over: Label) {
+        self.put(0xEB00_0000 | x(b) << 16 | x(a) << 5 | x(a));
+        self.b_cond(VS, over);
+    }
+
+    fn mul(&mut self, a: u8, b: u8, over: Label) {
+        // The top half of the product, then the bottom: it fits if the top is nothing but
+        // the bottom's sign.
+        self.put(0x9B40_7C00 | x(b) << 16 | x(a) << 5 | T);
+        self.put(0x9B00_7C00 | x(b) << 16 | x(a) << 5 | x(a));
+        // cmp x13, a, asr #63
+        self.put(0xEB80_001F | x(a) << 16 | 63 << 10 | T << 5);
+        self.b_cond(NE, over);
+    }
+
+    fn div(&mut self, rest: bool, hard: Label) {
+        let (a, b, q, r, s) = (x(0), x(1), 13, 14, 15);
+        // cbz b, hard
+        self.jumps.push((self.code.len() as u32, hard, true));
+        self.put(0xB400_0000 | b);
+        // cmn b, #1; b.eq hard
+        self.put(0xB100_041F | b << 5);
+        self.b_cond(EQ, hard);
+        // sdiv q, a, b; msub r, q, b, a
+        self.put(0x9AC0_0C00 | b << 16 | a << 5 | q);
+        self.put(0x9B00_8000 | b << 16 | a << 10 | q << 5 | r);
+        // Rounded towards nothing so far: one further down if there's something left
+        // over and it's on the other side of nothing from the divisor.
+        // cbz r, +5; eor s, r, b; tbz s, #63, +3; sub q, q, #1; add r, r, b
+        self.put(0xB400_0000 | 5 << 5 | r);
+        self.put(0xCA00_0000 | b << 16 | r << 5 | s);
+        self.put(0xB6F8_0000 | 3 << 5 | s);
+        self.put(0xD100_0400 | q << 5 | q);
+        self.put(0x8B00_0000 | b << 16 | r << 5 | r);
+        // mov a, q (or r)
+        self.put(0xAA00_03E0 | (if rest { r } else { q }) << 16 | a);
+    }
+
+    fn if_cmp(&mut self, c: Cond, a: u8, b: u8, to: Label) {
+        self.cmp(x(a), x(b));
+        self.b_cond(signed(c), to);
+    }
+
+    fn if_below(&mut self, a: u8, b: u8, below: bool, to: Label) {
+        self.cmp(x(a), x(b));
+        self.b_cond(if below { LO } else { HS }, to);
+    }
+
+    fn set_cmp(&mut self, c: Cond, a: u8, b: u8) {
+        self.cmp(x(a), x(b));
+        // cset a, c (csinc a, xzr, xzr, not c)
+        self.put(0x9A9F_07E0 | (signed(c) ^ 1) << 12 | x(a));
+    }
+
+    fn if_zero(&mut self, r: u8, zero: bool, to: Label) {
+        self.jumps.push((self.code.len() as u32, to, true));
+        self.put(if zero { 0xB400_0000 } else { 0xB500_0000 } | x(r));
+    }
+
+    fn flip(&mut self, r: u8) {
+        // eor r, r, #1
+        self.put(0xD240_0000 | x(r) << 5 | x(r));
+    }
+
+    fn load_at(&mut self, r: u8, base: u8, at: u32) {
+        self.ldr(x(r), x(base), at);
+    }
+
+    fn store_at(&mut self, base: u8, at: u32, r: u8) {
+        self.str(x(r), x(base), at);
+    }
+
+    fn step_on(&mut self, base: u8, count: u8) {
+        // add base, base, count, lsl #4
+        self.put(0x8B00_0000 | x(count) << 16 | 4 << 10 | x(base) << 5 | x(base));
+    }
+
+    fn load_n(&mut self, f: u8, slot: u32) {
+        self.put(0xFD40_0000 | ((slot * 16 + 8) / 8) << 10 | FRAME << 5 | d(f));
+    }
+
+    fn store_n(&mut self, slot: u32, f: u8) {
+        self.put(0xFD00_0000 | ((slot * 16 + 8) / 8) << 10 | FRAME << 5 | d(f));
+    }
+
+    fn number_n(&mut self, f: u8, bits: u64) {
+        self.wide(T, bits);
+        // fmov d, x13
+        self.put(0x9E67_0000 | T << 5 | d(f));
+    }
+
+    fn sum_n(&mut self, s: Sum, a: u8, b: u8) {
+        let op = match s {
+            Sum::Add => 0x1E60_2800,
+            Sum::Sub => 0x1E60_3800,
+            Sum::Mul => 0x1E60_0800,
+            Sum::Div => 0x1E60_1800,
+        };
+        self.put(op | d(b) << 16 | d(a) << 5 | d(a));
+    }
+
+    fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
+        // fcmp a, b
+        self.put(0x1E60_2000 | d(b) << 16 | d(a) << 5);
+        // (Chosen so that "not a number" never compares so, and always doesn't.)
+        let cond = match (c, so) {
+            (Cond::Eq, true) | (Cond::Ne, false) => EQ,
+            (Cond::Ne, true) | (Cond::Eq, false) => NE,
+            (Cond::Lt, true) => MI,
+            (Cond::Lt, false) => PL,
+            (Cond::Le, true) => LS,
+            (Cond::Le, false) => HI,
+            (Cond::Gt, true) => GT,
+            (Cond::Gt, false) => LE,
+            (Cond::Ge, true) => GE,
+            (Cond::Ge, false) => LT,
+        };
+        self.b_cond(cond, to);
+    }
+
+    fn if_zero_n(&mut self, f: u8, to: Label) {
+        // fcmp f, #0.0; b.eq to
+        self.put(0x1E60_2008 | d(f) << 5);
+        self.b_cond(EQ, to);
+    }
+}

@@ -19,7 +19,7 @@ use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Ins, Op, Pattern, Place, Query, Share, Stmt, TextPiece, NOWHERE};
+use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Ins, Kind, Op, Pattern, Place, Query, Share, Stmt, TextPiece, Type, NOWHERE};
 use super::kit;
 use super::pure;
 
@@ -29,11 +29,15 @@ pub fn lower(code: &mut Code) {
     // Which functions only work values out (read off the trees, before they're used up),
     // and where the questions' own instructions will go: after everything else's.
     let first = code.functions.len() + code.app.as_ref().map_or(0, |a| 2 + a.does.len());
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new() };
+    // (And what kind of value each field of each record holds, for the places fields are
+    // read into.)
+    let fields = code.records.iter().map(|r| r.fields.iter().map(|f| kind_of(&f.1)).collect()).collect();
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
         let mut l = Lower::new(f.slots, false, all);
+        l.types = core::mem::take(&mut f.types);
         l.line = f.line;
         l.block(core::mem::take(&mut f.body));
         l.line = f.line;
@@ -60,6 +64,54 @@ struct All {
     pure: Vec<bool>,
     first: u32,
     extra: Vec<Chunk>,
+    fields: Vec<Vec<Kind>>,
+}
+
+/// The kind of value a type's values are, where machine code works on it directly.
+fn kind_of(t: &Type) -> Kind {
+    match t {
+        // (A thing in a game's world is its number.)
+        Type::Whole | Type::Thing => Kind::Whole,
+        Type::Number => Kind::Number,
+        Type::Truth => Kind::Truth,
+        _ => Kind::Other,
+    }
+}
+
+/// The kind of what a sum or a comparison gives.
+fn op_kind(op: Op) -> Kind {
+    match op {
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW => Kind::Whole,
+        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
+        Op::Join => Kind::Other,
+        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT => Kind::Truth,
+    }
+}
+
+/// What kind of value each of a function's named places holds, by its type; and, for each
+/// instruction that reads a record's field or a list's item, the kind of what it reads
+/// (which nothing but the types can say). Machine code is made by these (`native.rs`).
+fn kinds(ops: &[Ins], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Kind>]) -> (Vec<Kind>, Vec<Kind>) {
+    let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, kind_of) } else { Kind::Other };
+    let reads = ops
+        .iter()
+        .map(|ins| match *ins {
+            Ins::Field(_, record, k) if record < locals => match types.get(record as usize) {
+                Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(k as usize)).copied().unwrap_or(Kind::Other),
+                _ => Kind::Other,
+            },
+            Ins::Item(_, list, _) | Ins::EachNext(list, ..) if list < locals => match types.get(list as usize) {
+                Some(Type::List(of)) => kind_of(of),
+                _ => Kind::Other,
+            },
+            // (A loop's list is in a working place: the kind of the place its items go to
+            // says what they are.)
+            Ins::EachNext(_, slot, _) => named(slot),
+            Ins::Binary(op, ..) | Ins::BinaryK(op, ..) | Ins::BinaryF(op, ..) => op_kind(op),
+            _ => Kind::Other,
+        })
+        .collect();
+    ((0..slots).map(named).collect(), reads)
 }
 
 /// An app's parts: what makes its state, what describes its window (which ends by giving
@@ -67,7 +119,9 @@ struct All {
 fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     let mut parts = Vec::new();
     // The state: each thing worked out into its own place.
+    let types = core::mem::take(&mut app.types);
     let mut l = Lower::new(app.slots, true, all);
+    l.types = types.clone();
     app.remembers = app.state.len() as u32;
     for (k, (line, start)) in core::mem::take(&mut app.state).into_iter().enumerate() {
         l.line = line;
@@ -84,6 +138,7 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     parts.push(l.done());
     // The window, and its title.
     let mut l = Lower::new(app.slots, true, all);
+    l.types = types.clone();
     l.window = true;
     l.line = app.line;
     l.block(core::mem::take(&mut app.body));
@@ -98,6 +153,7 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     parts.push(l.done());
     for does in core::mem::take(&mut app.does) {
         let mut l = Lower::new(app.slots, true, all);
+        l.types = types.clone();
         l.line = app.line;
         l.block(does);
         l.line = app.line;
@@ -126,6 +182,8 @@ enum Scope {
 
 struct Lower<'a> {
     all: &'a mut All,
+    /// The type of each of the function's named places.
+    types: Vec<Type>,
     /// These are a question's own instructions (a question inside it isn't shared out in
     /// its turn).
     inner: bool,
@@ -262,11 +320,12 @@ fn of_numbers(op: Op) -> bool {
 
 impl<'a> Lower<'a> {
     fn new(locals: u32, part: bool, all: &'a mut All) -> Lower<'a> {
-        Lower { all, inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new() }
+        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new() }
     }
 
     fn done(self) -> Chunk {
-        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares }
+        let (kinds, reads) = kinds(&self.ops, self.locals, self.most, &self.types, &self.all.fields);
+        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0 }
     }
 
     // ---- the small things ---------------------------------------------------------------------
@@ -456,6 +515,9 @@ impl<'a> Lower<'a> {
             }
             Expr::Whole(w) if i32::try_from(w).is_ok() => {
                 self.emit(Ins::Small(dst, w as i32));
+            }
+            Expr::Truth(t) => {
+                self.emit(Ins::Truth(dst, t));
             }
             Expr::Number(n) => {
                 self.emit(Ins::Number(dst, n));
@@ -661,6 +723,7 @@ impl<'a> Lower<'a> {
         // function's names are for what an item is sorted by and what's made of it.
         let (key, made) = (self.locals, self.locals + 1);
         let mut inner = Lower::new(self.locals, true, &mut *self.all);
+        inner.types = self.types.clone();
         inner.inner = true;
         inner.line = at;
         inner.temps(2);

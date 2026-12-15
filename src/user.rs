@@ -220,6 +220,8 @@ const PATIENCE: u64 = crate::guard::PATIENCE;
 /// The longest text and the most sound in one call.
 const TEXT_BYTES: usize = 4096;
 const SOUND_FRAMES: usize = 48_000;
+/// The most machine code an app may hand over at once (`call::CODE`).
+const CODE_BYTES: usize = 4 * 1024 * 1024;
 /// The most parts one `PARALLEL` may have, and the biggest file an app may read or write.
 const PARTS: u64 = 4096;
 const FILE_BYTES: usize = 16 << 20;
@@ -261,6 +263,8 @@ struct Memory {
     runs: BTreeMap<u64, Run>,
     /// Where the memory it has asked for ends.
     brk: u64,
+    /// Where the next machine code it makes goes.
+    code: u64,
     /// Bytes of Theos's heap it has, and the most it may.
     used: usize,
     share: usize,
@@ -271,7 +275,7 @@ unsafe impl Send for Memory {}
 
 impl Memory {
     fn new(share: usize) -> Option<Memory> {
-        Some(Memory { space: arch::Space::new()?, runs: BTreeMap::new(), brk: layout::HEAP, used: 0, share })
+        Some(Memory { space: arch::Space::new()?, runs: BTreeMap::new(), brk: layout::HEAP, code: layout::CODE, used: 0, share })
     }
 
     /// Whether `virt..virt + len` is clear of every stretch there is.
@@ -387,6 +391,22 @@ impl Memory {
         }
         self.brk += bytes;
         self.brk - bytes
+    }
+
+    /// Machine code the app has made, put in memory of its own that may be run and not
+    /// written: where it is, or 0.
+    fn code(&mut self, bytes: &[u8]) -> u64 {
+        let len = (bytes.len() as u64).div_ceil(PAGE) * PAGE;
+        let at = self.code;
+        if bytes.is_empty() || at + len + PAGE > layout::CODE_END {
+            return 0;
+        }
+        let Some(p) = self.add(at, len, false, true) else { return 0 };
+        // SAFETY: `add` gave `len` bytes of Theos's own memory at `p`, and `bytes` is no longer.
+        unsafe { core::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len()) };
+        arch::code_written(p, bytes.len());
+        self.code = at + len + PAGE;
+        at
     }
 
     fn kib(&self) -> usize {
@@ -798,6 +818,15 @@ impl Process {
             }
             call::GROW => {
                 let at = self.mem.lock().grow(a);
+                self.regs.answer(at);
+            }
+            call::CODE => {
+                let mut mem = self.mem.lock();
+                let at = match (b as usize <= CODE_BYTES).then(|| mem.read(a, b as usize)).flatten() {
+                    Some(bytes) => mem.code(&bytes),
+                    None => 0,
+                };
+                drop(mem);
                 self.regs.answer(at);
             }
             call::EVENT => {

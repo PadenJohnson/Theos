@@ -111,11 +111,13 @@ pub struct Limits {
     pub ask_every: u32,
     /// Work that only works values out may be shared over the processor's cores.
     pub share: bool,
+    /// Machine code made for the program (`native.rs`) is used where there is some.
+    pub native: bool,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { depth: 10_000, ask_every: 20_000, share: true }
+        Limits { depth: 10_000, ask_every: 20_000, share: true, native: true }
     }
 }
 
@@ -134,8 +136,11 @@ pub enum Key {
     Text(Counted<String>),
 }
 
-/// A value: sixteen bytes, whatever it is.
+/// A value: sixteen bytes, whatever it is. (Laid out in a way that's written down, a byte
+/// that says which it is and then what it holds, because machine code made from a program
+/// reads and writes these directly: `native.rs`.)
 #[derive(Clone)]
+#[repr(u8)]
 pub enum Value {
     Whole(i64),
     Number(f64),
@@ -157,6 +162,7 @@ const _: () = assert!(core::mem::size_of::<Value>() <= 16);
 
 /// A list's items, a record's fields, or what a case holds.
 #[derive(Clone, Default)]
+#[repr(transparent)]
 pub struct Items(pub Vec<Value>);
 
 /// A table's keys and their values, in the keys' order.
@@ -1200,6 +1206,9 @@ impl<'a> Machine<'a> {
             let Some(frame) = self.now.frames.last().copied() else { return broken() };
             let chunk = &code.chunks[frame.chunk as usize];
             let ops = &chunk.ops[..];
+            // (The same instructions with the ways into machine code in them, where the
+            // program has some.)
+            let quick = if self.limits.native && !chunk.fast.is_empty() && code.enter != 0 { &chunk.fast[..] } else { ops };
             let base = frame.base as usize;
             let locals = chunk.locals;
             let mut pc = frame.pc as usize;
@@ -1276,10 +1285,38 @@ impl<'a> Machine<'a> {
                     }
                 }};
             }
+            let mut ins = quick[pc];
             loop {
-                let ins = ops[pc];
                 pc += 1;
                 match ins {
+                    // ---- machine code ----
+                    Ins::Native(entry) => {
+                        // As many rounds of loops as there are before whoever runs the
+                        // program is next asked; what it did is counted when it's back.
+                        let rounds = self.limits.ask_every.saturating_sub(self.steps).max(1) as u64;
+                        let mut ctx = super::native::Ctx { left: rounds };
+                        let frame = self.stack[base..].as_mut_ptr();
+                        // SAFETY: `code.enter` is where `native::make` was told the program's
+                        // machine code is, in memory that may be run, and `entry` is where
+                        // in this chunk's it noted a way in. That code reads and writes only
+                        // the frame's places (this chunk has `slots` of them, and the frame
+                        // was made that long) and the items of lists and records those
+                        // places hold, after checking there are that many.
+                        let next = unsafe {
+                            let enter: super::native::Enter = core::mem::transmute::<usize, super::native::Enter>(code.enter);
+                            enter(frame, chunk.native + entry as usize, &mut ctx)
+                        };
+                        self.steps += (rounds - ctx.left.min(rounds)) as u32;
+                        pc = next as usize;
+                        if pc >= ops.len() {
+                            return broken();
+                        }
+                        // (The instruction it handed back is carried out here whatever:
+                        // taken from the instructions themselves, where no way into
+                        // machine code stands in its place.)
+                        ins = ops[pc];
+                        continue;
+                    }
                     // ---- values ----
                     Ins::Eval(tree, dst) => {
                         let v = tri!(self.eval(&chunk.exprs[tree as usize], base));
@@ -1299,6 +1336,7 @@ impl<'a> Machine<'a> {
                     Ins::Clear(r) => at!(r) = Value::Nothing,
                     Ins::Small(dst, k) => at!(dst) = Value::Whole(k as i64),
                     Ins::Number(dst, n) => at!(dst) = Value::Number(n),
+                    Ins::Truth(dst, t) => at!(dst) = Value::Truth(t),
                     Ins::Binary(op, dst, a, b) => {
                         let v = match (op, &at!(a), &at!(b)) {
                             (Op::AddW, Value::Whole(x), Value::Whole(y)) => x.checked_add(*y).map(Value::Whole),
@@ -1798,6 +1836,7 @@ impl<'a> Machine<'a> {
                     }
                     Ins::Space => tri!(self.thing(Widget::Space)),
                 }
+                ins = quick[pc];
             }
         }
     }

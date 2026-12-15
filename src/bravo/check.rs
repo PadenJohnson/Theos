@@ -149,6 +149,8 @@ struct Checker {
     locals: Vec<Local>,
     scopes: Vec<usize>,
     slots: u32,
+    /// The type of each of the frame's places so far.
+    slot_types: Vec<Type>,
     loops: u32,
     returns: Type,
     can_fail: bool,
@@ -196,6 +198,7 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         locals: Vec::new(),
         scopes: Vec::new(),
         slots: 0,
+        slot_types: Vec::new(),
         loops: 0,
         returns: Type::Unit,
         can_fail: false,
@@ -608,7 +611,7 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new() }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0 }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -646,6 +649,7 @@ impl Checker {
         self.locals.clear();
         self.scopes.clear();
         self.slots = 0;
+        self.slot_types.clear();
         self.loops = 0;
         self.returns = Type::Unit;
         self.can_fail = false;
@@ -686,7 +690,7 @@ impl Checker {
         let body = self.block(body);
         self.within = In::Code;
         self.in_function = false;
-        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0 })
+        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types) })
     }
 
     /// The name after `into`: one of the state's, of the type the thing on the screen keeps.
@@ -766,6 +770,7 @@ impl Checker {
         self.locals.clear();
         self.scopes.clear();
         self.slots = 0;
+        self.slot_types.clear();
         self.loops = 0;
         self.in_function = true;
         let (params, returns, can_fail) = {
@@ -781,6 +786,7 @@ impl Checker {
                 self.declare(name, t.clone(), if *change { Kind::ChangeParam } else { Kind::Param }, line);
             } else {
                 self.slots += 1;
+                self.slot_types.push(Type::Wrong);
             }
         }
         let body = self.block(&f.body);
@@ -789,7 +795,7 @@ impl Checker {
         }
         self.in_function = false;
         self.type_vars.clear();
-        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line }
+        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types) }
     }
 
     fn declare(&mut self, name: &str, ty: Type, kind: Kind, line: u32) -> u32 {
@@ -804,6 +810,7 @@ impl Checker {
         }
         let slot = self.slots;
         self.slots += 1;
+        self.slot_types.push(ty.clone());
         self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false });
         slot
     }
@@ -813,6 +820,7 @@ impl Checker {
     fn declare_problem(&mut self) -> u32 {
         let slot = self.slots;
         self.slots += 1;
+        self.slot_types.push(Type::Text);
         self.locals.push(Local { name: String::from("problem"), slot, ty: Type::Text, kind: Kind::Held, locked: false });
         slot
     }
