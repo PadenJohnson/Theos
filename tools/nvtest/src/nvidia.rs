@@ -163,6 +163,28 @@ pub struct Faults {
     /// "invalid state", code 0x0e (as the Latitude E6530's did on 6 and 7 December, for a
     /// reason still unknown).
     pub needs: Option<Need>,
+    /// What a head wants before it keeps a timing it's sent (its pixel clock, raster and
+    /// cursor control): until then it keeps everything else and drops those, as the
+    /// Latitude E6530's did on 13 and 15 December.
+    pub timing: Option<Wants>,
+    /// Only head 1 keeps a timing at all.
+    pub head1: bool,
+}
+
+/// Something a head may want before it keeps its timing.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Wants {
+    /// Every output's power set for normal use (nouveau's last step at start-up).
+    Power,
+    Cursors,
+    /// The display taken from the VGA side.
+    VgaGone,
+    /// Its pixel clock's PLL set.
+    Clock,
+    /// Both base channels running.
+    Bases,
+    /// Something Theos never does.
+    Never,
 }
 
 /// Something the engine may want before its first update.
@@ -183,6 +205,7 @@ pub enum Need {
 /// What the engine ended up showing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lit {
+    pub head: u32,
     pub w: u32,
     pub h: u32,
     pub khz: u32,
@@ -238,6 +261,10 @@ impl Chip {
         Some(match off {
             0x700000..=0x7ffffc => self.vram_rd(((*regs.get(&0x1700).unwrap_or(&0) as u64) << 16) + (off - 0x700000) as u64),
             0x640004 => self.get,
+            // (The outputs the E6530's chip says it has; the VGA side holding the display
+            // until it's told to let go.)
+            0x614004 => 0x7f61_296d,
+            0x6194e8 => *regs.get(&off).unwrap_or(&1),
             0x000000 => 0x0c1e_00a1,
             0x022438 => 1,
             0x10f20c => 1024,
@@ -266,6 +293,14 @@ impl Chip {
             0x610270 | 0x610280 => {
                 // A cursor channel (nouveau nv50_disp_pioc_init): reset, then running.
                 regs.insert(off, if v & 1 != 0 { 0x0001_0001 } else { 0 });
+            }
+            0x61a004 | 0x61a804 | 0x61b004 | 0x61c004 | 0x61c804 | 0x61d004 | 0x61d804 => {
+                // An output's power (nouveau nv50_dac_power, nv50_sor_power): taken at once.
+                regs.insert(off, v & 0x7fff_ffff);
+            }
+            0x610300 => {
+                // (The register for single commands: this pretend engine doesn't take any.)
+                regs.insert(off, v);
             }
             0x610020 | 0x610024 => {
                 let old = *regs.get(&off).unwrap_or(&0);
@@ -370,6 +405,21 @@ impl Chip {
         Some(core::array::from_fn(|k| self.vram_rd(at + k as u64 * 4)))
     }
 
+    /// Whether a head keeps a timing sent to it now (see `Faults::timing`).
+    fn keeps_timing(&self, regs: &HashMap<u32, u32>, head: u32) -> bool {
+        let on = |a: u32, bits: u32| regs.get(&a).unwrap_or(&0) & bits == bits;
+        let met = match self.faults.timing {
+            None => true,
+            Some(Wants::Power) => (0..4).all(|s| on(0x61c004 + s * 0x800, 1)),
+            Some(Wants::Cursors) => [0x610270u32, 0x610280].iter().all(|a| regs.get(a).unwrap_or(&0) & 0x0003_0000 == 0x0001_0000),
+            Some(Wants::VgaGone) => regs.get(&0x6194e8).is_some_and(|v| v & 1 == 0),
+            Some(Wants::Clock) => regs.iter().any(|(&a, &v)| (0x614100..0x614a00).contains(&a) && a & 0xff == 0x44 && v & 0xffff != 0),
+            Some(Wants::Bases) => on(0x610210, 3) && on(0x610220, 3),
+            Some(Wants::Never) => false,
+        };
+        met && (!self.faults.head1 || head == 1)
+    }
+
     fn run(&mut self, regs: &mut HashMap<u32, u32>) {
         if regs.get(&0x610200).unwrap_or(&0) & 3 == 0 {
             return;
@@ -389,13 +439,29 @@ impl Chip {
                 self.refuse(regs, m, w, 3);
                 continue;
             }
+            // A head's timing and its cursor's control: kept only if the head is ready to
+            // (and kept where the driver can read them back, as the real engine's are).
+            if (0x800..0x1000).contains(&m) {
+                let (head, hm) = ((m - 0x800) / 0x400, 0x800 + (m - 0x800) % 0x400);
+                let timing = matches!(hm, 0x804 | 0x814 | 0x818 | 0x81c | 0x820 | 0x828 | 0x880);
+                if timing && !self.keeps_timing(regs, head) {
+                    continue;
+                }
+                let at = match hm {
+                    0x804 => Some(0x610ad0),
+                    0x814 => Some(0x610af8),
+                    0x880 => Some(0x610a58),
+                    0x8c8 => Some(0x610b40),
+                    _ => None,
+                };
+                if let Some(a) = at {
+                    regs.insert(a + head * 0x540, if hm == 0x804 { w & 0x003f_ffff } else { w });
+                }
+            }
             self.asked.insert(m, w);
             match m {
                 0x0600 | 0x0640 | 0x0680 | 0x06c0 => {
                     regs.insert(0x610794 + (m - 0x600) / 0x40 * 8, w);
-                }
-                0x0804 | 0x0c04 => {
-                    regs.insert(0x610ad0 + (m - 0x804) / 0x400 * 0x540, w & 0x003f_ffff);
                 }
                 0x0874 | 0x0c74 | 0x0088 if w != 0 && self.object(regs, w).is_none() => self.refuse(regs, m, w, 7),
                 0x008c => {
@@ -427,14 +493,15 @@ impl Chip {
                         continue;
                     }
                     // The first supervisor request: every head with a clock asked for
-                    // changes its mode and its clock.
+                    // changes its mode and its clock. (An update that changes no head's
+                    // mode asks all the same, with nothing marked, as the E6530's did.)
                     let mut sup = 0;
                     for h in 0..2 {
                         if self.asked.get(&(0x804 + h * 0x400)).is_some_and(|&c| c & 0x003f_ffff != 0) {
                             sup |= (0x80 | 0x200) << h;
                         }
                     }
-                    if sup != 0 {
+                    if sup != 0 || self.asked.keys().any(|&k| (0x600..0x700).contains(&k)) {
                         regs.insert(0x610030, sup);
                         *regs.entry(0x610024).or_insert(0) |= 0x10;
                         self.stage = 1;
@@ -476,10 +543,11 @@ impl Chip {
         }
     }
 
-    /// What head 0 shows, if all it needs was asked for and holds together.
+    /// What a head shows, if all it needs was asked for and holds together.
     fn showing(&self, regs: &HashMap<u32, u32>) -> Option<Lit> {
-        let a = |m: u32| self.asked.get(&m).copied();
-        let (sor, ctrl) = (0..4).find_map(|s| a(0x600 + s * 0x40).filter(|c| c & 1 != 0).map(|c| (s, c)))?;
+        let (sor, ctrl) = (0..4).find_map(|s| self.asked.get(&(0x600 + s * 0x40)).copied().filter(|c| c & 3 != 0).map(|c| (s, c)))?;
+        let head = if ctrl & 1 != 0 { 0 } else { 1 };
+        let a = |m: u32| self.asked.get(&(m + head * 0x400)).copied();
         let khz = a(0x804)? & 0x003f_ffff;
         let size = a(0x868)?;
         let (w, h) = (size & 0x7fff, size >> 16 & 0x7fff);
@@ -494,8 +562,8 @@ impl Chip {
         let blank = (a(0x820)?, a(0x81c)?);
         let shown_w = (blank.0 & 0xffff) - (blank.1 & 0xffff);
         let shown_h = (blank.0 >> 16) - (blank.1 >> 16);
-        let ok = storage >> 20 & 1 == 1 && a(0x870)? >> 8 & 0xff == 0xcf && covers && pitch >= w * 4 && shown_w == w && shown_h == h && raster & 0xffff > w && raster >> 16 > h && a(0x8c8)? == size && a(0x8d8)? == size;
-        ok.then_some(Lit { w, h, khz, sor, protocol: ctrl >> 8 & 0xf, picture_at, pitch })
+        let ok = khz != 0 && storage >> 20 & 1 == 1 && a(0x870)? >> 8 & 0xff == 0xcf && covers && pitch >= w * 4 && shown_w == w && shown_h == h && raster & 0xffff > w && raster >> 16 > h && a(0x8c8)? == size && a(0x8d8)? == size;
+        ok.then_some(Lit { head, w, h, khz, sor, protocol: ctrl >> 8 & 0xf, picture_at, pitch })
     }
 }
 
@@ -503,3 +571,5 @@ impl Chip {
 pub mod bios;
 #[path = "../../../src/nvidia/evo.rs"]
 pub mod evo;
+#[path = "../../../src/nvidia/hdmi.rs"]
+pub mod hdmi;

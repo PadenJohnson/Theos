@@ -132,7 +132,7 @@ mod nvidia;
 mod edid;
 
 use nvidia::bios::{pll_calc, Bios, Init};
-use nvidia::{Bar0, Chip, Faults, Need};
+use nvidia::{Bar0, Chip, Faults, Need, Wants};
 
 static mut BAD: u32 = 0;
 static mut CHECKS: u32 = 0;
@@ -239,6 +239,31 @@ fn edid_checks() {
     check("edid: asked for 50 Hz, the HDMI driver lights 1080p50 (CTA 31)", m == Some((1920, 1125, 2640)), m);
 }
 
+/// HDMI's own packets: the picture's description, how the engine's registers take it, and
+/// how many sound packets a line's blanking holds.
+fn hdmi_checks() {
+    use nvidia::hdmi::{max_ac_packet, pack};
+    let raw: Vec<u8> = (1..=17).collect();
+    check("hdmi: a packet's bytes go into the five registers as nouveau packs them", pack(&raw) == [0x030201, 0x07060504, 0x0a0908, 0x0e0d0c0b, 0x11100f] && pack(&raw[..5]) == [0x030201, 0x0504, 0, 0, 0], pack(&raw));
+    let packets = [max_ac_packet(2200, 1920), max_ac_packet(1650, 1280), max_ac_packet(858, 720), max_ac_packet(2720, 2560), max_ac_packet(1000, 990)];
+    check("hdmi: sound packets a line: 6 at 1080p60, 9 at 720p60, 2 at 480p and with reduced blanking, none where the blanking is too short", packets == [6, 9, 2, 2, 0], packets);
+    let f = edid::avi_infoframe(1920, 1080, false);
+    let sum = f.iter().fold(0u8, |a, b| a.wrapping_add(*b));
+    check("hdmi: the picture's description for 1920 x 1080: RGB shown whole, 16:9, a computer's picture, no mode number, and its check sum", f[..3] == [0x82, 2, 13] && f[4] == 0x12 && f[5] == 0x28 && f[6] == 0x80 && f[7..] == [0u8; 10] && sum == 0, &f);
+    let g = edid::avi_infoframe(1600, 1200, true);
+    let sum = g.iter().fold(0u8, |a, b| a.wrapping_add(*b));
+    check("hdmi: 4:3 says so, and full range is said outright where the monitor lets it be", g[5] == 0x18 && g[6] == 0x88 && sum == 0 && edid::avi_infoframe(2560, 1080, false)[5] == 0x08, &g);
+    // A monitor with HDMI's vendor block and the "range may be said" bit; one without.
+    let mut e = edid_1440();
+    let had = (edid::is_hdmi(&e), edid::range_selectable(&e));
+    // (Two more data blocks put where the extension's first detailed timing was.)
+    let at = 128 + e[130] as usize;
+    e[at..at + 6].copy_from_slice(&[3 << 5 | 5, 0x03, 0x0c, 0x00, 0x10, 0x00]);
+    e[at + 6..at + 9].copy_from_slice(&[7 << 5 | 2, 0x00, 0x40]);
+    e[130] += 9;
+    check("hdmi: a monitor is HDMI by its vendor block, and lets the range be said by its capability block; one with neither is DVI", had == (false, false) && edid::is_hdmi(&e) && edid::range_selectable(&e), had);
+}
+
 /// An HDMI monitor lit on the pretend chip, with this going wrong. The driver's answer, and
 /// the chip as it's left.
 fn light_with(rom: &[u8], faults: Faults) -> (Result<String, String>, Chip) {
@@ -253,6 +278,7 @@ fn light_with(rom: &[u8], faults: Faults) -> (Result<String, String>, Chip) {
 
 fn light(rom: &[u8]) {
     edid_checks();
+    hdmi_checks();
     // All well: the commands in video memory, nothing refused, 1080p on the output.
     let (res, chip) = light_with(rom, Faults::default());
     println!("-> {:?}", res);
@@ -279,16 +305,28 @@ fn light(rom: &[u8]) {
     check("the E6530's trouble doesn't arise with the buffer in video memory", res.is_ok() && chip.read_from == 1, &res);
     // The engine refusing the update as "invalid state" (the E6530, 6 and 7 December) until
     // it has had one more of the things nouveau does first: each is tried in turn, in one go.
-    // (Three more refusals first: the partial updates that come before, 12 December.)
-    for (need, refusals) in [(Need::Cursors, 4), (Need::Bounds, 5), (Need::Base, 6)] {
+    for (need, refusals) in [(Need::Cursors, 1), (Need::Bounds, 2), (Need::Base, 3)] {
         let (res, chip) = light_with(rom, Faults { needs: Some(need), ..Default::default() });
         let updates = chip.refused.iter().filter(|r| r.0 == 0x0080 && r.2 == 5).count();
         check(&format!("refused as invalid state until {:?}: tried in turn, and it lights after {} refusal(s)", need, refusals), res.is_ok() && chip.lit.is_some() && updates == refusals, (&res, &chip.refused));
     }
     let (res, chip) = light_with(rom, Faults { needs: Some(Need::Never), ..Default::default() });
     check("refused every time: the driver says so, with each refusal's code, and lights nothing", res.as_ref().is_err_and(|e| e.contains("refused every update") && e.contains("0x0e")) && chip.lit.is_none(), &res);
-    // One command refused (the colour setting; sent in a partial update too): said each
-    // time, passed over, and it still lights.
+    // A head that keeps no timing until one more thing is done (the E6530 on 13 and 15
+    // December kept none whatever it was sent): each head is asked first, before anything
+    // is attached to it, with one more thing done each time; then one mode set, nothing
+    // refused.
+    for wants in [Wants::Power, Wants::Cursors, Wants::VgaGone, Wants::Clock, Wants::Bases] {
+        let (res, chip) = light_with(rom, Faults { timing: Some(wants), ..Default::default() });
+        check(&format!("a head that keeps no timing until {:?}: found out before anything is attached, and it lights without a refusal", wants), res.is_ok() && chip.lit.is_some_and(|l| l.head == 0 && l.khz == 148_500) && chip.refused.is_empty(), (&res, &chip.refused));
+    }
+    let (res, chip) = light_with(rom, Faults { timing: Some(Wants::Never), ..Default::default() });
+    println!("-> {:?}", res);
+    check("a head that never keeps a timing: the driver says the head took no mode, and nothing is called lit", res.as_ref().is_err_and(|e| e.contains("took no mode")) && chip.lit.is_none(), &res);
+    let (res, chip) = light_with(rom, Faults { head1: true, ..Default::default() });
+    println!("-> {:?}", res);
+    check("only head 1 keeps a timing: the monitor is lit from head 1", res.is_ok() && chip.lit.is_some_and(|l| l.head == 1 && l.khz == 148_500), (&res, chip.lit));
+    // One command refused (the colour setting): said, passed over, and it still lights.
     let (res, chip) = light_with(rom, Faults { refuse: Some(0x08a8), ..Default::default() });
     println!("-> {:?}", res);
     check("a refused command is said and passed over; the rest still lights", res.is_ok() && !chip.refused.is_empty() && chip.refused.iter().all(|r| r.0 == 0x08a8) && chip.lit.is_some(), (&res, &chip.refused));
@@ -368,6 +406,7 @@ fn main() {
     let r = Bar0::plain();
     let mut init = Init::new(&r, &bios, None, None, -1, 0, -1);
     init.gpio_nv50 = true;
+    init.vpll_gf100 = true;
     let scripts = init.post_scripts();
     println!("{} start-up scripts: {:x?}", scripts.len(), scripts);
     let mut bad = 0;
@@ -379,6 +418,9 @@ fn main() {
                 println!("script {:#06x}: {}", s, e)
             }
         }
+    }
+    for (id, khz, set) in &init.clocks {
+        println!("clock {:#x} asked for at {} kHz: {}", id, khz, if *set { "set" } else { "left out" });
     }
     println!("{} failed; DCB outputs {:?}", bad, bios.dcb_outputs().len());
     std::process::exit(if bad > 0 { 1 } else { 0 });
