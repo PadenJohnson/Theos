@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 14 December 2026.*
+*Kept up to date with the code. Last brought up to date: 15 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part.
@@ -38,7 +38,8 @@ on it yet. The feature list marks each *waiting for a try*.
   socket belongs to a second, NVIDIA chip (lighting it is still being built)
 - NVIDIA: HDMI and DVI monitors, and RTX 20 and GTX 16 cards
 - Laptop touchpads on I2C
-- Bravo, its editor, the Terminal and programs as apps (new this month)
+- Bravo, its editor, the Terminal, programs as apps and games made in Bravo (new this
+  month)
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -62,19 +63,29 @@ Done:
 - Bigger programs: several files, questions asked of lists, functions for lists of
   anything.
 - The guide, inside Theos.
+- Games, a first version: a world of things on the mathematics core's solid bodies, flat
+  (`use game`) and in space (`use game3d`, drawn by the 3D core), with levels kept as text
+  files ([docs/games.md](docs/games.md)).
 
 To do, in order:
 
-1. More for apps: several windows, a canvas to draw on in a window (games), lists to pick
-   from, menus, things that happen by the clock.
-2. Speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
+1. Several things at once, built into the language: tasks that take turns (`together`),
+   and work shared out over every core. Designed
+   ([docs/language.md](docs/language.md), "Designed, not built yet"); not built.
+2. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
+   for things, joints and more shapes, behaviour that belongs to a kind of thing, then
+   the studio itself (scenes laid out by hand, Play).
+3. More for apps: several windows, a canvas to draw on in a window, lists to pick from,
+   menus, things that happen by the clock. A window for each program that's running
+   (today one program window at a time).
+4. Speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
    Theos's small apps rewritten in Bravo to prove it; then Bravo's own compiler on Theos.
-3. Tools for the writer: stepping through a program a line at a time, looking at its
+5. Tools for the writer: stepping through a program a line at a time, looking at its
    values while it's stopped, searching the guide.
-4. The `machine` sub-language (exact number types, bytes, what the computer has); charts
+6. The `machine` sub-language (exact number types, bytes, what the computer has); charts
    in `data`; a place for files many programs share.
-5. A written definition of the language and a version 1 that programs can rely on.
-6. The visual builder: screens laid out by dragging, then blocks for code.
+7. A written definition of the language and a version 1 that programs can rely on.
+8. The visual builder: screens laid out by dragging, then blocks for code.
 
 ## To do elsewhere
 
@@ -86,6 +97,8 @@ To do, in order:
 - **Hardware**, stage by stage: [docs/hardware.md](docs/hardware.md).
 - **3D**: what Theos's own 3D core does and what it leaves out:
   [docs/3d-graphics.md](docs/3d-graphics.md).
+- **Games made on Theos**, and the game studio they lead to:
+  [docs/games.md](docs/games.md).
 
 ## Further off
 
