@@ -189,8 +189,12 @@ pub mod programs {
     pub static BOOKS: Program = doc("Books", &["Books.txt"], rgb(250, 248, 244));
     pub static ENCYCLOPEDIA: Program = doc("Encyclopedia", &[], rgb(250, 250, 252));
     /// Bravo's editor and the Terminal (in the same program: both run Bravo programs).
-    pub static BRAVO: Program = doc("Bravo", &[], rgb(250, 250, 252));
+    pub static BRAVO: Program = doc("Bravo", &["Programs.txt"], rgb(250, 250, 252));
     pub static TERMINAL: Program = doc("Terminal", &[], rgb(22, 24, 29));
+    /// A Bravo program in a window of its own (the same program again: it runs Bravo).
+    /// `Programs.txt`: the person's programs in the Applications menu, which Bravo's editor
+    /// writes and this reads.
+    pub static PROGRAM: Program = doc("Program", &["Programs.txt"], rgb(250, 250, 252));
 
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.
@@ -666,6 +670,9 @@ struct Link {
     full: AtomicBool,
     /// Keys it had no use for, for the desktop.
     passed: Mutex<Vec<u8>>,
+    /// How big it would like its window's inside to be (`call::WINDOW_SIZE`), until the
+    /// desktop has seen to it.
+    want_size: Mutex<Option<(u32, u32)>>,
 }
 
 // SAFETY: everything in it is behind a lock or atomic.
@@ -1055,6 +1062,10 @@ impl Process {
             }
             call::FULLSCREEN => {
                 link.full.store(a != 0, SeqCst);
+                self.regs.answer(0);
+            }
+            call::WINDOW_SIZE => {
+                *link.want_size.lock() = Some((a.min(8192) as u32, b.min(8192) as u32));
                 self.regs.answer(0);
             }
             call::H264 => return self.h264(a, b, c, d),
@@ -2723,6 +2734,7 @@ impl Hosted {
                     video_new: AtomicBool::new(false),
                     full: AtomicBool::new(false),
                     passed: Mutex::new(Vec::new()),
+                    want_size: Mutex::new(None),
                 });
                 self.link = Some(link);
                 self.size = (0, 0, 0);
@@ -2879,6 +2891,12 @@ impl Hosted {
             }
         }
         self.tell(Event { kind: event::MOUSE, a, b, c, t: 0 })
+    }
+
+    /// How big it has asked for its window's inside to be, if it has since this was last
+    /// looked at (`call::WINDOW_SIZE`).
+    pub fn take_want_size(&mut self) -> Option<(u32, u32)> {
+        self.link.as_ref().and_then(|l| l.want_size.lock().take())
     }
 
     /// It wants the main screen to itself (a video full screen: `call::FULLSCREEN`).

@@ -37,6 +37,9 @@ pub enum Type {
 pub struct RecordInfo {
     pub name: String,
     pub fields: Vec<(String, Type)>,
+    /// What each field starts as, where the record says (for a kept record that was kept
+    /// before the field was thought of).
+    pub defaults: Vec<Option<Expr>>,
 }
 
 #[derive(Clone, Debug)]
@@ -76,6 +79,32 @@ pub struct Code {
     pub constants: Vec<(u32, Expr)>,
     /// `main`, if the program has one, and whether it can fail.
     pub main: Option<(usize, bool)>,
+    /// What the program is, if it's an app.
+    pub app: Option<App>,
+}
+
+/// An app: what it remembers, and its window.
+///
+/// The window's description is run like a function's body, each time something has
+/// changed, and makes what's on the screen (`ui.rs`). The state lives in the first places
+/// of its frame, so everything that works on a variable works on the state; what a button
+/// does is run in the same frame, with what the description had named when it came to the
+/// button put back first.
+#[derive(Clone, Debug)]
+pub struct App {
+    pub name: String,
+    /// What each thing in the state starts as, with its line.
+    pub state: Vec<(u32, Expr)>,
+    pub title: Expr,
+    /// How wide and how tall the window asks to be, in dots.
+    pub size: (u32, u32),
+    /// How many places the frame has (the state, then everything named in the description
+    /// and in what the buttons do).
+    pub slots: u32,
+    pub body: Block,
+    /// What each button does (a `Stmt::Button` says which of these is its own).
+    pub does: Vec<Block>,
+    pub line: u32,
 }
 
 /// Somewhere a value can be put: a local, or a field or item inside one.
@@ -167,6 +196,7 @@ pub enum Builtin {
     MaxW,
     MaxN,
     Random,
+    Ask,
     Sqrt,
     Sin,
     Cos,
@@ -200,6 +230,8 @@ pub enum Expr {
     /// One of a sub-language's functions: which sub-language and which of its functions
     /// (their places in `kit::KITS` and in its list), what it's given, and the line.
     Kit(u16, u16, Vec<Expr>, u32),
+    /// `kept(name)`: what was kept under a name, read as a value of this type.
+    Kept(Box<Expr>, Type, u32),
     Colour(u32),
     Record(u32, Vec<Expr>),
     Case(u32, u32, Vec<Expr>),
@@ -257,4 +289,17 @@ pub enum Stmt {
     Expr(Expr),
     /// A call that can fail, and what's done if it does (what it said goes in a place).
     Try(Expr, u32, Block),
+    /// In a window's description: what's in it under one another, or beside.
+    Column(Block),
+    Row(Block),
+    Label(Expr),
+    /// A button: its words, what it does (which of `App::does`), and how many of the
+    /// frame's places were in use when the description came to it (they're put back as
+    /// they were before it's done).
+    Button(Expr, u32, u32),
+    /// A line to type on and a box to tick: the words beside it, and the state's place
+    /// that follows it.
+    Field(Expr, u32),
+    Tick(Expr, u32),
+    Space,
 }

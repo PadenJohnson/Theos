@@ -55,7 +55,7 @@ fn ty(t: &TypeExpr) -> String {
 }
 
 /// A text's letters as they're written between quotes.
-fn quoted(s: &str, out: &mut String) {
+pub(crate) fn quoted(s: &str, out: &mut String) {
     for c in s.chars() {
         match c {
             '\n' => out.push_str("\\n"),
@@ -291,6 +291,30 @@ impl Writer {
                 self.tail(&c.tail, 1, c.cases.is_empty());
                 self.out.push_str("end\n");
             }
+            ItemKind::App { name } => {
+                let mut words = String::from("app \"");
+                quoted(name, &mut words);
+                words.push('"');
+                self.line(0, &words, &item.trail);
+            }
+            ItemKind::State { fields, tail } => {
+                self.line(0, "state", &item.trail);
+                for (k, f) in fields.iter().enumerate() {
+                    self.leads(&f.lead, 1, k == 0);
+                    match &f.default {
+                        Some(d) => self.with(1, &format!("{}: {} = ", f.name, ty(&f.ty)), d, "", &f.trail),
+                        None => self.line(1, &format!("{}: {}", f.name, ty(&f.ty)), &f.trail),
+                    }
+                }
+                self.tail(tail, 1, fields.is_empty());
+                self.out.push_str("end\n");
+            }
+            ItemKind::Window { title, size, body } => {
+                let size = size.as_ref().map(|(w, h)| format!(" size {} by {}", w.1, h.1)).unwrap_or_default();
+                self.with(0, "window ", title, &size, &item.trail);
+                self.block(body, 1);
+                self.out.push_str("end\n");
+            }
             ItemKind::Function(f) => {
                 let params: alloc::vec::Vec<String> = f.params.iter().map(|p| format!("{}{}: {}", if p.change { "change " } else { "" }, p.name, ty(&p.ty))).collect();
                 let returns = f.returns.as_ref().map(|t| format!(" returns {}", ty(t))).unwrap_or_default();
@@ -397,6 +421,20 @@ impl Writer {
                 self.block(body, level + 1);
                 end(self);
             }
+            StmtKind::Column(body) | StmtKind::Row(body) => {
+                self.line(level, if matches!(s.kind, StmtKind::Column(_)) { "column" } else { "row" }, &s.trail);
+                self.block(body, level + 1);
+                end(self);
+            }
+            StmtKind::Label(words) => self.with(level, "label ", words, "", &s.trail),
+            StmtKind::Button { label, does } => {
+                self.with(level, "button ", label, " does", &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
+            StmtKind::Field { label, into } => self.with(level, "field ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
+            StmtKind::Tick { label, into } => self.with(level, "tick ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
+            StmtKind::Space => self.line(level, "space", &s.trail),
         }
     }
 }

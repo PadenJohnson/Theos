@@ -50,7 +50,35 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Studio => (rgb(64, 70, 92), rgb(22, 24, 34)),
         App::Bravo => (rgb(74, 150, 236), rgb(28, 88, 180)),
         App::Terminal => (rgb(58, 62, 74), rgb(18, 20, 26)),
+        App::Program => PROGRAM_TILES[2],
     }
+}
+
+/// The tiles of the person's own programs: each program's by its name (`Icon::Program`).
+const PROGRAM_TILES: [(u32, u32); 8] = [
+    (rgb(236, 110, 96), rgb(188, 60, 52)),
+    (rgb(240, 156, 72), rgb(200, 104, 28)),
+    (rgb(72, 184, 124), rgb(28, 128, 76)),
+    (rgb(64, 176, 190), rgb(20, 118, 136)),
+    (rgb(88, 146, 236), rgb(40, 90, 188)),
+    (rgb(140, 122, 232), rgb(88, 70, 184)),
+    (rgb(206, 110, 200), rgb(150, 60, 148)),
+    (rgb(126, 138, 156), rgb(74, 84, 102)),
+];
+
+/// The icon of one of the person's own programs: its name's first letter, on a tile whose
+/// colour comes from the whole name (so two programs seldom look alike).
+pub fn program_icon(name: &str) -> Icon {
+    let letter = name.chars().find(|c| c.is_alphanumeric()).map_or('?', |c| c.to_uppercase().next().unwrap_or(c));
+    let sum = name.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b.to_ascii_lowercase() as u32));
+    Icon::Program(letter, (sum % PROGRAM_TILES.len() as u32) as u8)
+}
+
+fn program(c: &mut Canvas, x: i32, y: i32, letter: char, tile_no: u8) {
+    tile(c, x, y, PROGRAM_TILES[tile_no as usize % PROGRAM_TILES.len()]);
+    let mut s = alloc::string::String::new();
+    s.push(letter);
+    c.text_centered(x + 32, y + 15, &s, crate::gfx::Size::Large, true, WHITE);
 }
 
 /// The colour in the middle of an app's tile (what its glyph's cut-outs and other places use).
@@ -317,6 +345,13 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             }
             c.triangle([(x + 38, y + 38), (x + 38, y + 52), (x + 50, y + 45)], rgb(40, 180, 100));
         }
+        App::Program => {
+            // A window with a "run" triangle in it.
+            c.round_rect(x + 10, y + 13, 44, 38, 5, WHITE);
+            c.round_rect(x + 10, y + 13, 44, 9, 5, rgb(214, 236, 222));
+            c.fill_rect(x + 10, y + 18, 44, 4, rgb(214, 236, 222));
+            c.triangle([(x + 26, y + 27), (x + 26, y + 45), (x + 41, y + 36)], bg);
+        }
         App::Terminal => {
             // A dark screen with a prompt: an arrow and the line where typing goes.
             c.round_rect(x + 9, y + 13, 46, 38, 5, rgb(12, 14, 18));
@@ -514,6 +549,8 @@ pub enum Icon {
     /// A folder, shown as a tile with the first few apps inside it.
     Folder(&'static [App]),
     Back,
+    /// One of the person's own programs: its letter, and which of the tiles it's on.
+    Program(char, u8),
 }
 
 fn paint_icon(c: &mut Canvas, icon: Icon, x: i32, y: i32) {
@@ -521,6 +558,7 @@ fn paint_icon(c: &mut Canvas, icon: Icon, x: i32, y: i32) {
         Icon::App(a) => paint(c, a, x, y),
         Icon::Folder(apps) => folder(c, x, y, apps),
         Icon::Back => back(c, x, y),
+        Icon::Program(letter, tile_no) => program(c, x, y, letter, tile_no),
     }
 }
 
@@ -531,6 +569,7 @@ fn paint_tile(c: &mut Canvas, icon: Icon) {
         Icon::App(a) => tile(c, 0, 0, tile_colors(a)),
         Icon::Folder(_) => tile(c, 0, 0, FOLDER),
         Icon::Back => tile(c, 0, 0, BACK),
+        Icon::Program(_, tile_no) => tile(c, 0, 0, PROGRAM_TILES[tile_no as usize % PROGRAM_TILES.len()]),
     }
 }
 

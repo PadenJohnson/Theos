@@ -28,9 +28,9 @@ const MOST_TYPES: usize = 60_000;
 const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-const BUILTINS: [&str; 40] = [
+const BUILTINS: [&str; 41] = [
     "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
-    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random",
+    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random", "ask",
 ];
 
 struct Sig {
@@ -54,6 +54,22 @@ enum Kind {
     Held,
     /// `for each change x`: changed in its place.
     ChangeItem,
+    /// Something an app remembers (`state`): changed by what a button does, only shown by
+    /// the window's description.
+    State,
+}
+
+/// Where in an app the checker is.
+#[derive(Clone, Copy, PartialEq)]
+enum In {
+    /// Not in an app's parts at all.
+    Code,
+    /// What something in the state starts as.
+    Start,
+    /// The window's description.
+    Window,
+    /// What a button does.
+    Button,
 }
 
 struct Local {
@@ -89,6 +105,15 @@ struct Checker {
     tried: bool,
     /// The sub-languages the program has said it uses (their places in `kit::KITS`).
     uses: Vec<usize>,
+    /// Which part of an app is being checked; and, in what a button does, how many of the
+    /// frame's places the description had named when it came to the button.
+    within: In,
+    floor: u32,
+    /// What the buttons checked so far do.
+    does: Vec<code::Block>,
+    /// The names in the app's state (for telling a function that reaches for one why it
+    /// can't).
+    state_names: Vec<String>,
 }
 
 pub fn check(p: &ast::Program) -> Result<Code, Vec<Problem>> {
@@ -115,6 +140,10 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         in_function: false,
         tried: false,
         uses: Vec::new(),
+        within: In::Code,
+        floor: 0,
+        does: Vec::new(),
+        state_names: Vec::new(),
     };
     let code = c.program(p);
     if c.problems.is_empty() {
@@ -292,6 +321,11 @@ impl Checker {
     }
 
     fn program(&mut self, p: &ast::Program) -> Code {
+        for item in &p.items {
+            if let ItemKind::State { fields, .. } = &item.kind {
+                self.state_names.extend(fields.iter().map(|f| f.name.clone()));
+            }
+        }
         // The sub-languages asked for.
         for item in &p.items {
             let ItemKind::Use { name } = &item.kind else { continue };
@@ -317,7 +351,7 @@ impl Checker {
                 continue;
             }
             if record {
-                self.records.push(RecordInfo { name: name.clone(), fields: Vec::new() });
+                self.records.push(RecordInfo { name: name.clone(), fields: Vec::new(), defaults: Vec::new() });
                 self.defaults.push(Vec::new());
             } else {
                 self.choices.push(ChoiceInfo { name: name.clone(), cases: Vec::new() });
@@ -450,7 +484,118 @@ impl Checker {
             }
             (m, self.sigs[m].can_fail)
         });
-        Code { records: self.records.clone(), choices: self.choices.clone(), functions, constants, main }
+        let app = self.app(p);
+        if let (Some(_), Some((m, _))) = (&app, main) {
+            let line = functions[m].line;
+            self.problem(line, 1, String::from("an app starts with its window, and has no `main`"));
+        }
+        // (Each record with what its fields start as, for reading kept ones.)
+        let mut records = self.records.clone();
+        for (r, defaults) in records.iter_mut().zip(&self.defaults) {
+            r.defaults = defaults.clone();
+        }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app }
+    }
+
+    /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
+    fn app(&mut self, p: &ast::Program) -> Option<code::App> {
+        let of = |want: fn(&ItemKind) -> bool| -> Vec<&ast::Item> { p.items.iter().filter(|i| want(&i.kind)).collect() };
+        let apps = of(|k| matches!(k, ItemKind::App { .. }));
+        let states = of(|k| matches!(k, ItemKind::State { .. }));
+        let windows = of(|k| matches!(k, ItemKind::Window { .. }));
+        for extra in apps.iter().skip(1) {
+            self.problem(extra.line, 1, String::from("a program is one app: `app` is said twice"));
+        }
+        for extra in states.iter().skip(1) {
+            self.problem(extra.line, 1, String::from("an app has one `state`: everything it remembers goes in it"));
+        }
+        for extra in windows.iter().skip(1) {
+            self.problem(extra.line, 1, String::from("an app has one window (more than one isn't made yet)"));
+        }
+        let Some(first) = apps.first() else {
+            for part in states.iter().chain(&windows) {
+                self.problem(part.line, 1, String::from("a program with a `state` or a `window` is an app: its first line says so, `app \"Its name\"`"));
+            }
+            return None;
+        };
+        let ItemKind::App { name } = &first.kind else { return None };
+        if name.trim().is_empty() {
+            self.problem(first.line, 1, String::from("an app's name has letters in it"));
+        }
+        let Some(window) = windows.first() else {
+            self.problem(first.line, 1, String::from("an app needs its window: `window \"Title\"`, what's in it, and `end`"));
+            return None;
+        };
+        let ItemKind::Window { title, size, body } = &window.kind else { return None };
+        // A frame of its own, as a function has.
+        self.locals.clear();
+        self.scopes.clear();
+        self.slots = 0;
+        self.loops = 0;
+        self.returns = Type::Unit;
+        self.can_fail = false;
+        self.in_function = true;
+        // What the state starts as: each worked out by itself (none can use another).
+        let mut state = Vec::new();
+        let mut made: Vec<(String, Type, u32)> = Vec::new();
+        self.within = In::Start;
+        if let Some(ItemKind::State { fields, .. }) = states.first().map(|s| &s.kind) {
+            for f in fields {
+                let t = self.ty(&f.ty);
+                let start = match &f.default {
+                    Some(d) => self.need(d, &t, &format!("`{}`", f.name)),
+                    None => {
+                        self.problem(f.line, 1, format!("`{}` needs something to start as: `{}: {} = ...`", f.name, f.name, self.say(&t)));
+                        code::Expr::Nothing
+                    }
+                };
+                state.push((f.line, start));
+                made.push((f.name.clone(), t, f.line));
+            }
+        }
+        for (name, t, line) in made {
+            self.declare(&name, t, Kind::State, line);
+        }
+        // The window.
+        self.within = In::Window;
+        let title = self.need(title, &Type::Text, "a window's title");
+        let size = match size {
+            Some(((w, _), (h, _))) => {
+                if !(120..=2000).contains(w) || !(80..=2000).contains(h) {
+                    self.problem(window.line, 1, format!("a window {} by {} is asked for (it can be from 120 by 80 to 2,000 by 2,000 dots)", w, h));
+                }
+                ((*w).clamp(120, 2000) as u32, (*h).clamp(80, 2000) as u32)
+            }
+            None => (480, 360),
+        };
+        let body = self.block(body);
+        self.within = In::Code;
+        self.in_function = false;
+        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line })
+    }
+
+    /// The name after `into`: one of the state's, of the type the thing on the screen keeps.
+    fn into(&mut self, into: &ast::Expr, want: Type, word: &str) -> Option<u32> {
+        let example = if want == Type::Text { "name: text = \"\"" } else { "done: truth = false" };
+        let found = match &into.kind {
+            ExprKind::Name(n) => self.locals.iter().find(|l| l.name == *n && l.kind == Kind::State).map(|l| (l.slot, l.ty.clone())),
+            _ => None,
+        };
+        match found {
+            Some((slot, t)) if t == want => Some(slot),
+            Some((_, t)) => {
+                self.at(into, format!("a `{}` keeps `{}`, and this is `{}`", word, self.say(&want), self.say(&t)));
+                None
+            }
+            None if !matches!(into.kind, ExprKind::Name(_)) => {
+                self.at(into, format!("a `{}` goes into one of the state's names by itself (`into name`), not into a part of one", word));
+                None
+            }
+            None => {
+                self.at(into, format!("what a `{}` is given goes into one of the names in the app's `state` (there, `{}`)", word, example));
+                None
+            }
+        }
     }
 
     /// A record or choice that held itself directly would have no end: it may only do so
@@ -762,6 +907,35 @@ impl Checker {
                 self.close();
                 code::Stmt::Try(c, slot, body)
             }
+            // What's on the screen (the reader only finds these in a window's description).
+            StmtKind::Column(body) => code::Stmt::Column(self.block(body)),
+            StmtKind::Row(body) => code::Stmt::Row(self.block(body)),
+            StmtKind::Label(words) => code::Stmt::Label(self.need(words, &Type::Text, "a label")),
+            StmtKind::Button { label, does } => {
+                let words = self.need(label, &Type::Text, "a button");
+                // What it does is ordinary code, which may change the state; what the
+                // description has named so far it can look at.
+                let (was, floor, loops) = (self.within, self.floor, self.loops);
+                self.within = In::Button;
+                self.floor = self.slots;
+                self.loops = 0;
+                let body = self.block(does);
+                self.does.push(body);
+                let made = code::Stmt::Button(words, self.does.len() as u32 - 1, self.floor);
+                self.within = was;
+                self.floor = floor;
+                self.loops = loops;
+                made
+            }
+            StmtKind::Field { label, into } => {
+                let words = self.need(label, &Type::Text, "a field");
+                code::Stmt::Field(words, self.into(into, Type::Text, "field")?)
+            }
+            StmtKind::Tick { label, into } => {
+                let words = self.need(label, &Type::Text, "a tick");
+                code::Stmt::Tick(words, self.into(into, Type::Truth, "tick")?)
+            }
+            StmtKind::Space => code::Stmt::Space,
         })
     }
 
@@ -868,7 +1042,13 @@ impl Checker {
             ExprKind::Paren(inner) | ExprKind::Noted { value: inner, .. } => self.place(inner, entry),
             ExprKind::Name(n) => {
                 let Some(l) = self.locals.iter().rev().find(|l| l.name == *n) else {
-                    let what = if self.constants.iter().any(|c| c.0 == *n) { format!("`{}` was made with `let` and stays as it is", n) } else { format!("there's no `{}` here to change", n) };
+                    let what = if self.constants.iter().any(|c| c.0 == *n) {
+                        format!("`{}` was made with `let` and stays as it is", n)
+                    } else if self.within == In::Code && self.state_names.iter().any(|s| s == n) {
+                        format!("`{}` is part of the app's state, which a function doesn't see: have it handed over to be changed (a `change` parameter)", n)
+                    } else {
+                        format!("there's no `{}` here to change", n)
+                    };
                     self.at(e, what);
                     return None;
                 };
@@ -876,7 +1056,15 @@ impl Checker {
                 if locked {
                     self.at(e, format!("`{}` is being gone through by a `for each change` loop, and can't be touched inside it", n));
                 }
+                // (In what a button does: what the window's description named is there to
+                // look at, as it was when the button was put on the screen.)
+                if self.within == In::Button && kind != Kind::State && slot < self.floor {
+                    self.at(e, format!("`{}` belongs to the window's description, and a button can't change it (it can change what's in the `state`)", n));
+                    return Some((Place::Local(slot), ty, n.clone()));
+                }
                 match kind {
+                    Kind::State if self.within == In::Button => {}
+                    Kind::State => self.at(e, format!("the window's description only shows `{}`: what changes it goes in a button's `does`", n)),
                     Kind::Var | Kind::ChangeParam | Kind::ChangeItem => {}
                     Kind::Let => self.at(e, format!("`{}` was made with `let` and stays as it is (make it with `var` to change it)", n)),
                     Kind::Param => self.at(e, format!("`{}` was handed to this function to look at; to change the caller's, mark the parameter `change`", n)),
@@ -1153,7 +1341,14 @@ impl Checker {
             }
             ExprKind::Binary(op, l, r) => self.binary(e, *op, l, r, inner_want),
             ExprKind::OrElse(l, r) => {
-                let (cl, tl) = self.expr(l, None);
+                // (What's wanted of the whole is wanted of the left side, as a maybe: it's
+                // what tells `kept(...)` what it's to give.)
+                let hint = match (want, &l.kind) {
+                    (_, ExprKind::Nothing) | (None, _) => None,
+                    (Some(w @ Type::Maybe(_)), _) => Some(w.clone()),
+                    (Some(w), _) => Some(Type::Maybe(Rc::new(w.clone()))),
+                };
+                let (cl, tl) = self.expr(l, hint.as_ref());
                 match tl {
                     Type::Maybe(inner) => {
                         let cr = self.need(r, &inner, "the fallback");
@@ -1196,6 +1391,10 @@ impl Checker {
                 return self.wrong(e, format!("the case `{}` holds something: write `{}(...)`", n, n));
             }
             return (code::Expr::Case(c as u32, k as u32, Vec::new()), Type::Choice(c));
+        }
+        // (One of the state's names, in a function: only the window and its buttons see those.)
+        if self.within == In::Code && self.state_names.iter().any(|s| s == n) {
+            return self.wrong(e, format!("`{}` is part of the app's state, which a function doesn't see: hand it over when the function is called (`change` it, to have it changed)", n));
         }
         if n == "pi" {
             return (code::Expr::Number(core::f64::consts::PI), Type::Number);
@@ -1426,7 +1625,7 @@ impl Checker {
         if let Some(found) = self.builtin(e, name, args, want) {
             return found;
         }
-        if let Some(found) = self.kit_call(e, name, args) {
+        if let Some(found) = self.kit_call(e, name, args, want) {
             return found;
         }
         for a in args {
@@ -1441,7 +1640,7 @@ impl Checker {
 
     /// A call of one of a sub-language's functions, if `name` is one (of a sub-language the
     /// program uses).
-    fn kit_call(&mut self, e: &ast::Expr, name: &str, args: &[ast::Arg]) -> Option<(code::Expr, Type)> {
+    fn kit_call(&mut self, e: &ast::Expr, name: &str, args: &[ast::Arg], want: Option<&Type>) -> Option<(code::Expr, Type)> {
         let (k, f) = self.uses.iter().find_map(|k| kit::KITS[*k].functions.iter().position(|f| f.name == name).map(|f| (*k, f)))?;
         let function = &kit::KITS[k].functions[f];
         if !self.in_function && !function.pure {
@@ -1459,6 +1658,9 @@ impl Checker {
             T::Numbers => Type::List(Rc::new(Type::Number)),
             T::Texts => Type::List(Rc::new(Type::Text)),
             T::Tally => Type::Table(Rc::new(Type::Text), Rc::new(Type::Whole)),
+            T::MaybeText => Type::Maybe(Rc::new(Type::Text)),
+            // (Settled below: what's taken is whatever it is, what's given is what's wanted.)
+            T::Anything | T::FromContext => Type::Wrong,
             T::Nothing => Type::Unit,
         };
         let mut out = Vec::new();
@@ -1467,7 +1669,14 @@ impl Checker {
                 self.at(&a.value, format!("`{}` doesn't change this: leave out `change`", name));
             }
             let want = of(*pt);
-            if *pt == T::Numbers {
+            if *pt == T::Anything {
+                let (c, t) = self.expr(&a.value, None);
+                self.settled(&a.value, &t);
+                if t == Type::Unit {
+                    self.at(&a.value, String::from("this gives nothing back, so there's nothing to keep"));
+                }
+                out.push(c);
+            } else if *pt == T::Numbers {
                 // (Whole numbers will do: they're taken as numbers.)
                 let (c, t) = self.expr(&a.value, Some(&want));
                 let whole = matches!(&t, Type::List(item) if **item == Type::Whole);
@@ -1481,6 +1690,21 @@ impl Checker {
         }
         for a in args.iter().skip(function.takes.len()) {
             self.expr(&a.value, None);
+        }
+        if function.gives == T::FromContext {
+            // What it gives is a maybe of what's wanted where it stands.
+            let gives = match want {
+                Some(Type::Maybe(inner)) => (**inner).clone(),
+                Some(Type::Wrong) => Type::Wrong,
+                Some(t) if !matches!(t, Type::Unit | Type::NothingYet | Type::EmptyList | Type::EmptyTable) => t.clone(),
+                _ => {
+                    self.at(e, format!("say what `{}` is to give, since it could be anything: `let x: list of whole = {}(...) or else []`", name, name));
+                    Type::Wrong
+                }
+            };
+            let Some(first) = out.into_iter().next() else { return Some((code::Expr::Nothing, Type::Wrong)) };
+            let whole = Type::Maybe(Rc::new(gives.clone()));
+            return Some((code::Expr::Kept(Box::new(first), gives, e.line), whole));
         }
         Some((code::Expr::Kit(k as u16, f as u16, out, e.line), of(function.gives)))
     }
@@ -1826,6 +2050,18 @@ impl Checker {
                         wrong
                     }
                 }
+            }
+            "ask" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                if !self.in_function {
+                    self.at(e, String::from("a `let` outside the functions can't `ask`: asking is done inside functions"));
+                } else if matches!(self.within, In::Start | In::Window) {
+                    self.at(e, String::from("an app asks from what a button does, not while its window is being described or its state made"));
+                }
+                let question = of(self, 0, &Type::Text, "the question");
+                made(Builtin::Ask, vec![question], Type::Text)
             }
             "random" => {
                 if !takes(self, 2) {

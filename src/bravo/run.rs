@@ -25,6 +25,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::code::{Arg, Block, Builtin, Code, Cond, Expr, Op, Pattern, Place, Stmt, TextPiece};
+use super::ui::{Event, Widget};
 
 /// What a running program reaches the world through.
 pub trait Host {
@@ -47,6 +48,19 @@ pub trait Host {
     /// that was stopped while it waited).
     fn kit(&mut self, kit: &str, function: &str, _args: &[Value]) -> Result<Value, String> {
         Err(alloc::format!("`{}` is one of the `{}` sub-language's words, and what's running this program has no {} to do it with", function, kit, kit))
+    }
+    /// An app's window, as it is now: its title, the size it asks for, what's in it. The
+    /// answer is the next thing the person does to it (the program waits for it here).
+    /// `Err`: why there's no window, which stops the program with those words ("stopped",
+    /// if it was stopped while it waited).
+    fn window(&mut self, _title: &str, _size: (u32, u32), _inside: &[super::ui::Widget]) -> Result<super::ui::Event, String> {
+        Err(String::from("this program is an app, and what's running it has no window to show it in"))
+    }
+    /// `ask(question)`: what the person typed in answer. `Err`: why there's no answer,
+    /// which stops the program with those words ("stopped", if it was stopped while it
+    /// waited).
+    fn ask(&mut self, _question: &str) -> Result<String, String> {
+        Err(String::from("the program asked something, and there's nobody here to answer"))
     }
     /// A number at random for `random(...)`. None: the interpreter's own, which are the
     /// same every time a program is run (so tests come out the same).
@@ -273,15 +287,33 @@ struct Machine<'a> {
     chance: u64,
     /// The steps to the place last put into, kept so the next needn't ask for memory.
     scratch: Vec<Step>,
+    /// An app's window being described: what's on the screen so far, in the column or row
+    /// being filled (and those round it, waiting), what each numbered thing calls for, and
+    /// how many things there are.
+    building: Vec<Vec<Widget>>,
+    actions: Vec<Action>,
+    things: u32,
 }
+
+/// What something on the screen calls for when the person uses it.
+enum Action {
+    /// What a button does (which of `App::does`), and the description's own places as they
+    /// were when it came to the button.
+    Press(u32, Vec<Value>),
+    /// The state's place a field's text or a tick's truth goes into.
+    Set(u32),
+}
+
+/// The most things a window can have in it.
+const THINGS_MOST: u32 = 5000;
 
 /// Run a program from its `main`.
 pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopped> {
-    let Some((main, _)) = code.main else {
+    if code.main.is_none() && code.app.is_none() {
         return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at") });
-    };
+    }
     let deeps = code.functions.iter().map(|f| 1 + deep_block(&f.body)).collect();
-    let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, chance: 0x9E37_79B9_7F4A_7C15, scratch: Vec::new() };
+    let mut m = Machine { code, room: Room { host, made: 0 }, stack: Vec::new(), constants: Vec::new(), deeps, deep: 0, calls: 0, limits, steps: 0, chance: 0x9E37_79B9_7F4A_7C15, scratch: Vec::new(), building: Vec::new(), actions: Vec::new(), things: 0 };
     let mut done = Ok(Value::Nothing);
     for (line, c) in &code.constants {
         match m.eval(c, 0) {
@@ -300,7 +332,11 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
         }
     }
     if done.is_ok() {
-        done = m.call(main as u32, &[], 0, code.functions[main].line);
+        done = match (&code.app, code.main) {
+            (Some(app), _) => m.app(app).map(|_| Value::Nothing),
+            (None, Some((main, _))) => m.call(main as u32, &[], 0, code.functions[main].line),
+            (None, None) => Ok(Value::Nothing),
+        };
     }
     match done {
         Ok(_) => Ok(()),
@@ -403,6 +439,16 @@ fn number_text(v: f64, out: &mut String) {
 /// A value as shown: `[1, 2]`, `Item(name: "Milk", price: 2.5)`, `circle(2)`. A text inside
 /// something else gets its quotes. What's inside what's inside... is shown `SHOWN_DEEP`
 /// deep, and a list, table or record until `out` is `limit` long: the rest is `...`.
+/// A text between quotes, for saying which one was meant.
+fn in_quotes(v: &Value) -> String {
+    let mut out = String::from("\"");
+    if let Value::Text(t) = v {
+        out.extend(t.chars().take(80).map(|c| if c.is_control() { ' ' } else { c }));
+    }
+    out.push('"');
+    out
+}
+
 fn text_in(code: &Code, v: &Value, quoted: bool, depth: u32, limit: usize, out: &mut String) {
     use core::fmt::Write;
     if v.holds() && (depth >= SHOWN_DEEP || out.len() >= limit) {
@@ -639,6 +685,143 @@ impl Machine<'_> {
         done
     }
 
+    // ---- an app ------------------------------------------------------------------------------
+
+    /// An app from its opening to its window's closing: the state made, then, over and
+    /// over, the window described, shown, and what the person did to it carried out.
+    #[inline(never)]
+    fn app(&mut self, app: &super::code::App) -> Res<()> {
+        let need = 1 + deep_block(&app.body).max(app.does.iter().map(deep_block).max().unwrap_or(0));
+        if need > self.limits.depth {
+            return stop(app.line, "the window's description is nested too deeply to carry out");
+        }
+        self.deep += need;
+        let (base, n) = (self.stack.len(), app.state.len());
+        self.stack.resize(base + app.slots as usize, Value::Nothing);
+        let done = self.app_loop(app, base, n);
+        self.building.clear();
+        self.actions.clear();
+        self.stack.truncate(base);
+        self.deep -= need;
+        done
+    }
+
+    fn app_loop(&mut self, app: &super::code::App, base: usize, n: usize) -> Res<()> {
+        let at = |line: u32, e: Halt| match e {
+            Halt::Stop(mut s) if s.line == 0 => {
+                s.line = line;
+                Halt::Stop(s)
+            }
+            other => other,
+        };
+        for (k, (line, start)) in app.state.iter().enumerate() {
+            let v = self.eval(start, base).map_err(|e| at(*line, e))?;
+            self.stack[base + k] = v;
+        }
+        loop {
+            self.step(app.line)?;
+            // What's on the screen now. (The description's own places start empty.)
+            for place in &mut self.stack[base + n..base + app.slots as usize] {
+                *place = Value::Nothing;
+            }
+            self.building.clear();
+            self.building.push(Vec::new());
+            self.actions.clear();
+            self.things = 0;
+            self.exec(&app.body, base)?;
+            let inside = self.building.pop().unwrap_or_default();
+            let Value::Text(title) = self.eval(&app.title, base).map_err(|e| at(app.line, e))? else { return broken() };
+            let event = match self.room.host.window(&title, app.size, &inside) {
+                Ok(event) => event,
+                Err(why) => return stop(app.line, why),
+            };
+            drop(inside);
+            let action = match &event {
+                Event::Closed => return Ok(()),
+                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) => {
+                    if *id as usize >= self.actions.len() {
+                        continue;
+                    }
+                    self.actions.swap_remove(*id as usize)
+                }
+            };
+            match (event, action) {
+                (Event::Pressed(_), Action::Press(does, kept)) => {
+                    // What the description had named when it came to this button is put
+                    // back as it was; then what the button does is done.
+                    for (k, v) in kept.into_iter().enumerate() {
+                        self.stack[base + n + k] = v;
+                    }
+                    self.exec(&app.does[does as usize], base)?;
+                }
+                (Event::Typed(_, words), Action::Set(slot)) => {
+                    self.room.takes(words.len() + HEAD)?;
+                    self.stack[base + slot as usize] = Value::Text(Rc::new(words));
+                }
+                (Event::Ticked(_, on), Action::Set(slot)) => self.stack[base + slot as usize] = Value::Truth(on),
+                // (An answer about something that isn't what it says: nothing happens.)
+                _ => {}
+            }
+        }
+    }
+
+    /// One more thing on the screen, in the column or row being filled.
+    fn thing(&mut self, w: Widget) -> Res<()> {
+        self.things += 1;
+        if self.things > THINGS_MOST {
+            return stop(0, "the window has more than 5,000 things in it");
+        }
+        match self.building.last_mut() {
+            Some(inside) => {
+                inside.push(w);
+                Ok(())
+            }
+            None => broken(),
+        }
+    }
+
+    /// One of the things on the screen, from the window's description.
+    #[inline(never)]
+    fn widget(&mut self, s: &Stmt, base: usize) -> Res<Flow> {
+        let n = self.code.app.as_ref().map_or(0, |a| a.state.len());
+        match s {
+            Stmt::Column(body) | Stmt::Row(body) => {
+                self.building.push(Vec::new());
+                let flow = self.exec(body, base);
+                let inside = self.building.pop().unwrap_or_default();
+                let flow = flow?;
+                self.thing(if matches!(s, Stmt::Column(_)) { Widget::Column(inside) } else { Widget::Row(inside) })?;
+                return Ok(flow);
+            }
+            Stmt::Label(words) => {
+                let Value::Text(words) = self.eval(words, base)? else { return broken() };
+                self.thing(Widget::Label(words))?;
+            }
+            Stmt::Button(words, does, floor) => {
+                let Value::Text(words) = self.eval(words, base)? else { return broken() };
+                let kept: Vec<Value> = self.stack[base + n..base + (*floor as usize).max(n)].to_vec();
+                self.room.takes(kept.len() * VALUE + HEAD)?;
+                self.actions.push(Action::Press(*does, kept));
+                self.thing(Widget::Button(words, self.actions.len() as u32 - 1))?;
+            }
+            Stmt::Field(words, slot) => {
+                let Value::Text(words) = self.eval(words, base)? else { return broken() };
+                let Value::Text(now) = &self.stack[base + *slot as usize] else { return broken() };
+                let now = now.clone();
+                self.actions.push(Action::Set(*slot));
+                self.thing(Widget::Field(words, now, self.actions.len() as u32 - 1))?;
+            }
+            Stmt::Tick(words, slot) => {
+                let Value::Text(words) = self.eval(words, base)? else { return broken() };
+                let Value::Truth(on) = self.stack[base + *slot as usize] else { return broken() };
+                self.actions.push(Action::Set(*slot));
+                self.thing(Widget::Tick(words, on, self.actions.len() as u32 - 1))?;
+            }
+            _ => self.thing(Widget::Space)?,
+        }
+        Ok(Flow::Next)
+    }
+
     // ---- statements -------------------------------------------------------------------------
 
     fn exec(&mut self, stmts: &Block, base: usize) -> Res<Flow> {
@@ -860,6 +1043,7 @@ impl Machine<'_> {
                     }
                 }
             }
+            Stmt::Column(_) | Stmt::Row(_) | Stmt::Label(_) | Stmt::Button(..) | Stmt::Field(..) | Stmt::Tick(..) | Stmt::Space => return self.widget(s, base),
         }
         Ok(Flow::Next)
     }
@@ -1007,6 +1191,7 @@ impl Machine<'_> {
             Expr::Call(f, args, line) => return self.call(*f, args, base, *line),
             Expr::Builtin(b, args, line) => return self.builtin(*b, args, base, *line),
             Expr::Kit(k, f, args, line) => return self.kit(*k, *f, args, base, *line),
+            Expr::Kept(name, ty, line) => return self.kept(name, ty, base, *line),
             Expr::Colour(c) => Value::Colour(*c),
             Expr::Record(..) | Expr::Case(..) | Expr::List(_) | Expr::Table(_) | Expr::Pieces(_) => return self.make(e, base),
             Expr::Neg(inner, _, line) => match self.eval(inner, base)? {
@@ -1133,7 +1318,39 @@ impl Machine<'_> {
             *slot = self.eval(a, base)?;
         }
         let the = super::kit::KITS[k as usize];
-        let function = the.functions[f as usize].name;
+        let mut function = the.functions[f as usize].name;
+        // What's kept is files in the program's own folder, and whoever runs the program
+        // only ever sees those: a file's name (looked over here, so that it's the same
+        // everywhere what can be one) and words. `keep`: the value as words first
+        // (`keep.rs`).
+        if the.name == "store" && function != "file_names" {
+            let file = match &given[0] {
+                Value::Text(name) => super::kit::file_name(name),
+                _ => None,
+            };
+            match file {
+                Some(file) => given[0] = Value::Text(Rc::new(file)),
+                None => return stop(line, format!("{} can't be a name to keep things under", in_quotes(&given[0]))),
+            }
+            if function == "keep" {
+                match super::keep::write(self.code, &given[1]) {
+                    Ok(words) => {
+                        self.room.takes(words.len() + HEAD)?;
+                        given[1] = Value::Text(Rc::new(words));
+                    }
+                    Err(why) => return stop(line, format!("this can't be kept: {}", why)),
+                }
+                function = "write_file";
+            }
+        }
+        // (A note's name: looked over here for the same reason.)
+        if (the.name, function) == ("sound", "note") {
+            if let Value::Text(name) = &given[0] {
+                if super::kit::pitch(name).is_none() {
+                    return stop(line, format!("{} isn't a note's name (they're like \"C4\", \"F#3\", \"Bb5\", and \"rest\")", in_quotes(&given[0])));
+                }
+            }
+        }
         let done = if the.native {
             // (What it makes is about as big as what it's given.)
             for v in &given[..n] {
@@ -1149,6 +1366,29 @@ impl Machine<'_> {
             Ok(v) => Ok(v),
             Err(why) => stop(line, why),
         }
+    }
+
+    /// `kept(name)`: the words kept under a name, read as a value of the type the program
+    /// says it is. Nothing, if nothing's kept there or what is isn't such a value.
+    #[inline(never)]
+    fn kept(&mut self, name: &Expr, ty: &super::code::Type, base: usize, line: u32) -> Res<Value> {
+        self.step(line)?;
+        let name = self.eval(name, base)?;
+        let file = match &name {
+            Value::Text(name) => super::kit::file_name(name),
+            _ => None,
+        };
+        let Some(file) = file else { return stop(line, format!("{} can't be a name to keep things under", in_quotes(&name))) };
+        let file = Value::Text(Rc::new(file));
+        let words = match self.room.host.kit("store", "read_file", core::slice::from_ref(&file)) {
+            Ok(Value::Text(words)) => words,
+            Ok(_) => return Ok(Value::Nothing),
+            Err(why) => return stop(line, why),
+        };
+        // (What it makes is about as big as its words.)
+        self.room.takes(words.len() * 2 + HEAD)?;
+        let code = self.code;
+        Ok(super::keep::read(code, &words, ty, &mut |e| self.eval(e, 0).ok()).unwrap_or(Value::Nothing))
     }
 
     // ---- Theos's own functions --------------------------------------------------------------
@@ -1376,6 +1616,16 @@ impl Machine<'_> {
             },
             Builtin::MinN => Value::Number(number(&a)?.min(number(&b2)?)),
             Builtin::MaxN => Value::Number(number(&a)?.max(number(&b2)?)),
+            Builtin::Ask => {
+                let question = text(&a)?;
+                match self.room.host.ask(&question) {
+                    Ok(answer) => {
+                        self.room.takes(answer.len() + HEAD)?;
+                        Value::Text(Rc::new(answer))
+                    }
+                    Err(why) => return stop(line, why),
+                }
+            }
             Builtin::Random => {
                 let (Value::Whole(low), Value::Whole(high)) = (&a, &b2) else { return broken() };
                 if low > high {
@@ -1485,6 +1735,10 @@ fn deep_block(b: &Block) -> u32 {
 fn deep_stmt(s: &Stmt) -> u32 {
     let or = |b: &Option<Block>| b.as_ref().map_or(0, deep_block);
     match s {
+        // (What's on the screen: a column or a row as a block; the others their words.)
+        Stmt::Column(b) | Stmt::Row(b) => 1 + deep_block(b),
+        Stmt::Label(e) | Stmt::Button(e, _, _) | Stmt::Field(e, _) | Stmt::Tick(e, _) => 2 + deep_expr(e),
+        Stmt::Space => 1,
         Stmt::Let(_, e) | Stmt::Fail(e) | Stmt::Expr(e) | Stmt::Return(Some(e)) => deep_expr(e),
         // (And what showing a value uses.)
         Stmt::Show(e) => 2 + deep_expr(e),
@@ -1526,6 +1780,7 @@ fn deep_expr(e: &Expr) -> u32 {
         Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Constant(_) | Expr::Colour(_) => 0,
         // (`kit`, and what does the work under it.)
         Expr::Kit(_, _, a, _) => 3 + all(a),
+        Expr::Kept(name, ..) => 3 + deep_expr(name),
         Expr::Field(inner, _) | Expr::Not(inner) | Expr::Neg(inner, ..) => deep_expr(inner),
         Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => deep_expr(a).max(deep_expr(b)),
         // (And `binary` under it.)

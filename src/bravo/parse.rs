@@ -26,12 +26,19 @@ struct Parser {
     /// Comments that stood just before an `is` or `else`, no further in than it: they're
     /// about what follows, and wait here for it.
     spare: Vec<Lead>,
+    /// Inside a window's description, where `column`, `row`, `label`, `button`, `field`,
+    /// `tick` and `space` are the things on the screen (and not inside a button's `does`,
+    /// which is ordinary code).
+    in_window: bool,
 }
+
+/// The words that are things on the screen, in a window's description.
+const WIDGETS: [&str; 7] = ["column", "row", "label", "button", "field", "tick", "space"];
 
 type Res<T> = Result<T, Problem>;
 
 pub fn program(toks: Vec<Token>) -> Res<Program> {
-    let mut p = Parser { toks, at: 0, depth: 0, in_text: false, cols: Vec::new(), spare: Vec::new() };
+    let mut p = Parser { toks, at: 0, depth: 0, in_text: false, cols: Vec::new(), spare: Vec::new(), in_window: false };
     let mut items = Vec::new();
     loop {
         let lead = p.leads()?;
@@ -44,7 +51,7 @@ pub fn program(toks: Vec<Token>) -> Res<Program> {
 
 /// What's in a text's `{...}`, as an expression.
 fn inside_text(code: &str, line: u32, col: u32, depth: u32) -> Res<Expr> {
-    let mut p = Parser { toks: lex::lex(code, line, col)?, at: 0, depth, in_text: true, cols: Vec::new(), spare: Vec::new() };
+    let mut p = Parser { toks: lex::lex(code, line, col)?, at: 0, depth, in_text: true, cols: Vec::new(), spare: Vec::new(), in_window: false };
     if p.peek() == &Tok::Eof {
         return Err(Problem::new(line, col, "there's nothing between `{` and `}` (for a `{` itself write `\\{`)"));
     }
@@ -336,8 +343,133 @@ impl Parser {
                 Ok(Item { lead, kind: ItemKind::Use { name }, line, trail })
             }
             Tok::Key(Kw::Var) => Err(Problem::new(line, 1, "outside a function only `let` is allowed: something that changes belongs inside one")),
+            // An app's three parts (their words mean something only here, at a line's start
+            // outside the functions).
+            Tok::Name(n) if n == "app" && matches!(self.peek2(), Tok::Text(_)) => {
+                self.next();
+                let name = self.plain_text("an app's name")?;
+                let trail = self.line_end()?;
+                Ok(Item { lead, kind: ItemKind::App { name }, line, trail })
+            }
+            Tok::Name(n) if n == "state" && matches!(self.peek2(), Tok::Newline | Tok::Comment(_)) => {
+                self.next();
+                let trail = self.line_end()?;
+                let mut fields = Vec::new();
+                let tail = loop {
+                    let lead = self.leads()?;
+                    if self.eat_kw(Kw::End) {
+                        break lead;
+                    }
+                    let (line, _) = self.here();
+                    let name = self.name("a name for something the app remembers")?;
+                    self.sym(Sym::Colon)?;
+                    let ty = self.ty()?;
+                    let default = if self.eat_sym(Sym::Assign) { Some(self.expr()?) } else { None };
+                    let trail = self.line_end()?;
+                    fields.push(FieldDecl { lead, name, ty, default, line, trail });
+                };
+                self.item_end()?;
+                Ok(Item { lead, kind: ItemKind::State { fields, tail }, line, trail })
+            }
+            Tok::Name(n) if n == "window" && matches!(self.peek2(), Tok::Text(_)) => {
+                self.next();
+                let title = self.primary()?;
+                let size = if self.is_word("size") {
+                    self.next();
+                    let wide = self.whole("how wide the window is, in dots")?;
+                    self.word("by")?;
+                    Some((wide, self.whole("how tall the window is, in dots")?))
+                } else {
+                    None
+                };
+                let trail = self.line_end()?;
+                self.in_window = true;
+                let body = self.block();
+                self.in_window = false;
+                let body = body?;
+                self.kw(Kw::End)?;
+                self.item_end()?;
+                Ok(Item { lead, kind: ItemKind::Window { title, size, body }, line, trail })
+            }
             _ => Err(self.wanted("`function`, `record`, `choice`, `let` or `use`")),
         }
+    }
+
+    /// A text with nothing worked out inside it: a name between quotes.
+    fn plain_text(&mut self, what: &str) -> Res<String> {
+        let (line, col) = self.here();
+        match self.peek().clone() {
+            Tok::Text(parts) => {
+                self.next();
+                let mut out = String::new();
+                for p in parts {
+                    match p {
+                        TextPart::Lit(s) => out.push_str(&s),
+                        TextPart::Code(..) => return Err(Problem::new(line, col, format!("{} is plain words between quotes, with no `{{...}}` in them", what))),
+                    }
+                }
+                Ok(out)
+            }
+            _ => Err(self.wanted(&format!("{}, between quotes", what))),
+        }
+    }
+
+    /// A whole number, written out.
+    fn whole(&mut self, what: &str) -> Res<(i64, String)> {
+        match self.peek().clone() {
+            Tok::Whole(v, raw) => {
+                self.next();
+                Ok((v, raw))
+            }
+            _ => Err(self.wanted(what)),
+        }
+    }
+
+    /// One of the things on the screen, in a window's description.
+    fn widget(&mut self, word: &str, trail: &mut Option<String>) -> Res<StmtKind> {
+        self.next();
+        Ok(match word {
+            "column" | "row" => {
+                *trail = self.line_end()?;
+                let body = self.block()?;
+                self.block_end(word)?;
+                if word == "column" { StmtKind::Column(body) } else { StmtKind::Row(body) }
+            }
+            "label" => {
+                let words = self.expr()?;
+                *trail = self.line_end()?;
+                StmtKind::Label(words)
+            }
+            "button" => {
+                let label = self.expr()?;
+                if !self.is_word("does") {
+                    return Err(self.wanted("`does` (a button says what it does: `button \"Add\" does`, the lines of it, `end`)"));
+                }
+                self.next();
+                *trail = self.line_end()?;
+                // (What a button does is ordinary code: nothing in it goes on the screen.)
+                self.in_window = false;
+                let does = self.block();
+                self.in_window = true;
+                let does = does?;
+                self.block_end("button")?;
+                StmtKind::Button { label, does }
+            }
+            "field" | "tick" => {
+                let label = self.expr()?;
+                if !self.is_word("into") {
+                    return Err(self.wanted(&format!("`into` and the name in the state that it's kept in (`{} \"Name\" into name`)", word)));
+                }
+                self.next();
+                let into = self.postfix()?;
+                *trail = self.line_end()?;
+                if word == "field" { StmtKind::Field { label, into } } else { StmtKind::Tick { label, into } }
+            }
+            _ => {
+                *trail = self.line_end()?;
+                StmtKind::Space
+            }
+        })
     }
 
     /// After an item's `end`: nothing more on the line (a comment there is dropped onto the
@@ -429,6 +561,7 @@ impl Parser {
             self.at = start;
         }
         let kind = match self.peek().clone() {
+            Tok::Name(n) if self.in_window && WIDGETS.contains(&n.as_str()) => self.widget(&n, &mut trail)?,
             Tok::Key(k @ (Kw::Let | Kw::Var)) => {
                 self.next();
                 let name = self.name("a name")?;
@@ -601,6 +734,12 @@ impl Parser {
                 } else {
                     let is_call = |e: &Expr| matches!(e.kind, ExprKind::Call { .. });
                     let ok = is_call(&e) || matches!(&e.kind, ExprKind::Try(inner, _) if is_call(inner));
+                    // (One of the things on a screen, where there's no screen.)
+                    if let ExprKind::Name(n) = &e.kind {
+                        if WIDGETS.contains(&n.as_str()) && matches!(self.peek(), Tok::Text(_) | Tok::Newline | Tok::Comment(_) | Tok::Eof) {
+                            return Err(Problem::new(line, col, format!("`{}` is something on the screen: it goes in an app's window (between `window \"Title\"` and its `end`), and not in what a button does", n)));
+                        }
+                    }
                     if !ok {
                         return Err(Problem::new(line, col, "this line doesn't do anything: a statement sets something (`x = ...`), calls a function, or starts with a word such as `let`, `if`, `show`"));
                     }

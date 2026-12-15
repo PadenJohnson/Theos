@@ -22,10 +22,12 @@ pub mod ast;
 pub mod check;
 pub mod code;
 pub mod fmt;
+pub mod keep;
 pub mod kit;
 pub mod lex;
 pub mod parse;
 pub mod run;
+pub mod ui;
 
 /// Something wrong with a program's text, and where: said in plain words.
 #[derive(Clone, Debug, PartialEq)]

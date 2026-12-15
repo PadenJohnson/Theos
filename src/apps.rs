@@ -47,10 +47,12 @@ pub enum App {
     Lab,
     Bravo,
     Terminal,
+    /// A Bravo program of the person's own, in a window of its own.
+    Program,
 }
 
 /// Every app, in the list's order (an app's place here is `app as u16`).
-pub const ALL: [App; 40] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Encyclopedia, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal];
+pub const ALL: [App; 41] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Encyclopedia, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program];
 
 impl App {
     /// The app at this place in `ALL`.
@@ -105,6 +107,7 @@ impl App {
             App::Studio => "Recording Studio",
             App::Bravo => "Bravo",
             App::Terminal => "Terminal",
+            App::Program => "Program",
         }
     }
 
@@ -153,6 +156,7 @@ impl App {
             App::Studio => ("Record your screen, camera and voice into a video, kept on this computer", "obs screen record recorder capture video tutorial webcam"),
             App::Bravo => ("Write programs of your own in Bravo, and run them", "program programming code coding editor developer language script basic write software ide"),
             App::Terminal => ("Type commands: look through folders, move files, run programs", "command line prompt console shell dos cmd bash commands folders cd dir ls"),
+            App::Program => ("A program of your own, written in Bravo, in its own window", ""),
         }
     }
 
@@ -192,7 +196,8 @@ impl App {
             App::Pinball | App::Shooter => (480, 400),
             // Long toolbars.
             App::Writer | App::Pdf | App::TextEdit | App::Documents => (820, 520),
-            App::Bravo => (900, 560),
+            App::Bravo => (960, 560),
+            App::Program => (260, 150),
             App::Terminal => (560, 360),
             App::Movie => (960, 600),
             App::SoundEditor => (920, 560),

@@ -237,6 +237,11 @@ pub mod call {
     /// drive, then (u64) its size, where it goes in Theos storage, and the file there it
     /// replaces once it's whole ("" for none) -> 0, or `NONE` (no storage).
     pub const KEEP_FROM_USB: u64 = 67;
+    /// (wide, tall): how big the program would like its window's inside to be, in dots (a
+    /// small app needn't have a window the size of the screen). Theos fits that to the
+    /// screen and to the smallest the app's window may be made; a window that fills the
+    /// screen stays as it is.
+    pub const WINDOW_SIZE: u64 = 68;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;

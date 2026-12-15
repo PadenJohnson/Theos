@@ -34,6 +34,13 @@ pub enum T {
     Texts,
     /// How many of each text: a table of text to whole.
     Tally,
+    /// A text, or nothing.
+    MaybeText,
+    /// Taken: a value of any type. (`keep` keeps whatever it's given.)
+    Anything,
+    /// Given: a maybe of whatever type is wanted where the call stands (`kept`: the
+    /// checker reads the type off the `let` it's for).
+    FromContext,
     Nothing,
 }
 
@@ -135,10 +142,124 @@ pub const DATA: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 2] = [&GRAPHICS, &DATA];
+/// Things kept from one run of a program to the next, in a folder of the program's own:
+/// values of any type under a name (`keep`, `kept`), and files of words for other apps and
+/// people to read (`write_file`, `read_file`).
+pub const STORE: Kit = Kit {
+    name: "store",
+    about: "keeping things",
+    native: false,
+    functions: &[
+        f("keep", &[("name", Text), ("value", Anything)], Nothing),
+        f("kept", &[("name", Text)], FromContext),
+        f("forget", &[("name", Text)], Nothing),
+        f("write_file", &[("name", Text), ("words", Text)], Nothing),
+        f("read_file", &[("name", Text)], MaybeText),
+        f("file_names", &[], Texts),
+    ],
+    values: &[],
+};
+
+/// The clock and the calendar, and waiting.
+pub const TIME: Kit = Kit {
+    name: "time",
+    about: "the clock",
+    native: false,
+    functions: &[
+        f("year", &[], Whole),
+        f("month", &[], Whole),
+        f("day", &[], Whole),
+        f("weekday", &[], Text),
+        f("hour", &[], Whole),
+        f("minute", &[], Whole),
+        f("second", &[], Whole),
+        f("wait", &[("seconds", Number)], Nothing),
+    ],
+    values: &[],
+};
+
+/// Notes and tones: a tune played a note after another, and sounds on top of it.
+pub const SOUND: Kit = Kit {
+    name: "sound",
+    about: "sounds",
+    native: false,
+    functions: &[
+        f("note", &[("name", Text), ("seconds", Number)], Nothing),
+        f("tone", &[("hertz", Number), ("seconds", Number)], Nothing),
+        f("beep", &[("hertz", Number), ("seconds", Number)], Nothing),
+        f("quiet", &[], Nothing),
+        f("sounding", &[], Truth),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 5] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
-pub const PLANNED: [&str; 2] = ["store", "machine"];
+pub const PLANNED: [&str; 1] = ["machine"];
+
+/// The day of the week a date falls on (Zeller's way of working it out).
+pub fn weekday(year: i64, month: i64, day: i64) -> &'static str {
+    let (y, m) = if month < 3 { (year - 1, month + 12) } else { (year, month) };
+    let (k, j) = (y.rem_euclid(100), y.div_euclid(100));
+    let h = (day + 13 * (m + 1) / 5 + k + k / 4 + j / 4 + 5 * j).rem_euclid(7);
+    ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][h as usize]
+}
+
+/// How many times a second a note sounds, by its name: a letter from A to G, a sharp (`#`)
+/// or a flat (`b`) if it has one, and which octave (4 is the one with the A of 440).
+/// `"C4"` is middle C, `"F#3"`, `"Bb5"`. None if it isn't a note's name.
+pub fn pitch(name: &str) -> Option<f64> {
+    // (A rest: nothing sounds for as long as the note would have.)
+    if matches!(name.trim(), "rest" | "-") {
+        return Some(0.0);
+    }
+    let mut chars = name.trim().chars();
+    let letter = chars.next()?.to_ascii_uppercase();
+    let mut steps: i32 = match letter {
+        'C' => 0,
+        'D' => 2,
+        'E' => 4,
+        'F' => 5,
+        'G' => 7,
+        'A' => 9,
+        'B' => 11,
+        _ => return None,
+    };
+    let rest: String = chars.collect();
+    let rest = match rest.strip_prefix('#') {
+        Some(r) => {
+            steps += 1;
+            r
+        }
+        None => match rest.strip_prefix('b') {
+            Some(r) => {
+                steps -= 1;
+                r
+            }
+            None => rest.as_str(),
+        },
+    };
+    let octave: i32 = if rest.is_empty() { 4 } else { rest.parse().ok()? };
+    if !(0..=8).contains(&octave) {
+        return None;
+    }
+    // (Steps from the A of 440, twelve to a doubling.)
+    Some(440.0 * libm::pow(2.0, ((octave - 4) * 12 + steps - 9) as f64 / 12.0))
+}
+
+/// The file a name given to `store` means, in the program's own folder: the name itself, with
+/// `.txt` after it if it has no ending of its own (so `keep("scores", ...)` is `scores.txt`,
+/// which `read_file("scores.txt")` reads too). None if it can't be a file's name: a program
+/// can't name its way out of its folder.
+pub fn file_name(name: &str) -> Option<String> {
+    let bad = |c: char| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|');
+    if name.is_empty() || name.chars().count() > 60 || name.chars().any(bad) || name.starts_with(['.', ' ']) || name.ends_with(['.', ' ']) {
+        return None;
+    }
+    let ending = name.rsplit_once('.').is_some_and(|(_, e)| (1..=8).contains(&e.len()) && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    Some(if ending { String::from(name) } else { format!("{}.txt", name) })
+}
 
 /// The sub-language of this name, and its place in `KITS`.
 pub fn named(name: &str) -> Option<usize> {

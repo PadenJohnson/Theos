@@ -37,6 +37,13 @@ pub enum ItemKind {
     Constant { name: String, ty: Option<TypeExpr>, value: Expr },
     /// `use graphics`: a sub-language's words brought in (`kit.rs`).
     Use { name: String },
+    /// `app "Name"`: the program is an app, with a window in place of a `main`.
+    App { name: String },
+    /// `state ... end`: what an app remembers while it's open (each with what it starts as).
+    State { fields: Vec<FieldDecl>, tail: Vec<Lead> },
+    /// `window "Title" size 320 by 200 ... end`: what's on the screen, said in terms of the
+    /// state. (The sizes as they were written.)
+    Window { title: Expr, size: Option<((i64, String), (i64, String))>, body: Block },
 }
 
 #[derive(Clone, Debug)]
@@ -160,6 +167,20 @@ pub enum StmtKind {
     Call(Expr),
     /// `try call else`, with what's done if it fails under it.
     Try { call: Expr, body: Block },
+    /// In a window's description, the things on the screen. `column` and `row`: what's in
+    /// them, under or beside one another.
+    Column(Block),
+    Row(Block),
+    /// `label "words"`.
+    Label(Expr),
+    /// `button "words" does ... end`.
+    Button { label: Expr, does: Block },
+    /// `field "words" into name`: a line to type on, which a text of the state follows.
+    Field { label: Expr, into: Expr },
+    /// `tick "words" into name`: a box to tick, which a truth of the state follows.
+    Tick { label: Expr, into: Expr },
+    /// `space`: a little room.
+    Space,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

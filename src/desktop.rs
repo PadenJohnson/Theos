@@ -63,7 +63,7 @@ fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // The document and reading apps (`apps/docs` numbers them in this order).
-    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL)].into_iter().enumerate() {
+    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL), (App::Program, &p::PROGRAM)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     v
@@ -169,6 +169,8 @@ const APPS: [MenuEntry; 15] = [
 pub enum Folder {
     Games,
     More,
+    /// The person's own Bravo programs (those Bravo's editor was asked to put in the menu).
+    Mine,
 }
 
 impl Folder {
@@ -176,22 +178,29 @@ impl Folder {
         match self {
             Folder::Games => "Solitaire, Mines, Sudoku, pinball and more",
             Folder::More => "Clock, Notes, Calculator, Printers, Backup and more",
+            Folder::Mine => "Programs you wrote in Bravo and put in the menu",
         }
     }
     fn name(self) -> &'static str {
         match self {
             Folder::Games => "Games",
             Folder::More => "More",
+            Folder::Mine => "My programs",
         }
     }
     fn apps(self) -> &'static [App] {
         match self {
             Folder::Games => &[App::Solitaire, App::Mines, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter],
             Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup, App::Bravo, App::Terminal],
+            // (What's in it isn't apps: `Desktop::my_programs`.)
+            Folder::Mine => &[],
         }
     }
     fn icon(self) -> icons::Icon {
-        icons::Icon::Folder(self.apps())
+        match self {
+            Folder::Mine => icons::Icon::Folder(&[App::Program]),
+            _ => icons::Icon::Folder(self.apps()),
+        }
     }
 }
 
@@ -200,6 +209,8 @@ enum MenuEntry {
     App(App),
     Folder(Folder),
     Back,
+    /// One of the person's own programs, by its place in `Desktop::my_programs`.
+    Program(u8),
 }
 
 impl MenuEntry {
@@ -208,6 +219,7 @@ impl MenuEntry {
             MenuEntry::App(a) => icons::Icon::App(a),
             MenuEntry::Folder(f) => f.icon(),
             MenuEntry::Back => icons::Icon::Back,
+            MenuEntry::Program(_) => icons::Icon::App(App::Program),
         }
     }
     fn name(self) -> &'static str {
@@ -215,6 +227,7 @@ impl MenuEntry {
             MenuEntry::App(a) => a.name(),
             MenuEntry::Folder(f) => f.name(),
             MenuEntry::Back => "Back",
+            MenuEntry::Program(_) => "Program",
         }
     }
     fn about(self) -> &'static str {
@@ -222,6 +235,7 @@ impl MenuEntry {
             MenuEntry::App(a) => a.about().0,
             MenuEntry::Folder(f) => f.about(),
             MenuEntry::Back => "Back to all the apps",
+            MenuEntry::Program(_) => "A program of yours, written in Bravo",
         }
     }
 }
@@ -497,6 +511,10 @@ pub struct Desktop {
     /// desktop's "carry on" cards.
     recent: Vec<Recent>,
     recent_loaded: bool,
+    /// The person's own programs in the Applications menu (Programs.txt, which Bravo's
+    /// editor writes): each one's file name.
+    my_programs: Vec<String>,
+    programs_loaded: bool,
     recent_check: u64,
     /// The Applications menu's search: your files listed once per search (search.rs), and
     /// the things found for what's typed now (shown under the apps found).
@@ -821,6 +839,8 @@ impl Desktop {
             menu_find: String::new(),
             recent: Vec::new(),
             recent_loaded: false,
+            my_programs: Vec::new(),
+            programs_loaded: false,
             recent_check: 0,
             find_index: None,
             find_hits: Vec::new(),
@@ -2150,8 +2170,14 @@ impl Desktop {
             }
             // (The 3D Editor saved a model or a picture: the apps showing the library look again.)
             // (And the Terminal and Bravo: what they make, move and delete is in Files at once.)
-            if self.hosted[i].1.take_stored() && matches!(app, App::Editor3d | App::Terminal | App::Bravo) {
+            if self.hosted[i].1.take_stored() && matches!(app, App::Editor3d | App::Terminal | App::Bravo | App::Program) {
                 self.library_changed();
+            }
+            // (It asked for its window to be a certain size: an app written in Bravo says
+            // how big its window is.)
+            if let Some((w, h)) = self.hosted[i].1.take_want_size() {
+                self.fit_window(app, w as i32, h as i32);
+                redraw = true;
             }
             // Notices, apps to open, things to point at.
             for (t, secs) in &turn.notices {
@@ -2211,6 +2237,36 @@ impl Desktop {
     }
 
     /// One of the everyday apps' files was written: the desktop's own copy read again.
+    /// The person's own programs in the Applications menu, read from their Programs.txt.
+    fn load_my_programs(&mut self) {
+        let text = self.read_own("Programs.txt").and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+        self.my_programs = text.lines().map(|l| String::from(l.trim())).filter(|l| !l.is_empty()).take(200).collect();
+        kprintln!("desktop: {} program(s) of the person's own in the menu", self.my_programs.len());
+        if self.folder == Some(Folder::Mine) && self.my_programs.is_empty() {
+            self.folder = None;
+        }
+    }
+
+    /// What a menu entry is called: an app's or a folder's name, or a program's (its
+    /// file's, without the ending).
+    fn entry_name(&self, e: MenuEntry) -> &str {
+        match e {
+            MenuEntry::Program(k) => match self.my_programs.get(k as usize) {
+                Some(file) => file.rsplit_once('.').map_or(file.as_str(), |(stem, _)| stem),
+                None => e.name(),
+            },
+            _ => e.name(),
+        }
+    }
+
+    /// Its icon: a program's has its own letter and colour.
+    fn entry_icon(&self, e: MenuEntry) -> icons::Icon {
+        match e {
+            MenuEntry::Program(_) => icons::program_icon(self.entry_name(e)),
+            _ => e.icon(),
+        }
+    }
+
     fn everyday_written(&mut self, name: &str) {
         kprintln!("desktop: {} read again (an app saved it)", name);
         let text = |d: &mut Self, own: bool| -> Option<String> {
@@ -2238,6 +2294,7 @@ impl Desktop {
                 let t = text(self, true);
                 self.notes.load(t.as_deref());
             }
+            "Programs.txt" => self.load_my_programs(),
             _ => {}
         }
     }
@@ -2925,6 +2982,11 @@ impl Desktop {
             self.calendar.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
             redraw = true;
         }
+        // The person's own programs in the Applications menu, likewise.
+        if !self.programs_loaded && self.storage.library.is_some() {
+            self.programs_loaded = true;
+            self.load_my_programs();
+        }
         // What was open lately (the desktop's "carry on" cards), likewise; and once a second,
         // what's being watched, read or played now is noted.
         if !self.recent_loaded && self.storage.library.is_some() {
@@ -3460,6 +3522,8 @@ impl Desktop {
         self.calendar = crate::calendar::CalendarApp::new();
         self.recent.clear();
         self.recent_loaded = false;
+        self.my_programs.clear();
+        self.programs_loaded = false;
         self.find_index = None;
         self.custom_wallpaper = None;
         self.custom_checked = false;
@@ -4973,6 +5037,27 @@ impl Desktop {
         }
     }
 
+    /// A window made the size its app asked for (its inside: `call::WINDOW_SIZE`), about
+    /// where its middle is, kept on its screen and no smaller than the app's windows may
+    /// be. One that fills the screen stays as it is.
+    fn fit_window(&mut self, app: App, w: i32, h: i32) {
+        let Some(i) = self.index_of(app) else { return };
+        if self.windows[i].restore.is_some() {
+            return;
+        }
+        let r = self.windows[i].rect();
+        let work = self.work_on(self.screen_at(r.x + r.w / 2, r.y + TITLE_H / 2));
+        let (min_w, min_h) = app.min_size();
+        let w = w.clamp(min_w.min(work.w), work.w);
+        let h = (h + TITLE_H + 1).clamp(min_h.min(work.h), work.h);
+        let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
+        let win = &mut self.windows[i];
+        (win.w, win.h) = (w, h);
+        win.x = (cx - w / 2).clamp(work.x, work.x + work.w - w);
+        win.y = (cy - h / 2).clamp(work.y, work.y + work.h - h);
+        kprintln!("theos: {}'s window made {} by {}", app.name(), w, h);
+    }
+
     fn set_maximized(&mut self, app: App, max: bool) {
         let Some(i) = self.index_of(app) else { return };
         let r = self.windows[i].rect();
@@ -5194,7 +5279,9 @@ impl Desktop {
     fn dock_label(&self, item: DockItem) -> Option<String> {
         match item {
             DockItem::Apps => Some(String::from("All apps")),
-            DockItem::Entry(e) => Some(String::from(e.name())),
+            // (The window of the person's own programs: by the program it's running.)
+            DockItem::Entry(MenuEntry::App(App::Program)) => Some(self.host(App::Program).and_then(|h| h.title()).unwrap_or_else(|| String::from("Program"))),
+            DockItem::Entry(e) => Some(String::from(self.entry_name(e))),
             DockItem::Battery => self.power.as_ref().map(crate::battery::status_text),
             DockItem::Gather => Some(String::from("Bring all windows back")),
             DockItem::Keyboard => Some(String::from(if self.osk.open { "Hide the on-screen keyboard" } else { "On-screen keyboard" })),
@@ -5321,8 +5408,10 @@ impl Desktop {
             .filter(|e| match e {
                 MenuEntry::App(a) => s.kids_allow(*a),
                 MenuEntry::Folder(f) => f.apps().iter().any(|&a| s.kids_allow(a)),
-                MenuEntry::Back => true,
+                MenuEntry::Back | MenuEntry::Program(_) => true,
             })
+            // (The person's own programs, when there are any: not in kids mode.)
+            .chain((!s.kids && !self.my_programs.is_empty()).then_some(MenuEntry::Folder(Folder::Mine)))
             .collect()
     }
 
@@ -5331,6 +5420,7 @@ impl Desktop {
         // In kids mode only the apps a grown-up allowed (a folder if any of its apps is).
         let s = &self.settings;
         match self.folder {
+            Some(Folder::Mine) => core::iter::once(MenuEntry::Back).chain((0..self.my_programs.len().min(200)).map(|k| MenuEntry::Program(k as u8))).collect(),
             Some(f) => core::iter::once(MenuEntry::Back).chain(f.apps().iter().filter(|&&a| s.kids_allow(a)).map(|&a| MenuEntry::App(a))).collect(),
             // Typing finds apps in the folders too, and those that open from a button in
             // another app (Camera, Voice Recorder, Drives, ...), after the menu's own.
@@ -5340,17 +5430,21 @@ impl Desktop {
                     match e {
                         MenuEntry::App(a) => all.push(a),
                         MenuEntry::Folder(f) => all.extend_from_slice(f.apps()),
-                        MenuEntry::Back => {}
+                        MenuEntry::Back | MenuEntry::Program(_) => {}
                     }
                 }
+                // (Not the window the person's own programs run in: they're found by
+                // their own names, below.)
                 for a in crate::apps::ALL {
-                    if !all.contains(&a) {
+                    if !all.contains(&a) && a != App::Program {
                         all.push(a);
                     }
                 }
                 let mut found: Vec<(u8, usize, App)> = all.into_iter().enumerate().filter(|&(_, a)| s.kids_allow(a)).filter_map(|(i, a)| app_rank(a, &self.menu_find).map(|r| (r, i, a))).collect();
                 found.sort_by_key(|&(r, i, _)| (r, i));
-                found.into_iter().map(|(_, _, a)| MenuEntry::App(a)).collect()
+                let typed = self.menu_find.trim().to_lowercase();
+                let mine = (0..self.my_programs.len().min(200)).map(|k| MenuEntry::Program(k as u8)).filter(|&e| !s.kids && self.entry_name(e).to_lowercase().contains(&typed));
+                found.into_iter().map(|(_, _, a)| MenuEntry::App(a)).chain(mine).collect()
             }
             None => self.top_entries(),
         }
@@ -5393,6 +5487,16 @@ impl Desktop {
             MenuEntry::Back => {
                 self.folder = None;
                 self.apps_menu = Some(0);
+            }
+            // One of the person's own programs: its window (the one there is: another
+            // program running in it makes way), told which to run.
+            MenuEntry::Program(k) => {
+                self.folder = None;
+                kprintln!("theos: run the person's program {:?}", self.entry_name(e));
+                self.open(App::Program);
+                if let Some(h) = self.hosted(App::Program) {
+                    h.open(crate::user::ToOpen::Item(k as u32));
+                }
             }
         }
     }
@@ -5786,10 +5890,10 @@ impl Desktop {
             }
             let compact = r.h < MENU_ROW - 4;
             let top = if compact { 3 } else { 8 };
-            icons::draw_icon(c, e.icon(), r.x + (r.w - 64) / 2, r.y + top);
+            icons::draw_icon(c, self.entry_icon(e), r.x + (r.w - 64) / 2, r.y + top);
             // The whole name: on two lines if it's long (one on a short screen).
             let bold = i == sel;
-            let full = e.name();
+            let full = self.entry_name(e);
             let (first, second) = match full.rfind(' ').filter(|_| !compact && text_width(full, Size::Small, bold) > r.w - 6) {
                 Some(k) => (&full[..k], Some(&full[k + 1..])),
                 None => (full, None),
@@ -5831,7 +5935,7 @@ impl Desktop {
             if let Some(&e) = entries.get(sel) {
                 let y = b.y + b.h - MENU_FOOT;
                 c.fill_rect(b.x + 24, y, b.w - 48, 1, rgb(222, 226, 234));
-                let name = e.name();
+                let name = self.entry_name(e);
                 let nw = text_width(name, Size::Small, true);
                 let about = crate::photos::ellipsize(e.about(), b.w - 64 - nw - 16, Size::Small, false);
                 let total = nw + 12 + text_width(&about, Size::Small, false);
@@ -6651,7 +6755,7 @@ impl Desktop {
         if !pressed {
             // (The photo editor's brush follows the pointer.)
             if moved {
-                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos | App::Bravo)) {
+                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos | App::Bravo | App::Program)) {
                     let (app, body) = (self.windows[i].app, self.windows[i].body());
                     if body.contains(x, y) {
                         if let Some(h) = self.hosted(app) {
