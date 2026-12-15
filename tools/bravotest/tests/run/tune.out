@@ -1,0 +1,10 @@
+[sound note("C4", 0.25)]
+[sound note("E4", 0.25)]
+[sound note("G4", 0.25)]
+[sound note("C5", 0.25)]
+[sound note("F#3", 0.5)]
+[sound tone(440, 1)]
+[sound beep(880.5, 0.1)]
+[sound sounding()]
+false
+[sound quiet()]

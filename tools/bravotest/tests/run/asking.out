@@ -1,0 +1,10 @@
+[asked "What's your name?", answered "Ann"]
+Hello, Ann!
+[asked "How old are you?", answered "forty"]
+That isn't a whole number.
+[asked "How old are you?", answered "40"]
+Next year you'll be 41.
+[asked "Anything else?", answered ""]
+0
+[asked "And?", answered "that is all"]
+that is all!

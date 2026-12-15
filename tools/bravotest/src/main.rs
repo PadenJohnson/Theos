@@ -13,7 +13,8 @@
 //! What "every check" is:
 //!
 //! - `tests/run/*.bravo` each run and what they show (and how they stop, if they do) held
-//!   against the `.out` file beside them; the same program in the standard form must do the
+//!   against the `.out` file beside them (a `.in` file's lines are what the program is told
+//!   when it asks; what it keeps is kept in memory and shown; the clock always says the same); the same program in the standard form must do the
 //!   same, and the standard form of the standard form must be itself;
 //! - `tests/reject/*.bravo` each turned down by the checker with exactly the problems in
 //!   the `.problems` file beside them (a file can hold several programs, a line of `---`
@@ -37,9 +38,10 @@ use std::time::{Duration, Instant};
 
 use bravotest::bravo::{
     self,
-    run::{Host, Limits, Stopped, Value},
+    run::{Host, Items, Limits, Stopped, Value},
     Problem,
 };
+use bravotest::bravo::ui::{Event, Widget};
 
 /// The stack a Theos app has (src/appabi.rs, `layout::STACK`).
 const APP_STACK: usize = 1024 * 1024;
@@ -91,11 +93,15 @@ struct Out {
     /// Frames a program that draws has asked for, and its paper's size.
     frames: u32,
     paper: (i64, i64),
+    /// What the program will be told when it asks (a line each time), and the files it has
+    /// kept, by their files' names.
+    answers: std::collections::VecDeque<String>,
+    files: std::collections::BTreeMap<String, String>,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400) }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default() }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -132,8 +138,133 @@ impl Host for Out {
     /// what was asked for is written down as a line among what the program shows, and
     /// answered as a still, empty world would (no key held, the pointer at the corner,
     /// time going by a fiftieth of a second a frame, two hundred frames and then "stopped").
+    fn ask(&mut self, question: &str) -> Result<String, String> {
+        self.mark();
+        match self.answers.pop_front() {
+            Some(answer) => {
+                self.show(&format!("[asked {:?}, answered {:?}]", question, answer));
+                Ok(answer)
+            }
+            // (Run by hand: whoever's at the keyboard answers.)
+            None if self.echo => {
+                use std::io::Write;
+                print!("{}{}", question, if question.is_empty() || question.ends_with(' ') { "" } else { " " });
+                let _ = std::io::stdout().flush();
+                let mut line = String::new();
+                match std::io::stdin().read_line(&mut line) {
+                    Ok(n) if n > 0 => Ok(line.trim_end_matches(['\n', '\r']).to_string()),
+                    _ => Err(String::from("the program asked something, and there's nobody here to answer")),
+                }
+            }
+            None => Err(String::from("the program asked something, and there's nobody here to answer")),
+        }
+    }
+    /// An app's window: written down as it is, among what the program shows; what the
+    /// person does next is the next line of the `.in` file (`press Add one`, `type Name:
+    /// Ann`, `tick Paid`, `close`), and with no line left the window is closed.
+    fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
+        self.mark();
+        self.show(&format!("[window {:?} {} by {}]", title, size.0, size.1));
+        fn write(out: &mut Out, things: &[Widget], level: usize) {
+            let pad = "    ".repeat(level);
+            for t in things {
+                match t {
+                    Widget::Column(inside) | Widget::Row(inside) => {
+                        out.show(&format!("{}{}", pad, if matches!(t, Widget::Column(_)) { "column" } else { "row" }));
+                        write(out, inside, level + 1);
+                    }
+                    Widget::Label(words) => out.show(&format!("{}label {:?}", pad, words.as_str())),
+                    Widget::Button(words, _) => out.show(&format!("{}button {:?}", pad, words.as_str())),
+                    Widget::Field(words, now, _) => out.show(&format!("{}field {:?}: {:?}", pad, words.as_str(), now.as_str())),
+                    Widget::Tick(words, on, _) => out.show(&format!("{}tick {:?}: {}", pad, words.as_str(), if *on { "ticked" } else { "not ticked" })),
+                    Widget::Space => out.show(&format!("{}space", pad)),
+                }
+            }
+        }
+        write(self, inside, 1);
+        // Everything that can be used, in the order it's on the screen.
+        fn usable<'a>(things: &'a [Widget], out: &mut Vec<&'a Widget>) {
+            for t in things {
+                match t {
+                    Widget::Column(inside) | Widget::Row(inside) => usable(inside, out),
+                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) => out.push(t),
+                    _ => {}
+                }
+            }
+        }
+        let mut all = Vec::new();
+        usable(inside, &mut all);
+        let Some(line) = self.answers.pop_front() else {
+            self.show("[closed]");
+            return Ok(Event::Closed);
+        };
+        self.show(&format!("[{}]", line));
+        let (what, rest) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+        // (The nth with those words, if the line ends ` #n`: buttons in a list are alike.)
+        let (rest, nth) = match rest.rsplit_once(" #") {
+            Some((r, n)) if n.parse::<usize>().is_ok() => (r, n.parse::<usize>().unwrap_or(1)),
+            _ => (rest, 1),
+        };
+        let found = match what {
+            "press" => all.iter().filter(|t| matches!(t, Widget::Button(w, _) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
+                Widget::Button(_, id) => Event::Pressed(*id),
+                _ => Event::Closed,
+            }),
+            "type" => {
+                let (words, typed) = rest.split_once(": ").unwrap_or((rest, ""));
+                all.iter().filter(|t| matches!(t, Widget::Field(w, _, _) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
+                    Widget::Field(_, _, id) => Event::Typed(*id, typed.to_string()),
+                    _ => Event::Closed,
+                })
+            }
+            "tick" => all.iter().filter(|t| matches!(t, Widget::Tick(w, _, _) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
+                Widget::Tick(_, on, id) => Event::Ticked(*id, !*on),
+                _ => Event::Closed,
+            }),
+            "close" => Some(Event::Closed),
+            _ => None,
+        };
+        found.ok_or_else(|| format!("the test asked to `{}`, and there's no such thing in the window", line))
+    }
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
         self.mark();
+        // Kept things and files: in memory here, and what's written shown as it's written.
+        // (The names are files' names by now: Bravo has looked them over.)
+        if kit == "store" {
+            let text = |k: usize| match args.get(k) {
+                Some(Value::Text(t)) => t.to_string(),
+                _ => String::new(),
+            };
+            let name = text(0);
+            return Ok(match function {
+                "write_file" => {
+                    self.show(&format!("[store write_file {:?}]", name));
+                    for line in text(1).lines() {
+                        self.show(&format!("    | {}", line));
+                    }
+                    self.files.insert(name, text(1));
+                    Value::Nothing
+                }
+                "read_file" => self.files.get(&name).map_or(Value::Nothing, |t| Value::Text(std::rc::Rc::new(t.clone()))),
+                "forget" => {
+                    self.files.remove(&name);
+                    Value::Nothing
+                }
+                _ => Value::List(std::rc::Rc::new(Items(self.files.keys().map(|k| Value::Text(std::rc::Rc::new(k.clone()))).collect()))),
+            });
+        }
+        // The clock: always the same moment here (a Monday afternoon).
+        if kit == "time" && function != "wait" {
+            return Ok(match function {
+                "year" => Value::Whole(2026),
+                "month" => Value::Whole(12),
+                "day" => Value::Whole(14),
+                "hour" => Value::Whole(15),
+                "minute" => Value::Whole(4),
+                "second" => Value::Whole(5),
+                _ => Value::Text(std::rc::Rc::new(bravo::kit::weekday(2026, 12, 14).to_string())),
+            });
+        }
         let said: Vec<String> = args
             .iter()
             .map(|a| match a {
@@ -158,7 +289,7 @@ impl Host for Out {
             ("paper_tall", _) => Value::Whole(self.paper.1),
             ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
             ("seconds", _) => Value::Number(self.frames as f64 / 50.0),
-            ("key" | "pointer_down", _) => Value::Truth(false),
+            ("key" | "pointer_down" | "sounding", _) => Value::Truth(false),
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
             ("next_frame", _) => {
                 self.frames += 1;
@@ -178,9 +309,11 @@ fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped
     Ok(bravo::run::run(&code, out, limits).err())
 }
 
-/// The same as the `.out` and `.problems` files have it.
-fn told(source: &str, lines: bool) -> String {
+/// The same as the `.out` and `.problems` files have it (`answers`: what the program is
+/// told when it asks, a line each time).
+fn told(source: &str, lines: bool, answers: &str) -> String {
     let mut out = Out::new(256 << 20);
+    out.answers = answers.lines().map(String::from).collect();
     out.until = Some(Instant::now() + Duration::from_secs(20));
     let mut text = String::new();
     match outcome(source, Limits::default(), &mut out) {
@@ -283,7 +416,9 @@ fn parts(source: &str) -> Vec<String> {
 
 fn from_files(score: &mut Score) {
     for (name, path, source) in programs("run") {
-        let got = told(&source, true);
+        // (What it's told when it asks: the lines of the `.in` file beside it, if there's one.)
+        let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
+        let got = told(&source, true, &answers);
         score.held(&name, &got, &path.with_extension("out"));
         // In the standard form it's the same program, and the standard form is settled.
         match bravo::format(&source) {
@@ -291,7 +426,7 @@ fn from_files(score: &mut Score) {
             Ok(formatted) => {
                 let again = bravo::format(&formatted).unwrap_or_else(|p| format!("{}", p));
                 score.check(&format!("{}: the standard form is settled", name), again == formatted, || differ(&formatted, &again));
-                let (a, b) = (told(&source, false), told(&formatted, false));
+                let (a, b) = (told(&source, false, &answers), told(&formatted, false, &answers));
                 score.check(&format!("{}: the same program in the standard form", name), a == b, || differ(&a, &b));
             }
         }
@@ -356,7 +491,7 @@ fn too_deep(score: &mut Score) {
     }
     // As deep as is allowed, everything still works: read, put in the standard form, checked, run.
     let fine = wrap(format!("show {}1{}", "(".repeat(100), ")".repeat(100)));
-    let got = told(&fine, true);
+    let got = told(&fine, true, "");
     score.check("a hundred brackets deep is fine", got == "1\n", || got.clone());
     let formatted = bravo::format(&fine).unwrap_or_default();
     score.check("and comes out of the standard form without them", formatted.contains("show 1\n") || formatted.contains("show (1)\n") || formatted.contains("(((1)))"), || formatted.clone());

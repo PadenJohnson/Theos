@@ -1,0 +1,10 @@
+type Add: Milk
+press Add
+type Add:   Eggs 
+press Add
+press Add
+press Got it #1
+tick Hide what's in the basket
+press Remove #1
+tick Hide what's in the basket
+press Remove

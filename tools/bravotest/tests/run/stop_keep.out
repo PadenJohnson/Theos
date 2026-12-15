@@ -1,0 +1,3 @@
+[store write_file "fine.txt"]
+    | 1.5
+(stopped at line 5: this can't be kept: a number that isn't a number at all (or is past all numbers) can't be kept)

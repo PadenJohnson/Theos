@@ -1,0 +1,13 @@
+[window "Sums" 480 by 360]
+    column
+        label "100 shared between 2 is 50"
+        button "Fewer"
+        button "Break it"
+[press Fewer]
+[window "Sums" 480 by 360]
+    column
+        label "100 shared between 1 is 100"
+        button "Fewer"
+        button "Break it"
+[press Break it]
+(stopped at line 17: something was divided by zero)

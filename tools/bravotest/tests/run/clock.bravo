@@ -1,0 +1,16 @@
+-- The `time` sub-language (the test's clock always says the same Monday afternoon).
+
+use time
+
+function two(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return text(n)
+end
+
+function main()
+    show "{weekday()} {day()}.{month()}.{year()}, {two(hour())}:{two(minute())}:{two(second())}"
+    wait(0.5)
+    show hour() * 60 + minute()
+end

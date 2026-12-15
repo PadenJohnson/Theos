@@ -74,3 +74,43 @@ end
 let early = paper_wide()
 let sky = colour(1, 2, 3)
 let average = mean([1, 2, 3])
+---
+use store
+
+record Item
+    name: text
+end
+
+function nothing_back()
+end
+
+function main()
+    let a = kept("basket")
+    show kept("basket")
+    if have b = kept("basket") then
+        show 1
+    end
+    let c: list of Item = kept("basket")
+    let d: list of Item = kept(5) or else []
+    keep("x")
+    keep("x", nothing)
+    keep("x", [])
+    keep("x", nothing_back())
+    keep(5, 1)
+    show read_file("a") & "b"
+    let e: whole = kept("n") or else "none"
+    var f: maybe whole = kept("n")
+    f = kept("n")
+end
+
+let early = kept("x") or else 1
+---
+function main()
+    let name = ask()
+    let n: whole = ask("How many?")
+    ask(5)
+end
+
+let early = ask("?")
+---
+use machine

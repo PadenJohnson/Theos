@@ -1,0 +1,22 @@
+-- A program that asks: what's typed comes back as a text.
+
+function ask_whole(question: text) returns whole
+    -- Asked again until what's typed is a whole number.
+    while true
+        if have n = whole(ask(question)) then
+            return n
+        end
+        show "That isn't a whole number."
+    end
+    return 0
+end
+
+function main()
+    let name = ask("What's your name?")
+    show "Hello, {name}!"
+    let age = ask_whole("How old are you?")
+    show "Next year you'll be {age + 1}."
+    let nothing_typed = ask("Anything else?")
+    show count(nothing_typed)
+    show ask("And?") & "!"
+end

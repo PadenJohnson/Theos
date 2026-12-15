@@ -1,0 +1,147 @@
+[window "Shopping: 0 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        label "Nothing on the list yet."
+[type Add: Milk]
+[window "Shopping: 0 to get" 480 by 360]
+    column
+        row
+            field "Add": "Milk"
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        label "Nothing on the list yet."
+[press Add]
+[store write_file "items.txt"]
+    | [
+    |     Item(name: "Milk", got: false),
+    | ]
+[window "Shopping: 1 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk"
+            button "Got it"
+            button "Remove"
+[type Add:   Eggs ]
+[window "Shopping: 1 to get" 480 by 360]
+    column
+        row
+            field "Add": "  Eggs "
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk"
+            button "Got it"
+            button "Remove"
+[press Add]
+[store write_file "items.txt"]
+    | [
+    |     Item(name: "Milk", got: false),
+    |     Item(name: "Eggs", got: false),
+    | ]
+[window "Shopping: 2 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk"
+            button "Got it"
+            button "Remove"
+        row
+            label "Eggs"
+            button "Got it"
+            button "Remove"
+[press Add]
+[store write_file "items.txt"]
+    | [
+    |     Item(name: "Milk", got: false),
+    |     Item(name: "Eggs", got: false),
+    | ]
+[window "Shopping: 2 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk"
+            button "Got it"
+            button "Remove"
+        row
+            label "Eggs"
+            button "Got it"
+            button "Remove"
+[press Got it #1]
+Milk: true
+[window "Shopping: 1 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk (got)"
+            button "Got it"
+            button "Remove"
+        row
+            label "Eggs"
+            button "Got it"
+            button "Remove"
+[tick Hide what's in the basket]
+[window "Shopping: 1 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": ticked
+        space
+        row
+            label "Eggs"
+            button "Got it"
+            button "Remove"
+[press Remove #1]
+1 left on the list
+[window "Shopping: 0 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": ticked
+        space
+[tick Hide what's in the basket]
+[window "Shopping: 0 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        row
+            label "Milk (got)"
+            button "Got it"
+            button "Remove"
+[press Remove]
+[window "Shopping: 0 to get" 480 by 360]
+    column
+        row
+            field "Add": ""
+            button "Add"
+        tick "Hide what's in the basket": not ticked
+        space
+        label "Nothing on the list yet."
+[closed]

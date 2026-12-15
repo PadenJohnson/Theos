@@ -1,0 +1,81 @@
+# 1
+line 2: a program with a `state` or a `window` is an app: its first line says so, `app "Its name"`
+    | window "Tally"
+# 2
+line 2: a program with a `state` or a `window` is an app: its first line says so, `app "Its name"`
+    | state
+# 3
+line 2: an app needs its window: `window "Title"`, what's in it, and `end`
+    | app "Empty"
+# 4
+line 4: an app starts with its window, and has no `main`
+    | function main()
+# 5
+line 9: the window's description only shows `count`: what changes it goes in a button's `does`
+    | count = count + 1
+# 6
+line 9: `count` is part of the app's state, which a function doesn't see: hand it over when the function is called (`change` it, to have it changed)
+    | return count * 2
+line 15: `shown` belongs to the window's description, and a button can't change it (it can change what's in the `state`)
+    | shown = shown + 1
+line 20: `i` belongs to the window's description, and a button can't change it (it can change what's in the `state`)
+    | i = 5
+# 7
+line 12: a `field` keeps `text`, and this is `truth`
+    | field "Name" into done
+line 13: a `field` keeps `text`, and this is `whole`
+    | field "Age" into age
+line 14: what a `field` is given goes into one of the names in the app's `state` (there, `name: text = ""`)
+    | field "Other" into other
+line 15: a `tick` keeps `truth`, and this is `text`
+    | tick "Done" into name
+line 16: what a `tick` is given goes into one of the names in the app's `state` (there, `done: truth = false`)
+    | tick "Done" into nothing_there
+# 8
+line 5: `count` needs something to start as: `count: whole = ...`
+    | count: whole
+line 6: `name` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | name: text = 5
+line 7: there's already something called `name` here: choose another name
+    | name: text = ""
+# 9
+line 5: an app asks from what a button does, not while its window is being described or its state made
+    | name: text = ask("Who?")
+line 10: an app asks from what a button does, not while its window is being described or its state made
+    | label ask("Who?")
+line 11: a label needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | label count
+# 10
+line 4: `does` (a button says what it does: `button "Add" does`, the lines of it, `end`) was expected here, not the end of the line
+    | button "Nothing"
+# 11
+line 3: a program is one app: `app` is said twice
+    | app "Two"
+line 9: an app has one `state`: everything it remembers goes in it
+    | state
+line 17: an app has one window (more than one isn't made yet)
+    | window "Two"
+# 12
+line 4: a window 10 by 10 is asked for (it can be from 120 by 80 to 2,000 by 2,000 dots)
+    | window "Small" size 10 by 10
+# 13
+line 7: how tall the window is, in dots was expected here, not `n`
+    | window "{n}" size 300 by n
+# 14
+line 6: `label` is something on the screen: it goes in an app's window (between `window "Title"` and its `end`), and not in what a button does
+    | label "Hello"
+# 15
+line 11: `leave` and `skip` only mean something inside a loop
+    | leave
+# 16
+line 13: a `field` goes into one of the state's names by itself (`into name`), not into a part of one
+    | field "Name" into who.name
+# 17
+line 8: `name` is part of the app's state, which a function doesn't see: have it handed over to be changed (a `change` parameter)
+    | name = ""
+# 18
+line 8: `into` and the name in the state that it's kept in (`field "Name" into name`) was expected here, not the end of the line
+    | field "Name"
+# 19
+line 6: `label` is something on the screen: it goes in an app's window (between `window "Title"` and its `end`), and not in what a button does
+    | label "More"

@@ -1,0 +1,122 @@
+-- The `store` sub-language: values kept from one run to the next, as words anyone can read.
+
+use store
+use graphics
+
+record Item
+    name: text
+    price: number
+    count: whole = 1
+    tags: list of text = []
+end
+
+choice Shape
+    circle_of(radius: number)
+    square_of(side: number)
+    point
+end
+
+record Everything
+    whole_one: whole
+    number_one: number
+    truth_one: truth
+    text_one: text
+    list_one: list of whole
+    table_one: table of text to number
+    maybe_one: maybe whole
+    maybe_none: maybe text
+    record_one: Item
+    choices: list of Shape
+    colour_one: Colour
+    by_number: table of whole to list of text
+end
+
+function main()
+    -- Nothing kept yet.
+    let first: list of Item = kept("basket") or else []
+    show count(first)
+
+    var basket = [Item(name: "Milk", price: 1.25, count: 2), Item(name: "Eggs", price: 0.35, tags: ["fresh", "local"])]
+    keep("basket", basket)
+    let back: list of Item = kept("basket") or else []
+    show back is basket
+    show back[2].tags
+
+    -- One of everything, there and back.
+    let all = Everything(
+        whole_one: -42,
+        number_one: 2,
+        truth_one: true,
+        text_one: "a \"quoted\" word, a brace \{, a slash \\ and\ttwo\nlines",
+        list_one: [],
+        table_one: ["half": 0.5, "third": 1 / 3, "big": 1e300, "small": -1.5e-7],
+        maybe_one: 7,
+        maybe_none: nothing,
+        record_one: Item(name: "Tea", price: 2.49),
+        choices: [circle_of(1.5), square_of(2), point],
+        colour_one: colour(10, 200, 30),
+        by_number: [1: ["one"], 20: []],
+    )
+    keep("all", all)
+    let again: maybe Everything = kept("all")
+    if have same = again then
+        show same is all
+        show same.table_one["third"] is all.table_one["third"]
+    else
+        show "it didn't come back"
+    end
+
+    -- Plain values.
+    keep("score", 1200)
+    keep("name", "Ann")
+    keep("when", [2026, 12, 14])
+    let score: whole = kept("score") or else 0
+    show score + 1
+    let name: maybe text = kept("name")
+    show name
+    let missing: maybe text = kept("nobody")
+    show missing
+
+    -- What's there but isn't what the program says it is: nothing, never a wrong value.
+    let wrong: maybe whole = kept("name")
+    show wrong
+    let also_wrong: list of whole = kept("basket") or else [-1]
+    show also_wrong
+
+    -- Files of words, for people and other apps. A kept thing is a file too.
+    write_file("shopping.txt", "milk\neggs\n")
+    show read_file("shopping.txt") or else "(none)"
+    show read_file("nothing.txt") or else "(none)"
+    show file_names()
+    show count(read_file("score.txt") or else "")
+
+    -- A record kept before it had all its fields gets what they start as; a field it no
+    -- longer has is passed over; words that aren't a value at all are nothing.
+    write_file("old.txt", "[Item(name: \"Rice\", price: 0.9, colour: [1, 2, (3)], shelf: Shelf(row: 2))]")
+    let old: list of Item = kept("old") or else []
+    show old
+    write_file("bad.txt", "[Item(name: \"Rice\")]")
+    let bad: list of Item = kept("bad") or else []
+    show bad
+    write_file("nonsense.txt", "function main() show 1 end")
+    let nonsense: list of Item = kept("nonsense") or else []
+    show nonsense
+    write_file("more.txt", "5 6")
+    let more: whole = kept("more") or else -1
+    show more
+    write_file("hand.txt", "  [ 3,\n  4 ,5,\n]\n-- written by hand\n")
+    let hand: list of whole = kept("hand") or else []
+    show hand
+
+    -- A name with no ending of its own means the `.txt` file, whichever word is used.
+    write_file("notes", "one line")
+    show read_file("notes.txt") or else "(none)"
+    show read_file("notes") or else "(none)"
+    forget("notes.txt")
+    show read_file("notes") or else "(none)"
+
+    forget("score")
+    forget("never there")
+    let gone: whole = kept("score") or else 0
+    show gone
+end

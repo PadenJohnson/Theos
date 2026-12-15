@@ -1,0 +1,5 @@
+use store
+
+function main()
+    keep("../escape", 1)
+end

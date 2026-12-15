@@ -1,0 +1,6 @@
+-- (There's no `.in` file here: nobody to answer.)
+function main()
+    show "before"
+    let name = ask("Who's there?")
+    show name
+end

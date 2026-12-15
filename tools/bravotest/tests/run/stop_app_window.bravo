@@ -1,0 +1,16 @@
+-- A mistake in the window's own description stops it too.
+
+app "Sums"
+
+state
+    parts: whole = 1
+end
+
+window "Sums"
+    column
+        label "100 shared between {parts} is {100 div parts}"
+        button "Fewer" does
+            parts = parts - 1
+        end
+    end
+end

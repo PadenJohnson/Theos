@@ -1,0 +1,61 @@
+0
+[store write_file "basket.txt"]
+    | [
+    |     Item(name: "Milk", price: 1.25, count: 2, tags: []),
+    |     Item(name: "Eggs", price: 0.35, count: 1, tags: ["fresh", "local"]),
+    | ]
+true
+["fresh", "local"]
+[graphics colour(10, 200, 30)]
+[store write_file "all.txt"]
+    | Everything(whole_one: -42, number_one: 2.0, truth_one: true, text_one: "a \"quoted\" word, a brace \{, a slash \\ and\ttwo\nlines", list_one: [], table_one: ["big": 1e300, "half": 0.5, "small": -1.5e-7, "third": 0.3333333333333333], maybe_one: 7, maybe_none: nothing, record_one: Item(name: "Tea", price: 2.49, count: 1, tags: []), choices: [circle_of(1.5), square_of(2.0), point], colour_one: colour(10, 200, 30), by_number: [1: ["one"], 20: []])
+true
+true
+[store write_file "score.txt"]
+    | 1200
+[store write_file "name.txt"]
+    | "Ann"
+[store write_file "when.txt"]
+    | [
+    |     2026,
+    |     12,
+    |     14,
+    | ]
+1201
+Ann
+nothing
+nothing
+[-1]
+[store write_file "shopping.txt"]
+    | milk
+    | eggs
+milk
+eggs
+
+(none)
+["all.txt", "basket.txt", "name.txt", "score.txt", "shopping.txt", "when.txt"]
+5
+[store write_file "old.txt"]
+    | [Item(name: "Rice", price: 0.9, colour: [1, 2, (3)], shelf: Shelf(row: 2))]
+[Item(name: "Rice", price: 0.9, count: 1, tags: [])]
+[store write_file "bad.txt"]
+    | [Item(name: "Rice")]
+[]
+[store write_file "nonsense.txt"]
+    | function main() show 1 end
+[]
+[store write_file "more.txt"]
+    | 5 6
+-1
+[store write_file "hand.txt"]
+    |   [ 3,
+    |   4 ,5,
+    | ]
+    | -- written by hand
+[3, 4, 5]
+[store write_file "notes.txt"]
+    | one line
+one line
+one line
+(none)
+0

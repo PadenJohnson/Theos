@@ -1,0 +1,9 @@
+-- The test asks for a button that isn't there.
+
+app "One"
+
+window "One"
+    button "Here" does
+        show "pressed"
+    end
+end

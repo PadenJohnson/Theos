@@ -1,0 +1,8 @@
+use sound
+
+function main()
+    note("rest", 0.5)
+    note("-", 0.5)
+    note("c4", 0.5)
+    note("H2", 0.5)
+end

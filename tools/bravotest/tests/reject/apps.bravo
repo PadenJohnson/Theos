@@ -1,0 +1,230 @@
+-- A window with no `app` line.
+window "Tally"
+    label "Hello"
+end
+---
+-- A state with no `app` line (and nothing to start at).
+state
+    count: whole = 0
+end
+
+function main()
+    show 1
+end
+---
+-- An app with no window.
+app "Empty"
+
+state
+    count: whole = 0
+end
+---
+-- An app with a `main`.
+app "Both"
+
+function main()
+    show "starting"
+end
+
+window "Both"
+    label "Hello"
+end
+---
+-- The description changing the state.
+app "Wrong"
+
+state
+    count: whole = 0
+end
+
+window "Wrong"
+    count = count + 1
+    label "Count: {count}"
+end
+---
+-- A button changing what the description named; a function reaching for the state.
+app "Wrong"
+
+state
+    count: whole = 0
+end
+
+function double() returns whole
+    return count * 2
+end
+
+window "Wrong"
+    var shown = count * 2
+    button "More" does
+        shown = shown + 1
+        count = shown
+    end
+    for i from 1 to 3
+        button "Set" does
+            i = 5
+        end
+    end
+end
+---
+-- Fields and ticks into the wrong things.
+app "Wrong"
+
+state
+    name: text = ""
+    done: truth = false
+    age: whole = 0
+end
+
+window "Wrong"
+    let other = "x"
+    field "Name" into done
+    field "Age" into age
+    field "Other" into other
+    tick "Done" into name
+    tick "Done" into nothing_there
+    field "Name" into name
+    tick "Done" into done
+end
+---
+-- Something in the state with nothing to start as; two of one name; the wrong type.
+app "Wrong"
+
+state
+    count: whole
+    name: text = 5
+    name: text = ""
+end
+
+window "Wrong"
+    label "x"
+end
+---
+-- Asking where it can't be done; a label that isn't words; a button with no `does`.
+app "Wrong"
+
+state
+    name: text = ask("Who?")
+    count: whole = 0
+end
+
+window "Wrong"
+    label ask("Who?")
+    label count
+    button "Ask" does
+        name = ask("Who?")
+    end
+end
+---
+app "Wrong"
+
+window "Wrong"
+    button "Nothing"
+end
+---
+-- Two of everything.
+app "One"
+app "Two"
+
+state
+    a: whole = 0
+end
+
+state
+    b: whole = 0
+end
+
+window "One"
+    label "{a}"
+end
+
+window "Two"
+    label "{b}"
+end
+---
+-- A window too small, and one with a title that isn't words.
+app "Small"
+
+window "Small" size 10 by 10
+    label "x"
+end
+---
+app "Title"
+
+state
+    n: whole = 0
+end
+
+window "{n}" size 300 by n
+    label "x"
+end
+---
+-- Things on the screen written where there's no screen; the words used as names elsewhere.
+function main()
+    let label = "a name like any other"
+    let row = 3
+    show "{label} {row}"
+    label "Hello"
+end
+---
+-- `leave` in what a button does, inside the description's loop.
+app "Loop"
+
+state
+    n: whole = 0
+end
+
+window "Loop"
+    for i from 1 to 3
+        button "Go" does
+            leave
+        end
+    end
+end
+---
+-- A field into something that isn't just a name.
+app "Deep"
+
+record Person
+    name: text
+end
+
+state
+    who: Person = Person(name: "")
+end
+
+window "Deep"
+    field "Name" into who.name
+end
+---
+app "Deep"
+
+state
+    name: text = ""
+end
+
+function wipe()
+    name = ""
+end
+
+window "Deep"
+    field "Name" into name
+end
+---
+app "Deep"
+
+state
+    name: text = ""
+end
+
+window "Deep"
+    field "Name"
+end
+---
+-- Something on the screen in what a button does.
+app "Inside"
+
+window "Inside"
+    button "More" does
+        label "More"
+    end
+end

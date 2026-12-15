@@ -1,0 +1,35 @@
+[window "Tally" 320 by 200]
+    column
+        label "Count: 0"
+        row
+            button "Add one"
+            button "Start again"
+[press Add one]
+[window "Tally" 320 by 200]
+    column
+        label "Count: 1"
+        row
+            button "Add one"
+            button "Start again"
+[press Add one]
+[window "Tally" 320 by 200]
+    column
+        label "Count: 2"
+        row
+            button "Add one"
+            button "Start again"
+[press Start again]
+[window "Tally" 320 by 200]
+    column
+        label "Count: 0"
+        row
+            button "Add one"
+            button "Start again"
+[press Add one]
+[window "Tally" 320 by 200]
+    column
+        label "Count: 1"
+        row
+            button "Add one"
+            button "Start again"
+[closed]

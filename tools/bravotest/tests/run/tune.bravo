@@ -1,0 +1,14 @@
+-- The `sound` sub-language: notes one after another, and sounds on top.
+
+use sound
+
+function main()
+    for each name in ["C4", "E4", "G4", "C5"]
+        note(name, 0.25)
+    end
+    note("F#3", 0.5)
+    tone(440, 1)
+    beep(880.5, 0.1)
+    show sounding()
+    quiet()
+end

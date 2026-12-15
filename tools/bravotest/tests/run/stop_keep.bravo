@@ -1,0 +1,6 @@
+use store
+
+function main()
+    keep("fine", 1.5)
+    keep("not a number", power(-1, 0.5))
+end

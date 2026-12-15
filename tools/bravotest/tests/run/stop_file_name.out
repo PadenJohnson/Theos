@@ -1,0 +1,4 @@
+[store write_file "fine name.csv"]
+    | a,b
+["fine name.csv"]
+(stopped at line 6: "C:\secrets.txt" can't be a name to keep things under)

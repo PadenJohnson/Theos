@@ -1,0 +1,21 @@
+-- An app: what it remembers, and a window that shows it.
+
+app "Tally"
+
+state
+    count: whole = 0
+end
+
+window "Tally" size 320 by 200
+    column
+        label "Count: {count}"
+        row
+            button "Add one" does
+                count = count + 1
+            end
+            button "Start again" does
+                count = 0
+            end
+        end
+    end
+end

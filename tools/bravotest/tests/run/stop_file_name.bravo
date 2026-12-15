@@ -1,0 +1,7 @@
+use store
+
+function main()
+    write_file("fine name.csv", "a,b")
+    show file_names()
+    show read_file("C:\\secrets.txt") or else "none"
+end

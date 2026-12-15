@@ -1,0 +1,8 @@
+[window "One" 480 by 360]
+    button "Here"
+[press Here]
+pressed
+[window "One" 480 by 360]
+    button "Here"
+[press There]
+(stopped at line 5: the test asked to `press There`, and there's no such thing in the window)

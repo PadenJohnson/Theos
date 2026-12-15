@@ -1,0 +1,20 @@
+-- A mistake in what a button does stops the app, with the line.
+
+app "Sums"
+
+state
+    parts: whole = 2
+end
+
+window "Sums"
+    column
+        label "100 shared between {parts} is {100 div parts}"
+        button "Fewer" does
+            parts = parts - 1
+        end
+        button "Break it" does
+            let nobody = 0
+            show 100 div nobody
+        end
+    end
+end

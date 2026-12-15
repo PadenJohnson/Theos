@@ -1,0 +1,6 @@
+[window "Sums" 480 by 360]
+    column
+        label "100 shared between 1 is 100"
+        button "Fewer"
+[press Fewer]
+(stopped at line 11: something was divided by zero)

@@ -1,0 +1,4 @@
+[sound note("rest", 0.5)]
+[sound note("-", 0.5)]
+[sound note("c4", 0.5)]
+(stopped at line 7: "H2" isn't a note's name (they're like "C4", "F#3", "Bb5", and "rest"))

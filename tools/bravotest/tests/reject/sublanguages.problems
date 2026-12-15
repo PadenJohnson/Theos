@@ -10,10 +10,6 @@ line 6: `Colour` is the `graphics` sub-language's: put `use graphics` at the top
 # 2
 line 2: `use graphics` is said twice
     | use graphics
-line 3: there's no sub-language called `sound` (there are `graphics` and `data`)
-    | use sound
-line 4: the `store` sub-language is planned, and isn't made yet
-    | use store
 # 3
 line 1: a sub-language's name (`use graphics`, `use data`) starts with a small letter (`Graphics` starts with a capital, as records' and choices' names do)
     | use Graphics
@@ -73,3 +69,44 @@ line 28: there's no `red` here to change
     | red = blue
 line 31: a `let` outside the functions can't call `paper_wide` (only what just works a value out, as `colour` does, can be called there)
     | let early = paper_wide()
+# 6
+line 11: say what `kept` is to give, since it could be anything: `let x: list of whole = kept(...) or else []`
+    | let a = kept("basket")
+line 12: say what `kept` is to give, since it could be anything: `let x: list of whole = kept(...) or else []`
+    | show kept("basket")
+line 13: say what `kept` is to give, since it could be anything: `let x: list of whole = kept(...) or else []`
+    | if have b = kept("basket") then
+line 16: `c` needs `list of Item`, but this is `maybe list of Item` (it might be nothing: look with `if have`, or give a fallback with `or else`)
+    | let c: list of Item = kept("basket")
+line 17: `name` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | let d: list of Item = kept(5) or else []
+line 18: `keep` takes 2 things, but 1 is given
+    | keep("x")
+line 19: say what this might be: for instance `var x: maybe whole = nothing`
+    | keep("x", nothing)
+line 20: say what this is a list of: for instance `var x: list of whole = []`
+    | keep("x", [])
+line 21: this gives nothing back, so there's nothing to keep
+    | keep("x", nothing_back())
+line 22: `name` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | keep(5, 1)
+line 23: `&` (which joins two texts) needs `text`, but this is `maybe text` (it might be nothing: look with `if have`, or give a fallback with `or else`)
+    | show read_file("a") & "b"
+line 24: the fallback needs `whole`, but this is `text`
+    | let e: whole = kept("n") or else "none"
+line 29: a `let` outside the functions can't call `kept` (only what just works a value out, as `colour` does, can be called there)
+    | let early = kept("x") or else 1
+line 29: say what `kept` is to give, since it could be anything: `let x: list of whole = kept(...) or else []`
+    | let early = kept("x") or else 1
+# 7
+line 2: `ask` takes 1 thing, but none is given
+    | let name = ask()
+line 3: `n` needs `whole`, but this is `text`
+    | let n: whole = ask("How many?")
+line 4: the question needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | ask(5)
+line 7: a `let` outside the functions can't `ask`: asking is done inside functions
+    | let early = ask("?")
+# 8
+line 1: the `machine` sub-language is planned, and isn't made yet
+    | use machine

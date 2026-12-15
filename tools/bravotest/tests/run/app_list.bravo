@@ -1,0 +1,73 @@
+-- A list app: a field, a tick, and buttons made in a loop, each knowing its own item.
+
+use store
+
+app "Shopping"
+
+record Item
+    name: text
+    got: truth = false
+end
+
+state
+    items: list of Item = kept("items") or else []
+    typed: text = ""
+    hide_got: truth = false
+end
+
+function left(items: list of Item) returns whole
+    var n = 0
+    for each i in items
+        if not i.got then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+function add_item(change items: list of Item, name: text)
+    if trim(name) is not "" then
+        add(change items, Item(name: trim(name)))
+    end
+end
+
+window "Shopping: {left(items)} to get"
+    column
+        row
+            field "Add" into typed
+            button "Add" does
+                add_item(change items, typed)
+                typed = ""
+                keep("items", items)
+            end
+        end
+        tick "Hide what's in the basket" into hide_got
+        space
+        if count(items) is 0 then
+            label "Nothing on the list yet."
+        end
+        for i from 1 to count(items)
+            let item = items[i]
+            if not (hide_got and item.got) then
+                row
+                    if item.got then
+                        label "{item.name} (got)"
+                    else
+                        label item.name
+                    end
+                    button "Got it" does
+                        items[i].got = not item.got
+                        show "{item.name}: {items[i].got}"
+                    end
+                    button "Remove" does
+                        remove(change items, i)
+                        if count(items) is 0 then
+                            return
+                        end
+                        show "{count(items)} left on the list"
+                    end
+                end
+            end
+        end
+    end
+end
