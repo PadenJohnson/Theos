@@ -66,19 +66,23 @@ Done:
 - Games, a first version: a world of things on the mathematics core's solid bodies, flat
   (`use game`) and in space (`use game3d`, drawn by the 3D core), with levels kept as text
   files ([docs/games.md](docs/games.md)).
-- Several things at once, the first half: `together` starts several of a program's
-  functions as tasks that take turns at the words that wait (a guard on his rounds, a
-  clock, a tune and the game itself, each with a loop of its own). Under it, a program is
-  now carried out as a list of simple instructions and not as a tree, which is also what
-  let go of the limit on how deep a program may call (a few hundred before, ten thousand
-  now), made it up to 1.6 times quicker, and is the first half of a compiler.
+- Several things at once: `together` starts several of a program's functions as tasks
+  that take turns at the words that wait (a guard on his rounds, a clock, a tune and the
+  game itself, each with a loop of its own). Under it, a program is now carried out as a
+  list of simple instructions and not as a tree, which is also what let go of the limit
+  on how deep a program may call (a few hundred before, ten thousand now), made it up to
+  1.6 times quicker, and is the first half of a compiler.
+- Work on every core, with nothing written for it: a question asked of a long list, and
+  tasks under `together`, are shared out over the processor's cores by Bravo itself when
+  what they do only works values out (so nothing can come out differently). Measured on a
+  Raspberry Pi 4's four cores: 3.8 times quicker for a question with real work for each
+  item, 3.6 for four tasks.
 
 To do, in order:
 
-1. Several things at once, the second half: work that only works values out shared over
-   every core of the processor, by Bravo itself. Then machine code made from the
-   instructions, on Theos, for the PC and for ARM
-   ([docs/language.md](docs/language.md), "Designed, not built yet" and "How fast").
+1. Machine code made from the instructions, on Theos, for the PC and for ARM
+   ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops that
+   change each item of a list by itself, and a way to see what was shared out.
 2. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
    for things, joints and more shapes, behaviour that belongs to a kind of thing, then
    the studio itself (scenes laid out by hand, Play).
