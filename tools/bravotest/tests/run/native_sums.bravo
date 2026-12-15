@@ -1,0 +1,127 @@
+-- What machine code is made for: sums, comparisons, loops, and whole numbers, numbers and
+-- truths read and written in lists and records. (Held against the interpreter alone.)
+
+record Ball
+    x: number
+    y: number
+    hits: whole
+    live: truth
+end
+
+function collatz(start: whole) returns whole
+    var n = start
+    var steps = 0
+    while n is not 1
+        if n mod 2 is 0 then
+            n = n div 2
+        else
+            n = 3 * n + 1
+        end
+        steps = steps + 1
+    end
+    return steps
+end
+
+function sieve(limit: whole) returns whole
+    var gone: list of truth = []
+    repeat limit + 1 times
+        add(change gone, false)
+    end
+    var found = 0
+    for i from 2 to limit
+        if not gone[i + 1] then
+            found = found + 1
+            var j = i * i
+            while j <= limit
+                gone[j + 1] = true
+                j = j + i
+            end
+        end
+    end
+    return found
+end
+
+function bounce(rounds: whole) returns number
+    var balls: list of Ball = []
+    for i from 1 to 20
+        add(change balls, Ball(x: i, y: i * 2, hits: 0, live: i mod 3 is not 0))
+    end
+    var speed = 0.5
+    repeat rounds times
+        for each change b in balls
+            if b.live then
+                b.y = b.y + speed
+                b.x = b.x - speed * 0.25
+                if b.y > 30 then
+                    b.y = 30
+                    b.hits = b.hits + 1
+                    b.live = b.hits < 3
+                end
+            end
+        end
+        speed = speed * 1.01
+    end
+    var sum = 0.0
+    var hits = 0
+    for each b in balls
+        sum = sum + b.x + b.y
+        hits = hits + b.hits
+    end
+    return sum + hits
+end
+
+function main()
+    -- Whole numbers.
+    show collatz(27)
+    show sieve(5000)
+    show "{-7 div 2} {-7 mod 2} {7 div -2} {7 mod -2} {-7 div -2} {-7 mod -2} {6 div 3} {6 mod 3}"
+    var total = 0
+    for i from 10 to 1 step -3
+        total = total * 10 + i
+    end
+    show total
+    for i from 1 to 3
+        for j from i to 3
+            total = total + i * j
+        end
+    end
+    show total
+    -- Numbers.
+    show bounce(40)
+    var x = 1.0
+    var count = 0
+    while x < 1000000 and count < 100
+        x = x * 1.5 + 0.125
+        count = count + 1
+    end
+    show "{count} {x}"
+    show "{1.5 < 2.5} {2.5 <= 2.5} {3.5 > 2.5} {2.5 >= 3.5} {0.1 + 0.2 > 0.3}"
+    -- Lists, each its holder's own.
+    var numbers = [1.5, 2.5, 3.5]
+    let kept = numbers
+    numbers[2] = 20.5
+    var wholes = [3, 1, 2]
+    let before = wholes
+    for k from 1 to 3
+        wholes[k] = wholes[k] * wholes[k]
+    end
+    show "{numbers} {kept} {wholes} {before}"
+    var sum = 0
+    for each w in wholes
+        sum = sum + w
+    end
+    var flags = [true, false, true]
+    var yes = 0
+    for each f in flags
+        if f then
+            yes = yes + 1
+        end
+    end
+    show "{sum} {yes}"
+    -- A long loop (whoever runs the program is asked whether to carry on, many times).
+    var big = 0
+    for i from 1 to 250000
+        big = big + i mod 7
+    end
+    show big
+end

@@ -434,7 +434,71 @@ fn compiled(source: &str, folder: &Path) -> Result<bravo::code::Code, Vec<Proble
     // (The program's own name, when it's one named on the command line: a file it uses
     // may use it back.)
     let own = NAMED.get().cloned().unwrap_or_default();
-    bravo::compile_with(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)))
+    let mut code = bravo::compile_with(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)))?;
+    // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
+    if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
+        bravo::native::make(&mut code, &mut runnable);
+    }
+    Ok(code)
+}
+
+/// Memory that may be run, for programs' machine code: one long stretch asked of Linux
+/// the first time, handed out a piece after another and never taken back (the tool makes
+/// machine code for tens of thousands of little programs, and ends).
+static RUNNABLE: std::sync::Mutex<(usize, usize)> = std::sync::Mutex::new((0, 0));
+const RUNNABLE_ALL: usize = 512 << 20;
+
+#[cfg(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")))]
+fn runnable(bytes: &[u8]) -> Option<usize> {
+    let mut all = RUNNABLE.lock().ok()?;
+    if all.0 == 0 {
+        // mmap(nowhere in particular, so long, to read, write and run, its own and of no file)
+        let at: isize;
+        #[cfg(target_arch = "aarch64")]
+        unsafe {
+            std::arch::asm!("svc 0", in("x8") 222usize, inlateout("x0") 0usize => at, in("x1") RUNNABLE_ALL, in("x2") 7usize, in("x3") 0x4022usize, in("x4") -1isize, in("x5") 0usize);
+        }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            std::arch::asm!("syscall", inlateout("rax") 9isize => at, in("rdi") 0usize, in("rsi") RUNNABLE_ALL, in("rdx") 7usize, in("r10") 0x4022usize, in("r8") -1isize, in("r9") 0usize, out("rcx") _, out("r11") _);
+        }
+        if at <= 0 {
+            return None;
+        }
+        *all = (at as usize, at as usize + RUNNABLE_ALL);
+    }
+    let at = (all.0 + 15) & !15;
+    if at + bytes.len() > all.1 {
+        return None;
+    }
+    all.0 = at + bytes.len();
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
+        // (An ARM processor keeps what it's about to run apart from what's been written:
+        // it's told the two are to be made the same there.)
+        #[cfg(target_arch = "aarch64")]
+        {
+            let (from, to) = (at & !15, at + bytes.len());
+            let mut p = from;
+            while p < to {
+                std::arch::asm!("dc cvau, {0}", in(reg) p);
+                p += 16;
+            }
+            std::arch::asm!("dsb ish");
+            p = from;
+            while p < to {
+                std::arch::asm!("ic ivau, {0}", in(reg) p);
+                p += 16;
+            }
+            std::arch::asm!("dsb ish", "isb");
+        }
+    }
+    Some(at)
+}
+
+#[cfg(not(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64"))))]
+fn runnable(_bytes: &[u8]) -> Option<usize> {
+    None
 }
 
 /// Where something is, as it's said: a line, with its file if that's not the program itself.
@@ -460,11 +524,15 @@ fn told(source: &str, lines: bool, answers: &str) -> String {
 /// The same, with work shared out over the cores or not; and how many pieces of work went
 /// to them.
 fn told_on(source: &str, lines: bool, answers: &str, share: bool) -> (String, u32) {
+    told_how(source, lines, answers, Limits { share, ..Limits::default() })
+}
+
+fn told_how(source: &str, lines: bool, answers: &str, limits: Limits) -> (String, u32) {
     let mut out = Out::new(256 << 20);
     out.answers = answers.lines().map(String::from).collect();
     out.until = Some(Instant::now() + Duration::from_secs(20));
     let mut text = String::new();
-    match outcome(source, Limits { share, ..Limits::default() }, &mut out) {
+    match outcome(source, limits, &mut out) {
         Err(problems) => {
             for p in problems {
                 let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
@@ -568,6 +636,9 @@ fn from_files(score: &mut Score) {
         let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
         let (got, shared) = told_on(&source, true, &answers, true);
         score.held(&name, &got, &path.with_extension("out"));
+        // With machine code made for some of it, it does what the interpreter alone does.
+        let alone = told_how(&source, true, &answers, Limits { native: false, ..Limits::default() }).0;
+        score.check(&format!("{}: the same with machine code as without", name), alone == got, || differ(&alone, &got));
         // What went to the cores came out as it does on one. (A program named `shared...`
         // is there to try that: some of it has to have gone, where there are cores.)
         if shared > 0 || name.contains("shared") {
@@ -1037,25 +1108,28 @@ fn bench() {
         ("bench/balls", || format!("{}", native::balls(2000).round() as i64)),
         ("bench/words", || native::words(20_000).to_string()),
     ];
-    println!("{:<16} {:>12} {:>12} {:>8}", "", "Bravo, ms", "Rust, ms", "times");
+    println!("{:<16} {:>12} {:>12} {:>10} {:>8}", "", "Bravo, ms", "no m.code", "Rust, ms", "times");
     for (name, _, source) in programs("bench") {
-        let code = match bravo::compile(&source) {
+        let code = match compiled(&source, &used()) {
             Ok(code) => code,
             Err(problems) => {
                 println!("{}: {}", name, problems[0]);
                 continue;
             }
         };
-        let mut best = f64::MAX;
+        // With the machine code made for it, and with the interpreter alone.
+        let mut best = [f64::MAX; 2];
         let mut shown = String::new();
-        for _ in 0..3 {
-            let mut out = Out::new(512 << 20);
-            let t = Instant::now();
-            if let Err(s) = bravo::run::run(&code, &mut out, Limits::default()) {
-                println!("{}: stopped at line {}: {}", name, s.line, s.message);
+        for (k, native) in [true, false].into_iter().enumerate() {
+            for _ in 0..3 {
+                let mut out = Out::new(512 << 20);
+                let t = Instant::now();
+                if let Err(s) = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }) {
+                    println!("{}: stopped at line {}: {}", name, s.line, s.message);
+                }
+                best[k] = best[k].min(t.elapsed().as_secs_f64() * 1000.0);
+                shown = out.lines.join(" ");
             }
-            best = best.min(t.elapsed().as_secs_f64() * 1000.0);
-            shown = out.lines.join(" ");
         }
         match natives.iter().find(|n| n.0 == name) {
             Some((_, native)) => {
@@ -1067,9 +1141,9 @@ fn bench() {
                     rust = rust.min(t.elapsed().as_secs_f64() * 1000.0);
                 }
                 let agree = if same == shown { String::new() } else { format!("  (Bravo shows {}, Rust {})", shown, same) };
-                println!("{:<16} {:>12.1} {:>12.2} {:>8.0}{}", name, best, rust, best / rust.max(1e-6), agree);
+                println!("{:<16} {:>12.1} {:>12.1} {:>10.2} {:>8.0}{}", name, best[0], best[1], rust, best[0] / rust.max(1e-6), agree);
             }
-            None => println!("{:<16} {:>12.1}   (shows {})", name, best, shown),
+            None => println!("{:<16} {:>12.1} {:>12.1}   (shows {})", name, best[0], best[1], shown),
         }
     }
 }
@@ -1183,7 +1257,9 @@ fn work(args: Vec<String>) -> i32 {
                     let name = code.functions.get(k).map_or_else(|| format!("(the app's part {})", k - code.functions.len()), |f| f.name.clone());
                     println!("{}: {} places, {} of them its names", name, chunk.slots, chunk.locals);
                     for (at, ins) in chunk.ops.iter().enumerate() {
-                        println!("  {:4}  line {:<4} {:?}", at, bravo::line_of(chunk.lines[at]), ins);
+                        // (`>`: where the interpreter goes into machine code.)
+                        let way_in = matches!(chunk.fast.get(at), Some(bravo::code::Ins::Native(_)));
+                        println!("  {}{:4}  line {:<4} {:?}", if way_in { '>' } else { ' ' }, at, bravo::line_of(chunk.lines[at]), ins);
                     }
                     for (at, tree) in chunk.exprs.iter().enumerate() {
                         println!("  tree {}: {:?}", at, tree);

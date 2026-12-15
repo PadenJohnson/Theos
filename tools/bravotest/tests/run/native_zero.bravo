@@ -1,0 +1,9 @@
+-- Dividing by nothing, in a loop that's machine code: whole numbers, then never reached.
+
+function main()
+    var total = 0
+    for i from 3 to -3 step -1
+        total = total + 60 div i
+    end
+    show total
+end

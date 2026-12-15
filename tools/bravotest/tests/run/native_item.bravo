@@ -1,0 +1,10 @@
+-- An item that isn't there, asked for in a loop that's machine code.
+
+function main()
+    let numbers = [10, 20, 30]
+    var sum = 0
+    for i from 1 to 5
+        sum = sum + numbers[i]
+    end
+    show sum
+end

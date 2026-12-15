@@ -1,0 +1,11 @@
+-- Past what a whole number holds, in a loop that's machine code: said by the interpreter,
+-- with the line.
+
+function main()
+    var n = 1
+    var rounds = 0
+    while true
+        n = n * 3
+        rounds = rounds + 1
+    end
+end
