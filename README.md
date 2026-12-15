@@ -65,7 +65,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   Applications menu beside the others. And a Terminal, for those who like to type their
   commands.
 
-Everything, app by app, is in [docs/features.md](docs/features.md).
+Everything, app by app, is in [docs/features.md](docs/features.md). Where the project
+stands and what's next is in [STATUS.md](STATUS.md); writing programs for Theos, on Theos,
+is in [docs/bravo-guide.md](docs/bravo-guide.md).
 
 ## Screenshots
 
