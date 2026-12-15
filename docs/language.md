@@ -215,10 +215,55 @@ skip                                     -- on to the loop's next round
 return value
 fail "why"
 try call(...) else ... end
+
+together                                 -- several things at once (below)
+    patrol(guard)
+    let answer = work_out(numbers)
+end
 ```
 
 `when` takes a choice, a whole number, a text or a truth, and must answer every case: all of
 a choice's, or an `else`. A case's `(a, b)` names what the case holds.
+
+### Several things at once
+
+```
+together
+    patrol(guard)
+    count_down(60)
+    let name = ask_who()
+end
+show "Hello, {name}"
+```
+
+Each line under `together` is a call of one of the program's own functions. They're all
+started, and the block is over when every one of them is. A line can name what its call
+gives back (`let name = ...`), and the name is there after the `end`; no line can use
+another's, since none of them is done until all are.
+
+What's started this way is a **task**. Tasks take turns: one runs until it comes to a word
+that waits, then the next has its turn, and so on round. The words that wait are `wait`,
+`next_frame`, `ask`, and `note` when the line of notes is full. So:
+
+- there's never an instant at which two tasks are both part way through changing
+  something, nothing to lock, and a program does the same thing every time it's run;
+- a wait in one task doesn't hold the others up: `wait(2)` in one and `wait(3)` in another
+  are both over after three seconds, not five;
+- a frame belongs to all of them: each task that draws ends its turn with `next_frame()`,
+  the picture is shown once they all have, and they all go on at the next frame;
+- a task that never comes to such a word (a long sum) runs to its end before the others
+  go on. That's as it's meant to be; sharing big sums out over the processor's cores is the
+  other half, below ("Designed, not built yet").
+
+A task is handed values, as any function is, and each task's variables are its own. What
+tasks share is what the whole program shares: a game's world, the paper, what's kept, the
+sound. That is how they work together: one moves the guard, and another, drawing the
+world, shows him moved.
+
+A task can start tasks of its own (it goes on when those are done). Something that goes
+wrong in any task stops the whole program, with the line, as always. Not yet: a function
+that `can fail` can't be started this way (start one that deals with the failure), nor one
+that's handed something to `change`; and a program can have a thousand tasks going at once.
 
 ### Records and choices
 
@@ -822,54 +867,23 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**Several things at once.** Asked for on 15 December 2026: "multi threading or multiple
-running at a time will need built into the language overall". It's the next piece of the
-language itself. Bravo is in a good place for it, because the thing that makes doing
-several things at once dangerous in other languages, two pieces of code changing the same
-thing, is what Bravo's rules already keep from happening: values aren't shared, and
-whatever changes something says so (`change`). Two forms, which answer two different
-needs:
+**Work shared out over every core.** The other half of "several things at once" (tasks,
+above, are the first: asked for on 15 December 2026, "multi threading or multiple running
+at a time will need built into the language overall"). Tasks are for several things going
+on; this is for work that's simply big. A question asked of a list, or a loop, whose parts
+only work values out (the checker knows which functions do: they change nothing handed to
+them and ask nothing of the world) can be shared out over the processor's cores by Bravo
+itself, with no new words, the answers put back in order. The program that was right on
+one core is right on eight, because nothing in it could see the difference. For bigger
+pieces, tasks under `together` that only work values out run on different cores.
 
-*Tasks*, for several things going on in one program (a guard walking his rounds while a
-clock counts down and the player is asked something):
-
-```
-together
-    patrol(guard)
-    count_down(60)
-end
-```
-
-Each line under `together` is started, and the block is over when all of them are. Tasks
-take turns: one runs until it has to wait (`wait`, `next_frame`, `advance`, `ask`), then
-the next. So there's never an instant at which two tasks are both in the middle of
-changing something, nothing to lock, and a program does the same thing every time it's
-run. What tasks share is what's already shared by design: an app's `state`, a game's
-world.
-
-*Every core*, for work that's simply big. A question asked of a list, or a loop, whose
-parts only work values out (the checker knows which functions do: they change nothing
-handed to them and ask nothing of the world) can be shared out over the processor's cores
-by Bravo itself, with no new words, the answers put back in order. The program that was
-right on one core is right on eight, because nothing in it could see the difference. For
-bigger pieces, tasks under `together` that only work values out run on different cores.
-
-What it needs under the words: each task a machine and a stack of its own (the
-interpreter follows a program's shape with its own stack, so a task that waits has to keep
-its place); values that can be handed from core to core (counted in a way two cores can
-both count, or copied across); and whoever runs the program giving it the cores, as
-Theos's apps are given them now. The same two forms mean the same thing once Bravo is
-compiled, where they cost nothing extra.
-
-The route proposed (15 December 2026; not yet agreed, not begun): before either form, a
-checked program is turned into a list of simple instructions carried out by a loop, in
-place of the tree the interpreter walks now. A running program is then a list of frames
-that can be put down and picked up, which is all a task is; the limits on how deep a
-program may go, which exist because the interpreter leans on its own stack, go away; and
-the same instructions are what machine code is later made from, so it's the compiler's
-first half and nothing of it is thrown away. A compiler by itself wouldn't give either
-form: compiled code meets the same two walls (a place kept on one stack, values one core
-alone may count).
+What it needs under the words: values that can be handed from core to core (counted in a
+way two cores can both count, or copied across); the checker knowing which functions only
+work values out; and whoever runs the program giving it the cores, as Theos's apps are
+given them now. Bravo is in a good place for it, because the thing that makes this
+dangerous in other languages, two pieces of code changing the same thing, is what Bravo's
+rules already keep from happening: values aren't shared, and whatever changes something
+says so (`change`).
 
 (Already so today, under the language: every program runs apart from the others, on
 whichever core is free, and the 3D drawing under `game3d` is spread over every core.)
@@ -901,7 +915,8 @@ for its apps, and for the test tool. A program's text goes through:
 | `lex.rs`, `parse.rs` | read the text into a tree that still has everything the writer wrote (`ast.rs`: comments, blank lines, numbers as they were spelt) |
 | `fmt.rs` | writes that tree out in the standard form |
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
-| `run.rs` | carries that out |
+| `lower.rs` | turns that into instructions: each function a list of simple steps (go to, call, add, compare...), with only the values that are merely worked out left as trees |
+| `run.rs` | carries the instructions out: a loop, a stack of frames for each task, and the tasks taking turns |
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
 | `play.rs` | the `game` and `game3d` words handed to the game layer (`src/game`: a world of things on the mathematics core's solid bodies, flat and in space, and scenes as words), which whoever runs the program keeps; only `draw` is the host's own |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
@@ -921,30 +936,57 @@ and `player.rs` shows as a whole window: the window a program opens in from the
 Applications menu. `bravoguide.rs` shows [bravo-guide.md](bravo-guide.md), which is built
 into the program, in the editor's pane.
 
+**Instructions, not a tree.** Until 15 December 2026 the interpreter walked the checked
+program as a tree, with a call of its own for every block inside a block and every call
+inside a call. Where a running program had got to was then spread up the interpreter's own
+stack, which is why a function could only call itself a few hundred deep, and why a
+program couldn't be put down part way and picked up again. Now `lower.rs` turns each
+function into a list of instructions (`code.rs`: `Ins`), and `run.rs` is a loop that takes
+them one at a time. A function that's running is a *frame*: a row of places in a stack
+(its own names first, then the places the instructions work in) and the number of the
+instruction it's at. That gives three things:
+
+- a **task** is nothing more than a stack of frames of its own, so `together` is the
+  loop going from one task's frames to another's at the words that wait;
+- a program can call as deep as its memory allows (ten thousand calls inside each other
+  before it's taken to be a function calling itself for ever), using none of the
+  interpreter's own stack for it;
+- the instructions are what machine code is to be made from: the compiler's first half.
+
+What's still a tree is a value that's only worked out (`a.x * 2 + count(list)`), without
+calling the program's own functions or waiting: `Ins::Eval` hands it to the tree-follower
+there always was. A call inside such a value is taken out first into a place of the frame,
+in the order the program's reader would expect, so the tree left over has none. Sums and
+comparisons of whole numbers and numbers, a record's field, a list's item, and all of what
+decides which step is next have instructions of their own. `tools/bravotest ins FILE`
+prints a program's.
+
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
-own. It counts how much is inside something else as a program runs (calls in calls), since
-its own stack follows the program's shape, and turns a call down before the stack could run
-out. It never follows a value down with calls of its own to throw it away, compare it or
-show it, since a program may build a tree a million levels deep. And it asks its host before
-the program makes anything big, and every so often otherwise, whether there's the memory and
-whether to carry on.
+own. It counts how many calls are inside each other, and stops a program that passes ten
+thousand (a function calling itself for ever) with a sentence. It never follows a value
+down with calls of its own to throw it away, compare it or show it, since a program may
+build a tree a million levels deep. And it asks its host before the program makes anything
+big, and every so often otherwise, whether there's the memory and whether to carry on.
 
 ## How fast
 
-Measured on a Raspberry Pi 4 (14 December 2026) with `bravotest bench`: four programs, each
-also written in Rust and built with full optimisation.
+Measured on a Raspberry Pi 4 (15 December 2026) with `bravotest bench`: four programs, each
+also written in Rust and built with full optimisation. The middle column is the interpreter
+as it was the day before, walking the tree, measured again in the same hour.
 
-| | Bravo's interpreter | Rust | Times slower |
-|---|---|---|---|
-| The 27th Fibonacci number the slow way (calls, whole-number sums) | 153 ms | 2.6 ms | 60 |
-| The primes below 300,000 (loops, a long list) | 283 ms | 2.2 ms | 130 |
-| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 187 ms | 1.4 ms | 130 |
-| A sentence's words counted 20,000 times (texts, a table) | 458 ms | 58 ms | 8 |
+| | As instructions | As a tree | Rust | Times slower than Rust |
+|---|---|---|---|---|
+| The 27th Fibonacci number the slow way (calls, whole-number sums) | 131 ms | 154 ms | 2.8 ms | 47 |
+| The primes below 300,000 (loops, a long list) | 170 ms | 277 ms | 2.0 ms | 87 |
+| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 127 ms | 190 ms | 1.4 ms | 88 |
+| A sentence's words counted 20,000 times (texts, a table) | 430 ms | 446 ms | 59 ms | 7 |
 
-So: a plain interpreter, 60 to 130 times slower than Rust at sums and loops, 8 times at work
-done by Theos's own functions. That's enough for most of what an app does between two
-key presses, and not for a game's inner loops. The ways to the rest, in order (only the
-first is built; the others' figures are what such things usually reach, not measurements):
+So: still an interpreter, 50 to 90 times slower than Rust at sums and loops, 7 times at
+work done by Theos's own functions. The instructions made it up to 1.6 times quicker,
+which wasn't their purpose (tasks, and machine code later, were). That's enough for most
+of what an app does between two key presses, and not for a game's inner loops. The ways to
+the rest, in order (only the first is built; the others' figures are what such things
+usually reach, not measurements):
 
 1. **This interpreter.**
 2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
@@ -952,22 +994,21 @@ first is built; the others' figures are what such things usually reach, not meas
    computer that builds Theos turns a Bravo app into Rust, and Rust's optimiser does the
    rest: the speed of an app written in Rust by hand, without Theos needing that optimiser
    itself. This is the near way to "matches Rust".
-3. **Bravo's own compiler in Theos** (PC and ARM), from the checked form the interpreter
+3. **Bravo's own compiler in Theos** (PC and ARM), from the instructions the interpreter
    runs: perhaps 2 to 5 times slower than Rust at first.
 4. **Its own optimiser.** Closing that gap on Theos itself is the long part: years of work
    for C's and Rust's compilers. Nothing in the language has to change for it.
 
-The interpreter's limits in Theos today: a function can call itself about 300 to 600 deep
-(depending on how it's written) before it's stopped, and a program can hold 256 MB of
-things before it's stopped. The first keeps the interpreter within a quarter of the 12 MiB
-stack it's given (the Terminal's `selftest` measures it on the computer it runs on); the
-second keeps a program that never stops making things from taking the computer's memory.
+The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
+tasks at once, and 256 MB of things before a program is stopped. The first two catch a
+program that calls itself, or starts things, for ever; the third keeps one that never
+stops making things from taking the computer's memory.
 
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (276 checks: 68 programs run and held against what they should show,
-   each also in the standard form; 410 mistakes each turned down with its own sentence;
+   `tools/bravotest` (292 checks: 73 programs run and held against what they should show,
+   each also in the standard form; 427 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -989,10 +1030,12 @@ second keeps a program that never stops making things from taking the computer's
    work on a list of anything (`any T`).
 6. **Done:** the guide, in Theos itself ([bravo-guide.md](bravo-guide.md): Bravo's Help
    button, F1 on a word).
-7. **Next:** several things at once: tasks (`together`), and work shared out over every
-   core ("Designed, not built yet", above).
+7. **Begun:** several things at once. Done: the program as instructions (`lower.rs`), and
+   tasks on them (`together`). Next: values that can be handed from core to core, and work
+   that only works values out shared over every core ("Designed, not built yet", above).
 8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
-9. Bravo's own compiler in Theos.
+9. Bravo's own compiler in Theos: machine code for the PC and for ARM, made from the
+   instructions.
 10. Tools for the writer (stepping through a program, looking at its values), and a written
    definition of the language with a version 1 that programs can rely on.
 11. The visual builder: screens first, then blocks for code.

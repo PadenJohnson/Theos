@@ -671,6 +671,66 @@ tree compiles these files with the real canvas, fonts, `g3d` and `math` on the b
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
 
+## Bravo as instructions, and tasks (2026-12-15, later)
+
+Asked for: "work on what you've recommended three first under the order you'd take" (the
+program as instructions with tasks on it; then values across cores and pure work shared
+out; then machine code from the instructions). This is the first of the three. What the
+words mean is in [language.md](language.md) ("Several things at once", "How it's built").
+
+- **`src/bravo/lower.rs`** runs at the end of `compile`: each function's checked tree
+  becomes a `code::Chunk` (`ops: Vec<Ins>`, a line for each, the trees and places-to-put
+  the instructions name, how many places its frame has and how many of those are the
+  function's own names). The trees are used up (`Function::body` is left empty). An app
+  gets three kinds of chunk that share one frame: `App::start` (the state), `App::draw`
+  (the window's description, which ends by giving the title) and one for each button.
+- **What stays a tree, and the order things happen in.** `busy(e)`: does working `e` out
+  call a program function, wait (`ask`, a sub-language word marked `kit::Waits`), or
+  `try`? If not, it's `Ins::Eval(tree, place)`. If so, the busy parts are worked out by
+  instructions into working places, and the tree is made over to read those
+  (`Expr::Take(place)`, which empties the place as it reads). Whatever is written before
+  a busy part and isn't written out in full is worked out before it too (`leaves`,
+  `args`): `[random(1, 6), roll()]` must throw the first die first. A local that
+  something later hands over to be changed is copied first (`changes`).
+- **Working places are emptied by reading.** A list left lying in a working place would
+  stay shared, and the next change to the list would copy it. So instructions *take* from
+  working places and copy from the function's names (`grab!` in `run.rs`); the ones with
+  a comparison in them read without taking, and are only made for values that take no
+  room (`plain`, `comparable`).
+- **`run.rs`**: `Machine::run_task` is the loop. `Frame { chunk, pc, base, dst }`; a call
+  moves its arguments from the caller's working places to the new frame's first places. A
+  `change` argument: `Ins::Open` finds the place when its turn among the arguments comes
+  (`Task::found`), the call takes what's there (`hand_over`) and notes that it's out
+  (`Out`), and returning, or a failure on its way up, puts it back. `for each change` uses
+  the same note for the item it's on. `try`: `Ins::Try` pushes a `Handler` (how many
+  frames, how many things out, how many places found); `Ins::Fail` pops one and unwinds
+  to it (`caught`), or, with none, the program has failed.
+- **Tasks.** `Task` is a stack, frames, handlers and outs of its own. The running one's
+  stack is `Machine::stack` (so `eval` and the rest are as they were); `next_task` swaps.
+  `drive` gives turns in order. `Ins::Start` makes a task for a function (its arguments
+  moved in, its answer's place in the starter's stack noted); `Ins::Join` puts the
+  starter down until its tasks are done. A word that waits, with others going, asks the
+  host without waiting (`Host::kit_soon`, `ask_soon`: `Ok(None)` is "not yet", and the
+  instruction is tried again on the task's next turn); when a whole round gets nowhere,
+  `Host::idle` waits for something to happen. Alone (`Machine::awake` is 1), the same
+  words simply wait as before, so a program without `together` is untouched. A host that
+  knows nothing of tasks still works: its waits block, one after another.
+- **The hosts.** `apps/docs/src/bravorun.rs`: each waiting task's time (`waits`), who
+  waits for the frame (`frame_waits`; the picture is marked fresh in `idle`, when everyone
+  has drawn), who's asking (`asker`; a second asker waits its turn). `next_in` no longer
+  says "wait for the person" while other tasks have a time to wait for. The interpreter's
+  side stack went from 12 MiB to 2: calls aren't on it now. `tools/bravotest`: a pretend
+  clock in millionths of a second (`idle` moves it to the next thing waited for), so what
+  tasks do comes out in the order the clock gives and is the same every run.
+- **Measured** (Pi 4, `bravotest bench`, tree against instructions in the same hour):
+  fib 154 → 131 ms, primes 277 → 170, balls 190 → 127, words 446 → 430. The interpreter's
+  own stack, 10,000 calls deep: 3 KiB (it was about 490 KiB a few hundred deep).
+- **What's next on this** (the other two of the three): values that can be handed from
+  core to core and work that only works values out shared over the cores; then machine
+  code from `Ins`. For the second the frame's places want to be told apart (those that
+  only ever hold a whole number, a number or a truth, and the rest), so that machine code
+  can write to one without first asking what was there.
+
 ## The game layer, and Bravo's `game` and `game3d` (2026-12-15)
 
 Asked for: "start working on the game support side of software with the math core,

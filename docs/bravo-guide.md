@@ -474,6 +474,128 @@ function main()
 end
 ```
 
+## Several things at once
+
+Some programs have more than one thing going on: a guard walks his rounds while a clock
+counts down and the player is asked something. Each of those is easy to write as a
+function with a loop of its own. `together` starts several functions at once:
+
+```bravo
+use time
+
+function count_down(from: whole)
+    for n from from to 1 step -1
+        show "{n}..."
+        wait(1)
+    end
+    show "Go!"
+end
+
+function patrol(name: text, rounds: whole)
+    repeat rounds times
+        show "{name} goes left"
+        wait(1.5)
+        show "{name} goes right"
+        wait(1.5)
+    end
+end
+
+function greeting() returns text
+    let name = ask("Who goes there?")
+    return "Pass, {name}."
+end
+
+function main()
+    together
+        count_down(5)
+        patrol("The guard", 2)
+        let said = greeting()
+    end
+    show said
+end
+```
+
+Each line under `together` is a call of one of your own functions. They all start, and the
+program goes on after the `end` when every one of them is done. A line can name what its
+function gives back (`let said = greeting()`); the name is there after the `end`.
+
+They take turns. One goes until it comes to a word that waits, then the next has its turn:
+
+- `wait(seconds)`, `next_frame()` and `ask(question)` always let the others go on;
+- `note(...)` does when the line of notes is full.
+
+So the countdown's second and the guard's second and a half go by at the same time, and
+the question waits for its answer without stopping either. Because only one of them is
+ever going at any instant, nothing gets muddled: the program does the same every time.
+
+Each function has its own variables, and is handed values as always. What they share is
+what the whole program shares: the paper, a game's world, what's kept, the sound. In a
+game that's how they work together. One function is the game itself (the keys, `advance()`,
+`draw()`, `next_frame()`); another moves a lift up and down; another plays the tune:
+
+```bravo
+use graphics
+use game
+use time
+use sound
+
+function play(hero: Thing)
+    while true
+        if key("left") then
+            push(hero, -12, 0)
+        end
+        if key("right") then
+            push(hero, 12, 0)
+        end
+        advance()
+        background(white)
+        draw()
+        next_frame()
+    end
+end
+
+function lift(platform: Thing)
+    while true
+        go(platform, 0, -40)
+        wait(2)
+        go(platform, 0, 40)
+        wait(2)
+    end
+end
+
+function tune()
+    while true
+        for each name in ["C4", "E4", "G4", "C5"]
+            note(name, 0.25)
+        end
+    end
+end
+
+function main()
+    paper(480, 300)
+    fixed(block("ground", 240, 290, 480, 20))
+    let platform = block("lift", 380, 250, 90, 10)
+    driven(platform)
+    let hero = ball("hero", 120, 200, 14)
+    together
+        play(hero)
+        lift(platform)
+        tune()
+    end
+end
+```
+
+Good to know:
+
+- A function that never comes to a word that waits (a long sum) finishes before the
+  others go on.
+- When several of them draw, each ends its turn with `next_frame()`; the picture is shown
+  once they all have.
+- If something goes wrong in one of them, the whole program stops, with the line.
+- Under `together` a function can't be handed something to `change`, and a function that
+  `can fail` can't be started (start one that deals with the failure itself). A function
+  started this way can start others with a `together` of its own.
+
 ## Apps
 
 A program that begins `app "Name"` is an app: it has no `main`, but a `state` (what it

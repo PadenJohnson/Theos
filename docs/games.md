@@ -114,6 +114,20 @@ end
 `draw()` puts the world on the paper where the loop says, so a game paints what it likes
 under it and over it with the `graphics` words it already knows.
 
+A game with more than one thing going on needn't weave them into that one loop. Each can
+be a function with a loop of its own, started `together` ([language.md](language.md),
+"Several things at once"):
+
+```
+together
+    play(hero)        -- the loop above
+    lift(platform)    -- go(platform, 0, -40); wait(2); go(platform, 0, 40); wait(2); for ever
+    tune()            -- notes, one after another
+end
+```
+
+They share the world, which is how the lift's moving shows in what `play` draws.
+
 ## What a studio needs, and whether it's there
 
 | A studio does this | It needs | There? |
@@ -122,7 +136,7 @@ under it and over it with the `graphics` words it already knows.
 | Changes a thing's properties in a panel | every property readable and settable, one at a time | yes, in the layer (`look`, `set_*`); Bravo has no words to *read* a look back yet |
 | Saves a level and opens it again | scenes as words | yes |
 | Plays the level | the same world run by the same code | yes: a studio and a game share `src/game` |
-| Gives things behaviour | Bravo run against the world | yes, as a program with its own loop; a thing with a behaviour *of its own* ("every coin spins") wants a way to say "for every thing of this kind, each frame", which isn't made |
+| Gives things behaviour | Bravo run against the world | yes, as a program with its own loop, and (new) as several loops at once: `together` starts a function for the world and one for each thing that does something by itself (a lift, a guard), which take turns at `wait` and `next_frame`. A behaviour for *every thing of a kind* ("every coin spins") wants a task started for each of a list of things, which `together` can't say yet (its lines are written out) |
 | Pictures for things | sprites: a picture file shown on a thing, turned and sized with it | **no** |
 | Sounds on events | `use sound` beside `use game` | yes (`bump` says how hard) |
 | Things joined together | hinges, ropes | the core has them (`Joint`); the layer and Bravo don't yet |
@@ -138,10 +152,12 @@ under it and over it with the `graphics` words it already knows.
 3. More of the core brought up: joints, polygons and capsules, a pointer that picks things
    up (the core's `hand`), picking through the eye in space.
 4. Behaviour that belongs to a kind of thing, so a scene's things can be given their
-   Bravo in a studio.
+   Bravo in a studio (tasks, new, are what it will run on: a task for each thing that
+   does something by itself).
 5. The studio itself: the scene view, the panel of properties, Play.
-6. Speed: Bravo translated or compiled ([language.md](language.md)), since a game's own
-   loop is where an interpreter is slowest.
+6. Speed: Bravo compiled ([language.md](language.md)), since a game's own loop is where
+   an interpreter is slowest. Begun: a program is carried out as instructions now, which
+   machine code is to be made from.
 
 Tried so far only in the test machine (QEMU), like the rest of Bravo; not on a real
 computer.

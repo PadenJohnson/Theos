@@ -1097,9 +1097,17 @@ Kids mode.
     no other folder. `use time` gives the date, the time of day and `wait(seconds)`;
     `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
     game's sounds are (while the window is in front and no music is playing).
-  - A program can't hurt the computer. One that calls itself for ever, or keeps making
-    things until it has taken 256 MB, is stopped with a line and a sentence; a line drawn
-    to a million dots away is cut to the paper.
+  - **Several things at once (new).** Under `together`, each line starts one of the
+    program's functions, and they all go on at once: a guard walks his rounds while a
+    clock counts down, a tune plays and the player is asked something. One has its turn
+    until it comes to a word that waits (`wait`, `next_frame`, `ask`), then the next; so
+    two seconds' wait in one and three in another are over in three, a frame is shown
+    once every one that draws has drawn, and the program does the same thing every time
+    it's run. A line can name what its function gives back (`let total = add_up(list)`).
+  - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
+    inside each other), starts a thousand things at once, or keeps making things until it
+    has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots
+    away is cut to the paper.
 - **Terminal**: commands typed a line at a time, to look through folders, move files about
   and run programs.
   - Plain words, and beside them the ones people know from DOS and Unix: `list` (`dir`,
