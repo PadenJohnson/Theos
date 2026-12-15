@@ -259,6 +259,9 @@ pub fn start(why: &str) -> bool {
     let bios = Bios { b: &rom };
     let mut init = Init::new(&r, &bios, None, None, -1, 0, -1);
     init.gpio_nv50 = true;
+    // (A script that asks for a pixel clock gets it, as from nouveau's
+    // gf100_devinit_pll_set. The E6530's own scripts ask for none.)
+    init.vpll_gf100 = true;
     let scripts = init.post_scripts();
     if scripts.is_empty() {
         kprintln!("nvidia: not started: its VBIOS lists no start-up scripts");
@@ -273,6 +276,11 @@ pub fn start(why: &str) -> bool {
     kprintln!("nvidia: starting the chip ({}): {} scripts from its VBIOS at {:x?}", why, scripts.len(), scripts);
     let t0 = crate::cpu::now_us();
     r.mask(0x000200, 1, 1); // the I2C ports reachable (nouveau nv04_devinit_preinit)
+    // The chip's further VGA registers unlocked before any script runs (nouveau
+    // nvkm_devinit_preinit: nvkm_lockvgac; the E6530's scripts do it themselves, 43
+    // writes in).
+    r.wr8(0x6013d4, 0x3f);
+    r.wr8(0x6013d5, 0x57);
     for &s in &scripts {
         let before = init.writes;
         if let Err(e) = init.run_quiet(s, true) {
@@ -421,7 +429,7 @@ fn look(rom: &[u8], from: &str) -> bool {
 
 /// Register ranges saved to the stick (start, number of 32-bit registers): the older display
 /// engine's, as nouveau's nv50 and gf100 code names them.
-const SNAPSHOT: [(u32, u32); 22] = [
+const SNAPSHOT: [(u32, u32); 27] = [
     (0x000000, 0xa0),   // PMC: identification, interrupts, engine enables (0x200)
     (0x001700, 0x10),   // PRAMIN window, BAR1 and BAR3 instance blocks
     (0x00e000, 0x200),  // GPIO lines, I2C ports, AUX channels (0xe4c0 and up)
@@ -444,6 +452,11 @@ const SNAPSHOT: [(u32, u32); 22] = [
     (0x61c000, 0x800),  // SORs 0 to 3 (HDMI, DVI, DisplayPort, LVDS outputs)
     (0x614200, 0x40),   // head 0's clock divider
     (0x615b00, 0x40),   // SOR 3's clock divider
+    (0x610300, 0x40),   // the engine's register for single commands, and what follows
+    (0x611000, 0x100),  // the rest of head 1's asked and armed state (its clock at 0x611010)
+    (0x614a00, 0x40),   // head 1's clock divider
+    (0x616000, 0x80),   // head 0 as it runs (its status, and what it's able to do)
+    (0x619400, 0x40),   // the VGA side's hold on the display (0x6194e8)
 ];
 
 // ---- I2C, a bit at a time (nouveau i2c/bit.c over i2c/busnv50.c) -------------------------

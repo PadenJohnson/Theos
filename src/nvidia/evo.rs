@@ -32,6 +32,14 @@
 //!
 //! *Written from nouveau without the chip: every step says in the log how it went.* Not yet:
 //! the monitor after deep sleep (the chip loses all of this), and its sound.
+//!
+//! Where the Latitude E6530 has got to (15 December 2026): the engine takes every command
+//! and keeps the picture's size, place and format, but not one of the head's timings (the
+//! pixel clock, the raster, the cursor's control), so the head never takes a mode. What
+//! nouveau does at start-up and Theos didn't is now done (each output's power set for
+//! normal use: `powers`), and before anything is attached to a head the head is asked what
+//! it keeps (`keeps`), with one more thing done each time it keeps no timing (`Ready`), so
+//! that one start on the laptop says which the engine wanted.
 
 use alloc::format;
 use alloc::string::String;
@@ -40,7 +48,7 @@ use core::sync::atomic::{fence, AtomicBool, Ordering::SeqCst};
 
 use spin::Mutex;
 
-use super::bios::{pll_calc, Bios, DcbOut, Init};
+use super::bios::{set_vpll, Bios, DcbOut, Init};
 use super::{vram_read, vram_write, Bar0};
 use crate::memory::Dma;
 
@@ -238,6 +246,42 @@ const HEAD_REGS: [(u32, u32); 42] = [
     (0x08d8, 0x610b48), (0x08dc, 0x610b50), (0x0900, 0x610a18), (0x0904, 0x610ab8), (0x0910, 0x610c70), (0x0914, 0x610c78),
 ];
 
+/// What's done, in turn, until a head keeps the timing it's sent (each keeps what the ones
+/// before it did).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ready {
+    /// Nothing more than nouveau's start-up, the outputs' power included.
+    AsItIs,
+    /// Both heads' cursor channels started (nouveau has them running before any mode set).
+    Cursors,
+    /// The display taken from the chip's VGA side whether it asked to hand it over or not
+    /// (nouveau does this only when asked: nv50_disp_init).
+    VgaLetGo,
+    /// The head's pixel clock PLL given the mode's clock (nouveau does this when the
+    /// engine asks, during the mode change).
+    Clock,
+    /// Both heads' base channels started.
+    Bases,
+    /// The raster handed to the engine through its register for single commands
+    /// (0x610300, which nouveau doesn't use: a last look only).
+    ByRegister,
+}
+
+const READY: [Ready; 6] = [Ready::AsItIs, Ready::Cursors, Ready::VgaLetGo, Ready::Clock, Ready::Bases, Ready::ByRegister];
+
+impl Ready {
+    fn words(self) -> &'static str {
+        match self {
+            Ready::AsItIs => "as it is after start-up",
+            Ready::Cursors => "with the cursor channels started",
+            Ready::VgaLetGo => "with the display taken from the VGA side",
+            Ready::Clock => "with the head's pixel clock set",
+            Ready::Bases => "with the base channels started",
+            Ready::ByRegister => "handed the raster through the engine's own register",
+        }
+    }
+}
+
 /// What's done before each try of the mode set, in turn (each try keeps what the ones before
 /// it did).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -325,6 +369,14 @@ fn flush(r: &Bar0) {
     super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x070000) & 2 == 0);
 }
 
+/// What a head kept of what it was sent (`Light::keeps`), and what its registers read.
+struct Kept {
+    clock: bool,
+    raster: bool,
+    other: bool,
+    read: [u32; 4],
+}
+
 /// The output being lit, and how.
 struct Light<'a, 'b> {
     r: &'a Bar0,
@@ -363,6 +415,13 @@ pub fn light(r: &Bar0, rom: &[u8], o: DcbOut, edid: &[u8]) -> Result<String, Str
     );
     let l = Light { r, bios: &bios, o, head, sor, link, proto, mode, edid };
     l.run()
+}
+
+impl<'a, 'b> Light<'a, 'b> {
+    /// The same output lit from another head.
+    fn on(&self, head: u32) -> Light<'a, 'b> {
+        Light { r: self.r, bios: self.bios, o: self.o, head, sor: self.sor, link: self.link, proto: self.proto, mode: self.mode, edid: self.edid }
+    }
 }
 
 impl Light<'_, '_> {
@@ -438,33 +497,131 @@ impl Light<'_, '_> {
             self.core_stop();
             return Err(String::from("the display engine reads its commands from nowhere Theos can put them"));
         };
-        // The mode set. Refused as "invalid state" (as the Latitude E6530's engine did on 6
-        // and 7 December, with nouveau's own values), it's tried again with one more of the
-        // things nouveau (and the older nouveau before it) does first, in turn, so that one
-        // try on the laptop tells which the engine wants.
+        // What the heads keep of a timing, before anything is attached to one (an output
+        // attached to a head with no timing makes the head count as in use, at the engine's
+        // own 8 by 5 raster: the E6530's head 0 on 13 and 15 December).
+        let mut cursors_on = false;
+        let mut bases_on = false;
+        let mut keeper = None;
+        // (What each head held before it was asked, to put back on the one left unused.)
+        let was: [[u32; 4]; 2] = core::array::from_fn(|h| {
+            let off = h as u32 * 0x540;
+            [r.rd(0x610ad0 + off), r.rd(0x610af8 + off), r.rd(0x610a58 + off), r.rd(0x610b40 + off)]
+        });
+        for ready in READY {
+            match ready {
+                Ready::AsItIs => {}
+                Ready::Cursors => {
+                    self.cursors();
+                    cursors_on = true;
+                }
+                Ready::VgaLetGo => self.vga_let_go(),
+                Ready::Clock => {
+                    if let Err(e) = self.pll(self.mode.khz) {
+                        kprintln!("nvidia:   the pixel clock couldn't be set beforehand: {}", e);
+                    }
+                }
+                Ready::Bases => {
+                    self.base(0);
+                    self.base(1);
+                    bases_on = true;
+                }
+                Ready::ByRegister => self.by_register(self.head),
+            }
+            let mut kept = [false; 2];
+            for h in 0..2u32 {
+                let k = self.keeps(&mut core, h, ready == Ready::ByRegister)?;
+                kept[h as usize] = k.clock && k.raster;
+                kprintln!(
+                    "nvidia:   head {} {}: it keeps {} (pixel clock {:#x}, raster {:#x}, cursor {:#x}, viewport {:#x}; in use: {})",
+                    h,
+                    ready.words(),
+                    match (k.clock, k.raster, k.other) {
+                        (true, true, _) => "its timing",
+                        (false, false, true) => "other settings but no timing",
+                        (false, false, false) => "nothing it's sent",
+                        _ => "part of its timing",
+                    },
+                    k.read[0],
+                    k.read[1],
+                    k.read[2],
+                    k.read[3],
+                    if r.rd(0x610050) & (2 << (h * 8)) != 0 { "yes" } else { "no" }
+                );
+            }
+            // Our head if it keeps its timing; else the other, where the output can use it.
+            let other = self.head ^ 1;
+            if kept[self.head as usize] {
+                keeper = Some(self.head);
+            } else if kept[other as usize] && self.o.heads as u32 & (1 << other) != 0 {
+                keeper = Some(other);
+            }
+            if keeper.is_some() {
+                break;
+            }
+        }
+        let on = match keeper {
+            Some(h) if h != self.head => {
+                kprintln!("nvidia:   head {} keeps its timing and head {} doesn't: head {} it is", h, self.head, h);
+                self.on(h)
+            }
+            Some(_) => self.on(self.head),
+            None => {
+                kprintln!("nvidia:   neither head keeps a timing, whatever was done first; the mode set is tried all the same");
+                self.on(self.head)
+            }
+        };
+        // The head left unused gets back what it held: what it was sent to see whether it
+        // keeps it must not go into the mode change.
+        let unused = on.head ^ 1;
+        let w = was[unused as usize];
+        core.mthd(0x0804 + unused * 0x400, &[w[0]])?;
+        core.mthd(0x0814 + unused * 0x400, &[w[1]])?;
+        core.mthd(0x0880 + unused * 0x400, &[w[2]])?;
+        core.mthd(0x08c8 + unused * 0x400, &[w[3]])?;
+        core.kick(r);
+        self.settle(&core);
+        on.set(core, pitch, fb_bytes, cursors_on, bases_on)
+    }
+
+    /// Wait for the engine to have read everything sent (a fifth of a second at most); a
+    /// command it refuses on the way is said and passed over.
+    fn settle(&self, c: &Core) {
+        let r = self.r;
+        let t0 = crate::cpu::now_us();
+        loop {
+            if r.rd(0x610020) & 0x0001_0000 != 0 {
+                let (addr, data) = (r.rd(0x610080), r.rd(0x610084));
+                r.wr(0x610020, 0x0001_0000);
+                r.wr(0x610080, 0x9000_0000);
+                kprintln!("nvidia:   (the engine refused method {:#06x}, value {:#x}: type {} code {:#04x})", addr & 0xffc, data, (addr >> 12) & 7, (addr >> 16) & 0xff);
+                continue;
+            }
+            if r.rd(0x640004) == c.put() || crate::cpu::now_us() - t0 > 200_000 {
+                return;
+            }
+            core::hint::spin_loop();
+        }
+    }
+
+    /// The mode set on this head, then the desktop on the picture. Refused as "invalid
+    /// state" (as the Latitude E6530's engine did on 6 and 7 December, with nouveau's own
+    /// values), it's tried again with one more of the things nouveau (and the older nouveau
+    /// before it) does first, in turn, so that one try on the laptop tells which the engine
+    /// wants.
+    fn set(&self, mut core: Core, pitch: u32, fb_bytes: u64, cursors_on: bool, bases_on: bool) -> Result<String, String> {
+        let r = self.r;
         let mut bounds = 0;
         let mut lit = false;
         let mut codes = Vec::new();
-        // First, which part of the mode set the engine objects to (12 December 2026: every
-        // full try was refused the same way): an update with nothing new in it, then with
-        // the output alone, then with the head's timing but no picture. The first one
-        // refused tells what it wants.
-        for (part, words) in [(0u8, "nothing new"), (1, "only the output"), (2, "the output and the head's timing, no picture")] {
-            let from = core.put();
-            self.commands(&mut core, pitch, 0, part)?;
-            core.kick(r);
-            match self.supervise(&core, true)? {
-                None => kprintln!("nvidia:   an update with {} went through ({} bytes)", words, core.put() - from),
-                Some(code) => kprintln!("nvidia:   an update with {} was refused (code {:#04x})", words, code),
-            }
-            self.log_head(&core, from);
-        }
         for (k, step) in STEPS.iter().enumerate() {
             match step {
                 Step::Caps => self.caps(&mut core)?,
+                Step::Cursors if cursors_on => {}
                 Step::Cursors => self.cursors(),
                 Step::Bounds => bounds = 0x301,
-                Step::Base => self.base(),
+                Step::Base if bases_on => {}
+                Step::Base => self.base(self.head),
                 Step::OldBounds => bounds = 0x311,
             }
             let from = core.put();
@@ -599,7 +756,88 @@ impl Light<'_, '_> {
         r.wr(0x61002c, 0x370);
         r.wr(0x610028, 0);
         kprintln!("nvidia:   display engine: capabilities {:#x}, memory at {:#x} ({:#x})", r.rd(0x610184), INST, r.rd(0x610010));
+        self.powers();
         Ok(())
+    }
+
+    /// Each output's power for when it's attached to a head: fully on (nouveau
+    /// nvkm_disp_init, the last thing it does at start-up: nv50_dac_power and nv50_sor_power
+    /// with everything on, for every output the chip has). Theos left this out until 15
+    /// December 2026: the E6530's HDMI output read "power 0" whatever was sent.
+    fn powers(&self) {
+        let r = self.r;
+        let caps = r.rd(0x610184);
+        let mut said = Vec::new();
+        for d in 0..3u32 {
+            if caps & (1 << (20 + d)) == 0 {
+                continue;
+            }
+            let a = 0x61a004 + d * 0x800;
+            super::poll_ms(r, 100_000_000, 200, |r| r.rd(a) & 0x8000_0000 == 0);
+            r.mask(a, 0xc000_0055, 0x8000_0000);
+            let ok = super::poll_ms(r, 100_000_000, 200, |r| r.rd(a) & 0x8000_0000 == 0);
+            said.push(format!("DAC {} {:#x}{}", d, r.rd(a), if ok { "" } else { " (still busy)" }));
+        }
+        for o in 0..4u32 {
+            if caps & (1 << (24 + o)) == 0 {
+                continue;
+            }
+            let a = 0x61c004 + o * 0x800;
+            let before = r.rd(a);
+            super::poll_ms(r, 100_000_000, 200, |r| r.rd(a) & 0x8000_0000 == 0);
+            r.mask(a, 0x8000_0001, 0x8000_0001);
+            let ok = super::poll_ms(r, 100_000_000, 200, |r| r.rd(a) & 0x8000_0000 == 0);
+            super::poll_ms(r, 100_000_000, 200, |r| r.rd(a + 0x2c) & 0x1000_0000 == 0);
+            said.push(format!("SOR {} {:#x} (was {:#x}){}", o, r.rd(a), before, if ok { "" } else { " (still busy)" }));
+        }
+        kprintln!("nvidia:   the outputs' power for normal use: {}", said.join(", "));
+    }
+
+    /// The display taken from the chip's VGA side (nouveau nv50_disp_init: "steal display
+    /// away from vbios"), here whether the engine has asked for it or not.
+    fn vga_let_go(&self) {
+        let r = self.r;
+        let (before, intr) = (r.rd(0x6194e8), r.rd(0x610024));
+        r.wr(0x610024, 0x100);
+        r.mask(0x6194e8, 1, 0);
+        let ok = super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x6194e8) & 2 == 0);
+        kprintln!("nvidia:   the display taken from the VGA side: 0x6194e8 {:#x} -> {:#x}{} (the engine {} asked: interrupts {:#x})", before, r.rd(0x6194e8), if ok { "" } else { ", still busy" }, if intr & 0x100 != 0 { "had" } else { "hadn't" }, intr);
+    }
+
+    /// The head's raster handed to the engine through its register for single commands
+    /// (envytools' PDISPLAY.CTRL: the value, then the method with "go"), to see whether it
+    /// takes it that way.
+    fn by_register(&self, head: u32) {
+        let r = self.r;
+        let m = &self.mode;
+        r.wr(0x610304, m.htotal | m.vtotal << 16);
+        r.wr(0x610300, 0x8000_0001 | (0x0814 + head * 0x400));
+        let done = super::poll_ms(r, 100_000_000, 100, |r| r.rd(0x610300) & 0x8000_0000 == 0);
+        kprintln!("nvidia:   the raster handed over by register: {} ({:#x})", if done { "taken" } else { "not taken up" }, r.rd(0x610300));
+        if !done {
+            r.wr(0x610300, 0);
+        }
+    }
+
+    /// What a head keeps of what it's sent, with no update: its pixel clock, its raster and
+    /// its cursor's control (none of which the E6530's engine kept), and the viewport's
+    /// size (which it did). `skip`: only look (something else has just handed it a value).
+    fn keeps(&self, c: &mut Core, head: u32, skip: bool) -> Result<Kept, String> {
+        let r = self.r;
+        let m = &self.mode;
+        let h = head * 0x400;
+        let (clock, raster, cursor, view) = (m.khz | 2 << 22, m.htotal | m.vtotal << 16, 1u32 << 24 | 1 << 26, m.hdisplay | m.vdisplay << 16);
+        if !skip {
+            c.mthd(0x0804 + h, &[clock])?;
+            c.mthd(0x0814 + h, &[raster])?;
+            c.mthd(0x0880 + h, &[cursor])?;
+            c.mthd(0x08c8 + h, &[view])?;
+            c.kick(r);
+            self.settle(c);
+        }
+        let off = head * 0x540;
+        let read = [r.rd(0x610ad0 + off), r.rd(0x610af8 + off), r.rd(0x610a58 + off), r.rd(0x610b40 + off)];
+        Ok(Kept { clock: read[0] & 0x003f_ffff == m.khz, raster: read[1] == raster, other: read[3] == view || read[2] == cursor, read })
     }
 
     /// The core channel stopped (nouveau nv50_disp_core_fini).
@@ -791,20 +1029,21 @@ impl Light<'_, '_> {
     /// Head 0's base channel started, with an empty command buffer in video memory
     /// (nouveau nv50_disp_dmac_init, channel 1; the older nouveau started both heads'
     /// "sync" channels before its first mode set).
-    fn base(&self) {
+    fn base(&self, head: u32) {
         let r = self.r;
-        let ctrl = 1u32;
-        vram_write(r, PUSH_BASE, &[0u32; 0x1000 / 4]);
+        let ctrl = 1 + head;
+        let push = PUSH_BASE + head as u64 * 0x1000;
+        vram_write(r, push, &[0u32; 0x1000 / 4]);
         flush(r);
         let before = r.rd(0x610200 + ctrl * 0x10);
-        r.wr(0x610204 + ctrl * 0x10, (PUSH_BASE >> 8) as u32 | 1);
+        r.wr(0x610204 + ctrl * 0x10, (push >> 8) as u32 | 1);
         r.wr(0x610208 + ctrl * 0x10, 0x0001_0000);
         r.wr(0x61020c + ctrl * 0x10, ctrl);
         r.mask(0x610200 + ctrl * 0x10, 0x10, 0x10);
         r.wr(0x640000 + ctrl * 0x1000, 0);
         r.wr(0x610200 + ctrl * 0x10, 0x13);
         let ok = super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x610200 + ctrl * 0x10) & 0x8000_0000 == 0);
-        kprintln!("nvidia:   base channel {} ({:#x}, before {:#x})", if ok { "started" } else { "didn't start" }, r.rd(0x610200 + ctrl * 0x10), before);
+        kprintln!("nvidia:   head {}'s base channel {} ({:#x}, before {:#x})", head, if ok { "started" } else { "didn't start" }, r.rd(0x610200 + ctrl * 0x10), before);
     }
 
     /// The mode set, as nouveau's core507d/head507d/head827d/sor507d send it. `bounds`: what
@@ -975,11 +1214,7 @@ impl Light<'_, '_> {
     /// The head's pixel clock (nouveau gf100_devinit_pll_set).
     fn pll(&self, khz: u32) -> Result<(), String> {
         let info = self.bios.pll(0x80 + self.head as u8).ok_or_else(|| String::from("no pixel clock limits in the VBIOS"))?;
-        let (n, f, m, p) = pll_calc(&info, khz).ok_or_else(|| format!("no PLL setting for {} kHz", khz))?;
-        let r = self.r;
-        r.mask(info.reg + 0x0c, 0, 0x100);
-        r.wr(info.reg + 0x04, p << 16 | n << 8 | m);
-        r.wr(info.reg + 0x10, f << 16);
+        let (n, f, m, p) = set_vpll(self.r, &info, khz).ok_or_else(|| format!("no PLL setting for {} kHz", khz))?;
         kprintln!("nvidia:     pixel clock {} kHz: PLL at {:#x}: N {} (+{}/8192), M {}, P {} (reference {} kHz)", khz, info.reg, n, f, m, p, info.refclk);
         Ok(())
     }

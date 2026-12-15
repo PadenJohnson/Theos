@@ -39,6 +39,8 @@ use spin::Mutex;
 
 pub mod bios;
 pub mod audio;
+#[allow(dead_code)]
+pub mod hdmi;
 pub mod light;
 pub mod optimus;
 pub mod evo;

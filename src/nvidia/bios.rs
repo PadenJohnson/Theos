@@ -399,6 +399,24 @@ impl<'a> Bios<'a> {
         })
     }
 
+    /// The kind of PLL whose registers are at `reg`, and its limits (nouveau pll_map_reg,
+    /// for the tables that say where each PLL's registers are: version 0x40).
+    pub fn pll_at(&self, reg: u32) -> Option<(u8, Pll)> {
+        let (v, l, off) = self.bit(b'C')?;
+        let data = match v {
+            1 if l >= 10 => self.rd16(off + 8) as u32,
+            2 if l >= 4 => self.rd32(off),
+            _ => 0,
+        };
+        if data == 0 || self.rd8(data) != 0x40 {
+            return None;
+        }
+        let (hdr, len, cnt) = (self.rd8(data + 1) as u32, self.rd8(data + 2) as u32, self.rd8(data + 3) as u32);
+        let d = (0..cnt).map(|k| data + hdr + k * len).find(|&d| self.rd32(d + 3) == reg)?;
+        let ty = self.rd8(d);
+        self.pll(ty).map(|p| (ty, p))
+    }
+
     /// The init tables' pointers (BIT 'I'): 0 scripts, 2 macro index, 4 macros, 6 conditions,
     /// 8 I/O conditions, 0x10 translation tables (nouveau init_table_).
     fn init_table(&self, offset: u32) -> u32 {
@@ -446,6 +464,16 @@ pub fn pll_calc(info: &Pll, freq: u32) -> Option<(u32, u32, u32, u32)> {
     None
 }
 
+/// A pixel clock's PLL set to a frequency, on the Fermi chips (nouveau
+/// gf100_devinit_pll_set): the coefficients written, or `None` if the limits allow none.
+pub fn set_vpll(r: &Bar0, info: &Pll, khz: u32) -> Option<(u32, u32, u32, u32)> {
+    let (n, f, m, p) = pll_calc(info, khz)?;
+    r.mask(info.reg + 0x0c, 0, 0x100);
+    r.wr(info.reg + 0x04, p << 16 | n << 8 | m);
+    r.wr(info.reg + 0x10, f << 16);
+    Some((n, f, m, p))
+}
+
 /// Running one script: the output it's for and what it may touch (nouveau struct nvbios_init).
 pub struct Init<'a, 'b> {
     pub r: &'a Bar0,
@@ -473,12 +501,19 @@ pub struct Init<'a, 'b> {
     /// Things a script asked for that aren't done (clocks other than the pixel clocks, as
     /// in nouveau; I2C devices).
     pub skipped: u32,
+    /// The chip's pixel clocks are set as Fermi's are (nouveau gf100_devinit_pll_set): a
+    /// script that asks for one gets it. (A chip its firmware never started has no pixel
+    /// clock running at all until a start-up script sets one.)
+    pub vpll_gf100: bool,
+    /// Every clock a script asked for while it ran: which (a kind, or its register), the
+    /// frequency in kHz, and whether it was set.
+    pub clocks: Vec<(u32, u32, bool)>,
 }
 
 impl<'a, 'b> Init<'a, 'b> {
     pub fn new(r: &'a Bar0, bios: &'a Bios<'b>, outp: Option<DcbOut>, aux: Option<u8>, or: i32, link: i32, head: i32) -> Self {
         let conn_type = outp.map(|o| bios.conn_type(o.connector)).unwrap_or(0xff);
-        Init { r, bios, outp, aux, conn_type, or, link, head, trace: true, execute: 1, nested: 0, steps: 0, writes: 0, repeat: 0, repend: 0, ramcfg: None, gpio_nv50: false, skipped: 0 }
+        Init { r, bios, outp, aux, conn_type, or, link, head, trace: true, execute: 1, nested: 0, steps: 0, writes: 0, repeat: 0, repend: 0, ramcfg: None, gpio_nv50: false, skipped: 0, vpll_gf100: false, clocks: Vec::new() }
     }
 
     /// Run the script at `addr` without logging each write; `execute` false only walks
@@ -558,15 +593,34 @@ impl<'a, 'b> Init<'a, 'b> {
         b.rd8(b.rd16(e + 5) as u32 + ioval as u32) & b.rd8(e + 7) == b.rd8(e + 8)
     }
 
-    /// A clock a script wants set. nouveau sets only the pixel clocks from here on these
-    /// chips, and those are set when a monitor is lit; so this only counts.
+    /// A clock a script wants set (nouveau init_prog_pll and gf100_devinit_pll_set). `id` is
+    /// a kind of clock, or the clock's register. As in nouveau, only the pixel clocks (kinds
+    /// 0x80 to 0x83) are set from here, and the rest are counted as left out. Setting them
+    /// matters on a chip the firmware never started: until a start-up script has given its
+    /// heads a pixel clock they have none, and a head without a clock takes no timing.
     fn prog_pll(&mut self, id: u32, khz: u32) {
-        if self.exec_on() {
+        if !self.exec_on() {
+            return;
+        }
+        let found = if id <= 0xff { self.bios.pll(id as u8).map(|p| (id as u8, p)) } else { self.bios.pll_at(id) };
+        let set = match found {
+            Some((ty, info)) if self.vpll_gf100 && (0x80..=0x83).contains(&ty) && info.reg != 0 => match set_vpll(self.r, &info, khz) {
+                Some((n, f, m, p)) => {
+                    self.writes += 3;
+                    kprintln!("nvidia:       pixel clock {} to {} kHz, as the start-up script asks: PLL at {:#x}: N {} (+{}/8192), M {}, P {}", ty - 0x80, khz, info.reg, n, f, m, p);
+                    true
+                }
+                None => false,
+            },
+            _ => false,
+        };
+        if !set {
             if self.trace {
                 kprintln!("nvidia:       clock {:#x} to {} kHz: not set", id, khz);
             }
             self.skipped += 1;
         }
+        self.clocks.push((id, khz, set));
     }
 
     /// How many memory configurations the VBIOS has data for (nouveau nvbios_ramcfg_count).
@@ -1206,18 +1260,25 @@ impl<'a, 'b> Init<'a, 'b> {
                 }
                 0x4c | 0x4d => {
                     // I2C_BYTE, ZM_I2C_BYTE: a chip on the board's I2C (not driven: counted)
-                    let count = b.rd8(off + 3) as u32;
-                    off += 4 + count * if op == 0x4c { 3 } else { 2 };
+                    let (index, addr, count) = (b.rd8(off + 1), b.rd8(off + 2), b.rd8(off + 3) as u32);
                     if self.exec_on() {
+                        let what: Vec<String> = (0..count)
+                            .map(|k| if op == 0x4c { format!("[{:#04x}] &= {:#04x} |= {:#04x}", b.rd8(off + 4 + k * 3), b.rd8(off + 5 + k * 3), b.rd8(off + 6 + k * 3)) } else { format!("[{:#04x}] = {:#04x}", b.rd8(off + 4 + k * 2), b.rd8(off + 5 + k * 2)) })
+                            .collect();
+                        kprintln!("nvidia:       (script at {:#x}: a chip on the board's I2C line {:#04x}, address {:#04x}: {}: not driven)", off, index, addr >> 1, what.join(", "));
                         self.skipped += 1;
                     }
+                    off += 4 + count * if op == 0x4c { 3 } else { 2 };
                 }
                 0x4e => {
                     // ZM_I2C
-                    off += 4 + b.rd8(off + 3) as u32;
                     if self.exec_on() {
+                        let n = b.rd8(off + 3) as u32;
+                        let bytes: Vec<String> = (0..n).map(|k| format!("{:02x}", b.rd8(off + 4 + k))).collect();
+                        kprintln!("nvidia:       (script at {:#x}: a chip on the board's I2C line {:#04x}, address {:#04x}: bytes {}: not driven)", off, b.rd8(off + 1), b.rd8(off + 2) >> 1, bytes.join(" "));
                         self.skipped += 1;
                     }
+                    off += 4 + b.rd8(off + 3) as u32;
                 }
                 0x4f => {
                     // TMDS
@@ -1274,10 +1335,11 @@ impl<'a, 'b> Init<'a, 'b> {
                 0x5e | 0x9a => {
                     // I2C_IF, I2C_LONG_IF: what a chip on the board's I2C says. Not asked, so
                     // not so (as nouveau without that I2C bus).
-                    off += if op == 0x5e { 6 } else { 7 };
                     if self.exec_on() {
+                        kprintln!("nvidia:       (script at {:#x}: asks a chip on the board's I2C line {:#04x}, address {:#04x}, whether [{:#04x}] & {:#04x} is {:#04x}: not asked, taken as no)", off, b.rd8(off + 1), b.rd8(off + 2) >> 1, b.rd8(off + 3), b.rd8(off + 4), b.rd8(off + 5));
                         self.skipped += 1;
                     }
+                    off += if op == 0x5e { 6 } else { 7 };
                     self.exec_set(false);
                 }
                 0x62 => {

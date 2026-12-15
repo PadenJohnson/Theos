@@ -1999,7 +1999,7 @@ fn chan_status(s: u32) -> String {
 }
 
 /// The SOR an output's pad links are routed to (nouveau gm200_sor_route_get).
-fn route_get(r: &Bar0, o: &DcbOut) -> Option<u32> {
+pub(super) fn route_get(r: &Bar0, o: &DcbOut) -> Option<u32> {
     let mut m = o.or.trailing_zeros() * 2;
     let mut sor = [0u32; 2];
     for s in 0..2 {

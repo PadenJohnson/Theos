@@ -213,6 +213,59 @@ pub fn timings(e: &[u8]) -> Vec<Timing> {
     out
 }
 
+/// The data blocks of the monitor's first CTA-861 extension: each one's kind (its tag) and
+/// what follows the tag.
+fn cta_blocks(e: &[u8]) -> Vec<(u8, &[u8])> {
+    let mut out = Vec::new();
+    let Some(x) = e.get(128..256).filter(|x| x[0] == 2) else { return out };
+    let dto = (x[2] as usize).clamp(4, 127);
+    let mut i = 4;
+    while i < dto {
+        let (tag, len) = (x[i] >> 5, (x[i] & 31) as usize);
+        out.push((tag, &x[(i + 1).min(dto)..(i + 1 + len).min(dto)]));
+        i += 1 + len;
+    }
+    out
+}
+
+/// An HDMI monitor (its extension has HDMI's vendor block, IEEE number 00-0C-03); a DVI
+/// one has none, and takes neither sound nor HDMI's other packets.
+pub fn is_hdmi(e: &[u8]) -> bool {
+    cta_blocks(e).iter().any(|(tag, b)| *tag == 3 && b.len() >= 3 && b[..3] == [0x03, 0x0c, 0x00])
+}
+
+/// The monitor lets the sender say whether RGB is full range or limited (its video
+/// capability block's "QS" bit). Without that it decides by the mode.
+pub fn range_selectable(e: &[u8]) -> bool {
+    cta_blocks(e).iter().any(|(tag, b)| *tag == 7 && b.len() >= 2 && b[0] == 0 && b[1] & 0x40 != 0)
+}
+
+/// The description of the picture an HDMI monitor is sent (the "AVI infoframe" of CTA-861:
+/// type 0x82, version 2, thirteen bytes, with its check sum), for what a computer sends:
+/// RGB, the whole picture to be shown (no overscan), made by a computer ("IT content"),
+/// and no mode number, so that the monitor takes it as a computer's picture in full range;
+/// the range said outright where the monitor lets it be (`selectable`).
+pub fn avi_infoframe(w: u32, h: u32, selectable: bool) -> [u8; 17] {
+    let mut f = [0u8; 17];
+    f[..3].copy_from_slice(&[0x82, 2, 13]);
+    // RGB; the active format is said; shown whole (underscan).
+    f[4] = 1 << 4 | 2;
+    // The picture's shape (16:9 or 4:3, where it's one of them), filling it.
+    let shape = if w * 9 == h * 16 {
+        2
+    } else if w * 3 == h * 4 {
+        1
+    } else {
+        0
+    };
+    f[5] = shape << 4 | 8;
+    // A computer's picture; full range, said where it may be.
+    f[6] = 1 << 7 | if selectable { 2 << 2 } else { 0 };
+    let sum = f.iter().fold(0u8, |a, b| a.wrapping_add(*b));
+    f[3] = 0u8.wrapping_sub(sum);
+    f
+}
+
 /// The refresh rates (hundredths of a hertz) offered at w x h, fastest first.
 pub fn rates_at(e: &[u8], w: u32, h: u32) -> Vec<u32> {
     let mut v: Vec<u32> = timings(e).iter().filter(|t| (t.hact, t.vact) == (w, h)).map(|t| t.hz100()).collect();

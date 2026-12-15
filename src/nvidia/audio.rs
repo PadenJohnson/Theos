@@ -4,6 +4,12 @@
 //! function, an HDA codec (hda.rs), then plays to the monitor; its pin for an output is the
 //! output's number + 4 and its device entry the head's number (Linux nvhdmi).
 //!
+//! Over HDMI (15 December 2026, not yet tried on a card) sound needs HDMI's own packets on
+//! the head first: the general control packet, audio clock regeneration and the picture's
+//! description (nouveau nv50_hdmi_enable: gv100_sor_hdmi_ctrl and _infoframe_avi). They're
+//! switched on when the monitor is chosen for sound, not before: until then an HDMI monitor
+//! is shown as DVI shows it. A DVI monitor takes no sound and isn't listed.
+//!
 //! The monitor's description for the sound function (its ELD) is made from its EDID as Linux's
 //! drm_edid_to_eld does. The firmware turns DisplayPort audio on but leaves the stream no room
 //! for it (audio symbols 0), so those are set from the head's timing and the link, as in
@@ -23,13 +29,17 @@ pub struct AudioMonitor {
     pub head: u32,
     /// It has speakers (its EDID says where they are), not only a headphone jack.
     pub speakers: bool,
+    /// It's on an HDMI socket: HDMI's own packets are switched on with the sound.
+    pub hdmi: bool,
+    /// The monitor lets the sender say that RGB is full range.
+    selectable: bool,
     eld: Vec<u8>,
 }
 
 /// A monitor that takes sound through another driver (Intel's HDMI): its name and whether it
 /// has speakers; head and output 0.
 pub fn other_monitor(name: String, speakers: bool) -> AudioMonitor {
-    AudioMonitor { name, sor: 0, head: 0, speakers, eld: Vec::new() }
+    AudioMonitor { name, sor: 0, head: 0, speakers, hdmi: false, selectable: false, eld: Vec::new() }
 }
 
 /// The monitors on the card that take sound (RTX 20 series and newer).
@@ -51,16 +61,35 @@ pub fn monitors() -> Vec<AudioMonitor> {
         }
         let Some(sor) = (0..nsor).find(|&s| r.rd(0x688300 + s * 0x20) & (1 << head) != 0) else { continue };
         let proto = (r.rd(0x688300 + sor * 0x20) >> 8) & 0xf;
-        if proto != 8 && proto != 9 {
-            continue; // DisplayPort only for now (HDMI needs its own packets)
+        // (1, 2, 5: one TMDS link or both, which is HDMI and DVI; 8, 9: DisplayPort.)
+        let tmds = matches!(proto, 1 | 2 | 5);
+        if !tmds && proto != 8 && proto != 9 {
+            continue;
         }
-        let name = match &lit {
-            Some((h, n)) if *h == head => n.clone(),
+        // The socket this output's pads are wired to, by the VBIOS's table, and the monitor
+        // found on it at start-up.
+        let conn = rep.as_ref().and_then(|rep| {
+            let outs = super::bios::Bios { b: &rep.vbios }.dcb_outputs();
+            let o = outs.iter().find(|o| o.ty == if tmds { 2 } else { 6 } && super::light::route_get(&r, o) == Some(sor))?;
+            rep.connectors.iter().find(|c| c.index == o.connector)
+        });
+        let name = match (&lit, conn.and_then(|c| c.monitor.clone())) {
+            (Some((h, n)), _) if *h == head => n.clone(),
+            (_, Some(n)) => n,
             _ => first.clone().unwrap_or_else(|| String::from("Monitor")),
         };
-        let edid = rep.as_ref().and_then(|r| r.connectors.iter().find(|c| c.monitor.as_deref() == Some(name.as_str())).map(|c| c.edid.clone())).unwrap_or_default();
-        if let Some((eld, speakers)) = eld_from_edid(&edid) {
-            v.push(AudioMonitor { name, sor, head, speakers, eld });
+        let edid = match conn.filter(|c| !c.edid.is_empty()) {
+            Some(c) => c.edid.clone(),
+            None => rep.as_ref().and_then(|r| r.connectors.iter().find(|c| c.monitor.as_deref() == Some(name.as_str())).map(|c| c.edid.clone())).unwrap_or_default(),
+        };
+        if tmds && !crate::edid::is_hdmi(&edid) {
+            continue; // a DVI monitor: no sound
+        }
+        if let Some((mut eld, speakers)) = eld_from_edid(&edid) {
+            if tmds {
+                eld[5] &= !0x0c; // the connection is HDMI
+            }
+            v.push(AudioMonitor { name, sor, head, speakers, hdmi: tmds, selectable: crate::edid::range_selectable(&edid), eld });
         }
     }
     v
@@ -73,19 +102,23 @@ pub fn switch_on(m: &AudioMonitor) -> Result<String, String> {
     let r = Bar0 { base: c.bar0 };
     let (hoff, soff) = (m.head * 0x800, 0x30 * m.sor + m.head * 4);
     let mut notes = Vec::new();
-    // Room for sound in the DisplayPort stream.
-    if r.rd(0x616568 + hoff) & 0xffff == 0 {
-        notes.push(audio_symbols(&r, m)?);
+    if m.hdmi {
+        notes.push(hdmi_on(&r, m)?);
+    } else {
+        // Room for sound in the DisplayPort stream.
+        if r.rd(0x616568 + hoff) & 0xffff == 0 {
+            notes.push(audio_symbols(&r, m)?);
+        }
+        // DisplayPort audio on (gv100_sor_dp_audio).
+        let before = r.rd(0x616560 + hoff);
+        r.mask(0x616560 + hoff, 0x8000_000d, 0x8000_0001);
+        let mut waited = 0;
+        while r.rd(0x616560 + hoff) & 0x8000_0000 != 0 && waited < 200 {
+            super::mdelay(1);
+            waited += 1;
+        }
+        notes.push(format!("DisplayPort audio {:#x} -> {:#x}{}", before, r.rd(0x616560 + hoff), if waited >= 200 { " (didn't settle)" } else { "" }));
     }
-    // DisplayPort audio on (gv100_sor_dp_audio).
-    let before = r.rd(0x616560 + hoff);
-    r.mask(0x616560 + hoff, 0x8000_000d, 0x8000_0001);
-    let mut waited = 0;
-    while r.rd(0x616560 + hoff) & 0x8000_0000 != 0 && waited < 200 {
-        super::mdelay(1);
-        waited += 1;
-    }
-    notes.push(format!("DisplayPort audio {:#x} -> {:#x}{}", before, r.rd(0x616560 + hoff), if waited >= 200 { " (didn't settle)" } else { "" }));
     // "Plugged in" to the sound function on this head's device entry, then the monitor's ELD.
     r.mask(0x616528 + hoff, 0x70, m.head << 4);
     r.mask(0x10ec10 + soff, 0x8000_0001, 0x8000_0001);
@@ -95,6 +128,36 @@ pub fn switch_on(m: &AudioMonitor) -> Result<String, String> {
     r.mask(0x10ec10 + soff, 0x8000_0002, 0x8000_0002);
     notes.push(format!("ELD {} bytes, sound function state {:#x}", m.eld.len(), r.rd(0x10ec10 + soff)));
     Ok(format!("{} (head {}, output {}): {}", m.name, m.head, m.sor, notes.join("; ")))
+}
+
+/// HDMI's own packets on the head (nouveau nv50_hdmi_enable): the general control packet,
+/// audio clock regeneration and the control word with how many sound packets a line's
+/// blanking holds (gv100_sor_hdmi_ctrl), then the picture's description
+/// (gv100_sor_hdmi_infoframe_avi). From the head's armed timing.
+fn hdmi_on(r: &Bar0, m: &AudioMonitor) -> Result<String, String> {
+    let h4 = m.head * 0x400;
+    let (total, bend, bstart) = (r.rd(0x68a064 + h4), r.rd(0x68a06c + h4), r.rd(0x68a070 + h4));
+    let (htotal, w, h) = (total & 0xffff, (bstart & 0xffff).saturating_sub(bend & 0xffff), (bstart >> 16).saturating_sub(bend >> 16));
+    let packets = super::hdmi::max_ac_packet(htotal, w);
+    if w == 0 || h == 0 || packets == 0 || packets > 0x1f {
+        return Err(format!("this mode's blanking has no room for HDMI's sound packets ({} of {} across: {} packets)", w, htotal, packets));
+    }
+    let (hoff, hdmi) = (m.head * 0x800, m.head * 0x400);
+    let before = r.rd(0x6165c0 + hoff);
+    // The general control packet, then audio clock regeneration, then the control word.
+    r.mask(0x6f00c0 + hdmi, 1, 0);
+    r.wr(0x6f00cc + hdmi, 0x10);
+    r.mask(0x6f00c0 + hdmi, 1, 1);
+    r.wr(0x6f0080 + hdmi, 0x8200_0000);
+    r.mask(0x6165c0 + hoff, 0x401f_007f, 0x4000_0000 | packets << 16 | super::hdmi::REKEY);
+    // The picture's description.
+    let avi = super::hdmi::pack(&crate::edid::avi_infoframe(w, h, m.selectable));
+    r.mask(0x6f0000 + hdmi, 1, 0);
+    for (k, word) in avi.iter().enumerate() {
+        r.wr(0x6f0008 + hdmi + k as u32 * 4, *word);
+    }
+    r.mask(0x6f0000 + hdmi, 1, 1);
+    Ok(format!("HDMI packets {:#x} -> {:#x} ({} sound packets a line at {}x{}; full range {})", before, r.rd(0x6165c0 + hoff), packets, w, h, if m.selectable { "said" } else { "by the mode" }))
 }
 
 /// The DisplayPort stream's room for sound in the blanking periods (nouveau
