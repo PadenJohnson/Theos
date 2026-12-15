@@ -36,7 +36,7 @@ on it yet. The feature list marks each *waiting for a try*.
   MWAIT)
 - A second monitor on Intel graphics other than the E6530's VGA socket; laptops whose HDMI
   socket belongs to a second, NVIDIA chip (lighting it is still being built)
-- NVIDIA: HDMI and DVI monitors, and RTX 20 and GTX 16 cards
+- NVIDIA: HDMI and DVI monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
 - Laptop touchpads on I2C
 - A Raspberry Pi's own random-number generator (mixed in, and counted as nothing until
   it's been seen working)
