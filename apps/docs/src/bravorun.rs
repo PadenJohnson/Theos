@@ -279,6 +279,59 @@ pub struct Window {
     pub inside: Vec<Widget>,
 }
 
+/// Where a program's other files (`use "shapes"`) are looked for.
+pub enum Beside {
+    /// In this folder of Theos storage: the program's own.
+    Folder(DirEntry),
+    /// In this folder of a drive.
+    Drive(u32, usize, DirEntry),
+    /// By name, anywhere in Theos storage (a program that hasn't been saved has no folder).
+    Anywhere,
+    /// Nowhere, and why.
+    Nowhere(&'static str),
+}
+
+/// A program's text checked and made ready to run, the files it uses read from where
+/// they're kept (`name`: the program's own file's).
+pub fn compile(source: &str, name: &str, beside: &Beside) -> Result<Code, Vec<crate::bravo::Problem>> {
+    let (mut storage, mut usb) = (Storage::new(), Usb::new());
+    crate::bravo::compile_with(source, name, &mut |wanted| {
+        let file = format!("{}.bravo", wanted);
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        let missing = || format!("there's no `{}` beside the program", file);
+        let bytes = match beside {
+            Beside::Folder(dir) => {
+                let entry = storage.list(&mut usb, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
+                storage.read_file(&mut usb, &entry).map_err(said)?
+            }
+            Beside::Drive(drive, vol, dir) => {
+                let entry = usb.list(*drive, *vol, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
+                usb.read_file(*drive, *vol, &entry).map_err(said)?
+            }
+            Beside::Anywhere => {
+                let lower = file.to_lowercase();
+                let (_, entry) = storage.all_files(&mut usb, &|n| n.to_lowercase() == lower).into_iter().next().ok_or_else(|| format!("there's no `{}` in Theos storage", file))?;
+                storage.read_file(&mut usb, &entry).map_err(said)?
+            }
+            Beside::Nowhere(why) => return Err(String::from(*why)),
+        };
+        if bytes.len() > 2 * 1024 * 1024 {
+            return Err(format!("`{}` is too big to be part of a program (over 2 MB)", file));
+        }
+        let text = String::from_utf8_lossy(&bytes);
+        Ok(String::from(text.strip_prefix('\u{FEFF}').unwrap_or(&text)))
+    })
+}
+
+/// Where something in a program is, as it's said: its line, with its file if that's one
+/// the program uses and not the program itself.
+pub fn place(file: &Option<String>, line: u32) -> String {
+    match file {
+        Some(file) => format!("line {} of {}", line, file),
+        None => format!("line {}", line),
+    }
+}
+
 /// The program's end of the link, how much of the heap was in use when it started, and
 /// the name of its own folder.
 struct Hand(Rc<RefCell<Link>>, usize, String, Written);

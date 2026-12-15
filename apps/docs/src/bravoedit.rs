@@ -40,7 +40,7 @@ pub static KIND: Kind = Kind {
     icon,
 };
 
-const BUTTONS: [(Btn, &str); 13] = [
+const BUTTONS: [(Btn, &str); 14] = [
     (Btn::Back, "< Files"),
     (Btn::Save, "Save"),
     (Btn::SaveAs, "Save as"),
@@ -54,10 +54,11 @@ const BUTTONS: [(Btn, &str); 13] = [
     (Btn::Print, "Print"),
     (Btn::Smaller, "A-"),
     (Btn::Bigger, "A+"),
+    (Btn::Help, "Help"),
 ];
 
 /// The same while a program runs: Stop where Run was.
-const BUTTONS_RUNNING: [(Btn, &str); 13] = [
+const BUTTONS_RUNNING: [(Btn, &str); 14] = [
     (Btn::Back, "< Files"),
     (Btn::Save, "Save"),
     (Btn::SaveAs, "Save as"),
@@ -71,6 +72,7 @@ const BUTTONS_RUNNING: [(Btn, &str); 13] = [
     (Btn::Print, "Print"),
     (Btn::Smaller, "A-"),
     (Btn::Bigger, "A+"),
+    (Btn::Help, "Help"),
 ];
 
 const KEYWORD: u32 = rgb(24, 88, 196);
@@ -179,6 +181,11 @@ pub struct BravoEd {
     /// the typing).
     checked: u64,
     check_at: Option<u64>,
+    /// Bravo's guide, when it's what the pane shows (Help, F1).
+    guide: Option<crate::bravoguide::Guide>,
+    /// The folder the program's file is in (where its other files are looked for), once
+    /// it's been looked for: none for a program that hasn't been saved.
+    folder: Option<Option<crate::fs::DirEntry>>,
 }
 
 pub fn new_doc() -> BravoEd {
@@ -194,10 +201,19 @@ pub fn load(name: &str, b: &[u8]) -> Result<BravoEd, String> {
 
 fn make(mut ed: TextEd, name: &str) -> BravoEd {
     ed.for_code(&BUTTONS, paint, opens, closes);
-    let mut b = BravoEd { ed, name: String::from(name), pane: None, stage: Stage::new(), checked: u64::MAX, check_at: None };
+    let mut b = BravoEd { ed, name: String::from(name), pane: None, stage: Stage::new(), checked: u64::MAX, check_at: None, guide: None, folder: None };
     b.check_quietly();
     b.ed.in_menu = b.in_menu();
     b
+}
+
+/// What's wrong, as it's said: "Line 3: ...", or with its file if that's one the program
+/// uses.
+fn said(p: &crate::bravo::Problem) -> String {
+    match &p.file {
+        Some(file) => format!("{}, line {}: {}", file, p.line, p.message),
+        None => format!("Line {}: {}", p.line, p.message),
+    }
 }
 
 impl BravoEd {
@@ -207,7 +223,7 @@ impl BravoEd {
         if self.pane.is_none() {
             return (r, None);
         }
-        let share = if self.stage.has_picture() { 62 } else { 36 };
+        let share = if self.stage.has_picture() || self.stage.has_window() || self.guide.is_some() { 62 } else { 36 };
         let h = (r.h * share / 100).clamp(120, 2000).min(r.h - 150).max(60);
         (Rect::new(r.x, r.y, r.w, r.h - h), Some(Rect::new(r.x, r.y + r.h - h, r.w, h)))
     }
@@ -220,39 +236,99 @@ impl BravoEd {
     /// The pane opened anew under this title, with nothing in it yet.
     fn say(&mut self, title: &str) {
         self.stage.forget();
+        self.guide = None;
         self.pane = Some(String::from(title));
+    }
+
+    /// The program checked and made ready to run. A program that uses other files
+    /// (`use "shapes"`) has them looked for in its own folder; one that hasn't been saved,
+    /// anywhere in Theos storage by name.
+    fn compiled(&mut self) -> Result<crate::bravo::code::Code, Vec<crate::bravo::Problem>> {
+        let source = self.ed.text();
+        if !source.contains("use \"") {
+            return crate::bravo::compile(&source);
+        }
+        if self.folder.is_none() {
+            let found = if self.name.is_empty() {
+                None
+            } else {
+                let lower = self.name.to_lowercase();
+                let (mut storage, mut usb) = (crate::library::Storage::new(), crate::usb::Usb::new());
+                storage.all_files(&mut usb, &|n| n.to_lowercase() == lower).into_iter().next().map(|(dir, _)| dir)
+            };
+            self.folder = Some(found);
+        }
+        let beside = match self.folder.clone().flatten() {
+            Some(dir) => crate::bravorun::Beside::Folder(dir),
+            None => crate::bravorun::Beside::Anywhere,
+        };
+        crate::bravorun::compile(&source, &self.name, &beside)
+    }
+
+    /// Bravo's guide in the pane; with a word, at what it says about the word.
+    fn help(&mut self, r: Rect) -> EdAction {
+        let word = if core::mem::take(&mut self.ed.by_key) { self.ed.word_at_caret() } else { String::new() };
+        // (Asked for again with nothing to look up: put away.)
+        if self.guide.is_some() && word.is_empty() && !self.stage.live() {
+            self.guide = None;
+            self.pane = None;
+            return EdAction::Redraw;
+        }
+        if self.stage.live() {
+            return EdAction::Toast(String::from("The guide opens once the program has stopped (Esc stops it)"));
+        }
+        self.stage.forget();
+        self.ed.set_buttons(&BUTTONS);
+        self.pane = Some(String::from("Bravo's guide"));
+        if self.guide.is_none() {
+            self.guide = Some(crate::bravoguide::Guide::new());
+        }
+        if !word.is_empty() {
+            let (_, under) = self.split(r);
+            if let (Some(pr), Some(guide)) = (under, &mut self.guide) {
+                if !guide.look_up(&word, Self::inside(pr)) {
+                    return EdAction::Toast(format!("The guide has nothing of its own about `{}`", word));
+                }
+            }
+        }
+        EdAction::Redraw
     }
 
     /// The checker's marks beside the lines, without a word (after a pause in the typing).
     fn check_quietly(&mut self) {
         self.checked = self.ed.stamp();
         self.check_at = None;
-        match crate::bravo::compile(&self.ed.text()) {
+        match self.compiled() {
             Ok(_) => {
                 self.ed.marks.clear();
                 self.ed.note = None;
             }
             Err(problems) => {
-                self.ed.marks = problems.iter().map(|p| (p.line.saturating_sub(1) as usize, BAD)).collect();
-                self.ed.note = problems.first().map(|p| format!("Line {}: {}", p.line, p.message));
+                // (Marks beside the program's own lines; what's wrong in a file it uses is
+                // said with the file's name.)
+                self.ed.marks = problems.iter().filter(|p| p.file.is_none()).map(|p| (p.line.saturating_sub(1) as usize, BAD)).collect();
+                self.ed.note = problems.first().map(|p| said(p));
             }
         }
     }
 
     /// Check, and say what was found.
     fn check(&mut self, r: Rect) -> EdAction {
+        // (Its other files read afresh: they may have been changed since.)
+        self.folder = None;
         self.check_quietly();
-        match crate::bravo::compile(&self.ed.text()) {
+        match self.compiled() {
             Ok(_) => {
                 self.pane = None;
+                self.guide = None;
                 EdAction::Toast(String::from("Nothing wrong with it"))
             }
             Err(problems) => {
                 self.forget();
-                let first = problems.first().map(|p| p.line);
+                let first = problems.iter().find(|p| p.file.is_none()).map(|p| p.line);
                 self.say(if problems.len() == 1 { "1 thing to put right" } else { "Things to put right" });
                 for p in &problems {
-                    self.stage.line(format!("Line {}: {}", p.line, p.message), BAD, Some(p.line));
+                    self.stage.line(said(p), BAD, p.file.is_none().then_some(p.line));
                 }
                 if problems.len() >= 25 {
                     self.stage.line(String::from("(and perhaps more: these are the first)"), DIM, None);
@@ -273,7 +349,8 @@ impl BravoEd {
     }
 
     fn start(&mut self, r: Rect) -> EdAction {
-        match crate::bravo::compile(&self.ed.text()) {
+        self.folder = None;
+        match self.compiled() {
             Err(_) => self.check(r),
             Ok(code) => {
                 self.forget();
@@ -348,6 +425,7 @@ impl BravoEd {
             Btn::Check => self.check(r),
             Btn::Tidy => self.tidy(r),
             Btn::Menu => self.menu(),
+            Btn::Help => self.help(r),
             _ => EdAction::Redraw,
         })
     }
@@ -386,7 +464,10 @@ impl DocEditor for BravoEd {
         let x = Rect::new(pr.x + pr.w - 34, pr.y + 4, 24, 24);
         c.round_rect(x.x, x.y, x.w, x.h, 6, rgb(232, 235, 240));
         c.text_centered(x.x + x.w / 2, x.y + 3, "x", Size::Small, true, DIM);
-        self.stage.draw(c, Self::inside(pr));
+        match &self.guide {
+            Some(guide) => guide.draw(c, Self::inside(pr)),
+            None => self.stage.draw(c, Self::inside(pr)),
+        }
         c.reset_clip();
     }
 
@@ -396,7 +477,18 @@ impl DocEditor for BravoEd {
             if Rect::new(pr.x + pr.w - 34, pr.y + 4, 24, 24).contains(x, y) {
                 self.forget();
                 self.pane = None;
+                self.guide = None;
                 return EdAction::Redraw;
+            }
+            // The guide: its contents go to their parts, and a program in it is copied.
+            if let Some(guide) = &mut self.guide {
+                return match guide.on_press(x, y, Self::inside(pr)) {
+                    Some(program) => {
+                        crate::keys::copy(&program);
+                        EdAction::Toast(String::from("That program is copied: Ctrl+V puts it where the caret is"))
+                    }
+                    None => EdAction::Redraw,
+                };
             }
             // A click on a line that's about a line of the program goes there.
             if let Some(line) = self.stage.on_press(x, y, Self::inside(pr)) {
@@ -444,8 +536,11 @@ impl DocEditor for BravoEd {
     fn on_wheel_at(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool {
         let (top, under) = self.split(r);
         match under.filter(|pr| pr.contains(x, y)) {
-            Some(_) => {
-                self.stage.on_wheel(delta);
+            Some(pr) => {
+                match &mut self.guide {
+                    Some(guide) => guide.on_wheel(delta, Self::inside(pr)),
+                    None => self.stage.on_wheel(delta),
+                }
                 true
             }
             None => self.ed.on_wheel(delta, top),
@@ -505,6 +600,7 @@ impl DocEditor for BravoEd {
 
     fn renamed(&mut self, name: &str) {
         self.name = String::from(name);
+        self.folder = None;
         self.ed.in_menu = self.in_menu();
     }
 

@@ -579,15 +579,26 @@ impl Terminal {
                             self.say(&format!("{} is in the standard form now", f.name), GOOD);
                         }
                     }
-                    _ => match crate::bravo::compile(&source) {
+                    _ => {
+                        // (The program's other files are beside it.)
+                        let beside = match (&found.drive, found.way.last()) {
+                            (Drive::Theos, Some(dir)) => crate::bravorun::Beside::Folder(dir.clone()),
+                            (Drive::Usb { drive, vol, .. }, Some(dir)) => crate::bravorun::Beside::Drive(*drive, *vol, dir.clone()),
+                            _ => crate::bravorun::Beside::Nowhere("its folder couldn't be looked in"),
+                        };
+                        match crate::bravorun::compile(&source, &f.name, &beside) {
                         Err(problems) => {
                             for p in &problems {
-                                self.say(&format!("{}, {}", f.name, p), BAD);
+                                match &p.file {
+                                    Some(_) => self.say(&format!("{}", p), BAD),
+                                    None => self.say(&format!("{}, {}", f.name, p), BAD),
+                                }
                             }
                         }
                         Ok(_) if command == "check" => self.say(&format!("nothing wrong with {}", f.name), GOOD),
                         Ok(code) => self.job = Some(Job::Run(Runner::new(code, &f.name), false)),
-                    },
+                        }
+                    }
                 }
             }
             "copy" => {
@@ -741,6 +752,7 @@ impl Terminal {
         self.say("A name with spaces needs nothing special after one-name commands (`go My Photos`);", DIM);
         self.say("between two names write `to` (`copy My notes.txt to Documents`).", DIM);
         self.say("Up and Down bring back earlier commands, Tab finishes a name, Esc stops a program.", DIM);
+        self.say("Bravo's guide (the language, every word of it, examples) is in Bravo: the Help button, or F1.", DIM);
     }
 
     /// A line that isn't a command: worked out as Bravo, and its value shown.
@@ -842,7 +854,7 @@ impl Terminal {
                         self.say("(it drew a picture: `edit` opens a program in Bravo, where Run shows what it draws)", DIM);
                     }
                     if let Some(Err(stopped)) = runner.ended() {
-                        let why = if stopped.message == "stopped" { String::from("stopped") } else if stopped.line > 0 && !*typed { format!("stopped at line {}: {}", stopped.line, stopped.message) } else { stopped.message.clone() };
+                        let why = if stopped.message == "stopped" { String::from("stopped") } else if stopped.line > 0 && !*typed { format!("stopped at {}: {}", crate::bravorun::place(&stopped.file, stopped.line), stopped.message) } else { stopped.message.clone() };
                         self.say(&why, BAD);
                     }
                     keep = false;

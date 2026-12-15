@@ -80,6 +80,8 @@ pub enum Btn {
     Tidy,
     /// (Bravo's: the program into the Applications menu, or out of it.)
     Menu,
+    /// (Bravo's: its guide.)
+    Help,
 }
 
 const BUTTONS: [(Btn, &str); 12] = [
@@ -148,6 +150,8 @@ pub struct TextEd {
     pub note: Option<String>,
     /// A button that isn't this editor's own to answer was pressed (or its key).
     pub asked: Option<Btn>,
+    /// (What was asked was asked with its key, not its button.)
+    pub by_key: bool,
     /// (Bravo's: the program is in the Applications menu, so its Menu button shows as on.)
     pub in_menu: bool,
     /// Goes up with every change to the text.
@@ -189,6 +193,7 @@ pub fn new_doc() -> TextEd {
         note: None,
         asked: None,
         in_menu: false,
+        by_key: false,
         stamp: 0,
     }
 }
@@ -282,6 +287,16 @@ impl TextEd {
         self.keys.feed(sc)
     }
 
+    /// The word the caret is on or just after (letters, digits and `_`), if it's on one.
+    pub fn word_at_caret(&self) -> String {
+        let Some(line) = self.lines.get(self.cur.0) else { return String::new() };
+        let part = |c: &char| c.is_alphanumeric() || *c == '_';
+        let at = self.cur.1.min(line.len());
+        let from = (0..at).rev().take_while(|k| part(&line[*k])).last().unwrap_or(at);
+        let to = (at..line.len()).take_while(|k| part(&line[*k])).last().map_or(at, |k| k + 1);
+        line[from..to].iter().collect()
+    }
+
     pub fn set_buttons(&mut self, buttons: &'static [(Btn, &'static str)]) {
         self.buttons = buttons;
     }
@@ -343,7 +358,7 @@ impl TextEd {
                 let w = text_width(label, Size::Small, true) + 26;
                 let rect = Rect::new(x, r.y + 9, w, 34);
                 // (A wider gap after each group.)
-                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Menu | Btn::Redo | Btn::Print) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
+                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Menu | Btn::Redo | Btn::Print | Btn::Bigger) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
                 x += w + if wide { 18 } else { 6 };
                 (b, label, rect)
             })
@@ -703,7 +718,7 @@ impl TextEd {
                 EdAction::Redraw
             }
             // (Whoever put these in the toolbar answers them.)
-            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy | Btn::Menu => {
+            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy | Btn::Menu | Btn::Help => {
                 self.asked = Some(b);
                 EdAction::Redraw
             }
@@ -1348,6 +1363,11 @@ impl TextEd {
             }
             Key::F(5) if self.paint.is_some() => {
                 self.asked = Some(Btn::Run);
+                return EdAction::Redraw;
+            }
+            Key::F(1) if self.paint.is_some() => {
+                self.asked = Some(Btn::Help);
+                self.by_key = true;
                 return EdAction::Redraw;
             }
             Key::Esc => return EdAction::Close,

@@ -22,6 +22,7 @@ mod books;
 #[path = "../../../src/bravo/mod.rs"]
 mod bravo;
 mod bravoedit;
+mod bravoguide;
 mod bravorun;
 mod paper;
 mod player;

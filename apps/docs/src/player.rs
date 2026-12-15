@@ -144,7 +144,12 @@ impl Player {
             Ok(s) => s,
             Err(why) => return self.say(&why, true),
         };
-        match crate::bravo::compile(&source) {
+        // (The program's other files are beside it.)
+        let beside = match &self.kept {
+            Some(Kept::Library(dir, _)) => crate::bravorun::Beside::Folder(dir.clone()),
+            _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
+        };
+        match crate::bravorun::compile(&source, &self.name, &beside) {
             Ok(code) => {
                 self.stage.start(code, &self.name);
                 self.state = (String::from("Running"), false);
@@ -152,7 +157,8 @@ impl Player {
             }
             Err(problems) => {
                 for p in &problems {
-                    self.stage.line(format!("Line {}: {}", p.line, p.message), BAD, Some(p.line));
+                    let at = crate::bravorun::place(&p.file, p.line);
+                    self.stage.line(format!("{}{}: {}", at[..1].to_uppercase(), &at[1..], p.message), BAD, None);
                 }
                 self.say("It can't run until it's put right (Open in Bravo shows where)", true);
             }
@@ -327,7 +333,8 @@ impl Player {
             self.going = false;
             self.state = match &turn.ended {
                 Some(Err(s)) if s.message == "stopped" => (String::from("Stopped"), false),
-                Some(Err(s)) if s.line > 0 => (format!("Stopped at line {} (Open in Bravo shows it)", s.line), true),
+                Some(Err(s)) if s.line > 0 && s.file.is_none() => (format!("Stopped at line {} (Open in Bravo shows it)", s.line), true),
+                Some(Err(s)) if s.line > 0 => (format!("Stopped at {}", crate::bravorun::place(&s.file, s.line)), true),
                 Some(Err(_)) => (String::from("Stopped"), true),
                 _ => (String::from("Finished (F5 runs it again)"), false),
             };

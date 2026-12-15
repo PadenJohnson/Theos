@@ -456,7 +456,8 @@ impl Stage {
             Some(Ok(())) if !has_picture || !self.lines.is_empty() => self.line(String::from("(it ran to its end)"), DIM, None),
             Some(Ok(())) => {}
             Some(Err(s)) if s.message == "stopped" => self.line(String::from("Stopped."), BAD, None),
-            Some(Err(s)) if s.line > 0 => self.line(format!("Stopped at line {}: {}", s.line, s.message), BAD, Some(s.line)),
+            // (A click goes to the line, if it's in the program itself and not a file it uses.)
+            Some(Err(s)) if s.line > 0 => self.line(format!("Stopped at {}: {}", crate::bravorun::place(&s.file, s.line), s.message), BAD, s.file.is_none().then_some(s.line)),
             Some(Err(s)) => self.line(format!("Stopped: {}", s.message), BAD, None),
             None => {}
         }
