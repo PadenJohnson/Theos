@@ -90,6 +90,9 @@ pub struct Code {
     /// The program's files by name, without `.bravo` (the first is the program itself):
     /// which one a line is in is in the line's number (`super::file_of`).
     pub files: Vec<String>,
+    /// The program as instructions (`lower.rs`): each function's, in the functions' order,
+    /// then an app's (`App::start`, `App::draw` and what its buttons do).
+    pub chunks: Vec<Chunk>,
 }
 
 /// An app: what it remembers, and its window.
@@ -114,6 +117,15 @@ pub struct App {
     /// What each button does (a `Stmt::Button` says which of these is its own).
     pub does: Vec<Block>,
     pub line: u32,
+    /// Its instructions, as places in `Code::chunks`: what makes the state, what describes
+    /// the window (and gives its title), and the first of what the buttons do (the others
+    /// follow it). They all run in the one frame, which has this many places.
+    pub start: u32,
+    pub draw: u32,
+    pub does_at: u32,
+    pub frame: u32,
+    /// How many things the state has (the frame's first places).
+    pub remembers: u32,
 }
 
 /// Somewhere a value can be put: a local, or a field or item inside one.
@@ -240,6 +252,9 @@ pub enum Expr {
     Text(Rc<String>),
     Nothing,
     Local(u32),
+    /// A place the instructions use to work in, emptied as it's read (`lower.rs` writes
+    /// these; no program does).
+    Take(u32),
     Constant(u32),
     Field(Box<Expr>, u32),
     /// A list's item (counted from 1); the line, for when there's no such item.
@@ -325,4 +340,181 @@ pub enum Stmt {
     Field(Expr, u32),
     Tick(Expr, u32),
     Space,
+    /// `together`: the calls started side by side (each a function, what it's handed, the
+    /// place its answer goes if it's named, and its line); over when they all are.
+    Together(Vec<Started>),
+}
+
+/// One of the calls under `together`.
+#[derive(Clone, Debug)]
+pub struct Started {
+    pub function: u32,
+    pub args: Vec<Expr>,
+    pub into: Option<u32>,
+    pub line: u32,
+}
+
+/// No place: where an instruction says where an answer goes, it's thrown away.
+pub const NOWHERE: u32 = u32::MAX;
+
+/// One instruction. A number is a place in the running function's frame unless it's said to
+/// be something else; `to` is the instruction gone to next (its place in the chunk).
+///
+/// The places a function's own names have come first in its frame, and the ones the
+/// instructions work in after them. Reading one of the second kind empties it (nothing else
+/// will read it), so a list that's passing through doesn't stay shared behind the program's
+/// back.
+#[derive(Clone, Copy, Debug)]
+pub enum Ins {
+    // ---- values ----
+    /// One of the chunk's trees worked out (`Chunk::exprs`), and where its value goes.
+    Eval(u32, u32),
+    /// The same, for what it does: its value is thrown away.
+    Do(u32),
+    /// A place's value into another (the first is where it goes).
+    Move(u32, u32),
+    /// The same, leaving nothing behind.
+    Take(u32, u32),
+    Clear(u32),
+    /// A whole number, written in the instruction; and a number.
+    Small(u32, i32),
+    Number(u32, f64),
+    /// Where the answer goes, and the two places worked on.
+    Binary(Op, u32, u32, u32),
+    /// The same with a whole number for the right-hand side; and with a number (one that
+    /// thirty-two bits hold exactly).
+    BinaryK(Op, u32, u32, i32),
+    BinaryF(Op, u32, u32, f32),
+    Not(u32, u32),
+    /// A field of the record in a place: where it goes, the record's place, which field.
+    Field(u32, u32, u32),
+    /// An item of the list in a place: where it goes, the list's place, the place of the
+    /// item's number.
+    Item(u32, u32, u32),
+    /// A value put in one of the chunk's places-to-put (`Chunk::places`): which, and the
+    /// value's place.
+    Put(u32, u32),
+    /// A value put in a field of the record in a place: the record's place, which field,
+    /// the value's place.
+    SetField(u32, u32, u32),
+    /// A value put in an item of the list in a place: the list's place, the place of the
+    /// item's number, the value's place.
+    SetItem(u32, u32, u32),
+    /// How many items the list in a place has: where it goes, the list's place.
+    Count(u32, u32),
+    /// A value added to the end of the list in a place: the list's place, the value's.
+    Push(u32, u32),
+    /// What a question found, put in order: where the list goes, the place of the list of
+    /// what each was sorted by, the place of the list of what was found.
+    Sorted(u32, u32, u32),
+
+    // ---- which instruction is next ----
+    Jump(u32),
+    /// If the truth in a place is true (or isn't), go to.
+    If(u32, u32),
+    Unless(u32, u32),
+    /// If two places compare so (or don't), go to.
+    IfOp(Op, u32, u32, u32),
+    UnlessOp(Op, u32, u32, u32),
+    /// The same against a whole number, and against a number.
+    IfOpK(Op, u32, i32, u32),
+    UnlessOpK(Op, u32, i32, u32),
+    IfOpF(Op, u32, f32, u32),
+    UnlessOpF(Op, u32, f32, u32),
+    IfNothing(u32, u32),
+    IfSome(u32, u32),
+    /// One more round of a loop (every so often, whoever runs the program is asked whether
+    /// to carry on).
+    Round,
+
+    // ---- loops ----
+    /// `for each`: the list's place (the place after it counts), where the item goes, and
+    /// where to go when there are no more.
+    EachNext(u32, u32, u32),
+    /// `for each key, value`: the table's place (the next holds the key last given, and
+    /// the two after that are given the key and the value), and where to go when done.
+    EntryNext(u32, u32),
+    /// `for ... from ... to ... step`: three places in a row hold where it is, where it
+    /// ends, and the step. The step isn't 0; the next round's number into a place, or out;
+    /// and a step on, back to the top.
+    RangeStart(u32),
+    RangeNext(u32, u32, u32),
+    RangeStep(u32, u32),
+    /// `repeat`: the place of how many rounds are left, and where to go when none are.
+    RepeatNext(u32, u32),
+    /// `for each change`: the list is found (one of `Chunk::places`), and the place its
+    /// items come out to; the next item out, or go to; the item back in; the loop over.
+    ChangeOpen(u32, u32),
+    ChangeNext(u32),
+    ChangeBack,
+    ChangeClose,
+
+    // ---- `when` ----
+    /// Unless the place holds this case of its choice, go to.
+    UnlessCase(u32, u32, u32),
+    /// One of the things the case in a place holds: where it goes, the case's place, which.
+    Held(u32, u32, u32),
+
+    // ---- calls ----
+    /// A place to be handed over for changing (one of `Chunk::places`) is found now; the
+    /// call that follows takes what's there.
+    Open(u32),
+    /// A function called: which, the first of the places its arguments are in (a row of
+    /// them), and where its answer goes.
+    Call(u32, u32, u32),
+    Return(u32),
+    ReturnNothing,
+    Fail(u32),
+    /// From here to `Tried`, a failure goes to the instruction named, with what it said
+    /// put in a place.
+    Try(u32, u32),
+    Tried,
+    /// One of a sub-language's words that may have to wait: the sub-language, the word, how
+    /// many things it's given, the first of their places, where its answer goes.
+    Kit(u16, u16, u8, u32, u32),
+    /// `ask`: where the answer goes, the question's place.
+    Ask(u32, u32),
+    Show(u32),
+
+    // ---- several things at once ----
+    /// A function started as a task: which, the first of its arguments' places, where its
+    /// answer goes when it's done.
+    Start(u32, u32, u32),
+    /// Wait here until every task started from this one is done.
+    Join,
+
+    // ---- a window's description ----
+    ColumnOpen,
+    /// (True: it was a row.)
+    ColumnClose(bool),
+    Label(u32),
+    /// The words' place, which of the app's `does`, and how many of the frame's places
+    /// were in use.
+    Button(u32, u32, u32),
+    /// The words' place, and the state's place that follows it.
+    TypeOn(u32, u32),
+    Tick(u32, u32),
+    Space,
+}
+
+const _: () = assert!(core::mem::size_of::<Ins>() <= 16);
+
+/// A function (or one of an app's parts) as instructions.
+#[derive(Clone, Debug, Default)]
+pub struct Chunk {
+    pub ops: Vec<Ins>,
+    /// The line each instruction came from.
+    pub lines: Vec<u32>,
+    /// The trees and the places-to-put its instructions name.
+    pub exprs: Vec<Expr>,
+    pub places: Vec<Place>,
+    /// How many places its frame has; how many of them are the function's own names (the
+    /// rest are the instructions' to work in); how many of the first are its parameters.
+    pub slots: u32,
+    pub locals: u32,
+    pub params: u32,
+    /// Which parameters are handed over to be changed (empty if none is).
+    pub changes: Vec<bool>,
+    /// It's one of an app's parts: it runs in the app's frame, which stays when it's done.
+    pub part: bool,
 }

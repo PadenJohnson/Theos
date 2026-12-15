@@ -155,6 +155,9 @@ struct Checker {
     in_function: bool,
     /// The call about to be checked stands right after `try`.
     tried: bool,
+    /// Under a `together`: what its earlier lines name (none of it is there until they're
+    /// all done).
+    starting: Vec<String>,
     /// The sub-languages the file being looked at has said it uses (their places in
     /// `kit::KITS`), and each of the program's files' (a `use` line is its own file's: a
     /// file that draws doesn't make `circle` mean drawing in the others).
@@ -198,6 +201,7 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         can_fail: false,
         in_function: false,
         tried: false,
+        starting: Vec::new(),
         uses: Vec::new(),
         file_uses: Vec::new(),
         within: In::Code,
@@ -604,7 +608,7 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new() }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new() }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -682,7 +686,7 @@ impl Checker {
         let body = self.block(body);
         self.within = In::Code;
         self.in_function = false;
-        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line })
+        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0 })
     }
 
     /// The name after `into`: one of the state's, of the type the thing on the screen keeps.
@@ -826,6 +830,92 @@ impl Checker {
         let out = self.stmts(b);
         self.close();
         out
+    }
+
+    /// `together`: each line under it a call of one of the program's functions, started;
+    /// what a line names (`let a = f()`) is there once they're all done.
+    fn together(&mut self, body: &ast::Block, line: u32) -> code::Stmt {
+        if matches!(self.within, In::Start | In::Window) {
+            self.problem(line, 1, String::from("a window's description only says what's on the screen: things are started `together` in what a button does, or in a function"));
+        }
+        if body.stmts.is_empty() {
+            self.problem(line, 1, String::from("nothing is started under this `together`: each line under it is a call, `name(...)`"));
+        }
+        let mut started: Vec<code::Started> = Vec::new();
+        // What the lines name: each with its type, its line, and which of the started it is
+        // (if its call was one).
+        let mut named: Vec<(String, Type, u32, Option<usize>)> = Vec::new();
+        for s in &body.stmts {
+            let (call, name, ty) = match &s.kind {
+                StmtKind::Call(e) => (e, None, None),
+                StmtKind::Let { var: false, name, ty, value } => (value, Some(name), ty.as_ref()),
+                StmtKind::Let { var: true, name, .. } => {
+                    self.problem(s.line, 1, format!("what a call under `together` gives back is named with `let`: `let {} = ...`", name));
+                    continue;
+                }
+                _ => {
+                    self.problem(s.line, 1, String::from("each line under `together` starts one of the program's functions: `name(...)`, or `let answer = name(...)` to keep what it gives back"));
+                    continue;
+                }
+            };
+            let mut inner = call;
+            while let ExprKind::Paren(i) | ExprKind::Noted { value: i, .. } = &inner.kind {
+                inner = i;
+            }
+            let sig = match &inner.kind {
+                ExprKind::Call { name, .. } => self.sigs.iter().position(|s| s.name == *name),
+                _ => None,
+            };
+            if sig.is_none() {
+                self.at(call, String::from("each line under `together` starts one of the program's own functions: `name(...)`, or `let answer = name(...)` to keep what it gives back"));
+            }
+            if let Some(f) = sig {
+                if self.sigs[f].can_fail {
+                    self.at(call, format!("`{}` can fail, and a function that can fail can't be started under `together` yet: start one that deals with the failure itself", self.sigs[f].name));
+                    // (Said once.)
+                    self.tried = true;
+                }
+            }
+            let e = match name {
+                Some(name) => {
+                    let want = ty.map(|t| self.ty(t));
+                    let (e, t) = self.value(call, want.as_ref(), &format!("`{}`", name));
+                    named.push((name.clone(), want.unwrap_or(t), s.line, None));
+                    self.starting.push(name.clone());
+                    e
+                }
+                None => self.expr(call, None).0,
+            };
+            self.tried = false;
+            let (Some(_), code::Expr::Call(function, args, at)) = (sig, e) else { continue };
+            let mut values = Vec::with_capacity(args.len());
+            let mut changes = false;
+            for a in args {
+                match a {
+                    code::Arg::Value(e) => values.push(e),
+                    code::Arg::Change(_) => changes = true,
+                }
+            }
+            if changes {
+                self.at(call, String::from("what's started under `together` can't be handed something to change yet (two of them might want the same thing): hand it values, and name what it gives back"));
+                continue;
+            }
+            if name.is_some() {
+                if let Some(last) = named.last_mut() {
+                    last.3 = Some(started.len());
+                }
+            }
+            started.push(code::Started { function, args: values, into: None, line: at });
+        }
+        // What the lines named is there from here on (no line could use another's).
+        self.starting.clear();
+        for (name, t, at, which) in named {
+            let slot = self.declare(&name, t, Kind::Let, at);
+            if let Some(st) = which.and_then(|k| started.get_mut(k)) {
+                st.into = Some(slot);
+            }
+        }
+        code::Stmt::Together(started)
     }
 
     fn stmts(&mut self, b: &ast::Block) -> code::Block {
@@ -1020,6 +1110,7 @@ impl Checker {
                 self.close();
                 code::Stmt::Try(c, slot, body)
             }
+            StmtKind::Together(body) => self.together(body, line),
             // What's on the screen (the reader only finds these in a window's description).
             StmtKind::Column(body) => code::Stmt::Column(self.block(body)),
             StmtKind::Row(body) => code::Stmt::Row(self.block(body)),
@@ -1571,6 +1662,9 @@ impl Checker {
         // (One of a sub-language's words, without its `use` line.)
         if let Some(k) = kit::owner(n) {
             return self.wrong(e, format!("there's no `{}` here (it's one of the `{}` sub-language's words: `use {}` at the top of the program brings them in)", n, k.name, k.name));
+        }
+        if self.starting.iter().any(|s| s == n) {
+            return self.wrong(e, format!("`{}` is what another line under this `together` gives back: it's there once they're all done, after the `end`", n));
         }
         self.wrong(e, format!("there's no `{}` here", n))
     }

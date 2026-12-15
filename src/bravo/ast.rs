@@ -173,6 +173,9 @@ pub enum StmtKind {
     Call(Expr),
     /// `try call else`, with what's done if it fails under it.
     Try { call: Expr, body: Block },
+    /// `together`: each line under it a call that's started, all of them going at once;
+    /// over when they all are. (A line may name what its call gives back: `let a = f()`.)
+    Together(Block),
     /// In a window's description, the things on the screen. `column` and `row`: what's in
     /// them, under or beside one another.
     Column(Block),

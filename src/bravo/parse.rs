@@ -571,6 +571,18 @@ impl Parser {
             self.at = start;
         }
         let kind = match self.peek().clone() {
+            // (`together` is only this at a line's start with nothing after it; anywhere
+            // else it's a name like any other.)
+            Tok::Name(n) if n == "together" && matches!(self.peek2(), Tok::Newline | Tok::Comment(_)) => {
+                self.next();
+                trail = self.line_end()?;
+                let in_window = core::mem::replace(&mut self.in_window, false);
+                let body = self.block();
+                self.in_window = in_window;
+                let body = body?;
+                self.block_end("together")?;
+                StmtKind::Together(body)
+            }
             Tok::Name(n) if self.in_window && WIDGETS.contains(&n.as_str()) => self.widget(&n, &mut trail)?,
             Tok::Key(k @ (Kw::Let | Kw::Var)) => {
                 self.next();

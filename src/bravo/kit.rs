@@ -55,6 +55,18 @@ pub struct KitFn {
     /// It only works a value out from what it's given (so a `let` outside the functions
     /// may call it: `let sky = colour(120, 180, 240)`).
     pub pure: bool,
+    /// Whether it waits for something (where a task gives the others their turn).
+    pub waits: Waits,
+}
+
+/// Does a word wait?
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Waits {
+    Never,
+    /// Always: `wait`, `next_frame`.
+    Always,
+    /// Only when it has to (a note, when the line of notes is full).
+    Maybe,
 }
 
 pub struct Kit {
@@ -70,12 +82,17 @@ pub struct Kit {
 
 /// A function that does something, or asks whoever runs the program something.
 const fn f(name: &'static str, takes: &'static [(&'static str, T)], gives: T) -> KitFn {
-    KitFn { name, takes, gives, pure: false }
+    KitFn { name, takes, gives, pure: false, waits: Waits::Never }
+}
+
+/// A function that waits for something.
+const fn w(name: &'static str, takes: &'static [(&'static str, T)], gives: T, waits: Waits) -> KitFn {
+    KitFn { name, takes, gives, pure: false, waits }
 }
 
 /// A function that only works a value out.
 const fn v(name: &'static str, takes: &'static [(&'static str, T)], gives: T) -> KitFn {
-    KitFn { name, takes, gives, pure: true }
+    KitFn { name, takes, gives, pure: true, waits: Waits::Never }
 }
 
 use T::*;
@@ -104,7 +121,7 @@ pub const GRAPHICS: Kit = Kit {
         f("ring", &[("x", Number), ("y", Number), ("radius", Number)], Nothing),
         f("triangle", &[("x1", Number), ("y1", Number), ("x2", Number), ("y2", Number), ("x3", Number), ("y3", Number)], Nothing),
         f("write", &[("words", Text), ("x", Number), ("y", Number)], Nothing),
-        f("next_frame", &[], Nothing),
+        w("next_frame", &[], Nothing, Waits::Always),
         f("seconds", &[], Number),
         f("key", &[("name", Text)], Truth),
         f("pointer_x", &[], Number),
@@ -177,7 +194,7 @@ pub const TIME: Kit = Kit {
         f("hour", &[], Whole),
         f("minute", &[], Whole),
         f("second", &[], Whole),
-        f("wait", &[("seconds", Number)], Nothing),
+        w("wait", &[("seconds", Number)], Nothing, Waits::Always),
     ],
     values: &[],
 };
@@ -188,7 +205,7 @@ pub const SOUND: Kit = Kit {
     about: "sounds",
     native: false,
     functions: &[
-        f("note", &[("name", Text), ("seconds", Number)], Nothing),
+        w("note", &[("name", Text), ("seconds", Number)], Nothing, Waits::Maybe),
         f("tone", &[("hertz", Number), ("seconds", Number)], Nothing),
         f("beep", &[("hertz", Number), ("seconds", Number)], Nothing),
         f("quiet", &[], Nothing),

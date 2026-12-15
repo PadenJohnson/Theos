@@ -453,6 +453,11 @@ impl Writer {
                 self.block(body, level + 1);
                 end(self);
             }
+            StmtKind::Together(body) => {
+                self.line(level, "together", &s.trail);
+                self.block(body, level + 1);
+                end(self);
+            }
             StmtKind::Column(body) | StmtKind::Row(body) => {
                 self.line(level, if matches!(s.kind, StmtKind::Column(_)) { "column" } else { "row" }, &s.trail);
                 self.block(body, level + 1);

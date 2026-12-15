@@ -25,6 +25,7 @@ pub mod fmt;
 pub mod keep;
 pub mod kit;
 pub mod lex;
+pub mod lower;
 pub mod parse;
 pub mod play;
 pub mod run;
@@ -181,6 +182,7 @@ pub fn compile_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resu
     match check::check(&tree) {
         Ok(mut code) => {
             code.files = files;
+            lower::lower(&mut code);
             Ok(code)
         }
         Err(problems) => Err(apart(problems, &files)),
