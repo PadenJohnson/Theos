@@ -1,0 +1,238 @@
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[canvas done]
+[window "Dots: 0" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: none)
+              "red"
+              "green"
+              "blue"
+        column
+            label "Running for 0 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[choose 2]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[canvas done]
+[window "Dots: 0" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 0 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[at 10 20]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[canvas done]
+[window "Dots: 1" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 0 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[at 150.5 60]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 0 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[wait 2.5]
+[the clock comes round: every 1 seconds]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 1 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[the clock comes round: every 1 seconds]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": ticked
+    every 1 seconds
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[tick Clock running]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": not ticked
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called "
+[wait 3]
+[press Name it]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": not ticked
+    canvas 200 by 120 (picture 1), can be pressed
+    dialog "A name for the picture"
+        field "Name": ""
+        button "Done"
+    label "Called "
+[type Name: Two dots]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": not ticked
+    canvas 200 by 120 (picture 1), can be pressed
+    dialog "A name for the picture"
+        field "Name": "Two dots"
+        button "Done"
+    label "Called Two dots"
+[press Done]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[graphics circle(10, 20, 4)]
+[graphics circle(150.5, 60, 4)]
+[canvas done]
+[window "Dots: 2" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": not ticked
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called Two dots"
+[press Clear]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2fa84f)]
+[canvas done]
+[window "Dots: 0" 420 by 360]
+    menu "File"
+        button "Clear"
+        button "Name it"
+    row
+        pick (picked: 2)
+              "red"
+            > "green"
+              "blue"
+        column
+            label "Running for 2 s"
+            tick "Clock running": not ticked
+    canvas 200 by 120 (picture 1), can be pressed
+    label "Called Two dots"
+[close]

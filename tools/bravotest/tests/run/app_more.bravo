@@ -1,0 +1,75 @@
+-- More for apps: a list to pick from, something done by the clock, a canvas that's drawn
+-- and can be pressed, a menu, and a dialog over the window.
+
+use graphics
+
+app "Dots"
+
+record Dot
+    x: number
+    y: number
+end
+
+state
+    colours: list of text = ["red", "green", "blue"]
+    chosen: whole = 0
+    dots: list of Dot = []
+    seconds: whole = 0
+    running: truth = true
+    asking: truth = false
+    name: text = ""
+end
+
+function colour_of(which: whole) returns Colour
+    when which
+        is 1
+            return red
+        is 2
+            return green
+        is 3
+            return blue
+        else
+            return black
+    end
+end
+
+window "Dots: {count(dots)}" size 420 by 360
+    menu "File"
+        item "Clear" does
+            clear(change dots)
+        end
+        item "Name it" does
+            asking = true
+        end
+    end
+    row
+        pick colours into chosen
+        column
+            label "Running for {seconds} s"
+            tick "Clock running" into running
+        end
+    end
+    if running then
+        every 1 seconds does
+            seconds = seconds + 1
+        end
+    end
+    canvas 200 by 120
+        background(white)
+        ink(colour_of(chosen))
+        for each d in dots
+            circle(d.x, d.y, 4)
+        end
+    pressed x, y does
+        add(change dots, Dot(x: x, y: y))
+    end
+    if asking then
+        dialog "A name for the picture"
+            field "Name" into name
+            button "Done" does
+                asking = false
+            end
+        end
+    end
+    label "Called {name}"
+end

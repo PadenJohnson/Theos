@@ -108,11 +108,16 @@ struct Out {
     frame_due: std::collections::BTreeMap<u32, u32>,
     /// How many pieces of work went to the cores.
     shared: u32,
+    /// An app's window: how many canvases this description has drawn, when each of its
+    /// `every`s next comes round, and how long a `wait` in the test's lines has to go.
+    pictures: u32,
+    clock_due: Vec<Option<u64>>,
+    waiting: Option<u64>,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -189,27 +194,92 @@ impl Host for Out {
                     Widget::Field(words, now, _) => out.show(&format!("{}field {:?}: {:?}", pad, words.as_str(), now.as_str())),
                     Widget::Tick(words, on, _) => out.show(&format!("{}tick {:?}: {}", pad, words.as_str(), if *on { "ticked" } else { "not ticked" })),
                     Widget::Space => out.show(&format!("{}space", pad)),
+                    Widget::Pick(words, chosen, _) => {
+                        out.show(&format!("{}pick (picked: {})", pad, if *chosen == 0 { String::from("none") } else { chosen.to_string() }));
+                        for (k, w) in words.iter().enumerate() {
+                            out.show(&format!("{}    {} {:?}", pad, if k as i64 + 1 == *chosen { ">" } else { " " }, w.as_str()));
+                        }
+                    }
+                    Widget::Every(seconds, _) => out.show(&format!("{}every {} seconds", pad, seconds)),
+                    Widget::Canvas(wide, tall, picture, press) => out.show(&format!("{}canvas {} by {} (picture {}){}", pad, wide, tall, picture, if press.is_some() { ", can be pressed" } else { "" })),
+                    Widget::Dialog(title, inside) => {
+                        out.show(&format!("{}dialog {:?}", pad, title.as_str()));
+                        write(out, inside, level + 1);
+                    }
+                    Widget::Menu(name, items) => {
+                        out.show(&format!("{}menu {:?}", pad, name.as_str()));
+                        write(out, items, level + 1);
+                    }
                 }
             }
         }
         write(self, inside, 1);
-        // Everything that can be used, in the order it's on the screen.
+        self.pictures = 0;
+        // Everything that can be used, in the order it's on the screen. (With a dialog up,
+        // only what's in the dialog; the clock goes on all the same.)
         fn usable<'a>(things: &'a [Widget], out: &mut Vec<&'a Widget>) {
             for t in things {
                 match t {
-                    Widget::Column(inside) | Widget::Row(inside) => usable(inside, out),
-                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) => out.push(t),
+                    Widget::Column(inside) | Widget::Row(inside) | Widget::Menu(_, inside) | Widget::Dialog(_, inside) => usable(inside, out),
+                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) => out.push(t),
                     _ => {}
                 }
             }
         }
+        fn dialog(things: &[Widget]) -> Option<&[Widget]> {
+            things.iter().find_map(|t| match t {
+                Widget::Dialog(_, inside) => Some(&inside[..]),
+                Widget::Column(inside) | Widget::Row(inside) => dialog(inside),
+                _ => None,
+            })
+        }
+        let mut everything = Vec::new();
+        usable(inside, &mut everything);
         let mut all = Vec::new();
-        usable(inside, &mut all);
+        usable(dialog(inside).unwrap_or(inside), &mut all);
+        // The clocks: each `every` in the order they come, due so long after it was first
+        // seen or last came round.
+        let clocks: Vec<(f64, u32)> = everything.iter().filter_map(|t| if let Widget::Every(s, id) = t { Some((*s, *id)) } else { None }).collect();
+        self.clock_due.resize(clocks.len(), None);
+        for (k, (seconds, _)) in clocks.iter().enumerate() {
+            if self.clock_due[k].is_none() {
+                self.clock_due[k] = Some(self.clock + (seconds * 1e6) as u64);
+            }
+        }
+        // (`wait 2.5` in the test's lines: time goes by, and whatever comes round in it
+        // is done, the soonest first; the line is used up when the time is.)
+        if self.waiting.is_none() {
+            if let Some(seconds) = self.answers.front().and_then(|l| l.strip_prefix("wait ")).and_then(|s| s.trim().parse::<f64>().ok()) {
+                let line = self.answers.pop_front().unwrap_or_default();
+                self.show(&format!("[{}]", line));
+                self.waiting = Some(self.clock + (seconds.clamp(0.0, 1e6) * 1e6) as u64);
+            }
+        }
+        if let Some(until) = self.waiting {
+            let soonest = clocks.iter().enumerate().filter_map(|(k, c)| self.clock_due[k].map(|due| (due, k, c))).min_by_key(|d| d.0);
+            match soonest {
+                Some((due, k, (seconds, id))) if due <= until => {
+                    self.clock = self.clock.max(due);
+                    self.clock_due[k] = Some(due + (seconds * 1e6).max(1.0) as u64);
+                    self.show(&format!("[the clock comes round: every {} seconds]", seconds));
+                    return Ok(Event::Tick(*id));
+                }
+                _ => {
+                    self.clock = self.clock.max(until);
+                    self.waiting = None;
+                }
+            }
+        }
         let Some(line) = self.answers.pop_front() else {
             self.show("[closed]");
             return Ok(Event::Closed);
         };
         self.show(&format!("[{}]", line));
+        if line.starts_with("wait ") {
+            // (Two waits in a row: the next time round takes it.)
+            self.answers.push_front(line);
+            return self.window(title, size, inside);
+        }
         let (what, rest) = line.split_once(' ').unwrap_or((line.as_str(), ""));
         // (The nth with those words, if the line ends ` #n`: buttons in a list are alike.)
         let (rest, nth) = match rest.rsplit_once(" #") {
@@ -232,10 +302,33 @@ impl Host for Out {
                 Widget::Tick(_, on, id) => Event::Ticked(*id, !*on),
                 _ => Event::Closed,
             }),
+            // `choose 2`: the second of a list's words (` #2`: of the second list).
+            "choose" => rest.trim().parse::<i64>().ok().and_then(|which| {
+                all.iter().filter(|t| matches!(t, Widget::Pick(..))).nth(nth - 1).map(|t| match t {
+                    Widget::Pick(_, _, id) => Event::Picked(*id, which),
+                    _ => Event::Closed,
+                })
+            }),
+            // `at 10 20`: a canvas pressed there.
+            "at" => {
+                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<f64>().ok());
+                match (numbers.next(), numbers.next()) {
+                    (Some(x), Some(y)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, Some(id)) = t { Some(*id) } else { None }).nth(nth - 1).map(|id| Event::PressedAt(id, x, y)),
+                    _ => None,
+                }
+            }
             "close" => Some(Event::Closed),
             _ => None,
         };
         found.ok_or_else(|| format!("the test asked to `{}`, and there's no such thing in the window", line))
+    }
+    fn canvas(&mut self, wide: u32, tall: u32) -> Result<u32, String> {
+        self.pictures += 1;
+        self.show(&format!("[canvas {}: {} by {}]", self.pictures, wide, tall));
+        Ok(self.pictures)
+    }
+    fn canvas_done(&mut self) {
+        self.show("[canvas done]");
     }
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
         self.mark();

@@ -1,0 +1,11 @@
+choose 2
+at 10 20
+at 150.5 60
+wait 2.5
+tick Clock running
+wait 3
+press Name it
+type Name: Two dots
+press Done
+press Clear
+close

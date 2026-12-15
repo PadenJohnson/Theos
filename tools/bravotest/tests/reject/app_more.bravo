@@ -1,0 +1,115 @@
+-- The newer things in a window, wrongly used.
+use graphics
+
+app "Wrong"
+
+state
+    names: list of text = ["a"]
+    numbers: list of whole = [1]
+    chosen: whole = 0
+    word: text = ""
+    n: whole = 0
+end
+
+window "Wrong"
+    pick numbers into chosen
+    pick names into word
+    pick names into missing
+    every "soon" seconds does
+        n = n + 1
+    end
+    canvas 4 by 4000
+        n = n + 1
+        circle(10, 10, n)
+    pressed x, y does
+        word = x
+        n = n + 1
+    end
+    item "Loose" does
+        n = 0
+    end
+    menu "File"
+        label "not an item"
+    end
+    menu 5
+    end
+    dialog "One"
+        dialog "Two"
+            label "no"
+        end
+    end
+end
+---
+app "No graphics"
+
+state
+    n: whole = 0
+end
+
+window "No graphics"
+    canvas 100 by 100
+        n = 1
+    end
+end
+---
+app "Second"
+
+state
+    n: whole = 0
+end
+
+window "Second"
+    every 1 second does
+        n = 2
+    end
+end
+---
+app "Into"
+
+state
+    n: whole = 0
+end
+
+window "Into"
+    pick ["a", "b"] n
+end
+---
+app "On the screen"
+
+state
+    n: whole = 0
+end
+
+window "On the screen"
+    every 2 seconds does
+        label "no"
+    end
+end
+---
+use graphics
+
+app "Pressed"
+
+state
+    n: whole = 0
+end
+
+window "Pressed"
+    canvas 100 by 100
+        circle(1, 1, 1)
+    pressed x does
+        n = 1
+    end
+end
+---
+-- Outside a window they're names like any others.
+function main()
+    let every = 3
+    let pick = [1, 2]
+    let canvas = "c"
+    let dialog = true
+    let menu = 0.5
+    let item = pick[1]
+    show "{every} {pick} {canvas} {dialog} {menu} {item}"
+    pick names into chosen
+end

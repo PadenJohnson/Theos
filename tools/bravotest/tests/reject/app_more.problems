@@ -1,0 +1,47 @@
+# 1
+line 15: what's picked from needs `list of text`, but this is `list of whole`
+    | pick numbers into chosen
+line 16: a `pick` keeps `whole`, and this is `text`
+    | pick names into word
+line 17: what a `pick` is given goes into one of the names in the app's `state` (there, `chosen: whole = 0`)
+    | pick names into missing
+line 18: `every` wants how many seconds (a number), and this is `text`
+    | every "soon" seconds does
+line 21: a canvas 4 by 4000 is asked for (it can be from 16 by 16 to 2,000 by 2,000 dots)
+    | canvas 4 by 4000
+line 22: the window's description only shows `n`: what changes it goes in a button's `does`
+    | n = n + 1
+line 25: what's put here needs `text`, but this is `number` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | word = x
+line 28: an `item` belongs in a menu: `menu "Name"`, its items, `end`
+    | item "Loose" does
+line 31: a menu needs at least one item: `item "Words" does`, the lines of what it does, `end`
+    | menu "File"
+line 32: a menu holds items and nothing else: `item "Words" does`, the lines of what it does, `end`
+    | label "not an item"
+line 34: a menu needs at least one item: `item "Words" does`, the lines of what it does, `end`
+    | menu 5
+line 34: a menu's name needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | menu 5
+line 37: a dialog can't have another dialog in it
+    | dialog "Two"
+# 2
+line 8: a canvas is drawn with the `graphics` sub-language's words: `use graphics` at the top of the program brings them in
+    | canvas 100 by 100
+line 9: the window's description only shows `n`: what changes it goes in a button's `does`
+    | n = 1
+# 3
+line 8: `seconds` (how often: `every 2 seconds does`, the lines of it, `end`) was expected here, not `second`
+    | every 1 second does
+# 4
+line 8: `into` and the name in the state that says which is picked (`pick names into chosen`) was expected here, not `n`
+    | pick ["a", "b"] n
+# 5
+line 9: `label` is something on the screen: it goes in an app's window (between `window "Title"` and its `end`), and not in what a button does
+    | label "no"
+# 6
+line 12: `,` was expected here, not `does`
+    | pressed x does
+# 7
+line 10: this line doesn't do anything: a statement sets something (`x = ...`), calls a function, or starts with a word such as `let`, `if`, `show`
+    | pick names into chosen
