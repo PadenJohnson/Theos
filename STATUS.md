@@ -38,6 +38,8 @@ on it yet. The feature list marks each *waiting for a try*.
   socket belongs to a second, NVIDIA chip (lighting it is still being built)
 - NVIDIA: HDMI and DVI monitors, and RTX 20 and GTX 16 cards
 - Laptop touchpads on I2C
+- A Raspberry Pi's own random-number generator (mixed in, and counted as nothing until
+  it's been seen working)
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo (new this
   month)
 
@@ -107,6 +109,55 @@ To do, in order:
    in `data`; a place for files many programs share.
 8. A written definition of the language and a version 1 that programs can rely on.
 9. The visual builder: screens laid out by dragging, then blocks for code.
+
+## Being worked on now: locking things (encryption)
+
+Asked for and decided on 15 December 2026: every part optional, the person chooses what's
+locked and how hard, the computer's security chip usable where there is one, and by
+default **no key that restores everything** (a forgotten passphrase means the file stays
+locked). All of it, with the file's layout and what it doesn't protect against:
+[docs/encryption.md](docs/encryption.md).
+
+Done:
+
+- What it stands on: XChaCha20-Poly1305, BLAKE2b and Argon2id in the mathematics core,
+  each against its standard's own examples.
+- Random numbers nobody can guess, for keys: from the processor's generator where there
+  is one and always from the time work takes. Wi-Fi's and Bluetooth's come from it too.
+- Locked files: Lock and Unlock in Files, for a file or a folder of Theos storage.
+- `tools/theoslock`: the same files opened and made on any other computer.
+
+To do, in order: locked folders that stay folders and open in place; a person's own
+things under the passphrase they sign in with; Theos's storage partition; the whole
+drive, asked for by the loader; the security chip (TPM) as a way in, which is what makes
+a short PIN safe; a recovery code for whoever asks for one; a file locked for someone
+else, with an established scheme and a post-quantum one together.
+
+## Next: six advances, in this order
+
+Set down on 15 December 2026 as what to work on next. None of them is machine learning:
+Theos keeps neural networks to the places where a small one, working offline, beats
+anything written by hand (the natural voice today; listening and reading a scanned page
+are the only others in view), and has no assistants and nothing that writes or draws
+for you.
+
+1. **The graphics chip doing the drawing.** The 3D core and the desktop are drawn by the
+   processor today. This is the largest single gain for games and for the desktop, and
+   running Steam's games natively rests on it
+   ([docs/graphics.md](docs/graphics.md), [docs/3d-graphics.md](docs/3d-graphics.md)).
+2. **Storage that checks itself and can go back in time**: a check sum on everything
+   written, so a failing drive is caught and not believed, and snapshots, so any file can
+   be had back as it was on another day ([docs/storage-plans.md](docs/storage-plans.md)).
+   It belongs beside the locking above.
+3. **Wide instructions and every core in the hot loops**: AVX2 and NEON in the 3D core,
+   the video decoders and the new cipher (121 MB/s on one Raspberry Pi 4 core today, one
+   block at a time).
+4. **Bravo compiled further**: calls, `for each change`, texts and tables as machine code
+   (item 2 of Bravo's list above).
+5. **Permissions for each app**: an app reaches only what it was given (its own folder,
+   a file the person picked, the camera when asked), which also finishes the per-person
+   side of locking.
+6. **Smooth frames**: variable refresh rates and frames paced to the screen, for games.
 
 ## To do elsewhere
 
