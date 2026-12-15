@@ -89,6 +89,34 @@ pub struct Thing {
     pub heavy: f64,
 }
 
+/// How two things are joined.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Join {
+    /// They turn about a point they share (a door on its hinge, a wheel on its axle). The
+    /// two don't bump into each other.
+    Hinge,
+    /// Their middles stay as far apart as they were (a rod).
+    Rod,
+    /// Their middles can come nearer, but no further apart than so far (a rope).
+    Rope,
+}
+
+/// A join as a game sees it: of what kind, which thing, which other (none: the world
+/// itself), and where its two ends are now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Joined {
+    pub join: Join,
+    pub a: u32,
+    pub b: Option<u32>,
+    pub from: V2,
+    pub to: V2,
+    /// A rod's or a rope's length.
+    pub length: f64,
+}
+
+/// The most joins a world can have.
+pub const JOINS_MOST: usize = 4000;
+
 /// Two things that met during the last `advance`: which, which way from the first to the
 /// second, and how fast they came together (dots a second).
 #[derive(Clone, Copy, Debug)]
@@ -130,6 +158,8 @@ pub struct Draw {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outline {
+    /// A rod or a rope between two things (or a thing and a point of the world): its ends.
+    Line(V2, V2),
     /// A block's four corners, in order round it.
     Corners([V2; 4]),
     /// A ball: its middle, its radius, and how far it has turned (degrees), for a mark
@@ -285,6 +315,94 @@ impl World {
         if matches!(self.camera, Camera::Follows(_)) {
             self.camera = Camera::Still;
         }
+    }
+
+    // ---- things joined ------------------------------------------------------------------------
+
+    fn join(&mut self, link: rigid::Link, a: usize, at_a: V2, b: Option<usize>, at_b: V2) -> Result<(), String> {
+        if self.bodies.joints.len() >= JOINS_MOST {
+            return Err(String::from("a world can have 4,000 joins at the most"));
+        }
+        self.bodies.join(rigid::Joint::new(link, a, at_a, b, at_b));
+        Ok(())
+    }
+
+    fn two(&self, a: u32, b: u32) -> Result<(usize, usize), String> {
+        let (ia, ib) = (self.place_of(a)?, self.place_of(b)?);
+        if ia == ib {
+            return Err(String::from("a thing can't be joined to itself"));
+        }
+        Ok((ia, ib))
+    }
+
+    /// Two things joined at a point of the world: each turns about it, and they stay
+    /// together there.
+    pub fn hinge(&mut self, a: u32, b: u32, x: f64, y: f64) -> Result<(), String> {
+        let (ia, ib) = self.two(a, b)?;
+        let p = [tame(x, FAR), tame(y, FAR)];
+        let (at_a, at_b) = (self.bodies.bodies[ia].local(p), self.bodies.bodies[ib].local(p));
+        self.join(rigid::Link::Pin, ia, at_a, Some(ib), at_b)
+    }
+
+    /// A thing pinned to the world itself at a point: it turns about it and goes nowhere.
+    pub fn pin(&mut self, a: u32, x: f64, y: f64) -> Result<(), String> {
+        let ia = self.place_of(a)?;
+        let p = [tame(x, FAR), tame(y, FAR)];
+        let at_a = self.bodies.bodies[ia].local(p);
+        self.join(rigid::Link::Pin, ia, at_a, None, p)
+    }
+
+    /// Two things' middles kept as far apart as they are now.
+    pub fn rod(&mut self, a: u32, b: u32) -> Result<(), String> {
+        let (ia, ib) = self.two(a, b)?;
+        let (pa, pb) = (self.bodies.bodies[ia].pos, self.bodies.bodies[ib].pos);
+        let far = libm::hypot(pb[0] - pa[0], pb[1] - pa[1]);
+        self.join(rigid::Link::Rod(far), ia, [0.0, 0.0], Some(ib), [0.0, 0.0])
+    }
+
+    /// Two things' middles kept no further apart than so far.
+    pub fn rope(&mut self, a: u32, b: u32, length: f64) -> Result<(), String> {
+        let (ia, ib) = self.two(a, b)?;
+        self.join(rigid::Link::Rope(tame(length, FAR).max(0.0)), ia, [0.0, 0.0], Some(ib), [0.0, 0.0])
+    }
+
+    /// A thing hung from a point of the world by a rope as long as it's far from it now
+    /// (`length`: or so long).
+    pub fn hang(&mut self, a: u32, x: f64, y: f64, length: Option<f64>) -> Result<(), String> {
+        let ia = self.place_of(a)?;
+        let p = [tame(x, FAR), tame(y, FAR)];
+        let at = self.bodies.bodies[ia].pos;
+        let far = length.map_or(libm::hypot(p[0] - at[0], p[1] - at[1]), |l| tame(l, FAR).max(0.0));
+        self.join(rigid::Link::Rope(far), ia, [0.0, 0.0], None, p)
+    }
+
+    /// Everything a thing is joined to, let go of.
+    pub fn let_go(&mut self, a: u32) -> Result<(), String> {
+        let ia = self.place_of(a)?;
+        self.bodies.joints.retain(|j| j.a != ia && j.b != Some(ia));
+        Ok(())
+    }
+
+    /// Every join there is, with where its ends are now.
+    pub fn joined(&self) -> Vec<Joined> {
+        self.bodies
+            .joints
+            .iter()
+            .filter_map(|j| {
+                let a = self.bodies.bodies.get(j.a)?;
+                let from = a.world(j.at_a);
+                let (b, to) = match j.b {
+                    Some(ib) => (Some(self.things.get(ib)?.id), self.bodies.bodies.get(ib)?.world(j.at_b)),
+                    None => (None, j.at_b),
+                };
+                let (join, length) = match j.link {
+                    rigid::Link::Pin => (Join::Hinge, 0.0),
+                    rigid::Link::Rod(l) => (Join::Rod, l),
+                    rigid::Link::Rope(l) => (Join::Rope, l),
+                };
+                Some(Joined { join, a: self.things.get(j.a)?.id, b, from, to, length })
+            })
+            .collect()
     }
 
     // ---- how a thing behaves -------------------------------------------------------------------
@@ -588,6 +706,20 @@ impl World {
                 }
             };
             out.push(Draw { id: t.id, outline, colour: t.colour, caption: t.caption.clone(), middle });
+        }
+        // Rods and ropes, over the things they join (unless both ends are hidden), and a
+        // mark where a hinge is.
+        let hidden = |id: Option<u32>| id.is_none_or(|id| self.thing(id).map_or(true, |t| t.hidden));
+        for j in self.joined() {
+            if hidden(Some(j.a)) && hidden(j.b) {
+                continue;
+            }
+            let (from, to) = ([j.from[0] + o[0], j.from[1] + o[1]], [j.to[0] + o[0], j.to[1] + o[1]]);
+            let outline = match j.join {
+                Join::Hinge => Outline::Round(from, 3.0, 0.0),
+                Join::Rod | Join::Rope => Outline::Line(from, to),
+            };
+            out.push(Draw { id: 0, outline, colour: 0x4A5260, caption: String::new(), middle: from });
         }
         out
     }

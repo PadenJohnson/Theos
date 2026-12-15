@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 use super::run::{Items, Value};
 use crate::game::space::Space;
-use crate::game::{Camera, Moves, World};
+use crate::game::{Camera, Form, Moves, World};
 
 fn number(args: &[Value], k: usize) -> f64 {
     match args.get(k) {
@@ -121,6 +121,20 @@ pub fn flat(w: &mut World, function: &str, args: &[Value]) -> Result<Value, Stri
         "kind_of" => w.thing(t).map(|thing| text(thing.kind.clone())),
         "there" => Ok(Value::Truth(w.there(t))),
         "take_away" => done(w.take_away(t)),
+        "hinge" => done(w.hinge(t, thing(args, 1), n(2), n(3))),
+        "pin" => done(w.pin(t, n(1), n(2))),
+        "rod" => done(w.rod(t, thing(args, 1))),
+        "rope" => done(w.rope(t, thing(args, 1), n(2))),
+        "hang" => done(w.hang(t, n(1), n(2), None)),
+        "let_go" => done(w.let_go(t)),
+        "colour_of" => w.thing(t).map(|thing| Value::Colour(thing.colour)),
+        "caption_of" => w.thing(t).map(|thing| text(thing.caption.clone())),
+        "wide_of" | "tall_of" => w.thing(t).map(|thing| {
+            Value::Number(match thing.form {
+                Form::Block { wide, tall } | Form::Solid { wide, tall, .. } => if function == "wide_of" { wide } else { tall },
+                Form::Ball { radius } => radius * 2.0,
+            })
+        }),
         "scene" => Ok(text(w.to_words())),
         "load_scene" => done(w.load(words(args, 0))),
         _ => Err(format!("Bravo itself went wrong here (`game` has no `{}`)", function)),

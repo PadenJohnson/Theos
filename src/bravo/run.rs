@@ -1326,7 +1326,11 @@ impl<'a> Machine<'a> {
                     Ins::Native(entry) => {
                         // As many rounds of loops as there are before whoever runs the
                         // program is next asked; what it did is counted when it's back.
-                        let rounds = self.limits.ask_every.saturating_sub(self.steps).max(1) as u64;
+                        // (None left: it comes straight back at its first round, which is
+                        // then counted here, where the asking is done. Giving it one all the
+                        // same would let a loop that's only partly machine code go round
+                        // for ever unasked.)
+                        let rounds = self.limits.ask_every.saturating_sub(self.steps) as u64;
                         let mut ctx = super::native::Ctx { left: rounds };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's

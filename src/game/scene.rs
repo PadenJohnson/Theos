@@ -25,7 +25,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::space::Space;
-use super::{degrees, Camera, Form, Moves, Thing, World};
+use super::{degrees, Camera, Form, Join, Moves, Thing, World};
 
 /// The most a scene's words can be (bytes).
 pub const WORDS_MOST: usize = 1024 * 1024;
@@ -255,6 +255,19 @@ impl World {
             out.push_str(&line);
             out.push('\n');
         }
+        // What's joined, each thing by its place among the lines above (the first is 1).
+        let place = |id: u32| self.things.iter().position(|t| t.id == id).map_or(0, |i| i + 1);
+        for j in self.joined() {
+            let line = match (j.join, j.b) {
+                (Join::Hinge, Some(b)) => format!("hinge {} {} {} {}", place(j.a), place(b), number(j.from[0]), number(j.from[1])),
+                (Join::Hinge, None) => format!("pin {} {} {}", place(j.a), number(j.to[0]), number(j.to[1])),
+                (Join::Rod, Some(b)) => format!("rod {} {}", place(j.a), place(b)),
+                (Join::Rope, Some(b)) => format!("rope {} {} {}", place(j.a), place(b), number(j.length)),
+                (Join::Rod | Join::Rope, None) => format!("hang {} {} {} {}", place(j.a), number(j.to[0]), number(j.to[1]), number(j.length)),
+            };
+            out.push_str(&line);
+            out.push('\n');
+        }
         out
     }
 
@@ -263,15 +276,33 @@ impl World {
     /// is said with its line.
     pub fn load(&mut self, text: &str) -> Result<(), String> {
         let mut fresh = World::new();
+        // (The things in the order their lines came: a join names them by that.)
+        let mut made: Vec<u32> = Vec::new();
         for (n, w) in lines(text, "scene")?.into_iter().skip(1) {
             let at = |why: String| format!("line {} of the scene: {}", n, why);
             match w[0].as_str() {
+                join @ ("hinge" | "pin" | "rod" | "rope" | "hang") => {
+                    let n_of = |k: usize| num(&w, k).map_err(at);
+                    let thing = |k: usize| -> Result<u32, String> {
+                        let which = num(&w, k).map_err(at)?;
+                        made.get((which as usize).wrapping_sub(1)).copied().filter(|_| which >= 1.0 && which == libm::trunc(which)).ok_or_else(|| at(format!("there's no thing {} above this line to join", which)))
+                    };
+                    match join {
+                        "hinge" => fresh.hinge(thing(1)?, thing(2)?, n_of(3)?, n_of(4)?),
+                        "pin" => fresh.pin(thing(1)?, n_of(2)?, n_of(3)?),
+                        "rod" => fresh.rod(thing(1)?, thing(2)?),
+                        "rope" => fresh.rope(thing(1)?, thing(2)?, n_of(3)?),
+                        _ => fresh.hang(thing(1)?, n_of(2)?, n_of(3)?, Some(n_of(4)?)),
+                    }
+                    .map_err(at)?;
+                }
                 "gravity" => fresh.gravity(num(&w, 1).map_err(at)?, num(&w, 2).map_err(at)?),
                 "look" => fresh.camera = Camera::At([num(&w, 1).map_err(at)?, num(&w, 2).map_err(at)?]),
                 form @ ("block" | "ball") => {
                     let kind = w.get(1).ok_or_else(|| at(String::from("what kind of thing it is comes after the first word, in quotes")))?;
                     let n_of = |k: usize| num(&w, k).map_err(at);
                     let (id, from) = if form == "block" { (fresh.block(kind, n_of(2)?, n_of(3)?, n_of(4)?, n_of(5)?).map_err(at)?, 6) } else { (fresh.ball(kind, n_of(2)?, n_of(3)?, n_of(4)?).map_err(at)?, 5) };
+                    made.push(id);
                     for s in said(&w, from, 2).map_err(at)? {
                         match s {
                             Said::Turned(to) => fresh.turn(id, to),
