@@ -871,6 +871,20 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   (outline, filled or both), stamps (a star, a heart, a flower, a sun, a smiley and a paw
   print, in any colour and six sizes; drag for a trail of them), select and move, copy/cut/paste, crop, rotate, flip, resize, zoom,
   undo/redo; opens every photo type above, saves PNG and JPEG, and prints.
+- **Game Studio** (new; under More): a game's level laid out by hand. **Block** and
+  **Ball** put a thing in the level; a press chooses one and holding it moves it; the
+  panel under the buttons sets what it is: its kind (a word of your own), how wide and
+  tall, how far turned, whether it stays put, stands upright or lets things pass through,
+  how bouncy it is, its colour, words written on it, and a picture to show on it (any
+  picture in Theos storage, by its file's name). **Play** lets the level go: things fall,
+  roll and bump as things do; **Stop** puts everything back as it was. **Save** keeps the
+  level under its name, **Open** lists the levels kept, **Example** gives a small one to
+  start from. Holding the empty part of the level moves the view; the arrow keys move the
+  chosen thing a dot at a time and Delete takes it away. A level is a file of plain
+  words, kept in Documents, Bravo, Game Studio; a game written in Bravo loads one with
+  `load_scene` (from its own folder: Files copies a level there). The Studio is itself
+  written in Bravo. A first version: no Undo yet, no joints, and nothing yet for what a
+  thing does by itself.
 - **Calculator**: big buttons, x and / before + and -, percent, square root, squares, 1/x, a
   history of sums, and the keyboard. Since 16 December 2026 it's **written in Bravo**,
   Theos's own language, the first of Theos's apps to be: the same Calculator to use

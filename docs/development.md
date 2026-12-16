@@ -821,6 +821,49 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## The Game Studio, in Bravo (2026-12-16, later)
+
+Second of the six under "Theos on its own feet". What it does: [features.md](features.md),
+"Game Studio"; where it stands against the plan: [games.md](games.md).
+
+- **Where things are.** `apps/bravo/studio.bravo` is the app; it's the second line of
+  `BUILT` in `apps/docs/src/player.rs`, started with the number 11. `App::GameStudio` is
+  the last of `apps::ALL` (new apps go at the end: an app's place there is its number);
+  its name, words and size in `apps.rs`, its picture in `icons.rs`, its program
+  (`user::programs::GAME_STUDIO`) and its place in the menu (More) in `desktop.rs`.
+- **How it's written.** The level is the `game` world itself, not a copy: the studio
+  changes the world with the same words a game uses. The chosen thing's panel is the
+  state (`kind`, `wide`, `turned`...): choosing a thing reads the thing into the state, and
+  every description makes the thing what the state says (`rename`, `resize`, `turn`...).
+  That costs a dozen calls a description and saves every "apply" button. Play keeps
+  `scene()` in the state and Stop loads it back. The view is the studio's own
+  (`look_at(look_x, look_y)`), so a place on the canvas is a place in the world by a sum.
+- **New in the game layer** (`src/game`): `Thing::picture`, and `Draw::picture`, `size`
+  and `turned` for whoever draws; `World::resize`, `rename`, `bouncy`, `grip`; a scene's
+  `picture "file"`. In Bravo's `game` (`kit.rs`, `play.rs`): seventeen words, listed in
+  language.md under "Pictures on things" and "For a tool that lays levels out". In the
+  docs app: `Paper::picture_turned` (each dot turned back into the picture's own way up,
+  between four of its pixels), and `Hand::game` finds the pictures before it draws.
+- **Tests.** `tools/bravotest` (627 checks): `run/game_tools` for the words, and
+  `tests/apps/studio.in`, 27 things done to the studio with the world told after each
+  (the apps' short telling now tells a drawn world as it tells written words: only what's
+  new or has changed). In the test machine (`termtest.sh TAG Game_Studio ...`, 1024x768,
+  both kinds of computer; `open=` takes an app's name with `_` for spaces): Play (46,70),
+  Block (120,70), Ball (192,70), Example (277,70), Save (881,70), Open (956,70). The
+  canvas is 16..1008 across and 131..686 down with nothing chosen (a place in the world
+  is then the pointer's less (272, 258)), and starts at 263 down with a thing's panel
+  open. In the example the crate is at (422,508) before anything is chosen. The Open
+  dialog's first level is at (471,361), its Open at (446,401). The Picture box is at
+  (800,203); `sunset.jpg` is in the test library.
+- **Measured.** Read, checked and made ready in 33 ms on the Pi's image under the test
+  machine (the log's `bravo: Game Studio read and checked in ...`, which every Bravo app
+  opened from the menu now writes); 300 ms on the PC's, which is emulated there.
+- **What the language lacked, found by it.** A window's things side by side with a
+  filling canvas (the panel has to be rows above the canvas; a column beside it would be
+  better); a list to pick from that lies along a row (colours are a button that goes
+  round them); a way to say "this state follows that thing" without writing each line
+  twice (the panel's eleven names are set in three places). Noted in STATUS.md.
+
 ## The Calculator in Bravo, and what Bravo needed for it (2026-12-16)
 
 First of the six under "Theos on its own feet" in STATUS.md. The Calculator people use is

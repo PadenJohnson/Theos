@@ -1164,6 +1164,18 @@ What every program has:
 - `tall_of(thing)`: how tall it is
 - `scene()`: the whole world as words
 - `load_scene(words)`: those words made the world
+- `picture_for(thing, file)`: a picture shown on the thing, sized and turned with it
+- `picture_of(thing)`: the name of the picture on it (no name: none)
+- `everything()`: every thing there is
+- `resize(thing, wide, tall)`: makes it another size (a ball: as wide across)
+- `rename(thing, kind)`: says anew what kind of thing it is
+- `freed(thing)`: it's no longer fixed or driven
+- `keep_upright(thing, on)`: whether it stays upright
+- `pass_through(thing, on)`: whether other things pass through it
+- `moves_of(thing)`: "free", "fixed" or "driven"
+- `shape_of(thing)`: "block" or "ball"
+- `is_upright(thing)`, `is_ghost(thing)`, `is_hidden(thing)`: how it was set
+- `bouncy_of(thing)`, `grip_of(thing)`, `heavy_of(thing)`, `layer_of(thing)`: and those
 
 `use game3d` (the same in space: x across, y away, z up):
 

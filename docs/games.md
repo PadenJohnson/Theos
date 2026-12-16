@@ -133,11 +133,11 @@ They share the world, which is how the lift's moving shows in what `play` draws.
 | A studio does this | It needs | There? |
 |---|---|---|
 | Shows the scene and lets things be picked and dragged | what there is to draw, and the thing at a place | yes (`draws`, `thing_at`); for space, picking through the eye isn't made |
-| Changes a thing's properties in a panel | every property readable and settable, one at a time | yes, in the layer (`look`, `set_*`), and in Bravo for its look (`colour_of`, `caption_of`, `wide_of`, `tall_of`, new); how it behaves (fixed, bouncy...) can't be read back in Bravo yet |
+| Changes a thing's properties in a panel | every property readable and settable, one at a time | yes: `resize`, `rename`, `freed`, `keep_upright`, `pass_through` set what couldn't be set, and `moves_of`, `shape_of`, `is_upright`, `is_ghost`, `is_hidden`, `bouncy_of`, `grip_of`, `heavy_of`, `layer_of` read back what couldn't be read (16 December 2026) |
 | Saves a level and opens it again | scenes as words | yes |
 | Plays the level | the same world run by the same code | yes: a studio and a game share `src/game` |
 | Gives things behaviour | Bravo run against the world | yes, as a program with its own loop, and (new) as several loops at once: `together` starts a function for the world and one for each thing that does something by itself (a lift, a guard), which take turns at `wait` and `next_frame`. A behaviour for *every thing of a kind* ("every coin spins") wants a task started for each of a list of things, which `together` can't say yet (its lines are written out) |
-| Pictures for things | sprites: a picture file shown on a thing, turned and sized with it | **no** |
+| Pictures for things | sprites: a picture file shown on a thing, turned and sized with it | yes, in a flat world (16 December 2026): `picture_for(thing, file)`, and a scene keeps it (`picture "hero.png"`). The picture is any in the program's folder or in Theos storage, by its name. Not in space yet |
 | Sounds on events | `use sound` beside `use game` | yes (`bump` says how hard) |
 | Things joined together | hinges, ropes | yes, in a flat world (new): `hinge`, `pin`, `rod`, `rope`, `hang`, `let_go`; a scene keeps them (`hinge 2 3 200 200`, by the things' places among its lines). Not in space yet |
 | Ground made of tiles | a grid of blocks drawn and collided as one | **no** (many fixed blocks work, slowly) |
@@ -147,15 +147,24 @@ They share the world, which is how the lift's moving shows in what `play` draws.
 
 1. **Done:** the game layer, flat and in space, with scenes; Bravo's `game` and `game3d`;
    drawn in Bravo's editor and a program's own window; checked by `tools/bravotest`.
-2. Pictures for things (sprites) in a flat world, and a picture on a block's faces in
-   space.
+2. Pictures for things. **Done** in a flat world (a thing's picture, sized and turned
+   with it). Still to do: a picture on a block's faces in space.
 3. More of the core brought up. **Done:** joints in a flat world. Still to do: polygons and
    capsules, a pointer that picks things up (the core's `hand`), picking through the eye
    in space, joints in space.
 4. Behaviour that belongs to a kind of thing, so a scene's things can be given their
    Bravo in a studio (tasks, new, are what it will run on: a task for each thing that
    does something by itself).
-5. The studio itself: the scene view, the panel of properties, Play.
+5. The studio itself. **Done, a first version** (16 December 2026): the Game Studio, in
+   the Applications menu under More. It's written in Bravo (`apps/bravo/studio.bravo`, 351
+   lines), on this layer through `use game`, which is the proof that the layer and the
+   language carry a tool of this kind. It shows the level; a thing is chosen with a press
+   and moved by holding it; its panel sets its kind, size, turn, whether it stays put,
+   stands upright or lets things through, how bouncy it is, its colour, words and
+   picture; Block and Ball add things, Delete takes one away; Play lets the level go and
+   Stop puts it back; a level is saved as a `.scene` file in the app's own folder and
+   opened again. Still to do in it: sizing and turning a thing by its corners, joints,
+   copying a thing, a grid to snap to, Undo, zooming, and things' behaviour (4).
 6. Speed: Bravo compiled ([language.md](language.md)), since a game's own loop is where
    an interpreter is slowest. Begun: a program is carried out as instructions now, which
    machine code is to be made from.
