@@ -27,13 +27,19 @@ Theos is built on:
   "Kathleen" voice trained on a CC0 data set; pronunciations from the
   [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict)'s word list as
   [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3) says them.
-- Small Rust crates: zune-jpeg and zune-png, jpeg-encoder, miniz_oxide, ruzstd (the
-  Encyclopedia's files), ttf-parser and libm, and Isaac Woods'
-  [acpi](https://github.com/rust-osdev/acpi) crate for running laptops' battery code. Theos
-  used five more until 16 December 2026, and is grateful for them: limine (the boot
-  hand-over), spin (locks), log, noto-sans-mono-bitmap (fixed-width letters) and x86_64
-  (the PC processor's tables and instructions); what they did is Theos's own code now. The list is to go on getting shorter
-  ([STATUS.md](../STATUS.md), "Theos on its own feet").
+- Small Rust crates: ruzstd (the Encyclopedia's files), ttf-parser and libm, and Isaac
+  Woods' [acpi](https://github.com/rust-osdev/acpi) crate for running laptops' battery code.
+  Theos used nine more until 16 December 2026, and is grateful for them: limine (the boot
+  hand-over), spin (locks), log, noto-sans-mono-bitmap (fixed-width letters), x86_64 (the
+  PC processor's tables and instructions), miniz_oxide (packing), zune-png and zune-jpeg
+  (reading pictures) and jpeg-encoder (writing photos); what they did is Theos's own code
+  now. The list is to go on getting shorter ([STATUS.md](../STATUS.md), "Theos on its own
+  feet").
+- The [Independent JPEG Group](https://ijg.org)'s libjpeg (and libjpeg-turbo, which carries
+  it on): Theos's JPEG reader and writer do each step as it does (its whole-number
+  transforms, its colour sums, its ways of bringing colour up and down to full and half
+  detail, its recipe for shortening long codes), so as to give the same pixels and files.
+  Its code isn't in Theos; the arithmetic is written anew from what it does.
 - Keyboard layouts from [xkeyboard-config](https://www.freedesktop.org/wiki/Software/XKeyboardConfig/)
   (MIT-style licences), the layouts every Linux desktop uses.
 - Laptop ACPI tables shared through the [Linux hardware database](https://github.com/linuxhw/ACPI),

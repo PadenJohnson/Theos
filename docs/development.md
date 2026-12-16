@@ -48,6 +48,7 @@ may point the other way now.)
 - [Locking things (2026-12-15)](#locking-things-2026-12-15)
 - [Fewer pieces from elsewhere: the boot hand-over, locks, logging, fixed-width letters (2026-12-16, evening)](#fewer-pieces-from-elsewhere-the-boot-hand-over-locks-logging-fixed-width-letters-2026-12-16-evening)
 - [The PC's processor: one way in for every interrupt (2026-12-16, night)](#the-pcs-processor-one-way-in-for-every-interrupt-2026-12-16-night)
+- [Packing, PNG and JPEG: Theos's own (2026-12-16, late)](#packing-png-and-jpeg-theoss-own-2026-12-16-late)
 
 **Apps**
 
@@ -1404,6 +1405,109 @@ if you can find one": this is the better way that was found.
   fault reaches the crash screen on its own stack, which had been taken on trust); deep
   sleep and waking (the other core back on its own tables); hibernating and coming back;
   and `legacytimer` with typing and clicking. **Not tried: a real PC.**
+
+## Packing, PNG and JPEG: Theos's own (2026-12-16, late)
+
+The sixth to ninth of the twelve pieces from elsewhere, taken together because they lean on
+each other: PNG pictures are packed the way zip files are, and saving a photo needs the
+JPEG reader to check it. Eight crates left the kernel's and the apps' lock files with them
+(`miniz_oxide`, `adler2`, `simd-adler32`, `zune-png`, `zune-inflate`, `zune-core`,
+`zune-jpeg`, `jpeg-encoder`); the kernel builds 13 pieces from elsewhere now, from 21.
+
+- **Packing** (`src/flate.rs`; was `miniz_oxide`): deflate, plain or in zlib's wrapping,
+  for zip files (Word and Excel documents, e-books, ZIP itself), PNG, PDF, TIFF and the
+  spelling word list.
+  - Unpacking reads 64 bits at a time and finds most codes with one look in a table of
+    1,024; it refuses what the library refuses (a set of codes that can't be right, a
+    distance before the start) and says why (`Wrong`: damaged, cut short, too big, a wrong
+    check sum). `inflate_some` gives as much as there is from a damaged stream, which is
+    how a PDF's streams are read (most of a page is better than none).
+  - Packing looks back through the last 32 KB for the longest repeat (chains of earlier
+    places with the same three bytes, a lazy look one byte on), and writes each block
+    whichever of three ways comes out smallest: codes fitted to the block, the format's
+    fixed codes, or as it is.
+- **PNG** (`src/imgfmt/png.rs`; was `zune-png` with `zune-inflate` and `zune-core`): every
+  kind the format has (grey, colour, palette, with and without see-through; 1 to 16 bits;
+  interlaced), into Theos's 8 bits a colour.
+- **Reading JPEG** (`src/imgfmt/jpeg.rs`; was `zune-jpeg`): baseline and progressive,
+  every way of keeping the colour at less detail, restart marks, grey and print colours
+  (CMYK, YCCK). It does every step the way libjpeg does it (the decoder nearly every other
+  program uses): its accurate whole-number transform, its triangle filter for bringing the
+  colour up to full detail, its fixed-point colour sums. So a photo is the same picture in
+  Theos as anywhere, to the last unit, and can be checked that way rather than by eye.
+  Bringing up the colour and making red, green and blue are shared over the cores, a band
+  of rows each.
+- **Writing JPEG** (`src/imgfmt/jpegout.rs`; was `jpeg-encoder`): what Photos, Paint, the
+  Camera, the test scanner and Photos' and Videos' thumbnail store save. Every step is
+  libjpeg's again, so a file Theos writes is, byte for byte, the file libjpeg writes at the
+  same settings. Two settings are Theos's own: the codes are fitted to each picture (as
+  libjpeg does when asked to "optimize"), and a picture with no colour in it is written as
+  brightness alone. Colour is kept at half the detail below quality 90, at full detail from
+  90 up. The picture is gone over twice, a few rows of blocks at a time shared over the
+  cores (once to count what's common, once to write), so nothing the size of the picture
+  is kept but the file.
+- **What's better for it.**
+  - The same pixels as everywhere else, checked to the last unit, and files any program
+    would have written.
+  - Quicker. On 101 real photos (355 million pixels) Theos reads 43.0 million pixels a
+    second on one core of the Raspberry Pi 4, where the library read 34.4, and 57.4 with
+    the cores. Writing three real colour photos (2.4 to 9.8 million pixels) and pieces of
+    them: at quality 85 (what thumbnails are kept at) 25.6 on one core, the library 23.9,
+    40.1 on all; at 92 (what Photos saves at) 16.6, the library 13.7, 28.9 on all.
+  - Smaller files: for those photos, 89% of the library's size at quality 85 (and a
+    little truer to the picture: 43.16 dB against 42.76), 87% at 92 (exactly as true);
+    in black and white 87% and 79%.
+- **What it doesn't do** (nor did the libraries): JPEGs of 12 bits a sample, with
+  arithmetic coding, or lossless; a PNG's gamma or colour profile (left unread, as before);
+  an animated PNG's later pictures.
+- **Traps on the way.**
+  - A progressive JPEG with restart marks: in a sweep over the finer patterns, the last
+    blocks before a restart mark can be covered by "the next so many blocks have nothing
+    more", so all of an interval's bits can be used up before its last block. The reader
+    took that as a file cut short and stopped; now it stops only when it has used more bits
+    than there were.
+  - The kernel and apps are built with overflow checks, and a sum that's checked for
+    overflow can't be done eight at a time in the processor's wide registers. The two
+    transforms (and the colour sums) are written with sums that wrap round instead: with
+    8-bit samples none can, and a damaged file's numbers then give a wrong block, never a
+    stop. That made the writer's transform twice as quick, and with the reader's the whole
+    reader went from 24.9 to 35.9 million pixels a second (one core, real photos); reading
+    eight bytes at a time and a code and a small number in one look took it to 43.
+  - Work shared over the cores from inside shared work. Photos decodes several photos at
+    once, a core each, and the JPEG reader shares out its own last steps; the library it
+    replaced shared nothing. In an app, sharing out is a call to Theos that a part of
+    shared work may not make, and Theos stopped Photos for it ("a part of its shared work
+    asked for something parts may not"): on any computer with more than one core, at the
+    first folder of photos. The apps' library (`apps/sdk`, `parallel`) now does work
+    shared from inside a part in place, a piece after another, as the kernel's own sharing
+    already did. Found by trying Photos on two cores; the PC tests until then had one.
+- **Checked** with `tools/codectest` (its modes, `flate`, `png`, `jpeg` and `jpegout`, are
+  in `tools/README.md`):
+  - Packing: every file and made-up piece packed by the library at all 11 of its efforts,
+    plain and wrapped, unpacked by Theos to the same bytes; Theos's packing unpacked by
+    Theos and by the library; damaged and random streams given the same verdict as the
+    library gives.
+  - PNG: every kind and size `make_pngs.py` makes (416 pictures, each with the pixels it
+    was made from) and real ones, pixel for pixel against the pixels and the library;
+    3,600 damaged ones, never a stop.
+  - Reading JPEG: the pixels libjpeg gives, exactly, for every one of 382 pictures of every
+    kind `make_jpegs.py` makes (sizes from 1 by 1, every way of keeping colour, baseline
+    and progressive, restart marks, qualities 5 to 100) and for 101 real photos; the same
+    pictures with the work on one core and on all; damaged pictures, never a stop.
+  - Writing JPEG: libjpeg's file, byte for byte, for every one of 409 files
+    (`make_jpegout.py`: 97 pictures, from 1 by 1 to photos, in colour and grey, at
+    qualities 1 to 100), and again with three real photos in place of the made-up ones;
+    each read back by Theos and by the library to the same pixels.
+  - In the test machine (`~/.cache/theos-test/codeclib.img` here: photos of every kind,
+    progressive, print colours, grey, restart marks, 16-bit and palette PNGs, see-through,
+    a damaged one; a Word file, a spreadsheet, a PDF and an e-book): Photos opened twice
+    on the PC build, with one core and with two, the second time from the thumbnails Theos
+    had written; on the ARM build, a photo opened, put right with Auto and saved as a new
+    copy (read back by Pillow and FFmpeg: a baseline JPEG, full colour detail at quality
+    92); a Word file and a spreadsheet opened, changed and saved (Python's zip reader finds
+    every packed part whole); a PDF and an e-book opened; the word list unpacked (91,784
+    words). Against the last pushed kernel on the same library and the same test machine,
+    Photos read the five large photos 10 to 40% quicker.
 
 # Apps
 

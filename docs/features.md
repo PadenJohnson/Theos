@@ -174,6 +174,10 @@ hardware, but haven't been confirmed on a real PC yet.
   preview inside), Photoshop PSD, TGA, ICO and PBM/PGM/PPM. Photos taken sideways are turned
   upright. Edited photos save as JPEG, or PNG when they have see-through parts. Not yet: AVIF
   and JPEG XL.
+- A JPEG photo is exactly the picture other programs show, to the last unit of every pixel:
+  Theos reads it the way libjpeg does (the decoder nearly every program uses), with its own
+  code. A photo Theos saves is the very file libjpeg would write, with codes fitted to the
+  photo, so it's smaller; a black-and-white one is kept as brightness alone, smaller again.
 - Thumbnails are decoded on every processor core at once.
 - **Favorites and albums** (photos in Theos storage): a heart in the viewer marks a favorite
   (a small heart shows on its thumbnail; the Favorites tab shows them all), and "Add to album"
