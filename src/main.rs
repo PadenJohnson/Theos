@@ -6,7 +6,6 @@
 
 #![no_std]
 #![no_main]
-#![cfg_attr(target_arch = "x86_64", feature(abi_x86_interrupt))]
 
 extern crate alloc;
 
@@ -14,6 +13,8 @@ extern crate alloc;
 mod serial; // must come first so kprintln! is visible to later modules
 mod handover;
 mod sync;
+#[cfg(target_arch = "x86_64")]
+mod x86;
 mod appabi;
 mod apps;
 mod backup;
@@ -460,7 +461,7 @@ extern "C" fn kernel_main() -> ! {
     bootscreen::show(&screen);
     bootscreen::step(&screen, 3, 18, "Getting the screens ready...");
     #[cfg(target_arch = "x86_64")]
-    kprintln!("display: framebuffer memory is cached {:?}, PAT {:#018x}", memory::caching_of(screen.base_addr()), unsafe { x86_64::registers::model_specific::Msr::new(0x277).read() });
+    kprintln!("display: framebuffer memory is cached {:?}, PAT {:#018x}", memory::caching_of(screen.base_addr()), unsafe { crate::x86::Msr::new(0x277).read() });
     #[cfg(not(target_arch = "x86_64"))]
     kprintln!("display: framebuffer memory is mapped {:?}", memory::caching_of(screen.base_addr()));
     // The screen modes the firmware offers, and what the monitor says about itself.
@@ -544,11 +545,11 @@ extern "C" fn kernel_main() -> ! {
     #[cfg(target_arch = "x86_64")]
     if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "straytest")) {
         unsafe {
-            x86_64::instructions::interrupts::software_interrupt::<39>();
-            x86_64::instructions::interrupts::software_interrupt::<47>();
-            x86_64::instructions::interrupts::software_interrupt::<0x50>();
-            x86_64::instructions::interrupts::software_interrupt::<0xFF>();
-            x86_64::instructions::interrupts::software_interrupt::<2>();
+            crate::x86::interrupt::<39>();
+            crate::x86::interrupt::<47>();
+            crate::x86::interrupt::<0x50>();
+            crate::x86::interrupt::<0xFF>();
+            crate::x86::interrupt::<2>();
         }
         kprintln!("theos: stray interrupt test survived ({} ignored)", interrupts::STRAY.load(Relaxed));
     }
@@ -589,10 +590,18 @@ extern "C" fn kernel_main() -> ! {
     #[cfg(target_arch = "x86_64")]
     cpu::set_apic_ids(core_ids.clone());
     kprintln!("cpu: {}", cpu::describe());
+    // Boot option "doublefaulttest": the stack pointed at memory that isn't there and then
+    // used, which is what running out of stack comes to. The processor can't even note the
+    // fault on such a stack, so it's a double fault, and that has a stack of its own
+    // (`interrupts.rs`): the crash screen must still come.
+    #[cfg(target_arch = "x86_64")]
+    if boot_option("doublefaulttest") {
+        unsafe { core::arch::asm!("mov rsp, {0}", "push rax", in(reg) 0x0000_7000_0000_0000u64, options(noreturn)) };
+    }
     // Boot option "msrtest": a register no processor has must read as "not there", not crash.
     #[cfg(target_arch = "x86_64")]
     if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "msrtest")) {
-        let apic = unsafe { x86_64::registers::model_specific::Msr::new(0x1b).read() };
+        let apic = unsafe { crate::x86::Msr::new(0x1b).read() };
         kprintln!(
             "cpu: probes: missing {:?}, APIC base {:x?} (direct {:#x}), x2APIC ID {:x?}, MPERF {:x?}, P-state 0 {:x?}",
             interrupts::rdmsr_safe(0x0bad_c0de), interrupts::rdmsr_safe(0x1b), apic, interrupts::rdmsr_safe(0x802), interrupts::rdmsr_safe(0xe7), interrupts::rdmsr_safe(0xc001_0064)

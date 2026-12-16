@@ -100,7 +100,7 @@ fn core_id() -> u32 {
 
 #[cfg(target_arch = "x86_64")]
 fn interrupts_on() -> bool {
-    x86_64::instructions::interrupts::are_enabled()
+    crate::x86::irq::enabled()
 }
 #[cfg(target_arch = "aarch64")]
 fn interrupts_on() -> bool {

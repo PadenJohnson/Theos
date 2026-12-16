@@ -1,4 +1,6 @@
-//! GDT, IDT, and where interrupts come from.
+//! Where interrupts come from on a PC, and what's done with each. (The processor's own
+//! side of it, its tables and the one way every interrupt comes in, is `x86.rs`; `handle`
+//! below is where they all arrive.)
 //!
 //! The 100 Hz timer and the PS/2 keyboard and mouse (everything else is polled) come one of two
 //! ways. Where the firmware lists an I/O APIC (every PC since about 2005): the timer is the
@@ -24,16 +26,7 @@
 //! shows the crash screen.
 
 use core::sync::atomic::{AtomicU64, Ordering};
-use crate::sync::Lazy;
-use x86_64::instructions::port::Port;
-use x86_64::instructions::segmentation::{Segment, CS, DS, ES, SS};
-use x86_64::instructions::tables::load_tss;
-use x86_64::registers::control::Cr2;
-use x86_64::registers::model_specific::Msr;
-use x86_64::structures::gdt::{Descriptor, GlobalDescriptorTable, SegmentSelector};
-use x86_64::structures::idt::{InterruptDescriptorTable, InterruptStackFrame, PageFaultErrorCode};
-use x86_64::structures::tss::TaskStateSegment;
-use x86_64::VirtAddr;
+use crate::x86::{self, FloatState, Frame, Msr, Port};
 
 use crate::ps2;
 
@@ -55,10 +48,9 @@ const VEC_APP_TURN: u8 = 0x81;
 /// Timer ticks since boot (HZ per second).
 /// What the rest of Theos uses to hold off interrupts, sleep until one, and so on (the ARM
 /// version of this module has the same).
-pub use x86_64::instructions::hlt;
-pub use x86_64::instructions::interrupts::without_interrupts;
+pub use crate::x86::{hlt, without_interrupts};
 pub mod cpu_irq {
-    pub use x86_64::instructions::interrupts::{disable, enable, enable_and_hlt};
+    pub use crate::x86::irq::{disable, enable, enable_and_hlt};
 }
 
 pub static TICKS: AtomicU64 = AtomicU64::new(0);
@@ -146,86 +138,50 @@ pub fn sleep_ms(ms: u64) {
     }
 }
 
-struct Selectors {
-    code: SegmentSelector,
-    data: SegmentSelector,
-    tss: SegmentSelector,
-}
-
-const DOUBLE_FAULT_IST: u16 = 0;
+/// A double fault gets a stack of its own (in each core's task state), so that even running
+/// out of stack still shows the crash screen.
 const EMERGENCY_STACK: usize = 32 * 1024;
-static mut DF_STACK: [u8; EMERGENCY_STACK] = [0; EMERGENCY_STACK];
 
-static TSS: Lazy<TaskStateSegment> = Lazy::new(|| {
-    let mut tss = TaskStateSegment::new();
-    let start = VirtAddr::from_ptr(core::ptr::addr_of!(DF_STACK));
-    tss.interrupt_stack_table[DOUBLE_FAULT_IST as usize] = start + EMERGENCY_STACK as u64;
-    // Where the processor puts its stack when something brings it out of an app (ring 3):
-    // this core's own, with what it keeps for running apps at its top.
-    tss.privilege_stack_table[0] = VirtAddr::new(crate::user::new_core());
-    tss
-});
+/// The interrupt table every core shares: every vector to its stub (`x86.rs`), which all
+/// lead to `handle`; and the two ways an app comes back into Theos of its own accord
+/// (`user.rs`), the only entries an app may use.
+static TABLE: crate::sync::Once<&'static x86::InterruptTable> = crate::sync::Once::new();
 
-static GDT: Lazy<(GlobalDescriptorTable, Selectors)> = Lazy::new(|| {
-    let mut gdt = GlobalDescriptorTable::new();
-    let code = gdt.append(Descriptor::kernel_code_segment());
-    let data = gdt.append(Descriptor::kernel_data_segment());
-    let tss = gdt.append(Descriptor::tss_segment(&TSS));
-    // Ring 3's segments, for apps that run separately (`user.rs`, which knows their places).
-    let user_data = gdt.append(Descriptor::user_data_segment());
-    let user_code = gdt.append(Descriptor::user_code_segment());
-    assert!(user_data.0 == crate::user::USER_SS && user_code.0 == crate::user::USER_CS);
-    (gdt, Selectors { code, data, tss })
-});
+/// Each core's own tables, by the core's number (its local APIC's): a core started again
+/// after deep sleep takes up the ones it had.
+static CORE_TABLES: crate::sync::Mutex<alloc::vec::Vec<(u32, usize)>> = crate::sync::Mutex::new(alloc::vec::Vec::new());
 
-static IDT: Lazy<InterruptDescriptorTable> = Lazy::new(|| {
-    let mut idt = InterruptDescriptorTable::new();
-    // CPU exceptions
-    idt.divide_error.set_handler_fn(divide_error);
-    idt.debug.set_handler_fn(debug);
-    idt.non_maskable_interrupt.set_handler_fn(nmi);
-    idt.breakpoint.set_handler_fn(breakpoint);
-    idt.overflow.set_handler_fn(overflow);
-    idt.bound_range_exceeded.set_handler_fn(bound_range);
-    idt.invalid_opcode.set_handler_fn(invalid_opcode);
-    idt.device_not_available.set_handler_fn(device_not_available);
-    unsafe {
-        idt.double_fault.set_handler_fn(double_fault).set_stack_index(DOUBLE_FAULT_IST);
-    }
-    idt.invalid_tss.set_handler_fn(invalid_tss);
-    idt.segment_not_present.set_handler_fn(segment_not_present);
-    idt.stack_segment_fault.set_handler_fn(stack_segment_fault);
-    idt.general_protection_fault.set_handler_fn(general_protection);
-    idt.page_fault.set_handler_fn(page_fault);
-    idt.x87_floating_point.set_handler_fn(x87_floating_point);
-    idt.alignment_check.set_handler_fn(alignment_check);
-    idt.machine_check.set_handler_fn(machine_check);
-    idt.simd_floating_point.set_handler_fn(simd_floating_point);
-    idt.virtualization.set_handler_fn(virtualization);
-    // Every other vector: stray interrupts are acknowledged and ignored.
-    for v in IRQ_BASE..=255u8 {
-        idt[v].set_handler_fn(stray);
-    }
-    for irq in 0..16u8 {
-        idt[IRQ_BASE + irq].set_handler_fn(if irq < 8 { pic_master_stray } else { pic_slave_stray });
-    }
-    idt[IRQ_BASE + 7].set_handler_fn(pic_irq7);
-    idt[IRQ_BASE + 15].set_handler_fn(pic_irq15);
-    idt[VEC_LAPIC_SPURIOUS].set_handler_fn(lapic_spurious);
-    idt[VEC_WAKE].set_handler_fn(wake);
-    idt[VEC_TIMER].set_handler_fn(timer);
-    idt[VEC_KEYBOARD].set_handler_fn(keyboard);
-    idt[VEC_MOUSE].set_handler_fn(mouse);
-    idt[crate::user::VEC_STOP].set_handler_fn(app_stop);
-    // The two ways an app comes back into Theos of its own accord (`user.rs`): the only
-    // entries ring 3 may use.
-    let (call, turn) = crate::user::gates();
-    unsafe {
-        idt[VEC_APP_CALL].set_handler_addr(VirtAddr::new(call)).set_privilege_level(x86_64::PrivilegeLevel::Ring3);
-        idt[VEC_APP_TURN].set_handler_addr(VirtAddr::new(turn)).set_privilege_level(x86_64::PrivilegeLevel::Ring3);
-    }
-    idt
-});
+/// On each core: its own segment table and task state (a core needs its own for the stack
+/// it comes out of an app on, and its own double-fault stack), so nothing depends on what
+/// the boot loader left behind; then the interrupt table.
+fn load_tables() {
+    let id = core::arch::x86_64::__cpuid(1).ebx >> 24;
+    // (Where the processor puts its stack when something brings it out of an app: this
+    // core's own, with what it keeps for running apps at its top.)
+    let rsp0 = crate::user::new_core();
+    let at = {
+        let mut made = CORE_TABLES.lock();
+        match made.iter().find(|m| m.0 == id) {
+            Some(m) => m.1,
+            None => {
+                let stack: &'static mut [u8] = alloc::vec![0u8; EMERGENCY_STACK].leak();
+                let tables = alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::CoreTables::new(rsp0, stack.as_ptr() as u64 + EMERGENCY_STACK as u64)));
+                let at = tables as *mut x86::CoreTables as usize;
+                made.push((id, at));
+                at
+            }
+        }
+    };
+    // (Only this core ever touches its own tables.)
+    let tables: &'static mut x86::CoreTables = unsafe { &mut *(at as *mut x86::CoreTables) };
+    tables.task_state.set_rsp0(rsp0);
+    tables.load();
+    let table = TABLE.call_once(|| {
+        let (call, turn) = crate::user::gates();
+        alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::InterruptTable::new(&[(VEC_APP_CALL, call, true), (VEC_APP_TURN, turn, true)])))
+    });
+    x86::load_interrupts(table);
+}
 
 /// The timer and the PS/2 interrupts come through the local APIC and the I/O APIC (rather
 /// than the PIT and the 8259 PIC).
@@ -263,17 +219,7 @@ pub fn first_core_id() -> u32 {
 }
 
 pub fn init(prefer_apic: bool) {
-    // Load our own GDT so we don't depend on the one Limine left behind.
-    let (gdt, sel) = &*GDT;
-    gdt.load();
-    unsafe {
-        CS::set_reg(sel.code);
-        SS::set_reg(sel.data);
-        DS::set_reg(sel.data);
-        ES::set_reg(sel.data);
-        load_tss(sel.tss);
-    }
-    IDT.load();
+    load_tables();
     quiet_lapic();
     FIRST_ID.store(lapic_id(), Ordering::Relaxed);
     // The 8259s (if there are any) send their interrupts, stray ones too, to vectors 32-47.
@@ -282,8 +228,45 @@ pub fn init(prefer_apic: bool) {
         unsafe { pic_mask_all() };
     } else {
         unsafe { pit_init() };
-        kprintln!("interrupts: timer from the PIT, keyboard and mouse through the 8259 PIC");
+        let mhz = tsc_by_pit();
+        kprintln!("interrupts: timer from the PIT, keyboard and mouse through the 8259 PIC; time-stamp counter {} MHz", mhz);
     }
+}
+
+/// The time-stamp counter's rate, measured against the PIT's third counter (the one that
+/// used to drive the speaker: it's set to run down for a hundredth of a second and watched,
+/// which needs no interrupt). For a PC whose timer is the PIT: the clock (`cpu::now_us`)
+/// is wanted before interrupts are let in, and would otherwise wait for ticks that can't
+/// come yet (as it did from 15 December 2026, when the random numbers began to be
+/// gathered there: such a PC stopped at "Getting the keyboard and mouse ready"). Answers
+/// the rate in MHz, 0 if the counter never ran down (then the clock measures itself by
+/// the ticks, as before, once there are some).
+fn tsc_by_pit() -> u64 {
+    const COUNT: u16 = 11932; // a hundredth of a second of the PIT's 1,193,182 a second
+    let mut gate = Port::<u8>::new(0x61);
+    let (start, end, ran_down);
+    unsafe {
+        let was = gate.read();
+        // (Its gate open, the speaker itself off; then "counter 2, both bytes, run down once".)
+        gate.write((was & !0x02) | 0x01);
+        Port::<u8>::new(0x43).write(0xB0);
+        Port::<u8>::new(0x42).write(COUNT as u8);
+        Port::<u8>::new(0x42).write((COUNT >> 8) as u8);
+        start = core::arch::x86_64::_rdtsc();
+        let mut tries = 0u64;
+        while gate.read() & 0x20 == 0 && tries < 20_000_000 {
+            tries += 1;
+        }
+        end = core::arch::x86_64::_rdtsc();
+        ran_down = gate.read() & 0x20 != 0;
+        gate.write(was);
+    }
+    let per_us = (end - start) / 10_000;
+    if !ran_down || per_us == 0 {
+        return 0;
+    }
+    crate::cpu::set_tsc_per_us(per_us);
+    per_us
 }
 
 /// The time it takes the local APIC timer is hard to know beforehand: measure it against a
@@ -539,33 +522,10 @@ pub fn fall_back_to_pit() {
     kprintln!("interrupts: the local APIC timer didn't tick; using the PIT and the 8259 PIC");
 }
 
-/// Another core, started to do work: its own GDT and TSS (each core needs its own TSS, and its
-/// own double-fault stack in it), and the IDT every core shares. Interrupts stay off there.
+/// Another core, started to do work: its own tables, and the interrupt table every core
+/// shares. Interrupts stay off there.
 pub fn init_ap() {
-    let stack: &'static mut [u8] = alloc::vec![0u8; EMERGENCY_STACK].leak();
-    let mut tss = TaskStateSegment::new();
-    tss.interrupt_stack_table[DOUBLE_FAULT_IST as usize] = VirtAddr::from_ptr(stack.as_ptr()) + EMERGENCY_STACK as u64;
-    // (Its own stack for coming out of an app, as on the first core.)
-    tss.privilege_stack_table[0] = VirtAddr::new(crate::user::new_core());
-    let tss: &'static TaskStateSegment = alloc::boxed::Box::leak(alloc::boxed::Box::new(tss));
-    let mut gdt = GlobalDescriptorTable::new();
-    let code = gdt.append(Descriptor::kernel_code_segment());
-    let data = gdt.append(Descriptor::kernel_data_segment());
-    let tss_sel = gdt.append(Descriptor::tss_segment(tss));
-    // Ring 3's segments in the same places as on the first core.
-    let user_data = gdt.append(Descriptor::user_data_segment());
-    let user_code = gdt.append(Descriptor::user_code_segment());
-    assert!(user_data.0 == crate::user::USER_SS && user_code.0 == crate::user::USER_CS);
-    let gdt: &'static GlobalDescriptorTable = alloc::boxed::Box::leak(alloc::boxed::Box::new(gdt));
-    gdt.load();
-    unsafe {
-        CS::set_reg(code);
-        SS::set_reg(data);
-        DS::set_reg(data);
-        ES::set_reg(data);
-        load_tss(tss_sel);
-    }
-    IDT.load();
+    load_tables();
     crate::user::init_core();
 }
 
@@ -692,13 +652,94 @@ fn eoi(irq: u8) {
     }
 }
 
-extern "x86-interrupt" fn breakpoint(frame: InterruptStackFrame) {
-    crate::user::fault(&frame, "BREAKPOINT", None);
-    kprintln!("BREAKPOINT\n{:#?}", frame);
+/// Every interrupt and every fault arrives here (from `x86.rs`'s one way in), with
+/// everything about where the processor was. All 256 vectors are seen to, so none of them
+/// can crash Theos, and every fault of the processor's says what it was. `float`: the
+/// floating-point state as it was, which goes back with the rest.
+pub fn handle(f: &mut Frame, float: &mut FloatState) {
+    match f.vector as u8 {
+        0 => fatal(f, "DIVIDE BY ZERO"),
+        1 => {
+            crate::user::fault(f, "DEBUG TRAP", None);
+            note_stray("debug");
+        }
+        // (Hardware errors and watchdogs; nothing Theos can fix, so carry on.)
+        2 => note_stray("NMI"),
+        3 => {
+            crate::user::fault(f, "BREAKPOINT", None);
+            kprintln!("BREAKPOINT\n{}", f);
+        }
+        4 => fatal(f, "OVERFLOW"),
+        5 => fatal(f, "BOUND RANGE EXCEEDED"),
+        6 => fatal(f, "INVALID INSTRUCTION"),
+        7 => fatal(f, "FPU NOT AVAILABLE"),
+        // (On its own stack: see `load_tables`.)
+        8 => panic!("DOUBLE FAULT\n{}", f),
+        10 => fatal(f, "INVALID TSS"),
+        11 => fatal(f, "SEGMENT NOT PRESENT"),
+        12 => fatal(f, "STACK SEGMENT FAULT"),
+        13 => general_protection(f),
+        14 => page_fault(f),
+        16 => fatal(f, "x87 FLOATING POINT ERROR"),
+        17 => fatal(f, "ALIGNMENT CHECK"),
+        18 => panic!("MACHINE CHECK (the processor reported a hardware error)\n{}", f),
+        19 => simd_floating_point(f, float),
+        20 => fatal(f, "VIRTUALIZATION EXCEPTION"),
+        // (The rest of the processor's own thirty-two: none it sends as Theos sets it up.)
+        9 | 15 | 21..=31 => fatal(f, "PROCESSOR EXCEPTION"),
+        VEC_TIMER => timer(f),
+        VEC_KEYBOARD => keyboard(),
+        VEC_MOUSE => mouse(),
+        // The old interrupt controllers' other lines, which nothing of Theos's uses.
+        // Spurious IRQ 7: the PIC raises it without a real interrupt (no acknowledgement
+        // then). Spurious IRQ 15: only the first PIC gets acknowledged.
+        v if v == IRQ_BASE + 7 => {
+            if pic_isr(PIC1_CMD) & 0x80 != 0 {
+                eoi(7);
+            }
+            note_stray("IRQ 7");
+        }
+        v if v == IRQ_BASE + 15 => {
+            if pic_isr(PIC2_CMD) & 0x80 != 0 {
+                eoi(15);
+            } else {
+                unsafe { Port::<u8>::new(PIC1_CMD).write(0x20) };
+            }
+            note_stray("IRQ 15");
+        }
+        v if (IRQ_BASE..IRQ_BASE + 8).contains(&v) => {
+            eoi(0);
+            note_stray("PIC");
+        }
+        v if (IRQ_BASE + 8..IRQ_BASE + 16).contains(&v) => {
+            eoi(8);
+            note_stray("PIC 2");
+        }
+        // A halted core's wake-up call: nothing to do but take it.
+        VEC_WAKE => lapic_eoi(),
+        // Theos wants the app running on this core stopped (`user.rs`).
+        crate::user::VEC_STOP => {
+            lapic_eoi();
+            crate::user::stop_here(f);
+        }
+        // The local APIC's own spurious interrupt: needs no acknowledgement.
+        VEC_LAPIC_SPURIOUS => note_stray("APIC spurious"),
+        // Any other vector (an interrupt the firmware set up): acknowledged at the APIC.
+        _ => {
+            lapic_eoi();
+            note_stray("APIC");
+        }
+    }
 }
 
-extern "x86-interrupt" fn double_fault(frame: InterruptStackFrame, _code: u64) -> ! {
-    panic!("DOUBLE FAULT\n{:#?}", frame);
+/// A fault of the processor's that nothing can be done about: an app's is the app's alone
+/// (`user::fault` doesn't come back then); in Theos itself, the crash screen.
+fn fatal(f: &Frame, what: &'static str) -> ! {
+    crate::user::fault(f, what, None);
+    if x86::has_error_code(f.vector as u8) {
+        panic!("{} (vector {}, code {:#x})\n{}", what, f.vector, f.error, f);
+    }
+    panic!("{} (vector {})\n{}", what, f.vector, f);
 }
 
 /// A model-specific register is being probed: a #GP on its RDMSR means "not here".
@@ -708,7 +749,7 @@ static MSR_FAULTED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicB
 /// Read a model-specific register that this processor may not have (another make or
 /// generation, or an emulator): None instead of a crash.
 pub fn rdmsr_safe(msr: u32) -> Option<u64> {
-    x86_64::instructions::interrupts::without_interrupts(|| {
+    without_interrupts(|| {
         MSR_FAULTED.store(false, Ordering::SeqCst);
         MSR_PROBE.store(true, Ordering::SeqCst);
         let (lo, hi): (u32, u32);
@@ -725,7 +766,7 @@ pub fn rdmsr_safe(msr: u32) -> Option<u64> {
 /// Write a model-specific register that this processor may not have, or may refuse the value
 /// for: false instead of a crash.
 pub fn wrmsr_safe(msr: u32, v: u64) -> bool {
-    x86_64::instructions::interrupts::without_interrupts(|| {
+    without_interrupts(|| {
         MSR_FAULTED.store(false, Ordering::SeqCst);
         MSR_PROBE.store(true, Ordering::SeqCst);
         unsafe { core::arch::asm!("wrmsr", in("ecx") msr, in("eax") v as u32, in("edx") (v >> 32) as u32, options(nostack)) };
@@ -734,24 +775,39 @@ pub fn wrmsr_safe(msr: u32, v: u64) -> bool {
     })
 }
 
-extern "x86-interrupt" fn general_protection(mut frame: InterruptStackFrame, code: u64) {
+fn general_protection(f: &mut Frame) {
     // A probed RDMSR (0F 32) or WRMSR (0F 30) faulted: skip it and say so.
-    let ip = frame.instruction_pointer.as_u64();
-    if MSR_PROBE.load(Ordering::SeqCst) && matches!(unsafe { core::ptr::read_volatile(ip as *const [u8; 2]) }, [0x0f, 0x32] | [0x0f, 0x30]) {
+    if MSR_PROBE.load(Ordering::SeqCst) && matches!(unsafe { core::ptr::read_volatile(f.rip as *const [u8; 2]) }, [0x0f, 0x32] | [0x0f, 0x30]) {
         MSR_FAULTED.store(true, Ordering::SeqCst);
-        unsafe { frame.as_mut().update(|f| f.instruction_pointer += 2u64) };
+        f.rip += 2;
         return;
     }
-    crate::user::fault(&frame, "GENERAL PROTECTION FAULT", None);
-    panic!("GENERAL PROTECTION FAULT (code {:#x})\n{:#?}", code, frame);
+    crate::user::fault(f, "GENERAL PROTECTION FAULT", None);
+    panic!("GENERAL PROTECTION FAULT (code {:#x})\n{}", f.error, f);
 }
 
-extern "x86-interrupt" fn page_fault(frame: InterruptStackFrame, code: PageFaultErrorCode) {
-    crate::user::fault(&frame, "PAGE FAULT", Some(Cr2::read_raw()));
-    panic!("PAGE FAULT at {:?}, {:?}\n{:#?}", Cr2::read(), code, frame);
+fn page_fault(f: &Frame) {
+    let address = x86::fault_address();
+    crate::user::fault(f, "PAGE FAULT", Some(address));
+    // (The processor's code for it: what was being done, and whether anything is there.)
+    let doing = if f.error & 1 << 4 != 0 {
+        "running"
+    } else if f.error & 1 << 1 != 0 {
+        "writing"
+    } else {
+        "reading"
+    };
+    let why = if f.error & 1 << 3 != 0 {
+        "a page table with something wrong in it"
+    } else if f.error & 1 != 0 {
+        "memory that may not be used that way"
+    } else {
+        "memory that isn't there"
+    };
+    panic!("PAGE FAULT at {:#x}: {} {} (code {:#x})\n{}", address, doing, why, f.error, f);
 }
 
-extern "x86-interrupt" fn timer(mut frame: InterruptStackFrame) {
+fn timer(f: &mut Frame) {
     if TICKLESS.load(Ordering::Relaxed) {
         sync_ticks();
     } else {
@@ -761,25 +817,13 @@ extern "x86-interrupt" fn timer(mut frame: InterruptStackFrame) {
     eoi(0);
     // A halted core waiting for this tick (the start-up screen's animation, on a
     // processor without MONITOR/MWAIT) is told.
-    #[cfg(target_arch = "x86_64")]
     crate::smp::on_tick();
     // An app whose turn is over is sent back into Theos (`user.rs`). Otherwise: watched
     // work of Theos's own that has gone on too long is abandoned from here (the interrupt
     // is already answered; this doesn't return then).
-    if !crate::user::on_tick(&mut frame) {
+    if !crate::user::on_tick(f) {
         crate::guard::check_overdue();
     }
-}
-
-/// Theos wants the app running on this core stopped (`user.rs`).
-extern "x86-interrupt" fn app_stop(frame: InterruptStackFrame) {
-    lapic_eoi();
-    crate::user::stop_here(&frame);
-}
-
-/// A halted core's wake-up call: nothing to do but take it.
-extern "x86-interrupt" fn wake(_frame: InterruptStackFrame) {
-    lapic_eoi();
 }
 
 /// On a worker core: its local APIC set to take the wake-up call and nothing else (its own
@@ -809,111 +853,29 @@ pub fn wake_others() {
     send_ipi(0, VEC_WAKE as u32 | 3 << 18);
 }
 
-extern "x86-interrupt" fn keyboard(_frame: InterruptStackFrame) {
+fn keyboard() {
     let sc = unsafe { Port::<u8>::new(0x60).read() };
     ps2::on_key_byte(sc);
     eoi(1);
 }
 
-extern "x86-interrupt" fn mouse(_frame: InterruptStackFrame) {
+fn mouse() {
     let b = unsafe { Port::<u8>::new(0x60).read() };
     ps2::on_mouse_byte(b);
     eoi(12);
 }
 
-// ---- stray interrupts --------------------------------------------------------------------
-
-/// Spurious IRQ 7: the PIC raises it without a real interrupt (no acknowledgement then).
-extern "x86-interrupt" fn pic_irq7(_frame: InterruptStackFrame) {
-    if pic_isr(PIC1_CMD) & 0x80 != 0 {
-        eoi(7);
-    }
-    note_stray("IRQ 7");
-}
-
-/// Spurious IRQ 15: only the first PIC gets acknowledged.
-extern "x86-interrupt" fn pic_irq15(_frame: InterruptStackFrame) {
-    if pic_isr(PIC2_CMD) & 0x80 != 0 {
-        eoi(15);
-    } else {
-        unsafe { Port::<u8>::new(PIC1_CMD).write(0x20) };
-    }
-    note_stray("IRQ 15");
-}
-
-extern "x86-interrupt" fn pic_master_stray(_frame: InterruptStackFrame) {
-    eoi(0);
-    note_stray("PIC");
-}
-
-extern "x86-interrupt" fn pic_slave_stray(_frame: InterruptStackFrame) {
-    eoi(8);
-    note_stray("PIC 2");
-}
-
-/// The local APIC's own spurious interrupt: needs no acknowledgement.
-extern "x86-interrupt" fn lapic_spurious(_frame: InterruptStackFrame) {
-    note_stray("APIC spurious");
-}
-
-/// Any other vector (an interrupt the firmware set up): acknowledge it at the APIC.
-extern "x86-interrupt" fn stray(_frame: InterruptStackFrame) {
-    lapic_eoi();
-    note_stray("APIC");
-}
-
-// ---- CPU exceptions ----------------------------------------------------------------------
-
-extern "x86-interrupt" fn nmi(_frame: InterruptStackFrame) {
-    // Hardware errors and watchdogs; nothing Theos can fix, so carry on.
-    note_stray("NMI");
-}
-
-extern "x86-interrupt" fn debug(frame: InterruptStackFrame) {
-    crate::user::fault(&frame, "DEBUG TRAP", None);
-    note_stray("debug");
-}
-
-macro_rules! fatal {
-    ($name:ident, $msg:expr) => {
-        extern "x86-interrupt" fn $name(frame: InterruptStackFrame) {
-            crate::user::fault(&frame, $msg, None);
-            panic!("{}\n{:#?}", $msg, frame);
-        }
-    };
-    ($name:ident, $msg:expr, code) => {
-        extern "x86-interrupt" fn $name(frame: InterruptStackFrame, code: u64) {
-            crate::user::fault(&frame, $msg, None);
-            panic!("{} (code {:#x})\n{:#?}", $msg, code, frame);
-        }
-    };
-}
-
-fatal!(divide_error, "DIVIDE BY ZERO");
-fatal!(overflow, "OVERFLOW");
-fatal!(bound_range, "BOUND RANGE EXCEEDED");
-fatal!(invalid_opcode, "INVALID INSTRUCTION");
-fatal!(device_not_available, "FPU NOT AVAILABLE");
-fatal!(x87_floating_point, "x87 FLOATING POINT ERROR");
-fatal!(virtualization, "VIRTUALIZATION EXCEPTION");
-fatal!(invalid_tss, "INVALID TSS", code);
-fatal!(segment_not_present, "SEGMENT NOT PRESENT", code);
-fatal!(stack_segment_fault, "STACK SEGMENT FAULT", code);
-fatal!(alignment_check, "ALIGNMENT CHECK", code);
-
-extern "x86-interrupt" fn simd_floating_point(frame: InterruptStackFrame) {
-    crate::user::fault(&frame, "SIMD FLOATING POINT ERROR", None);
-    // In Theos itself, but with an app's floating-point settings still the processor's (an
-    // interrupt came while the app ran, and the app had asked to be stopped on inexact
-    // sums and the like): Theos's own settings, and the instruction once more.
-    if crate::user::calm() {
+fn simd_floating_point(f: &Frame, float: &mut FloatState) {
+    crate::user::fault(f, "SIMD FLOATING POINT ERROR", None);
+    // In Theos itself. It can only be with floating-point settings that aren't Theos's
+    // (Theos's own stop for nothing): a net under the two places that see to that, the one
+    // way in (`x86.rs`) and an app's way back into Theos (`user.rs`). Theos's own settings
+    // go back with the rest, and the instruction is done once more.
+    if float.settings() & x86::FLOAT_SETTINGS != x86::FLOAT_SETTINGS {
+        float.set_settings(x86::FLOAT_SETTINGS);
         return;
     }
-    panic!("SIMD FLOATING POINT ERROR\n{:#?}", frame);
-}
-
-extern "x86-interrupt" fn machine_check(frame: InterruptStackFrame) -> ! {
-    panic!("MACHINE CHECK (the processor reported a hardware error)\n{:#?}", frame);
+    panic!("SIMD FLOATING POINT ERROR\n{}", f);
 }
 
 // ---- deep sleep ------------------------------------------------------------------------------
@@ -969,7 +931,7 @@ pub fn send_ipi(id: u32, low: u32) {
     }
     // Two registers: nothing may send another in between (the timer's interrupt wakes
     // halted cores this way too).
-    x86_64::instructions::interrupts::without_interrupts(|| unsafe {
+    without_interrupts(|| unsafe {
         core::ptr::write_volatile((virt + 0x310) as *mut u32, id << 24);
         core::ptr::write_volatile((virt + 0x300) as *mut u32, low);
         // Wait until it's sent.

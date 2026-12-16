@@ -191,10 +191,10 @@ pub fn low_page() -> Option<u64> {
 }
 
 fn rdmsr(m: u32) -> u64 {
-    unsafe { x86_64::registers::model_specific::Msr::new(m).read() }
+    unsafe { crate::x86::Msr::new(m).read() }
 }
 fn wrmsr(m: u32, v: u64) {
-    unsafe { x86_64::registers::model_specific::Msr::new(m).write(v) }
+    unsafe { crate::x86::Msr::new(m).write(v) }
 }
 
 /// The memory type ranges and other per-core registers to give each core again.
@@ -258,8 +258,7 @@ pub fn prepare_trampoline(entry: u64, stack: u64) -> Option<u64> {
         let pml4 = (hhdm + low + 0x1000) as *mut u64;
         let pdpt = (hhdm + low + 0x2000) as *mut u64;
         let pd = (hhdm + low + 0x3000) as *mut u64;
-        let (frame, _) = x86_64::registers::control::Cr3::read();
-        let cur = (hhdm + frame.start_address().as_u64()) as *const u64;
+        let cur = (hhdm + crate::x86::page_tables()) as *const u64;
         for k in 0..512 {
             *pml4.add(k) = *cur.add(k);
         }

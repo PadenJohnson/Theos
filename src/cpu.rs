@@ -152,8 +152,10 @@ const HAS_AES: u64 = 4;
 
 /// Switch on the processor's floating-point and vector units on this core (every core calls
 /// this first thing): SSE (CR0, CR4) always, and AVX/AVX2 where the processor has them (the
-/// XSAVE state they need, in CR4 and XCR0). Theos has no processes to switch between, so no
-/// register state needs saving; interrupt handlers save the vector registers they use.
+/// XSAVE state they need, in CR4 and XCR0). Every interrupt saves the floating-point and
+/// 128-bit vector state on its way in and puts it back on its way out (`x86.rs`), and an
+/// app's is saved and put back around its turns (`user.rs`); nothing uses the wider
+/// registers' upper halves yet, so nothing saves them.
 pub fn enable_simd() {
     unsafe {
         let mut cr0: u64;

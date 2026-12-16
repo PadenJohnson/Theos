@@ -316,8 +316,7 @@ pub fn restart(acpi: Option<&Acpi>) -> ! {
     // Last resort: an empty interrupt table makes the next exception a triple fault.
     #[cfg(target_arch = "x86_64")]
     unsafe {
-        let null = x86_64::structures::DescriptorTablePointer { limit: 0, base: x86_64::VirtAddr::new(0) };
-        x86_64::instructions::tables::lidt(&null);
+        crate::x86::no_interrupts_at_all();
         core::arch::asm!("int3");
     }
     loop {

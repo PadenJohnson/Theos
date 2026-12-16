@@ -60,7 +60,7 @@ pub use arch::{init, init_core};
 #[cfg(target_arch = "aarch64")]
 pub use arch::from_app;
 #[cfg(target_arch = "x86_64")]
-pub use pc::{calm, fault, gates, new_core, on_tick, stop_here, USER_CS, USER_SS, VEC_STOP};
+pub use pc::{fault, gates, new_core, on_tick, stop_here, VEC_STOP};
 
 // ---- the programs ------------------------------------------------------------------------------
 
@@ -3742,16 +3742,16 @@ mod pc {
 
     use super::*;
     use core::sync::atomic::{AtomicPtr, AtomicU32, AtomicU64};
-    use x86_64::structures::idt::InterruptStackFrame;
+    use crate::x86::Frame;
 
     /// x86-64 in a program file's header.
     pub const MACHINE: usize = 0x3E;
     /// The page that ends a turn: `int 0x81`, then (never reached) a jump to itself.
     pub const TURN_CODE: [u8; 4] = [0xCD, 0x81, 0xEB, 0xFE];
 
-    /// Ring 3's data and code segments in each core's GDT (`interrupts.rs` puts them there).
-    pub const USER_SS: u16 = 0x28 | 3;
-    pub const USER_CS: u16 = 0x30 | 3;
+    /// Ring 3's data and code segments in each core's segment table (`x86.rs`).
+    const USER_SS: u16 = crate::x86::USER_DATA;
+    const USER_CS: u16 = crate::x86::USER_CODE;
     /// The interrupt that stops an app running on another core.
     pub const VEC_STOP: u8 = 0x82;
 
@@ -4006,8 +4006,7 @@ mod pc {
     /// top-level entry it will ever have (an empty table where there's none), so the copy
     /// every app's address space starts with never goes out of date; then this core's part.
     pub fn init() {
-        let (root, _) = x86_64::registers::control::Cr3::read();
-        let root = root.start_address().as_u64();
+        let root = crate::x86::page_tables();
         KERNEL_ROOT.store(root, SeqCst);
         let top = (root + crate::memory::hhdm()) as *mut u64;
         let mut made = 0;
@@ -4019,8 +4018,8 @@ mod pc {
                 made += 1;
             }
         }
-        x86_64::instructions::tlb::flush_all();
-        NX.store(unsafe { x86_64::registers::model_specific::Msr::new(0xC000_0080).read() } & (1 << 11) != 0, SeqCst);
+        crate::x86::forget_pages();
+        NX.store(unsafe { crate::x86::Msr::new(0xC000_0080).read() } & (1 << 11) != 0, SeqCst);
         init_core();
         kprintln!("user: apps can run separately ({} top-level tables made for the kernel's half)", made);
     }
@@ -4029,27 +4028,12 @@ mod pc {
     /// instructions for it (SYSCALL, SYSENTER) are switched off, so an app that uses one
     /// faults instead of landing wherever the firmware left them pointing.
     pub fn init_core() {
-        let mut efer = x86_64::registers::model_specific::Msr::new(0xC000_0080);
+        let mut efer = crate::x86::Msr::new(0xC000_0080);
         let v = unsafe { efer.read() };
         if v & 1 != 0 {
             unsafe { efer.write(v & !1) };
         }
         crate::interrupts::wrmsr_safe(0x174, 0);
-    }
-
-    /// From the handler of a floating-point trap that happened in Theos itself: if the
-    /// processor still has floating-point settings that aren't Theos's (an app's: an
-    /// interrupt came while it ran), Theos's own are put back. True: that was it, and the
-    /// instruction can be done again.
-    pub fn calm() -> bool {
-        let mut now: u32 = 0;
-        unsafe { core::arch::asm!("stmxcsr [{}]", in(reg) &mut now, options(nostack)) };
-        if now & 0x1F80 == 0x1F80 {
-            return false;
-        }
-        let ours: u32 = 0x1F80;
-        unsafe { core::arch::asm!("ldmxcsr [{}]", in(reg) &ours, options(nostack, readonly)) };
-        true
     }
 
     /// How an app came back.
@@ -4065,9 +4049,9 @@ mod pc {
         // (Only what the app may set in its flags: the arithmetic ones and the direction;
         // interrupts on.)
         regs.rflags = regs.rflags & 0xCD5 | 0x202;
-        x86_64::instructions::interrupts::disable();
+        crate::x86::irq::disable();
         if core.stop.swap(false, SeqCst) {
-            x86_64::instructions::interrupts::enable();
+            crate::x86::irq::enable();
             return Left::Fault(String::from("Theos stopped it"));
         }
         core.deadline.store(until, SeqCst);
@@ -4077,7 +4061,7 @@ mod pc {
         let fcw: u16 = 0x037F;
         unsafe { core::arch::asm!("ldmxcsr [{}]", "fldcw [{}]", in(reg) &mxcsr, in(reg) &fcw, options(nostack, readonly)) };
         core.deadline.store(u64::MAX, SeqCst);
-        x86_64::instructions::interrupts::enable();
+        crate::x86::irq::enable();
         match how {
             1 => Left::Call,
             2 => match core.was_at.swap(0, SeqCst) {
@@ -4106,21 +4090,21 @@ mod pc {
     /// From a processor exception's handler, first thing: if it happened in an app (ring
     /// 3) it's the app's alone, and this doesn't return: the app's turn ends with a fault.
     /// In Theos itself: returns, and the handler does what it always did.
-    pub fn fault(frame: &InterruptStackFrame, what: &'static str, addr: Option<u64>) {
-        if frame.code_segment.0 & 3 != 3 {
+    pub fn fault(frame: &Frame, what: &'static str, addr: Option<u64>) {
+        if !frame.in_app() {
             return;
         }
         let core = this_core();
         if let Some(mut f) = core.fault.try_lock() {
-            *f = (what, frame.instruction_pointer.as_u64(), addr);
+            *f = (what, frame.rip, addr);
         }
         unsafe { leave(core) }
     }
 
     /// From the stop interrupt's handler (`VEC_STOP`): the app running here, if this core
     /// was asked to stop it, is stopped now.
-    pub fn stop_here(frame: &InterruptStackFrame) {
-        if frame.code_segment.0 & 3 == 3 && this_core().stop.swap(false, SeqCst) {
+    pub fn stop_here(frame: &Frame) {
+        if frame.in_app() && this_core().stop.swap(false, SeqCst) {
             fault(frame, "STOP", None);
         }
     }
@@ -4129,39 +4113,26 @@ mod pc {
     /// the app goes on not where it was but at the turn page, whose one instruction
     /// brings it back into Theos; if Theos wants the app stopped, it stops now. True if
     /// the tick came during an app.
-    pub fn on_tick(frame: &mut InterruptStackFrame) -> bool {
-        if frame.code_segment.0 & 3 != 3 {
+    pub fn on_tick(frame: &mut Frame) -> bool {
+        if !frame.in_app() {
             return false;
         }
         let core = this_core();
         if core.stop.swap(false, SeqCst) {
             fault(frame, "STOP", None);
         }
-        let at = frame.instruction_pointer.as_u64();
+        let at = frame.rip;
         if at & !0xFFF != layout::TURN && crate::cpu::now_us() >= core.deadline.load(SeqCst) {
             core.was_at.store(at, SeqCst);
-            unsafe { frame.as_mut().update(|f| f.instruction_pointer = x86_64::VirtAddr::new(layout::TURN)) };
+            frame.rip = layout::TURN;
         }
         true
     }
 
     /// The physical address of the kernel's own memory at `virt` (in its program's image).
     pub fn kernel_phys(virt: u64) -> Option<u64> {
-        let hhdm = crate::memory::hhdm();
-        let mut table = x86_64::registers::control::Cr3::read().0.start_address().as_u64();
-        for level in (1..=4u32).rev() {
-            let e = unsafe { *((table + hhdm + ((virt >> (12 + 9 * (level - 1))) & 511) * 8) as *const u64) };
-            if e & 1 == 0 {
-                return None;
-            }
-            let addr = e & 0x000F_FFFF_FFFF_F000;
-            if level == 1 || e & 0x80 != 0 {
-                let size = 1u64 << (12 + 9 * (level - 1));
-                return Some((addr & !(size - 1)) + (virt & (size - 1)));
-            }
-            table = addr;
-        }
-        None
+        let found = unsafe { crate::x86::page::lookup(crate::x86::page_tables(), crate::memory::hhdm(), virt) }?;
+        Some(crate::x86::page::address(found, virt))
     }
 
     /// An address space: a top-level page table whose upper half is the kernel's, and the
@@ -4222,7 +4193,7 @@ mod pc {
         /// This core uses the address space whose top-level table is at `root` from here
         /// on. Answers what it used before (for `leave_root`).
         pub fn enter_root(root: u64) -> u64 {
-            let was = x86_64::registers::control::Cr3::read().0.start_address().as_u64();
+            let was = crate::x86::page_tables();
             if was != root {
                 unsafe { core::arch::asm!("mov cr3, {}", in(reg) root, options(nostack, preserves_flags)) };
             }
@@ -4231,14 +4202,14 @@ mod pc {
 
         /// The address space this core used before `enter_root` again.
         pub fn leave_root(was: u64) {
-            if x86_64::registers::control::Cr3::read().0.start_address().as_u64() != was {
+            if crate::x86::page_tables() != was {
                 unsafe { core::arch::asm!("mov cr3, {}", in(reg) was, options(nostack, preserves_flags)) };
             }
         }
 
         /// The kernel's own address space again, if this core was using this one.
         pub fn leave(&self) {
-            if x86_64::registers::control::Cr3::read().0.start_address().as_u64() == self.root() {
+            if crate::x86::page_tables() == self.root() {
                 Self::leave_root(KERNEL_ROOT.load(SeqCst));
             }
         }

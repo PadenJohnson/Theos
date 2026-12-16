@@ -4,7 +4,7 @@
 //! so those drivers simply find no device.
 
 #[cfg(target_arch = "x86_64")]
-pub use x86_64::instructions::port::Port;
+pub use crate::x86::Port;
 
 #[cfg(not(target_arch = "x86_64"))]
 mod none {

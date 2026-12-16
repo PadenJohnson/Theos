@@ -190,11 +190,14 @@ pub fn show(info: &core::panic::PanicInfo) {
 
     let mut msg = StackStr { buf: [0; 600], len: 0 };
     let _ = write!(msg, "{}", info);
-    // Wrap the message across lines.
+    // The message, a line of its own to a line of the screen (a fault's registers come as
+    // lines), and a line too long for the screen carried on below.
     let cols = ((fb.w - 80) / Tall::T20.wide()).max(20);
-    for chunk in msg.buf[..msg.len].chunks(cols) {
-        fb.text(40, y, chunk, Tall::T20, true, white, bg);
-        y += 26;
+    for line in msg.buf[..msg.len].split(|b| *b == b'\n') {
+        for chunk in line.chunks(cols) {
+            fb.text(40, y, chunk, Tall::T20, true, white, bg);
+            y += 26;
+        }
     }
     y += 16;
     fb.text(40, y, b"Last log lines:", Tall::T16, true, dim, bg);

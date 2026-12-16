@@ -15,7 +15,10 @@ summary of what it does.
 | `main.rs` | The entry point: memory, interrupts, screens, drivers and settings, then the desktop's main loop |
 | `bootscreen.rs` | The screen while Theos starts: a sunrise, the progress bar (kept moving by another core) and what's happening |
 | `memory.rs` | The kernel heap (all of the largest memory region, with quick lists for small blocks), DMA buffers, and mapping device registers |
-| `interrupts.rs` | GDT, IDT, the interrupt controllers (I/O APIC, or the old 8259) and the 100 Hz timer (local APIC, or the old PIT) |
+| `handover.rs` | What the boot loader hands the kernel (the screen, memory, the firmware's tables, the cores, the boot line, files): the requests it leaves in its file and the answers it reads, Theos's own reading of Limine's boot protocol |
+| `sync.rs` | Theos's own locks: one at a time (`Mutex`), made once (`Once`), made when first wanted (`Lazy`) |
+| `x86.rs` | The PC's processor as Theos uses it directly: a core's segment table and task state, the interrupt table, the one way every interrupt comes in (every register and the floating-point state saved into one frame), registers, ports and page tables |
+| `interrupts.rs` | Where a PC's interrupts come from (the I/O APIC, or the old 8259) and the 100 Hz timer (local APIC, or the old PIT), and `handle`, where every interrupt and fault arrives and is seen to |
 | `smp.rs` | The other processor cores: shared jobs (decoding, drawing) and background tasks (a video's pictures), handed out the same way on the PC and on ARM; then the PC's own part (cores started, waiting in MONITOR/MWAIT, or halted and woken by interrupt where the processor has no MWAIT, stopped and started around deep sleep) |
 | `cpu.rs`, `smbios.rs`, `hwmon.rs` | The processor (AMD and Intel: clocks, temperature, power, core types), the motherboard's description, and its sensor chip (Nuvoton, Winbond, ITE, Fintek) (Settings > This PC) |
 | `pci.rs`, `power.rs`, `rtc.rs` | The PCI bus, ACPI power off and restart, the real-time clock |

@@ -128,10 +128,10 @@ mod pc {
     /// A register known to be there (found at start), read and written without the probing
     /// `rdmsr_safe` does: for what's done many times a second.
     fn fast_rd(msr: u32) -> u64 {
-        unsafe { x86_64::registers::model_specific::Msr::new(msr).read() }
+        unsafe { crate::x86::Msr::new(msr).read() }
     }
     fn fast_wr(msr: u32, v: u64) {
-        unsafe { x86_64::registers::model_specific::Msr::new(msr).write(v) }
+        unsafe { crate::x86::Msr::new(msr).write(v) }
     }
 
     /// The top this core may ask for now: the boost on mains power, the rated speed on the

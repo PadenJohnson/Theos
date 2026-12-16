@@ -544,13 +544,12 @@ pub fn enter(l: Loaded) -> ! {
         // The stub runs where it is in memory (the lower half of addresses, which this
         // Theos doesn't use): that half of its table goes into the one in use, so the jump
         // to it works before the tables are changed.
-        let (frame, _) = x86_64::registers::control::Cr3::read();
-        let cur = (hhdm + frame.start_address().as_u64()) as *mut u64;
+        let cur = (hhdm + crate::x86::page_tables()) as *mut u64;
         let new = (hhdm + l.table) as *const u64;
         for k in 0..256 {
             *cur.add(k) = *new.add(k);
         }
-        x86_64::instructions::tlb::flush_all();
+        crate::x86::forget_pages();
         core::arch::asm!(
             "jmp {stub}",
             stub = in(reg) l.stub,
