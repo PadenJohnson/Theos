@@ -290,7 +290,13 @@ impl<M: Memory> Player<'_, M> {
             g::CC_STATE_POINTERS => self.s.cc = Some(Self::pointer(w[1])?),
             g::DEPTH_STENCIL_STATE_POINTERS => self.s.ds = Some(Self::pointer(w[1])?),
             g::SAMPLER_STATE_POINTERS_PS => self.s.samplers = Some(w[1]),
-            g::BINDING_TABLE_POINTERS_PS => self.s.table = Some(w[1]),
+            g::BINDING_TABLE_POINTERS_PS => {
+                // (Told to the chip in 16 bits, a multiple of 32, from the surfaces' base.)
+                if w[1] >= 1 << 16 || w[1] % 32 != 0 {
+                    return Err(format!("a binding table {:#x} from the surfaces' base: the chip is told where in 16 bits", w[1]));
+                }
+                self.s.table = Some(w[1]);
+            }
             g::SBE => {
                 self.s.outputs = (w[1] >> 22) & 63;
                 if (w[1] >> 4) & 63 != 1 {

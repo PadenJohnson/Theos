@@ -385,18 +385,20 @@ pub struct Places {
 
 /// The most words `scene`'s states and commands take.
 pub fn state_words(parts: usize, pictures: usize) -> usize {
-    16 * (2 * parts + pictures + 40)
+    16 * (parts + 2 * pictures + 41)
 }
 pub fn batch_words(parts: usize) -> usize {
     200 + parts * 40
 }
 
 /// State objects written one after another, each at a 64-byte boundary; the same one isn't
-/// written twice.
+/// written twice. The binding tables have the start to themselves: the chip is told where
+/// one is in 16 bits, counted from the surfaces' base, so they must lie in its first 64 KiB.
 struct States {
     words: Vec<u32>,
     base: u32,
     made: Vec<(Vec<u32>, u32)>,
+    tables: Vec<[u32; 3]>,
 }
 
 impl States {
@@ -412,13 +414,28 @@ impl States {
         self.made.push((words.to_vec(), at));
         at
     }
+
+    /// Where the binding table with these three entries is, counted from the base. (There
+    /// is room for one for each picture and one for white, which is all there can be.)
+    fn table(&mut self, entries: [u32; 3]) -> u32 {
+        let k = match self.tables.iter().position(|t| *t == entries) {
+            Some(k) => k,
+            None => {
+                self.tables.push(entries);
+                self.tables.len() - 1
+            }
+        };
+        self.words[k * 16..k * 16 + 3].copy_from_slice(&entries);
+        k as u32 * 64
+    }
 }
 
 /// A scene as one job: `parts` drawn in order into `to` with `buffers`, their pictures from
 /// `pictures`, the light from `light` (looked up bilinear, clamped) and plain white from
 /// `white`. Answers the states (to be put at `at.state`) and the commands.
 pub fn scene(to: &Surf, buffers: &Buffers, light: &Surf, white: &Surf, pictures: &[Surf], parts: &[Part], at: &Places) -> (Vec<u32>, Vec<u32>) {
-    let mut st = States { words: Vec::with_capacity(state_words(parts.len(), pictures.len())), base: at.state, made: Vec::new() };
+    let mut st = States { words: Vec::with_capacity(state_words(parts.len(), pictures.len())), base: at.state, made: Vec::new(), tables: Vec::new() };
+    st.words.resize((pictures.len() + 1) * 16, 0);
     let mut c: Vec<u32> = Vec::with_capacity(batch_words(parts.len()));
     let border = st.put(&[0; 16]);
     let viewport = st.put(&[0.0f32.to_bits(), 1.0f32.to_bits()]);
@@ -479,7 +496,7 @@ pub fn scene(to: &Surf, buffers: &Buffers, light: &Surf, white: &Surf, pictures:
             Some(s) if !p.highlight => st.put(&s.state()) - at.state,
             _ => white_at,
         };
-        let table = st.put(&[dst, src, light_at]) - at.state;
+        let table = st.table([dst, src, light_at]);
         let s0 = (if p.highlight { Filter::Nearest } else { p.filter }).sampler(border);
         let samplers = st.put(&[s0[0], s0[1], s0[2], s0[3], light_sampler[0], light_sampler[1], light_sampler[2], light_sampler[3]]);
         // Blending and the opacity test; the mark's number; depth and the marks' test.

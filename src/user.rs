@@ -632,8 +632,11 @@ struct Process {
     chip3d: Option<Chip3d>,
     stage3d: Option<crate::intelrender::Stage3d>,
     stage_rows: Vec<u32>,
-    /// Its first scene by the chip has had its line in the log.
+    /// Its first scene by the chip has had its line in the log; and its scenes so far:
+    /// jobs, and the microseconds spent checking and copying what the job is made of,
+    /// copying the picture and depths to the chip, the chip drawing, and copying back.
     stage_said: bool,
+    stage_times: [u64; 5],
     /// A call waiting for the desktop.
     desk: Option<DeskCall>,
     /// Keys it had no use for.
@@ -802,6 +805,7 @@ impl Process {
             stage3d: None,
             stage_rows: Vec::new(),
             stage_said: false,
+            stage_times: [0; 5],
             desk: None,
             passed: Vec::new(),
             stopped: None,
@@ -1408,6 +1412,7 @@ impl Process {
         }
         let pixels = (w * h) as usize;
         let mem = self.mem.lock();
+        let started = crate::cpu::now_us();
         // The parts, then the corners and corner numbers into the engines' memory, where
         // the app can't change them once they're checked.
         let Some(words) = mem.read_words(parts.0, parts.1) else { return false };
@@ -1450,6 +1455,7 @@ impl Process {
         let (lists, ids) = lists;
         let Some(pictures) = ids.iter().map(|&id| stage.surf(id)).collect::<Option<Vec<_>>>() else { return false };
         // What the chip starts from.
+        let checked = crate::cpu::now_us();
         if flags & flag::COLOUR_UP != 0 && !mem.read_into(colour, stage.colour_bytes()) {
             return false;
         }
@@ -1496,6 +1502,7 @@ impl Process {
             kprintln!("{}: its 3D scenes are drawn by the graphics chip (the first: {}x{}, {} draws of {} corners and {} triangles, {} pictures; the chip took {} us)", self.name, w, h, draws, corners.1 / CORNER, indices.1 / 3, pictures.len(), crate::cpu::now_us() - t0);
         }
         // What's asked back.
+        let drawn = crate::cpu::now_us();
         if flags & flag::COLOUR_DOWN != 0 && !mem.write(colour, stage.colour_bytes()) {
             return false;
         }
@@ -1513,6 +1520,18 @@ impl Process {
                     }
                 }
             }
+        }
+        // Where the time goes, said after twenty jobs and again after three hundred (an
+        // average of each part over all so far).
+        let t = &mut self.stage_times;
+        let done = crate::cpu::now_us();
+        (t[0], t[1], t[2], t[3], t[4]) = (t[0] + 1, t[1] + (checked - started), t[2] + (t0 - checked), t[3] + (drawn - t0), t[4] + (done - drawn));
+        if t[0] == 20 || t[0] == 300 {
+            let n = t[0];
+            kprintln!(
+                "{}: its first {} jobs for the graphics chip ({}x{}) took on average {} us checking and copying corners, {} us copying the picture and depths to the chip, {} us for the chip's drawing, {} us copying back",
+                self.name, n, w, h, t[1] / n, t[2] / n, t[3] / n, t[4] / n
+            );
         }
         true
     }
