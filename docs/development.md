@@ -1138,9 +1138,26 @@ its biggest gap was narrowed.
   canvas's room changes: the window is described again and its papers made anew. Until
   then a paper made for another scale is fitted (`stage::put_paper`).
 - **Who says `native` now.** `apps/docs`: every app but PDF and Paint (`theos_app::arg()`
-  1 and 3). `apps/media`: Music and the Sound Editor (0 and 1). They needed nothing
-  but the line: none of them reads `c.px`, `c.w` or `c.h`. What they show of pictures
-  (covers, a document's pictures) goes through `draw_image`, which enlarges.
+  1 and 3). `apps/media`: all five. The document apps, Music, the Sound Editor and Videos
+  needed nothing but the line: none of them reads `c.px`, `c.w` or `c.h`. What they show
+  of pictures (covers, thumbnails, a document's pictures) goes through `draw_image`,
+  which enlarges; a film is Theos's to place.
+- **Photos** needed two things. The open photo was fitted to its place in layout pixels;
+  it's fitted to `c.device_rect(place)` now and put with `draw_image_sharp`, so at Large
+  it has the screen's pixels. And zooming wrote the window's pixels itself with the
+  place's layout numbers; it walks the device rectangle now, with the scale times
+  `c.scale / 2`. **The Video Editor** copied its preview into the window's rows itself;
+  it goes through `put_pixels` (enlarged).
+- **Large was being turned down at start**, found because the quick test below wasn't
+  one: `Settings::from_text` turns a size of things down if it doesn't fit the screen,
+  and at start it was given the firmware's picture, which can be smaller than the
+  resolution the settings (or the boot line's `res=`) are about to set. `main.rs` reads
+  the settings again for the resolution that's asked for when it's bigger; whether it
+  could be had is still checked after the switch. On QEMU's ARM machine the firmware's
+  picture is 1024 x 768 whatever is asked, so every run there had been at the usual
+  size, whatever its library said: **look for `scale 150%` in the log** before believing
+  a run was at Large. The first round of looking with documents open was at the usual
+  size for this reason, and was done again.
 - **How to look at the larger sizes.** `~/.cache/theos-test/tools/largearm.sh TAG APP
   events...`: the Raspberry Pi's build under KVM at 1920 x 1200 with a library whose
   `Settings.txt` says `size=1` (Large); a run takes half a minute. `largetest.sh` is the

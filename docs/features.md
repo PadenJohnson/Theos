@@ -1724,11 +1724,12 @@ In sections with a sidebar, saved in Theos storage:
   desktop, its menus, windows' frames, Settings, Files and the other system tools, the
   Calculator, Clock, Calendar, Notes, Contacts, Mail, Show me how, the Voice Recorder,
   Photo Frame, and since 16 December 2026 Writer, Spreadsheets, the Text Editor, Books,
-  the Encyclopedia, Music, the Sound Editor, Bravo, the Terminal, the Game Studio and
-  every program written in Bravo are drawn at the screen's own pixels, their words, icons
-  and rounded corners as crisp at 1.5 and 2 times as at normal size, and the desktop
-  picture too; Photos, Videos, the Video Editor, PDF, Paint, the games and the 3D apps
-  are still enlarged as before, for now); Bold text (every word on the screen in
+  the Encyclopedia, Photos, Videos, Music, the Sound and Video Editors, Bravo, the
+  Terminal, the Game Studio and every program written in Bravo are drawn at the screen's
+  own pixels, their words, icons and rounded corners as crisp at 1.5 and 2 times as at
+  normal size, a photo you open in Photos with all the detail the screen can show, and
+  the desktop picture too; PDF, Paint, the games and the 3D apps are still enlarged as
+  before, for now); Bold text (every word on the screen in
   bold). Seeing: Colours (Normal; Stronger, which makes grey words nearly black and pages
   white while keeping colours and the edges of buttons; or Dark, light words on dark grey,
   for eyes that find white glaring: a filter on the whole picture, so every app follows,
