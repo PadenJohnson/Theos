@@ -46,7 +46,7 @@ fn printer_number(id: print::PrinterId) -> (u8, u32) {
 
 fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     use crate::user::{programs as p, Hosted};
-    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
+    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
     for g in GAMES {
         v.push((g, Hosted::new(g.name(), &p::GAMES, g.game().unwrap() as u64)));
     }
@@ -197,7 +197,7 @@ impl Folder {
     fn apps(self) -> &'static [App] {
         match self {
             Folder::Games => &[App::Solitaire, App::Mines, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter],
-            Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup, App::Bravo, App::Terminal],
+            Folder::More => &[App::Clock, App::Notes, App::Contacts, App::Calculator, App::Pdf, App::Viewer3d, App::Lab, App::Printers, App::Backup, App::Bravo, App::GameStudio, App::Terminal],
             // (What's in it isn't apps: `Desktop::my_programs`.)
             Folder::Mine => &[],
         }
@@ -5231,7 +5231,7 @@ impl Desktop {
         self.windows.push(Window { app, x, y, w, h, minimized: false, restore: None });
         self.order.push(app);
         // The editors want all the room they can get.
-        if matches!(app, App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Bravo | App::Calendar | App::Paint | App::Books | App::Encyclopedia) {
+        if matches!(app, App::GameStudio | App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Bravo | App::Calendar | App::Paint | App::Books | App::Encyclopedia) {
             self.set_maximized(app, true);
         }
         kprintln!("theos: open {}", app.name());

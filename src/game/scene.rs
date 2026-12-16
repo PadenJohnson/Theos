@@ -101,6 +101,7 @@ enum Said {
     Ghost,
     Colour(u32),
     Caption(String),
+    Picture(String),
     Layer(i32),
     Hidden,
     Bouncy(f64),
@@ -138,6 +139,9 @@ fn about(t: &Thing, bounce: f64, grip: f64, turned: f64, spin: f64) -> String {
     if !t.caption.is_empty() {
         add(format!("caption {}", quoted(&t.caption)));
     }
+    if !t.picture.is_empty() {
+        add(format!("picture {}", quoted(&t.picture)));
+    }
     if t.layer != 0 {
         add(format!("layer {}", t.layer));
     }
@@ -173,7 +177,7 @@ fn said(w: &[String], mut k: usize, directions: usize) -> Result<Vec<Said>, Stri
         let word = w[k].as_str();
         k += 1;
         let takes = match word {
-            "turned" | "colour" | "caption" | "layer" | "bouncy" | "grip" | "heavy" | "spin" => 1,
+            "turned" | "colour" | "caption" | "picture" | "layer" | "bouncy" | "grip" | "heavy" | "spin" => 1,
             "speed" => directions,
             _ => 0,
         };
@@ -188,6 +192,7 @@ fn said(w: &[String], mut k: usize, directions: usize) -> Result<Vec<Said>, Stri
             "ghost" => Said::Ghost,
             "colour" => Said::Colour(u32::from_str_radix(&w[k], 16).map_err(|_| format!("`{}` isn't a colour (six letters and digits, as in `e0352b`)", w[k]))? & 0xFF_FFFF),
             "caption" => Said::Caption(w[k].clone()),
+            "picture" => Said::Picture(w[k].clone()),
             "layer" => Said::Layer(num(w, k)?.clamp(-1000.0, 1000.0) as i32),
             "hidden" => Said::Hidden,
             "bouncy" => Said::Bouncy(num(w, k)?),
@@ -311,6 +316,7 @@ impl World {
                             Said::Ghost => fresh.set_ghost(id, true),
                             Said::Colour(c) => fresh.look(id, |t| t.colour = c),
                             Said::Caption(words) => fresh.look(id, |t| t.caption = words),
+                            Said::Picture(file) => fresh.look(id, |t| t.picture = file),
                             Said::Layer(l) => fresh.look(id, |t| t.layer = l),
                             Said::Hidden => fresh.look(id, |t| t.hidden = true),
                             Said::Bouncy(v) => fresh.set_bouncy(id, v),
@@ -383,6 +389,7 @@ impl Space {
                             Said::Ghost => fresh.set_ghost(id, true),
                             Said::Colour(c) => fresh.look(id, |t| t.colour = c),
                             Said::Caption(words) => fresh.look(id, |t| t.caption = words),
+                            Said::Picture(file) => fresh.look(id, |t| t.picture = file),
                             Said::Layer(l) => fresh.look(id, |t| t.layer = l),
                             Said::Hidden => fresh.look(id, |t| t.hidden = true),
                             Said::Bouncy(v) => fresh.set_bouncy(id, v),

@@ -50,6 +50,7 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Studio => (rgb(64, 70, 92), rgb(22, 24, 34)),
         App::Bravo => (rgb(74, 150, 236), rgb(28, 88, 180)),
         App::Terminal => (rgb(58, 62, 74), rgb(18, 20, 26)),
+        App::GameStudio => (rgb(132, 104, 226), rgb(72, 50, 160)),
         App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => PROGRAM_TILES[2],
     }
 }
@@ -351,6 +352,14 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.round_rect(x + 10, y + 13, 44, 9, 5, rgb(214, 236, 222));
             c.fill_rect(x + 10, y + 18, 44, 4, rgb(214, 236, 222));
             c.triangle([(x + 26, y + 27), (x + 26, y + 45), (x + 41, y + 36)], bg);
+        }
+        App::GameStudio => {
+            // A level: a floor, a crate on it, a ball in the air, and a "play" triangle.
+            c.round_rect(x + 9, y + 12, 46, 40, 5, WHITE);
+            c.fill_rect(x + 13, y + 42, 38, 5, rgb(108, 116, 132));
+            c.fill_rect(x + 16, y + 30, 12, 12, rgb(232, 164, 52));
+            c.circle(x + 36, y + 24, 6, rgb(226, 62, 52));
+            c.triangle([(x + 41, y + 30), (x + 41, y + 41), (x + 50, y + 35)], rgb(40, 180, 100));
         }
         App::Terminal => {
             // A dark screen with a prompt: an arrow and the line where typing goes.

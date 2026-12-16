@@ -88,7 +88,7 @@ impl Space {
         self.bodies.add(Self::body_of(form, 1.0).at(tame3(at, FAR)).surface(0.6, 0.1));
         let id = self.next;
         self.next += 1;
-        self.things.push(Thing { id, kind: kind.chars().take(60).collect(), form, moves: Moves::Free, upright: false, ghost: false, colour: 0x8A8F98, caption: String::new(), layer: 0, hidden: false, heavy: 1.0 });
+        self.things.push(Thing { id, kind: kind.chars().take(60).collect(), form, moves: Moves::Free, upright: false, ghost: false, colour: 0x8A8F98, caption: String::new(), layer: 0, hidden: false, heavy: 1.0, picture: String::new() });
         Ok(id)
     }
 

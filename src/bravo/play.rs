@@ -137,6 +137,35 @@ pub fn flat(w: &mut World, function: &str, args: &[Value]) -> Result<Value, Stri
         }),
         "scene" => Ok(text(w.to_words())),
         "load_scene" => done(w.load(words(args, 0))),
+        // What a studio needs besides: a thing made another size or kind, set free again,
+        // everything about how it behaves read back, a picture on it, and every thing
+        // there is.
+        "resize" => done(w.resize(t, n(1), n(2))),
+        "rename" => done(w.rename(t, words(args, 1))),
+        "freed" => done(w.set_moves(t, Moves::Free)),
+        "keep_upright" => done(w.set_upright(t, matches!(args.get(1), Some(Value::Truth(true))))),
+        "pass_through" => done(w.set_ghost(t, matches!(args.get(1), Some(Value::Truth(true))))),
+        "moves_of" => w.thing(t).map(|thing| {
+            text(String::from(match thing.moves {
+                Moves::Free => "free",
+                Moves::Fixed => "fixed",
+                Moves::Driven => "driven",
+            }))
+        }),
+        "shape_of" => w.thing(t).map(|thing| text(String::from(if matches!(thing.form, Form::Ball { .. }) { "ball" } else { "block" }))),
+        "is_upright" => w.thing(t).map(|thing| Value::Truth(thing.upright)),
+        "is_ghost" => w.thing(t).map(|thing| Value::Truth(thing.ghost)),
+        "is_hidden" => w.thing(t).map(|thing| Value::Truth(thing.hidden)),
+        "bouncy_of" => w.bouncy(t).map(Value::Number),
+        "grip_of" => w.grip(t).map(Value::Number),
+        "heavy_of" => w.thing(t).map(|thing| Value::Number(thing.heavy)),
+        "layer_of" => w.thing(t).map(|thing| Value::Whole(thing.layer as i64)),
+        "picture_for" => {
+            let file = String::from(words(args, 1));
+            done(w.look(t, |thing| thing.picture = file))
+        }
+        "picture_of" => w.thing(t).map(|thing| text(thing.picture.clone())),
+        "everything" => Ok(list(w.all().iter().map(|thing| thing.id).collect())),
         _ => Err(format!("Bravo itself went wrong here (`game` has no `{}`)", function)),
     }
 }

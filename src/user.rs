@@ -190,6 +190,9 @@ pub mod programs {
     /// same program, which has its text.
     pub static CALCULATOR: Program = doc("Calculator", &[], rgb(246, 247, 250));
 
+    /// The Game Studio: written in Bravo too (`apps/bravo/studio.bravo`).
+    pub static GAME_STUDIO: Program = doc("Game Studio", &[], rgb(232, 238, 246));
+
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.
     pub static STUDIO: Program = Program {

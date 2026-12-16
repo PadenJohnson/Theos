@@ -87,6 +87,10 @@ pub struct Thing {
     pub hidden: bool,
     /// How many times as heavy as a thing of its size usually is.
     pub heavy: f64,
+    /// A picture shown on it in place of its plain shape: a file's name (none: empty).
+    /// Whoever draws the world finds the file; the picture is sized and turned with the
+    /// thing.
+    pub picture: String,
 }
 
 /// How two things are joined.
@@ -154,6 +158,11 @@ pub struct Draw {
     pub caption: String,
     /// Its middle (where the caption goes).
     pub middle: V2,
+    /// The picture to show on it (none: empty), with how wide and tall the thing is and
+    /// how far it's turned (degrees), which is how big and which way up the picture goes.
+    pub picture: String,
+    pub size: V2,
+    pub turned: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -256,6 +265,7 @@ impl World {
             layer: 0,
             hidden: false,
             heavy: 1.0,
+            picture: String::new(),
         });
         Ok(id)
     }
@@ -449,6 +459,38 @@ impl World {
         Ok(())
     }
 
+    /// A thing made another size: a block so wide and so tall, a ball as wide across
+    /// (its height isn't asked). It stays where it is, turned as it was.
+    pub fn resize(&mut self, id: u32, wide: f64, tall: f64) -> Result<(), String> {
+        let i = self.place_of(id)?;
+        let size = |v: f64| tame(v, SIZE_MOST).abs().max(SIZE_LEAST);
+        let form = match self.things[i].form {
+            Form::Ball { .. } => Form::Ball { radius: size(wide) / 2.0 },
+            Form::Block { .. } => Form::Block { wide: size(wide), tall: size(tall) },
+            solid @ Form::Solid { .. } => solid,
+        };
+        self.things[i].form = form;
+        self.bodies.bodies[i].shape = Self::body_of(form, 1.0).shape;
+        self.weigh(i);
+        Ok(())
+    }
+
+    /// What kind of thing it is, said anew.
+    pub fn rename(&mut self, id: u32, kind: &str) -> Result<(), String> {
+        let i = self.place_of(id)?;
+        self.things[i].kind = kind.chars().take(60).collect();
+        Ok(())
+    }
+
+    /// How much of its speed it keeps when it bounces, and how well it holds on.
+    pub fn bouncy(&self, id: u32) -> Result<f64, String> {
+        Ok(self.bodies.bodies[self.place_of(id)?].bounce)
+    }
+
+    pub fn grip(&self, id: u32) -> Result<f64, String> {
+        Ok(self.bodies.bodies[self.place_of(id)?].grip)
+    }
+
     /// How many times as heavy as usual for its size (a tenth to a thousand).
     pub fn set_heavy(&mut self, id: u32, times: f64) -> Result<(), String> {
         let i = self.place_of(id)?;
@@ -478,6 +520,9 @@ impl World {
         let i = self.place_of(id)?;
         change(&mut self.things[i]);
         self.things[i].caption = self.things[i].caption.chars().take(200).collect();
+        // (A picture's name is a file's name and nothing more: no folders, no odd signs.)
+        let name: String = self.things[i].picture.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':' | '"')).take(100).collect();
+        self.things[i].picture = name;
         Ok(())
     }
 
@@ -705,7 +750,11 @@ impl World {
                     Outline::Corners(c)
                 }
             };
-            out.push(Draw { id: t.id, outline, colour: t.colour, caption: t.caption.clone(), middle });
+            let size = match t.form {
+                Form::Ball { radius } => [radius * 2.0, radius * 2.0],
+                Form::Block { wide, tall } | Form::Solid { wide, tall, .. } => [wide, tall],
+            };
+            out.push(Draw { id: t.id, outline, colour: t.colour, caption: t.caption.clone(), middle, picture: t.picture.clone(), size, turned: degrees(b.angle) });
         }
         // Rods and ropes, over the things they join (unless both ends are hidden), and a
         // mark where a hinge is.
@@ -719,7 +768,7 @@ impl World {
                 Join::Hinge => Outline::Round(from, 3.0, 0.0),
                 Join::Rod | Join::Rope => Outline::Line(from, to),
             };
-            out.push(Draw { id: 0, outline, colour: 0x4A5260, caption: String::new(), middle: from });
+            out.push(Draw { id: 0, outline, colour: 0x4A5260, caption: String::new(), middle: from, picture: String::new(), size: [0.0, 0.0], turned: 0.0 });
         }
         out
     }
