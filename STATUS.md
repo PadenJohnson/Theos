@@ -48,7 +48,7 @@ on it yet. The feature list marks each *waiting for a try*.
   kernel, and the locks every part of Theos shares things with, are Theos's own code now
   (they were libraries). In the test machine both kinds of computer start, from UEFI and
   BIOS, by Theos's loader and by Limine
-- Apps at Settings > Size's Large and Extra large on a real big screen, now that 25 of
+- Apps at Settings > Size's Large and Extra large on a real big screen, now that 28 of
   them are drawn at its own pixels
 
 What a log from such a computer should show, and how to send one:
@@ -272,13 +272,17 @@ In this order:
    whether it's sharp at the larger sizes, what it keeps for each person, and what it may
    reach. Its biggest gap was closed for eleven apps and for everything written in Bravo
    (a program's paper is made for the screen's pixels now, which is what the Calculator
-   lacked after it moved to Bravo): 25 of 41 apps are sharp at Large and Extra large,
-   from 14. The update's tag has its new name beside the old one, so the old can go
+   lacked after it moved to Bravo), and then for Photos (the open photo is fitted to the
+   screen's pixels), Videos and the Video Editor: 28 of 41 apps are sharp at Large and
+   Extra large, from 14. Found by it and put right: Large was turned down at start on a
+   computer whose firmware starts the screen smaller than the resolution chosen in
+   Settings. The update's tag has its new name beside the old one, so the old can go
    later; the developer notes are sorted by subject, with a list at the top. **Left:**
-   the sixteen apps whose middle is a picture they make themselves (Photos, Videos, the
-   Video Editor, PDF, Paint, the six games, the 3D apps, Experiments, the Camera, the
-   Recording Studio): each needs that picture made for the screen's pixels, Photos
-   first; the six apps still in the kernel; an app opening a locked file itself; and the
+   the thirteen apps whose middle is a picture they make themselves (PDF, Paint, the six
+   games, the 3D apps, Experiments, the Camera, the Recording Studio), and the pictures
+   still enlarged inside the sharp ones (thumbnails, covers, the photo editor's and the
+   Video Editor's previews): each needs that picture made for the screen's pixels; the
+   six apps still in the kernel; an app opening a locked file itself; and the
    labels of a stick made before the rename (they still say SOLONBOOT and SOLON, and
    Theos shows them as they are: changing them is its owner's to ask for).
 6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
