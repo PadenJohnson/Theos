@@ -170,6 +170,13 @@ impl Player {
         self.stage.forget();
     }
 
+    /// Something happened in another of the app's windows (`theos_app::App::leaf`). True:
+    /// the first window wants drawing again.
+    pub fn leaf(&mut self, window: u8, e: theos_app::abi::Event) -> bool {
+        let key = if e.kind == theos_app::abi::event::KEY { self.keys.feed(e.a as u8) } else { None };
+        self.stage.leaf(window, e.kind, e.a, e.b, e.c, key)
+    }
+
     // ---- where things are --------------------------------------------------------------------
 
     /// An app is open: the whole window is its own, as any app's is (no strip along the

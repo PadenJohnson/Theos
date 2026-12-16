@@ -60,6 +60,13 @@ const PAPER_MOST: i64 = 2000;
 const FRAME_US: u64 = 20_000;
 /// The most words in one of a program's files, and the most files in its folder.
 const FILE_MOST: usize = 4 * 1024 * 1024;
+/// Pictures from files (`picture`): the biggest file read, how many a program may have,
+/// the dots they may have in all, and the most a side is kept at (a bigger one is made
+/// smaller as it's read).
+const PICTURE_FILE_MOST: u64 = 24 * 1024 * 1024;
+const PICTURES_MOST: usize = 64;
+const PICTURE_DOTS_MOST: usize = 24_000_000;
+const PICTURE_SIDE_MOST: usize = 2000;
 const FILES_MOST: usize = 500;
 /// The least time from one write to the next (microseconds).
 const WRITE_EVERY_US: u64 = 100_000;
@@ -290,6 +297,9 @@ struct Link {
     world: crate::game::World,
     space: crate::game::space::Space,
     view3: Option<crate::view3::View3>,
+    /// The pictures read from files so far, by name (small letters): None for one that
+    /// wasn't found or couldn't be read as a picture.
+    pictures: Vec<(String, Option<Rc<crate::image::Image>>)>,
 }
 
 /// An app's window: its title, the size it asks for, and what's in it.
@@ -414,6 +424,57 @@ impl Hand {
             };
         }
         Ok(Some(dir))
+    }
+
+    /// A picture by its file's name: looked for in the program's own folder first, then
+    /// anywhere in Theos storage (so a photo's name will do). Read and made into dots the
+    /// first time, and kept for the rest of the run. None: there's no such picture.
+    fn picture(&mut self, name: &str) -> Result<Option<Rc<crate::image::Image>>, String> {
+        let wanted = name.trim().to_lowercase();
+        if let Some((_, kept)) = self.0.borrow().pictures.iter().find(|p| p.0 == wanted) {
+            return Ok(kept.clone());
+        }
+        if wanted.is_empty() || wanted.len() > 200 || wanted.contains(['/', '\\']) {
+            return Err(format!("`{}` isn't a picture's name (a file's name, such as \"cat.png\")", name));
+        }
+        let (kept, dots) = {
+            let l = self.0.borrow();
+            (l.pictures.len(), l.pictures.iter().filter_map(|p| p.1.as_ref()).map(|i| i.w * i.h).sum::<usize>())
+        };
+        if kept >= PICTURES_MOST {
+            return Err(format!("this program has asked for {} different pictures, which is the most it can have", PICTURES_MOST));
+        }
+        let (mut storage, mut usb) = (Storage::new(), Usb::new());
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        let own = self.folder(&mut storage, &mut usb, false)?;
+        let mut file = match &own {
+            Some(dir) => storage.list(&mut usb, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && same_name(&e.name, &wanted)),
+            None => None,
+        };
+        if file.is_none() {
+            file = storage.all_files(&mut usb, &|n| n.to_lowercase() == wanted).into_iter().next().map(|(_, f)| f);
+        }
+        self.breathe()?;
+        let img = match file {
+            Some(f) if f.size > PICTURE_FILE_MOST => return Err(format!("`{}` is too big a file to draw (over 24 MB)", f.name)),
+            Some(f) => {
+                let bytes = storage.read_file(&mut usb, &f).map_err(said)?;
+                self.breathe()?;
+                match crate::image::decode(&bytes) {
+                    Ok(img) if img.w > PICTURE_SIDE_MOST || img.h > PICTURE_SIDE_MOST => Some(img.shrink_to_fit(PICTURE_SIDE_MOST, PICTURE_SIDE_MOST)),
+                    Ok(img) => Some(img),
+                    Err(why) => return Err(format!("`{}` couldn't be read as a picture ({})", f.name, why)),
+                }
+            }
+            None => None,
+        };
+        if img.as_ref().is_some_and(|i| dots + i.w * i.h > PICTURE_DOTS_MOST) {
+            return Err(format!("`{}` is one picture too many: this program's pictures would have more than 24 million dots between them", name));
+        }
+        let img = img.map(Rc::new);
+        self.0.borrow_mut().pictures.push((wanted, img.clone()));
+        self.breathe()?;
+        Ok(img)
     }
 
     /// The `store` sub-language: files of words in the program's folder. (`keep` and `kept`
@@ -781,7 +842,7 @@ impl Host for Hand {
         fn clocks(things: &[Widget], out: &mut Vec<(f64, u32)>) {
             for t in things {
                 match t {
-                    Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => clocks(inside, out),
+                    Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) | Widget::Window(_, _, inside, ..) => clocks(inside, out),
                     Widget::Every(seconds, id) => out.push((*seconds, *id)),
                     _ => {}
                 }
@@ -874,6 +935,28 @@ impl Host for Hand {
             Some(Value::Whole(w)) => *w as f64,
             _ => 0.0,
         };
+        // A picture from a file: read the first time it's named, and kept.
+        if let "picture" | "picture_sized" | "picture_wide" | "picture_tall" = function {
+            let name = text_of(args.first());
+            let found = self.picture(name)?;
+            match (function, found) {
+                ("picture_wide", found) => return Ok(Value::Whole(found.map_or(0, |p| p.w as i64))),
+                ("picture_tall", found) => return Ok(Value::Whole(found.map_or(0, |p| p.h as i64))),
+                (_, None) => return Err(format!("there's no picture called `{}` in this program's folder or anywhere else in Theos storage (`picture_wide` of a name is 0 when there's none, to ask first)", name)),
+                (_, Some(img)) => {
+                    let (wide, tall) = if function == "picture" { (img.w as f64, img.h as f64) } else { (number(3), number(4)) };
+                    let mut l = self.0.borrow_mut();
+                    let paper = l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+                    paper.picture(&img, number(1), number(2), wide, tall);
+                    let drawn = paper.take_drawn();
+                    l.fresh = true;
+                    l.drawn += drawn;
+                    drop(l);
+                    self.breathe()?;
+                    return Ok(Value::Nothing);
+                }
+            }
+        }
         let colour = |k: usize| match args.get(k) {
             Some(Value::Colour(c)) => *c & 0xFF_FFFF,
             _ => 0,
@@ -1011,6 +1094,7 @@ impl Runner {
             world: crate::game::World::new(),
             space: crate::game::space::Space::new(),
             view3: None,
+            pictures: Vec::new(),
         }));
         let theirs = link.clone();
         let work = Box::new(move || {

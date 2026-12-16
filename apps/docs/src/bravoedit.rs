@@ -563,6 +563,12 @@ impl DocEditor for BravoEd {
         a
     }
 
+    /// Something happened in another window of the app that's running under the text.
+    fn on_leaf(&mut self, window: u8, kind: u32, a: i32, b: i32, c: i32) -> bool {
+        let key = if kind == theos_app::abi::event::KEY { self.ed.note_key(a as u8) } else { None };
+        self.stage.leaf(window, kind, a, b, c, key)
+    }
+
     fn tick(&mut self) -> bool {
         let was = self.stage.live();
         let turn = self.stage.tick();

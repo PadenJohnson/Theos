@@ -258,6 +258,56 @@ impl Paper {
         (&mut self.canvas.px, w, h)
     }
 
+    /// A picture put on the paper with its top left corner at (x, y), `wide` by `tall`
+    /// dots (stretched or shrunk to that; laid over what's there where it's see-through).
+    /// Only the part on the paper costs anything.
+    pub fn picture(&mut self, img: &crate::image::Image, x: f64, y: f64, wide: f64, tall: f64) {
+        let (x, y, wide, tall) = (near(x), near(y), near(wide), near(tall));
+        if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) {
+            return;
+        }
+        let (pw, ph) = self.size();
+        let (x0, y0) = ((libm::floor(x) as i64).clamp(0, pw as i64), (libm::floor(y) as i64).clamp(0, ph as i64));
+        let (x1, y1) = ((libm::ceil(x + wide) as i64).clamp(0, pw as i64), (libm::ceil(y + tall) as i64).clamp(0, ph as i64));
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        // Each dot of the paper looks at its place in the picture, between the four pixels
+        // round it; a picture made much smaller is looked at over the pixels each dot stands
+        // for (every other one, at the most 4 by 4), so it doesn't sparkle.
+        let (sx, sy) = (img.w as f64 / wide, img.h as f64 / tall);
+        let (nx, ny) = ((sx as usize).clamp(1, 4), (sy as usize).clamp(1, 4));
+        let at = |px: i64, py: i64| img.px[py.clamp(0, img.h as i64 - 1) as usize * img.w + px.clamp(0, img.w as i64 - 1) as usize];
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                for j in 0..ny {
+                    for i in 0..nx {
+                        let u = (px as f64 + (i as f64 + 0.5) / nx as f64 - x) * sx - 0.5;
+                        let v = (py as f64 + (j as f64 + 0.5) / ny as f64 - y) * sy - 0.5;
+                        let (fu, fv) = (libm::floor(u), libm::floor(v));
+                        let (tu, tv) = ((u - fu) as f32, (v - fv) as f32);
+                        let (iu, iv) = (fu as i64, fv as i64);
+                        for (c, w) in [(at(iu, iv), (1.0 - tu) * (1.0 - tv)), (at(iu + 1, iv), tu * (1.0 - tv)), (at(iu, iv + 1), (1.0 - tu) * tv), (at(iu + 1, iv + 1), tu * tv)] {
+                            let ca = (c >> 24) as f32 * w;
+                            a += ca;
+                            r += ((c >> 16) & 255) as f32 * ca;
+                            g += ((c >> 8) & 255) as f32 * ca;
+                            b += (c & 255) as f32 * ca;
+                        }
+                    }
+                }
+                if a <= 0.5 {
+                    continue;
+                }
+                let part = |v: f32| ((v / a) + 0.5).clamp(0.0, 255.0) as u32;
+                let cover = (a / (nx * ny) as f32 + 0.5).clamp(0.0, 255.0) as u32;
+                self.canvas.blend(px as i32, py as i32, part(r) << 16 | part(g) << 8 | part(b), cover);
+            }
+        }
+        self.drawn += ((x1 - x0) * (y1 - y0)) as usize * 4;
+    }
+
     /// Words, their top left corner at (x, y).
     pub fn write(&mut self, words: &str, x: f64, y: f64) {
         let (w, h) = self.size();

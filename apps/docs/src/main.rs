@@ -546,6 +546,16 @@ impl theos_app::App for Window {
         true
     }
 
+    /// Something happened in another window of a Bravo app's (only a program has any).
+    fn leaf(&mut self, window: u8, e: theos_app::abi::Event) -> bool {
+        match &mut self.doc {
+            Doc::Program(p) => p.leaf(window, e),
+            // (An app run in Bravo's editor has its other windows too.)
+            Doc::Shell(d) => d.on_leaf(window, e.kind, e.a, e.b, e.c),
+            _ => false,
+        }
+    }
+
     fn closing(&mut self) {
         let (storage, usb) = (&mut self.storage, &mut self.usb);
         if let Doc::Terminal(t) = &mut self.doc {

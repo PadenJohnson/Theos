@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 use crate::bravo::code::Code;
 use crate::bravo::run::Stopped;
-use crate::bravo::ui::{Event, Widget};
+use crate::bravo::ui::{Event, Held, Widget};
 use crate::bravorun::Runner;
 use crate::docshell::{DIM, INK};
 use crate::gfx::{mono_width, rgb, text_width, Canvas, Rect, Size};
@@ -27,6 +27,8 @@ pub const GOOD: u32 = rgb(30, 130, 76);
 /// The most lines kept to look back at, and the most letters of an answer.
 const KEPT: usize = 5000;
 const ANSWER_MOST: usize = 500;
+/// The most letters in a box of several lines.
+const PAGE_MOST: usize = 20_000;
 /// A row of words: its height, and its letters' size.
 const ROW: i32 = 20;
 const LETTERS: u8 = 16;
@@ -87,6 +89,70 @@ const PICK_MOST: usize = 8;
 const MENU: i32 = 30;
 /// A line to type on: how wide at the least, as a rule, and at the most.
 const FIELD: (i32, i32, i32) = (90, 220, 460);
+/// A slider's line: how long at the least, as a rule, and at the most; and its knob.
+const SLIDER: (i32, i32, i32) = (80, 180, 360);
+const KNOB: i32 = 9;
+
+/// How wide the words beside a field or a slider are, with the room after them.
+fn beside(words: &str) -> i32 {
+    if words.is_empty() { 0 } else { text_width(words, Size::Small, false) + 10 }
+}
+
+/// Where a slider's line runs from and to, in its place.
+fn slider_line(place: Rect, words: &str) -> (i32, i32) {
+    let from = place.x + beside(words) + KNOB;
+    (from, (place.x + place.w - KNOB).max(from + 20))
+}
+
+/// A box of several lines: where the box is in its place (under the words, if it has
+/// any), and the room inside it for letters.
+fn page_box(place: Rect, words: &str) -> (Rect, Rect) {
+    let top = if words.is_empty() { 0 } else { LINE + 2 };
+    let b = Rect::new(place.x, place.y + top, place.w.max(60), (place.h - top).max(LINE));
+    (b, Rect::new(b.x + 8, b.y + 5, b.w - 16, b.h - 10))
+}
+
+/// A box's letters as the lines they're shown in, each from its first letter to one past
+/// its last: broken where a line is full (at a space, if the line has one) and at every
+/// new line. `wide_of`: how wide a letter is.
+fn wrapped(text: &[char], wide: i32, wide_of: &mut dyn FnMut(char) -> i32) -> Vec<(usize, usize)> {
+    let mut lines = Vec::new();
+    let (mut start, mut at, mut w) = (0usize, 0usize, 0i32);
+    let mut space: Option<usize> = None;
+    while at < text.len() {
+        let c = text[at];
+        if c == '\n' {
+            lines.push((start, at));
+            (start, at, w, space) = (at + 1, at + 1, 0, None);
+            continue;
+        }
+        let cw = wide_of(c);
+        if w + cw > wide && at > start {
+            let to = match space {
+                Some(k) if k + 1 > start && k + 1 <= at => k + 1,
+                _ => at,
+            };
+            lines.push((start, to));
+            start = to;
+            w = text[start..at].iter().map(|c| wide_of(*c)).sum();
+            space = None;
+            continue;
+        }
+        if c == ' ' {
+            space = Some(at);
+        }
+        w += cw;
+        at += 1;
+    }
+    lines.push((start, text.len()));
+    lines
+}
+
+/// Which of those lines a place among the letters is on (a place where one line ends and
+/// the next begins counts as the next's beginning).
+fn line_of(lines: &[(usize, usize)], at: usize) -> usize {
+    lines.iter().rposition(|l| l.0 <= at).unwrap_or(0)
+}
 
 /// How wide a thing would like to be, and how wide it can be made at a pinch.
 fn wide(w: &Widget) -> (i32, i32) {
@@ -96,10 +162,10 @@ fn wide(w: &Widget) -> (i32, i32) {
             let w = text_width(words, Size::Small, true) + 28;
             (w, w)
         }
-        Widget::Field(words, _, _) => {
-            let label = if words.is_empty() { 0 } else { text_width(words, Size::Small, false) + 10 };
-            (label + FIELD.1, label + FIELD.0)
-        }
+        Widget::Field(words, _, _, 1) => (beside(words) + FIELD.1, beside(words) + FIELD.0),
+        // (A box of several lines is as wide as there's room for.)
+        Widget::Field(words, ..) => (FIELD.2.max(text_width(words, Size::Small, false)), FIELD.0),
+        Widget::Slider(words, ..) => (beside(words) + SLIDER.1, beside(words) + SLIDER.0),
         Widget::Tick(words, _, _) => {
             let w = BOX + 8 + text_width(words, Size::Small, false);
             (w, w)
@@ -115,14 +181,14 @@ fn wide(w: &Widget) -> (i32, i32) {
             ((widest + 28).clamp(120, 420), 100)
         }
         Widget::Canvas(w, _, _, _) => (*w as i32, (*w as i32).min(60)),
-        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) => (0, 0),
+        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => (0, 0),
     }
 }
 
 /// Does a thing take room where it's written? (A clock has nothing to see; a menu is on
 /// the window's bar; a dialog is over the window.)
 fn placed(w: &Widget) -> bool {
-    !matches!(w, Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..))
+    !matches!(w, Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..))
 }
 
 /// A window's menus, wherever in it they're written, in that order.
@@ -172,10 +238,11 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             let gaps = GAP * (inside.len() as i32 - 1).max(0);
             let mut widths: Vec<i32> = likes.iter().map(|l| l.0).collect();
             let over = room - gaps - widths.iter().sum::<i32>();
-            let fields: Vec<usize> = inside.iter().enumerate().filter(|(_, t)| matches!(t, Widget::Field(..))).map(|(k, _)| k).collect();
+            let fields: Vec<usize> = inside.iter().enumerate().filter(|(_, t)| matches!(t, Widget::Field(..) | Widget::Slider(..))).map(|(k, _)| k).collect();
             if over > 0 && !fields.is_empty() {
                 for &k in &fields {
-                    widths[k] = (widths[k] + over / fields.len() as i32).min(likes[k].0 - FIELD.1 + FIELD.2);
+                    let most = if matches!(inside[k], Widget::Slider(..)) { likes[k].0 - SLIDER.1 + SLIDER.2 } else { likes[k].0 - FIELD.1 + FIELD.2 };
+                    widths[k] = (widths[k] + over / fields.len() as i32).min(most.max(widths[k]));
                 }
             } else if over < 0 {
                 let mut short = -over;
@@ -211,9 +278,18 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             out.push((Rect::new(x, y, wide, BUTTON), w));
             BUTTON
         }
-        Widget::Field(words, _, _) => {
-            let label = if words.is_empty() { 0 } else { text_width(words, Size::Small, false) + 10 };
-            out.push((Rect::new(x, y, room.min(label + FIELD.2), BUTTON), w));
+        Widget::Field(words, _, _, 1) => {
+            out.push((Rect::new(x, y, room.min(beside(words) + FIELD.2), BUTTON), w));
+            BUTTON
+        }
+        Widget::Field(words, _, _, lines) => {
+            // (Its words over it; then the box, as wide as there's room.)
+            let tall = if words.is_empty() { 0 } else { LINE + 2 } + *lines as i32 * LINE + 10;
+            out.push((Rect::new(x, y, room.max(60), tall), w));
+            tall
+        }
+        Widget::Slider(words, ..) => {
+            out.push((Rect::new(x, y, room.min(beside(words) + SLIDER.2), BUTTON), w));
             BUTTON
         }
         Widget::Tick(..) => {
@@ -233,7 +309,7 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             out.push((Rect::new(x, y, wide, tall), w));
             tall
         }
-        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) => 0,
+        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => 0,
     }
 }
 
@@ -246,8 +322,78 @@ fn both(a: Rect, b: Rect) -> Rect {
 
 /// Where a field's box is in its place (after the words beside it).
 fn field_box(place: Rect, words: &str) -> Rect {
-    let label = if words.is_empty() { 0 } else { text_width(words, Size::Small, false) + 10 };
+    let label = beside(words);
     Rect::new(place.x + label, place.y, (place.w - label).max(40), place.h)
+}
+
+/// What's in the window of an app's that's being seen to: its first window's things (`which`
+/// 0), or those of another of its windows (nothing, if the app isn't showing that one now).
+fn inside_of(w: &crate::bravorun::Window, which: u32) -> &[Widget] {
+    if which == 0 {
+        return &w.inside;
+    }
+    w.inside.iter().find_map(|t| match t {
+        Widget::Window(_, _, inside, _, n) if *n == which => Some(&inside[..]),
+        _ => None,
+    }).unwrap_or(&[])
+}
+
+/// What's kept about one of an app's other windows while it isn't the one being seen to:
+/// the same things the stage keeps about the first (which line is being typed on, how far
+/// it's scrolled, which menu is down, a knob or a canvas the pointer holds).
+#[derive(Default)]
+struct Pane {
+    field: Option<u32>,
+    field_text: Vec<char>,
+    field_cur: usize,
+    field_lines: u32,
+    page_top: core::cell::Cell<usize>,
+    page_wide: core::cell::Cell<i32>,
+    scrolled: i32,
+    menu_open: Option<usize>,
+    pointer_at: (i32, i32),
+    pick_first: Vec<(u32, usize)>,
+    picks: core::cell::RefCell<Vec<(Rect, u32, usize)>>,
+    seen_window: bool,
+    sliding: Option<Sliding>,
+    holding: Option<Holding>,
+}
+
+/// A slider being slid: its number, where its line runs, what it goes from and to, whether
+/// it stops at whole numbers only, and what was last told the app.
+#[derive(Clone, Copy)]
+struct Sliding {
+    id: u32,
+    line: (i32, i32),
+    range: (f64, f64),
+    whole: bool,
+    told: f64,
+}
+
+impl Sliding {
+    /// What the knob stands for with the pointer at `x`.
+    fn at(&self, x: i32) -> f64 {
+        let part = ((x - self.line.0) as f64 / (self.line.1 - self.line.0).max(1) as f64).clamp(0.0, 1.0);
+        let v = self.range.0 + (self.range.1 - self.range.0) * part;
+        if self.whole { libm::round(v) } else { v }
+    }
+}
+
+/// A canvas the pointer went down on, which wants to hear of it since: what it wants to
+/// know, where it's shown, and how big it is in its own dots.
+#[derive(Clone, Copy)]
+struct Holding {
+    held: Held,
+    shown: Rect,
+    dots: (u32, u32),
+}
+
+impl Holding {
+    /// The pointer's place in the canvas's own dots (kept on the canvas).
+    fn at(&self, x: i32, y: i32) -> (f64, f64) {
+        let part = |v: i32, from: i32, len: i32, dots: u32| (((v - from) as f64 + 0.5) * dots as f64 / len.max(1) as f64).clamp(0.0, dots as f64);
+        (part(x, self.shown.x, self.shown.w, self.dots.0), part(y, self.shown.y, self.shown.h, self.dots.1))
+    }
 }
 
 /// One row of the words as they're drawn.
@@ -310,11 +456,270 @@ pub struct Stage {
     seen_window: bool,
     /// How the program ended, if it ended in a turn nobody was told about (`settle`).
     late_end: Option<Result<(), Stopped>>,
+    /// The thing being typed on is a box of several lines: how many it shows (0: a line).
+    /// The first of its lines shown, and how wide its inside was when last drawn.
+    field_lines: u32,
+    page_top: core::cell::Cell<usize>,
+    page_wide: core::cell::Cell<i32>,
+    /// How wide each letter met so far is (a box's lines are broken by them).
+    letter_wide: core::cell::RefCell<alloc::collections::BTreeMap<char, i32>>,
+    /// A slider's knob being slid, and a canvas the pointer went down on.
+    sliding: Option<Sliding>,
+    holding: Option<Holding>,
+    /// What's been done to the window that the app hasn't been told yet (it takes one
+    /// thing at a time): told in this order, as it comes back to its window.
+    todo: alloc::collections::VecDeque<Event>,
+    /// Which of the app's windows the things above are about just now (0: its first; the
+    /// others' are put by in `others` meanwhile, and the first's while another is seen to).
+    which: u32,
+    others: Vec<Pane>,
+    /// The app's other windows as Theos shows them, each a window of the desktop's; and
+    /// those the person has closed that the app hasn't stopped showing yet (not asked for
+    /// again meanwhile).
+    leaves: Vec<Leaf>,
+    shut: Vec<u32>,
+}
+
+/// One of an app's other windows as Theos shows it: which of them, the title and size last
+/// asked for, its picture (made once Theos says how big its inside is), and whether that
+/// wants drawing again.
+struct Leaf {
+    which: u32,
+    title: String,
+    size: (u32, u32),
+    picture: Option<Canvas>,
+    stale: bool,
 }
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new() }
+    }
+
+    /// What's kept about the window being seen to, changed places with what's put by for
+    /// the app's `k`-th other window.
+    fn exchange(&mut self, k: usize) {
+        use core::mem::swap;
+        while self.others.len() <= k {
+            let pane = Pane::default();
+            pane.page_wide.set(200);
+            self.others.push(pane);
+        }
+        let p = &mut self.others[k];
+        swap(&mut self.field, &mut p.field);
+        swap(&mut self.field_text, &mut p.field_text);
+        swap(&mut self.field_cur, &mut p.field_cur);
+        swap(&mut self.field_lines, &mut p.field_lines);
+        swap(&mut self.page_top, &mut p.page_top);
+        swap(&mut self.page_wide, &mut p.page_wide);
+        swap(&mut self.scrolled, &mut p.scrolled);
+        swap(&mut self.menu_open, &mut p.menu_open);
+        swap(&mut self.pointer_at, &mut p.pointer_at);
+        swap(&mut self.pick_first, &mut p.pick_first);
+        swap(&mut self.picks, &mut p.picks);
+        swap(&mut self.seen_window, &mut p.seen_window);
+        swap(&mut self.sliding, &mut p.sliding);
+        swap(&mut self.holding, &mut p.holding);
+    }
+
+    /// Something done with one of the app's windows as the one being seen to (0: the first).
+    fn with<R>(&mut self, which: u32, f: impl FnOnce(&mut Stage) -> R) -> R {
+        if which == 0 || which > 7 {
+            return f(self);
+        }
+        self.exchange(which as usize - 1);
+        self.which = which;
+        let r = f(self);
+        self.which = 0;
+        self.exchange(which as usize - 1);
+        r
+    }
+
+    // ---- an app's other windows: each a window of its own on the desktop ---------------------
+
+    /// The app's other windows, as it last described them: which, its title, and how big
+    /// it asks to be.
+    pub fn others(&self) -> Vec<(u32, String, (u32, u32))> {
+        self.run
+            .as_ref()
+            .and_then(|run| {
+                run.with_window(|w| {
+                    w.inside.iter().filter_map(|t| match t {
+                        Widget::Window(title, size, _, _, which) => Some((*which, String::from(title.as_str()), *size)),
+                        _ => None,
+                    }).collect()
+                })
+            })
+            .unwrap_or_default()
+    }
+
+    /// The app's other windows as it describes them now, asked of Theos: a new one opened,
+    /// one it no longer shows closed, a changed title or size passed on. (One the person
+    /// has just closed isn't asked for again while the app still shows it: it's about to
+    /// hear, and stop.)
+    fn see_to_leaves(&mut self) {
+        let now = if self.live { self.others() } else { Vec::new() };
+        self.shut.retain(|which| now.iter().any(|n| n.0 == *which));
+        let gone: Vec<u32> = self.leaves.iter().filter(|o| !now.iter().any(|n| n.0 == o.which)).map(|o| o.which).collect();
+        for which in gone {
+            theos_app::leaf::close(which as u8);
+            self.leaves.retain(|o| o.which != which);
+            if let Some(pane) = self.others.get_mut(which as usize - 1) {
+                *pane = Pane::default();
+                pane.page_wide.set(200);
+            }
+        }
+        for (which, title, size) in now {
+            if self.shut.contains(&which) || !(1..=7).contains(&which) {
+                continue;
+            }
+            match self.leaves.iter_mut().find(|o| o.which == which) {
+                Some(o) => {
+                    if o.size != size {
+                        theos_app::leaf::open(which as u8, &title, size.0, size.1);
+                    } else if o.title != title {
+                        theos_app::leaf::title(which as u8, &title);
+                    }
+                    (o.title, o.size, o.stale) = (title, size, true);
+                }
+                None => {
+                    if theos_app::leaf::open(which as u8, &title, size.0, size.1) {
+                        self.leaves.push(Leaf { which, title, size, picture: None, stale: true });
+                    }
+                }
+            }
+        }
+    }
+
+    /// Those of them that want it drawn again, and handed to Theos.
+    fn draw_leaves(&mut self) {
+        for k in 0..self.leaves.len() {
+            if !self.leaves[k].stale {
+                continue;
+            }
+            let Some(mut c) = self.leaves[k].picture.take() else { continue };
+            let which = self.leaves[k].which;
+            let r = Rect::new(0, 0, c.w as i32, c.h as i32);
+            c.reset_clip();
+            c.fill_rect(0, 0, r.w, r.h, rgb(255, 255, 255));
+            self.with(which, |me| me.draw_window(&mut c, r));
+            theos_app::leaf::present(which as u8, &c);
+            self.leaves[k].picture = Some(c);
+            self.leaves[k].stale = false;
+        }
+    }
+
+    /// Something happened in one of them (`theos_app::App::leaf`: which window, and the
+    /// event's kind and numbers; for a key, what it types). True: the first window wants
+    /// drawing again.
+    pub fn leaf(&mut self, window: u8, kind: u32, a: i32, b: i32, c: i32, key: Option<Key>) -> bool {
+        use theos_app::abi::event;
+        let which = window as u32;
+        // (Closed for a window that never opened: Theos had none free. It's asked for
+        // again only when the app next changes what it shows.)
+        let Some(k) = self.leaves.iter().position(|o| o.which == which) else { return false };
+        let place = self.leaves[k].picture.as_ref().map_or(Rect::new(0, 0, 0, 0), |p| Rect::new(0, 0, p.w as i32, p.h as i32));
+        match kind {
+            event::SIZE => self.leaves[k].picture = Some(Canvas::new(a.clamp(1, 8192) as usize, b.clamp(1, 8192) as usize)),
+            event::PRESS if c == 1 => self.with(which, |me| me.press_window(a, b, place)),
+            event::MOVE if c != 0 => self.with(which, |me| {
+                me.on_drag(a, b, place);
+            }),
+            event::MOVE => self.with(which, |me| me.pointer_at = (a, b)),
+            event::RELEASE => self.with(which, |me| me.on_release()),
+            event::WHEEL => self.with(which, |me| me.wheel_window((-a).clamp(-127, 127) as i8)),
+            event::KEY => {
+                if a as u8 & 0x80 == 0 {
+                    self.with(which, |me| {
+                        if me.field.is_some() || matches!(key, Some(Key::Tab | Key::Enter)) {
+                            me.type_in_window(key);
+                        }
+                    });
+                }
+            }
+            event::CLOSE => {
+                // (The person closed it: it's gone, and the app is told.)
+                self.leaves.remove(k);
+                self.shut.push(which);
+                self.other_closed(which);
+                theos_app::frame_in(1);
+                return true;
+            }
+            _ => return false,
+        }
+        self.leaves[k].stale = true;
+        self.draw_leaves();
+        theos_app::frame_in(1);
+        true
+    }
+
+    /// The person closed one of them: the app is told (the truth it's shown by is false).
+    fn other_closed(&mut self, which: u32) {
+        let id = self.run.as_ref().and_then(|run| {
+            run.with_window(|w| {
+                w.inside.iter().find_map(|t| match t {
+                    Widget::Window(_, _, _, id, n) if *n == which => Some(*id),
+                    _ => None,
+                })
+            })
+            .flatten()
+        });
+        if let Some(id) = id {
+            self.send(Event::Shut(id));
+        }
+        if let Some(pane) = self.others.get_mut(which as usize - 1) {
+            *pane = Pane::default();
+            pane.page_wide.set(200);
+        }
+    }
+
+    /// How wide a letter is (remembered).
+    fn wide_of(&self, c: char) -> i32 {
+        let mut known = self.letter_wide.borrow_mut();
+        if let Some(w) = known.get(&c) {
+            return *w;
+        }
+        let mut one = [0u8; 4];
+        let w = text_width(c.encode_utf8(&mut one), Size::Small, false);
+        if known.len() < 4000 {
+            known.insert(c, w);
+        }
+        w
+    }
+
+    /// The lines a box of several lines shows `text` in, `wide` dots across.
+    fn page_lines(&self, text: &[char], wide: i32) -> Vec<(usize, usize)> {
+        wrapped(text, wide.max(20), &mut |c| self.wide_of(c))
+    }
+
+    /// Something done to the window, for the app: told now if it's waiting at its window
+    /// with nothing before this, else in its turn (`tick`). A knob slid or the pointer
+    /// moved again before the app heard of the last time takes that one's place.
+    fn send(&mut self, event: Event) {
+        let again = match (self.todo.back(), &event) {
+            (Some(Event::Slid(a, _)), Event::Slid(b, _)) | (Some(Event::PressedAt(a, ..)), Event::PressedAt(b, ..)) => a == b,
+            _ => false,
+        };
+        if again {
+            self.todo.pop_back();
+        }
+        self.todo.push_back(event);
+        if self.todo.len() > 64 {
+            self.todo.pop_front();
+        }
+        self.pass();
+        theos_app::frame_in(1);
+    }
+
+    /// The next thing done to the window handed to the app, if it's waiting for one.
+    fn pass(&mut self) {
+        if let (true, Some(run)) = (self.live, &mut self.run) {
+            if run.at_window() {
+                if let Some(event) = self.todo.pop_front() {
+                    run.did(event);
+                }
+            }
+        }
     }
 
     /// The program is going (running, or its last notes still playing).
@@ -377,6 +782,17 @@ impl Stage {
         self.typed.clear();
         self.cur = 0;
         self.field = None;
+        self.field_lines = 0;
+        self.page_top.set(0);
+        self.sliding = None;
+        self.holding = None;
+        self.todo.clear();
+        self.others.clear();
+        self.which = 0;
+        self.shut.clear();
+        for leaf in self.leaves.drain(..) {
+            theos_app::leaf::close(leaf.which as u8);
+        }
         self.field_text.clear();
         self.field_cur = 0;
         self.scrolled = 0;
@@ -414,7 +830,17 @@ impl Stage {
         if let Some(ended) = self.late_end.take() {
             return Turn { redraw: true, ended: Some(ended) };
         }
-        self.turn()
+        self.pass();
+        if !self.todo.is_empty() {
+            theos_app::frame_in(1);
+        }
+        let turn = self.turn();
+        // (The app's other windows follow what it shows now, each drawn when that changes.)
+        if turn.redraw || turn.ended.is_some() || (!self.leaves.is_empty() && !self.live) {
+            self.see_to_leaves();
+        }
+        self.draw_leaves();
+        turn
     }
 
     /// Before something is done to an app's window: the app is given the turns it needs to
@@ -426,12 +852,14 @@ impl Stage {
         for _ in 0..12 {
             match &self.run {
                 Some(run) if self.live => {
-                    if run.at_window() {
+                    // (Whatever it hasn't been told yet comes first.)
+                    if run.at_window() && self.todo.is_empty() {
                         return true;
                     }
                 }
                 _ => return false,
             }
+            self.pass();
             let turn = self.turn();
             if turn.ended.is_some() {
                 self.late_end = turn.ended;
@@ -440,6 +868,45 @@ impl Stage {
             }
         }
         false
+    }
+
+    /// The line being typed on in the window being seen to, kept in step with what the app
+    /// says is on it now.
+    fn sync_field(&mut self) {
+        let which = self.which;
+        let Some(run) = &self.run else { return };
+        let fields = run.with_window(|w| {
+            fn fields(things: &[Widget], out: &mut Vec<(u32, String, u32)>) {
+                for t in things {
+                    match t {
+                        Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => fields(inside, out),
+                        Widget::Field(_, now, id, lines) => out.push((*id, String::from(now.as_str()), *lines)),
+                        _ => {}
+                    }
+                }
+            }
+            let mut out = Vec::new();
+            fields(inside_of(w, which), &mut out);
+            out
+        });
+        if let Some(fields) = fields {
+            if !self.seen_window {
+                self.seen_window = true;
+                self.field = fields.first().map(|f| f.0);
+                self.field_cur = usize::MAX;
+            }
+            match self.field.and_then(|id| fields.iter().find(|f| f.0 == id)) {
+                Some((_, now, lines)) => {
+                    if self.field_text.iter().collect::<String>() != *now {
+                        self.field_text = now.chars().collect();
+                        self.field_cur = self.field_text.len();
+                    }
+                    self.field_cur = self.field_cur.min(self.field_text.len());
+                    self.field_lines = if *lines > 1 { *lines } else { 0 };
+                }
+                None => self.field = None,
+            }
+        }
     }
 
     fn turn(&mut self) -> Turn {
@@ -452,40 +919,12 @@ impl Stage {
         let has_picture = run.paper().is_some();
         let question = run.asking();
         let next = run.next_in();
-        // An app's window, described afresh: what's on the line being typed on is the
-        // app's to say (a button may have emptied it); the first time, the first line to
-        // type on is made ready.
+        // An app's windows, described afresh: what's on the line being typed on in each is
+        // the app's to say (a button may have emptied it); the first time, a window's first
+        // line to type on is made ready.
         if drew {
-            let fields = run.with_window(|w| {
-                fn fields(things: &[Widget], out: &mut Vec<(u32, String)>) {
-                    for t in things {
-                        match t {
-                            Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => fields(inside, out),
-                            Widget::Field(_, now, id) => out.push((*id, String::from(now.as_str()))),
-                            _ => {}
-                        }
-                    }
-                }
-                let mut out = Vec::new();
-                fields(&w.inside, &mut out);
-                out
-            });
-            if let Some(fields) = fields {
-                if !self.seen_window {
-                    self.seen_window = true;
-                    self.field = fields.first().map(|f| f.0);
-                    self.field_cur = usize::MAX;
-                }
-                match self.field.and_then(|id| fields.iter().find(|f| f.0 == id)) {
-                    Some((_, now)) => {
-                        if self.field_text.iter().collect::<String>() != *now {
-                            self.field_text = now.chars().collect();
-                            self.field_cur = self.field_text.len();
-                        }
-                        self.field_cur = self.field_cur.min(self.field_text.len());
-                    }
-                    None => self.field = None,
-                }
+            for which in 0..=self.others.len() as u32 {
+                self.with(which, |me| me.sync_field());
             }
         }
         let mut said = lost > 0 || !lines.is_empty() || ended.is_some();
@@ -623,6 +1062,10 @@ impl Stage {
     /// Where an app's window is in its place: the size it asks for, or as much of that
     /// as there's room for.
     fn window_place(&self, place: Rect) -> Option<Rect> {
+        // (One of the app's other windows has a window of the desktop's to itself.)
+        if self.which != 0 {
+            return self.run.as_ref()?.with_window(|_| place);
+        }
         let (w, h) = self.run.as_ref()?.with_window(|w| w.size)?;
         // (As big as it asks, or as its place if that's about the same or smaller: a
         // window made the size the app asked for is all the app's.)
@@ -714,7 +1157,58 @@ impl Stage {
                 let words = crate::photos::ellipsize(words, r.w - 16, Size::Small, true);
                 c.text_centered(r.x + r.w / 2, r.y + (r.h - 20) / 2, &words, Size::Small, true, if self.live { INK } else { DIM });
             }
-            Widget::Field(words, now, id) => {
+            Widget::Field(words, now, id, lines) if *lines > 1 => {
+                // A box of several lines: its words over it, its letters in lines broken
+                // to fit, and where the next letter goes kept in sight.
+                c.text(r.x, r.y + 1, words, Size::Small, false, INK);
+                let (b, inner) = page_box(r, words);
+                let on = self.live && self.field == Some(*id);
+                c.round_rect(b.x, b.y, b.w, b.h, 7, if on { crate::gfx::accent() } else { rgb(186, 193, 205) });
+                c.round_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 6, rgb(255, 255, 255));
+                let text: Vec<char> = if on { self.field_text.clone() } else { now.chars().collect() };
+                let rows = self.page_lines(&text, inner.w);
+                let shows = (*lines as usize).max(1);
+                let mut top = if on { self.page_top.get() } else { 0 };
+                if on {
+                    self.page_wide.set(inner.w);
+                    let at = line_of(&rows, self.field_cur.min(text.len()));
+                    top = top.min(at).max((at + 1).saturating_sub(shows)).min(rows.len().saturating_sub(shows));
+                    self.page_top.set(top);
+                }
+                let outer = c.clip_rect();
+                c.set_clip(both(inner, outer));
+                for (k, (from, to)) in rows.iter().enumerate().skip(top).take(shows) {
+                    let y = inner.y + (k - top) as i32 * LINE;
+                    let line: String = text[*from..*to].iter().collect();
+                    c.text(inner.x, y + 1, &line, Size::Small, false, INK);
+                    if on && line_of(&rows, self.field_cur.min(text.len())) == k {
+                        let before: String = text[*from..self.field_cur.min(text.len()).clamp(*from, *to)].iter().collect();
+                        c.fill_rect(inner.x + text_width(&before, Size::Small, false), y + 2, 2, LINE - 4, crate::gfx::accent());
+                    }
+                }
+                c.set_clip(outer);
+                // (More lines than it shows: a mark at its side for where in them it is.)
+                if rows.len() > shows {
+                    let all = b.h - 8;
+                    let bar = (all * shows as i32 / rows.len() as i32).max(12);
+                    let at = (all - bar) * top as i32 / (rows.len() - shows).max(1) as i32;
+                    c.round_rect(b.x + b.w - 6, b.y + 4 + at, 3, bar, 1, rgb(150, 158, 172));
+                }
+            }
+            Widget::Slider(words, least, most, now, _, id) => {
+                c.text(r.x, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
+                let (from, to) = slider_line(r, words);
+                let mid = r.y + r.h / 2;
+                // (Where it's being slid to shows at once, before the app has answered.)
+                let shown = self.sliding.filter(|s| s.id == *id).map_or(*now, |s| s.told);
+                let part = if most != least { ((shown - least) / (most - least)).clamp(0.0, 1.0) } else { 0.0 };
+                let knob = from + ((to - from) as f64 * part) as i32;
+                c.round_rect(from, mid - 2, to - from, 4, 2, rgb(206, 212, 222));
+                c.round_rect(from, mid - 2, (knob - from).max(0), 4, 2, if self.live { crate::gfx::accent() } else { rgb(170, 176, 188) });
+                c.circle(knob, mid, KNOB, if self.live { crate::gfx::accent() } else { rgb(170, 176, 188) });
+                c.circle(knob, mid, KNOB - 3, rgb(255, 255, 255));
+            }
+            Widget::Field(words, now, id, _) => {
                 c.text(r.x, r.y + (r.h - 20) / 2, words, Size::Small, false, INK);
                 let b = field_box(r, words);
                 let on = self.live && self.field == Some(*id);
@@ -793,14 +1287,14 @@ impl Stage {
         c.set_clip(both(at, before));
         self.picks.borrow_mut().clear();
         run.with_window(|w| {
-            for (r, thing) in self.laid(&w.inside, at) {
+            for (r, thing) in self.laid(inside_of(w, self.which), at) {
                 if r.y > at.y + at.h || r.y + r.h < at.y {
                     continue;
                 }
                 self.draw_thing(c, r, thing, &w.pictures);
             }
             // The bar of menus over the top, with the one that's let down.
-            let bar = self.bar(&w.inside, at);
+            let bar = self.bar(inside_of(w, self.which), at);
             if !bar.is_empty() {
                 c.fill_rect(at.x, at.y, at.w, MENU, rgb(244, 246, 250));
                 c.fill_rect(at.x, at.y + MENU - 1, at.w, 1, rgb(214, 219, 228));
@@ -812,7 +1306,7 @@ impl Stage {
                 }
             }
             // A dialog over it all: what's under it greyed, and only it to be used.
-            if let Some((panel, title, things)) = self.laid_dialog(&w.inside, at) {
+            if let Some((panel, title, things)) = self.laid_dialog(inside_of(w, self.which), at) {
                 c.fill_rect_alpha(at.x, at.y, at.w, at.h, rgb(40, 46, 58), 90);
                 c.elevation(panel.x, panel.y, panel.w, panel.h, 12, 3);
                 c.round_rect(panel.x, panel.y, panel.w, panel.h, 12, rgb(255, 255, 255));
@@ -821,7 +1315,7 @@ impl Stage {
                     self.draw_thing(c, r, thing, &w.pictures);
                 }
             }
-            if let Some((panel, rows)) = self.let_down(&w.inside, at) {
+            if let Some((panel, rows)) = self.let_down(inside_of(w, self.which), at) {
                 c.elevation(panel.x, panel.y, panel.w, panel.h, 8, 2);
                 c.round_rect(panel.x, panel.y, panel.w, panel.h, 8, rgb(255, 255, 255));
                 for (row, words, _) in rows {
@@ -898,6 +1392,12 @@ impl Stage {
         enum Hit {
             Did(Event),
             Field(u32, String, i32),
+            /// A box of several lines: its number, what's on it, how many lines it shows,
+            /// and the room inside it.
+            Page(u32, String, u32, Rect),
+            Slide(Sliding),
+            /// A canvas that wants to hear of the pointer after the press.
+            Hold(Option<Event>, Holding),
             /// A menu's name on the bar (which), or nothing of a menu's while one is down.
             Menu(Option<usize>),
             Nothing,
@@ -905,14 +1405,14 @@ impl Stage {
         let hit = self.run.as_ref().and_then(|run| {
             run.with_window(|w| {
                 // A menu that's let down takes the press: one of its items, or it's put up.
-                if let Some((_, rows)) = self.let_down(&w.inside, at) {
+                if let Some((_, rows)) = self.let_down(inside_of(w, self.which), at) {
                     if let Some((_, _, id)) = rows.iter().find(|row| row.0.contains(x, y)) {
                         return Hit::Did(Event::Pressed(*id));
                     }
                 }
-                let with_dialog = self.laid_dialog(&w.inside, at);
+                let with_dialog = self.laid_dialog(inside_of(w, self.which), at);
                 if with_dialog.is_none() {
-                    if let Some(k) = self.bar(&w.inside, at).iter().position(|m| m.0.contains(x, y)) {
+                    if let Some(k) = self.bar(inside_of(w, self.which), at).iter().position(|m| m.0.contains(x, y)) {
                         return Hit::Menu(if self.menu_open == Some(k) { None } else { Some(k) });
                     }
                 }
@@ -922,7 +1422,7 @@ impl Stage {
                 // What can be used now: what's in the dialog, if there's one up.
                 let things = match with_dialog {
                     Some((_, _, things)) => things,
-                    None => self.laid(&w.inside, at),
+                    None => self.laid(inside_of(w, self.which), at),
                 };
                 for (r, thing) in things {
                     if !r.contains(x, y) {
@@ -931,13 +1431,28 @@ impl Stage {
                     return match thing {
                         Widget::Button(_, id) => Hit::Did(Event::Pressed(*id)),
                         Widget::Tick(_, on, id) => Hit::Did(Event::Ticked(*id, !*on)),
-                        Widget::Field(words, now, id) => Hit::Field(*id, String::from(now.as_str()), field_box(r, words).x + 8),
+                        Widget::Field(words, now, id, 1) => Hit::Field(*id, String::from(now.as_str()), field_box(r, words).x + 8),
+                        Widget::Field(words, now, id, lines) => Hit::Page(*id, String::from(now.as_str()), *lines, page_box(r, words).1),
+                        Widget::Slider(words, least, most, now, whole, id) => {
+                            let mut slide = Sliding { id: *id, line: slider_line(r, words), range: (*least, *most), whole: *whole, told: *now };
+                            slide.told = slide.at(x);
+                            Hit::Slide(slide)
+                        }
                         Widget::Pick(words, _, id) => {
                             let row = ((y - r.y - 1) / PICK_ROW).max(0) as usize + self.first_shown(*id, words.len());
                             if row < words.len() { Hit::Did(Event::Picked(*id, row as i64 + 1)) } else { Hit::Nothing }
                         }
                         // (Where on it, in its own dots, however big it's shown.)
-                        Widget::Canvas(cw, ch, _, Some(id)) => Hit::Did(Event::PressedAt(*id, ((x - r.x) as f64 + 0.5) * *cw as f64 / r.w.max(1) as f64, ((y - r.y) as f64 + 0.5) * *ch as f64 / r.h.max(1) as f64)),
+                        Widget::Canvas(cw, ch, _, held) => {
+                            let hold = Holding { held: *held, shown: r, dots: (*cw, *ch) };
+                            let (px, py) = hold.at(x, y);
+                            let press = held.pressed.map(|id| Event::PressedAt(id, px, py));
+                            match (press, held.dragged.is_some() || held.released.is_some()) {
+                                (press, true) => Hit::Hold(press, hold),
+                                (Some(press), false) => Hit::Did(press),
+                                (None, false) => Hit::Nothing,
+                            }
+                        }
                         _ => Hit::Nothing,
                     };
                 }
@@ -950,17 +1465,45 @@ impl Stage {
         }
         self.menu_open = None;
         match hit {
-            Some(Hit::Did(event)) => {
-                if let Some(run) = &mut self.run {
-                    run.did(event);
+            Some(Hit::Did(event)) => self.send(event),
+            Some(Hit::Slide(slide)) => {
+                self.sliding = Some(slide);
+                self.send(Event::Slid(slide.id, slide.told));
+            }
+            Some(Hit::Hold(press, hold)) => {
+                self.holding = Some(hold);
+                if let Some(press) = press {
+                    self.send(press);
                 }
-                theos_app::frame_in(1);
+            }
+            Some(Hit::Page(id, now, lines, inner)) => {
+                if self.field != Some(id) {
+                    self.field = Some(id);
+                    self.field_text = now.chars().collect();
+                    self.page_top.set(0);
+                }
+                self.field_lines = lines;
+                self.page_wide.set(inner.w);
+                // (The line pressed on, and the letter nearest the press in it.)
+                let rows = self.page_lines(&self.field_text, inner.w);
+                let row = (self.page_top.get() + ((y - inner.y).max(0) / LINE) as usize).min(rows.len().saturating_sub(1));
+                let (from, to) = rows[row];
+                let mut cur = to;
+                for k in from..=to {
+                    let before: String = self.field_text[from..k].iter().collect();
+                    if inner.x + text_width(&before, Size::Small, false) + 4 >= x {
+                        cur = k;
+                        break;
+                    }
+                }
+                self.field_cur = cur;
             }
             Some(Hit::Field(id, now, left)) => {
                 if self.field != Some(id) {
                     self.field = Some(id);
                     self.field_text = now.chars().collect();
                 }
+                self.field_lines = 0;
                 // (The letter nearest the press.)
                 let mut cur = self.field_text.len();
                 for k in 0..=self.field_text.len() {
@@ -993,14 +1536,14 @@ impl Stage {
                         for t in things {
                             match t {
                                 Widget::Column(inside) | Widget::Row(inside) => usable(inside, out),
-                                Widget::Field(_, _, id) => out.push((true, *id)),
+                                Widget::Field(_, _, id, _) => out.push((true, *id)),
                                 Widget::Button(_, id) => out.push((false, *id)),
                                 _ => {}
                             }
                         }
                     }
                     let mut out = Vec::new();
-                    usable(usable_now(&w.inside), &mut out);
+                    usable(usable_now(inside_of(w, self.which)), &mut out);
                     out
                 })
             })
@@ -1016,18 +1559,21 @@ impl Stage {
             self.field_text.clear();
             self.field_cur = usize::MAX;
             let now = self.field.and_then(|id| self.run.as_ref().and_then(|run| run.with_window(|w| {
-                fn find(things: &[Widget], id: u32) -> Option<String> {
+                fn find(things: &[Widget], id: u32) -> Option<(String, u32)> {
                     things.iter().find_map(|t| match t {
                         Widget::Column(inside) | Widget::Row(inside) | Widget::Dialog(_, inside) => find(inside, id),
-                        Widget::Field(_, now, n) if *n == id => Some(String::from(now.as_str())),
+                        Widget::Field(_, now, n, lines) if *n == id => Some((String::from(now.as_str()), *lines)),
                         _ => None,
                     })
                 }
-                find(&w.inside, id)
+                find(inside_of(w, self.which), id)
             }).flatten()));
-            if let Some(now) = now {
+            self.field_lines = 0;
+            if let Some((now, lines)) = now {
                 self.field_text = now.chars().collect();
+                self.field_lines = if lines > 1 { lines } else { 0 };
             }
+            self.page_top.set(0);
             self.field_cur = self.field_text.len();
             return true;
         }
@@ -1035,9 +1581,61 @@ impl Stage {
         let before = self.field_text.len();
         let was: String = self.field_text.iter().collect();
         self.field_cur = self.field_cur.min(before);
+        // In a box of several lines Enter starts a new line, the arrows go up and down,
+        // and Home and End go to the ends of the line.
+        let page = self.field_lines > 1;
+        let most = if page { PAGE_MOST } else { ANSWER_MOST };
+        if page {
+            let rows = self.page_lines(&self.field_text, self.page_wide.get());
+            let row = line_of(&rows, self.field_cur);
+            let across = |me: &Stage, row: usize, at: usize| -> i32 { text_width(&me.field_text[rows[row].0..at.clamp(rows[row].0, rows[row].1)].iter().collect::<String>(), Size::Small, false) };
+            let moved = match key {
+                Key::Enter if before < most => {
+                    self.field_text.insert(self.field_cur, '\n');
+                    self.field_cur += 1;
+                    true
+                }
+                Key::Up | Key::Down => {
+                    let to = if key == Key::Up { row.checked_sub(1) } else { (row + 1 < rows.len()).then_some(row + 1) };
+                    if let Some(to) = to {
+                        // (The letter in that line nearest to straight above or below.)
+                        let x = across(self, row, self.field_cur);
+                        let (from, end) = rows[to];
+                        self.field_cur = (from..=end).min_by_key(|k| (across(self, to, *k) - x).abs()).unwrap_or(from);
+                    }
+                    true
+                }
+                Key::Home => {
+                    self.field_cur = rows[row].0;
+                    true
+                }
+                Key::End => {
+                    self.field_cur = rows[row].1;
+                    true
+                }
+                Key::Ctrl('v') => {
+                    for c in crate::keys::paste().chars().filter(|c| *c != '\r') {
+                        if self.field_text.len() >= most {
+                            break;
+                        }
+                        self.field_text.insert(self.field_cur, if c == '\t' { ' ' } else { c });
+                        self.field_cur += 1;
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if moved {
+                let now: String = self.field_text.iter().collect();
+                if now != was {
+                    self.send(Event::Typed(id, now));
+                }
+                return true;
+            }
+        }
         match key {
             Key::Char(c) => {
-                if before < ANSWER_MOST {
+                if before < most {
                     self.field_text.insert(self.field_cur, c);
                     self.field_cur += 1;
                 }
@@ -1069,9 +1667,8 @@ impl Stage {
             Key::Enter => {
                 // The first button after this line, if there's one.
                 let after = order.iter().skip_while(|o| *o != &(true, id)).find(|o| !o.0).map(|o| o.1);
-                if let (Some(button), Some(run)) = (after, &mut self.run) {
-                    run.did(Event::Pressed(button));
-                    theos_app::frame_in(1);
+                if let Some(button) = after {
+                    self.send(Event::Pressed(button));
                 }
                 return true;
             }
@@ -1079,10 +1676,7 @@ impl Stage {
         }
         let now: String = self.field_text.iter().collect();
         if now != was {
-            if let Some(run) = &mut self.run {
-                run.did(Event::Typed(id, now));
-            }
-            theos_app::frame_in(1);
+            self.send(Event::Typed(id, now));
         }
         true
     }
@@ -1110,10 +1704,35 @@ impl Stage {
 
     /// The pointer moved with its button down. True: it's the program's (on its picture).
     pub fn on_drag(&mut self, x: i32, y: i32, r: Rect) -> bool {
+        self.pointer_at = (x, y);
+        // A slider's knob follows the pointer; a canvas that asked is told where it is.
+        if let Some(mut slide) = self.sliding {
+            let to = slide.at(x);
+            if to != slide.told {
+                slide.told = to;
+                self.sliding = Some(slide);
+                self.send(Event::Slid(slide.id, to));
+            }
+            return true;
+        }
+        if let Some(hold) = self.holding {
+            if let Some(id) = hold.held.dragged {
+                let (px, py) = hold.at(x, y);
+                self.send(Event::PressedAt(id, px, py));
+            }
+            return true;
+        }
         self.live && self.has_picture() && self.point(x, y, r, Some(true))
     }
 
     pub fn on_release(&mut self) {
+        self.sliding = None;
+        if let Some(hold) = self.holding.take() {
+            if let Some(id) = hold.held.released {
+                let (px, py) = hold.at(self.pointer_at.0, self.pointer_at.1);
+                self.send(Event::PressedAt(id, px, py));
+            }
+        }
         if let Some(run) = &mut self.run {
             run.pointer_up();
         }
@@ -1126,10 +1745,11 @@ impl Stage {
         }
     }
 
-    pub fn on_wheel(&mut self, delta: i8) {
-        // (A list with more words than it shows, under the pointer: its words move.)
+    /// The wheel over an app's window: a list with more words than it shows, under the
+    /// pointer, moves its words; else the window's things move, if there are more than fit.
+    fn wheel_window(&mut self, delta: i8) {
         let over = self.picks.borrow().iter().find(|p| p.0.contains(self.pointer_at.0, self.pointer_at.1)).map(|p| (p.1, p.2));
-        if let (true, Some((id, words))) = (self.has_window(), over) {
+        if let Some((id, words)) = over {
             let most = words.saturating_sub(PICK_MOST);
             let first = self.first_shown(id, words);
             let next = if delta < 0 { (first + 2).min(most) } else { first.saturating_sub(2) };
@@ -1137,9 +1757,15 @@ impl Stage {
             self.pick_first.push((id, next));
             return;
         }
+        self.scrolled = (self.scrolled - delta as i32 * 40).clamp(0, 4000);
+    }
+
+    pub fn on_wheel(&mut self, delta: i8) {
+        // (A list with more words than it shows, under the pointer: its words move.)
+        let over = self.picks.borrow().iter().any(|p| p.0.contains(self.pointer_at.0, self.pointer_at.1));
         // (An app's window with more in it than fits is what the wheel moves.)
-        if self.has_window() && self.lines.is_empty() {
-            self.scrolled = (self.scrolled - delta as i32 * 40).clamp(0, 4000);
+        if self.has_window() && (over || self.lines.is_empty()) {
+            self.wheel_window(delta);
             return;
         }
         self.back = if delta < 0 { (self.back + 3).min(self.lines.len().saturating_sub(1)) } else { self.back.saturating_sub(3) };

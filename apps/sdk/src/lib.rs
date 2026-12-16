@@ -1236,6 +1236,13 @@ pub trait App {
     fn media(&mut self, _what: i32) -> bool {
         false
     }
+    /// Something happened in another of the app's windows (`leaf`): which window, and what,
+    /// as it would be told of the first window (`abi::event`'s kinds: `SIZE` first, with
+    /// how big its inside is; `CLOSE`: the person closed it, and it's gone). True: the
+    /// first window wants drawing again.
+    fn leaf(&mut self, _window: u8, _e: abi::Event) -> bool {
+        false
+    }
 }
 
 /// What the desktop asks an app to open (`App::open`).
@@ -1312,6 +1319,33 @@ fn take_open() -> Option<Open> {
             Some(Open::Photos { origin, items, open_at })
         }
         _ => None,
+    }
+}
+
+/// Other windows of the app's own, beside its first (`call::LEAF`): each by a number from 1
+/// to 7. What happens in one comes to `App::leaf`.
+pub mod leaf {
+    use super::{abi, call, gfx, sys, sys4};
+
+    /// Ask for window `n`, its inside `w` by `h`, or give the one there is a new title and
+    /// size. (It's shown if Theos has a window free; if not, `App::leaf` hears it closed.)
+    pub fn open(n: u8, title: &str, w: u32, h: u32) -> bool {
+        let mut q = abi::wire::W::new();
+        q.str(title).u32(w).u32(h);
+        sys(call::LEAF, abi::leaf::OPEN | (n as u64) << 8, q.0.as_ptr() as u64, q.0.len() as u64).0 == 0
+    }
+
+    pub fn close(n: u8) {
+        sys(call::LEAF, abi::leaf::CLOSE | (n as u64) << 8, 0, 0);
+    }
+
+    pub fn title(n: u8, title: &str) {
+        sys(call::LEAF, abi::leaf::TITLE | (n as u64) << 8, title.as_ptr() as u64, title.len() as u64);
+    }
+
+    /// Its picture (as `present` is the first window's).
+    pub fn present(n: u8, c: &gfx::Canvas) {
+        sys4(call::LEAF, abi::leaf::PIXELS | (n as u64) << 8, c.px.as_ptr() as u64, c.w as u64, c.h as u64);
     }
 }
 
@@ -1429,6 +1463,18 @@ pub fn run(mut app: impl App) -> ! {
     let mut grab: Option<i32> = None;
     loop {
         let e = next_event();
+        // (What happens in another of its windows is the app's own to see to.)
+        if e.kind >> 8 != 0 {
+            let mut own = e;
+            own.kind &= 255;
+            if app.leaf((e.kind >> 8) as u8, own) && r.w > 0 {
+                c.reset_clip();
+                c.fill_rect(0, 0, r.w, r.h, WINDOW_BG);
+                app.draw(&mut c, r);
+                present(&c);
+            }
+            continue;
+        }
         // The scroll bar takes presses on it, and drags that began there.
         if let Some((area, max, scroll)) = app.scroll_info(r).filter(|s| s.1 > 0) {
             let bar = match e.kind {
