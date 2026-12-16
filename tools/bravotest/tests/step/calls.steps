@@ -1,0 +1,18 @@
+# at `let prices`: nothing made yet
+see
+step
+see
+step
+# at `let all = total(prices)`: over it
+step
+see
+# at `show`; then into `twice(all)`
+step
+into
+see
+calls
+see 1
+# out: the other `twice` on that line is carried out whole
+out
+see
+step

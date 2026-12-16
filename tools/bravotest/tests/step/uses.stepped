@@ -1,0 +1,11 @@
+[at line 6 in main]
+[at line 7 in main]
+    s = square(3)
+[at shapes.bravo, line 19 in area]
+    area, shapes.bravo, line 19
+    main, line 7
+    s = square(3)
+[at line 8 in main]
+    s = square(3)
+    big = 9
+a square with 4 corners: 9

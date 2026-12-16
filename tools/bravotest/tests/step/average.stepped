@@ -1,0 +1,15 @@
+[at line 6 in average]
+    marks = [7, 9, 4]
+    total = 0
+    m = 7
+[at line 6 in average]
+    marks = [7, 9, 4]
+    total = 7
+    m = 9
+[at line 6 in average]
+    marks = [7, 9, 4]
+    total = 16
+    m = 4
+    average, line 6
+    main, line 13
+6.66666666666667

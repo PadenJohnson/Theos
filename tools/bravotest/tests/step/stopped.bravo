@@ -1,0 +1,6 @@
+function main()
+    var n = 0
+    while true
+        n = n + 1
+    end
+end

@@ -1,0 +1,22 @@
+[at line 18 in main]
+[at line 6 in tick, task 2]
+    name = "a"
+    to = 2
+    tick, line 6
+[at line 7 in tick, task 2]
+a 1
+[at line 8 in tick, task 2]
+[time wait(1)]
+b 1
+[time wait(1)]
+[time wait(0.5)]
+[at line 6 in tick, task 2]
+[at line 7 in tick, task 2]
+a 2
+[at line 8 in tick, task 2]
+[time wait(1)]
+[at line 6 in tick, task 2]
+    name = "a"
+    to = 2
+[at line 23 in main]
+done: 8

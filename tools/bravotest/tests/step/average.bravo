@@ -1,0 +1,14 @@
+-- The guide's own example of a marked line (bravo-guide.md, "A line at a time").
+
+function average(marks: list of whole) returns number
+    var total = 0
+    for each m in marks
+        total = total + m
+    end
+    return total / count(marks)
+end
+
+function main()
+    let marks = [7, 9, 4]
+    show average(marks)
+end

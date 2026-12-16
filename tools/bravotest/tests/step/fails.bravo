@@ -1,0 +1,12 @@
+-- A program that goes wrong while it's stepped through, and one stopped by hand.
+
+function share(things: whole, people: whole) returns whole
+    return things div people
+end
+
+function main()
+    let a = share(10, 2)
+    show "{a}"
+    let b = share(10, 0)
+    show "{b}"
+end

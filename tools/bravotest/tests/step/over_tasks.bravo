@@ -1,0 +1,19 @@
+-- `together` stepped over: everything in it is carried out whole.
+
+use time
+
+function tick(name: text, to: whole)
+    for n from 1 to to
+        show "{name} {n}"
+        wait(1)
+    end
+end
+
+function main()
+    show "before"
+    together
+        tick("a", 2)
+        tick("b", 1)
+    end
+    show "after"
+end

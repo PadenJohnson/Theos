@@ -1,0 +1,19 @@
+mark 9
+run
+# the first time `total = total + over` is come to: n is 3
+see
+go
+see
+# its mark taken away; one put on the `while` instead
+mark 9
+mark 15
+go
+see
+step
+step
+step
+see
+mark 15
+mark 23
+go
+see

@@ -1,0 +1,24 @@
+[at line 17 in main]
+    (no names here yet)
+[at line 18 in main]
+    prices = [3, 4, 5]
+[at line 19 in main]
+[at line 20 in main]
+    prices = [3, 4, 5]
+    name = "Ada"
+    all = 24
+Ada: 24
+[at line 21 in main]
+[at line 4 in twice]
+    n = 24
+    twice, line 4
+    main, line 21
+    prices = [3, 4, 5]
+    name = "Ada"
+    all = 24
+[at line 22 in main]
+    prices = [3, 4, 5]
+    name = "Ada"
+    all = 24
+    more = 50
+more: 50

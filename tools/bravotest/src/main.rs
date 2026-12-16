@@ -38,7 +38,8 @@ use std::time::{Duration, Instant};
 
 use bravotest::bravo::{
     self,
-    run::{Host, Items, Limits, Stopped, Value},
+    run::{Host, Items, Limits, Line, Stopped, Value},
+    step::{Go, Stepper},
     Problem,
 };
 use bravotest::bravo::ui::{Event, Widget};
@@ -113,11 +114,23 @@ struct Out {
     pictures: u32,
     clock_due: Vec<Option<u64>>,
     waiting: Option<u64>,
+    /// A program that's stepped through: where it's to stop, and what's done each time it
+    /// has (a test's lines; `by_hand`: asked for at the keyboard when those run out), with
+    /// the names of the program's files, for saying where it is.
+    stepper: Option<Stepper>,
+    script: std::collections::VecDeque<String>,
+    by_hand: bool,
+    file_names: Vec<String>,
+    /// Look at everything there is to see at this many more lines (nothing may go wrong
+    /// for the looking, and the program does what it does unlooked at), and how much was
+    /// seen.
+    look: u32,
+    looked: u64,
 }
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -558,6 +571,91 @@ impl Host for Out {
         self.clock = self.clock.max(frame.min(wait));
         self.carry_on()
     }
+    /// A program that's stepped through has come to a line.
+    fn line(&mut self, at: &Line) -> Result<(), String> {
+        self.mark();
+        if self.look > 0 {
+            self.look -= 1;
+            let calls = at.calls();
+            let mut seen = at.values().len() + calls.len();
+            for up in 1..calls.len() as u32 {
+                seen += at.values_of(up).len();
+            }
+            self.looked += seen as u64;
+        }
+        let Some(stepper) = &mut self.stepper else { return Ok(()) };
+        if !stepper.stops(at) {
+            return Ok(());
+        }
+        let file = |line: u32| self.file_names.get(bravo::file_of(line)).filter(|_| bravo::file_of(line) > 0).map(|f| format!("{}.bravo", f));
+        let calls = at.calls();
+        let mut said = format!("[at {} in {}", place(&file(at.line), bravo::line_of(at.line)), calls.first().map_or("?", |c| c.0.as_str()));
+        if at.task != 1 {
+            let _ = write!(said, ", task {}", at.task);
+        }
+        said.push(']');
+        let mut say = |lines: &mut Vec<String>, line: String| {
+            if self.echo {
+                println!("{}", line);
+            } else {
+                lines.push(line);
+            }
+        };
+        say(&mut self.lines, said);
+        loop {
+            let next = match self.script.pop_front() {
+                Some(line) => line,
+                None if self.by_hand => {
+                    let mut line = String::new();
+                    if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
+                        return Err(String::from("stopped"));
+                    }
+                    line
+                }
+                // (Nothing more to do: it goes on to its end.)
+                None => {
+                    stepper.set_marks(&[]);
+                    stepper.go(Go::On);
+                    return Ok(());
+                }
+            };
+            let words: Vec<&str> = next.split_whitespace().collect();
+            let values = |lines: &mut Vec<String>, values: Vec<(String, String)>, say: &mut dyn FnMut(&mut Vec<String>, String)| {
+                if values.is_empty() {
+                    say(lines, String::from("    (no names here yet)"));
+                }
+                for (name, holds) in values {
+                    say(lines, format!("    {} = {}", name, holds));
+                }
+            };
+            match words[..] {
+                [] => {}
+                ["step"] => stepper.go(Go::Over),
+                ["into"] => stepper.go(Go::Into),
+                ["out"] => stepper.go(Go::Out),
+                ["go"] => stepper.go(Go::On),
+                ["stop"] => return Err(String::from("stopped")),
+                ["see"] => values(&mut self.lines, at.values(), &mut say),
+                ["see", up] => values(&mut self.lines, at.values_of(up.parse().unwrap_or(0)), &mut say),
+                ["calls"] => {
+                    for (name, line) in &calls {
+                        say(&mut self.lines, format!("    {}, {}", name, place(&file(*line), bravo::line_of(*line))));
+                    }
+                }
+                ["mark", line] | ["mark", _, line] => {
+                    // (`mark 7`: the program's own line; `mark shapes 7`: a file it uses.)
+                    let in_file = if words.len() == 3 { self.file_names.iter().position(|f| f == words[1]).unwrap_or(0) as u32 } else { 0 };
+                    let line: u32 = line.parse().unwrap_or(0);
+                    let now = stepper.mark((in_file << bravo::LINE_BITS) | line);
+                    say(&mut self.lines, format!("    (line {} {})", line, if now { "is marked" } else { "isn't marked any more" }));
+                }
+                _ => say(&mut self.lines, format!("    (`{}`: step, into, out, go, stop, see, see N, calls, mark LINE)", next.trim())),
+            }
+            if matches!(words[..], ["step"] | ["into"] | ["out"] | ["go"]) {
+                return Ok(());
+            }
+        }
+    }
 }
 
 /// The folder of the program named on the command line (`run FILE`, `check FILE`).
@@ -572,10 +670,15 @@ fn used() -> PathBuf {
 
 /// A program's text made ready to run, its other files looked for in `folder`.
 fn compiled(source: &str, folder: &Path) -> Result<bravo::code::Code, Vec<Problem>> {
+    compiled_for(source, folder, false)
+}
+
+/// The same, and `stepping`: made to be stepped through a line at a time.
+fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
     // (The program's own name, when it's one named on the command line: a file it uses
     // may use it back.)
     let own = NAMED.get().cloned().unwrap_or_default();
-    let mut code = bravo::compile_with(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)))?;
+    let mut code = bravo::compile_for(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
         bravo::native::make(&mut code, &mut runnable);
@@ -652,7 +755,9 @@ fn place(file: &Option<String>, line: u32) -> String {
 
 /// A program run: what it showed and how it stopped, or what the checker said.
 fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped>, Vec<Problem>> {
-    let code = compiled(source, &used())?;
+    // (One that's stepped through, or looked at as it goes, is made for that.)
+    let code = if out.stepper.is_some() || out.look > 0 { compiled_for(source, &used(), true)? } else { compiled(source, &used())? };
+    out.file_names = code.files.clone();
     Ok(bravo::run::run(&code, out, limits).err())
 }
 
@@ -670,10 +775,46 @@ fn told_on(source: &str, lines: bool, answers: &str, share: bool) -> (String, u3
 
 fn told_how(source: &str, lines: bool, answers: &str, limits: Limits) -> (String, u32) {
     let mut out = Out::new(256 << 20);
+    told_by(source, lines, answers, limits, &mut out)
+}
+
+/// The same for a program that's stepped through: stopped at its first line, and then
+/// what the `steps` say, a line each (`step`, `into`, `out`, `go`, `stop`; `see`, `see N`
+/// and `calls` to look; `mark LINE`), going on to its end when they run out. If the first
+/// of them is `run`, it isn't stopped at its first line: it goes until a marked line.
+/// (Lines of `mark` before that mark lines before it starts.)
+fn told_stepped(source: &str, answers: &str, steps: &str) -> String {
+    let mut out = Out::new(256 << 20);
+    let mut stepper = Stepper::new(Go::Into);
+    out.script = steps.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect();
+    while let Some(first) = out.script.front() {
+        match first.split_whitespace().collect::<Vec<_>>()[..] {
+            ["mark", line] => {
+                stepper.mark(line.parse().unwrap_or(0));
+            }
+            ["run"] => stepper.go(Go::On),
+            _ => break,
+        }
+        out.script.pop_front();
+    }
+    out.stepper = Some(stepper);
+    told_by(source, true, answers, Limits::default(), &mut out).0
+}
+
+/// The same for a program that's looked at as it goes: everything there is to see, at
+/// each of its first `look` lines. And how much was seen.
+fn told_looked_at(source: &str, answers: &str, look: u32) -> (String, u64) {
+    let mut out = Out::new(256 << 20);
+    out.look = look;
+    let told = told_by(source, true, answers, Limits::default(), &mut out).0;
+    (told, out.looked)
+}
+
+fn told_by(source: &str, lines: bool, answers: &str, limits: Limits, out: &mut Out) -> (String, u32) {
     out.answers = answers.lines().map(String::from).collect();
     out.until = Some(Instant::now() + Duration::from_secs(20));
     let mut text = String::new();
-    match outcome(source, limits, &mut out) {
+    match outcome(source, limits, out) {
         Err(problems) => {
             for p in problems {
                 let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
@@ -787,6 +928,10 @@ fn from_files(score: &mut Score) {
             let alone = told_on(&source, true, &answers, false).0;
             score.check(&format!("{}: the same on one core as on {} ({} pieces of work shared out)", name, cores, shared), alone == got && (shared > 0 || cores < 2), || differ(&alone, &got));
         }
+        // Made to be stepped through and looked at as it goes (everything in sight, at
+        // each of its first few thousand lines), it does what it does anyway.
+        let (looked_at, seen) = told_looked_at(&source, &answers, 4000);
+        score.check(&format!("{}: the same looked at line by line ({} things seen)", name, seen), looked_at == got, || differ(&got, &looked_at));
         // In the standard form it's the same program, and the standard form is settled.
         match bravo::format(&source) {
             Err(p) => score.check(&format!("{} in the standard form", name), false, || format!("{}", p)),
@@ -797,6 +942,24 @@ fn from_files(score: &mut Score) {
                 score.check(&format!("{}: the same program in the standard form", name), a == b, || differ(&a, &b));
             }
         }
+    }
+    for (name, path, source) in programs("step") {
+        // Stepped through as the `.steps` file beside it says (and told what the `.in`
+        // file says, if it asks or has a window).
+        let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
+        let steps = std::fs::read_to_string(path.with_extension("steps")).unwrap_or_default();
+        score.held(&name, &told_stepped(&source, &answers, &steps), &path.with_extension("stepped"));
+    }
+    // Where a stepped program can stop, and where a mark beside a line that isn't one of
+    // those holds: the next line that is.
+    if !score.bless {
+        let source = "-- a note\nfunction main()\n    let a = 1\n\n    -- another\n    while a < 0\n        show a\n    end\n    show \"done\"\nend\n";
+        let got = compiled_for(source, &used(), true).map(|code| {
+            let lines = bravo::step::lines(&code);
+            (lines.clone(), (1..=11).map(|l| bravo::step::holds_at(&lines, l)).collect::<Vec<_>>())
+        });
+        let want = (vec![3, 6, 7, 9], vec![Some(3), Some(3), Some(3), Some(6), Some(6), Some(6), Some(7), Some(9), Some(9), None, None]);
+        score.check("step: the lines a program can stop at, and where a mark holds", got.as_ref().ok() == Some(&want), || format!("{:?}", got.map_err(|_| "it wasn't taken")));
     }
     for (name, path, source) in programs("reject") {
         // Each part of the file is a program of its own; every problem with the line it's about.
@@ -1257,7 +1420,7 @@ fn bench() {
         ("bench/balls", || format!("{}", native::balls(2000).round() as i64)),
         ("bench/words", || native::words(20_000).to_string()),
     ];
-    println!("{:<16} {:>12} {:>12} {:>10} {:>8}", "", "Bravo, ms", "no m.code", "Rust, ms", "times");
+    println!("{:<16} {:>12} {:>12} {:>12} {:>10} {:>8}", "", "Bravo, ms", "no m.code", "stepped", "Rust, ms", "times");
     for (name, _, source) in programs("bench") {
         let code = match compiled(&source, &used()) {
             Ok(code) => code,
@@ -1266,14 +1429,17 @@ fn bench() {
                 continue;
             }
         };
-        // With the machine code made for it, and with the interpreter alone.
-        let mut best = [f64::MAX; 2];
+        // With the machine code made for it, with the interpreter alone, and made to be
+        // stepped through (told at every line, with nobody stopping it).
+        let stepped = compiled_for(&source, &used(), true).ok();
+        let mut best = [f64::MAX; 3];
         let mut shown = String::new();
-        for (k, native) in [true, false].into_iter().enumerate() {
+        for (k, native) in [true, false, false].into_iter().enumerate() {
             for _ in 0..3 {
                 let mut out = Out::new(512 << 20);
+                let code = if k == 2 { stepped.as_ref().unwrap_or(&code) } else { &code };
                 let t = Instant::now();
-                if let Err(s) = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }) {
+                if let Err(s) = bravo::run::run(code, &mut out, Limits { native, ..Limits::default() }) {
                     println!("{}: stopped at line {}: {}", name, s.line, s.message);
                 }
                 best[k] = best[k].min(t.elapsed().as_secs_f64() * 1000.0);
@@ -1290,9 +1456,9 @@ fn bench() {
                     rust = rust.min(t.elapsed().as_secs_f64() * 1000.0);
                 }
                 let agree = if same == shown { String::new() } else { format!("  (Bravo shows {}, Rust {})", shown, same) };
-                println!("{:<16} {:>12.1} {:>12.1} {:>10.2} {:>8.0}{}", name, best[0], best[1], rust, best[0] / rust.max(1e-6), agree);
+                println!("{:<16} {:>12.1} {:>12.1} {:>12.1} {:>10.2} {:>8.0}{}", name, best[0], best[1], best[2], rust, best[0] / rust.max(1e-6), agree);
             }
-            None => println!("{:<16} {:>12.1} {:>12.1}   (shows {})", name, best[0], best[1], shown),
+            None => println!("{:<16} {:>12.1} {:>12.1} {:>12.1}   (shows {})", name, best[0], best[1], best[2], shown),
         }
     }
 }
@@ -1355,6 +1521,24 @@ fn work(args: Vec<String>) -> i32 {
             let source = file(&args);
             let mut out = Out::new(1 << 30);
             out.echo = true;
+            match outcome(&source, Limits::default(), &mut out) {
+                Err(problems) => {
+                    problems.iter().for_each(|p| eprintln!("{}", p));
+                    1
+                }
+                Ok(Some(s)) => {
+                    eprintln!("stopped at {}: {}", place(&s.file, s.line), s.message);
+                    1
+                }
+                Ok(None) => 0,
+            }
+        }
+        // The program a line at a time, told at the keyboard how to go on.
+        Some("step") => {
+            let source = file(&args);
+            let mut out = Out::new(1 << 30);
+            (out.echo, out.by_hand, out.stepper) = (true, true, Some(Stepper::new(Go::Into)));
+            eprintln!("(step, into, out, go, stop; see, see N, calls; mark LINE)");
             match outcome(&source, Limits::default(), &mut out) {
                 Err(problems) => {
                     problems.iter().for_each(|p| eprintln!("{}", p));
@@ -1438,7 +1622,7 @@ fn work(args: Vec<String>) -> i32 {
             (score.bad > 0) as i32
         }
         Some(other) => {
-            eprintln!("bravotest: there's no `{}` (run, check, format, ins, bench, cores, fuzz, bless)", other);
+            eprintln!("bravotest: there's no `{}` (run, step, check, format, ins, bench, cores, fuzz, bless)", other);
             2
         }
     }

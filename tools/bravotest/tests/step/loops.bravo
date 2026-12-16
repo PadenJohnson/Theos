@@ -1,0 +1,24 @@
+-- Marks, loops going round, and names that are only there inside a block.
+
+function main()
+    var total = 0
+    for n from 1 to 4
+        let square = n * n
+        if square > 5 then
+            let over = square - 5
+            total = total + over
+        else
+            total = total + square
+        end
+    end
+    var left = 3
+    while left > 0
+        left = left - 1
+    end
+    let words = ["one", "two", "three"]
+    var long = ""
+    for each w in words
+        long = long & w
+    end
+    show "{total} {long}"
+end

@@ -1,0 +1,8 @@
+[at line 8 in main]
+[at line 9 in main]
+5
+[at line 10 in main]
+[at line 4 in share]
+    things = 10
+    people = 0
+(stopped at line 4: something was divided by zero)

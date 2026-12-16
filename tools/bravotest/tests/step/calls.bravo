@@ -1,0 +1,23 @@
+-- Stepping over, into and out of functions, and looking at what the names hold.
+
+function twice(n: whole) returns whole
+    let doubled = n * 2
+    return doubled
+end
+
+function total(prices: list of whole) returns whole
+    var sum = 0
+    for each p in prices
+        sum = sum + twice(p)
+    end
+    return sum
+end
+
+function main()
+    let prices = [3, 4, 5]
+    let name = "Ada"
+    let all = total(prices)
+    show "{name}: {all}"
+    let more = twice(all) + twice(1)
+    show "more: {more}"
+end

@@ -1,0 +1,11 @@
+[at line 13 in main]
+before
+[at line 14 in main]
+a 1
+[time wait(1)]
+b 1
+[time wait(1)]
+a 2
+[time wait(1)]
+[at line 18 in main]
+after

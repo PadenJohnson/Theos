@@ -1,0 +1,28 @@
+[at line 9 in main]
+    total = 5
+    n = 3
+    square = 9
+    over = 4
+[at line 9 in main]
+    total = 9
+    n = 4
+    square = 16
+    over = 11
+    (line 9 isn't marked any more)
+    (line 15 is marked)
+[at line 15 in main]
+    total = 20
+    left = 3
+[at line 16 in main]
+[at line 15 in main]
+[at line 16 in main]
+    total = 20
+    left = 2
+    (line 15 isn't marked any more)
+    (line 23 is marked)
+[at line 23 in main]
+    total = 20
+    left = 0
+    words = ["one", "two", "three"]
+    long = "onetwothree"
+20 onetwothree

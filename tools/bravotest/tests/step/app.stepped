@@ -1,0 +1,38 @@
+[window "Tally" 300 by 200]
+    column
+        label "Count: 0"
+        button "Add"
+        button "More"
+[press Add]
+[at line 19 in a `does` in the window]
+    count = 0
+    step_by = 1
+[at line 11 in bump]
+    count = 0
+    by = 1
+    bump, line 11
+    a `does` in the window, line 19
+    count = 0
+    step_by = 1
+[at line 16 in the window]
+[window "Tally" 300 by 200]
+    column
+        label "Count: 1"
+        button "Add"
+        button "More"
+[press More]
+[window "Tally" 300 by 200]
+    column
+        label "Count: 1"
+        button "Add"
+        button "More"
+[press Add]
+[at line 19 in a `does` in the window]
+    count = 1
+    step_by = 2
+[window "Tally" 300 by 200]
+    column
+        label "Count: 3"
+        button "Add"
+        button "More"
+[close]

@@ -1,0 +1,9 @@
+-- A mark in a file the program uses, and how it got there.
+
+use "shapes"
+
+function main()
+    let s = square(3)
+    let big = area(s)
+    show "{named(s)}: {big}"
+end

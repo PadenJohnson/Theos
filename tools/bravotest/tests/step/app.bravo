@@ -1,0 +1,25 @@
+-- An app stepped through: a mark where a button's lines are.
+
+app "Tally"
+
+state
+    count: whole = 0
+    step_by: whole = 1
+end
+
+function bump(count: whole, by: whole) returns whole
+    let next = count + by
+    return next
+end
+
+window "Tally" size 300 by 200
+    column
+        label "Count: {count}"
+        button "Add" does
+            count = bump(count, step_by)
+        end
+        button "More" does
+            step_by = step_by + 1
+        end
+    end
+end
