@@ -60,6 +60,9 @@ mod font;
 #[path = "../../../src/gfx.rs"]
 #[allow(dead_code)]
 mod gfx;
+#[path = "../../../src/flate.rs"]
+#[allow(dead_code)]
+mod flate;
 #[path = "../../../src/image.rs"]
 #[allow(dead_code)]
 pub mod image;

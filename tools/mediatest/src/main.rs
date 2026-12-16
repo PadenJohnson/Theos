@@ -48,6 +48,9 @@ pub mod avi;
 #[path = "../../../src/math/mod.rs"]
 #[allow(dead_code)]
 mod math;
+#[path = "../../../src/flate.rs"]
+#[allow(dead_code)]
+mod flate;
 #[path = "../../../src/image.rs"]
 #[allow(dead_code)]
 pub mod image;
@@ -55,6 +58,7 @@ pub mod image;
 #[allow(dead_code)]
 mod media;
 #[path = "../../../src/imgfmt/mod.rs"]
+#[allow(dead_code)]
 mod imgfmt;
 
 /// Stand-ins for the kernel's other cores (decoding on another core) and clock: the tests

@@ -34,6 +34,9 @@ mod math {
     pub use super::math_solve as solve;
     pub use super::math_stats as stats;
 }
+#[path = "../../../src/flate.rs"]
+#[allow(dead_code)]
+mod flate;
 #[path = "../../../src/doc/mod.rs"]
 #[allow(dead_code)]
 mod doc;

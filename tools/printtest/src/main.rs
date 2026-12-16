@@ -6,6 +6,9 @@ extern crate alloc;
 #[path = "../../../src/math/mod.rs"]
 #[allow(dead_code)]
 mod math;
+#[path = "../../../src/flate.rs"]
+#[allow(dead_code)]
+mod flate;
 #[path = "../../../src/image.rs"]
 #[allow(dead_code)]
 mod image;
@@ -219,7 +222,7 @@ fn png(path: &str, w: usize, h: usize, bpp: usize, stride: usize, px: &[u8]) {
             }
         }
     }
-    let z = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6);
+    let z = crate::flate::deflate_zlib(&raw);
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let chunk = |out: &mut Vec<u8>, t: &[u8], d: &[u8]| {
         out.extend_from_slice(&(d.len() as u32).to_be_bytes());
