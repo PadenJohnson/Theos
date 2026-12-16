@@ -116,12 +116,11 @@ To do, in order (set on 15 December 2026: the five in this order):
    `for each change`; counted values written into lists and records; texts compared;
    tables. And for the cores: loops that change each item of a list by itself, and a way
    to see what was shared out.
-4. The game studio ([docs/games.md](docs/games.md) has the whole list): pictures for
+4. The game studio, written in Bravo ([docs/games.md](docs/games.md) has the whole list): pictures for
    things, more shapes, behaviour that belongs to a kind of thing, then the studio itself
    (scenes laid out by hand, Play).
-5. Later: a translator from Bravo to Rust for apps that ship with Theos, and one of
-   Theos's small apps rewritten in Bravo to prove it ("Recommended next" below proposes
-   writing the app in Bravo and leaving the translator out: not decided yet); the
+5. Later: more of Theos's own apps written in Bravo (the Calculator is; "Theos on its
+   own feet" below. The translator from Bravo to Rust that stood here is dropped); the
    `machine` sub-language (exact number types, bytes, what the computer has); charts in
    `data`; a place for files many programs share; searching the guide; and a written
    definition of the language with a version 1 that programs can rely on.
@@ -192,11 +191,15 @@ for you.
    side of locking.
 6. **Smooth frames**: variable refresh rates and frames paced to the screen, for games.
 
-## Recommended next: Theos on its own feet
+## Being worked on now: Theos on its own feet
+
+Recommended on 15 December 2026 and taken up the day after ("work on 1 through 6"), with
+two things decided then: **the translator from Bravo to Rust is dropped**, and **the game
+studio is to be written in Bravo**.
 
 Asked for on 15 December 2026: what to work on next, with an eye to making Theos simpler,
 up to date with what it can now do, and more its own: less resting on Rust and on other
-people's code. Where it stands today: the kernel is about 229,000 lines of Rust and the
+people's code. Where it stood that day: the kernel is about 229,000 lines of Rust and the
 apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
 pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
 decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
@@ -207,13 +210,17 @@ Rust shrink to the kernel and the engines.
 
 In this order:
 
-1. **One of Theos's own apps written in Bravo, shipped in the image.** The Calculator
-   first (it's a program of its own already, and small), then the Clock or Notes. In the
-   Applications menu beside the others, with its picture, opened like any app. Whatever
-   the language lacks for it is the next language work, found by a real app and not
-   guessed. It would take the place of "a translator from Bravo to Rust" in Bravo's
-   list: a translator would tie Theos's apps to Rust's compiler for good, which is the
-   opposite way. (Proposed, not decided.)
+1. **One of Theos's own apps written in Bravo, shipped in the image.** **Done for the
+   first: the Calculator** (16 December 2026) is `apps/bravo/calculator.bravo`, and the
+   Rust program it was is gone (211 KB on a PC, 264 KB on ARM; the Bravo text is 24 KB).
+   It's the same Calculator to use. What the language lacked for it, and has now: keys
+   pressed in a window (`typed key does`), a canvas that fills its window and is drawn
+   again when the window changes size (`canvas fills`), rounded boxes, bold letters, how
+   wide words are, and what Copy keeps (`copy`, `copied`). Still lacking, found by it: a
+   canvas drawn at the screen's own scale on big screens (the Rust one was), and an app
+   closing itself. Next to move: the Clock, then Notes. This took the place of the
+   translator from Bravo to Rust, which is dropped: it would have tied Theos's apps to
+   Rust's compiler for good.
 2. **The game studio written in Bravo** (item 4 of Bravo's list), on the game layer as it
    is. The engine underneath (solid bodies, the 3D core) stays as it is; the app people
    see is Theos's own language doing a large job. Pictures for things, more shapes and
@@ -238,10 +245,6 @@ In this order:
 Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
 (memory that can't be misused by mistake, in the part where a mistake takes everything
 down) is worth more than being without it, until Bravo can promise the same.
-
-Two things are to be decided before this is the plan: whether the translator to Rust is
-left out (item 1), and whether the studio is written in Bravo (recommended) or in Rust
-like the other apps, which would be quicker to a first version (item 2).
 
 ## To do elsewhere
 
