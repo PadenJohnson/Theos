@@ -37,6 +37,11 @@ each change is marked `Theos:` in the source. They are worth sending upstream.
   the screen's device) and buttons.
 - **`Return (FIELD)`** handed back the field itself rather than its value (a Toshiba's
   `_LID`).
+- **What the crate says** went through the `log` library. It goes to one function its
+  user gives it now (`acpi::said::to(hear, up_to)`: 1 errors, 2 warnings, 3 information,
+  4 every step), through `say_warn!`, `say_trace!` and the rest where `warn!` and `trace!`
+  were; nothing is put into words unless it's wanted, as before. Theos has one library
+  fewer for it (16 December 2026). This one isn't for sending upstream.
 - `#![allow(unstable_name_collisions)]`: newer nightly compilers warn about `bit_field`'s
   `set_bit` on every build.
 

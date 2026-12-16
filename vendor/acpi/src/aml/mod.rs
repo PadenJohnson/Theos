@@ -51,7 +51,6 @@ use core::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub use interrupt_model_used::InterruptModelUsed;
-use log::{error, info, trace, warn};
 use match_expr::{MatchOp, do_match};
 use namespace::{AmlName, Namespace, NamespaceLevelKind};
 use object::{
@@ -172,7 +171,7 @@ where
         registers: Arc<FixedRegisters<H>>,
         facs: Option<PhysicalMapping<H, Facs>>,
     ) -> Self {
-        info!("Initializing AML interpreter v{}", env!("CARGO_PKG_VERSION"));
+        say_info!("Initializing AML interpreter v{}", env!("CARGO_PKG_VERSION"));
 
         let global_lock_mutex = handler.create_mutex();
 
@@ -226,12 +225,12 @@ where
         let interpreter = BaseInterpreter::new(platform.handler.clone(), dsdt.revision, registers, facs);
 
         if let Err(err) = load_table(&interpreter, dsdt) {
-            error!("Error while loading DSDT: {:?}. Continuing; this may cause downstream errors.", err);
+            say_error!("Error while loading DSDT: {:?}. Continuing; this may cause downstream errors.", err);
         }
 
         for (i, ssdt) in platform.tables.ssdts().enumerate() {
             if let Err(err) = load_table(&interpreter, ssdt) {
-                error!("Error while loading SSDT{}: {:?}. Continuing.", i, err);
+                say_error!("Error while loading SSDT{}: {:?}. Continuing.", i, err);
             }
         }
 
@@ -250,7 +249,7 @@ where
     /// Evaluate an object at the given path in the namespace. If the object is a method, this
     /// invokes the method with the given set of arguments.
     pub fn evaluate(&self, path: AmlName, args: Vec<WrappedObject>) -> Result<WrappedObject, AmlError> {
-        trace!("Invoking AML method: {}", path);
+        say_trace!("Invoking AML method: {}", path);
 
         let object = self.namespace.lock().get(path.clone())?.clone();
         match &*object {
@@ -296,10 +295,10 @@ where
          * This should match the initialization order of ACPICA and uACPI.
          */
         if let Err(err) = self.evaluate_if_present(AmlName::from_str("\\_INI").unwrap(), vec![]) {
-            warn!("Invoking \\_INI failed: {:?}", err);
+            say_warn!("Invoking \\_INI failed: {:?}", err);
         }
         if let Err(err) = self.evaluate_if_present(AmlName::from_str("\\_SB._INI").unwrap(), vec![]) {
-            warn!("Invoking \\_SB._INI failed: {:?}", err);
+            say_warn!("Invoking \\_SB._INI failed: {:?}", err);
         }
 
         // TODO: run all _REGs for globally-installed handlers (this might need more bookkeeping)
@@ -341,7 +340,7 @@ where
                         },
                         Ok(None) => true,
                         Err(err) => {
-                            warn!("Failed to evaluate _STA for device {}: {:?}", path, err);
+                            say_warn!("Failed to evaluate _STA for device {}: {:?}", path, err);
                             false
                         }
                     };
@@ -351,7 +350,7 @@ where
                         if let Err(err) =
                             self.evaluate_if_present(AmlName::from_str("_INI").unwrap().resolve(path)?, vec![])
                         {
-                            warn!("Failed to evaluate _INI for device {}: {:?}", path, err);
+                            say_warn!("Failed to evaluate _INI for device {}: {:?}", path, err);
                         }
                         Ok(true)
                     } else {
@@ -365,10 +364,10 @@ where
             }
         });
         if let Err(err) = init_status {
-            warn!("Error while traversing namespace for devices: {:?}", err);
+            say_warn!("Error while traversing namespace for devices: {:?}", err);
         }
 
-        info!("Initialized {} devices", num_devices_initialized);
+        say_info!("Initialized {} devices", num_devices_initialized);
     }
 
     pub fn acquire_global_lock(&self, timeout: u16) -> Result<(), AmlError> {
@@ -732,7 +731,7 @@ where
                         let _oem_table_id = oem_table_id.as_string()?;
 
                         // TODO: once this is integrated into the rest of the crate, load the table
-                        log::warn!(
+                        say_warn!(
                             "DefDataRegion encountered in AML! We don't actually support these - produced region will be incorrect"
                         );
 
@@ -799,7 +798,7 @@ where
                             return Err(AmlError::InternalError("Package finished outside its block".to_string()));
                         }
                         if context.peek() != Err(AmlError::RunOutOfStream) {
-                            warn!("Package has more elements than its size; the extras are ignored");
+                            say_warn!("Package has more elements than its size; the extras are ignored");
                         }
                         context.current_block = context.block_stack.pop().ok_or(AmlError::RunOutOfStream)?;
                         context.contribute_arg(Argument::Object(Object::Package(elements).wrap()));
@@ -940,7 +939,7 @@ where
                     Opcode::Load => {
                         extract_args!(op => [Argument::Namestring(object), Argument::Object(result)]);
                         // TODO: read the AML from the object and load it
-                        warn!("Ignoring unsupported DefLoad operation (object={}, result = {})", object, result);
+                        say_warn!("Ignoring unsupported DefLoad operation (object={}, result = {})", object, result);
                         context.retire_op(op);
                         return Err(AmlError::LibUnimplemented);
                     }
@@ -954,7 +953,7 @@ where
                             Argument::Object(parameter_data),
                         ]);
                         // TODO: search for the table in the RSDT/XSDT and load the contained AML
-                        warn!(
+                        say_warn!(
                             "Ignoring unsupported DefLoadTable operation (signature = {}, oem_id = {}, oem_table_id = {}, root_path = {}, parameter_path = {}, parameter_data = {})",
                             signature, oem_id, oem_table_id, root_path, parameter_path, parameter_data
                         );
@@ -1302,7 +1301,7 @@ where
                             let alias = alias.resolve(&context.current_scope)?;
                             namespace.create_alias(alias, object)?;
                         }
-                        Err(err) => warn!("Alias of {} skipped: {:?}", source, err),
+                        Err(err) => say_warn!("Alias of {} skipped: {:?}", source, err),
                     }
                 }
                 Opcode::Name => {
@@ -1570,10 +1569,10 @@ where
                             // behaviour we allow is probably OK.
                             //
                             // But warn the user, just in case.
-                            warn!("Data field access width is smaller than normal field width at {:?}", start_pc);
+                            say_warn!("Data field access width is smaller than normal field width at {:?}", start_pc);
                         }
                     } else {
-                        warn!("Wrong data field type in IndexField: {:?}", data);
+                        say_warn!("Wrong data field type in IndexField: {:?}", data);
                     };
 
                     let kind = FieldUnitKind::Index { index, data };
@@ -1950,7 +1949,7 @@ where
                     let _extended_access_attrib = context.next()?;
                     let _access_length = context.next()?;
                     flags.set_bits(0..4, access_type);
-                    warn!("Ignoring extended attributes and length in ExtendedAccessField");
+                    say_warn!("Ignoring extended attributes and length in ExtendedAccessField");
                 }
                 CONNECT_FIELD => {
                     // Theos: ConnectField := 0x02 (NameString | BufferData). It names the GPIO
@@ -2638,7 +2637,7 @@ where
         let needs_buffer = field.bit_length > (self.integer_size as usize * 8);
         let access_width_bits = field.flags.access_type_bytes()? * 8;
 
-        trace!("AML field read. Field = {:?}", field);
+        say_trace!("AML field read. Field = {:?}", field);
 
         // TODO: if the field needs to be locked, acquire/release a global mutex?
 
@@ -2728,7 +2727,7 @@ where
     }
 
     fn do_field_write(&self, field: &FieldUnit, value: WrappedObject) -> Result<(), AmlError> {
-        trace!("AML field write. Field = {:?}. Value = {}", field, value);
+        say_trace!("AML field write. Field = {:?}. Value = {}", field, value);
 
         let value_bytes = match &*value {
             Object::Integer(value) => &value.to_le_bytes() as &[u8],
@@ -2830,7 +2829,7 @@ where
     /// access requirements of the field being read, and are supplied in **bytes**. This may call
     /// AML methods if required, and may invoke user-supplied handlers.
     fn do_native_region_read(&self, region: &OpRegion, offset: usize, length: usize) -> Result<u64, AmlError> {
-        trace!("Native field read. Region = {:?}, offset = {:#x}, length={:#x}", region, offset, length);
+        say_trace!("Native field read. Region = {:?}, offset = {:#x}, length={:#x}", region, offset, length);
 
         match region.space {
             RegionSpace::SystemMemory => Ok({
@@ -2900,7 +2899,7 @@ where
         length: usize,
         value: u64,
     ) -> Result<(), AmlError> {
-        trace!(
+        say_trace!(
             "Native field write. Region = {:?}, offset = {:#x}, length={:#x}, value={:#x}",
             region, offset, length, value
         );
@@ -3259,7 +3258,7 @@ impl MethodContext {
 
     /// Start a new `InFlightOp`.
     fn start(&mut self, op: OpInFlight) {
-        trace!(
+        say_trace!(
             "START OP: {:?}, args: {:?}, with {} more needed ({:?})",
             op.op,
             op.arguments,
@@ -3270,7 +3269,7 @@ impl MethodContext {
     }
 
     fn retire_op(&mut self, op: OpInFlight) {
-        trace!("RETIRE OP: {:?}, args: {:?}", op.op, op.arguments);
+        say_trace!("RETIRE OP: {:?}, args: {:?}", op.op, op.arguments);
     }
 
     fn start_new_block(&mut self, kind: BlockKind, length: usize) {

@@ -83,7 +83,7 @@ impl Rsdp {
                     Ok(()) => Some(maybe_rsdp_phys_start),
                     Err(AcpiError::RsdpIncorrectSignature) => None,
                     Err(err) => {
-                        log::warn!("Invalid RSDP found at {:#x}: {:?}", maybe_rsdp_phys_start, err);
+                        say_warn!("Invalid RSDP found at {:#x}: {:?}", maybe_rsdp_phys_start, err);
                         None
                     }
                 }

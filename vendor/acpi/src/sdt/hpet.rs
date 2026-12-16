@@ -7,7 +7,6 @@ use crate::{
     sdt::{SdtHeader, Signature},
 };
 use bit_field::BitField;
-use log::warn;
 
 #[derive(Debug)]
 pub enum PageProtection {
@@ -42,7 +41,7 @@ impl HpetInfo {
         let Some(hpet) = tables.find_table::<HpetTable>() else { Err(AcpiError::TableNotFound(Signature::HPET))? };
 
         if hpet.base_address.address_space != 0 {
-            warn!("HPET reported as not in system memory; tables invalid?");
+            say_warn!("HPET reported as not in system memory; tables invalid?");
         }
 
         let event_timer_block_id = hpet.event_timer_block_id;

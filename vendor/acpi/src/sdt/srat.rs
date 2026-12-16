@@ -8,7 +8,6 @@ use core::{
     mem,
     pin::Pin,
 };
-use log::warn;
 use static_assertions::const_assert;
 
 /// Represents the SRAT (System Resource Affinity Table). This is a variable length table that
@@ -72,7 +71,7 @@ impl<'a> Iterator for SratEntryIter<'a> {
             let header = unsafe { *(self.pointer as *const EntryHeader) };
 
             if header.length as u32 > self.remaining_length {
-                warn!("Invalid entry of type {} in SRAT - extending past length of table. Ignoring", header.typ);
+                say_warn!("Invalid entry of type {} in SRAT - extending past length of table. Ignoring", header.typ);
                 return None;
             }
 
@@ -102,7 +101,7 @@ impl<'a> Iterator for SratEntryIter<'a> {
                         &*(entry_pointer as *const GicInitiatorAffinity)
                     }));
                 }
-                other => warn!("Unrecognised entry in SRAT of type {}", other),
+                other => say_warn!("Unrecognised entry in SRAT of type {}", other),
             }
         }
 

@@ -54,6 +54,67 @@ extern crate std;
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
+// Theos: what the crate has to say (it used the `log` library) goes to one function its
+// user gives it, with how grave it is: 1 an error, 2 a warning, 3 for information, 4 what
+// it's doing step by step. Nothing is put into words unless it's wanted (`said::to` says
+// how much is).
+pub mod said {
+    use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+
+    static TO: AtomicUsize = AtomicUsize::new(0);
+    static UP_TO: AtomicU8 = AtomicU8::new(0);
+
+    /// Where what's said goes from now on, and how much of it (1: errors only, to 4: all).
+    pub fn to(hear: fn(u8, core::fmt::Arguments), up_to: u8) {
+        TO.store(hear as usize, Ordering::Release);
+        UP_TO.store(up_to, Ordering::Release);
+    }
+
+    #[doc(hidden)]
+    #[inline]
+    pub fn wanted(level: u8) -> bool {
+        level <= UP_TO.load(Ordering::Relaxed)
+    }
+
+    #[doc(hidden)]
+    pub fn say(level: u8, words: core::fmt::Arguments) {
+        let hear = TO.load(Ordering::Acquire);
+        if hear != 0 {
+            // (Only ever stored from a function of this kind, in `to`.)
+            let hear: fn(u8, core::fmt::Arguments) = unsafe { core::mem::transmute(hear) };
+            hear(level, words);
+        }
+    }
+}
+
+macro_rules! say_at {
+    ($level:expr, $($words:tt)*) => {
+        if $crate::said::wanted($level) {
+            $crate::said::say($level, format_args!($($words)*));
+        }
+    };
+}
+#[allow(unused_macros)]
+macro_rules! say_error {
+    ($($words:tt)*) => { say_at!(1, $($words)*) };
+}
+#[allow(unused_macros)]
+macro_rules! say_warn {
+    ($($words:tt)*) => { say_at!(2, $($words)*) };
+}
+#[allow(unused_macros)]
+macro_rules! say_info {
+    ($($words:tt)*) => { say_at!(3, $($words)*) };
+}
+#[allow(unused_macros)]
+macro_rules! say_debug {
+    ($($words:tt)*) => { say_at!(4, $($words)*) };
+}
+#[allow(unused_macros)]
+macro_rules! say_trace {
+    ($($words:tt)*) => { say_at!(4, $($words)*) };
+}
+
 pub mod address;
 #[cfg(feature = "aml")]
 pub mod aml;
@@ -70,7 +131,6 @@ pub use sdt::{fadt::PowerProfile, hpet::HpetInfo, madt::MadtError};
 
 use crate::sdt::{SdtHeader, Signature};
 use core::mem;
-use log::warn;
 use rsdp::Rsdp;
 
 /// `AcpiTables` represents a platform's of ACPI static tables, enumerated from the RSDT/XSDT. It
@@ -118,7 +178,7 @@ where
             Ok(()) => (),
             Err(AcpiError::RsdpIncorrectSignature) => return Err(AcpiError::RsdpIncorrectSignature),
             Err(AcpiError::RsdpInvalidOemId) | Err(AcpiError::RsdpInvalidChecksum) => {
-                warn!("RSDP has invalid checksum or OEM ID. Continuing.");
+                say_warn!("RSDP has invalid checksum or OEM ID. Continuing.");
             }
             Err(_) => (),
         }
@@ -471,7 +531,7 @@ pub trait Handler: Clone {
 
     #[cfg(feature = "aml")]
     fn handle_fatal_error(&self, fatal_type: u8, fatal_code: u32, fatal_arg: u64) {
-        log::error!(
+        say_error!(
             "Fatal error while executing AML (encountered DefFatalOp). fatal_type = {}, fatal_code = {}, fatal_arg = {}",
             fatal_type,
             fatal_code,

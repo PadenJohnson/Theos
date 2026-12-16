@@ -3,7 +3,6 @@
 
 use crate::{AcpiError, Handler, PhysicalMapping};
 use core::ptr;
-use log::warn;
 
 /// This is the raw form of a Generic Address Structure, and follows the layout found in the ACPI tables.
 #[derive(Clone, Copy, Debug)]
@@ -145,7 +144,7 @@ where
             }
             AddressSpace::SystemIo => Ok(MappedGas { gas, handler, mapping: None }),
             other => {
-                warn!("Mapping a GAS in address space {:?} is not supported!", other);
+                say_warn!("Mapping a GAS in address space {:?} is not supported!", other);
                 Err(AcpiError::LibUnimplemented)
             }
         }
@@ -175,7 +174,7 @@ where
                 _ => Err(AcpiError::InvalidGenericAddress),
             },
             _ => {
-                warn!("Read from GAS with address space {:?} is not supported. Ignored.", self.gas.address_space);
+                say_warn!("Read from GAS with address space {:?} is not supported. Ignored.", self.gas.address_space);
                 Err(AcpiError::LibUnimplemented)
             }
         }
@@ -213,7 +212,7 @@ where
                 Ok(())
             }
             _ => {
-                warn!("Write to GAS with address space {:?} is not supported. Ignored.", self.gas.address_space);
+                say_warn!("Write to GAS with address space {:?} is not supported. Ignored.", self.gas.address_space);
                 Err(AcpiError::LibUnimplemented)
             }
         }

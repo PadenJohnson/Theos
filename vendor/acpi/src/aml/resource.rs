@@ -73,7 +73,7 @@ fn skip_unsupported_resource<'a>(
     descriptor_name: &str,
     remaining_bytes: &'a [u8],
 ) -> Result<(Option<Resource>, &'a [u8]), AmlError> {
-    log::warn!("skipping unsupported {size} resource descriptor type {descriptor_type:#x}: {descriptor_name}");
+    say_warn!("skipping unsupported {size} resource descriptor type {descriptor_type:#x}: {descriptor_name}");
     Ok((None, remaining_bytes))
 }
 

@@ -31,7 +31,6 @@ use core::{
     mem,
     pin::Pin,
 };
-use log::warn;
 
 #[derive(Clone, Copy, Debug)]
 pub enum MadtError {
@@ -138,7 +137,7 @@ impl<'a> Iterator for MadtEntryIter<'a> {
             let header = unsafe { *(self.pointer as *const EntryHeader) };
 
             if header.length as u32 > self.remaining_length {
-                warn!(
+                say_warn!(
                     "Invalid entry of type {} in MADT - extending past length of table. Ignoring",
                     header.entry_type
                 );

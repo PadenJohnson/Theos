@@ -14,7 +14,6 @@ use core::{
     fmt,
     str::{self, FromStr},
 };
-use log::{trace, warn};
 
 #[derive(Clone)]
 pub struct Namespace {
@@ -107,7 +106,7 @@ impl Namespace {
                         "Linux" => {
                             // TODO: should we allow users to specify that this should be true? Linux has a
                             // command line option for this.
-                            warn!("ACPI evaluated `_OSI(\"Linux\")`. This is a bug. Reporting no support.");
+                            say_warn!("ACPI evaluated `_OSI(\"Linux\")`. This is a bug. Reporting no support.");
                             false
                         }
 
@@ -177,7 +176,7 @@ impl Namespace {
                  * Real AML often has name collisions, and so we can't afford to be too strict
                  * about it. We do warn the user as it does have the potential to break stuff.
                  */
-                trace!("AML name collision: {}. Replacing object.", path);
+                say_trace!("AML name collision: {}. Replacing object.", path);
                 Ok(())
             }
         }

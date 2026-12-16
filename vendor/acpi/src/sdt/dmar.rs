@@ -54,7 +54,6 @@ use core::{
     slice,
     str::Utf8Error,
 };
-use log::warn;
 
 /// Intel DMA Remapping (DMAR) table.
 ///
@@ -117,7 +116,7 @@ impl<'a> Iterator for DmarEntryIter<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         while self.remaining_length > 0 {
             if (self.remaining_length as usize) < size_of::<DmarEntryHeader>() {
-                warn!("Invalid DMAR entry. Too short for DMAR entry header. Ignoring");
+                say_warn!("Invalid DMAR entry. Too short for DMAR entry header. Ignoring");
                 return None;
             }
 
@@ -126,7 +125,7 @@ impl<'a> Iterator for DmarEntryIter<'a> {
 
             if (header.length as usize) < size_of::<DmarEntryHeader>() {
                 let entry_type = header.entry_type;
-                warn!(
+                say_warn!(
                     "Invalid entry of type {} in DMAR - header length shorter than header itself. Ignoring",
                     entry_type
                 );
@@ -134,7 +133,7 @@ impl<'a> Iterator for DmarEntryIter<'a> {
             }
             if header.length as u32 > self.remaining_length {
                 let entry_type = header.entry_type;
-                warn!("Invalid entry of type {} in DMAR - extending past length of table. Ignoring", entry_type);
+                say_warn!("Invalid entry of type {} in DMAR - extending past length of table. Ignoring", entry_type);
                 return None;
             }
 
@@ -150,7 +149,7 @@ impl<'a> Iterator for DmarEntryIter<'a> {
                         $(
                             $value => {
                                 if (header.length as usize) < size_of::<$type>() {
-                                    warn!(
+                                    say_warn!(
                                         "Invalid entry of type {} in DMAR - shorter than {}. Ignoring",
                                         $value,
                                         stringify!($type)
@@ -372,7 +371,7 @@ impl<'a> Iterator for DeviceScopeIter<'a> {
         }
 
         if (self.remaining_length as usize) < size_of::<DeviceScope>() {
-            warn!("Invalid Device Scope. Too short for header. Ignoring");
+            say_warn!("Invalid Device Scope. Too short for header. Ignoring");
             return None;
         }
 
@@ -380,12 +379,12 @@ impl<'a> Iterator for DeviceScopeIter<'a> {
 
         if (header.length as usize) < size_of::<DeviceScope>() {
             let scope_type = header.scope_type;
-            warn!("Invalid device scope of type {} in DMAR - shorter than scope header. Ignoring", scope_type);
+            say_warn!("Invalid device scope of type {} in DMAR - shorter than scope header. Ignoring", scope_type);
             return None;
         }
         if header.length as u16 > self.remaining_length {
             let scope_type = header.scope_type;
-            warn!(
+            say_warn!(
                 "Invalid device scope of type {} in DMAR - extending past length of table. Ignoring",
                 scope_type
             );

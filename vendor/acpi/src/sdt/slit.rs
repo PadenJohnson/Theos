@@ -3,7 +3,6 @@ use crate::{
     sdt::{SdtHeader, Signature},
 };
 use core::{marker::PhantomPinned, mem, pin::Pin, slice};
-use log::warn;
 
 /// The SLIT (System Locality Information Table) provides a matrix of relative distances between
 /// all proximity domains. It encodes a list of N*N entries, where each entry is `u8` and the
@@ -33,7 +32,7 @@ impl Slit {
     pub fn matrix_raw(self: Pin<&Self>) -> &[u8] {
         let mut num_entries = self.num_proximity_domains * self.num_proximity_domains;
         if (mem::size_of::<Slit>() + num_entries as usize * mem::size_of::<u8>()) > self.header.length as usize {
-            warn!("SLIT too short for given number of proximity domains! Returning empty matrix");
+            say_warn!("SLIT too short for given number of proximity domains! Returning empty matrix");
             num_entries = 0;
         }
 
