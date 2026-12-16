@@ -1,10 +1,15 @@
-# fonts: Noto Sans, Noto Serif and Noto Sans Math
+# fonts: Noto Sans, Noto Serif, Noto Sans Math and Noto Sans Mono
 
 The fonts Theos draws all its text with, built into the kernel: Noto Sans (the desktop and
-apps) and Noto Serif (documents), each in regular, bold, italic and bold italic, and a part
+apps) and Noto Serif (documents), each in regular, bold, italic and bold italic, a part
 of Noto Sans Math for the symbols those two don't have (∑ ∫ √ ≤ ≥ ≠ ∞, arrows, ⌈ ⌉ and
-the like): wherever text asks for one of them, it's drawn from this font. By Google, under
-the SIL Open Font License; see [OFL.txt](OFL.txt).
+the like): wherever text asks for one of them, it's drawn from this font; and Noto Sans
+Mono, every letter as wide as every other, for the Text Editor, Bravo, the Terminal and
+the crash screen. By Google, under the SIL Open Font License; see [OFL.txt](OFL.txt).
+
+`NotoSansMono-Regular.ttf` (version 2.006, as Debian's `fonts-noto-mono` package has it)
+came on 16 December 2026, in place of a library of the same font's letters as ready-made
+bitmaps in three sizes: drawn from the font itself they're sharp at every size.
 
 `NotoSansMath-Symbols.ttf` is `NotoSansMath-Regular.ttf` (google/fonts, ofl/notosansmath)
 cut down to the symbol blocks with fontTools:
