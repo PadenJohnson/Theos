@@ -118,8 +118,10 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 4] = [
+const MACHINE_CODE_TEST: [(&str, &str); 6] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
+    ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
+    ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
     ("a whole number too big", include_str!("../../../tools/bravotest/tests/run/native_past.bravo")),
     ("an item that isn't there", include_str!("../../../tools/bravotest/tests/run/native_item.bravo")),
     ("dividing by nothing", include_str!("../../../tools/bravotest/tests/run/native_zero.bravo")),
