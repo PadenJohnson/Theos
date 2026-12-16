@@ -58,6 +58,8 @@
 #   --out DIR           where the log, screenshots and QEMU's files go (default test-out), so
 #                       several tests can run at once (the pre-push hook's boot tests do)
 #   --no-build          don't build the kernel first (with --boot-stick, which brings its own)
+#   --limine            start it with Limine (./limine, an old clone git doesn't keep), not
+#                       Theos's own loader: computers set up before December 2026 still do
 #   --rtc WHEN          start the PC's clock at this local time, e.g. "2026-03-08T01:57:00"
 #                       (daylight saving time changes; the default is the time now)
 #   --smp N             N processor cores (threads) instead of one
@@ -91,7 +93,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 root=$(pwd)
 
-tout=test-out no_build=0 seconds=8 wait_for="" qemu=qemu-system-x86_64 boot_stick="" cmdline="" resolution="" smp="" cpu="" music="" acpi_table="" usb_bus=xhci memory=1G rtc=""
+tout=test-out no_build=0 limine=0 seconds=8 wait_for="" qemu=qemu-system-x86_64 boot_stick="" cmdline="" resolution="" smp="" cpu="" music="" acpi_table="" usb_bus=xhci memory=1G rtc=""
 snapshot=0 arm=0 tcg=0 mic=0 qemu_set=0 no_boot_photos=0 legacy_bios=0 stick_on_usb2=0 no_esp=0 sound=0 expect_exit=0 secure_boot=0 reset_sb=0
 expect=() events=() photos=() usb=() internal=() expect_set=0
 net="" nic=e1000
@@ -122,6 +124,7 @@ while [ $# -gt 0 ]; do
     rtc) rtc=${1:?}; shift ;;
     out) tout=${1:?}; shift ;;
     nobuild) no_build=1 ;;
+    limine) limine=1 ;;
     expect|events|event|photos|usb|internal)
       take "$@"; shift ${#list[@]}
       [ ${#list[@]} -gt 0 ] || die "--$opt needs a value"
@@ -178,6 +181,7 @@ if [ -z "$boot_stick" ]; then
   esp_args=(--cmdline "$cmdline" --resolution "$resolution")
   [ $arm = 1 ] && esp_args+=(--arm)
   [ -n "$music" ] && esp_args+=(--music "$music")
+  [ $limine = 1 ] && esp_args+=(--limine)
   if [ $no_boot_photos = 1 ]; then esp_args+=(--photos nonexistent-folder)
   else for p in "${photos[@]}"; do esp_args+=(--photos "$p"); done; fi
   # (Each --out has its own boot folder, so tests can run at the same time.)
