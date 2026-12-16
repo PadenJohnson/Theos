@@ -223,7 +223,7 @@ people's code. Where it stood that day: the kernel is about 229,000 lines of Rus
 apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
 pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
 decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
-ACPI reader, a logging frame, and PC processor structures). (A day later: eight; see 6
+ACPI reader, a logging frame, and PC processor structures). (A day later: three; see 6
 below.) Bravo is Theos's own, and since this month Theos makes machine code from it by
 itself, on the computer it runs on.
 The recommendation follows from that: **make Bravo the way Theos is added to**, and let
@@ -293,22 +293,50 @@ In this order:
    THEOSBOOT and THEOS now. How, for any other such stick, is in
    [docs/development.md](docs/development.md), "The name".)
 6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
-   same answers in tests. **Five of the twelve are done** (16 December 2026): the boot
-   hand-over (`src/handover.rs`), locks (`src/sync.rs`), logging (a hook in the ACPI
-   reader), the fixed-width font (Noto Sans Mono as a font, drawn by Theos's own font
-   code; the crash screen's letters made from it when Theos starts), and the PC
-   processor's structures (`src/x86.rs`). The kernel's list of what it builds from
-   elsewhere, counting what those pieces bring with them, went from 29 to 21.
-   The last of the five wasn't copied but made a better way, the way Theos's ARM side
-   already was: every interrupt comes in through one piece of code that saves the whole
-   processor state into one frame and hands it to one function, where the 256 are seen
-   to on one page. For that the crash screen shows every register, an interrupt during
-   an app can't bring the app's floating-point settings into Theos, and the kernel no
-   longer leans on an experimental part of the compiler for its handlers. **Left, in
-   order:** deflate, PNG and JPEG (Theos already has its own video and sound decoders);
-   the font reader and the mathematics library last, and the ACPI reader left longest
-   (it's the largest, the one where a mistake costs most, and a good part of the 21 come
-   with it).
+   same answers in tests. The list, kept here:
+
+   **Replaced** (all on 16 December 2026):
+
+   | Piece (the library it was) | What it did | Theos's own now |
+   |---|---|---|
+   | The boot hand-over (`limine`) | Reading what the boot loader hands the kernel | `src/handover.rs` |
+   | Locks (`spin`) | One at a time, made once, made when first wanted | `src/sync.rs` |
+   | Logging (`log`) | Carrying the ACPI reader's messages | a hook in the ACPI reader (`acpi::said`) |
+   | Fixed-width letters (`noto-sans-mono-bitmap`) | The Text Editor's, Bravo's, the Terminal's and the crash screen's letters | Noto Sans Mono as a font, drawn by Theos's font code |
+   | The PC processor's structures (`x86_64`) | Interrupt and segment tables, registers, ports, page tables | `src/x86.rs`, made a better way: one way in for every interrupt, one frame, as on ARM |
+   | Packing (`miniz_oxide`) | Packing and unpacking: zip files, Word and Excel documents, e-books, PDFs, PNG and TIFF pictures, the spelling word list | `src/flate.rs` |
+   | PNG pictures (`zune-png`, with `zune-inflate`, `zune-core`) | Reading PNG pictures | `src/imgfmt/png.rs` |
+   | Reading JPEG (`zune-jpeg`) | Reading photos | `src/imgfmt/jpeg.rs`: the very pixels libjpeg gives (the decoder nearly every program uses), and quicker than the library |
+   | Writing JPEG (`jpeg-encoder`) | Saving photos, scans and thumbnails | `src/imgfmt/jpegout.rs`: the very file libjpeg writes, byte for byte; smaller files than the library's, and quicker |
+
+   **Still to replace**, in the order they'll be taken:
+
+   | Piece (the library it is) | What it does | Where it's used | What replacing it takes |
+   |---|---|---|---|
+   | The font reader (`ttf-parser`, with `core_maths`) | Finding letters' outlines and measures in the font files | `font.rs` and three others | The same outlines and widths for every letter of every font Theos carries |
+   | The mathematics library (`libm`) | Sines, roots, powers, rounding | 98 files | Each function to the last bit, or a stated error, over many values; last because everything rests on it |
+   | The ACPI reader (`acpi`, kept in `vendor/` with Theos's fixes; it brings `bit_field`, `bitflags`, `byteorder`, `lock_api`, `pci_types`, `scopeguard`, `smallvec`, `spinning_top`, `static_assertions`) | Running the firmware's own code for batteries, lids, brightness | `aml.rs`, `battery.rs`, `laptop.rs` | The same readings from the 90 laptops' tables kept for it; left longest: it's the largest, and where a mistake costs most |
+   | In the apps only: the zstd unpacker (`ruzstd`) | Reading an encyclopedia's file | the Encyclopedia | The same articles out of the same files |
+
+   Counting what each brings with it, the kernel builds 13 pieces from elsewhere today
+   (29 at the start of 16 December 2026); the apps another one. The boot loader builds
+   none. The tools that run on the computer Theos is made on aren't counted: they aren't
+   part of Theos.
+
+   The PC processor's structures weren't copied but made a better way, the way Theos's ARM
+   side already was: every interrupt comes in through one piece of code that saves the
+   whole processor state into one frame and hands it to one function, where the 256 are
+   seen to on one page. For that the crash screen shows every register, an interrupt
+   during an app can't bring the app's floating-point settings into Theos, and the
+   kernel no longer leans on an experimental part of the compiler for its handlers.
+
+   The picture codecs weren't made "close enough" but exact, so they could be checked to
+   the last unit: Theos reads a JPEG to exactly the pixels libjpeg gives, and writes the
+   file libjpeg writes, byte for byte ([docs/development.md](docs/development.md),
+   "Packing, PNG and JPEG"). Reading is a quarter quicker than with the library it
+   replaced; writing a little quicker, with files a tenth smaller. **Still to do better** there: a small picture
+   straight from a big photo for thumbnails (reading at an eighth of the size, which JPEG
+   allows for little more than the cost of reading the file).
 
 Found on the way, and put right: a PC whose timer is the old one (no I/O APIC in its
 firmware's list) stopped at "Getting the keyboard and mouse ready" from 15 December,
