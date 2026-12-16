@@ -345,6 +345,59 @@ impl Paper {
         self.drawn += ((x1 - x0) * (y1 - y0)) as usize * 4;
     }
 
+    /// A picture so wide and so tall with its middle at a place, turned so many degrees
+    /// (clockwise): a thing's own picture in a game's world.
+    pub fn picture_turned(&mut self, img: &crate::image::Image, cx: f64, cy: f64, wide: f64, tall: f64, degrees: f64) {
+        let (cx, cy, wide, tall) = (near(cx), near(cy), near(wide), near(tall));
+        let turned = libm::fmod(near(degrees), 360.0);
+        if turned.abs() < 0.05 {
+            return self.picture(img, cx - wide / 2.0, cy - tall / 2.0, wide, tall);
+        }
+        if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) {
+            return;
+        }
+        let (sin, cos) = (libm::sin(turned * core::f64::consts::PI / 180.0), libm::cos(turned * core::f64::consts::PI / 180.0));
+        let (hw, hh) = (wide / 2.0, tall / 2.0);
+        // (The box on the paper that the turned picture fits in.)
+        let (ex, ey) = (hw * cos.abs() + hh * sin.abs(), hw * sin.abs() + hh * cos.abs());
+        let (pw, ph) = self.size();
+        let (x0, y0) = ((libm::floor(cx - ex) as i64).clamp(0, pw as i64), (libm::floor(cy - ey) as i64).clamp(0, ph as i64));
+        let (x1, y1) = ((libm::ceil(cx + ex) as i64).clamp(0, pw as i64), (libm::ceil(cy + ey) as i64).clamp(0, ph as i64));
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let (sx, sy) = (img.w as f64 / wide, img.h as f64 / tall);
+        let at = |px: i64, py: i64| img.px[py.clamp(0, img.h as i64 - 1) as usize * img.w + px.clamp(0, img.w as i64 - 1) as usize];
+        for py in y0..y1 {
+            for px in x0..x1 {
+                // The dot's middle, turned back into the picture's own way up.
+                let (dx, dy) = (px as f64 + 0.5 - cx, py as f64 + 0.5 - cy);
+                let (lx, ly) = (dx * cos + dy * sin, dy * cos - dx * sin);
+                if lx.abs() > hw || ly.abs() > hh {
+                    continue;
+                }
+                let (u, v) = ((lx + hw) * sx - 0.5, (ly + hh) * sy - 0.5);
+                let (fu, fv) = (libm::floor(u), libm::floor(v));
+                let (tu, tv) = ((u - fu) as f32, (v - fv) as f32);
+                let (iu, iv) = (fu as i64, fv as i64);
+                let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                for (c, w) in [(at(iu, iv), (1.0 - tu) * (1.0 - tv)), (at(iu + 1, iv), tu * (1.0 - tv)), (at(iu, iv + 1), (1.0 - tu) * tv), (at(iu + 1, iv + 1), tu * tv)] {
+                    let ca = (c >> 24) as f32 * w;
+                    a += ca;
+                    r += ((c >> 16) & 255) as f32 * ca;
+                    g += ((c >> 8) & 255) as f32 * ca;
+                    b += (c & 255) as f32 * ca;
+                }
+                if a <= 0.5 {
+                    continue;
+                }
+                let part = |v: f32| ((v / a) + 0.5).clamp(0.0, 255.0) as u32;
+                self.canvas.blend(px as i32, py as i32, part(r) << 16 | part(g) << 8 | part(b), (a + 0.5).clamp(0.0, 255.0) as u32);
+            }
+        }
+        self.drawn += ((x1 - x0) * (y1 - y0)) as usize * 2;
+    }
+
     /// Words, their top left corner at (x, y).
     pub fn write(&mut self, words: &str, x: f64, y: f64) {
         let (w, h) = self.size();

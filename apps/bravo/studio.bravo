@@ -1,0 +1,351 @@
+-- Game Studio: a level laid out by hand. Blocks and balls are put in, moved with the
+-- pointer, and given their size, colour, words, picture and the way they behave; Play
+-- lets the level go (things fall, roll and bump as things do) and Stop puts it back as it
+-- was; a level is kept as a file of plain words that a game can load.
+--
+-- This is one of Theos's own apps, and it's written in Bravo. The level being made is the
+-- `game` sub-language's world, the same one a game plays in.
+
+use graphics
+use game
+use store
+
+app "Game Studio"
+
+state
+    -- The thing that's chosen, and what the panel says about it (which is what it's made
+    -- to be, each time the window is described).
+    chosen: maybe Thing = nothing
+    kind: text = ""
+    wide: number = 60.0
+    tall: number = 40.0
+    turned: number = 0.0
+    fixed_there: truth = false
+    stands: truth = false
+    passes: truth = false
+    springy: number = 0.1
+    words: text = ""
+    shown_as: text = ""
+    -- Where the pointer took hold: of a thing (how far from its middle), or of the level
+    -- itself, to move the view.
+    holding: truth = false
+    hold_x: number = 0.0
+    hold_y: number = 0.0
+    -- The middle of what's seen of the level.
+    look_x: number = 240.0
+    look_y: number = 150.0
+    -- Playing, and the level as it was when Play was pressed.
+    playing: truth = false
+    before: text = ""
+    -- The level's name, the levels there are to open, and what was last done.
+    level: text = "My level"
+    opening: truth = false
+    levels: list of text = []
+    picked: whole = 0
+    news: text = "Block and Ball put a thing in the level. Hold one with the pointer to move it."
+end
+
+-- The colours a thing can be given, in the order the Colour button goes through them.
+function palette() returns list of Colour
+    return [grey, red, orange, yellow, green, blue, purple, pink, brown, white, black]
+end
+
+-- The colour after a thing's own, in the palette.
+function next_colour(now: Colour) returns Colour
+    let all = palette()
+    for k from 1 to count(all)
+        if all[k] is now then
+            return all[k mod count(all) + 1]
+        end
+    end
+    return all[1]
+end
+
+-- An angle as the panel's slider has it: from half a turn one way to half a turn the other.
+function half_turn(degrees: number) returns number
+    var a = degrees
+    while a > 180.0
+        a = a - 360.0
+    end
+    while a < -180.0
+        a = a + 360.0
+    end
+    return a
+end
+
+-- A level's file, by the level's name.
+function file_of(level: text) returns text
+    return trim(level) & ".scene"
+end
+
+-- The levels among a list of files' names, without their endings.
+function levels_in(files: list of text) returns list of text
+    var out: list of text = []
+    for each f in files
+        if ends_with(f, ".scene") then
+            add(change out, part(f, 1, count(f) - 6))
+        end
+    end
+    return out
+end
+
+-- A little level to start from: a floor, a ramp, a crate and a ball.
+function example() returns text
+    return "scene 1\ngravity 0 600\nblock \"floor\" 240 290 440 20 fixed colour 6b7280\nblock \"ramp\" 330 230 160 12 turned -18 fixed colour 9a6b3f\nblock \"crate\" 150 250 40 40 colour e0a030\nball \"ball\" 380 120 16 colour e0352b bouncy 0.6\n"
+end
+
+-- Round the chosen thing: its outline and a mark at each corner, on a paper so big.
+function mark_chosen(t: Thing, left: number, top: number)
+    let x = x_of(t) - left
+    let y = y_of(t) - top
+    let half_wide = wide_of(t) / 2.0 + 3.0
+    let half_tall = tall_of(t) / 2.0 + 3.0
+    let a = angle_of(t) * pi / 180.0
+    ink(colour(36, 112, 196))
+    pen(2)
+    var corners_x: list of number = []
+    var corners_y: list of number = []
+    let sides_x = [-1.0, 1.0, 1.0, -1.0]
+    let sides_y = [-1.0, -1.0, 1.0, 1.0]
+    for k from 1 to 4
+        let dx = sides_x[k] * half_wide
+        let dy = sides_y[k] * half_tall
+        add(change corners_x, x + dx * cos(a) - dy * sin(a))
+        add(change corners_y, y + dx * sin(a) + dy * cos(a))
+    end
+    for k from 1 to 4
+        let next = k mod 4 + 1
+        line(corners_x[k], corners_y[k], corners_x[next], corners_y[next])
+        box(corners_x[k] - 3.0, corners_y[k] - 3.0, 6, 6)
+    end
+end
+
+window "{level}: Game Studio" size 900 by 620
+    row
+        if playing then
+            button "Stop" does
+                load_scene(before)
+                playing = false
+                chosen = nothing
+                news = "Stopped: the level is as it was."
+            end
+        else
+            button "Play" does
+                before = scene()
+                playing = true
+                chosen = nothing
+                holding = false
+                news = "Playing. Stop puts everything back where it was."
+            end
+            button "Block" does
+                let made = block("block", look_x, look_y, 60, 40)
+                chosen = made
+                kind = "block"
+                wide = 60.0
+                tall = 40.0
+                turned = 0.0
+                fixed_there = false
+                stands = false
+                passes = false
+                springy = 0.1
+                words = ""
+                shown_as = ""
+                news = "A block. Its panel is under the buttons."
+            end
+            button "Ball" does
+                let made = ball("ball", look_x, look_y, 20)
+                chosen = made
+                kind = "ball"
+                wide = 40.0
+                tall = 40.0
+                turned = 0.0
+                fixed_there = false
+                stands = false
+                passes = false
+                springy = 0.1
+                words = ""
+                shown_as = ""
+                news = "A ball. Its panel is under the buttons."
+            end
+            button "Example" does
+                load_scene(example())
+                chosen = nothing
+                look_x = 240.0
+                look_y = 150.0
+                news = "A little level to start from. Press Play."
+            end
+            field "Level" into level
+            button "Save" does
+                if trim(level) is "" then
+                    news = "The level needs a name to be saved under."
+                else
+                    write_file(file_of(level), scene())
+                    news = "Saved as {file_of(level)}, in this app's folder."
+                end
+            end
+            button "Open" does
+                levels = levels_in(file_names())
+                picked = 0
+                opening = true
+            end
+        end
+    end
+    -- The chosen thing's panel. What it says is what the thing is made to be.
+    if have t = chosen then
+        if not playing and there(t) then
+            rename(t, kind)
+            resize(t, wide, tall)
+            turn(t, turned)
+            -- (Only what was fixed is set free: a thing that's driven stays driven.)
+            if fixed_there then
+                fixed(t)
+            else if moves_of(t) is "fixed" then
+                freed(t)
+            end
+            keep_upright(t, stands)
+            pass_through(t, passes)
+            bouncy(t, springy)
+            caption(t, words)
+            picture_for(t, shown_as)
+            row
+                field "Kind" into kind
+                slider "Wide" from 4 to 600 into wide
+                slider "Tall" from 4 to 600 into tall
+                slider "Turned" from -180 to 180 into turned
+            end
+            row
+                tick "Stays put" into fixed_there
+                tick "Stands upright" into stands
+                tick "Things pass through" into passes
+                slider "Bouncy" from 0 to 1 into springy
+                button "Colour" does
+                    paint(t, next_colour(colour_of(t)))
+                end
+                button "Delete" does
+                    take_away(t)
+                    chosen = nothing
+                    news = "Taken away."
+                end
+            end
+            row
+                field "Words on it" into words
+                field "Picture" into shown_as
+            end
+        end
+    end
+    label news
+    canvas fills
+        background(colour(232, 238, 246))
+        look_at(look_x, look_y)
+        draw()
+        if not playing then
+            if have t = chosen then
+                if there(t) then
+                    mark_chosen(t, look_x - paper_wide() / 2.0, look_y - paper_tall() / 2.0)
+                end
+            end
+        end
+        if count(everything()) is 0 then
+            ink(colour(110, 116, 126))
+            letters(20)
+            let hint = "An empty level. Block, Ball or Example puts something in it."
+            write(hint, (paper_wide() - written_wide(hint)) / 2.0, paper_tall() / 2.0 - 10.0)
+        end
+    pressed x, y does
+        if not playing then
+            let at_x = x - room_wide() / 2.0 + look_x
+            let at_y = y - room_tall() / 2.0 + look_y
+            holding = true
+            if have t = thing_at(at_x, at_y) then
+                chosen = t
+                hold_x = at_x - x_of(t)
+                hold_y = at_y - y_of(t)
+                kind = kind_of(t)
+                wide = wide_of(t)
+                tall = tall_of(t)
+                turned = half_turn(angle_of(t))
+                fixed_there = moves_of(t) is "fixed"
+                stands = is_upright(t)
+                passes = is_ghost(t)
+                springy = bouncy_of(t)
+                words = caption_of(t)
+                shown_as = picture_of(t)
+                news = "A {shape_of(t)} called \"{kind_of(t)}\"."
+            else
+                chosen = nothing
+                hold_x = x
+                hold_y = y
+            end
+        end
+    dragged x, y does
+        if holding then
+            if have t = chosen then
+                put(
+                    t,
+                    x - room_wide() / 2.0 + look_x - hold_x,
+                    y - room_tall() / 2.0 + look_y - hold_y,
+                )
+            else
+                -- (Nothing in hand: the level itself is moved under the pointer.)
+                look_x = look_x - (x - hold_x)
+                look_y = look_y - (y - hold_y)
+                hold_x = x
+                hold_y = y
+            end
+        end
+    released x, y does
+        holding = false
+    end
+    if playing then
+        every 0.02 seconds does
+            advance()
+        end
+    end
+    typed key does
+        if not playing then
+            if have t = chosen then
+                when key
+                    is "delete"
+                        take_away(t)
+                        chosen = nothing
+                        news = "Taken away."
+                    is "left"
+                        put(t, x_of(t) - 1.0, y_of(t))
+                    is "right"
+                        put(t, x_of(t) + 1.0, y_of(t))
+                    is "up"
+                        put(t, x_of(t), y_of(t) - 1.0)
+                    is "down"
+                        put(t, x_of(t), y_of(t) + 1.0)
+                    is "esc"
+                        chosen = nothing
+                    else
+                        news = news
+                end
+            end
+        end
+    end
+    if opening then
+        dialog "Open a level"
+            if count(levels) is 0 then
+                label "No levels have been saved yet."
+            else
+                pick levels into picked
+            end
+            row
+                button "Open" does
+                    if picked > 0 then
+                        level = levels[picked]
+                        load_scene(read_file(file_of(level)) or else "")
+                        chosen = nothing
+                        news = "Opened {level}."
+                    end
+                    opening = false
+                end
+                button "Cancel" does
+                    opening = false
+                end
+            end
+        end
+    end
+end

@@ -611,6 +611,20 @@ impl Hand {
             }
             return done;
         }
+        // (A flat world's things that have pictures: the pictures found first, each read
+        // the first time it's named. One that isn't to be found: the thing's plain shape.)
+        let mut shown: Vec<(String, Rc<crate::image::Image>)> = Vec::new();
+        if kit == "game" {
+            let names: Vec<String> = self.0.borrow().world.all().iter().filter(|t| !t.picture.is_empty() && !t.hidden).map(|t| t.picture.clone()).collect();
+            for name in names {
+                if shown.iter().any(|s| s.0 == name) {
+                    continue;
+                }
+                if let Ok(Some(img)) = self.picture(&name) {
+                    shown.push((name, img));
+                }
+            }
+        }
         {
             let mut l = self.0.borrow_mut();
             let Link { paper, world, space, view3, fresh, .. } = &mut *l;
@@ -618,7 +632,10 @@ impl Hand {
             if kit == "game" {
                 let (w, h) = paper.size();
                 for d in world.draws(w as f64, h as f64) {
-                    paper.thing(&d);
+                    match shown.iter().find(|s| s.0 == d.picture) {
+                        Some((_, img)) if !d.picture.is_empty() => paper.picture_turned(img, d.middle[0], d.middle[1], d.size[0], d.size[1], d.turned),
+                        _ => paper.thing(&d),
+                    }
                 }
             } else {
                 let view = view3.get_or_insert_with(crate::view3::View3::new);

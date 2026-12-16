@@ -51,7 +51,7 @@ pub fn shown_name(file: &str) -> &str {
 /// The apps of Theos's own that are written in Bravo: each one's name and its text
 /// (`apps/bravo`), in the order the desktop numbers them when it starts this program for
 /// one (`BUILT_FROM` and on).
-pub const BUILT: [(&str, &str); 1] = [("Calculator", include_str!("../../bravo/calculator.bravo"))];
+pub const BUILT: [(&str, &str); 2] = [("Calculator", include_str!("../../bravo/calculator.bravo")), ("Game Studio", include_str!("../../bravo/studio.bravo"))];
 pub const BUILT_FROM: u64 = 10;
 
 /// Where the program is kept, to read it again from (it may have been changed in Bravo
@@ -178,9 +178,13 @@ impl Player {
             Some(Kept::Library(dir, _)) => crate::bravorun::Beside::Folder(dir.clone()),
             _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
         };
+        let began = theos_app::cpu::now_us();
         match crate::bravorun::compile(&source, &self.name, &beside) {
             Ok(code) => {
                 self.stage.start(code, &self.name);
+                // (How long reading and checking it took, for the log: an app written in
+                // Bravo is made ready each time it's opened.)
+                theos_app::log(&format!("bravo: {} read and checked in {} ms ({} lines)", self.name, (theos_app::cpu::now_us() - began) / 1000, source.lines().count()));
                 self.state = (String::from("Running"), false);
                 self.going = true;
             }
