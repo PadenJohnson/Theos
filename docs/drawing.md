@@ -95,11 +95,25 @@ Boot option `oldscale` draws small and enlarges, as before, for comparing.
 
 **Apps that run separately** take it up one at a time. One that draws only through its
 canvas (`App::native`) is sent the scale with its size, draws at the screen's pixels in the
-same layout pixels, and its picture is placed as it is: the Calculator, the Clock, Calendar,
-Notes, Contacts, Mail, Show me how, the Voice Recorder and Photo Frame do. The others (the
-document and media apps, the games, the 3D apps, Experiments, the Camera, the Recording
-Studio) write some of their pictures' pixels themselves; until those parts are told the
-size they draw at, their windows are enlarged as before, inside a sharp frame.
+same layout pixels, and its picture is placed as it is. 25 of the 41 apps do, and a
+person's own programs (16 December 2026; the list, app by app, is in
+[apps/README.md](../apps/README.md)): the system tools, the everyday tools, Writer,
+Spreadsheets, the Text Editor, Books, the Encyclopedia, Bravo, the Terminal, Music, the
+Sound Editor, and everything written in Bravo (the Calculator, the Game Studio, a
+person's programs). The others (Photos, Videos, the Video Editor, PDF, Paint, the games,
+the 3D apps, Experiments, the Camera, the Recording Studio) make the picture in their
+middle themselves, a pixel a dot; until each makes it for the screen's pixels, its window
+is enlarged as before, inside a sharp frame.
+
+**A picture an app makes itself** can be sharp too: `theos_app::scale()` says how many
+halves of a screen pixel a layout pixel is (2, 3 or 4), the app makes its picture that
+much bigger, and `Canvas::put_pixels_sharp` places it pixel for pixel. A Bravo program's
+paper is the first to (`apps/docs/src/paper.rs`): a program goes on counting in dots,
+640 by 400 say, and the paper's picture is 960 by 600 at Large, with every shape, letter
+and picture drawn at that size. Only a world in space (`game3d`) is drawn a pixel a dot
+and enlarged, smoothly: four times the pixels would be four times the work each frame.
+At the usual size nothing changed: every sum in the paper comes out as before, and
+`tools/bravotest` shows the same pictures.
 
 ## Shapes by distance: what comes after vectors
 

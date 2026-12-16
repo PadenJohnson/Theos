@@ -27,9 +27,13 @@ Theos is built on:
   "Kathleen" voice trained on a CC0 data set; pronunciations from the
   [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict)'s word list as
   [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3) says them.
-- Small Rust crates: limine, x86_64, spin, linked_list_allocator (for big blocks), zune-jpeg and zune-png,
-  jpeg-encoder, miniz_oxide, ruzstd, ttf-parser, noto-sans-mono-bitmap and libm, and Isaac Woods'
-  [acpi](https://github.com/rust-osdev/acpi) crate for running laptops' battery code.
+- Small Rust crates: x86_64, zune-jpeg and zune-png, jpeg-encoder, miniz_oxide, ruzstd (the
+  Encyclopedia's files), ttf-parser and libm, and Isaac Woods'
+  [acpi](https://github.com/rust-osdev/acpi) crate for running laptops' battery code. Theos
+  used four more until 16 December 2026, and is grateful for them: limine (the boot
+  hand-over), spin (locks), log, and noto-sans-mono-bitmap (fixed-width letters); what they
+  did is Theos's own code now. The list is to go on getting shorter
+  ([STATUS.md](../STATUS.md), "Theos on its own feet").
 - Keyboard layouts from [xkeyboard-config](https://www.freedesktop.org/wiki/Software/XKeyboardConfig/)
   (MIT-style licences), the layouts every Linux desktop uses.
 - Laptop ACPI tables shared through the [Linux hardware database](https://github.com/linuxhw/ACPI),

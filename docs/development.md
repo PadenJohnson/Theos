@@ -2,8 +2,10 @@
 
 Theos is a single Rust crate built for its own bare-metal target,
 [`x86_64-theos.json`](../x86_64-theos.json), and started by its own boot loader
-([`loader/`](../loader), below). Everything runs in the kernel: drivers, the desktop and the
-apps.
+([`loader/`](../loader), below). The drivers and the desktop run in the kernel; nearly all
+the apps are programs of their own ([`apps/`](../apps)), which the kernel carries inside
+its file and runs each in its own address space. Two of those apps, and whatever a person
+writes on Theos, are in Bravo, Theos's own language, not Rust (`src/bravo`).
 
 The same crate also builds for 64-bit ARM (the Raspberry Pi 4) with Rust's own
 `aarch64-unknown-none` target: `cargo build --release --target aarch64-unknown-none`. What's
@@ -15,6 +17,81 @@ times faster. Every core switches the unit on first thing (`kmain` and `ap_entry
 well where the processor has it (`cpu::enable_simd`); interrupt handlers save the registers
 they use. The standard library's `core` is built for it from source (`build-std` in
 `.cargo/config.toml`, which is why `rust-toolchain.toml` asks for `rust-src`).
+
+## Contents
+
+By subject; within a subject, in the order things were built unless it says otherwise. (A
+new section goes at the end of its subject, and into this list. Until 16 December 2026
+the notes were in order of date, newest first, so "above" and "below" in an older section
+may point the other way now.)
+
+**Building, trying and releasing**
+
+- [The name (2026-12-11)](#the-name-2026-12-11)
+- [What you need](#what-you-need)
+- [Commands](#commands)
+- [Testing in QEMU](#testing-in-qemu)
+- [The pre-push hook](#the-pre-push-hook)
+- [Trying it on a real PC](#trying-it-on-a-real-pc)
+- [The boot loader (2026-12-11)](#the-boot-loader-2026-12-11)
+- [The Family Pack in the images (2026-12-11)](#the-family-pack-in-the-images-2026-12-11)
+- [A small image; encyclopedias kept or updated over USB (2026-12-13)](#a-small-image-encyclopedias-kept-or-updated-over-usb-2026-12-13)
+- [Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)](#installed-on-the-disk-deleting-bigger-usb-transfers-hdmi-tries-2026-12-13)
+- [Big files after installing; HDMI read-back (2026-12-13, later)](#big-files-after-installing-hdmi-read-back-2026-12-13-later)
+
+**What everything is built on**
+
+- [The mathematics core](#the-mathematics-core)
+- [Drawing quickly, memory and the graphics card](#drawing-quickly-memory-and-the-graphics-card)
+- [The look: glass, light and motion](#the-look-glass-light-and-motion)
+- [Sharp at the larger sizes: a program's paper, and eleven more apps (2026-12-16, evening)](#sharp-at-the-larger-sizes-a-programs-paper-and-eleven-more-apps-2026-12-16-evening)
+- [Locking things (2026-12-15)](#locking-things-2026-12-15)
+- [Fewer pieces from elsewhere: the boot hand-over, locks, logging, fixed-width letters (2026-12-16, evening)](#fewer-pieces-from-elsewhere-the-boot-hand-over-locks-logging-fixed-width-letters-2026-12-16-evening)
+
+**Apps**
+
+- [Apps that run separately (`apps/`)](#apps-that-run-separately-apps)
+- [Fewer apps, each in one place (2026-12-12)](#fewer-apps-each-in-one-place-2026-12-12)
+- [Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)](#photos-and-videos-open-at-once-the-slideshows-choices-shim-2026-12-12-later)
+- [Writer and Spreadsheets (2026-12-08)](#writer-and-spreadsheets-2026-12-08)
+
+**Bravo, in the order it was built**
+
+- [A language for apps: Bravo (2026-12-14)](#a-language-for-apps-bravo-2026-12-14)
+- [Bravo's editor and the Terminal (2026-12-14, later)](#bravos-editor-and-the-terminal-2026-12-14-later)
+- [Bravo's sub-languages (2026-12-14, later still)](#bravos-sub-languages-2026-12-14-later-still)
+- [Bravo reaching the world: ask, store, time, sound (2026-12-14, evening)](#bravo-reaching-the-world-ask-store-time-sound-2026-12-14-evening)
+- [A Bravo program as an app (2026-12-14, night)](#a-bravo-program-as-an-app-2026-12-14-night)
+- [Bigger Bravo programs, and the guide in Theos (2026-12-14, late)](#bigger-bravo-programs-and-the-guide-in-theos-2026-12-14-late)
+- [Bravo as instructions, and tasks (2026-12-15, later)](#bravo-as-instructions-and-tasks-2026-12-15-later)
+- [Bravo on every core (2026-12-15, night)](#bravo-on-every-core-2026-12-15-night)
+- [Machine code from Bravo's instructions (2026-12-15, last)](#machine-code-from-bravos-instructions-2026-12-15-last)
+- [More in an app's window (2026-12-15, after the three)](#more-in-an-apps-window-2026-12-15-after-the-three)
+- [The rest of what an app needs: more windows, a box to write in, sliders, pictures, the pointer held (2026-12-15, night)](#the-rest-of-what-an-app-needs-more-windows-a-box-to-write-in-sliders-pictures-the-pointer-held-2026-12-15-night)
+- [A Bravo program a line at a time (2026-12-15, late)](#a-bravo-program-a-line-at-a-time-2026-12-15-late)
+- [Calls, and counted values, in machine code (2026-12-15, last of the day)](#calls-and-counted-values-in-machine-code-2026-12-15-last-of-the-day)
+- [The Calculator in Bravo, and what Bravo needed for it (2026-12-16)](#the-calculator-in-bravo-and-what-bravo-needed-for-it-2026-12-16)
+- [The Game Studio, in Bravo (2026-12-16, later)](#the-game-studio-in-bravo-2026-12-16-later)
+- [`for each change` in machine code, and `machine` (2026-12-16, afternoon)](#for-each-change-in-machine-code-and-machine-2026-12-16-afternoon)
+
+**Games and 3D**
+
+- [The games in 3D](#the-games-in-3d)
+- [The Experiments in 3D (2026-12-08)](#the-experiments-in-3d-2026-12-08)
+- [A pool (2026-12-11)](#a-pool-2026-12-11)
+- [Smoother edges, shadows, contact shading in 3D (2026-12-14)](#smoother-edges-shadows-contact-shading-in-3d-2026-12-14)
+- [3D speed (2026-12-14, later)](#3d-speed-2026-12-14-later)
+- [The game layer, and Bravo's `game` and `game3d` (2026-12-15)](#the-game-layer-and-bravos-game-and-game3d-2026-12-15)
+- [Things joined in a game (2026-12-15, evening)](#things-joined-in-a-game-2026-12-15-evening)
+
+**Graphics cards, screens and boards**
+
+- [More NVIDIA cards: HDMI and Turing (2026-12-13, later)](#more-nvidia-cards-hdmi-and-turing-2026-12-13-later)
+- [Two screens at start: the loader's black screen (2026-12-13, last)](#two-screens-at-start-the-loaders-black-screen-2026-12-13-last)
+- [NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)](#nvidia-the-laptops-dark-hdmi-and-sound-over-hdmi-2026-12-15)
+- [Raspberry Pi 5 (2026-12-13)](#raspberry-pi-5-2026-12-13)
+
+# Building, trying and releasing
 
 ## The name (2026-12-11)
 
@@ -33,8 +110,12 @@ still accept the old name:
 - A drive with a "Solon Backup" folder and no "Theos Backup" is backed up to and restored
   from that folder.
 - A resolution being tried, noted in the boot settings as `# solon-trial`, is still found.
-- The library's GPT partition type still ends in the bytes "SOLONL", and the kernel's build
-  tag is still `SOLON-KERNEL:` (computers set up before look for it in an update).
+- The library's GPT partition type still ends in the bytes "SOLONL" (it's how libraries
+  already made are found; it's never shown).
+- The kernel's build tag was `SOLON-KERNEL:`. Since 16 December 2026 a kernel carries it
+  twice, as `THEOS-KERNEL:` and under the old name, and an update is known by either:
+  computers set up before look for the old one in an update, and know both after their
+  first. The old one can be dropped when none of those is left.
 - The ACPI test tables (`tools/acpitest/tests/`) are compiled AML whose OEM ID is "SOLON",
   and the test writes the same into its own tables.
 
@@ -88,6 +169,340 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/theoslock` | Locked files (`src/lock.rs`): 183 checks of the format (`theoslock check`), how quickly this computer locks (`theoslock speed`), and the same code as a command that opens and makes locked files on another computer; `other.py` opens one with other people's code only, from [encryption.md](encryption.md)'s description |
 | `tools/wifitest` | The Wi-Fi station (`src/wifi`): the standards' test vectors for its cryptography, beacons and frames (19 checks); `wifitest house 9200` joins a real WPA2 router, hostapd on Linux's simulated radio in `house.py wifi`, and prints over it (26 checks). Start the house first with `QEMU_AARCH64=... python3 tools/nettest/house.py wifi 900`, stop it with `touch ~/.cache/theos-net/stop` |
 | `tools/spell` | Builds the spelling dictionary from SCOWL's word lists |
+
+## Testing in QEMU
+
+`./test.sh --help` lists every option; `test.ps1` takes the same ones, written either way
+(`--usb kbd mouse` or `-Usb kbd mouse`). The useful ones:
+
+- `--events ...`: input after boot, e.g. `key:esc move:-560,-300 click shot:after type:Hello`
+  (screenshots land in `test-out/`).
+- `--wait-for "theos: desktop ready"`: go on as soon as a line appears in the serial log.
+  Right after it the log says how long starting took, e.g. `theos: started in 545 ms (7475 ms
+  after the computer was switched on)`: the first figure is from Theos's first instruction to
+  the desktop, the second counts from the power button (the firmware and the boot menu come
+  first). It's also in THEOSLOG.TXT on a real PC's stick.
+- `--usb ...`: keyboard, mouse, read-only or writable USB drives, hot-plugging.
+- `--internal nvme:<image>` / `sata:<image>` / `ide:<image>`: internal disks (`mkimg library`
+  makes one with Theos storage on it); `sata=<serial>:<image>` / `nvme=<serial>:<image>` give
+  the disk a serial number (Intel's RAID tells its disks apart by them; `tools/raidtest` uses
+  this); `cd:<file.iso>` / `ide-cd:<file.iso>`: a CD/DVD drive with a disc in it (`mkimg iso`
+  makes one from a folder).
+- `--boot-stick <image>` / `--legacy-bios`: boot from a USB image like a real PC.
+- `--limine`: start the kernel with Limine, not Theos's own loader (Limine's binaries from
+  the old clone in `./limine`, which git doesn't keep). Theos was started by Limine until
+  December 2026 and a Theos put on a disk then still is, so a new kernel has to go on
+  starting under it: on a PC with `--smp 2` this is also the only way the cores are handed
+  over by the loader.
+- `--sound`: a sound card whose output is saved to `test-out/sound.wav`.
+- `--usb audio`: a USB sound device whose output is saved to `test-out/usb-sound.wav`.
+- `--music DIR`: songs for the boot drive's `music` folder (like the demo songs; the
+  development boot folder isn't a GPT disk, so to see them in Music boot a USB image with
+  `--boot-stick`, or put songs in Theos storage with `mkimg library`).
+- `--resolution WxH`, `--smp N`, `--cpu MODEL`. With `--arm`, any size (1600x900 for the
+  README's screenshots): the firmware offers only 640x480, 800x600 and 1024x768, so test.sh
+  boots at 1024x768 with boot option `res=WxH`, and Theos sizes QEMU's ramfb itself
+  (`arch/aarch64/ramfb.rs`, through fw_cfg) as it switches the Bochs VBE card on a PC.
+- `--acpi-table <file.aml>`: an extra ACPI table: `tools/acpitest/tests/qemu/battery.aml` (a
+  battery that runs down) or `laptop.aml` (a lid that closes at 70 s, firmware brightness);
+  they need `--smp 4` (the firmware's code runs on a second core).
+- `--events shake`: the mouse shaken from side to side as quickly as a person does (the log
+  says "theos: the mouse was shaken" when Theos makes the pointer big to find it).
+- `--events power`: press the power button; `wake`: wake from deep sleep (QEMU offers S3
+  with OVMF); `status`: print QEMU's run state ("suspended" while in deep sleep).
+- `--cmdline "..."`: boot options, below.
+- `--out DIR`: the log, screenshots, QEMU's files and the development boot folder go there, so
+  several tests (with different boot options) can run at the same time.
+- `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
+  timer, the HPET or the 8259 interrupt controllers, as "legacy-free" PCs are.
+- `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd`: 32-bit UEFI firmware
+  (Debian's `ovmf-ia32` package; `apt-get download ovmf-ia32` and `dpkg -x` do without
+  installing it), which starts Theos through `EFI/BOOT/BOOTIA32.EFI`.
+- `--cpu phenom` (or `core2duo`, `Opteron_G3`, ...): an older processor. The default one has
+  no MONITOR/MWAIT (waiting cores halt and are woken by interrupt); `--cpu max` has.
+- `--arm`: the 64-bit ARM build in QEMU's `virt` machine (USB keyboard and mouse, a plain
+  framebuffer, the boot folder on a virtio disk; `--boot-stick dist/theos-pi.img` boots the Pi
+  image); `--tcg` emulates the processor even where KVM is there, which `--cmdline
+  uncacheddma` (the Pi 4's uncached DMA buffers) needs.
+
+Boot options (`--cmdline`):
+
+| Option | What it does |
+|---|---|
+| `keyboard=<layout>`, `keyboard2=<layout>` | The keyboard layout and the second one, by name with underscores for spaces (`keyboard=German keyboard2=Russian`), as if chosen in Settings |
+| `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
+| `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
+| `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
+| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED") |
+| `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
+| `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
+| `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
+| `testphone` | A pretend phone with photos, a video and a document |
+| `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
+| `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
+| `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
+| `testtouch` | Pretend touch-screen touches: a tap on the Applications button, a tap on Settings, then (4 seconds later) a swipe up in it, which scrolls it |
+| `nodeepidle` | Idle cores only halt (no deep idle states; see hardware.md) |
+| `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
+| `notickless` | A steady 100 Hz timer tick, counted, instead of the timer set for when Theos next needs to look |
+| `testhealth` | Every internal disk says it is failing: Drives shows it in red and the desktop gives its warning 20 seconds after start |
+| `testtouchpad` | A pretend ALPS touchpad's packets at start (QEMU's mouse stays a mouse): one finger moves the pointer about 400 pixels right, two fingers scroll down, the pointing stick nudges it on |
+| `novbe` | Leave QEMU's graphics alone, so resolution changes are scaled as on a real PC |
+| `soundtest` | Play a tone at start |
+| `onecore` | Use only the first processor core |
+| `legacytimer` | The timer from the old PIT and the keyboard and mouse through the 8259 PIC, instead of the local APIC timer and the I/O APIC |
+| `testvmd` | QEMU's NVMe drives as if behind an Intel VMD controller (Rapid Storage) |
+| `selftest=card` | With `--internal sd:<image>`: add a 300 KB file to the SD card, read it back and compare (logs "selftest: card PASSED") |
+| `floodtest` | The same log line 500 times: the log keeps 40 and every 100th after |
+| `saytest` | Two test sentences read aloud 20 seconds after start (with `--sound`, `tools/speechtest/hear.py` writes down what it hears) |
+| `testsensors=nuvoton` (or `ite`, `fintek`, `msi`, `nct6775`, `nct6776`, `winbond`, `w83667`) | A pretend motherboard sensor chip with made-up readings (Settings > This PC) |
+| `uncacheddma` | 64-bit ARM: use DMA buffers and the screen uncached, as on a Raspberry Pi 4 (only with `--tcg`) |
+| `nonvidia`, `nolight` | Don't start the NVIDIA driver; don't light a second monitor |
+| `testoptimus` | Ask the firmware for a second graphics chip's VBIOS (`_ROM`) with no such chip there (QEMU, with an extra ACPI table that has one) |
+| `crashtest`, `straytest`, `msrtest` | Check the crash screen, stray interrupts and missing registers |
+| `failtest=<how>:<app>` | Make an app fail when it next draws itself, to see only it closed (`guard.rs`): `how` is `panic`, `fault` (a read where there's no memory) or `hang` (never returns: closed after 20 seconds); the app by name with underscores (`failtest=hang:Clock open=Clock`). An app that runs separately (the Calculator and the games: `user.rs`) goes wrong itself, in its own program, and has seven more ways: `kernel` (writes into Theos's memory), `forbidden` (interrupts off and halt), `stack` (calls itself for ever), `nonsense` (a picture at an address of Theos's, a call there isn't), `greedy` (asks for memory without end), `parthang` (a part of work spread over the cores that never ends) and `partfault` (a part that reads where nothing is). Several ways with commas between are done one after another, the app opened again after each: `failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang,parthang,partfault:Mines open=Mines` |
+| `nohibernate` | Don't offer Hibernate, and don't come back from a memory saved by it (start afresh; its file is kept) |
+| `screentimetest` | Kids mode's screen time counts seconds instead of minutes (a break after 30 s, lasting 30 s) |
+| `selftest=files` (with `selftest-delay=<seconds>`, `unlock=<secret>`) | Every file on every drive but Theos's stick read, with its size and CRC-32 in the log (as `selftest=raid`), that many seconds after start (for drives and cards plugged in later), BitLocker volumes unlocked first with the recovery key or password given |
+| `selftest=copyto` (with `selftest-delay=<seconds>`) | On every USB drive and card Theos may add files to (FAT, exFAT, ext2/3/4, HFS+; give them as `--usb rwdisk:<image>`, or a card with `reader:` and `insert:`), a folder "Theos copy test" with four files added the way Files' Copy to adds them and, except on FAT, a 3.2 MB file a megabyte at a time as Backup adds big files; each read back and compared ("selftest: copyto PASSED"). Drives Theos only reads log why. Afterwards check the images with `e2fsck -fn`, `fsck.hfsplus -fn`, `fsck.exfat -n` |
+| `selftest=drivecheck` | The real size of every USB drive and card but Theos's stick checked, as Drives' "Check real size" does, in one go at start-up ("selftest: drivecheck <name>: <verdict>"). `tools/fakedrive.py <image> --keeps 160M` (or `--wraps 128M`) serves an image to QEMU the way a fake stick would: give it as `--usb rwdisk:nbd://127.0.0.1:10809`; when QEMU ends it says whether the part that's really there is as it was |
+| `network` | The local network switched on, as "Find network printers" in Printers does. With `./test.sh --net user` Theos gets an address from QEMU's own little network; with `--net socket,connect=127.0.0.1:9100` it's cabled to `tools/nettest/house.py run` (a router and a network printer-scanner in a virtual machine); `--nic e1000e` for the other Intel card |
+| `selftest=raid`, `selftest=raidwrite` | Every file on the internal disks' other partitions (RAID volumes' too) read, with its size and CRC-32 in the log ("selftest: raid file ..."), for `tools/raidtest/run.py` to compare; `raidwrite` then sets up Theos storage on a RAID volume Theos may write to, writes a 3 MB file and reads it back ("selftest: raidwrite PASSED") |
+| `testflip` | The first screen drawn into two pictures shown in turn (in ordinary memory, "shown" by copying), to check every change reaches both (as the second monitor Theos lights on Intel graphics now works) |
+| `cursor=software` | The pointer drawn in the picture, never by the graphics chip's pointer plane |
+| `oldscale` | Settings > Size's Large and Extra large drawn small and enlarged on the way to the screen, as before, instead of at the screen's own pixels (`Canvas::scale`): for comparing |
+| `noengines`, `tryengines` | Leave the Intel graphics chip's blitter, video engine and render engine alone (`src/intelgt.rs`: nothing in `intelgt::Can` is granted); try them again although an earlier trial failed |
+| `fakeengines` | QEMU: the processor plays the Intel blitter (its commands carried out as the chip would), so the desktop is put on the screen through the blitter's path: kept in the engines' memory, sent as rectangles; and the render engine (`intel3dplay`: its 3D pipeline's commands), so its three start-up tests run and the games' and Experiments' scenes go through the chip's path, e.g. `--cmdline "fakeengines open=Mines"`. The player is slow (0.1 to 0.7 s a picture in the debug kernel on ARM under KVM), so after a few pictures the stage says `the graphics chip's pictures took long` and draws by itself again: the first screenshots are the chip's path. Open apps this way with `--arm` only: emulating a PC, one scene takes the player over 20 seconds and the guard stops the app (the start-up tests run there too) |
+| `selftest=graphics` | Graphics: OKLab and D65, a blur's spread, resizing, a mitred L through the rasteriser, a PDF's three kinds of join, a page found and flattened, glow, background blur, auto white balance, a highlight colour (logs "selftest: graphics PASSED (...)") |
+| `selftest=sound` | Sound: a filter as its formula, BS.1770's loudness check, a tone resampled cleanly, slower at the same pitch, a click mended, everything turned up never past full (logs "selftest: sound PASSED (...)") |
+| `selftest=retouch` | The Photos editor's Fix tab and noise reduction: a spot's cover found lined up with a pattern and blended in, a cover from brighter light meeting its edge, twenty specks of dust filled, a big spot built up from patches, noise taken out (logs "selftest: retouch PASSED (...)") |
+| `selftest=experiments` | The Experiments' mathematics with this processor's vector instructions: no ink made or lost, nothing squeezed, the waves' energy kept, a pebble's rings even, a rope's links their length, a jelly's volume kept, water unsqueezed, a leopard's spots growing, Mandelbrot four at once as one at a time, the Earth's energy kept (logs "selftest: experiments PASSED (...)") |
+| `selftest=random` | The random numbers keys are drawn from: two draws that differ, as many ones as noughts, a megabyte timed, and where this computer's come from (`random selftest: ok (from ...)`). The line `random: ready (...)` is in every boot's log |
+| `selftest=lock` | With a library: a 3 MiB file locked and unlocked in Theos storage at each of the three settings, timed; a wrong passphrase refused; a byte changed on the drive, found, and nothing written; an empty file; a locked file renamed and unlocked under its own name. Ends `lock selftest: ok` (wait for that line: each setting has a line of its own before it) |
+| `selftest=people` | With a library: two people, each with notes of their own in their own file, a photo kept as a person's picture and read back, the PIN asked for after sleep (logs "selftest: people PASSED"; leaves the two people, so a reboot shows "Who's using the computer?") |
+| `selftest=originals`, `selftest=kids` | With a library: edited photos' hidden originals survive renaming, moving and the bin; kids mode's lock stops family files being renamed, deleted or saved over (logs "selftest: ... PASSED") |
+
+### The Recording Studio
+
+The studio is a program of its own (`apps/studio`); its log lines come as `Recording
+Studio: studio: ...`. The quickest is the ARM build under KVM on a Pi (near the Pi's own speed; the PC build in
+QEMU on a Pi is too slow to code pictures as they come): build `target/pi` release, copy
+`target/pi/aarch64-unknown-none/release/theos` over `target/aarch64-unknown-none/debug/theos`,
+then `./test.sh --arm --no-build --smp 4 --resolution 1024x768 --no-boot-photos --cmdline
+"testcamera open=Recording_Studio" --internal nvme:<library image>`. The studio opens full
+size; at 1024 x 768 "Start recording" is at (793, 612) and the scenes' list starts at
+(836, 92), 30 pixels a row. `--usb kbd mouse audio` adds a USB sound device (the ARM machine
+has no HD Audio): play a song in Music (`open=Music`, a library with a Music folder; double-
+click it at (102, 146)) and press `key:ctrl+alt+r` to record the computer's sound with the
+studio closed. The log says what was recorded ("studio: 465 pictures (391 coded, 73 again
+...)"); `mkimg exfat-get <image> "Recording ....mp4" out.mp4` takes the file out for ffprobe
+and ffmpeg. `tools/videotest` checks the live encoder (bands, skipped blocks, pictures sent
+again) against Theos's own decoder.
+
+### Faster builds and tests (2026-12-11)
+
+Why the PC build is slow to test here and the Pi's isn't: this computer is a Raspberry Pi 4.
+QEMU runs Theos's ARM build under KVM, the Pi's own processor running Theos's code directly
+(the desktop is up a second after Theos starts, 8 s after QEMU does), but it has to translate
+every instruction of the PC build one by one (TCG): 30 s to the desktop, and pictures and
+decoding about a hundred times slower. So whatever doesn't need a PC's hardware is best
+tested with `--arm`, now at any screen size. Measured on the Pi 4:
+
+- **Screenshots under KVM**: with the ramfb sized by Theos (above), the Books shelf at
+  1600x900 with its 19 covers took 66 s from start to picture; on the emulated PC the same
+  picture took about 20 minutes (the covers are decoded one by one).
+- **The separate apps** (`apps/Cargo.toml`): built without link-time optimisation, in 16
+  pieces, incrementally. A change to a file they share rebuilt all eight in 417 s with
+  whole-program LTO (one core per app), 34 s now; they're 7% bigger (10.1 MB against 9.5) and
+  as quick (the beach 124 ms a picture against 119 to 129, ink 46 against 44, in the app on
+  the Pi under KVM). Thin LTO took 136 s and came out no smaller.
+- **The apps' library no longer rebuilds for every kernel change**: its build script said
+  "run again when anything in src changes", so every change anywhere rebuilt all eight;
+  Cargo follows the kernel files each app builds in by itself. A change to `html.rs` now
+  rebuilds Documents and the tools (9 s), one to the Experiments only the tools (2.5 s).
+- **The kernel's release build**: rustc's parallel front end (`-Zthreads=4`, in
+  `.cargo/config.toml` for Theos's own targets): after a one-file change 122 s instead of 165.
+- **The test kernel without DWARF** (`debug = false` in the dev profile: nothing read it;
+  crash addresses come from the symbol table, which stays): 33 MB instead of 63, which the
+  boot loader reads through QEMU's emulated disk at every start. The emulated PC reaches the
+  desktop 30.5 s after it's switched on instead of 37; a one-file change rebuilds it in 52 s.
+- **Tried and left**: QEMU's multi-threaded translation for the emulated PC (`-accel
+  tcg,thread=multi` with 4 cores) started it no sooner (37 to 40 s either way: most of that
+  is the firmware and the boot loader, one core's work).
+- **The push hook**: the two kernels built one after the other (both at once has restarted
+  the Pi), and the release's files packed faster: `xz -3` instead of `-6` (80 s instead of 145
+  for the 195 MB image, which comes out 1.5% bigger) and `zip -1` (17 s instead of 39).
+
+## The pre-push hook
+
+Pushing `main` runs `.githooks/pre-push` (turn it on once per clone with
+`git config core.hooksPath .githooks`; needs Linux, QEMU and a logged-in `gh`): it rebuilds the
+USB images (the PC's and the Raspberry Pi's), boot-tests the PC's with UEFI and with an old BIOS
+and the Pi's in QEMU's ARM machine (when `qemu-system-aarch64` is on PATH or in
+`$QEMU_AARCH64`), and publishes them as the GitHub release
+[`latest`](https://github.com/PadenJohnson/Theos/releases/tag/latest), so the download always
+matches the code. Then, if a Theos USB stick is plugged in, `tools/update-stick.sh` puts the same
+Theos on it (the PC's or the Pi's, whichever the stick has): only `boot/kernel` on its THEOSBOOT partition is replaced (copied in, checked, then
+renamed over the old one; on an older stick whose 64 MiB THEOSBOOT has no room for two kernels,
+written over the old one and checked; the stick's kernel has no symbol table, `mkimg strip`,
+so it's 1.6 MB smaller, while the build's own copy keeps it for `mkimg sym`), the user's THEOS partition isn't touched, the log the stick carries
+(THEOSLOG.TXT and the diagnostics saved with F12 then S) is copied to
+`~/.cache/theos-stick-logs` first, and both partitions are unmounted at the end so the stick can
+be pulled straight out. No stick: nothing happens. The script also works on its own.
+
+What makes it quicker (since 2026-12-03): the two kernels build at the same time (the Pi's in
+`target/pi`, so the two cargo runs don't wait for each other); the boot tests boot the images'
+own kernels (`test.sh --no-build`) all at once, each in its own folder (`--out`, 768 MB each);
+the images are compressed for the release once they've booted (alongside the boot tests, xz
+on every core starved the emulated PC until the old BIOS's reads from the USB stick timed out,
+2026-12-10); and the build script no
+longer watches `.git/index` (which `git status` rewrites), which made kernels build from scratch
+when nothing had changed. The release kernels build incrementally (`CARGO_INCREMENTAL=1`):
+after a small change one takes about 40 seconds instead of nearly 5 minutes (measured on the
+Raspberry Pi 4 the hook runs on), at the cost of code split into more pieces, which may run a
+few percent slower; `THEOS_FULL_BUILD=1 git push` builds the usual way. Building release
+kernels by hand, set `CARGO_INCREMENTAL=1` too, or the next push starts from scratch. Each step
+logs to `test-out/` and the hook says how long it has taken so far.
+
+## Trying it on a real PC
+
+See [real-pc-guide.md](real-pc-guide.md). F12 shows the log on screen and S saves it (with what
+the NVIDIA driver read) to the stick, for looking at afterwards.
+
+## The boot loader (2026-12-11)
+
+Theos starts with its own boot loader ([`loader/`](../loader), MIT licence, [what it does and
+how](../loader/README.md)) in place of Limine, for every way Theos starts: 64-bit UEFI (behind
+shim for Secure Boot), 32-bit UEFI, the Raspberry Pi 4's UEFI firmware and the old BIOS (an
+MBR and a second stage before the boot partition, put there by `mkimg bios-install`). It
+speaks Limine's boot protocol, so the kernel didn't change to be started by it, and sticks
+made with Limine still start new kernels (the hook replaces only their kernel). Its settings
+are `boot/theos.conf` (`theos.conf` at the top of the repository; older sticks have
+`boot/limine.conf`, which it reads too, as does Theos when it writes a resolution to try).
+
+What changed in the kernel: on a PC it starts the other cores itself when the loader leaves
+them alone (no MP answer): their APIC IDs from the ACPI MADT (`firmware::local_apics`), then
+INIT and STARTUP at the code that wakes them after deep sleep (`smp::start_others`, sharing
+`restart_all`'s loop). With Limine it still takes the cores Limine started.
+
+**Secure Boot**: the release images' kernels are signed (`mkimg sign-kernel`: Ed25519, the
+signature in the last 128 bytes of the file) and the loader carries the public key
+(`mkimg sign-loader`); with Secure Boot on it starts only a kernel signed with it. The secret
+key is `~/.config/theos/kernel-signing.key` on the computer that builds the release, made
+the first time (keep a copy: sticks made with a key start only kernels signed with it while
+Secure Boot is on). Theos's updater refuses a kernel signed with another key than the
+installed loader's. The details, and how shim's first-time approval was tested, are in
+[secureboot/README.md](../secureboot/README.md).
+
+Tests (each reached Theos's desktop):
+
+| How | Command |
+|---|---|
+| 64-bit UEFI, the development boot folder | `./test.sh --smp 4` |
+| 32-bit UEFI | `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd ./test.sh --smp 2` (Debian's `ovmf-ia32`) |
+| The release image, UEFI and old BIOS | `./test.sh --no-build --boot-stick <copy of dist/theos.img> [--legacy-bios]` (as the hook does) |
+| Secure Boot | `./test.sh --secure-boot --reset-secure-boot --boot-stick <copy>` with shim's key manager driven by `--events` ([the keys](../secureboot/README.md#tests)) |
+| ARM under KVM | `./test.sh --arm --qemu <qemu-system-aarch64> --smp 4` |
+| ARM at EL2, PSCI by SMC (as on a Pi 4) | `QEMU_EXTRA="-machine virtualization=on" ./test.sh --arm --tcg ...` |
+
+Two things learned on the way: shim refuses a program whose section has no bytes in the file
+but claims initialised data ("Section 2 is inside image headers"; the loader's zeroed
+variables), so `mkimg add-sbat` marks such sections as uninitialised; and a PSCI call may
+change x1-x17 (KVM zeroes x1-x3), which, not declared, lost the loop's place and started one
+core of three.
+
+## The Family Pack in the images (2026-12-11)
+
+`tools/make-usb.sh` (and `--pi`) put the Family Pack (`~/.cache/theos-family/pack`, made once
+by `tools/make-family-pack.py --no-zip`, which it runs if the pack isn't there) into the
+stick's `family` folder, laid out as Theos storage is: `Photos/Family Pack`, `Videos`,
+`Music/Family Songs`, `Books/Children's Books`. The boot partition is sized to what's on it
+plus 128 MiB (`boot_mib`; 1.3 GiB with the pack, 4 KiB clusters above 256 MiB). At the first
+start with storage, `src/family.rs` copies it in from the desktop's main loop, 512 KiB a step
+(`Storage::begin_file`, `write_part`, `finish_file`: a file shows only once it's whole),
+skipping names that are there already, and writes `Family Pack.txt` at the end. The zips in
+the release leave `family` out (the pack is its own download for them). The pre-push hook's
+boot tests use the images themselves with `test.sh --snapshot` (QEMU's `snapshot=on`)
+rather than copying each first.
+
+## A small image; encyclopedias kept or updated over USB (2026-12-13)
+
+- `tools/make-usb.sh` also makes `dist/theos-small.img` (the stage without `family/`), and
+  `publish-usb.sh` packs and uploads `theos-small.img.xz`. Not boot-tested by the hook (only
+  `mkimg check`): it differs from theos.img only by the Family Pack folder.
+- `call::KEEP_FROM_USB` (67, files right; `theos_app::keep_from_usb`): a USB path, size,
+  destination in Theos storage and what it replaces -> `later::Later::add` (Later.txt lines
+  gain a destination and a replaced path; the old 2-field lines still read). On completion the
+  replaced file is deleted. Encyclopedia (`apps/docs/src/wiki.rs`): `edition()` splits Kiwix
+  names into the encyclopedia and its "YYYY-MM"; `keep_choice()` gives "Keep on this
+  computer", "Update" (an older edition in storage) or nothing (this or a newer one kept);
+  "Other files" shows the list whenever a USB file can be kept. QEMU ARM KVM 1280x800:
+  Vikidia "2026-01" in storage, "2026-09" on USB: Update at (806, 256), copied exactly, the old
+  one deleted. Note: `--usb rwdisk:...` replaces ARM's default USB keyboard and mouse: add
+  `--usb kbd --usb mouse` for input. QEMU's usb-storage shows as SuperSpeed on xHCI, so the
+  1 MiB USB commands are exercised there after all.
+
+## Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)
+
+The E6530 came back installed (Theos on its SATA disk, Intel RST mode) but started from its
+disk to a black screen, with no log (the stick's logs were from starting from the stick).
+
+- **Boot entry** (`loader/src/bootentry.rs`): the installer can't set UEFI variables (it
+  runs after ExitBootServices), and Dell's firmware doesn't look for `\EFI\BOOT\BOOTX64.EFI`
+  on a fixed disk by itself (and its Windows Boot Manager entry pointed at an erased
+  partition). The loader, every start: each SimpleFileSystem on a non-removable medium
+  (not its own) with `\EFI\BOOT\BOOTX64.EFI` (IA32/AA64 by arch), `\boot\kernel` and
+  `boot/theos.conf` or `limine.conf` that no Boot#### entry points to (compared by the
+  HardDrive node's signature) gets "Theos" (attributes 1, path = the partition's device path
+  + File node), first in BootOrder; it says "Theos: this computer will now start Theos from its
+  own disk". QEMU: a second vvfat folder as the "installed" disk
+  (`QEMU_EXTRA="-drive format=raw,file=fat:rw:DIR,if=none,id=inst -device ide-hd,drive=inst,bus=ide.2"`);
+  with the firmware variables kept (`OVMF_VARS=<copy of test-out/X/vars.fd>`, test.sh copies
+  fresh ones otherwise) OVMF then starts `Boot0004 "Theos"` from that disk. The installer's
+  last dialog now says to start once more from the stick. Hypothesis for the black screen,
+  not seen on the laptop yet.
+- **Diagnostics when installed**: `Usb::save_diagnostics` writes the same files to a Theos
+  stick's boot partition (label THEOSBOOT/SOLONBOOT first) or any writable USB volume,
+  replacing only those names; from the stick, `display::installed_logs` adds the installed
+  Theos's LASTLOG/THEOSLOG as DISK-*.TXT.
+- **USB transfers**: `xhci::Hc::queue` chains TRBs at 64 KiB boundaries (CH, link TRB carries
+  it); a short chained transfer counts as nothing (retried). `msc` READ/WRITE up to
+  `hc.bulk_limit`: 1 MiB SuperSpeed, 120 KiB USB 2 on xHCI (Linux's usb-storage limits), 64 KiB
+  on EHCI/UHCI/OHCI; after three failures with more than 64 KiB, that device stays at 64 KiB
+  (`small`). FAT and exFAT read runs of neighbouring clusters up to 1 MiB. QEMU's
+  usb-storage is USB 2 only: the 1 MiB path is untried.
+- **Deleting**: `apps/media/src/popmenu.rs` (right-click menu); Photos (`on_right_press`,
+  `delete`, viewer and grid Delete buttons, Delete key) and Videos (bin button per tile,
+  menu) go through `storage.recycle_in`, with Undo (`Window::binned`, refreshed per app).
+  QEMU 1280x800: a photo's right-click Delete line at its menu's 4th row; a video tile's bin at
+  (228, 266) for the first.
+- **HDMI on the NVIDIA chip**: the 12-12 log was the same (UPDATE refused, invalid state,
+  code 0x0e, every ladder step). Before the ladder, `commands(.., part)` now sends partial
+  updates: nothing new, only the SOR, the SOR and head timing without a picture; each says
+  "went through" or "was refused (code ...)". The first refused shows what the engine objects
+  to. nvtest light: 24 checks.
+
+## Big files after installing; HDMI read-back (2026-12-13, later)
+
+- **`src/later.rs`**: the installer (`install::LATER`, 256 MiB) lists bigger files with their
+  path in Theos storage and size in `Later.txt` (a Theos file) instead of copying them; the
+  installed Theos, 25 s after start and whenever a USB drive is plugged in (looked for every
+  10 s), finds each by path and size on any USB volume and copies it 1 MiB a step, taking it
+  off the list; done: the list emptied, a notice. QEMU ARM KVM: an internal library whose
+  Later.txt lists `Videos/A Trip to the Moon (1902).mp4` and a USB library holding it: copied in
+  the background, byte for byte (`mkimg exfat-get` + cmp). Compression measured useless
+  (ZIM, JPEG, H.264, MP3: 0-0.9%). The 13 December log: the 1 MiB USB commands worked on the
+  E6530's USB 3 port (an install of 158 files, 26 GB, in about 6 minutes, no fall-back).
+- **HDMI**: the partial updates went through, and the engine ran supervisor 1-3 for the first
+  time, but its head 0 pixel clock read 0 and the SOR's power off, and Theos called it lit
+  (the monitor stayed dark). Now: `log_head` writes, after every try, each head method sent
+  beside what the engine holds for it (nouveau g84_disp_core_mthd_head: assembly at the
+  register, armed at +4; head stride 0x540), and "lit" needs a pixel clock in use. Supervisor
+  word bits (nouveau nv50_disp_super): 0x20<<head 1.0, 0x80<<head head modeset (2.0, 2.2,
+  3.0), 0x200<<head 2.1 (pixel clock). The tries with timing gave 0x20 then 0x0: head 0 wasn't
+  changing. Read next: which methods show "sent X, held Y/Z".
+
+# What everything is built on
 
 ## The mathematics core
 
@@ -552,6 +967,1473 @@ Then solid things in space, and more for the plane (2026-12-08, last):
   the 3D Editor's Drop, Mines (the tiles a mine throws up), the card games (the cards
   when a game is won) and Starbase Breach (a robot's pieces).
 
+## Drawing quickly, memory and the graphics card
+
+Measured in the ARM build under QEMU at 1024x768 (the debug kernel `test.sh` boots, which is
+several times slower at pixel work than the release kernel on the stick: the menu's first
+frame took 32 ms in the one and 6 ms in the other):
+
+- **Costly steps remembered** (`Canvas::remembered`): frosted glass and soft shadows are
+  drawn again only when the pixels they read change (a hash of them, four chains at a time,
+  about a third of a nanosecond a pixel), else what they left is copied back. A redraw with
+  the Applications menu open: 41 ms before, about 6 ms while what's behind it stays the same.
+  A shadow remembers only the band it changes.
+- **Pixels mixed four at a time** (`math::px`): exactly as one at a time (every weight checked
+  in mathtest), three channels in two multiplies one at a time, or 16-bit lanes of SSE2 and
+  NEON for rows: text, sheets laid over, shadows, glass. A row of glyph coverage 3.1 times
+  quicker than the loop it replaced. Glass built afresh: its rows blended from rows of the
+  small picture stretched once (15 ms to 2), 27 ms to 16.5 in all; shadows' weights from a
+  column and a row weight except at the corners (9 ms to 5).
+- **Overflow checks** stay on in the release kernel, so a plain sum in a pixel loop pays a
+  check each time and can't use the vector registers: hot loops walk slices side by side
+  (no sums of places) with wrapping arithmetic. The blur's lines this way: 2.9 ms to 1.9 on
+  the host for the glass's three planes.
+- **What changed, found once** (`math::diff`): the screen's comparison with what it sent last
+  (row by row, only where the desktop says it drew) also fills the turn's map of changed
+  tiles of 16 by 16, which the others use instead of looking again. A second monitor showing
+  the same looks only at those tiles (every 256th picture whole, and a miss would be logged);
+  the Recording Studio takes only those pixels (41 KB a picture where it took the whole 3 MB
+  screen, in QEMU at 1024 x 768), follows them through its scene, draws only those parts
+  again (32% of the pixels in that recording) and has the coder look only at those blocks,
+  which keeps a 64-bit fingerprint of each instead of a copy of the last picture (every 60th
+  picture is drawn whole and every block looked at: no block missed in that recording). The
+  same 15 seconds took 33 ms a picture before and 10 ms after, with 73 pictures sent again
+  while the coder caught up and then 4. On the Pi 4 (mathtest) a 1080p screen is compared
+  tile by tile in 4.4 ms, and every tile's fingerprint made in 2.2 ms (one pass along the
+  rows; 10.2 ms tile by tile). The frosted glass's memory hashes areas with the same
+  fingerprint.
+- **Only the window in front drawn again** (`Desktop::draw_top_body`): when all that happened
+  is plain typing into it (no Ctrl, Alt or Windows key) or the pointer moving or the wheel
+  turning over it (and its list gliding), and a fingerprint of everything else on the
+  screens (`frame_key`: the windows, their titles, menus, messages, settings, the clock) is
+  the same after as before, and nothing is over it (no menu, message, keyboard on the screen,
+  reading bar, a taskbar's glass within reach). Typing in Notes: 11.8 ms drawing and 5.3
+  sending a key before, 3.4 and 3.4 now; the screen pixel for pixel what drawing everything
+  gives (checked against it).
+- **The heap's big blocks** (`tlsf.rs`, a two-level segregated fit allocator) in place of a
+  first-fit list: the same few steps however broken up the heap is (the list walked every
+  gap), growing a buffer in place when the space after it is free. `tools/heaptest`: 1.5
+  million random allocations, frees and resizes (16 bytes to 8 MB, lined up to 64 KiB, the
+  heap run out of room 220,000 times), every block's contents checked, the heap walked and
+  checked every 25,000 steps, one free block again at the end; on a heap in pieces 0.74 us a
+  step against the list's 196 us. The small pool below 4 GiB for older devices uses it too.
+- **Video pictures to the screen** (`videos.rs`): each output row's two source rows blended
+  at the source's width, each column's samples gathered, then the colour worked out over the
+  row at once (the same pixels): 480x360 to 798x598, 4.1 ms to 3.4 in the release kernel; on
+  one host core 7.5 to 4.45.
+- **The natural voice's exp, tanh and erf**: measured at 2.3% of its time (the convolutions
+  77%), so they're left exact: a quicker version couldn't be heard to help, and would change
+  the voice.
+- **The graphics card's own help** (Intel, Sandy Bridge to Broadwell; not tried on hardware:
+  QEMU has none): the night light by each pipe's colour table (`intel::set_night`: only if
+  every screen is the chip's and each table is in its ordinary 8-bit mode, read back as
+  written; else the pixels are warmed as before); the pointer by the pipe's pointer plane
+  (`intel::cursor_*`: a 256 by 256 picture from the same shapes, trusted only once the engine
+  says it's showing it; boot option `cursor=software` keeps it drawn); and the second monitor
+  Theos lights shown from two pictures in turn (`Screen::set_flip`, `intel::second_flip`: each
+  frame drawn into the one not shown, the rows changed a frame ago sent to it too, shown from
+  the next refresh: no tearing). Boot option `testflip` tries the two pictures in ordinary
+  memory on the first screen: the same pixels as one picture in every screenshot compared.
+
+### The 3D stage's scenes by the graphics chip (2026-12-15)
+
+The first of STATUS.md's six advances, begun. What it is and what the laptop's log must
+show: [graphics.md](graphics.md), "Whole scenes"; the 3D core's side:
+[3d-graphics.md](3d-graphics.md). For whoever changes it:
+
+- **Three layers, two of them free of the kernel.** `g3d::chip` (what a stage asks of any
+  chip) and `intel3d` (that as Ivy Bridge's commands) build with the host tools;
+  `intelrender::Stage3d` and `user.rs` are the kernel's glue: memory, copies, the job.
+  An app reaches it by `call::RENDER3D` (`SCENES`, `PICTURE`, `FORGET`, `SCENE`).
+- **Nothing an app sends reaches the chip unlooked at.** Corners and corner numbers are
+  copied into the engines' memory first and checked there (`intel3d::parts`: every number
+  names a corner of the job, every picture is one the app gave, every bit of a part is one
+  that's known, and nothing the chip doesn't do here is asked of it); a corner's place is
+  brought onto the chip's sheet (`safe_place`). The app's memory is read once.
+- **Change a command, run the player.** `intel3dplay` knows the length of every command
+  Theos sends and refuses the rest, so a miscounted command fails in `g3dtest chip` (and in
+  QEMU with `fakeengines`) and not as a hung engine on a laptop. A new program must be made
+  of the X driver's pieces (`intel3d::kernels`), which the player recognises by their words.
+- **What the engines are made to do changed, so `intelgt::REV` went to 4**: the saved trial
+  mark is for the old revision and the engines get a careful first start again.
+- **The start-up test is in steps** (`intelrender::test_scene`), each with its own
+  sentence for the log, the proven states first; `Can::Holes` and `Can::Marks` are granted
+  apart from `Can::Scenes`, and a job that stops the engine is followed by
+  `intelgt::render_again`. Worked-out colours in it are for the test's own order of draws:
+  change a step and work them out again (the pretend chip in QEMU says if they're right).
+- **Each app has its own copy of the stage** (`#[path]`), so its `main` gives the stage
+  the chip's calls (`g3d::chip::set_hooks`), as it gives it the clock. An app that doesn't
+  draws as before.
+- **Lessons from writing it**: the first pictures through the player came out speckled and
+  with a black floor, both the test bed's faults (the player's place for a depth within a
+  16-byte piece; pictures kept in other memory than the scene), not the commands'. A test
+  bed for hardware nobody has to hand needs its own checks worked out by hand first
+  (`chip::commands`), before whole pictures are compared.
+
+## The look: glass, light and motion
+
+How the desktop's surfaces are drawn (`src/gfx.rs`, `src/icons.rs`, `src/desktop.rs`):
+
+- `Canvas::glass(x, y, w, h, r, tint, alpha)`: frosted glass over what's already drawn in a
+  rounded rectangle. What's behind is averaged down to a quarter of the size, blurred there
+  (three box blurs, as smooth as a Gaussian), its colours lifted towards white (dark glass:
+  taken down) and made a little richer, the tint laid over at `alpha`, all worked out on the
+  small picture; the screen's pixels then only blend its finished colours (bilinear), with a
+  fine darker edge and a light line along the top. The dock (tint `GLASS` at 118), the
+  Applications menu (152), the small menus (170), dark notices (`DARK_GLASS` at 190), title
+  bars (178 in front, 215 behind) and dialog backdrops (black at 110 to 120, r = 0). A whole
+  redraw with the Applications menu open took 43 ms on a Raspberry Pi 4's processor (QEMU's
+  ARM machine under KVM, 1024 x 768, four cores); the log says it once
+  ("display: a redraw with the Applications menu open took ..."), for a real PC's figure: on
+  the Latitude E6530 (2012, 1920 x 1080) 31 ms, 1 ms of it sending the picture to the screen. In
+  the PC emulator on the Pi (x86 emulated on ARM, far slower) the first blur at full size cost
+  3.8 s a frame, at a quarter of the size 0.46 s.
+- `Canvas::elevation(x, y, w, h, r, level)`: two shadows from a light above, a wide soft one
+  cast down and a close one where it nearly touches (1: a button, 2: a menu or the dock, 3:
+  the Applications menu, 4: the window in front or a dialog).
+- `icons::tile` lights each app tile as a cushion (a bevelled edge, a gently domed face, light
+  from above-left, a highlight on the bevel facing it); `icons::lit` paints each icon once
+  (on black and on white, for its transparency), finds its symbol where it differs from the
+  bare tile and gives that a fine shadow, and keeps it; every icon drawn after comes from
+  there (`icons::draw`, `icons::image` for the smaller sizes).
+- Fading in: `Desktop::draw` notes what's newly there (a window opened or brought back, the
+  Applications menu, the right-click and dock menus, the power menu) in `appear`; while it
+  fades (`FADE`, 140 ms) what was under it is kept (`Saved`) and mixed with it, quick at
+  first and settling (ease-out); `busy()` keeps the main loop from idling meanwhile (it can
+  otherwise sleep through several timer ticks, and the fade would stall on its first frame).
+
+## Sharp at the larger sizes: a program's paper, and eleven more apps (2026-12-16, evening)
+
+Fifth of the six under "Theos on its own feet": the round of simplifying. The table of
+every app against the shared pieces is in [apps/README.md](../apps/README.md); this is how
+its biggest gap was narrowed.
+
+- **A picture an app makes itself, for the screen's pixels.** `theos_app::scale()` (new)
+  is the scale the window was last told (`event::SIZE`'s `c`: 2, 3 or 4 halves of a pixel
+  to a layout pixel; always 2 for an app that isn't `native`). The app makes its picture
+  that much bigger and `Canvas::put_pixels_sharp` places it pixel for pixel.
+- **A Bravo program's paper** (`apps/docs/src/paper.rs`) is the first: `Paper::new(w, h,
+  scale)` keeps the program's dots (`size()`) apart from its picture's pixels. Shapes are
+  scaled in one place, `fill` (the rows filled are the picture's; where each row starts and
+  ends is asked in dots); letters are drawn at the size they are on the screen; a picture
+  is sampled for each of the picture's pixels. At scale 2 every multiplication is by 1.0
+  and every division by 1.0, so the pictures are the same to the bit as before
+  (`tools/bravotest` doesn't use `paper.rs`, and its told pictures didn't change). A paper
+  over 8 million pixels at the scale is made a pixel a dot whatever the scale
+  (`SHARP_MOST`): a 2,000 by 2,000 paper at Extra large would be 64 MB.
+- **A world in space** (`game3d`, `Paper::whole`) is still drawn a pixel a dot, into
+  `small`, and enlarged smoothly into the picture: four times the pixels is four times
+  the work each frame. Words and shapes drawn over it afterwards are sharp.
+- **What went wrong on the way:** the first try showed a black world. The shared resize
+  (`math::resize::resize`) reads a pixel's top byte as how solid it is, and a paper's
+  dots have nothing there, so everything came back see-through black. `paper::resized`
+  hands it solid pixels and takes the top byte off again. Only looking at the screen at
+  Large found it.
+- **An app's other windows** (`call::LEAF`) follow its first: `user.rs` reads the owner's
+  `status::NATIVE` for a leaf, the leaf's `SIZE` carries the scale, and the stage makes
+  the leaf's canvas with `Canvas::with_scale` (it kept the canvas's own width and height
+  as the place to lay out in; now `Leaf::inside`).
+- **When the size of things changes** while an app is open (Settings > Size), the stage
+  sees `theos_app::scale()` change and sends the app `Event::Sized`, as when a filling
+  canvas's room changes: the window is described again and its papers made anew. Until
+  then a paper made for another scale is fitted (`stage::put_paper`).
+- **Who says `native` now.** `apps/docs`: every app but PDF and Paint (`theos_app::arg()`
+  1 and 3). `apps/media`: Music and the Sound Editor (0 and 1). They needed nothing
+  but the line: none of them reads `c.px`, `c.w` or `c.h`. What they show of pictures
+  (covers, a document's pictures) goes through `draw_image`, which enlarges.
+- **How to look at the larger sizes.** `~/.cache/theos-test/tools/largearm.sh TAG APP
+  events...`: the Raspberry Pi's build under KVM at 1920 x 1200 with a library whose
+  `Settings.txt` says `size=1` (Large); a run takes half a minute. `largetest.sh` is the
+  same on the PC's build, which takes three minutes a run without KVM. The pointer is
+  moved in layout pixels (1280 x 800), so places are a screenshot's divided by 1.5.
+- **The old names.** A kernel carries its mark twice, as `THEOS-KERNEL:` and as
+  `SOLON-KERNEL:` (`stamp.rs`), and an update is known by either (`update::kernel_build`).
+  The old one goes when no computer runs a kernel from before 16 December 2026. What
+  else still says Solon, and why each stays, is under "The name".
+- **These notes** were in order of date. They're by subject now, with a list at the top
+  (a script moved whole sections and checked no line was lost).
+
+## Locking things (2026-12-15)
+
+The first two steps of [encryption.md](encryption.md)'s plan: what locking stands on, and
+locked files in Files. That page has the design, the decisions and the file's layout;
+this is how it's built and what went wrong on the way.
+
+- **In the mathematics core** (kernel-free, checked by `tools/mathtest`): `chacha`
+  (ChaCha20, Poly1305, the two together, XChaCha20's nonce), `blake2` (BLAKE2b), `argon2`
+  (Argon2id, one lane after another, the table taken with `try_reserve` after asking
+  `room`), `strongrand` (`Pool`, `Generator`, `Jitter`). All against their standards' own
+  examples.
+- **`src/lock.rs`** (kernel-free too; `tools/theoslock` builds it): the locked file.
+  `begin` gives a header and a `Sealer`; `open` gives an `Opener`; pieces are locked and
+  unlocked one at a time. `Opener::again` rewrites the ways in. `lock`/`unlock`/`reslot`
+  are the same for a file all in memory.
+- **`src/random.rs`**: the pool and generator joined to the computer (RDSEED/RDRAND by
+  `asm!`, RNDR, a Pi's generator, `cpu::timestamp` for the timing). `random::init` runs
+  after `interrupts::init`, because `cpu::now_us` waits on the timer until the counter's
+  rate is known. `random::woke` after sleep and hibernation; `random::event` from the
+  desktop's keys and pointer. Wi-Fi's station is seeded and stirred from it (`lan.rs`),
+  Bluetooth's stack before every tick (`usb.rs`); `math::rand` gets a number from it too.
+- **`src/lockjob.rs`**: the work in Theos storage, a step at a time (2 MiB a step), for the
+  desktop's one job slot (`CopyJob` carries a `LockJob`; a folder is packed by the ZIP
+  job first, and an unlocked folder goes on to the unpack job, its ZIP deleted by
+  `CopyJob::wrap_up`). What a lock or unlock says when it fails goes to Files as a
+  dialog (`Files::lock_ended`), not a notice: it's a sentence or two, and a wrong
+  passphrase wants typing again.
+- **`textfield::PassField`**: a line for a passphrase on `keys::Keys`, so it's typed with
+  the layout in use. (`TextField`, which file names are typed on, reads scancodes as a US
+  keyboard whatever layout is chosen: a fault of its own, still there, noted here. A
+  passphrase that came out one way on Theos and another way everywhere else would have
+  been far worse.)
+
+**What went wrong, and is now checked for:**
+
+- **Parts of a file must begin on a cluster's edge.** `Storage::write_part` takes whole
+  clusters at cluster offsets (it was made for phone videos in even pieces), and a
+  locked file's header is some 200 bytes: the first piece after it was refused with
+  "Couldn't read the drive". `lockjob::Out` keeps what's ready until there's a
+  cluster's worth. `selftest=lock` is what found it; nothing off Theos could have.
+- **A dialog's shade went black as letters were typed.** When only a window's inside is
+  drawn again, Files drew its dialog's shade over what was there already, shade
+  included; forty letters of passphrase and the list behind was black. Files now paints
+  its own ground first. (Rename had the same, at forty letters.)
+- **A locked photo left a small picture of itself behind.** Photos and Videos keep a
+  JPEG of a few kilobytes for every file they've shown (`PhotoThumbs.bin`,
+  `VideoThumbs.bin`, a copy for each person), and keep it for files they can't see
+  just now. `lockjob` takes a locked file's out of every such file when the original
+  is deleted, and `Storage::write_root_file` keeps them out for as long as Theos runs
+  (`lockjob::without_forgotten`), because an app that's open still has them in memory
+  and would write them back. Found by asking what else remembers a file; `selftest=lock`
+  now checks both halves.
+- **`tools/mathtest` hadn't built since 14 December**: `src/sim/view.rs` gained a
+  `kprintln!` and the tool had no stand-in for it. It has one now; the count had been
+  quoted from the last run that built.
+- **A timing source needs more than "never the same twice".** The first collector
+  counted any reading whose first three differences weren't nought; a clock stepping
+  10, 13, 10, 13 passes that and tells nothing. It now also refuses when readings are
+  the same as the one some fixed number before more than 85 times in a hundred.
+
+**Made quicker the same day** (the third of the six next things, begun where it was
+nearest to hand):
+
+- **ChaCha20 four blocks at a time** (`chacha::four`: NEON, SSE2, or four plain numbers):
+  206 to 350 MB/s on a Pi 4 core. Written first as arrays of four for the compiler to
+  put in vector registers, which came out *slower* than one block at a time; the
+  intrinsics are what worked, with each of the sixteen registers a variable of its own.
+- **Poly1305 on 64-bit numbers** (three pieces of 44, 44 and 42 bits: nine
+  multiplications a block where five pieces of 26 bits take twenty-five), two blocks at a
+  time: 291 to 411 MB/s. The Pi's processor multiplies one thing at a time, which is
+  what holds this half back; two at a time gains 5% there and should gain more on a PC.
+- **A file's pieces on every core** (`Sealer::pieces`, `Opener::pieces_from`, on
+  `math::par`): a step's thirty-two pieces at once. The same bytes as one at a time,
+  which `theoslock check` holds them against.
+- **Checked** against the code they replace on 60,000 random keys, lengths and bytes
+  (all ones, all noughts and a key of all ones among them), against Python's
+  `cryptography` on 600 more, and against RFC 8439's seven examples for where Poly1305's
+  sums carry and wrap (now in `mathtest`). **`chacha::check`** runs at every start, as
+  AES's does: the standards' examples, four at once against one at a time, two at a
+  time against one. It's how the SSE2 half was first run at all (everything else here
+  runs on an ARM machine), and the log's `random: ready (...; the cipher gave the
+  standards' answers)` is the line to look for on a real PC.
+
+**Measured** (Raspberry Pi 4): ChaCha20-Poly1305 189 MB/s on one core (`mathtest`; 121
+before the above); a file's pieces in memory 147 MB/s locking and 150 unlocking on one
+core, 420 and 434 on four (`theoslock speed`); in the test kernel under KVM 185 and 148
+on four cores, 91 and 81 on one (`selftest=lock`'s last line but one);
+Argon2id 89 ms, 528 ms, 2.7 s at the three settings in the tool and 167 ms, 785 ms,
+4.1 s in the test kernel under KVM; 256 bits of timing gathered in 2 ms; a megabyte of
+random bytes in 9 ms on Theos. `selftest=lock`, 3 MiB: locked and checked in 0.5 s, 1.7 s
+and 8.0 s; unlocked in 0.24 s, 0.8 s and 3.8 s.
+
+**Trying it by hand in the test machine** (1024x768, the test library, `open=files`): the
+pointer starts at (512, 392); Documents is at (408, 249), a folder's second row at
+(408, 293), the Lock/Unlock button at (371, 197). Type the passphrase, Tab, type it
+again, Enter. A Standard lock of a small file is done some two seconds later.
+
+**Not done:** an unlocked file's own date put back; locking on a USB drive; Poly1305 in
+the vector registers, and eight blocks at a time on PCs with AVX2; everything from step
+3 of the plan on.
+
+## Fewer pieces from elsewhere: the boot hand-over, locks, logging, fixed-width letters (2026-12-16, evening)
+
+Sixth of the six. Theos built twelve libraries written elsewhere into its kernel (29
+counting what those bring with them, by `Cargo.lock`). Four are gone, easiest first, each
+only once Theos's own did the same in tests; `Cargo.lock` now has 25.
+
+- **The boot hand-over** (`limine`, now `src/handover.rs`). The requests the kernel
+  leaves for the loader and the answers it reads, as `#[repr(C)]` shapes with the
+  library's names where the kernel used them (`get_response`, `framebuffers`, `entries`,
+  `cpus`, `goto_address.write`), so `main.rs`, `smp.rs`, `memory.rs`, `hibernate.rs` and
+  `screen.rs` changed a line or two each. The loader's side of the same shapes is
+  `loader/src/proto.rs`; they aren't one file because the loader has its own licence
+  (MIT) and the kernel doesn't. **Checked:** `tools/basetest` (every request's and
+  answer's size and numbers against the protocol's, and an answer read back as a loader
+  leaves it); both builds started by Theos's loader; and both started by Limine itself
+  (`./test.sh --limine`, new: Limine's binaries from the old clone in `./limine`), the
+  PC's with two cores, which is the one path Theos's own loader never takes (on a PC it
+  leaves the cores to Theos; Limine starts them and the kernel takes them over from the
+  hand-over's list).
+- **Locks** (`spin`, now `src/sync.rs`): `Mutex`, `MutexGuard`, `Once`, `Lazy`, with the
+  library's names, so the change in the 65 files that use them is `spin::` to
+  `crate::sync::`. The apps reach the same file through the kit (`theos_app::sync`, and
+  `pub use theos_app::sync` at each app's top, where the kernel's shared files look for
+  `crate::sync`). `try_lock` uses the compare-and-swap that can't fail by chance: who asks
+  takes "no" to mean somebody has it. **Checked:** `tools/basetest` (eight threads adding
+  to one number and pushing to one list, nothing lost; sixteen at one `Once` and one
+  `Lazy`, made once; a free lock never refused in ten million tries), then both builds
+  with every app.
+- **Logging** (`log`, used only by the vendored ACPI reader). The reader's `warn!`,
+  `trace!` and the rest are `say_warn!`, `say_trace!` now, to one function its user gives
+  it (`acpi::said::to(heard, up_to)`); nothing is put into words unless it's wanted, as
+  before. `src/aml.rs` passes warnings and errors to the log, `tools/acpitest` everything
+  when asked. **Checked:** `tools/acpitest` over the 90 laptops' tables kept for it reads
+  79 as before, line for line the same.
+- **Fixed-width letters** (`noto-sans-mono-bitmap`: Noto Sans Mono as ready-made bitmaps
+  in three sizes). Now `fonts/NotoSansMono-Regular.ttf`, the tenth of Theos's fonts
+  (`Face::Mono`; `appabi::layout::FONT_COUNT` is 10, so apps are shown it), drawn like
+  every other letter. `gfx::mono_cell(px)` says, for a cell 16, 20 or 32 tall, how wide it
+  is (7, 9, 14, as the bitmaps were), how big its letters are (12, 15, 23 pixels an em:
+  the font's lines are 1.362 em and its letters 0.6 em) and where they stand (13, 16, 25
+  down). `Canvas::mono_char` puts a letter in the middle of its cell with `text_face`,
+  which already knows about the scale: the Text Editor, Bravo, the Terminal and a
+  program's words are sharp at Large and Extra large for it, where the bitmaps were
+  enlarged. A character the font hasn't got is still drawn from Theos's other fonts.
+- **The crash screen** drew those bitmaps because it may use no memory and no lock. Its
+  letters are made when Theos starts (`crash::prepare`, just before the screen is
+  registered for crashes: space to `~` in the three sizes, how much of each pixel is
+  covered) and kept in a `Once`; showing a crash reads them with one atomic load. They're
+  blended into the screen's one colour, so they're smooth where they were on-or-off;
+  bold is the same letter struck twice a pixel apart. Tried with `crashtest`.
+- **Left**, in the order planned: the PC processor's structures (`x86_64`: 19 files; the
+  interrupt and segment tables, paging, the registers), then deflate, PNG and JPEG, the
+  font reader and the mathematics library last, and the ACPI reader longest. With the
+  ACPI reader go eight of the 25 (it brings its own locks, lists and bit tools).
+
+# Apps
+
+## Apps that run separately (`apps/`)
+
+Most of Theos's apps are part of the kernel. An app can instead be a program of its own,
+which the kernel's app engine runs in its own address space at the processor's lowest
+privilege, alongside the desktop on a free core (`src/user.rs`; how it works is in
+[hardware.md](hardware.md), "The app engine"). Such an app can't take anything else down
+with it, and everything it had is handed back when it ends. The Calculator, the six games,
+the Recording Studio, Experiments, Show me how, Mail, the Camera, the Voice Recorder, the
+Clock, the Calendar, Notes, Contacts, Photo Frame, Music, the Sound Editor, the Video
+Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer, PDF, the Text Editor, Paint, Spreadsheets), the reading apps
+(Books, the Encyclopedia), Bravo's editor and the Terminal are.
+
+- **Where things are.** `apps/sdk` is the library an app is built with; `apps/bravo` has
+  the apps written in Bravo (the Calculator, which was `apps/calculator`);
+  `apps/games`, `apps/studio`, `apps/tools` (Experiments, Show me how, Mail, the Camera,
+  the Voice Recorder, the Clock, the Calendar, Notes, Contacts: one program, started for one
+  in each window), `apps/docs` (the
+  document and reading apps, likewise), `apps/media` (Music, the Sound Editor, the Video
+  Editor, Photos, Videos) and `apps/models` (the 3D Viewer and the 3D Editor) are apps; `src/appabi.rs` is the agreement between an app and the
+  kernel (the calls, the events, where an app's memory is), one file that both sides
+  compile. `apps/app.ld` puts a program at the address every app starts at. The games'
+  source moved from `src/games` to `apps/games/src/games`; they're built with the kernel's
+  own `src/g3d`, `src/gfx.rs`, `src/font.rs` and `src/math`.
+- **Building.** Nothing extra: the kernel's `build.rs` builds `apps/` for the same kind of
+  computer (into `target/apps`) and the kernel takes the programs in. By hand, from
+  `apps/`: `cargo build --release` (PC apps), or with `--target aarch64-unknown-none`.
+  A change to anything an app is built from (the kernel's drawing or maths files too)
+  rebuilds the apps and then the kernel.
+- **Writing one.** `#![no_std]`, `#![no_main]`, implement `theos_app::App` (`draw`, and as
+  needed `press` (with which button), `drag`, `release`, `key` (every key down and up),
+  `wheel`, `frame`, `focus`), and end with `theos_app::main!(|| your app)`; the crate's
+  `build.rs` is `apps/studio`'s. `alloc` works, from any core. Draw with
+  `theos_app::gfx` (the kernel's own `Canvas`, fonts included): the loop hands the finished
+  picture over. Ask for frames with `theos_app::frame_in(ticks)` (1 while animating),
+  spread work with `theos_app::parallel` (or the kernel's names, `smp::run` and
+  `math::par::run`), keep files with `read_file` / `write_file` (only those its `Program`
+  lists), play sound through the `hda` stand-in. A built-in app's source builds as it is
+  when what it uses from the kernel has a stand-in: re-export them from the app's root
+  (`pub use theos_app::{cpu, gfx, hda, ...}`), as `apps/games/src/main.rs` does. In the
+  kernel: its `Program` in `user::programs` (memory, files), a `user::Hosted` in the
+  desktop where the app's own state was (`draw`, `on_press`, `on_drag`, `on_release`,
+  `on_key`, `on_wheel`), and `Desktop::hosted` / `tick_hosted` know it.
+- **What only some programs may do** (`Program::rights` in `user.rs`: the screen, sound
+  coming in, the camera, hotkeys, saving videos, the person's files) is asked for with the
+  calls in `appabi::call` from `SCREEN_ON` on; `Process::with_rights` refuses them to any other
+  program. The library wraps them as `theos_app::{screen, camera, save}`, the input half
+  of `hda`, and `theos_app::{library, usb, fs}`: stand-ins with the kernel's names
+  (`Storage::list`, `read_file`, `save_file`, `Usb::sources`, `DirEntry` ...) that ask the
+  kernel by `call::FS`, so code written for the kernel's file system builds unchanged. A
+  `DirEntry` an app holds is a handle (its `first_cluster` is the number the kernel gave it,
+  nothing on the disk); requests and answers are `appabi::wire` bytes, served by
+  `user::Files` on the first core. Also for any app: `notice`, `open_app`, `hint`, `speak`,
+  `settings_text`, `read_own` / `write_own` (a person's own files its program lists),
+  `title` (the window's title), `recent` (for the "carry on" cards). Printing (the print
+  right): `call::PRINTERS`, `PRINT_PAGE`, `PRINT`, as `apps/docs` uses them. An app that
+  opens files implements `App::open` (`Open::Library`/`Usb` with handles, `Named`,
+  `LookUp`: the desktop sends them with `Hosted::open`) and `App::changed` (storage or a
+  drive came or went). For a double-click, compare `theos_app::event_ticks()` (when the
+  click happened), not the ticks now. `App::closing` runs when the window closes (keep what
+  needs keeping: the program ends straight after, and Theos ends it two seconds later
+  whatever it's doing); `ring(text)` rings as an alarm does; `offer_undo(text)` shows the
+  notice with Undo, and `App::undo` puts back what was deleted; `App::wheel_at` has where
+  the pointer is. `status_all(busy, recording, awake)`: awake while something plays (no
+  screensaver or idle sleep); `App::media` gets the media keys (Music); `open_in(app,
+  file, folder)` opens a file the app has in another app. `App::hover` gets the pointer's
+  moves with no button held (only Photos and Videos are sent them). A program may change only the
+  settings its `Program::settings` lists (`call::CHANGE_SETTINGS`). A video player hands
+  each decoded picture to Theos with `video_frame(frame, place)` and paints the place in
+  `abi::VIDEO_KEY` (Theos puts the picture there: on the overlay plane, or converted on
+  every core, only where the key colour is left), `video_off()` when it stops, and
+  `fullscreen(on)` for the main screen to itself; H.264 through the graphics chip is
+  `call::H264` (`apps/media` registers it as the player's decoder with
+  `media::dec::set_h264_elsewhere`). Triangles through the graphics chip's render engine:
+  `theos_app::render3d::{can, draw, free}`. An app that wants every move and button as
+  they are (Blender's middle button, a move with none held) asks with
+  `status_bits(status::MOUSE)` and gets `App::mouse` instead of `press`, `drag`, `release`
+  and `hover`; with `status::CAPTURED` every move comes to it wherever the pointer is.
+  `theos_app::heap_use()` says how big its heap may get. An app that draws only through its
+  canvas's calls (never its pixels or its size directly) says so with `App::native`: at
+  Settings > Size's larger sizes it then gets a canvas at the screen's own pixels with the
+  layout's scale (`event::SIZE`'s `c`, `Canvas::with_scale`), still laid out in the same
+  layout pixels, and its picture is placed as it is rather than enlarged. The desktop reads again a file an app saved when it keeps a copy
+  (`Desktop::everyday_written`). The library has the kernel's image decoders and
+  codecs (`image`, `imgfmt`, `media`, `video`), so pictures in a file are decoded in the
+  app.
+- **A new call.** Add its number to `appabi.rs`, serve it in `Process::call` (`user.rs`),
+  and wrap it in `apps/sdk`. Serve it as if the app were hostile: look every address up
+  with `Memory::read` / `write` (never use it as a pointer), bound every number before
+  kernel code sees it, and remember it may come from any core: anything that only the
+  first core may touch (storage, USB) goes through `DeskCall`, served by `Hosted::serve`
+  from the desktop's tick.
+- **Trying it.** `failtest=<ways>:<app> open=<app>` (below) has the app go wrong on
+  purpose. The log says how each ended, and the heap's size before and after.
+  `user: <app> closed: ...` gives its turns, calls, pictures, parts of shared work and how
+  long they took.
+
+## Fewer apps, each in one place (2026-12-12)
+
+The Photo Frame app beside Photos confused people (two apps for one set of photos), and the
+menu had grown to 38 apps in eight folders. Apps that did one part of another's job became
+buttons in it; the menu (`APPS` in `desktop.rs`) is the thirteen everyday apps and two
+folders, Games and More: 28 apps, 15 tiles.
+
+| Button | In | Opens |
+|---|---|---|
+| Bring in photos, Camera, Slideshow | Photos (`photosui.rs`, `MORE`) | Import, Camera, the slideshow itself (`call::SLIDESHOW`, as Photo Frame's Start) |
+| Bring in videos, Make a film, Record the screen | Videos (`videos.rs`) | Import, Video Editor, Recording Studio |
+| Record (beside Open in Sound Editor) | Music (`music.rs`, `record_button`) | Voice Recorder |
+| Drives (bottom left) | Files (`files.rs`, `drives_btn`, `FilesAction::OpenApp`) | Drives (`App::Disks`, renamed from Disks) |
+| Edit | 3D Viewer | 3D Editor (as before) |
+
+- `App::part_of` says which app each belongs to; the Text Editor still opens for a text file,
+  and Photo Frame's choices from Settings > Display.
+- `app_named` (what `theos_app::open_app`, `open=`, Recent.txt and the document shell use)
+  looks through `apps::ALL`, not only the menu, and takes "Disks" for Drives; the menu's
+  search finds every app (the menu's own first); every app's icon is made, for its window and
+  the taskbar.
+- Kids mode: the choice bits stay where they were in Settings.txt; "Photo Frame" and "Text
+  Editor" are kept as empty, unshown places (`shown_kids_choice`), Photos taking Photo Frame
+  and Camera, Writer the Text Editor.
+- Also mended: Music's speed button lay on "next" at 800 pixels (the shorter volume bar now
+  under 900, and the button counted when shuffle and repeat move); Photo Frame's choices ran
+  into each other at its 640 width (every row wraps now, and it opens at 900 by 580); the
+  backup reminder under the clock showed as a cut-off strip above the open menu (left out
+  while the menu covers it).
+- **QEMU** (ARM KVM, 800x600; the pointer starts at (400, 300), `move:` is relative): Photos
+  (`open=Photos`) Bring in photos (404, 61), Camera (527, 61), Slideshow (629, 61), Print
+  (735, 61); Videos Bring in videos (423, 63), Make a film (558, 63), Record the screen (706,
+  63); Music Record (487, 66); Files Drives (176, 463); the taskbar's Applications button
+  at (318, 566) with no window open; the menu is three rows of five tiles.
+
+## Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)
+
+From the E6530's log: opening Photos read all 30 photos (60 MB) and decoded each at full size
+(most 3840 wide: 0.4-0.6 s each on the Pi natively, about 1 s inside the app; 4 s on eight
+cores there, 9 s for 26 in QEMU), every time; Videos opened every video for its picture.
+
+- **`apps/media/src/thumbstore.rs`**: what's remembered of each file, in one own file per app
+  (`PhotoThumbs.bin`, `VideoThumbs.bin`: in each program's `own_files`, and in
+  `library::THEOS_FILES` so Files doesn't show them; not per person). Format: "THEOSTH1", then
+  key, four u64, a text, a JPEG (q85). The key is folder/name|size|mtime: **not** the first
+  cluster, which an app gets as a per-listing handle (it changed between openings). Kept under
+  14 MB, files shown now first.
+- Photos (`restore_kept`, `remember`, `store_to_write`): n = [w<<32|h, y<<16|m<<8|d, xxh64,
+  phash]; up to 48 put back per turn (on screen first); written once every photo has its
+  thumbnail and something was new. QEMU ARM KVM, 26 Family Pack photos: first opening 9 s,
+  second 1.5 s with nothing read (149 KB).
+- Videos (`on_screen_first`, `poster`): n[0] = length in ms (u64::MAX unknown), text = why it
+  won't play; a video that couldn't be read isn't remembered. Pictures from 8% in (at most
+  40 s), else a quarter in, else the start, whichever is lightest (brightness >= 40 stops).
+- Not done: a quicker first decode. zune-jpeg has no reduced-size decode and its x86 SIMD is
+  AVX2-only (Ivy Bridge has none); `tools/mediatest image` with `MT_THUMB=1` times the parts.
+- **Slideshow choices**: Settings `slide_clock`, `slide_album`, `slide_fill` (with
+  `slide_time`, `shuffle`), Settings > Display's "Photos full screen" card, and Photos'
+  panel (`apps/media/src/slidepanel.rs`, changing them through `CHANGE_SETTINGS`: Photos'
+  program may change those five). `call::SLIDESHOW` takes an optional list of file and folder
+  handles (as `PRINT_PHOTOS`): "These N" plays only what Photos shows. `frame.rs`: photos are
+  `photos::Source`s, `cut_to` for filling, the shadow band only under what's written.
+- **shim**: Fedora's 15.8 took the E6530 firmware's load options for a file name ("Failed to
+  open \EFI\BOOT\... falling back to default loader", 2 s); Ubuntu's 15.8 is built with
+  `DISABLE_REMOVABLE_LOAD_OPTIONS` and goes straight on (secureboot/README.md). Test without
+  Secure Boot: a folder disk (`-drive file=fat:rw:DIR`) with the shim as `EFI/BOOT/SHIM.EFI`
+  and no BOOTX64.EFI drops OVMF into its shell; over `-nographic` serial type `fs0:`, copy it
+  to `EFI\BOOT\BOOTX64.EFI`, then run `EFI\BOOT\BOOTX64.EFI junk`.
+
+## Writer and Spreadsheets (2026-12-08)
+
+Asked to complete more of the document and worksheet editors, "with maths, making sure most
+of what they can do is usable", the first thing done was to measure usable: a check
+(`tools/edittest`) that every control is on screen, inside the window, not covering
+another, at least 24 pixels square, with its words fitting, at the editors' own window size
+(820 by 520) and three larger ones, in every tab, with every menu and dialog open; and
+that each one does what it says when it's clicked. It found Writer's second toolbar row
+1,214 pixels long: in its own 820-pixel window, and even full screen at 1024, Page break,
+Picture and Table were past the right edge, unreachable. Both editors' toolbars are now in
+tabs (Writer: Home, Insert, Page, and Table in a table; Spreadsheets: Home, Insert, Data,
+View) and wrap onto more rows, a group's buttons (−, the size, +) and the tabs kept
+together; menus are kept inside the window. 235 checks pass, the first 115 of them the
+layout; the rest drive the real editors (the same files the kernel builds, with the
+desktop's shell stubbed) as a person would.
+
+Spreadsheets:
+- **Charts** (`src/doc/chart.rs`, drawn by `src/chartdraw.rs`): a chart is a kind, a
+  title and series of references (`Sheet1!$B$2:$B$9`), so it follows its numbers, and
+  moves with its cells when rows and columns go in or out (the references through the
+  same code formulas use). Made from a selection as Excel makes one: a top row with no
+  plain numbers names the series, a left column of words or dates gives the categories,
+  series run down the columns unless the block is wider than tall. Axes run in round steps
+  (`math::scale`: Heckbert's nice numbers, 1, 2 or 5 times a power of ten, as many as fit
+  at about 40 pixels each) from zero when the numbers are all on one side of it and the
+  smallest is under 5/6 of the largest (Excel's rule); category labels that wouldn't fit
+  are thinned to every n-th. A trend line is `math::linalg::line`'s least-squares line,
+  with "y = 155x + 1125 R² = 0.8833" (checked by hand). Kept in .xlsx files as DrawingML
+  (`xl/drawings`, `xl/charts`, linked through each part's own .rels), which openpyxl reads
+  back with the same kind, series, trend line, title and place; charts Theos doesn't draw
+  come in as the nearest kind. A printed sheet's page breaks move to before a chart that
+  fits on a page, so it prints whole.
+- **Filling** (`src/doc/fill.rs`): the fill handle and Series down/across carry the first
+  cells on: numbers along their least-squares line (1, 2, 4 goes on 5.33, 6.83, as
+  Excel), one date a day at a time, dates on the same day of the month by months (the 31st
+  of a short month its last day), "Item 1" and "Q5, Q10" by their step with leading zeros
+  kept, day and month names in the case they were typed, formulas moved, anything else
+  repeated. Ctrl+D and Ctrl+R copy, as in Excel.
+- **Cells**: italic, underline, strikethrough, sizes, borders and wrapping; rows as tall as
+  their biggest or most wrapped text (worked out from the text, or set by dragging the
+  row's edge); frozen rows and columns. All kept in .xlsx files (Excel's ht, customHeight,
+  pane xSplit/ySplit); openpyxl reads them back.
+- **Functions**: 93 more (267), in `src/doc/formula_more.rs`, a child of the evaluator
+  sharing its arguments' handling: whole numbers, number bases and Roman numerals, more
+  statistics (skewness and kurtosis by Excel's sample formulas, covariances, PERCENTRANK
+  between neighbours), exponential fits (LOGEST and GROWTH: the least-squares line through
+  (x, ln y)), working days with holidays, ISO weeks, YEARFRAC's bases, SUBTOTAL leaving out
+  other subtotals, depreciation (DB's rate rounded to three places, as Excel's), loan sums,
+  ROW and COLUMN of the cell the formula is in. Each against the examples in Excel's own
+  help (where a figure there disagreed with Theos's, it was worked again in Python: Theos
+  was right each time, the help's figure rounded or misremembered). A table of help
+  (`src/doc/fnhelp.rs`: what each takes and does, and its kind) feeds the offers while a
+  formula is typed and the list of functions; doctest checks it covers exactly the names
+  the engine knows, and that every one of them answers (none is #NAME?).
+
+Writer:
+- **Equations** (`src/writer/eq.rs`): the linear form (Word's, with TeX's names) parsed
+  into fractions, scripts, roots, big operators and growing brackets, then laid out as
+  boxes (width, height, depth) of text and lines in points: relations 5/18 of an em apart,
+  binary operators 4/18, the maths axis at 0.26 em, scripts at 70%, a fraction's parts at
+  90% then 80% deeper, tall brackets drawn as strokes. Drawn on screen, into PDFs (a
+  stroked polyline added to the PDF writer) and kept in .docx files as Office Math; ten
+  sample equations go to Office Math and back to the same equation.
+- **Fields**: a character standing for the page number, the number of pages, the date, or
+  a table formula. A formula is worked out by building a workbook from the table (A1 the
+  top-left cell), turning ABOVE, LEFT, BELOW and RIGHT into the range of numbers that way,
+  and asking the spreadsheet's engine, so a table can use any of its functions. Kept as
+  Word's simple fields, read from simple and complex ones (other fields keep their text).
+- **Table of contents**: paragraphs marked as its entries, made again from the headings
+  (with the page each is on in the last layout) after every change, laid out at most three
+  times when the new lines push headings onto other pages; a contents line's tab runs to
+  the margin with dot leaders. Written as Word's TOC field with its TOC Heading and TOC 1-3
+  styles and a right tab with dots, so Word shows it and can update it.
+- **Pages**: paper size, sideways pages (w:orient), margins, a header and a footer (each a
+  line with fields, in its own part), undone like any change.
+- **Symbols**: `fonts/NotoSansMath-Symbols.ttf`, Noto Sans Math cut to its symbol blocks
+  (117 KB of the 1 MB), is where any character the text fonts lack is drawn from, on
+  screen and in PDFs (the text is split into runs by the face that has each character).
+  The fonts' lock isn't re-entrant, so a document's equations are laid out before its text
+  takes the lock.
+python-docx reads the files back: the page size, header and footer with their fields, the
+contents' styles and TOC field, a table with its formula field, an equation as Office Math.
+
+# Bravo, in the order it was built
+
+## A language for apps: Bravo (2026-12-14)
+
+Asked for: a new language for Theos's app developers, simpler to read and write, safe by
+design, usable on Theos itself, able to match C or Rust in future, and simple enough for
+drag and drop later (first asked for as "D", which is another language's name; then named
+Bravo, with "document and start on the steps"). What it is: [language.md](language.md).
+
+Step 1 of its plan is done: the language itself, off Theos.
+- `src/bravo` (`mod.rs`: `read`, `format`, `compile`): `lex`, `parse` → `ast` (everything
+  the writer wrote, comments included); `fmt` (the standard form); `check` → `code` (names
+  looked up, operations settled by type); `run` (the interpreter: `Host` with `show`,
+  `carry_on`, `room`; `Limits`; `Stopped`). Only `alloc` and `libm`. **Not yet a module of
+  the kernel or of an app**: `tools/bravotest` is what builds it (`#[path]`, from a
+  `#![no_std]` library, so anything from `std` wouldn't compile).
+- Decided while building it (the first sketch differed): a statement is a line; item numbers
+  start at 1; `&` joins texts; `/` always gives a number, `div` and `mod` are for wholes; a
+  whole becomes a number where one is wanted, never the reverse; `leave` and `skip`; `when`'s
+  cases are `is ...` lines with a block under each; `try call else` + block; a comma may
+  close a row in brackets; comments are kept on the things in brackets they stand beside.
+- The hand-over rule ended up as: two `change` arguments of one call mustn't overlap
+  (fields told apart by the checker, item numbers at run time). The first version also
+  forbade reading the variable elsewhere in the call, which turned down
+  `add(change c.log, "hit {c.hits}")` and `swap(change a[1], change a[3])` for nothing:
+  the other arguments are values worked out before anything is taken.
+- What makes "nothing else can go wrong" true in `run.rs`, each found by asking what a
+  hostile program could do: nesting counted per function before it runs (`deep_*`) and
+  charged at each call; `Items`/`Entries` thrown away from a pile, `same` from a pile,
+  `text_in` to a depth; `Room::takes` before anything is made. `eval` is kept small on the
+  stack (`make`, `item`, `entry`, `binary`, `call`, `builtin` are their own functions):
+  that took the worst case from 665 KiB to under 200 at the same limit.
+- `tools/bravotest`: `tests/run` (`.out`), `tests/reject` (`.problems`, several programs to
+  a file with `---` between), `tests/format` (`.formatted`), `tests/bench`; `bless` writes
+  the expected files from what happens now (read them before committing); `bench`, `fuzz N`,
+  `run|check|format FILE`. It runs everything on a 1 MiB thread (an app's stack) with a
+  counting allocator behind `Host::room`.
+- Speed (Pi 4): 60 to 130 times slower than Rust at sums and loops, 8 at texts and tables.
+  What was tried: the commonest sums done in `eval` itself and a variable's own field or
+  item set without working out a path (balls 322 → 187 ms, primes 380 → 283). The rest is
+  what walking a tree costs; the plan's answer is the translator to Rust.
+- Next (step 2): a Programs app. To settle then: the interpreter's stack (an app has 1 MiB;
+  the limit of 3,500 fits half of it on ARM, **not measured on the PC build**), what
+  `Host::room` asks Theos's heap, and where programs are kept.
+
+## Bravo's editor and the Terminal (2026-12-14, later)
+
+Asked for: "an editor for Bravo and a terminal to run commands and browse folders" (step 2
+of [language.md](language.md)'s plan, and more). What they do: [features.md](features.md),
+"Bravo and the Terminal".
+
+- **Where.** Both are in the docs program (`apps/docs`, started with 7 and 8), because the
+  editor is the Text Editor's editing with things round it and both run programs the same
+  way. `App::Bravo`, `App::Terminal` (the end of `apps::ALL`, so earlier apps keep their
+  numbers); the menu's More folder; `.bravo` files are Bravo's in `docapps`, Files' badge
+  and the search. Bravo opens maximized like the other editors.
+- **Running a program without the app going deaf** (`apps/sdk/src/side.rs`,
+  `apps/docs/src/bravorun.rs`). The interpreter calls itself as deep as the program does, so
+  it can't be stopped half way and carried on later as it is; and an app that doesn't answer
+  for 20 seconds is closed. So it runs on a stack of its own: `Side::resume` steps onto it
+  (a dozen instructions of assembly each for the PC and ARM: the registers a function must
+  keep, on to the stack being left, and off the one arrived at), and `side::pause()` steps
+  back. The interpreter's `Host::carry_on` (asked every 4,000 steps) pauses when its turn's
+  hundredth of a second is up; the app's next frame gives it another. `Runner` holds what's
+  shared between the two sides (lines shown, stop asked for, how it ended) in an
+  `Rc<RefCell>`, never borrowed across a pause.
+- **The stack it needs was measured, not guessed.** `tools/bravotest` had measured 478 KiB
+  at the deepest allowed, on the host, built for speed. Built as apps are (for size) the
+  same took 1,148 KiB: the Terminal's `selftest` (typed like a command; it isn't in `help`)
+  runs the worst shapes and reads how far down the stack's filling was overwritten. Hence
+  12 MiB and a depth of 6,000 (1,973 KiB at the worst on ARM, 2,150 on the PC). The stack's lowest words are
+  checked after every turn, and the app ends itself if they were touched.
+- **`selftest` found its own mistake**: run all at once under the PC's emulation it took
+  longer than 20 seconds, and Theos closed the Terminal for not answering. It's a job now,
+  a turn a frame, as everything long there is (`Job`: a program, a copy, a search, the
+  test).
+- **Memory.** `Host::room` is answered from the app's heap (`heap_use`): a program may hold
+  256 MB more than was in use when it started, and never the last 24 MB the app could have.
+- **The Text Editor's hooks** (`textedit.rs`): `for_code` (its own toolbar, a line's letters'
+  colours, which lines open and close a block), `marks`, `note`, `asked` (a button that's
+  the outer editor's to answer), `stamp`, `set_text`, `go_to`. `DocEditor` got `tick` (a
+  frame the open document asked for) and `on_wheel_at`.
+- **Files from an app** (`appabi::wire`): `RENAME`, `MOVE`, `SPACE`, `OWN` (is this one of
+  Theos's own files at the top of storage?). `call::OPEN_IN` with "?" for the app opens a
+  file in whichever app opens such files, as Files would (`Desktop::open_shown`). What the
+  Terminal or Bravo writes makes the other apps look at the library again.
+- **Letters the fixed-width font hasn't got** (it has English's) are drawn with Theos's own
+  font in the middle of the cell (`Canvas::mono_char`): the shop example's pound sign was a
+  question mark, as an é in the Text Editor has been all along.
+- **A window never opens smaller than its app can be made** where the screen has room
+  (`Desktop::open`): Bravo's, 900 wide, opened 840 wide on a 1024-wide screen and stayed
+  blank until the first click.
+- **Testing** (ARM under KVM, the PC emulated): a library of text files and programs
+  (`mkimg library`), `open=Terminal` or `open=Bravo`, typed with `type:` and `key:ret`
+  (test.sh can now type `* & < > { } [ ] \ |` too). Maximized at 1024x768: the list's rows
+  are at y = 161 + 46 a row, New program (935,72), Run (286,64), Check (355,64), Tidy
+  (427,64); F5 runs, Esc stops.
+- Not done: a program asking for something typed (`ask`), files and windows for programs;
+  the Terminal writing to USB drives, copying folders, selecting text with the mouse.
+
+## Bravo's sub-languages (2026-12-14, later still)
+
+Asked for: "multiple sub languages for different usages. For example a simplified graphics,
+math/data science, systems hardware, database management". What they are:
+[language.md](language.md), "Sub-languages".
+
+- **One language, several vocabularies.** Four languages would be four things to learn, four
+  checkers and formatters to keep, and values that can't pass between them. A sub-language
+  here is a `use` line that brings in words: functions, values (the colours' names), a type
+  (`Colour`). `src/bravo/kit.rs` is the whole of what the checker needs: each word, what it
+  takes, what it gives, whether it only works a value out (`pure`: a `let` outside the
+  functions may call it). Without its `use` line a word is the program's own, so adding a
+  sub-language or a word can't break an older program; with it, the checker refuses the
+  word another meaning (a case or a function for a function's name, a variable or a case
+  for a value's: variables and functions don't share names in Bravo, so `let line = 5`
+  beside `line(...)` is fine).
+- **Who does the work.** `data` is done in `kit.rs` itself (`native`), so it's the same
+  wherever Bravo runs. `graphics` is `Host::kit(kit, function, args)`: whoever runs the
+  program has the picture. `tools/bravotest`'s host writes each call down among what the
+  program shows (`[graphics circle(280, 30, 12)]`), which is how the words are tested
+  without a screen; the Terminal's and the editor's are `bravorun.rs`.
+- **Drawing that can't hurt** (`apps/docs/src/paper.rs`). Theos's own drawing trusts its
+  callers: `line_thick` asks for a raster the size of the line's box (a line to (100000,
+  100000) would be 10 GB), `circle` and `triangle` walk the whole box, and their sums
+  overflow past a few thousand dots, which stops an app built with overflow checks. So a
+  program's paper fills shapes itself, a row at a time between where the shape starts and
+  ends on that row, cut to the paper, four fine rows a row for soft edges. Drawing counts
+  towards the turn's time (a few million dots, then the clock is looked at).
+- **Frames.** `next_frame()` marks the picture fresh and pauses the program's side until a
+  fiftieth of a second after the last frame; the editor draws the paper when it's fresh.
+- **The keys are the program's while it draws** (`BravoEd::steer`): the Text Editor's `Keys`
+  still sees every key (`note_key`) so Shift is right afterwards; which keys are down is
+  kept by each key's own number, since a key coming up doesn't say what letter it was.
+  Pointer moves with no button held reach Bravo as they do Photos (`Desktop`'s hover).
+- `random(low, high)` is Bravo's own (not a sub-language's): `Host::random`, or the same
+  numbers every run where the host has none (the tests).
+- Tried (ARM under KVM): `Programs/picture.bravo` and `ball.bravo` in the test library;
+  the list's rows are now ball 161, broken 207, forever 253, hello 299, picture 345.
+- Not made then: `store`, `machine`; `from ... where ... sort by`; charts; sound; a picture
+  in a window of its own, or saved as a photo. (`store`, `time` and `sound` came the same
+  evening: above.)
+
+## Bravo reaching the world: ask, store, time, sound (2026-12-14, evening)
+
+Asked for: the first steps of "what's needed for Bravo to become a full language": programs
+that reach the world, then programs as apps. This is the first. What the words are:
+[language.md](language.md).
+
+- **`ask` is Bravo's own word**, not a sub-language's (every program may want it):
+  `Host::ask(question) -> Result<String, String>`. A host with nobody to answer stops the
+  program with a sentence; `tools/bravotest` answers from a `.in` file beside the test (and
+  from the keyboard under `bravotest run`). A `let` outside the functions can't `ask`.
+- **In an app, asking is pausing.** `bravorun.rs`'s `Hand::ask` puts the question in the
+  link and pauses the interpreter's side until `Runner::answer` has put an answer there
+  (or the program is stopped). `Runner::next_in` says how many ticks until the program
+  wants its next turn, so a program waiting for an answer in silence costs no frames at
+  all, and one in `wait(60)` wakes five times a second (to hear Stop) and not a hundred.
+- **`keep` and `kept` are words on files.** `keep.rs` writes a value the way it would be
+  written in a program (a list's or table's items a line each) and reads words back as a
+  value *of a type*: the checker has to know what `kept(...)` gives, so it takes it from
+  where it's used (`let x: list of whole = kept("x") or else []`; `or else` hands its left
+  side the hint) and says so in a sentence when there's nothing to take it from. Reading
+  is all or nothing: a record's fields by name in any order, a missing one from the
+  record's own starting value (`RecordInfo::defaults`, worked out by the interpreter),
+  an unknown one passed over whatever it holds; anything else and `kept` gives nothing.
+- **A host only ever sees a file's name and words.** `run.rs` turns `keep` into
+  `write_file` and `kept` into `read_file` before the host is asked, and looks the name
+  over itself (`kit::file_name`: no `/ \ : * ? " < > |`, no dot or space at either end, 60
+  letters; `.txt` added when there's no ending), so every host refuses the same names and
+  none has to remember to. The same for a note's name (`kit::pitch`).
+- **The folder** is `Documents/Bravo/<program's name>` (`Runner::new(code, name)`: the
+  file's name without `.bravo`; the editor learns it from `load` and `DocEditor::renamed`).
+  Made at the first write, never for a read. Every call lists the folder afresh (another
+  window may have changed it), which also finds the file a write replaces. `forget` is
+  `recycle_in`. 4 MB a file, 500 files.
+- **Sound** is made in `bravorun.rs` (`Tune`): a line of notes played one after another and
+  up to eight sounds on top, a sine with a little of its second and third harmonics, each
+  note faded in over 4 ms and out over 25 so they don't click. Played as owner `GAMES`
+  (no right needed: the kernel lets a game be heard while its window is in front and
+  nothing else plays), kept 0.12 s ahead of the speakers (`hda::write_pos - played`), not
+  the 0.3 s `wanted` allows, so a `beep` on a key press is heard at once. When it can't be
+  heard the line moves on by the clock, so `while sounding()` behaves the same. `turn`
+  answers "still going" until the last note has played, so a tune isn't cut off by the
+  program's last line.
+- **`stage.rs`**: what a running program looks like in a rectangle (its words, its
+  picture, the line an answer is typed on, which keys and pointer moves are its own),
+  taken out of `bravoedit.rs` so that the program window to come is the same thing with a
+  different frame round it.
+- Not made: picking a file to read from elsewhere (a program reaches only its own folder);
+  bytes; the microphone; a picture kept as a photo.
+
+## A Bravo program as an app (2026-12-14, night)
+
+Asked for: the second step, "let a program be an app (in the Applications menu with a
+window of its own; the `state`/`window` part)". What it does: [features.md](features.md),
+"Bravo and the Terminal"; the language's side: [language.md](language.md), "Apps".
+
+- **One more app for the kernel: `App::Program`** (the docs program started with 9,
+  `apps/docs/src/player.rs`): a window whose inside is a `Stage`. It's told what to run
+  with the events every hosted app already has: `Open::Item(k)` (the k-th of the person's
+  menu programs), or a file another app was shown (`Open::Library`/`Usb`: the Terminal's
+  `launch` is `open_in("Program", file, folder)`). One window: a program started while
+  another is running takes its place. (`App` is one window an app; several program
+  windows at once would want that changed first.)
+- **The menu's programs are a file**, the person's own `Programs.txt` (in
+  `people::OWN_FILES`, so each person has theirs): a file's name to a line. Bravo's
+  editor writes it (the Menu button; `Program::own_files` lets both programs reach it),
+  the desktop reads it when storage appears and whenever an app writes it
+  (`everyday_written`), and the Applications menu shows a third folder, `Folder::Mine`,
+  when the list isn't empty: `MenuEntry::Program(k)`, named and drawn from the list
+  (`entry_name`, `entry_icon`: a letter on one of eight tiles chosen by the name's sum,
+  `icons::program_icon`). Typing in the menu finds them by name. The program window
+  looks the file up by name in Theos storage each time (`all_files`), so a program moved
+  to another folder still runs, and one renamed or deleted says so.
+- **A window the size the app says**: a new call, `WINDOW_SIZE` (68). The desktop fits
+  the window's inside to what's asked, about its middle, within the screen and the app's
+  smallest size (`fit_window`); a window that fills the screen stays. The program window
+  asks when an app first describes itself, and asks for the usual size back when a
+  program that isn't an app is run after one.
+- **An app's window is described, not built** (`src/bravo/ui.rs`). The description is a
+  block of ordinary statements in which seven more are allowed (`column`, `row`, `label`,
+  `button`, `field`, `tick`, `space`), so `if` and the loops need nothing new to make a
+  window that depends on the state. The interpreter runs it into a list of `Widget`s,
+  hands that to `Host::window`, and gets back an `Event`; it does what the event calls
+  for and describes the window again. Nothing on the screen has state of its own that
+  could fall out of step with the program's.
+- **The state lives in the first places of the description's frame**, so assignment,
+  `change` and `for each change` work on it with the code they already had, and the
+  checker's one place for "may this be changed here?" (`place`) is where the rule lives:
+  the description may not change the state, a button may, and a button may not change
+  what the description named (`Kind::State`, `In::Window`/`In::Button`, `floor`).
+  Functions never see the state: it isn't in their scope, and a function that names one
+  of its names is told why.
+- **A button knows what the description knew.** When the description comes to a button
+  it copies its own places (not the state) beside the button's number
+  (`Action::Press(does, kept)`); pressing puts them back before the button's block runs.
+  So the `i` of a loop that made ten buttons is each button's own. The blocks themselves
+  are hoisted into `App::does` by the checker, so the interpreter holds only a number.
+- **In an app**, the stage lays the widgets out (`lay`: columns stack; rows give each
+  thing the width it likes, hand what's over to the lines to type on and take what's
+  short from them and the labels), draws them, and turns a press or a key into the
+  event. The line being typed on keeps its own letters and caret and tells the app at
+  every letter (the app's state then says the same, so the next description changes
+  nothing); when a button empties the state's text, the description says so and the line
+  follows. An app opened from the menu has the whole window (no strip along the bottom
+  until it's closed or stopped), and Esc is just a key to it; in the editor's pane Esc
+  closes it.
+- `tools/bravotest` writes each description down as an indented list and takes what's
+  done from the test's `.in` file (`press Add one`, `type Add: Milk`, `tick ...`,
+  `press Remove #2`), so apps are tested without a screen like everything else.
+- Tried (ARM under KVM): `tally` and `shopping` from the test library, by `launch` and by
+  the editor's Run; a program put in the menu with the Menu button and started from My
+  programs; a program with a mistake, and one that draws, in the program window.
+- Not made: several windows; pictures or a canvas in a window; a way to choose a
+  program's icon; programs on USB drives in the menu; a program window per program.
+
+## Bigger Bravo programs, and the guide in Theos (2026-12-14, late)
+
+Asked for: the third step ("room for bigger programs"), and then "good documentation for
+developers conveniently in the OS and current status/future to do in the project and
+GitHub". The language's side: [language.md](language.md); the guide:
+[bravo-guide.md](bravo-guide.md); the status page: [STATUS.md](../STATUS.md).
+
+- **Questions asked of lists** are one expression (`ExprKind::From`, `code::Query`):
+  `from x in list where ... sort by ... select ...`. The name is explicit (`from m in
+  members`, as `for each m in members`), so it works on lists of anything and nothing in
+  the question is ambiguous between a field and a variable. Each item sits in a place of
+  the function's frame while it's looked at, which is why a `let` outside the functions
+  can't ask one. The sort is stable. `from` stays a name unless a name and `in` follow.
+- **`any T`** is the checker's alone (`Type::Var`): the interpreter's values say what they
+  are, so a function with `any` types is carried out like any other. A call learns each
+  `any` type from what's handed over (`learn`), puts it in (`put_in`: a maybe of a maybe
+  is one maybe), and then everything handed over must fit. The first thing that says
+  what a type is settles it. Inside the function such a value can be moved, kept in lists
+  and tables, shown and compared; nothing else.
+- **Several files** are joined before the checker sees them (`compile_with`): a used
+  file's items are added to the program's (its `main` left behind, an app turned down),
+  each file once however often it's asked for. Which file a line is in rides in the high
+  bits of the line's number (`LINE_BITS`), so nothing that carries a line had to change;
+  `Problem` and `Stopped` get the file's name apart again on the way out. A `use
+  graphics` is its own file's (`Checker::file_uses`, `enter`), or a file that draws would
+  take `circle` away from every file that uses it. Whoever runs the program finds the
+  files: `tools/bravotest` in `tests/used`, the Terminal and the program window in the
+  program's folder, the editor in the folder its own file is found in (by name; a
+  program not saved yet, anywhere in Theos storage).
+- **The interpreter's stack, again.** Adding the question's arm to `eval` grew the frames
+  of `exec` and `call` by a sixth (the optimiser chose differently what to put inside
+  what), and a `Stopped` with a file's name in it made every `Result` on the way bigger:
+  the deepest test went from 478 to 878 KiB of the 1 MiB it runs on. Two changes put it
+  back to 486: a stop is boxed (`Halt::Stop(Box<Stopped>)`: stops are rare, and every
+  step carried room for one), and the statements that need the most room to carry out
+  (`other`: assignment into places, `when`, `try ... else`, the two rarer loops, `show`,
+  `fail`) have a frame of their own, so the one every nested block adds to stays small.
+  `objdump -d` on `tools/bravotest`'s binary shows each function's frame (`sub sp, sp`).
+  On Theos the Terminal's `selftest` now measures 1,491 KiB at the deepest on ARM and
+  1,611 KiB on a PC, of the interpreter's 12 MiB (they were 1,973 and 2,150).
+- **The guide** is one Markdown file, `docs/bravo-guide.md`, built into the docs program
+  (`include_str!`) and shown by `apps/docs/src/bravoguide.rs` in the editor's pane:
+  headings, paragraphs, lists and programs are all of Markdown it uses. `bravotest` checks
+  that every program fenced with ```` ```bravo ```` passes the checker and is in the
+  standard form, and that every one of Theos's own functions and every sub-language's
+  word is in it. F1 looks up the word the caret is on (`TextEd::word_at_caret`,
+  `Guide::look_up`: a word's own line in the lists of every word, or the part of the
+  guide a word like `while` belongs to).
+- **STATUS.md** at the top of the project is the one page that says where things stand
+  and what's next; it's to be brought up to date with each piece of work, like the
+  feature list.
+- Not made: a place for files many programs share; `sort by` backwards; `any` types that
+  can be compared or added (a way to say "any type that can be put in order"); searching
+  the guide; the guide for the Terminal.
+
+## Bravo as instructions, and tasks (2026-12-15, later)
+
+Asked for: "work on what you've recommended three first under the order you'd take" (the
+program as instructions with tasks on it; then values across cores and pure work shared
+out; then machine code from the instructions). This is the first of the three. What the
+words mean is in [language.md](language.md) ("Several things at once", "How it's built").
+
+- **`src/bravo/lower.rs`** runs at the end of `compile`: each function's checked tree
+  becomes a `code::Chunk` (`ops: Vec<Ins>`, a line for each, the trees and places-to-put
+  the instructions name, how many places its frame has and how many of those are the
+  function's own names). The trees are used up (`Function::body` is left empty). An app
+  gets three kinds of chunk that share one frame: `App::start` (the state), `App::draw`
+  (the window's description, which ends by giving the title) and one for each button.
+- **What stays a tree, and the order things happen in.** `busy(e)`: does working `e` out
+  call a program function, wait (`ask`, a sub-language word marked `kit::Waits`), or
+  `try`? If not, it's `Ins::Eval(tree, place)`. If so, the busy parts are worked out by
+  instructions into working places, and the tree is made over to read those
+  (`Expr::Take(place)`, which empties the place as it reads). Whatever is written before
+  a busy part and isn't written out in full is worked out before it too (`leaves`,
+  `args`): `[random(1, 6), roll()]` must throw the first die first. A local that
+  something later hands over to be changed is copied first (`changes`).
+- **Working places are emptied by reading.** A list left lying in a working place would
+  stay shared, and the next change to the list would copy it. So instructions *take* from
+  working places and copy from the function's names (`grab!` in `run.rs`); the ones with
+  a comparison in them read without taking, and are only made for values that take no
+  room (`plain`, `comparable`).
+- **`run.rs`**: `Machine::run_task` is the loop. `Frame { chunk, pc, base, dst }`; a call
+  moves its arguments from the caller's working places to the new frame's first places. A
+  `change` argument: `Ins::Open` finds the place when its turn among the arguments comes
+  (`Task::found`), the call takes what's there (`hand_over`) and notes that it's out
+  (`Out`), and returning, or a failure on its way up, puts it back. `for each change` uses
+  the same note for the item it's on. `try`: `Ins::Try` pushes a `Handler` (how many
+  frames, how many things out, how many places found); `Ins::Fail` pops one and unwinds
+  to it (`caught`), or, with none, the program has failed.
+- **Tasks.** `Task` is a stack, frames, handlers and outs of its own. The running one's
+  stack is `Machine::stack` (so `eval` and the rest are as they were); `next_task` swaps.
+  `drive` gives turns in order. `Ins::Start` makes a task for a function (its arguments
+  moved in, its answer's place in the starter's stack noted); `Ins::Join` puts the
+  starter down until its tasks are done. A word that waits, with others going, asks the
+  host without waiting (`Host::kit_soon`, `ask_soon`: `Ok(None)` is "not yet", and the
+  instruction is tried again on the task's next turn); when a whole round gets nowhere,
+  `Host::idle` waits for something to happen. Alone (`Machine::awake` is 1), the same
+  words simply wait as before, so a program without `together` is untouched. A host that
+  knows nothing of tasks still works: its waits block, one after another.
+- **The hosts.** `apps/docs/src/bravorun.rs`: each waiting task's time (`waits`), who
+  waits for the frame (`frame_waits`; the picture is marked fresh in `idle`, when everyone
+  has drawn), who's asking (`asker`; a second asker waits its turn). `next_in` no longer
+  says "wait for the person" while other tasks have a time to wait for. The interpreter's
+  side stack went from 12 MiB to 2: calls aren't on it now. `tools/bravotest`: a pretend
+  clock in millionths of a second (`idle` moves it to the next thing waited for), so what
+  tasks do comes out in the order the clock gives and is the same every run.
+- **Measured** (Pi 4, `bravotest bench`, tree against instructions in the same hour):
+  fib 154 → 131 ms, primes 277 → 170, balls 190 → 127, words 446 → 430. The interpreter's
+  own stack, 10,000 calls deep: 3 KiB (it was about 490 KiB a few hundred deep).
+- **What's next on this** (the other two of the three): values that can be handed from
+  core to core and work that only works values out shared over the cores; then machine
+  code from `Ins`. For the second the frame's places want to be told apart (those that
+  only ever hold a whole number, a number or a truth, and the rest), so that machine code
+  can write to one without first asking what was there.
+
+## Bravo on every core (2026-12-15, night)
+
+The second of the three: "values that can cross cores, then work that only works values
+out shared out automatically". What a program's writer sees is in
+[language.md](language.md) ("Work on every core", "Values and cores").
+
+- **`src/bravo/share.rs`: `Counted<T>`** takes `Rc`'s place for every text, list, table,
+  record and case (and the texts written in a program). Its count is an `AtomicUsize`
+  whose top bit says "other cores may see this". Unmarked, cloning and dropping are a
+  plain load and store; marked, `fetch_add`/`fetch_sub`. `Counted::show` marks; the
+  interpreter's rule is that whatever another core can reach is marked, with all that's
+  in it, before that core starts (`cores::show`, which stops at what's already marked: a
+  marked value's insides are always marked, because changing a value in place goes
+  through `make_mut` on every value on the way to it, and `make_mut` unmarks). This is
+  the only `unsafe` in `src/bravo` (the pointer itself, and `Places`: a row of cells each
+  written by one core). Tried first: `Arc` everywhere, 6% to 32% slower on one core;
+  with the rare paths out of line (`let_go`), `Counted` measures the same as `Rc` did.
+- **`pure.rs`** reads purity off the checked trees before `lower.rs` uses them up: a
+  function is impure if it has a `change` parameter, shows, starts tasks, asks, takes a
+  number at random, uses a sub-language word not marked `pure` in `kit.rs`, reads what's
+  kept, or calls one that is (round and round until nothing changes). `fail` and `try`
+  are allowed: a failure nobody catches on a core is "something went wrong", below.
+- **A question that can be shared** (`pure::question`: its parts pure, and nothing of the
+  function's changed in them) is lowered twice. Its *own instructions* are a chunk of
+  their own (`code::Share::chunk`, after all the others): run with an item in its place
+  they give true if it's kept, and leave what it's sorted by and what's made of it in the
+  two places after the function's names. They use the function's own frame layout, so
+  what they read of the function is where it always is (`Share::reads`). In the function
+  itself: the list into a place, `Ins::Shared`, then the question the ordinary way
+  (reading the list from that place). `Shared` either does the whole thing on the cores
+  and jumps past, or falls through.
+- **`cores.rs`.** `share_question`: `crate::math::par::run(threads, &work)` (the runner
+  Theos's apps already have; `tools/bravotest` gives it threads). Each core makes a
+  `Machine` with a host that has nothing (`Quiet`), takes the next run of items
+  (`next.fetch_add(take)`: four at first, then about a sixteenth of a round's worth by
+  how many steps an item took), runs the chunk for each, and puts what it found in its
+  place. A round is about 200,000 steps; between rounds this core asks the real host for
+  room and whether to carry on. `share_tasks` (at `Ins::Join`): the tasks just started,
+  if all are pure functions not yet begun, are each carried on by a core's machine
+  (`carry_on`), a round at a time; a machine told to pause (`Halt::Pause`, only from
+  `Machine::round`, at a loop's round or a call) puts its task down (`put_down`) for
+  another to pick up. 3,000 steps of each are done here first, so quick ones never wake
+  a core.
+- **When anything goes wrong on a core** (a stop, memory, more than forty rounds in one
+  item, anything said to the host) the cores' work is dropped and the ordinary way is
+  taken: the question's instructions that follow `Shared`, or the tasks put back in the
+  row as they were when started. The ordinary way then says what's wrong, about the
+  first item, with the line. Nothing about sharing has a sentence of its own.
+- **Is it worth it?** `pure::weight` (how much is written in the question's parts; a call
+  counts sixty) times the items must pass 150,000, and there must be thirty-two items.
+  Set by measuring on the Pi, where waking three threads costs about 0.15 ms.
+- **Pitfall met:** counting steps for the cores in every loop round (`worked += 1`, and a
+  compare for pausing) made everything 5% to 10% slower on one core. It's all in the
+  path taken every thousand steps now (`Machine::asked`).
+- **Measured** (Pi 4, `bravotest cores`): question 222 ms on four cores, 846 on one;
+  tasks 286 and 1,019; the light question 203 and 268 (most of that program is making the
+  list, which isn't shared).
+
+## Machine code from Bravo's instructions (2026-12-15, last)
+
+The third of the three. What it is and what it isn't: [language.md](language.md),
+"Machine code" under "How it's built", and "How fast".
+
+- **The shape: a trampoline.** `native::make` writes one stretch of machine code for all
+  of a program's chunks. For each instruction there's a label; an instruction that has
+  machine code (`Maker::one` returns true) is its code, one that hasn't is "back to the
+  interpreter at this instruction" (`Asm::leave(pc)`). So every jump is between labels,
+  and falling into an instruction without machine code leaves by itself. Anything that
+  can't simply be done jumps to a second label for its instruction (`Maker::out`) that
+  leaves at that same instruction, which the interpreter then carries out whole. The
+  interpreter side is one instruction, `Ins::Native(offset)`, standing in a copy of the
+  chunk's instructions (`Chunk::fast`) wherever two or more in a row have machine code
+  and the interpreter can arrive (the first of a run, or a jump's target). After machine
+  code comes back, the instruction it named is taken from the instructions themselves
+  (`ops`), not the copy, so a way in can't be re-entered for the instruction it gave up on.
+- **Nothing is called from machine code.** It reads and writes the frame (x0 / rdi) and
+  the items of lists and records, and returns. Rounds of loops are counted down in
+  `native::Ctx::left` (given as the rounds left before the host is next asked); at nothing
+  it leaves at the loop's instruction, and the interpreter does the asking.
+- **What kind of value is where** (`native::follow`): a forward pass over the
+  instructions, a row of `Holds` (nothing, whole, number, truth, "one of those", other)
+  for each instruction and working place, joined where ways meet. Named places are by
+  type (`Chunk::kinds`, from `Function::types`, which the checker now records as it
+  declares). What a field or an item read gives is by type too (`Chunk::reads`). First
+  tried with one kind for each place for the whole function: the working places are
+  reused for different kinds from statement to statement, so almost nothing qualified
+  (only the sieve got quicker). Following them instruction by instruction is what made
+  records and lists work. **It has to list every instruction that writes a place**: the
+  match in `follow` has no catch-all for that reason; a new instruction that writes must
+  be added there. A place wrongly said to hold a number would be read as one.
+- **A question's own instructions** (`cores.rs`) run many times in one frame; the working
+  places are emptied before each item now, so `follow` may take them as empty at the top.
+- **Layout.** `Value` is `repr(u8)`, `Items` `repr(transparent)`, `share::Inner`
+  `repr(C)`; `native::layout` then checks all of it on values made for the purpose and
+  finds which of a `Vec`'s three words are its pointer and its length (not something Rust
+  promises). Anything unexpected: no machine code.
+- **The assemblers** (`arm64.rs`, `x64.rs`) implement `native::Asm`: about thirty pieces
+  (load and store a place, sums that jump on overflow, divide rounding down, compare and
+  jump, numbers' sums and comparisons with "not a number" going the right way, a round).
+  Both build on any computer; which one `make` uses is by the processor it's built for.
+- **Runnable memory on Theos:** `call::CODE` (the seventieth call): the app hands the
+  bytes over, the kernel copies them into new memory of the app's mapped to run and not
+  to write (`Memory::code`, at `layout::CODE`, 32 MiB in all, never given back while the
+  app runs), and tells the processor (`arch::code_written`). Machine code is made in
+  `bravorun::Runner::with`, when a program is about to run, not when it's only checked
+  (the editor checks at every pause in typing). After some thousands of runs in one
+  sitting an app has used its 32 MiB and programs run without machine code.
+- **Checked:** `tools/bravotest` makes machine code for every program it runs and holds
+  each test program against the interpreter alone; `tests/run/native_*.bravo` are aimed at
+  it (and at each way it hands back: too big, no such item, divided by nothing). The
+  Terminal's `selftest` runs the same four with and without machine code on the computer
+  it's on and writes the verdicts to the log (`bravo selftest: ok ...`): that's how the
+  PC's assembler was tried, in the test machine, since this computer can't run it.
+- **Pitfall met:** `follow` went round for ever on a function with no working places
+  (nothing "changed", so it couldn't tell it had been there): `come`.
+- **A fault that got out (in edea33b, put right the same day):** going into machine code,
+  the interpreter gave it "the rounds left before the host is asked, or one if there are
+  none". A loop whose every round goes into machine code and comes out again (its body
+  has an instruction machine code doesn't do) then always had that one round, so the
+  count never passed through the interpreter's own asking, and the host was never asked:
+  the program couldn't be stopped and its window stopped answering. None left now means
+  none: machine code comes straight back at its round, and the interpreter counts it and
+  asks. Found by `bravotest`'s damaged programs (one of them was such a loop with its
+  `leave` moved away); `never ending: a loop that's partly machine code stops when the
+  host says so` is the check for it, and `spin.bravo` in the test library tries it with
+  Esc. A loop that's all machine code, which the first checks had, was never affected.
+- **Measured** (Pi 4, `bravotest bench`, with machine code against without): sieve 78 ms
+  and 163, balls 57 and 137, fib 126 and 128, words 433 and 433. In Theos on the Pi's
+  image: counting primes below 92,000, 59 ms (742 the day before).
+
+## More in an app's window (2026-12-15, after the three)
+
+Asked for: "work on the next few Bravo steps to complete app capability". What an app's
+writer sees: [language.md](language.md), "Apps", and the guide's example.
+
+- **Five more things in a window's description**, all words that are only words in a
+  window (`parse.rs`: `WIDGETS`): `pick words into name`, `every N seconds does ... end`,
+  `canvas W by H ... [pressed x, y does ...] end`, `menu "Name"` with `item "Words" does
+  ... end`, `dialog "Title" ... end`. In the checker, everything with a `does` goes
+  through `Checker::does` (as a button always did: it may change the state, and sees what
+  the description had named so far). A canvas's drawing is part of the description, so
+  it may not change anything; `pressed`'s two names are two places in a row
+  (`Checker::pressed_at`).
+- **Instructions:** `Ins::Every`, `Pick`, `CanvasOpen`/`CanvasClose`, `DialogClose`,
+  `MenuClose` (a dialog and a menu open as a column does, with `ColumnOpen`; a menu's
+  items are `Ins::Button`). `lower::Scope::Open(Ins)` remembers what closes each, so a
+  `return` on the way closes it.
+- **`ui.rs`:** `Widget::{Pick, Every, Canvas, Dialog, Menu}`, `Event::{Picked, PressedAt,
+  Tick}`. `Host::canvas` / `canvas_done`: between them the program's drawing words go on
+  the canvas. In `bravorun.rs` that's done by putting the program's own paper aside
+  (`Link::aside`) and a new one in its place, so every drawing word, and a game's
+  `draw()`, works on a canvas with no code of its own. The pictures go to the stage with
+  the window (`Window::pictures`).
+- **By the clock:** `Hand::window` keeps when each `every` is next due (`Link::clocks`, by
+  the order they come in the description; a new one starts from now) and answers
+  `Event::Tick` when one is; `Runner::next_in` no longer says "wait for the person" while
+  there's one.
+- **`stage.rs`:** `placed` (a clock, a menu and a dialog take no room where they're
+  written), `menus` and `bar` (the names along the top), `let_down` (the open one),
+  `laid_dialog`, `draw_thing` (one thing drawn, used for the window and for a dialog's
+  inside), `usable_now` (with a dialog up, only what's in it). The wheel moves a long
+  list's words when the pointer is over it (`picks`, noted as they're drawn). With no line
+  being typed on, an app's window is told which keys are down, as a program that draws
+  is, so `key("left")` works in what a clock does.
+- **`tools/bravotest`:** `.in` lines `choose N`, `at X Y`, `wait S` (the pretend clock:
+  whatever comes round in the time is done, soonest first); a canvas is written as its
+  drawing words between `[canvas N: W by H]` and `[canvas done]`.
+- **Tried** in the test machine as a Pi and as a PC with `dots.bravo` (the guide's
+  example): pick at (375,291), canvas pressed, menu "Picture" at (369,220), its items at
+  (367,255) and (380,287), the dialog's field (565,390) and Done (435,432), in a window
+  launched from the Terminal at 1024x768.
+
+## The rest of what an app needs: more windows, a box to write in, sliders, pictures, the pointer held (2026-12-15, night)
+
+Asked for: the five in order, of which this is the first ("Finish what an app needs").
+What an app's writer sees: [language.md](language.md), "Apps" and `graphics`; the guide's
+Sketch example.
+
+- **In the language** (`src/bravo`): `field ... lines N` (`Widget::Field` has how many
+  lines; `Ins::TypeOn` a third number), `slider words from a to b into name`
+  (`Widget::Slider`, `Ins::Slider`: the least and most in two places side by side, the
+  state's place with its top bit for a whole number's; `Event::Slid`, `Action::Slide`
+  keeps what's answered between the two), a canvas's `dragged` and `released` after
+  `pressed` (`ui::Held`: three numbers to answer with, each its own `Action::PressAt`;
+  `Ins::CanvasHeld` just before `CanvasClose`), `window "Title" when truth` for an app's
+  other windows (the checker hangs each on the end of the first window's description as
+  an `if` round a `Stmt::Window`; `Ins::WindowClose` makes a `Widget::Window` with which
+  window it is, from 1, so whoever shows it knows it from one description to the next;
+  `Event::Shut` makes the truth false), and `graphics`' `picture`, `picture_sized`,
+  `picture_wide`, `picture_tall`. A new instruction that reads places is in
+  `native::follow`'s match, as ever.
+- **Shown by the stage** (`apps/docs/src/stage.rs`): a box of several lines is laid out by
+  `wrapped` (lines broken at spaces by letters' widths, which are remembered) with
+  `page_top` kept so the caret is in sight; `Sliding` and `Holding` are a knob and a
+  canvas the pointer went down on. What's done to a window now goes through `send`: a
+  line of things the app hasn't been told yet (`todo`), told one at a time as it comes
+  back to its window (`pass`), where a knob slid or the pointer moved again takes the
+  place of the last such, and a press or a letting go never does. (Before, something
+  done while the app was busy was let go.) Typing still settles first (`settle`), so a
+  letter can't land on a line the app has since emptied.
+- **Pictures** (`bravorun.rs`, `Hand::picture`): by name, in the program's own folder
+  first, then anywhere in Theos storage; read and made into dots once a run
+  (`Link::pictures`), limits in `PICTURE_*`. `Paper::picture` draws one at any size, only
+  the part on the paper, averaging up to 4 by 4 places for one made much smaller.
+- **Several programs at once.** The desktop knows a window by its app (`App`), one window
+  an app, and that stays: there are now six program windows (`App::Program` to
+  `Program6`, `apps::PROGRAMS`), each with its own `Hosted` for the docs program's
+  "Program". `Desktop::free_program` finds one nothing is running in; the menu and the
+  Terminal's `launch` open a program there (`app_to_open`).
+- **An app's other windows** are those same six. `call::LEAF` (70; `appabi::leaf`): the app
+  asks for window 1 to 7 with a title and a size, and hands over its picture. In the
+  kernel each is a `Link` of its own with nothing running for it (`Link::leaf_of`): the
+  desktop gives it to a free program window (`Turn::leaves`, `Hosted::adopt`), which then
+  draws that link's picture and posts what happens there as it would to any app;
+  `Link::post` passes it on to the app whose window it is, with the window's number in
+  the next byte up of the event's kind. So everything the desktop does with a window
+  (moving, sizing, the dock, focus, closing) works for these with no code of its own.
+  Closing one tells the app (`event::CLOSE` with its number) and it's gone; the app
+  ending closes them all (`Link::close_leaves`). In the app kit: `theos_app::leaf` and
+  `App::leaf`. The stage keeps what it knows about each window apart (`Pane`, changed
+  places with the one being seen to by `Stage::with`) and asks Theos for the windows the
+  app describes (`see_to_leaves`), so Bravo's editor shows them too.
+- **`tools/bravotest`:** `.in` lines `slide Label: 5.5`, `drag X Y`, `release X Y`, `shut
+  Title`, and `\n` in what's typed into a box of several lines; every picture is 64 by
+  48 there but one whose name begins "missing". Tests `run/app_parts`,
+  `reject/app_parts`, `format/app_parts` (416 checks then).
+- **Tried** in the test machine as a Pi (KVM) with `sketch.bravo` from the Terminal at
+  1024x768 (`cd Programs`, `launch sketch`): drawing with the button held on the canvas
+  (275-795 x 198-438), the Pen slider (322-482, y 171), Enter and typing in the Notes
+  box (600,560), Help (771,169) opening a second window with its own title bar, its
+  Thanks button (473,430), its close button (698,325), closing the first window with it
+  open, and `launch tally` then `launch dots` side by side.
+- **Not done:** a window that isn't the desktop's own kind (no title bar, always on top),
+  a picture as a thing in a window by itself, programs on a USB drive finding their
+  pictures beside them, and more than six program windows.
+
+## A Bravo program a line at a time (2026-12-15, late)
+
+Second of the five Bravo items in STATUS.md. What it is for the person:
+[features.md](features.md), "A line at a time"; how it's built: [language.md](language.md),
+"How it's built".
+
+- **Where it is.** `src/bravo/step.rs` (`Stepper`, `lines`, `holds_at`); `Ins::Line` and
+  `code::Name` in `code.rs`, put there by `lower.rs` and `check.rs` only for a program made
+  with `compile_for(.., true)`; `Host::line` and `Line` in `run.rs`. In the docs app:
+  `bravorun.rs` (`Hand::line` waits on the side stack; `Runner::step`, `go`, `stop_soon`,
+  `set_marks`, `with_halt`), `stage.rs` (the same handed on, `Turn::halted`),
+  `bravoedit.rs` (buttons, marks, the stopped line), `bravoseen.rs` (the panel), and
+  `textedit.rs` (the margin's dots, the band, F9 to F11).
+- **Decisions.** A program is made for stepping only when it's stepped or has a marked
+  line, so Run costs nothing it didn't. Such a program gets no machine code and shares
+  nothing out, enforced in `run` and `native::make` and not left to hosts. The host
+  decides what stopping is; `Stepper` decides whether. A mark is a line of the program's
+  own file; one beside a line where nothing's done slides to the next where something is
+  (`holds_at`), as soon as the text has been checked and found right. Marks follow their
+  lines through edits by the words on them: looked for near where they were when the
+  number of lines has changed, left where they stand when it hasn't.
+- **Not done.** Changing a value while stopped; stopping on a condition; marks in a file
+  the program uses (stepping into one works, and says the file and line, but its text
+  isn't shown); opening a list or record up (a value is one row of up to 200 letters); the
+  loop's own name at a loop's top line (it shows from the next line on); stepping from the
+  Terminal or in a program opened from the menu. The text can be changed while the
+  program is stopped; the lines are then the old ones, and the pane says so.
+- **Tests.** `tools/bravotest`: 509 checks (9 programs in `tests/step`, each `.bravo` with
+  `.steps` and what must be seen in `.stepped`; every `tests/run` program also made for
+  stepping and looked at line by line; where a mark holds). `bravotest bench`: the
+  "stepped" column (Raspberry Pi 4: balls 60.5 ms plain, 198.5 stepped; fib 128.5, 178.7;
+  primes 78.2, 280.0; words 426.8, 475.1).
+- **In the test machine** (`~/.cache/theos-test/tools/termtest.sh TAG bravo ...`, 1024x768,
+  both kinds of computer). The library's `asteps.bravo` (the program in the guide's
+  manner: `twice`, `total`, `main`), `a2tally` (an app), `a3forever`, `a4greet` (asks),
+  `a5ball` (draws). Rows of the list at y = 161 + 46k. A line's margin is at x = 14, and
+  line n at y = 110 + 24(n - 1) while the text hasn't scrolled. Step (353,64) while
+  stepping, (326,64) before. With a program stopped, the panel's calls are at x = 655,
+  y = 460 + 20k. Seen there: F10 and F11 into `twice` three calls deep, Shift+F11 back
+  out, F5 to the end; a mark by click and by F9, one moved off an empty line with its
+  sentence; a mark following its line when a line is put in above; Run to a mark three
+  times round a loop; an app stopped in a button's lines when the button is pressed; a
+  program that never ends stopped by Step at 9.5 million rounds; one that asks, answered
+  and stopped at the next line; one that draws stopped by F10 while the keys were its
+  own; the Terminal's `selftest` (the deepest still 3 KiB of the interpreter's stack).
+- **Found on the way: Enter after a click.** In the Text Editor and Bravo, Enter pressed
+  straight after a click started no new line. A click leaves the place a selection would
+  start from; Enter put in the new line, and then the line's indent, which took the new
+  line for a selection and replaced it. `insert_str` now leaves nothing selected. (Paste
+  after a click also left the pasted words looking selected, for the same reason.)
+- **The toolbar.** Fifteen buttons didn't fit 1024 dots; `button_rects` now narrows each
+  a little, then the gaps, when they wouldn't all fit (any editor built on the Text
+  Editor's).
+
+## Calls, and counted values, in machine code (2026-12-15, last of the day)
+
+Third of the five Bravo items in STATUS.md, its first part. How it works and what was
+measured: [language.md](language.md), "Calls" and "Texts, lists, tables and records in
+machine code" under "How it's built", and "How fast".
+
+- **Still nothing is called from machine code but machine code.** A call is a jump: the
+  callee's frame is written after the caller's in the stack's spare room, a note goes in
+  `Ctx::calls` (`native::Called`, 32 bytes: where to come back to, the caller's frame, the
+  chunk and the caller's next instruction, the answer's place), and `Ctx::made` counts the
+  notes. A function gives back by reading its note and jumping to the address in it. The
+  processor's own stack isn't used, so going back to the interpreter from any depth is
+  still one `ret`.
+- **The interpreter's side** (`run.rs`, at `Ins::Native`): before going in it lends 256
+  notes, makes sure of 512 spare places at the stack's end, and gives `Ctx::room` (how
+  many calls may still be inside each other, never more than the notes) and `Ctx::limit`
+  (where frames may not reach past). When machine code comes back with `made` above
+  nothing, each note becomes a `Frame` (the caller's instruction put in the frame before
+  it), the stack's length is set to cover them (`set_len`: machine code wrote every
+  place), and the loop starts again on the innermost with `plain` set, so the instruction
+  handed back is carried out from `ops` and can't be a way back in.
+- **A frame machine code made has only ever been in machine code** until the interpreter
+  is told of it. That's why giving back from one needs no thought for what the
+  interpreter keeps by frame (things out of their places, `try`s): none can exist for it.
+  A frame the interpreter knows of (`made` is nothing) is the interpreter's to give back
+  from: machine code goes back at the `Return`.
+- **`Kind::Counted`** (`code.rs`; `lower.rs`'s `kind_of`): a name whose type is a text,
+  list, table or record (or `maybe` one) holds one of those or nothing, and all four keep
+  their count at the same place (`native::layout` now looks at a text and a table too,
+  and finds the byte that says "nothing"). `Holds::Counted` follows working places the
+  same way; where it meets anything else but empty it's `Other`. `Maker::hold` (one more),
+  `let_go` (one fewer, and the place marked empty at once, so that going back to the
+  interpreter afterwards finds nothing to let go of twice), `fetch` (an item or field
+  read). Both leave to the interpreter when the count is marked for other cores (its top
+  bit, so "less than" catches it), and `let_go` when it's the last holder.
+- **Order inside a piece matters now.** Anything that can go back to the interpreter at
+  the same instruction has to come before anything that can't be done twice, or leave
+  things so that doing the instruction again is right. `give_back` asks its questions
+  first, then lets go (each place emptied as it goes), then reads its note again.
+- **A call's answer has the kind its function's type says** (`Chunk::gives`, from
+  `Function::returns`), whoever carried the call out; `follow` uses it, so a sum after a
+  call stays machine code.
+- **Ways in** (`Chunk::fast`): also at a call standing alone, and at the instruction after
+  a call (where the interpreter arrives when it was the one to give back); never at a
+  `Return`.
+- **The assemblers** have eight more pieces each (`ctx_load`, `ctx_store`, `frame_plus`,
+  `set_frame`, `address`, `jump_to`, `store_kind_at`, `load_byte_at`) and `sound`: ARM's
+  short jumps reach a million bytes, and a program whose machine code would need more
+  now gets none, where before it would have been made wrong. (Never seen; found by
+  reading.)
+- **Checked.** `tools/bravotest`, 604 checks then: `native_calls` (deeper than the notes and
+  the spare room, functions calling each other in turn, answers nobody takes, loops of
+  calls longer than a turn) and `native_held` (texts, lists and records handed over, kept
+  by the caller or made for the call and gone after it); every run program must leave
+  nothing held when it's over, with machine code and without (a count gone wrong shows
+  there); the whole run again with the C library's guards on (`MALLOC_CHECK_=3
+  MALLOC_PERTURB_=165`: memory given back twice stops it, memory used after it's given
+  back is overwritten) passed too. In Theos, the Terminal's `selftest` runs both new
+  programs with machine code and without, on the Pi's image and the PC's: all six "the
+  same as the interpreter alone shows" on both, which is the only trial the PC's
+  assembler gets here. On the PC under the test machine `selftest` needs more than the
+  four minutes a first try gave it (the memory check before those lines is slow there):
+  `termtest.sh TAG terminal --x86 wait:6000 type:selftest key:ret wait:420000`.
+- **Measured** (Pi 4, `bravotest bench`): fib 19.8 ms with machine code, 132 without (126
+  with, that morning); three functions called 300,000 times each 47 and 394; sieve 81 and
+  175; balls 65 and 145; words 449 and 440. A profile of words (`perf`): the interpreter
+  itself about a fifth, the rest tables, memory and the texts' own work; so nothing was
+  made for those.
+- **Left.** `for each change`; a counted value written into a list or a record (`Put`,
+  `SetItem`, `SetField`, `Push`: what was there has to be let go of at an address, not a
+  place of the frame); texts compared (needs a text's own layout looked at, and a loop);
+  values kept in registers from one instruction to the next.
+
+## The Calculator in Bravo, and what Bravo needed for it (2026-12-16)
+
+First of the six under "Theos on its own feet" in STATUS.md. The Calculator people use is
+now a Bravo program, and the Rust one is deleted.
+
+- **Where things are.** `apps/bravo/calculator.bravo` is the app. `apps/docs/src/player.rs`
+  has its text (`BUILT`: name and `include_str!`), and the desktop starts the docs program
+  for it with the number `BUILT_FROM` (10) and on (`src/desktop.rs`, `hosted_apps`;
+  `user::programs::CALCULATOR` is `doc("Calculator", ..)`). The player's stage has
+  `own_window` set: the whole window is the app's, however big, and Esc is the app's.
+  To add another: its `.bravo` file in `apps/bravo`, a line in `BUILT`, a `Program` and a
+  line in `hosted_apps` with the next number, and a script in
+  `tools/bravotest/tests/apps`.
+- **How the app is written.** Everything it remembers is one record (`Sum`), and every
+  button is a function from a sum to the sum afterwards (`pressed_on`), so nothing but
+  the window's three `does` touches the state: `sum = pressed_on(sum, button)`. Drawing is
+  a function called from the canvas; where a button is on a paper of a given size is a
+  function both the drawing and the press use (`button_place`). That shape is worth
+  keeping for the next apps: it's what made the whole thing testable off Theos.
+- **New in the language** (`src/bravo`): `typed key does` (`StmtKind::Typed`,
+  `Ins::Typed`, `Widget::Keys`, `Event::Key`, `Action::Key`: the key's name goes into a
+  place as a press's two numbers do); `canvas fills` (`Held::fills`, `Host::canvas_room`,
+  `Event::Sized`, which does nothing but have the window described again); `copy` and
+  `copied` (`Builtin::Copy`, `Copied`; `Host::copy`, `copied`); in `graphics`:
+  `round_box`, `written_wide`, `bold`, `room_wide`, `room_tall`.
+- **In the docs app.** `stage.rs`: `laid` gives a filling canvas the whole inside when
+  it's the only thing placed, else the width and what height the others leave; the room is
+  noted as it's drawn (`Stage::room`) and `tick` tells the runner (`Runner::set_room`),
+  which answers whether it changed, and then `Event::Sized` goes to the app. For one frame
+  after a resize the old picture is shown dot for dot. Keys: `on_key` sends `Event::Key`
+  when what can be used now has a `Widget::Keys` and no line to type on has the caret.
+  `paper.rs`: `round_box` (by rows, as the other shapes), `bold`, `written_wide`.
+- **Tests.** `tools/bravotest`: the apps check (above all, `tests/apps/calculator.in`: 79
+  things done, sums against what they should come to, the history, copy and paste, the
+  window made big); `run/app_keys`, `reject/app_keys`, `format/app_keys` for the language
+  parts. In the test machine (`termtest.sh TAG calculator ...`, 1024x768, both kinds of
+  computer): the window is at 332..692 by 130..610; "7" (383,409), "+" (641,516), "="
+  (598,568), the root sign (383,300); maximise (634,111), after which the history's first
+  sum is at about (850,120). `key:shift+equal` types +, `key:shift+8` types *.
+- **Measured.** Reading, checking and making machine code for the Calculator's 833 lines:
+  about a hundredth of a second (Raspberry Pi 4, the test tool: 16 ms for the whole run
+  against 6 for a ten-line program). The Rust program was 211 KB on a PC and 264 KB on
+  ARM; the text is 24 KB.
+- **Not as it was.** Esc on a clear Calculator closed it; now it only clears (an app
+  can't close itself yet). The Rust Calculator drew at the screen's own scale at Large
+  and Extra large text; a Bravo canvas was drawn in the window's own dots and scaled with
+  the window, until later the same day ("Sharp at the larger sizes", in these notes).
+
+## The Game Studio, in Bravo (2026-12-16, later)
+
+Second of the six under "Theos on its own feet". What it does: [features.md](features.md),
+"Game Studio"; where it stands against the plan: [games.md](games.md).
+
+- **Where things are.** `apps/bravo/studio.bravo` is the app; it's the second line of
+  `BUILT` in `apps/docs/src/player.rs`, started with the number 11. `App::GameStudio` is
+  the last of `apps::ALL` (new apps go at the end: an app's place there is its number);
+  its name, words and size in `apps.rs`, its picture in `icons.rs`, its program
+  (`user::programs::GAME_STUDIO`) and its place in the menu (More) in `desktop.rs`.
+- **How it's written.** The level is the `game` world itself, not a copy: the studio
+  changes the world with the same words a game uses. The chosen thing's panel is the
+  state (`kind`, `wide`, `turned`...): choosing a thing reads the thing into the state, and
+  every description makes the thing what the state says (`rename`, `resize`, `turn`...).
+  That costs a dozen calls a description and saves every "apply" button. Play keeps
+  `scene()` in the state and Stop loads it back. The view is the studio's own
+  (`look_at(look_x, look_y)`), so a place on the canvas is a place in the world by a sum.
+- **New in the game layer** (`src/game`): `Thing::picture`, and `Draw::picture`, `size`
+  and `turned` for whoever draws; `World::resize`, `rename`, `bouncy`, `grip`; a scene's
+  `picture "file"`. In Bravo's `game` (`kit.rs`, `play.rs`): seventeen words, listed in
+  language.md under "Pictures on things" and "For a tool that lays levels out". In the
+  docs app: `Paper::picture_turned` (each dot turned back into the picture's own way up,
+  between four of its pixels), and `Hand::game` finds the pictures before it draws.
+- **Tests.** `tools/bravotest` (627 checks): `run/game_tools` for the words, and
+  `tests/apps/studio.in`, 27 things done to the studio with the world told after each
+  (the apps' short telling now tells a drawn world as it tells written words: only what's
+  new or has changed). In the test machine (`termtest.sh TAG Game_Studio ...`, 1024x768,
+  both kinds of computer; `open=` takes an app's name with `_` for spaces): Play (46,70),
+  Block (120,70), Ball (192,70), Example (277,70), Save (881,70), Open (956,70). The
+  canvas is 16..1008 across and 131..686 down with nothing chosen (a place in the world
+  is then the pointer's less (272, 258)), and starts at 263 down with a thing's panel
+  open. In the example the crate is at (422,508) before anything is chosen. The Open
+  dialog's first level is at (471,361), its Open at (446,401). The Picture box is at
+  (800,203); `sunset.jpg` is in the test library.
+- **Measured.** Read, checked and made ready in 33 ms on the Pi's image under the test
+  machine (the log's `bravo: Game Studio read and checked in ...`, which every Bravo app
+  opened from the menu now writes); 300 ms on the PC's, which is emulated there.
+- **What the language lacked, found by it.** A window's things side by side with a
+  filling canvas (the panel has to be rows above the canvas; a column beside it would be
+  better); a list to pick from that lies along a row (colours are a button that goes
+  round them); a way to say "this state follows that thing" without writing each line
+  twice (the panel's eleven names are set in three places). Noted in STATUS.md.
+
+## `for each change` in machine code, and `machine` (2026-12-16, afternoon)
+
+Third and fourth of the six under "Theos on its own feet".
+
+- **Keeping machine code was measured and dropped.** The log now says how long a Bravo
+  app took to make ready (`bravo: Calculator read and checked in ...`): 33 ms for the
+  Game Studio under the test machine, about 10 ms for the Calculator off Theos. Nothing
+  to gain by keeping it.
+- **How the next target was found.** A counter put in `run.rs` for an afternoon (and
+  taken out again) of every instruction the interpreter carried out itself, by kind, with
+  machine code on. Balls: `ChangeNext`, `ChangeBack` and the `Field`s after them, 200,000
+  each. Words: `Eval` (Theos's own functions and the table). Sieve: `Do` (the `add` that
+  builds the list). So `for each change` first. Worth doing again before the next round:
+  it's ten lines (`*self.left.entry(name).or_insert(0) += 1` before the `match`, and the
+  sorted counts shown at the end of `run`).
+- **The loop's state is in the frame.** `ChangeOpen(p, slot, state)` has three working
+  places: how many items have been taken out, whether one is out, how many the list had.
+  The interpreter's `Out` for a loop only says where they are (`Out::state`), and
+  `put_back` reads them. Before, they were fields of the `Out`, which machine code can't
+  reach. `ChangeNextIn(list, slot | state << 16, to)` and `ChangeBackIn(list, ..)` are
+  what `lower.rs` writes when the list is one of the function's own names; the
+  interpreter carries them out exactly as `ChangeNext` and `ChangeBack`.
+- **What machine code leaves to the interpreter there:** the loop's end (the `Out` is the
+  interpreter's to drop), a list that somebody else holds too (it has to be copied
+  first), and a place in the list that isn't empty when the item goes back.
+- **`tree_kind`** (`lower.rs`): what kind of value an `Eval`'s tree gives, where its shape
+  says (a number, a comparison, a sum, a name, a record's field, a minus before one of
+  those). Without it one `-b.vx` in a loop made its working place "anything" for every
+  instruction that used the place afterwards, round the loop.
+- **`machine`** (`kit.rs`): `MACHINE`, with `machine()` doing the words that only work
+  values out (`kit::here` says which) and whoever runs the program doing files and what
+  the computer has. In Theos: `Hand::machine` in `bravorun.rs`; memory and the battery
+  through a new call, `call::ABOUT` (71; `appabi::about`), cores from what the app may
+  use. Kits can now take and give a list of whole numbers and maybes of it
+  (`T::Wholes`, `MaybeWholes`, `MaybeWhole`). The interpreter looks over a byte file's
+  name as it does `store`'s.
+- **`&` joins lists** (`check.rs`, `binary`; `run.rs`, `Op::Join`): needed the moment
+  bytes were put together, and missing from the language until then.
+- **Tests.** `tools/bravotest` 648 checks: `run/native_change` (also in the Terminal's
+  `selftest`), `run/machine`, `run/stop_machine`, `reject/machine`. In the test machine:
+  `a1machine.bravo` in the test library (`cd Programs`, `run a1machine` in the Terminal)
+  showed 2 cores, 929 MB of memory, no battery, and its bytes read back, on the Pi's
+  image; the same on the PC's (910 MB), where the selftest's seven machine-code lines are
+  also all "ok".
+- **Measured** (`bravotest bench`, Raspberry Pi 4, nothing else running): balls 25.3 ms
+  (65 before; 153 the interpreter alone, 205 stepped), calls 46.5, fib 19.9, primes 79.5,
+  words 419.
+
+# Games and 3D
+
 ## The games in 3D
 
 All six games are drawn by the 3D graphics core (`g3d`). The pinball table, the card games,
@@ -671,1371 +2553,6 @@ cards cover most of the table). The games' rules were not touched. A harness out
 tree compiles these files with the real canvas, fonts, `g3d` and `math` on the build
 computer, plays moves and writes the pictures, which is how they were shaped without a
 kernel build for every look.
-
-## NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)
-
-[graphics.md](graphics.md) has the account; this is how it was worked out.
-
-- **Reading the laptop's dump.** `NVREGS.BIN` is ranges of (start, count, values). The
-  engine's copy of each head setting is at the address nouveau's own table gives
-  (`g84_disp_core_mthd_head`, kept as `evo::HEAD_REGS`): the value being put together
-  there, the one in use four bytes on, head 1 0x540 further. Reading that table from
-  memory had several addresses wrong, which is why the 7 December notes disagree with
-  the 15 December ones about what was kept; the 15 December ones are right. The reset
-  values are worth knowing (a raster of 8 by 5, a cursor control of 0x20000000, usage
-  bounds 0x300 and 0x100): a setting that "was kept" may only have been sent its own
-  reset value. Head 1, never touched, shows them.
-- **Comparing with nouveau means all of nouveau.** The mode set's commands had been
-  held against `head507d.c` and found the same more than once. The step that was missing
-  is in none of the display files' mode-setting code but at the end of the engine's
-  start-up in `nvkm/engine/disp/base.c`.
-- **`tools/nvtest`** says what a VBIOS's start-up scripts leave undone (`nvtest ROM run`
-  prints each I2C step passed over and each clock asked for), and its pretend engine now
-  has heads that drop their timing (`Faults::timing`, `Faults::head1`). The ROM is the
-  laptop's own, from the stick's log folder; it's never put in the repository.
-- **Sound over HDMI** is `nvidia/hdmi.rs` (the sums: kernel-free, checked) and
-  `audio.rs` (`hdmi_on`). envytools' register files for this engine are kept beside the
-  other references (`~/.cache/theos-nv/ref/envy`): they name the head-in-use flags
-  (0x610050) and the register for single commands (0x610300) used above.
-
-## Locking things (2026-12-15)
-
-The first two steps of [encryption.md](encryption.md)'s plan: what locking stands on, and
-locked files in Files. That page has the design, the decisions and the file's layout;
-this is how it's built and what went wrong on the way.
-
-- **In the mathematics core** (kernel-free, checked by `tools/mathtest`): `chacha`
-  (ChaCha20, Poly1305, the two together, XChaCha20's nonce), `blake2` (BLAKE2b), `argon2`
-  (Argon2id, one lane after another, the table taken with `try_reserve` after asking
-  `room`), `strongrand` (`Pool`, `Generator`, `Jitter`). All against their standards' own
-  examples.
-- **`src/lock.rs`** (kernel-free too; `tools/theoslock` builds it): the locked file.
-  `begin` gives a header and a `Sealer`; `open` gives an `Opener`; pieces are locked and
-  unlocked one at a time. `Opener::again` rewrites the ways in. `lock`/`unlock`/`reslot`
-  are the same for a file all in memory.
-- **`src/random.rs`**: the pool and generator joined to the computer (RDSEED/RDRAND by
-  `asm!`, RNDR, a Pi's generator, `cpu::timestamp` for the timing). `random::init` runs
-  after `interrupts::init`, because `cpu::now_us` waits on the timer until the counter's
-  rate is known. `random::woke` after sleep and hibernation; `random::event` from the
-  desktop's keys and pointer. Wi-Fi's station is seeded and stirred from it (`lan.rs`),
-  Bluetooth's stack before every tick (`usb.rs`); `math::rand` gets a number from it too.
-- **`src/lockjob.rs`**: the work in Theos storage, a step at a time (2 MiB a step), for the
-  desktop's one job slot (`CopyJob` carries a `LockJob`; a folder is packed by the ZIP
-  job first, and an unlocked folder goes on to the unpack job, its ZIP deleted by
-  `CopyJob::wrap_up`). What a lock or unlock says when it fails goes to Files as a
-  dialog (`Files::lock_ended`), not a notice: it's a sentence or two, and a wrong
-  passphrase wants typing again.
-- **`textfield::PassField`**: a line for a passphrase on `keys::Keys`, so it's typed with
-  the layout in use. (`TextField`, which file names are typed on, reads scancodes as a US
-  keyboard whatever layout is chosen: a fault of its own, still there, noted here. A
-  passphrase that came out one way on Theos and another way everywhere else would have
-  been far worse.)
-
-**What went wrong, and is now checked for:**
-
-- **Parts of a file must begin on a cluster's edge.** `Storage::write_part` takes whole
-  clusters at cluster offsets (it was made for phone videos in even pieces), and a
-  locked file's header is some 200 bytes: the first piece after it was refused with
-  "Couldn't read the drive". `lockjob::Out` keeps what's ready until there's a
-  cluster's worth. `selftest=lock` is what found it; nothing off Theos could have.
-- **A dialog's shade went black as letters were typed.** When only a window's inside is
-  drawn again, Files drew its dialog's shade over what was there already, shade
-  included; forty letters of passphrase and the list behind was black. Files now paints
-  its own ground first. (Rename had the same, at forty letters.)
-- **A locked photo left a small picture of itself behind.** Photos and Videos keep a
-  JPEG of a few kilobytes for every file they've shown (`PhotoThumbs.bin`,
-  `VideoThumbs.bin`, a copy for each person), and keep it for files they can't see
-  just now. `lockjob` takes a locked file's out of every such file when the original
-  is deleted, and `Storage::write_root_file` keeps them out for as long as Theos runs
-  (`lockjob::without_forgotten`), because an app that's open still has them in memory
-  and would write them back. Found by asking what else remembers a file; `selftest=lock`
-  now checks both halves.
-- **`tools/mathtest` hadn't built since 14 December**: `src/sim/view.rs` gained a
-  `kprintln!` and the tool had no stand-in for it. It has one now; the count had been
-  quoted from the last run that built.
-- **A timing source needs more than "never the same twice".** The first collector
-  counted any reading whose first three differences weren't nought; a clock stepping
-  10, 13, 10, 13 passes that and tells nothing. It now also refuses when readings are
-  the same as the one some fixed number before more than 85 times in a hundred.
-
-**Made quicker the same day** (the third of the six next things, begun where it was
-nearest to hand):
-
-- **ChaCha20 four blocks at a time** (`chacha::four`: NEON, SSE2, or four plain numbers):
-  206 to 350 MB/s on a Pi 4 core. Written first as arrays of four for the compiler to
-  put in vector registers, which came out *slower* than one block at a time; the
-  intrinsics are what worked, with each of the sixteen registers a variable of its own.
-- **Poly1305 on 64-bit numbers** (three pieces of 44, 44 and 42 bits: nine
-  multiplications a block where five pieces of 26 bits take twenty-five), two blocks at a
-  time: 291 to 411 MB/s. The Pi's processor multiplies one thing at a time, which is
-  what holds this half back; two at a time gains 5% there and should gain more on a PC.
-- **A file's pieces on every core** (`Sealer::pieces`, `Opener::pieces_from`, on
-  `math::par`): a step's thirty-two pieces at once. The same bytes as one at a time,
-  which `theoslock check` holds them against.
-- **Checked** against the code they replace on 60,000 random keys, lengths and bytes
-  (all ones, all noughts and a key of all ones among them), against Python's
-  `cryptography` on 600 more, and against RFC 8439's seven examples for where Poly1305's
-  sums carry and wrap (now in `mathtest`). **`chacha::check`** runs at every start, as
-  AES's does: the standards' examples, four at once against one at a time, two at a
-  time against one. It's how the SSE2 half was first run at all (everything else here
-  runs on an ARM machine), and the log's `random: ready (...; the cipher gave the
-  standards' answers)` is the line to look for on a real PC.
-
-**Measured** (Raspberry Pi 4): ChaCha20-Poly1305 189 MB/s on one core (`mathtest`; 121
-before the above); a file's pieces in memory 147 MB/s locking and 150 unlocking on one
-core, 420 and 434 on four (`theoslock speed`); in the test kernel under KVM 185 and 148
-on four cores, 91 and 81 on one (`selftest=lock`'s last line but one);
-Argon2id 89 ms, 528 ms, 2.7 s at the three settings in the tool and 167 ms, 785 ms,
-4.1 s in the test kernel under KVM; 256 bits of timing gathered in 2 ms; a megabyte of
-random bytes in 9 ms on Theos. `selftest=lock`, 3 MiB: locked and checked in 0.5 s, 1.7 s
-and 8.0 s; unlocked in 0.24 s, 0.8 s and 3.8 s.
-
-**Trying it by hand in the test machine** (1024x768, the test library, `open=files`): the
-pointer starts at (512, 392); Documents is at (408, 249), a folder's second row at
-(408, 293), the Lock/Unlock button at (371, 197). Type the passphrase, Tab, type it
-again, Enter. A Standard lock of a small file is done some two seconds later.
-
-**Not done:** an unlocked file's own date put back; locking on a USB drive; Poly1305 in
-the vector registers, and eight blocks at a time on PCs with AVX2; everything from step
-3 of the plan on.
-
-## Things joined in a game (2026-12-15, evening)
-
-The game-studio list's third item, the first half ([games.md](games.md)).
-
-- **`src/game`:** `World::{hinge, pin, rod, rope, hang, let_go, joined}` on the core's
-  `rigid::Joint` (`Link::Pin`, `Rod`, `Rope`): a hinge is a pin between two bodies at a
-  point of the world (each body's own point for it worked out with `Body::local`), a pin
-  the same against the world itself, a rod and a rope between middles. Taking a thing
-  away takes its joins (the core's `remove` already did). `draws` adds a line for each
-  rod and rope and a small mark at each hinge (`Outline::Line`; a mark is a `Round` with
-  `id` 0), over the things.
-- **Scenes** keep joins as lines after the things, naming them by their place among the
-  lines above: `hinge 5 4 200 200`, `pin 3 300 80`, `rod 6 7`, `rope 8 7 80`,
-  `hang 2 60 60 60`. An older Theos stops at the first of these with "isn't something
-  this Theos knows", as a scene from a newer one is meant to.
-- **Bravo:** `hinge`, `pin`, `rod`, `rope`, `hang`, `let_go` in `use game`, and four words
-  that read a thing's look back for a studio's panel: `colour_of`, `caption_of`,
-  `wide_of`, `tall_of`. Not in `game3d` yet.
-- **Tried** with `tests/run/game_joined.bravo` (a pendulum stays its rope's length from
-  its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
-  back give the same words) and `swing.bravo` in the test machine.
-
-## `for each change` in machine code, and `machine` (2026-12-16, afternoon)
-
-Third and fourth of the six under "Theos on its own feet".
-
-- **Keeping machine code was measured and dropped.** The log now says how long a Bravo
-  app took to make ready (`bravo: Calculator read and checked in ...`): 33 ms for the
-  Game Studio under the test machine, about 10 ms for the Calculator off Theos. Nothing
-  to gain by keeping it.
-- **How the next target was found.** A counter put in `run.rs` for an afternoon (and
-  taken out again) of every instruction the interpreter carried out itself, by kind, with
-  machine code on. Balls: `ChangeNext`, `ChangeBack` and the `Field`s after them, 200,000
-  each. Words: `Eval` (Theos's own functions and the table). Sieve: `Do` (the `add` that
-  builds the list). So `for each change` first. Worth doing again before the next round:
-  it's ten lines (`*self.left.entry(name).or_insert(0) += 1` before the `match`, and the
-  sorted counts shown at the end of `run`).
-- **The loop's state is in the frame.** `ChangeOpen(p, slot, state)` has three working
-  places: how many items have been taken out, whether one is out, how many the list had.
-  The interpreter's `Out` for a loop only says where they are (`Out::state`), and
-  `put_back` reads them. Before, they were fields of the `Out`, which machine code can't
-  reach. `ChangeNextIn(list, slot | state << 16, to)` and `ChangeBackIn(list, ..)` are
-  what `lower.rs` writes when the list is one of the function's own names; the
-  interpreter carries them out exactly as `ChangeNext` and `ChangeBack`.
-- **What machine code leaves to the interpreter there:** the loop's end (the `Out` is the
-  interpreter's to drop), a list that somebody else holds too (it has to be copied
-  first), and a place in the list that isn't empty when the item goes back.
-- **`tree_kind`** (`lower.rs`): what kind of value an `Eval`'s tree gives, where its shape
-  says (a number, a comparison, a sum, a name, a record's field, a minus before one of
-  those). Without it one `-b.vx` in a loop made its working place "anything" for every
-  instruction that used the place afterwards, round the loop.
-- **`machine`** (`kit.rs`): `MACHINE`, with `machine()` doing the words that only work
-  values out (`kit::here` says which) and whoever runs the program doing files and what
-  the computer has. In Theos: `Hand::machine` in `bravorun.rs`; memory and the battery
-  through a new call, `call::ABOUT` (71; `appabi::about`), cores from what the app may
-  use. Kits can now take and give a list of whole numbers and maybes of it
-  (`T::Wholes`, `MaybeWholes`, `MaybeWhole`). The interpreter looks over a byte file's
-  name as it does `store`'s.
-- **`&` joins lists** (`check.rs`, `binary`; `run.rs`, `Op::Join`): needed the moment
-  bytes were put together, and missing from the language until then.
-- **Tests.** `tools/bravotest` 648 checks: `run/native_change` (also in the Terminal's
-  `selftest`), `run/machine`, `run/stop_machine`, `reject/machine`. In the test machine:
-  `a1machine.bravo` in the test library (`cd Programs`, `run a1machine` in the Terminal)
-  showed 2 cores, 929 MB of memory, no battery, and its bytes read back, on the Pi's
-  image; the same on the PC's (910 MB), where the selftest's seven machine-code lines are
-  also all "ok".
-- **Measured** (`bravotest bench`, Raspberry Pi 4, nothing else running): balls 25.3 ms
-  (65 before; 153 the interpreter alone, 205 stepped), calls 46.5, fib 19.9, primes 79.5,
-  words 419.
-
-## The Game Studio, in Bravo (2026-12-16, later)
-
-Second of the six under "Theos on its own feet". What it does: [features.md](features.md),
-"Game Studio"; where it stands against the plan: [games.md](games.md).
-
-- **Where things are.** `apps/bravo/studio.bravo` is the app; it's the second line of
-  `BUILT` in `apps/docs/src/player.rs`, started with the number 11. `App::GameStudio` is
-  the last of `apps::ALL` (new apps go at the end: an app's place there is its number);
-  its name, words and size in `apps.rs`, its picture in `icons.rs`, its program
-  (`user::programs::GAME_STUDIO`) and its place in the menu (More) in `desktop.rs`.
-- **How it's written.** The level is the `game` world itself, not a copy: the studio
-  changes the world with the same words a game uses. The chosen thing's panel is the
-  state (`kind`, `wide`, `turned`...): choosing a thing reads the thing into the state, and
-  every description makes the thing what the state says (`rename`, `resize`, `turn`...).
-  That costs a dozen calls a description and saves every "apply" button. Play keeps
-  `scene()` in the state and Stop loads it back. The view is the studio's own
-  (`look_at(look_x, look_y)`), so a place on the canvas is a place in the world by a sum.
-- **New in the game layer** (`src/game`): `Thing::picture`, and `Draw::picture`, `size`
-  and `turned` for whoever draws; `World::resize`, `rename`, `bouncy`, `grip`; a scene's
-  `picture "file"`. In Bravo's `game` (`kit.rs`, `play.rs`): seventeen words, listed in
-  language.md under "Pictures on things" and "For a tool that lays levels out". In the
-  docs app: `Paper::picture_turned` (each dot turned back into the picture's own way up,
-  between four of its pixels), and `Hand::game` finds the pictures before it draws.
-- **Tests.** `tools/bravotest` (627 checks): `run/game_tools` for the words, and
-  `tests/apps/studio.in`, 27 things done to the studio with the world told after each
-  (the apps' short telling now tells a drawn world as it tells written words: only what's
-  new or has changed). In the test machine (`termtest.sh TAG Game_Studio ...`, 1024x768,
-  both kinds of computer; `open=` takes an app's name with `_` for spaces): Play (46,70),
-  Block (120,70), Ball (192,70), Example (277,70), Save (881,70), Open (956,70). The
-  canvas is 16..1008 across and 131..686 down with nothing chosen (a place in the world
-  is then the pointer's less (272, 258)), and starts at 263 down with a thing's panel
-  open. In the example the crate is at (422,508) before anything is chosen. The Open
-  dialog's first level is at (471,361), its Open at (446,401). The Picture box is at
-  (800,203); `sunset.jpg` is in the test library.
-- **Measured.** Read, checked and made ready in 33 ms on the Pi's image under the test
-  machine (the log's `bravo: Game Studio read and checked in ...`, which every Bravo app
-  opened from the menu now writes); 300 ms on the PC's, which is emulated there.
-- **What the language lacked, found by it.** A window's things side by side with a
-  filling canvas (the panel has to be rows above the canvas; a column beside it would be
-  better); a list to pick from that lies along a row (colours are a button that goes
-  round them); a way to say "this state follows that thing" without writing each line
-  twice (the panel's eleven names are set in three places). Noted in STATUS.md.
-
-## The Calculator in Bravo, and what Bravo needed for it (2026-12-16)
-
-First of the six under "Theos on its own feet" in STATUS.md. The Calculator people use is
-now a Bravo program, and the Rust one is deleted.
-
-- **Where things are.** `apps/bravo/calculator.bravo` is the app. `apps/docs/src/player.rs`
-  has its text (`BUILT`: name and `include_str!`), and the desktop starts the docs program
-  for it with the number `BUILT_FROM` (10) and on (`src/desktop.rs`, `hosted_apps`;
-  `user::programs::CALCULATOR` is `doc("Calculator", ..)`). The player's stage has
-  `own_window` set: the whole window is the app's, however big, and Esc is the app's.
-  To add another: its `.bravo` file in `apps/bravo`, a line in `BUILT`, a `Program` and a
-  line in `hosted_apps` with the next number, and a script in
-  `tools/bravotest/tests/apps`.
-- **How the app is written.** Everything it remembers is one record (`Sum`), and every
-  button is a function from a sum to the sum afterwards (`pressed_on`), so nothing but
-  the window's three `does` touches the state: `sum = pressed_on(sum, button)`. Drawing is
-  a function called from the canvas; where a button is on a paper of a given size is a
-  function both the drawing and the press use (`button_place`). That shape is worth
-  keeping for the next apps: it's what made the whole thing testable off Theos.
-- **New in the language** (`src/bravo`): `typed key does` (`StmtKind::Typed`,
-  `Ins::Typed`, `Widget::Keys`, `Event::Key`, `Action::Key`: the key's name goes into a
-  place as a press's two numbers do); `canvas fills` (`Held::fills`, `Host::canvas_room`,
-  `Event::Sized`, which does nothing but have the window described again); `copy` and
-  `copied` (`Builtin::Copy`, `Copied`; `Host::copy`, `copied`); in `graphics`:
-  `round_box`, `written_wide`, `bold`, `room_wide`, `room_tall`.
-- **In the docs app.** `stage.rs`: `laid` gives a filling canvas the whole inside when
-  it's the only thing placed, else the width and what height the others leave; the room is
-  noted as it's drawn (`Stage::room`) and `tick` tells the runner (`Runner::set_room`),
-  which answers whether it changed, and then `Event::Sized` goes to the app. For one frame
-  after a resize the old picture is shown dot for dot. Keys: `on_key` sends `Event::Key`
-  when what can be used now has a `Widget::Keys` and no line to type on has the caret.
-  `paper.rs`: `round_box` (by rows, as the other shapes), `bold`, `written_wide`.
-- **Tests.** `tools/bravotest`: the apps check (above all, `tests/apps/calculator.in`: 79
-  things done, sums against what they should come to, the history, copy and paste, the
-  window made big); `run/app_keys`, `reject/app_keys`, `format/app_keys` for the language
-  parts. In the test machine (`termtest.sh TAG calculator ...`, 1024x768, both kinds of
-  computer): the window is at 332..692 by 130..610; "7" (383,409), "+" (641,516), "="
-  (598,568), the root sign (383,300); maximise (634,111), after which the history's first
-  sum is at about (850,120). `key:shift+equal` types +, `key:shift+8` types *.
-- **Measured.** Reading, checking and making machine code for the Calculator's 833 lines:
-  about a hundredth of a second (Raspberry Pi 4, the test tool: 16 ms for the whole run
-  against 6 for a ten-line program). The Rust program was 211 KB on a PC and 264 KB on
-  ARM; the text is 24 KB.
-- **Not as it was.** Esc on a clear Calculator closed it; now it only clears (an app
-  can't close itself yet). The Rust Calculator drew at the screen's own scale at Large
-  and Extra large text; a Bravo canvas is drawn in the window's own dots and scaled with
-  the window. Both are noted in STATUS.md as what the language still lacks.
-
-## Calls, and counted values, in machine code (2026-12-15, last of the day)
-
-Third of the five Bravo items in STATUS.md, its first part. How it works and what was
-measured: [language.md](language.md), "Calls" and "Texts, lists, tables and records in
-machine code" under "How it's built", and "How fast".
-
-- **Still nothing is called from machine code but machine code.** A call is a jump: the
-  callee's frame is written after the caller's in the stack's spare room, a note goes in
-  `Ctx::calls` (`native::Called`, 32 bytes: where to come back to, the caller's frame, the
-  chunk and the caller's next instruction, the answer's place), and `Ctx::made` counts the
-  notes. A function gives back by reading its note and jumping to the address in it. The
-  processor's own stack isn't used, so going back to the interpreter from any depth is
-  still one `ret`.
-- **The interpreter's side** (`run.rs`, at `Ins::Native`): before going in it lends 256
-  notes, makes sure of 512 spare places at the stack's end, and gives `Ctx::room` (how
-  many calls may still be inside each other, never more than the notes) and `Ctx::limit`
-  (where frames may not reach past). When machine code comes back with `made` above
-  nothing, each note becomes a `Frame` (the caller's instruction put in the frame before
-  it), the stack's length is set to cover them (`set_len`: machine code wrote every
-  place), and the loop starts again on the innermost with `plain` set, so the instruction
-  handed back is carried out from `ops` and can't be a way back in.
-- **A frame machine code made has only ever been in machine code** until the interpreter
-  is told of it. That's why giving back from one needs no thought for what the
-  interpreter keeps by frame (things out of their places, `try`s): none can exist for it.
-  A frame the interpreter knows of (`made` is nothing) is the interpreter's to give back
-  from: machine code goes back at the `Return`.
-- **`Kind::Counted`** (`code.rs`; `lower.rs`'s `kind_of`): a name whose type is a text,
-  list, table or record (or `maybe` one) holds one of those or nothing, and all four keep
-  their count at the same place (`native::layout` now looks at a text and a table too,
-  and finds the byte that says "nothing"). `Holds::Counted` follows working places the
-  same way; where it meets anything else but empty it's `Other`. `Maker::hold` (one more),
-  `let_go` (one fewer, and the place marked empty at once, so that going back to the
-  interpreter afterwards finds nothing to let go of twice), `fetch` (an item or field
-  read). Both leave to the interpreter when the count is marked for other cores (its top
-  bit, so "less than" catches it), and `let_go` when it's the last holder.
-- **Order inside a piece matters now.** Anything that can go back to the interpreter at
-  the same instruction has to come before anything that can't be done twice, or leave
-  things so that doing the instruction again is right. `give_back` asks its questions
-  first, then lets go (each place emptied as it goes), then reads its note again.
-- **A call's answer has the kind its function's type says** (`Chunk::gives`, from
-  `Function::returns`), whoever carried the call out; `follow` uses it, so a sum after a
-  call stays machine code.
-- **Ways in** (`Chunk::fast`): also at a call standing alone, and at the instruction after
-  a call (where the interpreter arrives when it was the one to give back); never at a
-  `Return`.
-- **The assemblers** have eight more pieces each (`ctx_load`, `ctx_store`, `frame_plus`,
-  `set_frame`, `address`, `jump_to`, `store_kind_at`, `load_byte_at`) and `sound`: ARM's
-  short jumps reach a million bytes, and a program whose machine code would need more
-  now gets none, where before it would have been made wrong. (Never seen; found by
-  reading.)
-- **Checked.** `tools/bravotest`, 604 checks then: `native_calls` (deeper than the notes and
-  the spare room, functions calling each other in turn, answers nobody takes, loops of
-  calls longer than a turn) and `native_held` (texts, lists and records handed over, kept
-  by the caller or made for the call and gone after it); every run program must leave
-  nothing held when it's over, with machine code and without (a count gone wrong shows
-  there); the whole run again with the C library's guards on (`MALLOC_CHECK_=3
-  MALLOC_PERTURB_=165`: memory given back twice stops it, memory used after it's given
-  back is overwritten) passed too. In Theos, the Terminal's `selftest` runs both new
-  programs with machine code and without, on the Pi's image and the PC's: all six "the
-  same as the interpreter alone shows" on both, which is the only trial the PC's
-  assembler gets here. On the PC under the test machine `selftest` needs more than the
-  four minutes a first try gave it (the memory check before those lines is slow there):
-  `termtest.sh TAG terminal --x86 wait:6000 type:selftest key:ret wait:420000`.
-- **Measured** (Pi 4, `bravotest bench`): fib 19.8 ms with machine code, 132 without (126
-  with, that morning); three functions called 300,000 times each 47 and 394; sieve 81 and
-  175; balls 65 and 145; words 449 and 440. A profile of words (`perf`): the interpreter
-  itself about a fifth, the rest tables, memory and the texts' own work; so nothing was
-  made for those.
-- **Left.** `for each change`; a counted value written into a list or a record (`Put`,
-  `SetItem`, `SetField`, `Push`: what was there has to be let go of at an address, not a
-  place of the frame); texts compared (needs a text's own layout looked at, and a loop);
-  values kept in registers from one instruction to the next.
-
-## A Bravo program a line at a time (2026-12-15, late)
-
-Second of the five Bravo items in STATUS.md. What it is for the person:
-[features.md](features.md), "A line at a time"; how it's built: [language.md](language.md),
-"How it's built".
-
-- **Where it is.** `src/bravo/step.rs` (`Stepper`, `lines`, `holds_at`); `Ins::Line` and
-  `code::Name` in `code.rs`, put there by `lower.rs` and `check.rs` only for a program made
-  with `compile_for(.., true)`; `Host::line` and `Line` in `run.rs`. In the docs app:
-  `bravorun.rs` (`Hand::line` waits on the side stack; `Runner::step`, `go`, `stop_soon`,
-  `set_marks`, `with_halt`), `stage.rs` (the same handed on, `Turn::halted`),
-  `bravoedit.rs` (buttons, marks, the stopped line), `bravoseen.rs` (the panel), and
-  `textedit.rs` (the margin's dots, the band, F9 to F11).
-- **Decisions.** A program is made for stepping only when it's stepped or has a marked
-  line, so Run costs nothing it didn't. Such a program gets no machine code and shares
-  nothing out, enforced in `run` and `native::make` and not left to hosts. The host
-  decides what stopping is; `Stepper` decides whether. A mark is a line of the program's
-  own file; one beside a line where nothing's done slides to the next where something is
-  (`holds_at`), as soon as the text has been checked and found right. Marks follow their
-  lines through edits by the words on them: looked for near where they were when the
-  number of lines has changed, left where they stand when it hasn't.
-- **Not done.** Changing a value while stopped; stopping on a condition; marks in a file
-  the program uses (stepping into one works, and says the file and line, but its text
-  isn't shown); opening a list or record up (a value is one row of up to 200 letters); the
-  loop's own name at a loop's top line (it shows from the next line on); stepping from the
-  Terminal or in a program opened from the menu. The text can be changed while the
-  program is stopped; the lines are then the old ones, and the pane says so.
-- **Tests.** `tools/bravotest`: 509 checks (9 programs in `tests/step`, each `.bravo` with
-  `.steps` and what must be seen in `.stepped`; every `tests/run` program also made for
-  stepping and looked at line by line; where a mark holds). `bravotest bench`: the
-  "stepped" column (Raspberry Pi 4: balls 60.5 ms plain, 198.5 stepped; fib 128.5, 178.7;
-  primes 78.2, 280.0; words 426.8, 475.1).
-- **In the test machine** (`~/.cache/theos-test/tools/termtest.sh TAG bravo ...`, 1024x768,
-  both kinds of computer). The library's `asteps.bravo` (the program in the guide's
-  manner: `twice`, `total`, `main`), `a2tally` (an app), `a3forever`, `a4greet` (asks),
-  `a5ball` (draws). Rows of the list at y = 161 + 46k. A line's margin is at x = 14, and
-  line n at y = 110 + 24(n - 1) while the text hasn't scrolled. Step (353,64) while
-  stepping, (326,64) before. With a program stopped, the panel's calls are at x = 655,
-  y = 460 + 20k. Seen there: F10 and F11 into `twice` three calls deep, Shift+F11 back
-  out, F5 to the end; a mark by click and by F9, one moved off an empty line with its
-  sentence; a mark following its line when a line is put in above; Run to a mark three
-  times round a loop; an app stopped in a button's lines when the button is pressed; a
-  program that never ends stopped by Step at 9.5 million rounds; one that asks, answered
-  and stopped at the next line; one that draws stopped by F10 while the keys were its
-  own; the Terminal's `selftest` (the deepest still 3 KiB of the interpreter's stack).
-- **Found on the way: Enter after a click.** In the Text Editor and Bravo, Enter pressed
-  straight after a click started no new line. A click leaves the place a selection would
-  start from; Enter put in the new line, and then the line's indent, which took the new
-  line for a selection and replaced it. `insert_str` now leaves nothing selected. (Paste
-  after a click also left the pasted words looking selected, for the same reason.)
-- **The toolbar.** Fifteen buttons didn't fit 1024 dots; `button_rects` now narrows each
-  a little, then the gaps, when they wouldn't all fit (any editor built on the Text
-  Editor's).
-
-## The rest of what an app needs: more windows, a box to write in, sliders, pictures, the pointer held (2026-12-15, night)
-
-Asked for: the five in order, of which this is the first ("Finish what an app needs").
-What an app's writer sees: [language.md](language.md), "Apps" and `graphics`; the guide's
-Sketch example.
-
-- **In the language** (`src/bravo`): `field ... lines N` (`Widget::Field` has how many
-  lines; `Ins::TypeOn` a third number), `slider words from a to b into name`
-  (`Widget::Slider`, `Ins::Slider`: the least and most in two places side by side, the
-  state's place with its top bit for a whole number's; `Event::Slid`, `Action::Slide`
-  keeps what's answered between the two), a canvas's `dragged` and `released` after
-  `pressed` (`ui::Held`: three numbers to answer with, each its own `Action::PressAt`;
-  `Ins::CanvasHeld` just before `CanvasClose`), `window "Title" when truth` for an app's
-  other windows (the checker hangs each on the end of the first window's description as
-  an `if` round a `Stmt::Window`; `Ins::WindowClose` makes a `Widget::Window` with which
-  window it is, from 1, so whoever shows it knows it from one description to the next;
-  `Event::Shut` makes the truth false), and `graphics`' `picture`, `picture_sized`,
-  `picture_wide`, `picture_tall`. A new instruction that reads places is in
-  `native::follow`'s match, as ever.
-- **Shown by the stage** (`apps/docs/src/stage.rs`): a box of several lines is laid out by
-  `wrapped` (lines broken at spaces by letters' widths, which are remembered) with
-  `page_top` kept so the caret is in sight; `Sliding` and `Holding` are a knob and a
-  canvas the pointer went down on. What's done to a window now goes through `send`: a
-  line of things the app hasn't been told yet (`todo`), told one at a time as it comes
-  back to its window (`pass`), where a knob slid or the pointer moved again takes the
-  place of the last such, and a press or a letting go never does. (Before, something
-  done while the app was busy was let go.) Typing still settles first (`settle`), so a
-  letter can't land on a line the app has since emptied.
-- **Pictures** (`bravorun.rs`, `Hand::picture`): by name, in the program's own folder
-  first, then anywhere in Theos storage; read and made into dots once a run
-  (`Link::pictures`), limits in `PICTURE_*`. `Paper::picture` draws one at any size, only
-  the part on the paper, averaging up to 4 by 4 places for one made much smaller.
-- **Several programs at once.** The desktop knows a window by its app (`App`), one window
-  an app, and that stays: there are now six program windows (`App::Program` to
-  `Program6`, `apps::PROGRAMS`), each with its own `Hosted` for the docs program's
-  "Program". `Desktop::free_program` finds one nothing is running in; the menu and the
-  Terminal's `launch` open a program there (`app_to_open`).
-- **An app's other windows** are those same six. `call::LEAF` (70; `appabi::leaf`): the app
-  asks for window 1 to 7 with a title and a size, and hands over its picture. In the
-  kernel each is a `Link` of its own with nothing running for it (`Link::leaf_of`): the
-  desktop gives it to a free program window (`Turn::leaves`, `Hosted::adopt`), which then
-  draws that link's picture and posts what happens there as it would to any app;
-  `Link::post` passes it on to the app whose window it is, with the window's number in
-  the next byte up of the event's kind. So everything the desktop does with a window
-  (moving, sizing, the dock, focus, closing) works for these with no code of its own.
-  Closing one tells the app (`event::CLOSE` with its number) and it's gone; the app
-  ending closes them all (`Link::close_leaves`). In the app kit: `theos_app::leaf` and
-  `App::leaf`. The stage keeps what it knows about each window apart (`Pane`, changed
-  places with the one being seen to by `Stage::with`) and asks Theos for the windows the
-  app describes (`see_to_leaves`), so Bravo's editor shows them too.
-- **`tools/bravotest`:** `.in` lines `slide Label: 5.5`, `drag X Y`, `release X Y`, `shut
-  Title`, and `\n` in what's typed into a box of several lines; every picture is 64 by
-  48 there but one whose name begins "missing". Tests `run/app_parts`,
-  `reject/app_parts`, `format/app_parts` (416 checks then).
-- **Tried** in the test machine as a Pi (KVM) with `sketch.bravo` from the Terminal at
-  1024x768 (`cd Programs`, `launch sketch`): drawing with the button held on the canvas
-  (275-795 x 198-438), the Pen slider (322-482, y 171), Enter and typing in the Notes
-  box (600,560), Help (771,169) opening a second window with its own title bar, its
-  Thanks button (473,430), its close button (698,325), closing the first window with it
-  open, and `launch tally` then `launch dots` side by side.
-- **Not done:** a window that isn't the desktop's own kind (no title bar, always on top),
-  a picture as a thing in a window by itself, programs on a USB drive finding their
-  pictures beside them, and more than six program windows.
-
-## More in an app's window (2026-12-15, after the three)
-
-Asked for: "work on the next few Bravo steps to complete app capability". What an app's
-writer sees: [language.md](language.md), "Apps", and the guide's example.
-
-- **Five more things in a window's description**, all words that are only words in a
-  window (`parse.rs`: `WIDGETS`): `pick words into name`, `every N seconds does ... end`,
-  `canvas W by H ... [pressed x, y does ...] end`, `menu "Name"` with `item "Words" does
-  ... end`, `dialog "Title" ... end`. In the checker, everything with a `does` goes
-  through `Checker::does` (as a button always did: it may change the state, and sees what
-  the description had named so far). A canvas's drawing is part of the description, so
-  it may not change anything; `pressed`'s two names are two places in a row
-  (`Checker::pressed_at`).
-- **Instructions:** `Ins::Every`, `Pick`, `CanvasOpen`/`CanvasClose`, `DialogClose`,
-  `MenuClose` (a dialog and a menu open as a column does, with `ColumnOpen`; a menu's
-  items are `Ins::Button`). `lower::Scope::Open(Ins)` remembers what closes each, so a
-  `return` on the way closes it.
-- **`ui.rs`:** `Widget::{Pick, Every, Canvas, Dialog, Menu}`, `Event::{Picked, PressedAt,
-  Tick}`. `Host::canvas` / `canvas_done`: between them the program's drawing words go on
-  the canvas. In `bravorun.rs` that's done by putting the program's own paper aside
-  (`Link::aside`) and a new one in its place, so every drawing word, and a game's
-  `draw()`, works on a canvas with no code of its own. The pictures go to the stage with
-  the window (`Window::pictures`).
-- **By the clock:** `Hand::window` keeps when each `every` is next due (`Link::clocks`, by
-  the order they come in the description; a new one starts from now) and answers
-  `Event::Tick` when one is; `Runner::next_in` no longer says "wait for the person" while
-  there's one.
-- **`stage.rs`:** `placed` (a clock, a menu and a dialog take no room where they're
-  written), `menus` and `bar` (the names along the top), `let_down` (the open one),
-  `laid_dialog`, `draw_thing` (one thing drawn, used for the window and for a dialog's
-  inside), `usable_now` (with a dialog up, only what's in it). The wheel moves a long
-  list's words when the pointer is over it (`picks`, noted as they're drawn). With no line
-  being typed on, an app's window is told which keys are down, as a program that draws
-  is, so `key("left")` works in what a clock does.
-- **`tools/bravotest`:** `.in` lines `choose N`, `at X Y`, `wait S` (the pretend clock:
-  whatever comes round in the time is done, soonest first); a canvas is written as its
-  drawing words between `[canvas N: W by H]` and `[canvas done]`.
-- **Tried** in the test machine as a Pi and as a PC with `dots.bravo` (the guide's
-  example): pick at (375,291), canvas pressed, menu "Picture" at (369,220), its items at
-  (367,255) and (380,287), the dialog's field (565,390) and Done (435,432), in a window
-  launched from the Terminal at 1024x768.
-
-## Machine code from Bravo's instructions (2026-12-15, last)
-
-The third of the three. What it is and what it isn't: [language.md](language.md),
-"Machine code" under "How it's built", and "How fast".
-
-- **The shape: a trampoline.** `native::make` writes one stretch of machine code for all
-  of a program's chunks. For each instruction there's a label; an instruction that has
-  machine code (`Maker::one` returns true) is its code, one that hasn't is "back to the
-  interpreter at this instruction" (`Asm::leave(pc)`). So every jump is between labels,
-  and falling into an instruction without machine code leaves by itself. Anything that
-  can't simply be done jumps to a second label for its instruction (`Maker::out`) that
-  leaves at that same instruction, which the interpreter then carries out whole. The
-  interpreter side is one instruction, `Ins::Native(offset)`, standing in a copy of the
-  chunk's instructions (`Chunk::fast`) wherever two or more in a row have machine code
-  and the interpreter can arrive (the first of a run, or a jump's target). After machine
-  code comes back, the instruction it named is taken from the instructions themselves
-  (`ops`), not the copy, so a way in can't be re-entered for the instruction it gave up on.
-- **Nothing is called from machine code.** It reads and writes the frame (x0 / rdi) and
-  the items of lists and records, and returns. Rounds of loops are counted down in
-  `native::Ctx::left` (given as the rounds left before the host is next asked); at nothing
-  it leaves at the loop's instruction, and the interpreter does the asking.
-- **What kind of value is where** (`native::follow`): a forward pass over the
-  instructions, a row of `Holds` (nothing, whole, number, truth, "one of those", other)
-  for each instruction and working place, joined where ways meet. Named places are by
-  type (`Chunk::kinds`, from `Function::types`, which the checker now records as it
-  declares). What a field or an item read gives is by type too (`Chunk::reads`). First
-  tried with one kind for each place for the whole function: the working places are
-  reused for different kinds from statement to statement, so almost nothing qualified
-  (only the sieve got quicker). Following them instruction by instruction is what made
-  records and lists work. **It has to list every instruction that writes a place**: the
-  match in `follow` has no catch-all for that reason; a new instruction that writes must
-  be added there. A place wrongly said to hold a number would be read as one.
-- **A question's own instructions** (`cores.rs`) run many times in one frame; the working
-  places are emptied before each item now, so `follow` may take them as empty at the top.
-- **Layout.** `Value` is `repr(u8)`, `Items` `repr(transparent)`, `share::Inner`
-  `repr(C)`; `native::layout` then checks all of it on values made for the purpose and
-  finds which of a `Vec`'s three words are its pointer and its length (not something Rust
-  promises). Anything unexpected: no machine code.
-- **The assemblers** (`arm64.rs`, `x64.rs`) implement `native::Asm`: about thirty pieces
-  (load and store a place, sums that jump on overflow, divide rounding down, compare and
-  jump, numbers' sums and comparisons with "not a number" going the right way, a round).
-  Both build on any computer; which one `make` uses is by the processor it's built for.
-- **Runnable memory on Theos:** `call::CODE` (the seventieth call): the app hands the
-  bytes over, the kernel copies them into new memory of the app's mapped to run and not
-  to write (`Memory::code`, at `layout::CODE`, 32 MiB in all, never given back while the
-  app runs), and tells the processor (`arch::code_written`). Machine code is made in
-  `bravorun::Runner::with`, when a program is about to run, not when it's only checked
-  (the editor checks at every pause in typing). After some thousands of runs in one
-  sitting an app has used its 32 MiB and programs run without machine code.
-- **Checked:** `tools/bravotest` makes machine code for every program it runs and holds
-  each test program against the interpreter alone; `tests/run/native_*.bravo` are aimed at
-  it (and at each way it hands back: too big, no such item, divided by nothing). The
-  Terminal's `selftest` runs the same four with and without machine code on the computer
-  it's on and writes the verdicts to the log (`bravo selftest: ok ...`): that's how the
-  PC's assembler was tried, in the test machine, since this computer can't run it.
-- **Pitfall met:** `follow` went round for ever on a function with no working places
-  (nothing "changed", so it couldn't tell it had been there): `come`.
-- **A fault that got out (in edea33b, put right the same day):** going into machine code,
-  the interpreter gave it "the rounds left before the host is asked, or one if there are
-  none". A loop whose every round goes into machine code and comes out again (its body
-  has an instruction machine code doesn't do) then always had that one round, so the
-  count never passed through the interpreter's own asking, and the host was never asked:
-  the program couldn't be stopped and its window stopped answering. None left now means
-  none: machine code comes straight back at its round, and the interpreter counts it and
-  asks. Found by `bravotest`'s damaged programs (one of them was such a loop with its
-  `leave` moved away); `never ending: a loop that's partly machine code stops when the
-  host says so` is the check for it, and `spin.bravo` in the test library tries it with
-  Esc. A loop that's all machine code, which the first checks had, was never affected.
-- **Measured** (Pi 4, `bravotest bench`, with machine code against without): sieve 78 ms
-  and 163, balls 57 and 137, fib 126 and 128, words 433 and 433. In Theos on the Pi's
-  image: counting primes below 92,000, 59 ms (742 the day before).
-
-## Bravo on every core (2026-12-15, night)
-
-The second of the three: "values that can cross cores, then work that only works values
-out shared out automatically". What a program's writer sees is in
-[language.md](language.md) ("Work on every core", "Values and cores").
-
-- **`src/bravo/share.rs`: `Counted<T>`** takes `Rc`'s place for every text, list, table,
-  record and case (and the texts written in a program). Its count is an `AtomicUsize`
-  whose top bit says "other cores may see this". Unmarked, cloning and dropping are a
-  plain load and store; marked, `fetch_add`/`fetch_sub`. `Counted::show` marks; the
-  interpreter's rule is that whatever another core can reach is marked, with all that's
-  in it, before that core starts (`cores::show`, which stops at what's already marked: a
-  marked value's insides are always marked, because changing a value in place goes
-  through `make_mut` on every value on the way to it, and `make_mut` unmarks). This is
-  the only `unsafe` in `src/bravo` (the pointer itself, and `Places`: a row of cells each
-  written by one core). Tried first: `Arc` everywhere, 6% to 32% slower on one core;
-  with the rare paths out of line (`let_go`), `Counted` measures the same as `Rc` did.
-- **`pure.rs`** reads purity off the checked trees before `lower.rs` uses them up: a
-  function is impure if it has a `change` parameter, shows, starts tasks, asks, takes a
-  number at random, uses a sub-language word not marked `pure` in `kit.rs`, reads what's
-  kept, or calls one that is (round and round until nothing changes). `fail` and `try`
-  are allowed: a failure nobody catches on a core is "something went wrong", below.
-- **A question that can be shared** (`pure::question`: its parts pure, and nothing of the
-  function's changed in them) is lowered twice. Its *own instructions* are a chunk of
-  their own (`code::Share::chunk`, after all the others): run with an item in its place
-  they give true if it's kept, and leave what it's sorted by and what's made of it in the
-  two places after the function's names. They use the function's own frame layout, so
-  what they read of the function is where it always is (`Share::reads`). In the function
-  itself: the list into a place, `Ins::Shared`, then the question the ordinary way
-  (reading the list from that place). `Shared` either does the whole thing on the cores
-  and jumps past, or falls through.
-- **`cores.rs`.** `share_question`: `crate::math::par::run(threads, &work)` (the runner
-  Theos's apps already have; `tools/bravotest` gives it threads). Each core makes a
-  `Machine` with a host that has nothing (`Quiet`), takes the next run of items
-  (`next.fetch_add(take)`: four at first, then about a sixteenth of a round's worth by
-  how many steps an item took), runs the chunk for each, and puts what it found in its
-  place. A round is about 200,000 steps; between rounds this core asks the real host for
-  room and whether to carry on. `share_tasks` (at `Ins::Join`): the tasks just started,
-  if all are pure functions not yet begun, are each carried on by a core's machine
-  (`carry_on`), a round at a time; a machine told to pause (`Halt::Pause`, only from
-  `Machine::round`, at a loop's round or a call) puts its task down (`put_down`) for
-  another to pick up. 3,000 steps of each are done here first, so quick ones never wake
-  a core.
-- **When anything goes wrong on a core** (a stop, memory, more than forty rounds in one
-  item, anything said to the host) the cores' work is dropped and the ordinary way is
-  taken: the question's instructions that follow `Shared`, or the tasks put back in the
-  row as they were when started. The ordinary way then says what's wrong, about the
-  first item, with the line. Nothing about sharing has a sentence of its own.
-- **Is it worth it?** `pure::weight` (how much is written in the question's parts; a call
-  counts sixty) times the items must pass 150,000, and there must be thirty-two items.
-  Set by measuring on the Pi, where waking three threads costs about 0.15 ms.
-- **Pitfall met:** counting steps for the cores in every loop round (`worked += 1`, and a
-  compare for pausing) made everything 5% to 10% slower on one core. It's all in the
-  path taken every thousand steps now (`Machine::asked`).
-- **Measured** (Pi 4, `bravotest cores`): question 222 ms on four cores, 846 on one;
-  tasks 286 and 1,019; the light question 203 and 268 (most of that program is making the
-  list, which isn't shared).
-
-## Bravo as instructions, and tasks (2026-12-15, later)
-
-Asked for: "work on what you've recommended three first under the order you'd take" (the
-program as instructions with tasks on it; then values across cores and pure work shared
-out; then machine code from the instructions). This is the first of the three. What the
-words mean is in [language.md](language.md) ("Several things at once", "How it's built").
-
-- **`src/bravo/lower.rs`** runs at the end of `compile`: each function's checked tree
-  becomes a `code::Chunk` (`ops: Vec<Ins>`, a line for each, the trees and places-to-put
-  the instructions name, how many places its frame has and how many of those are the
-  function's own names). The trees are used up (`Function::body` is left empty). An app
-  gets three kinds of chunk that share one frame: `App::start` (the state), `App::draw`
-  (the window's description, which ends by giving the title) and one for each button.
-- **What stays a tree, and the order things happen in.** `busy(e)`: does working `e` out
-  call a program function, wait (`ask`, a sub-language word marked `kit::Waits`), or
-  `try`? If not, it's `Ins::Eval(tree, place)`. If so, the busy parts are worked out by
-  instructions into working places, and the tree is made over to read those
-  (`Expr::Take(place)`, which empties the place as it reads). Whatever is written before
-  a busy part and isn't written out in full is worked out before it too (`leaves`,
-  `args`): `[random(1, 6), roll()]` must throw the first die first. A local that
-  something later hands over to be changed is copied first (`changes`).
-- **Working places are emptied by reading.** A list left lying in a working place would
-  stay shared, and the next change to the list would copy it. So instructions *take* from
-  working places and copy from the function's names (`grab!` in `run.rs`); the ones with
-  a comparison in them read without taking, and are only made for values that take no
-  room (`plain`, `comparable`).
-- **`run.rs`**: `Machine::run_task` is the loop. `Frame { chunk, pc, base, dst }`; a call
-  moves its arguments from the caller's working places to the new frame's first places. A
-  `change` argument: `Ins::Open` finds the place when its turn among the arguments comes
-  (`Task::found`), the call takes what's there (`hand_over`) and notes that it's out
-  (`Out`), and returning, or a failure on its way up, puts it back. `for each change` uses
-  the same note for the item it's on. `try`: `Ins::Try` pushes a `Handler` (how many
-  frames, how many things out, how many places found); `Ins::Fail` pops one and unwinds
-  to it (`caught`), or, with none, the program has failed.
-- **Tasks.** `Task` is a stack, frames, handlers and outs of its own. The running one's
-  stack is `Machine::stack` (so `eval` and the rest are as they were); `next_task` swaps.
-  `drive` gives turns in order. `Ins::Start` makes a task for a function (its arguments
-  moved in, its answer's place in the starter's stack noted); `Ins::Join` puts the
-  starter down until its tasks are done. A word that waits, with others going, asks the
-  host without waiting (`Host::kit_soon`, `ask_soon`: `Ok(None)` is "not yet", and the
-  instruction is tried again on the task's next turn); when a whole round gets nowhere,
-  `Host::idle` waits for something to happen. Alone (`Machine::awake` is 1), the same
-  words simply wait as before, so a program without `together` is untouched. A host that
-  knows nothing of tasks still works: its waits block, one after another.
-- **The hosts.** `apps/docs/src/bravorun.rs`: each waiting task's time (`waits`), who
-  waits for the frame (`frame_waits`; the picture is marked fresh in `idle`, when everyone
-  has drawn), who's asking (`asker`; a second asker waits its turn). `next_in` no longer
-  says "wait for the person" while other tasks have a time to wait for. The interpreter's
-  side stack went from 12 MiB to 2: calls aren't on it now. `tools/bravotest`: a pretend
-  clock in millionths of a second (`idle` moves it to the next thing waited for), so what
-  tasks do comes out in the order the clock gives and is the same every run.
-- **Measured** (Pi 4, `bravotest bench`, tree against instructions in the same hour):
-  fib 154 → 131 ms, primes 277 → 170, balls 190 → 127, words 446 → 430. The interpreter's
-  own stack, 10,000 calls deep: 3 KiB (it was about 490 KiB a few hundred deep).
-- **What's next on this** (the other two of the three): values that can be handed from
-  core to core and work that only works values out shared over the cores; then machine
-  code from `Ins`. For the second the frame's places want to be told apart (those that
-  only ever hold a whole number, a number or a truth, and the rest), so that machine code
-  can write to one without first asking what was there.
-
-## The game layer, and Bravo's `game` and `game3d` (2026-12-15)
-
-Asked for: "start working on the game support side of software with the math core,
-graphics engine and sub Bravo prepared for a game studio to be built on top", and then
-"I would like the sub language to be 3d as well for games". The layers, what was decided
-and the order of work towards the studio: [games.md](games.md).
-
-- **`src/game`** (kernel-free, like `src/math` and `src/bravo`): `World` (flat, on
-  `math::rigid`) and `space::Space` (on `math::rigid3`), each a list of `Thing`s beside
-  the physics' own list of bodies, the two kept in step (`things[i]` is `bodies[i]`; the
-  physics moves bodies down when one is removed, and so does the list). A thing's number
-  only ever goes up, so the list is in order and a number is found by halving
-  (`place_of`); a number that isn't there is a thing that was taken away.
-- **What a game's words become**: *fixed* is no mass; *upright* is no moment of inertia
-  (`rigid3::Body::weigh_as`, new, since the 3D body keeps its inertia to itself);
-  *driven* is a kinematic body; a *ghost* is a sensor that is also kinematic (a sensor
-  with mass would fall for ever). `weigh` sets all of it afresh from what the thing now
-  is.
-- **Two things the physics doesn't do that a game needs**: it puts resting bodies to
-  sleep and then reports no contacts for them (switched off: `sleeps = false`), and it
-  only tests pairs one of which forces can move (the layer tests the others itself after
-  each step, with `rigid::touching`, new, and `rigid3::touching`, after a quick check of
-  how far apart their middles are).
-- **Scenes** (`scene.rs`): a line a thing; what's said about a thing after its place and
-  size is read by one function for both kinds of world (`said`), each world then doing
-  what was said. A scene is read into a fresh world and only then takes the old one's
-  place, so a scene that can't be read changes nothing.
-- **Bravo's side**: `Thing` is a type only the checker knows (`Type::Thing`); to the
-  interpreter a thing is its number, a whole. So nothing in the interpreter changed but
-  the room for what a word is handed (eight things now: a block in space takes seven).
-  `game` and `game3d` have the same words with other numbers of things; a file uses one
-  or the other, which the checker holds it to. `play.rs` hands each word to the world;
-  whoever runs the program keeps the worlds and does `draw` itself.
-- **Drawing**: flat, `Paper::thing` (a block by its corners, a ball with a mark that
-  shows it rolling, its caption in black or white, whichever shows); in space,
-  `apps/docs/src/view3.rs` puts the things on `g3d`'s stage (a block's mesh made once a
-  size, the core's sphere scaled) and hands the picture to the paper, so what a program
-  writes over it with the `graphics` words still works. The docs program now builds the
-  3D core in.
-- **Checked** by `tools/bravotest` (which now builds `src/math` and `src/game` too): a
-  ball's fall lands in the frame the sum says (43), a tower of five bricks stands, a
-  driven cart takes four coins in the frames it reaches them, a scene comes back the
-  same, a crate in space comes to rest on the ground at its own half height. Tried in the
-  test machine as a Raspberry Pi and as a PC: `roll` and `space` from the test library,
-  by `launch`.
-- Not made: pictures for things, joints, other shapes, tiles, behaviour that belongs to a
-  kind of thing, picking through the eye in space; see games.md's table.
-
-## Bigger Bravo programs, and the guide in Theos (2026-12-14, late)
-
-Asked for: the third step ("room for bigger programs"), and then "good documentation for
-developers conveniently in the OS and current status/future to do in the project and
-GitHub". The language's side: [language.md](language.md); the guide:
-[bravo-guide.md](bravo-guide.md); the status page: [STATUS.md](../STATUS.md).
-
-- **Questions asked of lists** are one expression (`ExprKind::From`, `code::Query`):
-  `from x in list where ... sort by ... select ...`. The name is explicit (`from m in
-  members`, as `for each m in members`), so it works on lists of anything and nothing in
-  the question is ambiguous between a field and a variable. Each item sits in a place of
-  the function's frame while it's looked at, which is why a `let` outside the functions
-  can't ask one. The sort is stable. `from` stays a name unless a name and `in` follow.
-- **`any T`** is the checker's alone (`Type::Var`): the interpreter's values say what they
-  are, so a function with `any` types is carried out like any other. A call learns each
-  `any` type from what's handed over (`learn`), puts it in (`put_in`: a maybe of a maybe
-  is one maybe), and then everything handed over must fit. The first thing that says
-  what a type is settles it. Inside the function such a value can be moved, kept in lists
-  and tables, shown and compared; nothing else.
-- **Several files** are joined before the checker sees them (`compile_with`): a used
-  file's items are added to the program's (its `main` left behind, an app turned down),
-  each file once however often it's asked for. Which file a line is in rides in the high
-  bits of the line's number (`LINE_BITS`), so nothing that carries a line had to change;
-  `Problem` and `Stopped` get the file's name apart again on the way out. A `use
-  graphics` is its own file's (`Checker::file_uses`, `enter`), or a file that draws would
-  take `circle` away from every file that uses it. Whoever runs the program finds the
-  files: `tools/bravotest` in `tests/used`, the Terminal and the program window in the
-  program's folder, the editor in the folder its own file is found in (by name; a
-  program not saved yet, anywhere in Theos storage).
-- **The interpreter's stack, again.** Adding the question's arm to `eval` grew the frames
-  of `exec` and `call` by a sixth (the optimiser chose differently what to put inside
-  what), and a `Stopped` with a file's name in it made every `Result` on the way bigger:
-  the deepest test went from 478 to 878 KiB of the 1 MiB it runs on. Two changes put it
-  back to 486: a stop is boxed (`Halt::Stop(Box<Stopped>)`: stops are rare, and every
-  step carried room for one), and the statements that need the most room to carry out
-  (`other`: assignment into places, `when`, `try ... else`, the two rarer loops, `show`,
-  `fail`) have a frame of their own, so the one every nested block adds to stays small.
-  `objdump -d` on `tools/bravotest`'s binary shows each function's frame (`sub sp, sp`).
-  On Theos the Terminal's `selftest` now measures 1,491 KiB at the deepest on ARM and
-  1,611 KiB on a PC, of the interpreter's 12 MiB (they were 1,973 and 2,150).
-- **The guide** is one Markdown file, `docs/bravo-guide.md`, built into the docs program
-  (`include_str!`) and shown by `apps/docs/src/bravoguide.rs` in the editor's pane:
-  headings, paragraphs, lists and programs are all of Markdown it uses. `bravotest` checks
-  that every program fenced with ```` ```bravo ```` passes the checker and is in the
-  standard form, and that every one of Theos's own functions and every sub-language's
-  word is in it. F1 looks up the word the caret is on (`TextEd::word_at_caret`,
-  `Guide::look_up`: a word's own line in the lists of every word, or the part of the
-  guide a word like `while` belongs to).
-- **STATUS.md** at the top of the project is the one page that says where things stand
-  and what's next; it's to be brought up to date with each piece of work, like the
-  feature list.
-- Not made: a place for files many programs share; `sort by` backwards; `any` types that
-  can be compared or added (a way to say "any type that can be put in order"); searching
-  the guide; the guide for the Terminal.
-
-## A Bravo program as an app (2026-12-14, night)
-
-Asked for: the second step, "let a program be an app (in the Applications menu with a
-window of its own; the `state`/`window` part)". What it does: [features.md](features.md),
-"Bravo and the Terminal"; the language's side: [language.md](language.md), "Apps".
-
-- **One more app for the kernel: `App::Program`** (the docs program started with 9,
-  `apps/docs/src/player.rs`): a window whose inside is a `Stage`. It's told what to run
-  with the events every hosted app already has: `Open::Item(k)` (the k-th of the person's
-  menu programs), or a file another app was shown (`Open::Library`/`Usb`: the Terminal's
-  `launch` is `open_in("Program", file, folder)`). One window: a program started while
-  another is running takes its place. (`App` is one window an app; several program
-  windows at once would want that changed first.)
-- **The menu's programs are a file**, the person's own `Programs.txt` (in
-  `people::OWN_FILES`, so each person has theirs): a file's name to a line. Bravo's
-  editor writes it (the Menu button; `Program::own_files` lets both programs reach it),
-  the desktop reads it when storage appears and whenever an app writes it
-  (`everyday_written`), and the Applications menu shows a third folder, `Folder::Mine`,
-  when the list isn't empty: `MenuEntry::Program(k)`, named and drawn from the list
-  (`entry_name`, `entry_icon`: a letter on one of eight tiles chosen by the name's sum,
-  `icons::program_icon`). Typing in the menu finds them by name. The program window
-  looks the file up by name in Theos storage each time (`all_files`), so a program moved
-  to another folder still runs, and one renamed or deleted says so.
-- **A window the size the app says**: a new call, `WINDOW_SIZE` (68). The desktop fits
-  the window's inside to what's asked, about its middle, within the screen and the app's
-  smallest size (`fit_window`); a window that fills the screen stays. The program window
-  asks when an app first describes itself, and asks for the usual size back when a
-  program that isn't an app is run after one.
-- **An app's window is described, not built** (`src/bravo/ui.rs`). The description is a
-  block of ordinary statements in which seven more are allowed (`column`, `row`, `label`,
-  `button`, `field`, `tick`, `space`), so `if` and the loops need nothing new to make a
-  window that depends on the state. The interpreter runs it into a list of `Widget`s,
-  hands that to `Host::window`, and gets back an `Event`; it does what the event calls
-  for and describes the window again. Nothing on the screen has state of its own that
-  could fall out of step with the program's.
-- **The state lives in the first places of the description's frame**, so assignment,
-  `change` and `for each change` work on it with the code they already had, and the
-  checker's one place for "may this be changed here?" (`place`) is where the rule lives:
-  the description may not change the state, a button may, and a button may not change
-  what the description named (`Kind::State`, `In::Window`/`In::Button`, `floor`).
-  Functions never see the state: it isn't in their scope, and a function that names one
-  of its names is told why.
-- **A button knows what the description knew.** When the description comes to a button
-  it copies its own places (not the state) beside the button's number
-  (`Action::Press(does, kept)`); pressing puts them back before the button's block runs.
-  So the `i` of a loop that made ten buttons is each button's own. The blocks themselves
-  are hoisted into `App::does` by the checker, so the interpreter holds only a number.
-- **In an app**, the stage lays the widgets out (`lay`: columns stack; rows give each
-  thing the width it likes, hand what's over to the lines to type on and take what's
-  short from them and the labels), draws them, and turns a press or a key into the
-  event. The line being typed on keeps its own letters and caret and tells the app at
-  every letter (the app's state then says the same, so the next description changes
-  nothing); when a button empties the state's text, the description says so and the line
-  follows. An app opened from the menu has the whole window (no strip along the bottom
-  until it's closed or stopped), and Esc is just a key to it; in the editor's pane Esc
-  closes it.
-- `tools/bravotest` writes each description down as an indented list and takes what's
-  done from the test's `.in` file (`press Add one`, `type Add: Milk`, `tick ...`,
-  `press Remove #2`), so apps are tested without a screen like everything else.
-- Tried (ARM under KVM): `tally` and `shopping` from the test library, by `launch` and by
-  the editor's Run; a program put in the menu with the Menu button and started from My
-  programs; a program with a mistake, and one that draws, in the program window.
-- Not made: several windows; pictures or a canvas in a window; a way to choose a
-  program's icon; programs on USB drives in the menu; a program window per program.
-
-## Bravo reaching the world: ask, store, time, sound (2026-12-14, evening)
-
-Asked for: the first steps of "what's needed for Bravo to become a full language": programs
-that reach the world, then programs as apps. This is the first. What the words are:
-[language.md](language.md).
-
-- **`ask` is Bravo's own word**, not a sub-language's (every program may want it):
-  `Host::ask(question) -> Result<String, String>`. A host with nobody to answer stops the
-  program with a sentence; `tools/bravotest` answers from a `.in` file beside the test (and
-  from the keyboard under `bravotest run`). A `let` outside the functions can't `ask`.
-- **In an app, asking is pausing.** `bravorun.rs`'s `Hand::ask` puts the question in the
-  link and pauses the interpreter's side until `Runner::answer` has put an answer there
-  (or the program is stopped). `Runner::next_in` says how many ticks until the program
-  wants its next turn, so a program waiting for an answer in silence costs no frames at
-  all, and one in `wait(60)` wakes five times a second (to hear Stop) and not a hundred.
-- **`keep` and `kept` are words on files.** `keep.rs` writes a value the way it would be
-  written in a program (a list's or table's items a line each) and reads words back as a
-  value *of a type*: the checker has to know what `kept(...)` gives, so it takes it from
-  where it's used (`let x: list of whole = kept("x") or else []`; `or else` hands its left
-  side the hint) and says so in a sentence when there's nothing to take it from. Reading
-  is all or nothing: a record's fields by name in any order, a missing one from the
-  record's own starting value (`RecordInfo::defaults`, worked out by the interpreter),
-  an unknown one passed over whatever it holds; anything else and `kept` gives nothing.
-- **A host only ever sees a file's name and words.** `run.rs` turns `keep` into
-  `write_file` and `kept` into `read_file` before the host is asked, and looks the name
-  over itself (`kit::file_name`: no `/ \ : * ? " < > |`, no dot or space at either end, 60
-  letters; `.txt` added when there's no ending), so every host refuses the same names and
-  none has to remember to. The same for a note's name (`kit::pitch`).
-- **The folder** is `Documents/Bravo/<program's name>` (`Runner::new(code, name)`: the
-  file's name without `.bravo`; the editor learns it from `load` and `DocEditor::renamed`).
-  Made at the first write, never for a read. Every call lists the folder afresh (another
-  window may have changed it), which also finds the file a write replaces. `forget` is
-  `recycle_in`. 4 MB a file, 500 files.
-- **Sound** is made in `bravorun.rs` (`Tune`): a line of notes played one after another and
-  up to eight sounds on top, a sine with a little of its second and third harmonics, each
-  note faded in over 4 ms and out over 25 so they don't click. Played as owner `GAMES`
-  (no right needed: the kernel lets a game be heard while its window is in front and
-  nothing else plays), kept 0.12 s ahead of the speakers (`hda::write_pos - played`), not
-  the 0.3 s `wanted` allows, so a `beep` on a key press is heard at once. When it can't be
-  heard the line moves on by the clock, so `while sounding()` behaves the same. `turn`
-  answers "still going" until the last note has played, so a tune isn't cut off by the
-  program's last line.
-- **`stage.rs`**: what a running program looks like in a rectangle (its words, its
-  picture, the line an answer is typed on, which keys and pointer moves are its own),
-  taken out of `bravoedit.rs` so that the program window to come is the same thing with a
-  different frame round it.
-- Not made: picking a file to read from elsewhere (a program reaches only its own folder);
-  bytes; the microphone; a picture kept as a photo.
-
-## Bravo's sub-languages (2026-12-14, later still)
-
-Asked for: "multiple sub languages for different usages. For example a simplified graphics,
-math/data science, systems hardware, database management". What they are:
-[language.md](language.md), "Sub-languages".
-
-- **One language, several vocabularies.** Four languages would be four things to learn, four
-  checkers and formatters to keep, and values that can't pass between them. A sub-language
-  here is a `use` line that brings in words: functions, values (the colours' names), a type
-  (`Colour`). `src/bravo/kit.rs` is the whole of what the checker needs: each word, what it
-  takes, what it gives, whether it only works a value out (`pure`: a `let` outside the
-  functions may call it). Without its `use` line a word is the program's own, so adding a
-  sub-language or a word can't break an older program; with it, the checker refuses the
-  word another meaning (a case or a function for a function's name, a variable or a case
-  for a value's: variables and functions don't share names in Bravo, so `let line = 5`
-  beside `line(...)` is fine).
-- **Who does the work.** `data` is done in `kit.rs` itself (`native`), so it's the same
-  wherever Bravo runs. `graphics` is `Host::kit(kit, function, args)`: whoever runs the
-  program has the picture. `tools/bravotest`'s host writes each call down among what the
-  program shows (`[graphics circle(280, 30, 12)]`), which is how the words are tested
-  without a screen; the Terminal's and the editor's are `bravorun.rs`.
-- **Drawing that can't hurt** (`apps/docs/src/paper.rs`). Theos's own drawing trusts its
-  callers: `line_thick` asks for a raster the size of the line's box (a line to (100000,
-  100000) would be 10 GB), `circle` and `triangle` walk the whole box, and their sums
-  overflow past a few thousand dots, which stops an app built with overflow checks. So a
-  program's paper fills shapes itself, a row at a time between where the shape starts and
-  ends on that row, cut to the paper, four fine rows a row for soft edges. Drawing counts
-  towards the turn's time (a few million dots, then the clock is looked at).
-- **Frames.** `next_frame()` marks the picture fresh and pauses the program's side until a
-  fiftieth of a second after the last frame; the editor draws the paper when it's fresh.
-- **The keys are the program's while it draws** (`BravoEd::steer`): the Text Editor's `Keys`
-  still sees every key (`note_key`) so Shift is right afterwards; which keys are down is
-  kept by each key's own number, since a key coming up doesn't say what letter it was.
-  Pointer moves with no button held reach Bravo as they do Photos (`Desktop`'s hover).
-- `random(low, high)` is Bravo's own (not a sub-language's): `Host::random`, or the same
-  numbers every run where the host has none (the tests).
-- Tried (ARM under KVM): `Programs/picture.bravo` and `ball.bravo` in the test library;
-  the list's rows are now ball 161, broken 207, forever 253, hello 299, picture 345.
-- Not made then: `store`, `machine`; `from ... where ... sort by`; charts; sound; a picture
-  in a window of its own, or saved as a photo. (`store`, `time` and `sound` came the same
-  evening: above.)
-
-## Bravo's editor and the Terminal (2026-12-14, later)
-
-Asked for: "an editor for Bravo and a terminal to run commands and browse folders" (step 2
-of [language.md](language.md)'s plan, and more). What they do: [features.md](features.md),
-"Bravo and the Terminal".
-
-- **Where.** Both are in the docs program (`apps/docs`, started with 7 and 8), because the
-  editor is the Text Editor's editing with things round it and both run programs the same
-  way. `App::Bravo`, `App::Terminal` (the end of `apps::ALL`, so earlier apps keep their
-  numbers); the menu's More folder; `.bravo` files are Bravo's in `docapps`, Files' badge
-  and the search. Bravo opens maximized like the other editors.
-- **Running a program without the app going deaf** (`apps/sdk/src/side.rs`,
-  `apps/docs/src/bravorun.rs`). The interpreter calls itself as deep as the program does, so
-  it can't be stopped half way and carried on later as it is; and an app that doesn't answer
-  for 20 seconds is closed. So it runs on a stack of its own: `Side::resume` steps onto it
-  (a dozen instructions of assembly each for the PC and ARM: the registers a function must
-  keep, on to the stack being left, and off the one arrived at), and `side::pause()` steps
-  back. The interpreter's `Host::carry_on` (asked every 4,000 steps) pauses when its turn's
-  hundredth of a second is up; the app's next frame gives it another. `Runner` holds what's
-  shared between the two sides (lines shown, stop asked for, how it ended) in an
-  `Rc<RefCell>`, never borrowed across a pause.
-- **The stack it needs was measured, not guessed.** `tools/bravotest` had measured 478 KiB
-  at the deepest allowed, on the host, built for speed. Built as apps are (for size) the
-  same took 1,148 KiB: the Terminal's `selftest` (typed like a command; it isn't in `help`)
-  runs the worst shapes and reads how far down the stack's filling was overwritten. Hence
-  12 MiB and a depth of 6,000 (1,973 KiB at the worst on ARM, 2,150 on the PC). The stack's lowest words are
-  checked after every turn, and the app ends itself if they were touched.
-- **`selftest` found its own mistake**: run all at once under the PC's emulation it took
-  longer than 20 seconds, and Theos closed the Terminal for not answering. It's a job now,
-  a turn a frame, as everything long there is (`Job`: a program, a copy, a search, the
-  test).
-- **Memory.** `Host::room` is answered from the app's heap (`heap_use`): a program may hold
-  256 MB more than was in use when it started, and never the last 24 MB the app could have.
-- **The Text Editor's hooks** (`textedit.rs`): `for_code` (its own toolbar, a line's letters'
-  colours, which lines open and close a block), `marks`, `note`, `asked` (a button that's
-  the outer editor's to answer), `stamp`, `set_text`, `go_to`. `DocEditor` got `tick` (a
-  frame the open document asked for) and `on_wheel_at`.
-- **Files from an app** (`appabi::wire`): `RENAME`, `MOVE`, `SPACE`, `OWN` (is this one of
-  Theos's own files at the top of storage?). `call::OPEN_IN` with "?" for the app opens a
-  file in whichever app opens such files, as Files would (`Desktop::open_shown`). What the
-  Terminal or Bravo writes makes the other apps look at the library again.
-- **Letters the fixed-width font hasn't got** (it has English's) are drawn with Theos's own
-  font in the middle of the cell (`Canvas::mono_char`): the shop example's pound sign was a
-  question mark, as an é in the Text Editor has been all along.
-- **A window never opens smaller than its app can be made** where the screen has room
-  (`Desktop::open`): Bravo's, 900 wide, opened 840 wide on a 1024-wide screen and stayed
-  blank until the first click.
-- **Testing** (ARM under KVM, the PC emulated): a library of text files and programs
-  (`mkimg library`), `open=Terminal` or `open=Bravo`, typed with `type:` and `key:ret`
-  (test.sh can now type `* & < > { } [ ] \ |` too). Maximized at 1024x768: the list's rows
-  are at y = 161 + 46 a row, New program (935,72), Run (286,64), Check (355,64), Tidy
-  (427,64); F5 runs, Esc stops.
-- Not done: a program asking for something typed (`ask`), files and windows for programs;
-  the Terminal writing to USB drives, copying folders, selecting text with the mouse.
-
-## A language for apps: Bravo (2026-12-14)
-
-Asked for: a new language for Theos's app developers, simpler to read and write, safe by
-design, usable on Theos itself, able to match C or Rust in future, and simple enough for
-drag and drop later (first asked for as "D", which is another language's name; then named
-Bravo, with "document and start on the steps"). What it is: [language.md](language.md).
-
-Step 1 of its plan is done: the language itself, off Theos.
-- `src/bravo` (`mod.rs`: `read`, `format`, `compile`): `lex`, `parse` → `ast` (everything
-  the writer wrote, comments included); `fmt` (the standard form); `check` → `code` (names
-  looked up, operations settled by type); `run` (the interpreter: `Host` with `show`,
-  `carry_on`, `room`; `Limits`; `Stopped`). Only `alloc` and `libm`. **Not yet a module of
-  the kernel or of an app**: `tools/bravotest` is what builds it (`#[path]`, from a
-  `#![no_std]` library, so anything from `std` wouldn't compile).
-- Decided while building it (the first sketch differed): a statement is a line; item numbers
-  start at 1; `&` joins texts; `/` always gives a number, `div` and `mod` are for wholes; a
-  whole becomes a number where one is wanted, never the reverse; `leave` and `skip`; `when`'s
-  cases are `is ...` lines with a block under each; `try call else` + block; a comma may
-  close a row in brackets; comments are kept on the things in brackets they stand beside.
-- The hand-over rule ended up as: two `change` arguments of one call mustn't overlap
-  (fields told apart by the checker, item numbers at run time). The first version also
-  forbade reading the variable elsewhere in the call, which turned down
-  `add(change c.log, "hit {c.hits}")` and `swap(change a[1], change a[3])` for nothing:
-  the other arguments are values worked out before anything is taken.
-- What makes "nothing else can go wrong" true in `run.rs`, each found by asking what a
-  hostile program could do: nesting counted per function before it runs (`deep_*`) and
-  charged at each call; `Items`/`Entries` thrown away from a pile, `same` from a pile,
-  `text_in` to a depth; `Room::takes` before anything is made. `eval` is kept small on the
-  stack (`make`, `item`, `entry`, `binary`, `call`, `builtin` are their own functions):
-  that took the worst case from 665 KiB to under 200 at the same limit.
-- `tools/bravotest`: `tests/run` (`.out`), `tests/reject` (`.problems`, several programs to
-  a file with `---` between), `tests/format` (`.formatted`), `tests/bench`; `bless` writes
-  the expected files from what happens now (read them before committing); `bench`, `fuzz N`,
-  `run|check|format FILE`. It runs everything on a 1 MiB thread (an app's stack) with a
-  counting allocator behind `Host::room`.
-- Speed (Pi 4): 60 to 130 times slower than Rust at sums and loops, 8 at texts and tables.
-  What was tried: the commonest sums done in `eval` itself and a variable's own field or
-  item set without working out a path (balls 322 → 187 ms, primes 380 → 283). The rest is
-  what walking a tree costs; the plan's answer is the translator to Rust.
-- Next (step 2): a Programs app. To settle then: the interpreter's stack (an app has 1 MiB;
-  the limit of 3,500 fits half of it on ARM, **not measured on the PC build**), what
-  `Host::room` asks Theos's heap, and where programs are kept.
-
-## 3D speed (2026-12-14, later)
-
-"Please continue working on the speed." What and how fast: [3d-graphics.md](3d-graphics.md).
-- `src/g3d/mod.rs`: `Tri` holds edge values and planes; `Spans`; `raster::<S, NS>` with the
-  `scan` (a call a pixel) and run paths; `Shader::RUNS`/`run`, `Run`, `run_by_fragment`,
-  `use_runs`; assembly in parallel parts (a triangle's number: part << 11 | place).
-- `src/math/f4.rs`: `to_int`, `I4` with `to_i4`, `splat_i4`, `pack`, `part::<SHIFT>`, `part0`,
-  `load_i4`, `store_i4`, and `sqrt1`.
-- `src/g3d/stage.rs`: `Matt::run`, `Mark::run`, `Caster` runs; `mixed_px`, `sample_mip_px`;
-  `Lamp` (the shadow map and `hidden`), `finish` (samples into pixels with shadows),
-  `fill`, `check_runs`; `first_waits` (lazy averaging). `post::Gather` keeps its tables.
-- `tools/g3dtest`: `parts` (a pixel's and a triangle's cost; `PARTS_ONLY=floor|picture|
-  blocks|shadows` for a profiler), a waiting-thread runner for timings, checks of runs
-  against the fragment stage (160 checks).
-- Found by the apps' overflow checks in QEMU, not by g3dtest: `1u64 << 64`. g3dtest was then
-  run once with `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
-  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` (checks, `stagebench`, `parts`): clean.
-- Profiling on the Pi: `. ~/.cache/theos-vp9/perfenv`, then perf record/annotate on
-  `target/.../g3dtest parts` built with `CARGO_PROFILE_RELEASE_DEBUG=true`.
-
-## Smoother edges, shadows, contact shading in 3D (2026-12-14)
-
-The user asked for the three steps offered after "would leaving Vulkan's design give better
-graphics?" (no: the processor is the limit). Details and timings in
-[3d-graphics.md](3d-graphics.md).
-- `src/g3d/mod.rs`: `Target::samples` (1 or 4), `Target::multisampled`, `Resolve`,
-  `SAMPLES4`, `Pipeline::write_alpha`; `raster::<S, NS>` with spans, stepped edges, `f4`
-  varyings; a depth-only target (empty `color`) for shadow maps.
-- `src/g3d/stage.rs`: `Quality`, `auto_quality`, `phases_us`, `take_note`; buffers split
-  into `work` (samples) and `px` (the finished picture, only after `end`); `flat_shadows`
-  (table shadows by numbered marks, turned-away faces culled), `cast_shadows` (shadow map),
-  `contact` (ambient occlusion), `sample_mip`, `from_kept` (the pinball's per-picture start;
-  it now calls `end` each picture). The apps set the stage's clock themselves
-  (`g3d::stage::set_clock` in apps/games and apps/tools: each app has its own copy of the
-  core), or pictures time as 0 ms and nothing is ever left out.
-- `tools/g3dtest`: `multisampling()`, `stage_rules()` (150 checks), `g3dtest stagebench
-  [out]` (per phase; `STAGE_ONLY=plain` etc. for one setting). The old core's timing came
-  from a copy of `src/g3d` at the last commit with the same scene.
-- AVX2 wasn't used: apps' registers are saved with FXSAVE (128 bits), so 256-bit code in the
-  shared core could be corrupted on a task switch; `math::f4` (SSE/NEON) instead.
-
-## Two screens at start: the loader's black screen (2026-12-13, last)
-
-The RTX 3080 PC went black straight after its firmware's logo with the ASUS on HDMI and the
-LG on DisplayPort (no log: Theos never started). Reproduced with
-`QEMU_EXTRA="-device secondary-vga" ./test.sh` (OVMF lights both cards): the loader stopped
-with "the screen has no 32-bit framebuffer". It took the console's graphics output, which with
-two screens is EDK2's ConSplitter: Blt only, no picture memory. Limine (which this PC last
-started with, in November) uses the real outputs.
-- `loader/src/main.rs` `screens()`: every graphics output with 32-bit pixels at an address,
-  the console's first, the same picture only once (at most 4); all are passed on as
-  framebuffers, mapped write-combined, and listed in the memory map (`convert` takes a list
-  and allocates nothing after leaving the firmware).
-- `fail()`: white on red on a cleared screen for 30 s, then `Exit` back to the firmware (its
-  next boot entry) instead of hanging on a dark screen.
-- Kernel: a second framebuffer from the firmware (`display::set_firmware_second`) gets the
-  desktop (`use_second`), as a monitor Theos lights does; with "Main screen only" it's
-  cleared to black. `display::screens()` counts it, so the NVIDIA driver doesn't try to light
-  a monitor the firmware already shows.
-
-## More NVIDIA cards: HDMI and Turing (2026-12-13, later)
-
-`src/nvidia/light.rs` lights a second monitor on RTX 20 and GTX 16 cards (Turing, chipsets
-0x162..=0x168) as well as RTX 30 (0x172..=0x177), and on HDMI or DVI sockets as well as
-DisplayPort. Followed nouveau; nvdriver was only looked at for facts (its HDMI goes through
-NVIDIA's GSP firmware, so nothing there was used). Neither is tried on hardware yet.
-- HDMI/DVI: `choose()` takes DCB outputs of type 2 (TMDS) too, in the VBIOS's order, asking
-  for the EDID over the socket's I2C lines (`optimus::ddc_edid`: gf119 bit-banged port
-  0x00d014 + port * 0x20; a pad shared with an AUX channel switched to I2C and put back).
-  No link training; the head's HDMI packets and scrambling off (`dvi_mode`, gv100
-  `hdmi_ctrl` disabled and gm200 `scdc` 0), protocol 1/2 (TMDS A/B, one link); pixel clock
-  up to 340 MHz for an HDMI monitor (its vendor block's limit if lower; `hdmi_max_khz`),
-  165 MHz for DVI. So no sound and full-range RGB, as DVI.
-- Turing's differences from Ampere (`turing()`): pixel clock registers (tu102
-  `devinit_pll_set`: 0xef10/0xef04/0xef0c/0xef00), output clock (gf119 `sor_clock`:
-  0x612300, TMDS speed 0x0a << 18), DisplayPort link clock (`bw << 18`), BeforeLinkTraining
-  one script after the spread script (Ampere's table by rate is `AMPERE_IED_HACK`), and
-  window storage MEMORY_LAYOUT = PITCH (C57E bit 4; C67E has no such field).
-- `mod.rs`: Turing's video memory size from 0x100ce0 (gp102 `fb_vidmem_size`; the RTX 3080
-  reads 0x288 = 10240 MiB there too), hot-plug pins at 0x00d610 before Ampere, and HDMI/DVI
-  monitors' EDIDs in the connector report (names in Settings, and "waiting" monitors).
-- Checked on the host: `hdmi_max_khz` on the EDIDs saved from earlier tries (ASUS VG249
-  340 MHz, the LG's HDMI EDID 300 MHz, its DisplayPort EDID and laptop panels none).
-- Read in a first log: "DCB output N (connector C, HDMI/DVI): a monitor answers on I2C",
-  "HDMI monitor: pixel clock up to 340 MHz", "HDMI packets were ...: off", the supervisor
-  steps, "output clock ...", then the window's lines as on DisplayPort.
-
-## Raspberry Pi 5 (2026-12-13)
-
-Written from the community firmware's sources (worproject/rpi5-uefi v0.3 and its
-edk2-platforms `rpi5-dev` branch, kept in ~/.cache/theos-pi5/src); no Pi 5 to try it on.
-- Detection: `firmware::raspberry_pi5()` (a table with OEM "RPIFDN", table ID "RPI5").
-- RP1: `firmware::rp1_base()`: the DSDT (`firmware::dsdt()`, from the FADT) holds
-  `Name (PBAR, <qword>)` patched by the firmware (0xABCDEF0123456789 = not found); else
-  0x1F_0000_0000; accepted when RP1_SYSINFO's chip ID ends in 0x1927. The USB controllers
-  (DWC3, generic xHCI at offset 0) at PBAR + 0x20_0000 and + 0x30_0000, 1 MiB each
-  (`Xhci::init_mmio`; the firmware's PCIe inbound window is 1:1, 64 GB, so DMA addresses are
-  physical); non-coherent (`_CCA 0`): `memory::set_dma_uncached`.
-- No PCI on a Pi 5: the MCFG points at each controller's EXT_CFG_DATA window (bus 0 only,
-  one device at a time), not ECAM.
-- SD: SDIO1 at 0x10_00FF_F000, 200 MHz (Raspberry Pi's device tree: clk_emmc2).
-- Cores: the MADT's MPIDRs (0x000, 0x100, ... on the A76; the loader masks MT/RES1 bits).
-- Image: `tools/get-pi-firmware.sh --pi5` (sha256 checked), `RPI5_EFI.fd` +
-  `bcm2712-rpi-5-b.dtb` on the Pi stick, config.txt in `[pi4]`/`[pi5]` sections.
-- QEMU check of the non-PCI xHCI path: boot option `testmmioxhci=<BAR>` (the controller's
-  address is now in its "xhci ...: registers at" line; QEMU ARM's is 0x8000008000): keyboard,
-  mouse and a click worked.
-- Read in a first Pi 5 log: "theos: Raspberry Pi 5 (N MiB)", "rp1: peripherals at ... chip ID",
-  the two "xhci RP1 USB n" lines and their ports, the SD card, "smp: ... cores".
-
-## A small image; encyclopedias kept or updated over USB (2026-12-13)
-
-- `tools/make-usb.sh` also makes `dist/theos-small.img` (the stage without `family/`), and
-  `publish-usb.sh` packs and uploads `theos-small.img.xz`. Not boot-tested by the hook (only
-  `mkimg check`): it differs from theos.img only by the Family Pack folder.
-- `call::KEEP_FROM_USB` (67, files right; `theos_app::keep_from_usb`): a USB path, size,
-  destination in Theos storage and what it replaces -> `later::Later::add` (Later.txt lines
-  gain a destination and a replaced path; the old 2-field lines still read). On completion the
-  replaced file is deleted. Encyclopedia (`apps/docs/src/wiki.rs`): `edition()` splits Kiwix
-  names into the encyclopedia and its "YYYY-MM"; `keep_choice()` gives "Keep on this
-  computer", "Update" (an older edition in storage) or nothing (this or a newer one kept);
-  "Other files" shows the list whenever a USB file can be kept. QEMU ARM KVM 1280x800:
-  Vikidia "2026-01" in storage, "2026-09" on USB: Update at (806, 256), copied exactly, the old
-  one deleted. Note: `--usb rwdisk:...` replaces ARM's default USB keyboard and mouse: add
-  `--usb kbd --usb mouse` for input. QEMU's usb-storage shows as SuperSpeed on xHCI, so the
-  1 MiB USB commands are exercised there after all.
-
-## Big files after installing; HDMI read-back (2026-12-13, later)
-
-- **`src/later.rs`**: the installer (`install::LATER`, 256 MiB) lists bigger files with their
-  path in Theos storage and size in `Later.txt` (a Theos file) instead of copying them; the
-  installed Theos, 25 s after start and whenever a USB drive is plugged in (looked for every
-  10 s), finds each by path and size on any USB volume and copies it 1 MiB a step, taking it
-  off the list; done: the list emptied, a notice. QEMU ARM KVM: an internal library whose
-  Later.txt lists `Videos/A Trip to the Moon (1902).mp4` and a USB library holding it: copied in
-  the background, byte for byte (`mkimg exfat-get` + cmp). Compression measured useless
-  (ZIM, JPEG, H.264, MP3: 0-0.9%). The 13 December log: the 1 MiB USB commands worked on the
-  E6530's USB 3 port (an install of 158 files, 26 GB, in about 6 minutes, no fall-back).
-- **HDMI**: the partial updates went through, and the engine ran supervisor 1-3 for the first
-  time, but its head 0 pixel clock read 0 and the SOR's power off, and Theos called it lit
-  (the monitor stayed dark). Now: `log_head` writes, after every try, each head method sent
-  beside what the engine holds for it (nouveau g84_disp_core_mthd_head: assembly at the
-  register, armed at +4; head stride 0x540), and "lit" needs a pixel clock in use. Supervisor
-  word bits (nouveau nv50_disp_super): 0x20<<head 1.0, 0x80<<head head modeset (2.0, 2.2,
-  3.0), 0x200<<head 2.1 (pixel clock). The tries with timing gave 0x20 then 0x0: head 0 wasn't
-  changing. Read next: which methods show "sent X, held Y/Z".
-
-## Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)
-
-The E6530 came back installed (Theos on its SATA disk, Intel RST mode) but started from its
-disk to a black screen, with no log (the stick's logs were from starting from the stick).
-
-- **Boot entry** (`loader/src/bootentry.rs`): the installer can't set UEFI variables (it
-  runs after ExitBootServices), and Dell's firmware doesn't look for `\EFI\BOOT\BOOTX64.EFI`
-  on a fixed disk by itself (and its Windows Boot Manager entry pointed at an erased
-  partition). The loader, every start: each SimpleFileSystem on a non-removable medium
-  (not its own) with `\EFI\BOOT\BOOTX64.EFI` (IA32/AA64 by arch), `\boot\kernel` and
-  `boot/theos.conf` or `limine.conf` that no Boot#### entry points to (compared by the
-  HardDrive node's signature) gets "Theos" (attributes 1, path = the partition's device path
-  + File node), first in BootOrder; it says "Theos: this computer will now start Theos from its
-  own disk". QEMU: a second vvfat folder as the "installed" disk
-  (`QEMU_EXTRA="-drive format=raw,file=fat:rw:DIR,if=none,id=inst -device ide-hd,drive=inst,bus=ide.2"`);
-  with the firmware variables kept (`OVMF_VARS=<copy of test-out/X/vars.fd>`, test.sh copies
-  fresh ones otherwise) OVMF then starts `Boot0004 "Theos"` from that disk. The installer's
-  last dialog now says to start once more from the stick. Hypothesis for the black screen,
-  not seen on the laptop yet.
-- **Diagnostics when installed**: `Usb::save_diagnostics` writes the same files to a Theos
-  stick's boot partition (label THEOSBOOT/SOLONBOOT first) or any writable USB volume,
-  replacing only those names; from the stick, `display::installed_logs` adds the installed
-  Theos's LASTLOG/THEOSLOG as DISK-*.TXT.
-- **USB transfers**: `xhci::Hc::queue` chains TRBs at 64 KiB boundaries (CH, link TRB carries
-  it); a short chained transfer counts as nothing (retried). `msc` READ/WRITE up to
-  `hc.bulk_limit`: 1 MiB SuperSpeed, 120 KiB USB 2 on xHCI (Linux's usb-storage limits), 64 KiB
-  on EHCI/UHCI/OHCI; after three failures with more than 64 KiB, that device stays at 64 KiB
-  (`small`). FAT and exFAT read runs of neighbouring clusters up to 1 MiB. QEMU's
-  usb-storage is USB 2 only: the 1 MiB path is untried.
-- **Deleting**: `apps/media/src/popmenu.rs` (right-click menu); Photos (`on_right_press`,
-  `delete`, viewer and grid Delete buttons, Delete key) and Videos (bin button per tile,
-  menu) go through `storage.recycle_in`, with Undo (`Window::binned`, refreshed per app).
-  QEMU 1280x800: a photo's right-click Delete line at its menu's 4th row; a video tile's bin at
-  (228, 266) for the first.
-- **HDMI on the NVIDIA chip**: the 12-12 log was the same (UPDATE refused, invalid state,
-  code 0x0e, every ladder step). Before the ladder, `commands(.., part)` now sends partial
-  updates: nothing new, only the SOR, the SOR and head timing without a picture; each says
-  "went through" or "was refused (code ...)". The first refused shows what the engine objects
-  to. nvtest light: 24 checks.
-
-## Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)
-
-From the E6530's log: opening Photos read all 30 photos (60 MB) and decoded each at full size
-(most 3840 wide: 0.4-0.6 s each on the Pi natively, about 1 s inside the app; 4 s on eight
-cores there, 9 s for 26 in QEMU), every time; Videos opened every video for its picture.
-
-- **`apps/media/src/thumbstore.rs`**: what's remembered of each file, in one own file per app
-  (`PhotoThumbs.bin`, `VideoThumbs.bin`: in each program's `own_files`, and in
-  `library::THEOS_FILES` so Files doesn't show them; not per person). Format: "THEOSTH1", then
-  key, four u64, a text, a JPEG (q85). The key is folder/name|size|mtime: **not** the first
-  cluster, which an app gets as a per-listing handle (it changed between openings). Kept under
-  14 MB, files shown now first.
-- Photos (`restore_kept`, `remember`, `store_to_write`): n = [w<<32|h, y<<16|m<<8|d, xxh64,
-  phash]; up to 48 put back per turn (on screen first); written once every photo has its
-  thumbnail and something was new. QEMU ARM KVM, 26 Family Pack photos: first opening 9 s,
-  second 1.5 s with nothing read (149 KB).
-- Videos (`on_screen_first`, `poster`): n[0] = length in ms (u64::MAX unknown), text = why it
-  won't play; a video that couldn't be read isn't remembered. Pictures from 8% in (at most
-  40 s), else a quarter in, else the start, whichever is lightest (brightness >= 40 stops).
-- Not done: a quicker first decode. zune-jpeg has no reduced-size decode and its x86 SIMD is
-  AVX2-only (Ivy Bridge has none); `tools/mediatest image` with `MT_THUMB=1` times the parts.
-- **Slideshow choices**: Settings `slide_clock`, `slide_album`, `slide_fill` (with
-  `slide_time`, `shuffle`), Settings > Display's "Photos full screen" card, and Photos'
-  panel (`apps/media/src/slidepanel.rs`, changing them through `CHANGE_SETTINGS`: Photos'
-  program may change those five). `call::SLIDESHOW` takes an optional list of file and folder
-  handles (as `PRINT_PHOTOS`): "These N" plays only what Photos shows. `frame.rs`: photos are
-  `photos::Source`s, `cut_to` for filling, the shadow band only under what's written.
-- **shim**: Fedora's 15.8 took the E6530 firmware's load options for a file name ("Failed to
-  open \EFI\BOOT\... falling back to default loader", 2 s); Ubuntu's 15.8 is built with
-  `DISABLE_REMOVABLE_LOAD_OPTIONS` and goes straight on (secureboot/README.md). Test without
-  Secure Boot: a folder disk (`-drive file=fat:rw:DIR`) with the shim as `EFI/BOOT/SHIM.EFI`
-  and no BOOTX64.EFI drops OVMF into its shell; over `-nographic` serial type `fs0:`, copy it
-  to `EFI\BOOT\BOOTX64.EFI`, then run `EFI\BOOT\BOOTX64.EFI junk`.
-
-## Fewer apps, each in one place (2026-12-12)
-
-The Photo Frame app beside Photos confused people (two apps for one set of photos), and the
-menu had grown to 38 apps in eight folders. Apps that did one part of another's job became
-buttons in it; the menu (`APPS` in `desktop.rs`) is the thirteen everyday apps and two
-folders, Games and More: 28 apps, 15 tiles.
-
-| Button | In | Opens |
-|---|---|---|
-| Bring in photos, Camera, Slideshow | Photos (`photosui.rs`, `MORE`) | Import, Camera, the slideshow itself (`call::SLIDESHOW`, as Photo Frame's Start) |
-| Bring in videos, Make a film, Record the screen | Videos (`videos.rs`) | Import, Video Editor, Recording Studio |
-| Record (beside Open in Sound Editor) | Music (`music.rs`, `record_button`) | Voice Recorder |
-| Drives (bottom left) | Files (`files.rs`, `drives_btn`, `FilesAction::OpenApp`) | Drives (`App::Disks`, renamed from Disks) |
-| Edit | 3D Viewer | 3D Editor (as before) |
-
-- `App::part_of` says which app each belongs to; the Text Editor still opens for a text file,
-  and Photo Frame's choices from Settings > Display.
-- `app_named` (what `theos_app::open_app`, `open=`, Recent.txt and the document shell use)
-  looks through `apps::ALL`, not only the menu, and takes "Disks" for Drives; the menu's
-  search finds every app (the menu's own first); every app's icon is made, for its window and
-  the taskbar.
-- Kids mode: the choice bits stay where they were in Settings.txt; "Photo Frame" and "Text
-  Editor" are kept as empty, unshown places (`shown_kids_choice`), Photos taking Photo Frame
-  and Camera, Writer the Text Editor.
-- Also mended: Music's speed button lay on "next" at 800 pixels (the shorter volume bar now
-  under 900, and the button counted when shuffle and repeat move); Photo Frame's choices ran
-  into each other at its 640 width (every row wraps now, and it opens at 900 by 580); the
-  backup reminder under the clock showed as a cut-off strip above the open menu (left out
-  while the menu covers it).
-- **QEMU** (ARM KVM, 800x600; the pointer starts at (400, 300), `move:` is relative): Photos
-  (`open=Photos`) Bring in photos (404, 61), Camera (527, 61), Slideshow (629, 61), Print
-  (735, 61); Videos Bring in videos (423, 63), Make a film (558, 63), Record the screen (706,
-  63); Music Record (487, 66); Files Drives (176, 463); the taskbar's Applications button
-  at (318, 566) with no window open; the menu is three rows of five tiles.
-
-## A pool (2026-12-11)
-
-The two glass-tank scenes ("Pouring water": drops; "Waves in a tank": columns along the
-tank) looked rough (a flat blue slice seen through the glass) and were replaced by one:
-"A pool" (`sim/pool.rs`), a tiled basin 1.6 by 0.9 m set into a terrace, seen from above.
-
-- **The water**: `math::basin`, the shallow-water equations both ways over a flat floor,
-  128 by 72 columns (1.25 cm), on a staggered grid (Müller's height-field water, 2008):
-  speeds carried along with the water (looked up where it came from), sped up down the
-  surface's slope, then each face passing its upstream column's water, a column never
-  giving more than it holds. No water is made or lost, no depth goes below zero, still water
-  stays still. Each row on a core of its own (3.7 ms a frame on four of the Pi's, 9 short
-  steps; 9 ms in the app under KVM). `mathtest basin` (5 checks): still water; the pool's
-  first slosh 2.284 s against 2L/√(gh) = 2.285 s; a pebble's ring going out at 1.360 m/s
-  against √(gh) = 1.401, the same along x and y, within 4% along the diagonal (a dent
-  narrower than three columns made squarish rings: the pebble, rain and pour dents are
-  2-3.5 cm); water kept to a part in 100,000. What it doesn't do: a dam let go onto a dry
-  floor gets the depth where it stood right (0.4575 m against Ritter's 0.444) but its front
-  runs well behind (2.2 m out after 1 s, Ritter 5.3): this way of working the water out
-  doesn't keep its momentum. `math::shallow`'s Kurganov-Petrova scheme is the one for that
-  (it stays, for the beach); the pool is never dry.
-- **The light**: the surface drawn with a shader of its own: the normal from the water's
-  slope plus a breeze's small ripples (four sines, 3-9 cm), Schlick's Fresnel, the sky or
-  the walls above the water mirrored (the reflected ray followed to the wall it meets), the
-  sun's glint where the walls don't shade the water, and through it (Snell) the floor or a
-  wall reached by the bent ray (or a toy, as a ball), the water taking red out by the path
-  (0.9, 0.16, 0.10 a metre) and giving back its own colour. The caustics: every corner of
-  the surface refracts the sun and is followed down to the floor; each little patch lands as
-  a patch of floor, brighter by how much smaller it lands (its area against the patch's),
-  added up on a 256 by 144 picture of the floor (each patch filled as two triangles) and
-  softened. Corners the walls keep the sun from land nowhere: the walls' shadow falls on the
-  water and the floor. Night: two lamps in the long walls (inverse square, through the
-  water), the moon's caustics fainter. 83 ms a picture in the app under KVM at 604x437.
-- **The toys**: ducks and beach balls float at the water's level (a damped spring to it),
-  lean with its slope, drift with it and slide down its waves, push it along where they move
-  through it, bump into each other and the walls; dropped in, they splash.
-- **QEMU** (ARM KVM, 800x600, `open=Experiments`): the list's "A pool" at (60, 165); the
-  buttons along y = 67: Again 247, Rain 321, Pour 391, Waves 469, Slosh 549, Ball 619, Light
-  705. `mathtest scene pool|poolevening|poolnight|poolpour|poolwaves|poolslosh|poolrain|
-  poolball out.ppm [w h seconds]` draws it on the build computer.
 
 ## The Experiments in 3D (2026-12-08)
 
@@ -2174,566 +2691,251 @@ face's sums were in closures the compiler didn't inline; as a function marked to
 inlined they're back to 0.35 ms.) `mathtest scene beach`
 (and `beachnoon`, `beachsunset`, `beachnight`, `beachswell`, `beachswellsunset`) draws it.
 
-## Writer and Spreadsheets (2026-12-08)
+## A pool (2026-12-11)
 
-Asked to complete more of the document and worksheet editors, "with maths, making sure most
-of what they can do is usable", the first thing done was to measure usable: a check
-(`tools/edittest`) that every control is on screen, inside the window, not covering
-another, at least 24 pixels square, with its words fitting, at the editors' own window size
-(820 by 520) and three larger ones, in every tab, with every menu and dialog open; and
-that each one does what it says when it's clicked. It found Writer's second toolbar row
-1,214 pixels long: in its own 820-pixel window, and even full screen at 1024, Page break,
-Picture and Table were past the right edge, unreachable. Both editors' toolbars are now in
-tabs (Writer: Home, Insert, Page, and Table in a table; Spreadsheets: Home, Insert, Data,
-View) and wrap onto more rows, a group's buttons (−, the size, +) and the tabs kept
-together; menus are kept inside the window. 235 checks pass, the first 115 of them the
-layout; the rest drive the real editors (the same files the kernel builds, with the
-desktop's shell stubbed) as a person would.
+The two glass-tank scenes ("Pouring water": drops; "Waves in a tank": columns along the
+tank) looked rough (a flat blue slice seen through the glass) and were replaced by one:
+"A pool" (`sim/pool.rs`), a tiled basin 1.6 by 0.9 m set into a terrace, seen from above.
 
-Spreadsheets:
-- **Charts** (`src/doc/chart.rs`, drawn by `src/chartdraw.rs`): a chart is a kind, a
-  title and series of references (`Sheet1!$B$2:$B$9`), so it follows its numbers, and
-  moves with its cells when rows and columns go in or out (the references through the
-  same code formulas use). Made from a selection as Excel makes one: a top row with no
-  plain numbers names the series, a left column of words or dates gives the categories,
-  series run down the columns unless the block is wider than tall. Axes run in round steps
-  (`math::scale`: Heckbert's nice numbers, 1, 2 or 5 times a power of ten, as many as fit
-  at about 40 pixels each) from zero when the numbers are all on one side of it and the
-  smallest is under 5/6 of the largest (Excel's rule); category labels that wouldn't fit
-  are thinned to every n-th. A trend line is `math::linalg::line`'s least-squares line,
-  with "y = 155x + 1125 R² = 0.8833" (checked by hand). Kept in .xlsx files as DrawingML
-  (`xl/drawings`, `xl/charts`, linked through each part's own .rels), which openpyxl reads
-  back with the same kind, series, trend line, title and place; charts Theos doesn't draw
-  come in as the nearest kind. A printed sheet's page breaks move to before a chart that
-  fits on a page, so it prints whole.
-- **Filling** (`src/doc/fill.rs`): the fill handle and Series down/across carry the first
-  cells on: numbers along their least-squares line (1, 2, 4 goes on 5.33, 6.83, as
-  Excel), one date a day at a time, dates on the same day of the month by months (the 31st
-  of a short month its last day), "Item 1" and "Q5, Q10" by their step with leading zeros
-  kept, day and month names in the case they were typed, formulas moved, anything else
-  repeated. Ctrl+D and Ctrl+R copy, as in Excel.
-- **Cells**: italic, underline, strikethrough, sizes, borders and wrapping; rows as tall as
-  their biggest or most wrapped text (worked out from the text, or set by dragging the
-  row's edge); frozen rows and columns. All kept in .xlsx files (Excel's ht, customHeight,
-  pane xSplit/ySplit); openpyxl reads them back.
-- **Functions**: 93 more (267), in `src/doc/formula_more.rs`, a child of the evaluator
-  sharing its arguments' handling: whole numbers, number bases and Roman numerals, more
-  statistics (skewness and kurtosis by Excel's sample formulas, covariances, PERCENTRANK
-  between neighbours), exponential fits (LOGEST and GROWTH: the least-squares line through
-  (x, ln y)), working days with holidays, ISO weeks, YEARFRAC's bases, SUBTOTAL leaving out
-  other subtotals, depreciation (DB's rate rounded to three places, as Excel's), loan sums,
-  ROW and COLUMN of the cell the formula is in. Each against the examples in Excel's own
-  help (where a figure there disagreed with Theos's, it was worked again in Python: Theos
-  was right each time, the help's figure rounded or misremembered). A table of help
-  (`src/doc/fnhelp.rs`: what each takes and does, and its kind) feeds the offers while a
-  formula is typed and the list of functions; doctest checks it covers exactly the names
-  the engine knows, and that every one of them answers (none is #NAME?).
+- **The water**: `math::basin`, the shallow-water equations both ways over a flat floor,
+  128 by 72 columns (1.25 cm), on a staggered grid (Müller's height-field water, 2008):
+  speeds carried along with the water (looked up where it came from), sped up down the
+  surface's slope, then each face passing its upstream column's water, a column never
+  giving more than it holds. No water is made or lost, no depth goes below zero, still water
+  stays still. Each row on a core of its own (3.7 ms a frame on four of the Pi's, 9 short
+  steps; 9 ms in the app under KVM). `mathtest basin` (5 checks): still water; the pool's
+  first slosh 2.284 s against 2L/√(gh) = 2.285 s; a pebble's ring going out at 1.360 m/s
+  against √(gh) = 1.401, the same along x and y, within 4% along the diagonal (a dent
+  narrower than three columns made squarish rings: the pebble, rain and pour dents are
+  2-3.5 cm); water kept to a part in 100,000. What it doesn't do: a dam let go onto a dry
+  floor gets the depth where it stood right (0.4575 m against Ritter's 0.444) but its front
+  runs well behind (2.2 m out after 1 s, Ritter 5.3): this way of working the water out
+  doesn't keep its momentum. `math::shallow`'s Kurganov-Petrova scheme is the one for that
+  (it stays, for the beach); the pool is never dry.
+- **The light**: the surface drawn with a shader of its own: the normal from the water's
+  slope plus a breeze's small ripples (four sines, 3-9 cm), Schlick's Fresnel, the sky or
+  the walls above the water mirrored (the reflected ray followed to the wall it meets), the
+  sun's glint where the walls don't shade the water, and through it (Snell) the floor or a
+  wall reached by the bent ray (or a toy, as a ball), the water taking red out by the path
+  (0.9, 0.16, 0.10 a metre) and giving back its own colour. The caustics: every corner of
+  the surface refracts the sun and is followed down to the floor; each little patch lands as
+  a patch of floor, brighter by how much smaller it lands (its area against the patch's),
+  added up on a 256 by 144 picture of the floor (each patch filled as two triangles) and
+  softened. Corners the walls keep the sun from land nowhere: the walls' shadow falls on the
+  water and the floor. Night: two lamps in the long walls (inverse square, through the
+  water), the moon's caustics fainter. 83 ms a picture in the app under KVM at 604x437.
+- **The toys**: ducks and beach balls float at the water's level (a damped spring to it),
+  lean with its slope, drift with it and slide down its waves, push it along where they move
+  through it, bump into each other and the walls; dropped in, they splash.
+- **QEMU** (ARM KVM, 800x600, `open=Experiments`): the list's "A pool" at (60, 165); the
+  buttons along y = 67: Again 247, Rain 321, Pour 391, Waves 469, Slosh 549, Ball 619, Light
+  705. `mathtest scene pool|poolevening|poolnight|poolpour|poolwaves|poolslosh|poolrain|
+  poolball out.ppm [w h seconds]` draws it on the build computer.
 
-Writer:
-- **Equations** (`src/writer/eq.rs`): the linear form (Word's, with TeX's names) parsed
-  into fractions, scripts, roots, big operators and growing brackets, then laid out as
-  boxes (width, height, depth) of text and lines in points: relations 5/18 of an em apart,
-  binary operators 4/18, the maths axis at 0.26 em, scripts at 70%, a fraction's parts at
-  90% then 80% deeper, tall brackets drawn as strokes. Drawn on screen, into PDFs (a
-  stroked polyline added to the PDF writer) and kept in .docx files as Office Math; ten
-  sample equations go to Office Math and back to the same equation.
-- **Fields**: a character standing for the page number, the number of pages, the date, or
-  a table formula. A formula is worked out by building a workbook from the table (A1 the
-  top-left cell), turning ABOVE, LEFT, BELOW and RIGHT into the range of numbers that way,
-  and asking the spreadsheet's engine, so a table can use any of its functions. Kept as
-  Word's simple fields, read from simple and complex ones (other fields keep their text).
-- **Table of contents**: paragraphs marked as its entries, made again from the headings
-  (with the page each is on in the last layout) after every change, laid out at most three
-  times when the new lines push headings onto other pages; a contents line's tab runs to
-  the margin with dot leaders. Written as Word's TOC field with its TOC Heading and TOC 1-3
-  styles and a right tab with dots, so Word shows it and can update it.
-- **Pages**: paper size, sideways pages (w:orient), margins, a header and a footer (each a
-  line with fields, in its own part), undone like any change.
-- **Symbols**: `fonts/NotoSansMath-Symbols.ttf`, Noto Sans Math cut to its symbol blocks
-  (117 KB of the 1 MB), is where any character the text fonts lack is drawn from, on
-  screen and in PDFs (the text is split into runs by the face that has each character).
-  The fonts' lock isn't re-entrant, so a document's equations are laid out before its text
-  takes the lock.
-python-docx reads the files back: the page size, header and footer with their fields, the
-contents' styles and TOC field, a table with its formula field, an equation as Office Math.
+## Smoother edges, shadows, contact shading in 3D (2026-12-14)
 
-## Drawing quickly, memory and the graphics card
+The user asked for the three steps offered after "would leaving Vulkan's design give better
+graphics?" (no: the processor is the limit). Details and timings in
+[3d-graphics.md](3d-graphics.md).
+- `src/g3d/mod.rs`: `Target::samples` (1 or 4), `Target::multisampled`, `Resolve`,
+  `SAMPLES4`, `Pipeline::write_alpha`; `raster::<S, NS>` with spans, stepped edges, `f4`
+  varyings; a depth-only target (empty `color`) for shadow maps.
+- `src/g3d/stage.rs`: `Quality`, `auto_quality`, `phases_us`, `take_note`; buffers split
+  into `work` (samples) and `px` (the finished picture, only after `end`); `flat_shadows`
+  (table shadows by numbered marks, turned-away faces culled), `cast_shadows` (shadow map),
+  `contact` (ambient occlusion), `sample_mip`, `from_kept` (the pinball's per-picture start;
+  it now calls `end` each picture). The apps set the stage's clock themselves
+  (`g3d::stage::set_clock` in apps/games and apps/tools: each app has its own copy of the
+  core), or pictures time as 0 ms and nothing is ever left out.
+- `tools/g3dtest`: `multisampling()`, `stage_rules()` (150 checks), `g3dtest stagebench
+  [out]` (per phase; `STAGE_ONLY=plain` etc. for one setting). The old core's timing came
+  from a copy of `src/g3d` at the last commit with the same scene.
+- AVX2 wasn't used: apps' registers are saved with FXSAVE (128 bits), so 256-bit code in the
+  shared core could be corrupted on a task switch; `math::f4` (SSE/NEON) instead.
 
-Measured in the ARM build under QEMU at 1024x768 (the debug kernel `test.sh` boots, which is
-several times slower at pixel work than the release kernel on the stick: the menu's first
-frame took 32 ms in the one and 6 ms in the other):
+## 3D speed (2026-12-14, later)
 
-- **Costly steps remembered** (`Canvas::remembered`): frosted glass and soft shadows are
-  drawn again only when the pixels they read change (a hash of them, four chains at a time,
-  about a third of a nanosecond a pixel), else what they left is copied back. A redraw with
-  the Applications menu open: 41 ms before, about 6 ms while what's behind it stays the same.
-  A shadow remembers only the band it changes.
-- **Pixels mixed four at a time** (`math::px`): exactly as one at a time (every weight checked
-  in mathtest), three channels in two multiplies one at a time, or 16-bit lanes of SSE2 and
-  NEON for rows: text, sheets laid over, shadows, glass. A row of glyph coverage 3.1 times
-  quicker than the loop it replaced. Glass built afresh: its rows blended from rows of the
-  small picture stretched once (15 ms to 2), 27 ms to 16.5 in all; shadows' weights from a
-  column and a row weight except at the corners (9 ms to 5).
-- **Overflow checks** stay on in the release kernel, so a plain sum in a pixel loop pays a
-  check each time and can't use the vector registers: hot loops walk slices side by side
-  (no sums of places) with wrapping arithmetic. The blur's lines this way: 2.9 ms to 1.9 on
-  the host for the glass's three planes.
-- **What changed, found once** (`math::diff`): the screen's comparison with what it sent last
-  (row by row, only where the desktop says it drew) also fills the turn's map of changed
-  tiles of 16 by 16, which the others use instead of looking again. A second monitor showing
-  the same looks only at those tiles (every 256th picture whole, and a miss would be logged);
-  the Recording Studio takes only those pixels (41 KB a picture where it took the whole 3 MB
-  screen, in QEMU at 1024 x 768), follows them through its scene, draws only those parts
-  again (32% of the pixels in that recording) and has the coder look only at those blocks,
-  which keeps a 64-bit fingerprint of each instead of a copy of the last picture (every 60th
-  picture is drawn whole and every block looked at: no block missed in that recording). The
-  same 15 seconds took 33 ms a picture before and 10 ms after, with 73 pictures sent again
-  while the coder caught up and then 4. On the Pi 4 (mathtest) a 1080p screen is compared
-  tile by tile in 4.4 ms, and every tile's fingerprint made in 2.2 ms (one pass along the
-  rows; 10.2 ms tile by tile). The frosted glass's memory hashes areas with the same
-  fingerprint.
-- **Only the window in front drawn again** (`Desktop::draw_top_body`): when all that happened
-  is plain typing into it (no Ctrl, Alt or Windows key) or the pointer moving or the wheel
-  turning over it (and its list gliding), and a fingerprint of everything else on the
-  screens (`frame_key`: the windows, their titles, menus, messages, settings, the clock) is
-  the same after as before, and nothing is over it (no menu, message, keyboard on the screen,
-  reading bar, a taskbar's glass within reach). Typing in Notes: 11.8 ms drawing and 5.3
-  sending a key before, 3.4 and 3.4 now; the screen pixel for pixel what drawing everything
-  gives (checked against it).
-- **The heap's big blocks** (`tlsf.rs`, a two-level segregated fit allocator) in place of a
-  first-fit list: the same few steps however broken up the heap is (the list walked every
-  gap), growing a buffer in place when the space after it is free. `tools/heaptest`: 1.5
-  million random allocations, frees and resizes (16 bytes to 8 MB, lined up to 64 KiB, the
-  heap run out of room 220,000 times), every block's contents checked, the heap walked and
-  checked every 25,000 steps, one free block again at the end; on a heap in pieces 0.74 us a
-  step against the list's 196 us. The small pool below 4 GiB for older devices uses it too.
-- **Video pictures to the screen** (`videos.rs`): each output row's two source rows blended
-  at the source's width, each column's samples gathered, then the colour worked out over the
-  row at once (the same pixels): 480x360 to 798x598, 4.1 ms to 3.4 in the release kernel; on
-  one host core 7.5 to 4.45.
-- **The natural voice's exp, tanh and erf**: measured at 2.3% of its time (the convolutions
-  77%), so they're left exact: a quicker version couldn't be heard to help, and would change
-  the voice.
-- **The graphics card's own help** (Intel, Sandy Bridge to Broadwell; not tried on hardware:
-  QEMU has none): the night light by each pipe's colour table (`intel::set_night`: only if
-  every screen is the chip's and each table is in its ordinary 8-bit mode, read back as
-  written; else the pixels are warmed as before); the pointer by the pipe's pointer plane
-  (`intel::cursor_*`: a 256 by 256 picture from the same shapes, trusted only once the engine
-  says it's showing it; boot option `cursor=software` keeps it drawn); and the second monitor
-  Theos lights shown from two pictures in turn (`Screen::set_flip`, `intel::second_flip`: each
-  frame drawn into the one not shown, the rows changed a frame ago sent to it too, shown from
-  the next refresh: no tearing). Boot option `testflip` tries the two pictures in ordinary
-  memory on the first screen: the same pixels as one picture in every screenshot compared.
+"Please continue working on the speed." What and how fast: [3d-graphics.md](3d-graphics.md).
+- `src/g3d/mod.rs`: `Tri` holds edge values and planes; `Spans`; `raster::<S, NS>` with the
+  `scan` (a call a pixel) and run paths; `Shader::RUNS`/`run`, `Run`, `run_by_fragment`,
+  `use_runs`; assembly in parallel parts (a triangle's number: part << 11 | place).
+- `src/math/f4.rs`: `to_int`, `I4` with `to_i4`, `splat_i4`, `pack`, `part::<SHIFT>`, `part0`,
+  `load_i4`, `store_i4`, and `sqrt1`.
+- `src/g3d/stage.rs`: `Matt::run`, `Mark::run`, `Caster` runs; `mixed_px`, `sample_mip_px`;
+  `Lamp` (the shadow map and `hidden`), `finish` (samples into pixels with shadows),
+  `fill`, `check_runs`; `first_waits` (lazy averaging). `post::Gather` keeps its tables.
+- `tools/g3dtest`: `parts` (a pixel's and a triangle's cost; `PARTS_ONLY=floor|picture|
+  blocks|shadows` for a profiler), a waiting-thread runner for timings, checks of runs
+  against the fragment stage (160 checks).
+- Found by the apps' overflow checks in QEMU, not by g3dtest: `1u64 << 64`. g3dtest was then
+  run once with `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
+  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` (checks, `stagebench`, `parts`): clean.
+- Profiling on the Pi: `. ~/.cache/theos-vp9/perfenv`, then perf record/annotate on
+  `target/.../g3dtest parts` built with `CARGO_PROFILE_RELEASE_DEBUG=true`.
 
-### The 3D stage's scenes by the graphics chip (2026-12-15)
+## The game layer, and Bravo's `game` and `game3d` (2026-12-15)
 
-The first of STATUS.md's six advances, begun. What it is and what the laptop's log must
-show: [graphics.md](graphics.md), "Whole scenes"; the 3D core's side:
-[3d-graphics.md](3d-graphics.md). For whoever changes it:
+Asked for: "start working on the game support side of software with the math core,
+graphics engine and sub Bravo prepared for a game studio to be built on top", and then
+"I would like the sub language to be 3d as well for games". The layers, what was decided
+and the order of work towards the studio: [games.md](games.md).
 
-- **Three layers, two of them free of the kernel.** `g3d::chip` (what a stage asks of any
-  chip) and `intel3d` (that as Ivy Bridge's commands) build with the host tools;
-  `intelrender::Stage3d` and `user.rs` are the kernel's glue: memory, copies, the job.
-  An app reaches it by `call::RENDER3D` (`SCENES`, `PICTURE`, `FORGET`, `SCENE`).
-- **Nothing an app sends reaches the chip unlooked at.** Corners and corner numbers are
-  copied into the engines' memory first and checked there (`intel3d::parts`: every number
-  names a corner of the job, every picture is one the app gave, every bit of a part is one
-  that's known, and nothing the chip doesn't do here is asked of it); a corner's place is
-  brought onto the chip's sheet (`safe_place`). The app's memory is read once.
-- **Change a command, run the player.** `intel3dplay` knows the length of every command
-  Theos sends and refuses the rest, so a miscounted command fails in `g3dtest chip` (and in
-  QEMU with `fakeengines`) and not as a hung engine on a laptop. A new program must be made
-  of the X driver's pieces (`intel3d::kernels`), which the player recognises by their words.
-- **What the engines are made to do changed, so `intelgt::REV` went to 4**: the saved trial
-  mark is for the old revision and the engines get a careful first start again.
-- **The start-up test is in steps** (`intelrender::test_scene`), each with its own
-  sentence for the log, the proven states first; `Can::Holes` and `Can::Marks` are granted
-  apart from `Can::Scenes`, and a job that stops the engine is followed by
-  `intelgt::render_again`. Worked-out colours in it are for the test's own order of draws:
-  change a step and work them out again (the pretend chip in QEMU says if they're right).
-- **Each app has its own copy of the stage** (`#[path]`), so its `main` gives the stage
-  the chip's calls (`g3d::chip::set_hooks`), as it gives it the clock. An app that doesn't
-  draws as before.
-- **Lessons from writing it**: the first pictures through the player came out speckled and
-  with a black floor, both the test bed's faults (the player's place for a depth within a
-  16-byte piece; pictures kept in other memory than the scene), not the commands'. A test
-  bed for hardware nobody has to hand needs its own checks worked out by hand first
-  (`chip::commands`), before whole pictures are compared.
+- **`src/game`** (kernel-free, like `src/math` and `src/bravo`): `World` (flat, on
+  `math::rigid`) and `space::Space` (on `math::rigid3`), each a list of `Thing`s beside
+  the physics' own list of bodies, the two kept in step (`things[i]` is `bodies[i]`; the
+  physics moves bodies down when one is removed, and so does the list). A thing's number
+  only ever goes up, so the list is in order and a number is found by halving
+  (`place_of`); a number that isn't there is a thing that was taken away.
+- **What a game's words become**: *fixed* is no mass; *upright* is no moment of inertia
+  (`rigid3::Body::weigh_as`, new, since the 3D body keeps its inertia to itself);
+  *driven* is a kinematic body; a *ghost* is a sensor that is also kinematic (a sensor
+  with mass would fall for ever). `weigh` sets all of it afresh from what the thing now
+  is.
+- **Two things the physics doesn't do that a game needs**: it puts resting bodies to
+  sleep and then reports no contacts for them (switched off: `sleeps = false`), and it
+  only tests pairs one of which forces can move (the layer tests the others itself after
+  each step, with `rigid::touching`, new, and `rigid3::touching`, after a quick check of
+  how far apart their middles are).
+- **Scenes** (`scene.rs`): a line a thing; what's said about a thing after its place and
+  size is read by one function for both kinds of world (`said`), each world then doing
+  what was said. A scene is read into a fresh world and only then takes the old one's
+  place, so a scene that can't be read changes nothing.
+- **Bravo's side**: `Thing` is a type only the checker knows (`Type::Thing`); to the
+  interpreter a thing is its number, a whole. So nothing in the interpreter changed but
+  the room for what a word is handed (eight things now: a block in space takes seven).
+  `game` and `game3d` have the same words with other numbers of things; a file uses one
+  or the other, which the checker holds it to. `play.rs` hands each word to the world;
+  whoever runs the program keeps the worlds and does `draw` itself.
+- **Drawing**: flat, `Paper::thing` (a block by its corners, a ball with a mark that
+  shows it rolling, its caption in black or white, whichever shows); in space,
+  `apps/docs/src/view3.rs` puts the things on `g3d`'s stage (a block's mesh made once a
+  size, the core's sphere scaled) and hands the picture to the paper, so what a program
+  writes over it with the `graphics` words still works. The docs program now builds the
+  3D core in.
+- **Checked** by `tools/bravotest` (which now builds `src/math` and `src/game` too): a
+  ball's fall lands in the frame the sum says (43), a tower of five bricks stands, a
+  driven cart takes four coins in the frames it reaches them, a scene comes back the
+  same, a crate in space comes to rest on the ground at its own half height. Tried in the
+  test machine as a Raspberry Pi and as a PC: `roll` and `space` from the test library,
+  by `launch`.
+- Not made: pictures for things, joints, other shapes, tiles, behaviour that belongs to a
+  kind of thing, picking through the eye in space; see games.md's table.
 
-## The look: glass, light and motion
+## Things joined in a game (2026-12-15, evening)
 
-How the desktop's surfaces are drawn (`src/gfx.rs`, `src/icons.rs`, `src/desktop.rs`):
+The game-studio list's third item, the first half ([games.md](games.md)).
 
-- `Canvas::glass(x, y, w, h, r, tint, alpha)`: frosted glass over what's already drawn in a
-  rounded rectangle. What's behind is averaged down to a quarter of the size, blurred there
-  (three box blurs, as smooth as a Gaussian), its colours lifted towards white (dark glass:
-  taken down) and made a little richer, the tint laid over at `alpha`, all worked out on the
-  small picture; the screen's pixels then only blend its finished colours (bilinear), with a
-  fine darker edge and a light line along the top. The dock (tint `GLASS` at 118), the
-  Applications menu (152), the small menus (170), dark notices (`DARK_GLASS` at 190), title
-  bars (178 in front, 215 behind) and dialog backdrops (black at 110 to 120, r = 0). A whole
-  redraw with the Applications menu open took 43 ms on a Raspberry Pi 4's processor (QEMU's
-  ARM machine under KVM, 1024 x 768, four cores); the log says it once
-  ("display: a redraw with the Applications menu open took ..."), for a real PC's figure: on
-  the Latitude E6530 (2012, 1920 x 1080) 31 ms, 1 ms of it sending the picture to the screen. In
-  the PC emulator on the Pi (x86 emulated on ARM, far slower) the first blur at full size cost
-  3.8 s a frame, at a quarter of the size 0.46 s.
-- `Canvas::elevation(x, y, w, h, r, level)`: two shadows from a light above, a wide soft one
-  cast down and a close one where it nearly touches (1: a button, 2: a menu or the dock, 3:
-  the Applications menu, 4: the window in front or a dialog).
-- `icons::tile` lights each app tile as a cushion (a bevelled edge, a gently domed face, light
-  from above-left, a highlight on the bevel facing it); `icons::lit` paints each icon once
-  (on black and on white, for its transparency), finds its symbol where it differs from the
-  bare tile and gives that a fine shadow, and keeps it; every icon drawn after comes from
-  there (`icons::draw`, `icons::image` for the smaller sizes).
-- Fading in: `Desktop::draw` notes what's newly there (a window opened or brought back, the
-  Applications menu, the right-click and dock menus, the power menu) in `appear`; while it
-  fades (`FADE`, 140 ms) what was under it is kept (`Saved`) and mixed with it, quick at
-  first and settling (ease-out); `busy()` keeps the main loop from idling meanwhile (it can
-  otherwise sleep through several timer ticks, and the fade would stall on its first frame).
+- **`src/game`:** `World::{hinge, pin, rod, rope, hang, let_go, joined}` on the core's
+  `rigid::Joint` (`Link::Pin`, `Rod`, `Rope`): a hinge is a pin between two bodies at a
+  point of the world (each body's own point for it worked out with `Body::local`), a pin
+  the same against the world itself, a rod and a rope between middles. Taking a thing
+  away takes its joins (the core's `remove` already did). `draws` adds a line for each
+  rod and rope and a small mark at each hinge (`Outline::Line`; a mark is a `Round` with
+  `id` 0), over the things.
+- **Scenes** keep joins as lines after the things, naming them by their place among the
+  lines above: `hinge 5 4 200 200`, `pin 3 300 80`, `rod 6 7`, `rope 8 7 80`,
+  `hang 2 60 60 60`. An older Theos stops at the first of these with "isn't something
+  this Theos knows", as a scene from a newer one is meant to.
+- **Bravo:** `hinge`, `pin`, `rod`, `rope`, `hang`, `let_go` in `use game`, and four words
+  that read a thing's look back for a studio's panel: `colour_of`, `caption_of`,
+  `wide_of`, `tall_of`. Not in `game3d` yet.
+- **Tried** with `tests/run/game_joined.bravo` (a pendulum stays its rope's length from
+  its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
+  back give the same words) and `swing.bravo` in the test machine.
 
-## Apps that run separately (`apps/`)
+# Graphics cards, screens and boards
 
-Most of Theos's apps are part of the kernel. An app can instead be a program of its own,
-which the kernel's app engine runs in its own address space at the processor's lowest
-privilege, alongside the desktop on a free core (`src/user.rs`; how it works is in
-[hardware.md](hardware.md), "The app engine"). Such an app can't take anything else down
-with it, and everything it had is handed back when it ends. The Calculator, the six games,
-the Recording Studio, Experiments, Show me how, Mail, the Camera, the Voice Recorder, the
-Clock, the Calendar, Notes, Contacts, Photo Frame, Music, the Sound Editor, the Video
-Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer, PDF, the Text Editor, Paint, Spreadsheets), the reading apps
-(Books, the Encyclopedia), Bravo's editor and the Terminal are.
+## More NVIDIA cards: HDMI and Turing (2026-12-13, later)
 
-- **Where things are.** `apps/sdk` is the library an app is built with; `apps/bravo` has
-  the apps written in Bravo (the Calculator, which was `apps/calculator`);
-  `apps/games`, `apps/studio`, `apps/tools` (Experiments, Show me how, Mail, the Camera,
-  the Voice Recorder, the Clock, the Calendar, Notes, Contacts: one program, started for one
-  in each window), `apps/docs` (the
-  document and reading apps, likewise), `apps/media` (Music, the Sound Editor, the Video
-  Editor, Photos, Videos) and `apps/models` (the 3D Viewer and the 3D Editor) are apps; `src/appabi.rs` is the agreement between an app and the
-  kernel (the calls, the events, where an app's memory is), one file that both sides
-  compile. `apps/app.ld` puts a program at the address every app starts at. The games'
-  source moved from `src/games` to `apps/games/src/games`; they're built with the kernel's
-  own `src/g3d`, `src/gfx.rs`, `src/font.rs` and `src/math`.
-- **Building.** Nothing extra: the kernel's `build.rs` builds `apps/` for the same kind of
-  computer (into `target/apps`) and the kernel takes the programs in. By hand, from
-  `apps/`: `cargo build --release` (PC apps), or with `--target aarch64-unknown-none`.
-  A change to anything an app is built from (the kernel's drawing or maths files too)
-  rebuilds the apps and then the kernel.
-- **Writing one.** `#![no_std]`, `#![no_main]`, implement `theos_app::App` (`draw`, and as
-  needed `press` (with which button), `drag`, `release`, `key` (every key down and up),
-  `wheel`, `frame`, `focus`), and end with `theos_app::main!(|| your app)`; the crate's
-  `build.rs` is `apps/studio`'s. `alloc` works, from any core. Draw with
-  `theos_app::gfx` (the kernel's own `Canvas`, fonts included): the loop hands the finished
-  picture over. Ask for frames with `theos_app::frame_in(ticks)` (1 while animating),
-  spread work with `theos_app::parallel` (or the kernel's names, `smp::run` and
-  `math::par::run`), keep files with `read_file` / `write_file` (only those its `Program`
-  lists), play sound through the `hda` stand-in. A built-in app's source builds as it is
-  when what it uses from the kernel has a stand-in: re-export them from the app's root
-  (`pub use theos_app::{cpu, gfx, hda, ...}`), as `apps/games/src/main.rs` does. In the
-  kernel: its `Program` in `user::programs` (memory, files), a `user::Hosted` in the
-  desktop where the app's own state was (`draw`, `on_press`, `on_drag`, `on_release`,
-  `on_key`, `on_wheel`), and `Desktop::hosted` / `tick_hosted` know it.
-- **What only some programs may do** (`Program::rights` in `user.rs`: the screen, sound
-  coming in, the camera, hotkeys, saving videos, the person's files) is asked for with the
-  calls in `appabi::call` from `SCREEN_ON` on; `Process::with_rights` refuses them to any other
-  program. The library wraps them as `theos_app::{screen, camera, save}`, the input half
-  of `hda`, and `theos_app::{library, usb, fs}`: stand-ins with the kernel's names
-  (`Storage::list`, `read_file`, `save_file`, `Usb::sources`, `DirEntry` ...) that ask the
-  kernel by `call::FS`, so code written for the kernel's file system builds unchanged. A
-  `DirEntry` an app holds is a handle (its `first_cluster` is the number the kernel gave it,
-  nothing on the disk); requests and answers are `appabi::wire` bytes, served by
-  `user::Files` on the first core. Also for any app: `notice`, `open_app`, `hint`, `speak`,
-  `settings_text`, `read_own` / `write_own` (a person's own files its program lists),
-  `title` (the window's title), `recent` (for the "carry on" cards). Printing (the print
-  right): `call::PRINTERS`, `PRINT_PAGE`, `PRINT`, as `apps/docs` uses them. An app that
-  opens files implements `App::open` (`Open::Library`/`Usb` with handles, `Named`,
-  `LookUp`: the desktop sends them with `Hosted::open`) and `App::changed` (storage or a
-  drive came or went). For a double-click, compare `theos_app::event_ticks()` (when the
-  click happened), not the ticks now. `App::closing` runs when the window closes (keep what
-  needs keeping: the program ends straight after, and Theos ends it two seconds later
-  whatever it's doing); `ring(text)` rings as an alarm does; `offer_undo(text)` shows the
-  notice with Undo, and `App::undo` puts back what was deleted; `App::wheel_at` has where
-  the pointer is. `status_all(busy, recording, awake)`: awake while something plays (no
-  screensaver or idle sleep); `App::media` gets the media keys (Music); `open_in(app,
-  file, folder)` opens a file the app has in another app. `App::hover` gets the pointer's
-  moves with no button held (only Photos and Videos are sent them). A program may change only the
-  settings its `Program::settings` lists (`call::CHANGE_SETTINGS`). A video player hands
-  each decoded picture to Theos with `video_frame(frame, place)` and paints the place in
-  `abi::VIDEO_KEY` (Theos puts the picture there: on the overlay plane, or converted on
-  every core, only where the key colour is left), `video_off()` when it stops, and
-  `fullscreen(on)` for the main screen to itself; H.264 through the graphics chip is
-  `call::H264` (`apps/media` registers it as the player's decoder with
-  `media::dec::set_h264_elsewhere`). Triangles through the graphics chip's render engine:
-  `theos_app::render3d::{can, draw, free}`. An app that wants every move and button as
-  they are (Blender's middle button, a move with none held) asks with
-  `status_bits(status::MOUSE)` and gets `App::mouse` instead of `press`, `drag`, `release`
-  and `hover`; with `status::CAPTURED` every move comes to it wherever the pointer is.
-  `theos_app::heap_use()` says how big its heap may get. An app that draws only through its
-  canvas's calls (never its pixels or its size directly) says so with `App::native`: at
-  Settings > Size's larger sizes it then gets a canvas at the screen's own pixels with the
-  layout's scale (`event::SIZE`'s `c`, `Canvas::with_scale`), still laid out in the same
-  layout pixels, and its picture is placed as it is rather than enlarged. The desktop reads again a file an app saved when it keeps a copy
-  (`Desktop::everyday_written`). The library has the kernel's image decoders and
-  codecs (`image`, `imgfmt`, `media`, `video`), so pictures in a file are decoded in the
-  app.
-- **A new call.** Add its number to `appabi.rs`, serve it in `Process::call` (`user.rs`),
-  and wrap it in `apps/sdk`. Serve it as if the app were hostile: look every address up
-  with `Memory::read` / `write` (never use it as a pointer), bound every number before
-  kernel code sees it, and remember it may come from any core: anything that only the
-  first core may touch (storage, USB) goes through `DeskCall`, served by `Hosted::serve`
-  from the desktop's tick.
-- **Trying it.** `failtest=<ways>:<app> open=<app>` (below) has the app go wrong on
-  purpose. The log says how each ended, and the heap's size before and after.
-  `user: <app> closed: ...` gives its turns, calls, pictures, parts of shared work and how
-  long they took.
+`src/nvidia/light.rs` lights a second monitor on RTX 20 and GTX 16 cards (Turing, chipsets
+0x162..=0x168) as well as RTX 30 (0x172..=0x177), and on HDMI or DVI sockets as well as
+DisplayPort. Followed nouveau; nvdriver was only looked at for facts (its HDMI goes through
+NVIDIA's GSP firmware, so nothing there was used). Neither is tried on hardware yet.
+- HDMI/DVI: `choose()` takes DCB outputs of type 2 (TMDS) too, in the VBIOS's order, asking
+  for the EDID over the socket's I2C lines (`optimus::ddc_edid`: gf119 bit-banged port
+  0x00d014 + port * 0x20; a pad shared with an AUX channel switched to I2C and put back).
+  No link training; the head's HDMI packets and scrambling off (`dvi_mode`, gv100
+  `hdmi_ctrl` disabled and gm200 `scdc` 0), protocol 1/2 (TMDS A/B, one link); pixel clock
+  up to 340 MHz for an HDMI monitor (its vendor block's limit if lower; `hdmi_max_khz`),
+  165 MHz for DVI. So no sound and full-range RGB, as DVI.
+- Turing's differences from Ampere (`turing()`): pixel clock registers (tu102
+  `devinit_pll_set`: 0xef10/0xef04/0xef0c/0xef00), output clock (gf119 `sor_clock`:
+  0x612300, TMDS speed 0x0a << 18), DisplayPort link clock (`bw << 18`), BeforeLinkTraining
+  one script after the spread script (Ampere's table by rate is `AMPERE_IED_HACK`), and
+  window storage MEMORY_LAYOUT = PITCH (C57E bit 4; C67E has no such field).
+- `mod.rs`: Turing's video memory size from 0x100ce0 (gp102 `fb_vidmem_size`; the RTX 3080
+  reads 0x288 = 10240 MiB there too), hot-plug pins at 0x00d610 before Ampere, and HDMI/DVI
+  monitors' EDIDs in the connector report (names in Settings, and "waiting" monitors).
+- Checked on the host: `hdmi_max_khz` on the EDIDs saved from earlier tries (ASUS VG249
+  340 MHz, the LG's HDMI EDID 300 MHz, its DisplayPort EDID and laptop panels none).
+- Read in a first log: "DCB output N (connector C, HDMI/DVI): a monitor answers on I2C",
+  "HDMI monitor: pixel clock up to 340 MHz", "HDMI packets were ...: off", the supervisor
+  steps, "output clock ...", then the window's lines as on DisplayPort.
 
-## Testing in QEMU
+## Two screens at start: the loader's black screen (2026-12-13, last)
 
-`./test.sh --help` lists every option; `test.ps1` takes the same ones, written either way
-(`--usb kbd mouse` or `-Usb kbd mouse`). The useful ones:
+The RTX 3080 PC went black straight after its firmware's logo with the ASUS on HDMI and the
+LG on DisplayPort (no log: Theos never started). Reproduced with
+`QEMU_EXTRA="-device secondary-vga" ./test.sh` (OVMF lights both cards): the loader stopped
+with "the screen has no 32-bit framebuffer". It took the console's graphics output, which with
+two screens is EDK2's ConSplitter: Blt only, no picture memory. Limine (which this PC last
+started with, in November) uses the real outputs.
+- `loader/src/main.rs` `screens()`: every graphics output with 32-bit pixels at an address,
+  the console's first, the same picture only once (at most 4); all are passed on as
+  framebuffers, mapped write-combined, and listed in the memory map (`convert` takes a list
+  and allocates nothing after leaving the firmware).
+- `fail()`: white on red on a cleared screen for 30 s, then `Exit` back to the firmware (its
+  next boot entry) instead of hanging on a dark screen.
+- Kernel: a second framebuffer from the firmware (`display::set_firmware_second`) gets the
+  desktop (`use_second`), as a monitor Theos lights does; with "Main screen only" it's
+  cleared to black. `display::screens()` counts it, so the NVIDIA driver doesn't try to light
+  a monitor the firmware already shows.
 
-- `--events ...`: input after boot, e.g. `key:esc move:-560,-300 click shot:after type:Hello`
-  (screenshots land in `test-out/`).
-- `--wait-for "theos: desktop ready"`: go on as soon as a line appears in the serial log.
-  Right after it the log says how long starting took, e.g. `theos: started in 545 ms (7475 ms
-  after the computer was switched on)`: the first figure is from Theos's first instruction to
-  the desktop, the second counts from the power button (the firmware and the boot menu come
-  first). It's also in THEOSLOG.TXT on a real PC's stick.
-- `--usb ...`: keyboard, mouse, read-only or writable USB drives, hot-plugging.
-- `--internal nvme:<image>` / `sata:<image>` / `ide:<image>`: internal disks (`mkimg library`
-  makes one with Theos storage on it); `sata=<serial>:<image>` / `nvme=<serial>:<image>` give
-  the disk a serial number (Intel's RAID tells its disks apart by them; `tools/raidtest` uses
-  this); `cd:<file.iso>` / `ide-cd:<file.iso>`: a CD/DVD drive with a disc in it (`mkimg iso`
-  makes one from a folder).
-- `--boot-stick <image>` / `--legacy-bios`: boot from a USB image like a real PC.
-- `--sound`: a sound card whose output is saved to `test-out/sound.wav`.
-- `--usb audio`: a USB sound device whose output is saved to `test-out/usb-sound.wav`.
-- `--music DIR`: songs for the boot drive's `music` folder (like the demo songs; the
-  development boot folder isn't a GPT disk, so to see them in Music boot a USB image with
-  `--boot-stick`, or put songs in Theos storage with `mkimg library`).
-- `--resolution WxH`, `--smp N`, `--cpu MODEL`. With `--arm`, any size (1600x900 for the
-  README's screenshots): the firmware offers only 640x480, 800x600 and 1024x768, so test.sh
-  boots at 1024x768 with boot option `res=WxH`, and Theos sizes QEMU's ramfb itself
-  (`arch/aarch64/ramfb.rs`, through fw_cfg) as it switches the Bochs VBE card on a PC.
-- `--acpi-table <file.aml>`: an extra ACPI table: `tools/acpitest/tests/qemu/battery.aml` (a
-  battery that runs down) or `laptop.aml` (a lid that closes at 70 s, firmware brightness);
-  they need `--smp 4` (the firmware's code runs on a second core).
-- `--events shake`: the mouse shaken from side to side as quickly as a person does (the log
-  says "theos: the mouse was shaken" when Theos makes the pointer big to find it).
-- `--events power`: press the power button; `wake`: wake from deep sleep (QEMU offers S3
-  with OVMF); `status`: print QEMU's run state ("suspended" while in deep sleep).
-- `--cmdline "..."`: boot options, below.
-- `--out DIR`: the log, screenshots, QEMU's files and the development boot folder go there, so
-  several tests (with different boot options) can run at the same time.
-- `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
-  timer, the HPET or the 8259 interrupt controllers, as "legacy-free" PCs are.
-- `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd`: 32-bit UEFI firmware
-  (Debian's `ovmf-ia32` package; `apt-get download ovmf-ia32` and `dpkg -x` do without
-  installing it), which starts Theos through `EFI/BOOT/BOOTIA32.EFI`.
-- `--cpu phenom` (or `core2duo`, `Opteron_G3`, ...): an older processor. The default one has
-  no MONITOR/MWAIT (waiting cores halt and are woken by interrupt); `--cpu max` has.
-- `--arm`: the 64-bit ARM build in QEMU's `virt` machine (USB keyboard and mouse, a plain
-  framebuffer, the boot folder on a virtio disk; `--boot-stick dist/theos-pi.img` boots the Pi
-  image); `--tcg` emulates the processor even where KVM is there, which `--cmdline
-  uncacheddma` (the Pi 4's uncached DMA buffers) needs.
+## NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)
 
-Boot options (`--cmdline`):
+[graphics.md](graphics.md) has the account; this is how it was worked out.
 
-| Option | What it does |
-|---|---|
-| `keyboard=<layout>`, `keyboard2=<layout>` | The keyboard layout and the second one, by name with underscores for spaces (`keyboard=German keyboard2=Russian`), as if chosen in Settings |
-| `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
-| `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
-| `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
-| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED") |
-| `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
-| `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
-| `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
-| `testphone` | A pretend phone with photos, a video and a document |
-| `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
-| `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
-| `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
-| `testtouch` | Pretend touch-screen touches: a tap on the Applications button, a tap on Settings, then (4 seconds later) a swipe up in it, which scrolls it |
-| `nodeepidle` | Idle cores only halt (no deep idle states; see hardware.md) |
-| `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
-| `notickless` | A steady 100 Hz timer tick, counted, instead of the timer set for when Theos next needs to look |
-| `testhealth` | Every internal disk says it is failing: Drives shows it in red and the desktop gives its warning 20 seconds after start |
-| `testtouchpad` | A pretend ALPS touchpad's packets at start (QEMU's mouse stays a mouse): one finger moves the pointer about 400 pixels right, two fingers scroll down, the pointing stick nudges it on |
-| `novbe` | Leave QEMU's graphics alone, so resolution changes are scaled as on a real PC |
-| `soundtest` | Play a tone at start |
-| `onecore` | Use only the first processor core |
-| `legacytimer` | The timer from the old PIT and the keyboard and mouse through the 8259 PIC, instead of the local APIC timer and the I/O APIC |
-| `testvmd` | QEMU's NVMe drives as if behind an Intel VMD controller (Rapid Storage) |
-| `selftest=card` | With `--internal sd:<image>`: add a 300 KB file to the SD card, read it back and compare (logs "selftest: card PASSED") |
-| `floodtest` | The same log line 500 times: the log keeps 40 and every 100th after |
-| `saytest` | Two test sentences read aloud 20 seconds after start (with `--sound`, `tools/speechtest/hear.py` writes down what it hears) |
-| `testsensors=nuvoton` (or `ite`, `fintek`, `msi`, `nct6775`, `nct6776`, `winbond`, `w83667`) | A pretend motherboard sensor chip with made-up readings (Settings > This PC) |
-| `uncacheddma` | 64-bit ARM: use DMA buffers and the screen uncached, as on a Raspberry Pi 4 (only with `--tcg`) |
-| `nonvidia`, `nolight` | Don't start the NVIDIA driver; don't light a second monitor |
-| `testoptimus` | Ask the firmware for a second graphics chip's VBIOS (`_ROM`) with no such chip there (QEMU, with an extra ACPI table that has one) |
-| `crashtest`, `straytest`, `msrtest` | Check the crash screen, stray interrupts and missing registers |
-| `failtest=<how>:<app>` | Make an app fail when it next draws itself, to see only it closed (`guard.rs`): `how` is `panic`, `fault` (a read where there's no memory) or `hang` (never returns: closed after 20 seconds); the app by name with underscores (`failtest=hang:Clock open=Clock`). An app that runs separately (the Calculator and the games: `user.rs`) goes wrong itself, in its own program, and has seven more ways: `kernel` (writes into Theos's memory), `forbidden` (interrupts off and halt), `stack` (calls itself for ever), `nonsense` (a picture at an address of Theos's, a call there isn't), `greedy` (asks for memory without end), `parthang` (a part of work spread over the cores that never ends) and `partfault` (a part that reads where nothing is). Several ways with commas between are done one after another, the app opened again after each: `failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang,parthang,partfault:Mines open=Mines` |
-| `nohibernate` | Don't offer Hibernate, and don't come back from a memory saved by it (start afresh; its file is kept) |
-| `screentimetest` | Kids mode's screen time counts seconds instead of minutes (a break after 30 s, lasting 30 s) |
-| `selftest=files` (with `selftest-delay=<seconds>`, `unlock=<secret>`) | Every file on every drive but Theos's stick read, with its size and CRC-32 in the log (as `selftest=raid`), that many seconds after start (for drives and cards plugged in later), BitLocker volumes unlocked first with the recovery key or password given |
-| `selftest=copyto` (with `selftest-delay=<seconds>`) | On every USB drive and card Theos may add files to (FAT, exFAT, ext2/3/4, HFS+; give them as `--usb rwdisk:<image>`, or a card with `reader:` and `insert:`), a folder "Theos copy test" with four files added the way Files' Copy to adds them and, except on FAT, a 3.2 MB file a megabyte at a time as Backup adds big files; each read back and compared ("selftest: copyto PASSED"). Drives Theos only reads log why. Afterwards check the images with `e2fsck -fn`, `fsck.hfsplus -fn`, `fsck.exfat -n` |
-| `selftest=drivecheck` | The real size of every USB drive and card but Theos's stick checked, as Drives' "Check real size" does, in one go at start-up ("selftest: drivecheck <name>: <verdict>"). `tools/fakedrive.py <image> --keeps 160M` (or `--wraps 128M`) serves an image to QEMU the way a fake stick would: give it as `--usb rwdisk:nbd://127.0.0.1:10809`; when QEMU ends it says whether the part that's really there is as it was |
-| `network` | The local network switched on, as "Find network printers" in Printers does. With `./test.sh --net user` Theos gets an address from QEMU's own little network; with `--net socket,connect=127.0.0.1:9100` it's cabled to `tools/nettest/house.py run` (a router and a network printer-scanner in a virtual machine); `--nic e1000e` for the other Intel card |
-| `selftest=raid`, `selftest=raidwrite` | Every file on the internal disks' other partitions (RAID volumes' too) read, with its size and CRC-32 in the log ("selftest: raid file ..."), for `tools/raidtest/run.py` to compare; `raidwrite` then sets up Theos storage on a RAID volume Theos may write to, writes a 3 MB file and reads it back ("selftest: raidwrite PASSED") |
-| `testflip` | The first screen drawn into two pictures shown in turn (in ordinary memory, "shown" by copying), to check every change reaches both (as the second monitor Theos lights on Intel graphics now works) |
-| `cursor=software` | The pointer drawn in the picture, never by the graphics chip's pointer plane |
-| `oldscale` | Settings > Size's Large and Extra large drawn small and enlarged on the way to the screen, as before, instead of at the screen's own pixels (`Canvas::scale`): for comparing |
-| `noengines`, `tryengines` | Leave the Intel graphics chip's blitter, video engine and render engine alone (`src/intelgt.rs`: nothing in `intelgt::Can` is granted); try them again although an earlier trial failed |
-| `fakeengines` | QEMU: the processor plays the Intel blitter (its commands carried out as the chip would), so the desktop is put on the screen through the blitter's path: kept in the engines' memory, sent as rectangles; and the render engine (`intel3dplay`: its 3D pipeline's commands), so its three start-up tests run and the games' and Experiments' scenes go through the chip's path, e.g. `--cmdline "fakeengines open=Mines"`. The player is slow (0.1 to 0.7 s a picture in the debug kernel on ARM under KVM), so after a few pictures the stage says `the graphics chip's pictures took long` and draws by itself again: the first screenshots are the chip's path. Open apps this way with `--arm` only: emulating a PC, one scene takes the player over 20 seconds and the guard stops the app (the start-up tests run there too) |
-| `selftest=graphics` | Graphics: OKLab and D65, a blur's spread, resizing, a mitred L through the rasteriser, a PDF's three kinds of join, a page found and flattened, glow, background blur, auto white balance, a highlight colour (logs "selftest: graphics PASSED (...)") |
-| `selftest=sound` | Sound: a filter as its formula, BS.1770's loudness check, a tone resampled cleanly, slower at the same pitch, a click mended, everything turned up never past full (logs "selftest: sound PASSED (...)") |
-| `selftest=retouch` | The Photos editor's Fix tab and noise reduction: a spot's cover found lined up with a pattern and blended in, a cover from brighter light meeting its edge, twenty specks of dust filled, a big spot built up from patches, noise taken out (logs "selftest: retouch PASSED (...)") |
-| `selftest=experiments` | The Experiments' mathematics with this processor's vector instructions: no ink made or lost, nothing squeezed, the waves' energy kept, a pebble's rings even, a rope's links their length, a jelly's volume kept, water unsqueezed, a leopard's spots growing, Mandelbrot four at once as one at a time, the Earth's energy kept (logs "selftest: experiments PASSED (...)") |
-| `selftest=random` | The random numbers keys are drawn from: two draws that differ, as many ones as noughts, a megabyte timed, and where this computer's come from (`random selftest: ok (from ...)`). The line `random: ready (...)` is in every boot's log |
-| `selftest=lock` | With a library: a 3 MiB file locked and unlocked in Theos storage at each of the three settings, timed; a wrong passphrase refused; a byte changed on the drive, found, and nothing written; an empty file; a locked file renamed and unlocked under its own name. Ends `lock selftest: ok` (wait for that line: each setting has a line of its own before it) |
-| `selftest=people` | With a library: two people, each with notes of their own in their own file, a photo kept as a person's picture and read back, the PIN asked for after sleep (logs "selftest: people PASSED"; leaves the two people, so a reboot shows "Who's using the computer?") |
-| `selftest=originals`, `selftest=kids` | With a library: edited photos' hidden originals survive renaming, moving and the bin; kids mode's lock stops family files being renamed, deleted or saved over (logs "selftest: ... PASSED") |
+- **Reading the laptop's dump.** `NVREGS.BIN` is ranges of (start, count, values). The
+  engine's copy of each head setting is at the address nouveau's own table gives
+  (`g84_disp_core_mthd_head`, kept as `evo::HEAD_REGS`): the value being put together
+  there, the one in use four bytes on, head 1 0x540 further. Reading that table from
+  memory had several addresses wrong, which is why the 7 December notes disagree with
+  the 15 December ones about what was kept; the 15 December ones are right. The reset
+  values are worth knowing (a raster of 8 by 5, a cursor control of 0x20000000, usage
+  bounds 0x300 and 0x100): a setting that "was kept" may only have been sent its own
+  reset value. Head 1, never touched, shows them.
+- **Comparing with nouveau means all of nouveau.** The mode set's commands had been
+  held against `head507d.c` and found the same more than once. The step that was missing
+  is in none of the display files' mode-setting code but at the end of the engine's
+  start-up in `nvkm/engine/disp/base.c`.
+- **`tools/nvtest`** says what a VBIOS's start-up scripts leave undone (`nvtest ROM run`
+  prints each I2C step passed over and each clock asked for), and its pretend engine now
+  has heads that drop their timing (`Faults::timing`, `Faults::head1`). The ROM is the
+  laptop's own, from the stick's log folder; it's never put in the repository.
+- **Sound over HDMI** is `nvidia/hdmi.rs` (the sums: kernel-free, checked) and
+  `audio.rs` (`hdmi_on`). envytools' register files for this engine are kept beside the
+  other references (`~/.cache/theos-nv/ref/envy`): they name the head-in-use flags
+  (0x610050) and the register for single commands (0x610300) used above.
 
-### The Recording Studio
+## Raspberry Pi 5 (2026-12-13)
 
-The studio is a program of its own (`apps/studio`); its log lines come as `Recording
-Studio: studio: ...`. The quickest is the ARM build under KVM on a Pi (near the Pi's own speed; the PC build in
-QEMU on a Pi is too slow to code pictures as they come): build `target/pi` release, copy
-`target/pi/aarch64-unknown-none/release/theos` over `target/aarch64-unknown-none/debug/theos`,
-then `./test.sh --arm --no-build --smp 4 --resolution 1024x768 --no-boot-photos --cmdline
-"testcamera open=Recording_Studio" --internal nvme:<library image>`. The studio opens full
-size; at 1024 x 768 "Start recording" is at (793, 612) and the scenes' list starts at
-(836, 92), 30 pixels a row. `--usb kbd mouse audio` adds a USB sound device (the ARM machine
-has no HD Audio): play a song in Music (`open=Music`, a library with a Music folder; double-
-click it at (102, 146)) and press `key:ctrl+alt+r` to record the computer's sound with the
-studio closed. The log says what was recorded ("studio: 465 pictures (391 coded, 73 again
-...)"); `mkimg exfat-get <image> "Recording ....mp4" out.mp4` takes the file out for ffprobe
-and ffmpeg. `tools/videotest` checks the live encoder (bands, skipped blocks, pictures sent
-again) against Theos's own decoder.
-
-### Faster builds and tests (2026-12-11)
-
-Why the PC build is slow to test here and the Pi's isn't: this computer is a Raspberry Pi 4.
-QEMU runs Theos's ARM build under KVM, the Pi's own processor running Theos's code directly
-(the desktop is up a second after Theos starts, 8 s after QEMU does), but it has to translate
-every instruction of the PC build one by one (TCG): 30 s to the desktop, and pictures and
-decoding about a hundred times slower. So whatever doesn't need a PC's hardware is best
-tested with `--arm`, now at any screen size. Measured on the Pi 4:
-
-- **Screenshots under KVM**: with the ramfb sized by Theos (above), the Books shelf at
-  1600x900 with its 19 covers took 66 s from start to picture; on the emulated PC the same
-  picture took about 20 minutes (the covers are decoded one by one).
-- **The separate apps** (`apps/Cargo.toml`): built without link-time optimisation, in 16
-  pieces, incrementally. A change to a file they share rebuilt all eight in 417 s with
-  whole-program LTO (one core per app), 34 s now; they're 7% bigger (10.1 MB against 9.5) and
-  as quick (the beach 124 ms a picture against 119 to 129, ink 46 against 44, in the app on
-  the Pi under KVM). Thin LTO took 136 s and came out no smaller.
-- **The apps' library no longer rebuilds for every kernel change**: its build script said
-  "run again when anything in src changes", so every change anywhere rebuilt all eight;
-  Cargo follows the kernel files each app builds in by itself. A change to `html.rs` now
-  rebuilds Documents and the tools (9 s), one to the Experiments only the tools (2.5 s).
-- **The kernel's release build**: rustc's parallel front end (`-Zthreads=4`, in
-  `.cargo/config.toml` for Theos's own targets): after a one-file change 122 s instead of 165.
-- **The test kernel without DWARF** (`debug = false` in the dev profile: nothing read it;
-  crash addresses come from the symbol table, which stays): 33 MB instead of 63, which the
-  boot loader reads through QEMU's emulated disk at every start. The emulated PC reaches the
-  desktop 30.5 s after it's switched on instead of 37; a one-file change rebuilds it in 52 s.
-- **Tried and left**: QEMU's multi-threaded translation for the emulated PC (`-accel
-  tcg,thread=multi` with 4 cores) started it no sooner (37 to 40 s either way: most of that
-  is the firmware and the boot loader, one core's work).
-- **The push hook**: the two kernels built one after the other (both at once has restarted
-  the Pi), and the release's files packed faster: `xz -3` instead of `-6` (80 s instead of 145
-  for the 195 MB image, which comes out 1.5% bigger) and `zip -1` (17 s instead of 39).
-
-## The Family Pack in the images (2026-12-11)
-
-`tools/make-usb.sh` (and `--pi`) put the Family Pack (`~/.cache/theos-family/pack`, made once
-by `tools/make-family-pack.py --no-zip`, which it runs if the pack isn't there) into the
-stick's `family` folder, laid out as Theos storage is: `Photos/Family Pack`, `Videos`,
-`Music/Family Songs`, `Books/Children's Books`. The boot partition is sized to what's on it
-plus 128 MiB (`boot_mib`; 1.3 GiB with the pack, 4 KiB clusters above 256 MiB). At the first
-start with storage, `src/family.rs` copies it in from the desktop's main loop, 512 KiB a step
-(`Storage::begin_file`, `write_part`, `finish_file`: a file shows only once it's whole),
-skipping names that are there already, and writes `Family Pack.txt` at the end. The zips in
-the release leave `family` out (the pack is its own download for them). The pre-push hook's
-boot tests use the images themselves with `test.sh --snapshot` (QEMU's `snapshot=on`)
-rather than copying each first.
-
-## The pre-push hook
-
-Pushing `main` runs `.githooks/pre-push` (turn it on once per clone with
-`git config core.hooksPath .githooks`; needs Linux, QEMU and a logged-in `gh`): it rebuilds the
-USB images (the PC's and the Raspberry Pi's), boot-tests the PC's with UEFI and with an old BIOS
-and the Pi's in QEMU's ARM machine (when `qemu-system-aarch64` is on PATH or in
-`$QEMU_AARCH64`), and publishes them as the GitHub release
-[`latest`](https://github.com/PadenJohnson/Theos/releases/tag/latest), so the download always
-matches the code. Then, if a Theos USB stick is plugged in, `tools/update-stick.sh` puts the same
-Theos on it (the PC's or the Pi's, whichever the stick has): only `boot/kernel` on its THEOSBOOT partition is replaced (copied in, checked, then
-renamed over the old one; on an older stick whose 64 MiB THEOSBOOT has no room for two kernels,
-written over the old one and checked; the stick's kernel has no symbol table, `mkimg strip`,
-so it's 1.6 MB smaller, while the build's own copy keeps it for `mkimg sym`), the user's THEOS partition isn't touched, the log the stick carries
-(THEOSLOG.TXT and the diagnostics saved with F12 then S) is copied to
-`~/.cache/theos-stick-logs` first, and both partitions are unmounted at the end so the stick can
-be pulled straight out. No stick: nothing happens. The script also works on its own.
-
-What makes it quicker (since 2026-12-03): the two kernels build at the same time (the Pi's in
-`target/pi`, so the two cargo runs don't wait for each other); the boot tests boot the images'
-own kernels (`test.sh --no-build`) all at once, each in its own folder (`--out`, 768 MB each);
-the images are compressed for the release once they've booted (alongside the boot tests, xz
-on every core starved the emulated PC until the old BIOS's reads from the USB stick timed out,
-2026-12-10); and the build script no
-longer watches `.git/index` (which `git status` rewrites), which made kernels build from scratch
-when nothing had changed. The release kernels build incrementally (`CARGO_INCREMENTAL=1`):
-after a small change one takes about 40 seconds instead of nearly 5 minutes (measured on the
-Raspberry Pi 4 the hook runs on), at the cost of code split into more pieces, which may run a
-few percent slower; `THEOS_FULL_BUILD=1 git push` builds the usual way. Building release
-kernels by hand, set `CARGO_INCREMENTAL=1` too, or the next push starts from scratch. Each step
-logs to `test-out/` and the hook says how long it has taken so far.
-
-## The boot loader (2026-12-11)
-
-Theos starts with its own boot loader ([`loader/`](../loader), MIT licence, [what it does and
-how](../loader/README.md)) in place of Limine, for every way Theos starts: 64-bit UEFI (behind
-shim for Secure Boot), 32-bit UEFI, the Raspberry Pi 4's UEFI firmware and the old BIOS (an
-MBR and a second stage before the boot partition, put there by `mkimg bios-install`). It
-speaks Limine's boot protocol, so the kernel didn't change to be started by it, and sticks
-made with Limine still start new kernels (the hook replaces only their kernel). Its settings
-are `boot/theos.conf` (`theos.conf` at the top of the repository; older sticks have
-`boot/limine.conf`, which it reads too, as does Theos when it writes a resolution to try).
-
-What changed in the kernel: on a PC it starts the other cores itself when the loader leaves
-them alone (no MP answer): their APIC IDs from the ACPI MADT (`firmware::local_apics`), then
-INIT and STARTUP at the code that wakes them after deep sleep (`smp::start_others`, sharing
-`restart_all`'s loop). With Limine it still takes the cores Limine started.
-
-**Secure Boot**: the release images' kernels are signed (`mkimg sign-kernel`: Ed25519, the
-signature in the last 128 bytes of the file) and the loader carries the public key
-(`mkimg sign-loader`); with Secure Boot on it starts only a kernel signed with it. The secret
-key is `~/.config/theos/kernel-signing.key` on the computer that builds the release, made
-the first time (keep a copy: sticks made with a key start only kernels signed with it while
-Secure Boot is on). Theos's updater refuses a kernel signed with another key than the
-installed loader's. The details, and how shim's first-time approval was tested, are in
-[secureboot/README.md](../secureboot/README.md).
-
-Tests (each reached Theos's desktop):
-
-| How | Command |
-|---|---|
-| 64-bit UEFI, the development boot folder | `./test.sh --smp 4` |
-| 32-bit UEFI | `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd ./test.sh --smp 2` (Debian's `ovmf-ia32`) |
-| The release image, UEFI and old BIOS | `./test.sh --no-build --boot-stick <copy of dist/theos.img> [--legacy-bios]` (as the hook does) |
-| Secure Boot | `./test.sh --secure-boot --reset-secure-boot --boot-stick <copy>` with shim's key manager driven by `--events` ([the keys](../secureboot/README.md#tests)) |
-| ARM under KVM | `./test.sh --arm --qemu <qemu-system-aarch64> --smp 4` |
-| ARM at EL2, PSCI by SMC (as on a Pi 4) | `QEMU_EXTRA="-machine virtualization=on" ./test.sh --arm --tcg ...` |
-
-Two things learned on the way: shim refuses a program whose section has no bytes in the file
-but claims initialised data ("Section 2 is inside image headers"; the loader's zeroed
-variables), so `mkimg add-sbat` marks such sections as uninitialised; and a PSCI call may
-change x1-x17 (KVM zeroes x1-x3), which, not declared, lost the loop's place and started one
-core of three.
-
-## Trying it on a real PC
-
-See [real-pc-guide.md](real-pc-guide.md). F12 shows the log on screen and S saves it (with what
-the NVIDIA driver read) to the stick, for looking at afterwards.
+Written from the community firmware's sources (worproject/rpi5-uefi v0.3 and its
+edk2-platforms `rpi5-dev` branch, kept in ~/.cache/theos-pi5/src); no Pi 5 to try it on.
+- Detection: `firmware::raspberry_pi5()` (a table with OEM "RPIFDN", table ID "RPI5").
+- RP1: `firmware::rp1_base()`: the DSDT (`firmware::dsdt()`, from the FADT) holds
+  `Name (PBAR, <qword>)` patched by the firmware (0xABCDEF0123456789 = not found); else
+  0x1F_0000_0000; accepted when RP1_SYSINFO's chip ID ends in 0x1927. The USB controllers
+  (DWC3, generic xHCI at offset 0) at PBAR + 0x20_0000 and + 0x30_0000, 1 MiB each
+  (`Xhci::init_mmio`; the firmware's PCIe inbound window is 1:1, 64 GB, so DMA addresses are
+  physical); non-coherent (`_CCA 0`): `memory::set_dma_uncached`.
+- No PCI on a Pi 5: the MCFG points at each controller's EXT_CFG_DATA window (bus 0 only,
+  one device at a time), not ECAM.
+- SD: SDIO1 at 0x10_00FF_F000, 200 MHz (Raspberry Pi's device tree: clk_emmc2).
+- Cores: the MADT's MPIDRs (0x000, 0x100, ... on the A76; the loader masks MT/RES1 bits).
+- Image: `tools/get-pi-firmware.sh --pi5` (sha256 checked), `RPI5_EFI.fd` +
+  `bcm2712-rpi-5-b.dtb` on the Pi stick, config.txt in `[pi4]`/`[pi5]` sections.
+- QEMU check of the non-PCI xHCI path: boot option `testmmioxhci=<BAR>` (the controller's
+  address is now in its "xhci ...: registers at" line; QEMU ARM's is 0x8000008000): keyboard,
+  mouse and a click worked.
+- Read in a first Pi 5 log: "theos: Raspberry Pi 5 (N MiB)", "rp1: peripherals at ... chip ID",
+  the two "xhci RP1 USB n" lines and their ports, the SD card, "smp: ... cores".

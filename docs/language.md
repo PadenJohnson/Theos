@@ -1026,9 +1026,12 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**More for apps:** Theos's 3D stage in a canvas, and charts. A canvas drawn at the
-screen's own scale where text is set to Large or Extra large (it's drawn in the window's
-dots and made bigger with the window, which is softer). An app closing itself.
+**More for apps:** Theos's 3D stage in a canvas, and charts. An app closing itself. (A
+canvas at the screen's own scale where things are set to Large or Extra large was on this
+list until 16 December 2026: a program still counts in dots, and its paper's picture is
+made with the screen's pixels, so its shapes, letters and pictures are as sharp as the
+rest of the screen. A world in space is the exception: drawn a pixel a dot, and enlarged
+smoothly.)
 
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
