@@ -1,10 +1,11 @@
 # Theos: one no_std Rust crate for 64-bit PCs, built for the bare-metal
 # x86_64-unknown-none target (see .cargo/config.toml) and started by Theos's own boot loader
-# (loader/). The dependencies are small no_std crates: JPEG/PNG and zlib codecs, maths,
-# TrueType font parsing, and the ACPI tables and interpreter (vendor/acpi: the acpi crate
-# with Theos's fixes). The list is getting shorter: the boot hand-over (src/handover.rs),
-# locks (src/sync.rs), logging, the fixed-width letters and the PC processor's structures
-# (src/x86.rs) were crates too until December 2026 (STATUS.md, "Theos on its own feet").
+# (loader/). The dependencies are small no_std crates: maths, TrueType font parsing, and the
+# ACPI tables and interpreter (vendor/acpi: the acpi crate with Theos's fixes). The list is
+# getting shorter: the boot hand-over (src/handover.rs), locks (src/sync.rs), logging, the
+# fixed-width letters, the PC processor's structures (src/x86.rs), packing (src/flate.rs)
+# and reading and writing JPEG and PNG (src/imgfmt/) were crates too until December 2026
+# (STATUS.md, "Theos on its own feet").
 
 [package]
 name = "theos"
@@ -12,11 +13,6 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-zune-jpeg = { version = "0.5", default-features = false }
-zune-png = { version = "0.5", default-features = false }
-zune-core = { version = "0.5", default-features = false }
-jpeg-encoder = { version = "0.7", default-features = false }
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 libm = "0.2"
 ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
 acpi = { path = "vendor/acpi", default-features = false, features = ["aml"] }
