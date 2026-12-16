@@ -22,9 +22,9 @@ line 56: `+` can't work on `text` and `text`: texts are joined with `&`, or put 
     | show "a" + "b"
 line 57: `+` can't work on `text` and `whole`: texts are joined with `&`, or put together as "{a}{b}"
     | show "a" + 1
-line 58: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+line 58: `&` (which joins two texts, or two lists) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
     | show 1 & 2
-line 59: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+line 59: `&` (which joins two texts, or two lists) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
     | show "n is " & n
 line 60: `not` needs `truth`, but this is `whole`
     | show not 1

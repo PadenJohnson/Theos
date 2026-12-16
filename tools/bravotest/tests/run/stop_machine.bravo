@@ -1,0 +1,5 @@
+use machine
+
+function main()
+    show unsigned([1, 2, 300], 1, 2)
+end

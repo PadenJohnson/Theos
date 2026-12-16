@@ -1,0 +1,133 @@
+-- `for each change` in machine code: records and plain numbers changed where they are,
+-- loops left early and items skipped, a loop in a loop, a list somebody else holds too, a
+-- function called from the loop, and a failure part way.
+
+record Ball
+    x: number
+    y: number
+    hits: whole
+    name: text
+end
+
+function faster(b: Ball) returns number
+    return b.x * 1.5
+end
+
+function moved(given: list of Ball, rounds: whole) returns list of Ball
+    var balls = given
+    repeat rounds times
+        for each change b in balls
+            b.x = b.x + 0.5
+            b.y = b.y - 0.25
+            if b.x > 3.0 then
+                b.x = -b.x
+                b.hits = b.hits + 1
+            end
+        end
+    end
+    return balls
+end
+
+function first_big(numbers: list of whole) returns whole
+    var all = numbers
+    for each change n in all
+        if n > 5 then
+            return n
+        end
+        n = n * 2
+    end
+    return 0
+end
+
+function can_fail(numbers: list of whole) returns whole can fail
+    var all = numbers
+    var sum = 0
+    for each change n in all
+        if n is 13 then
+            fail "thirteen"
+        end
+        n = n + 1
+        sum = sum + n
+    end
+    return sum
+end
+
+function main()
+    var balls: list of Ball = []
+    for i from 1 to 6
+        add(change balls, Ball(x: i, y: i * 2, hits: 0, name: "ball {i}"))
+    end
+    let kept = balls
+    balls = moved(balls, 7)
+    show balls[1]
+    show balls[6]
+    show kept[1]
+
+    -- Plain numbers, with items skipped and the loop left.
+    var numbers = [1, 2, 3, 4, 5, 6, 7, 8]
+    for each change n in numbers
+        if n mod 2 is 0 then
+            skip
+        end
+        if n > 6 then
+            leave
+        end
+        n = n * 10
+    end
+    show numbers
+    show first_big([1, 2, 9, 4])
+
+    -- A loop in a loop, a function called from inside, and a text changed.
+    var rows = [[1, 2], [3], []]
+    for each change row in rows
+        for each change n in row
+            n = n + 100
+        end
+        add(change row, count(row))
+    end
+    show rows
+    var total = 0.0
+    for each change b in balls
+        total = total + faster(b)
+        b.name = b.name & "!"
+    end
+    show round(total)
+    show balls[2].name
+
+    -- Somebody else holds the list too: theirs stays as it was.
+    var shared = [1, 2, 3]
+    let copy = shared
+    for each change n in shared
+        n = n + 1
+    end
+    show shared
+    show copy
+
+    -- Things that may be nothing.
+    var maybes: list of maybe whole = [1, nothing, 3]
+    for each change m in maybes
+        if have v = m then
+            m = v + 1
+        else
+            m = 0
+        end
+    end
+    show maybes
+
+    -- A failure part way: the list is whole again, changed as far as it got.
+    var some = [1, 2, 13, 4]
+    show try can_fail(some) else -1
+    show try can_fail([1, 2, 3]) else 0
+    show some
+    -- Many times over.
+    var big: list of whole = []
+    for i from 1 to 2000
+        add(change big, i)
+    end
+    repeat 50 times
+        for each change n in big
+            n = n + 1
+        end
+    end
+    show big[1] + big[2000]
+end

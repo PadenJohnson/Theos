@@ -98,6 +98,7 @@ struct Out {
     /// kept, by their files' names.
     answers: std::collections::VecDeque<String>,
     files: std::collections::BTreeMap<String, String>,
+    byte_files: std::collections::BTreeMap<String, Vec<u8>>,
     /// A game's world: flat, and in space.
     world: bravotest::game::World,
     space: bravotest::game::space::Space,
@@ -137,7 +138,7 @@ struct Out {
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -502,6 +503,34 @@ impl Host for Out {
                 }
                 _ => Value::List(bravo::share::Counted::new(Items(self.files.keys().map(|k| Value::Text(bravo::share::Counted::new(k.clone()))).collect()))),
             });
+        }
+        // The computer itself: files as bytes are kept with the others (a file written as
+        // words reads back as those words' bytes); and what the computer says of itself
+        // is always the same here: four cores, four thousand million bytes of memory with
+        // three free, a battery at 87 in the hundred.
+        if kit == "machine" {
+            let name = match args.first() {
+                Some(Value::Text(t)) => t.to_string(),
+                _ => String::new(),
+            };
+            return match function {
+                "write_bytes" => {
+                    let bytes = bravo::kit::bytes_in(args.get(1))?;
+                    self.show(&format!("[machine write_bytes {:?}: {} bytes]", name, bytes.len()));
+                    self.byte_files.insert(name, bytes);
+                    Ok(Value::Nothing)
+                }
+                "read_bytes" => Ok(match (self.byte_files.get(&name), self.files.get(&name)) {
+                    (Some(bytes), _) => bravo::kit::bytes_out(bytes),
+                    (None, Some(words)) => bravo::kit::bytes_out(words.as_bytes()),
+                    (None, None) => Value::Nothing,
+                }),
+                "cores" => Ok(Value::Whole(4)),
+                "memory" => Ok(Value::Whole(4_000_000_000)),
+                "memory_free" => Ok(Value::Whole(3_000_000_000)),
+                "battery" => Ok(Value::Whole(87)),
+                _ => Err(format!("Bravo itself went wrong here (`machine` has no `{}` for whoever runs the program)", function)),
+            };
         }
         // The clock: always the same moment here (a Monday afternoon).
         if kit == "time" && function != "wait" {

@@ -1,0 +1,69 @@
+-- The computer itself: bits, bytes taken apart and put together, a file as bytes, and
+-- what the computer says of itself.
+
+use machine
+use store
+
+-- A picture file's size, read from its first bytes (a BMP: "BM", then where things are,
+-- lowest byte first).
+function bmp_size(bytes: list of whole) returns maybe text
+    if count(bytes) < 26 or text_at(bytes, 1, 2) is not "BM" then
+        return nothing
+    end
+    return "{signed(bytes, 19, 4)} by {signed(bytes, 23, 4)}"
+end
+
+function main()
+    show bits_and(12, 10)
+    show bits_or(12, 10)
+    show bits_xor(12, 10)
+    show bits_not(0)
+    show shift_left(1, 10)
+    show shift_right(1024, 3)
+    show shift_right(-8, 1)
+    show low_bits(300, 8)
+    show low_bits(-1, 16)
+    show shift_left(1, 63)
+
+    let bytes = [1, 2, 3, 4, 255, 254, 0, 128]
+    show unsigned(bytes, 1, 2)
+    show unsigned_big(bytes, 1, 2)
+    show unsigned(bytes, 1, 4)
+    show unsigned_big(bytes, 1, 4)
+    show signed(bytes, 5, 1)
+    show signed(bytes, 5, 2)
+    show unsigned(bytes, 5, 2)
+    show signed_big(bytes, 7, 2)
+    show unsigned(bytes, 1, 8)
+
+    show bytes_of(258, 2)
+    show bytes_of_big(258, 2)
+    show bytes_of(-2, 2)
+    show bytes_of(65535, 2)
+    show bytes_of_text("Hi é")
+    show text_at(bytes_of_text("Hello, bytes"), 8, 5)
+    show float_bytes(1.5)
+    show float_at(float_bytes(1.5), 1)
+    show double_at(double_bytes(0.1), 1)
+
+    -- A file of another make, put together and taken apart again.
+    var bmp = bytes_of_text("BM")
+    for each b in bytes_of(70, 4) & [0, 0, 0, 0] & bytes_of(54, 4) & bytes_of(40, 4)
+        add(change bmp, b)
+    end
+    for each b in bytes_of(640, 4) & bytes_of(-480, 4)
+        add(change bmp, b)
+    end
+    write_bytes("tiny.bmp", bmp)
+    show count(read_bytes("tiny.bmp") or else [])
+    show bmp_size(read_bytes("tiny.bmp") or else []) or else "not a BMP"
+    show bmp_size([1, 2, 3]) or else "not a BMP"
+    show read_bytes("no such file") is nothing
+    -- A file written as words reads back as their bytes.
+    write_file("note.txt", "abc")
+    show read_bytes("note.txt") or else []
+
+    show cores()
+    show memory() > memory_free()
+    show battery() or else -1
+end

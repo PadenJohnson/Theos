@@ -8,7 +8,7 @@ line 6: there's no function called `nothing_there`
     | show nothing_there(1)
 broken_part.bravo, line 2: what's returned needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
     | return n / 2
-broken_part.bravo, line 6: `&` (which joins two texts) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+broken_part.bravo, line 6: `&` (which joins two texts, or two lists) needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
     | return "number " & n
 # 3
 unreadable.bravo, line 3: `end` was expected here, not the end of the program

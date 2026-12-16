@@ -1,0 +1,13 @@
+function main()
+    show bits_and(1, 2)
+end
+---
+use machine
+
+function main()
+    show bits_and(1.5, 2)
+    show unsigned("abc", 1, 2)
+    show text_at([1, 2], 1)
+    let n: whole = battery()
+    write_bytes("x", "words")
+end

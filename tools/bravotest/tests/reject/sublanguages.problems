@@ -90,7 +90,7 @@ line 21: this gives nothing back, so there's nothing to keep
     | keep("x", nothing_back())
 line 22: `name` needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
     | keep(5, 1)
-line 23: `&` (which joins two texts) needs `text`, but this is `maybe text` (it might be nothing: look with `if have`, or give a fallback with `or else`)
+line 23: `&` (which joins two texts, or two lists) needs `text`, but this is `maybe text` (it might be nothing: look with `if have`, or give a fallback with `or else`)
     | show read_file("a") & "b"
 line 24: the fallback needs `whole`, but this is `text`
     | let e: whole = kept("n") or else "none"
@@ -108,5 +108,4 @@ line 4: the question needs `text`, but this is `whole` (`text(...)` turns it int
 line 7: a `let` outside the functions can't `ask`: asking is done inside functions
     | let early = ask("?")
 # 8
-line 1: the `machine` sub-language is planned, and isn't made yet
-    | use machine
+(the checker found nothing wrong)
