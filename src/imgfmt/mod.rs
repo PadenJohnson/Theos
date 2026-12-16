@@ -1,10 +1,14 @@
-//! Photo file formats beyond JPEG and PNG: GIF, BMP, TIFF, WebP, HEIC/HEIF, camera RAW
-//! (via the full-size preview the camera stores in it), Photoshop PSD, TGA, ICO and PNM.
+//! Photo file formats: JPEG (read and written), PNG, GIF, BMP, TIFF, WebP, HEIC/HEIF, camera
+//! RAW (via the full-size preview the camera stores in it), Photoshop PSD, TGA, ICO and PNM.
+//! Every one read by Theos's own code. (`image.rs` writes PNG.)
 
 pub mod bmp;
 pub mod gif;
 pub mod heif;
+pub mod jpeg;
+pub mod jpegout;
 pub mod misc;
+pub mod png;
 pub mod raw;
 pub mod tiff;
 pub mod vp8l;

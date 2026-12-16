@@ -215,7 +215,14 @@ fn decompress(comp: u32, src: &[u8], want: usize) -> Result<Vec<u8>, &'static st
     let mut raw = match comp {
         1 => src.to_vec(),
         5 => lzw(src, want),
-        8 | 32946 => miniz_oxide::inflate::decompress_to_vec_zlib(src).or_else(|_| miniz_oxide::inflate::decompress_to_vec(src)).map_err(|_| "Damaged TIFF file")?,
+        8 | 32946 => {
+            // (Wrapped or not; enough of a damaged strip will do.)
+            let (out, whole) = crate::flate::inflate_some(src, crate::flate::is_zlib(src), want.saturating_mul(2).saturating_add(1 << 16));
+            if !whole && out.len() < want {
+                return Err("Damaged TIFF file");
+            }
+            out
+        }
         32773 => {
             let mut v = vec![0u8; want];
             packbits_into(src, &mut v);

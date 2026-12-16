@@ -823,10 +823,5 @@ pub fn encode_jpeg(img: &mut Image, quality: u8) -> Result<Vec<u8>, &'static str
         }
         img.opaque = true;
     }
-    // Pixels are 0xAARRGGBB in memory = B, G, R, A bytes.
-    let bytes = unsafe { core::slice::from_raw_parts(img.px.as_ptr() as *const u8, img.px.len() * 4) };
-    let mut out = Vec::new();
-    let enc = jpeg_encoder::Encoder::new(&mut out, quality);
-    enc.encode(bytes, img.w as u16, img.h as u16, jpeg_encoder::ColorType::Bgra).map_err(|_| "Couldn't encode the photo")?;
-    Ok(out)
+    crate::imgfmt::jpegout::encode(img, quality)
 }

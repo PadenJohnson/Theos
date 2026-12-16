@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use crate::font::{Face, FONTS};
 
 pub fn zlib(data: &[u8]) -> Vec<u8> {
-    miniz_oxide::deflate::compress_to_vec_zlib(data, 6)
+    crate::flate::deflate_zlib(data)
 }
 
 /// A number as PDF writes it (up to 3 decimals, no exponent).
@@ -306,14 +306,10 @@ impl DocPdf {
     /// A picture file (JPEG as-is; PNG and others decoded) drawn into (x, y, w, h).
     pub fn picture(&mut self, data: &[u8], x: f32, y: f32, w: f32, h: f32) {
         if crate::image::sniff(data) == Some(crate::image::Format::Jpeg) {
-            use zune_core::bytestream::ZCursor;
-            let mut d = zune_jpeg::JpegDecoder::new(ZCursor::new(data));
-            if d.decode_headers().is_ok() {
-                if let Some(info) = d.info() {
-                    if info.components == 1 || info.components == 3 {
-                        self.jpeg(data, info.width as usize, info.height as usize, info.components == 1, x, y, w, h);
-                        return;
-                    }
+            if let Some(info) = crate::imgfmt::jpeg::info(data) {
+                if info.components == 1 || info.components == 3 {
+                    self.jpeg(data, info.w, info.h, info.components == 1, x, y, w, h);
+                    return;
                 }
             }
         }

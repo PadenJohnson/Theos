@@ -152,7 +152,7 @@ pub fn unpack(m: &Member, packed: &[u8], check: bool) -> Result<Vec<u8>, &'stati
     }
     let bytes = match m.method {
         0 => packed.to_vec(),
-        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(packed, if check { m.size as usize } else { (m.size as usize).max(1) * 2 + 1024 }).map_err(|_| "Damaged zip data")?,
+        8 => crate::flate::inflate(packed, if check { m.size as usize } else { (m.size as usize).max(1) * 2 + 1024 }).map_err(|_| "Damaged zip data")?,
         _ => return Err("Unsupported zip compression"),
     };
     if check && (bytes.len() as u64 != m.size || crc32(&bytes) != m.crc) {
@@ -269,7 +269,7 @@ impl Writer {
 
     /// A file, packed if that makes it smaller (not tried for kinds that are packed already).
     pub fn add(&mut self, path: &str, data: &[u8]) {
-        let packed = (!packed_already(path) && data.len() > 16).then(|| miniz_oxide::deflate::compress_to_vec(data, 6)).filter(|p| p.len() < data.len());
+        let packed = (!packed_already(path) && data.len() > 16).then(|| crate::flate::deflate(data)).filter(|p| p.len() < data.len());
         self.put(path, data, packed.as_deref());
     }
 
@@ -298,7 +298,7 @@ impl Writer {
 pub fn write(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut w = Writer::new(crate::rtc::fat_timestamp());
     for (name, data) in files {
-        let packed = miniz_oxide::deflate::compress_to_vec(data, 6);
+        let packed = crate::flate::deflate(data);
         w.put(name, data, Some(&packed));
     }
     w.finish()

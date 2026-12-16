@@ -3,13 +3,6 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use zune_core::bytestream::ZCursor;
-use zune_core::colorspace::ColorSpace;
-use zune_core::options::DecoderOptions;
-use zune_core::result::DecodingResult;
-use zune_jpeg::JpegDecoder;
-use zune_png::PngDecoder;
-
 /// Refuse images bigger than this (about 100 megapixels) so one file can't exhaust memory.
 const MAX_DIM: usize = 12_000;
 const MAX_PIXELS: usize = 100_000_000;
@@ -225,41 +218,17 @@ pub fn decode_preview(bytes: &[u8], min: usize) -> Result<(Image, (usize, usize)
 
 /// A JPEG as stored (no EXIF turning).
 pub fn decode_jpeg_raw(bytes: &[u8], _rgb: bool) -> Result<Image, &'static str> {
-    decode_basic(bytes)
+    crate::imgfmt::jpeg::decode(bytes)
 }
 
+/// A JPEG or PNG (anything else: not a picture Theos knows).
 fn decode_basic(bytes: &[u8]) -> Result<Image, &'static str> {
-    let opts = DecoderOptions::default()
-        .set_max_width(MAX_DIM)
-        .set_max_height(MAX_DIM)
-        .jpeg_set_out_colorspace(ColorSpace::RGB)
-        .png_set_strip_to_8bit(true);
-    let jpeg = bytes.starts_with(&[0xFF, 0xD8]);
-    let png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
-    match (jpeg, png) {
-        (true, _) => {
-            let mut d = JpegDecoder::new_with_options(ZCursor::new(bytes), opts);
-            d.decode_headers().map_err(|_| "Not a valid JPEG")?;
-            let info = d.info().ok_or("Not a valid JPEG")?;
-            let (w, h) = (info.width as usize, info.height as usize);
-            check_size(w, h)?;
-            let data = d.decode().map_err(|_| "Damaged JPEG file")?;
-            let comps = d.output_colorspace().map(|c| c.num_components()).unwrap_or(3);
-            from_bytes(w, h, &data, comps)
-        }
-        (_, true) => {
-            let mut d = PngDecoder::new_with_options(ZCursor::new(bytes), opts);
-            d.decode_headers().map_err(|_| "Not a valid PNG")?;
-            let (w, h) = d.dimensions().ok_or("Not a valid PNG")?;
-            check_size(w, h)?;
-            let data = match d.decode().map_err(|_| "Damaged PNG file")? {
-                DecodingResult::U8(v) => v,
-                _ => return Err("Unsupported PNG depth"),
-            };
-            let comps = d.colorspace().map(|c| c.num_components()).unwrap_or(3);
-            from_bytes(w, h, &data, comps)
-        }
-        _ => Err("Unknown file type"),
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        crate::imgfmt::jpeg::decode(bytes)
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        crate::imgfmt::png::decode(bytes)
+    } else {
+        Err("Unknown file type")
     }
 }
 
@@ -269,25 +238,6 @@ pub fn check_size(w: usize, h: usize) -> Result<(), &'static str> {
     } else {
         Ok(())
     }
-}
-
-fn from_bytes(w: usize, h: usize, data: &[u8], comps: usize) -> Result<Image, &'static str> {
-    if comps == 0 || data.len() < w * h * comps {
-        return Err("Damaged image data");
-    }
-    let mut px = Vec::with_capacity(w * h);
-    let mut opaque = true;
-    for p in data.chunks_exact(comps).take(w * h) {
-        let (r, g, b, a) = match comps {
-            1 => (p[0], p[0], p[0], 255),
-            2 => (p[0], p[0], p[0], p[1]),
-            3 => (p[0], p[1], p[2], 255),
-            _ => (p[0], p[1], p[2], p[3]),
-        };
-        opaque &= a == 255;
-        px.push((a as u32) << 24 | (r as u32) << 16 | (g as u32) << 8 | b as u32);
-    }
-    Ok(Image { w, h, px, opaque })
 }
 
 /// Size that fits (w, h) inside (max_w, max_h) keeping the aspect ratio. Never enlarges.
@@ -382,7 +332,7 @@ pub fn encode_png(img: &Image) -> Vec<u8> {
             }
         }
     }
-    let z = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6);
+    let z = crate::flate::deflate_zlib(&raw);
     let mut out = Vec::from(&b"\x89PNG\r\n\x1a\n"[..]);
     let chunk = |out: &mut Vec<u8>, t: &[u8], d: &[u8]| {
         out.extend_from_slice(&(d.len() as u32).to_be_bytes());

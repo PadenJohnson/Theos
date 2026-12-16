@@ -7,36 +7,9 @@ use alloc::vec::Vec;
 use super::obj::{Dict, Obj};
 
 pub fn flate(data: &[u8]) -> Vec<u8> {
-    use miniz_oxide::inflate::core::inflate_flags::*;
-    use miniz_oxide::inflate::core::{decompress, DecompressorOxide};
-    use miniz_oxide::inflate::TINFLStatus;
-    // Inflate as much as possible, even from damaged streams.
-    let mut flags = TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
-    let raw = data.len() < 2 || ((data[0] as u16) << 8 | data[1] as u16) % 31 != 0 || data[0] & 0x0F != 8;
-    if !raw {
-        flags |= TINFL_FLAG_PARSE_ZLIB_HEADER;
-    }
-    let mut out = vec![0u8; (data.len() * 4).max(1024)];
-    let mut st = DecompressorOxide::new();
-    let mut inpos = 0;
-    let mut outpos = 0;
-    loop {
-        let (status, inn, outn) = decompress(&mut st, &data[inpos..], &mut out, outpos, flags | TINFL_FLAG_HAS_MORE_INPUT * 0);
-        inpos += inn;
-        outpos += outn;
-        match status {
-            TINFLStatus::HasMoreOutput => {
-                let n = out.len() * 2;
-                out.resize(n, 0);
-            }
-            _ => break,
-        }
-        if outpos > 512 * 1024 * 1024 {
-            break;
-        }
-    }
-    out.truncate(outpos);
-    out
+    // As much as can be unpacked, even from damaged streams (wrapped in zlib's two bytes
+    // and check sum or not: PDF writers do both).
+    crate::flate::inflate_some(data, crate::flate::is_zlib(data), 512 << 20).0
 }
 
 fn predict(data: Vec<u8>, parms: Option<&Dict>) -> Vec<u8> {

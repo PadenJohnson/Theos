@@ -94,6 +94,7 @@ summary of what it does.
 | `i2c.rs`, `i2chid.rs`, `bt.rs` | I2C controllers, touchpads and touch screens on them, and Bluetooth keyboards and mice |
 | `optical.rs` | CD and DVD drives (ATAPI on SATA and IDE) |
 | `xz.rs` | xz decompression (the Encyclopedia's ZIM files, the voices) |
+| `flate.rs` | Deflate, plain and in zlib's wrapping, packed and unpacked: zip files (Word and Excel documents, e-books), PNG, PDF, TIFF, the spelling word list |
 | (Mail, the Camera, the Voice Recorder) | Run separately now, in `../apps/tools` with Experiments and Show me how (`guide.rs` here, built in there; the kernel keeps the things it points at and its icon): `mail.rs`, `mailui.rs` (reading `.eml` and `.mbox` email files — RFC 5322/MIME parsing, encoded-word headers, multipart, base64/quoted-printable, charsets, attachments — and the app that lists and shows them), `camera.rs` (photos into Photos > Camera), `recorder.rs` (FLAC into Music > Recordings), through Theos's calls for files, the camera and the microphone |
 | `printers.rs`, `print.rs`, `printlang.rs` | The Printers app (its Print and Scan tabs, ink levels), page layout and printer languages |
 | (the games) | Neon Grill Pinball, Starbase Breach, Solitaire, FreeCell, Mines and Sudoku run separately now: their source is in `../apps/games/src/games`, built into a program of its own with this folder's `g3d/`, `gfx.rs`, `font.rs` and `math/` |
@@ -113,6 +114,6 @@ summary of what it does.
 
 | File | What it is |
 |---|---|
-| `image.rs`, `imgfmt/` | Decoding every photo format (JPEG, PNG, HEIC, WebP, GIF, TIFF, RAW previews, PSD...) |
+| `image.rs`, `imgfmt/` | Decoding every photo format (JPEG, PNG, HEIC, WebP, GIF, TIFF, RAW previews, PSD...); writing PNG (`image.rs`) and JPEG (`imgfmt/jpegout.rs`). The JPEG reader and writer (`imgfmt/jpeg.rs`, `jpegout.rs`) do every step as libjpeg does: the same pixels, the same files |
 | `video/` | H.264 encoding and decoding, AAC, FLAC, MP4 and AVI/WAV, for the Video Editor |
 | `media/` | The players' engine: containers (MP4, MKV/WebM, AVI, MPEG, Ogg, FLAC, MP3, WAV, AIFF...), decoders (HEVC, VP8, VP9, MPEG-2/4, MP3, AAC, FLAC, Vorbis, Opus, AC-3, DTS...) and song tags; pictures decoded on a core of their own |

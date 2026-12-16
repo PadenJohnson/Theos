@@ -116,6 +116,8 @@ mod tlsf;
 mod graphicstest;
 mod ehci;
 mod files;
+// Packing and unpacking (deflate, zlib): zip files, PNG, PDF, TIFF, the word list.
+mod flate;
 mod font;
 mod frame;
 mod media;

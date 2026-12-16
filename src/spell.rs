@@ -53,7 +53,8 @@ fn hash(w: &[u8]) -> u32 {
 }
 
 static DICT: Lazy<Dict> = Lazy::new(|| {
-    let text = miniz_oxide::inflate::decompress_to_vec_zlib(include_bytes!("../assets/spell/en.dict")).unwrap_or_default();
+    // (The word list unpacks to about 0.9 MB.)
+    let text = crate::flate::inflate_zlib(include_bytes!("../assets/spell/en.dict"), 16 << 20).unwrap_or_default();
     let mut starts = Vec::with_capacity(100_000);
     let mut s = 0;
     for (i, &b) in text.iter().enumerate() {
