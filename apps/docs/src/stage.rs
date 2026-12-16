@@ -182,14 +182,14 @@ fn wide(w: &Widget) -> (i32, i32) {
             ((widest + 28).clamp(120, 420), 100)
         }
         Widget::Canvas(w, _, _, _) => (*w as i32, (*w as i32).min(60)),
-        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => (0, 0),
+        Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => (0, 0),
     }
 }
 
 /// Does a thing take room where it's written? (A clock has nothing to see; a menu is on
 /// the window's bar; a dialog is over the window.)
 fn placed(w: &Widget) -> bool {
-    !matches!(w, Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..))
+    !matches!(w, Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..))
 }
 
 /// A window's menus, wherever in it they're written, in that order.
@@ -310,8 +310,22 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             out.push((Rect::new(x, y, wide, tall), w));
             tall
         }
-        Widget::Every(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => 0,
+        Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => 0,
     }
+}
+
+/// Is this a canvas that fills its window?
+fn filling(w: &Widget) -> bool {
+    matches!(w, Widget::Canvas(_, _, _, held) if held.fills)
+}
+
+/// The number to answer with for a key pressed, if what can be used now says what keys do.
+fn keys_heard(things: &[Widget]) -> Option<u32> {
+    things.iter().find_map(|t| match t {
+        Widget::Keys(id) => Some(*id),
+        Widget::Column(inside) | Widget::Row(inside) => keys_heard(inside),
+        _ => None,
+    })
 }
 
 /// What's inside both of two places.
@@ -484,6 +498,14 @@ pub struct Stage {
     /// How many times a program that's stepped through had stopped at a line when that
     /// was last looked at.
     halts: u32,
+    /// The room a canvas that fills the app's window had when the window was last drawn
+    /// (nothing across: there's no such canvas, or it hasn't been drawn yet).
+    room: core::cell::Cell<(u32, u32)>,
+    /// The app has a window of the desktop's to itself (opened from the menu, not run
+    /// under a program's text): the whole of the place is its window, however big the
+    /// person makes it, and Esc is a key like any other, which the app hears of if it says
+    /// what keys do.
+    pub own_window: bool,
 }
 
 /// One of an app's other windows as Theos shows it: which of them, the title and size last
@@ -499,7 +521,7 @@ struct Leaf {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0 }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0, room: core::cell::Cell::new((0, 0)), own_window: false }
     }
 
     /// What's kept about the window being seen to, changed places with what's put by for
@@ -846,6 +868,7 @@ impl Stage {
         self.scrolled = 0;
         self.seen_window = false;
         self.halts = 0;
+        self.room.set((0, 0));
     }
 
     /// A checked program started (`name`: what it's called, which names the folder it
@@ -878,6 +901,12 @@ impl Stage {
     pub fn tick(&mut self) -> Turn {
         if let Some(ended) = self.late_end.take() {
             return Turn { redraw: true, ended: Some(ended), halted: false };
+        }
+        // A canvas that fills the window has more room, or less, than the app last drew
+        // it for: the app is told, and draws it again.
+        let (wide, tall) = self.room.get();
+        if wide > 0 && self.live && self.run.as_mut().is_some_and(|run| run.set_room(wide, tall)) {
+            self.send(Event::Sized);
         }
         self.pass();
         if !self.todo.is_empty() {
@@ -1118,6 +1147,9 @@ impl Stage {
             return self.run.as_ref()?.with_window(|_| place);
         }
         let (w, h) = self.run.as_ref()?.with_window(|w| w.size)?;
+        if self.own_window {
+            return Some(place);
+        }
         // (As big as it asks, or as its place if that's about the same or smaller: a
         // window made the size the app asked for is all the app's.)
         let fit = |want: i32, room: i32| if want + 24 >= room { room } else { want.max(80) };
@@ -1130,6 +1162,34 @@ impl Stage {
         let mut out = Vec::new();
         let mut bar = Vec::new();
         menus(inside, &mut bar);
+        // A canvas that fills the window. Alone, it has the whole of the window's inside,
+        // edge to edge. With other things, it's as wide as they may be and as tall as
+        // they leave room for (and nothing scrolls: the canvas is what gives).
+        let top = if bar.is_empty() { 0 } else { MENU };
+        let things: Vec<&'a Widget> = inside.iter().filter(|w| placed(w)).collect();
+        if let (Some(k), 0) = (things.iter().position(|w| filling(w)), self.which) {
+            if things.len() == 1 {
+                out.push((Rect::new(at.x, at.y + top, at.w.max(16), (at.h - top).max(16)), things[0]));
+                return out;
+            }
+            let room = (at.w - 2 * EDGE).max(16);
+            let mut scratch = Vec::new();
+            let others: i32 = things.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, w)| lay(w, 0, 0, room, &mut scratch)).sum::<i32>() + GAP * (things.len() as i32 - 1);
+            let tall = (at.h - top - 2 * EDGE - others).max(40);
+            let mut y = at.y + EDGE + top;
+            for (j, thing) in things.iter().enumerate() {
+                if j > 0 {
+                    y += GAP;
+                }
+                if j == k {
+                    out.push((Rect::new(at.x + EDGE, y, room, tall), *thing));
+                    y += tall;
+                } else {
+                    y += lay(thing, at.x + EDGE, y, room, &mut out);
+                }
+            }
+            return out;
+        }
         let mut y = at.y + EDGE - self.scrolled + if bar.is_empty() { 0 } else { MENU };
         for (k, thing) in inside.iter().filter(|w| placed(w)).enumerate() {
             if k > 0 {
@@ -1310,6 +1370,22 @@ impl Stage {
                     let at = (all - bar) * first as i32 / (words.len() - PICK_MOST).max(1) as i32;
                     c.round_rect(r.x + r.w - 6, r.y + 4 + at, 3, bar, 1, rgb(150, 158, 172));
                     self.picks.borrow_mut().push((r, *id, words.len()));
+                }
+            }
+            // A canvas that fills the window: its picture as it was drawn, dot for dot
+            // (when the room has just changed, the app draws it again in a moment). And
+            // how much room it has is noted, for the app to be told.
+            Widget::Canvas(_, _, picture, held) if held.fills => {
+                if self.room.get() != (r.w.max(1) as u32, r.h.max(1) as u32) {
+                    self.room.set((r.w.max(1) as u32, r.h.max(1) as u32));
+                    theos_app::frame_in(1);
+                }
+                c.fill_rect(r.x, r.y, r.w, r.h, rgb(255, 255, 255));
+                if let Some(p) = pictures.get(*picture as usize) {
+                    let before = c.clip_rect();
+                    c.set_clip(both(r, before));
+                    c.put_pixels(&p.canvas.px, p.canvas.w, p.canvas.h, r.x, r.y);
+                    c.set_clip(before);
                 }
             }
             Widget::Canvas(_, _, picture, _) => {
@@ -1495,7 +1571,9 @@ impl Stage {
                         }
                         // (Where on it, in its own dots, however big it's shown.)
                         Widget::Canvas(cw, ch, _, held) => {
-                            let hold = Holding { held: *held, shown: r, dots: (*cw, *ch) };
+                            // (One that fills its window is shown dot for dot.)
+                            let shown = if held.fills { Rect::new(r.x, r.y, *cw as i32, *ch as i32) } else { r };
+                            let hold = Holding { held: *held, shown, dots: (*cw, *ch) };
                             let (px, py) = hold.at(x, y);
                             let press = held.pressed.map(|id| Event::PressedAt(id, px, py));
                             match (press, held.dragged.is_some() || held.released.is_some()) {
@@ -1845,7 +1923,44 @@ impl Stage {
             }
             return false;
         }
+        // An app that says what keys do hears of this one, unless something to type on
+        // has the keys just now.
+        let heard = if self.live && self.field.is_none() && self.asking.is_none() {
+            let which = self.which;
+            self.run.as_ref().and_then(|run| run.with_window(|w| keys_heard(usable_now(inside_of(w, which))))).flatten()
+        } else {
+            None
+        };
+        if let (Some(id), Some(key)) = (heard, &key) {
+            let name = match key {
+                Key::Esc if !self.own_window => None,
+                Key::Esc => Some(String::from("esc")),
+                Key::Char(c) => Some(String::from(*c)),
+                Key::Ctrl(c) => Some(format!("ctrl+{}", c)),
+                Key::Enter => Some(String::from("enter")),
+                Key::Backspace => Some(String::from("backspace")),
+                Key::Delete => Some(String::from("delete")),
+                Key::Tab => Some(String::from("tab")),
+                Key::Left => Some(String::from("left")),
+                Key::Right => Some(String::from("right")),
+                Key::Up => Some(String::from("up")),
+                Key::Down => Some(String::from("down")),
+                Key::Home => Some(String::from("home")),
+                Key::End => Some(String::from("end")),
+                _ => None,
+            };
+            if let Some(name) = name {
+                self.send(Event::Key(id, name));
+                theos_app::frame_in(1);
+                return true;
+            }
+        }
         if key == Some(Key::Esc) {
+            // (An app in a window of its own is closed by closing the window, as any app
+            // is: Esc is a key like any other to it.)
+            if self.own_window && self.has_window() {
+                return false;
+            }
             self.stop();
             return true;
         }

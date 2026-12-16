@@ -21,6 +21,8 @@ pub struct Paper {
     pub ink: u32,
     pub pen: f64,
     pub letters: u16,
+    /// Words are written in bold letters.
+    pub bold: bool,
     /// How much of each dot of the row being filled is covered.
     row: Vec<f32>,
     /// Dots drawn since this was last asked (`take_drawn`), for sharing the time out.
@@ -39,7 +41,7 @@ impl Paper {
     pub fn new(w: usize, h: usize) -> Paper {
         let mut canvas = Canvas::new(w, h);
         canvas.fill_rect(0, 0, w as i32, h as i32, 0xFF_FFFF);
-        Paper { canvas, ink: 0, pen: 2.0, letters: 18, row: vec![0.0; w + 1], drawn: 0 }
+        Paper { canvas, ink: 0, pen: 2.0, letters: 18, bold: false, row: vec![0.0; w + 1], drawn: 0 }
     }
 
     pub fn size(&self) -> (usize, usize) {
@@ -185,6 +187,41 @@ impl Paper {
         }
     }
 
+    /// A filled box with its corners rounded (so far in, at the most half its shorter
+    /// side).
+    pub fn round_box(&mut self, x: f64, y: f64, wide: f64, tall: f64, corner: f64) {
+        let (mut x, mut y, mut wide, mut tall) = (near(x), near(y), near(wide), near(tall));
+        if wide < 0.0 {
+            (x, wide) = (x + wide, -wide);
+        }
+        if tall < 0.0 {
+            (y, tall) = (y + tall, -tall);
+        }
+        let r = near(corner).clamp(0.0, wide.min(tall) / 2.0);
+        self.fill(y, y + tall, |at, out| {
+            if at < y || at >= y + tall {
+                return 0;
+            }
+            // (Within a corner's height of the top or the bottom, the sides come in along
+            // the corner's curve.)
+            let from_edge = (at - y).min(y + tall - at);
+            let inset = if from_edge < r { r - libm::sqrt((r * r - (r - from_edge) * (r - from_edge)).max(0.0)) } else { 0.0 };
+            out[0] = (x + inset, x + wide - inset);
+            1
+        });
+    }
+
+    /// The letters words are written in now.
+    fn face(&self) -> crate::font::Face {
+        if self.bold { crate::font::Face::SansBold } else { crate::font::Face::Sans }
+    }
+
+    /// How wide words would be, written now.
+    pub fn written_wide(&self, words: &str) -> f64 {
+        let shown: alloc::string::String = words.chars().filter(|c| !c.is_control()).take(4000).collect();
+        crate::font::width64(&shown, self.face(), self.letters) as f64 / 64.0
+    }
+
     pub fn triangle(&mut self, p: [(f64, f64); 3]) {
         self.corners(&p.map(|(x, y)| (near(x), near(y))));
     }
@@ -319,7 +356,8 @@ impl Paper {
         // (As many letters as could fit across the paper, and no more.)
         let most = (w / 2 + 64).min(4000);
         let shown: alloc::string::String = words.chars().filter(|c| !c.is_control()).take(most).collect();
-        self.canvas.text_face(libm::round(x * 64.0) as i32, libm::round(y) as i32 + tall as i32 * 4 / 5, &shown, crate::font::Face::Sans, tall, self.ink);
+        let face = self.face();
+        self.canvas.text_face(libm::round(x * 64.0) as i32, libm::round(y) as i32 + tall as i32 * 4 / 5, &shown, face, tall, self.ink);
         self.drawn += shown.len() * tall as usize * tall as usize / 2;
     }
 }

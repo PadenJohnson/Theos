@@ -208,6 +208,12 @@ impl Window {
             6 => Doc::Wiki(wiki::WikiApp::new()),
             7 => Doc::Shell(DocShell::new(&bravoedit::KIND, bravoedit::new_doc, bravoedit::load) as Box<dyn DocApp>),
             9 => Doc::Program(player::Player::new()),
+            // One of Theos's own apps that's written in Bravo (`player::BUILT`).
+            n if n >= player::BUILT_FROM && n < player::BUILT_FROM + player::BUILT.len() as u64 => {
+                let mut built = player::Player::new();
+                built.open_built((n - player::BUILT_FROM) as usize, &mut storage, &mut usb);
+                Doc::Program(built)
+            }
             _ => Doc::Terminal(terminal::Terminal::new(&mut terminal::Io { storage: &mut storage, usb: &mut usb })),
         };
         let mut w = Window { doc, storage: Storage::new(), usb: Usb::new(), title: None, reading: None, places: None };

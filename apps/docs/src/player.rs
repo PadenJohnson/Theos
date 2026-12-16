@@ -5,6 +5,10 @@
 //! all its own: what it shows, what it draws, the line an answer is typed on
 //! (`stage.rs`). Along the bottom: how it's getting on, a button to stop it or run it
 //! again, and one to open it in Bravo. The window's title is the program's name.
+//!
+//! Some of Theos's own apps are Bravo programs too (`BUILT`: the Calculator is the first).
+//! Their text is part of this program, and each opens from the Applications menu like any
+//! other app, in a window that's all its own.
 
 use alloc::format;
 use alloc::string::String;
@@ -44,12 +48,20 @@ pub fn shown_name(file: &str) -> &str {
     }
 }
 
+/// The apps of Theos's own that are written in Bravo: each one's name and its text
+/// (`apps/bravo`), in the order the desktop numbers them when it starts this program for
+/// one (`BUILT_FROM` and on).
+pub const BUILT: [(&str, &str); 1] = [("Calculator", include_str!("../../bravo/calculator.bravo"))];
+pub const BUILT_FROM: u64 = 10;
+
 /// Where the program is kept, to read it again from (it may have been changed in Bravo
 /// since it was last run here).
 enum Kept {
     /// In Theos storage: the folder, and the file's name.
     Library(DirEntry, String),
     Usb(u32, usize, DirEntry),
+    /// One of Theos's own (`BUILT`): its text.
+    Built(&'static str),
 }
 
 pub struct Player {
@@ -71,7 +83,23 @@ const USUAL: (u32, u32) = (760, 520);
 
 impl Player {
     pub fn new() -> Player {
-        Player { stage: Stage::new(), kept: None, name: String::new(), keys: Keys::default(), state: (String::new(), false), going: false, sized: None }
+        let mut stage = Stage::new();
+        // (An app here has a window to itself: Esc is a key like any other to it.)
+        stage.own_window = true;
+        Player { stage, kept: None, name: String::new(), keys: Keys::default(), state: (String::new(), false), going: false, sized: None }
+    }
+
+    /// One of Theos's own apps that's written in Bravo (which of `BUILT`): it runs at once.
+    pub fn open_built(&mut self, which: usize, storage: &mut Storage, usb: &mut Usb) {
+        let Some((name, text)) = BUILT.get(which) else { return };
+        self.name = String::from(*name);
+        self.kept = Some(Kept::Built(text));
+        self.run(storage, usb);
+    }
+
+    /// The program is one of Theos's own.
+    fn built(&self) -> bool {
+        matches!(self.kept, Some(Kept::Built(_)))
     }
 
     /// The window's title: an app's own, or the program's name.
@@ -128,6 +156,7 @@ impl Player {
                 storage.read_file(usb, &entry).map_err(|e| String::from(e.message()))?
             }
             Some(Kept::Usb(drive, vol, entry)) => usb.read_file(*drive, *vol, entry).map_err(|e| String::from(e.message()))?,
+            Some(Kept::Built(text)) => return Ok(String::from(*text)),
             None => return Err(String::from("There's no program here to run.")),
         };
         if bytes.len() > 2 * 1024 * 1024 {
@@ -234,7 +263,8 @@ impl Player {
         c.text(r.x + EDGE, y + 15, &words, Size::Small, true, colour);
         for (k, (b, label)) in buttons.iter().enumerate() {
             // (Nothing to open in Bravo or to run again when there's no program.)
-            let able = self.kept.is_some();
+            // (And one of Theos's own isn't a file to open.)
+            let able = self.kept.is_some() && !(k == 0 && self.built());
             let fill = if k == 1 && able { crate::gfx::accent() } else { rgb(226, 230, 237) };
             c.round_rect(b.x, b.y, b.w, b.h, 8, fill);
             c.text_centered(b.x + b.w / 2, b.y + (b.h - 20) / 2, label, Size::Small, true, if k == 1 && able { rgb(255, 255, 255) } else if able { INK } else { DIM });
@@ -257,7 +287,7 @@ impl Player {
             }
             return true;
         }
-        if buttons[0].0.contains(x, y) {
+        if buttons[0].0.contains(x, y) && !self.built() {
             self.open_in_bravo(storage, usb);
             return true;
         }
@@ -276,6 +306,7 @@ impl Player {
                 }
             }
             Some(Kept::Usb(_, _, entry)) => theos_app::open_in("Bravo", entry.first_cluster, 0),
+            Some(Kept::Built(_)) => {}
             None => theos_app::open_app("Bravo"),
         }
     }
@@ -305,10 +336,7 @@ impl Player {
     pub fn on_key(&mut self, sc: u8, storage: &mut Storage, usb: &mut Usb) -> Option<bool> {
         let key = self.keys.feed(sc);
         // (An app in its own window is closed by closing the window, as any app is: Esc
-        // is a key like any other to it.)
-        if self.app_open() && key == Some(Key::Esc) {
-            return Some(false);
-        }
+        // is a key like any other to it, which it hears of if it says what keys do.)
         if self.stage.wants_keys() {
             return Some(self.stage.on_key(sc, key));
         }

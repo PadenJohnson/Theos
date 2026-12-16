@@ -1,0 +1,833 @@
+-- Calculator: big buttons, the sum shown as it's typed, × and ÷ before + and − (as on a
+-- phone), percent, square root, squares and 1/x, a tape of past sums (a press on one uses
+-- its answer again), and the keyboard: digits, + - * /, Enter, Backspace, Esc, and
+-- Ctrl+C and Ctrl+V for the figures.
+--
+-- This is Theos's own Calculator, and it's written in Bravo. Everything it knows of sums
+-- is in the functions, which take a sum and give back the sum as it is afterwards; the
+-- window at the bottom draws what they say, and tells them what was pressed.
+
+use graphics
+
+app "Calculator"
+
+-- A sum that was worked out: how it was written, and what it came to.
+record Past
+    sum: text
+    answer: number
+end
+
+-- Where a sum has got to. The sum so far is numbers with signs between them ("+", "-",
+-- "*", "/"): as many signs as numbers when it ends in a sign, one fewer when it ends in a
+-- number. `entry` is the number being typed, as it's typed.
+record Sum
+    numbers: list of number
+    signs: list of text
+    entry: text
+    answered: truth
+    answer: number
+    wrong: truth
+    tape: list of Past
+end
+
+-- Where something is on the paper.
+record Place
+    x: number
+    y: number
+    wide: number
+    tall: number
+end
+
+state
+    sum: Sum = Sum(
+        numbers: [],
+        signs: [],
+        entry: "",
+        answered: false,
+        answer: 0.0,
+        wrong: false,
+        tape: [],
+    )
+    held: text = ""
+end
+
+-- ---- numbers as people write them -------------------------------------------------------
+
+-- Ten, so many times over.
+function tens(n: whole) returns whole
+    var all = 1
+    repeat n times
+        all = all * 10
+    end
+    return all
+end
+
+-- A number's figures with so many after the point at the most, and no noughts left
+-- hanging after it. (For numbers small enough to count in whole numbers.)
+function figures(a: number, places: whole) returns text
+    let scale = tens(places)
+    let scaled = round(a * scale)
+    let before = scaled div scale
+    if scaled mod scale is 0 then
+        return text(before)
+    end
+    var after = text(scaled mod scale)
+    while count(after) < places
+        after = "0" & after
+    end
+    while ends_with(after, "0")
+        after = part(after, 1, count(after) - 1)
+    end
+    return "{before}.{after}"
+end
+
+-- How many figures a number has before its point (one, for anything below ten).
+function whole_figures(a: number) returns whole
+    var n = 1
+    var m = a
+    while m >= 10.0
+        m = m / 10.0
+        n = n + 1
+    end
+    return n
+end
+
+-- A whole number's figures in threes: 1,234,567.
+function grouped(written: text) returns text
+    var out = ""
+    let n = count(written)
+    for k from 1 to n
+        if k > 1 and (n - k + 1) mod 3 is 0 then
+            out = out & ","
+        end
+        out = out & part(written, k, k)
+    end
+    return out
+end
+
+-- A number the way people write it: 1,234.5, with twelve figures that count at the most.
+function shown(v: number) returns text
+    let a = abs(v)
+    if not (a <= 1e300) then
+        return "Can't do that"
+    end
+    if a is 0.0 then
+        return "0"
+    end
+    var sign = ""
+    if v < 0.0 then
+        sign = "-"
+    end
+    if a < 1e-9 or a >= 1e15 then
+        -- Too small or too big to write out: 1.2345e+20.
+        var m = a
+        var e = 0
+        while m >= 10.0
+            m = m / 10.0
+            e = e + 1
+        end
+        while m < 1.0
+            m = m * 10.0
+            e = e - 1
+        end
+        var way = "+"
+        if e < 0 then
+            way = "-"
+        end
+        return "{sign}{figures(m, 9)}e{way}{abs(e)}"
+    end
+    let written = figures(a, max(0, min(10, 12 - whole_figures(a))))
+    -- (Rounded away to nothing: no minus sign.)
+    if written is "0" then
+        return "0"
+    end
+    if have dot = find(written, ".") then
+        return sign & grouped(part(written, 1, dot - 1)) & part(written, dot, count(written))
+    end
+    return sign & grouped(written)
+end
+
+-- A number as it would be typed: no commas, ten places after the point at the most.
+function as_typed(v: number) returns text
+    let a = abs(v)
+    if a >= 1e15 then
+        return text(v)
+    end
+    let written = figures(a, max(0, min(10, 17 - whole_figures(a))))
+    if v < 0.0 and written is not "0" then
+        return "-" & written
+    end
+    return written
+end
+
+-- ---- the sum ----------------------------------------------------------------------------
+
+function fresh(tape: list of Past) returns Sum
+    return Sum(
+        numbers: [],
+        signs: [],
+        entry: "",
+        answered: false,
+        answer: 0.0,
+        wrong: false,
+        tape: tape,
+    )
+end
+
+function ends_in_sign(s: Sum) returns truth
+    return count(s.signs) > 0 and count(s.signs) is count(s.numbers)
+end
+
+function ends_in_number(s: Sum) returns truth
+    return count(s.numbers) is count(s.signs) + 1
+end
+
+function is_figure(key: text) returns truth
+    return count(key) is 1 and contains("0123456789", key)
+end
+
+function is_sign(key: text) returns truth
+    return count(key) is 1 and contains("+-*/", key)
+end
+
+function figures_in(words: text) returns whole
+    var n = 0
+    for k from 1 to count(words)
+        if is_figure(part(words, k, k)) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- The number being typed, if there's one.
+function entered(s: Sum) returns maybe number
+    if s.entry is "" or s.entry is "-" then
+        return nothing
+    end
+    return number(s.entry)
+end
+
+-- A sign as it's shown.
+function sign_shown(sign: text) returns text
+    when sign
+        is "*"
+            return "×"
+        is "/"
+            return "÷"
+        is "-"
+            return "−"
+        else
+            return sign
+    end
+end
+
+-- The sum as written so far.
+function written_out(s: Sum) returns text
+    var out = ""
+    for k from 1 to count(s.numbers)
+        out = out & shown(s.numbers[k])
+        if k <= count(s.signs) then
+            out = out & " " & sign_shown(s.signs[k]) & " "
+        end
+    end
+    return out
+end
+
+-- What the big figures show.
+function display(s: Sum) returns text
+    if s.wrong then
+        return "Can't divide by zero"
+    end
+    if s.entry is not "" then
+        if contains(s.entry, "e") then
+            return s.entry
+        end
+        var body = s.entry
+        var sign = ""
+        if starts_with(body, "-") then
+            sign = "-"
+            body = part(body, 2, count(body))
+        end
+        var before = body
+        var after = ""
+        if have dot = find(body, ".") then
+            before = part(body, 1, dot - 1)
+            after = part(body, dot, count(body))
+        end
+        if before is "" then
+            before = "0"
+        end
+        return sign & grouped(before) & after
+    end
+    if s.answered and count(s.numbers) is 0 then
+        return shown(s.answer)
+    end
+    if ends_in_number(s) then
+        return shown(s.numbers[count(s.numbers)])
+    end
+    return "0"
+end
+
+-- What numbers with signs between them come to: × and ÷ first, then + and −. Nothing,
+-- if something is divided by zero. (One more number than there are signs.)
+function worked_out(numbers: list of number, signs: list of text) returns maybe number
+    var terms: list of number = []
+    var joins: list of text = []
+    var term = numbers[1]
+    for k from 1 to count(signs)
+        let v = numbers[k + 1]
+        when signs[k]
+            is "*"
+                term = term * v
+            is "/"
+                if v is 0.0 then
+                    return nothing
+                end
+                term = term / v
+            else
+                add(change terms, term)
+                add(change joins, signs[k])
+                term = v
+        end
+    end
+    add(change terms, term)
+    var total = terms[1]
+    for k from 1 to count(joins)
+        if joins[k] is "+" then
+            total = total + terms[k + 1]
+        else
+            total = total - terms[k + 1]
+        end
+    end
+    return total
+end
+
+-- The number being typed (or the last answer) put into the sum.
+function settled(given: Sum) returns Sum
+    var s = given
+    if have v = entered(s) then
+        add(change s.numbers, v)
+        s.entry = ""
+        return s
+    end
+    if count(s.numbers) is 0 and s.answered then
+        add(change s.numbers, s.answer)
+    end
+    return s
+end
+
+-- The number in hand (the one being typed, or the answer, or the sum's last) changed: its
+-- sign turned ("neg"), its root taken ("sqrt"), squared ("square"), one divided by it
+-- ("inverse"), a hundredth of it ("percent"), or so many hundredths of `base` ("percent
+-- of").
+function changed(given: Sum, how: text, base: number) returns Sum
+    var s = given
+    var v = 0.0
+    if have t = entered(s) then
+        v = t
+    else if count(s.numbers) is 0 and s.answered then
+        v = s.answer
+    else if ends_in_number(s) then
+        v = s.numbers[count(s.numbers)]
+    else
+        return s
+    end
+    var r = v
+    var fine = true
+    when how
+        is "neg"
+            r = -v
+        is "sqrt"
+            if v < 0.0 then
+                fine = false
+            else
+                r = sqrt(v)
+            end
+        is "square"
+            r = v * v
+        is "inverse"
+            if v is 0.0 then
+                fine = false
+            else
+                r = 1.0 / v
+            end
+        is "percent"
+            r = v / 100.0
+        else
+            r = base * v / 100.0
+    end
+    if not fine or not (abs(r) <= 1e300) then
+        s.wrong = true
+        return s
+    end
+    if ends_in_number(s) and s.entry is "" then
+        remove(change s.numbers, count(s.numbers))
+    end
+    s.entry = as_typed(r)
+    s.answered = false
+    return s
+end
+
+-- A button pressed, or its key: the sum as it is afterwards. A button goes by what's
+-- typed for it ("7", ".", "+", "=") or by a word ("clear", "back", "neg", "percent",
+-- "sqrt", "square", "inverse").
+function pressed_on(given: Sum, button: text) returns Sum
+    var s = given
+    if s.wrong and button is not "clear" then
+        -- (After something that couldn't be done, anything starts afresh.)
+        s = fresh(s.tape)
+        if not is_figure(button) and button is not "." then
+            return s
+        end
+    end
+    if is_figure(button) then
+        if count(s.numbers) is 0 and s.entry is "" then
+            s.answered = false
+        end
+        if figures_in(s.entry) < 15 then
+            if s.entry is "0" then
+                s.entry = ""
+            else if s.entry is "-0" then
+                s.entry = "-"
+            end
+            s.entry = s.entry & button
+        end
+        return s
+    end
+    if is_sign(button) then
+        s = settled(s)
+        if ends_in_number(s) then
+            add(change s.signs, button)
+        else if ends_in_sign(s) then
+            -- (A change of mind about the sign.)
+            s.signs[count(s.signs)] = button
+        end
+        s.answered = false
+        return s
+    end
+    when button
+        is "."
+            if count(s.numbers) is 0 and s.entry is "" then
+                s.answered = false
+            end
+            if not contains(s.entry, ".") then
+                if s.entry is "" or s.entry is "-" then
+                    s.entry = s.entry & "0"
+                end
+                s.entry = s.entry & "."
+            end
+        is "="
+            s = settled(s)
+            if ends_in_sign(s) then
+                remove(change s.signs, count(s.signs))
+            end
+            if count(s.numbers) < 2 then
+                if count(s.numbers) is 1 then
+                    s.answer = s.numbers[1]
+                    s.answered = true
+                end
+                clear(change s.numbers)
+                return s
+            end
+            let as_written = written_out(s)
+            if have v = worked_out(s.numbers, s.signs) then
+                add(change s.tape, Past(sum: as_written, answer: v))
+                if count(s.tape) > 50 then
+                    remove(change s.tape, 1)
+                end
+                s.answer = v
+                s.answered = true
+            else
+                s.wrong = true
+            end
+            clear(change s.numbers)
+            clear(change s.signs)
+        is "clear"
+            s = fresh(s.tape)
+        is "back"
+            if s.entry is not "" then
+                s.entry = part(s.entry, 1, count(s.entry) - 1)
+                if s.entry is "-" then
+                    s.entry = ""
+                end
+            else if ends_in_sign(s) then
+                remove(change s.signs, count(s.signs))
+                s.entry = as_typed(s.numbers[count(s.numbers)])
+                remove(change s.numbers, count(s.numbers))
+            end
+        is "neg"
+            if s.entry is "" then
+                s = changed(s, "neg", 0.0)
+            else if starts_with(s.entry, "-") then
+                s.entry = part(s.entry, 2, count(s.entry))
+            else
+                s.entry = "-" & s.entry
+            end
+        is "percent"
+            -- 50 + 10% means 50 + 5 (ten hundredths of 50); otherwise a hundredth.
+            var base: maybe number = nothing
+            if ends_in_sign(s) then
+                let last = s.signs[count(s.signs)]
+                if last is "+" or last is "-" then
+                    var before = s.signs
+                    remove(change before, count(before))
+                    base = worked_out(s.numbers, before)
+                end
+            end
+            if have b = base then
+                s = changed(s, "percent of", b)
+            else
+                s = changed(s, "percent", 0.0)
+            end
+        else
+            s = changed(s, button, 0.0)
+    end
+    return s
+end
+
+-- One of the tape's sums pressed (1: the newest): its answer is the number in hand.
+function recalled(given: Sum, row: whole) returns Sum
+    var s = given
+    let v = s.tape[count(s.tape) + 1 - row].answer
+    if s.entry is "" and ends_in_sign(s) then
+        s.entry = as_typed(v)
+        return s
+    end
+    s = fresh(s.tape)
+    s.answer = v
+    s.answered = true
+    return s
+end
+
+-- ---- where things are -------------------------------------------------------------------
+
+-- The buttons, a row after another, four to a row (the last row's = is two wide).
+function buttons() returns list of text
+    return [
+        "sqrt",
+        "square",
+        "inverse",
+        "percent",
+        "clear",
+        "back",
+        "neg",
+        "/",
+        "7",
+        "8",
+        "9",
+        "*",
+        "4",
+        "5",
+        "6",
+        "-",
+        "1",
+        "2",
+        "3",
+        "+",
+        "0",
+        ".",
+        "=",
+        "=",
+    ]
+end
+
+-- What's written on a button.
+function face(button: text) returns text
+    when button
+        is "square"
+            return "x²"
+        is "inverse"
+            return "1/x"
+        is "percent"
+            return "%"
+        is "clear"
+            return "C"
+        is "neg"
+            return "+/−"
+        else
+            return sign_shown(button)
+    end
+end
+
+-- Which button a key of the keyboard is (nothing written: none).
+function button_for(key: text) returns text
+    if is_figure(key) or is_sign(key) or key is "." or key is "=" then
+        return key
+    end
+    when key
+        is ","
+            return "."
+        is "x"
+            return "*"
+        is "X"
+            return "*"
+        is "enter"
+            return "="
+        is "%"
+            return "percent"
+        is "backspace"
+            return "back"
+        is "delete"
+            return "clear"
+        is "esc"
+            return "clear"
+        else
+            return ""
+    end
+end
+
+-- How wide the tape of past sums is, on a paper so wide (a narrow one has none).
+function tape_wide(wide: number) returns number
+    if wide > 700.0 then
+        return min(wide / 3.0, 320.0)
+    end
+    return 0.0
+end
+
+-- Where a button is (which row, and which place in the row), on a paper so big.
+function button_place(row: whole, place: whole, wide: number, tall: number) returns Place
+    let gap = 8.0
+    let across: number = floor((wide - tape_wide(wide) - 24.0 - 3.0 * gap) / 4.0)
+    let down: number = max(30, floor((tall - 166.0 - 5.0 * gap) / 6.0))
+    var span = 1.0
+    if row is 6 and place is 3 then
+        span = 2.0
+    end
+    return Place(
+        x: 12.0 + (place - 1) * (across + gap),
+        y: 150.0 + (row - 1) * (down + gap),
+        wide: across * span + gap * (span - 1.0),
+        tall: down,
+    )
+end
+
+-- The button at a place on the paper (nothing written: none there).
+function button_at(x: number, y: number, wide: number, tall: number) returns text
+    let all = buttons()
+    for row from 1 to 6
+        for place from 1 to 4
+            if not (row is 6 and place is 4) then
+                let p = button_place(row, place, wide, tall)
+                if x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall then
+                    return all[(row - 1) * 4 + place]
+                end
+            end
+        end
+    end
+    return ""
+end
+
+-- Where one of the tape's sums is (1: the newest, at the top).
+function tape_place(row: whole, wide: number) returns Place
+    let across = tape_wide(wide)
+    return Place(
+        x: wide - across + 10.0,
+        y: 52.0 + (row - 1) * 58.0,
+        wide: across - 20.0,
+        tall: 52.0,
+    )
+end
+
+-- Which of the tape's sums is at a place on the paper (0: none), of so many.
+function tape_at(x: number, y: number, wide: number, sums: whole) returns whole
+    if tape_wide(wide) is 0.0 then
+        return 0
+    end
+    for row from 1 to sums
+        let p = tape_place(row, wide)
+        if x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall then
+            return row
+        end
+    end
+    return 0
+end
+
+-- ---- drawing ----------------------------------------------------------------------------
+
+-- Words made to fit a width by leaving out their beginning.
+function fitted(words: text, wide: number) returns text
+    var out = words
+    while count(out) > 1 and written_wide(out) > wide
+        out = part(out, 2, count(out))
+    end
+    return out
+end
+
+function draw_button(button: text, p: Place, down: truth)
+    -- What kind of button it is says its colours.
+    var how_red = 236
+    var how_green = 238
+    var how_blue = 243
+    var front = colour(28, 32, 40)
+    if is_figure(button) or button is "." then
+        how_red = 255
+        how_green = 255
+        how_blue = 255
+    else if button is "=" then
+        how_red = 46
+        how_green = 124
+        how_blue = 232
+        front = white
+    else if is_sign(button) then
+        how_red = 226
+        how_green = 232
+        how_blue = 244
+    else if button is "clear" then
+        how_red = 252
+        how_green = 228
+        how_blue = 226
+        front = colour(180, 40, 30)
+    end
+    var y = p.y
+    if down then
+        -- (Held down: a little lower and a little darker, with no shadow under it.)
+        y = y + 1.0
+        how_red = how_red * 7 div 10
+        how_green = how_green * 7 div 10
+        how_blue = how_blue * 7 div 10
+    else
+        ink(colour(222, 225, 232))
+        round_box(p.x, p.y + 2.0, p.wide, p.tall, 12)
+    end
+    ink(colour(how_red, how_green, how_blue))
+    round_box(p.x, y, p.wide, p.tall, 12)
+    let size = max(16, min(30, floor(p.tall / 2.0)))
+    let mid_x = p.x + p.wide / 2.0
+    let mid_y = y + p.tall / 2.0
+    ink(front)
+    pen(2)
+    when button
+        is "sqrt"
+            -- A root sign, drawn.
+            let s: number = max(6, min(12, floor(p.tall / 5.0)))
+            line(mid_x - 2.0 * s, mid_y, mid_x - s, mid_y + 1.5 * s)
+            line(mid_x - s, mid_y + 1.5 * s, mid_x, mid_y - 1.5 * s)
+            line(mid_x, mid_y - 1.5 * s, mid_x + 2.0 * s, mid_y - 1.5 * s)
+        is "back"
+            -- A key that rubs out: a tag with a point and a cross in it.
+            let s: number = max(6, min(11, floor(p.tall / 5.0)))
+            line(mid_x - 2.0 * s, mid_y, mid_x - s, mid_y - s)
+            line(mid_x - 2.0 * s, mid_y, mid_x - s, mid_y + s)
+            line(mid_x - s, mid_y - s, mid_x + 2.0 * s, mid_y - s)
+            line(mid_x - s, mid_y + s, mid_x + 2.0 * s, mid_y + s)
+            line(mid_x + 2.0 * s, mid_y - s, mid_x + 2.0 * s, mid_y + s)
+            line(mid_x - s / 3.0, mid_y - s / 2.0, mid_x + 1.33 * s, mid_y + s / 2.0)
+            line(mid_x - s / 3.0, mid_y + s / 2.0, mid_x + 1.33 * s, mid_y - s / 2.0)
+        else
+            let words = face(button)
+            letters(size)
+            write(words, mid_x - written_wide(words) / 2.0, mid_y - size * 0.44)
+    end
+end
+
+-- The whole window: the sum and its figures, the buttons, and the tape if there's room.
+function draw(s: Sum, held: text)
+    let wide: number = paper_wide()
+    let tall: number = paper_tall()
+    let pad = wide - tape_wide(wide)
+    background(colour(246, 247, 250))
+    bold(false)
+    -- The sum so far, small; and under it the figures, as big as fits.
+    letters(20)
+    ink(colour(110, 116, 126))
+    let so_far = fitted(written_out(s), pad - 40.0)
+    write(so_far, pad - 22.0 - written_wide(so_far), 22)
+    let shows = display(s)
+    var size = 64
+    letters(size)
+    while size > 20 and written_wide(shows) > pad - 40.0
+        size = size - 4
+        letters(size)
+    end
+    if s.wrong then
+        ink(colour(200, 40, 40))
+    else
+        ink(colour(28, 32, 40))
+    end
+    write(shows, pad - 22.0 - written_wide(shows), 70 - size div 20)
+    let all = buttons()
+    for row from 1 to 6
+        for place from 1 to 4
+            if not (row is 6 and place is 4) then
+                let button = all[(row - 1) * 4 + place]
+                draw_button(button, button_place(row, place, wide, tall), button is held)
+            end
+        end
+    end
+    -- The tape.
+    let across = tape_wide(wide)
+    if across > 0.0 then
+        let left = wide - across
+        ink(colour(238, 240, 245))
+        box(left, 0, across, tall)
+        ink(colour(218, 222, 230))
+        box(left, 0, 1, tall)
+        ink(colour(28, 32, 40))
+        bold(true)
+        letters(20)
+        write("History", left + 16.0, 16)
+        bold(false)
+        letters(16)
+        if count(s.tape) is 0 then
+            ink(colour(110, 116, 126))
+            write("Your sums show up here.", left + 16.0, 58)
+            write("Press one to use its answer.", left + 16.0, 80)
+        end
+        let rows = min(count(s.tape), max(0, floor((tall - 60.0) / 58.0)))
+        for row from 1 to rows
+            let past = s.tape[count(s.tape) + 1 - row]
+            let p = tape_place(row, wide)
+            ink(white)
+            round_box(p.x, p.y, p.wide, p.tall, 8)
+            bold(false)
+            letters(16)
+            ink(colour(110, 116, 126))
+            let was = fitted(past.sum & " =", p.wide - 20.0)
+            write(was, p.x + p.wide - 10.0 - written_wide(was), p.y + 5.0)
+            bold(true)
+            letters(20)
+            ink(colour(28, 32, 40))
+            let came_to = shown(past.answer)
+            write(came_to, p.x + p.wide - 10.0 - written_wide(came_to), p.y + 25.0)
+        end
+        bold(false)
+    end
+end
+
+-- ---- the window -------------------------------------------------------------------------
+
+window "Calculator" size 360 by 480
+    canvas fills
+        draw(sum, held)
+    pressed x, y does
+        let button = button_at(x, y, room_wide(), room_tall())
+        if button is not "" then
+            held = button
+            sum = pressed_on(sum, button)
+        else
+            let row = tape_at(x, y, room_wide(), count(sum.tape))
+            if row > 0 then
+                sum = recalled(sum, row)
+            end
+        end
+    released x, y does
+        held = ""
+    end
+    typed key does
+        when key
+            is "ctrl+c"
+                copy(replace(display(sum), ",", ""))
+            is "ctrl+v"
+                if have v = number(trim(replace(copied(), ",", ""))) then
+                    sum = fresh(sum.tape)
+                    sum.entry = as_typed(v)
+                end
+            else
+                let button = button_for(key)
+                if button is not "" then
+                    sum = pressed_on(sum, button)
+                end
+        end
+    end
+end

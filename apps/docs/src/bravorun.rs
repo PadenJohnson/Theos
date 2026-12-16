@@ -301,6 +301,9 @@ struct Link {
     /// The pictures read from files so far, by name (small letters): None for one that
     /// wasn't found or couldn't be read as a picture.
     pictures: Vec<(String, Option<Rc<crate::image::Image>>)>,
+    /// The room a canvas that fills an app's window has now (whoever shows the window
+    /// says: `Runner::set_room`).
+    room: (u32, u32),
     /// A program that's stepped through: where it's to stop next; where it's stopped now
     /// (it waits there until it's told how to go on); how it's to go on, once that's
     /// been said; and how many times it has stopped so far. With the names of the files
@@ -917,6 +920,15 @@ impl Host for Hand {
             }
         }
     }
+    fn canvas_room(&mut self) -> (u32, u32) {
+        self.0.borrow().room
+    }
+    fn copy(&mut self, words: &str) {
+        crate::keys::copy(words);
+    }
+    fn copied(&mut self) -> String {
+        crate::keys::paste()
+    }
     fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
         // The window's clocks, in the order they come: how often each comes round.
         fn clocks(things: &[Widget], out: &mut Vec<(f64, u32)>) {
@@ -1065,6 +1077,8 @@ impl Host for Hand {
             "pointer_x" => return Ok(Value::Number(l.pointer.0)),
             "pointer_y" => return Ok(Value::Number(l.pointer.1)),
             "pointer_down" => return Ok(Value::Truth(l.pointer.2)),
+            "room_wide" => return Ok(Value::Whole(l.room.0 as i64)),
+            "room_tall" => return Ok(Value::Whole(l.room.1 as i64)),
             _ => {}
         }
         // Everything else is about the paper (a program that draws without asking for one
@@ -1082,6 +1096,9 @@ impl Host for Hand {
             "line" => paper.line(number(0), number(1), number(2), number(3)),
             "box" => paper.rect(number(0), number(1), number(2), number(3), true),
             "outline" => paper.rect(number(0), number(1), number(2), number(3), false),
+            "round_box" => paper.round_box(number(0), number(1), number(2), number(3), number(4)),
+            "bold" => paper.bold = matches!(args.first(), Some(Value::Truth(true))),
+            "written_wide" => return Ok(Value::Number(paper.written_wide(text_of(args.first())))),
             "circle" => paper.circle(number(0), number(1), number(2)),
             "ring" => paper.ring(number(0), number(1), number(2)),
             "triangle" => paper.triangle([(number(0), number(1)), (number(2), number(3)), (number(4), number(5))]),
@@ -1175,6 +1192,7 @@ impl Runner {
             space: crate::game::space::Space::new(),
             view3: None,
             pictures: Vec::new(),
+            room: (480, 320),
             // (One made to be stepped through that nobody steps goes straight on.)
             stepper: None,
             halt: None,
@@ -1306,6 +1324,14 @@ impl Runner {
         if let (true, Some(stepper)) = (going, &mut l.stepper) {
             stepper.go(how);
         }
+    }
+
+    /// The room a canvas that fills the app's window has now. True: that's a change, and
+    /// the window is to be described again (send it `Event::Sized`).
+    pub fn set_room(&mut self, wide: u32, tall: u32) -> bool {
+        let mut l = self.link.borrow_mut();
+        let room = (wide.clamp(16, 2000), tall.clamp(16, 2000));
+        core::mem::replace(&mut l.room, room) != room
     }
 
     /// What the program is asking, while it waits for the answer.

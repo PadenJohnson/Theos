@@ -1,9 +1,0 @@
-[package]
-name = "calculator"
-version = "0.1.0"
-edition = "2021"
-description = "Theos's Calculator as a program of its own "
-
-[dependencies]
-theos-app = { path = "../sdk" }
-libm = "0.2"
