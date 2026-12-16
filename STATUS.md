@@ -48,6 +48,12 @@ on it yet. The feature list marks each *waiting for a try*.
   kernel, and the locks every part of Theos shares things with, are Theos's own code now
   (they were libraries). In the test machine both kinds of computer start, from UEFI and
   BIOS, by Theos's loader and by Limine
+- Every interrupt on a PC, since the same day: the processor's tables and the way
+  interrupts come in are Theos's own, made anew ([docs/development.md](docs/development.md),
+  "The PC's processor"). In the test machine: stray interrupts, the old timer and the
+  new, faults in apps and in Theos, a double fault, deep sleep and hibernating. A real
+  PC's log would settle it: the first lines after "Getting the keyboard and mouse
+  ready", and whether sleep still comes back
 - Apps at Settings > Size's Large and Extra large on a real big screen, now that 28 of
   them are drawn at its own pixels
 
@@ -282,20 +288,33 @@ In this order:
    games, the 3D apps, Experiments, the Camera, the Recording Studio), and the pictures
    still enlarged inside the sharp ones (thumbnails, covers, the photo editor's and the
    Video Editor's previews): each needs that picture made for the screen's pixels; the
-   six apps still in the kernel; an app opening a locked file itself; and the
-   labels of a stick made before the rename (they still say SOLONBOOT and SOLON, and
-   Theos shows them as they are: changing them is its owner's to ask for).
+   six apps still in the kernel; and an app opening a locked file itself. (The first
+   stick, made before the rename, was given the new names when its owner asked: it's
+   THEOSBOOT and THEOS now. How, for any other such stick, is in
+   [docs/development.md](docs/development.md), "The name".)
 6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
-   same answers in tests. **Four of the twelve are done** (16 December 2026): the boot
+   same answers in tests. **Five of the twelve are done** (16 December 2026): the boot
    hand-over (`src/handover.rs`), locks (`src/sync.rs`), logging (a hook in the ACPI
-   reader), and the fixed-width font (Noto Sans Mono as a font, drawn by Theos's own
-   font code; the crash screen's letters made from it when Theos starts). The kernel's
-   list of what it builds from elsewhere, counting what those pieces bring with them, went
-   from 29 to 25. **Left, in order:** the PC processor structures (the interrupt and
-   segment tables, paging, the registers: 19 files use them); then deflate, PNG and JPEG
-   (Theos already has its own video and sound decoders); the font reader and the
-   mathematics library last, and the ACPI reader left longest (it's the largest, the
-   one where a mistake costs most, and a good part of the 25 come with it).
+   reader), the fixed-width font (Noto Sans Mono as a font, drawn by Theos's own font
+   code; the crash screen's letters made from it when Theos starts), and the PC
+   processor's structures (`src/x86.rs`). The kernel's list of what it builds from
+   elsewhere, counting what those pieces bring with them, went from 29 to 21.
+   The last of the five wasn't copied but made a better way, the way Theos's ARM side
+   already was: every interrupt comes in through one piece of code that saves the whole
+   processor state into one frame and hands it to one function, where the 256 are seen
+   to on one page. For that the crash screen shows every register, an interrupt during
+   an app can't bring the app's floating-point settings into Theos, and the kernel no
+   longer leans on an experimental part of the compiler for its handlers. **Left, in
+   order:** deflate, PNG and JPEG (Theos already has its own video and sound decoders);
+   the font reader and the mathematics library last, and the ACPI reader left longest
+   (it's the largest, the one where a mistake costs most, and a good part of the 21 come
+   with it).
+
+Found on the way, and put right: a PC whose timer is the old one (no I/O APIC in its
+firmware's list) stopped at "Getting the keyboard and mouse ready" from 15 December,
+when the random numbers began to be gathered before interrupts were let in; the clock's
+rate is measured against the old timer chip itself now. And a real double fault is tried
+now (`doublefaulttest`): it does reach the crash screen on its own stack.
 
 Found on the way, and left as found: two of `tools/nvtest`'s 36 checks fail (the pixel
 clock's order, and a pretend head that keeps no timing until its clock is set), the same
