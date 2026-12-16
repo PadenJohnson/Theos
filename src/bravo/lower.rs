@@ -46,6 +46,7 @@ pub fn lower(code: &mut Code) {
         let mut chunk = l.done();
         chunk.name = f.name.clone();
         chunk.names = core::mem::take(&mut f.names);
+        chunk.gives = if f.returns == Type::Unit { None } else { Some(kind_of(&f.returns)) };
         chunk.params = f.params.len() as u32;
         if f.params.iter().any(|c| *c) {
             chunk.changes = f.params.clone();
@@ -79,6 +80,9 @@ fn kind_of(t: &Type) -> Kind {
         Type::Whole | Type::Thing => Kind::Whole,
         Type::Number => Kind::Number,
         Type::Truth => Kind::Truth,
+        Type::Text | Type::List(_) | Type::Table(..) | Type::Record(_) => Kind::Counted,
+        // (One of those, or nothing.)
+        Type::Maybe(of) if kind_of(of) == Kind::Counted => Kind::Counted,
         _ => Kind::Other,
     }
 }
@@ -338,7 +342,7 @@ impl<'a> Lower<'a> {
 
     fn done(self) -> Chunk {
         let (kinds, reads) = kinds(&self.ops, self.locals, self.most, &self.types, &self.all.fields);
-        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0, name: String::new(), names: Vec::new() }
+        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new() }
     }
 
     // ---- the small things ---------------------------------------------------------------------

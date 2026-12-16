@@ -18,10 +18,13 @@ pub struct X64 {
     /// of "how far" are, and the label.
     bound: Vec<Option<u32>>,
     jumps: Vec<(u32, Label)>,
+    /// Something was to be gone to that was never bound.
+    unbound: bool,
 }
 
 const RDI: u8 = 7;
 const R8: u8 = 8;
+const R9: u8 = 9;
 
 fn r(reg: u8) -> u8 {
     [0, 1, 2, 6][reg as usize & 3]
@@ -74,7 +77,10 @@ impl X64 {
 impl Asm for X64 {
     fn bytes(&mut self) -> Vec<u8> {
         for (at, label) in core::mem::take(&mut self.jumps) {
-            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else { continue };
+            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else {
+                self.unbound = true;
+                continue;
+            };
             let by = (to as i64 - (at as i64 + 4)) as i32;
             self.code[at as usize..at as usize + 4].copy_from_slice(&by.to_le_bytes());
         }
@@ -351,5 +357,60 @@ impl Asm for X64 {
         self.far(&[0x0F, 0x8A], past);
         self.far(&[0x0F, 0x84], to);
         self.bind(past);
+    }
+
+    fn ctx_load(&mut self, reg: u8, at: u32) {
+        // mov reg, [r9 + at]
+        self.rex(true, r(reg), R9);
+        self.code.push(0x8B);
+        self.mem(r(reg), R9, at);
+    }
+
+    fn ctx_store(&mut self, at: u32, reg: u8) {
+        self.rex(true, r(reg), R9);
+        self.code.push(0x89);
+        self.mem(r(reg), R9, at);
+    }
+
+    fn frame_plus(&mut self, reg: u8, bytes: u32) {
+        // lea reg, [rdi + bytes]
+        self.rex(true, r(reg), RDI);
+        self.code.push(0x8D);
+        self.mem(r(reg), RDI, bytes);
+    }
+
+    fn set_frame(&mut self, reg: u8) {
+        // mov rdi, reg
+        self.rex(true, r(reg), RDI);
+        self.code.push(0x89);
+        self.regs(r(reg), RDI);
+    }
+
+    fn address(&mut self, reg: u8, of: Label) {
+        // lea reg, [rip + how far]
+        self.rex(true, r(reg), 0);
+        self.far(&[0x8D, 0x05 | (r(reg) & 7) << 3], of);
+    }
+
+    fn jump_to(&mut self, reg: u8) {
+        // jmp reg
+        self.put(&[0xFF, 0xE0 | r(reg)]);
+    }
+
+    fn store_kind_at(&mut self, base: u8, at: u32, kind: u8) {
+        // mov byte [base + at], kind
+        self.code.push(0xC6);
+        self.mem(0, r(base), at);
+        self.code.push(kind);
+    }
+
+    fn load_byte_at(&mut self, reg: u8, base: u8, at: u32) {
+        // movzx reg32, byte [base + at]
+        self.put(&[0x0F, 0xB6]);
+        self.mem(r(reg), r(base), at);
+    }
+
+    fn sound(&self) -> bool {
+        !self.unbound
     }
 }

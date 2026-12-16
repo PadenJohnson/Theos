@@ -906,7 +906,7 @@ impl Checker {
         self.in_function = false;
         self.type_vars.clear();
         let names = self.take_names();
-        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types), names }
+        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types), names, returns: self.returns.clone() }
     }
 
     fn declare(&mut self, name: &str, ty: Type, kind: Kind, line: u32) -> u32 {

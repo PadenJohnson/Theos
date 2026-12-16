@@ -461,6 +461,13 @@ enum Turn {
 const TASKS_MOST: usize = 1000;
 const STACK_MOST: usize = 4_000_000;
 
+/// The most calls machine code makes before the interpreter is told of them (it's told
+/// whenever machine code goes back to it; past this many, machine code goes back for
+/// that), and the places kept spare at the end of the stack for the frames of such calls
+/// when machine code is gone into.
+const CALLS_MOST: usize = 256;
+const SPARE: usize = 512;
+
 pub(super) struct Machine<'a> {
     pub(super) code: &'a Code,
     pub(super) room: Room<'a>,
@@ -477,6 +484,11 @@ pub(super) struct Machine<'a> {
     pub(super) constants: Vec<Value>,
     pub(super) limits: Limits,
     steps: u32,
+    /// Where machine code notes the calls it makes (`native::Called`), and: the next
+    /// instruction is one machine code handed back, to be carried out here whatever (not
+    /// a way back into machine code).
+    calls: Vec<super::native::Called>,
+    plain: bool,
     /// How many steps it has done in all (how a core's share of work is measured), and
     /// the count at which it puts its task down for now (0: never).
     pub(super) worked: u64,
@@ -869,6 +881,8 @@ impl<'a> Machine<'a> {
             constants: Vec::new(),
             limits,
             steps: 0,
+            calls: Vec::new(),
+            plain: false,
             worked: 0,
             pause_at: 0,
             shares: false,
@@ -1397,7 +1411,16 @@ impl<'a> Machine<'a> {
                     }
                 }};
             }
-            let mut ins = quick[pc];
+            // (An instruction machine code handed back is taken from the instructions
+            // themselves, where no way into machine code stands in its place.)
+            let mut ins = if core::mem::take(&mut self.plain) {
+                match ops.get(pc) {
+                    Some(ins) => *ins,
+                    None => return broken(),
+                }
+            } else {
+                quick[pc]
+            };
             loop {
                 pc += 1;
                 match ins {
@@ -1410,7 +1433,24 @@ impl<'a> Machine<'a> {
                         // same would let a loop that's only partly machine code go round
                         // for ever unasked.)
                         let rounds = self.limits.ask_every.saturating_sub(self.steps) as u64;
-                        let mut ctx = super::native::Ctx { left: rounds };
+                        // The calls it may make by itself: none from one of an app's
+                        // parts (whose frame isn't the stack's last), and no more than
+                        // may be inside each other. Their frames go in the stack's spare
+                        // room, which there's some of first.
+                        let own = !chunk.part && base + chunk.slots as usize == self.stack.len();
+                        let room = if own { (self.limits.depth as usize).saturating_sub(self.now.frames.len()).min(CALLS_MOST) } else { 0 };
+                        if room > 0 {
+                            if self.calls.len() < CALLS_MOST {
+                                self.calls.resize(CALLS_MOST, Default::default());
+                            }
+                            if self.stack.capacity() - self.stack.len() < SPARE {
+                                self.stack.reserve(SPARE);
+                            }
+                        }
+                        // SAFETY: one past the last place there's room for, in the stack's
+                        // own memory (and no further than a stack may ever reach).
+                        let limit = unsafe { self.stack.as_mut_ptr().add(self.stack.capacity().min(STACK_MOST)) };
+                        let mut ctx = super::native::Ctx { left: rounds, made: 0, room: room as u64, calls: self.calls.as_mut_ptr(), limit };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
                         // machine code is, in memory that may be run, and `entry` is where
@@ -1424,6 +1464,36 @@ impl<'a> Machine<'a> {
                         };
                         self.steps += (rounds - ctx.left.min(rounds)) as u32;
                         pc = next as usize;
+                        let made = ctx.made as usize;
+                        if made > 0 {
+                            // It made calls and came back inside them: each is a frame
+                            // now, after the last, and the instruction it handed back is
+                            // the innermost one's.
+                            if made > room {
+                                return broken();
+                            }
+                            let (mut from, mut slots) = (base, chunk.slots as usize);
+                            for k in 0..made {
+                                let call = self.calls[k];
+                                let (f, back) = (call.chunk_pc as u32, (call.chunk_pc >> 32) as u32);
+                                let Some(callee) = code.chunks.get(f as usize) else { return broken() };
+                                keep_place!(back);
+                                from += slots;
+                                slots = callee.slots as usize;
+                                self.now.frames.push(Frame { chunk: f, pc: 0, base: from as u32, dst: call.dst as u32 });
+                            }
+                            if from + slots > self.stack.capacity() {
+                                return broken();
+                            }
+                            // SAFETY: machine code checked there was room for each of
+                            // those frames before making it (`Ctx::limit`), and wrote
+                            // every place of each: what was handed over, and nothing in
+                            // the rest.
+                            unsafe { self.stack.set_len(from + slots) };
+                            keep_place!(pc);
+                            self.plain = true;
+                            continue 'frame;
+                        }
                         if pc >= ops.len() {
                             return broken();
                         }

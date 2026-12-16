@@ -17,6 +17,8 @@ pub struct Arm64 {
     /// the instruction's place, its label, and whether it's the short kind.
     bound: Vec<Option<u32>>,
     jumps: Vec<(u32, Label, bool)>,
+    /// Something was to be gone to that's too far away, or was never bound.
+    far: bool,
 }
 
 const FRAME: u32 = 0;
@@ -97,8 +99,16 @@ impl Arm64 {
 impl Asm for Arm64 {
     fn bytes(&mut self) -> Vec<u8> {
         for (at, label, short) in core::mem::take(&mut self.jumps) {
-            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else { continue };
+            let Some(to) = self.bound.get(label.0 as usize).copied().flatten() else {
+                self.far = true;
+                continue;
+            };
             let by = to as i64 - at as i64;
+            // (The short kind reaches a million bytes either way, the long kind 128.)
+            let reach = if short { 1 << 18 } else { 1 << 25 };
+            if by >= reach || by < -reach {
+                self.far = true;
+            }
             let word = &mut self.code[at as usize];
             if short {
                 *word |= ((by as u32) & 0x7_FFFF) << 5;
@@ -312,5 +322,49 @@ impl Asm for Arm64 {
         // fcmp f, #0.0; b.eq to
         self.put(0x1E60_2008 | d(f) << 5);
         self.b_cond(EQ, to);
+    }
+
+    fn ctx_load(&mut self, r: u8, at: u32) {
+        self.ldr(x(r), CTX, at);
+    }
+
+    fn ctx_store(&mut self, at: u32, r: u8) {
+        self.str(x(r), CTX, at);
+    }
+
+    fn frame_plus(&mut self, r: u8, bytes: u32) {
+        // add r, x0, #bytes
+        self.put(0x9100_0000 | (bytes & 0xFFF) << 10 | FRAME << 5 | x(r));
+    }
+
+    fn set_frame(&mut self, r: u8) {
+        // mov x0, r
+        self.put(0xAA00_03E0 | x(r) << 16 | FRAME);
+    }
+
+    fn address(&mut self, r: u8, of: Label) {
+        // adr r, of (how far, in instructions, goes where a short jump's does)
+        self.jumps.push((self.code.len() as u32, of, true));
+        self.put(0x1000_0000 | x(r));
+    }
+
+    fn jump_to(&mut self, r: u8) {
+        // br r
+        self.put(0xD61F_0000 | x(r) << 5);
+    }
+
+    fn store_kind_at(&mut self, base: u8, at: u32, kind: u8) {
+        // mov w13, #kind; strb w13, [base, #at]
+        self.put(0x5280_0000 | (kind as u32) << 5 | T);
+        self.put(0x3900_0000 | (at & 0xFFF) << 10 | x(base) << 5 | T);
+    }
+
+    fn load_byte_at(&mut self, r: u8, base: u8, at: u32) {
+        // ldrb w, [base, #at]
+        self.put(0x3940_0000 | (at & 0xFFF) << 10 | x(base) << 5 | x(r));
+    }
+
+    fn sound(&self) -> bool {
+        !self.far
     }
 }

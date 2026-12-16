@@ -78,6 +78,8 @@ pub struct Function {
     pub types: Vec<Type>,
     /// Its names, for looking at a program that's stopped at one of its lines.
     pub names: Vec<Name>,
+    /// The type of what it gives back (`Type::Unit`: nothing).
+    pub returns: Type,
 }
 
 /// A name the lines of a function (or of an app) can see: its place in the frame, and the
@@ -620,6 +622,9 @@ pub struct Chunk {
     /// machine code is in memory.
     pub fast: Vec<Ins>,
     pub native: usize,
+    /// A function's: the kind of what it gives back, by its type (`None`: nothing).
+    /// Machine code that calls it knows by this what's in the answer's place afterwards.
+    pub gives: Option<Kind>,
     /// What it's called (a function's name; "the window" and "what's done" for an app's
     /// parts) and its names, for whoever looks at the program stopped at one of its lines.
     pub name: String,
@@ -627,7 +632,7 @@ pub struct Chunk {
 }
 
 /// What a place of a frame holds, where it's known to be one of the kinds machine code
-/// works on directly (and so is never anything that's counted).
+/// works on directly.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Kind {
     /// Anything, or not always the same.
@@ -636,6 +641,16 @@ pub enum Kind {
     Whole,
     Number,
     Truth,
+    /// A text, a list, a table or a record: something counted, held the same way
+    /// whichever it is. Or nothing, where there isn't one (yet).
+    Counted,
+}
+
+impl Kind {
+    /// One of the three that take no room of their own, and are never counted.
+    pub fn plain(self) -> bool {
+        matches!(self, Kind::Whole | Kind::Number | Kind::Truth)
+    }
 }
 
 /// A question that can be shared out over the cores: its parts only work values out, so
