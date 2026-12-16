@@ -46,7 +46,7 @@ fn printer_number(id: print::PrinterId) -> (u8, u32) {
 
 fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     use crate::user::{programs as p, Hosted};
-    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 0)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
+    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
     for g in GAMES {
         v.push((g, Hosted::new(g.name(), &p::GAMES, g.game().unwrap() as u64)));
     }
@@ -676,7 +676,8 @@ pub struct Desktop {
     files: Files,
     disks: DiskMgr,
     copy: Option<CopyJob>,
-    /// The Calculator runs separately: a program of its own (`user.rs`, `apps/calculator`).
+    /// (The Calculator is a Bravo program: `apps/bravo/calculator.bravo`, run by the program
+    /// that runs people's own.)
     printers_app: crate::printers::PrintersApp,
     /// The local network: printers and scanners in the house, never the internet.
     net: crate::lan::Net,

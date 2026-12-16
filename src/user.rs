@@ -111,16 +111,6 @@ pub mod programs {
     use super::Program;
     use crate::gfx::rgb;
 
-    pub static CALCULATOR: Program = Program {
-        name: "Calculator",
-        image: include_bytes!(concat!(env!("THEOS_APPS"), "/calculator")),
-        memory_mib: 64,
-        files: &[],
-        own_files: &[],
-        rights: 0,
-        settings: &[],
-        background: rgb(246, 247, 250),
-    };
 
     /// Every game, one program: which one a window is, is what it's started for.
     pub static GAMES: Program = Program {
@@ -195,6 +185,10 @@ pub mod programs {
     /// `Programs.txt`: the person's programs in the Applications menu, which Bravo's editor
     /// writes and this reads.
     pub static PROGRAM: Program = doc("Program", &["Programs.txt"], rgb(250, 250, 252));
+
+    /// The Calculator: written in Bravo (`apps/bravo/calculator.bravo`), and run by the
+    /// same program, which has its text.
+    pub static CALCULATOR: Program = doc("Calculator", &[], rgb(246, 247, 250));
 
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.

@@ -35,7 +35,7 @@ struct Parser {
 }
 
 /// The words that are things on the screen, in a window's description.
-const WIDGETS: [&str; 14] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item", "slider"];
+const WIDGETS: [&str; 15] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item", "slider", "typed"];
 /// What a canvas can be told of the pointer, in the order they're written after what draws
 /// it: each a word, two names for where, `does`, and its lines.
 const HELD: [&str; 3] = ["pressed", "dragged", "released"];
@@ -508,10 +508,22 @@ impl Parser {
                 *trail = self.line_end()?;
                 StmtKind::Pick { items, into }
             }
+            "typed" => {
+                let key = self.name("a name for the key that was pressed (`typed key does`, the lines of it, `end`)")?;
+                let does = self.does(word, trail)?;
+                StmtKind::Typed { key, does }
+            }
             "canvas" => {
-                let wide = self.whole("how wide the canvas is, in dots (`canvas 300 by 200`)")?;
-                self.word("by")?;
-                let tall = self.whole("how tall the canvas is, in dots")?;
+                // (`canvas fills`: as big as the room there is. Or so many dots by so many.)
+                let fills = self.is_word("fills");
+                let (wide, tall) = if fills {
+                    self.next();
+                    ((0, String::new()), (0, String::new()))
+                } else {
+                    let wide = self.whole("how wide the canvas is, in dots (`canvas 300 by 200`), or `fills` for one as big as the window has room for")?;
+                    self.word("by")?;
+                    (wide, self.whole("how tall the canvas is, in dots")?)
+                };
                 *trail = self.line_end()?;
                 // (What draws it is ordinary code: nothing in it goes on the screen but
                 // by the `graphics` words. After it, what the pointer on it does, each with
@@ -550,7 +562,7 @@ impl Parser {
                 self.in_window = true;
                 let (draws, [pressed, dragged, released]) = parsed?;
                 self.block_end(word)?;
-                StmtKind::Canvas { wide, tall, draws, pressed, dragged, released }
+                StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released }
             }
             "dialog" | "menu" => {
                 let title = self.expr()?;

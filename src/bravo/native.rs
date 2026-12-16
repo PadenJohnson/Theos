@@ -582,7 +582,7 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 put!(at, Holds::Empty);
                 put!(at + 1, Holds::Empty);
             }
-            Ins::CanvasOpen(..) | Ins::CanvasClose(..) | Ins::CanvasHeld(..) | Ins::Line => {}
+            Ins::CanvasOpen(..) | Ins::CanvasClose(..) | Ins::CanvasHeld(..) | Ins::Typed(..) | Ins::Line => {}
         }
         // What's held there joins what's held along every other way to where it goes.
         let mut reach = |pc: usize, with: &[Holds], todo: &mut Vec<usize>| {

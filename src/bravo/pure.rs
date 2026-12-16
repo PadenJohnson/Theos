@@ -68,7 +68,7 @@ fn stmt(s: &Stmt, calls: &mut Vec<u32>) -> bool {
         Stmt::Try(call, _, b) => e(call, calls) && block(b, calls),
         // Showing, starting tasks, and what's on a screen are all about the world.
         Stmt::Show(_) | Stmt::Together(_) | Stmt::Column(_) | Stmt::Row(_) | Stmt::Label(_) | Stmt::Button(..) | Stmt::Field(..) | Stmt::Tick(..) | Stmt::Space => false,
-        Stmt::Every(..) | Stmt::Pick(..) | Stmt::Canvas(..) | Stmt::Dialog(..) | Stmt::Menu(..) | Stmt::Slider(..) | Stmt::Window(..) => false,
+        Stmt::Every(..) | Stmt::Pick(..) | Stmt::Canvas(..) | Stmt::Dialog(..) | Stmt::Menu(..) | Stmt::Slider(..) | Stmt::Window(..) | Stmt::Typed(..) => false,
     }
 }
 
@@ -97,7 +97,7 @@ fn expr(e: &Expr, calls: &mut Vec<u32>, question: bool) -> bool {
             // (Handing something over to be changed: the function called isn't one of these.)
             args(a, calls)
         }
-        Expr::Builtin(b, a, _) => !matches!(b, Builtin::Ask | Builtin::Random) && args(a, calls),
+        Expr::Builtin(b, a, _) => !matches!(b, Builtin::Ask | Builtin::Random | Builtin::Copy | Builtin::Copied) && args(a, calls),
         Expr::Kit(k, f, a, _) => kit::KITS[*k as usize].functions[*f as usize].pure && all(a, calls),
         Expr::Kept(..) => false,
         Expr::From(q) => expr(&q.over, calls, question) && [&q.filter, &q.sort, &q.select].into_iter().flatten().all(|e| expr(e, calls, question)),

@@ -206,7 +206,11 @@ pub enum StmtKind {
     /// words. And what a press on it does, with names for where it was pressed; what the
     /// pointer moving on with the button down does (`dragged x, y does`); and the button
     /// let go (`released x, y does`).
-    Canvas { wide: (i64, String), tall: (i64, String), draws: Block, pressed: Option<Pressed>, dragged: Option<Pressed>, released: Option<Pressed> },
+    /// (`canvas fills`: as big as the room the window has, whatever that is: `fills`.)
+    Canvas { wide: (i64, String), tall: (i64, String), fills: bool, draws: Block, pressed: Option<Pressed>, dragged: Option<Pressed>, released: Option<Pressed> },
+    /// `typed key does ... end`: what a key pressed in the window does, with a name for
+    /// which key it was (a text: the letter it types, or the key's own name).
+    Typed { key: String, does: Block },
     /// `dialog "Title" ... end`: a window over the window, for as long as the description
     /// comes to it.
     Dialog { title: Expr, body: Block },

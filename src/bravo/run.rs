@@ -107,6 +107,18 @@ pub trait Host {
     /// things there were to work on, and how many cores. (Nothing depends on it; it's for
     /// whoever wants to know.)
     fn shared(&mut self, _things: usize, _cores: usize) {}
+    /// An app's window has a canvas that fills it: how much room there is for it now, in
+    /// dots across and down. (When that changes, whoever runs the program answers
+    /// `Host::window` with `Event::Sized`, and the window is described again.)
+    fn canvas_room(&mut self) -> (u32, u32) {
+        (480, 320)
+    }
+    /// A text put where Copy puts things on this computer (`copy`), and the text that's
+    /// there now (`copied`: nothing, where there's no such place or it holds no text).
+    fn copy(&mut self, _words: &str) {}
+    fn copied(&mut self) -> String {
+        String::new()
+    }
     /// A program made to be stepped through (`compile_for`) has come to a line, which it
     /// hasn't done yet. Whoever runs it may keep it here as long as it likes, and look at
     /// what's in sight (`Line::values`) and how it got here (`Line::calls`). `Err`: why it
@@ -529,6 +541,8 @@ enum Action {
     /// The state's place a slider's number goes into: whether it's a whole number's, and
     /// the least and the most it can be.
     Slide(u32, bool, f64, f64),
+    /// What a key does: as a button, and the place the key's name goes.
+    Key(u32, Vec<Value>, u32),
 }
 
 /// The most things a window can have in it.
@@ -1030,7 +1044,9 @@ impl<'a> Machine<'a> {
             drop(inside);
             let action = match &event {
                 Event::Closed => return Ok(()),
-                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) => {
+                // (Nothing to do: the window is described again, for the room it has now.)
+                Event::Sized => continue,
+                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) | Event::Key(id, _) => {
                     if *id as usize >= self.actions.len() {
                         continue;
                     }
@@ -1050,6 +1066,22 @@ impl<'a> Machine<'a> {
                     if (at as usize) + 1 < self.stack.len() {
                         self.stack[at as usize] = Value::Number(finite(x));
                         self.stack[at as usize + 1] = Value::Number(finite(y));
+                    }
+                    self.go(app.does_at + does)?;
+                }
+                (Event::Key(_, key), Action::Key(does, kept, at)) => {
+                    // As a button, with the key's name in the place for it.
+                    for place in &mut self.stack[n..] {
+                        *place = Value::Nothing;
+                    }
+                    for (k, v) in kept.into_iter().enumerate() {
+                        self.stack[n + k] = v;
+                    }
+                    let mut key = key;
+                    key.truncate(key.char_indices().nth(40).map_or(key.len(), |c| c.0));
+                    self.room.takes(key.len() + HEAD).map_err(|e| at_line(e, app.line))?;
+                    if (at as usize) < self.stack.len() {
+                        self.stack[at as usize] = Value::Text(Counted::new(key));
                     }
                     self.go(app.does_at + does)?;
                 }
@@ -2089,11 +2121,26 @@ impl<'a> Machine<'a> {
                         self.actions.push(Action::Set(slot));
                         tri!(self.thing(Widget::Pick(list, now, self.actions.len() as u32 - 1)));
                     }
+                    Ins::Typed(does, floor, at) => {
+                        let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
+                        let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
+                        tri!(self.room.takes(kept.len() * VALUE + HEAD));
+                        self.actions.push(Action::Key(does, kept, at));
+                        tri!(self.thing(Widget::Keys(self.actions.len() as u32 - 1)));
+                    }
                     Ins::CanvasOpen(wide, tall) => {
                         let line = chunk.lines[pc - 1];
                         if !self.canvases.is_empty() {
                             return stop(line, "a canvas can't be drawn while another is being drawn");
                         }
+                        // (One that fills its window: as big as there's room for now.)
+                        self.held.fills = wide == 0;
+                        let (wide, tall) = if wide == 0 {
+                            let (w, h) = self.room.host.canvas_room();
+                            (w.clamp(16, 2000), h.clamp(16, 2000))
+                        } else {
+                            (wide, tall)
+                        };
                         match self.room.host.canvas(wide, tall) {
                             Ok(picture) => self.canvases.push((wide, tall, picture)),
                             Err(why) => return stop(line, why),
@@ -2667,6 +2714,18 @@ impl<'a> Machine<'a> {
                     }
                     Err(why) => return stop(line, why),
                 }
+            }
+            Builtin::Copy => {
+                let Value::Text(words) = &a else { return broken() };
+                self.room.host.copy(words);
+                Value::Nothing
+            }
+            Builtin::Copied => {
+                let mut words = self.room.host.copied();
+                // (No more of it than a program could sensibly want.)
+                words.truncate(words.char_indices().nth(100_000).map_or(words.len(), |c| c.0));
+                self.room.takes(words.len() + HEAD)?;
+                Value::Text(Counted::new(words))
             }
             Builtin::Random => {
                 let (Value::Whole(low), Value::Whole(high)) = (&a, &b2) else { return broken() };

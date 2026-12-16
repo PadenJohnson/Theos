@@ -478,8 +478,14 @@ impl Writer {
                 end(self);
             }
             StmtKind::Pick { items, into } => self.with(level, "pick ", items, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
-            StmtKind::Canvas { wide, tall, draws, pressed, dragged, released } => {
-                self.line(level, &format!("canvas {} by {}", wide.1, tall.1), &s.trail);
+            StmtKind::Typed { key, does } => {
+                self.line(level, &format!("typed {} does", key), &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
+            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released } => {
+                let size = if *fills { String::from("canvas fills") } else { format!("canvas {} by {}", wide.1, tall.1) };
+                self.line(level, &size, &s.trail);
                 self.block(draws, level + 1);
                 for (word, p) in [("pressed", pressed), ("dragged", dragged), ("released", released)] {
                     if let Some(p) = p {

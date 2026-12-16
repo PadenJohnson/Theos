@@ -28,9 +28,10 @@ const MOST_TYPES: usize = 60_000;
 pub const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-pub const BUILTINS: [&str; 41] = [
+pub const BUILTINS: [&str; 43] = [
     "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
     "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random", "ask",
+    "copy", "copied",
 ];
 
 struct Sig {
@@ -161,6 +162,11 @@ struct Checker {
     /// dialog is being described.
     pressed_at: u32,
     in_dialog: bool,
+    /// In the window being checked: it's one of the app's other windows; a canvas that
+    /// fills it has been seen; what a key does has been said.
+    in_other: bool,
+    fills_seen: bool,
+    typed_seen: bool,
     loops: u32,
     returns: Type,
     can_fail: bool,
@@ -213,6 +219,9 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         at_line: 0,
         pressed_at: 0,
         in_dialog: false,
+        in_other: false,
+        fills_seen: false,
+        typed_seen: false,
         loops: 0,
         returns: Type::Unit,
         can_fail: false,
@@ -706,6 +715,7 @@ impl Checker {
             }
             None => (480, 360),
         };
+        (self.in_other, self.fills_seen, self.typed_seen) = (false, false, false);
         let mut body = self.block(body);
         // Its other windows: each described after the first, and only while the truth of
         // the state it names is true.
@@ -746,7 +756,9 @@ impl Checker {
                 None => (360, 260),
             };
             let was = core::mem::replace(&mut self.in_dialog, false);
+            (self.in_other, self.fills_seen, self.typed_seen) = (true, false, false);
             let inside = self.block(inside);
+            self.in_other = false;
             self.in_dialog = was;
             if let Some(slot) = shown {
                 let made = code::Stmt::Window(words, w, h, inside, slot, which as u32 + 1);
@@ -770,9 +782,14 @@ impl Checker {
         self.floor = self.slots;
         self.loops = 0;
         self.open();
-        if let Some((x, y, line)) = names {
-            self.pressed_at = self.declare(x, Type::Number, Kind::Let, line);
-            self.declare(y, Type::Number, Kind::Let, line);
+        match names {
+            // (One name, for a key: a text.)
+            Some((key, "", line)) => self.pressed_at = self.declare(key, Type::Text, Kind::Let, line),
+            Some((x, y, line)) => {
+                self.pressed_at = self.declare(x, Type::Number, Kind::Let, line);
+                self.declare(y, Type::Number, Kind::Let, line);
+            }
+            None => {}
         }
         let body = self.stmts(does);
         self.close();
@@ -1324,8 +1341,21 @@ impl Checker {
                 let words = self.need(items, &Type::List(Counted::new(Type::Text)), "what's picked from");
                 code::Stmt::Pick(words, self.into(into, Type::Whole, "pick")?)
             }
-            StmtKind::Canvas { wide, tall, draws, pressed, dragged, released } => {
-                if !(16..=2000).contains(&wide.0) || !(16..=2000).contains(&tall.0) {
+            StmtKind::Typed { key, does } => {
+                if core::mem::replace(&mut self.typed_seen, true) {
+                    self.problem(line, 1, String::from("a window says what a key does once (`typed key does`, with a `when key` inside for the keys it listens for)"));
+                }
+                let (does, floor) = self.does(does, Some((key.as_str(), "", line)));
+                code::Stmt::Typed(does, floor, self.pressed_at)
+            }
+            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released } => {
+                if *fills {
+                    if self.in_other || self.in_dialog {
+                        self.problem(line, 1, String::from("a canvas that fills its window belongs in an app's first window, and not in a dialog (elsewhere a canvas says how big it is: `canvas 300 by 200`)"));
+                    } else if core::mem::replace(&mut self.fills_seen, true) {
+                        self.problem(line, 1, String::from("a window has room for one canvas that fills it (the others say how big they are: `canvas 300 by 200`)"));
+                    }
+                } else if !(16..=2000).contains(&wide.0) || !(16..=2000).contains(&tall.0) {
                     self.problem(line, 1, format!("a canvas {} by {} is asked for (it can be from 16 by 16 to 2,000 by 2,000 dots)", wide.0, tall.0));
                 }
                 if !self.uses_kit("graphics") {
@@ -1343,7 +1373,9 @@ impl Checker {
                         (does, floor, self.pressed_at)
                     });
                 }
-                code::Stmt::Canvas(wide.0.clamp(16, 2000) as u32, tall.0.clamp(16, 2000) as u32, drawn, held)
+                // (Nothing by nothing: one that fills.)
+                let (wide, tall) = if *fills { (0, 0) } else { (wide.0.clamp(16, 2000) as u32, tall.0.clamp(16, 2000) as u32) };
+                code::Stmt::Canvas(wide, tall, drawn, held)
             }
             StmtKind::Dialog { title, body } => {
                 let words = self.need(title, &Type::Text, "a dialog's title");
@@ -2637,6 +2669,21 @@ impl Checker {
                 }
                 let question = of(self, 0, &Type::Text, "the question");
                 made(Builtin::Ask, vec![question], Type::Text)
+            }
+            // What Copy and Paste keep, for a program's own use: a text put there, and the
+            // text that's there.
+            "copy" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let words = of(self, 0, &Type::Text, "what's copied");
+                made(Builtin::Copy, vec![words], Type::Unit)
+            }
+            "copied" => {
+                if !takes(self, 0) {
+                    return wrong;
+                }
+                made(Builtin::Copied, vec![], Type::Text)
             }
             "random" => {
                 if !takes(self, 2) {

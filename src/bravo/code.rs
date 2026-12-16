@@ -258,6 +258,9 @@ pub enum Builtin {
     MaxN,
     Random,
     Ask,
+    /// A text put where Copy puts things, and the text that's there (`copy`, `copied`).
+    Copy,
+    Copied,
     Sqrt,
     Sin,
     Cos,
@@ -379,7 +382,11 @@ pub enum Stmt {
     /// A canvas: how wide and tall, what draws it, and what a press does, the pointer
     /// moving on with the button down, and the button let go (each: which of `App::does`,
     /// how many places were in use, and the first of the two places for where).
+    /// (Nothing wide and nothing tall: one that fills the room its window has.)
     Canvas(u32, u32, Block, [Option<(u32, u32, u32)>; 3]),
+    /// What a key pressed in the window does: which of `App::does`, how many places were
+    /// in use, and the place the key's name goes.
+    Typed(u32, u32, u32),
     /// Another window of the app's: its title, how wide and tall, what's in it, the
     /// state's truth it's shown by (closing it makes that false), and which of the app's
     /// other windows it is (from 1).
@@ -571,8 +578,13 @@ pub enum Ins {
     /// A canvas begun (how wide, how tall: what's drawn from here goes on it), and ended:
     /// which of the app's `does` a press does (`NOWHERE`: none), how many places were in
     /// use, and the first of the two places where it was pressed goes.
+    /// (Nothing wide and nothing tall: as big as the room whoever runs the program says
+    /// there is.)
     CanvasOpen(u32, u32),
     CanvasClose(u32, u32, u32),
+    /// What a key pressed in the window does: which of the app's `does`, how many places
+    /// were in use, and the place the key's name goes.
+    Typed(u32, u32, u32),
     /// Before a canvas's end: what the pointer moving on with the button down does, or
     /// the button let go (as a press: which of the app's `does`, how many places were in
     /// use, and the first of the two places for where, its top bit set for the button let

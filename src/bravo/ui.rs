@@ -37,6 +37,9 @@ pub enum Widget {
     Pick(Vec<Counted<String>>, i64, u32),
     /// Nothing to see: something to be done every so many seconds (its number says which).
     Every(f64, u32),
+    /// Nothing to see: the keys pressed in the window are the app's to hear of (its
+    /// number says what's done), unless something to type on has them.
+    Keys(u32),
     /// A picture the program drew: how wide and tall, which of the pictures whoever runs
     /// the program was handed for this description (`Host::canvas`), and what the program
     /// wants to know of the pointer on it.
@@ -61,6 +64,10 @@ pub struct Held {
     pub pressed: Option<u32>,
     pub dragged: Option<u32>,
     pub released: Option<u32>,
+    /// (And: it's a canvas that fills its window. It was drawn as big as the room
+    /// whoever runs the program said there was; when there's more or less, that's said
+    /// with `Event::Sized`, and the description draws it again.)
+    pub fills: bool,
 }
 
 /// What the person did.
@@ -82,6 +89,12 @@ pub enum Event {
     Shut(u32),
     /// The time has come round for something done by the clock.
     Tick(u32),
+    /// A key was pressed: the letter it types, or its name ("enter", "backspace",
+    /// "delete", "esc", "tab", "left", "right", "up", "down", "home", "end").
+    Key(u32, String),
+    /// The room in the window has changed: nothing to do but describe it again (a canvas
+    /// that fills it is drawn as big as there's room for now).
+    Sized,
     /// The window was closed: the app is over.
     Closed,
 }

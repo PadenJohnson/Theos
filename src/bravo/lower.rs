@@ -1299,6 +1299,9 @@ impl<'a> Lower<'a> {
                 let w = self.operand(words, false);
                 self.emit(Ins::Pick(w, slot));
             }
+            Stmt::Typed(does, floor, at) => {
+                self.emit(Ins::Typed(does, floor, at));
+            }
             Stmt::Canvas(wide, tall, draws, held) => {
                 self.emit(Ins::CanvasOpen(wide, tall));
                 let (does, floor, at) = held[0].unwrap_or((NOWHERE, 0, 0));
