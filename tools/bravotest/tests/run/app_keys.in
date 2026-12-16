@@ -1,0 +1,15 @@
+key h
+key i
+key enter
+key left
+key ctrl+c
+press Copy it
+key backspace
+key backspace
+size 200 120
+at 150 60
+at 20 60
+press Paste
+key esc
+key Z
+close

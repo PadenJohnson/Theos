@@ -1,0 +1,333 @@
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide(" (0)")]
+[graphics write(" (0)", 220, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: " 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key h]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h (0)")]
+[graphics write("h (0)", 215, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key i]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi (0)")]
+[graphics write("hi (0)", 210, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key enter]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi! (0)")]
+[graphics write("hi! (0)", 205, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi!" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key left]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi! (0)")]
+[graphics write("hi! (0)", 205, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi!" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key ctrl+c]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi! (0)")]
+[graphics write("hi! (0)", 205, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi!" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[press Copy it]
+[copy "hi!"]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi! (0)")]
+[graphics write("hi! (0)", 205, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi!" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key backspace]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("hi (0)")]
+[graphics write("hi (0)", 210, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: hi" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[key backspace]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 460, 300, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h (0)")]
+[graphics write("h (0)", 215, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 480 by 320 (picture 1), fills the window, can be pressed
+    keys are heard
+[size 200 120]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h (0)")]
+[graphics write("h (0)", 75, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[at 150 60]
+[graphics room_wide()]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h> (1)")]
+[graphics write("h> (1)", 70, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h>" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[at 20 60]
+[graphics room_wide()]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h> (2)")]
+[graphics write("h> (2)", 70, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h>" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: "
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[press Paste]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("h> (2)")]
+[graphics write("h> (2)", 70, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: h>" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: hi!"
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[key esc]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide(" (2)")]
+[graphics write(" (2)", 80, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: " 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: hi!"
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[key Z]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics ink(#2b6fe0)]
+[graphics paper_wide()]
+[graphics paper_tall()]
+[graphics round_box(10, 10, 180, 100, 12)]
+[graphics ink(#ffffff)]
+[graphics bold(true)]
+[graphics letters(20)]
+[graphics paper_wide()]
+[graphics written_wide("Z (2)")]
+[graphics write("Z (2)", 75, 20)]
+[graphics bold(false)]
+[canvas done]
+[window "Keys: Z" 300 by 200]
+    row
+        button "Copy it"
+        button "Paste"
+    label "Pasted: hi!"
+    canvas 200 by 120 (picture 1), fills the window, can be pressed
+    keys are heard
+[close]

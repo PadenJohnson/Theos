@@ -1,0 +1,28 @@
+# 1
+line 14: a window says what a key does once (`typed key does`, with a `when key` inside for the keys it listens for)
+    | typed other does
+line 20: a window has room for one canvas that fills it (the others say how big they are: `canvas 300 by 200`)
+    | canvas fills
+line 25: a canvas that fills its window belongs in an app's first window, and not in a dialog (elsewhere a canvas says how big it is: `canvas 300 by 200`)
+    | canvas fills
+line 33: a canvas that fills its window belongs in an app's first window, and not in a dialog (elsewhere a canvas says how big it is: `canvas 300 by 200`)
+    | canvas fills
+# 2
+line 9: `+` can't work on `text` and `whole`: texts are joined with `&`, or put together as "{a}{b}"
+    | n = key + 1
+line 12: what's copied needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | copy(n)
+line 13: what's put here needs `whole`, but this is `text`
+    | n = copied()
+line 14: `copied` takes nothing, but 1 is given
+    | let words = copied(1)
+# 3
+line 8: `does` (what it does: `typed ... does`, the lines of it, `end`) was expected here, not the end of the line
+    | typed does
+# 4
+line 2: there's no function called `room_wide` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | let room = room_wide()
+line 3: there's no function called `round_box` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | round_box(1, 2, 3, 4)
+line 4: there's no function called `written_wide` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
+    | show written_wide(5)

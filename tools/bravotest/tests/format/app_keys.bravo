@@ -1,0 +1,18 @@
+use graphics
+app "K"
+state
+  n: whole = 0
+end
+window "K"
+  canvas    fills
+     background( white )
+     round_box(1,2,3,4,5)
+  pressed x,y does
+     n=n+1
+  end
+  typed   key   does   -- which key
+     if key is "a" then
+        n = 0
+     end
+  end
+end

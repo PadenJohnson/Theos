@@ -1,0 +1,79 @@
+size 360 480
+key 2
+key +
+key 3
+key *
+key 4
+key =
+key 7
+key /
+key 0
+key enter
+key 5
+key 0
+key +
+key 1
+key 0
+key %
+key =
+at 50 174
+key 9
+at 50 174
+at 136 174
+key =
+key 1
+key 2
+key 3
+key 4
+key 5
+key 6
+key 7
+key x
+key 1
+key 0
+key 0
+key 0
+key =
+key .
+key 1
+key +
+key .
+key 2
+key =
+key 5
+key +
+key -
+key 3
+key backspace
+key backspace
+key 8
+key =
+at 222 227
+key ctrl+c
+key delete
+key 4
+at 222 174
+key =
+key 1
+key backspace
+key 1
+key 2
+key ,
+key 5
+at 308 227
+key 2
+key =
+key ctrl+c
+key esc
+key ctrl+v
+key *
+key 2
+key =
+size 900 600
+at 700 80
+key +
+at 700 138
+key =
+at 50 280
+release 50 280
+close

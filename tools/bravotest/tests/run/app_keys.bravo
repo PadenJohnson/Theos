@@ -1,0 +1,56 @@
+-- An app that hears the keys, draws itself on a canvas that fills its window, and uses
+-- what Copy keeps.
+
+use graphics
+
+app "Keys"
+
+state
+    typed_so_far: text = ""
+    presses: whole = 0
+    pasted: text = ""
+end
+
+window "Keys: {typed_so_far}" size 300 by 200
+    row
+        button "Copy it" does
+            copy(typed_so_far)
+        end
+        button "Paste" does
+            pasted = copied()
+        end
+    end
+    label "Pasted: {pasted}"
+    canvas fills
+        background(white)
+        ink(blue)
+        round_box(10, 10, paper_wide() - 20, paper_tall() - 20, 12)
+        ink(white)
+        bold(true)
+        letters(20)
+        let words = "{typed_so_far} ({presses})"
+        write(words, (paper_wide() - written_wide(words)) / 2, 20)
+        bold(false)
+    pressed x, y does
+        presses = presses + 1
+        if x > room_wide() / 2 then
+            typed_so_far = typed_so_far & ">"
+        end
+    end
+    typed key does
+        when key
+            is "backspace"
+                if typed_so_far is not "" then
+                    typed_so_far = part(typed_so_far, 1, count(typed_so_far) - 1)
+                end
+            is "enter"
+                typed_so_far = typed_so_far & "!"
+            is "esc"
+                typed_so_far = ""
+            else
+                if count(key) is 1 then
+                    typed_so_far = typed_so_far & key
+                end
+        end
+    end
+end

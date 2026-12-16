@@ -114,6 +114,13 @@ struct Out {
     pictures: u32,
     clock_due: Vec<Option<u64>>,
     waiting: Option<u64>,
+    /// The room an app's window has for a canvas that fills it (a test's `size W H` line
+    /// changes it); how tall letters are just now, for saying how wide words are; and the
+    /// program's own paper's size, while a canvas is what's drawn on.
+    room: (u32, u32),
+    copied: String,
+    letters: i64,
+    paper_aside: Option<(i64, i64)>,
     /// A program that's stepped through: where it's to stop, and what's done each time it
     /// has (a test's lines; `by_hand`: asked for at the keyboard when those run out), with
     /// the names of the program's files, for saying where it is.
@@ -130,7 +137,7 @@ struct Out {
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -216,12 +223,14 @@ impl Host for Out {
                         }
                     }
                     Widget::Every(seconds, _) => out.show(&format!("{}every {} seconds", pad, seconds)),
+                    Widget::Keys(_) => out.show(&format!("{}keys are heard", pad)),
                     Widget::Canvas(wide, tall, picture, held) => out.show(&format!(
-                        "{}canvas {} by {} (picture {}){}{}{}",
+                        "{}canvas {} by {} (picture {}){}{}{}{}",
                         pad,
                         wide,
                         tall,
                         picture,
+                        if held.fills { ", fills the window" } else { "" },
                         if held.pressed.is_some() { ", can be pressed" } else { "" },
                         if held.dragged.is_some() { ", follows the pointer held down" } else { "" },
                         if held.released.is_some() { ", is told when it's let go" } else { "" }
@@ -254,7 +263,7 @@ impl Host for Out {
                         out.push(t);
                         usable(inside, out);
                     }
-                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) => out.push(t),
+                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) | Widget::Keys(..) => out.push(t),
                     _ => {}
                 }
             }
@@ -372,6 +381,19 @@ impl Host for Out {
                     _ => None,
                 }
             }
+            // `key 7`, `key enter`: a key pressed in the window, heard if it says what keys do.
+            "key" => all.iter().find_map(|t| if let Widget::Keys(id) = t { Some(Event::Key(*id, rest.to_string())) } else { None }),
+            // `size 300 400`: the room a canvas that fills the window has from now on.
+            "size" => {
+                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<u32>().ok());
+                match (numbers.next(), numbers.next()) {
+                    (Some(w), Some(h)) => {
+                        self.room = (w, h);
+                        Some(Event::Sized)
+                    }
+                    _ => None,
+                }
+            }
             "close" => Some(Event::Closed),
             _ => None,
         };
@@ -380,10 +402,27 @@ impl Host for Out {
     fn canvas(&mut self, wide: u32, tall: u32) -> Result<u32, String> {
         self.pictures += 1;
         self.show(&format!("[canvas {}: {} by {}]", self.pictures, wide, tall));
+        // (What's drawn goes on the canvas meanwhile: it's the paper, as far as the
+        // program can tell.)
+        self.paper_aside = Some(core::mem::replace(&mut self.paper, (wide as i64, tall as i64)));
         Ok(self.pictures)
     }
     fn canvas_done(&mut self) {
         self.show("[canvas done]");
+        if let Some(paper) = self.paper_aside.take() {
+            self.paper = paper;
+        }
+    }
+    fn canvas_room(&mut self) -> (u32, u32) {
+        self.room
+    }
+    /// (What's copied is written down, and is what `copied` gives until something else is.)
+    fn copy(&mut self, words: &str) {
+        self.show(&format!("[copy {:?}]", words));
+        self.copied = words.to_string();
+    }
+    fn copied(&mut self) -> String {
+        self.copied.clone()
     }
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
         self.mark();
@@ -494,6 +533,15 @@ impl Host for Out {
                 self.paper = (*w, *h);
                 Value::Nothing
             }
+            ("letters", [Value::Whole(tall)]) => {
+                self.letters = (*tall).clamp(6, 400);
+                Value::Nothing
+            }
+            // (There are no letters to measure here: each is taken to be half as wide as
+            // it's tall.)
+            ("written_wide", [Value::Text(words)]) => Value::Number(words.chars().count() as f64 * self.letters as f64 * 0.5),
+            ("room_wide", _) => Value::Whole(self.room.0 as i64),
+            ("room_tall", _) => Value::Whole(self.room.1 as i64),
             ("paper_wide", _) => Value::Whole(self.paper.0),
             ("paper_tall", _) => Value::Whole(self.paper.1),
             ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
@@ -801,6 +849,55 @@ fn told_stepped(source: &str, answers: &str, steps: &str) -> String {
     told_by(source, true, answers, Limits::default(), &mut out).0
 }
 
+/// An app run as its `.in` file says, told the short way: each thing done to it, and
+/// after it the words the window has written that it hadn't the time before (an app that
+/// draws itself writes everything again each time: only what's new says what happened).
+/// What it copies and how it ends are told too.
+fn told_app(source: &str, answers: &str, folder: &Path) -> String {
+    let mut out = Out::new(256 << 20);
+    out.answers = answers.lines().map(String::from).collect();
+    out.until = Some(Instant::now() + Duration::from_secs(20));
+    let mut text = String::new();
+    let stopped = match compiled(source, folder) {
+        Err(problems) => {
+            for p in problems {
+                let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
+            }
+            return text;
+        }
+        Ok(code) => bravo::run::run(&code, &mut out, Limits::default()).err(),
+    };
+    let (mut before, mut now): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    for line in &out.lines {
+        if let Some(rest) = line.strip_prefix("[graphics write(") {
+            // (The words, without where they were written.)
+            let words = rest.rsplitn(3, ", ").nth(2).unwrap_or(rest);
+            now.push(words.to_string());
+        } else if line.starts_with("[window ") {
+            // (A description is over: what it wrote that the one before didn't.)
+            // (Counted: a figure shown that's also a button's face is there once more.)
+            let mut had = before.clone();
+            for words in &now {
+                match had.iter().position(|w| w == words) {
+                    Some(k) => {
+                        had.swap_remove(k);
+                    }
+                    None => {
+                        let _ = writeln!(text, "    {}", words);
+                    }
+                }
+            }
+            before = core::mem::take(&mut now);
+        } else if line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") {
+            let _ = writeln!(text, "{}", line);
+        }
+    }
+    if let Some(s) = stopped {
+        let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
+    }
+    text
+}
+
 /// The same for a program that's looked at as it goes: everything there is to see, at
 /// each of its first `look` lines. And how much was seen.
 fn told_looked_at(source: &str, answers: &str, look: u32) -> (String, u64) {
@@ -953,6 +1050,33 @@ fn from_files(score: &mut Score) {
                 score.check(&format!("{}: the same program in the standard form", name), a == b, || differ(&a, &b));
             }
         }
+    }
+    // The apps Theos ships that are written in Bravo (`apps/bravo`): each is right, is in
+    // the standard form, does what its script in `tests/apps` says (told the short way),
+    // does the same with machine code as without, and leaves nothing held.
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/bravo");
+    let mut apps: Vec<PathBuf> = std::fs::read_dir(&shipped).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "bravo")).collect()).unwrap_or_default();
+    apps.sort();
+    for path in apps {
+        let stem = path.file_stem().unwrap().to_string_lossy().to_string();
+        let name = format!("apps/{}", stem);
+        let source = std::fs::read_to_string(&path).expect("reading an app");
+        let script = tests().join("apps").join(format!("{}.in", stem));
+        let answers = std::fs::read_to_string(&script).unwrap_or_default();
+        score.held(&name, &told_app(&source, &answers, &shipped), &script.with_extension("out"));
+        if score.bless {
+            continue;
+        }
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("{} is in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => score.check(&format!("{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+        }
+        let (with, without) = (told_how(&source, true, &answers, Limits::default()).0, told_how(&source, true, &answers, Limits { native: false, ..Limits::default() }).0);
+        score.check(&format!("{}: the same with machine code as without", name), with == without, || differ(&without, &with));
+        let before = LIVE.load(Relaxed);
+        drop(told_how(&source, true, &answers, Limits::default()));
+        let held = LIVE.load(Relaxed) as isize - before as isize;
+        score.check(&format!("{}: nothing is left held when it's over", name), held == 0, || format!("{} bytes more are held after it", held));
     }
     for (name, path, source) in programs("step") {
         // Stepped through as the `.steps` file beside it says (and told what the `.in`

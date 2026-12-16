@@ -1,0 +1,71 @@
+use graphics
+
+app "Twice"
+
+state
+    n: whole = 0
+    more: truth = false
+end
+
+window "Twice"
+    typed key does
+        n = n + 1
+    end
+    typed other does
+        n = n - 1
+    end
+    canvas fills
+        background(white)
+    end
+    canvas fills
+        background(black)
+    end
+    if more then
+        dialog "More"
+            canvas fills
+                background(white)
+            end
+        end
+    end
+end
+
+window "Other" when more
+    canvas fills
+        background(white)
+    end
+end
+---
+app "Names"
+
+state
+    n: whole = 0
+end
+
+window "Names"
+    typed key does
+        n = key + 1
+    end
+    button "Copy" does
+        copy(n)
+        n = copied()
+        let words = copied(1)
+    end
+end
+---
+app "No name"
+
+state
+    n: whole = 0
+end
+
+window "No name"
+    typed does
+        n = 1
+    end
+end
+---
+function main()
+    let room = room_wide()
+    round_box(1, 2, 3, 4)
+    show written_wide(5)
+end
