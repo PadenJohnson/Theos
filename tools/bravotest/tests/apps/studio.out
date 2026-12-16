@@ -1,0 +1,62 @@
+    "An empty level. Block, Ball or Example puts something in it."
+[size 880 420]
+[press Example]
+    block "floor" at (440, 350) 440 by 20 turned 0 #6b7280
+    block "ramp" at (530, 290) 160 by 12 turned -18 #9a6b3f
+    block "crate" at (350, 310) 40 by 40 turned 0 #e0a030
+    ball "ball" at (580, 180) radius 16 turned 0 #e0352b
+[at 350 310]
+[drag 400 300]
+    block "crate" at (400, 300) 40 by 40 turned 0 #e0a030
+[release 400 300]
+[slide Wide: 80]
+    block "crate" at (400, 300) 80 by 40 turned 0 #e0a030
+[tick Stays put]
+[press Colour]
+    block "crate" at (400, 300) 80 by 40 turned 0 #8a8f98
+[type Words on it: Box]
+    block "crate" at (400, 300) 80 by 40 turned 0 #8a8f98 "Box"
+[type Kind: big crate]
+    block "big crate" at (400, 300) 80 by 40 turned 0 #8a8f98 "Box"
+[press Ball]
+    ball "ball" at (440, 210) radius 20 turned 0 #8a8f98
+[slide Bouncy: 0.9]
+[press Play]
+[wait 0.1]
+[the clock comes round: every 0.02 seconds]
+    ball "ball" at (580, 180.1) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 210.1) radius 20 turned 0 #8a8f98
+[the clock comes round: every 0.02 seconds]
+    ball "ball" at (580, 180.5) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 210.5) radius 20 turned 0 #8a8f98
+[the clock comes round: every 0.02 seconds]
+    ball "ball" at (580, 181.1) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 211.1) radius 20 turned 0 #8a8f98
+[the clock comes round: every 0.02 seconds]
+    ball "ball" at (580, 182) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 212) radius 20 turned 0 #8a8f98
+[the clock comes round: every 0.02 seconds]
+    ball "ball" at (580, 183.1) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 213.1) radius 20 turned 0 #8a8f98
+[press Stop]
+    ball "ball" at (580, 180) radius 16 turned 0 #e0352b
+    ball "ball" at (440, 210) radius 20 turned 0 #8a8f98
+[at 20 20]
+[drag 60 20]
+    block "floor" at (480, 350) 440 by 20 turned 0 #6b7280
+    block "ramp" at (570, 290) 160 by 12 turned -18 #9a6b3f
+    block "big crate" at (440, 300) 80 by 40 turned 0 #8a8f98 "Box"
+    ball "ball" at (620, 180) radius 16 turned 0 #e0352b
+    ball "ball" at (480, 210) radius 20 turned 0 #8a8f98
+[release 60 20]
+[type Level: Test level]
+[press Save]
+[store write_file "Test level.scene"]
+[press Block]
+    block "block" at (440, 210) 60 by 40 turned 0 #8a8f98
+[press Delete]
+[press Open]
+[choose 1]
+[press Open]
+[key esc]
+[close]

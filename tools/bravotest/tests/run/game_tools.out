@@ -1,0 +1,22 @@
+[graphics paper(200, 120)]
+block "crate" 40 by 30, free, upright false, ghost false, hidden false, bouncy 0.1, grip 0.6, heavy 1, layer 0, picture ""
+ball "pebble" 10 by 10, free, upright false, ghost false, hidden false, bouncy 0.1, grip 0.6, heavy 1, layer 0, picture ""
+fixed
+block "long crate" 80 by 20, free, upright true, ghost false, hidden false, bouncy 0.1, grip 0.6, heavy 3, layer 2, picture "crate.png"
+ball "pebble" 30 by 30, free, upright false, ghost true, hidden true, bouncy 0.75, grip 0.2, heavy 1, layer 0, picture ""
+false
+false
+2
+[game draw: 2 to see]
+    ball "pebble" at (40, 40) radius 15 turned 0 #8a8f98
+    block "long crate" at (100, 60) 80 by 20 turned 0 #8a8f98 picture "crate.png"
+scene 1
+gravity 0 600
+block "long crate" 100 60 80 20 picture "crate.png" layer 2 heavy 3
+ball "pebble" 40 40 15 bouncy 0.75 grip 0.2
+
+1
+block "long crate" 80 by 20, free, upright false, ghost false, hidden false, bouncy 0.1, grip 0.6, heavy 3, layer 2, picture "crate.png"
+ball "pebble" 30 by 30, free, upright false, ghost false, hidden false, bouncy 0.75, grip 0.2, heavy 1, layer 0, picture ""
+[]
+[abc.png]

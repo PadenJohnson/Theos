@@ -444,6 +444,8 @@ impl Host for Out {
                 for d in draws {
                     let kind = self.world.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
                     let caption = if d.caption.is_empty() { String::new() } else { format!(" {:?}", d.caption) };
+                    // (And the picture shown on it, if it has one.)
+                    let caption = if d.picture.is_empty() { caption } else { format!("{} picture {:?}", caption, d.picture) };
                     let line = match d.outline {
                         Outline::Line(from, to) => format!("    line from ({}, {}) to ({}, {})", tenth(from[0]), tenth(from[1]), tenth(to[0]), tenth(to[1])),
                         // (A hinge's mark: no thing of its own.)
@@ -868,7 +870,18 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
         Ok(code) => bravo::run::run(&code, &mut out, Limits::default()).err(),
     };
     let (mut before, mut now): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    // (A game's world drawn: each thing it showed is told as words written are, so that
+    // only what's new or has changed is.)
+    let mut world = false;
     for line in &out.lines {
+        if world && line.starts_with("    ") {
+            now.push(line.trim().to_string());
+            continue;
+        }
+        world = line.starts_with("[game draw");
+        if world {
+            continue;
+        }
         if let Some(rest) = line.strip_prefix("[graphics write(") {
             // (The words, without where they were written.)
             let words = rest.rsplitn(3, ", ").nth(2).unwrap_or(rest);
@@ -888,7 +901,7 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
                 }
             }
             before = core::mem::take(&mut now);
-        } else if line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") {
+        } else if line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") && !line.starts_with("[game ") {
             let _ = writeln!(text, "{}", line);
         }
     }

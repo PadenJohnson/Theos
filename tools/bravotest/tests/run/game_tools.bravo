@@ -1,0 +1,56 @@
+-- What a tool that lays levels out asks of a world: things made another size and kind,
+-- set free again, how they behave read back, pictures on them, and every thing there is.
+
+use graphics
+use game
+
+function about(t: Thing) returns text
+    return "{shape_of(t)} \"{kind_of(t)}\" {wide_of(t)} by {tall_of(t)}, {moves_of(t)}, upright {is_upright(t)}, ghost {is_ghost(t)}, hidden {is_hidden(t)}, bouncy {bouncy_of(t)}, grip {grip_of(t)}, heavy {heavy_of(t)}, layer {layer_of(t)}, picture \"{picture_of(t)}\""
+end
+
+function main()
+    paper(200, 120)
+    let crate = block("crate", 100, 60, 40, 30)
+    let pebble = ball("pebble", 40, 40, 5)
+    show about(crate)
+    show about(pebble)
+    resize(crate, 80, 20)
+    resize(pebble, 30, 999)
+    rename(crate, "long crate")
+    fixed(crate)
+    show moves_of(crate)
+    freed(crate)
+    keep_upright(crate, true)
+    pass_through(pebble, true)
+    bouncy(pebble, 0.75)
+    grip(pebble, 0.2)
+    heavy(crate, 3)
+    layer(crate, 2)
+    hidden(pebble, true)
+    picture_for(crate, "crate.png")
+    show about(crate)
+    show about(pebble)
+    keep_upright(crate, false)
+    pass_through(pebble, false)
+    hidden(pebble, false)
+    show is_upright(crate)
+    show is_ghost(pebble)
+    show count(everything())
+    draw()
+    -- A scene keeps a thing's picture, and gives it back.
+    let words = scene()
+    show words
+    take_away(crate)
+    show count(everything())
+    load_scene(words)
+    for each t in everything()
+        show about(t)
+    end
+    -- No name: its plain shape again. And a name that's a path is only its file's name.
+    for each t in things("long crate")
+        picture_for(t, "")
+        show "[" & picture_of(t) & "]"
+        picture_for(t, "a/b:c.png")
+        show "[" & picture_of(t) & "]"
+    end
+end

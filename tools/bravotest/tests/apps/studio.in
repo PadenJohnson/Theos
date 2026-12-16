@@ -1,0 +1,27 @@
+size 880 420
+press Example
+at 350 310
+drag 400 300
+release 400 300
+slide Wide: 80
+tick Stays put
+press Colour
+type Words on it: Box
+type Kind: big crate
+press Ball
+slide Bouncy: 0.9
+press Play
+wait 0.1
+press Stop
+at 20 20
+drag 60 20
+release 60 20
+type Level: Test level
+press Save
+press Block
+press Delete
+press Open
+choose 1
+press Open
+key esc
+close
