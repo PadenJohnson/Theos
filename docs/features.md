@@ -872,7 +872,11 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   print, in any colour and six sizes; drag for a trail of them), select and move, copy/cut/paste, crop, rotate, flip, resize, zoom,
   undo/redo; opens every photo type above, saves PNG and JPEG, and prints.
 - **Calculator**: big buttons, x and / before + and -, percent, square root, squares, 1/x, a
-  history of sums, and the keyboard.
+  history of sums, and the keyboard. Since 16 December 2026 it's **written in Bravo**,
+  Theos's own language, the first of Theos's apps to be: the same Calculator to use
+  (buttons that grow with the window, the history beside them in a wide one, Ctrl+C and
+  Ctrl+V for the figures), with its text part of Theos and machine code made for it by
+  Theos as it opens. Esc clears; it no longer closes a Calculator that's already clear.
 - **3D Viewer** (new): turn a solid thing round and look at it. A cube, a ball and a ring
   are built in; models in Theos storage are listed beside them: STL files (what 3D printers
   take, text or binary) and Wavefront OBJ files. Drag to turn, the wheel to come nearer, six
@@ -1835,7 +1839,8 @@ In sections with a sidebar, saved in Theos storage:
   for, and Theos checks every request. So whatever goes wrong in it, the worst that happens
   is the notice that it was closed, and every bit of memory it had is back the moment it
   is: nothing is left behind, which the line-drawing above can't promise. The Calculator
-  was the first app moved there; its history starts empty each time it opens.
+  was the first app moved there (and, later, the first written in Bravo); its history
+  starts empty each time it opens.
 - **An engine for apps that run alongside** (new). The layer above is now an engine apps
   run on, the way apps run on the other systems: each app gets a processor core of its own
   while it works, so a game drawing its 3D table never slows the pointer, the sound or the

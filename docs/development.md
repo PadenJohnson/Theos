@@ -821,6 +821,54 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## The Calculator in Bravo, and what Bravo needed for it (2026-12-16)
+
+First of the six under "Theos on its own feet" in STATUS.md. The Calculator people use is
+now a Bravo program, and the Rust one is deleted.
+
+- **Where things are.** `apps/bravo/calculator.bravo` is the app. `apps/docs/src/player.rs`
+  has its text (`BUILT`: name and `include_str!`), and the desktop starts the docs program
+  for it with the number `BUILT_FROM` (10) and on (`src/desktop.rs`, `hosted_apps`;
+  `user::programs::CALCULATOR` is `doc("Calculator", ..)`). The player's stage has
+  `own_window` set: the whole window is the app's, however big, and Esc is the app's.
+  To add another: its `.bravo` file in `apps/bravo`, a line in `BUILT`, a `Program` and a
+  line in `hosted_apps` with the next number, and a script in
+  `tools/bravotest/tests/apps`.
+- **How the app is written.** Everything it remembers is one record (`Sum`), and every
+  button is a function from a sum to the sum afterwards (`pressed_on`), so nothing but
+  the window's three `does` touches the state: `sum = pressed_on(sum, button)`. Drawing is
+  a function called from the canvas; where a button is on a paper of a given size is a
+  function both the drawing and the press use (`button_place`). That shape is worth
+  keeping for the next apps: it's what made the whole thing testable off Theos.
+- **New in the language** (`src/bravo`): `typed key does` (`StmtKind::Typed`,
+  `Ins::Typed`, `Widget::Keys`, `Event::Key`, `Action::Key`: the key's name goes into a
+  place as a press's two numbers do); `canvas fills` (`Held::fills`, `Host::canvas_room`,
+  `Event::Sized`, which does nothing but have the window described again); `copy` and
+  `copied` (`Builtin::Copy`, `Copied`; `Host::copy`, `copied`); in `graphics`:
+  `round_box`, `written_wide`, `bold`, `room_wide`, `room_tall`.
+- **In the docs app.** `stage.rs`: `laid` gives a filling canvas the whole inside when
+  it's the only thing placed, else the width and what height the others leave; the room is
+  noted as it's drawn (`Stage::room`) and `tick` tells the runner (`Runner::set_room`),
+  which answers whether it changed, and then `Event::Sized` goes to the app. For one frame
+  after a resize the old picture is shown dot for dot. Keys: `on_key` sends `Event::Key`
+  when what can be used now has a `Widget::Keys` and no line to type on has the caret.
+  `paper.rs`: `round_box` (by rows, as the other shapes), `bold`, `written_wide`.
+- **Tests.** `tools/bravotest`: the apps check (above all, `tests/apps/calculator.in`: 79
+  things done, sums against what they should come to, the history, copy and paste, the
+  window made big); `run/app_keys`, `reject/app_keys`, `format/app_keys` for the language
+  parts. In the test machine (`termtest.sh TAG calculator ...`, 1024x768, both kinds of
+  computer): the window is at 332..692 by 130..610; "7" (383,409), "+" (641,516), "="
+  (598,568), the root sign (383,300); maximise (634,111), after which the history's first
+  sum is at about (850,120). `key:shift+equal` types +, `key:shift+8` types *.
+- **Measured.** Reading, checking and making machine code for the Calculator's 833 lines:
+  about a hundredth of a second (Raspberry Pi 4, the test tool: 16 ms for the whole run
+  against 6 for a ten-line program). The Rust program was 211 KB on a PC and 264 KB on
+  ARM; the text is 24 KB.
+- **Not as it was.** Esc on a clear Calculator closed it; now it only clears (an app
+  can't close itself yet). The Rust Calculator drew at the screen's own scale at Large
+  and Extra large text; a Bravo canvas is drawn in the window's own dots and scaled with
+  the window. Both are noted in STATUS.md as what the language still lacks.
+
 ## Calls, and counted values, in machine code (2026-12-15, last of the day)
 
 Third of the five Bravo items in STATUS.md, its first part. How it works and what was
@@ -871,7 +919,7 @@ machine code" under "How it's built", and "How fast".
   short jumps reach a million bytes, and a program whose machine code would need more
   now gets none, where before it would have been made wrong. (Never seen; found by
   reading.)
-- **Checked.** `tools/bravotest`, 604 checks: `native_calls` (deeper than the notes and
+- **Checked.** `tools/bravotest`, 604 checks then: `native_calls` (deeper than the notes and
   the spare room, functions calling each other in turn, answers nobody takes, loops of
   calls longer than a turn) and `native_held` (texts, lists and records handed over, kept
   by the caller or made for the call and gone after it); every run program must leave
@@ -2265,7 +2313,8 @@ Clock, the Calendar, Notes, Contacts, Photo Frame, Music, the Sound Editor, the 
 Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer, PDF, the Text Editor, Paint, Spreadsheets), the reading apps
 (Books, the Encyclopedia), Bravo's editor and the Terminal are.
 
-- **Where things are.** `apps/sdk` is the library an app is built with; `apps/calculator`,
+- **Where things are.** `apps/sdk` is the library an app is built with; `apps/bravo` has
+  the apps written in Bravo (the Calculator, which was `apps/calculator`);
   `apps/games`, `apps/studio`, `apps/tools` (Experiments, Show me how, Mail, the Camera,
   the Voice Recorder, the Clock, the Calendar, Notes, Contacts: one program, started for one
   in each window), `apps/docs` (the
@@ -2283,7 +2332,7 @@ Editor, Photos, Videos, the 3D Viewer, the 3D Editor, the document apps (Writer,
 - **Writing one.** `#![no_std]`, `#![no_main]`, implement `theos_app::App` (`draw`, and as
   needed `press` (with which button), `drag`, `release`, `key` (every key down and up),
   `wheel`, `frame`, `focus`), and end with `theos_app::main!(|| your app)`; the crate's
-  `build.rs` is `apps/calculator`'s. `alloc` works, from any core. Draw with
+  `build.rs` is `apps/studio`'s. `alloc` works, from any core. Draw with
   `theos_app::gfx` (the kernel's own `Canvas`, fonts included): the loop hands the finished
   picture over. Ask for frames with `theos_app::frame_in(ticks)` (1 while animating),
   spread work with `theos_app::parallel` (or the kernel's names, `smp::run` and

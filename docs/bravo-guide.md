@@ -893,6 +893,43 @@ end
 Each window is a window like any other on the desktop: it can be moved, made bigger, and
 closed by its own button. Closing the first window closes the app.
 
+An app can **draw all of itself**, as Theos's own Calculator does (it's written in Bravo).
+`canvas fills` is a canvas as big as the window's inside, whatever the person makes that:
+`paper_wide()` and `paper_tall()` say how big while it's drawn, `room_wide()` and
+`room_tall()` anywhere else. `typed key does` says what a **key** does: `key` is the
+letter or figure typed, or a key's name (`"enter"`, `"backspace"`, `"delete"`, `"esc"`,
+`"tab"`, `"left"`, `"right"`, `"up"`, `"down"`, `"home"`, `"end"`, and `"ctrl+c"` with Ctrl
+held). `round_box` draws buttons, `written_wide(words)` says how wide words are so they
+can go in the middle, and `bold(true)` makes letters heavy.
+
+```bravo
+use graphics
+
+app "Count keys"
+
+state
+    last: text = "nothing yet"
+    presses: whole = 0
+end
+
+window "Count keys" size 320 by 200
+    canvas fills
+        background(white)
+        ink(blue)
+        round_box(20, 20, paper_wide() - 40, paper_tall() - 40, 16)
+        ink(white)
+        bold(true)
+        letters(24)
+        let words = "{last}: {presses}"
+        write(words, (paper_wide() - written_wide(words)) / 2, paper_tall() / 2 - 12)
+    end
+    typed key does
+        last = key
+        presses = presses + 1
+    end
+end
+```
+
 Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
 or with `launch` in the Terminal. Several programs can be open at once, each in a window
 of its own (six windows between them, counting an app's other windows).
@@ -1004,16 +1041,23 @@ What every program has:
 - `power(n, p)`: n to the power p
 - `sin(n)`, `cos(n)`, `tan(n)`, `atan2(y, x)`: angles, in radians; `pi`
 - `random(low, high)`: a whole number from one to the other, at random
+- `copy(words)`: puts a text where Copy puts things, to be pasted anywhere
+- `copied()`: the text that Copy last kept
 
 `use graphics`:
 
 - `paper(wide, tall)`: a fresh white paper (640 by 400 if the program never asks)
 - `paper_wide()`: how wide the paper is
 - `paper_tall()`: how tall the paper is
+- `room_wide()`: in an app, how wide a canvas that fills the window is now
+- `room_tall()`: and how tall
 - `background(colour)`: paints the whole paper
 - `ink(colour)`: the colour of what's drawn next
 - `pen(wide)`: how thick lines are
 - `letters(tall)`: how tall written words are
+- `bold(on)`: heavy letters (`bold(true)`), or plain ones again
+- `written_wide(words)`: how wide the words would be, written now
+- `round_box(x, y, wide, tall, corner)`: a filled box with rounded corners
 - `colour(red, green, blue)`: a colour, each part from 0 to 255
 - `black` `white` `grey` `red` `orange` `yellow` `green` `blue` `purple` `pink` `brown`: the colours that have names
 - `dot(x, y)`: a dot

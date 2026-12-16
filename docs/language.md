@@ -418,6 +418,7 @@ where a program stopped. Two files of one program can't both have a function, a 
 | Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
 | Turning one thing into another | `text(x)` from anything; `number(t)` and `whole(t)` from a text (maybes: not every text is a number); `number(w)` from a whole |
 | Asking | `ask(question)`: the question is shown, the program waits, and what's typed in answer comes back as a text |
+| What Copy keeps | `copy(words)` puts a text where Copy puts things, for Paste anywhere in Theos; `copied()` is the text that's there now (an empty one, if what's there isn't text) |
 
 Numbers are shown to fifteen figures, so `0.1 + 0.2` shows as `0.3`.
 
@@ -482,6 +483,8 @@ nothing on the screen has a life of its own; it all follows from the state.
 | ... `pressed x, y does` ... `end` | (before a canvas's `end`) what a press on it does; `x` and `y` are where, in the canvas's own dots |
 | ... `dragged x, y does` ... | (after `pressed`, if there is one) what's done each time the pointer moves with the button still down, wherever it has got to (kept to the canvas's edge) |
 | ... `released x, y does` ... | (last) what's done when the button is let go |
+| `canvas fills` ... `end` | a canvas as big as the room the window has: all of the window's inside if it's the only thing there, or else as wide as the window and as tall as the other things leave. When the person makes the window bigger or smaller it's drawn again; `paper_wide()` and `paper_tall()` say how big it is as it's drawn, `room_wide()` and `room_tall()` anywhere else in the app. One to a window, and only in an app's first window |
+| `typed key does` ... `end` | what a key pressed in the window does. `key` is a text: the letter, figure or sign the key types (`"a"`, `"A"`, `"7"`, `"+"`), or the key's name: `"enter"`, `"backspace"`, `"delete"`, `"tab"`, `"esc"`, `"left"`, `"right"`, `"up"`, `"down"`, `"home"`, `"end"`; with Ctrl held, `"ctrl+c"` and the like. While a line to type on has the caret, the keys are that line's and not this. Once to a window |
 | `menu "Name"` ... `end` | a menu on the bar along the window's top, with `item "words" does` ... `end` for each thing in it |
 | `dialog "Title"` ... `end` | a window over the window, with what's between in it; while the description comes to it, only what's in it can be used |
 
@@ -687,8 +690,9 @@ end
 | | |
 |---|---|
 | The paper | `paper(wide, tall)` a fresh white one (640 by 400 if the program never asks; 2,000 each way at the most); `paper_wide()`, `paper_tall()`; `background(colour)` paints it all |
-| How things are drawn | `ink(colour)` the colour of what's drawn next; `pen(wide)` how thick lines are; `letters(tall)` how tall words are |
-| Shapes | `dot(x, y)`, `line(x1, y1, x2, y2)`, `box(x, y, wide, tall)` and `outline(x, y, wide, tall)`, `circle(x, y, radius)` and `ring(x, y, radius)`, `triangle(x1, y1, x2, y2, x3, y3)`, `write(words, x, y)` |
+| How things are drawn | `ink(colour)` the colour of what's drawn next; `pen(wide)` how thick lines are; `letters(tall)` how tall words are; `bold(true)` for heavy letters, `bold(false)` for plain ones again |
+| Shapes | `dot(x, y)`, `line(x1, y1, x2, y2)`, `box(x, y, wide, tall)` and `outline(x, y, wide, tall)`, `round_box(x, y, wide, tall, corner)` a box with rounded corners, `circle(x, y, radius)` and `ring(x, y, radius)`, `triangle(x1, y1, x2, y2, x3, y3)`, `write(words, x, y)`; `written_wide(words)` is how wide the words would be written now, for putting them in the middle of something or at its right |
+| An app's room | `room_wide()` and `room_tall()`: how big a canvas that fills the app's window is now (what a press on it is measured against) |
 | Colours | `black white grey red orange yellow green blue purple pink brown`, and `colour(red, green, blue)` for any other (each from 0 to 255). A colour is a value of type `Colour`, to be named, kept in lists and handed to functions like any other |
 | Pictures from files | `picture(file, x, y)` a picture at its own size, its top left corner there; `picture_sized(file, x, y, wide, tall)` the same made that big; `picture_wide(file)` and `picture_tall(file)` how big it is, in dots (0 when there's no such picture, so a program can ask before it draws). The file is one in the program's own folder (where `store` keeps things), or any picture in Theos storage by its name: a photo's will do. PNG and JPEG, and the other kinds Photos opens; see-through parts stay see-through. A program may have 64 pictures of 24 million dots between them; one bigger than 2,000 dots a side is made smaller as it's read |
 | Things that move | `next_frame()` shows the picture as it now is and waits for the next frame, a fiftieth of a second after the last; `seconds()` since the program started |
@@ -993,7 +997,9 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**More for apps:** Theos's 3D stage in a canvas, and charts.
+**More for apps:** Theos's 3D stage in a canvas, and charts. A canvas drawn at the
+screen's own scale where text is set to Large or Extra large (it's drawn in the window's
+dots and made bigger with the window, which is softer). An app closing itself.
 
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
@@ -1265,12 +1271,13 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (604 checks: 85 programs run and held against what they should show,
+   `tools/bravotest` (617 checks: 86 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
    on one core; 9 programs stepped through, with
-   what's seen at each stop; 463 mistakes each turned down with its own sentence;
+   what's seen at each stop; Theos's own apps written in Bravo run as their scripts say;
+   475 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
