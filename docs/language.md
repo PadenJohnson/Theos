@@ -176,7 +176,7 @@ Inside a text, `{...}` holds anything to be worked out and put there. `\n`, `\t`
 | `+` `-` `*` | sums, on two wholes or two numbers |
 | `/` | division: always gives a number (`7 / 2` is `3.5`) |
 | `div` `mod` | whole division, rounding down, and what's left (`7 div 2` is `3`, `7 mod 2` is `1`) |
-| `&` | joins two texts |
+| `&` | joins two texts, or two lists of the same kind of thing (the second's items after the first's) |
 | `is` `is not` | the same, or not: on anything, through and through |
 | `<` `<=` `>` `>=` | on two wholes, two numbers or two texts |
 | `and` `or` `not` | on truths |
@@ -638,7 +638,7 @@ another meaning. A program can use several.
 | `sound` | tunes, and sounds for games | made: notes by name, tones, beeps |
 | `game` | games in a flat world: things that fall, roll, stack and bounce, and what touches what | made, a first version: blocks and balls; pictures for them to come |
 | `game3d` | the same in space | made, a first version |
-| `machine` | the computer itself: exact numbers, bits and bytes, what the computer has | designed |
+| `machine` | the computer itself: bits, bytes taken apart and put together, files as bytes, what the computer has | made (a first version) |
 
 ### graphics
 
@@ -916,16 +916,43 @@ end
 A program's world is flat or in space, not both. Not made in space yet: words on things,
 and finding the thing under the pointer.
 
-### machine (designed, not made)
+### machine
 
-**`machine`** is for programs about the computer: numbers of an exact size (`byte`, `int16`,
-`int32`, `uint32`, `float32`), a fixed row of them (`array 16 of byte`), their bits
-(and, or, shifting), bytes taken apart and put together for files of other makes, and what
-the computer has to say for itself (its memory, its processor's cores, its drives, its
-battery), to read. What it won't be for some time is a way to reach hardware from a
-program: that needs Bravo compiled (a driver can't wait for an interpreter) and a way for
-Theos to hand one device to one program as it hands apps their files. Asking for it today
-is answered "planned, and isn't made yet".
+**`machine`** is for programs about the computer itself: a whole number's bits, bytes
+taken apart and put together (for files of other makes), a file read and written as
+bytes, and what the computer has to say for itself. A row of bytes is nothing new: a
+`list of whole`, each from 0 to 255, with places counted from 1 as in any list (and two
+rows are joined with `&`, as two lists are).
+
+```
+use machine
+
+-- How big a picture is, from the first bytes of its file (a BMP keeps "BM", then,
+-- further on, how wide and how tall, each in four bytes with the lowest first).
+function main()
+    if have bytes = read_bytes("photo.bmp") then
+        if count(bytes) >= 26 and text_at(bytes, 1, 2) is "BM" then
+            show "{signed(bytes, 19, 4)} by {signed(bytes, 23, 4)}"
+        end
+    end
+end
+```
+
+| | |
+|---|---|
+| Bits | `bits_and(a, b)`, `bits_or(a, b)`, `bits_xor(a, b)`, `bits_not(a)`: a whole number's 64 bits, bit by bit; `shift_left(a, places)` (bits pushed off the top are gone) and `shift_right(a, places)` (which keeps the sign, as halving does), from 0 to 63 places; `low_bits(a, count)`: its lowest so many bits and nothing else, which is how a sum is kept to what a byte, or 16 or 32 bits, can hold |
+| Bytes read as numbers | `unsigned(bytes, place, count)`: so many bytes (1 to 8) from a place as a whole number, the lowest first, as PCs keep them; `signed(...)` the same where the top bit means minus; `unsigned_big(...)` and `signed_big(...)` where the highest byte comes first (as networks and some files keep them); `float_at(bytes, place)` four bytes as a number, `double_at(bytes, place)` eight |
+| Bytes read as words | `text_at(bytes, place, count)`: so many bytes as a text (UTF-8; what isn't shows as the mark for that) |
+| Numbers and words made bytes | `bytes_of(n, count)` a whole number as so many bytes, lowest first (it has to fit); `bytes_of_big(n, count)` highest first; `bytes_of_text(words)`; `float_bytes(n)` four bytes, `double_bytes(n)` eight |
+| Files as bytes | `read_bytes(file)`: a file's bytes (a maybe: nothing if there's none), from the program's own folder as `store` reads it, up to a million bytes; `write_bytes(file, bytes)` |
+| The computer | `cores()`: how many processor cores it has; `memory()` and `memory_free()`: how many bytes of memory, and how many aren't in use; `battery()`: how full its battery is, from 0 to 100 (a maybe: nothing on a computer without one) |
+
+A byte that isn't from 0 to 255, or bytes asked for past the end of the row, stop the
+program with a sentence, as an item that isn't there does. What `machine` isn't, and won't
+be for some time, is a way to reach hardware from a program: that needs a way for Theos to
+hand one device to one program as it hands apps their files. Numbers of an exact size as
+types of their own (`byte`, `int32`, `array 16 of byte`) are still only designed: until
+then `low_bits` does their work.
 
 ## Safe by design, and fast for the same reason
 
@@ -1117,8 +1144,20 @@ thing; the last holder letting go is when the thing itself is given back to memo
 that is the interpreter's. So a function handed a list its caller keeps, which is nearly
 every function handed a list, is called and comes back without the interpreter.
 
+**`for each change` in machine code** (16 December 2026). A loop that changes each item
+of a list where it stands goes round in machine code when the list is one of the
+function's own names: the next item is moved out of the list into its place (the list's
+own place holds nothing meanwhile) and moved back at the round's end. How the loop stands
+(how many items it has taken, whether one is out, how many there were) is kept in three
+working places of the frame and not in the interpreter's own notes, so both can go round
+it and either can pick up where the other left off; the interpreter still opens the loop
+and ends it, and still puts the item back if the loop is left by a failure. A tree that
+is only worked out (`-b.vx`) now says what kind of value it gives where its shape shows
+it, so one such tree in a loop no longer makes everything after it the interpreter's.
+And looking at something that may be nothing (`if have`, `or else`) is machine code's.
+
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
-everything of Theos's own; so do tables, `for each change`, and lists changed in length.
+everything of Theos's own; so do tables, and lists changed in length.
 That was a measured choice: in the program of words and a table under "How fast", about a
 fifth of the time is the interpreter finding out what to do, and the rest is the work
 itself (the table's keys looked up and compared, memory got and given back, the texts
@@ -1227,13 +1266,15 @@ machine code.
 | The 27th Fibonacci number the slow way (calls, whole-number sums) | 19.8 ms | 132 ms | 154 ms | 2.8 ms | 7 |
 | Three functions called 300,000 times each (handed a list, a record, three whole numbers) | 47 ms | 394 ms | | | |
 | The primes below 300,000 (loops, a long list) | 81 ms | 175 ms | 277 ms | 1.9 ms | 42 |
-| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 65 ms | 145 ms | 190 ms | 1.4 ms | 45 |
+| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 25 ms | 153 ms | 190 ms | 1.4 ms | 18 |
 | A sentence's words counted 20,000 times (texts, a table) | 449 ms | 440 ms | 446 ms | 59 ms | 8 |
 
 Calls in machine code made the first more than six times quicker than it was that
 morning (126 ms), and the second, which is the commoner kind of program, eight times
-quicker than the interpreter alone. Loops over numbers, lists and records are within
-about 45 times of Rust, from 90 to 140 times as a tree. It still does nothing for
+quicker than the interpreter alone. The balls' row was measured again on 16 December,
+when a loop that changes a list's items (`for each change`) went into machine code: 65 ms
+before. Loops over numbers, lists and records are within about 40 times of Rust, from 90
+to 140 times as a tree. It still does nothing for
 a program that's mostly texts and a table (the last), for the reason under "Machine
 code": most of that program's time is the work itself. On Theos itself (the Pi's image in
 the test machine, 15 December) a function counting primes below 92,000 took 59 ms with
@@ -1273,13 +1314,13 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (617 checks: 86 programs run and held against what they should show,
+   `tools/bravotest` (648 checks: 90 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
    on one core; 9 programs stepped through, with
    what's seen at each stop; Theos's own apps written in Bravo run as their scripts say;
-   475 mistakes each turned down with its own sentence;
+   480 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).

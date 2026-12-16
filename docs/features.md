@@ -1087,8 +1087,11 @@ Kids mode.
     words and colours, frames for things that move, the arrow keys and the pointer to steer
     them. The picture appears under the program as it's drawn, and while it runs the keys
     are the program's (Esc stops it). `use data` brings in the words for figures: `sum`,
-    `mean`, `median`, `spread`, `tally`. What each sub-language has, and the one still to
-    come (the computer itself): [language.md](language.md).
+    `mean`, `median`, `spread`, `tally`. `use machine` (new) is for the computer itself: a
+    whole number's bits, bytes read as numbers and words and put together again (which is
+    what files of other makes are written in), a file read and written as bytes, and how
+    many cores, how much memory and how full a battery the computer has. What each sub-language has:
+    [language.md](language.md).
   - **Your programs in the Applications menu (new).** **Menu** puts the program you're
     writing into the Applications menu, in a folder called **My programs** that appears
     with the first one (each person has their own); pressed again it takes the program
@@ -1175,8 +1178,9 @@ Kids mode.
     and given back, on PCs and on the Raspberry Pi alike; the rest of the program is
     carried out as before, and whatever goes wrong is said in the same words on the same
     line. A loop over numbers runs more than twice as fast for it, and a program that's
-    mostly its own functions calling each other six to eight times as fast (Raspberry Pi
-    4).
+    mostly its own functions calling each other six to eight times as fast, and a loop
+    that changes each item of a list where it stands (`for each change`) about two and a
+    half times as fast again (Raspberry Pi 4).
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots

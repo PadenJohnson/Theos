@@ -821,6 +821,54 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## `for each change` in machine code, and `machine` (2026-12-16, afternoon)
+
+Third and fourth of the six under "Theos on its own feet".
+
+- **Keeping machine code was measured and dropped.** The log now says how long a Bravo
+  app took to make ready (`bravo: Calculator read and checked in ...`): 33 ms for the
+  Game Studio under the test machine, about 10 ms for the Calculator off Theos. Nothing
+  to gain by keeping it.
+- **How the next target was found.** A counter put in `run.rs` for an afternoon (and
+  taken out again) of every instruction the interpreter carried out itself, by kind, with
+  machine code on. Balls: `ChangeNext`, `ChangeBack` and the `Field`s after them, 200,000
+  each. Words: `Eval` (Theos's own functions and the table). Sieve: `Do` (the `add` that
+  builds the list). So `for each change` first. Worth doing again before the next round:
+  it's ten lines (`*self.left.entry(name).or_insert(0) += 1` before the `match`, and the
+  sorted counts shown at the end of `run`).
+- **The loop's state is in the frame.** `ChangeOpen(p, slot, state)` has three working
+  places: how many items have been taken out, whether one is out, how many the list had.
+  The interpreter's `Out` for a loop only says where they are (`Out::state`), and
+  `put_back` reads them. Before, they were fields of the `Out`, which machine code can't
+  reach. `ChangeNextIn(list, slot | state << 16, to)` and `ChangeBackIn(list, ..)` are
+  what `lower.rs` writes when the list is one of the function's own names; the
+  interpreter carries them out exactly as `ChangeNext` and `ChangeBack`.
+- **What machine code leaves to the interpreter there:** the loop's end (the `Out` is the
+  interpreter's to drop), a list that somebody else holds too (it has to be copied
+  first), and a place in the list that isn't empty when the item goes back.
+- **`tree_kind`** (`lower.rs`): what kind of value an `Eval`'s tree gives, where its shape
+  says (a number, a comparison, a sum, a name, a record's field, a minus before one of
+  those). Without it one `-b.vx` in a loop made its working place "anything" for every
+  instruction that used the place afterwards, round the loop.
+- **`machine`** (`kit.rs`): `MACHINE`, with `machine()` doing the words that only work
+  values out (`kit::here` says which) and whoever runs the program doing files and what
+  the computer has. In Theos: `Hand::machine` in `bravorun.rs`; memory and the battery
+  through a new call, `call::ABOUT` (71; `appabi::about`), cores from what the app may
+  use. Kits can now take and give a list of whole numbers and maybes of it
+  (`T::Wholes`, `MaybeWholes`, `MaybeWhole`). The interpreter looks over a byte file's
+  name as it does `store`'s.
+- **`&` joins lists** (`check.rs`, `binary`; `run.rs`, `Op::Join`): needed the moment
+  bytes were put together, and missing from the language until then.
+- **Tests.** `tools/bravotest` 648 checks: `run/native_change` (also in the Terminal's
+  `selftest`), `run/machine`, `run/stop_machine`, `reject/machine`. In the test machine:
+  `a1machine.bravo` in the test library (`cd Programs`, `run a1machine` in the Terminal)
+  showed 2 cores, 929 MB of memory, no battery, and its bytes read back, on the Pi's
+  image; the same on the PC's (910 MB), where the selftest's seven machine-code lines are
+  also all "ok".
+- **Measured** (`bravotest bench`, Raspberry Pi 4, nothing else running): balls 25.3 ms
+  (65 before; 153 the interpreter alone, 205 stepped), calls 46.5, fib 19.9, primes 79.5,
+  words 419.
+
 ## The Game Studio, in Bravo (2026-12-16, later)
 
 Second of the six under "Theos on its own feet". What it does: [features.md](features.md),

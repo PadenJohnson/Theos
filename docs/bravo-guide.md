@@ -62,7 +62,7 @@ anything, `whole("12")` and `number("2.5")` read a text (as maybes: not every te
 - `+` `-` `*`: on two wholes or two numbers
 - `/`: division, always a number (`7 / 2` is `3.5`)
 - `div` `mod`: whole division and what's left (`7 div 2` is `3`, `7 mod 2` is `1`)
-- `&`: joins two texts
+- `&`: joins two texts, or two lists
 - `is` `is not`: the same, or not (on anything)
 - `<` `<=` `>` `>=`: on two wholes, two numbers or two texts
 - `and` `or` `not`: on truths
@@ -287,6 +287,7 @@ line those words are yours to use as names.
 - `use data`: sums over lists of numbers
 - `use game`: games in a flat world, where things fall, roll and bump into each other
 - `use game3d`: the same, in space
+- `use machine`: the computer itself: bits, bytes, files of other makes
 
 ## Drawing
 
@@ -688,6 +689,32 @@ same sentence about the same line. A program can't tell how many cores it ran on
 
 A loop isn't shared out: each round of a loop can change what the next one sees. Where
 each item is worked on by itself, say it as a question (`from ... select ...`).
+
+## The computer itself
+
+`use machine` is for bits and bytes: what files of other makes are written in. A row of
+bytes is a list of whole numbers from 0 to 255, so everything a list can do, bytes can.
+
+```bravo
+use machine
+
+function main()
+    -- Two bytes that mean 258 with the lowest first, as PCs keep numbers.
+    let bytes = [2, 1, 72, 105]
+    show unsigned(bytes, 1, 2)
+    show text_at(bytes, 3, 2)
+    show bytes_of(258, 2) & bytes_of_text("Hi")
+    show bits_and(12, 10)
+    show low_bits(300, 8)
+    show "{cores()} cores"
+end
+```
+
+`read_bytes(file)` gives a file's bytes (or nothing, if there's no such file) and
+`write_bytes(file, bytes)` writes one, in the program's own folder. `unsigned` and
+`signed` read so many bytes as a number with the lowest first; `unsigned_big` and
+`signed_big` with the highest first. `cores()`, `memory()`, `memory_free()` and
+`battery()` say what the computer has.
 
 ## Apps
 
@@ -1095,6 +1122,25 @@ What every program has:
 - `hour()`, `minute()`, `second()`: the time of day
 - `wait(seconds)`: stands still that long
 
+`use machine`:
+
+- `bits_and(a, b)`, `bits_or(a, b)`, `bits_xor(a, b)`, `bits_not(a)`: a whole number's bits, bit by bit
+- `shift_left(a, places)`, `shift_right(a, places)`: its bits moved up or down
+- `low_bits(a, count)`: its lowest so many bits
+- `unsigned(bytes, place, count)`: bytes from a place as a whole number, lowest first
+- `signed(bytes, place, count)`: the same where the top bit means minus
+- `unsigned_big(bytes, place, count)`, `signed_big(bytes, place, count)`: highest first
+- `float_at(bytes, place)`, `double_at(bytes, place)`: four or eight bytes as a number
+- `text_at(bytes, place, count)`: bytes as a text
+- `bytes_of(n, count)`, `bytes_of_big(n, count)`: a whole number as bytes
+- `bytes_of_text(words)`: a text as bytes
+- `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes
+- `read_bytes(file)`: a file's bytes (a maybe)
+- `write_bytes(file, bytes)`: a file written from bytes
+- `cores()`: how many processor cores the computer has
+- `memory()`, `memory_free()`: its memory in bytes, and how much isn't in use
+- `battery()`: how full the battery is, 0 to 100 (a maybe)
+
 `use sound`:
 
 - `note(name, seconds)`: a note by its name (`"C4"`, `"F#3"`, `"Bb5"`, `"rest"`), played after the notes before it
@@ -1200,6 +1246,8 @@ In an app's window:
 - `pick words into name`: a list of words to pick one of; `name` is a whole number in the state (which one, from 1; 0 for none)
 - `every 2 seconds does`: something done by the clock, down to its `end`
 - `canvas 300 by 200`: a picture, drawn by the lines under it with the `graphics` words, down to its `end`
+- `canvas fills`: a canvas as big as the window has room for, drawn again when that changes
+- `typed key does`: what a key pressed in the window does, down to its `end`; `key` is the letter typed or the key's name
 - `pressed x, y does`: before a canvas's `end`: what a press on it does, and where it was
 - `dragged x, y does`: after that: what's done as the pointer moves with the button still down
 - `released x, y does`: and when the button is let go
