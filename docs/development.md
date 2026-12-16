@@ -14,8 +14,8 @@ different there is in `src/arch/aarch64/` (see [hardware.md](hardware.md#64-bit-
 The PC target is Rust's `x86_64-unknown-none` with the processor's floating-point and vector unit
 (SSE2) in use instead of software floating point: decoding sound, pictures and fonts runs many
 times faster. Every core switches the unit on first thing (`kmain` and `ap_entry`), and AVX2 as
-well where the processor has it (`cpu::enable_simd`); interrupt handlers save the registers
-they use. The standard library's `core` is built for it from source (`build-std` in
+well where the processor has it (`cpu::enable_simd`); every interrupt saves the unit's
+state on its way in (`x86.rs`). The standard library's `core` is built for it from source (`build-std` in
 `.cargo/config.toml`, which is why `rust-toolchain.toml` asks for `rust-src`).
 
 ## Contents
@@ -47,6 +47,7 @@ may point the other way now.)
 - [Sharp at the larger sizes: a program's paper, and eleven more apps (2026-12-16, evening)](#sharp-at-the-larger-sizes-a-programs-paper-and-eleven-more-apps-2026-12-16-evening)
 - [Locking things (2026-12-15)](#locking-things-2026-12-15)
 - [Fewer pieces from elsewhere: the boot hand-over, locks, logging, fixed-width letters (2026-12-16, evening)](#fewer-pieces-from-elsewhere-the-boot-hand-over-locks-logging-fixed-width-letters-2026-12-16-evening)
+- [The PC's processor: one way in for every interrupt (2026-12-16, night)](#the-pcs-processor-one-way-in-for-every-interrupt-2026-12-16-night)
 
 **Apps**
 
@@ -106,7 +107,13 @@ still accept the old name:
 
 - Sticks labelled SOLONBOOT and SOLON are found and updated (`tools/update-stick.sh`; Theos
   itself finds its storage by the partition's type, not its label) and their labels left as
-  they are; their SOLONLOG.TXT is kept with the new log.
+  they are; their SOLONLOG.TXT is kept with the new log. (To give such a stick the new
+  names, as was done for the first one on 16 December 2026 when its owner asked: with
+  both partitions unmounted, `busctl --system call org.freedesktop.UDisks2
+  /org/freedesktop/UDisks2/block_devices/sdX1 org.freedesktop.UDisks2.Filesystem SetLabel
+  'sa{sv}' THEOSBOOT 0`, the same with `sdX2` and `THEOS`, and `...Partition SetName
+  'sa{sv}' "Theos boot" 0` and `"Theos Library" 0` for the partitions' own names. Only
+  the names change: every file was the same size before and after.)
 - A drive with a "Solon Backup" folder and no "Theos Backup" is backed up to and restored
   from that folder.
 - A resolution being tried, noted in the boot settings as `# solon-trial`, is still found.
@@ -260,6 +267,8 @@ Boot options (`--cmdline`):
 | `nonvidia`, `nolight` | Don't start the NVIDIA driver; don't light a second monitor |
 | `testoptimus` | Ask the firmware for a second graphics chip's VBIOS (`_ROM`) with no such chip there (QEMU, with an extra ACPI table that has one) |
 | `crashtest`, `straytest`, `msrtest` | Check the crash screen, stray interrupts and missing registers |
+| `doublefaulttest` | The stack pointed at memory that isn't there and then used (what running out of stack comes to): the crash screen must still come, on the double fault's own stack |
+| `legacytimer` | The old timer and interrupt controller (the PIT through the 8259 PIC) although the computer has the newer ones: the way a PC without them starts |
 | `failtest=<how>:<app>` | Make an app fail when it next draws itself, to see only it closed (`guard.rs`): `how` is `panic`, `fault` (a read where there's no memory) or `hang` (never returns: closed after 20 seconds); the app by name with underscores (`failtest=hang:Clock open=Clock`). An app that runs separately (the Calculator and the games: `user.rs`) goes wrong itself, in its own program, and has seven more ways: `kernel` (writes into Theos's memory), `forbidden` (interrupts off and halt), `stack` (calls itself for ever), `nonsense` (a picture at an address of Theos's, a call there isn't), `greedy` (asks for memory without end), `parthang` (a part of work spread over the cores that never ends) and `partfault` (a part that reads where nothing is). Several ways with commas between are done one after another, the app opened again after each: `failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang,parthang,partfault:Mines open=Mines` |
 | `nohibernate` | Don't offer Hibernate, and don't come back from a memory saved by it (start afresh; its file is kept) |
 | `screentimetest` | Kids mode's screen time counts seconds instead of minutes (a break after 30 s, lasting 30 s) |
@@ -1321,10 +1330,80 @@ only once Theos's own did the same in tests; `Cargo.lock` now has 25.
   covered) and kept in a `Once`; showing a crash reads them with one atomic load. They're
   blended into the screen's one colour, so they're smooth where they were on-or-off;
   bold is the same letter struck twice a pixel apart. Tried with `crashtest`.
-- **Left**, in the order planned: the PC processor's structures (`x86_64`: 19 files; the
-  interrupt and segment tables, paging, the registers), then deflate, PNG and JPEG, the
-  font reader and the mathematics library last, and the ACPI reader longest. With the
-  ACPI reader go eight of the 25 (it brings its own locks, lists and bit tools).
+- **Left**, in the order planned: the PC processor's structures (`x86_64`: done the same
+  night, in the next section), then deflate, PNG and JPEG, the font reader and the
+  mathematics library last, and the ACPI reader longest (it brings its own locks, lists
+  and bit tools with it).
+
+## The PC's processor: one way in for every interrupt (2026-12-16, night)
+
+The fifth of the twelve pieces from elsewhere, and the one place where copying the library
+wasn't the best that could be done. Asked for with "this can be made in a new better way
+if you can find one": this is the better way that was found.
+
+- **What was there.** The `x86_64` library for the tables, registers, ports and page
+  tables, and 21 handlers written in the compiler's experimental form (`extern
+  "x86-interrupt"`, one of the kernel's unstable features), each given the processor's five
+  words about where it was and nothing else, each saving whatever registers it happened to
+  use. The ARM side never had any of that: all its vectors go to one piece of assembly that
+  saves everything into one frame and calls one Rust function.
+- **What's there now** (`src/x86.rs`): the PC side made the same way.
+  - 256 stubs, sixteen bytes apart (`theos_vectors`): a zero where the processor puts no
+    code of its own, the vector's number, a jump. One way in for all of them: every
+    general register pushed (`Frame`), the floating-point and vector state saved under it
+    (`fxsave64`, 512 bytes), Theos's own floating-point settings loaded, then
+    `interrupts::handle(frame, float)`, and everything put back.
+  - `handle` is one `match` on the vector: what was 21 functions and a table built at run
+    time is a page that can be read from top to bottom, and every one of the 256 is seen
+    to in it.
+  - A core's segment table is seven numbers and its task state 104 bytes, written from
+    the manual's layout (`segments`, `TaskState`); the interrupt table is 256 entries of
+    16 bytes (`Gate`). Each core's are made the same way (`interrupts::load_tables`, for
+    the first core and the others alike) and kept by the core's number, so a core started
+    again after deep sleep takes up the ones it had (they were made anew, and the old
+    ones left, each time).
+  - Page tables: `page::lookup` and `page::map`, one walk for device memory (`mmio.rs`)
+    and for finding where an address is (`user::kernel_phys`, `mmio::caching_of`: two
+    copies of the same loop before).
+- **What's better for it.**
+  - One unstable feature fewer (`abi_x86_interrupt` is gone from `main.rs`), and one
+    library fewer (four, with what it brought): `Cargo.lock` has 21 now, from 25.
+  - A handler sees everything. The crash screen shows every register for any fault of
+    the processor's (it showed five words), each on a line of its own: a photo of it is
+    more to go on.
+  - An interrupt that comes while an app is running no longer runs Theos's code with the
+    app's floating-point settings (an app may ask to be stopped on inexact sums). The
+    handler that used to put that right after the fact (`user::calm`) is gone; a net is
+    left under it in `handle` (vector 19), which now changes the settings that go back
+    with the frame.
+  - The PC and ARM sides have the same shape, which is the first step to their handlers
+    being one.
+- **What it doesn't do:** save the upper halves of the 256-bit registers. Nothing of
+  Theos's or its apps' uses them (AVX is on; only the AES code uses the wider encodings,
+  on 128-bit registers). The day something does, `fxsave64` there and in `user.rs`
+  becomes `xsave`.
+- **A trap on the way:** a stub's `push v`, with `v` a name the assembler counts up,
+  can be read as "push what's in memory at v". The stubs write the instruction's bytes
+  (`0x68` and the number) so there's nothing to read two ways.
+- **Found by trying the old timer:** `legacytimer` (the PIT through the 8259, which a PC
+  with no I/O APIC listed uses) hung at "Getting the keyboard and mouse ready", and had
+  since 15 December: the random numbers are gathered before interrupts are let in and
+  want the clock, and on that path the clock's rate was only ever measured by counting
+  ticks. `interrupts::tsc_by_pit` measures it against the PIT's third counter, which
+  needs no interrupt. Nothing in a push tries that path; it's worth a run whenever the
+  start-up order changes.
+- **Checked.** `tools/basetest`, 58 checks now: the segments, the task state, a gate and
+  the frame against the manual's layout, and the page-table walk on pretend memory. In
+  the test machine, the PC's build: started by Theos's loader (two cores) and by Limine
+  (two), and with four cores; `straytest` (the old controllers' spurious interrupts, a
+  stray vector, the APIC's own, an NMI); `msrtest` (a register that isn't there: the
+  fault is skipped); `failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang:Mines`
+  (an app wrong eight ways, each stopped with the right words, the last by the timer
+  taking it out of ring 3); `failtest=fault:Settings` (a fault in Theos's own code, caught
+  with all its registers in the log); `crashtest`; `doublefaulttest` (new: a real double
+  fault reaches the crash screen on its own stack, which had been taken on trust); deep
+  sleep and waking (the other core back on its own tables); hibernating and coming back;
+  and `legacytimer` with typing and clicking. **Not tried: a real PC.**
 
 # Apps
 

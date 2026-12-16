@@ -94,9 +94,11 @@ board's Ethernet and Wi-Fi stay unused.
    on before running any compiled code (`kmain` and `ap_entry` are small assembly entries that
    set CR0.MP, clear CR0.EM/TS, set CR4.OSFXSR/OSXMMEXCPT and line the stack up to 16 bytes),
    then `cpu::enable_simd` turns on XSAVE and AVX/AVX2 where the processor has them (CR4.OSXSAVE,
-   XCR0 x87|SSE|AVX), shown in Settings > This PC. Interrupt handlers save the vector registers
-   they use (the x86-interrupt calling convention does it with SSE on). There are no processes,
-   so nothing else needs saving.
+   XCR0 x87|SSE|AVX), shown in Settings > This PC. Every interrupt saves the whole
+   floating-point and 128-bit vector state on its way in and puts it back on its way out
+   (`x86.rs`: until 16 December 2026 each handler saved what it used, by the compiler's
+   experimental "x86-interrupt" way of writing handlers), and gives its handler Theos's own
+   floating-point settings; an app's state is saved and put back around its turns.
 
 4. **Memory (done).** The heap was the largest usable RAM region capped at 2 GiB; it's now
    the whole region (about 30 GB on the 32 GB PC). Blocks up to 4 KiB, most of what Rust code
@@ -2051,7 +2053,7 @@ user's guide is [raspberry-pi.md](raspberry-pi.md). What's different from a PC l
 ## Stages
 
 1. **Building** (`build.rs`, `linker-aarch64.ld`, `src/port.rs`, `src/mmio.rs`): the linker
-   script follows the target; `Cargo.toml` takes the `x86_64` crate only for PCs; I/O ports
+   script follows the target; the PC processor's own code (`src/x86.rs`) is built only for PCs; I/O ports
    (which ARM doesn't have) read as all ones and ignore writes, so drivers for PC-only chips
    find nothing; the processor-specific pieces (`interrupts`, `cpu`, `smp`, `sleep`, `mmio`)
    come from `src/arch/aarch64/` instead; reading the time-stamp counter, cache-line flushes
