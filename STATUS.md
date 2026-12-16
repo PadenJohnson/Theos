@@ -99,6 +99,13 @@ Done:
   for it (Raspberry Pi 4: 19.8 ms where it took 132; 47 ms where it took 394). A program
   that's mostly texts and a table is no quicker: measured, four fifths of its time is
   the work itself.
+- Machine code, further still: a loop that changes each item of a list where it stands
+  (`for each change`) goes round in machine code. A hundred balls moved 2,000 times took
+  25 ms where they took 65 (Raspberry Pi 4; about 150 with the interpreter alone).
+- The `machine` sub-language, a first version: a whole number's bits, bytes read as
+  numbers and words and made from them, a file read and written as bytes, and how many
+  cores, how much memory and how full a battery the computer has. `&` joins two lists
+  as it joins two texts.
 
 - A program gone through a line at a time, in Bravo's editor: Step, Step in, Step out and
   Go on; the line it's stopped at marked in the text; its names with what each holds, and
@@ -112,9 +119,9 @@ To do, in order (set on 15 December 2026: the five in this order):
 1. ~~What an app still needed~~: done (above).
 2. ~~Tools for the writer~~: done (above): a program gone through a line at a time.
 3. More of a program as machine code ([docs/language.md](docs/language.md), "How fast").
-   Done: calls, and texts, lists, tables and records handed about (above). Left of it:
-   `for each change`; counted values written into lists and records; texts compared;
-   tables. And for the cores: loops that change each item of a list by itself, and a way
+   Done: calls, texts, lists, tables and records handed about, and `for each change`
+   (above). Left of it: counted values written into lists and records; items added to a
+   list; texts compared; tables. And for the cores: loops that change each item of a list by itself, and a way
    to see what was shared out.
 4. The game studio, written in Bravo: a first version is done ("Theos on its own feet"
    below; [docs/games.md](docs/games.md) has the whole list). What was planned: pictures for
@@ -236,9 +243,23 @@ In this order:
    part of the state follows a thing without writing each name three times.
 3. **A program's machine code made once and kept**, so an app in Bravo opens at once and
    not after being read and checked each time; then more of a program as machine code,
-   until a program whose types are all known doesn't need the interpreter.
-4. **The `machine` sub-language** (exact number types, bytes, a view of memory): what
-   lets Bravo read file formats, and so what lets work that's Rust's today move over.
+   until a program whose types are all known doesn't need the interpreter. **The first
+   half was measured and left out:** the Calculator's 833 lines are read, checked and
+   given machine code in about a hundredth of a second (33 ms for the Game Studio in the
+   test machine), so keeping machine code would save nothing a person could notice. **The
+   second half moved on** (16 December 2026): `for each change` in machine code, found by
+   counting what the interpreter was still left to do in real programs. What that count
+   says is next: items added to a list (which needs the memory a list takes to be
+   counted by its room and not by its items), then a record's fields and a list's items
+   written when what's written is counted.
+4. **The `machine` sub-language**: what lets Bravo read file formats, and so what lets
+   work that's Rust's today move over. **Done, a first version** (16 December 2026):
+   bits, bytes taken apart and put together, files as bytes, and what the computer has
+   (cores, memory, battery). Bytes are a list of whole numbers for now, which is simple
+   and costs sixteen bytes of memory a byte: files up to a million bytes. Left: numbers
+   of an exact size as types of their own (`byte`, `int32`, `array 16 of byte`), which is
+   what makes big files and fast work on them possible; and one of the small pieces
+   Theos takes from elsewhere rewritten in Bravo with it.
 5. **A round of simplifying.** First an honest table: every app against every shared
    piece newer than it (its own program outside the kernel; drawn at the screen's own
    scale; the newer look; people; locking; the file service), and then the gaps closed
