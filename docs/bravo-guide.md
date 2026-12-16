@@ -11,6 +11,8 @@ Open **Bravo** (Applications, More). **New program** starts one with a few lines
 
 - **Run** (F5) runs the program. What it shows, draws or asks appears under it.
 - **Stop** (Esc) stops it.
+- **Step** (F10) runs it a line at a time, so you can see what it does and what its names
+  hold on the way: "A line at a time", further down.
 - **Check** lists everything that's wrong, each with its line; a click goes to the line.
   A red mark beside a line means the checker has something to say about it.
 - **Tidy** puts the program in Bravo's one standard form.
@@ -908,6 +910,58 @@ sentence with the line. A program that goes wrong while running (an item that is
 there, a division by zero) stops with its line and a sentence. A program can't hurt the
 computer: one that calls itself for ever, or keeps making things until it has taken 256
 MB, is stopped the same way.
+
+## A line at a time
+
+When a program does something other than what was meant, go through it a line at a time
+and look at what its names hold.
+
+- **Step** (F10) starts the program and stops it before its first line. The line it has
+  come to is marked in the text with a band and an arrowhead, and beside what the program
+  has shown so far are its names, with what each holds now.
+- **Step** again carries that line out and stops before the next. A function the line
+  calls is carried out whole.
+- **Step in** (F11) goes into the function the line calls, and stops before its first
+  line. **How it got here** then lists the functions the program is in, the innermost
+  first; a click on one shows that one's names, and goes to its line.
+- **Step out** (Shift+F11) finishes the function it's in, and stops where that was
+  called from.
+- **Go on** (F5) lets it run: to its end, or to a marked line.
+- A click in the margin beside a line (left of its number), or F9, **marks** the line: a
+  red dot. With a line marked, **Run** runs as far as the first marked line the program
+  comes to and stops there. A click on the dot takes the mark away. A mark put beside a
+  line where nothing is done (`end`, a note, an empty line) goes to the next line where
+  something is.
+- While it's running between stops, **Step** stops it at the line it has got to: the way
+  to find where a program that never ends is going round.
+
+```bravo
+function average(marks: list of whole) returns number
+    var total = 0
+    for each m in marks
+        total = total + m
+    end
+    return total / count(marks)
+end
+
+function main()
+    let marks = [7, 9, 4]
+    show average(marks)
+end
+```
+
+Mark the line `total = total + m` and press Run. The program stops there three times:
+with `m` 7 and `total` 0, then 9 and 7, then 4 and 16. Each time, F5 takes it on.
+
+A name shows once its line has been carried out, and only while the program is inside the
+block it belongs to. A long list or text is cut short. In an app, a mark on a line inside
+a button's `does` stops the app when the button is pressed, with what the app remembers
+beside it.
+
+A program gone through this way is made differently (none of it is machine code, none of
+its work goes to the other cores), so it runs slower: between a little and about three and
+a half times, in the programs it was measured on. Run with no line marked is as fast as
+ever.
 
 ## Every word
 

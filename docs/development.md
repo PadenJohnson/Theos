@@ -821,6 +821,60 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## A Bravo program a line at a time (2026-12-15, late)
+
+Second of the five Bravo items in STATUS.md. What it is for the person:
+[features.md](features.md), "A line at a time"; how it's built: [language.md](language.md),
+"How it's built".
+
+- **Where it is.** `src/bravo/step.rs` (`Stepper`, `lines`, `holds_at`); `Ins::Line` and
+  `code::Name` in `code.rs`, put there by `lower.rs` and `check.rs` only for a program made
+  with `compile_for(.., true)`; `Host::line` and `Line` in `run.rs`. In the docs app:
+  `bravorun.rs` (`Hand::line` waits on the side stack; `Runner::step`, `go`, `stop_soon`,
+  `set_marks`, `with_halt`), `stage.rs` (the same handed on, `Turn::halted`),
+  `bravoedit.rs` (buttons, marks, the stopped line), `bravoseen.rs` (the panel), and
+  `textedit.rs` (the margin's dots, the band, F9 to F11).
+- **Decisions.** A program is made for stepping only when it's stepped or has a marked
+  line, so Run costs nothing it didn't. Such a program gets no machine code and shares
+  nothing out, enforced in `run` and `native::make` and not left to hosts. The host
+  decides what stopping is; `Stepper` decides whether. A mark is a line of the program's
+  own file; one beside a line where nothing's done slides to the next where something is
+  (`holds_at`), as soon as the text has been checked and found right. Marks follow their
+  lines through edits by the words on them: looked for near where they were when the
+  number of lines has changed, left where they stand when it hasn't.
+- **Not done.** Changing a value while stopped; stopping on a condition; marks in a file
+  the program uses (stepping into one works, and says the file and line, but its text
+  isn't shown); opening a list or record up (a value is one row of up to 200 letters); the
+  loop's own name at a loop's top line (it shows from the next line on); stepping from the
+  Terminal or in a program opened from the menu. The text can be changed while the
+  program is stopped; the lines are then the old ones, and the pane says so.
+- **Tests.** `tools/bravotest`: 509 checks (9 programs in `tests/step`, each `.bravo` with
+  `.steps` and what must be seen in `.stepped`; every `tests/run` program also made for
+  stepping and looked at line by line; where a mark holds). `bravotest bench`: the
+  "stepped" column (Raspberry Pi 4: balls 60.5 ms plain, 198.5 stepped; fib 128.5, 178.7;
+  primes 78.2, 280.0; words 426.8, 475.1).
+- **In the test machine** (`~/.cache/theos-test/tools/termtest.sh TAG bravo ...`, 1024x768,
+  both kinds of computer). The library's `asteps.bravo` (the program in the guide's
+  manner: `twice`, `total`, `main`), `a2tally` (an app), `a3forever`, `a4greet` (asks),
+  `a5ball` (draws). Rows of the list at y = 161 + 46k. A line's margin is at x = 14, and
+  line n at y = 110 + 24(n - 1) while the text hasn't scrolled. Step (353,64) while
+  stepping, (326,64) before. With a program stopped, the panel's calls are at x = 655,
+  y = 460 + 20k. Seen there: F10 and F11 into `twice` three calls deep, Shift+F11 back
+  out, F5 to the end; a mark by click and by F9, one moved off an empty line with its
+  sentence; a mark following its line when a line is put in above; Run to a mark three
+  times round a loop; an app stopped in a button's lines when the button is pressed; a
+  program that never ends stopped by Step at 9.5 million rounds; one that asks, answered
+  and stopped at the next line; one that draws stopped by F10 while the keys were its
+  own; the Terminal's `selftest` (the deepest still 3 KiB of the interpreter's stack).
+- **Found on the way: Enter after a click.** In the Text Editor and Bravo, Enter pressed
+  straight after a click started no new line. A click leaves the place a selection would
+  start from; Enter put in the new line, and then the line's indent, which took the new
+  line for a selection and replaced it. `insert_str` now leaves nothing selected. (Paste
+  after a click also left the pasted words looking selected, for the same reason.)
+- **The toolbar.** Fifteen buttons didn't fit 1024 dots; `button_rects` now narrows each
+  a little, then the gaps, when they wouldn't all fit (any editor built on the Text
+  Editor's).
+
 ## The rest of what an app needs: more windows, a box to write in, sliders, pictures, the pointer held (2026-12-15, night)
 
 Asked for: the five in order, of which this is the first ("Finish what an app needs").
@@ -874,7 +928,7 @@ Sketch example.
 - **`tools/bravotest`:** `.in` lines `slide Label: 5.5`, `drag X Y`, `release X Y`, `shut
   Title`, and `\n` in what's typed into a box of several lines; every picture is 64 by
   48 there but one whose name begins "missing". Tests `run/app_parts`,
-  `reject/app_parts`, `format/app_parts` (416 checks).
+  `reject/app_parts`, `format/app_parts` (416 checks then).
 - **Tried** in the test machine as a Pi (KVM) with `sketch.bravo` from the Terminal at
   1024x768 (`cd Programs`, `launch sketch`): drawing with the button held on the canvas
   (275-795 x 198-438), the Pen slider (322-482, y 171), Enter and typing in the Notes

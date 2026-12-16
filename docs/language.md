@@ -993,9 +993,7 @@ blocks into this form and back and lose nothing.
 
 ## Designed, not built yet
 
-**More for apps:** a real second window (a dialog is over the first); a place for more
-than a line of text; sliders; pictures from files; a canvas told where the pointer is
-while it's held down (today: where it was pressed); and Theos's 3D stage in a canvas.
+**More for apps:** Theos's 3D stage in a canvas, and charts.
 
 **More types, for files, pictures and speed:** `byte`, `int16`, `int32`, `uint32`,
 `float32`, and `array 16 of T` (a fixed size).
@@ -1030,10 +1028,12 @@ for its apps, and for the test tool. A program's text goes through:
 | `play.rs` | the `game` and `game3d` words handed to the game layer (`src/game`: a world of things on the mathematics core's solid bodies, flat and in space, and scenes as words), which whoever runs the program keeps; only `draw` is the host's own |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
 | `mod.rs` | reading, formatting and `compile`; `compile_with` for a program in several files: whoever runs it gives each used file's text, a line's number says which file it's in (its high bits), and what's handed out (`Problem`, `Stopped`) has the file's name apart again |
+| `step.rs` | going through a program a line at a time: which lines it can stop at, and (`Stepper`) whether it stops at the one it has come to, given what was asked for last (the next line, into a call, out of this function, on) and the lines marked |
 | `ui.rs` | what an app's window holds (columns, rows, labels, buttons, fields, ticks) and what a person can do to it; the interpreter makes the first from the window's description and takes the second from whoever runs the program (`Host::window`) |
 
 In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
-program's colours, the checker's marks, Run, Check and Tidy round it), `terminal.rs` the
+program's colours, the checker's marks, Run, Step, Check and Tidy round it; `bravoseen.rs`
+shows what's to be seen of a program stopped at a line), `terminal.rs` the
 Terminal, and `bravorun.rs` what both run a program with: the interpreter on a stack of its
 own (`apps/sdk/src/side.rs`), given a turn of a hundredth of a second each frame, so the
 window stays awake and Stop works however long a program goes on. A program that asks
@@ -1129,6 +1129,40 @@ allows) the cores' work is dropped and the same work is done the ordinary way on
 core, where what's wrong is found again and said as it always is. So the sharing has no
 way to say anything of its own, and nothing it does can be seen.
 
+**A line at a time.** A program can be made *to be stepped through*
+(`compile_for(.., stepping: true)`). `lower.rs` then puts one more instruction, `Ins::Line`,
+at the start of every statement and at the top of every loop's round, and the checker
+keeps, for each function, its names with the place each has in the frame and the lines
+it's in sight between (`code::Name`: a name made in a block is gone at the block's `end`,
+and its place may be another's afterwards). At `Ins::Line` the interpreter tells whoever
+runs the program (`Host::line`) the line, which task has come to it and how many calls
+deep it is, and lends it a way to read, while it's there, the names in sight with what
+each holds (written as `show` would, cut short at 200 letters) and the calls that led
+there, each with its own names. The host may keep the program there as long as it likes;
+in Theos it waits on the interpreter's own stack, as a program that has asked something
+does, until a button says how to go on.
+
+Whether to stop is `step.rs`'s `Stepper`, shared by the editor and the tests so that a
+step means the same in both: *into* stops at the very next line; *over* at the next line
+of the same task that's no deeper in calls (so a function the line calls, or everything a
+`together` starts, is carried out whole); *out* at the next that's less deep; *on* nowhere;
+and a marked line always. When the task it was following is done, the next line of any
+task is where it stops. A loop's top is stopped at once more than it goes round: the last
+time is where it finds there's nothing left.
+
+A program made this way has no machine code made for it and shares no work out over the
+cores, whatever its host asks for, so that a line at a time means what it says. That, and
+the extra instruction, is what it costs: the four programs under "How fast" took 1.1 to
+3.6 times as long made this way and never stopped (Raspberry Pi 4; `bravotest bench`,
+"stepped"). A program made the ordinary way has none of it and is exactly as it was,
+which is why Run only makes a program this way when a line is marked.
+
+`tools/bravotest` holds every program it runs against the same program made to be stepped
+through and looked at, at each of its first four thousand lines, everything in sight and
+every call: it must show the same. The programs in `tests/step` are each stepped through
+as the `.steps` file beside them says, and what was seen at each stop is held against the
+`.stepped` file. `bravotest step FILE` steps through a program at the keyboard.
+
 The interpreter keeps the promise that nothing else can go wrong with three limits of its
 own. It counts how many calls are inside each other, and stops a program that passes ten
 thousand (a function calling itself for ever) with a sentence. It never follows a value
@@ -1188,9 +1222,11 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (409 checks: 82 programs run and held against what they should show,
+   `tools/bravotest` (509 checks: 83 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
-   alone, and those whose work goes to the cores held against the same on one core; 447 mistakes each turned down with its own sentence;
+   alone, each made to be stepped through and looked at line by line, and those whose work
+   goes to the cores held against the same on one core; 9 programs stepped through, with
+   what's seen at each stop; 463 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -1206,9 +1242,9 @@ stops making things from taking the computer's memory.
 4. **Done, a first version:** programs that reach the world (`ask`, files of their own, the
    clock, notes), programs in the Applications menu with a window of their own, and apps:
    `state` and a window described in terms of it, with labels, buttons, lines to type on,
-   boxes to tick, lists to pick from, canvases to draw on and press, things done by the
-   clock, menus and dialogs. Next for apps: a real second window, bigger text to type in,
-   sliders, pictures from files, the pointer over a canvas while it's held down.
+   boxes of several lines, boxes to tick, sliders, lists to pick from, canvases to draw on
+   that follow the pointer, pictures from files, things done by the clock, menus, dialogs
+   and more windows than one.
 5. **Done, a first version:** room for bigger programs: a program in several files,
    questions asked of lists (`from ... where ... sort by ... select`), and functions that
    work on a list of anything (`any T`).
@@ -1224,8 +1260,10 @@ stops making things from taking the computer's memory.
    from the instructions for sums, comparisons, loops and plain values in lists and
    records; the rest is still the interpreter's ("How it's built", "How fast"). Next:
    calls, and more of what loops do.
-10. Tools for the writer (stepping through a program, looking at its values), and a written
-   definition of the language with a version 1 that programs can rely on.
+10. **Done, a first version:** tools for the writer: a program gone through a line at a
+   time, with what its names hold and how it got there, and lines marked to stop at ("How
+   it's built", "A line at a time"). Still to come here: a written definition of the
+   language with a version 1 that programs can rely on.
 11. The visual builder: screens first, then blocks for code.
 
 The project's whole status and to-do list: [STATUS.md](../STATUS.md).

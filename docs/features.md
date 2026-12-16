@@ -1040,6 +1040,24 @@ Kids mode.
     window stays awake, so a program that goes on too long is stopped with **Stop** (or
     Esc). A program stopped by a mistake (an item that isn't there, a division by zero)
     says which line and why, and the line is marked.
+  - **A line at a time (new).** **Step** (F10) runs the program a line at a time. It stops
+    before each line; the line is marked in the text with a band and an arrowhead, and
+    beside what the program has shown so far are its names with what each holds there, and
+    the functions it's in, innermost first (a click on one shows that one's names and goes
+    to its line). **Step in** (F11) goes into a function the line calls, **Step out**
+    (Shift+F11) finishes the one it's in, **Go on** (F5) lets it run. A click in the margin
+    beside a line, or F9, marks the line with a red dot: **Run** then runs as far as the
+    first marked line the program comes to, and stops there. The marks stay with their
+    lines as lines are put in above them, and a mark beside a line where nothing's done
+    goes to the next where something is. While the program runs between stops, Step stops
+    it wherever it has got to, which finds the loop a program is stuck in. It works for
+    programs that ask, draw or wait, for several things at once, and for apps (a mark in a
+    button's lines stops the app when the button is pressed, with what it remembers beside
+    it). A program run this way goes slower: 1.1 to 3.6 times as long, in four measured
+    programs. Run with no line marked is as fast as before.
+  - **Enter straight after a click** now starts a new line, here and in the Text Editor.
+    (It didn't: the place clicked was kept as where a selection might start, and the new
+    line was taken for a selection and removed again.)
   - **Check** lists everything wrong; a click on a line of the list goes to that line of
     the program.
   - **Tidy** puts the program into Bravo's one standard form: indents, spaces round signs,
