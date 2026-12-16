@@ -2,9 +2,9 @@
 # x86_64-unknown-none target (see .cargo/config.toml) and started by Theos's own boot loader
 # (loader/). The dependencies are small no_std crates: JPEG/PNG and zlib codecs, maths,
 # TrueType font parsing, and the ACPI tables and interpreter (vendor/acpi: the acpi crate
-# with Theos's fixes), and for PCs the x86-64 structures. The list is getting shorter: the
-# boot hand-over (src/handover.rs), locks (src/sync.rs), logging and the fixed-width letters
-# were crates too until December 2026 (STATUS.md, "Theos on its own feet").
+# with Theos's fixes). The list is getting shorter: the boot hand-over (src/handover.rs),
+# locks (src/sync.rs), logging, the fixed-width letters and the PC processor's structures
+# (src/x86.rs) were crates too until December 2026 (STATUS.md, "Theos on its own feet").
 
 [package]
 name = "theos"
@@ -20,10 +20,6 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 libm = "0.2"
 ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
 acpi = { path = "vendor/acpi", default-features = false, features = ["aml"] }
-
-# PC-only: x86-64 structures and instructions.
-[target.'cfg(target_arch = "x86_64")'.dependencies]
-x86_64 = "0.15"
 
 [profile.dev]
 opt-level = 2  # unoptimized pixel loops are far too slow
