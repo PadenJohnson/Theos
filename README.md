@@ -62,8 +62,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
 - **Something to play.** Pinball, Solitaire, FreeCell, Mines and Sudoku, and Experiments: ink
   in water, a pond, a beach, planets and more, worked out from real physics as you watch.
 - **Programs of your own.** Bravo, a language made for Theos that reads like plain
-  instructions, with an editor that checks a program as it's written and says what's wrong
-  in a sentence. Programs draw, ask, remember and play notes with one more line at their
+  instructions, with an editor that checks a program as it's written, says what's wrong
+  in a sentence, and runs it a line at a time to show what each name holds on the way.
+  Programs draw, ask, remember and play notes with one more line at their
   top; a program can be an app, with buttons and lines to type on, and sits in the
   Applications menu beside the others; or a game, in a world of things that fall, roll
   and bump into each other, flat or in 3D, with several things going on at once (a guard
