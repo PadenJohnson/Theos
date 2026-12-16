@@ -1078,8 +1078,45 @@ values; reading and writing such values as a list's items and a record's fields.
 are where an interpreter loses most, because it spends dozens of the processor's
 instructions finding out what to do for each one it does.
 
-Everything else is still the interpreter's: calls of functions, texts, tables, lists of
-lists, everything of Theos's own. The two hand over to each other. The interpreter goes
+**Calls** (15 December 2026, late). A function that calls another of the program's functions
+goes straight into the other's machine code, and comes straight back with the answer. The
+called function's frame is made in the stack's spare room, straight after the caller's:
+what it's handed is moved in (sixteen bytes each, whatever it is), its other places are
+marked as holding nothing, and a note of the call (`native::Called`: where to come back
+to, the caller's frame, which function, where the answer goes) is written in a row of
+notes the interpreter lent. The interpreter knows nothing of such a call while it lasts.
+If machine code has to go back to the interpreter inside one (an instruction it has no
+code for, something that can't simply be done, no rounds left), the interpreter reads the
+notes and makes each noted call a frame of its own, exactly as if it had made the calls
+itself, and carries on from the innermost. A function gives back in machine code only
+from a call machine code made, and only when its frame can be left as it stands; from a
+frame the interpreter knows of, the interpreter gives back. There's a limit on the notes
+(256 calls inside each other) and on the spare room; past either, machine code goes back
+at the call, the interpreter makes that one, and machine code carries on inside it. How
+deep a program may call, and what it's told when it goes too deep, is still the
+interpreter's to count and say.
+
+**Texts, lists, tables and records in machine code.** These are counted (how many hold
+each), so machine code left them alone at first. It now knows, by a name's type, when a
+place holds one of them or nothing (`Kind::Counted`), and does three things with them.
+Moving one (handing it to a function, giving it back, out of a working place) is copying
+sixteen bytes and marking the old place empty: nobody holds it more or less than before.
+One more holder (a list's item or a record's field read, a name copied) is one added to
+its count. One fewer (a function done, a place written over) is one taken off. The last
+two are machine code's only while the count is a plain number (not shown to other cores:
+"Values and cores" below) and, for one fewer, only while somebody else still holds the
+thing; the last holder letting go is when the thing itself is given back to memory, and
+that is the interpreter's. So a function handed a list its caller keeps, which is nearly
+every function handed a list, is called and comes back without the interpreter.
+
+What a text *is* stays with the interpreter: joining, comparing, counting letters, and
+everything of Theos's own; so do tables, `for each change`, and lists changed in length.
+That was a measured choice: in the program of words and a table under "How fast", about a
+fifth of the time is the interpreter finding out what to do, and the rest is the work
+itself (the table's keys looked up and compared, memory got and given back, the texts
+made), which machine code would do no quicker.
+
+The two hand over to each other. The interpreter goes
 into machine code where two or more instructions in a row have some (`Ins::Native`), and
 machine code comes back when it reaches one that hasn't, giving the number of that
 instruction. It also comes back, at the instruction it couldn't do, whenever something
@@ -1133,8 +1170,8 @@ way to say anything of its own, and nothing it does can be seen.
 (`compile_for(.., stepping: true)`). `lower.rs` then puts one more instruction, `Ins::Line`,
 at the start of every statement and at the top of every loop's round, and the checker
 keeps, for each function, its names with the place each has in the frame and the lines
-it's in sight between (`code::Name`: a name made in a block is gone at the block's `end`,
-and its place may be another's afterwards). At `Ins::Line` the interpreter tells whoever
+it's in sight between (`code::Name`: a name made in a block is out of sight after the
+block's `end`, though its place is kept). At `Ins::Line` the interpreter tells whoever
 runs the program (`Host::line`) the line, which task has come to it and how many calls
 deep it is, and lends it a way to read, while it's there, the names in sight with what
 each holds (written as `show` would, cut short at 200 letters) and the calls that led
@@ -1152,9 +1189,9 @@ time is where it finds there's nothing left.
 
 A program made this way has no machine code made for it and shares no work out over the
 cores, whatever its host asks for, so that a line at a time means what it says. That, and
-the extra instruction, is what it costs: the four programs under "How fast" took 1.1 to
-3.6 times as long made this way and never stopped (Raspberry Pi 4; `bravotest bench`,
-"stepped"). A program made the ordinary way has none of it and is exactly as it was,
+the extra instruction, is what it costs: the five programs under "How fast" took 1.1 to
+13 times as long made this way and never stopped (Raspberry Pi 4; `bravotest bench`,
+"stepped": most for the two that are nearly all machine code otherwise). A program made the ordinary way has none of it and is exactly as it was,
 which is why Run only makes a program this way when a line is marked.
 
 `tools/bravotest` holds every program it runs against the same program made to be stepped
@@ -1172,23 +1209,27 @@ big, and every so often otherwise, whether there's the memory and whether to car
 
 ## How fast
 
-Measured on a Raspberry Pi 4 (15 December 2026) with `bravotest bench`: four programs, each
-also written in Rust and built with full optimisation. "As a tree" is the interpreter as
-it was on 14 December; "as instructions" is the interpreter alone, with no machine code.
+Measured on a Raspberry Pi 4 (15 December 2026, late) with `bravotest bench`: five programs, four
+of them also written in Rust and built with full optimisation. "As a tree" is the
+interpreter as it was on 14 December; "as instructions" is the interpreter alone, with no
+machine code.
 
 | | With machine code | As instructions | As a tree | Rust | Times slower than Rust |
 |---|---|---|---|---|---|
-| The 27th Fibonacci number the slow way (calls, whole-number sums) | 126 ms | 128 ms | 154 ms | 2.6 ms | 48 |
-| The primes below 300,000 (loops, a long list) | 78 ms | 163 ms | 277 ms | 2.2 ms | 35 |
-| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 57 ms | 137 ms | 190 ms | 1.4 ms | 41 |
-| A sentence's words counted 20,000 times (texts, a table) | 433 ms | 433 ms | 446 ms | 63 ms | 7 |
+| The 27th Fibonacci number the slow way (calls, whole-number sums) | 19.8 ms | 132 ms | 154 ms | 2.8 ms | 7 |
+| Three functions called 300,000 times each (handed a list, a record, three whole numbers) | 47 ms | 394 ms | | | |
+| The primes below 300,000 (loops, a long list) | 81 ms | 175 ms | 277 ms | 1.9 ms | 42 |
+| A hundred balls bouncing for 2,000 steps (records changed in place, numbers) | 65 ms | 145 ms | 190 ms | 1.4 ms | 45 |
+| A sentence's words counted 20,000 times (texts, a table) | 449 ms | 440 ms | 446 ms | 59 ms | 8 |
 
-So machine code takes loops over numbers, lists and records to within about 41 times
-of Rust, from 90 to 140 times as a tree. It does nothing yet for a program that's mostly
-calls (the first) or mostly texts and tables (the last): calls are still the
-interpreter's, and so is everything of Theos's own. On Theos itself (the Pi's image in
-the test machine) a function counting primes below 92,000 took 59 ms with machine code
-and 742 ms the day before without.
+Calls in machine code made the first more than six times quicker than it was that
+morning (126 ms), and the second, which is the commoner kind of program, eight times
+quicker than the interpreter alone. Loops over numbers, lists and records are within
+about 45 times of Rust, from 90 to 140 times as a tree. It still does nothing for
+a program that's mostly texts and a table (the last), for the reason under "Machine
+code": most of that program's time is the work itself. On Theos itself (the Pi's image in
+the test machine, 15 December) a function counting primes below 92,000 took 59 ms with
+machine code and 742 ms the day before without.
 
 Work shared out over the Pi's four cores (`bravotest cores`, 15 December 2026, before
 there was machine code; the same program with sharing off for the middle column):
@@ -1201,11 +1242,13 @@ there was machine code; the same program with sharing off for the middle column)
 
 What's left of the speed, in order:
 
-1. **More of a program as machine code.** Calls from machine code to machine code (today
-   every call goes back through the interpreter), `for each change`, texts and tables by
-   way of the interpreter's own functions called from machine code, values kept in the
-   processor's registers across instructions. Each widens what the first version covers;
-   none needs anything of the language changed.
+1. **More of a program as machine code.** Done: calls from machine code to machine code,
+   and texts, lists, tables and records handed about. Left: `for each change`; a
+   record's field and a list's item *written* when what's written is counted; texts
+   compared; the interpreter's own functions called from machine code (which nothing
+   here does yet: machine code calls nothing but itself); values kept in the processor's
+   registers across instructions. Each widens what's covered; none needs anything of the
+   language changed.
 2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
    with known types, each construct has a direct equivalent in Rust. A translator on the
    computer that builds Theos turns a Bravo app into Rust, and Rust's optimiser does the
@@ -1222,10 +1265,11 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (509 checks: 83 programs run and held against what they should show,
+   `tools/bravotest` (604 checks: 85 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
-   alone, each made to be stepped through and looked at line by line, and those whose work
-   goes to the cores held against the same on one core; 9 programs stepped through, with
+   alone, each leaving nothing held when it's over, each made to be stepped through and
+   looked at line by line, and those whose work goes to the cores held against the same
+   on one core; 9 programs stepped through, with
    what's seen at each stop; 463 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
@@ -1257,9 +1301,10 @@ stops making things from taking the computer's memory.
    shared out.
 8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
 9. **Begun:** Bravo's own compiler in Theos. Machine code is made, for the PC and for ARM,
-   from the instructions for sums, comparisons, loops and plain values in lists and
-   records; the rest is still the interpreter's ("How it's built", "How fast"). Next:
-   calls, and more of what loops do.
+   from the instructions for sums, comparisons, loops, plain values in lists and records,
+   calls of the program's own functions, and texts, lists, tables and records handed
+   about; the rest is still the interpreter's ("How it's built", "How fast"). Next:
+   `for each change`, counted values written into lists and records, texts compared.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the

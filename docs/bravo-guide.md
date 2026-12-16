@@ -959,9 +959,8 @@ a button's `does` stops the app when the button is pressed, with what the app re
 beside it.
 
 A program gone through this way is made differently (none of it is machine code, none of
-its work goes to the other cores), so it runs slower: between a little and about three and
-a half times, in the programs it was measured on. Run with no line marked is as fast as
-ever.
+its work goes to the other cores), so it runs slower: from a little to about thirteen
+times, in the programs it was measured on. Run with no line marked is as fast as ever.
 
 ## Every word
 

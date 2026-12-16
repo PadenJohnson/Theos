@@ -1053,8 +1053,9 @@ Kids mode.
     it wherever it has got to, which finds the loop a program is stuck in. It works for
     programs that ask, draw or wait, for several things at once, and for apps (a mark in a
     button's lines stops the app when the button is pressed, with what it remembers beside
-    it). A program run this way goes slower: 1.1 to 3.6 times as long, in four measured
-    programs. Run with no line marked is as fast as before.
+    it). A program run this way goes slower: 1.1 to 13 times as long, in five measured
+    programs (most for those that are nearly all machine code otherwise). Run with no line
+    marked is as fast as before.
   - **Enter straight after a click** now starts a new line, here and in the Text Editor.
     (It didn't: the place clicked was kept as where a selection might start, and the new
     line was taken for a selection and removed again.)
@@ -1151,10 +1152,13 @@ Kids mode.
     question with real work for each of 20,000 items took 0.22 s where it took 0.85 s on
     one core.
   - **Machine code (new).** When a program is run, Theos makes machine code for its sums,
-    comparisons and loops, and for numbers read and written in lists and records, on PCs
-    and on the Raspberry Pi alike; the rest of the program is carried out as before, and
-    whatever goes wrong is said in the same words on the same line. A loop over numbers
-    runs more than twice as fast for it.
+    comparisons and loops, for numbers read and written in lists and records, for its
+    functions calling one another, and for texts, lists and records being handed to them
+    and given back, on PCs and on the Raspberry Pi alike; the rest of the program is
+    carried out as before, and whatever goes wrong is said in the same words on the same
+    line. A loop over numbers runs more than twice as fast for it, and a program that's
+    mostly its own functions calling each other six to eight times as fast (Raspberry Pi
+    4).
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots

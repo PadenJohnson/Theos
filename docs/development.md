@@ -821,6 +821,79 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## Calls, and counted values, in machine code (2026-12-15, last of the day)
+
+Third of the five Bravo items in STATUS.md, its first part. How it works and what was
+measured: [language.md](language.md), "Calls" and "Texts, lists, tables and records in
+machine code" under "How it's built", and "How fast".
+
+- **Still nothing is called from machine code but machine code.** A call is a jump: the
+  callee's frame is written after the caller's in the stack's spare room, a note goes in
+  `Ctx::calls` (`native::Called`, 32 bytes: where to come back to, the caller's frame, the
+  chunk and the caller's next instruction, the answer's place), and `Ctx::made` counts the
+  notes. A function gives back by reading its note and jumping to the address in it. The
+  processor's own stack isn't used, so going back to the interpreter from any depth is
+  still one `ret`.
+- **The interpreter's side** (`run.rs`, at `Ins::Native`): before going in it lends 256
+  notes, makes sure of 512 spare places at the stack's end, and gives `Ctx::room` (how
+  many calls may still be inside each other, never more than the notes) and `Ctx::limit`
+  (where frames may not reach past). When machine code comes back with `made` above
+  nothing, each note becomes a `Frame` (the caller's instruction put in the frame before
+  it), the stack's length is set to cover them (`set_len`: machine code wrote every
+  place), and the loop starts again on the innermost with `plain` set, so the instruction
+  handed back is carried out from `ops` and can't be a way back in.
+- **A frame machine code made has only ever been in machine code** until the interpreter
+  is told of it. That's why giving back from one needs no thought for what the
+  interpreter keeps by frame (things out of their places, `try`s): none can exist for it.
+  A frame the interpreter knows of (`made` is nothing) is the interpreter's to give back
+  from: machine code goes back at the `Return`.
+- **`Kind::Counted`** (`code.rs`; `lower.rs`'s `kind_of`): a name whose type is a text,
+  list, table or record (or `maybe` one) holds one of those or nothing, and all four keep
+  their count at the same place (`native::layout` now looks at a text and a table too,
+  and finds the byte that says "nothing"). `Holds::Counted` follows working places the
+  same way; where it meets anything else but empty it's `Other`. `Maker::hold` (one more),
+  `let_go` (one fewer, and the place marked empty at once, so that going back to the
+  interpreter afterwards finds nothing to let go of twice), `fetch` (an item or field
+  read). Both leave to the interpreter when the count is marked for other cores (its top
+  bit, so "less than" catches it), and `let_go` when it's the last holder.
+- **Order inside a piece matters now.** Anything that can go back to the interpreter at
+  the same instruction has to come before anything that can't be done twice, or leave
+  things so that doing the instruction again is right. `give_back` asks its questions
+  first, then lets go (each place emptied as it goes), then reads its note again.
+- **A call's answer has the kind its function's type says** (`Chunk::gives`, from
+  `Function::returns`), whoever carried the call out; `follow` uses it, so a sum after a
+  call stays machine code.
+- **Ways in** (`Chunk::fast`): also at a call standing alone, and at the instruction after
+  a call (where the interpreter arrives when it was the one to give back); never at a
+  `Return`.
+- **The assemblers** have eight more pieces each (`ctx_load`, `ctx_store`, `frame_plus`,
+  `set_frame`, `address`, `jump_to`, `store_kind_at`, `load_byte_at`) and `sound`: ARM's
+  short jumps reach a million bytes, and a program whose machine code would need more
+  now gets none, where before it would have been made wrong. (Never seen; found by
+  reading.)
+- **Checked.** `tools/bravotest`, 604 checks: `native_calls` (deeper than the notes and
+  the spare room, functions calling each other in turn, answers nobody takes, loops of
+  calls longer than a turn) and `native_held` (texts, lists and records handed over, kept
+  by the caller or made for the call and gone after it); every run program must leave
+  nothing held when it's over, with machine code and without (a count gone wrong shows
+  there); the whole run again with the C library's guards on (`MALLOC_CHECK_=3
+  MALLOC_PERTURB_=165`: memory given back twice stops it, memory used after it's given
+  back is overwritten) passed too. In Theos, the Terminal's `selftest` runs both new
+  programs with machine code and without, on the Pi's image and the PC's: all six "the
+  same as the interpreter alone shows" on both, which is the only trial the PC's
+  assembler gets here. On the PC under the test machine `selftest` needs more than the
+  four minutes a first try gave it (the memory check before those lines is slow there):
+  `termtest.sh TAG terminal --x86 wait:6000 type:selftest key:ret wait:420000`.
+- **Measured** (Pi 4, `bravotest bench`): fib 19.8 ms with machine code, 132 without (126
+  with, that morning); three functions called 300,000 times each 47 and 394; sieve 81 and
+  175; balls 65 and 145; words 449 and 440. A profile of words (`perf`): the interpreter
+  itself about a fifth, the rest tables, memory and the texts' own work; so nothing was
+  made for those.
+- **Left.** `for each change`; a counted value written into a list or a record (`Put`,
+  `SetItem`, `SetField`, `Push`: what was there has to be let go of at an address, not a
+  place of the frame); texts compared (needs a text's own layout looked at, and a loop);
+  values kept in registers from one instruction to the next.
+
 ## A Bravo program a line at a time (2026-12-15, late)
 
 Second of the five Bravo items in STATUS.md. What it is for the person:
