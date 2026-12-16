@@ -5,4 +5,3 @@ edition = "2021"
 description = "Checks Theos's HID report parser (src/hid.rs) against known devices' descriptors (runs on the host PC)"
 
 [dependencies]
-spin = "0.9"

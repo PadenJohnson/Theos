@@ -5,6 +5,10 @@
 
 extern crate alloc;
 
+/// (Theos's own locks, which the shared files reach as `crate::sync`.)
+#[path = "../../../src/sync.rs"]
+#[allow(dead_code)]
+mod sync;
 #[path = "../../../src/math/smooth.rs"]
 #[allow(dead_code)]
 pub mod math_smooth;

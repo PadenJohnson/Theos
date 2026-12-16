@@ -211,17 +211,11 @@ impl RegionHandler for EcHandler {
     }
 }
 
-struct Logger;
-impl log::Log for Logger {
-    fn enabled(&self, m: &log::Metadata) -> bool {
-        m.level() <= log::max_level()
-    }
-    fn log(&self, r: &log::Record) {
-        if self.enabled(r.metadata()) {
-            println!("    acpi {}: {}", r.level(), r.args());
-        }
-    }
-    fn flush(&self) {}
+/// What the reader has to say, shown (`acpi::said`: 1 an error, 2 a warning, 3 for
+/// information, 4 every step).
+fn heard(level: u8, words: std::fmt::Arguments) {
+    let kind = ["", "ERROR", "WARN", "INFO", "TRACE"].get(level as usize).copied().unwrap_or("?");
+    println!("    acpi {}: {}", kind, words);
 }
 
 fn checksum(t: &mut [u8], at: usize) {
@@ -423,10 +417,9 @@ fn theos_interpreter(tables: &AcpiTables<Host>, host: Host) -> Result<Interprete
 }
 
 fn main() {
-    log::set_logger(&Logger).unwrap();
     // ACPITEST_TRACE=1: every operation the interpreter does (a lot).
     let trace = std::env::var_os("ACPITEST_TRACE").is_some();
-    log::set_max_level(if trace { log::LevelFilter::Trace } else { log::LevelFilter::Warn });
+    acpi::said::to(heard, if trace { 4 } else { 2 });
     let dirs: Vec<String> = std::env::args().skip(1).collect();
     if dirs.is_empty() {
         eprintln!("usage: acpitest <folder>...");

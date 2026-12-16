@@ -7,7 +7,6 @@ edition = "2021"
 
 [dependencies]
 acpi = { path = "../../vendor/acpi", default-features = false, features = ["aml"] }
-log = "0.4"
 
 [profile.release]
 debug = true

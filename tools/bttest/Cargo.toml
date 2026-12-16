@@ -5,5 +5,4 @@ edition = "2021"
 description = "Checks Theos's Bluetooth stack (src/bt.rs) against a pretend adapter, on the host PC"
 
 [dependencies]
-spin = "0.9"
 libm = "0.2"

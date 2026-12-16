@@ -10,7 +10,6 @@ dependencies = [
  "bitflags",
  "byteorder",
  "lock_api",
- "log",
  "pci_types",
  "smallvec",
  "spinning_top",
@@ -22,7 +21,6 @@ name = "acpitest"
 version = "0.1.0"
 dependencies = [
  "acpi",
- "log",
 ]
 
 [[package]]
@@ -51,12 +49,6 @@ checksum = "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
 dependencies = [
  "scopeguard",
 ]
-
-[[package]]
-name = "log"
-version = "0.4.35"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "pci_types"

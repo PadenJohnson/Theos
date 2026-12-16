@@ -10,6 +10,10 @@ macro_rules! kprintln {
     ($($t:tt)*) => { println!($($t)*) };
 }
 
+/// (Theos's own locks, which the shared files reach as `crate::sync`.)
+#[path = "../../../src/sync.rs"]
+#[allow(dead_code)]
+mod sync;
 #[path = "../../../src/video/bits.rs"]
 #[allow(dead_code)]
 pub mod bits;

@@ -128,6 +128,10 @@ const PICTURE: u32 = 0x0012_3456;
 
 #[allow(dead_code)]
 mod nvidia;
+/// (Theos's own locks, which the shared files reach as `crate::sync`.)
+#[path = "../../../src/sync.rs"]
+#[allow(dead_code)]
+mod sync;
 #[path = "../../../src/edid.rs"]
 mod edid;
 
