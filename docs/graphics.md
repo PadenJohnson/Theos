@@ -515,7 +515,9 @@ chip's manuals say, and refuses what it doesn't know: an unknown command, a wron
 state pointing outside the job's memory, a program that isn't made of the X driver's pieces.
 Given the two tests that passed on the real E6530 (rectangles and triangles, unchanged), it
 gives the same answers the chip gave, to the last step of 255, which is the reason to
-believe its reading of the commands. `tools/g3dtest chip` then draws ten scenes both ways
+believe its reading of the commands. (One rule of the chip's that the player keeps and Theos's commands must: a binding table is
+told to the chip in 16 bits, so it has to lie in the first 64 KiB of the states' memory;
+the tables are kept at its start.) `tools/g3dtest chip` then draws ten scenes both ways
 (the processor's, and through the stage's calls to the pretend chip) and compares: the
 pictures differ by 0.2 of 255 on average, 0.1% of pixels by more than 24 (edges). With the
 boot option `fakeengines` QEMU does the same from an app to its window: Mines, Solitaire,
@@ -548,6 +550,14 @@ the engines get a fresh trial):
 - With Mines, Solitaire, Sudoku, Neon Grill or Experiments open: `<app>: its 3D scenes are
   drawn by the graphics chip (the first: WxH, N draws of C corners and T triangles, P
   pictures; the chip took N us)`.
+- After an app's first twenty jobs, and again after three hundred, where the time goes:
+  `<app>: its first 20 jobs for the graphics chip (WxH) took on average N us checking and
+  copying corners, N us copying the picture and depths to the chip, N us for the chip's
+  drawing, N us copying back`. This is what the next step is chosen by: if the copies are
+  most of it, the picture stays in the chip's memory next; if the chip's drawing is, the
+  states want looking at. (In QEMU on a Raspberry Pi, the debug kernel and the pretend
+  chip: 0.5 ms, 2.8 ms, 267 ms and 2.4 ms for the pinball table at 692x655, which says
+  only that the line works.)
 - The stage's line after forty pictures: `3d: games: pictures with ... by the graphics chip
   (N ms in its calls, copied back Kx) (WxH; the last picture N ms: ...)`: the time to
   compare with the processor's 30 to 160 ms. Or `the graphics chip's pictures took long:

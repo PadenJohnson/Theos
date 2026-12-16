@@ -561,7 +561,7 @@ against, and what a log from the laptop must show). What changes in the 3D core:
   the corners); a thin thing seen from both sides, which the processor lights at every
   pixel, is lit at its corners for each side.
 - **How it's checked**: `g3dtest chip [out.ppm]` draws ten scenes both ways, the chip's
-  through a player of its commands, and compares the pictures (121 checks with the
+  through a player of its commands, and compares the pictures (123 checks with the
   commands' own; `<out>-<scene>-chip.ppm` and `-cpu.ppm` are the pictures).
 
 ## What comes next
