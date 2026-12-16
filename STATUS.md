@@ -116,7 +116,8 @@ To do, in order (set on 15 December 2026: the five in this order):
    `for each change`; counted values written into lists and records; texts compared;
    tables. And for the cores: loops that change each item of a list by itself, and a way
    to see what was shared out.
-4. The game studio, written in Bravo ([docs/games.md](docs/games.md) has the whole list): pictures for
+4. The game studio, written in Bravo: a first version is done ("Theos on its own feet"
+   below; [docs/games.md](docs/games.md) has the whole list). What was planned: pictures for
    things, more shapes, behaviour that belongs to a kind of thing, then the studio itself
    (scenes laid out by hand, Play).
 5. Later: more of Theos's own apps written in Bravo (the Calculator is; "Theos on its
@@ -222,9 +223,17 @@ In this order:
    translator from Bravo to Rust, which is dropped: it would have tied Theos's apps to
    Rust's compiler for good.
 2. **The game studio written in Bravo** (item 4 of Bravo's list), on the game layer as it
-   is. The engine underneath (solid bodies, the 3D core) stays as it is; the app people
-   see is Theos's own language doing a large job. Pictures for things, more shapes and
-   behaviour by kind come first, as planned.
+   is. **Done, a first version** (16 December 2026): the Game Studio is in the
+   Applications menu (under More), 351 lines of Bravo. A level is laid out by hand
+   (blocks and balls put in, held and moved, each with a panel for its kind, size, turn,
+   how it behaves, its colour, words and picture), played and put back, saved and opened.
+   Pictures for things came with it. Left: more shapes, joints in the studio, what a
+   thing does by itself (behaviour by kind), sizing by the corners, Undo
+   ([docs/games.md](docs/games.md)); and a game reaching a level the studio kept
+   without the level being copied to the game's folder first. What the language lacked,
+   found by it: things side by side with a canvas that fills the window (the panel is
+   rows above the level, where a column beside it would be better), and a way to say that
+   part of the state follows a thing without writing each name three times.
 3. **A program's machine code made once and kept**, so an app in Bravo opens at once and
    not after being read and checked each time; then more of a program as machine code,
    until a program whose types are all known doesn't need the interpreter.
