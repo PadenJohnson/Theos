@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 15 December 2026.*
+*Kept up to date with the code. Last brought up to date: 16 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part.
@@ -44,6 +44,12 @@ on it yet. The feature list marks each *waiting for a try*.
   it's been seen working)
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo (new this
   month)
+- The start of every computer since 16 December 2026: what the boot loader hands the
+  kernel, and the locks every part of Theos shares things with, are Theos's own code now
+  (they were libraries). In the test machine both kinds of computer start, from UEFI and
+  BIOS, by Theos's loader and by Limine
+- Apps at Settings > Size's Large and Extra large on a real big screen, now that 25 of
+  them are drawn at its own pixels
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -211,8 +217,9 @@ people's code. Where it stood that day: the kernel is about 229,000 lines of Rus
 apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
 pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
 decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
-ACPI reader, a logging frame, and PC processor structures). Bravo is Theos's own, and
-since this month Theos makes machine code from it by itself, on the computer it runs on.
+ACPI reader, a logging frame, and PC processor structures). (A day later: eight; see 6
+below.) Bravo is Theos's own, and since this month Theos makes machine code from it by
+itself, on the computer it runs on.
 The recommendation follows from that: **make Bravo the way Theos is added to**, and let
 Rust shrink to the kernel and the engines.
 
@@ -224,9 +231,9 @@ In this order:
    It's the same Calculator to use. What the language lacked for it, and has now: keys
    pressed in a window (`typed key does`), a canvas that fills its window and is drawn
    again when the window changes size (`canvas fills`), rounded boxes, bold letters, how
-   wide words are, and what Copy keeps (`copy`, `copied`). Still lacking, found by it: a
-   canvas drawn at the screen's own scale on big screens (the Rust one was), and an app
-   closing itself. Next to move: the Clock, then Notes. This took the place of the
+   wide words are, and what Copy keeps (`copy`, `copied`). Still lacking, found by it: an app
+   closing itself. (A canvas drawn at the screen's own scale on big screens was lacking
+   too, as the Rust one had been; it came the same day, with item 5.) Next to move: the Clock, then Notes. This took the place of the
    translator from Bravo to Rust, which is dropped: it would have tied Theos's apps to
    Rust's compiler for good.
 2. **The game studio written in Bravo** (item 4 of Bravo's list), on the game layer as it
@@ -260,17 +267,37 @@ In this order:
    of an exact size as types of their own (`byte`, `int32`, `array 16 of byte`), which is
    what makes big files and fast work on them possible; and one of the small pieces
    Theos takes from elsewhere rewritten in Bravo with it.
-5. **A round of simplifying.** First an honest table: every app against every shared
-   piece newer than it (its own program outside the kernel; drawn at the screen's own
-   scale; the newer look; people; locking; the file service), and then the gaps closed
-   app by app. With it: the old names still in use (the stick's labels, the update's
-   tag), and the developer notes sorted by subject where they're sorted by date.
+5. **A round of simplifying.** **Done, a first round** (16 December 2026). The honest
+   table is in [apps/README.md](apps/README.md): every app against where it runs,
+   whether it's sharp at the larger sizes, what it keeps for each person, and what it may
+   reach. Its biggest gap was closed for eleven apps and for everything written in Bravo
+   (a program's paper is made for the screen's pixels now, which is what the Calculator
+   lacked after it moved to Bravo): 25 of 41 apps are sharp at Large and Extra large,
+   from 14. The update's tag has its new name beside the old one, so the old can go
+   later; the developer notes are sorted by subject, with a list at the top. **Left:**
+   the sixteen apps whose middle is a picture they make themselves (Photos, Videos, the
+   Video Editor, PDF, Paint, the six games, the 3D apps, Experiments, the Camera, the
+   Recording Studio): each needs that picture made for the screen's pixels, Photos
+   first; the six apps still in the kernel; an app opening a locked file itself; and the
+   labels of a stick made before the rename (they still say SOLONBOOT and SOLON, and
+   Theos shows them as they are: changing them is its owner's to ask for).
 6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
-   same answers in tests: the boot hand-over (Theos has its own loader now), logging and
-   locks, the fixed-width font (drawn from the fonts Theos already reads), the PC
-   processor structures; then deflate, PNG and JPEG (Theos already has its own video and
-   sound decoders); the font reader and the mathematics library last, and the ACPI reader
-   left longest (it's the largest, and the one where a mistake costs most).
+   same answers in tests. **Four of the twelve are done** (16 December 2026): the boot
+   hand-over (`src/handover.rs`), locks (`src/sync.rs`), logging (a hook in the ACPI
+   reader), and the fixed-width font (Noto Sans Mono as a font, drawn by Theos's own
+   font code; the crash screen's letters made from it when Theos starts). The kernel's
+   list of what it builds from elsewhere, counting what those pieces bring with them, went
+   from 29 to 25. **Left, in order:** the PC processor structures (the interrupt and
+   segment tables, paging, the registers: 19 files use them); then deflate, PNG and JPEG
+   (Theos already has its own video and sound decoders); the font reader and the
+   mathematics library last, and the ACPI reader left longest (it's the largest, the
+   one where a mistake costs most, and a good part of the 25 come with it).
+
+Found on the way, and left as found: two of `tools/nvtest`'s 36 checks fail (the pixel
+clock's order, and a pretend head that keeps no timing until its clock is set), the same
+with this work and without it, so from before it; and `tools/pdftest` doesn't build, and
+by its history hasn't since Photos learned every photo type (it lacks the modules the
+picture code now needs). Neither is in what a push checks.
 
 Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
 (memory that can't be misused by mistake, in the part where a mistake takes everything
