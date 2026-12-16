@@ -36,6 +36,11 @@ pub enum T {
     Tally,
     /// A text, or nothing.
     MaybeText,
+    /// A list of whole numbers (bytes are kept so: each from 0 to 255); one, or nothing;
+    /// and a whole number, or nothing.
+    Wholes,
+    MaybeWholes,
+    MaybeWhole,
     /// A thing in a game's world; a list of them; one, or nothing.
     Thing,
     Things,
@@ -357,10 +362,49 @@ pub const GAME3D: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 7] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D];
+/// The computer itself: a whole number's bits; bytes taken apart and put together, for
+/// files of other makes (a row of bytes is a list of whole numbers, each from 0 to 255;
+/// places in it are counted from 1, as in any list); a file read and written as bytes;
+/// and what the computer has to say for itself. Everything but the last two is worked out
+/// here (`machine`), the same wherever Bravo runs.
+pub const MACHINE: Kit = Kit {
+    name: "machine",
+    about: "the computer itself",
+    native: false,
+    functions: &[
+        v("bits_and", &[("a", Whole), ("b", Whole)], Whole),
+        v("bits_or", &[("a", Whole), ("b", Whole)], Whole),
+        v("bits_xor", &[("a", Whole), ("b", Whole)], Whole),
+        v("bits_not", &[("a", Whole)], Whole),
+        v("shift_left", &[("a", Whole), ("places", Whole)], Whole),
+        v("shift_right", &[("a", Whole), ("places", Whole)], Whole),
+        v("low_bits", &[("a", Whole), ("count", Whole)], Whole),
+        v("unsigned", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
+        v("unsigned_big", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
+        v("signed", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
+        v("signed_big", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
+        v("float_at", &[("bytes", Wholes), ("place", Whole)], Number),
+        v("double_at", &[("bytes", Wholes), ("place", Whole)], Number),
+        v("text_at", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Text),
+        v("bytes_of", &[("n", Whole), ("count", Whole)], Wholes),
+        v("bytes_of_big", &[("n", Whole), ("count", Whole)], Wholes),
+        v("bytes_of_text", &[("words", Text)], Wholes),
+        v("float_bytes", &[("n", Number)], Wholes),
+        v("double_bytes", &[("n", Number)], Wholes),
+        f("read_bytes", &[("file", Text)], MaybeWholes),
+        f("write_bytes", &[("file", Text), ("bytes", Wholes)], Nothing),
+        f("cores", &[], Whole),
+        f("memory", &[], Whole),
+        f("memory_free", &[], Whole),
+        f("battery", &[], MaybeWhole),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 8] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
-pub const PLANNED: [&str; 1] = ["machine"];
+pub const PLANNED: [&str; 0] = [];
 
 /// The day of the week a date falls on (Zeller's way of working it out).
 pub fn weekday(year: i64, month: i64, day: i64) -> &'static str {
@@ -439,8 +483,125 @@ pub fn owner(word: &str) -> Option<&'static Kit> {
 pub fn native(kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
     match kit {
         "data" => data(function, args),
+        "machine" => machine(function, args).unwrap_or_else(|| Err(format!("Bravo itself went wrong here (`{}` isn't done here)", function))),
         _ => Err(format!("Bravo itself went wrong here (`{}` isn't done here)", kit)),
     }
+}
+
+/// Is this word of a sub-language's worked out here, though the rest of its sub-language
+/// is whoever runs the program's? (`machine`: all but the files and what the computer
+/// says of itself.)
+pub fn here(kit: &str, function: &str) -> bool {
+    kit == "machine" && !matches!(function, "read_bytes" | "write_bytes" | "cores" | "memory" | "memory_free" | "battery")
+}
+
+/// A row of bytes as a program has it (a list of whole numbers), made sure of: each from
+/// 0 to 255.
+pub fn bytes_in(v: Option<&Value>) -> Result<Vec<u8>, String> {
+    let Some(Value::List(items)) = v else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
+    let mut out = Vec::with_capacity(items.len());
+    for (k, item) in items.iter().enumerate() {
+        match item {
+            Value::Whole(b) if (0..=255).contains(b) => out.push(*b as u8),
+            Value::Whole(b) => return Err(format!("a byte is a whole number from 0 to 255, and item {} of these is {}", k + 1, b)),
+            _ => return Err(String::from("Bravo itself went wrong here (a list of whole numbers was expected)")),
+        }
+    }
+    Ok(out)
+}
+
+/// Bytes as a program has them.
+pub fn bytes_out(bytes: &[u8]) -> Value {
+    Value::List(Counted::new(Items(bytes.iter().map(|b| Value::Whole(*b as i64)).collect())))
+}
+
+/// The `machine` sub-language's words that are worked out here (`None`: not one of them).
+pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> {
+    let whole = |k: usize| match args.get(k) {
+        Some(Value::Whole(w)) => *w,
+        _ => 0,
+    };
+    // So many bytes of a row from a place (counted from 1): they have to be there.
+    let part = |count: i64, most: i64| -> Result<Vec<u8>, String> {
+        let bytes = bytes_in(args.first())?;
+        let place = whole(1);
+        if !(1..=most).contains(&count) {
+            return Err(format!("`{}` takes from 1 to {} bytes at a time, and {} were asked for", function, most, count));
+        }
+        if place < 1 || place as u64 + count as u64 - 1 > bytes.len() as u64 {
+            return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
+        }
+        Ok(bytes[place as usize - 1..(place + count) as usize - 1].to_vec())
+    };
+    // A whole number as so many bytes, the lowest first.
+    let split = |count: i64| -> Result<Vec<u8>, String> {
+        if !(1..=8).contains(&count) {
+            return Err(format!("a whole number makes from 1 to 8 bytes, and {} were asked for", count));
+        }
+        let n = whole(0);
+        // (It has to fit: as a number with a sign, or as one without.)
+        if count < 8 {
+            let bits = count as u32 * 8;
+            if n < -(1i64 << (bits - 1)) || n >= 1i64 << bits {
+                return Err(format!("{} doesn't fit in {} byte{}", n, count, if count == 1 { "" } else { "s" }));
+            }
+        }
+        Ok(n.to_le_bytes()[..count as usize].to_vec())
+    };
+    let places = |k: usize| -> Result<u32, String> {
+        let p = whole(k);
+        if (0..=63).contains(&p) { Ok(p as u32) } else { Err(format!("bits are moved from 0 to 63 places, and {} was asked for", p)) }
+    };
+    Some(match function {
+        "bits_and" => Ok(Value::Whole(whole(0) & whole(1))),
+        "bits_or" => Ok(Value::Whole(whole(0) | whole(1))),
+        "bits_xor" => Ok(Value::Whole(whole(0) ^ whole(1))),
+        "bits_not" => Ok(Value::Whole(!whole(0))),
+        // (Bits pushed off the top are gone; moving down keeps the sign, as halving does.)
+        "shift_left" => places(1).map(|p| Value::Whole(((whole(0) as u64) << p) as i64)),
+        "shift_right" => places(1).map(|p| Value::Whole(whole(0) >> p)),
+        "low_bits" => match whole(1) {
+            64 => Ok(Value::Whole(whole(0))),
+            count @ 0..=63 => Ok(Value::Whole((whole(0) as u64 & ((1u64 << count) - 1)) as i64)),
+            count => Err(format!("a whole number has 64 bits, and its lowest {} were asked for", count)),
+        },
+        "unsigned" | "unsigned_big" | "signed" | "signed_big" => part(whole(2), 8).map(|mut b| {
+            if function.ends_with("_big") {
+                b.reverse();
+            }
+            let mut all = [0u8; 8];
+            all[..b.len()].copy_from_slice(&b);
+            let n = u64::from_le_bytes(all);
+            let bits = b.len() as u32 * 8;
+            // (With a sign: the top bit of what was read is the sign of the whole.)
+            Value::Whole(if function.starts_with("signed") && bits < 64 { ((n << (64 - bits)) as i64) >> (64 - bits) } else { n as i64 })
+        }),
+        "float_at" => part(4, 4).map(|b| Value::Number(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
+        "double_at" => part(8, 8).map(|b| {
+            let mut all = [0u8; 8];
+            all.copy_from_slice(&b);
+            Value::Number(f64::from_le_bytes(all))
+        }),
+        "text_at" => part(whole(2), 1 << 24).map(|b| Value::Text(Counted::new(String::from(String::from_utf8_lossy(&b))))),
+        "bytes_of" => split(whole(1)).map(|b| bytes_out(&b)),
+        "bytes_of_big" => split(whole(1)).map(|mut b| {
+            b.reverse();
+            bytes_out(&b)
+        }),
+        "bytes_of_text" => match args.first() {
+            Some(Value::Text(words)) => Ok(bytes_out(words.as_bytes())),
+            _ => Err(String::from("Bravo itself went wrong here (a text was expected)")),
+        },
+        "float_bytes" => match args.first() {
+            Some(Value::Number(n)) => Ok(bytes_out(&(*n as f32).to_le_bytes())),
+            _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
+        },
+        "double_bytes" => match args.first() {
+            Some(Value::Number(n)) => Ok(bytes_out(&n.to_le_bytes())),
+            _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
+        },
+        _ => return None,
+    })
 }
 
 /// A list of numbers, whole or not, as numbers.

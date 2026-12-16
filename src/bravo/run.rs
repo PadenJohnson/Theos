@@ -423,10 +423,10 @@ struct Out {
     steps: Vec<Step>,
     /// It's out now. (A loop's isn't, between one item and the next.)
     out: bool,
-    /// A loop's: which item it's on (0: none yet), and how many the list had.
+    /// A loop's (`for each change`). How it stands is in the frame, from this place on:
+    /// how many items it has taken out, whether one is out now, how many the list had.
     looped: bool,
-    item: usize,
-    count: usize,
+    state: usize,
 }
 
 /// One of the things a program is doing at once: its own stack and frames, so it can be
@@ -1279,7 +1279,17 @@ impl<'a> Machine<'a> {
     }
 
     /// Something that was out of its place put back.
-    fn put_back(&mut self, o: Out) {
+    fn put_back(&mut self, mut o: Out) {
+        // (A loop's: whether an item is out, and which, are in the frame, where machine
+        // code keeps them too.)
+        if o.looped {
+            let item = match self.stack.get(o.state) {
+                Some(Value::Whole(n)) => *n,
+                _ => 0,
+            };
+            o.out = matches!(self.stack.get(o.state + 1), Some(Value::Truth(true)));
+            o.steps.push(Step::Item(item, 0));
+        }
         if o.out {
             let v = core::mem::replace(&mut self.stack[o.at], Value::Nothing);
             if let Ok(p) = place(&mut self.stack, &mut self.room, o.root, &o.steps) {
@@ -1341,7 +1351,7 @@ impl<'a> Machine<'a> {
                 Ok(p) => {
                     let taken = core::mem::replace(p, Value::Nothing);
                     self.stack[top + k] = taken;
-                    self.now.outs.push(Out { frames: depth, at: top + k, root, steps, out: true, looped: false, item: 0, count: 0 });
+                    self.now.outs.push(Out { frames: depth, at: top + k, root, steps, out: true, looped: false, state: 0 });
                 }
                 Err(e) => {
                     // (What was already taken goes back.)
@@ -1810,27 +1820,39 @@ impl<'a> Machine<'a> {
                             pc = to as usize;
                         }
                     }
-                    Ins::ChangeOpen(p, slot) => {
+                    Ins::ChangeOpen(p, slot, state) => {
                         let mut steps = Vec::new();
                         let root = base + tri!(self.steps(&chunk.places[p as usize], base, &mut steps)) as usize;
                         let Value::List(items) = tri!(place(&mut self.stack, &mut self.room, root, &steps)) else { return broken() };
                         let count = items.len();
                         let frames = self.now.frames.len() as u32;
-                        self.now.outs.push(Out { frames, at: base + slot as usize, root, steps, out: false, looped: true, item: 0, count });
+                        // How the loop stands is kept in three places of the frame: how
+                        // many items it has taken out, whether one is out now, and how
+                        // many there were to begin with.
+                        let state = base + state as usize;
+                        self.stack[state] = Value::Whole(0);
+                        self.stack[state + 1] = Value::Truth(false);
+                        self.stack[state + 2] = Value::Whole(count as i64);
+                        self.now.outs.push(Out { frames, at: base + slot as usize, root, steps, out: false, looped: true, state });
                     }
-                    Ins::ChangeNext(to) => {
-                        let more = matches!(self.now.outs.last(), Some(o) if o.looped && o.item < o.count);
-                        if more {
+                    Ins::ChangeNext(to) | Ins::ChangeNextIn(_, _, to) => {
+                        let Some(o) = self.now.outs.last().filter(|o| o.looped) else { return broken() };
+                        let state = o.state;
+                        let (Value::Whole(item), Value::Whole(count)) = (&self.stack[state], &self.stack[state + 2]) else { return broken() };
+                        let (item, count): (i64, i64) = (*item, *count);
+                        if item < count {
                             tri!(self.step(0));
                             let Some(o) = self.now.outs.last_mut() else { return broken() };
                             // The item out of the list, to be worked on.
-                            o.item += 1;
-                            o.steps.push(Step::Item(o.item as i64, 0));
-                            match place(&mut self.stack, &mut self.room, o.root, &o.steps) {
-                                Ok(p) => {
-                                    let v = core::mem::replace(p, Value::Nothing);
-                                    self.stack[o.at] = v;
-                                    o.out = true;
+                            o.steps.push(Step::Item(item + 1, 0));
+                            let taken = place(&mut self.stack, &mut self.room, o.root, &o.steps).map(|p| core::mem::replace(p, Value::Nothing));
+                            o.steps.pop();
+                            match taken {
+                                Ok(v) => {
+                                    let at = o.at;
+                                    self.stack[at] = v;
+                                    self.stack[state] = Value::Whole(item + 1);
+                                    self.stack[state + 1] = Value::Truth(true);
                                 }
                                 Err(e) => return Err(at_line(e, chunk.lines[pc - 1])),
                             }
@@ -1839,16 +1861,19 @@ impl<'a> Machine<'a> {
                             pc = to as usize;
                         }
                     }
-                    Ins::ChangeBack => {
-                        let Some(o) = self.now.outs.last_mut() else { return broken() };
-                        if o.out {
+                    Ins::ChangeBack | Ins::ChangeBackIn(..) => {
+                        let Some(o) = self.now.outs.last_mut().filter(|o| o.looped) else { return broken() };
+                        let state = o.state;
+                        if matches!(self.stack[state + 1], Value::Truth(true)) {
+                            let Value::Whole(item) = self.stack[state] else { return broken() };
                             let v = core::mem::replace(&mut self.stack[o.at], Value::Nothing);
-                            match place(&mut self.stack, &mut self.room, o.root, &o.steps) {
-                                Ok(p) => *p = v,
-                                Err(e) => return Err(at_line(e, chunk.lines[pc - 1])),
-                            }
+                            o.steps.push(Step::Item(item, 0));
+                            let put = place(&mut self.stack, &mut self.room, o.root, &o.steps).map(|p| *p = v);
                             o.steps.pop();
-                            o.out = false;
+                            if let Err(e) = put {
+                                return Err(at_line(e, chunk.lines[pc - 1]));
+                            }
+                            self.stack[state + 1] = Value::Truth(false);
                         }
                     }
                     Ins::ChangeClose => {
@@ -2372,7 +2397,8 @@ impl<'a> Machine<'a> {
         // only ever sees those: a file's name (looked over here, so that it's the same
         // everywhere what can be one) and words. `keep`: the value as words first
         // (`keep.rs`).
-        if the.name == "store" && function != "file_names" {
+        // (And a file read or written as bytes, by `machine`.)
+        if (the.name == "store" && function != "file_names") || (the.name == "machine" && matches!(function, "read_bytes" | "write_bytes")) {
             let file = match &given[0] {
                 Value::Text(name) => super::kit::file_name(name),
                 _ => None,
@@ -2400,11 +2426,14 @@ impl<'a> Machine<'a> {
                 }
             }
         }
-        let done = if the.native {
-            // (What it makes is about as big as what it's given.)
+        let done = if the.native || super::kit::here(the.name, function) {
+            // (What it makes is about as big as what it's given: a value for each item,
+            // and, where a text is made bytes, for each of its letters.)
             for v in &given[..n] {
-                if let Value::List(items) = v {
-                    self.room.takes(items.len() * VALUE + HEAD)?;
+                match v {
+                    Value::List(items) => self.room.takes(items.len() * VALUE + HEAD)?,
+                    Value::Text(words) if !the.native => self.room.takes(words.len() * VALUE + HEAD)?,
+                    _ => {}
                 }
             }
             super::kit::native(the.name, function, &given[..n]).map(Some)
@@ -2864,6 +2893,13 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
             out.push_str(&x);
             out.push_str(&y);
             Value::Text(Counted::new(out))
+        }
+        (Op::Join, Value::List(x), Value::List(y)) => {
+            room.takes((x.len() + y.len()) * VALUE + HEAD)?;
+            let mut out = Vec::with_capacity(x.len() + y.len());
+            out.extend(x.iter().cloned());
+            out.extend(y.iter().cloned());
+            Value::List(Counted::new(Items(out)))
         }
         (Op::Eq, x, y) => Value::Truth(same(&x, &y)),
         (Op::Ne, x, y) => Value::Truth(!same(&x, &y)),

@@ -1228,6 +1228,16 @@ impl Process {
                 *link.want_size.lock() = Some((a.min(8192) as u32, b.min(8192) as u32));
                 self.regs.answer(0);
             }
+            call::ABOUT => {
+                use crate::appabi::about;
+                let (heap, used) = crate::memory::heap_use();
+                self.regs.answer(match a {
+                    about::MEMORY => heap as u64,
+                    about::MEMORY_FREE => heap.saturating_sub(used) as u64,
+                    about::BATTERY => battery_now().map_or(call::NONE, |p| p as u64),
+                    _ => call::NONE,
+                });
+            }
             call::LEAF => {
                 use crate::appabi::leaf as op;
                 let (what, n) = (a & 255, (a >> 8 & 255) as u8);
@@ -4254,4 +4264,15 @@ fn new_page() -> *mut u8 {
 
 fn free_page(p: *mut u8) {
     unsafe { alloc::alloc::dealloc(p, Layout::from_size_align(PAGE as usize, PAGE as usize).unwrap()) }
+}
+
+/// How full the battery is (0 to 100), on a computer that has one and says.
+#[cfg(target_arch = "x86_64")]
+fn battery_now() -> Option<u8> {
+    crate::aml::latest().filter(|p| p.has_battery()).and_then(|p| p.percent())
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn battery_now() -> Option<u8> {
+    None
 }

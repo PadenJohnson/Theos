@@ -443,7 +443,8 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                     taken(e, &mut emptied);
                 }
                 emptied.iter().for_each(|s| put!(*s, Holds::Empty));
-                put!(d, Holds::Other);
+                // (What kind of value the tree works out, where its shape says.)
+                put!(d, reads);
             }
             Ins::Do(tree) => {
                 if let Some(e) = chunk.exprs.get(tree as usize) {
@@ -497,8 +498,8 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 next = false;
                 to = Some(t);
             }
-            Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::UnlessCase(_, _, t) | Ins::ChangeNext(t) => to = Some(t),
-            Ins::Round | Ins::RangeStart(_) | Ins::ChangeBack | Ins::ChangeClose | Ins::Tried | Ins::Join | Ins::ColumnOpen | Ins::ColumnClose(_) | Ins::Space | Ins::Native(_) => {}
+            Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::UnlessCase(_, _, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) => to = Some(t),
+            Ins::Round | Ins::RangeStart(_) | Ins::ChangeBack | Ins::ChangeBackIn(..) | Ins::ChangeClose | Ins::Tried | Ins::Join | Ins::ColumnOpen | Ins::ColumnClose(_) | Ins::Space | Ins::Native(_) => {}
             Ins::EachNext(list, slot, t) => {
                 // (Over: nothing is touched. Another item: the count goes up, and the item
                 // is in its place.)
@@ -531,12 +532,16 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 aside = Some((t, now.clone()));
                 put!(left, Holds::Whole);
             }
-            Ins::ChangeOpen(p, slot) => {
+            Ins::ChangeOpen(p, slot, state) => {
                 if let Some(p) = chunk.places.get(p as usize) {
                     taken_in_place(p, &mut emptied);
                 }
                 emptied.iter().for_each(|s| put!(*s, Holds::Empty));
                 put!(slot, Holds::Other);
+                // (How the loop stands: two counts and a truth, from here on.)
+                put!(state, Holds::Whole);
+                put!(state + 1, Holds::Truth);
+                put!(state + 2, Holds::Whole);
             }
             Ins::Held(d, ..) => put!(d, Holds::Other),
             Ins::Open(p) => {
@@ -1074,6 +1079,66 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.load(3, src, HELD);
                 self.a.store_at(0, field * VALUE + HELD, 3);
             }
+            // A changing loop over a list that's one of the function's own names: the
+            // next item out of the list into its place (the list's own place holds
+            // nothing meanwhile), and the item back again. The loop's end, and anything
+            // out of the ordinary, are the interpreter's.
+            Ins::ChangeNextIn(list, both, _) if self.kind(both >> 16) == Whole && self.kind((both >> 16) + 1) == Truth && self.kind((both >> 16) + 2) == Whole => {
+                let (slot, state) = (both & 0xFFFF, both >> 16);
+                let out = self.out(pc);
+                // (Something still out, or the list done: not this code's to see to.)
+                self.a.load_byte(0, state + 1, TRUTH);
+                self.a.if_zero(0, false, out);
+                self.a.load(1, state, HELD);
+                self.a.load(2, state + 2, HELD);
+                self.a.if_cmp(Cond::Ge, 1, 2, out);
+                // (The list must be this holder's alone, and still have that item.)
+                self.items(list, true, Some(out));
+                self.a.if_below(1, 2, false, out);
+                self.a.round(out);
+                self.a.step_on(0, 1);
+                self.a.load_at(3, 0, 0);
+                self.a.store(slot, 0, 3);
+                self.a.load_at(3, 0, HELD);
+                self.a.store(slot, HELD, 3);
+                self.a.store_kind_at(0, 0, self.lay.nothing);
+                self.a.number(3, 1);
+                self.a.add(1, 3, out);
+                self.put_whole(state, 1);
+                self.put_truth(state + 1, 3);
+            }
+            Ins::ChangeBackIn(list, both) if self.kind(both >> 16) == Whole && self.kind((both >> 16) + 1) == Truth => {
+                let (slot, state) = (both & 0xFFFF, both >> 16);
+                let out = self.out(pc);
+                let done = self.a.label();
+                self.a.load_byte(0, state + 1, TRUTH);
+                self.a.if_zero(0, true, done);
+                self.a.load(1, state, HELD);
+                self.a.number(3, 1);
+                self.a.sub(1, 3, out);
+                self.items(list, true, Some(out));
+                self.a.if_below(1, 2, false, out);
+                self.a.step_on(0, 1);
+                // (Its place in the list holds nothing, as it was left: anything else
+                // there would have to be let go of, which is the interpreter's.)
+                self.a.load_byte_at(2, 0, 0);
+                self.a.number(3, self.lay.nothing as i64);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load(3, slot, 0);
+                self.a.store_at(0, 0, 3);
+                self.a.load(3, slot, HELD);
+                self.a.store_at(0, HELD, 3);
+                self.a.store_kind(slot, self.lay.nothing);
+                self.a.number(3, 0);
+                self.put_truth(state + 1, 3);
+                self.a.bind(done);
+            }
+            // Something that may be nothing, looked at: which way to go.
+            Ins::IfNothing(r, to) | Ins::IfSome(r, to) => {
+                self.a.load_byte(0, r, 0);
+                self.a.number(1, self.lay.nothing as i64);
+                self.a.if_cmp(if matches!(ins, Ins::IfNothing(..)) { Cond::Eq } else { Cond::Ne }, 0, 1, self.at[to as usize]);
+            }
             Ins::Call(f, args, d) => return self.call(pc, f, args, d),
             Ins::Return(r) => return self.give_back(pc, Some(r)),
             Ins::ReturnNothing => return self.give_back(pc, None),
@@ -1295,7 +1360,7 @@ impl<A: Asm> Maker<'_, A> {
 /// The instruction an instruction may go to (besides the one after it).
 fn goes_to(ins: &Ins) -> Option<u32> {
     match *ins {
-        Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => Some(t),
+        Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => Some(t),
         Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::EachNext(_, _, t) | Ins::RangeNext(_, _, t) | Ins::UnlessCase(_, _, t) => Some(t),
         _ => None,
     }

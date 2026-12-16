@@ -100,7 +100,34 @@ fn op_kind(op: Op) -> Kind {
 /// What kind of value each of a function's named places holds, by its type; and, for each
 /// instruction that reads a record's field or a list's item, the kind of what it reads
 /// (which nothing but the types can say). Machine code is made by these (`native.rs`).
-fn kinds(ops: &[Ins], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Kind>]) -> (Vec<Kind>, Vec<Kind>) {
+/// The kind of value a tree works out, where its shape says (a number written out, a
+/// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
+/// wherever it isn't plain: that's always safe to say.
+fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Kind>]) -> Kind {
+    match e {
+        Expr::Whole(_) => Kind::Whole,
+        Expr::Number(_) => Kind::Number,
+        Expr::Truth(_) | Expr::Not(_) | Expr::And(..) | Expr::Or(..) => Kind::Truth,
+        Expr::Binary(op, ..) => op_kind(*op),
+        Expr::Local(slot) if *slot < locals => types.get(*slot as usize).map_or(Kind::Other, kind_of),
+        Expr::Field(inner, k) => match &**inner {
+            Expr::Local(slot) if *slot < locals => match types.get(*slot as usize) {
+                Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(*k as usize)).copied().unwrap_or(Kind::Other),
+                _ => Kind::Other,
+            },
+            _ => Kind::Other,
+        },
+        // (A minus sign gives what it was given: a whole number or a number.)
+        Expr::Neg(inner, ..) => match tree_kind(inner, locals, types, fields) {
+            kind @ (Kind::Whole | Kind::Number) => kind,
+            _ => Kind::Other,
+        },
+        Expr::Builtin(Builtin::WholeToNumber, ..) => Kind::Number,
+        _ => Kind::Other,
+    }
+}
+
+fn kinds(ops: &[Ins], exprs: &[Expr], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Kind>]) -> (Vec<Kind>, Vec<Kind>) {
     let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, kind_of) } else { Kind::Other };
     let reads = ops
         .iter()
@@ -117,6 +144,9 @@ fn kinds(ops: &[Ins], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Kin
             // says what they are.)
             Ins::EachNext(_, slot, _) => named(slot),
             Ins::Binary(op, ..) | Ins::BinaryK(op, ..) | Ins::BinaryF(op, ..) => op_kind(op),
+            // (A tree worked out into a place: what kind of value that is, where the
+            // tree's shape says.)
+            Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields)),
             _ => Kind::Other,
         })
         .collect();
@@ -341,7 +371,7 @@ impl<'a> Lower<'a> {
     }
 
     fn done(self) -> Chunk {
-        let (kinds, reads) = kinds(&self.ops, self.locals, self.most, &self.types, &self.all.fields);
+        let (kinds, reads) = kinds(&self.ops, &self.exprs, self.locals, self.most, &self.types, &self.all.fields);
         Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new() }
     }
 
@@ -368,7 +398,7 @@ impl<'a> Lower<'a> {
     /// Point a jump at where it goes.
     fn patch(&mut self, at: usize, to: u32) {
         match &mut self.ops[at] {
-            Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => *t = to,
+            Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => *t = to,
             Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::EachNext(_, _, t) | Ins::RangeNext(_, _, t) | Ins::UnlessCase(_, _, t) => *t = to,
             _ => {}
         }
@@ -1088,16 +1118,32 @@ impl<'a> Lower<'a> {
                 self.emit(Ins::Clear(at + 1));
             }
             Stmt::ForEachChange(slot, p, body) => {
+                // (Where the list is one of the function's own names, the instructions
+                // say so: machine code can go round such a loop.)
+                let list = match &p {
+                    Place::Local(list) => Some(*list),
+                    _ => None,
+                };
                 let p = self.a_place(p);
-                self.emit(Ins::ChangeOpen(p, slot));
+                // (Three working places for how the loop stands, kept for as long as it
+                // goes round.)
+                let state = self.temps(3);
+                self.emit(Ins::ChangeOpen(p, slot, state));
                 let top = self.here();
                 self.round_line(line);
-                let out = self.emit(Ins::ChangeNext(0));
+                let named = list.filter(|_| slot < 1 << 16 && state < 1 << 16);
+                let out = self.emit(match named {
+                    Some(list) => Ins::ChangeNextIn(list, slot | state << 16, 0),
+                    None => Ins::ChangeNext(0),
+                });
                 let (leaves, skips) = self.body(body, true);
                 self.line = line;
                 // A round's end (and where `skip` goes): the item back in, and round again.
                 let back = self.here();
-                self.emit(Ins::ChangeBack);
+                self.emit(match named {
+                    Some(list) => Ins::ChangeBackIn(list, slot | state << 16),
+                    None => Ins::ChangeBack,
+                });
                 self.emit(Ins::Jump(top));
                 // Where `leave` goes: the item back in, and the loop over.
                 let left = self.here();

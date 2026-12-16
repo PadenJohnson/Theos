@@ -505,10 +505,21 @@ pub enum Ins {
     RepeatNext(u32, u32),
     /// `for each change`: the list is found (one of `Chunk::places`), and the place its
     /// items come out to; the next item out, or go to; the item back in; the loop over.
-    ChangeOpen(u32, u32),
+    /// (And the first of three working places that say how the loop stands: how many
+    /// items it has taken out so far, whether one is out now, and how many the list had
+    /// when it began. They're places of the frame so that machine code can go round the
+    /// loop by itself.)
+    ChangeOpen(u32, u32, u32),
     ChangeNext(u32),
     ChangeBack,
     ChangeClose,
+    /// `ChangeNext` and `ChangeBack` where the list is one of the function's own names
+    /// (and not a part of something): the list's place, the item's place with the three
+    /// working places' first (the low and the high half), and, for the first, where to go
+    /// when the list is done. The interpreter carries them out as it does the plain ones;
+    /// machine code can do them, since it can find the list.
+    ChangeNextIn(u32, u32, u32),
+    ChangeBackIn(u32, u32),
 
     // ---- `when` ----
     /// Unless the place holds this case of its choice, go to.

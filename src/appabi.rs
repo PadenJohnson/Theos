@@ -253,9 +253,20 @@ pub mod call {
     /// usual events with the window's number in the next byte up of `kind`
     /// (`event::SIZE | 2 << 8`: the second window's inside is now that size).
     pub const LEAF: u64 = 70;
+    /// What the computer has to say for itself: a = which (`about`). Answers the figure,
+    /// or `NONE` where there's none to give (a battery's, on a computer without one).
+    pub const ABOUT: u64 = 71;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
+}
+
+/// What `call::ABOUT` can be asked: how many bytes of memory Theos has to give out, how
+/// many of them aren't in use, and how full the battery is (0 to 100).
+pub mod about {
+    pub const MEMORY: u64 = 1;
+    pub const MEMORY_FREE: u64 = 2;
+    pub const BATTERY: u64 = 3;
 }
 
 /// What `call::LEAF` does (in a's lowest byte). `OPEN` (b, c = words; `wire`: the window's

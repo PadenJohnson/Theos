@@ -1983,8 +1983,16 @@ impl Checker {
                 (c, Type::Truth)
             }
             BinOp::Join => {
-                let cl = self.need(l, &Type::Text, "`&` (which joins two texts)");
-                let cr = self.need(r, &Type::Text, "`&` (which joins two texts)");
+                // Two texts made one; or two lists of the same kind of thing, the
+                // second's items after the first's.
+                let hint = want.filter(|w| matches!(w, Type::List(_)));
+                let (cl, tl) = self.expr(l, hint.or(Some(&Type::Text)));
+                if let Type::List(_) = &tl {
+                    let cr = self.need(r, &tl, "`&` (which here joins two lists)");
+                    return (both(Op::Join, cl, cr), tl);
+                }
+                let cl = self.fit(l, cl, tl, &Type::Text, "`&` (which joins two texts, or two lists)");
+                let cr = self.need(r, &Type::Text, "`&` (which joins two texts, or two lists)");
                 (both(Op::Join, cl, cr), Type::Text)
             }
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::WholeDiv | BinOp::Mod => {
@@ -2191,6 +2199,9 @@ impl Checker {
             T::Texts => Type::List(Counted::new(Type::Text)),
             T::Tally => Type::Table(Counted::new(Type::Text), Counted::new(Type::Whole)),
             T::MaybeText => Type::Maybe(Counted::new(Type::Text)),
+            T::Wholes => Type::List(Counted::new(Type::Whole)),
+            T::MaybeWholes => Type::Maybe(Counted::new(Type::List(Counted::new(Type::Whole)))),
+            T::MaybeWhole => Type::Maybe(Counted::new(Type::Whole)),
             T::Thing => Type::Thing,
             T::Things => Type::List(Counted::new(Type::Thing)),
             T::MaybeThing => Type::Maybe(Counted::new(Type::Thing)),
