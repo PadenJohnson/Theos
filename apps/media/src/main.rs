@@ -541,12 +541,13 @@ impl Drop for KernelH264 {
 }
 
 impl theos_app::App for Window {
-    /// Music and the Sound Editor are drawn at the screen's own pixels at Settings > Size's
-    /// larger sizes (everything of theirs goes through the canvas's calls; a cover is
-    /// enlarged). The Video Editor, Photos and Videos put pixels of their own on the window
-    /// in places, and are drawn small and enlarged until each has been gone through.
+    /// Drawn at the screen's own pixels at Settings > Size's larger sizes: everything goes
+    /// through the canvas's calls. Photos' open photo is fitted to the screen's pixels and
+    /// as sharp as the screen can show it; a film is Theos's to place; thumbnails, covers,
+    /// the Video Editor's preview and the photo editor's picture are made a pixel to a
+    /// layout pixel and enlarged, as before.
     fn native(&self) -> bool {
-        matches!(theos_app::arg(), 0 | 1)
+        true
     }
 
     fn draw(&mut self, c: &mut Canvas, r: Rect) {

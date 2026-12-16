@@ -764,21 +764,9 @@ impl MovieApp {
         c.fill_rect(a.x, a.y, a.w, a.h, BG);
         let p = Self::picture(r);
         if self.preview.w == p.w as usize && self.preview.h == p.h as usize {
-            let (cw, ch) = (c.w as i32, c.h as i32);
-            for y in 0..p.h {
-                let yy = p.y + y;
-                if yy < 0 || yy >= ch {
-                    continue;
-                }
-                let x0 = p.x.max(0);
-                let x1 = (p.x + p.w).min(cw);
-                if x0 >= x1 {
-                    continue;
-                }
-                let src = &self.preview.px[(y * p.w + (x0 - p.x)) as usize..(y * p.w + (x1 - p.x)) as usize];
-                let d = (yy * cw) as usize;
-                c.px[d + x0 as usize..d + x1 as usize].copy_from_slice(src);
-            }
+            // (Through the canvas, which knows where the window's pixels are at a larger
+            // size of things and enlarges the picture there.)
+            c.put_pixels(&self.preview.px, self.preview.w, self.preview.h, p.x, p.y);
         } else {
             c.fill_rect(p.x, p.y, p.w, p.h, 0);
         }

@@ -1723,27 +1723,35 @@ impl Photos {
                 c.text_centered(ia.x + ia.w / 2, ia.y + ia.h / 2 - 10, "Loading...", Size::Medium, true, VIEW_TEXT);
             }
             State::Ready { image: Some(img), .. } => {
-                let stale = !matches!(&self.view_cache, Some((ci, w, h, _)) if *ci == i && *w == ia.w && *h == ia.h);
+                // (The photo is fitted to its place in the screen's own pixels: at a larger
+                // size of things that's more of them than the place is laid out in, and
+                // the photo is as sharp as the screen can show it.)
+                let d = c.device_rect(ia);
+                let stale = !matches!(&self.view_cache, Some((ci, w, h, _)) if *ci == i && *w == d.w && *h == d.h);
                 if stale {
-                    let scaled = img.shrink_to_fit(ia.w.max(1) as usize, ia.h.max(1) as usize);
-                    self.view_cache = Some((i, ia.w, ia.h, scaled));
+                    let scaled = img.shrink_to_fit(d.w.max(1) as usize, d.h.max(1) as usize);
+                    self.view_cache = Some((i, d.w, d.h, scaled));
                 }
                 if self.zoom > 100 {
                     // Zoomed: the part of the photo around `centre`, enlarged (each screen
                     // pixel from the nearest photo pixel), clipped to the view.
                     let (w, h) = (img.w as i32, img.h as i32);
                     let fit = (ia.w as i64 * 1000 / w.max(1) as i64).min(ia.h as i64 * 1000 / h.max(1) as i64);
-                    let scale = fit * self.zoom as i64 / 100; // screen pixels per photo pixel, x1000
-                    let (cx, cy) = (ia.x + ia.w / 2, ia.y + ia.h / 2);
+                    // (Layout pixels per photo pixel, x1000; then the screen's own, which
+                    // is what the picture's pixels below are: `c.scale` halves of one to a
+                    // layout pixel.)
+                    let scale = fit * self.zoom as i64 / 100;
+                    let scale = scale * c.scale as i64 / 2;
+                    let (cx, cy) = (d.x + d.w / 2, d.y + d.h / 2);
                     let (cw, chh) = (c.w as i32, c.px.len() as i32 / (c.w as i32).max(1));
-                    for sy in ia.y.max(0)..(ia.y + ia.h).min(chh) {
+                    for sy in d.y.max(0)..(d.y + d.h).min(chh) {
                         let py = self.centre.1 as i64 + (sy - cy) as i64 * 1000 / scale.max(1);
                         if py < 0 || py >= h as i64 {
                             continue;
                         }
                         let row = &img.px[py as usize * img.w..][..img.w];
                         let line = sy as usize * c.w;
-                        for sx in ia.x.max(0)..(ia.x + ia.w).min(cw) {
+                        for sx in d.x.max(0)..(d.x + d.w).min(cw) {
                             let px = self.centre.0 as i64 + (sx - cx) as i64 * 1000 / scale.max(1);
                             if px >= 0 && px < w as i64 {
                                 c.px[line + sx as usize] = (row[px as usize] & 0xFF_FFFF) | crate::gfx::KEEP;
@@ -1754,17 +1762,20 @@ impl Photos {
                     c.round_rect(ia.x + ia.w - 80, ia.y + 8, 70, 30, 10, rgb(30, 32, 40));
                     c.text_centered(ia.x + ia.w - 45, ia.y + 13, &label, Size::Small, true, VIEW_TEXT);
                 } else if let Some((_, _, _, s)) = &self.view_cache {
-                    let (x, y) = (ia.x + (ia.w - s.w as i32) / 2, ia.y + (ia.h - s.h as i32) / 2);
+                    // (How big it is as things are laid out, for its place; its pixels go on
+                    // the screen as they are.)
+                    let (lw, lh) = (s.w as i32 * 2 / c.scale as i32, s.h as i32 * 2 / c.scale as i32);
+                    let (x, y) = (ia.x + (ia.w - lw) / 2, ia.y + (ia.h - lh) / 2);
                     if !s.opaque {
                         // Light checkerboard behind transparent images
-                        for ty in (0..s.h as i32).step_by(16) {
-                            for tx in (0..s.w as i32).step_by(16) {
+                        for ty in (0..lh).step_by(16) {
+                            for tx in (0..lw).step_by(16) {
                                 let shade = if (tx / 16 + ty / 16) % 2 == 0 { rgb(200, 200, 204) } else { rgb(160, 160, 166) };
-                                c.fill_rect(x + tx, y + ty, 16.min(s.w as i32 - tx), 16.min(s.h as i32 - ty), shade);
+                                c.fill_rect(x + tx, y + ty, 16.min(lw - tx), 16.min(lh - ty), shade);
                             }
                         }
                     }
-                    c.draw_image(s, x, y);
+                    c.draw_image_sharp(s, Some(s), x, y);
                 }
             }
             State::Failed(e) => {

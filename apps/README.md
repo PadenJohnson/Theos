@@ -52,11 +52,11 @@ is where each app stands, looked up in the code and, for the third column, looke
 
 | App | Runs as | Sharp at the larger sizes | Each person's own | Reaches files |
 |---|---|---|---|---|
-| Photos | `media` | no: photos, thumbnails and the editor's picture are fitted a pixel a dot | favourites, thumbnails; albums and dates shared | yes; prints |
-| Videos | `media` | no (the film itself is: Theos places it) | where each film was stopped, thumbnails | yes |
+| Photos | `media` | **yes, new**: the open photo is fitted to the screen's pixels, and zoomed in them; thumbnails and the editor's picture are enlarged | favourites, thumbnails; albums and dates shared | yes; prints |
+| Videos | `media` | **yes, new** (the film is Theos's to place, at the screen's pixels; thumbnails enlarged) | where each film was stopped, thumbnails | yes |
 | Music | `media` | **yes, new** (covers enlarged) | playlists | yes |
 | Sound Editor | `media` | **yes, new** | | yes |
-| Video Editor | `media` | no: the preview and the strip of pictures | | yes |
+| Video Editor | `media` | **yes, new** (the preview and the strip's pictures enlarged) | | yes |
 | Writer | `docs` | **yes, new** (pictures in a document enlarged) | recent documents (kept by the desktop); the dictionary shared | yes; prints |
 | Spreadsheets | `docs` | **yes, new** | the same | yes; prints |
 | Text Editor | `docs` | **yes, new**, its fixed-width letters too (they were a bitmap font until the same day) | the same | yes; prints |
@@ -90,9 +90,10 @@ What the table says, in short:
 - **Outside the kernel**: 35 of 41 apps. The six left are the ones that work on drives and
   settings directly; moving them needs calls for what they do (formatting, restoring,
   installing), which there aren't yet.
-- **Sharp at the larger sizes**: 25 of 41 (and a person's own programs), up from 14 this morning. What's left is every app
-  whose middle is a picture it makes itself: photos, film strips, PDF pages, a painting,
-  cards, and 3D. Each needs that picture made for the screen's pixels
+- **Sharp at the larger sizes**: 28 of 41 (and a person's own programs), up from 14 this
+  morning. What's left is every app whose middle is a picture it makes itself: PDF pages,
+  a painting, cards, a camera's picture, and 3D; and inside the sharp ones, the pictures
+  marked "enlarged" above. Each needs that picture made for the screen's pixels
   (`theos_app::scale()` says how many, `Canvas::put_pixels_sharp` places it), which is
   what a Bravo program's paper does now. The fixed-width letters (the Text Editor, Bravo,
   the Terminal, a program's words) were the other soft spot, a bitmap font that was
