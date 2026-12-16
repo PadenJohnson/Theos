@@ -1,0 +1,115 @@
+-- Texts, lists and records in machine code: handed to functions, read out of lists and
+-- records, put in places that held others, and let go of. Some are the last holder's
+-- (made for the call and gone after it), which is the interpreter's to see to.
+
+record Person
+    name: text
+    age: whole
+    likes: list of text
+end
+
+function longest(words: list of text) returns text
+    var best = ""
+    for each w in words
+        if count(w) > count(best) then
+            best = w
+        end
+    end
+    return best
+end
+
+function how_many(words: list of text, wanted: text) returns whole
+    var n = 0
+    for each w in words
+        if w is wanted then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+function oldest(people: list of Person) returns Person
+    var found = people[1]
+    for each p in people
+        if p.age > found.age then
+            found = p
+        end
+    end
+    return found
+end
+
+function name_of(p: Person) returns text
+    return p.name
+end
+
+function first_like(p: Person) returns text
+    let likes = p.likes
+    if count(likes) is 0 then
+        return "nothing"
+    end
+    return likes[1]
+end
+
+function pass_on(words: list of text) returns list of text
+    return words
+end
+
+function second(words: list of text) returns text
+    let kept = words
+    let one = kept[2]
+    return one
+end
+
+function maybe_first(words: list of text) returns maybe text
+    if count(words) is 0 then
+        return nothing
+    end
+    return words[1]
+end
+
+function sizes(rows: list of list of whole) returns whole
+    var all = 0
+    for each row in rows
+        for each n in row
+            all = all + n
+        end
+    end
+    return all
+end
+
+function early(words: list of text, n: whole) returns whole
+    if n < 0 then
+        return 0
+    end
+    let copy = words
+    return count(copy) + n
+end
+
+function main()
+    let words = ["pear", "fig", "banana", "kiwi", "fig"]
+    show longest(words)
+    show how_many(words, "fig")
+    show longest(["a", "bcd", "ef"])
+    show how_many(pass_on(words), "kiwi")
+    show second(words)
+    show second(["x", "y"])
+    show maybe_first(words) or else "none"
+    show maybe_first([]) or else "none"
+    let people = [Person(name: "Ann", age: 31, likes: ["tea", "maps"]), Person(name: "Bo", age: 44, likes: []), Person(name: "Cy", age: 27, likes: ["chess"])]
+    show name_of(oldest(people))
+    show first_like(people[1]) & ", " & first_like(people[2])
+    show sizes([[1, 2], [3], [], [4, 5, 6]])
+    show early(words, -1) + early(words, 2)
+    -- Many times over, so that a count gone wrong would run out or run away.
+    var total = 0
+    var letters = 0
+    for k from 1 to 20000
+        total = total + how_many(words, "fig") + early(words, k mod 3 - 1)
+        letters = letters + count(longest(words)) + count(name_of(oldest(people))) + count(second(words))
+        letters = letters + count(first_like(people[1 + k mod 3]))
+    end
+    show total
+    show letters
+    show words
+    show people[2]
+end

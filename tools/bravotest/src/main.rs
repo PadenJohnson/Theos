@@ -928,6 +928,17 @@ fn from_files(score: &mut Score) {
             let alone = told_on(&source, true, &answers, false).0;
             score.check(&format!("{}: the same on one core as on {} ({} pieces of work shared out)", name, cores, shared), alone == got && (shared > 0 || cores < 2), || differ(&alone, &got));
         }
+        // With machine code or without, everything the program made is let go of by the
+        // time it's over: as much memory is held after it as before. (Machine code does
+        // some of the counting of who holds what; a count gone wrong would show here, or
+        // as memory given back twice. Run once before, for whatever is made once.)
+        let held = |limits: Limits| {
+            let before = LIVE.load(Relaxed);
+            drop(told_how(&source, true, &answers, limits));
+            LIVE.load(Relaxed) as isize - before as isize
+        };
+        let (with, without) = (held(Limits::default()), held(Limits { native: false, ..Limits::default() }));
+        score.check(&format!("{}: nothing is left held when it's over", name), with == 0 && without == 0, || format!("{} bytes more are held after it with machine code, {} without", with, without));
         // Made to be stepped through and looked at as it goes (everything in sight, at
         // each of its first few thousand lines), it does what it does anyway.
         let (looked_at, seen) = told_looked_at(&source, &answers, 4000);

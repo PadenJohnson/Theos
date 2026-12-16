@@ -1,0 +1,43 @@
+-- Functions called in a loop: one handed a list, one a record, one three whole numbers,
+-- 300,000 times each.
+
+record Point
+    x: number
+    y: number
+end
+
+function total(prices: list of whole) returns whole
+    var sum = 0
+    for each p in prices
+        sum = sum + p
+    end
+    return sum
+end
+
+function far(p: Point) returns number
+    return p.x * p.x + p.y * p.y
+end
+
+function clamp(v: whole, least: whole, most: whole) returns whole
+    if v < least then
+        return least
+    end
+    if v > most then
+        return most
+    end
+    return v
+end
+
+function main()
+    let prices = [3, 4, 5, 6]
+    let p = Point(x: 3.0, y: 4.0)
+    var sum = 0
+    var d = 0.0
+    for k from 1 to 300000
+        sum = sum + total(prices)
+        d = d + far(p)
+        sum = sum + clamp(k, 10, 1000)
+    end
+    show sum
+    show d
+end

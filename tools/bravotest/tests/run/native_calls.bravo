@@ -1,0 +1,121 @@
+-- Functions calling functions in machine code: plain sums, calls deeper than machine code
+-- keeps note of, lists and records handed over and given back, a function that leaves
+-- machine code part way, loops of calls longer than a turn, and answers nobody takes.
+
+record Point
+    x: number
+    y: number
+end
+
+function fib(n: whole) returns whole
+    if n < 2 then
+        return n
+    end
+    return fib(n - 1) + fib(n - 2)
+end
+
+function down(n: whole) returns whole
+    if n is 0 then
+        return 0
+    end
+    return 1 + down(n - 1)
+end
+
+function half(x: number) returns number
+    return x / 2.0
+end
+
+function even(n: whole) returns truth
+    if n is 0 then
+        return true
+    end
+    return odd(n - 1)
+end
+
+function odd(n: whole) returns truth
+    if n is 0 then
+        return false
+    end
+    return even(n - 1)
+end
+
+function total(prices: list of whole) returns whole
+    var sum = 0
+    for each p in prices
+        sum = sum + p
+    end
+    return sum
+end
+
+function first_n(n: whole) returns list of whole
+    var made: list of whole = []
+    for k from 1 to n
+        add(change made, k * k)
+    end
+    return made
+end
+
+function moved(p: Point, by: number) returns Point
+    return Point(x: p.x + by, y: p.y - by)
+end
+
+function length(p: Point) returns number
+    return sqrt(p.x * p.x + p.y * p.y)
+end
+
+function named(n: whole) returns text
+    if n mod 2 is 0 then
+        return "even {n}"
+    end
+    return "odd {n}"
+end
+
+function nothing_back(n: whole)
+    if n > 3 then
+        return
+    end
+    nothing_back(n + 1)
+end
+
+function three(a: whole, b: number, c: truth) returns number
+    if c then
+        return a + b
+    end
+    return a - b
+end
+
+function main()
+    show fib(20)
+    show down(100)
+    show down(300)
+    show down(5000)
+    show half(half(10.0))
+    show even(10)
+    show odd(7)
+    show even(1001)
+    let prices = [3, 4, 5]
+    show total(prices)
+    show total(first_n(10))
+    show first_n(4)
+    let p = moved(moved(Point(x: 1.0, y: 2.0), 2.0), 1.0)
+    show p
+    show length(Point(x: 3.0, y: 4.0))
+    show named(4) & ", " & named(7)
+    nothing_back(0)
+    -- (Answers nobody takes: plain, and counted.)
+    fib(5)
+    first_n(3)
+    named(2)
+    show three(1, 0.5, true) + three(1, 0.5, false)
+    -- A loop of calls longer than a turn.
+    var sum = 0
+    for k from 1 to 60000
+        sum = sum + fib(3) + total(prices)
+    end
+    show sum
+    var far = 0.0
+    for k from 1 to 30000
+        far = far + length(moved(p, 1.0))
+    end
+    show round(far)
+end
