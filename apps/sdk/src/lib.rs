@@ -1382,6 +1382,13 @@ pub fn window_size(wide: u32, tall: u32) {
     sys(call::WINDOW_SIZE, wide as u64, tall as u64, 0);
 }
 
+/// What the computer has to say for itself (`abi::about`): `None` where there's no such
+/// figure (the battery's, on a computer without one).
+pub fn about(which: u64) -> Option<u64> {
+    let said = sys(call::ABOUT, which, 0, 0).0;
+    (said != call::NONE).then_some(said)
+}
+
 /// The window fills the main screen (a video full screen), or not.
 pub fn fullscreen(on: bool) {
     sys(call::FULLSCREEN, on as u64, 0, 0);

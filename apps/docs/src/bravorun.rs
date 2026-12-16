@@ -61,6 +61,8 @@ const PAPER_MOST: i64 = 2000;
 const FRAME_US: u64 = 20_000;
 /// The most words in one of a program's files, and the most files in its folder.
 const FILE_MOST: usize = 4 * 1024 * 1024;
+/// The biggest file read as bytes (each byte is a value of its own to the program).
+const BYTES_MOST: usize = 1_000_000;
 /// Pictures from files (`picture`): the biggest file read, how many a program may have,
 /// the dots they may have in all, and the most a side is kept at (a bigger one is made
 /// smaller as it's read).
@@ -597,6 +599,72 @@ impl Hand {
         Ok(done)
     }
 
+    /// The `machine` sub-language's words that aren't worked out in Bravo itself: a file as
+    /// bytes (in the program's own folder, as `store` keeps files), and what the computer
+    /// says of itself.
+    fn machine(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
+        use theos_app::abi::about;
+        match function {
+            "cores" => return Ok(Value::Whole(crate::math::par::threads().max(1) as i64)),
+            "memory" => return Ok(Value::Whole(theos_app::about(about::MEMORY).unwrap_or(0) as i64)),
+            "memory_free" => return Ok(Value::Whole(theos_app::about(about::MEMORY_FREE).unwrap_or(0) as i64)),
+            "battery" => return Ok(theos_app::about(about::BATTERY).map_or(Value::Nothing, |p| Value::Whole(p.min(100) as i64))),
+            "read_bytes" | "write_bytes" => {}
+            _ => return Err(format!("Bravo itself went wrong here (`machine` has no `{}`)", function)),
+        }
+        let (mut storage, mut usb) = (Storage::new(), Usb::new());
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        let name = text_of(args.first());
+        let writing = function == "write_bytes";
+        if writing {
+            // (No more than ten writes in a second, as for files of words.)
+            while theos_app::cpu::now_us() < self.3.at + WRITE_EVERY_US {
+                side::pause();
+                if self.0.borrow().stop {
+                    return Err(String::from("stopped"));
+                }
+            }
+        }
+        let dir = self.folder(&mut storage, &mut usb, writing)?;
+        let files = match &dir {
+            Some(dir) => storage.list(&mut usb, dir).map_err(said)?,
+            None => Vec::new(),
+        };
+        let there = files.iter().find(|e| same_name(&e.name, name));
+        let done = if writing {
+            let bytes = crate::bravo::kit::bytes_in(args.get(1))?;
+            let Some(dir) = &dir else { return Err(String::from("the program's folder couldn't be made")) };
+            if bytes.len() > FILE_MOST {
+                return Err(format!("that's too much to keep in one file ({} MB; up to 4 can be)", bytes.len() / (1024 * 1024)));
+            }
+            match there {
+                Some(e) if e.is_dir => return Err(format!("`{}` is a folder", e.name)),
+                None if files.len() >= FILES_MOST => return Err(format!("the program's folder is full ({} files): it must `forget` some first", files.len())),
+                _ => {}
+            }
+            storage.save_file(&mut usb, dir, there, name, &bytes).map_err(said)?;
+            self.3.files.retain(|(n, _)| !same_name(n, name));
+            self.3.at = theos_app::cpu::now_us();
+            Value::Nothing
+        } else {
+            match there {
+                Some(e) if e.is_dir => Value::Nothing,
+                // (A value for each byte: a million bytes is as many as fit comfortably.)
+                Some(e) if e.size as usize > BYTES_MOST => return Err(format!("`{}` is too big to read as bytes ({} of them; up to a million can be)", e.name, e.size)),
+                Some(e) => {
+                    let bytes = storage.read_file(&mut usb, e).map_err(said)?;
+                    if !self.room(bytes.len() * 16 + 64) {
+                        return Err(String::from("there's no memory left for the file's bytes"));
+                    }
+                    crate::bravo::kit::bytes_out(&bytes)
+                }
+                None => Value::Nothing,
+            }
+        };
+        self.breathe()?;
+        Ok(done)
+    }
+
     /// The `game` and `game3d` sub-languages: the words are the world's (`bravo/play.rs`);
     /// `draw` puts the world on the paper.
     fn game(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
@@ -1015,6 +1083,7 @@ impl Host for Hand {
             "graphics" => {}
             "game" | "game3d" => return self.game(kit, function, args),
             "store" => return self.store(function, args),
+            "machine" => return self.machine(function, args),
             "time" => return self.time(function, args),
             "sound" => return self.sound(function, args),
             _ => return Err(format!("the `{}` sub-language can't be used here yet", kit)),
