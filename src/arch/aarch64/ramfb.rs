@@ -5,7 +5,7 @@
 //! without a restart, as it does with the Bochs VBE card on a PC. Only on QEMU (its SMBIOS
 //! says so): on a real board that address is memory.
 
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::memory::Dma;
 

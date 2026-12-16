@@ -27,9 +27,8 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
-use limine::mp::Cpu;
-use limine::response::MpResponse;
-use spin::Mutex;
+use crate::handover::{Cpu, MpResponse};
+use crate::sync::Mutex;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "arch/aarch64/smp.rs"]

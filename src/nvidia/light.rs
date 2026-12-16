@@ -35,7 +35,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{fence, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 /// Theos's block of video memory (chosen and tested at run time): the display engine's
 /// instance memory (64 KiB), the window's input LUT and the head's output LUT after it, and

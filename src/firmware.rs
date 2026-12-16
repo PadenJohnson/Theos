@@ -11,7 +11,7 @@
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 static RSDP: AtomicU64 = AtomicU64::new(0);
 

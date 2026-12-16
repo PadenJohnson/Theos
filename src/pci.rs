@@ -5,7 +5,7 @@
 
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, AtomicU8, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 use crate::port::Port;
 
 #[derive(Clone, Copy, Debug)]
@@ -313,7 +313,7 @@ pub fn scan() -> Vec<Device> {
 
 /// Every device's configuration header (its addresses and switches), kept across deep sleep:
 /// firmware doesn't always put it back. (domain, bus, dev, func, the 16 dwords).
-static SAVED: spin::Mutex<Vec<(u8, u8, u8, u8, [u32; 16])>> = spin::Mutex::new(Vec::new());
+static SAVED: crate::sync::Mutex<Vec<(u8, u8, u8, u8, [u32; 16])>> = crate::sync::Mutex::new(Vec::new());
 
 /// Every device told to stop reading and writing memory by itself (its bus mastering off),
 /// before the memory under it is replaced (a hibernated one put back). `restore_all`, in the

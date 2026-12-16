@@ -4,7 +4,7 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
-use spin::Once;
+use crate::sync::Once;
 
 /// One memory slot.
 #[derive(Clone, Debug, Default)]

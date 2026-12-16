@@ -23,7 +23,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Gen {

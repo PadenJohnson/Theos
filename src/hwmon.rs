@@ -41,7 +41,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU16, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 use crate::port::Port;
 
 /// Which family, and what differs within it.

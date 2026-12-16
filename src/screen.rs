@@ -13,7 +13,7 @@ use core::cell::{Cell, RefCell};
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use crate::intelgt::{can, Can, Engine};
-use limine::framebuffer::Framebuffer;
+use crate::handover::Framebuffer;
 
 #[derive(Clone, Copy)]
 pub struct Rgb(pub u8, pub u8, pub u8);

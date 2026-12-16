@@ -19,7 +19,7 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
-use spin::{Mutex, Once};
+use crate::sync::{Mutex, Once};
 
 use crate::fs::DirEntry;
 use crate::hda;

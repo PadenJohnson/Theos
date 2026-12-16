@@ -30,7 +30,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::arch::x86_64::{__cpuid, __cpuid_count, _rdtsc};
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use spin::{Mutex, Once};
+use crate::sync::{Mutex, Once};
 
 use crate::interrupts::rdmsr_safe;
 

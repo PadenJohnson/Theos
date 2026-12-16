@@ -196,7 +196,7 @@ pub struct Usb {
 /// so that path is tried in a virtual machine.
 pub static TEST_MMIO_XHCI: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static FILES_TEST_AT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
-pub static FILES_TEST_SECRET: spin::Mutex<String> = spin::Mutex::new(String::new());
+pub static FILES_TEST_SECRET: crate::sync::Mutex<String> = crate::sync::Mutex::new(String::new());
 /// When (in ticks) "selftest=copyto" with "selftest-delay" runs: for cards put in later.
 pub static COPY_TEST_AT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
@@ -214,7 +214,7 @@ enum Disk<'a> {
     Disc(crate::optical::DiscIo<'a>),
     Card(&'a mut crate::sdhci::Slot),
     /// An internal disk (None: Theos storage is using the disks this moment).
-    Internal(Option<spin::MutexGuard<'static, Vec<crate::disk::InternalDisk>>>, usize),
+    Internal(Option<crate::sync::MutexGuard<'static, Vec<crate::disk::InternalDisk>>>, usize),
 }
 
 impl<'a> Disk<'a> {
@@ -2140,7 +2140,7 @@ fn string_descriptor(hc: &mut Hc, slot: u8, index: u8) -> String {
 
 /// Something on USB the apps can browse: a drive's volume or a phone's storage.
 /// The last Bluetooth keyboard report (for presses and releases).
-static BT_PREV: spin::Mutex<[u8; 8]> = spin::Mutex::new([0; 8]);
+static BT_PREV: crate::sync::Mutex<[u8; 8]> = crate::sync::Mutex::new([0; 8]);
 
 pub struct UsbSource {
     pub drive: u32,

@@ -39,7 +39,7 @@ pub fn is_locked_name(name: &str) -> bool {
 /// those apps know them: their small pictures are taken out of the thumbs files when the
 /// original is deleted, and kept out of whatever is written there afterwards (an app
 /// that's open still has them in memory, and would write them back).
-static FORGOTTEN: spin::Mutex<Vec<String>> = spin::Mutex::new(Vec::new());
+static FORGOTTEN: crate::sync::Mutex<Vec<String>> = crate::sync::Mutex::new(Vec::new());
 
 fn is_thumbs(name: &str) -> bool {
     let n = name.to_ascii_lowercase();

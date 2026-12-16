@@ -25,7 +25,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::intelgt::{self, Can, Engine, Mem, MI_BATCH_BUFFER_END, MI_NOOP};
 

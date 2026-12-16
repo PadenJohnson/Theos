@@ -43,7 +43,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 /// Which revision of this code a saved trial mark is about (`Settings::engines`): raise it when
 /// what the engines are made to do changes, so the new code gets a careful first start of its
@@ -371,7 +371,7 @@ impl Engine {
         &KINDS[self as usize]
     }
 
-    fn ring(self) -> spin::MutexGuard<'static, Option<Ring>> {
+    fn ring(self) -> crate::sync::MutexGuard<'static, Option<Ring>> {
         RINGS[self as usize].lock()
     }
 

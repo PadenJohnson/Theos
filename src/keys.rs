@@ -10,7 +10,7 @@
 
 use alloc::string::String;
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::keymaps::{Layout, COMPOSE, LAYOUTS, SCANCODES};
 

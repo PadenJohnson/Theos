@@ -1249,7 +1249,7 @@ fn acl(handle: u16, l2: &[u8]) -> Action {
 }
 
 /// What Settings shows, and what it asks for.
-pub static STATUS: spin::Mutex<Option<Status>> = spin::Mutex::new(None);
+pub static STATUS: crate::sync::Mutex<Option<Status>> = crate::sync::Mutex::new(None);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Request {
@@ -1258,7 +1258,7 @@ pub enum Request {
     Forget(Addr),
 }
 
-pub static REQUESTS: spin::Mutex<Vec<Request>> = spin::Mutex::new(Vec::new());
+pub static REQUESTS: crate::sync::Mutex<Vec<Request>> = crate::sync::Mutex::new(Vec::new());
 
 pub fn request(r: Request) {
     REQUESTS.lock().push(r);

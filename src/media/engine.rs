@@ -14,7 +14,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Reverse;
 use core::sync::atomic::{AtomicU64, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use super::dec::{self, AudioDec, Pic, VideoDec};
 use super::{Demux, Packet, Read};

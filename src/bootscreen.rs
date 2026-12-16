@@ -8,7 +8,7 @@ use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::font::Face;
 use crate::gfx::{rgb, Canvas};

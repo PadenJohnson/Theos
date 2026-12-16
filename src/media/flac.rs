@@ -115,7 +115,7 @@ fn crc8(d: &[u8]) -> u8 {
 
 /// CRC-16 (polynomial 0x8005) of a frame, as in its footer.
 pub fn crc16(d: &[u8]) -> u16 {
-    static TABLE: spin::Once<[u16; 256]> = spin::Once::new();
+    static TABLE: crate::sync::Once<[u16; 256]> = crate::sync::Once::new();
     let t = TABLE.call_once(|| {
         let mut t = [0u16; 256];
         for (i, e) in t.iter_mut().enumerate() {

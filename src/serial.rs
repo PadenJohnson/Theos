@@ -3,7 +3,7 @@
 
 use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicBool, Ordering::{Acquire, Relaxed, Release}};
-use spin::Mutex;
+use crate::sync::Mutex;
 use crate::interrupts::without_interrupts;
 use crate::port::Port;
 

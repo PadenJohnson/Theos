@@ -24,7 +24,7 @@
 //! shows the crash screen.
 
 use core::sync::atomic::{AtomicU64, Ordering};
-use spin::Lazy;
+use crate::sync::Lazy;
 use x86_64::instructions::port::Port;
 use x86_64::instructions::segmentation::{Segment, CS, DS, ES, SS};
 use x86_64::instructions::tables::load_tss;
@@ -236,8 +236,8 @@ static X2APIC: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::
 static TIMER_COUNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 /// The I/O APICs (virtual address, first GSI, inputs) and what Theos routes through them
 /// (GSI, vector, MPS flags), kept for after deep sleep.
-static IOAPICS: spin::Mutex<alloc::vec::Vec<(u64, u32, u32)>> = spin::Mutex::new(alloc::vec::Vec::new());
-static ROUTES: spin::Mutex<alloc::vec::Vec<(u32, u8, u16)>> = spin::Mutex::new(alloc::vec::Vec::new());
+static IOAPICS: crate::sync::Mutex<alloc::vec::Vec<(u64, u32, u32)>> = crate::sync::Mutex::new(alloc::vec::Vec::new());
+static ROUTES: crate::sync::Mutex<alloc::vec::Vec<(u32, u8, u16)>> = crate::sync::Mutex::new(alloc::vec::Vec::new());
 
 /// Whether the timer runs on the local APIC (for the log and diagnostics).
 pub fn apic_timer() -> bool {

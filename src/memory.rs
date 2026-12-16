@@ -17,8 +17,8 @@ use core::alloc::{GlobalAlloc, Layout};
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 use alloc::alloc::{alloc_zeroed, dealloc};
-use limine::memory_map::{Entry, EntryType};
-use spin::Mutex;
+use crate::handover::{Entry, EntryType};
+use crate::sync::Mutex;
 
 use crate::tlsf::Tlsf;
 

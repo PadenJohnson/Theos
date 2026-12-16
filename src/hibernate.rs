@@ -28,8 +28,8 @@
 
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use limine::memory_map::{Entry, EntryType};
-use spin::Mutex;
+use crate::handover::{Entry, EntryType};
+use crate::sync::Mutex;
 
 /// The file, at the top of Theos storage.
 pub const FILE: &str = "Hibernate.sys";

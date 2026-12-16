@@ -121,7 +121,7 @@ pub fn is_people_file(name: &str) -> bool {
 }
 
 /// The people's pictures that are photos (256-pixel squares), by person.
-pub static PICTURES: spin::Mutex<Vec<(u32, Arc<Image>)>> = spin::Mutex::new(Vec::new());
+pub static PICTURES: crate::sync::Mutex<Vec<(u32, Arc<Image>)>> = crate::sync::Mutex::new(Vec::new());
 
 pub fn picture(id: u32) -> Option<Arc<Image>> {
     PICTURES.lock().iter().find(|p| p.0 == id).map(|p| p.1.clone())
@@ -257,7 +257,7 @@ impl People {
 }
 
 /// The people, and who's using the computer, for the Settings window (kept by the desktop).
-pub static STATUS: spin::Mutex<(Vec<Person>, u32)> = spin::Mutex::new((Vec::new(), 1));
+pub static STATUS: crate::sync::Mutex<(Vec<Person>, u32)> = crate::sync::Mutex::new((Vec::new(), 1));
 
 /// A person's picture: a circle of their colour with their initial.
 pub fn draw_face(c: &mut Canvas, cx: i32, cy: i32, r: i32, colour: u32, initial: char) {

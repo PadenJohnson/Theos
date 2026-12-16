@@ -31,7 +31,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::str::FromStr;
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use acpi::aml::namespace::{AmlName, NamespaceLevelKind};
 use acpi::aml::object::Object;

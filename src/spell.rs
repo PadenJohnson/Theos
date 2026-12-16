@@ -11,7 +11,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use spin::{Lazy, Mutex};
+use crate::sync::{Lazy, Mutex};
 
 use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
 

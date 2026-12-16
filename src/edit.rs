@@ -10,7 +10,7 @@
 
 use alloc::vec;
 use alloc::vec::Vec;
-use spin::Lazy;
+use crate::sync::Lazy;
 
 use crate::image::Image;
 pub use crate::retouch::Spot;

@@ -44,7 +44,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::alloc::Layout;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::appabi::{call, event, key, layout, Event};
 use crate::gfx::{Canvas, Rect};
@@ -3203,8 +3203,13 @@ impl Hosted {
             return;
         };
         let (w, h) = (body.w.clamp(1, 8192), body.h.clamp(1, 8192));
-        // (On a canvas at the screen's own pixels, an app that can draws at them too.)
-        let sc = if c.scale != 2 && l.status.load(SeqCst) & crate::appabi::status::NATIVE != 0 { c.scale } else { 2 };
+        // (On a canvas at the screen's own pixels, an app that can draws at them too: in its
+        // other windows as in its first.)
+        let native = match &l.leaf_of {
+            Some((owner, _)) => owner.upgrade().is_some_and(|o| o.status.load(SeqCst) & crate::appabi::status::NATIVE != 0),
+            None => l.status.load(SeqCst) & crate::appabi::status::NATIVE != 0,
+        };
+        let sc = if c.scale != 2 && native { c.scale } else { 2 };
         if self.size != (w, h, sc) {
             self.size = (w, h, sc);
             l.post(Event { kind: event::SIZE, a: w, b: h, c: sc as i32, t: 0 });

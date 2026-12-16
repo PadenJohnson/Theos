@@ -66,7 +66,7 @@ mod pc {
     use alloc::format;
     use core::arch::x86_64::{__cpuid, _rdtsc};
     use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-    use spin::{Mutex, Once};
+    use crate::sync::{Mutex, Once};
 
     use crate::interrupts::{rdmsr_safe, wrmsr_safe};
 

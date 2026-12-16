@@ -640,7 +640,7 @@ pub mod layout {
     /// Theos's fonts, read-only: a page saying where each is (`FONT_COUNT` pairs of
     /// address and length, as 64-bit numbers), then the fonts.
     pub const FONTS: u64 = 0x41_0000_0000;
-    pub const FONT_COUNT: usize = 9;
+    pub const FONT_COUNT: usize = 10;
     /// The end of what an app may use.
     pub const END: u64 = 0x42_0000_0000;
 }

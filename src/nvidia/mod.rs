@@ -35,7 +35,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 pub mod bios;
 pub mod audio;

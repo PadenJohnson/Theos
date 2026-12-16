@@ -19,7 +19,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 // Registers (SD Host Controller Simplified Specification).
 const SDMA_ADDR: u32 = 0x00;

@@ -46,7 +46,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{fence, AtomicBool, Ordering::SeqCst};
 
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use super::bios::{set_vpll, Bios, DcbOut, Init};
 use super::{vram_read, vram_write, Bar0};

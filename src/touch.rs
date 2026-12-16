@@ -17,7 +17,7 @@
 
 use crate::math::smooth::OneEuro;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 /// The drag's filter: still, 1 Hz; each 100 pixels a second adds 2 Hz.
 const SMOOTH: OneEuro = OneEuro::new(1.0, 0.02);

@@ -12,6 +12,8 @@ extern crate alloc;
 
 #[macro_use]
 mod serial; // must come first so kprintln! is visible to later modules
+mod handover;
+mod sync;
 mod appabi;
 mod apps;
 mod backup;
@@ -219,13 +221,12 @@ use core::panic::PanicInfo;
 use core::sync::atomic::Ordering::Relaxed;
 
 use alloc::string::String;
-use limine::request::{
-    ExecutableCmdlineRequest, ExecutableFileRequest, FramebufferRequest, HhdmRequest, MemoryMapRequest, ModuleRequest, MpRequest, RequestsEndMarker, RequestsStartMarker,
-    RsdpRequest, SmbiosRequest, StackSizeRequest,
+use handover::{
+    BaseRevision, ExecutableCmdlineRequest, ExecutableFileRequest, FramebufferRequest, HhdmRequest, MemoryMapRequest, ModuleRequest, MpRequest, RequestsEndMarker,
+    RequestsStartMarker, RsdpRequest, SmbiosRequest, StackSizeRequest,
 };
 #[cfg(target_arch = "aarch64")]
-use limine::request::DateAtBootRequest;
-use limine::BaseRevision;
+use handover::DateAtBootRequest;
 use interrupts::{cpu_irq, hlt};
 
 use cursor::Cursor;
@@ -238,7 +239,7 @@ use usb::Usb;
 use ps2::Event;
 use screen::Screen;
 
-// ---- Limine boot protocol requests ---------------------------------------
+// ---- What the kernel asks of the boot loader (`handover.rs`) ---------------
 
 #[used]
 #[link_section = ".requests"]
@@ -372,7 +373,7 @@ extern "C" fn kernel_main() -> ! {
     // reference clocks are; on ARM also the serial port, whose log's start (so far only in
     // memory) goes out once it's found.
     if let Some(r) = RSDP_REQUEST.get_response() {
-        let a = r.address() as u64;
+        let a = r.address();
         firmware::init(if a >= hhdm { a - hhdm } else { a });
     }
     // Boot option "testvmd": QEMU's NVMe drives as if behind an Intel VMD controller.
@@ -383,7 +384,7 @@ extern "C" fn kernel_main() -> ! {
     {
         serial::find_uart();
         if let Some(r) = DATE_AT_BOOT_REQUEST.get_response() {
-            rtc::start(r.timestamp().as_secs());
+            rtc::start(r.timestamp());
         }
         // The Raspberry Pi 4: its USB controller and screen don't see the processor's caches
         // (boot option "uncacheddma" tries that way in a virtual machine), and its PCI Express
@@ -401,14 +402,14 @@ extern "C" fn kernel_main() -> ! {
         if pi4 {
             pci::set_brcm(0xFD50_0000, 0x6_0000_0000, 0xF800_0000);
         } else if pi5 {
-            kprintln!("theos: Raspberry Pi 5 ({} MiB of memory)", mmap.entries().iter().filter(|e| e.entry_type == limine::memory_map::EntryType::USABLE).map(|e| e.length).sum::<u64>() >> 20);
+            kprintln!("theos: Raspberry Pi 5 ({} MiB of memory)", mmap.entries().iter().filter(|e| e.entry_type == handover::EntryType::USABLE).map(|e| e.length).sum::<u64>() >> 20);
         } else if let Some(&(phys, _, first, last)) = firmware::ecam().first() {
             // PCI configuration space, mapped into memory (the first segment).
             pci::set_ecam(phys, first, last);
         }
     }
     // Free memory below 1 MB, for the code that wakes the computer from deep sleep.
-    let low: alloc::vec::Vec<(u64, u64)> = mmap.entries().iter().filter(|e| e.entry_type == limine::memory_map::EntryType::USABLE && e.base < 0x10_0000).map(|e| (e.base, e.length)).collect();
+    let low: alloc::vec::Vec<(u64, u64)> = mmap.entries().iter().filter(|e| e.entry_type == handover::EntryType::USABLE && e.base < 0x10_0000).map(|e| (e.base, e.length)).collect();
     sleep::init(&low);
     #[cfg(target_arch = "x86_64")]
     hibernate::init(mmap.entries());
@@ -451,6 +452,8 @@ extern "C" fn kernel_main() -> ! {
         screen.set_mode(v as *mut u8, fw, fh, pitch);
     }
     let (w, h) = (screen.width, screen.height);
+    // (The crash screen's letters first, while everything it needs to make them works.)
+    crash::prepare();
     screen.register_for_crashes();
     kprintln!("theos: framebuffer {}x{}", w, h);
     // The boot screen, until the desktop is ready.
@@ -499,14 +502,7 @@ extern "C" fn kernel_main() -> ! {
     }
 
     // Which disk did we boot from? (Its GPT disk ID; lets Theos keep its library on its own stick.)
-    let boot_disk: Option<[u8; 16]> = EXECUTABLE_FILE_REQUEST.get_response().and_then(|r| r.file().gpt_disk_id()).map(|u| {
-        let mut g = [0u8; 16];
-        g[0..4].copy_from_slice(&u.a.to_le_bytes());
-        g[4..6].copy_from_slice(&u.b.to_le_bytes());
-        g[6..8].copy_from_slice(&u.c.to_le_bytes());
-        g[8..16].copy_from_slice(&u.d);
-        g
-    });
+    let boot_disk: Option<[u8; 16]> = EXECUTABLE_FILE_REQUEST.get_response().and_then(|r| r.file().gpt_disk_id());
     match boot_disk {
         Some(g) => kprintln!("theos: booted from GPT disk {:02x}{:02x}{:02x}{:02x}-...", g[3], g[2], g[1], g[0]),
         None => kprintln!("theos: boot disk has no GPT id"),
@@ -602,8 +598,7 @@ extern "C" fn kernel_main() -> ! {
             interrupts::rdmsr_safe(0x0bad_c0de), interrupts::rdmsr_safe(0x1b), apic, interrupts::rdmsr_safe(0x802), interrupts::rdmsr_safe(0xe7), interrupts::rdmsr_safe(0xc001_0064)
         );
     }
-    if let Some(e) = SMBIOS_REQUEST.get_response().and_then(|r| r.entry_64().or(r.entry_32())) {
-        let a = e.get() as u64;
+    if let Some(a) = SMBIOS_REQUEST.get_response().and_then(|r| r.entry_64().or(r.entry_32())) {
         smbios::init(if a >= hhdm { a - hhdm } else { a });
     }
     // Boot option "testsensors=nuvoton|ite|fintek|msi|nct6775|nct6776|winbond|w83667": a pretend sensor chip.
@@ -691,7 +686,7 @@ extern "C" fn kernel_main() -> ! {
 
     // Power off / restart need the ACPI tables.
     let rsdp_phys = RSDP_REQUEST.get_response().map(|r| {
-        let a = r.address() as u64;
+        let a = r.address();
         if a >= hhdm { a - hhdm } else { a }
     });
     let acpi = rsdp_phys.and_then(power::init);

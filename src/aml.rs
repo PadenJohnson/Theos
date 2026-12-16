@@ -28,7 +28,7 @@ use acpi::sdt::facs::Facs;
 use acpi::sdt::fadt::Fadt;
 use acpi::{AcpiTables, Handle, Handler, PciAddress, PhysicalMapping, RawPhysicalMapping};
 use alloc::collections::BTreeMap;
-use spin::Mutex;
+use crate::sync::Mutex;
 use crate::port::Port;
 
 use crate::battery::{self, Devices, Power};
@@ -383,22 +383,14 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static STOPPED: AtomicBool = AtomicBool::new(false);
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
-/// The crate's warnings go to the log (a few: some firmware warns a lot).
-struct Logger;
+/// The crate's warnings and errors go to the log (a few: some firmware warns a lot).
 static LOG_LINES: AtomicU32 = AtomicU32::new(0);
 
-impl log::Log for Logger {
-    fn enabled(&self, m: &log::Metadata) -> bool {
-        m.level() <= log::Level::Warn
+fn heard(_level: u8, words: core::fmt::Arguments) {
+    if LOG_LINES.fetch_add(1, SeqCst) < 30 {
+        kprintln!("acpi: {}", words);
     }
-    fn log(&self, r: &log::Record) {
-        if self.enabled(r.metadata()) && LOG_LINES.fetch_add(1, SeqCst) < 30 {
-            kprintln!("acpi: {}", r.args());
-        }
-    }
-    fn flush(&self) {}
 }
-static LOGGER: Logger = Logger;
 
 /// The RSDP's physical address (0: not started), whether the first reading worked, and
 /// boot option "batterycrashtest".
@@ -421,7 +413,7 @@ pub fn start(rsdp_phys: u64, cmdline: &str) {
         STOPPED.store(true, SeqCst);
         return;
     }
-    let _ = log::set_logger(&LOGGER).map(|()| log::set_max_level(log::LevelFilter::Warn));
+    acpi::said::to(heard, 2);
     CRASH_TEST.store(cmdline.split_whitespace().any(|w| w == "batterycrashtest"), SeqCst);
     RSDP.store(rsdp_phys, SeqCst);
     NEXT.store(0, SeqCst);

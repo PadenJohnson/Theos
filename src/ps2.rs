@@ -4,7 +4,7 @@
 #![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 
 use core::sync::atomic::{AtomicI32, AtomicU8, Ordering::*};
-use spin::Mutex;
+use crate::sync::Mutex;
 use crate::interrupts::without_interrupts;
 use crate::port::Port;
 use alloc::vec::Vec;

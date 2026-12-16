@@ -26,7 +26,7 @@
 use core::cell::UnsafeCell;
 use core::panic::PanicInfo;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 /// How long watched work may go without a sign of life (seconds).
 pub const PATIENCE: u64 = 20;

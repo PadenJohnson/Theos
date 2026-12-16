@@ -958,7 +958,7 @@ pub fn is_cover_name(name: &str) -> bool {
 }
 
 /// Files the bootloader loaded (development and test boots): name and bytes.
-pub static BOOT_FILES: spin::Mutex<Vec<(String, &'static [u8])>> = spin::Mutex::new(Vec::new());
+pub static BOOT_FILES: crate::sync::Mutex<Vec<(String, &'static [u8])>> = crate::sync::Mutex::new(Vec::new());
 
 /// Reads media from Theos storage and the boot drive.
 pub struct LibIo<'a> {

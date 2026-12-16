@@ -5,7 +5,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 use ttf_parser::{GlyphId, OutlineBuilder};
 
 use crate::raster::Raster;
@@ -22,6 +22,9 @@ pub enum Face {
     SerifBoldItalic,
     /// Maths and arrows (∑ ∫ √ ≤ → ...): what the others lack is drawn from this one.
     Math,
+    /// Every letter as wide as every other: the Text Editor's, Bravo's and the Terminal's
+    /// (`Canvas::mono_char`), and the crash screen's.
+    Mono,
 }
 
 impl Face {
@@ -44,7 +47,7 @@ impl Face {
     }
     /// The font's PostScript name, for PDFs.
     pub fn ps_name(self) -> &'static str {
-        ["NotoSans-Regular", "NotoSans-Bold", "NotoSans-Italic", "NotoSans-BoldItalic", "NotoSerif-Regular", "NotoSerif-Bold", "NotoSerif-Italic", "NotoSerif-BoldItalic", "NotoSansMath-Regular"][self as usize]
+        ["NotoSans-Regular", "NotoSans-Bold", "NotoSans-Italic", "NotoSans-BoldItalic", "NotoSerif-Regular", "NotoSerif-Bold", "NotoSerif-Italic", "NotoSerif-BoldItalic", "NotoSansMath-Regular", "NotoSansMono-Regular"][self as usize]
     }
 }
 
@@ -60,7 +63,7 @@ pub fn data_at(i: usize) -> &'static [u8] {
 }
 
 #[cfg(not(theos_app))]
-static DATA: [&[u8]; 9] = [
+static DATA: [&[u8]; 10] = [
     include_bytes!("../fonts/NotoSans-Regular.ttf"),
     include_bytes!("../fonts/NotoSans-Bold.ttf"),
     include_bytes!("../fonts/NotoSans-Italic.ttf"),
@@ -70,6 +73,7 @@ static DATA: [&[u8]; 9] = [
     include_bytes!("../fonts/NotoSerif-Italic.ttf"),
     include_bytes!("../fonts/NotoSerif-BoldItalic.ttf"),
     include_bytes!("../fonts/NotoSansMath-Symbols.ttf"),
+    include_bytes!("../fonts/NotoSansMono-Regular.ttf"),
 ];
 
 /// One rasterised glyph: coverage rows, top to bottom. Its top-left sits at
@@ -85,12 +89,12 @@ pub struct Glyph {
 }
 
 pub struct Fonts {
-    faces: [Option<ttf_parser::Face<'static>>; 9],
+    faces: [Option<ttf_parser::Face<'static>>; 10],
     glyphs: BTreeMap<(u8, u32, u16), Glyph>,
     units: BTreeMap<(u8, u32), u16>,
 }
 
-pub static FONTS: Mutex<Fonts> = Mutex::new(Fonts { faces: [None, None, None, None, None, None, None, None, None], glyphs: BTreeMap::new(), units: BTreeMap::new() });
+pub static FONTS: Mutex<Fonts> = Mutex::new(Fonts { faces: [None, None, None, None, None, None, None, None, None, None], glyphs: BTreeMap::new(), units: BTreeMap::new() });
 
 /// Feeds an outline into a raster, scaling font units to pixels (y flipped).
 pub struct ToRaster<'a> {
@@ -217,6 +221,15 @@ pub fn render(f: &ttf_parser::Face, gid: GlyphId, px: f32) -> Glyph {
     f.outline_glyph(gid, &mut b);
     r.close();
     Glyph { xmin, ymin, w, h, adv, cov: r.mask(false) }
+}
+
+/// How wide the fixed-width face draws a character at `px` pixels per em (1/64 px), or
+/// `None` if it hasn't got that character.
+#[allow(dead_code)] // (the separate apps use it)
+pub fn mono_advance(ch: char, px: u16) -> Option<i32> {
+    let mut f = FONTS.lock();
+    f.face(Face::Mono).glyph_index(ch)?;
+    Some(f.advance(Face::Mono, ch, px))
 }
 
 /// Width of `s` in 1/64 px.

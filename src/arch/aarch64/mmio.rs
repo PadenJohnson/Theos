@@ -8,7 +8,7 @@ use core::alloc::Layout;
 use core::arch::asm;
 
 use alloc::alloc::alloc_zeroed;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::memory::{hhdm, phys_of};
 

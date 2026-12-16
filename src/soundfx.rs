@@ -5,7 +5,7 @@
 //! normal, the sound goes through untouched.
 
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::math::audio::{Biquad, Leveller, Limiter, RATE};
 

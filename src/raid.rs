@@ -36,7 +36,7 @@ use crate::interrupts::{HZ, TICKS};
 
 /// A disk that's part of a RAID volume (Intel's Matrix RAID puts two volumes on the same
 /// disks, and Linux a RAID in each of several partitions, so a disk can be in more than one).
-pub type Shared = Arc<spin::Mutex<InternalDisk>>;
+pub type Shared = Arc<crate::sync::Mutex<InternalDisk>>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Level {
@@ -118,7 +118,7 @@ struct IntelSet {
 enum Meta {
     None,
     /// The set, and which volume of it this is.
-    Intel(Arc<spin::Mutex<IntelSet>>, usize),
+    Intel(Arc<crate::sync::Mutex<IntelSet>>, usize),
 }
 
 pub struct Volume {
@@ -975,11 +975,11 @@ pub fn assemble(disks: &mut Vec<InternalDisk>) {
     // The member disks out of the list (from the end, so the other places stay right).
     let mut shared: Vec<Option<Shared>> = (0..disks.len()).map(|_| None).collect();
     for &i in used.iter().rev() {
-        shared[i] = Some(Arc::new(spin::Mutex::new(disks.remove(i))));
+        shared[i] = Some(Arc::new(crate::sync::Mutex::new(disks.remove(i))));
     }
-    let sets: Vec<Arc<spin::Mutex<IntelSet>>> = sets
+    let sets: Vec<Arc<crate::sync::Mutex<IntelSet>>> = sets
         .into_iter()
-        .map(|copies| Arc::new(spin::Mutex::new(IntelSet { copies: copies.into_iter().filter_map(|(i, m)| Some((shared[i].clone()?, m))).collect() })))
+        .map(|copies| Arc::new(crate::sync::Mutex::new(IntelSet { copies: copies.into_iter().filter_map(|(i, m)| Some((shared[i].clone()?, m))).collect() })))
         .collect();
     for p in protos {
         let mut v = p.vol;

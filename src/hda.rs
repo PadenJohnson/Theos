@@ -19,7 +19,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 pub const RATE: u32 = 48_000;
 /// Ring buffer: one second of sound, in two halves.

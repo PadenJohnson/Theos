@@ -15,7 +15,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::fs::{self, part};
 use crate::library::Storage;
@@ -399,7 +399,7 @@ fn on_esp<R>(dev: &mut dyn fs::BlockDev, total: u64, f: impl FnOnce(&mut fs::Vol
 /// The boot partition, kept mounted for reading songs from it: mounting it again for each
 /// read would work out a file's clusters again every time. Forgotten whenever Theos writes
 /// there.
-static BOOT_VOL: spin::Mutex<Option<fs::Volume>> = spin::Mutex::new(None);
+static BOOT_VOL: crate::sync::Mutex<Option<fs::Volume>> = crate::sync::Mutex::new(None);
 
 /// Forget the kept boot partition (something was written to it).
 pub fn forget_boot_volume() {

@@ -48,7 +48,7 @@ enum Timing {
     Unfit,
 }
 
-static STATE: spin::Mutex<State> = spin::Mutex::new(State { pool: Pool::new(), generator: Generator::new(), jitter: None, keyed: 0, processor: None, board: false, timing: Timing::Untried });
+static STATE: crate::sync::Mutex<State> = crate::sync::Mutex::new(State { pool: Pool::new(), generator: Generator::new(), jitter: None, keyed: 0, processor: None, board: false, timing: Timing::Untried });
 
 /// Whether the cipher gave the standards' answers when it was asked at start
 /// (`math::chacha::check`): the generator is made of it, and so is every lock.

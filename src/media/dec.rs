@@ -51,7 +51,7 @@ pub trait AudioDec {
 
 /// Where a whole H.264 decoder comes from instead, if somewhere offers one (an app's player:
 /// Theos's own, run with the graphics chip's video engine, when this computer has one).
-static H264_ELSEWHERE: spin::Mutex<Option<fn(&[u8], bool) -> Option<Box<dyn VideoDec>>>> = spin::Mutex::new(None);
+static H264_ELSEWHERE: crate::sync::Mutex<Option<fn(&[u8], bool) -> Option<Box<dyn VideoDec>>>> = crate::sync::Mutex::new(None);
 
 /// From now on H.264 videos ask `make` for their decoder first (`avcc`, or `annexb`).
 pub fn set_h264_elsewhere(make: fn(&[u8], bool) -> Option<Box<dyn VideoDec>>) {
@@ -170,7 +170,7 @@ impl VideoDec for H264Dec {
 
 /// Where a decoding engine for H.264 comes from, if this computer has one that works (the
 /// graphics chip's video engine: `intelvd` says so once it passed its start-up test).
-static H264_ENGINE: spin::Mutex<Option<fn() -> Option<Box<dyn Accel>>>> = spin::Mutex::new(None);
+static H264_ENGINE: crate::sync::Mutex<Option<fn() -> Option<Box<dyn Accel>>>> = crate::sync::Mutex::new(None);
 
 /// From now on H.264 videos ask `make` for a decoding engine (None: it stopped working).
 pub fn set_h264_engine(make: fn() -> Option<Box<dyn Accel>>) {

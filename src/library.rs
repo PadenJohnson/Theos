@@ -18,7 +18,7 @@ use crate::usb::Usb;
 /// Kids mode is on (Settings > Kids): see `Storage::guard`. And the files made while it's on
 /// (first cluster, name), which may be saved over.
 static KIDS_LOCK: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-static KIDS_MADE: spin::Mutex<Vec<(u32, String)>> = spin::Mutex::new(Vec::new());
+static KIDS_MADE: crate::sync::Mutex<Vec<(u32, String)>> = crate::sync::Mutex::new(Vec::new());
 
 pub fn set_kids_lock(on: bool) {
     KIDS_LOCK.store(on, Relaxed);
@@ -174,7 +174,7 @@ fn create_on(dev: &mut dyn BlockDev, total: u64, name: &str, min_start: u64) -> 
 }
 
 /// The PC's internal disks (shared with `usb.rs`, which reads their other partitions).
-fn disks_now() -> spin::MutexGuard<'static, Vec<InternalDisk>> {
+fn disks_now() -> crate::sync::MutexGuard<'static, Vec<InternalDisk>> {
     disk::INTERNAL.lock()
 }
 

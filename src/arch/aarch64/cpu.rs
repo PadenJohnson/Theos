@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::arch::asm;
-use spin::{Mutex, Once};
+use crate::sync::{Mutex, Once};
 
 /// What the processor is (the same fields as on a PC, so Settings shows either; some are
 /// only filled in on PCs).

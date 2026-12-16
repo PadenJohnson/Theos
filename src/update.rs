@@ -50,9 +50,9 @@ pub fn kernel_build(data: &[u8]) -> Option<Build> {
     if data.len() < 64 || &data[..4] != b"\x7FELF" {
         return None;
     }
-    // (Theos's old name: see `stamp::KERNEL_MARK`.)
-    let tag = b"SOLON-KERNEL:";
-    let at = data.windows(tag.len()).position(|w| w == tag)? + tag.len();
+    // (Its mark, or the mark kernels had before 16 December 2026, under Theos's old name:
+    // see `stamp::KERNEL_MARK_OLD`. Both are thirteen letters.)
+    let at = [b"THEOS-KERNEL:", b"SOLON-KERNEL:"].iter().find_map(|tag| data.windows(tag.len()).position(|w| w == *tag))? + 13;
     let end = data[at..].iter().take(80).position(|&b| b == b';')? + at;
     let text = core::str::from_utf8(&data[at..end]).ok()?;
     let (id, time) = text.rsplit_once(':')?;

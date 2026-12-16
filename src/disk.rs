@@ -33,7 +33,7 @@ pub enum Driver {
 /// partitions' files (a Windows that's installed beside Theos) are read through the same
 /// disks by `usb.rs`, which is why they're shared here. One user at a time: Theos storage
 /// waits for the lock, a reader that finds it taken reports an error.
-pub static INTERNAL: spin::Mutex<Vec<InternalDisk>> = spin::Mutex::new(Vec::new());
+pub static INTERNAL: crate::sync::Mutex<Vec<InternalDisk>> = crate::sync::Mutex::new(Vec::new());
 
 pub struct InternalDisk {
     pub name: String,

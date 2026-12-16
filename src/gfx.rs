@@ -1212,54 +1212,48 @@ impl Canvas {
     }
 }
 
-/// Monospaced text (the built-in Noto Sans Mono bitmaps), for the text editor: 16, 20 or 32 px.
-#[allow(dead_code)] // (the separate apps use it)
-pub fn mono_raster(px: u8) -> noto_sans_mono_bitmap::RasterHeight {
-    use noto_sans_mono_bitmap::RasterHeight;
+/// Fixed-width text, for the Text Editor, Bravo, the Terminal and a program's words: Noto
+/// Sans Mono in cells 16, 20 or 32 pixels tall, drawn by Theos's own font code like every
+/// other letter, so it's sharp at any size of things. (Until December 2026 the letters were
+/// ready-made bitmaps from a library, three sizes of them, enlarged where the screen wanted
+/// them bigger. The cells are the same sizes as those were.)
+///
+/// For a cell `px` tall: how wide it is, how big the letters in it are (pixels per em: the
+/// font's lines are 1.362 em tall and its letters 0.6 em wide, so these fill their cells),
+/// and how far below the cell's top the letters stand.
+pub const fn mono_cell(px: u8) -> (i32, u16, i32) {
     match px {
-        0..=17 => RasterHeight::Size16,
-        18..=25 => RasterHeight::Size20,
-        _ => RasterHeight::Size32,
+        0..=17 => (7, 12, 13),
+        18..=25 => (9, 15, 16),
+        _ => (14, 23, 25),
     }
 }
 
 /// Width of one monospaced character cell.
 #[allow(dead_code)] // (the separate apps use it)
 pub fn mono_width(px: u8) -> i32 {
-    noto_sans_mono_bitmap::get_raster_width(noto_sans_mono_bitmap::FontWeight::Regular, mono_raster(px)) as i32
+    mono_cell(px).0
 }
 
 impl Canvas {
     /// One monospaced character with its cell's top-left at (x, y).
     #[allow(dead_code)] // (the separate apps use it)
     pub fn mono_char(&mut self, x: i32, y: i32, ch: char, px: u8, c: u32) {
-        use noto_sans_mono_bitmap::{get_raster, FontWeight};
-        let own = get_raster(ch, FontWeight::Regular, mono_raster(px));
-        if own.is_none() && !ch.is_ascii() {
-            // A letter the fixed-width font hasn't got (it has English's): Theos's own letter
-            // for it, in the middle of the cell, so that £, é and ü are themselves in a text
-            // file and not question marks.
-            let size = (px as u16 * 13 / 16).max(10);
-            let face = ui_face(false);
-            let mut bytes = [0u8; 4];
-            let wide = crate::font::width(ch.encode_utf8(&mut bytes), face, size);
-            let cell = mono_width(px);
-            self.text_face(x * 64 + (cell - wide).max(0) * 32, y + px as i32 * 13 / 16, ch.encode_utf8(&mut bytes), face, size, c);
-            return;
-        }
-        let g = own.or_else(|| get_raster('?', FontWeight::Regular, mono_raster(px)));
-        if let (true, Some(g)) = (self.scaled(), &g) {
-            // (A bitmap font: its pixels enlarged into place.)
-            let (w, h) = (g.width(), g.height());
-            return self.coverage(x, y, w, h, g.pixels(), c);
-        }
-        if let Some(g) = g {
-            for (gy, row) in g.rows().enumerate() {
-                for (gx, &a) in row.iter().enumerate() {
-                    if a > 0 {
-                        self.blend(x + gx as i32, y + gy as i32, c, a as u32);
-                    }
-                }
+        let (cell, size, base) = mono_cell(px);
+        let mut bytes = [0u8; 4];
+        let s = ch.encode_utf8(&mut bytes);
+        match crate::font::mono_advance(ch, size) {
+            // (In the middle of its cell: the font's letters are a fraction of a pixel wider
+            // or narrower than the cell.)
+            Some(wide) => {
+                self.text_face(x * 64 + (cell * 64 - wide) / 2, y + base, s, Face::Mono, size, c);
+            }
+            // A character the fixed-width font hasn't got: Theos's own for it, in the middle
+            // of the cell (a symbol from the maths face, say), or a question mark.
+            None => {
+                let face = ui_face(false);
+                let wide = crate::font::width64(s, face, size);
+                self.text_face(x * 64 + (cell * 64 - wide).max(0) / 2, y + base, s, face, size, c);
             }
         }
     }

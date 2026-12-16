@@ -13,7 +13,7 @@
 
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 /// The physical address of the four pages below 1 MB that hold the wake-up code, its stack
 /// and the temporary page table (0: none found).

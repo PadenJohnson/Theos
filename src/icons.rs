@@ -597,7 +597,7 @@ pub fn draw_icon(c: &mut Canvas, icon: Icon, x: i32, y: i32) {
 }
 
 /// The icons lit so far (each is worked out once), and at which layout scale (`Canvas::scale`).
-static LIT: spin::Mutex<alloc::vec::Vec<(Icon, u32, alloc::sync::Arc<crate::image::Image>)>> = spin::Mutex::new(alloc::vec::Vec::new());
+static LIT: crate::sync::Mutex<alloc::vec::Vec<(Icon, u32, alloc::sync::Arc<crate::image::Image>)>> = crate::sync::Mutex::new(alloc::vec::Vec::new());
 
 const W: usize = 68;
 const H: usize = 70;
