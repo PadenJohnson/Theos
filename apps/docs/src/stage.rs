@@ -16,7 +16,8 @@ use alloc::vec::Vec;
 use crate::bravo::code::Code;
 use crate::bravo::run::Stopped;
 use crate::bravo::ui::{Event, Held, Widget};
-use crate::bravorun::Runner;
+use crate::bravo::step::Go;
+use crate::bravorun::{Halt, Runner};
 use crate::docshell::{DIM, INK};
 use crate::gfx::{mono_width, rgb, text_width, Canvas, Rect, Size};
 use crate::keys::Key;
@@ -413,6 +414,8 @@ pub struct Turn {
     pub redraw: bool,
     /// It has just ended: at its end, or stopped (where, and why).
     pub ended: Option<Result<(), Stopped>>,
+    /// A program that's stepped through has just stopped at a line.
+    pub halted: bool,
 }
 
 pub struct Stage {
@@ -478,6 +481,9 @@ pub struct Stage {
     /// again meanwhile).
     leaves: Vec<Leaf>,
     shut: Vec<u32>,
+    /// How many times a program that's stepped through had stopped at a line when that
+    /// was last looked at.
+    halts: u32,
 }
 
 /// One of an app's other windows as Theos shows it: which of them, the title and size last
@@ -493,7 +499,7 @@ struct Leaf {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new() }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0 }
     }
 
     /// What's kept about the window being seen to, changed places with what's put by for
@@ -751,9 +757,51 @@ impl Stage {
         self.run.as_ref().and_then(|r| r.with_window(|w| w.title.clone()))
     }
 
-    /// The keys are the program's now (it draws, it has asked something, or it's an app).
+    /// The keys are the program's now (it draws, it has asked something, or it's an app):
+    /// not while it's stopped at a line.
     pub fn wants_keys(&self) -> bool {
-        self.live && (self.asking.is_some() || self.sent || self.has_picture() || self.has_window())
+        self.live && !self.halted() && (self.asking.is_some() || self.sent || self.has_picture() || self.has_window())
+    }
+
+    // ---- a program that's stepped through ----------------------------------------------------
+
+    /// The program just started (made to be stepped through) is to be: stopped at its
+    /// first line (`Go::Into`), or at the first of the marked lines it comes to
+    /// (`Go::On`; `marks`: lines of the program's own file).
+    pub fn step(&mut self, first: Go, marks: &[u32]) {
+        if let Some(run) = &mut self.run {
+            run.step(first, marks);
+        }
+    }
+
+    /// It's stopped at a line, waiting to be told how to go on.
+    pub fn halted(&self) -> bool {
+        self.live && self.run.as_ref().is_some_and(|r| r.halted())
+    }
+
+    /// Where it's stopped, and what's to be seen there.
+    pub fn with_halt<R>(&self, look: impl FnOnce(&Halt) -> R) -> Option<R> {
+        self.run.as_ref().filter(|_| self.live).and_then(|r| r.with_halt(look))
+    }
+
+    /// How it goes on. (Said while it's going: `Go::Into` stops it at the next line it
+    /// comes to.)
+    pub fn go(&mut self, how: Go) {
+        if let (true, Some(run)) = (self.live, &mut self.run) {
+            if run.halted() {
+                run.go(how);
+            } else {
+                run.stop_soon(how);
+            }
+            theos_app::frame_in(1);
+        }
+    }
+
+    /// The lines it's to stop at are these from now on.
+    pub fn set_marks(&mut self, marks: &[u32]) {
+        if let Some(run) = &mut self.run {
+            run.set_marks(marks);
+        }
     }
 
     /// A line of words (not the program's own: what's wrong with it, say).
@@ -797,6 +845,7 @@ impl Stage {
         self.field_cur = 0;
         self.scrolled = 0;
         self.seen_window = false;
+        self.halts = 0;
     }
 
     /// A checked program started (`name`: what it's called, which names the folder it
@@ -828,7 +877,7 @@ impl Stage {
     /// A little more of the program (every frame while it's going).
     pub fn tick(&mut self) -> Turn {
         if let Some(ended) = self.late_end.take() {
-            return Turn { redraw: true, ended: Some(ended) };
+            return Turn { redraw: true, ended: Some(ended), halted: false };
         }
         self.pass();
         if !self.todo.is_empty() {
@@ -910,7 +959,7 @@ impl Stage {
     }
 
     fn turn(&mut self) -> Turn {
-        let (true, Some(run)) = (self.live, &mut self.run) else { return Turn { redraw: false, ended: None } };
+        let (true, Some(run)) = (self.live, &mut self.run) else { return Turn { redraw: false, ended: None, halted: false } };
         let going = run.turn(10);
         self.sent = false;
         let (lost, lines) = run.take();
@@ -919,6 +968,8 @@ impl Stage {
         let has_picture = run.paper().is_some();
         let question = run.asking();
         let next = run.next_in();
+        // (Stopped at a line since it was last looked at?)
+        let halted = core::mem::replace(&mut self.halts, run.halts()) != run.halts();
         // An app's windows, described afresh: what's on the line being typed on in each is
         // the app's to say (a button may have emptied it); the first time, a window's first
         // line to type on is made ready.
@@ -977,7 +1028,7 @@ impl Stage {
             self.held.clear();
             self.asking = None;
         }
-        Turn { redraw: said || drew || !going, ended }
+        Turn { redraw: said || drew || !going || halted, ended, halted }
     }
 
     // ---- where things are ------------------------------------------------------------------

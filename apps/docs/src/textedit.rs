@@ -82,7 +82,21 @@ pub enum Btn {
     Menu,
     /// (Bravo's: its guide.)
     Help,
+    /// (Bravo's: the program a line at a time. The next line here; into a function the
+    /// line calls; out of the function it's in; on to the next marked line. And the mark
+    /// beside a line, where a program stops: put there, or taken away.)
+    Step,
+    StepIn,
+    StepOut,
+    GoOn,
+    Mark,
 }
+
+/// The room in a program's margin for the marks where it stops, left of the lines' numbers.
+const STOP_ROOM: i32 = 24;
+const STOP: u32 = rgb(204, 52, 44);
+const HERE: u32 = rgb(255, 240, 178);
+const HERE_MARK: u32 = rgb(214, 148, 0);
 
 const BUTTONS: [(Btn, &str); 12] = [
     (Btn::Back, "< Files"),
@@ -148,6 +162,12 @@ pub struct TextEd {
     /// status bar in place of the usual.
     pub marks: Vec<(usize, u32)>,
     pub note: Option<String>,
+    /// (A program's.) The lines with a mark to stop at (a dot in the margin), the line a
+    /// stopped program is at (a band across it), and the line whose margin was pressed
+    /// (or the caret's, by the key): `asked` is `Btn::Mark` then.
+    pub stops: Vec<usize>,
+    pub here: Option<usize>,
+    pub asked_line: usize,
     /// A button that isn't this editor's own to answer was pressed (or its key).
     pub asked: Option<Btn>,
     /// (What was asked was asked with its key, not its button.)
@@ -192,6 +212,9 @@ pub fn new_doc() -> TextEd {
         marks: Vec::new(),
         note: None,
         asked: None,
+        stops: Vec::new(),
+        here: None,
+        asked_line: 0,
         in_menu: false,
         by_key: false,
         stamp: 0,
@@ -301,6 +324,18 @@ impl TextEd {
         self.buttons = buttons;
     }
 
+    /// How many lines there are, what's on one of them (counted from 0), and whether
+    /// Shift is held.
+    pub fn line_count(&self) -> usize {
+        self.lines.len()
+    }
+    pub fn line_text(&self, line: usize) -> Option<String> {
+        self.lines.get(line).map(|l| l.iter().collect())
+    }
+    pub fn shift_held(&self) -> bool {
+        self.keys.shift
+    }
+
     /// A number that's different after every change to the text.
     pub fn stamp(&self) -> u64 {
         self.stamp
@@ -326,7 +361,9 @@ impl TextEd {
         self.cur = (l, indent);
         self.anchor = None;
         self.want_col = None;
-        // (With a few lines above it, where there are any.)
+        // (With a few lines above it and below it, where there are any.)
+        self.cur.0 = (l + 3).min(self.lines.len() - 1);
+        self.scroll_to_cursor(r);
         self.cur.0 = l.saturating_sub(3);
         self.scroll_to_cursor(r);
         self.cur.0 = l;
@@ -351,22 +388,31 @@ impl TextEd {
         Rect::new(r.x, r.y, r.w, BAR_H)
     }
     fn button_rects(&self, r: Rect) -> Vec<(Btn, &'static str, Rect)> {
+        // (A wider gap after each group.)
+        let wide = |b: Btn| if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Menu | Btn::Redo | Btn::Print | Btn::Bigger | Btn::GoOn) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
+        // More buttons than fit as they are: each is a little narrower, and then the gaps
+        // between them are, so that the last one is still in the window.
+        let count = self.buttons.len() as i32;
+        let groups = self.buttons.iter().filter(|b| wide(b.0)).count() as i32;
+        let words: i32 = self.buttons.iter().map(|b| text_width(b.1, Size::Small, true)).sum();
+        let over = words + count * 26 + (count - 1) * 6 + groups * 12 - (r.w - 24);
+        let pad = if over > 0 { (26 - (over + count - 1) / count.max(1)).max(14) } else { 26 };
+        let (gap, group) = if over > (26 - pad) * count { (4, 4) } else { (6, 12) };
         let mut x = r.x + 12;
         self.buttons
             .iter()
             .map(|&(b, label)| {
-                let w = text_width(label, Size::Small, true) + 26;
+                let w = text_width(label, Size::Small, true) + pad;
                 let rect = Rect::new(x, r.y + 9, w, 34);
-                // (A wider gap after each group.)
-                let wide = if self.paint.is_some() { matches!(b, Btn::SaveAs | Btn::Menu | Btn::Redo | Btn::Print | Btn::Bigger) } else { matches!(b, Btn::Read | Btn::Redo | Btn::Spell) };
-                x += w + if wide { 18 } else { 6 };
+                x += w + gap + if wide(b) { group } else { 0 };
                 (b, label, rect)
             })
             .collect()
     }
     fn gutter(&self) -> i32 {
         let digits = format!("{}", self.lines.len()).len().max(2) as i32;
-        digits * mono_width(self.px) + 20
+        // (A program's margin has room for the marks where it stops.)
+        digits * mono_width(self.px) + 20 + if self.paint.is_some() { STOP_ROOM } else { 0 }
     }
     fn area(&self, r: Rect) -> Rect {
         let top = r.y + BAR_H + if self.find.is_some() { FIND_H } else { 0 };
@@ -493,6 +539,10 @@ impl TextEd {
 
     fn insert_str(&mut self, s: &str) {
         self.delete_selection();
+        // (Nothing is selected after it. A click leaves the place a selection would start
+        // from: left there, Enter's new line was taken for a selection by what Enter puts
+        // in next, and taken out again.)
+        self.anchor = None;
         let mut parts = s.split('\n');
         let first: Vec<char> = parts.next().unwrap_or("").chars().filter(|&c| c != '\r').collect();
         let (l, c) = self.cur;
@@ -718,7 +768,8 @@ impl TextEd {
                 EdAction::Redraw
             }
             // (Whoever put these in the toolbar answers them.)
-            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy | Btn::Menu | Btn::Help => {
+            Btn::Run | Btn::Stop | Btn::Check | Btn::Tidy | Btn::Menu | Btn::Help | Btn::Step | Btn::StepIn | Btn::StepOut | Btn::GoOn | Btn::Mark => {
+                self.asked_line = self.cur.0;
                 self.asked = Some(b);
                 EdAction::Redraw
             }
@@ -844,10 +895,24 @@ impl DocEditor for TextEd {
         let mut painted: (usize, Vec<u32>) = (usize::MAX, Vec::new());
         for (k, &(l, s, e)) in rows.iter().enumerate().skip(self.top).take(visible) {
             let y = a.y + 6 + (k - self.top) as i32 * lh;
+            // (The line a stopped program is at: a band across it.)
+            if self.here == Some(l) {
+                c.fill_rect(a.x + g - 8, y, a.w - g + 8, lh, HERE);
+            }
             if s == 0 {
                 let mark = self.marks.iter().find(|m| m.0 == l).map(|m| m.1);
                 if let Some(colour) = mark {
                     c.fill_rect(a.x, y, 5, lh, colour);
+                }
+                // (Where the program stops: a dot; where it's stopped: an arrowhead
+                // beside that.)
+                if self.stops.contains(&l) {
+                    c.circle(a.x + 12, y + lh / 2, 5, STOP);
+                }
+                if self.here == Some(l) {
+                    for dy in -6..=6i32 {
+                        c.fill_rect(a.x + 20, y + lh / 2 + dy, 10 - dy.abs() * 10 / 6, 1, HERE_MARK);
+                    }
                 }
                 let num = format!("{}", l + 1);
                 let nx = a.x + g - 14 - num.len() as i32 * mono_width(16);
@@ -988,6 +1053,13 @@ impl DocEditor for TextEd {
             }
         }
         let a = self.area(r);
+        // (A program's margin: a press there marks the line as one to stop at, or takes
+        // the mark away.)
+        if self.paint.is_some() && a.contains(x, y) && x < a.x + self.gutter() - 8 {
+            self.asked_line = self.pos_at(x, y, r).0;
+            self.asked = Some(Btn::Mark);
+            return EdAction::Redraw;
+        }
         if a.contains(x, y) {
             let p = self.pos_at(x, y, r);
             let double = matches!(self.last_click, Some((q, t)) if q == p && crate::clicks::double(t, now));
@@ -1363,6 +1435,18 @@ impl TextEd {
             }
             Key::F(5) if self.paint.is_some() => {
                 self.asked = Some(Btn::Run);
+                return EdAction::Redraw;
+            }
+            // (And a line at a time: F10 the next line, F11 into what the line calls,
+            // Shift+F11 out of the function it's in; F9 marks the caret's line to stop at.)
+            Key::F(n @ 9..=11) if self.paint.is_some() => {
+                self.asked_line = self.cur.0;
+                self.asked = Some(match (n, shift) {
+                    (9, _) => Btn::Mark,
+                    (10, _) => Btn::Step,
+                    (_, false) => Btn::StepIn,
+                    (_, true) => Btn::StepOut,
+                });
                 return EdAction::Redraw;
             }
             Key::F(1) if self.paint.is_some() => {

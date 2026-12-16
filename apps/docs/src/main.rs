@@ -23,6 +23,7 @@ mod books;
 mod bravo;
 mod bravoedit;
 mod bravoguide;
+mod bravoseen;
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/g3d/mod.rs"]
 pub mod g3d;

@@ -30,7 +30,8 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use crate::bravo::code::Code;
-use crate::bravo::run::{Host, Items, Limits, Stopped, Value};
+use crate::bravo::run::{Host, Items, Limits, Line, Stopped, Value};
+use crate::bravo::step::{Go, Stepper};
 use crate::bravo::share::Counted;
 use crate::bravo::ui::{Event, Widget};
 use crate::fs::DirEntry;
@@ -300,7 +301,43 @@ struct Link {
     /// The pictures read from files so far, by name (small letters): None for one that
     /// wasn't found or couldn't be read as a picture.
     pictures: Vec<(String, Option<Rc<crate::image::Image>>)>,
+    /// A program that's stepped through: where it's to stop next; where it's stopped now
+    /// (it waits there until it's told how to go on); how it's to go on, once that's
+    /// been said; and how many times it has stopped so far. With the names of the files
+    /// the program is made of, for saying where it is.
+    stepper: Option<Stepper>,
+    halt: Option<Halt>,
+    go: Option<Go>,
+    halts: u32,
+    files: Vec<String>,
 }
+
+/// Where a program that's stepped through is stopped: the line it has come to and hasn't
+/// done yet (in which file, if that's one the program uses and not the program itself),
+/// which of the things it's doing at once is there (1: the program has only the one), and
+/// how it got there: the function it's in first, then the one that called that, and so on
+/// out to where it started.
+pub struct Halt {
+    pub line: u32,
+    pub file: Option<String>,
+    pub task: u32,
+    pub calls: Vec<Call>,
+    /// There are this many more calls further out than those (a function that has called
+    /// itself very many times).
+    pub more: usize,
+}
+
+/// One of the functions a stopped program is in: its name, the line it's at, and its names
+/// that are in sight there with what each holds now, written as `show` would.
+pub struct Call {
+    pub name: String,
+    pub line: u32,
+    pub file: Option<String>,
+    pub values: Vec<(String, String)>,
+}
+
+/// The most calls a stopped program's are looked at (the innermost).
+const CALLS_SEEN: usize = 60;
 
 /// An app's window: its title, the size it asks for, and what's in it.
 pub struct Window {
@@ -327,8 +364,13 @@ pub enum Beside {
 /// A program's text checked and made ready to run, the files it uses read from where
 /// they're kept (`name`: the program's own file's).
 pub fn compile(source: &str, name: &str, beside: &Beside) -> Result<Code, Vec<crate::bravo::Problem>> {
+    compile_for(source, name, beside, false)
+}
+
+/// The same, and `stepping`: made to be stepped through a line at a time (`Runner::step`).
+pub fn compile_for(source: &str, name: &str, beside: &Beside, stepping: bool) -> Result<Code, Vec<crate::bravo::Problem>> {
     let (mut storage, mut usb) = (Storage::new(), Usb::new());
-    crate::bravo::compile_with(source, name, &mut |wanted| {
+    crate::bravo::compile_for(source, name, &mut |wanted| {
         let file = format!("{}.bravo", wanted);
         let said = |e: crate::fs::FsError| String::from(e.message());
         let missing = || format!("there's no `{}` beside the program", file);
@@ -353,7 +395,7 @@ pub fn compile(source: &str, name: &str, beside: &Beside) -> Result<Code, Vec<cr
         }
         let text = String::from_utf8_lossy(&bytes);
         Ok(String::from(text.strip_prefix('\u{FEFF}').unwrap_or(&text)))
-    })
+    }, stepping)
 }
 
 /// Where something in a program is, as it's said: its line, with its file if that's one
@@ -693,6 +735,44 @@ impl Host for Hand {
         x ^= x >> 7;
         x ^= x << 17;
         Some(x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11)
+    }
+    /// A program that's stepped through has come to a line. If it's to stop here, what's
+    /// to be seen is written down for whoever is looking, and it waits until it's told
+    /// how to go on.
+    fn line(&mut self, at: &Line) -> Result<(), String> {
+        {
+            let mut l = self.0.borrow_mut();
+            let l = &mut *l;
+            let Some(stepper) = &mut l.stepper else { return Ok(()) };
+            if !stepper.stops(at) {
+                return Ok(());
+            }
+            let file = |line: u32| l.files.get(crate::bravo::file_of(line)).filter(|_| crate::bravo::file_of(line) > 0).map(|f| format!("{}.bravo", f));
+            let all = at.calls();
+            let calls: Vec<Call> = all.iter().take(CALLS_SEEN).enumerate().map(|(up, (name, line))| Call { name: name.clone(), line: crate::bravo::line_of(*line), file: file(*line), values: if up == 0 { at.values() } else { at.values_of(up as u32) } }).collect();
+            l.halt = Some(Halt { line: crate::bravo::line_of(at.line), file: file(at.line), task: at.task, more: all.len() - calls.len(), calls });
+            l.halts += 1;
+            l.go = None;
+            // (No key is held down for the program while it's stopped.)
+            l.keys.clear();
+        }
+        loop {
+            side::pause();
+            let mut l = self.0.borrow_mut();
+            if l.stop {
+                l.halt = None;
+                return Err(String::from("stopped"));
+            }
+            if let Some(how) = l.go.take() {
+                l.halt = None;
+                if let Some(stepper) = &mut l.stepper {
+                    stepper.go(how);
+                }
+                // (Its frames start again from now: the time it was stopped isn't made up.)
+                l.frame_at = theos_app::cpu::now_us();
+                return Ok(());
+            }
+        }
     }
     fn ask(&mut self, question: &str) -> Result<String, String> {
         {
@@ -1095,6 +1175,12 @@ impl Runner {
             space: crate::game::space::Space::new(),
             view3: None,
             pictures: Vec::new(),
+            // (One made to be stepped through that nobody steps goes straight on.)
+            stepper: None,
+            halt: None,
+            go: None,
+            halts: 0,
+            files: code.files.clone(),
         }));
         let theirs = link.clone();
         let work = Box::new(move || {
@@ -1127,6 +1213,10 @@ impl Runner {
         let l = self.link.borrow();
         if l.tune.sounding() || l.tune.on {
             return 1;
+        }
+        // (Stopped at a line: nothing until it's told how to go on.)
+        if l.halt.is_some() && l.go.is_none() {
+            return 0;
         }
         // (Waiting for the person, unless other tasks have a time or a frame to wait for, or
         // the window has something to do by the clock.)
@@ -1163,6 +1253,58 @@ impl Runner {
         let mut l = self.link.borrow_mut();
         if l.at_window && l.did.is_none() {
             l.did = Some(event);
+        }
+    }
+
+    // ---- a program that's stepped through ------------------------------------------------------
+
+    /// The program (made with `compile_for(.., true)`, and not started yet) is to be
+    /// stepped through: `Go::Into` stops it at its first line, `Go::On` at the first of
+    /// the marked lines it comes to (`marks`: lines of the program's own file).
+    pub fn step(&mut self, first: Go, marks: &[u32]) {
+        let mut stepper = Stepper::new(first);
+        stepper.set_marks(marks);
+        self.link.borrow_mut().stepper = Some(stepper);
+    }
+
+    /// The lines it's to stop at are these from now on.
+    pub fn set_marks(&mut self, marks: &[u32]) {
+        if let Some(stepper) = &mut self.link.borrow_mut().stepper {
+            stepper.set_marks(marks);
+        }
+    }
+
+    /// It's stopped at a line, waiting to be told how to go on.
+    pub fn halted(&self) -> bool {
+        let l = self.link.borrow();
+        l.halt.is_some() && l.go.is_none()
+    }
+
+    /// How many times it has stopped at a line so far.
+    pub fn halts(&self) -> u32 {
+        self.link.borrow().halts
+    }
+
+    /// Where it's stopped, and what's to be seen there.
+    pub fn with_halt<R>(&self, look: impl FnOnce(&Halt) -> R) -> Option<R> {
+        self.link.borrow().halt.as_ref().map(look)
+    }
+
+    /// How a stopped program goes on (at its next turn).
+    pub fn go(&mut self, how: Go) {
+        let mut l = self.link.borrow_mut();
+        if l.halt.is_some() {
+            l.go = Some(how);
+        }
+    }
+
+    /// Said of a program that's going, and stepped through: from here on it goes this
+    /// way (`Go::Into`: it stops at the next line it comes to).
+    pub fn stop_soon(&mut self, how: Go) {
+        let mut l = self.link.borrow_mut();
+        let going = l.halt.is_none();
+        if let (true, Some(stepper)) = (going, &mut l.stepper) {
+            stepper.go(how);
         }
     }
 
