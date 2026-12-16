@@ -1106,6 +1106,19 @@ Kids mode.
     along the top, and dialogs over the window. All of them are part of the window's
     description, so what's on the screen still follows from the app's state and nothing
     else: a dialog is up while the truth that brings the description to it is true.
+  - **More windows, a box to write in, sliders, pictures, and drawing with the pointer
+    (new).** An app can have more windows than one: each after the first says when it's
+    shown (`window "Help" when showing_help`), comes when that's made true, and is a window
+    like any other on the desktop, with its own title bar; closing it tells the app. A
+    `field` that says how many `lines` it has is a box to write several lines in. A
+    `slider` is a knob for a number between two others. A canvas can follow the pointer
+    while its button is held (`dragged`, `released`), which is what a drawing program
+    needs. And a program that draws can put a picture from a file on its paper, by the
+    file's name: one in its own folder, or any photo in Theos storage.
+  - **Several of your programs open at once (new).** Each program opened from the menu or
+    with the Terminal's `launch` gets a window of its own (there are six for programs,
+    counting an app's other windows; before, a second program took the first one's
+    place).
   - **Several things at once (new).** Under `together`, each line starts one of the
     program's functions, and they all go on at once: a guard walks his rounds while a
     clock counts down, a tune plays and the player is asked something. One has its turn

@@ -472,12 +472,16 @@ nothing on the screen has a life of its own; it all follows from the state.
 | `label "words"` | words (as long as they like: they wrap) |
 | `button "words" does` ... `end` | a button, and what pressing it does |
 | `field "words" into name` | a line to type on, with those words beside it; `name` is a text in the state, and follows the typing letter by letter |
+| `field "words" into name lines 8` | a box of so many lines to write in (2 to 40): its words over it, Enter starts a new line, the arrows go up and down, and what doesn't fit is scrolled to as it's typed |
+| `slider "words" from 0 to 10 into name` | a knob on a line, slid between the two numbers; `name` is a number in the state, or a whole number (the knob then stops at whole numbers only) |
 | `tick "words" into name` | a box to tick; `name` is a truth in the state |
 | `space` | a little room |
 | `pick words into name` | a list of words to pick one of; `name` is a whole number in the state: which is picked, counted from 1, and 0 for none |
 | `every 2 seconds does` ... `end` | something done by the clock, for as long as the description comes to it |
 | `canvas 300 by 200` ... `end` | a picture, drawn by the lines under it with the `graphics` words each time the window is described |
 | ... `pressed x, y does` ... `end` | (before a canvas's `end`) what a press on it does; `x` and `y` are where, in the canvas's own dots |
+| ... `dragged x, y does` ... | (after `pressed`, if there is one) what's done each time the pointer moves with the button still down, wherever it has got to (kept to the canvas's edge) |
+| ... `released x, y does` ... | (last) what's done when the button is let go |
 | `menu "Name"` ... `end` | a menu on the bar along the window's top, with `item "words" does` ... `end` for each thing in it |
 | `dialog "Title"` ... `end` | a window over the window, with what's between in it; while the description comes to it, only what's in it can be used |
 
@@ -564,9 +568,46 @@ after the line being typed on, and Esc closes the app, which ends it. A mistake 
 button does (an item that isn't there, a division by zero) stops the app with its line
 and a sentence, as it would any program.
 
-Not made yet: more than one window, pictures and a canvas to draw on in a window (for
-games), lists to pick from, menus, things that happen by the clock, and a field that goes
-into part of something (`into person.name`).
+**More windows.** An app has its first window for as long as it's open, and may have up
+to seven more. Each of those says `when` it's shown, by one of the state's truths:
+
+```
+state
+    showing_help: truth = false
+end
+
+window "Notes" size 480 by 360
+    button "Help" does
+        showing_help = true
+    end
+end
+
+window "Help" size 300 by 160 when showing_help
+    label "Type your notes. They're kept as you go."
+    button "Thanks" does
+        showing_help = false
+    end
+end
+```
+
+It's the same rule as a dialog's: nothing is opened or closed by a word of its own. The
+window is there while the truth is true; the person closing it with its own button makes
+the truth false. It is a window of the desktop's like any other (moved, made bigger, put
+behind another), all the app's windows are described together and look at the one state,
+and each has its own lines to type on, menus and dialogs. Closing the first window closes
+the app. `size` is 360 by 260 if it doesn't say. Theos keeps six windows for people's
+programs in all, an app's other windows among them; one asked for when none is free is
+closed again at once (the truth goes false), with a word to the person.
+
+**The pointer held down.** After a canvas's drawing lines come, in this order and each only
+if wanted, `pressed`, `dragged` and `released`. The app is told one thing at a time, in
+the order they happened; if the pointer moves again before the app has heard of the last
+move, only the newest place is told (so a slow app falls behind in detail, never in
+time), but a press and a letting go are never dropped.
+
+Not made yet: a field that goes into part of something (`into person.name`), a picture as
+a thing in a window by itself (a canvas draws one with `picture`), and windows that
+aren't the desktop's own kind (without a title bar, or always on top).
 
 ## Sub-languages: the words for one kind of work
 
@@ -649,6 +690,7 @@ end
 | How things are drawn | `ink(colour)` the colour of what's drawn next; `pen(wide)` how thick lines are; `letters(tall)` how tall words are |
 | Shapes | `dot(x, y)`, `line(x1, y1, x2, y2)`, `box(x, y, wide, tall)` and `outline(x, y, wide, tall)`, `circle(x, y, radius)` and `ring(x, y, radius)`, `triangle(x1, y1, x2, y2, x3, y3)`, `write(words, x, y)` |
 | Colours | `black white grey red orange yellow green blue purple pink brown`, and `colour(red, green, blue)` for any other (each from 0 to 255). A colour is a value of type `Colour`, to be named, kept in lists and handed to functions like any other |
+| Pictures from files | `picture(file, x, y)` a picture at its own size, its top left corner there; `picture_sized(file, x, y, wide, tall)` the same made that big; `picture_wide(file)` and `picture_tall(file)` how big it is, in dots (0 when there's no such picture, so a program can ask before it draws). The file is one in the program's own folder (where `store` keeps things), or any picture in Theos storage by its name: a photo's will do. PNG and JPEG, and the other kinds Photos opens; see-through parts stay see-through. A program may have 64 pictures of 24 million dots between them; one bigger than 2,000 dots a side is made smaller as it's read |
 | Things that move | `next_frame()` shows the picture as it now is and waits for the next frame, a fiftieth of a second after the last; `seconds()` since the program started |
 | Steering | `key(name)`: is that key down? (`"left"`, `"right"`, `"up"`, `"down"`, `"space"`, `"enter"`, a letter or a digit); `pointer_x()`, `pointer_y()` where the pointer is on the paper, `pointer_down()` whether its button is held |
 

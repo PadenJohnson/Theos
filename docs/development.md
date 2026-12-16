@@ -821,6 +821,70 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## The rest of what an app needs: more windows, a box to write in, sliders, pictures, the pointer held (2026-12-15, night)
+
+Asked for: the five in order, of which this is the first ("Finish what an app needs").
+What an app's writer sees: [language.md](language.md), "Apps" and `graphics`; the guide's
+Sketch example.
+
+- **In the language** (`src/bravo`): `field ... lines N` (`Widget::Field` has how many
+  lines; `Ins::TypeOn` a third number), `slider words from a to b into name`
+  (`Widget::Slider`, `Ins::Slider`: the least and most in two places side by side, the
+  state's place with its top bit for a whole number's; `Event::Slid`, `Action::Slide`
+  keeps what's answered between the two), a canvas's `dragged` and `released` after
+  `pressed` (`ui::Held`: three numbers to answer with, each its own `Action::PressAt`;
+  `Ins::CanvasHeld` just before `CanvasClose`), `window "Title" when truth` for an app's
+  other windows (the checker hangs each on the end of the first window's description as
+  an `if` round a `Stmt::Window`; `Ins::WindowClose` makes a `Widget::Window` with which
+  window it is, from 1, so whoever shows it knows it from one description to the next;
+  `Event::Shut` makes the truth false), and `graphics`' `picture`, `picture_sized`,
+  `picture_wide`, `picture_tall`. A new instruction that reads places is in
+  `native::follow`'s match, as ever.
+- **Shown by the stage** (`apps/docs/src/stage.rs`): a box of several lines is laid out by
+  `wrapped` (lines broken at spaces by letters' widths, which are remembered) with
+  `page_top` kept so the caret is in sight; `Sliding` and `Holding` are a knob and a
+  canvas the pointer went down on. What's done to a window now goes through `send`: a
+  line of things the app hasn't been told yet (`todo`), told one at a time as it comes
+  back to its window (`pass`), where a knob slid or the pointer moved again takes the
+  place of the last such, and a press or a letting go never does. (Before, something
+  done while the app was busy was let go.) Typing still settles first (`settle`), so a
+  letter can't land on a line the app has since emptied.
+- **Pictures** (`bravorun.rs`, `Hand::picture`): by name, in the program's own folder
+  first, then anywhere in Theos storage; read and made into dots once a run
+  (`Link::pictures`), limits in `PICTURE_*`. `Paper::picture` draws one at any size, only
+  the part on the paper, averaging up to 4 by 4 places for one made much smaller.
+- **Several programs at once.** The desktop knows a window by its app (`App`), one window
+  an app, and that stays: there are now six program windows (`App::Program` to
+  `Program6`, `apps::PROGRAMS`), each with its own `Hosted` for the docs program's
+  "Program". `Desktop::free_program` finds one nothing is running in; the menu and the
+  Terminal's `launch` open a program there (`app_to_open`).
+- **An app's other windows** are those same six. `call::LEAF` (70; `appabi::leaf`): the app
+  asks for window 1 to 7 with a title and a size, and hands over its picture. In the
+  kernel each is a `Link` of its own with nothing running for it (`Link::leaf_of`): the
+  desktop gives it to a free program window (`Turn::leaves`, `Hosted::adopt`), which then
+  draws that link's picture and posts what happens there as it would to any app;
+  `Link::post` passes it on to the app whose window it is, with the window's number in
+  the next byte up of the event's kind. So everything the desktop does with a window
+  (moving, sizing, the dock, focus, closing) works for these with no code of its own.
+  Closing one tells the app (`event::CLOSE` with its number) and it's gone; the app
+  ending closes them all (`Link::close_leaves`). In the app kit: `theos_app::leaf` and
+  `App::leaf`. The stage keeps what it knows about each window apart (`Pane`, changed
+  places with the one being seen to by `Stage::with`) and asks Theos for the windows the
+  app describes (`see_to_leaves`), so Bravo's editor shows them too.
+- **`tools/bravotest`:** `.in` lines `slide Label: 5.5`, `drag X Y`, `release X Y`, `shut
+  Title`, and `\n` in what's typed into a box of several lines; every picture is 64 by
+  48 there but one whose name begins "missing". Tests `run/app_parts`,
+  `reject/app_parts`, `format/app_parts` (416 checks).
+- **Tried** in the test machine as a Pi (KVM) with `sketch.bravo` from the Terminal at
+  1024x768 (`cd Programs`, `launch sketch`): drawing with the button held on the canvas
+  (275-795 x 198-438), the Pen slider (322-482, y 171), Enter and typing in the Notes
+  box (600,560), Help (771,169) opening a second window with its own title bar, its
+  Thanks button (473,430), its close button (698,325), closing the first window with it
+  open, and `launch tally` then `launch dots` side by side.
+- **Not done:** a window that isn't the desktop's own kind (no title bar, always on top),
+  a picture as a thing in a window by itself, programs on a USB drive finding their
+  pictures beside them, and more than six program windows.
+
 ## More in an app's window (2026-12-15, after the three)
 
 Asked for: "work on the next few Bravo steps to complete app capability". What an app's

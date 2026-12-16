@@ -325,6 +325,24 @@ end
 
 While a program that draws is running, the keys are the program's; Esc stops it.
 
+A **picture from a file** goes on the paper by its name: one in the program's own folder
+(where `keep` and `write_file` put things), or any picture in Theos storage, so a photo's
+name will do. `picture` draws it at its own size, `picture_sized` at the size you say.
+A program can ask first whether the picture is there: its width is 0 when it isn't.
+
+```bravo
+use graphics
+
+function main()
+    paper(320, 200)
+    if picture_wide("sunset.jpg") > 0 then
+        picture_sized("sunset.jpg", 10, 10, 300, 180)
+    else
+        write("There's no picture called sunset.jpg here.", 10, 90)
+    end
+end
+```
+
 ## Keeping things
 
 ```bravo
@@ -815,8 +833,67 @@ state may change. To stop a clock, or take a dialog down, make the description s
 coming to it (`if running then every ... end`, `asking = false`). What a clock does can
 ask which keys are down (`key("left")`), which is how something on a canvas is steered.
 
+A **box to write in** is a `field` that says how many `lines` it shows: Enter starts a new
+line in it, and the arrows go up and down. A **slider** is a knob on a line, which keeps
+a number of the state between the two numbers it says (or a whole number, if that's what
+the state has). A canvas can follow the pointer after a press: `dragged` is what's done
+each time the pointer moves with the button still down, `released` when the button is let
+go. And an app can have **more windows**: each one after the first says `when` it's shown,
+by a truth of the state. It comes when that's made true, and closing it makes it false.
+
+```bravo
+use graphics
+
+app "Sketch"
+
+record Dot
+    x: number
+    y: number
+    wide: number
+end
+
+state
+    notes: text = ""
+    thick: number = 3.0
+    dots: list of Dot = []
+    showing_help: truth = false
+end
+
+window "Sketch" size 520 by 460
+    row
+        slider "Pen" from 1 to 12 into thick
+        button "Help" does
+            showing_help = true
+        end
+    end
+    canvas 480 by 220
+        background(white)
+        ink(blue)
+        for each d in dots
+            circle(d.x, d.y, d.wide)
+        end
+    pressed x, y does
+        add(change dots, Dot(x: x, y: y, wide: thick))
+    dragged x, y does
+        add(change dots, Dot(x: x, y: y, wide: thick))
+    end
+    field "Notes" into notes lines 4
+end
+
+window "Help" size 300 by 150 when showing_help
+    label "Hold the button down on the picture and move the pointer to draw."
+    button "Thanks" does
+        showing_help = false
+    end
+end
+```
+
+Each window is a window like any other on the desktop: it can be moved, made bigger, and
+closed by its own button. Closing the first window closes the app.
+
 Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
-or with `launch` in the Terminal.
+or with `launch` in the Terminal. Several programs can be open at once, each in a window
+of its own (six windows between them, counting an app's other windows).
 
 ## A program in several files
 
@@ -894,6 +971,10 @@ What every program has:
 - `ring(x, y, radius)`: a circle's edge
 - `triangle(x1, y1, x2, y2, x3, y3)`: a filled triangle
 - `write(words, x, y)`: words on the paper
+- `picture(file, x, y)`: a picture from a file, its top left corner there, at its own size
+- `picture_sized(file, x, y, wide, tall)`: the same, made that wide and tall
+- `picture_wide(file)`: how wide the picture is, in dots (0 if there's no such picture)
+- `picture_tall(file)`: how tall it is
 - `next_frame()`: shows the picture and waits for the next frame (a fiftieth of a second)
 - `seconds()`: how long the program has been running
 - `key(name)`: is the key down? `"left"`, `"right"`, `"up"`, `"down"`, `"space"`, `"enter"`, a letter or a digit
@@ -1003,11 +1084,16 @@ In an app's window:
 - `label words`: words
 - `button words does`: a button, and under it what pressing it does, down to its `end`
 - `field words into name`: a line to type on; `name` is a text in the state
+- `field words into name lines 8`: a box of so many lines to write in (Enter starts a new line)
+- `slider words from 0 to 10 into name`: a knob to slide between two numbers; `name` is a number in the state, or a whole number
 - `tick words into name`: a box to tick; `name` is a truth in the state
 - `space`: a little room
 - `pick words into name`: a list of words to pick one of; `name` is a whole number in the state (which one, from 1; 0 for none)
 - `every 2 seconds does`: something done by the clock, down to its `end`
 - `canvas 300 by 200`: a picture, drawn by the lines under it with the `graphics` words, down to its `end`
 - `pressed x, y does`: before a canvas's `end`: what a press on it does, and where it was
+- `dragged x, y does`: after that: what's done as the pointer moves with the button still down
+- `released x, y does`: and when the button is let go
+- `window title when name`: another window of the app's (after its first), shown while `name`, a truth in the state, is true; closing it makes that false
 - `menu name`: a menu on the window's bar, down to its `end`, with an `item words does` ... `end` for each thing in it
 - `dialog title`: a window over the window, with what's in it, down to its `end`
