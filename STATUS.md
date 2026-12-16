@@ -92,30 +92,39 @@ Done:
   records) are made into machine code, for the PC and for ARM, by Theos itself. The rest
   is still done by the interpreter, and anything that goes wrong is still said by it, in
   the same words. Loops over numbers run 2.1 to 2.4 times quicker for it (Raspberry Pi
-  4); a program that's mostly calls or mostly text, no quicker yet.
+  4).
+- Machine code, further: a program's functions call one another in machine code, and
+  texts, lists, tables and records are handed to them and given back in it. A program
+  that's mostly its own functions calling each other runs six to eight times quicker
+  for it (Raspberry Pi 4: 19.8 ms where it took 132; 47 ms where it took 394). A program
+  that's mostly texts and a table is no quicker: measured, four fifths of its time is
+  the work itself.
 
 - A program gone through a line at a time, in Bravo's editor: Step, Step in, Step out and
   Go on; the line it's stopped at marked in the text; its names with what each holds, and
   the functions it's in; lines marked in the margin to stop at; and Step to stop a running
   program wherever it has got to. For plain programs, programs that draw, ask or do
-  several things at once, and apps. It costs speed only when it's used (1.1 to 3.6 times
+  several things at once, and apps. It costs speed only when it's used (1.1 to 13 times
   as long, measured on a Raspberry Pi 4).
 
 To do, in order (set on 15 December 2026: the five in this order):
 
 1. ~~What an app still needed~~: done (above).
 2. ~~Tools for the writer~~: done (above): a program gone through a line at a time.
-3. More of a program as machine code: calls and texts first, then `for each change` and
-   tables ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops
-   that change each item of a list by itself, and a way to see what was shared out.
+3. More of a program as machine code ([docs/language.md](docs/language.md), "How fast").
+   Done: calls, and texts, lists, tables and records handed about (above). Left of it:
+   `for each change`; counted values written into lists and records; texts compared;
+   tables. And for the cores: loops that change each item of a list by itself, and a way
+   to see what was shared out.
 4. The game studio ([docs/games.md](docs/games.md) has the whole list): pictures for
    things, more shapes, behaviour that belongs to a kind of thing, then the studio itself
    (scenes laid out by hand, Play).
 5. Later: a translator from Bravo to Rust for apps that ship with Theos, and one of
-   Theos's small apps rewritten in Bravo to prove it; the `machine` sub-language (exact
-   number types, bytes, what the computer has); charts in `data`; a place for files many
-   programs share; searching the guide; and a written definition of the language with a
-   version 1 that programs can rely on.
+   Theos's small apps rewritten in Bravo to prove it ("Recommended next" below proposes
+   writing the app in Bravo and leaving the translator out: not decided yet); the
+   `machine` sub-language (exact number types, bytes, what the computer has); charts in
+   `data`; a place for files many programs share; searching the guide; and a written
+   definition of the language with a version 1 that programs can rely on.
 9. The visual builder: screens laid out by dragging, then blocks for code.
 
 ## Being worked on now: locking things (encryption)
@@ -176,12 +185,63 @@ for you.
    and the video decoders. Begun with the new cipher, which is done: four blocks at a
    time and a file's pieces on every core took locking from 121 MB/s at best to 420 MB/s
    on a Raspberry Pi 4.
-4. **Bravo compiled further**: calls, `for each change`, texts and tables as machine code
-   (item 2 of Bravo's list above).
+4. **Bravo compiled further**: calls are done; `for each change`, texts compared and
+   tables as machine code are left (item 3 of Bravo's list above).
 5. **Permissions for each app**: an app reaches only what it was given (its own folder,
    a file the person picked, the camera when asked), which also finishes the per-person
    side of locking.
 6. **Smooth frames**: variable refresh rates and frames paced to the screen, for games.
+
+## Recommended next: Theos on its own feet
+
+Asked for on 15 December 2026: what to work on next, with an eye to making Theos simpler,
+up to date with what it can now do, and more its own: less resting on Rust and on other
+people's code. Where it stands today: the kernel is about 229,000 lines of Rust and the
+apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
+pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
+decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
+ACPI reader, a logging frame, and PC processor structures). Bravo is Theos's own, and
+since this month Theos makes machine code from it by itself, on the computer it runs on.
+The recommendation follows from that: **make Bravo the way Theos is added to**, and let
+Rust shrink to the kernel and the engines.
+
+In this order:
+
+1. **One of Theos's own apps written in Bravo, shipped in the image.** The Calculator
+   first (it's a program of its own already, and small), then the Clock or Notes. In the
+   Applications menu beside the others, with its picture, opened like any app. Whatever
+   the language lacks for it is the next language work, found by a real app and not
+   guessed. It would take the place of "a translator from Bravo to Rust" in Bravo's
+   list: a translator would tie Theos's apps to Rust's compiler for good, which is the
+   opposite way. (Proposed, not decided.)
+2. **The game studio written in Bravo** (item 4 of Bravo's list), on the game layer as it
+   is. The engine underneath (solid bodies, the 3D core) stays as it is; the app people
+   see is Theos's own language doing a large job. Pictures for things, more shapes and
+   behaviour by kind come first, as planned.
+3. **A program's machine code made once and kept**, so an app in Bravo opens at once and
+   not after being read and checked each time; then more of a program as machine code,
+   until a program whose types are all known doesn't need the interpreter.
+4. **The `machine` sub-language** (exact number types, bytes, a view of memory): what
+   lets Bravo read file formats, and so what lets work that's Rust's today move over.
+5. **A round of simplifying.** First an honest table: every app against every shared
+   piece newer than it (its own program outside the kernel; drawn at the screen's own
+   scale; the newer look; people; locking; the file service), and then the gaps closed
+   app by app. With it: the old names still in use (the stick's labels, the update's
+   tag), and the developer notes sorted by subject where they're sorted by date.
+6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
+   same answers in tests: the boot hand-over (Theos has its own loader now), logging and
+   locks, the fixed-width font (drawn from the fonts Theos already reads), the PC
+   processor structures; then deflate, PNG and JPEG (Theos already has its own video and
+   sound decoders); the font reader and the mathematics library last, and the ACPI reader
+   left longest (it's the largest, and the one where a mistake costs most).
+
+Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
+(memory that can't be misused by mistake, in the part where a mistake takes everything
+down) is worth more than being without it, until Bravo can promise the same.
+
+Two things are to be decided before this is the plan: whether the translator to Rust is
+left out (item 1), and whether the studio is written in Bravo (recommended) or in Rust
+like the other apps, which would be quicker to a first version (item 2).
 
 ## To do elsewhere
 
