@@ -391,6 +391,21 @@ pub fn commands(c: &mut Checks) {
     c.near("its first quarter again in the second half", rig.px(40, 6), QUARTERS[0], 2);
     c.near("and its second after it", rig.px(56, 6), QUARTERS[1], 2);
 
+    // Many pictures and many shadows' numbers in one job: every binding table still lies
+    // where the chip can be told of it (in the first 64 KiB of the states; the player
+    // refuses one beyond).
+    rig.clear(0xFF00_0000);
+    let many: Vec<Surf> = (0..250u32).map(|k| {
+        let s = Surf { gtt: rig.mem.take(16), w: 2, h: 2, pitch: 8, format: Format::Bgra };
+        rig.mem.words(s.gtt, 4).fill(0xFF00_0000 | k << 8 | 0x40);
+        s
+    }).collect();
+    let lots: Vec<Part> = (0..250u32).map(|k| Part { mark: (k % 255 + 1) as u8, depth: Depth::Seen, ..solid(k, 0, 6, 0) }).collect();
+    let played = rig.run(&many, &lots, &corners, &ix);
+    c.check("250 pictures and shadows' numbers in one job", played.as_ref().is_ok_and(|p| p.draws == 250), format!("{:?}", played));
+    // (Picture 249 is 0x00F940; times orange at half light: a quarter of its green, an eighth of its blue.)
+    c.near("the last of them is what shows", rig.px(12, 12), 0xBF00_3E08, 3);
+
     // What is refused: by the player (a corner or a number beyond the buffers), and before
     // that by the check of what an app sends.
     let bad = Part { base: 100, ..solid(WHITE, 0, 6, 0) };
