@@ -505,7 +505,7 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 put!(at, Holds::Empty);
                 put!(at + 1, Holds::Empty);
             }
-            Ins::CanvasOpen(..) | Ins::CanvasClose(..) | Ins::CanvasHeld(..) => {}
+            Ins::CanvasOpen(..) | Ins::CanvasClose(..) | Ins::CanvasHeld(..) | Ins::Line => {}
         }
         // What's held there joins what's held along every other way to where it goes.
         let mut reach = |pc: usize, with: &[Holds], todo: &mut Vec<usize>| {
@@ -993,6 +993,10 @@ pub fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, chunk: &Chunk) ->
 /// may be run; `None` if there's nowhere). How many bytes there are: 0 if the program has
 /// none (then it's as it was).
 pub fn make(code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
+    // (One made to be stepped through stays as instructions: a line at a time.)
+    if code.stepping {
+        return 0;
+    }
     let Some(lay) = layout() else { return 0 };
     #[cfg(target_arch = "aarch64")]
     let mut a = super::arm64::Arm64::default();

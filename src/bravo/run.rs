@@ -107,6 +107,67 @@ pub trait Host {
     /// things there were to work on, and how many cores. (Nothing depends on it; it's for
     /// whoever wants to know.)
     fn shared(&mut self, _things: usize, _cores: usize) {}
+    /// A program made to be stepped through (`compile_for`) has come to a line, which it
+    /// hasn't done yet. Whoever runs it may keep it here as long as it likes, and look at
+    /// what's in sight (`Line::values`) and how it got here (`Line::calls`). `Err`: why it
+    /// goes no further, which stops the program with those words ("stopped").
+    fn line(&mut self, _at: &Line) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Where a program that's stepped through is: the line it's come to (with its file, as
+/// `Stopped`'s is told apart by `file_of`), which of the program's tasks is there, and how
+/// many calls deep (1: in `main`, or in an app's own lines).
+pub struct Line<'a> {
+    pub line: u32,
+    pub task: u32,
+    pub depth: u32,
+    seen: &'a dyn Fn(u32) -> Vec<(String, String)>,
+    going: &'a dyn Fn(u32) -> bool,
+}
+
+impl Line<'_> {
+    /// The names in sight here with what each holds now, written as `show` would (a long
+    /// list or text cut short): those of the function it's in.
+    pub fn values(&self) -> Vec<(String, String)> {
+        (self.seen)(0)
+    }
+
+    /// How it got here: each function it's in and the line it's at there, the innermost
+    /// first (ending with `main`, or the app's part).
+    pub fn calls(&self) -> Vec<(String, u32)> {
+        (self.seen)(1).into_iter().map(|(name, line)| (name, line.parse().unwrap_or(0))).collect()
+    }
+
+    /// The names in sight in the function `up` calls out from here (1: whoever called
+    /// this one), with what each holds.
+    pub fn values_of(&self, up: u32) -> Vec<(String, String)> {
+        (self.seen)(2 + up)
+    }
+
+    /// Whether that one of the program's tasks is still going (not done yet).
+    pub fn going(&self, task: u32) -> bool {
+        (self.going)(task)
+    }
+}
+
+/// The most letters a value is written in for someone looking at a stopped program.
+const SEEN_LONG: usize = 200;
+
+/// The names in sight at `line` in a chunk whose frame begins at `base`, with what each
+/// holds.
+fn in_sight(code: &Code, chunk: &Chunk, stack: &[Value], base: usize, line: u32) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for n in &chunk.names {
+        // (One made on this very line isn't made yet.)
+        let here = n.to == u32::MAX || (n.from < line && line <= n.to);
+        let Some(v) = stack.get(base + n.slot as usize).filter(|_| here) else { continue };
+        let mut words = String::new();
+        text_in(code, v, true, 0, SEEN_LONG, &mut words);
+        out.push((n.name.clone(), words));
+    }
+    out
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -466,6 +527,8 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
     if code.main.is_none() && code.app.is_none() {
         return Err(Stopped { line: 0, message: String::from("the program has no `function main()` to start at"), file: None });
     }
+    // (One made to be stepped through goes a line at a time, here and nowhere else.)
+    let limits = if code.stepping { Limits { native: false, share: false, ..limits } } else { limits };
     let mut m = Machine::new(code, host, limits);
     m.shares = limits.share;
     let mut done = Ok(Value::Nothing);
@@ -1853,6 +1916,36 @@ impl<'a> Machine<'a> {
                             self.now.joining = true;
                             self.awake = self.awake.saturating_sub(1);
                             return Ok(Turn::Joining);
+                        }
+                    }
+
+                    // ---- stepping ----
+                    Ins::Line => {
+                        let line = chunk.lines[pc - 1];
+                        keep_place!(pc);
+                        let (stack, frames, task) = (&self.stack, &self.now.frames, self.now.id);
+                        // What whoever runs the program may ask for while it's kept here:
+                        // 0 the names in sight, 1 the calls, 2 + n the names in sight n
+                        // calls out.
+                        let seen = |what: u32| -> Vec<(String, String)> {
+                            // (The frames, innermost first: each with the line it's at.)
+                            let at = |k: usize| -> Option<(&Chunk, usize, u32)> {
+                                let f = frames.get(frames.len().checked_sub(1 + k)?)?;
+                                let c = code.chunks.get(f.chunk as usize)?;
+                                let at_line = if k == 0 { line } else { c.lines.get((f.pc as usize).saturating_sub(1)).copied().unwrap_or(0) };
+                                Some((c, f.base as usize, at_line))
+                            };
+                            match what {
+                                1 => (0..frames.len()).filter_map(|k| at(k)).map(|(c, _, l)| (c.name.clone(), alloc::format!("{}", l))).collect(),
+                                0 => in_sight(code, chunk, stack, base, line),
+                                n => at(n as usize - 2).map(|(c, b, l)| in_sight(code, c, stack, b, l)).unwrap_or_default(),
+                            }
+                        };
+                        let queue = &self.queue;
+                        let going = |which: u32| which == task || queue.iter().any(|t| t.id == which);
+                        let here = Line { line, task, depth: frames.len() as u32, seen: &seen, going: &going };
+                        if let Err(why) = self.room.host.line(&here) {
+                            return stop(line, why);
                         }
                     }
 

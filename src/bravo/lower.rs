@@ -16,6 +16,7 @@
 //! left has none.
 
 use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -32,7 +33,7 @@ pub fn lower(code: &mut Code) {
     // (And what kind of value each field of each record holds, for the places fields are
     // read into.)
     let fields = code.records.iter().map(|r| r.fields.iter().map(|f| kind_of(&f.1)).collect()).collect();
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields };
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
@@ -43,6 +44,8 @@ pub fn lower(code: &mut Code) {
         l.line = f.line;
         l.emit(Ins::ReturnNothing);
         let mut chunk = l.done();
+        chunk.name = f.name.clone();
+        chunk.names = core::mem::take(&mut f.names);
         chunk.params = f.params.len() as u32;
         if f.params.iter().any(|c| *c) {
             chunk.changes = f.params.clone();
@@ -65,6 +68,8 @@ struct All {
     first: u32,
     extra: Vec<Chunk>,
     fields: Vec<Vec<Kind>>,
+    /// The program is to be stepped through: each line begins with `Ins::Line`.
+    stepping: bool,
 }
 
 /// The kind of value a type's values are, where machine code works on it directly.
@@ -125,6 +130,7 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     app.remembers = app.state.len() as u32;
     for (k, (line, start)) in core::mem::take(&mut app.state).into_iter().enumerate() {
         l.line = line;
+        l.round_line(line);
         let mark = l.temp;
         // (Into a working place first: none of them can use another, and a failure part
         // way mustn't leave one half made.)
@@ -162,8 +168,14 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     }
     // (One frame for them all: each is told the whole of it.)
     app.frame = parts.iter().map(|c| c.slots).max().unwrap_or(app.slots);
-    for p in &mut parts {
+    for (k, p) in parts.iter_mut().enumerate() {
         p.slots = app.frame;
+        p.name = String::from(match k {
+            0 => "what the app starts with",
+            1 => "the window",
+            _ => "a `does` in the window",
+        });
+        p.names = app.names.clone();
     }
     app.start = chunks.len() as u32;
     app.draw = app.start + 1;
@@ -326,7 +338,7 @@ impl<'a> Lower<'a> {
 
     fn done(self) -> Chunk {
         let (kinds, reads) = kinds(&self.ops, self.locals, self.most, &self.types, &self.all.fields);
-        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0 }
+        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, fast: Vec::new(), native: 0, name: String::new(), names: Vec::new() }
     }
 
     // ---- the small things ---------------------------------------------------------------------
@@ -889,8 +901,19 @@ impl<'a> Lower<'a> {
         for (line, s) in b {
             let mark = self.temp;
             self.line = line;
+            // (Stepped through: a line begins. A loop's own line begins at each round.)
+            if self.all.stepping && !matches!(s, Stmt::While(..) | Stmt::Repeat(..) | Stmt::ForEach(..) | Stmt::ForEachEntry(..) | Stmt::ForEachChange(..) | Stmt::ForRange(..)) {
+                self.emit(Ins::Line);
+            }
             self.stmt(s, line);
             self.temp = mark;
+        }
+    }
+
+    /// In a program that's stepped through: a loop's line, begun again at each round.
+    fn round_line(&mut self, line: u32) {
+        if self.all.stepping {
+            self.emit_at(Ins::Line, line);
         }
     }
 
@@ -1000,6 +1023,7 @@ impl<'a> Lower<'a> {
             }
             Stmt::While(cond, body) => {
                 let top = self.here();
+                self.round_line(line);
                 let mut out = self.jump_if(cond, false);
                 self.emit(Ins::Round);
                 let (mut leaves, skips) = self.body(body, false);
@@ -1014,6 +1038,7 @@ impl<'a> Lower<'a> {
                 let left = self.temp();
                 self.value(count, left);
                 let top = self.here();
+                self.round_line(line);
                 let out = self.emit(Ins::RepeatNext(left, 0));
                 let (mut leaves, skips) = self.body(body, false);
                 self.line = line;
@@ -1028,6 +1053,7 @@ impl<'a> Lower<'a> {
                 self.value(list, at);
                 self.emit(Ins::Small(at + 1, 0));
                 let top = self.here();
+                self.round_line(line);
                 let out = self.emit(Ins::EachNext(at, slot, 0));
                 let (mut leaves, skips) = self.body(body, false);
                 self.line = line;
@@ -1043,6 +1069,7 @@ impl<'a> Lower<'a> {
                 self.value(table, at);
                 self.emit(Ins::Clear(at + 1));
                 let top = self.here();
+                self.round_line(line);
                 let out = self.emit(Ins::EntryNext(at, 0));
                 self.emit(Ins::Take(key, at + 2));
                 self.emit(Ins::Take(value, at + 3));
@@ -1060,6 +1087,7 @@ impl<'a> Lower<'a> {
                 let p = self.a_place(p);
                 self.emit(Ins::ChangeOpen(p, slot));
                 let top = self.here();
+                self.round_line(line);
                 let out = self.emit(Ins::ChangeNext(0));
                 let (leaves, skips) = self.body(body, true);
                 self.line = line;
@@ -1092,6 +1120,7 @@ impl<'a> Lower<'a> {
                     }
                 }
                 let top = self.here();
+                self.round_line(line);
                 let out = self.emit(Ins::RangeNext(at, slot, 0));
                 let (mut leaves, skips) = self.body(body, false);
                 self.line = line;

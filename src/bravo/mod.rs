@@ -35,6 +35,7 @@ pub mod play;
 pub mod pure;
 pub mod run;
 pub mod share;
+pub mod step;
 pub mod ui;
 
 /// A program can be in several files (`use "shapes"`). Every line's number says which file
@@ -115,6 +116,15 @@ fn file_key(name: &str) -> String {
 /// behind. A file is brought in once however many of the files use it, and files may use
 /// one another.
 pub fn compile_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<code::Code, Vec<Problem>> {
+    compile_for(source, name, find, false)
+}
+
+/// The same, and `stepping`: made to be stepped through a line at a time. Whoever runs it
+/// is then told at every line (`Host::line`), and may stop it there and look at what its
+/// names hold. Such a program does everything a little slower, and none of it is made into
+/// machine code or shared out over the cores (so that one line at a time means what it
+/// says).
+pub fn compile_for(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool) -> Result<code::Code, Vec<Problem>> {
     use ast::ItemKind;
     let mut tree = read(source).map_err(|p| alloc::vec![p])?;
     let mut files: Vec<String> = alloc::vec![file_key(name)];
@@ -188,6 +198,7 @@ pub fn compile_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resu
     match check::check(&tree) {
         Ok(mut code) => {
             code.files = files;
+            code.stepping = stepping;
             lower::lower(&mut code);
             Ok(code)
         }

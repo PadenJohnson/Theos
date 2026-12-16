@@ -76,6 +76,19 @@ pub struct Function {
     pub line: u32,
     /// The type of what each of those places holds.
     pub types: Vec<Type>,
+    /// Its names, for looking at a program that's stopped at one of its lines.
+    pub names: Vec<Name>,
+}
+
+/// A name the lines of a function (or of an app) can see: its place in the frame, and the
+/// lines it's there for, from the one it's made on to the last line of the block it's made
+/// in (a parameter, and what an app remembers: every line).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Name {
+    pub name: String,
+    pub slot: u32,
+    pub from: u32,
+    pub to: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -100,6 +113,8 @@ pub struct Code {
     pub pure: Vec<bool>,
     /// Where the program's machine code is gone into, if it has any (`native.rs`).
     pub enter: usize,
+    /// It was made to be stepped through: every line begins with `Ins::Line`.
+    pub stepping: bool,
 }
 
 /// An app: what it remembers, and its window.
@@ -135,6 +150,8 @@ pub struct App {
     pub remembers: u32,
     /// The type of what each of the frame's named places holds.
     pub types: Vec<Type>,
+    /// The state's names and the description's, for looking at an app that's stopped.
+    pub names: Vec<Name>,
 }
 
 /// Somewhere a value can be put: a local, or a field or item inside one.
@@ -524,6 +541,11 @@ pub enum Ins {
     /// until it comes to something it has none for, and says which instruction that is.
     Native(u32),
 
+    // ---- stepping ----
+    /// A new line of the program begins here (only in a program made to be stepped
+    /// through: `Code::stepping`): whoever runs it is told, and may stop it here.
+    Line,
+
     // ---- a window's description ----
     ColumnOpen,
     /// (True: it was a row.)
@@ -598,6 +620,10 @@ pub struct Chunk {
     /// machine code is in memory.
     pub fast: Vec<Ins>,
     pub native: usize,
+    /// What it's called (a function's name; "the window" and "what's done" for an app's
+    /// parts) and its names, for whoever looks at the program stopped at one of its lines.
+    pub name: String,
+    pub names: Vec<Name>,
 }
 
 /// What a place of a frame holds, where it's known to be one of the kinds machine code

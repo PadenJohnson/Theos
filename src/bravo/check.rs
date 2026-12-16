@@ -131,6 +131,8 @@ struct Local {
     kind: Kind,
     /// A `for each change` loop is going through it: not to be touched meanwhile.
     locked: bool,
+    /// The line it's made on.
+    line: u32,
 }
 
 struct Checker {
@@ -151,6 +153,10 @@ struct Checker {
     slots: u32,
     /// The type of each of the frame's places so far.
     slot_types: Vec<Type>,
+    /// The names that have gone out of sight in the function being checked, with the
+    /// lines each was in sight for; and the furthest line checked so far.
+    names: Vec<code::Name>,
+    at_line: u32,
     /// The first of the two places a canvas's press puts where it was; and whether a
     /// dialog is being described.
     pressed_at: u32,
@@ -203,6 +209,8 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         scopes: Vec::new(),
         slots: 0,
         slot_types: Vec::new(),
+        names: Vec::new(),
+        at_line: 0,
         pressed_at: 0,
         in_dialog: false,
         loops: 0,
@@ -617,7 +625,7 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0 }
+        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -656,6 +664,8 @@ impl Checker {
         }
         // A frame of its own, as a function has.
         self.locals.clear();
+        self.names.clear();
+        self.at_line = first.line;
         self.scopes.clear();
         self.slots = 0;
         self.slot_types.clear();
@@ -745,7 +755,8 @@ impl Checker {
         }
         self.within = In::Code;
         self.in_function = false;
-        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types) })
+        let names = self.take_names();
+        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types), names })
     }
 
     /// What something on the screen does when it's used (a clock's time coming round, a
@@ -865,6 +876,8 @@ impl Checker {
 
     fn function(&mut self, f: &ast::FunctionDecl, k: usize, line: u32) -> code::Function {
         self.locals.clear();
+        self.names.clear();
+        self.at_line = line;
         self.scopes.clear();
         self.slots = 0;
         self.slot_types.clear();
@@ -892,7 +905,8 @@ impl Checker {
         }
         self.in_function = false;
         self.type_vars.clear();
-        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types) }
+        let names = self.take_names();
+        code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types), names }
     }
 
     fn declare(&mut self, name: &str, ty: Type, kind: Kind, line: u32) -> u32 {
@@ -908,7 +922,7 @@ impl Checker {
         let slot = self.slots;
         self.slots += 1;
         self.slot_types.push(ty.clone());
-        self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false });
+        self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false, line });
         slot
     }
 
@@ -918,7 +932,7 @@ impl Checker {
         let slot = self.slots;
         self.slots += 1;
         self.slot_types.push(Type::Text);
-        self.locals.push(Local { name: String::from("problem"), slot, ty: Type::Text, kind: Kind::Held, locked: false });
+        self.locals.push(Local { name: String::from("problem"), slot, ty: Type::Text, kind: Kind::Held, locked: false, line: self.at_line });
         slot
     }
 
@@ -927,7 +941,22 @@ impl Checker {
     }
     fn close(&mut self) {
         let n = self.scopes.pop().unwrap_or(0);
-        self.locals.truncate(n);
+        // (Each name going out of sight is noted with the lines it was in sight for.)
+        let to = self.at_line;
+        for l in self.locals.drain(n.min(self.locals.len())..) {
+            self.names.push(code::Name { name: l.name, slot: l.slot, from: l.line, to: to.max(l.line) });
+        }
+    }
+
+    /// The names noted for the function (or app) just checked: those still in sight are
+    /// in sight on every line of it.
+    fn take_names(&mut self) -> Vec<code::Name> {
+        for l in self.locals.drain(..) {
+            self.names.push(code::Name { name: l.name, slot: l.slot, from: l.line, to: u32::MAX });
+        }
+        let mut names = core::mem::take(&mut self.names);
+        names.sort_by_key(|n| n.slot);
+        names
     }
 
     fn block(&mut self, b: &ast::Block) -> code::Block {
@@ -1029,6 +1058,7 @@ impl Checker {
 
     fn stmt(&mut self, s: &ast::Stmt) -> Option<code::Stmt> {
         let line = s.line;
+        self.at_line = self.at_line.max(line);
         Some(match &s.kind {
             StmtKind::Let { var, name, ty, value } => {
                 let want = ty.as_ref().map(|t| self.ty(t));
