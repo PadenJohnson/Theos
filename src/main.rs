@@ -705,8 +705,21 @@ extern "C" fn kernel_main() -> ! {
 
     // Settings (saved in the library), then the display scale they ask for.
     bootscreen::step(&screen, 80, 86, "Opening your settings...");
+    // (A size of things that doesn't fit the screen is turned down as the settings are
+    // read. The screen they're read for is the one the desktop will be shown on: the
+    // firmware's picture may be smaller than the resolution the settings or the boot line
+    // ask for, and Large on a big screen was being turned down for the small one it
+    // started as. Whether the resolution could be had is looked at again below.)
     let mut settings = match storage.read_root_file(&mut usb, "Settings.txt") {
-        Some(t) => Settings::from_text(core::str::from_utf8(&t).unwrap_or(""), w, h),
+        Some(t) => {
+            let text = core::str::from_utf8(&t).unwrap_or("");
+            let first = Settings::from_text(text, w, h);
+            match boot_resolution().unwrap_or(first.resolution) {
+                (0, 0) => first,
+                (rw, rh) if rw as usize > w || rh as usize > h => Settings::from_text(text, rw as usize, rh as usize),
+                _ => first,
+            }
+        }
         None => Settings::defaults(w, h),
     };
     kprintln!("settings: {:?}", settings);
