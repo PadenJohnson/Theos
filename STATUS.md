@@ -63,8 +63,11 @@ Done:
 - Programs that ask and are answered, keep files in a folder of their own, sit in the
   Applications menu and run in a window of their own.
 - Apps: what an app remembers, and a window described in terms of it: labels, buttons,
-  lines to type on, boxes to tick, lists to pick from, canvases to draw on and press,
-  things done by the clock, menus and dialogs.
+  lines to type on and boxes of several lines to write in, boxes to tick, sliders, lists
+  to pick from, canvases to draw on that follow the pointer while its button is held,
+  pictures from files, things done by the clock, menus and dialogs. An app can have
+  more windows than one, each a window of the desktop's own, and several programs can be
+  open at once (six windows for people's programs in all).
 - Bigger programs: several files, questions asked of lists, functions for lists of
   anything.
 - The guide, inside Theos.
@@ -91,25 +94,22 @@ Done:
   the same words. Loops over numbers run 2.1 to 2.4 times quicker for it (Raspberry Pi
   4); a program that's mostly calls or mostly text, no quicker yet.
 
-To do, in order:
+To do, in order (set on 15 December 2026: the five in this order):
 
-1. More for apps still (asked for on 15 December; lists to pick from, clocks, canvases,
-   menus and dialogs are done): a real second window, a place for more than a line of
-   text, sliders, pictures from files, the pointer over a canvas while it's held down.
-2. More of a program as machine code: calls, `for each change`, texts and tables
-   ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops that
-   change each item of a list by itself, and a way to see what was shared out.
-3. Towards a game studio ([docs/games.md](docs/games.md) has the whole list): pictures
-   for things, joints and more shapes, behaviour that belongs to a kind of thing, then
-   the studio itself (scenes laid out by hand, Play).
-4. A window for each program that's running (today one program window at a time).
-5. More speed: a translator from Bravo to Rust for apps that ship with Theos, and one of
-   Theos's small apps rewritten in Bravo to prove it.
-6. Tools for the writer: stepping through a program a line at a time, looking at its
-   values while it's stopped, searching the guide.
-7. The `machine` sub-language (exact number types, bytes, what the computer has); charts
-   in `data`; a place for files many programs share.
-8. A written definition of the language and a version 1 that programs can rely on.
+1. ~~What an app still needed~~: done (above).
+2. Tools for the writer: stepping through a program a line at a time, and looking at its
+   values while it's stopped.
+3. More of a program as machine code: calls and texts first, then `for each change` and
+   tables ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops
+   that change each item of a list by itself, and a way to see what was shared out.
+4. The game studio ([docs/games.md](docs/games.md) has the whole list): pictures for
+   things, more shapes, behaviour that belongs to a kind of thing, then the studio itself
+   (scenes laid out by hand, Play).
+5. Later: a translator from Bravo to Rust for apps that ship with Theos, and one of
+   Theos's small apps rewritten in Bravo to prove it; the `machine` sub-language (exact
+   number types, bytes, what the computer has); charts in `data`; a place for files many
+   programs share; searching the guide; and a written definition of the language with a
+   version 1 that programs can rely on.
 9. The visual builder: screens laid out by dragging, then blocks for code.
 
 ## Being worked on now: locking things (encryption)
