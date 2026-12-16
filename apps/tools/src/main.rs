@@ -14,7 +14,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{apps, clicks, cpu, font, fs, gfx, hda, image, interrupts, keys, library, math, raster, rtc, smp, speak, sync, usb, video};
+pub use theos_app::{apps, clicks, cpu, flate, font, fs, gfx, hda, image, imgfmt, interrupts, keys, library, math, raster, rtc, smp, speak, sync, usb, video};
 
 #[allow(dead_code)]
 mod camera;

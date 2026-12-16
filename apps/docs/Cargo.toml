@@ -7,9 +7,5 @@ description = "Theos's document and reading apps as a program of their own (Writ
 [dependencies]
 theos-app = { path = "../sdk" }
 libm = "0.2"
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 ruzstd = { version = "0.9", default-features = false }
-jpeg-encoder = { version = "0.7", default-features = false }
 ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
-zune-jpeg = { version = "0.5", default-features = false }
-zune-core = { version = "0.5", default-features = false }

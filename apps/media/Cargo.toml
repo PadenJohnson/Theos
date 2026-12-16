@@ -7,5 +7,3 @@ description = "Theos's music and media editing apps as a program of their own (M
 [dependencies]
 theos-app = { path = "../sdk" }
 libm = "0.2"
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
-jpeg-encoder = { version = "0.7", default-features = false }

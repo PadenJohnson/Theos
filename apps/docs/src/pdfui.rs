@@ -173,14 +173,11 @@ pub fn load(_name: &str, b: &[u8]) -> Result<PdfEd, String> {
 fn photo_from(bytes: &[u8]) -> Option<Photo> {
     match crate::image::sniff(bytes) {
         Some(crate::image::Format::Jpeg) if crate::imgfmt::jpeg_orientation(bytes) == 1 => {
-            use zune_core::bytestream::ZCursor;
-            let mut d = zune_jpeg::JpegDecoder::new(ZCursor::new(bytes));
-            d.decode_headers().ok()?;
-            let info = d.info()?;
+            let info = crate::imgfmt::jpeg::info(bytes)?;
             let gray = info.components == 1;
             // CMYK JPEGs would need more care: re-encode those.
             if info.components == 1 || info.components == 3 {
-                return Some(Photo::Jpeg { data: bytes.to_vec(), w: info.width as usize, h: info.height as usize, gray });
+                return Some(Photo::Jpeg { data: bytes.to_vec(), w: info.w, h: info.h, gray });
             }
             let img = crate::image::decode(bytes).ok()?;
             Some(rgb_photo(&img))

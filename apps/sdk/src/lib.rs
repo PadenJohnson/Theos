@@ -44,6 +44,11 @@ mod tlsf;
 #[path = "../../../src/sync.rs"]
 pub mod sync;
 
+/// Packing and unpacking (deflate, zlib): the kernel's file.
+#[allow(dead_code)]
+#[path = "../../../src/flate.rs"]
+pub mod flate;
+
 // Theos's own drawing, fonts and maths.
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/gfx.rs"]
@@ -266,10 +271,16 @@ pub fn heap_use() -> (usize, usize) {
 
 // ---- work on every core ---------------------------------------------------------------------
 
+/// Whether work is being shared over the cores just now. Work shared again from inside it
+/// (by one of its parts: Photos decodes several photos at once, and a photo's decoder
+/// shares out its own last steps) is done in place, a piece after another: a part may not
+/// ask Theos for more parts, and Theos stops an app whose part does.
+static SHARING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 /// `f(0) .. f(n - 1)`, spread over every core Theos has, each in this app's memory; comes
 /// back when all are done.
 pub fn parallel(n: usize, f: &(dyn Fn(usize) + Sync)) {
-    if n <= 1 || THREADS.load(Relaxed) <= 1 {
+    if n <= 1 || THREADS.load(Relaxed) <= 1 || SHARING.swap(true, core::sync::atomic::Ordering::Acquire) {
         (0..n).for_each(f);
         return;
     }
@@ -282,6 +293,7 @@ pub fn parallel(n: usize, f: &(dyn Fn(usize) + Sync)) {
     }
     let job = Job(f);
     sys(call::PARALLEL, part as *const () as u64, &job as *const Job as u64, n as u64);
+    SHARING.store(false, core::sync::atomic::Ordering::Release);
 }
 
 // ---- stand-ins for the kernel's own --------------------------------------------------------------
