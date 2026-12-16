@@ -1,0 +1,104 @@
+-- The newest things in a window, wrongly used.
+use graphics
+
+app "Wrong"
+
+state
+    word: text = ""
+    n: whole = 0
+    size: number = 1.0
+    open: truth = false
+end
+
+window "Wrong"
+    field "A" into word lines 1
+    field "B" into word lines 99
+    field "C" into n lines 3
+    slider "D" from 0 to 10 into word
+    slider "E" from "low" to 10 into size
+    slider "F" from 0 to 10 into missing
+    canvas 100 by 100
+        circle(10, 10, 4)
+    dragged x, y does
+        word = x
+    released x, y does
+        n = n + 1
+    end
+end
+
+window "No when"
+    label "never shown"
+end
+
+window "By a number" when n
+    label "no"
+end
+
+window "By nothing" when missing
+    label "no"
+end
+---
+-- The first window can't say when.
+app "First"
+
+state
+    open: truth = true
+end
+
+window "First" when open
+    label "always there"
+end
+---
+-- A slider outside a window, and one whose least is its most.
+function main()
+    slider "x" from 0 to 1 into y
+end
+---
+-- Two of the same after a canvas.
+use graphics
+
+app "Twice"
+
+state
+    n: whole = 0
+end
+
+window "Twice"
+    canvas 100 by 100
+        circle(10, 10, 4)
+    released x, y does
+        n = n + 1
+    released x, y does
+        n = n + 2
+    end
+end
+---
+-- A slider that doesn't say its most.
+app "Half"
+
+state
+    size: number = 1.0
+end
+
+window "Half"
+    slider "G" from 0 into size
+end
+---
+-- What the pointer does, out of order.
+use graphics
+
+app "Order"
+
+state
+    n: whole = 0
+end
+
+window "Order"
+    canvas 100 by 100
+        circle(10, 10, 4)
+    dragged x, y does
+        n = n + 1
+    pressed x, y does
+        n = n + 1
+    end
+end

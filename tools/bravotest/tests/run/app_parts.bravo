@@ -1,0 +1,58 @@
+-- The rest of what an app's window can hold: a box of several lines to write in, sliders,
+-- a canvas that follows the pointer while it's held down, a picture from a file, and a
+-- second window that comes and goes.
+
+use graphics
+
+app "Sketch"
+
+record Dot
+    x: number
+    y: number
+end
+
+state
+    notes: text = "One line"
+    thick: number = 2.0
+    steps: whole = 3
+    strokes: list of Dot = []
+    drawing: truth = false
+    lifted: whole = 0
+    showing_help: truth = false
+end
+
+window "Sketch: {count(strokes)} dots" size 480 by 420
+    field "Notes" into notes lines 4
+    slider "Pen" from 1 to 8 into thick
+    slider "Steps" from 0 to 10 into steps
+    label "Pen {thick}, steps {steps}, lifted {lifted} times, drawing: {drawing}"
+    canvas 200 by 120
+        background(white)
+        pen(thick)
+        picture("stamp.png", 4, 4)
+        if picture_wide("missing.png") is 0 then
+            picture_sized("stamp.png", 100, 4, picture_wide("stamp.png") / 2, picture_tall("stamp.png") / 2)
+        end
+        for each d in strokes
+            dot(d.x, d.y)
+        end
+    pressed x, y does
+        drawing = true
+        add(change strokes, Dot(x: x, y: y))
+    dragged x, y does
+        add(change strokes, Dot(x: x, y: y))
+    released x, y does
+        drawing = false
+        lifted = lifted + 1
+    end
+    button "Help" does
+        showing_help = true
+    end
+end
+
+window "Help for {count(strokes)} dots" size 300 by 160 when showing_help
+    label "Press on the picture and move the pointer."
+    button "Thanks" does
+        showing_help = false
+    end
+end

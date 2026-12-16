@@ -1,0 +1,248 @@
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(2)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[canvas done]
+[window "Sketch: 0 dots" 480 by 420]
+    field "Notes" (4 lines): "One line"
+    slider "Pen" from 1 to 8: 2
+    slider "Steps" from 0 to 10 (whole numbers): 3
+    label "Pen 2, steps 3, lifted 0 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[type Notes: first\nsecond line]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(2)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[canvas done]
+[window "Sketch: 0 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 2
+    slider "Steps" from 0 to 10 (whole numbers): 3
+    label "Pen 2, steps 3, lifted 0 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[slide Pen: 5.5]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[canvas done]
+[window "Sketch: 0 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 3
+    label "Pen 5.5, steps 3, lifted 0 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[slide Steps: 7.4]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[canvas done]
+[window "Sketch: 0 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 7
+    label "Pen 5.5, steps 7, lifted 0 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[slide Steps: 99]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[canvas done]
+[window "Sketch: 0 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 0 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[at 10 20]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[canvas done]
+[window "Sketch: 1 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 0 times, drawing: true"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[drag 30 40]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[canvas done]
+[window "Sketch: 2 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 0 times, drawing: true"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[drag 31.5 42]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 0 times, drawing: true"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[release 31.5 42]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 1 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[press Help]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 1 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+    window "Help for 3 dots" 300 by 160
+        label "Press on the picture and move the pointer."
+        button "Thanks"
+[press Thanks]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 1 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[press Help]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 1 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+    window "Help for 3 dots" 300 by 160
+        label "Press on the picture and move the pointer."
+        button "Thanks"
+[shut Help for 3 dots]
+[canvas 1: 200 by 120]
+[graphics background(#ffffff)]
+[graphics pen(5.5)]
+[graphics picture("stamp.png", 4, 4)]
+[graphics picture_wide("missing.png")]
+[graphics picture_wide("stamp.png")]
+[graphics picture_tall("stamp.png")]
+[graphics picture_sized("stamp.png", 100, 4, 32, 24)]
+[graphics dot(10, 20)]
+[graphics dot(30, 40)]
+[graphics dot(31.5, 42)]
+[canvas done]
+[window "Sketch: 3 dots" 480 by 420]
+    field "Notes" (4 lines): "first\nsecond line"
+    slider "Pen" from 1 to 8: 5.5
+    slider "Steps" from 0 to 10 (whole numbers): 10
+    label "Pen 5.5, steps 10, lifted 1 times, drawing: false"
+    canvas 200 by 120 (picture 1), can be pressed, follows the pointer held down, is told when it's let go
+    button "Help"
+[close]

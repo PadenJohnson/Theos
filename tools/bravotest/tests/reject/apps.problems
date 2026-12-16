@@ -53,8 +53,10 @@ line 3: a program is one app: `app` is said twice
     | app "Two"
 line 9: an app has one `state`: everything it remembers goes in it
     | state
-line 17: an app has one window (more than one isn't made yet)
+line 17: an app's other windows say when they're shown, by one of the state's truths: `window "Help" when showing_help` (closing the window makes it false)
     | window "Two"
+line 18: there's no `b` here
+    | label "{b}"
 # 12
 line 4: a window 10 by 10 is asked for (it can be from 120 by 80 to 2,000 by 2,000 dots)
     | window "Small" size 10 by 10

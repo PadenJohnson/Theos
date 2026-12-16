@@ -191,7 +191,9 @@ impl Host for Out {
                     }
                     Widget::Label(words) => out.show(&format!("{}label {:?}", pad, words.as_str())),
                     Widget::Button(words, _) => out.show(&format!("{}button {:?}", pad, words.as_str())),
-                    Widget::Field(words, now, _) => out.show(&format!("{}field {:?}: {:?}", pad, words.as_str(), now.as_str())),
+                    Widget::Field(words, now, _, 1) => out.show(&format!("{}field {:?}: {:?}", pad, words.as_str(), now.as_str())),
+                    Widget::Field(words, now, _, lines) => out.show(&format!("{}field {:?} ({} lines): {:?}", pad, words.as_str(), lines, now.as_str())),
+                    Widget::Slider(words, least, most, now, whole, _) => out.show(&format!("{}slider {:?} from {} to {}{}: {}", pad, words.as_str(), least, most, if *whole { " (whole numbers)" } else { "" }, now)),
                     Widget::Tick(words, on, _) => out.show(&format!("{}tick {:?}: {}", pad, words.as_str(), if *on { "ticked" } else { "not ticked" })),
                     Widget::Space => out.show(&format!("{}space", pad)),
                     Widget::Pick(words, chosen, _) => {
@@ -201,7 +203,20 @@ impl Host for Out {
                         }
                     }
                     Widget::Every(seconds, _) => out.show(&format!("{}every {} seconds", pad, seconds)),
-                    Widget::Canvas(wide, tall, picture, press) => out.show(&format!("{}canvas {} by {} (picture {}){}", pad, wide, tall, picture, if press.is_some() { ", can be pressed" } else { "" })),
+                    Widget::Canvas(wide, tall, picture, held) => out.show(&format!(
+                        "{}canvas {} by {} (picture {}){}{}{}",
+                        pad,
+                        wide,
+                        tall,
+                        picture,
+                        if held.pressed.is_some() { ", can be pressed" } else { "" },
+                        if held.dragged.is_some() { ", follows the pointer held down" } else { "" },
+                        if held.released.is_some() { ", is told when it's let go" } else { "" }
+                    )),
+                    Widget::Window(title, size, inside, ..) => {
+                        out.show(&format!("{}window {:?} {} by {}", pad, title.as_str(), size.0, size.1));
+                        write(out, inside, level + 1);
+                    }
                     Widget::Dialog(title, inside) => {
                         out.show(&format!("{}dialog {:?}", pad, title.as_str()));
                         write(out, inside, level + 1);
@@ -221,7 +236,12 @@ impl Host for Out {
             for t in things {
                 match t {
                     Widget::Column(inside) | Widget::Row(inside) | Widget::Menu(_, inside) | Widget::Dialog(_, inside) => usable(inside, out),
-                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) => out.push(t),
+                    // (Another window: itself, to be closed, and what's in it.)
+                    Widget::Window(_, _, inside, ..) => {
+                        out.push(t);
+                        usable(inside, out);
+                    }
+                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) => out.push(t),
                     _ => {}
                 }
             }
@@ -293,11 +313,27 @@ impl Host for Out {
             }),
             "type" => {
                 let (words, typed) = rest.split_once(": ").unwrap_or((rest, ""));
-                all.iter().filter(|t| matches!(t, Widget::Field(w, _, _) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
-                    Widget::Field(_, _, id) => Event::Typed(*id, typed.to_string()),
+                // (`\n` in what's typed: a new line, for a field of several lines.)
+                all.iter().filter(|t| matches!(t, Widget::Field(w, ..) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
+                    Widget::Field(_, _, id, lines) => Event::Typed(*id, if *lines > 1 { typed.replace("\\n", "\n") } else { typed.to_string() }),
                     _ => Event::Closed,
                 })
             }
+            // `slide Speed: 7.5`: a slider's knob put there.
+            "slide" => {
+                let (words, to) = rest.split_once(": ").unwrap_or((rest, ""));
+                to.trim().parse::<f64>().ok().and_then(|to| {
+                    all.iter().filter(|t| matches!(t, Widget::Slider(w, ..) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
+                        Widget::Slider(.., id) => Event::Slid(*id, to),
+                        _ => Event::Closed,
+                    })
+                })
+            }
+            // `shut Help`: one of the app's other windows closed.
+            "shut" => all.iter().filter(|t| matches!(t, Widget::Window(w, ..) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
+                Widget::Window(_, _, _, id, _) => Event::Shut(*id),
+                _ => Event::Closed,
+            }),
             "tick" => all.iter().filter(|t| matches!(t, Widget::Tick(w, _, _) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
                 Widget::Tick(_, on, id) => Event::Ticked(*id, !*on),
                 _ => Event::Closed,
@@ -309,11 +345,17 @@ impl Host for Out {
                     _ => Event::Closed,
                 })
             }),
-            // `at 10 20`: a canvas pressed there.
-            "at" => {
+            // `at 10 20`: a canvas pressed there; `drag 30 40`: the pointer moved there with
+            // the button down; `release 30 40`: the button let go there.
+            "at" | "drag" | "release" => {
                 let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<f64>().ok());
+                let which = |held: &bravo::ui::Held| match what {
+                    "at" => held.pressed,
+                    "drag" => held.dragged,
+                    _ => held.released,
+                };
                 match (numbers.next(), numbers.next()) {
-                    (Some(x), Some(y)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, Some(id)) = t { Some(*id) } else { None }).nth(nth - 1).map(|id| Event::PressedAt(id, x, y)),
+                    (Some(x), Some(y)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, held) = t { which(held) } else { None }).nth(nth - 1).map(|id| Event::PressedAt(id, x, y)),
                     _ => None,
                 }
             }
@@ -447,6 +489,9 @@ impl Host for Out {
                 self.clock += (s.clamp(0.0, 1e9) * 1e6) as u64;
                 Value::Nothing
             }
+            // (Every picture here is 64 by 48, but one whose name begins "missing".)
+            ("picture_wide" | "picture_tall", [Value::Text(name)]) => Value::Whole(if name.starts_with("missing") { 0 } else if function == "picture_wide" { 64 } else { 48 }),
+            ("picture" | "picture_sized", [Value::Text(name), ..]) if name.starts_with("missing") => return Err(format!("there's no picture called `{}` in the program's folder or beside the program", name)),
             ("key" | "pointer_down" | "sounding", _) => Value::Truth(false),
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
             ("next_frame", _) => {

@@ -1,0 +1,36 @@
+# 1
+line 14: a field of 1 lines is asked for (it can have from 2 to 40; without `lines` it has one)
+    | field "A" into word lines 1
+line 15: a field of 99 lines is asked for (it can have from 2 to 40; without `lines` it has one)
+    | field "B" into word lines 99
+line 16: a `field` keeps `text`, and this is `whole`
+    | field "C" into n lines 3
+line 17: a `slider` keeps a `number` or a `whole`, and this is `text`
+    | slider "D" from 0 to 10 into word
+line 18: the least a slider can be is a number, and this is `text`
+    | slider "E" from "low" to 10 into size
+line 19: where a `slider` is put goes into one of the names in the app's `state` (there, `speed: number = 5`)
+    | slider "F" from 0 to 10 into missing
+line 23: what's put here needs `text`, but this is `number` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | word = x
+line 29: an app's other windows say when they're shown, by one of the state's truths: `window "Help" when showing_help` (closing the window makes it false)
+    | window "No when"
+line 33: a window is shown by a `truth`, and `n` is `whole`
+    | window "By a number" when n
+line 37: `missing` isn't one of the names in the app's `state` (there, `missing: truth = false`)
+    | window "By nothing" when missing
+# 2
+line 8: an app's first window is there for as long as the app is: only its other windows say `when`
+    | window "First" when open
+# 3
+line 3: `slider` is something on the screen: it goes in an app's window (between `window "Title"` and its `end`), and not in what a button does
+    | slider "x" from 0 to 1 into y
+# 4
+line 15: a canvas says what `released` does once
+    | released x, y does
+# 5
+line 9: `to` and the most it can be (`slider "Speed" from 0 to 10 into speed`) was expected here, not `into`
+    | slider "G" from 0 into size
+# 6
+line 15: `pressed` goes before `dragged`: after what draws a canvas come `pressed`, then `dragged`, then `released` (any of them)
+    | pressed x, y does

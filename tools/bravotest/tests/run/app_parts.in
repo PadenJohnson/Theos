@@ -1,0 +1,13 @@
+type Notes: first\nsecond line
+slide Pen: 5.5
+slide Steps: 7.4
+slide Steps: 99
+at 10 20
+drag 30 40
+drag 31.5 42
+release 31.5 42
+press Help
+press Thanks
+press Help
+shut Help for 3 dots
+close

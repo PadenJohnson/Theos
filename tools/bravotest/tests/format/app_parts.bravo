@@ -1,0 +1,23 @@
+use graphics
+app "Untidy"
+state
+  notes:text=""
+  size:number=2.0
+  open:truth=false
+end
+window "Untidy"   size 300 by 200
+  field "Notes"   into notes   lines 3
+  slider "Size" from 1   to 9 into   size
+  canvas 100 by 80
+      circle(10,10,size)
+  pressed x,y does
+      open=true
+  dragged x,y does
+      size=x
+  released x,y does
+      open=false
+  end
+end
+window "Other"  size 200 by 120   when open
+  label "Here"
+end
