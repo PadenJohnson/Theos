@@ -94,11 +94,17 @@ Done:
   the same words. Loops over numbers run 2.1 to 2.4 times quicker for it (Raspberry Pi
   4); a program that's mostly calls or mostly text, no quicker yet.
 
+- A program gone through a line at a time, in Bravo's editor: Step, Step in, Step out and
+  Go on; the line it's stopped at marked in the text; its names with what each holds, and
+  the functions it's in; lines marked in the margin to stop at; and Step to stop a running
+  program wherever it has got to. For plain programs, programs that draw, ask or do
+  several things at once, and apps. It costs speed only when it's used (1.1 to 3.6 times
+  as long, measured on a Raspberry Pi 4).
+
 To do, in order (set on 15 December 2026: the five in this order):
 
 1. ~~What an app still needed~~: done (above).
-2. Tools for the writer: stepping through a program a line at a time, and looking at its
-   values while it's stopped.
+2. ~~Tools for the writer~~: done (above): a program gone through a line at a time.
 3. More of a program as machine code: calls and texts first, then `for each change` and
    tables ([docs/language.md](docs/language.md), "How fast"). And for the cores: loops
    that change each item of a list by itself, and a way to see what was shared out.
