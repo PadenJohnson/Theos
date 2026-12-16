@@ -341,8 +341,11 @@ impl Writer {
                 self.tail(tail, 1, fields.is_empty());
                 self.out.push_str("end\n");
             }
-            ItemKind::Window { title, size, body } => {
-                let size = size.as_ref().map(|(w, h)| format!(" size {} by {}", w.1, h.1)).unwrap_or_default();
+            ItemKind::Window { title, size, when, body } => {
+                let mut size = size.as_ref().map(|(w, h)| format!(" size {} by {}", w.1, h.1)).unwrap_or_default();
+                if let Some(when) = when {
+                    size.push_str(&format!(" when {}", flow(when, 0, 0, false)));
+                }
                 self.with(0, "window ", title, &size, &item.trail);
                 self.block(body, 1);
                 self.out.push_str("end\n");
@@ -475,12 +478,14 @@ impl Writer {
                 end(self);
             }
             StmtKind::Pick { items, into } => self.with(level, "pick ", items, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
-            StmtKind::Canvas { wide, tall, draws, pressed } => {
+            StmtKind::Canvas { wide, tall, draws, pressed, dragged, released } => {
                 self.line(level, &format!("canvas {} by {}", wide.1, tall.1), &s.trail);
                 self.block(draws, level + 1);
-                if let Some(p) = pressed {
-                    self.line(level, &format!("pressed {}, {} does", p.x, p.y), &p.trail);
-                    self.block(&p.does, level + 1);
+                for (word, p) in [("pressed", pressed), ("dragged", dragged), ("released", released)] {
+                    if let Some(p) = p {
+                        self.line(level, &format!("{} {}, {} does", word, p.x, p.y), &p.trail);
+                        self.block(&p.does, level + 1);
+                    }
                 }
                 end(self);
             }
@@ -494,7 +499,14 @@ impl Writer {
                 self.block(does, level + 1);
                 end(self);
             }
-            StmtKind::Field { label, into } => self.with(level, "field ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
+            StmtKind::Field { label, into, lines } => {
+                let lines = lines.as_ref().map(|l| format!(" lines {}", l.1)).unwrap_or_default();
+                self.with(level, "field ", label, &format!(" into {}{}", flow(into, 9, level, false), lines), &s.trail)
+            }
+            StmtKind::Slider { label, low, high, into } => {
+                let rest = format!(" from {} to {} into {}", flow(low, 0, level, false), flow(high, 0, level, false), flow(into, 9, level, false));
+                self.with(level, "slider ", label, &rest, &s.trail)
+            }
             StmtKind::Tick { label, into } => self.with(level, "tick ", label, &format!(" into {}", flow(into, 9, level, false)), &s.trail),
             StmtKind::Space => self.line(level, "space", &s.trail),
         }

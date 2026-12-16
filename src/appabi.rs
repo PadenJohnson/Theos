@@ -247,9 +247,29 @@ pub mod call {
     /// which is the only way an app comes by any. Answers where it is (0: it couldn't be,
     /// or the app has had 32 MiB of it). It stays until the app ends.
     pub const CODE: u64 = 69;
+    /// Another window of the app's own, beside its first (`leaf`): a = what to do, with
+    /// which window (1 to 7) in the next byte up. Theos shows it in one of the windows
+    /// kept for people's own programs, if one is free. What happens in it comes as the
+    /// usual events with the window's number in the next byte up of `kind`
+    /// (`event::SIZE | 2 << 8`: the second window's inside is now that size).
+    pub const LEAF: u64 = 70;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
+}
+
+/// What `call::LEAF` does (in a's lowest byte). `OPEN` (b, c = words; `wire`: the window's
+/// title, how wide and how tall its inside is asked to be): the window is asked for, or,
+/// if the app has it already, its title and size are changed -> 0, or `NONE` (no such
+/// window number). `CLOSE`: it goes. `PIXELS` (b = pixels, c = width, d = height): its
+/// picture, as `call::PIXELS` is the first window's. `TITLE` (b, c = text). The person
+/// closing it is `event::CLOSE` with its number; it's gone then, and `OPEN` asks for it
+/// again. Theos has no window free for it: `event::CLOSE` likewise.
+pub mod leaf {
+    pub const OPEN: u64 = 1;
+    pub const CLOSE: u64 = 2;
+    pub const PIXELS: u64 = 3;
+    pub const TITLE: u64 = 4;
 }
 
 /// What an app is told.

@@ -50,7 +50,7 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Studio => (rgb(64, 70, 92), rgb(22, 24, 34)),
         App::Bravo => (rgb(74, 150, 236), rgb(28, 88, 180)),
         App::Terminal => (rgb(58, 62, 74), rgb(18, 20, 26)),
-        App::Program => PROGRAM_TILES[2],
+        App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => PROGRAM_TILES[2],
     }
 }
 
@@ -345,7 +345,7 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             }
             c.triangle([(x + 38, y + 38), (x + 38, y + 52), (x + 50, y + 45)], rgb(40, 180, 100));
         }
-        App::Program => {
+        App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => {
             // A window with a "run" triangle in it.
             c.round_rect(x + 10, y + 13, 44, 38, 5, WHITE);
             c.round_rect(x + 10, y + 13, 44, 9, 5, rgb(214, 236, 222));

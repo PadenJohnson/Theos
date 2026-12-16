@@ -121,6 +121,11 @@ pub const GRAPHICS: Kit = Kit {
         f("ring", &[("x", Number), ("y", Number), ("radius", Number)], Nothing),
         f("triangle", &[("x1", Number), ("y1", Number), ("x2", Number), ("y2", Number), ("x3", Number), ("y3", Number)], Nothing),
         f("write", &[("words", Text), ("x", Number), ("y", Number)], Nothing),
+        // (Pictures from files: in the program's own folder, or beside the program.)
+        f("picture", &[("file", Text), ("x", Number), ("y", Number)], Nothing),
+        f("picture_sized", &[("file", Text), ("x", Number), ("y", Number), ("wide", Number), ("tall", Number)], Nothing),
+        f("picture_wide", &[("file", Text)], Whole),
+        f("picture_tall", &[("file", Text)], Whole),
         w("next_frame", &[], Nothing, Waits::Always),
         f("seconds", &[], Number),
         f("key", &[("name", Text)], Truth),

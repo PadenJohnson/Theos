@@ -46,7 +46,9 @@ pub enum ItemKind {
     State { fields: Vec<FieldDecl>, tail: Vec<Lead> },
     /// `window "Title" size 320 by 200 ... end`: what's on the screen, said in terms of the
     /// state. (The sizes as they were written.)
-    Window { title: Expr, size: Option<((i64, String), (i64, String))>, body: Block },
+    /// `window "Title" size W by H ... end`; and an app's other windows, each shown while
+    /// one of the state's truths is true: `window "Help" when showing_help ... end`.
+    Window { title: Expr, size: Option<((i64, String), (i64, String))>, when: Option<Expr>, body: Block },
 }
 
 #[derive(Clone, Debug)]
@@ -184,8 +186,12 @@ pub enum StmtKind {
     Label(Expr),
     /// `button "words" does ... end`.
     Button { label: Expr, does: Block },
-    /// `field "words" into name`: a line to type on, which a text of the state follows.
-    Field { label: Expr, into: Expr },
+    /// `field "words" into name`: a line to type on, which a text of the state follows;
+    /// `field "words" into name lines 8`: a box of so many lines.
+    Field { label: Expr, into: Expr, lines: Option<(i64, String)> },
+    /// `slider "words" from 0 to 10 into name`: a knob to slide, which a number (or a
+    /// whole number) of the state follows.
+    Slider { label: Expr, low: Expr, high: Expr, into: Expr },
     /// `tick "words" into name`: a box to tick, which a truth of the state follows.
     Tick { label: Expr, into: Expr },
     /// `space`: a little room.
@@ -197,8 +203,10 @@ pub enum StmtKind {
     /// the state follows (which one; 0 for none).
     Pick { items: Expr, into: Expr },
     /// `canvas 300 by 200 ... end`: a picture, drawn by what's under it with the `graphics`
-    /// words. And what a press on it does, with names for where it was pressed.
-    Canvas { wide: (i64, String), tall: (i64, String), draws: Block, pressed: Option<Pressed> },
+    /// words. And what a press on it does, with names for where it was pressed; what the
+    /// pointer moving on with the button down does (`dragged x, y does`); and the button
+    /// let go (`released x, y does`).
+    Canvas { wide: (i64, String), tall: (i64, String), draws: Block, pressed: Option<Pressed>, dragged: Option<Pressed>, released: Option<Pressed> },
     /// `dialog "Title" ... end`: a window over the window, for as long as the description
     /// comes to it.
     Dialog { title: Expr, body: Block },

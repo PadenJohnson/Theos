@@ -66,6 +66,12 @@ fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL), (App::Program, &p::PROGRAM)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
+    // The other windows for people's own programs: the same program as the first's (the
+    // last of that list), each started when a program is opened in it, or given to an app
+    // that asks for another window of its own.
+    for app in crate::apps::PROGRAMS.into_iter().skip(1) {
+        v.push((app, Hosted::new(app.name(), &p::PROGRAM, 9)));
+    }
     v
 }
 
@@ -2027,7 +2033,7 @@ impl Desktop {
                 continue;
             }
             let visible = showing && self.windows.iter().any(|w| w.app == app && !w.minimized);
-            let Some(turn) = self.guarded(app, |d| {
+            let Some(mut turn) = self.guarded(app, |d| {
                 let h = d.hosted(app).unwrap();
                 h.focus(front == Some(app));
                 h.tick(now, visible)
@@ -2035,6 +2041,22 @@ impl Desktop {
                 redraw = true;
                 continue;
             };
+            // Another window it asks for: one of the windows kept for people's own
+            // programs, if one is free (it's told the window was closed if none is).
+            for leaf in core::mem::take(&mut turn.leaves) {
+                match self.free_program() {
+                    Some(slot) if self.hosted(slot).is_some_and(|h| h.adopt(leaf)) => {
+                        kprintln!("theos: {} opens another window", app.name());
+                        self.open(slot);
+                        redraw = true;
+                    }
+                    Some(_) => {}
+                    None => {
+                        self.toast = Some((String::from("No more windows for programs just now (six are open): close one first"), now + 6 * HZ));
+                        redraw = true;
+                    }
+                }
+            }
             // A file it asked for (in Theos storage's top folder, where its program may).
             self.hosted[i].1.serve(&mut self.storage, &mut self.usb, self.person, &self.settings);
             // What only the desktop can do for it: a photo kept where Photos sees it.
@@ -2139,7 +2161,7 @@ impl Desktop {
             for (name, file, dir) in &turn.open_in {
                 // (No file: the item numbered `dir` of its own, as the 3D Viewer's solids.)
                 if *file == 0 {
-                    let Some(target) = app_named(name) else { continue };
+                    let Some(target) = self.app_to_open(name) else { continue };
                     self.open(target);
                     if let Some(h) = self.hosted(target) {
                         h.open(crate::user::ToOpen::Item(*dir));
@@ -2155,7 +2177,7 @@ impl Desktop {
                     }
                     continue;
                 }
-                let (Some(target), Some(f)) = (app_named(name), self.hosted[i].1.file(*file)) else { continue };
+                let (Some(target), Some(f)) = (self.app_to_open(name), self.hosted[i].1.file(*file)) else { continue };
                 let d = if *dir == 0 { None } else { self.hosted[i].1.file(*dir) };
                 self.open(target);
                 if let Some(h) = self.hosted(target) {
@@ -2170,7 +2192,7 @@ impl Desktop {
             }
             // (The 3D Editor saved a model or a picture: the apps showing the library look again.)
             // (And the Terminal and Bravo: what they make, move and delete is in Files at once.)
-            if self.hosted[i].1.take_stored() && matches!(app, App::Editor3d | App::Terminal | App::Bravo | App::Program) {
+            if self.hosted[i].1.take_stored() && (matches!(app, App::Editor3d | App::Terminal | App::Bravo) || app.is_program()) {
                 self.library_changed();
             }
             // (It asked for its window to be a certain size: an app written in Bravo says
@@ -2226,6 +2248,26 @@ impl Desktop {
             }
         }
         redraw
+    }
+
+    /// One of the windows kept for people's own programs that nothing is running in.
+    fn free_program(&self) -> Option<App> {
+        crate::apps::PROGRAMS.into_iter().find(|&a| !self.is_open(a) && self.host(a).is_some_and(|h| h.free()))
+    }
+
+    /// The app of this name, to open something in: for a program of the person's own, a
+    /// window that's free (None, with a word to the person, if all six are in use).
+    fn app_to_open(&mut self, name: &str) -> Option<App> {
+        match app_named(name) {
+            Some(a) if a.is_program() => {
+                let free = self.free_program();
+                if free.is_none() {
+                    self.toast = Some((String::from("Six of your programs are open already: close one first"), Self::now() + 6 * HZ));
+                }
+                free
+            }
+            other => other,
+        }
     }
 
     /// Photos opened on these photos (from Import, Files, the search).
@@ -5309,7 +5351,7 @@ impl Desktop {
         match item {
             DockItem::Apps => Some(String::from("All apps")),
             // (The window of the person's own programs: by the program it's running.)
-            DockItem::Entry(MenuEntry::App(App::Program)) => Some(self.host(App::Program).and_then(|h| h.title()).unwrap_or_else(|| String::from("Program"))),
+            DockItem::Entry(MenuEntry::App(a)) if a.is_program() => Some(self.host(a).and_then(|h| h.title()).unwrap_or_else(|| String::from("Program"))),
             DockItem::Entry(e) => Some(String::from(self.entry_name(e))),
             DockItem::Battery => self.power.as_ref().map(crate::battery::status_text),
             DockItem::Gather => Some(String::from("Bring all windows back")),
@@ -5465,7 +5507,7 @@ impl Desktop {
                 // (Not the window the person's own programs run in: they're found by
                 // their own names, below.)
                 for a in crate::apps::ALL {
-                    if !all.contains(&a) && a != App::Program {
+                    if !all.contains(&a) && !a.is_program() {
                         all.push(a);
                     }
                 }
@@ -5517,14 +5559,16 @@ impl Desktop {
                 self.folder = None;
                 self.apps_menu = Some(0);
             }
-            // One of the person's own programs: its window (the one there is: another
-            // program running in it makes way), told which to run.
+            // One of the person's own programs: in a window of its own (one of the six
+            // kept for them that's free), told which to run.
             MenuEntry::Program(k) => {
                 self.folder = None;
                 kprintln!("theos: run the person's program {:?}", self.entry_name(e));
-                self.open(App::Program);
-                if let Some(h) = self.hosted(App::Program) {
-                    h.open(crate::user::ToOpen::Item(k as u32));
+                if let Some(slot) = self.app_to_open("Program") {
+                    self.open(slot);
+                    if let Some(h) = self.hosted(slot) {
+                        h.open(crate::user::ToOpen::Item(k as u32));
+                    }
                 }
             }
         }
@@ -6785,7 +6829,7 @@ impl Desktop {
         if !pressed {
             // (The photo editor's brush follows the pointer.)
             if moved {
-                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos | App::Bravo | App::Program)) {
+                if let Some(i) = self.focused().filter(|&i| matches!(self.windows[i].app, App::Photos | App::Videos | App::Bravo) || self.windows[i].app.is_program()) {
                     let (app, body) = (self.windows[i].app, self.windows[i].body());
                     if body.contains(x, y) {
                         if let Some(h) = self.hosted(app) {

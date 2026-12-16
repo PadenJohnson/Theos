@@ -735,6 +735,16 @@ struct Link {
     /// How big it would like its window's inside to be (`call::WINDOW_SIZE`), until the
     /// desktop has seen to it.
     want_size: Mutex<Option<(u32, u32)>>,
+    /// The app's other windows (`call::LEAF`), each a link of its own with nothing running
+    /// for it: by its number. And those the desktop hasn't opened yet.
+    leaves: Mutex<Vec<(u8, Arc<Link>)>>,
+    leaf_opens: Mutex<Vec<Arc<Link>>>,
+    /// This is one of another app's other windows: the app's link, and which window. What
+    /// happens in the window is passed on to that app (`post`), and its picture is the one
+    /// that app hands over for it.
+    leaf_of: Option<(alloc::sync::Weak<Link>, u8)>,
+    /// (Itself, for making the above.)
+    me: Mutex<alloc::sync::Weak<Link>>,
 }
 
 // SAFETY: everything in it is behind a lock or atomic.
@@ -745,7 +755,7 @@ impl Link {
     /// Whether the app has something to get on with (and isn't waiting for the desktop).
     fn wants_turn(&self) -> bool {
         // (Never its process's lock: a core may be in the middle of a turn holding it.)
-        if self.desk.load(SeqCst) || self.ended.lock().is_some() {
+        if self.desk.load(SeqCst) || self.ended.lock().is_some() || self.leaf_of.is_some() {
             return false;
         }
         self.stopping.load(SeqCst) || !self.idle.load(SeqCst) || !self.inbox.lock().is_empty()
@@ -753,9 +763,87 @@ impl Link {
 
     fn post(&self, mut e: Event) {
         e.t = ticks() as u32;
+        // One of an app's other windows: what happens in it is the app's to hear of, with
+        // the window's number. (Several moves before its next turn: only the last.)
+        if let Some((owner, leaf)) = &self.leaf_of {
+            let Some(owner) = owner.upgrade() else { return };
+            e.kind |= (*leaf as u32) << 8;
+            {
+                let mut q = owner.inbox.lock();
+                let same = q.back().is_some_and(|last| last.kind == e.kind && (e.kind & 255 == event::MOVE || (e.kind & 255 == event::MOUSE && last.c == e.c)));
+                if same {
+                    if let Some(last) = q.back_mut() {
+                        (last.a, last.b) = (e.a, e.b);
+                    }
+                } else if q.len() < 512 {
+                    q.push_back(e);
+                }
+            }
+            kick(&owner);
+            return;
+        }
         let mut q = self.inbox.lock();
         if q.len() < 512 {
             q.push_back(e);
+        }
+    }
+
+    /// A link with nothing in it yet: `proc` what runs for it (none: one of another app's
+    /// other windows, `leaf_of` saying whose).
+    fn new(proc: Option<Process>, leaf_of: Option<(alloc::sync::Weak<Link>, u8)>) -> Arc<Link> {
+        let link = Arc::new(Link {
+            proc: Mutex::new(proc),
+            inbox: Mutex::new(VecDeque::new()),
+            picture: Mutex::new(Picture { px: Vec::new(), w: 0, h: 0, fresh: false }),
+            running: AtomicBool::new(false),
+            cores: AtomicU64::new(0),
+            seen: AtomicU64::new(ticks()),
+            stop: Mutex::new(None),
+            stopping: AtomicBool::new(false),
+            frame_at: AtomicU64::new(0),
+            front: AtomicBool::new(true),
+            desk: AtomicBool::new(false),
+            idle: AtomicBool::new(false),
+            ended: Mutex::new(None),
+            refused: AtomicU64::new(0),
+            status: AtomicU64::new(0),
+            screen_on: AtomicBool::new(false),
+            screen: Mutex::new(ScreenCopy { px: Vec::new(), w: 0, h: 0, origin: (0, 0), map: crate::math::diff::TileMap::new(0, 0), full: true, stale: true, windows: Vec::new(), pointer: (-1, -1) }),
+            desk_on: AtomicBool::new(false),
+            mic_on: AtomicBool::new(false),
+            camera_on: AtomicBool::new(false),
+            camera_seen: AtomicU64::new(0),
+            desk_left: Mutex::new(VecDeque::new()),
+            mic_left: Mutex::new(Vec::new()),
+            saves: Mutex::new(Vec::new()),
+            notices: Mutex::new(Vec::new()),
+            opens: Mutex::new(Vec::new()),
+            hints: Mutex::new(Vec::new()),
+            title: Mutex::new(None),
+            recents: Mutex::new(Vec::new()),
+            to_open: Mutex::new(VecDeque::new()),
+            rings: Mutex::new(Vec::new()),
+            undos: Mutex::new(Vec::new()),
+            open_in: Mutex::new(Vec::new()),
+            video: Mutex::new(None),
+            video_new: AtomicBool::new(false),
+            full: AtomicBool::new(false),
+            passed: Mutex::new(Vec::new()),
+            want_size: Mutex::new(None),
+            leaves: Mutex::new(Vec::new()),
+            leaf_opens: Mutex::new(Vec::new()),
+            leaf_of,
+            me: Mutex::new(alloc::sync::Weak::new()),
+        });
+        *link.me.lock() = Arc::downgrade(&link);
+        link
+    }
+
+    /// The app is over, or its window is gone: its other windows go with it.
+    fn close_leaves(&self) {
+        self.leaf_opens.lock().clear();
+        for (_, leaf) in self.leaves.lock().drain(..) {
+            *leaf.ended.lock() = Some(String::new());
         }
     }
 
@@ -1142,6 +1230,75 @@ impl Process {
             call::WINDOW_SIZE => {
                 *link.want_size.lock() = Some((a.min(8192) as u32, b.min(8192) as u32));
                 self.regs.answer(0);
+            }
+            call::LEAF => {
+                use crate::appabi::leaf as op;
+                let (what, n) = (a & 255, (a >> 8 & 255) as u8);
+                if !(1..=7).contains(&n) {
+                    self.regs.answer(call::NONE);
+                    return After::Run;
+                }
+                let found = link.leaves.lock().iter().find(|l| l.0 == n).map(|l| l.1.clone());
+                match (what, found) {
+                    (op::OPEN, found) => {
+                        let req = (c as usize <= 1024).then(|| self.mem.lock().read(b, c as usize)).flatten().unwrap_or_default();
+                        let mut r = crate::appabi::wire::R::new(&req);
+                        let (Some(title), Some(w), Some(h)) = (r.str(), r.u32(), r.u32()) else {
+                            self.regs.answer(call::NONE);
+                            return After::Run;
+                        };
+                        let title: String = title.chars().take(200).collect();
+                        let leaf = match found {
+                            Some(leaf) => leaf,
+                            None => {
+                                let leaf = Link::new(None, Some((link.me.lock().clone(), n)));
+                                link.leaves.lock().push((n, leaf.clone()));
+                                link.leaf_opens.lock().push(leaf.clone());
+                                leaf
+                            }
+                        };
+                        *leaf.title.lock() = Some(title).filter(|t| !t.is_empty());
+                        *leaf.want_size.lock() = Some((w.min(8192), h.min(8192)));
+                        self.regs.answer(0);
+                    }
+                    (op::CLOSE, Some(leaf)) => {
+                        *leaf.ended.lock() = Some(String::new());
+                        link.leaves.lock().retain(|l| l.0 != n);
+                        link.leaf_opens.lock().retain(|l| !Arc::ptr_eq(l, &leaf));
+                        self.regs.answer(0);
+                    }
+                    (op::TITLE, Some(leaf)) => {
+                        let t = self.text(b, c).map(|t| t.chars().take(200).collect::<String>());
+                        *leaf.title.lock() = t.filter(|t| !t.is_empty());
+                        self.regs.answer(0);
+                    }
+                    (op::PIXELS, Some(leaf)) => {
+                        let (w, h) = (c as usize, d as usize);
+                        if w == 0 || h == 0 || w > 8192 || h > 8192 {
+                            return self.stop(format!("it handed over a picture {} by {} pixels for another of its windows", w, h));
+                        }
+                        let mem = self.mem.lock();
+                        let mut pic = leaf.picture.lock();
+                        pic.px.resize(w * h, 0);
+                        let mut done = 0;
+                        let dst = pic.px.as_mut_ptr() as *mut u8;
+                        let ok = mem.pieces(b, w * h * 4, false, |p, n| {
+                            unsafe { core::ptr::copy_nonoverlapping(p, dst.add(done), n) };
+                            done += n;
+                        });
+                        if !ok {
+                            drop(pic);
+                            drop(mem);
+                            return self.stop(String::from("it handed over a picture that isn't in its memory"));
+                        }
+                        (pic.w, pic.h, pic.fresh) = (w, h, true);
+                        drop(pic);
+                        drop(mem);
+                        self.pictures += 1;
+                        self.regs.answer(0);
+                    }
+                    _ => self.regs.answer(call::NONE),
+                }
             }
             call::H264 => return self.h264(a, b, c, d),
             call::RENDER3D => {
@@ -2563,6 +2720,20 @@ pub struct Turn {
     /// Files it wants opened in another app: (the app's name, the file, its folder), as
     /// `Hosted::file` gives them.
     pub open_in: Vec<(String, u32, u32)>,
+    /// Other windows of its own that it asks for (`call::LEAF`).
+    pub leaves: Vec<Leaf>,
+}
+
+/// Another window an app asks for: to be given to one of the windows kept for people's own
+/// programs (`Hosted::adopt`), or refused.
+pub struct Leaf(Arc<Link>);
+
+impl Leaf {
+    /// There's no window free for it: the app is told it was closed.
+    pub fn refuse(self) {
+        self.0.post(Event { kind: event::CLOSE, a: 0, b: 0, c: 0, t: 0 });
+        *self.0.ended.lock() = Some(String::new());
+    }
 }
 
 /// An app that runs separately, as the desktop sees it: started when its window is first
@@ -2645,6 +2816,27 @@ impl Shown {
 impl Hosted {
     pub const fn new(name: &'static str, program: &'static Program, arg: u64) -> Hosted {
         Hosted { name, program, arg, link: None, failed: None, test: None, size: (0, 0, 0), leftover: Vec::new(), files: Files::new(), to_open: Vec::new(), written: Vec::new(), owner: None, closing: None, media_waiting: None, video_px: None, held: false }
+    }
+
+    /// This window becomes another window of an app that's running (`call::LEAF`): nothing
+    /// is started for it; what happens in it is that app's to hear of, and its picture is
+    /// the one that app hands over for it. False: something of this window's own is going.
+    pub fn adopt(&mut self, leaf: Leaf) -> bool {
+        if self.link.is_some() || self.closing.is_some() {
+            leaf.refuse();
+            return false;
+        }
+        self.failed = None;
+        self.size = (0, 0, 0);
+        self.to_open.clear();
+        self.link = Some(leaf.0);
+        true
+    }
+
+    /// Nothing runs in this window and nothing waits to (it's free for a program, or for
+    /// another window of one).
+    pub fn free(&self) -> bool {
+        self.link.is_none() && self.closing.is_none() && self.failed.is_none() && self.to_open.is_empty()
     }
 
     /// Open this in it (from Files, the search, a "carry on" card): the files it's given
@@ -2752,6 +2944,14 @@ impl Hosted {
     /// needs keeping and end; then it's ended.
     pub fn close_soft(&mut self) {
         let Some(l) = self.link.clone() else { return };
+        // (One of an app's other windows: the app is told, and the window is gone.)
+        if l.leaf_of.is_some() {
+            if l.ended.lock().is_none() {
+                l.post(Event { kind: event::CLOSE, a: 0, b: 0, c: 0, t: 0 });
+                *l.ended.lock() = Some(String::new());
+            }
+            return;
+        }
         if self.closing.is_none() {
             self.closing = Some(ticks() + 2 * HZ);
             l.post(Event { kind: event::CLOSE, a: 0, b: 0, c: 0, t: 0 });
@@ -2968,46 +3168,7 @@ impl Hosted {
     fn start(&mut self) {
         match Process::start(self.name, self.program, self.arg) {
             Ok(p) => {
-                let link = Arc::new(Link {
-                    proc: Mutex::new(Some(p)),
-                    inbox: Mutex::new(VecDeque::new()),
-                    picture: Mutex::new(Picture { px: Vec::new(), w: 0, h: 0, fresh: false }),
-                    running: AtomicBool::new(false),
-                    cores: AtomicU64::new(0),
-                    seen: AtomicU64::new(ticks()),
-                    stop: Mutex::new(None),
-                    stopping: AtomicBool::new(false),
-                    frame_at: AtomicU64::new(0),
-                    front: AtomicBool::new(true),
-                    desk: AtomicBool::new(false),
-                    idle: AtomicBool::new(false),
-                    ended: Mutex::new(None),
-                    refused: AtomicU64::new(0),
-                    status: AtomicU64::new(0),
-                    screen_on: AtomicBool::new(false),
-                    screen: Mutex::new(ScreenCopy { px: Vec::new(), w: 0, h: 0, origin: (0, 0), map: crate::math::diff::TileMap::new(0, 0), full: true, stale: true, windows: Vec::new(), pointer: (-1, -1) }),
-                    desk_on: AtomicBool::new(false),
-                    mic_on: AtomicBool::new(false),
-                    camera_on: AtomicBool::new(false),
-                    camera_seen: AtomicU64::new(0),
-                    desk_left: Mutex::new(VecDeque::new()),
-                    mic_left: Mutex::new(Vec::new()),
-                    saves: Mutex::new(Vec::new()),
-                    notices: Mutex::new(Vec::new()),
-                    opens: Mutex::new(Vec::new()),
-                    hints: Mutex::new(Vec::new()),
-                    title: Mutex::new(None),
-                    recents: Mutex::new(Vec::new()),
-                    to_open: Mutex::new(VecDeque::new()),
-                    rings: Mutex::new(Vec::new()),
-                    undos: Mutex::new(Vec::new()),
-                    open_in: Mutex::new(Vec::new()),
-                    video: Mutex::new(None),
-                    video_new: AtomicBool::new(false),
-                    full: AtomicBool::new(false),
-                    passed: Mutex::new(Vec::new()),
-                    want_size: Mutex::new(None),
-                });
+                let link = Link::new(Some(p), None);
                 self.link = Some(link);
                 self.size = (0, 0, 0);
                 self.pass_opens();
@@ -3213,7 +3374,7 @@ impl Hosted {
     pub fn focus(&mut self, front: bool) {
         let Some(l) = &self.link else { return };
         if l.front.swap(front, SeqCst) != front {
-            if !front && crate::hda::owner() == crate::hda::GAMES {
+            if !front && l.leaf_of.is_none() && crate::hda::owner() == crate::hda::GAMES {
                 crate::hda::stop(crate::hda::GAMES);
             }
             self.tell(Event { kind: event::FOCUS, a: front as i32, b: 0, c: 0, t: 0 });
@@ -3262,6 +3423,11 @@ impl Hosted {
         t.rings = core::mem::take(&mut *l.rings.lock());
         t.undos = core::mem::take(&mut *l.undos.lock());
         t.open_in = core::mem::take(&mut *l.open_in.lock());
+        t.leaves = core::mem::take(&mut *l.leaf_opens.lock()).into_iter().map(Leaf).collect();
+        // (One of an app's other windows goes when the app does.)
+        if l.leaf_of.as_ref().is_some_and(|(owner, _)| owner.upgrade().is_none()) {
+            t.ended = Some(String::new());
+        }
         if let Some(why) = l.ended.lock().take() {
             t.ended = Some(why);
         }
@@ -3468,6 +3634,14 @@ impl Hosted {
         self.video_px = None;
         self.held = false;
         let Some(l) = self.link.take() else { return };
+        // (One of an app's other windows: nothing ran for it. The app forgets it too.)
+        if let Some((owner, n)) = &l.leaf_of {
+            if let Some(owner) = owner.upgrade() {
+                owner.leaves.lock().retain(|leaf| leaf.0 != *n || !Arc::ptr_eq(&leaf.1, &l));
+            }
+            return;
+        }
+        l.close_leaves();
         l.ask_stop(String::from("its window was closed"));
         self.leftover.extend(l.saves.lock().iter_mut().filter_map(|s| s.take()));
         if crate::hda::owner() == crate::hda::GAMES && l.front.load(SeqCst) {

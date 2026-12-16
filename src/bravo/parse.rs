@@ -35,7 +35,10 @@ struct Parser {
 }
 
 /// The words that are things on the screen, in a window's description.
-const WIDGETS: [&str; 13] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item"];
+const WIDGETS: [&str; 14] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item", "slider"];
+/// What a canvas can be told of the pointer, in the order they're written after what draws
+/// it: each a word, two names for where, `does`, and its lines.
+const HELD: [&str; 3] = ["pressed", "dragged", "released"];
 
 type Res<T> = Result<T, Problem>;
 
@@ -390,6 +393,13 @@ impl Parser {
                 } else {
                     None
                 };
+                // (An app's other windows: shown while one of the state's truths is true.)
+                let when = if matches!(self.peek(), Tok::Key(Kw::When)) {
+                    self.next();
+                    Some(self.postfix()?)
+                } else {
+                    None
+                };
                 let trail = self.line_end()?;
                 self.in_window = true;
                 let body = self.block();
@@ -397,7 +407,7 @@ impl Parser {
                 let body = body?;
                 self.kw(Kw::End)?;
                 self.item_end()?;
-                Ok(Item { lead, kind: ItemKind::Window { title, size, body }, line, trail })
+                Ok(Item { lead, kind: ItemKind::Window { title, size, when, body }, line, trail })
             }
             _ => Err(self.wanted("`function`, `record`, `choice`, `let` or `use`")),
         }
@@ -504,46 +514,43 @@ impl Parser {
                 let tall = self.whole("how tall the canvas is, in dots")?;
                 *trail = self.line_end()?;
                 // (What draws it is ordinary code: nothing in it goes on the screen but
-                // by the `graphics` words.)
+                // by the `graphics` words. After it, what the pointer on it does, each with
+                // names for where: a press, the pointer moving on with the button down, the
+                // button let go.)
                 self.in_window = false;
                 self.in_canvas += 1;
-                let draws = self.block();
-                self.in_canvas -= 1;
-                let draws = match draws {
-                    Ok(draws) => draws,
-                    Err(e) => {
-                        self.in_window = true;
-                        return Err(e);
-                    }
-                };
-                let pressed = if self.is_word("pressed") {
-                    let (line, _) = self.here();
-                    self.next();
-                    let named = (|| {
-                        let x = self.name("a name for how far across it was pressed (`pressed x, y does`)")?;
+                let parsed = (|| {
+                    let draws = self.block()?;
+                    let mut held: [Option<crate::bravo::ast::Pressed>; 3] = [None, None, None];
+                    let mut from = 0;
+                    while let Some(k) = HELD.iter().position(|w| self.is_word(w)) {
+                        let (line, col) = self.here();
+                        if k + 1 == from {
+                            return Err(Problem::new(line, col, format!("a canvas says what `{}` does once", HELD[k])));
+                        }
+                        if k < from {
+                            return Err(Problem::new(line, col, format!("`{}` goes before `{}`: after what draws a canvas come `pressed`, then `dragged`, then `released` (any of them)", HELD[k], HELD[from - 1])));
+                        }
+                        self.next();
+                        let x = self.name(&format!("a name for how far across the pointer is (`{} x, y does`)", HELD[k]))?;
                         self.sym(Sym::Comma)?;
-                        let y = self.name("a name for how far down it was pressed")?;
+                        let y = self.name("a name for how far down the pointer is")?;
                         if !self.is_word("does") {
-                            return Err(self.wanted("`does` (`pressed x, y does`, the lines of it, `end`)"));
+                            return Err(self.wanted(&format!("`does` (`{} x, y does`, the lines of it, `end`)", HELD[k])));
                         }
                         self.next();
                         let trail = self.line_end()?;
                         let does = self.block()?;
-                        Ok(crate::bravo::ast::Pressed { x, y, does, line, trail })
-                    })();
-                    match named {
-                        Ok(p) => Some(p),
-                        Err(e) => {
-                            self.in_window = true;
-                            return Err(e);
-                        }
+                        held[k] = Some(crate::bravo::ast::Pressed { x, y, does, line, trail });
+                        from = k + 1;
                     }
-                } else {
-                    None
-                };
+                    Ok((draws, held))
+                })();
+                self.in_canvas -= 1;
                 self.in_window = true;
+                let (draws, [pressed, dragged, released]) = parsed?;
                 self.block_end(word)?;
-                StmtKind::Canvas { wide, tall, draws, pressed }
+                StmtKind::Canvas { wide, tall, draws, pressed, dragged, released }
             }
             "dialog" | "menu" => {
                 let title = self.expr()?;
@@ -564,8 +571,36 @@ impl Parser {
                 }
                 self.next();
                 let into = self.postfix()?;
+                // (A field of several lines: a box to write in.)
+                let lines = if word == "field" && self.is_word("lines") {
+                    self.next();
+                    Some(self.whole("how many lines tall it is (`field \"Notes\" into notes lines 8`)")?)
+                } else {
+                    None
+                };
                 *trail = self.line_end()?;
-                if word == "field" { StmtKind::Field { label, into } } else { StmtKind::Tick { label, into } }
+                if word == "field" { StmtKind::Field { label, into, lines } } else { StmtKind::Tick { label, into } }
+            }
+            "slider" => {
+                let label = self.expr()?;
+                let shape = "`slider \"Speed\" from 0 to 10 into speed`";
+                if !self.is_word("from") {
+                    return Err(self.wanted(&format!("`from` and the least it can be ({})", shape)));
+                }
+                self.next();
+                let low = self.expr()?;
+                if !self.is_word("to") {
+                    return Err(self.wanted(&format!("`to` and the most it can be ({})", shape)));
+                }
+                self.next();
+                let high = self.expr()?;
+                if !self.is_word("into") {
+                    return Err(self.wanted(&format!("`into` and the name in the state that it's kept in ({})", shape)));
+                }
+                self.next();
+                let into = self.postfix()?;
+                *trail = self.line_end()?;
+                StmtKind::Slider { label, low, high, into }
             }
             _ => {
                 *trail = self.line_end()?;
@@ -628,8 +663,8 @@ impl Parser {
             let mut lead = self.leads()?;
             match self.peek() {
                 Tok::Key(Kw::End) => break lead,
-                // (What a press on a canvas does comes after what draws it.)
-                Tok::Name(n) if n == "pressed" && self.in_canvas > 0 && matches!(self.peek2(), Tok::Name(_)) => break lead,
+                // (What the pointer on a canvas does comes after what draws it.)
+                Tok::Name(n) if HELD.contains(&n.as_str()) && self.in_canvas > 0 && matches!(self.peek2(), Tok::Name(_)) => break lead,
                 Tok::Key(Kw::Else) | Tok::Key(Kw::Is) => {
                     // Comments standing no further in than the `is` or `else` after them are
                     // about that, not the last words of this block.

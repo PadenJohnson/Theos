@@ -632,8 +632,8 @@ impl Checker {
         for extra in states.iter().skip(1) {
             self.problem(extra.line, 1, String::from("an app has one `state`: everything it remembers goes in it"));
         }
-        for extra in windows.iter().skip(1) {
-            self.problem(extra.line, 1, String::from("an app has one window (more than one isn't made yet)"));
+        if windows.len() > 8 {
+            self.problem(windows[8].line, 1, String::from("an app can have eight windows at the most"));
         }
         let Some(first) = apps.first() else {
             for part in states.iter().chain(&windows) {
@@ -650,7 +650,10 @@ impl Checker {
             self.problem(first.line, 1, String::from("an app needs its window: `window \"Title\"`, what's in it, and `end`"));
             return None;
         };
-        let ItemKind::Window { title, size, body } = &window.kind else { return None };
+        let ItemKind::Window { title, size, when, body } = &window.kind else { return None };
+        if let Some(when) = when {
+            self.at(when, String::from("an app's first window is there for as long as the app is: only its other windows say `when`"));
+        }
         // A frame of its own, as a function has.
         self.locals.clear();
         self.scopes.clear();
@@ -693,7 +696,53 @@ impl Checker {
             }
             None => (480, 360),
         };
-        let body = self.block(body);
+        let mut body = self.block(body);
+        // Its other windows: each described after the first, and only while the truth of
+        // the state it names is true.
+        for (which, other) in windows.iter().skip(1).take(7).enumerate() {
+            let ItemKind::Window { title, size, when, body: inside } = &other.kind else { continue };
+            self.enter(other.line);
+            let shown = match when {
+                None => {
+                    self.problem(other.line, 1, String::from("an app's other windows say when they're shown, by one of the state's truths: `window \"Help\" when showing_help` (closing the window makes it false)"));
+                    None
+                }
+                Some(when) => match &when.kind {
+                    ExprKind::Name(n) => match self.locals.iter().find(|l| l.name == *n && l.kind == Kind::State).map(|l| (l.slot, l.ty.clone())) {
+                        Some((slot, Type::Truth)) => Some(slot),
+                        Some((_, t)) => {
+                            self.at(when, format!("a window is shown by a `truth`, and `{}` is `{}`", n, self.say(&t)));
+                            None
+                        }
+                        None => {
+                            self.at(when, format!("`{}` isn't one of the names in the app's `state` (there, `{}: truth = false`)", n, n));
+                            None
+                        }
+                    },
+                    _ => {
+                        self.at(when, String::from("a window is shown by one of the state's truths by itself (`when showing_help`), which closing it can make false"));
+                        None
+                    }
+                },
+            };
+            let words = self.need(title, &Type::Text, "a window's title");
+            let (w, h) = match size {
+                Some(((w, _), (h, _))) => {
+                    if !(120..=2000).contains(w) || !(80..=2000).contains(h) {
+                        self.problem(other.line, 1, format!("a window {} by {} is asked for (it can be from 120 by 80 to 2,000 by 2,000 dots)", w, h));
+                    }
+                    ((*w).clamp(120, 2000) as u32, (*h).clamp(80, 2000) as u32)
+                }
+                None => (360, 260),
+            };
+            let was = core::mem::replace(&mut self.in_dialog, false);
+            let inside = self.block(inside);
+            self.in_dialog = was;
+            if let Some(slot) = shown {
+                let made = code::Stmt::Window(words, w, h, inside, slot, which as u32 + 1);
+                body.push((other.line, code::Stmt::If(vec![(code::Cond::Expr(code::Expr::Local(slot)), vec![(other.line, made)])], None)));
+            }
+        }
         self.within = In::Code;
         self.in_function = false;
         Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types) })
@@ -722,6 +771,19 @@ impl Checker {
         self.floor = floor;
         self.loops = loops;
         made
+    }
+
+    /// A number where one is wanted (a whole number will do).
+    fn as_number(&mut self, e: &ast::Expr, what: &str) -> code::Expr {
+        let (made, t) = self.expr(e, None);
+        match t {
+            Type::Number | Type::Wrong => made,
+            Type::Whole => code::Expr::Builtin(code::Builtin::WholeToNumber, vec![code::Arg::Value(made)], e.line),
+            other => {
+                self.at(e, format!("{} is a number, and this is `{}`", what, self.say(&other)));
+                made
+            }
+        }
     }
 
     /// The name after `into`: one of the state's, of the type the thing on the screen keeps.
@@ -1174,9 +1236,40 @@ impl Checker {
                 self.loops = loops;
                 made
             }
-            StmtKind::Field { label, into } => {
+            StmtKind::Field { label, into, lines } => {
                 let words = self.need(label, &Type::Text, "a field");
-                code::Stmt::Field(words, self.into(into, Type::Text, "field")?)
+                let tall = match lines {
+                    Some((n, _)) if !(2..=40).contains(n) => {
+                        self.problem(line, 1, format!("a field of {} lines is asked for (it can have from 2 to 40; without `lines` it has one)", n));
+                        2
+                    }
+                    Some((n, _)) => *n as u32,
+                    None => 1,
+                };
+                code::Stmt::Field(words, self.into(into, Type::Text, "field")?, tall)
+            }
+            StmtKind::Slider { label, low, high, into } => {
+                let words = self.need(label, &Type::Text, "a slider");
+                let (least, most) = (self.as_number(low, "the least a slider can be"), self.as_number(high, "the most a slider can be"));
+                // What follows it: one of the state's numbers, or whole numbers (where it
+                // then stops only at whole numbers).
+                let found = match &into.kind {
+                    ExprKind::Name(n) => self.locals.iter().find(|l| l.name == *n && l.kind == Kind::State).map(|l| (l.slot, l.ty.clone())),
+                    _ => None,
+                };
+                let (slot, whole) = match found {
+                    Some((slot, Type::Number)) => (slot, false),
+                    Some((slot, Type::Whole)) => (slot, true),
+                    Some((_, t)) => {
+                        self.at(into, format!("a `slider` keeps a `number` or a `whole`, and this is `{}`", self.say(&t)));
+                        return None;
+                    }
+                    None => {
+                        self.at(into, String::from("where a `slider` is put goes into one of the names in the app's `state` (there, `speed: number = 5`)"));
+                        return None;
+                    }
+                };
+                code::Stmt::Slider(words, least, most, slot, whole)
             }
             StmtKind::Tick { label, into } => {
                 let words = self.need(label, &Type::Text, "a tick");
@@ -1201,7 +1294,7 @@ impl Checker {
                 let words = self.need(items, &Type::List(Counted::new(Type::Text)), "what's picked from");
                 code::Stmt::Pick(words, self.into(into, Type::Whole, "pick")?)
             }
-            StmtKind::Canvas { wide, tall, draws, pressed } => {
+            StmtKind::Canvas { wide, tall, draws, pressed, dragged, released } => {
                 if !(16..=2000).contains(&wide.0) || !(16..=2000).contains(&tall.0) {
                     self.problem(line, 1, format!("a canvas {} by {} is asked for (it can be from 16 by 16 to 2,000 by 2,000 dots)", wide.0, tall.0));
                 }
@@ -1212,15 +1305,15 @@ impl Checker {
                 let loops = core::mem::replace(&mut self.loops, 0);
                 let drawn = self.block(draws);
                 self.loops = loops;
-                let press = pressed.as_ref().map(|p| {
-                    let (does, floor, at) = {
+                let mut held = [None, None, None];
+                for (k, p) in [pressed, dragged, released].into_iter().enumerate() {
+                    held[k] = p.as_ref().map(|p| {
                         let names = Some((p.x.as_str(), p.y.as_str(), p.line));
                         let (does, floor) = self.does(&p.does, names);
                         (does, floor, self.pressed_at)
-                    };
-                    (does, floor, at)
-                });
-                code::Stmt::Canvas(wide.0.clamp(16, 2000) as u32, tall.0.clamp(16, 2000) as u32, drawn, press)
+                    });
+                }
+                code::Stmt::Canvas(wide.0.clamp(16, 2000) as u32, tall.0.clamp(16, 2000) as u32, drawn, held)
             }
             StmtKind::Dialog { title, body } => {
                 let words = self.need(title, &Type::Text, "a dialog's title");

@@ -49,10 +49,17 @@ pub enum App {
     Terminal,
     /// A Bravo program of the person's own, in a window of its own.
     Program,
+    /// More windows like it: six in all, each for a program that's running or for another
+    /// window of one of them (an app written in Bravo may have several).
+    Program2,
+    Program3,
+    Program4,
+    Program5,
+    Program6,
 }
 
 /// Every app, in the list's order (an app's place here is `app as u16`).
-pub const ALL: [App; 41] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Encyclopedia, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program];
+pub const ALL: [App; 46] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Encyclopedia, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6];
 
 impl App {
     /// The app at this place in `ALL`.
@@ -60,6 +67,9 @@ impl App {
         ALL.get(i as usize).copied()
     }
 }
+
+/// The windows for the person's own programs.
+pub const PROGRAMS: [App; 6] = [App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6];
 
 /// The games, in the order the games' program numbers them (`apps/games`).
 pub const GAMES: [App; 6] = [App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter];
@@ -107,8 +117,13 @@ impl App {
             App::Studio => "Recording Studio",
             App::Bravo => "Bravo",
             App::Terminal => "Terminal",
-            App::Program => "Program",
+            App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => "Program",
         }
+    }
+
+    /// One of the windows for the person's own programs.
+    pub fn is_program(self) -> bool {
+        PROGRAMS.contains(&self)
     }
 
 
@@ -156,7 +171,7 @@ impl App {
             App::Studio => ("Record your screen, camera and voice into a video, kept on this computer", "obs screen record recorder capture video tutorial webcam"),
             App::Bravo => ("Write programs of your own in Bravo, and run them", "program programming code coding editor developer language script basic write software ide"),
             App::Terminal => ("Type commands: look through folders, move files, run programs", "command line prompt console shell dos cmd bash commands folders cd dir ls"),
-            App::Program => ("A program of your own, written in Bravo, in its own window", ""),
+            App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => ("A program of your own, written in Bravo, in its own window", ""),
         }
     }
 
@@ -197,7 +212,7 @@ impl App {
             // Long toolbars.
             App::Writer | App::Pdf | App::TextEdit | App::Documents => (820, 520),
             App::Bravo => (1024, 560),
-            App::Program => (260, 150),
+            App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => (260, 150),
             App::Terminal => (560, 360),
             App::Movie => (960, 600),
             App::SoundEditor => (920, 560),

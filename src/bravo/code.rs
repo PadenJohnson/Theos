@@ -345,19 +345,26 @@ pub enum Stmt {
     /// they were before it's done).
     Button(Expr, u32, u32),
     /// A line to type on and a box to tick: the words beside it, and the state's place
-    /// that follows it.
-    Field(Expr, u32),
+    /// that follows it. (A field: and how many lines tall it is.)
+    Field(Expr, u32, u32),
     Tick(Expr, u32),
+    /// A slider: the words beside it, the least and the most, the state's place that
+    /// follows it, and whether that's a whole number.
+    Slider(Expr, Expr, Expr, u32, bool),
     Space,
     /// Something done by the clock: every how many seconds, which of `App::does`, and how
     /// many of the frame's places were in use (as a button has).
     Every(Expr, u32, u32),
     /// A list to pick from: its words, and the state's place that says which is picked.
     Pick(Expr, u32),
-    /// A canvas: how wide and tall, what draws it, and what a press does (which of
-    /// `App::does`, how many places were in use, and the first of the two places for
-    /// where it was pressed).
-    Canvas(u32, u32, Block, Option<(u32, u32, u32)>),
+    /// A canvas: how wide and tall, what draws it, and what a press does, the pointer
+    /// moving on with the button down, and the button let go (each: which of `App::does`,
+    /// how many places were in use, and the first of the two places for where).
+    Canvas(u32, u32, Block, [Option<(u32, u32, u32)>; 3]),
+    /// Another window of the app's: its title, how wide and tall, what's in it, the
+    /// state's truth it's shown by (closing it makes that false), and which of the app's
+    /// other windows it is (from 1).
+    Window(Expr, u32, u32, Block, u32, u32),
     /// A dialog: its title, and what's in it.
     Dialog(Expr, Block),
     /// A menu: its name, and each item's words with what it does (as a button).
@@ -525,9 +532,12 @@ pub enum Ins {
     /// The words' place, which of the app's `does`, and how many of the frame's places
     /// were in use.
     Button(u32, u32, u32),
-    /// The words' place, and the state's place that follows it.
-    TypeOn(u32, u32),
+    /// The words' place, the state's place that follows it, and how many lines tall.
+    TypeOn(u32, u32, u32),
     Tick(u32, u32),
+    /// A slider: the words' place, the first of two places holding the least and the
+    /// most, and the state's place that follows it (its top bit: a whole number's).
+    Slider(u32, u32, u32),
     Space,
     /// Something done by the clock: the seconds' place, which of the app's `does`, and how
     /// many of the frame's places were in use.
@@ -539,6 +549,16 @@ pub enum Ins {
     /// use, and the first of the two places where it was pressed goes.
     CanvasOpen(u32, u32),
     CanvasClose(u32, u32, u32),
+    /// Before a canvas's end: what the pointer moving on with the button down does, or
+    /// the button let go (as a press: which of the app's `does`, how many places were in
+    /// use, and the first of the two places for where, its top bit set for the button let
+    /// go).
+    CanvasHeld(u32, u32, u32),
+    /// Another window's end (what's between `ColumnOpen` and here is what's in it): the
+    /// place of its title; how wide (the top 12 bits) and tall (the next 12) it asks to
+    /// be, and which of the app's other windows it is (the last 8); and the state's place
+    /// it's shown by.
+    WindowClose(u32, u32, u32),
     /// A dialog's end, and a menu's (what's between `ColumnOpen` and here is what's in
     /// it): the place of its title, or of its name.
     DialogClose(u32),

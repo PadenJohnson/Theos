@@ -437,6 +437,9 @@ pub(super) struct Machine<'a> {
     /// The canvases being drawn (one in another can't be, but a list is no harder): how
     /// wide and tall each is, and its number among the description's pictures.
     canvases: Vec<(u32, u32, u32)>,
+    /// What the canvas being drawn wants to know of the pointer held down and let go
+    /// (said just before its end).
+    held: super::ui::Held,
 }
 
 /// What something on the screen calls for when the person uses it.
@@ -450,6 +453,9 @@ enum Action {
     /// What a press on a canvas does: as a button, and the first of the two places where
     /// it was pressed goes.
     PressAt(u32, Vec<Value>, u32),
+    /// The state's place a slider's number goes into: whether it's a whole number's, and
+    /// the least and the most it can be.
+    Slide(u32, bool, f64, f64),
 }
 
 /// The most things a window can have in it.
@@ -810,6 +816,7 @@ impl<'a> Machine<'a> {
             actions: Vec::new(),
             things: 0,
             canvases: Vec::new(),
+            held: super::ui::Held::default(),
         }
     }
 
@@ -936,6 +943,7 @@ impl<'a> Machine<'a> {
             self.actions.clear();
             self.things = 0;
             self.canvases.clear();
+            self.held = super::ui::Held::default();
             let Value::Text(title) = self.go(app.draw)? else { return broken() };
             let inside = self.building.pop().unwrap_or_default();
             let event = match self.room.host.window(&title, app.size, &inside) {
@@ -945,7 +953,7 @@ impl<'a> Machine<'a> {
             drop(inside);
             let action = match &event {
                 Event::Closed => return Ok(()),
-                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) => {
+                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) => {
                     if *id as usize >= self.actions.len() {
                         continue;
                     }
@@ -985,6 +993,14 @@ impl<'a> Machine<'a> {
                     self.stack[slot as usize] = Value::Text(Counted::new(words));
                 }
                 (Event::Ticked(_, on), Action::Set(slot)) => self.stack[slot as usize] = Value::Truth(on),
+                // (One of the app's other windows closed: the truth it's shown by is false.)
+                (Event::Shut(_), Action::Set(slot)) => self.stack[slot as usize] = Value::Truth(false),
+                (Event::Slid(_, to), Action::Slide(slot, whole, least, most)) => {
+                    // Between its least and its most, whatever is answered.
+                    let (lo, hi) = if least <= most { (least, most) } else { (most, least) };
+                    let to = if to.is_finite() { to.clamp(lo, hi) } else { lo };
+                    self.stack[slot as usize] = if whole { Value::Whole(libm::round(to) as i64) } else { Value::Number(to) };
+                }
                 // (An answer about something that isn't what it says: nothing happens.)
                 _ => {}
             }
@@ -1858,12 +1874,27 @@ impl<'a> Machine<'a> {
                         self.actions.push(Action::Press(does, kept));
                         tri!(self.thing(Widget::Button(words, self.actions.len() as u32 - 1)));
                     }
-                    Ins::TypeOn(words, slot) => {
+                    Ins::TypeOn(words, slot, lines) => {
                         let Value::Text(words) = grab!(words) else { return broken() };
                         let Value::Text(now) = &at!(slot) else { return broken() };
                         let now = now.clone();
                         self.actions.push(Action::Set(slot));
-                        tri!(self.thing(Widget::Field(words, now, self.actions.len() as u32 - 1)));
+                        tri!(self.thing(Widget::Field(words, now, self.actions.len() as u32 - 1, lines.max(1))));
+                    }
+                    Ins::Slider(words, range, slot) => {
+                        let Value::Text(words) = grab!(words) else { return broken() };
+                        let (Value::Number(least), Value::Number(most)) = (grab!(range), grab!(range + 1)) else { return broken() };
+                        if !least.is_finite() || !most.is_finite() || least == most {
+                            return stop(chunk.lines[pc - 1], "a slider goes from one number to another (its least and its most are the same, or aren't numbers at all)");
+                        }
+                        let (whole, slot) = (slot >> 31 != 0, slot & 0x7FFF_FFFF);
+                        let now = match at!(slot) {
+                            Value::Whole(w) => w as f64,
+                            Value::Number(n) => n,
+                            _ => return broken(),
+                        };
+                        self.actions.push(Action::Slide(slot, whole, least, most));
+                        tri!(self.thing(Widget::Slider(words, least, most, now, whole, self.actions.len() as u32 - 1)));
                     }
                     Ins::Tick(words, slot) => {
                         let Value::Text(words) = grab!(words) else { return broken() };
@@ -1905,19 +1936,34 @@ impl<'a> Machine<'a> {
                             Err(why) => return stop(line, why),
                         }
                     }
+                    Ins::CanvasHeld(does, floor, at) => {
+                        // (As a press, kept until the canvas's end makes the canvas.)
+                        let (let_go, at) = (at >> 31 != 0, at & 0x7FFF_FFFF);
+                        let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
+                        let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
+                        tri!(self.room.takes(kept.len() * VALUE + HEAD));
+                        self.actions.push(Action::PressAt(does, kept, at));
+                        let id = Some(self.actions.len() as u32 - 1);
+                        if let_go { self.held.released = id } else { self.held.dragged = id }
+                    }
                     Ins::CanvasClose(does, floor, at) => {
                         let Some((wide, tall, picture)) = self.canvases.pop() else { return broken() };
                         self.room.host.canvas_done();
-                        let press = if does == NOWHERE {
-                            None
-                        } else {
+                        let mut held = core::mem::take(&mut self.held);
+                        if does != NOWHERE {
                             let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
                             let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
                             tri!(self.room.takes(kept.len() * VALUE + HEAD));
                             self.actions.push(Action::PressAt(does, kept, at));
-                            Some(self.actions.len() as u32 - 1)
-                        };
-                        tri!(self.thing(Widget::Canvas(wide, tall, picture, press)));
+                            held.pressed = Some(self.actions.len() as u32 - 1);
+                        }
+                        tri!(self.thing(Widget::Canvas(wide, tall, picture, held)));
+                    }
+                    Ins::WindowClose(title, size, slot) => {
+                        let Value::Text(words) = grab!(title) else { return broken() };
+                        let inside = self.building.pop().unwrap_or_default();
+                        self.actions.push(Action::Set(slot));
+                        tri!(self.thing(Widget::Window(words, (size >> 20, (size >> 8) & 0xFFF), inside, self.actions.len() as u32 - 1, size & 255)));
                     }
                     Ins::DialogClose(title) | Ins::MenuClose(title) => {
                         let Value::Text(words) = grab!(title) else { return broken() };

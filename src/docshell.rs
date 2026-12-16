@@ -87,6 +87,11 @@ pub trait DocEditor {
     fn tick(&mut self) -> bool {
         false
     }
+    /// Something happened in another window the editor has (a Bravo app's other windows:
+    /// which window, and the event's kind and numbers). True: draw again.
+    fn on_leaf(&mut self, _window: u8, _kind: u32, _a: i32, _b: i32, _c: i32) -> bool {
+        false
+    }
     fn dirty(&self) -> bool;
     fn mark_saved(&mut self);
     /// The file's bytes, in the format for this extension.
@@ -280,6 +285,11 @@ pub trait DocApp {
     fn on_key(&mut self, sc: u8, r: Rect, storage: &mut Storage, usb: &mut Usb) -> Option<DocsAction>;
     /// A frame the open document asked for. True: draw again.
     fn tick(&mut self) -> bool;
+    /// Something happened in another window the document has (a Bravo app's other windows:
+    /// which window, and the event's kind and numbers). True: draw again.
+    fn on_leaf(&mut self, _window: u8, _kind: u32, _a: i32, _b: i32, _c: i32) -> bool {
+        false
+    }
     /// The pointer moved over the window with no button held.
     fn on_hover(&mut self, x: i32, y: i32, r: Rect) -> bool;
     /// For the desktop's scroll bar: (area, how far it scrolls, where it is).
@@ -977,6 +987,13 @@ impl<E: DocEditor> DocApp for DocShell<E> {
     fn tick(&mut self) -> bool {
         match &mut self.doc {
             Some(o) => o.ed.tick(),
+            None => false,
+        }
+    }
+
+    fn on_leaf(&mut self, window: u8, kind: u32, a: i32, b: i32, c: i32) -> bool {
+        match &mut self.doc {
+            Some(o) => o.ed.on_leaf(window, kind, a, b, c),
             None => false,
         }
     }

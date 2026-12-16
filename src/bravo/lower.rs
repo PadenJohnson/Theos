@@ -1239,9 +1239,17 @@ impl<'a> Lower<'a> {
                 let w = self.operand(words, false);
                 self.emit(Ins::Button(w, does, floor));
             }
-            Stmt::Field(words, slot) => {
+            Stmt::Field(words, slot, lines) => {
                 let w = self.operand(words, false);
-                self.emit(Ins::TypeOn(w, slot));
+                self.emit(Ins::TypeOn(w, slot, lines));
+            }
+            Stmt::Slider(words, least, most, slot, whole) => {
+                let w = self.operand(words, false);
+                // (The least and the most in two places side by side.)
+                let at = self.temps(2);
+                self.value(least, at);
+                self.value(most, at + 1);
+                self.emit(Ins::Slider(w, at, slot | if whole { 1 << 31 } else { 0 }));
             }
             Stmt::Tick(words, slot) => {
                 let w = self.operand(words, false);
@@ -1258,10 +1266,27 @@ impl<'a> Lower<'a> {
                 let w = self.operand(words, false);
                 self.emit(Ins::Pick(w, slot));
             }
-            Stmt::Canvas(wide, tall, draws, pressed) => {
+            Stmt::Canvas(wide, tall, draws, held) => {
                 self.emit(Ins::CanvasOpen(wide, tall));
-                let (does, floor, at) = pressed.unwrap_or((NOWHERE, 0, 0));
-                self.opened(draws, Ins::CanvasClose(does, floor, at), line);
+                let (does, floor, at) = held[0].unwrap_or((NOWHERE, 0, 0));
+                // (What the pointer held down and let go do is said just before the end.)
+                self.scopes.push(Scope::Open(Ins::CanvasClose(does, floor, at)));
+                self.block(draws);
+                self.scopes.pop();
+                self.line = line;
+                for (k, h) in held.iter().enumerate().skip(1) {
+                    if let Some((does, floor, at)) = h {
+                        self.emit(Ins::CanvasHeld(*does, *floor, *at | if k == 2 { 1 << 31 } else { 0 }));
+                    }
+                }
+                self.emit(Ins::CanvasClose(does, floor, at));
+            }
+            Stmt::Window(title, wide, tall, inside, slot, which) => {
+                // (The title into a place of its own, which stays until the window's end.)
+                let words = self.temp();
+                self.value(title, words);
+                self.emit(Ins::ColumnOpen);
+                self.opened(inside, Ins::WindowClose(words, wide << 20 | tall << 8 | which, slot), line);
             }
             Stmt::Dialog(title, inside) => {
                 // (The title into a place of its own, which stays until the dialog is closed.)

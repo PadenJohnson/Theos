@@ -21,8 +21,13 @@ pub enum Widget {
     Row(Vec<Widget>),
     Label(Counted<String>),
     Button(Counted<String>, u32),
-    /// A line to type on: the words beside it, and what's on it now.
-    Field(Counted<String>, Counted<String>, u32),
+    /// Somewhere to type: the words beside it, what's on it now, its number, and how many
+    /// lines tall it is (1: a line, where Enter presses the button after it; more: a box
+    /// of so many lines, where Enter starts a new line).
+    Field(Counted<String>, Counted<String>, u32, u32),
+    /// A knob on a line, to slide between two numbers: the words beside it, the least and
+    /// the most, where it is now, whether it stops only at whole numbers, and its number.
+    Slider(Counted<String>, f64, f64, f64, bool, u32),
     /// A box to tick: the words beside it, and whether it's ticked.
     Tick(Counted<String>, bool, u32),
     /// A little room.
@@ -33,14 +38,29 @@ pub enum Widget {
     /// Nothing to see: something to be done every so many seconds (its number says which).
     Every(f64, u32),
     /// A picture the program drew: how wide and tall, which of the pictures whoever runs
-    /// the program was handed for this description (`Host::canvas`), and the number to
-    /// answer with when it's pressed, if the program wants to know.
-    Canvas(u32, u32, u32, Option<u32>),
+    /// the program was handed for this description (`Host::canvas`), and what the program
+    /// wants to know of the pointer on it.
+    Canvas(u32, u32, u32, Held),
     /// A window over the window: its title, and what's in it. While there is one, only
     /// what's in it can be used.
     Dialog(Counted<String>, Vec<Widget>),
     /// A menu: its name, and its items (each as a button is: its words and its number).
     Menu(Counted<String>, Vec<Widget>),
+    /// Another window of the app's, beside its first: its title, the size it asks for,
+    /// what's in it, the number to answer with when the person closes it, and which of
+    /// the app's other windows it is (the first written is 1: the same from one
+    /// description to the next, whatever its title says now).
+    Window(Counted<String>, (u32, u32), Vec<Widget>, u32, u32),
+}
+
+/// What a canvas's program wants to know of the pointer: the number to answer with when
+/// it's pressed, when the pointer moves with the button still down, and when the button is
+/// let go (each only if the program says what it does then).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Held {
+    pub pressed: Option<u32>,
+    pub dragged: Option<u32>,
+    pub released: Option<u32>,
 }
 
 /// What the person did.
@@ -52,8 +72,14 @@ pub enum Event {
     Ticked(u32, bool),
     /// Which of a list's words was picked (counted from 1).
     Picked(u32, i64),
-    /// A canvas pressed: where, across and down, in its own dots.
+    /// A canvas pressed: where, across and down, in its own dots. (And the pointer moved
+    /// on with the button down, and the button let go: the same number says which of the
+    /// three it is, since each has its own, `Held`'s.)
     PressedAt(u32, f64, f64),
+    /// Where a slider's knob was put.
+    Slid(u32, f64),
+    /// One of the app's other windows was closed by the person.
+    Shut(u32),
     /// The time has come round for something done by the clock.
     Tick(u32),
     /// The window was closed: the app is over.
