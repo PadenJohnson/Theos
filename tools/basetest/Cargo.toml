@@ -2,7 +2,7 @@
 name = "basetest"
 version = "0.1.0"
 edition = "2021"
-description = "Tries the pieces under everything else in Theos on the host: its own locks (src/sync.rs) from many threads at once, and the shapes of what the boot loader hands the kernel (src/handover.rs) against the protocol's"
+description = "Tries the pieces under everything else in Theos on the host: its own locks (src/sync.rs) from many threads at once, the shapes of what the boot loader hands the kernel (src/handover.rs) against the protocol's, and the PC processor's tables and page tables (src/x86.rs) against the manual's"
 
 [dependencies]
 
