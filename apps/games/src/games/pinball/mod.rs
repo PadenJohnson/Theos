@@ -138,7 +138,7 @@ pub struct Pinball {
     art_notice_shown: bool,
     /// The artwork being made on another core (where there's one free): the size it's for,
     /// and where it lands when it's done.
-    art_job: Option<(i32, alloc::sync::Arc<spin::Mutex<Option<art::Art>>>)>,
+    art_job: Option<(i32, alloc::sync::Arc<crate::sync::Mutex<Option<art::Art>>>)>,
     state: State,
     balls: Vec<Ball>,
     flippers: [Flipper; 2],
@@ -917,7 +917,7 @@ impl Pinball {
             // Make it on another core, the window saying so meanwhile (the desktop carries
             // on); with no core free, here, after one frame that says so.
             if self.art_job.is_none() {
-                let slot = alloc::sync::Arc::new(spin::Mutex::new(None));
+                let slot = alloc::sync::Arc::new(crate::sync::Mutex::new(None));
                 let to = slot.clone();
                 if crate::smp::spawn(alloc::boxed::Box::new(move || *to.lock() = Some(art::Art::build(s)))).is_ok() {
                     self.art_job = Some((key, slot));

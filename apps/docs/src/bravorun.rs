@@ -57,6 +57,12 @@ const MOST: usize = 256 * 1024 * 1024;
 /// A paper's size if the program doesn't say, the most it can be each way, and how long a
 /// frame lasts (a fiftieth of a second).
 const PAPER: (usize, usize) = (640, 400);
+
+/// A paper of the usual size, for the screen as it is now (`Paper`: at a larger size of
+/// things, its picture has the screen's own pixels).
+fn usual_paper() -> Paper {
+    Paper::new(PAPER.0, PAPER.1, theos_app::scale())
+}
 const PAPER_MOST: i64 = 2000;
 const FRAME_US: u64 = 20_000;
 /// The most words in one of a program's files, and the most files in its folder.
@@ -696,7 +702,7 @@ impl Hand {
         {
             let mut l = self.0.borrow_mut();
             let Link { paper, world, space, view3, fresh, .. } = &mut *l;
-            let paper = paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+            let paper = paper.get_or_insert_with(usual_paper);
             if kit == "game" {
                 let (w, h) = paper.size();
                 for d in world.draws(w as f64, h as f64) {
@@ -707,8 +713,7 @@ impl Hand {
                 }
             } else {
                 let view = view3.get_or_insert_with(crate::view3::View3::new);
-                let (px, w, h) = paper.whole();
-                view.draw(space, px, w, h);
+                paper.whole(|px, w, h| view.draw(space, px, w, h));
             }
             *fresh = true;
             paper.take_drawn();
@@ -916,7 +921,7 @@ impl Host for Hand {
             ("graphics", "next_frame") => {
                 let mut l = self.0.borrow_mut();
                 if !again {
-                    l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+                    l.paper.get_or_insert_with(usual_paper);
                     if l.frame_waits.is_empty() {
                         l.frame_at = (l.frame_at + FRAME_US).max(now);
                         l.frame_shown = false;
@@ -994,7 +999,7 @@ impl Host for Hand {
         }
         let own = l.paper.take();
         l.aside = Some(own);
-        l.paper = Some(Paper::new(wide.clamp(1, 2000) as usize, tall.clamp(1, 2000) as usize));
+        l.paper = Some(Paper::new(wide.clamp(1, 2000) as usize, tall.clamp(1, 2000) as usize, theos_app::scale()));
         Ok(l.canvases.len() as u32)
     }
     fn canvas_done(&mut self) {
@@ -1093,7 +1098,7 @@ impl Host for Hand {
         if function == "next_frame" {
             {
                 let mut l = self.0.borrow_mut();
-                l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+                l.paper.get_or_insert_with(usual_paper);
                 l.fresh = true;
                 l.frame_at = (l.frame_at + FRAME_US).max(theos_app::cpu::now_us());
             }
@@ -1124,7 +1129,7 @@ impl Host for Hand {
                 (_, Some(img)) => {
                     let (wide, tall) = if function == "picture" { (img.w as f64, img.h as f64) } else { (number(3), number(4)) };
                     let mut l = self.0.borrow_mut();
-                    let paper = l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+                    let paper = l.paper.get_or_insert_with(usual_paper);
                     paper.picture(&img, number(1), number(2), wide, tall);
                     let drawn = paper.take_drawn();
                     l.fresh = true;
@@ -1146,7 +1151,7 @@ impl Host for Hand {
                 if *w < 1 || *h < 1 || *w > PAPER_MOST || *h > PAPER_MOST {
                     return Err(format!("a paper {} by {} was asked for (it can be from 1 to 2,000 each way)", w, h));
                 }
-                l.paper = Some(Paper::new(*w as usize, *h as usize));
+                l.paper = Some(Paper::new(*w as usize, *h as usize, theos_app::scale()));
                 l.fresh = true;
                 return Ok(Value::Nothing);
             }
@@ -1169,7 +1174,7 @@ impl Host for Hand {
         }
         // Everything else is about the paper (a program that draws without asking for one
         // gets one of the usual size).
-        let paper = l.paper.get_or_insert_with(|| Paper::new(PAPER.0, PAPER.1));
+        let paper = l.paper.get_or_insert_with(usual_paper);
         let (w, h) = paper.size();
         match function {
             "paper_wide" => return Ok(Value::Whole(w as i64)),
@@ -1477,9 +1482,10 @@ impl Runner {
         self.link.borrow().paper.as_ref().map(|p| p.size())
     }
 
-    /// The paper's dots, a row after another, for whoever shows it.
-    pub fn with_paper<R>(&self, look: impl FnOnce(&[u32], usize, usize) -> R) -> Option<R> {
-        self.link.borrow().paper.as_ref().map(|p| look(&p.canvas.px, p.canvas.w, p.canvas.h))
+    /// The paper's picture for whoever shows it: its pixels, a row after another, how many
+    /// wide and tall, and how many halves of a pixel a dot of the program's is (`Paper`).
+    pub fn with_paper<R>(&self, look: impl FnOnce(&[u32], usize, usize, u32) -> R) -> Option<R> {
+        self.link.borrow().paper.as_ref().map(|p| look(&p.canvas.px, p.canvas.w, p.canvas.h, p.scale()))
     }
 
     /// Whether the picture has changed since this was last asked.

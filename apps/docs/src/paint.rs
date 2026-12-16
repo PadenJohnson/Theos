@@ -7,7 +7,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::docshell::{DocEditor, EdAction, Kind, DIM, INK};
 use crate::gfx::{rgb, Canvas, Rect, Size};

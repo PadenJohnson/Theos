@@ -13,7 +13,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{camera, cpu, font, gfx, hda, image, interrupts, keys, math, raster, rtc, save, smp};
+pub use theos_app::{camera, cpu, font, gfx, hda, image, interrupts, keys, math, raster, rtc, save, smp, sync};
 
 #[allow(dead_code)]
 mod spell;
@@ -49,7 +49,7 @@ pub mod desktop {
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub struct App(pub u16);
 
-    pub static NAMES: spin::Mutex<Vec<(u16, String)>> = spin::Mutex::new(Vec::new());
+    pub static NAMES: crate::sync::Mutex<Vec<(u16, String)>> = crate::sync::Mutex::new(Vec::new());
 
     impl App {
         /// (Its own window: Theos leaves it out of the list.)

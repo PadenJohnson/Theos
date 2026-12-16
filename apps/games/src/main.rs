@@ -11,7 +11,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{cpu, font, gfx, hda, image, interrupts, math, raster, smp};
+pub use theos_app::{cpu, font, gfx, hda, image, interrupts, math, raster, smp, sync};
 
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/g3d/mod.rs"]

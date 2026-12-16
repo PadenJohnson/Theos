@@ -7,4 +7,3 @@ description = "Theos's games as a program of their own, run for one game in each
 [dependencies]
 theos-app = { path = "../sdk" }
 libm = "0.2"
-spin = "0.9"

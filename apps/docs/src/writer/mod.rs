@@ -15,7 +15,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::docshell::{DocEditor, EdAction, Kind, DIM, INK};
 use crate::gfx::{rgb, text_width, Canvas, Rect, Size};

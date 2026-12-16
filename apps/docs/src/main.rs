@@ -13,7 +13,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{apps, clicks, cpu, font, fs, gfx, image, imgfmt, interrupts, keys, library, math, media, raster, rtc, smp, usb, video};
+pub use theos_app::{apps, clicks, cpu, font, fs, gfx, image, imgfmt, interrupts, keys, library, math, media, raster, rtc, smp, sync, usb, video};
 
 #[allow(dead_code)]
 mod books;
@@ -374,6 +374,15 @@ fn print(pages: &[Canvas], layout: Layout, printer: &PrinterInfo) -> bool {
 }
 
 impl theos_app::App for Window {
+    /// Drawn at the screen's own pixels at Settings > Size's larger sizes: everything goes
+    /// through the canvas's calls, laid out in the window's own measure, and what's a
+    /// picture (a Bravo program's papers, `paper.rs`) is made for the scale. Not yet: PDF,
+    /// whose pages, and Paint, whose picture, are pixels they make themselves, a pixel a
+    /// dot; those two are drawn small and enlarged, as every app was at first.
+    fn native(&self) -> bool {
+        !matches!(theos_app::arg(), 1 | 3)
+    }
+
     fn draw(&mut self, c: &mut Canvas, r: Rect) {
         let (storage, usb) = (&mut self.storage, &mut self.usb);
         match &mut self.doc {

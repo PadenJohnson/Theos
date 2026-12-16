@@ -11,7 +11,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{cpu, fs, gfx, image, interrupts, keys, library, math, smp, usb};
+pub use theos_app::{cpu, fs, gfx, image, interrupts, keys, library, math, smp, sync, usb};
 
 #[allow(dead_code)]
 mod editor3d;

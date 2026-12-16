@@ -22,7 +22,7 @@ use alloc::collections::VecDeque;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
-use spin::Mutex;
+use crate::sync::Mutex;
 
 use crate::gfx::{Canvas, Rect};
 use crate::image::Image;

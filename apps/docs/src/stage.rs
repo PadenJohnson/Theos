@@ -329,6 +329,21 @@ fn keys_heard(things: &[Widget]) -> Option<u32> {
 }
 
 /// What's inside both of two places.
+/// A canvas's picture put in its place in the window. Where it was drawn for the window's
+/// own pixels it goes there as it is. Where it wasn't (the size of everything on the screen
+/// was changed a moment ago and the app hasn't drawn again yet), it's made to fit meanwhile.
+fn put_paper(c: &mut Canvas, p: &crate::paper::Paper, x: i32, y: i32) {
+    let (wide, tall) = p.size();
+    if p.scale() == c.scale {
+        c.put_pixels_sharp(&p.canvas.px, p.canvas.w, p.canvas.h, x, y);
+    } else if p.scale() == 2 {
+        c.put_pixels(&p.canvas.px, wide, tall, x, y);
+    } else {
+        let small = crate::paper::resized(&p.canvas.px, p.canvas.w, p.canvas.h, wide, tall);
+        c.put_pixels(&small, wide, tall, x, y);
+    }
+}
+
 fn both(a: Rect, b: Rect) -> Rect {
     let (x0, y0) = (a.x.max(b.x), a.y.max(b.y));
     let (x1, y1) = ((a.x + a.w).min(b.x + b.w), (a.y + a.h).min(b.y + b.h));
@@ -506,6 +521,9 @@ pub struct Stage {
     /// person makes it, and Esc is a key like any other, which the app hears of if it says
     /// what keys do.
     pub own_window: bool,
+    /// How many halves of a pixel a dot was when the app last drew its canvases
+    /// (`theos_app::scale`).
+    scale: u32,
 }
 
 /// One of an app's other windows as Theos shows it: which of them, the title and size last
@@ -516,12 +534,15 @@ struct Leaf {
     title: String,
     size: (u32, u32),
     picture: Option<Canvas>,
+    /// How wide and tall its inside is as things are laid out (the picture has more pixels
+    /// than that at a larger size of things: `Canvas::with_scale`).
+    inside: (i32, i32),
     stale: bool,
 }
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0, room: core::cell::Cell::new((0, 0)), own_window: false }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0, room: core::cell::Cell::new((0, 0)), own_window: false, scale: theos_app::scale() }
     }
 
     /// What's kept about the window being seen to, changed places with what's put by for
@@ -612,7 +633,7 @@ impl Stage {
                 }
                 None => {
                     if theos_app::leaf::open(which as u8, &title, size.0, size.1) {
-                        self.leaves.push(Leaf { which, title, size, picture: None, stale: true });
+                        self.leaves.push(Leaf { which, title, size, picture: None, inside: (0, 0), stale: true });
                     }
                 }
             }
@@ -627,7 +648,8 @@ impl Stage {
             }
             let Some(mut c) = self.leaves[k].picture.take() else { continue };
             let which = self.leaves[k].which;
-            let r = Rect::new(0, 0, c.w as i32, c.h as i32);
+            let (wide, tall) = self.leaves[k].inside;
+            let r = Rect::new(0, 0, wide, tall);
             c.reset_clip();
             c.fill_rect(0, 0, r.w, r.h, rgb(255, 255, 255));
             self.with(which, |me| me.draw_window(&mut c, r));
@@ -646,9 +668,18 @@ impl Stage {
         // (Closed for a window that never opened: Theos had none free. It's asked for
         // again only when the app next changes what it shows.)
         let Some(k) = self.leaves.iter().position(|o| o.which == which) else { return false };
-        let place = self.leaves[k].picture.as_ref().map_or(Rect::new(0, 0, 0, 0), |p| Rect::new(0, 0, p.w as i32, p.h as i32));
+        let place = match self.leaves[k].picture {
+            Some(_) => Rect::new(0, 0, self.leaves[k].inside.0, self.leaves[k].inside.1),
+            None => Rect::new(0, 0, 0, 0),
+        };
         match kind {
-            event::SIZE => self.leaves[k].picture = Some(Canvas::new(a.clamp(1, 8192) as usize, b.clamp(1, 8192) as usize)),
+            // (Its inside is `a` by `b`; at a larger size of things `c` says how many halves
+            // of a pixel each of those is, and the picture is made that much bigger.)
+            event::SIZE => {
+                let (wide, tall, scale) = (a.clamp(1, 8192) as usize, b.clamp(1, 8192) as usize, c.clamp(2, 8) as usize);
+                self.leaves[k].inside = (wide as i32, tall as i32);
+                self.leaves[k].picture = Some(if scale == 2 { Canvas::new(wide, tall) } else { Canvas::with_scale((wide * scale + 1) / 2, (tall * scale + 1) / 2, scale as u32) });
+            }
             event::PRESS if c == 1 => self.with(which, |me| me.press_window(a, b, place)),
             event::MOVE if c != 0 => self.with(which, |me| {
                 me.on_drag(a, b, place);
@@ -906,6 +937,12 @@ impl Stage {
         // it for: the app is told, and draws it again.
         let (wide, tall) = self.room.get();
         if wide > 0 && self.live && self.run.as_mut().is_some_and(|run| run.set_room(wide, tall)) {
+            self.send(Event::Sized);
+        }
+        // The same when the size of everything on the screen has changed (Settings > Size):
+        // its canvases' pictures were made for the pixels a dot was before.
+        let scale = theos_app::scale();
+        if core::mem::replace(&mut self.scale, scale) != scale && self.live && self.has_window() {
             self.send(Event::Sized);
         }
         self.pass();
@@ -1384,17 +1421,19 @@ impl Stage {
                 if let Some(p) = pictures.get(*picture as usize) {
                     let before = c.clip_rect();
                     c.set_clip(both(r, before));
-                    c.put_pixels(&p.canvas.px, p.canvas.w, p.canvas.h, r.x, r.y);
+                    put_paper(c, p, r.x, r.y);
                     c.set_clip(before);
                 }
             }
             Widget::Canvas(_, _, picture, _) => {
                 c.fill_rect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, rgb(196, 202, 212));
                 match pictures.get(*picture as usize) {
-                    Some(p) if p.canvas.w as i32 == r.w && p.canvas.h as i32 == r.h => c.put_pixels(&p.canvas.px, p.canvas.w, p.canvas.h, r.x, r.y),
+                    Some(p) if p.size() == (r.w.max(0) as usize, r.h.max(0) as usize) => put_paper(c, p, r.x, r.y),
                     Some(p) => {
-                        let (px, w, h) = fitted(&p.canvas.px, p.canvas.w, p.canvas.h, r.w.max(1) as usize, r.h.max(1) as usize);
-                        c.put_pixels(&px, w, h, r.x, r.y);
+                        // (Not the room it asked for: fitted, at the window's own pixels.)
+                        let d = c.device_rect(r);
+                        let (px, w, h) = fitted(&p.canvas.px, p.canvas.w, p.canvas.h, d.w.max(1) as usize, d.h.max(1) as usize);
+                        c.put_pixels_sharp(&px, w, h, r.x, r.y);
                     }
                     None => c.fill_rect(r.x, r.y, r.w, r.h, rgb(255, 255, 255)),
                 }
@@ -1463,11 +1502,25 @@ impl Stage {
         }
         // The picture, fitted to its place, with a thin line round it.
         if let (Some(place), Some(run), false) = (picture, &self.run, self.has_window()) {
-            if let Some((at, _, _)) = self.shown(place) {
-                let fit = run.with_paper(|px, w, h| fitted(px, w, h, place.w.max(1) as usize, place.h.max(1) as usize));
+            if let Some((at, wide, _)) = self.shown(place) {
+                // (In the window's own pixels: the picture has them at a larger size of
+                // things, and is put there as it is, or a whole number of times bigger.)
+                let (d, scale) = (c.device_rect(at), c.scale);
+                let room = (d.w.max(1) as usize, d.h.max(1) as usize);
+                let fit = run.with_paper(|px, w, h, drawn_at| {
+                    let times = at.w.max(0) as usize / wide.max(1);
+                    if drawn_at != scale {
+                        // (Drawn before the size of things was changed, and not since.)
+                        (crate::paper::resized(px, w, h, room.0, room.1), room.0, room.1)
+                    } else if times >= 1 {
+                        fitted(px, w, h, w * times, h * times)
+                    } else {
+                        fitted(px, w, h, room.0, room.1)
+                    }
+                });
                 if let Some((px, sw, sh)) = fit {
                     c.fill_rect(at.x - 1, at.y - 1, at.w + 2, at.h + 2, rgb(196, 202, 212));
-                    c.put_pixels(&px, sw, sh, at.x, at.y);
+                    c.put_pixels_sharp(&px, sw, sh, at.x, at.y);
                 }
             }
         }

@@ -7,6 +7,12 @@
 //! the part of the paper it covers: a shape is filled a row at a time, each row from where
 //! the shape says it starts to where it says it ends, with soft edges from looking at four
 //! fine rows in each row of dots.
+//!
+//! A program counts in dots, and a dot is one of the screen's pixels at the usual size of
+//! things. Where Settings > Size makes everything larger, a dot is a pixel and a half, or
+//! two: the paper's picture is then made that much bigger, and everything is drawn on it at
+//! the screen's own pixels (shapes, letters and pictures alike), so a program's window is as
+//! sharp as the rest of the screen and the program never knows.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -17,7 +23,12 @@ use crate::gfx::Canvas;
 const FAR: f64 = 30_000.0;
 
 pub struct Paper {
+    /// The picture: the paper's dots, each as many of the screen's pixels as `scale` says.
     pub canvas: Canvas,
+    /// How wide and how tall the paper is in the program's dots, and how many pixels a dot
+    /// is, in halves (2: one, the usual; 3: one and a half; 4: two).
+    dots: (usize, usize),
+    scale: u32,
     pub ink: u32,
     pub pen: f64,
     pub letters: u16,
@@ -27,6 +38,23 @@ pub struct Paper {
     row: Vec<f32>,
     /// Dots drawn since this was last asked (`take_drawn`), for sharing the time out.
     drawn: usize,
+    /// A world in space as it drew itself, a pixel a dot, before it's made as big as the
+    /// picture (kept from one frame to the next).
+    small: Vec<u32>,
+}
+
+/// A picture this big or bigger (pixels) is made a pixel a dot whatever the screen's size
+/// of things, and enlarged when it's shown: it would take too much memory otherwise.
+const SHARP_MOST: usize = 8_000_000;
+
+/// A picture of a paper's kind (dots with nothing see-through about them: their top byte
+/// is nothing) made another size, smoothly. (The shared resize reads the top byte as how
+/// solid a pixel is, so it's handed solid ones.)
+pub fn resized(px: &[u32], w: usize, h: usize, wide: usize, tall: usize) -> Vec<u32> {
+    let solid: Vec<u32> = px.iter().map(|p| p | 0xFF00_0000).collect();
+    let mut out = crate::math::resize::resize(&solid, w, h, wide, tall, crate::math::resize::Filter::Linear);
+    out.iter_mut().for_each(|p| *p &= 0xFF_FFFF);
+    out
 }
 
 fn near(v: f64) -> f64 {
@@ -38,14 +66,34 @@ fn near(v: f64) -> f64 {
 }
 
 impl Paper {
-    pub fn new(w: usize, h: usize) -> Paper {
-        let mut canvas = Canvas::new(w, h);
-        canvas.fill_rect(0, 0, w as i32, h as i32, 0xFF_FFFF);
-        Paper { canvas, ink: 0, pen: 2.0, letters: 18, bold: false, row: vec![0.0; w + 1], drawn: 0 }
+    /// A paper `w` by `h` dots, white, for a screen where a dot is `scale` halves of a
+    /// pixel (`theos_app::scale`).
+    pub fn new(w: usize, h: usize, scale: u32) -> Paper {
+        let mut scale = scale.clamp(2, 8);
+        let pixels = |scale: u32| ((w * scale as usize + 1) / 2, (h * scale as usize + 1) / 2);
+        if pixels(scale).0 * pixels(scale).1 > SHARP_MOST {
+            scale = 2;
+        }
+        let (pw, ph) = pixels(scale);
+        let mut canvas = Canvas::new(pw, ph);
+        canvas.fill_rect(0, 0, pw as i32, ph as i32, 0xFF_FFFF);
+        Paper { canvas, dots: (w, h), scale, ink: 0, pen: 2.0, letters: 18, bold: false, row: vec![0.0; pw + 1], drawn: 0, small: Vec::new() }
     }
 
+    /// How wide and how tall it is, in the program's dots.
     pub fn size(&self) -> (usize, usize) {
-        (self.canvas.w, self.canvas.h)
+        self.dots
+    }
+
+    /// How many of its picture's pixels a dot is, in halves (2: one).
+    pub fn scale(&self) -> u32 {
+        self.scale
+    }
+
+    /// The same as a number to multiply by (1 at the usual size, where every sum below
+    /// comes out exactly as it did before there was a scale).
+    fn k(&self) -> f64 {
+        self.scale as f64 / 2.0
     }
 
     /// How many dots have been drawn since this was last asked.
@@ -54,25 +102,27 @@ impl Paper {
     }
 
     pub fn background(&mut self, colour: u32) {
-        let (w, h) = self.size();
+        let (w, h) = (self.canvas.w, self.canvas.h);
         self.canvas.fill_rect(0, 0, w as i32, h as i32, colour);
         self.drawn += w * h;
     }
 
     /// A shape filled with the ink: for each fine row between `top` and `bottom`, `spans`
     /// says where the shape starts and ends on it (up to two stretches; how many it gave).
+    /// The shape is in the program's dots; the rows filled are the picture's own.
     fn fill(&mut self, top: f64, bottom: f64, spans: impl Fn(f64, &mut [(f64, f64); 2]) -> usize) {
-        let (w, h) = self.size();
-        let y0 = (libm::floor(top) as i64).clamp(0, h as i64);
-        let y1 = (libm::ceil(bottom) as i64).clamp(0, h as i64);
+        let k = self.k();
+        let (w, h) = (self.canvas.w, self.canvas.h);
+        let y0 = (libm::floor(top * k) as i64).clamp(0, h as i64);
+        let y1 = (libm::ceil(bottom * k) as i64).clamp(0, h as i64);
         let ink = self.ink;
         for y in y0..y1 {
             let (mut first, mut last) = (w, 0usize);
             for fine in 0..4 {
                 let mut out = [(0.0, 0.0); 2];
-                let n = spans(y as f64 + (fine as f64 + 0.5) / 4.0, &mut out);
+                let n = spans((y as f64 + (fine as f64 + 0.5) / 4.0) / k, &mut out);
                 for &(a, b) in out.iter().take(n) {
-                    let (a, b) = (a.max(0.0), b.min(w as f64));
+                    let (a, b) = ((a * k).max(0.0), (b * k).min(w as f64));
                     if b <= a {
                         continue;
                     }
@@ -219,7 +269,12 @@ impl Paper {
     /// How wide words would be, written now.
     pub fn written_wide(&self, words: &str) -> f64 {
         let shown: alloc::string::String = words.chars().filter(|c| !c.is_control()).take(4000).collect();
-        crate::font::width64(&shown, self.face(), self.letters) as f64 / 64.0
+        crate::font::width64(&shown, self.face(), self.letters_tall()) as f64 / 64.0 / self.k()
+    }
+
+    /// How tall the letters are in the picture's pixels.
+    fn letters_tall(&self) -> u16 {
+        (libm::round(self.letters as f64 * self.k()) as u16).clamp(1, 3200)
     }
 
     pub fn triangle(&mut self, p: [(f64, f64); 3]) {
@@ -287,12 +342,25 @@ impl Paper {
         self.pen = pen;
     }
 
-    /// The whole paper's dots given over to be drawn into (a world in space draws itself),
-    /// counted as drawn.
-    pub fn whole(&mut self) -> (&mut [u32], usize, usize) {
-        let (w, h) = self.size();
+    /// The whole paper given over to be drawn into (a world in space draws itself: `draw`
+    /// is handed the dots, a row after another, and how many wide and tall), counted as
+    /// drawn. A world is drawn a pixel a dot whatever the scale, and its picture enlarged
+    /// smoothly: four times the pixels would be four times the work, every frame.
+    pub fn whole(&mut self, draw: impl FnOnce(&mut [u32], usize, usize)) {
+        let (w, h) = self.dots;
         self.drawn += w * h;
-        (&mut self.canvas.px, w, h)
+        if self.scale == 2 {
+            return draw(&mut self.canvas.px, w, h);
+        }
+        let mut small = core::mem::take(&mut self.small);
+        small.clear();
+        small.resize(w * h, 0xFF_FFFF);
+        draw(&mut small, w, h);
+        let big = resized(&small, w, h, self.canvas.w, self.canvas.h);
+        if big.len() == self.canvas.px.len() {
+            self.canvas.px.copy_from_slice(&big);
+        }
+        self.small = small;
     }
 
     /// A picture put on the paper with its top left corner at (x, y), `wide` by `tall`
@@ -303,14 +371,17 @@ impl Paper {
         if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) {
             return;
         }
-        let (pw, ph) = self.size();
+        // (From here on in the paper's own pixels.)
+        let k = self.k();
+        let (x, y, wide, tall) = (x * k, y * k, wide * k, tall * k);
+        let (pw, ph) = (self.canvas.w, self.canvas.h);
         let (x0, y0) = ((libm::floor(x) as i64).clamp(0, pw as i64), (libm::floor(y) as i64).clamp(0, ph as i64));
         let (x1, y1) = ((libm::ceil(x + wide) as i64).clamp(0, pw as i64), (libm::ceil(y + tall) as i64).clamp(0, ph as i64));
         if x1 <= x0 || y1 <= y0 {
             return;
         }
-        // Each dot of the paper looks at its place in the picture, between the four pixels
-        // round it; a picture made much smaller is looked at over the pixels each dot stands
+        // Each pixel of the paper looks at its place in the picture, between the four pixels
+        // round it; a picture made much smaller is looked at over the pixels each one stands
         // for (every other one, at the most 4 by 4), so it doesn't sparkle.
         let (sx, sy) = (img.w as f64 / wide, img.h as f64 / tall);
         let (nx, ny) = ((sx as usize).clamp(1, 4), (sy as usize).clamp(1, 4));
@@ -357,10 +428,13 @@ impl Paper {
             return;
         }
         let (sin, cos) = (libm::sin(turned * core::f64::consts::PI / 180.0), libm::cos(turned * core::f64::consts::PI / 180.0));
+        // (From here on in the paper's own pixels.)
+        let k = self.k();
+        let (cx, cy, wide, tall) = (cx * k, cy * k, wide * k, tall * k);
         let (hw, hh) = (wide / 2.0, tall / 2.0);
         // (The box on the paper that the turned picture fits in.)
         let (ex, ey) = (hw * cos.abs() + hh * sin.abs(), hw * sin.abs() + hh * cos.abs());
-        let (pw, ph) = self.size();
+        let (pw, ph) = (self.canvas.w, self.canvas.h);
         let (x0, y0) = ((libm::floor(cx - ex) as i64).clamp(0, pw as i64), (libm::floor(cy - ey) as i64).clamp(0, ph as i64));
         let (x1, y1) = ((libm::ceil(cx + ex) as i64).clamp(0, pw as i64), (libm::ceil(cy + ey) as i64).clamp(0, ph as i64));
         if x1 <= x0 || y1 <= y0 {
@@ -410,7 +484,9 @@ impl Paper {
         let most = (w / 2 + 64).min(4000);
         let shown: alloc::string::String = words.chars().filter(|c| !c.is_control()).take(most).collect();
         let face = self.face();
-        self.canvas.text_face(libm::round(x * 64.0) as i32, libm::round(y) as i32 + tall as i32 * 4 / 5, &shown, face, tall, self.ink);
+        // (Letters as tall as they are on the screen, drawn at its own pixels.)
+        let (k, tall) = (self.k(), self.letters_tall());
+        self.canvas.text_face(libm::round(x * k * 64.0) as i32, libm::round(y * k) as i32 + tall as i32 * 4 / 5, &shown, face, tall, self.ink);
         self.drawn += shown.len() * tall as usize * tall as usize / 2;
     }
 }

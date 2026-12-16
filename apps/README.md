@@ -1,6 +1,7 @@
 # Apps that run separately
 
-Most of Theos's apps are part of the kernel. The ones here are programs of their own: the
+Nearly all of Theos's apps are here: programs of their own (35 of the 41; the six still
+part of the kernel are Files, Drives, Printers, Backup, Import and Settings). The
 kernel's app engine ([`src/user.rs`](../src/user.rs)) runs each in its own address space, at
 the processor's lowest privilege (ring 3 on a PC, EL0 on ARM), alongside the desktop on
 whichever core is free, and lets it spread work over every core. Such an app can reach
@@ -34,3 +35,75 @@ one file to start. To build an app alone, from this directory: `cargo build --re
 How the layer works, what was tried and what isn't done yet:
 [docs/hardware.md](../docs/hardware.md), "The app engine". Writing an app or
 adding a call: [docs/development.md](../docs/development.md).
+
+## Every app against the shared pieces (16 December 2026)
+
+Theos grew piece by piece, and a piece made later isn't in every app made before it. This
+is where each app stands, looked up in the code and, for the third column, looked at on a
+1920 x 1200 screen at Settings > Size's Large. A gap here is work to do, not a decision.
+
+- **Runs as**: the program it's part of (one of the six above), or the kernel.
+- **Sharp at the larger sizes**: drawn at the screen's own pixels at Large and Extra large
+  (`App::native`), not drawn small and enlarged.
+- **Each person's own**: what it keeps apart for each person of the computer
+  (`Program::own_files`); "shared" is what everyone has in common, on purpose.
+- **Reaches files**: whether it may read and write the person's files through Theos
+  (`right::FILES`), and what else it may do that most apps may not.
+
+| App | Runs as | Sharp at the larger sizes | Each person's own | Reaches files |
+|---|---|---|---|---|
+| Photos | `media` | no: photos, thumbnails and the editor's picture are fitted a pixel a dot | favourites, thumbnails; albums and dates shared | yes; prints |
+| Videos | `media` | no (the film itself is: Theos places it) | where each film was stopped, thumbnails | yes |
+| Music | `media` | **yes, new** (covers enlarged) | playlists | yes |
+| Sound Editor | `media` | **yes, new** | | yes |
+| Video Editor | `media` | no: the preview and the strip of pictures | | yes |
+| Writer | `docs` | **yes, new** (pictures in a document enlarged) | recent documents (kept by the desktop); the dictionary shared | yes; prints |
+| Spreadsheets | `docs` | **yes, new** | the same | yes; prints |
+| Text Editor | `docs` | **yes, new**, its fixed-width letters too (they were a bitmap font until the same day) | the same | yes; prints |
+| PDF | `docs` | no: a page is made a pixel a dot | the same | yes; prints |
+| Paint | `docs` | no: the picture and its tools work on pixels | the same | yes; prints |
+| Books | `docs` | **yes, new** (covers and pictures enlarged) | where each book was left | yes |
+| Encyclopedia | `docs` | **yes, new** (pictures enlarged) | | yes |
+| Bravo | `docs` | **yes, new** | the programs put in the menu | yes |
+| Terminal | `docs` | **yes, new** | | yes |
+| A person's programs (six windows) | `docs` | **yes, new**: a program's papers are made for the screen's pixels; a world in space is drawn a pixel a dot and enlarged smoothly | the programs in the menu | yes |
+| Calculator | `docs`, written in Bravo | **yes, new** | | (as `docs`) |
+| Game Studio | `docs`, written in Bravo | **yes, new** | | yes |
+| Mines, Solitaire, FreeCell, Sudoku | `games` | no: cards, tiles and figures are drawn once into pictures a pixel a dot | best scores shared (the family's) | no |
+| Neon Grill, Starbase Breach | `games` | no: drawn in 3D a pixel a dot | best scores shared | no |
+| Clock | `tools` | yes | alarms shared (they ring for the computer) | no |
+| Calendar | `tools` | yes | its dates, and birthdays from the person's contacts | no |
+| Notes | `tools` | yes | the notes | no |
+| Contacts | `tools` | yes | the contacts | no |
+| Mail | `tools` | yes | | yes |
+| Voice Recorder | `tools` | yes | | yes; the microphones |
+| Photo Frame | `tools` | yes | its choices (they're settings) | yes |
+| Show me how | `tools` | yes | | no |
+| Camera | `tools` | no: the camera's picture | | yes; the camera |
+| Experiments | `tools` | no: drawn in 3D a pixel a dot | | no |
+| 3D Viewer, 3D Editor | `models` | no: drawn in 3D a pixel a dot | | yes |
+| Recording Studio | `studio` | no: the screen's picture in the middle | | saves videos; the screen, the sound, the microphones, the camera |
+| Files, Drives, Printers, Backup, Import, Settings | the kernel | yes (they're drawn with the desktop) | settings | the kernel's own |
+
+What the table says, in short:
+
+- **Outside the kernel**: 35 of 41 apps. The six left are the ones that work on drives and
+  settings directly; moving them needs calls for what they do (formatting, restoring,
+  installing), which there aren't yet.
+- **Sharp at the larger sizes**: 25 of 41 (and a person's own programs), up from 14 this morning. What's left is every app
+  whose middle is a picture it makes itself: photos, film strips, PDF pages, a painting,
+  cards, and 3D. Each needs that picture made for the screen's pixels
+  (`theos_app::scale()` says how many, `Canvas::put_pixels_sharp` places it), which is
+  what a Bravo program's paper does now. The fixed-width letters (the Text Editor, Bravo,
+  the Terminal, a program's words) were the other soft spot, a bitmap font that was
+  enlarged; they're drawn from the font itself now.
+- **Each person's own**: what an app keeps of its own is apart for each person wherever
+  that makes sense. Documents, photos, music and films themselves are everyone's: Theos
+  has no folders of one person's yet (it comes with locking a person's things, in
+  [docs/encryption.md](../docs/encryption.md)).
+- **Locked files**: no app opens one. Files unlocks a file to a plain one first, which the
+  app then opens; an app asking for the passphrase itself isn't built.
+- **The look** (glass, light, motion) is the desktop's: windows' frames, menus and the dock
+  have it whatever the app. Inside their windows the apps draw with the same buttons and
+  bars; no app was found out of step when each was looked at for the third column, but
+  that was a look, not a measurement.

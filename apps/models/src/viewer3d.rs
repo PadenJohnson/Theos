@@ -132,7 +132,7 @@ struct LitBy {
 }
 
 /// Whether Theos draws triangles with the graphics chip's render engine here (asked once).
-static CHIP_CAN: spin::Once<bool> = spin::Once::new();
+static CHIP_CAN: crate::sync::Once<bool> = crate::sync::Once::new();
 
 /// A raw pointer that may be shared between cores (each writes its own corners).
 #[derive(Clone, Copy)]

@@ -39,6 +39,11 @@ pub mod abi;
 #[path = "../../../src/tlsf.rs"]
 mod tlsf;
 
+/// Theos's own locks (`Mutex`, `Once`, `Lazy`): the kernel's file, which its shared files
+/// reach as `crate::sync`.
+#[path = "../../../src/sync.rs"]
+pub mod sync;
+
 // Theos's own drawing, fonts and maths.
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/gfx.rs"]
@@ -200,10 +205,10 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 }
 
 /// The heap: Theos's own allocator, over memory asked for from Theos as it's needed.
-struct Heap(spin::Mutex<tlsf::Tlsf>);
+struct Heap(crate::sync::Mutex<tlsf::Tlsf>);
 
 #[global_allocator]
-static HEAP: Heap = Heap(spin::Mutex::new(tlsf::Tlsf::new()));
+static HEAP: Heap = Heap(crate::sync::Mutex::new(tlsf::Tlsf::new()));
 
 /// At least this much at a time.
 const GROW: usize = 1 << 20;
@@ -951,6 +956,17 @@ pub fn status_all(busy: bool, recording: bool, awake: bool) {
 /// The app draws at the screen's own pixels (`App::native`): kept in every state it tells.
 static NATIVE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// How many of the screen's pixels one of the window's layout pixels is, in halves, as the
+/// window was last told (`event::SIZE`): 2 at the usual size of things and for an app that
+/// isn't drawn at the screen's own pixels, 3 or 4 at Settings > Size's larger sizes.
+static SCALE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(2);
+
+/// That scale: for an app that makes pictures of its own to put in its window
+/// (`Canvas::put_pixels_sharp`), which should be made that much bigger.
+pub fn scale() -> u32 {
+    SCALE.load(Relaxed)
+}
+
 /// Its state as `abi::status`'s bits (with `MOUSE`: every move and button as they are, to
 /// `App::mouse`; `CAPTURED`: every move, wherever the pointer is).
 pub fn status_bits(bits: u64) {
@@ -1511,7 +1527,8 @@ pub fn run(mut app: impl App) -> ! {
             event::SIZE => {
                 r = gfx::Rect::new(0, 0, e.a, e.b);
                 // (At a larger text size, laid out in `r` and drawn at the screen's pixels.)
-                let sc = e.c.max(2) as usize;
+                let sc = e.c.clamp(2, 8) as usize;
+                SCALE.store(sc as u32, Relaxed);
                 let (w, h) = (e.a.max(1) as usize, e.b.max(1) as usize);
                 c = if sc == 2 { gfx::Canvas::new(w, h) } else { gfx::Canvas::with_scale((w * sc + 1) / 2, (h * sc + 1) / 2, sc as u32) };
                 true

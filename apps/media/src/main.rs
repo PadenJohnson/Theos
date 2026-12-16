@@ -14,7 +14,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{apps, clicks, cpu, font, fs, gfx, hda, image, imgfmt, interrupts, keys, library, math, media, raster, rtc, smp, speak, usb, video};
+pub use theos_app::{apps, clicks, cpu, font, fs, gfx, hda, image, imgfmt, interrupts, keys, library, math, media, raster, rtc, smp, speak, sync, usb, video};
 
 #[allow(dead_code)]
 mod cdcopy;
@@ -541,6 +541,14 @@ impl Drop for KernelH264 {
 }
 
 impl theos_app::App for Window {
+    /// Music and the Sound Editor are drawn at the screen's own pixels at Settings > Size's
+    /// larger sizes (everything of theirs goes through the canvas's calls; a cover is
+    /// enlarged). The Video Editor, Photos and Videos put pixels of their own on the window
+    /// in places, and are drawn small and enlarged until each has been gone through.
+    fn native(&self) -> bool {
+        matches!(theos_app::arg(), 0 | 1)
+    }
+
     fn draw(&mut self, c: &mut Canvas, r: Rect) {
         match &mut self.tool {
             Tool::Music(m) => m.draw(c, r),

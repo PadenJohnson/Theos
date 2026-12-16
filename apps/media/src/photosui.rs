@@ -1078,7 +1078,7 @@ impl Photos {
             },
             Err(_) => 0,
         };
-        let results: Vec<spin::Mutex<Option<Result<(usize, usize, Image, (u64, u64)), &'static str>>>> = (0..work.len()).map(|_| spin::Mutex::new(None)).collect();
+        let results: Vec<crate::sync::Mutex<Option<Result<(usize, usize, Image, (u64, u64)), &'static str>>>> = (0..work.len()).map(|_| crate::sync::Mutex::new(None)).collect();
         let (max_w, max_h) = (self.max_w, self.max_h);
         let mut start = 0;
         let mut groups = 0;
