@@ -80,7 +80,8 @@
 #                       tools/nettest/house.py is a router and a network printer to plug into)
 #   --nic MODEL         which card: "e1000" (the default) or "e1000e"
 #   --acpi-table FILE   add an ACPI table (compiled AML, e.g. tools/acpitest/tests/qemu/battery.aml:
-#                       a laptop battery that runs down, for the battery icon)
+#                       a laptop battery that runs down, for the battery icon; laptop.aml: a lid
+#                       and brightness; thermal.aml: a zone that warms until Theos turns off)
 #   --expect-exit       the test ends with Theos turning the machine off or restarting
 #   --secure-boot       Secure Boot on with Microsoft's keys. Uses test-out/sb/OVMF_CODE.secboot.fd and
 #                       OVMF_VARS.secboot.fd if present, otherwise Debian's OVMF_CODE_4M.secboot.fd and
