@@ -56,9 +56,13 @@ on it yet. The feature list marks each *waiting for a try*.
   ready", and whether sleep still comes back
 - Apps at Settings > Size's Large and Extra large on a real big screen, now that 28 of
   them are drawn at its own pixels
-- A laptop's battery, lid, buttons and brightness through Theos's own reader of the
-  firmware's code (since 17 December 2026; checked on 90 laptops' tables and in the test
-  machine). The E6530's log would settle it: the "battery:" and "laptop:" lines, as before
+- What the firmware says of the processor, the temperatures and the fans (17 December
+  2026): its speeds and the fastest it allows, its idle states (on the E6530 loaded only
+  once told what Theos handles), its thermal zones (Theos turns off past a critical
+  temperature, sleeps past a hot one, slows the processor past a passive one, switches
+  fans on past an active one), fans' speeds, and the PCI interrupt routes. Checked on 90
+  laptops' tables and in the test machine. The E6530's log would settle it: its
+  "processor:", "thermal:" and "pci:" lines
 - Theos's own mathematics on both kinds of computer (since 17 December 2026): every app
   that draws or sounds rests on it; in the test machine everything looks and sounds as it
   did
@@ -367,18 +371,22 @@ didn't build either, since Photos learned every photo type; they do again since
 
 **What I'd do next** (recommended 17 December 2026, now that nothing comes from elsewhere):
 
-1. **The new reader on the E6530**: one boot and its log (battery, lid, brightness, sleep
-   and waking), to know the firmware's code runs on real hardware as it did with the
-   crate.
+1. **The new reader on the E6530**: **done** (17 December 2026): its log of build de00494
+   reads the lid, the brightness levels, the three bays and the battery (93%), and the
+   VBIOS from the firmware, the first reading in 657 ms where the crate took 1,498.
 2. **Four at once, correctly rounded**: `sinf`, `cosf`, `expf` and `logf` for four numbers
    at a time in the vector registers (NEON on the Pi, SSE2 on the PC), giving the very
    bits the one-at-a-time functions give (checked on every input the same way), for the
    3D core's, the pictures' and the sound's loops. The quick path already does each in
    double precision with a check at the end, which is what vectors are good at.
-3. **More from the firmware's code**, now that the reader is Theos's own: temperatures
-   and fans (thermal zones), the processor's speeds and idle states as the firmware
-   gives them (`_PSS`, `_CST`; some laptops load those tables at run time, which needs
-   `Load`), and where each PCI device's interrupt goes (`_PRT`).
+3. **More from the firmware's code**: **done** (17 December 2026, later): `Load` and
+   `LoadTable`; the processor told what Theos handles and its speeds, limit and idle
+   states read and followed; thermal zones and fans read and acted on (off when critical,
+   sleep when hot, slower when passive, fans on when active), shown in Settings > This
+   PC; the interrupt routes read and kept ([docs/development.md](docs/development.md),
+   "More from the firmware"). What it leads to: deep idle as deep as the firmware lists
+   (C7 on the E6530), tried carefully; then devices' interrupts through those routes, so
+   a laptop with nothing polling sleeps deeper.
 4. Then the six advances above, from the first (the graphics chip drawing).
 
 Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
