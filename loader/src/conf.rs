@@ -68,3 +68,13 @@ pub fn parse(text: &str) -> Conf {
     }
     c
 }
+
+/// The kernel's command line with what the loader itself tells it: `word` (as
+/// `theos.secureboot=1`) at the end, and any word of that name the settings file had taken
+/// out first, so the settings (which nothing signs) can't claim it.
+pub fn told(cmdline: &str, word: &str) -> String {
+    let name = word.split('=').next().unwrap_or(word);
+    let mut out: Vec<&str> = cmdline.split_whitespace().filter(|w| w.split('=').next() != Some(name)).collect();
+    out.push(word);
+    out.join(" ")
+}

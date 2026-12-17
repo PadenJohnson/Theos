@@ -601,7 +601,8 @@ pub extern "C" fn bios_main(drive: u32) -> ! {
         let (_, v) = arena.put(0u64);
         r.set_response(v);
     }
-    let cmdline_v = arena.string(&conf.cmdline);
+    // (Started the old way, by the BIOS: there's no Secure Boot.)
+    let cmdline_v = arena.string(&crate::conf::told(&conf.cmdline, "theos.secureboot=bios"));
     if let Some(r) = wants(CMDLINE) {
         let (_, v) = arena.put(Value { revision: 0, value: cmdline_v });
         r.set_response(v);

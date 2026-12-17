@@ -397,7 +397,8 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     let Some((kfile, klen)) = read_file(root, &conf.kernel, THEOS_KERNEL) else { fail(&format!("{} is missing", conf.kernel)) };
     let kbytes = unsafe { core::slice::from_raw_parts(kfile as *const u8, klen as usize) };
     // With Secure Boot on, only a kernel signed with the key this loader carries.
-    if e.secure_boot() {
+    let secure = e.secure_boot();
+    if secure {
         check_signature(kbytes);
     }
     let elf = elf::parse(kbytes).unwrap_or_else(|m| fail(m));
@@ -532,7 +533,9 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         let (_, v) = arena.put(0u64);
         r.set_response(v);
     }
-    let cmdline_v = arena.string(&conf.cmdline);
+    // (The kernel is told whether Secure Boot is on, so its signature was checked: for
+    // Settings and the check of this computer.)
+    let cmdline_v = arena.string(&conf::told(&conf.cmdline, if secure { "theos.secureboot=1" } else { "theos.secureboot=0" }));
     if let Some(r) = wants(CMDLINE) {
         let (_, v) = arena.put(Value { revision: 0, value: cmdline_v });
         r.set_response(v);
