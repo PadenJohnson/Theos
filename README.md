@@ -57,7 +57,7 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   other key. (A small tool that comes with Theos's source opens locked files on other
   computers, so they never depend on Theos.)
 - **Runs on what you have.** 64-bit PCs old and new (UEFI or BIOS, Secure Boot on or off) and
-  the Raspberry Pi 4; the whole desktop in 256 MB of memory, working 2.6 seconds after Theos
+  the Raspberry Pi 4; the whole desktop in 256 MB of memory, working 3.7 seconds after Theos
   starts on a 2012 laptop.
 - **Something to play.** Pinball, Solitaire, FreeCell, Mines and Sudoku, and Experiments: ink
   in water, a pond, a beach, planets and more, worked out from real physics as you watch.
@@ -75,6 +75,54 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
 Everything, app by app, is in [docs/features.md](docs/features.md). Where the project
 stands and what's next is in [STATUS.md](STATUS.md); writing programs for Theos, on Theos,
 is in [docs/bravo-guide.md](docs/bravo-guide.md).
+
+## Built differently, and quick because of it
+
+Most systems are layers: a kernel from one place, libraries from many others, services
+running in the background, and the apps on top. Theos is one program, written for this
+purpose from the first line, and that's where its speed and its safety come from. Every
+figure here was measured.
+
+- **Nothing underneath, nothing from elsewhere.** No Linux, no C library, and no outside
+  code at all: the boot loader, the drivers, the file systems, the photo, video and sound
+  decoders, PDF, fonts, 3D, physics, mathematics and its own programming language are all
+  Theos's own Rust (246,000 lines in the kernel). Nothing runs in the background, nothing
+  updates itself, nothing phones home.
+- **Small and quick to start.** One 32 MB file holds the kernel, every driver, the desktop
+  and all its apps. The whole desktop runs in 256 MB of memory. A 2012 Dell laptop is at a
+  working desktop 3.7 seconds after Theos's first instruction; a Raspberry Pi 4's processor
+  (in a virtual machine) in 0.8.
+- **It wakes only when there's something to do.** On a PC, USB keyboards and mice, the
+  network card and the sound chip ring Theos themselves, each made to ring once on purpose
+  before it's trusted and silenced if it ever floods. With nothing due, Theos sleeps until
+  the next thing is: in the test machine, 91 wake-ups a minute when idle, where a steady
+  timer would wake it 6,000 times, and with a song playing in the background 30 timer
+  wake-ups a minute instead of 6,051.
+- **Every computer tried, not assumed.** Deeper sleep states for idle cores, the graphics
+  chip's engines, keeping devices to their memory: each is tried on each computer with a
+  note saved first, and if the computer hangs or something misbehaves Theos goes back by
+  itself. A deeper sleep state is even measured with the processor's own energy counter
+  and kept only if it saves power.
+- **Every core and every instruction it has.** Shared work goes to every core (a job in 16
+  parts: 80 ms on one core, 10 ms on the laptop's eight threads); the hot loops use the
+  processor's vector instructions; a 720p VP9 video decodes at 57 frames a second on a
+  Raspberry Pi 4. Theos's own mathematics gives the nearest answer for every one of the
+  four billion single-precision inputs, the same to the last bit on a PC and a Pi, and its
+  powers are twice as quick as the library it replaced; its reader of the firmware's code
+  read the laptop's battery in 657 ms where the library took 1,498.
+- **Safe by how it's built, and only as careful as each computer needs.** Each app runs in
+  an address space of its own, and one that fails is closed alone. On processors open to
+  Meltdown, an app sees only 76 pages of Theos's memory instead of all of it (four cores, in
+  the test machine); on processors that aren't, it costs nothing. Devices are kept to the memory Theos gives them (VT-d),
+  and one plugged in later reaches nothing. Theos's own boot loader checks the kernel's
+  signature with Secure Boot on.
+- **It checks itself, and says so plainly.** "Check this computer" looks at fifteen things
+  about safety, speed and power use and writes them in plain words to the USB stick: it
+  carries on after anything that hangs the computer, says what changed since the last
+  check, and names nothing personal, so it can be shared to get help.
+
+How each of these works, and what's still to come, is in
+[docs/under-the-hood.md](docs/under-the-hood.md) and [STATUS.md](STATUS.md).
 
 ## Screenshots
 
@@ -126,8 +174,8 @@ to your family, you can support its development on Ko-fi:
 
 ## For developers
 
-Theos is one Rust program on the bare machine: no Linux underneath and no C library, about
-231,000 lines with its own drivers, decoders, 3D graphics and physics.
+Theos is one Rust program on the bare machine: no Linux underneath, no C library and no
+outside crates, about 246,000 lines with its own drivers, decoders, 3D graphics and physics.
 [docs/under-the-hood.md](docs/under-the-hood.md) has the measured figures, every highlight in
 full, the hardware it runs on and how the code is laid out;
 [docs/development.md](docs/development.md) covers building, testing and the release hook.
@@ -141,8 +189,8 @@ tools/make-usb.sh   # build dist/theos.img for a real PC (--pi for a Raspberry P
 
 Theos starts with its own boot loader ([`loader/`](loader), for UEFI, old BIOS and the
 Raspberry Pi, with Secure Boot through [shim](https://github.com/rhboot/shim)). It's built on
-[Noto](https://fonts.google.com/noto) fonts, public-domain photos, music, films and books, and a
-few small Rust crates: [all the credits](docs/credits.md).
+[Noto](https://fonts.google.com/noto) fonts and public-domain photos, music, films and books:
+[all the credits](docs/credits.md).
 
 ## License
 
