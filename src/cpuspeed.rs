@@ -47,6 +47,8 @@ mod other {
     pub fn turn() {}
     pub fn hurry() {}
     pub fn set_battery(_on: bool) {}
+    pub fn set_firmware_cap(_control: Option<u64>) {}
+    pub fn set_thermal_cap(_step: u32) {}
     pub fn after_sleep() {}
     pub fn worker_awake(_seen: &mut u64) {}
     pub fn worker_sleeping() {}
@@ -65,7 +67,7 @@ mod pc {
     use super::String;
     use alloc::format;
     use core::arch::x86_64::{__cpuid, _rdtsc};
-    use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+    use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
     use crate::sync::{Mutex, Once};
 
     use crate::interrupts::{rdmsr_safe, wrmsr_safe};
@@ -100,6 +102,11 @@ mod pc {
     static POLICY: AtomicU64 = AtomicU64::new(1);
     /// Until when (microseconds) the first core asks for the top speed whatever its load.
     static HURRY_UNTIL: AtomicU64 = AtomicU64::new(0);
+    /// The fastest the firmware allows now (`_PPC`'s speed: a ratio, or a state's index;
+    /// u32::MAX none), and how far a thermal zone past its passive limit holds the speed
+    /// down (0 not at all, 1 no boost, 2 half-way to the slowest, 3 the slowest).
+    static FIRMWARE_CAP: AtomicU32 = AtomicU32::new(u32::MAX);
+    static THERMAL_STEP: AtomicU32 = AtomicU32::new(0);
 
     /// The first core's measurements for its next choice.
     struct Gov {
@@ -134,10 +141,18 @@ mod pc {
         unsafe { crate::x86::Msr::new(msr).write(v) }
     }
 
-    /// The top this core may ask for now: the boost on mains power, the rated speed on the
-    /// battery (ratios).
+    /// The top this core may ask for now (ratios): the boost on mains power, the rated speed
+    /// on the battery; no more than the firmware allows (`_PPC`), and less while a thermal
+    /// zone is past its passive limit.
     fn limit(s: &Speed) -> u32 {
-        if BATTERY.load(Relaxed) { s.plain } else { s.top }
+        let mut top = if BATTERY.load(Relaxed) { s.plain } else { s.top };
+        top = top.min(FIRMWARE_CAP.load(Relaxed)).max(s.min);
+        match THERMAL_STEP.load(Relaxed) {
+            0 => top,
+            1 => top.min(s.plain),
+            2 => top.min(s.min + (s.plain - s.min) / 2),
+            _ => s.min,
+        }
     }
 
     /// The energy-performance preference (0 all speed, 255 all saving): Linux's
@@ -435,16 +450,18 @@ mod pc {
             // States: index 0 the fastest. The slowest below a fifth busy, the fastest above
             // three fifths (or hurrying), in between by steps.
             let slowest = s.top;
-            if now < HURRY_UNTIL.load(Relaxed) || busy >= 614 {
+            let fastest = fastest_state(s);
+            let want = if now < HURRY_UNTIL.load(Relaxed) || busy >= 614 {
                 0
             } else if busy <= 205 {
                 slowest
             } else {
                 slowest - (busy - 205) * slowest / 410
-            }
+            };
+            want.max(fastest)
         };
         g.choices += 1;
-        let (low, high) = if s.kind == Kind::Ratio { (s.min, limit(s)) } else { (s.top, 0) };
+        let (low, high) = if s.kind == Kind::Ratio { (s.min, limit(s)) } else { (s.top, fastest_state(s)) };
         g.lowest += (want == low) as u64;
         g.highest += (want == high) as u64;
         if want != g.asked {
@@ -466,6 +483,51 @@ mod pc {
         }
     }
 
+    /// AMD's states: the fastest (lowest index) allowed now, by the firmware and for heat.
+    fn fastest_state(s: &Speed) -> u32 {
+        let fw = match FIRMWARE_CAP.load(Relaxed) {
+            u32::MAX => 0,
+            c => c,
+        };
+        let heat = match THERMAL_STEP.load(Relaxed) {
+            0 => 0,
+            1 => 1,
+            2 => s.top / 2,
+            _ => s.top,
+        };
+        fw.max(heat).min(s.top)
+    }
+
+    /// The fastest the firmware allows now: the `_PSS` control value of the speed `_PPC` names
+    /// (None: all of them). For Intel's ratios its ratio (bits 8 to 15), for AMD's states its
+    /// index; the processors that pick their own speed are left to it.
+    pub fn set_firmware_cap(control: Option<u64>) {
+        let Some(s) = speed() else { return };
+        let cap = match (s.kind, control) {
+            (_, None) => u32::MAX,
+            (Kind::Ratio, Some(c)) => ((c >> 8) & 0xFF) as u32,
+            (Kind::States, Some(c)) => (c & 7) as u32,
+            _ => u32::MAX,
+        };
+        if FIRMWARE_CAP.swap(cap, Relaxed) != cap {
+            POLICY.fetch_add(1, Relaxed);
+            if cap == u32::MAX {
+                kprintln!("speed: the firmware allows every speed again");
+            } else {
+                kprintln!("speed: the firmware allows no faster than {} {}", if s.kind == Kind::Ratio { "ratio" } else { "state" }, cap);
+            }
+        }
+    }
+
+    /// How far to hold the speed down for a thermal zone past its passive limit (0 to 3).
+    pub fn set_thermal_cap(step: u32) {
+        let step = step.min(3);
+        if THERMAL_STEP.swap(step, Relaxed) != step && speed().is_some() {
+            POLICY.fetch_add(1, Relaxed);
+            kprintln!("speed: {}", ["no longer held down for heat", "held down for heat: no boost", "held down for heat: half speed", "held down for heat: the slowest"][step as usize]);
+        }
+    }
+
     /// A worker core with work to do (`seen`: the policy count it last applied): the policy
     /// applied if it changed; where each core's speed is its own to choose (AMD's P-states),
     /// the fastest while it works.
@@ -473,7 +535,7 @@ mod pc {
         let Some(s) = speed() else { return };
         let policy = POLICY.load(Relaxed);
         if s.kind == Kind::States {
-            fast_wr(0xC001_0062, 0);
+            fast_wr(0xC001_0062, fastest_state(s) as u64);
         } else if *seen != policy {
             apply_here(s);
         }

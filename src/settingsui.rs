@@ -908,7 +908,37 @@ impl SettingsApp {
             ui.info("Power", &format!("{}.{} W for the whole package", mw / 1000, mw % 1000 / 100));
         }
         ui.info("Vector unit", &crate::cpu::simd_text());
+        // What the firmware's code says about it (laptops).
+        if let Some(f) = crate::aml::processor_now() {
+            if let Some((lo, hi, n, allowed)) = f.speeds {
+                let now = if allowed < hi { format!(", no faster than {} for now", ghz(allowed)) } else { String::new() };
+                ui.info("Firmware's speeds", &format!("{} to {} in {} steps{}", ghz(lo), ghz(hi), n, now));
+            }
+            if !f.idle.is_empty() {
+                ui.info("Firmware's idle states", &f.idle);
+            }
+        }
         ui.end_card();
+        // Temperatures and fans as the firmware gives them (laptops).
+        if let Some(t) = crate::aml::thermal_now().filter(|t| !t.zones.is_empty() || !t.fans.is_empty()) {
+            ui.card("Inside the computer");
+            for (name, now, crit) in &t.zones {
+                let mut v = now.map_or(String::from("Not given"), crate::thermal::celsius_text);
+                if let Some(c) = crit {
+                    v.push_str(&format!(" (Theos turns off at {})", crate::thermal::celsius_text(*c)));
+                }
+                ui.info(&format!("Temperature {}", name), &v);
+            }
+            for (name, rpm) in &t.fans {
+                let v = match rpm {
+                    Some(0) => String::from("Not turning"),
+                    Some(r) => format!("{} RPM", r),
+                    None => String::from("Speed not given"),
+                };
+                ui.info(&format!("Fan {}", name), &v);
+            }
+            ui.end_card();
+        }
         if let Some(b) = crate::smbios::get() {
             let join = |parts: &[&str]| parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" ");
             ui.card("Motherboard");

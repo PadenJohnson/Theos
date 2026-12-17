@@ -29,6 +29,7 @@ use crate::port::Port;
 
 use crate::battery::{self, Devices, Power};
 use crate::laptop::{self, Laptop};
+use crate::{pciroutes, processor, thermal};
 use crate::interrupts::{HZ, TICKS};
 
 /// How often the lid and the firmware's events are looked at.
@@ -282,6 +283,22 @@ struct Machine {
     /// Which device is which, to tell notifications apart.
     ids: Vec<(Name, Dev)>,
     lid_errors: u32,
+    /// What the firmware says about the processor (PCs).
+    procs: processor::Processors,
+    /// Thermal zones and fans; which of each zone's active-cooling levels Theos switched on;
+    /// readings in a row past a critical limit; whether past a hot one; how far the speed is
+    /// held down for heat; periods until the next look; failed readings.
+    zones: Vec<thermal::Zone>,
+    fans: Vec<Name>,
+    fans_on: Vec<Vec<bool>>,
+    over_critical: u32,
+    was_hot: bool,
+    passive: u32,
+    thermal_due: u32,
+    thermal_errors: u32,
+    /// Readings in a row each zone failed (left alone after three: a `_TMP` that waits on
+    /// hardware shouldn't hold a core every ten seconds).
+    zone_fails: Vec<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -290,6 +307,8 @@ enum Dev {
     Backlight,
     PowerButton,
     SleepButton,
+    Processor,
+    Zone(usize),
 }
 
 /// What the firmware reported, for the desktop.
@@ -472,9 +491,253 @@ fn init(_rsdp: u64) -> Result<Option<Machine>, String> {
         }
     }
     *I2C.lock() = Some((laptop.i2c_hid.clone(), laptop.controllers.clone()));
-    let mut m = Machine { interp, devices, last, reads: 1, errors: 0, laptop, levels, ids, lid_errors: 0 };
+    // The rest of what the firmware's code says: what the processor may do (its speeds and
+    // idle states, once told what Theos handles), temperatures and fans, and where the PCI
+    // devices' interrupts go.
+    let procs = firmware_processors(&interp);
+    procs.paths.iter().for_each(|p| ids.push((p.clone(), Dev::Processor)));
+    let zones = thermal::find(&interp);
+    let fans = thermal::fans(&interp);
+    if !zones.is_empty() || !fans.is_empty() {
+        kprintln!("thermal: {}", thermal::describe(&zones, &fans));
+    }
+    zones.iter().enumerate().for_each(|(k, z)| ids.push((z.path.clone(), Dev::Zone(k))));
+    interrupt_routes(&interp);
+    let fans_on = zones.iter().map(|z| alloc::vec![false; z.active.len()]).collect();
+    let zone_count = zones.len();
+    let mut m = Machine {
+        interp,
+        devices,
+        last,
+        reads: 1,
+        errors: 0,
+        laptop,
+        levels,
+        ids,
+        lid_errors: 0,
+        procs,
+        zones,
+        fans,
+        fans_on,
+        over_critical: 0,
+        was_hot: false,
+        passive: 0,
+        thermal_due: 0,
+        thermal_errors: 0,
+        zone_fails: alloc::vec![0; zone_count],
+    };
     read_lid(&mut m);
     Ok(Some(m))
+}
+
+/// What the system handles, for the processor objects' `_OSC` / `_PDC` (as Linux works it
+/// out from what the processor has).
+#[cfg(target_arch = "x86_64")]
+fn capabilities() -> u32 {
+    use core::arch::x86_64::__cpuid;
+    let (c1, c6) = (__cpuid(1), __cpuid(6));
+    let mut caps = processor::CAP_C_STATES | processor::CAP_T_SWCOORD;
+    if c1.ecx & (1 << 7) != 0 {
+        caps |= processor::CAP_EST;
+    }
+    if c1.edx & (1 << 22) != 0 {
+        caps |= processor::CAP_T_FFH;
+    }
+    if c6.eax & (1 << 7) != 0 {
+        caps |= processor::CAP_COLLAB;
+    }
+    if c1.ecx & (1 << 3) == 0 {
+        caps &= !processor::CAP_MWAIT;
+    }
+    caps
+}
+
+/// Tell the processor objects what Theos handles, read what the firmware then says, and
+/// use it: no faster than it allows, no deeper idle than it lists.
+#[cfg(target_arch = "x86_64")]
+fn firmware_processors(i: &Aml<Os>) -> processor::Processors {
+    let p = processor::start(i, capabilities());
+    kprintln!("processor: {}", processor::describe(&p));
+    if let Some(d) = processor::deepest_mwait(&p) {
+        crate::cpu::firmware_idle_limit(d);
+    }
+    apply_allowed(&p);
+    publish_processor(&p);
+    p
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn firmware_processors(_i: &Aml<Os>) -> processor::Processors {
+    processor::Processors::default()
+}
+
+/// The fastest speed the firmware allows now, to the speed control.
+fn apply_allowed(p: &processor::Processors) {
+    if !p.own_register {
+        return;
+    }
+    let control = match p.allowed {
+        Some(k) if k > 0 => p.speeds.get(k as usize).map(|s| s.control),
+        _ => None,
+    };
+    crate::cpuspeed::set_firmware_cap(control);
+}
+
+/// What Settings shows of the firmware's processor tables.
+#[derive(Clone, Debug)]
+pub struct ProcessorNow {
+    /// The slowest and fastest speeds it lists (MHz), how many, and the fastest allowed now.
+    pub speeds: Option<(u32, u32, usize, u32)>,
+    /// Its idle states, as "C1, C2, C3 (MWAIT 0x30)".
+    pub idle: String,
+}
+
+static PROCESSOR: Mutex<Option<ProcessorNow>> = Mutex::new(None);
+
+fn publish_processor(p: &processor::Processors) {
+    let speeds = match (p.speeds.last(), p.speeds.first()) {
+        (Some(lo), Some(hi)) => {
+            let allowed = p.allowed.and_then(|k| p.speeds.get(k as usize)).map_or(hi.mhz, |s| s.mhz);
+            Some((lo.mhz, hi.mhz, p.speeds.len(), allowed))
+        }
+        _ => None,
+    };
+    let idle = p.idle.iter().map(|c| format!("C{}", c.class)).collect::<Vec<_>>().join(", ");
+    *PROCESSOR.lock() = Some(ProcessorNow { speeds, idle });
+}
+
+/// The firmware's processor tables, as Settings shows them (None: not read, or none).
+pub fn processor_now() -> Option<ProcessorNow> {
+    PROCESSOR.lock().clone()
+}
+
+/// Where the PCI devices' interrupt pins go, from the firmware (PCs: told first that the I/O
+/// APIC is in use, `\_PIC (1)`, which most firmware's `_PRT` asks about).
+static ROUTES: Mutex<Vec<pciroutes::Route>> = Mutex::new(Vec::new());
+
+fn interrupt_routes(i: &Aml<Os>) {
+    #[cfg(target_arch = "x86_64")]
+    if !crate::firmware::ioapics().0.is_empty() {
+        let _ = battery::eval(i, &Name::root(), "_PIC", alloc::vec![Value::Integer(1)]);
+    }
+    let r = pciroutes::find(i);
+    kprintln!("pci: {}", pciroutes::describe(&r));
+    *ROUTES.lock() = r;
+}
+
+/// The interrupt a PCI device's pin (0 INTA to 3 INTD) goes to, by the firmware's routes
+/// (the device's number on the bus its bridge serves). For drivers that take interrupts;
+/// Theos's poll so far.
+#[allow(dead_code)]
+pub fn pci_route(device: u8, pin: u8) -> Option<u32> {
+    ROUTES.lock().iter().find(|r| r.device == device && r.pin == pin).and_then(|r| r.irq)
+}
+
+// ---- temperatures ------------------------------------------------------------------------
+
+/// Periods between looks at the temperatures (seconds).
+const THERMAL_EVERY: u32 = 10;
+
+/// What Settings shows: each zone's name, temperature and critical limit (tenths of a
+/// kelvin), each fan's name and speed.
+#[derive(Clone, Debug, Default)]
+pub struct ThermalNow {
+    pub zones: Vec<(String, Option<u32>, Option<u32>)>,
+    pub fans: Vec<(String, Option<u32>)>,
+}
+
+static THERMAL: Mutex<Option<ThermalNow>> = Mutex::new(None);
+/// Too hot, for the desktop: 1 past a hot limit (sleep), 2 past a critical one (turn off).
+static TOO_HOT: AtomicU32 = AtomicU32::new(0);
+
+/// The temperatures as last read (None: no thermal zones or fans).
+pub fn thermal_now() -> Option<ThermalNow> {
+    THERMAL.lock().clone()
+}
+
+/// Whether the computer is too hot, once each time it becomes so: 1 sleep, 2 turn off.
+pub fn take_too_hot() -> u32 {
+    TOO_HOT.swap(0, SeqCst)
+}
+
+/// A device's last name segment, for people ("THM", "FAN0").
+fn short(p: &Name) -> String {
+    p.segs.last().map(|s| s.iter().map(|&c| c as char).collect::<String>().trim_end_matches('_').into()).unwrap_or_default()
+}
+
+/// Look at every zone: what Settings shows, and what to do (ACPI 11: critical, hot, passive
+/// and active cooling, as Linux does it).
+fn thermal_work(m: &mut Machine) {
+    let (mut critical, mut hot, mut passive_over, mut passive_clear) = (false, false, false, true);
+    let mut shown = Vec::new();
+    for k in 0..m.zones.len() {
+        let z = m.zones[k].clone();
+        if m.zone_fails[k] >= 3 {
+            shown.push((short(&z.path), None, z.critical));
+            continue;
+        }
+        let t = match thermal::temperature(&m.interp, &z) {
+            Ok(t) => {
+                m.zone_fails[k] = 0;
+                t
+            }
+            Err(e) => {
+                m.thermal_errors += 1;
+                m.zone_fails[k] += 1;
+                if m.thermal_errors <= 3 {
+                    kprintln!("thermal: {}._TMP failed: {:?}{}", z.path, e, if m.zone_fails[k] >= 3 { " (three times: left alone)" } else { "" });
+                }
+                None
+            }
+        };
+        shown.push((short(&z.path), t, z.critical));
+        let Some(t) = t else { continue };
+        critical |= z.critical.is_some_and(|c| t >= c);
+        hot |= z.hot.is_some_and(|h| t >= h);
+        if let Some(p) = z.passive {
+            passive_over |= t >= p;
+            // (Let go only once 2 °C below the limit.)
+            passive_clear &= t + 20 < p;
+        }
+        // Active cooling: each level's fans on past its temperature, off again 2 °C below.
+        for (lvl, (at, fans)) in z.active.iter().enumerate() {
+            let was = m.fans_on[k][lvl];
+            let want = if was { t + 20 >= *at } else { t >= *at };
+            if want != was {
+                for f in fans {
+                    if let Err(e) = thermal::switch(&m.interp, f, want) {
+                        kprintln!("thermal: {} {} failed: {:?}", f, if want { "on" } else { "off" }, e);
+                    }
+                }
+                m.fans_on[k][lvl] = want;
+                kprintln!("thermal: {} at {}: {} fan(s) {}", z.path, thermal::celsius_text(t), fans.len(), if want { "on" } else { "off" });
+            }
+        }
+    }
+    // Critical twice in a row (ten seconds apart): turn off now, before the hardware does.
+    m.over_critical = if critical { m.over_critical + 1 } else { 0 };
+    if m.over_critical == 2 {
+        kprintln!("thermal: past the critical temperature twice in a row: turning off");
+        TOO_HOT.store(2, SeqCst);
+    } else if hot && !m.was_hot && TOO_HOT.load(SeqCst) != 2 {
+        kprintln!("thermal: past the hot temperature: going to sleep");
+        TOO_HOT.store(1, SeqCst);
+    }
+    m.was_hot = hot;
+    // Passive: the speed held down a step further each look while past the limit, and let
+    // go a step at a time once below it.
+    let before = m.passive;
+    if passive_over {
+        m.passive = (m.passive + 1).min(3);
+    } else if passive_clear {
+        m.passive = m.passive.saturating_sub(1);
+    }
+    if m.passive != before {
+        kprintln!("thermal: {}", if m.passive > before { "past the passive limit: the processor held down further" } else { "below the passive limit: the processor let go a step" });
+        crate::cpuspeed::set_thermal_cap(m.passive);
+    }
+    let fans = m.fans.iter().map(|f| (short(f), thermal::fan_speed(&m.interp, f))).collect();
+    *THERMAL.lock() = Some(ThermalNow { zones: shown, fans });
 }
 
 fn publish(p: Power) {
@@ -642,6 +905,35 @@ fn laptop_work(m: &mut Machine) {
                 lid_changed = true;
                 None
             }
+            (Some(Dev::Processor), 0x80) => {
+                // The fastest speed allowed changed (`_PPC`: hot, or a weaker charger).
+                if let Some(first) = m.procs.paths.first().cloned() {
+                    m.procs.allowed = processor::allowed(&m.interp, &first).unwrap_or(None);
+                    apply_allowed(&m.procs);
+                    publish_processor(&m.procs);
+                }
+                None
+            }
+            (Some(Dev::Processor), 0x81) => {
+                #[cfg(target_arch = "x86_64")]
+                if let Some(first) = m.procs.paths.first().cloned() {
+                    m.procs.idle = processor::idle(&m.interp, &first).unwrap_or_default();
+                    if let Some(d) = processor::deepest_mwait(&m.procs) {
+                        crate::cpu::firmware_idle_limit(d);
+                    }
+                }
+                None
+            }
+            (Some(Dev::Zone(k)), v) => {
+                // 0x81: the limits changed; either way, look now.
+                if v == 0x81 {
+                    let p = m.zones[k].path.clone();
+                    m.zones[k] = thermal::limits(&m.interp, &p);
+                    m.fans_on[k] = alloc::vec![false; m.zones[k].active.len()];
+                }
+                m.thermal_due = 0;
+                None
+            }
             _ => None,
         };
         if let Some(e) = ev {
@@ -651,6 +943,14 @@ fn laptop_work(m: &mut Machine) {
     }
     let _ = lid_changed;
     read_lid(m);
+    // The temperatures, every ten seconds (at once when the firmware says they changed).
+    if !m.zones.is_empty() || !m.fans.is_empty() {
+        if m.thermal_due == 0 {
+            thermal_work(m);
+            m.thermal_due = THERMAL_EVERY;
+        }
+        m.thermal_due -= 1;
+    }
     // A brightness the desktop asked for.
     let want = WANT_BRIGHTNESS.swap(255, SeqCst);
     if want != 255 {

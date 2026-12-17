@@ -83,6 +83,10 @@ mod i2c;
 mod i2chid;
 mod backlight;
 mod laptop;
+mod pciroutes;
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))] // (what the firmware says of the processor: PCs only)
+mod processor;
+mod thermal;
 mod lan;
 mod net;
 mod e1000;

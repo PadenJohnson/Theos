@@ -66,4 +66,16 @@ pub trait Host {
     fn notify(&self, device: &Name, value: u64);
     /// Warnings and the debug object.
     fn say(&self, words: core::fmt::Arguments);
+    /// A table the firmware keeps in memory at `addr` (Load), `len` bytes.
+    fn table(&self, addr: u64, len: usize) -> Option<alloc::vec::Vec<u8>> {
+        if !(36..=1 << 20).contains(&len) {
+            return None;
+        }
+        Some((0..len).map(|k| self.read_mem(addr + k as u64, 1) as u8).collect())
+    }
+    /// One of the firmware's tables by its signature, OEM ID and OEM table ID (LoadTable;
+    /// empty names match any).
+    fn find_table(&self, _sig: &[u8], _oem: &[u8], _oem_table: &[u8]) -> Option<alloc::vec::Vec<u8>> {
+        None
+    }
 }

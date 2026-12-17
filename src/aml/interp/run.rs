@@ -27,6 +27,8 @@ pub struct Aml<H: Host> {
     /// Address spaces with a handler, besides memory, I/O and PCI (bit = space number).
     connected: Cell<u32>,
     depth: Cell<u32>,
+    /// Tables loaded since start by the firmware's own code (Load, LoadTable).
+    loaded: Cell<u32>,
 }
 
 // The interpreter is reached by one core at a time (behind the lock that holds it), and none
@@ -133,7 +135,7 @@ impl<H: Host> Aml<H> {
     /// A namespace with what the interpreter itself provides: the root scopes, `\_GL`,
     /// `\_OS`, `\_OSI` and `\_REV` (as Windows answers, as Linux and ACPICA do).
     pub fn new(host: H, dsdt_revision: u8) -> Aml<H> {
-        let a = Aml { host, ns: RefCell::new(BTreeMap::new()), wide: Cell::new(dsdt_revision >= 2), connected: Cell::new(0), depth: Cell::new(0) };
+        let a = Aml { host, ns: RefCell::new(BTreeMap::new()), wide: Cell::new(dsdt_revision >= 2), connected: Cell::new(0), depth: Cell::new(0), loaded: Cell::new(0) };
         {
             let mut ns = a.ns.borrow_mut();
             ns.insert(Vec::new(), obj(Value::Scope));
@@ -171,6 +173,12 @@ impl<H: Host> Aml<H> {
     /// The object at a path.
     pub fn get(&self, path: &Name) -> Option<Obj> {
         self.ns.borrow().get(&path.segs).cloned()
+    }
+
+    /// Where a name written in `scope` is, by the search rules (a package's names may have
+    /// been written before what they name was defined): its path, if it's there.
+    pub fn lookup(&self, name: &Name, scope: &Name) -> Option<Name> {
+        self.find(name, &scope.segs).map(|(p, _)| Name::path(&p))
     }
 
     /// Every device, processor, thermal zone and power resource, in order (a parent before
@@ -240,11 +248,38 @@ impl<H: Host> Aml<H> {
     /// Load a table's AML (the bytes after its 36-byte header): its definitions go into the
     /// namespace, and its top-level code runs.
     pub fn load_table(&self, aml: &[u8]) -> Result<(), Error> {
+        self.depth.set(0);
+        self.load_code(aml)
+    }
+
+    /// (Also from inside a running method: Load.)
+    fn load_code(&self, aml: &[u8]) -> Result<(), Error> {
         let code: Rc<[u8]> = Rc::from(aml);
         let mut f = Frame::new(Vec::new(), Vec::new(), false, code.clone());
         let mut c = Code { b: &code, at: 0, end: code.len() };
-        self.depth.set(0);
         self.terms(&mut c, &mut f).map(|_| ())
+    }
+
+    /// How many tables the firmware's own code has loaded since start.
+    #[allow(dead_code)] // (PCs only, in the kernel)
+    pub fn loaded(&self) -> u32 {
+        self.loaded.get()
+    }
+
+    /// A whole table (header and all) the firmware's code asked to load: checked (its kind,
+    /// its length, its check sum), then loaded as the tables at start are.
+    fn load_bytes(&self, t: &[u8]) -> Result<(), Error> {
+        let len = t.get(4..8).map_or(0, |l| u32::from_le_bytes([l[0], l[1], l[2], l[3]]) as usize);
+        if !(36..=t.len()).contains(&len) || !(t.starts_with(b"SSDT") || t.starts_with(b"PSDT") || t.starts_with(b"OEM")) {
+            return Err(Error::Host(String::from("not a table of AML")));
+        }
+        if t[..len].iter().fold(0u8, |a, &b| a.wrapping_add(b)) != 0 {
+            return Err(Error::Host(String::from("a table whose check sum is wrong")));
+        }
+        self.loaded.set(self.loaded.get() + 1);
+        let name: Vec<u8> = t[16..24].iter().copied().take_while(|&c| c != 0).collect();
+        self.host.say(format_args!("the firmware loaded its table {:?}", text(&name).trim_end()));
+        self.load_code(&t[36..len])
     }
 
     /// Run a method (or read a value) at a path, with these arguments. None if there's
@@ -532,14 +567,27 @@ impl<H: Host> Aml<H> {
                 self.buffer_field(f, src, bit, bits, &n)?;
             }
             0x20 => {
-                // Load: tables loaded at run time aren't read.
-                c.name()?;
-                self.target(c, f)?;
-                return Err(Error::NotSupported("Load"));
+                // Load: a table the firmware keeps in memory for when it's wanted (a laptop's
+                // idle states, once it knows what the system handles), from an operation
+                // region or a buffer.
+                let n = c.name()?;
+                let t = self.target(c, f)?;
+                let (_, o) = self.find(&n, &f.scope).ok_or(Error::NotFound(n.as_string()))?;
+                let v = o.borrow().clone();
+                let bytes = match v {
+                    Value::Region(r) if r.space == 0 => {
+                        self.host.table(r.base, r.len as usize).ok_or(Error::Host(String::from("the table isn't in memory")))?
+                    }
+                    Value::Buffer(b) => b,
+                    Value::Field(_) | Value::BufferField { .. } => to_buf(&self.read(&o)?, true)?,
+                    v => return Err(Error::Type("a region or buffer holding a table", kind(&v))),
+                };
+                self.load_bytes(&bytes)?;
+                self.store(int(self.loaded.get() as u64), &t, f)?;
             }
             0x2A => {
+                // Unload: what a table defined stays (nothing here frees it).
                 self.super_name(c, f)?;
-                return Err(Error::NotSupported("Unload"));
             }
             0x21 => {
                 let us = self.int_arg(c, f)?;
@@ -1268,10 +1316,30 @@ impl<H: Host> Aml<H> {
                 int(cut(r, w))
             }
             0x1F => {
+                // LoadTable: one of the firmware's tables found by its signature and names;
+                // nought if it isn't there.
+                let mut a = Vec::new();
                 for _ in 0..6 {
-                    self.arg(c, f)?;
+                    let v = self.arg(c, f)?;
+                    a.push(self.through(v)?);
                 }
-                return Err(Error::NotSupported("LoadTable"));
+                let s = |v: &Value| to_str(v, true).unwrap_or_default();
+                match self.host.find_table(&s(&a[0]), &s(&a[1]), &s(&a[2])) {
+                    None => int(0),
+                    Some(t) => {
+                        self.load_bytes(&t)?;
+                        // (ParameterPath: where ParameterData goes, if it's there.)
+                        let pp = s(&a[4]);
+                        if !pp.is_empty() {
+                            if let Ok(n) = Name::from_str(&text(&pp)) {
+                                if let Some((_, o)) = self.find(&n, &f.scope) {
+                                    self.store_named(a[5].clone(), &o)?;
+                                }
+                            }
+                        }
+                        int(self.loaded.get() as u64)
+                    }
+                }
             }
             _ => return Err(Error::BadOpcode(0x5B00 | op as u16, start)),
         })
@@ -1283,13 +1351,15 @@ impl<H: Host> Aml<H> {
         match c.peek() {
             Some(x) if name::starts(x) => {
                 let n = c.name()?;
-                let Some((_, o)) = self.find(&n, &f.scope) else { return Ok(Value::Name(n)) };
+                let Some((p, o)) = self.find(&n, &f.scope) else { return Ok(Value::Name(n)) };
                 let v = o.borrow().clone();
                 Ok(match v {
-                    Value::Method(_) | Value::Native(_) => Value::Name(n),
-                    Value::Field(_) | Value::BufferField { .. } if !f.method => Value::Name(n),
-                    Value::Field(_) | Value::BufferField { .. } => self.read(&o)?,
-                    v => deep(&v),
+                    Value::Field(_) | Value::BufferField { .. } if f.method => self.read(&o)?,
+                    Value::Integer(_) | Value::String(_) | Value::Buffer(_) | Value::Package(_) => deep(&v),
+                    // (A device, a power resource, a method: kept as where it is, so what
+                    // reads the package can find it: a fan's power resources, an interrupt's
+                    // link device.)
+                    _ => Value::Name(Name::path(&p)),
                 })
             }
             _ => self.arg(c, f),

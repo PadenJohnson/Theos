@@ -7545,6 +7545,19 @@ impl Desktop {
             self.sleep("unused");
             redraw = true;
         }
+        // Too hot, by the firmware's thermal zones: past a hot limit sleep, past a critical one
+        // turn off now (safely, as from the menu), before the hardware cuts the power.
+        match crate::aml::take_too_hot() {
+            2 => {
+                kprintln!("power: turning off: the computer is too hot");
+                self.request = Some(PowerRequest::ShutDown);
+            }
+            1 if !self.asleep => {
+                self.sleep("too hot");
+                redraw = true;
+            }
+            _ => {}
+        }
         // The battery almost empty: turn off safely in a minute, unless the charger comes.
         let critical = self.power.as_ref().is_some_and(|p| p.on_battery() && p.percent().is_some_and(|pc| pc <= 3));
         match (critical, self.low_off_at) {

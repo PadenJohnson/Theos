@@ -342,6 +342,17 @@ pub fn set_deep_idle(hint: Option<u32>) {
     DEEP_IDLE.store(hint.map_or(u64::MAX, |h| h as u64), Relaxed);
 }
 
+/// The firmware's own deepest idle state (`_CST`, as an MWAIT hint), once its code has run:
+/// deep idle goes no deeper than that. (It may list one deeper than Theos's choice from
+/// the processor: the E6530's lists C7. Theos keeps its own then.)
+pub fn firmware_idle_limit(deepest: u32) {
+    let h = DEEP_IDLE.load(Relaxed);
+    if h != u64::MAX && (deepest >> 4) < (h as u32 >> 4) {
+        DEEP_IDLE.store(deepest as u64, Relaxed);
+        kprintln!("cpu: idle cores sleep no deeper than the firmware lists (MWAIT hint {:#x}, was {:#x})", deepest, h);
+    }
+}
+
 /// The hint for MWAIT on an idle core: the deep one when that's on, else the lightest.
 pub fn idle_hint() -> u32 {
     match DEEP_IDLE.load(Relaxed) {

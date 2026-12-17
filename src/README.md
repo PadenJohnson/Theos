@@ -91,6 +91,7 @@ summary of what it does.
 | `intelgt.rs`, `intelvd.rs`, `intelrender.rs` | The Intel chip's own engines (Sandy and Ivy Bridge): one driver for the three (`Engine`: a ring of commands, jobs run and waited for) and one set of what the chip may be used for (`Can`: granted by start-up tests, taken back if an engine stops); the video engine's H.264 decoding commands; the render engine's rectangles and triangles |
 | `cpuspeed.rs` | The processor's speed chosen by Theos (Intel HWP and ratios, AMD CPPC and P-states) |
 | `laptop.rs`, `backlight.rs` | A laptop's lid, buttons, brightness and I2C touch devices from its firmware; the screen's backlight |
+| `processor.rs`, `thermal.rs`, `pciroutes.rs` | More of what a laptop's firmware code says (run by `aml/`): the processor told what Theos handles (`_OSC`, `_PDC`), then its speeds, the fastest allowed and its idle states (`_PSS`, `_PPC`, `_CST`); thermal zones and fans (temperatures, the critical, hot, passive and active limits, fans' speeds, fans switched); where PCI devices' interrupts go (`_PRT`, link devices). Kernel-free, so `tools/acpitest` runs them |
 | `i2c.rs`, `i2chid.rs`, `bt.rs` | I2C controllers, touchpads and touch screens on them, and Bluetooth keyboards and mice |
 | `optical.rs` | CD and DVD drives (ATAPI on SATA and IDE) |
 | `xz.rs` | xz decompression (Discover's older ZIM files, the voices) |
