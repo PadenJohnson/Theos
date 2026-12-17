@@ -49,6 +49,7 @@ may point the other way now.)
 - [Fewer pieces from elsewhere: the boot hand-over, locks, logging, fixed-width letters (2026-12-16, evening)](#fewer-pieces-from-elsewhere-the-boot-hand-over-locks-logging-fixed-width-letters-2026-12-16-evening)
 - [The PC's processor: one way in for every interrupt (2026-12-16, night)](#the-pcs-processor-one-way-in-for-every-interrupt-2026-12-16-night)
 - [Packing, PNG and JPEG: Theos's own (2026-12-16, late)](#packing-png-and-jpeg-theoss-own-2026-12-16-late)
+- [Font files: Theos's own reader (2026-12-16, last)](#font-files-theoss-own-reader-2026-12-16-last)
 
 **Apps**
 
@@ -1457,6 +1458,18 @@ JPEG reader to check it. Eight crates left the kernel's and the apps' lock files
   - Smaller files: for those photos, 89% of the library's size at quality 85 (and a
     little truer to the picture: 43.16 dB against 42.76), 87% at 92 (exactly as true);
     in black and white 87% and 79%.
+- **Thumbnails straight from a big photo** (added the same night): `jpeg::decode_scaled`
+  reads a JPEG at 1, 2 or 4 eighths of its size, each block turned straight into 1, 2 or 4
+  samples across (libjpeg's reduced transforms, `jpeg_idct_1x1`, `2x2`, `4x4`), the colour
+  kept at half the detail made at twice the size where that saves bringing it up, and
+  brought up the plain way at an eighth, as libjpeg does all of it. `image::decode_preview`
+  (Photos' thumbnails, 168 by 120) picks the smallest that still fills the thumbnail. On
+  eight real photos of 2.4 to 9.8 million pixels: 946 ms whole, 284 ms at an eighth, in a
+  sixty-fourth of the memory. Checked against libjpeg's own readings at those sizes
+  (`make_jpeg_small.py`, through Pillow's "draft"): the same pixels, exactly, for 954
+  readings of the made pictures and 24 of real photos. One trap: a sweep over one
+  component (every grey picture, every finer sweep of a progressive one) counts its blocks
+  from the component's whole size, not the size it's being made at.
 - **What it doesn't do** (nor did the libraries): JPEGs of 12 bits a sample, with
   arithmetic coding, or lossless; a PNG's gamma or colour profile (left unread, as before);
   an animated PNG's later pictures.
@@ -1508,6 +1521,51 @@ JPEG reader to check it. Eight crates left the kernel's and the apps' lock files
     every packed part whole); a PDF and an e-book opened; the word list unpacked (91,784
     words). Against the last pushed kernel on the same library and the same test machine,
     Photos read the five large photos 10 to 40% quicker.
+
+## Font files: Theos's own reader (2026-12-16, last)
+
+The tenth of the twelve pieces from elsewhere: `ttf-parser` (and `core_maths`, which came
+with it) gave way to `src/fontfile/`. The kernel builds 11 pieces from elsewhere now.
+
+- **What it reads.** TrueType and OpenType files (`mod.rs`): the tables a font must have
+  (`head`, `hhea`, `maxp`), the line's measures (`hhea` and `OS/2`, chosen as the library
+  chose), the character maps (`cmap`: formats 0, 2, 4, 6, 10, 12 and 13, the first map that
+  has the character winning), widths (`hmtx`), TrueType outlines (`loca`, `glyf`: a
+  glyph's own points, and glyphs made of glyphs, moved, scaled or turned) and glyph names
+  (`post`). And CFF (`cff.rs`), inside an OpenType font or on its own in a PDF: its
+  dictionaries, character sets and encodings, CID fonts (a font dictionary, a private one
+  and local subroutines for each range of glyphs), and the Type 2 charstrings that draw
+  the glyphs, with their subroutines, hints counted and skipped, and accented letters made
+  of two glyphs. The standard names (Apple's 258, Adobe's 391 and its Standard Encoding)
+  are in `names.rs`.
+- **What it doesn't** (nor did the library, as Theos used it): hinting, kerning,
+  ligatures, variable fonts, CFF2, colour and bitmap glyphs.
+- **The same answers, exactly.** The library's own sources were read for what it does,
+  and the reader was written anew to do the same: how a TrueType contour that starts off
+  the curve is begun, the order a composite's sums are done in, a glyph's extent taken from
+  its outline as drawn, the first unreadable character map ending the search, where a
+  damaged charstring stops and what's been drawn by then. Even what the library got wrong
+  is kept, so that nothing drawn changes: a part of a composite glyph placed by matching
+  points has its two numbers left unread; a `post` table of version 1 finds no glyph by
+  name. (Each is marked where it's done; either could be put right on purpose later, with
+  the test showing what it changes.)
+- **Checked** with `tools/fonttest` against the library: 127 fonts (Theos's ten, the
+  computer's 56 TrueType and 37 OpenType fonts (36 with CFF outlines, and one variable
+  font whose CFF2 outlines neither reads), and 24 TrueType fonts taken out of PDFs by
+  `pdf_fonts.py`) and 63 CFF fonts on their own (27 out of PDFs:
+  one CID font from the Raspberry Pi guide, 26 that Ghostscript embedded from its URW
+  fonts, with their own encodings and accented letters; 36 OpenType fonts' CFF tables).
+  The same for: whether each opens; the measures; the glyph for every character Unicode
+  has (1.1 million a font); 345,616 glyphs' widths, extents and outlines, every number to
+  the last bit; 356,127 look-ups by name; each character map on its own, code by code; for
+  CFF, the glyph for every code, every glyph's CID, 33,043 outlines (and where they stop),
+  74,306 names. 2,880 damaged fonts: never a stop. All glyphs of Theos's ten fonts,
+  outlined three times: 156 ms, the library 168 ms.
+- **In the test machine:** every app's letters are drawn by it, on both machines. Three
+  PDFs with their own fonts (26 CFF fonts Ghostscript embedded; a page of the Raspberry Pi
+  guide with its CID font and four TrueType fonts; a document in TrueType) opened in the
+  PDF app by this build and by the one before it: the screens identical to the pixel
+  (`~/.cache/theos-test/fontlib.img` here).
 
 # Apps
 
