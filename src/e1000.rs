@@ -5,8 +5,10 @@
 //! descriptors, which is what's used here: a ring of buffers to receive into, a ring of
 //! frames to send, each a list in memory the card walks by itself.
 //!
-//! Polled, like the rest of Theos's devices: no interrupts. The card is not touched until
-//! the local network is switched on.
+//! The local network's code asks the card for what arrived; on a PC a card with MSI gets an
+//! interrupt of its own (`irq.rs`) for a frame received or the link changing, at most one a
+//! millisecond, so it needn't be asked every 30 ms. The card is not touched until the local
+//! network is switched on.
 
 use alloc::vec::Vec;
 
@@ -18,7 +20,14 @@ const CTRL: usize = 0x0000;
 const STATUS: usize = 0x0008;
 const EERD: usize = 0x0014;
 const CTRL_EXT: usize = 0x0018;
+const ICR: usize = 0x00C0;
+const ITR: usize = 0x00C4;
+const ICS: usize = 0x00C8;
+const IMS: usize = 0x00D0;
 const IMC: usize = 0x00D8;
+/// Interrupt causes: the link changed, a frame was received.
+const LSC: u32 = 1 << 2;
+const RXT0: u32 = 1 << 7;
 const RXCSUM: usize = 0x5000;
 const RFCTL: usize = 0x5008;
 const MRQC: usize = 0x5818;
@@ -78,6 +87,8 @@ pub struct E1000 {
     tx_bufs: Dma,
     rx_at: usize,
     tx_at: usize,
+    /// Its own interrupt, proven (None: asked, as before).
+    line: Option<crate::irq::Line>,
 }
 
 impl E1000 {
@@ -113,7 +124,7 @@ impl E1000 {
         dev.enable();
         let regs = crate::mmio::map_mmio(base, size.min(0x20000));
         let pcie = !matches!(dev.device, 0x1000..=0x1028 | 0x1075..=0x107C | 0x108A | 0x1099 | 0x10B5);
-        let mut c = E1000 { regs, mac: [0; 6], pcie, stats: [0; 8], rx: Dma::new(RING * 16, 4096), tx: Dma::new(RING * 16, 4096), rx_bufs: Dma::new(RING * BUF, 4096), tx_bufs: Dma::new(RING * BUF, 4096), rx_at: 0, tx_at: 0 };
+        let mut c = E1000 { regs, mac: [0; 6], pcie, stats: [0; 8], rx: Dma::new(RING * 16, 4096), tx: Dma::new(RING * 16, 4096), rx_bufs: Dma::new(RING * BUF, 4096), tx_bufs: Dma::new(RING * BUF, 4096), rx_at: 0, tx_at: 0, line: None };
         c.w(IMC, 0xFFFF_FFFF);
         // Receiving and sending off while the rings are changed.
         c.w(RCTL, 0);
@@ -191,12 +202,31 @@ impl E1000 {
         c.w(TDT, 0);
         c.w(TIPG, 10 | 8 << 10 | 6 << 20);
         c.w(TCTL, 1 << 1 | 1 << 3 | 0x0F << 4 | 0x3F << 12);
+        // Its own interrupt, where it has MSI: a millisecond apart at least (ITR, in 256 ns
+        // steps), for frames received and the link; proven by raising a link change itself.
+        if let Some(l) = crate::irq::attach_msi(dev, "network (Intel)") {
+            c.w(ITR, 3906);
+            let _ = c.r(ICR);
+            c.w(IMS, LSC | RXT0);
+            if crate::irq::prove(l, || c.w(ICS, LSC)) {
+                c.line = Some(l);
+            } else {
+                c.w(IMC, 0xFFFF_FFFF);
+            }
+            let _ = c.r(ICR);
+        }
         Some(c)
+    }
+
+    /// Whether its interrupt can be relied on (then the card needn't be asked).
+    pub fn heard(&self) -> bool {
+        crate::irq::heard(self.line)
     }
 
     /// Stop receiving and sending (the local network was switched off), and give the card
     /// back to its management firmware.
     pub fn stop(&mut self) {
+        self.w(IMC, 0xFFFF_FFFF);
         self.w(RCTL, 0);
         self.w(TCTL, 0);
         if self.pcie {
@@ -263,6 +293,11 @@ impl Nic for E1000 {
     }
 
     fn receive(&mut self, buf: &mut [u8]) -> Option<usize> {
+        // (After its interrupt the card sends no other until its causes are read, which
+        // clears them; the ring is read after, so nothing that came meanwhile waits.)
+        if crate::irq::rung(self.line) {
+            let _ = self.r(ICR);
+        }
         let k = self.rx_at;
         let d = unsafe { self.rx.ptr::<u64>().add(k * 2) };
         let v = unsafe { d.add(1).read_volatile() };

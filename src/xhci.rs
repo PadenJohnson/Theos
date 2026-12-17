@@ -1,4 +1,6 @@
-//! xHCI (USB 3) host controller driver. Polled: no interrupts, the main loop calls `poll`.
+//! xHCI (USB 3) host controller driver. The main loop calls `poll`; on a PC the controller's
+//! own interrupt (MSI-X or MSI, `irq.rs`) wakes the loop when an event arrives, at most one
+//! a millisecond (the controller's moderation), so the loop need not ask every 30 ms.
 //!
 //! Terms: a TRB is a 16-byte work item; rings are circular TRB queues shared with the
 //! controller; a "slot" is one attached device; a DCI is an endpoint index (EP0 = 1,
@@ -30,6 +32,8 @@ const TRB_CONFIGURE_EP: u32 = 12;
 const TRB_EVALUATE_CTX: u32 = 13;
 const TRB_RESET_EP: u32 = 14;
 const TRB_SET_TR_DEQUEUE: u32 = 16;
+/// The command that does nothing (proves the controller's interrupt).
+const TRB_NOOP_CMD: u32 = 23;
 const EVT_TRANSFER: u32 = 32;
 const EVT_CMD_COMPLETE: u32 = 33;
 const EVT_PORT_CHANGE: u32 = 34;
@@ -250,6 +254,8 @@ pub struct Xhci {
     /// When the ports were powered (ticks): USB 3 links get a second from then to come up,
     /// shared by all ports rather than a second each.
     started: u64,
+    /// Its own interrupt, proven (None: asked, as before).
+    line: Option<crate::irq::Line>,
 }
 
 #[inline]
@@ -352,8 +358,16 @@ impl Xhci {
         w64(ir0 + 0x18, seg.phys()); // ERDP
         w64(ir0 + 0x10, erst.phys()); // ERSTBA (last: this arms the ring)
 
-        // Run.
-        w32(op, r32(op) | 1);
+        // Its own interrupt where it has one: 1 ms at least between two (IMOD, in 250 ns
+        // steps), so a burst of events is one wake-up; enabled (IMAN), any old one cleared.
+        let line = dev.as_ref().and_then(|d| crate::irq::attach(d, &alloc::format!("USB {}", name)));
+        if line.is_some() {
+            w32(ir0 + 0x04, 4000);
+            w32(ir0, 0b11);
+        }
+
+        // Run (with interrupts, INTE, if it has its own).
+        w32(op, r32(op) | 1 | if line.is_some() { 1 << 2 } else { 0 });
         if !wait_until(100, || r32(op + 4) & 1 == 0) {
             kprintln!("xhci: controller did not start");
             return None;
@@ -379,7 +393,19 @@ impl Xhci {
             switched_ports,
             usb3: Self::usb3_ports(cap, hcc1, max_ports),
             started: ticks(),
+            line: None,
         };
+        // Its interrupt proven by a command that does nothing, before it's relied on.
+        if let Some(l) = line {
+            if crate::irq::prove(l, || {
+                let _ = hc.command([0, 0, 0, TRB_NOOP_CMD << 10]);
+            }) {
+                hc.line = Some(l);
+            } else {
+                w32(ir0, 1);
+                w32(op, r32(op) & !(1 << 2));
+            }
+        }
         // Power all ports; connected ones are picked up through port changes.
         for p in 1..=max_ports {
             let v = hc.portsc(p);
@@ -557,10 +583,17 @@ impl Xhci {
             }
             any = true;
         }
-        if any {
+        // (After an interrupt the controller sends no other until told it was handled
+        // (EHB), even if the events were read before it came.)
+        if any || crate::irq::rung(self.line) {
             let erdp = self.evt.seg.phys() + (self.evt.deq * 16) as u64;
             w64(self.rt + 0x20 + 0x18, erdp | 1 << 3); // EHB: event handler busy cleared
         }
+    }
+
+    /// Whether its interrupt can be relied on (then the main loop needn't ask it).
+    pub fn heard(&self) -> bool {
+        crate::irq::heard(self.line)
     }
 
     pub fn take_completion(&mut self, slot: u8, dci: u8) -> Option<Completion> {
@@ -948,7 +981,8 @@ impl Xhci {
     /// Before switching off: stop the controller, give Intel ports back to the USB 2
     /// controller, stop it waking the PC, and put it to sleep (D3).
     pub fn shutdown(&mut self) {
-        w32(self.op, r32(self.op) & !1);
+        w32(self.op, r32(self.op) & !(1 | 1 << 2));
+        w32(self.rt + 0x20, 1);
         wait_until(20, || r32(self.op + 4) & 1 != 0);
         let Some(pci) = self.pci else {
             kprintln!("xhci {}: stopped for power off", self.name);

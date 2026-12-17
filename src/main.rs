@@ -145,8 +145,14 @@ mod image;
 #[allow(dead_code)]
 mod imgfmt;
 mod install;
+mod checkup;
 #[cfg(target_arch = "x86_64")]
 mod interrupts;
+#[cfg(target_arch = "x86_64")]
+mod irq;
+#[cfg(not(target_arch = "x86_64"))]
+#[path = "irq_none.rs"]
+mod irq;
 #[cfg(target_arch = "aarch64")]
 #[path = "arch/aarch64/interrupts.rs"]
 mod interrupts;
@@ -874,8 +880,22 @@ extern "C" fn kernel_main() -> ! {
     // as "being tried" before they're switched on, and as working a minute later. A start
     // that finds the mark still there knows the last one hung or was switched off within
     // that minute, and leaves them off.
+    if boot_option("fakedeepidle") {
+        cpu::fake_deep_idle();
+    }
     let deep_idle = cpu::deep_idle_hint().filter(|_| !boot_option("nodeepidle"));
     let mut idle_confirm_at = None;
+    // The firmware's deeper idle state, measured (`cpu::DeeperTrial`): a trial that never
+    // finished means it hung, or Theos was switched off hard during it.
+    let mut deeper = cpu::DeeperTrial::new();
+    let mut next_deeper_look = 0;
+    // Boot option "irqstormtest": a device's interrupt made to storm, 40 s in.
+    #[cfg(target_arch = "x86_64")]
+    let mut storm_test_at = boot_option("irqstormtest").then_some(40 * HZ);
+    if desktop.settings().deeper_idle == cpu::DEEPER_TRYING {
+        kprintln!("cpu: the firmware's deeper idle state was being tried when Theos last stopped; left off from now on");
+        desktop.set_deeper_idle_mark(cpu::DEEPER_FAILED);
+    }
     match (deep_idle, desktop.settings().deep_idle) {
         (None, _) => kprintln!("cpu: idle cores halt (no deeper idle states Theos uses on this processor)"),
         (Some(_), 1) => {
@@ -977,6 +997,12 @@ extern "C" fn kernel_main() -> ! {
     let ms = |count: u64| count / cpu::tsc_per_us() / 1000;
     kprintln!("theos: started in {} ms ({} ms after the computer was switched on)", ms(now.saturating_sub(entered)), ms(now));
     kprintln!("cpu: {}", cpu::describe_sample(&cpu::sample()));
+    // A check of this computer that was under way when Theos stopped carries on; boot option
+    // "checkup" starts one.
+    desktop.resume_checkup();
+    if boot_option("checkup") {
+        desktop.start_checkup();
+    }
     let crash_test = EXECUTABLE_CMDLINE_REQUEST
         .get_response()
         .map(|r| r.cmdline().to_bytes().windows(9).any(|w| w == b"crashtest"))
@@ -1155,6 +1181,9 @@ extern "C" fn kernel_main() -> ! {
         }
         // The processor's speed for what comes next, from how busy this core has been.
         cpuspeed::turn();
+        // A device whose interrupts stormed: switched off, and asked again.
+        #[cfg(target_arch = "x86_64")]
+        irq::turn();
         // A video may go on the display engine's overlay plane while the desktop is shown as
         // it is, on the one screen, and nothing reads the desktop's picture.
         intel::overlay_allow(second.is_none() && scale == 2 && lay.parts[0] == Some((0, 0, canvas.w, canvas.h)) && view.dst == (0, 0, screen.width, screen.height) && canvas.w == screen.width && canvas.h == screen.height && !desktop.picture_is_read());
@@ -1244,6 +1273,16 @@ extern "C" fn kernel_main() -> ! {
             desktop.set_deep_idle_mark(2);
             kprintln!("cpu: deep idle works here");
         }
+        #[cfg(target_arch = "x86_64")]
+        if storm_test_at.is_some_and(|t| now >= t) {
+            storm_test_at = None;
+            irq::storm_test();
+        }
+        if now >= next_deeper_look {
+            next_deeper_look = now + HZ;
+            let (mark, ready) = (desktop.settings().deeper_idle, desktop.settings().deep_idle == 2);
+            deeper.turn(now, mark, ready, &mut |m| desktop.set_deeper_idle_mark(m));
+        }
         if now >= next_traffic_log {
             next_traffic_log = now + 60 * HZ;
             // (What the processor drew over the last minute, to see what idling costs.)
@@ -1257,6 +1296,10 @@ extern "C" fn kernel_main() -> ! {
             }
             if let Some(g) = intelgt::idle_line() {
                 kprintln!("intelgt: {}", g);
+            }
+            #[cfg(target_arch = "x86_64")]
+            if let Some(r) = irq::report() {
+                kprintln!("irq: {}", r);
             }
             let (wakes, long) = interrupts::timer_wakes();
             kprintln!("timer: woke the processor {} times in the last minute ({} with a steady tick); set further ahead than a tick {} times", wakes, 60 * HZ, long);
@@ -1412,6 +1455,10 @@ extern "C" fn kernel_main() -> ! {
                 if idle_confirm_at.take().is_some() {
                     desktop.set_deep_idle_mark(0);
                 }
+                if deeper.on_trial() {
+                    desktop.set_deeper_idle_mark(cpu::DEEPER_UNTRIED);
+                }
+                desktop.checkup_switching_off();
                 if engines_confirm_at.take().is_some() {
                     desktop.set_engines_mark(intelgt::mark(0));
                 }
@@ -1655,6 +1702,8 @@ fn hibernate_now(desktop: &mut Desktop, acpi: &power::Acpi, screen: [u64; 4], no
         taken = sleep::checkpoint(|| hibernate::copy(&mut aside, same));
         interrupts::resume();
         pci::restore_all();
+        #[cfg(target_arch = "x86_64")]
+        irq::after_sleep();
         power::after_wake(acpi);
         cpu_irq::enable();
     }
@@ -1713,6 +1762,8 @@ fn deep_sleep(desktop: &mut Desktop, acpi: &power::Acpi) -> bool {
         ps2::set_leds(4);
         interrupts::resume();
         pci::restore_all();
+        #[cfg(target_arch = "x86_64")]
+        irq::after_sleep();
         power::after_wake(acpi);
         cpu_irq::enable();
         kprintln!("sleep: {} (the first core is back)", if slept { "awake from deep sleep" } else { "deep sleep didn't happen" });
@@ -1735,6 +1786,11 @@ fn boot_resolution() -> Option<(u32, u32)> {
     let v = c.split_whitespace().find_map(|w| w.strip_prefix("res="))?;
     let (a, b) = v.split_once('x')?;
     Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+/// The kernel command line's words (boot options).
+fn boot_words() -> &'static str {
+    EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("")
 }
 
 /// A word on the kernel command line (boot options, mostly for testing).

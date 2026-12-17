@@ -504,12 +504,14 @@ impl Usb {
         usb
     }
 
-    /// Handle plug/unplug and input reports. Returns true if the set of drives changed.
     /// Devices `poll` must ask for what they have to say: keyboards, mice and the like, and
-    /// Bluetooth adapters (nothing interrupts Theos for them).
+    /// Bluetooth adapters, on a controller whose interrupt can't be relied on (an xHCI
+    /// controller with a proven one wakes the main loop itself).
     pub fn polled_input(&self) -> bool {
-        !self.hids.is_empty() || !self.bt.is_empty()
+        self.hids.iter().any(|h| !self.hcs[h.ctrl].heard()) || self.bt.iter().any(|b| !self.hcs[b.ctrl].heard())
     }
+
+    /// Handle plug/unplug and input reports. Returns true if the set of drives changed.
 
     pub fn poll(&mut self) -> bool {
         let mut changed = false;

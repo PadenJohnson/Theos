@@ -193,6 +193,48 @@ pub fn enable_simd() {
         SIMD.store(have, Relaxed);
     }
     tiny_as_zero();
+    guards();
+}
+
+/// The processor's guards Theos switches on, where it has them (bits of `GUARDS`): SMEP (the
+/// kernel never runs code from an app's memory, so an app can't plant code for it to jump
+/// to) and UMIP (an app can't read where the kernel keeps its tables, SGDT and the like).
+/// Every core, as it starts (also again after deep sleep).
+pub const GUARD_SMEP: u32 = 1;
+pub const GUARD_UMIP: u32 = 2;
+static GUARDS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+fn guards() {
+    if cpuid(0).0 < 7 {
+        return;
+    }
+    let (_, ebx7, ecx7, _) = cpuid_sub(7, 0);
+    let mut on = 0;
+    unsafe {
+        let mut cr4: u64;
+        core::arch::asm!("mov {}, cr4", out(reg) cr4, options(nomem, nostack));
+        if ebx7 & (1 << 7) != 0 {
+            cr4 |= 1 << 20;
+            on |= GUARD_SMEP;
+        }
+        if ecx7 & (1 << 2) != 0 {
+            cr4 |= 1 << 11;
+            on |= GUARD_UMIP;
+        }
+        core::arch::asm!("mov cr4, {}", in(reg) cr4, options(nomem, nostack));
+    }
+    GUARDS.store(on, Relaxed);
+}
+
+/// What guards this core has on, and what the processor offers that Theos doesn't use yet
+/// (for the check of this computer): (SMEP/UMIP bits on, SMAP offered, write protection on,
+/// no-execute on).
+pub fn guard_state() -> (u32, bool, bool, bool) {
+    let smap = cpuid(0).0 >= 7 && cpuid_sub(7, 0).1 & (1 << 20) != 0;
+    let cr0: u64;
+    unsafe { core::arch::asm!("mov {}, cr0", out(reg) cr0, options(nomem, nostack)) };
+    let nx = rdmsr_safe(0xC000_0080).is_some_and(|e| e & (1 << 11) != 0);
+    (GUARDS.load(Relaxed), smap, cr0 & (1 << 16) != 0, nx)
 }
 
 /// Numbers too small to be normal (below about 1e-38) taken as 0, as results (flush to zero)
@@ -310,13 +352,28 @@ pub fn now_us() -> u64 {
 // millisecond. With every idle core in C6 the whole package can power down too. On a
 // laptop that's most of the difference between a warm palm rest and a cool one.
 
-/// The MWAIT hint idle cores sleep with (u64::MAX: none, they halt as before).
+/// The MWAIT hint idle cores sleep with (u64::MAX: none, they halt as before): Theos's choice
+/// (`CHOSEN`), no deeper than the firmware's deepest (`FIRMWARE_DEEPEST`), whichever of the
+/// two is known first (the firmware's code runs on another core).
 static DEEP_IDLE: AtomicU64 = AtomicU64::new(u64::MAX);
+static CHOSEN: AtomicU64 = AtomicU64::new(u64::MAX);
+static FIRMWARE_DEEPEST: AtomicU64 = AtomicU64::new(u64::MAX);
+
+fn settle_deep_idle() {
+    let (c, f) = (CHOSEN.load(Relaxed), FIRMWARE_DEEPEST.load(Relaxed));
+    let h = if c != u64::MAX && f != u64::MAX && (f >> 4) < (c >> 4) { f } else { c };
+    if DEEP_IDLE.swap(h, Relaxed) != h && h == f && h != c {
+        kprintln!("cpu: idle cores sleep no deeper than the firmware lists (MWAIT hint {:#x}, not {:#x})", f, c);
+    }
+}
 
 /// The deepest idle state this processor offers that Theos may use, as an MWAIT hint, and
 /// CPUID's list of states for the log. None on anything but a real Intel processor whose
 /// timer and clock keep running in those states.
 pub fn deep_idle_hint() -> Option<(u32, u32)> {
+    if FAKE_IDLE.load(Relaxed) {
+        return Some((0x20, 0x0011_2220));
+    }
     let v = __cpuid(0);
     let intel = (v.ebx, v.edx, v.ecx) == (0x756e_6547, 0x4965_6e69, 0x6c65_746e);
     if !intel || v.eax < 6 {
@@ -337,19 +394,215 @@ pub fn deep_idle_hint() -> Option<(u32, u32)> {
     Some(((state - 1) << 4, c5.edx))
 }
 
-/// Switch deep idle on (with the hint from `deep_idle_hint`) or off.
+/// Switch deep idle on (with the hint from `deep_idle_hint`, or the firmware's deeper one on
+/// trial) or off.
 pub fn set_deep_idle(hint: Option<u32>) {
-    DEEP_IDLE.store(hint.map_or(u64::MAX, |h| h as u64), Relaxed);
+    CHOSEN.store(hint.map_or(u64::MAX, |h| h as u64), Relaxed);
+    settle_deep_idle();
 }
 
 /// The firmware's own deepest idle state (`_CST`, as an MWAIT hint), once its code has run:
 /// deep idle goes no deeper than that. (It may list one deeper than Theos's choice from
-/// the processor: the E6530's lists C7. Theos keeps its own then.)
+/// the processor: the E6530's lists C7. That one is tried, measured, by `DeeperTrial`.)
 pub fn firmware_idle_limit(deepest: u32) {
-    let h = DEEP_IDLE.load(Relaxed);
-    if h != u64::MAX && (deepest >> 4) < (h as u32 >> 4) {
-        DEEP_IDLE.store(deepest as u64, Relaxed);
-        kprintln!("cpu: idle cores sleep no deeper than the firmware lists (MWAIT hint {:#x}, was {:#x})", deepest, h);
+    FIRMWARE_DEEPEST.store(deepest as u64, Relaxed);
+    settle_deep_idle();
+}
+
+/// The firmware's deepest idle state, if it's deeper than `own` (Theos's choice) and the
+/// processor itself lists it (CPUID 5 counts that state's variants).
+pub fn firmware_deeper(own: u32) -> Option<u32> {
+    let f = FIRMWARE_DEEPEST.load(Relaxed);
+    if f == u64::MAX || (f >> 4) as u32 <= own >> 4 {
+        return None;
+    }
+    let f = f as u32;
+    let variants = (__cpuid(5).edx >> (4 * ((f >> 4) + 1))) & 0xF;
+    (variants > (f & 0xF) || FAKE_IDLE.load(Relaxed)).then_some(f)
+}
+
+/// Boot option "fakedeepidle" (tests in QEMU): deep idle chosen as on an Intel laptop whose
+/// firmware lists C7, though the cores only halt.
+static FAKE_IDLE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+pub fn fake_deep_idle() {
+    FAKE_IDLE.store(true, Relaxed);
+    FIRMWARE_DEEPEST.store(0x30, Relaxed);
+}
+
+/// Theos's own choice of deep idle, as an MWAIT hint (None: off).
+pub fn chosen_hint() -> Option<u32> {
+    match CHOSEN.load(Relaxed) {
+        u64::MAX => None,
+        h => Some(h as u32),
+    }
+}
+
+// ---- the firmware's deeper idle state, measured ------------------------------------------
+//
+// A laptop's firmware may list an idle state deeper than the one Theos picks from the
+// processor (the E6530's lists C7, where the core's caches are emptied too). Deeper isn't
+// always cheaper: a core woken often pays to fill its caches again. So it's measured on
+// the computer itself: a quiet minute at Theos's own depth, then a quiet minute at the
+// firmware's, each with the package's energy counter and the residency counters. It's kept
+// if it works (the trial mark, as for deep idle) and costs no more than 5% more power;
+// noted otherwise, and never tried again on that computer.
+
+/// What the counters say at one moment.
+#[derive(Clone, Copy)]
+struct Snap {
+    tsc: u64,
+    energy: Option<u64>,
+    mperf: Option<u64>,
+    /// Core C7 and package C7 residency.
+    c7: Option<u64>,
+    pc7: Option<u64>,
+}
+
+fn snap() -> Snap {
+    let i = info();
+    Snap {
+        tsc: unsafe { _rdtsc() },
+        energy: i.esu.and_then(|_| rdmsr_safe(i.energy_msr)).map(|v| v & 0xffff_ffff),
+        mperf: rdmsr_safe(0xE7),
+        c7: rdmsr_safe(0x3FE),
+        pc7: rdmsr_safe(0x3FA),
+    }
+}
+
+/// A minute as measured: package milliwatts, and in tenths of a percent the first core's
+/// time awake, in core C7, and the package's in C7.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Minute {
+    pub mw: Option<u32>,
+    pub awake: Option<u32>,
+    pub c7: Option<u32>,
+    pub pc7: Option<u32>,
+}
+
+fn between(a: &Snap, b: &Snap) -> Minute {
+    let i = info();
+    let dt = b.tsc.wrapping_sub(a.tsc).max(1);
+    let share = |x: Option<u64>, y: Option<u64>| Some((y?.wrapping_sub(x?).saturating_mul(1000) / dt).min(1000) as u32);
+    let mw = match (i.esu, a.energy, b.energy) {
+        (Some(esu), Some(x), Some(y)) => {
+            let us = dt / (i.tsc_mhz as u64).max(1);
+            let de = y.wrapping_sub(x) & 0xffff_ffff;
+            (us > 0 && de > 0).then(|| ((de as u128 * 1_000_000_000 / us as u128) >> esu) as u32)
+        }
+        _ => None,
+    };
+    Minute { mw, awake: share(a.mperf, b.mperf), c7: share(a.c7, b.c7), pc7: share(a.pc7, b.pc7) }
+}
+
+fn minute_text(m: &Minute) -> String {
+    let pc = |v: Option<u32>| v.map_or(String::from("?"), |v| format!("{}.{}%", v / 10, v % 10));
+    let w = m.mw.map_or(String::from("? W"), |mw| format!("{}.{:02} W", mw / 1000, mw % 1000 / 10));
+    format!("package {}, the first core awake {}, in C7 {}, the package in C7 {}", w, pc(m.awake), pc(m.c7), pc(m.pc7))
+}
+
+/// What the trial found, in words (for the check of this computer).
+static DEEPER_NOTE: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn deeper_note() -> Option<String> {
+    DEEPER_NOTE.lock().clone()
+}
+
+/// Settings marks for the deeper state (`Settings::deeper_idle`).
+pub const DEEPER_UNTRIED: u8 = 0;
+pub const DEEPER_TRYING: u8 = 1;
+pub const DEEPER_WORKS: u8 = 2;
+pub const DEEPER_FAILED: u8 = 3;
+pub const DEEPER_NO_SAVING: u8 = 4;
+
+enum Phase {
+    Waiting,
+    /// Measuring a minute at Theos's own depth, from this moment until this tick.
+    Own(Snap, u64),
+    /// Measuring a minute at the firmware's (Theos's own minute kept to compare).
+    Deeper(Snap, u64, Minute, u32, u32),
+    Done,
+}
+
+/// The trial, looked after by the main loop (`turn`, each time round).
+pub struct DeeperTrial {
+    phase: Phase,
+}
+
+impl DeeperTrial {
+    pub const fn new() -> DeeperTrial {
+        DeeperTrial { phase: Phase::Waiting }
+    }
+
+    /// The deeper state is on trial right now (an ordinary switch-off then says nothing
+    /// against it).
+    pub fn on_trial(&self) -> bool {
+        matches!(self.phase, Phase::Deeper(..))
+    }
+
+    /// Each time round the main loop: `mark` is the settings' mark, `ready` whether deep
+    /// idle itself is on and has been confirmed. Returns a new mark to save, if any; `save`
+    /// says whether it was saved (the trial only starts once its mark is safe).
+    pub fn turn(&mut self, now: u64, mark: u8, ready: bool, save: &mut dyn FnMut(u8) -> bool) {
+        let hz = crate::interrupts::HZ;
+        match self.phase {
+            Phase::Waiting => {
+                let Some(own) = chosen_hint().filter(|_| ready) else { return };
+                let Some(deeper) = firmware_deeper(own) else { return };
+                match mark {
+                    DEEPER_WORKS => {
+                        set_deep_idle(Some(deeper));
+                        kprintln!("cpu: idle cores sleep as deeply as the firmware lists (MWAIT hint {:#x}); it was measured here before", deeper);
+                        *DEEPER_NOTE.lock() = Some(String::from("the firmware's deeper state was measured here before and is used"));
+                        self.phase = Phase::Done;
+                    }
+                    DEEPER_UNTRIED if now > 90 * hz => {
+                        kprintln!("cpu: the firmware lists a deeper idle state (MWAIT hint {:#x}) than Theos's {:#x}: a minute measured at each", deeper, own);
+                        self.phase = Phase::Own(snap(), now + 60 * hz);
+                    }
+                    DEEPER_UNTRIED => {}
+                    _ => self.phase = Phase::Done,
+                }
+            }
+            Phase::Own(at, until) if now >= until => {
+                let own_minute = between(&at, &snap());
+                let (Some(own), Some(deeper)) = (chosen_hint(), chosen_hint().and_then(firmware_deeper)) else {
+                    self.phase = Phase::Done;
+                    return;
+                };
+                if !save(DEEPER_TRYING) {
+                    kprintln!("cpu: the deeper idle state not tried (nowhere to note the trial)");
+                    self.phase = Phase::Done;
+                    return;
+                }
+                set_deep_idle(Some(deeper));
+                self.phase = Phase::Deeper(snap(), now + 60 * hz, own_minute, own, deeper);
+            }
+            Phase::Deeper(at, until, own_minute, own, deeper) if now >= until => {
+                let m = between(&at, &snap());
+                // (Only two quiet minutes say anything about idling; else it's kept, as the
+                // firmware lists it.)
+                let quiet = |x: &Minute| x.awake.is_some_and(|a| a < 50);
+                let dearer = quiet(&own_minute) && quiet(&m) && matches!((own_minute.mw, m.mw), (Some(a), Some(b)) if b as u64 * 100 > a as u64 * 105);
+                let what = if dearer {
+                    set_deep_idle(Some(own));
+                    save(DEEPER_NO_SAVING);
+                    "it costs more here: back to Theos's own"
+                } else {
+                    save(DEEPER_WORKS);
+                    if quiet(&own_minute) && quiet(&m) {
+                        "kept"
+                    } else {
+                        "kept (the minutes weren't quiet enough to compare)"
+                    }
+                };
+                *DEEPER_NOTE.lock() = Some(format!("the firmware's deeper state, measured: {} at hint {:#x}, {} at {:#x}: {}", own_minute.mw.map_or(String::from("?"), |w| format!("{}.{:02} W", w / 1000, w % 1000 / 10)), own, m.mw.map_or(String::from("?"), |w| format!("{}.{:02} W", w / 1000, w % 1000 / 10)), deeper, what));
+                kprintln!("cpu: idle at MWAIT hint {:#x}: {}", own, minute_text(&own_minute));
+                kprintln!("cpu: idle at MWAIT hint {:#x}: {}; {}", deeper, minute_text(&m), what);
+                self.phase = Phase::Done;
+            }
+            _ => {}
+        }
     }
 }
 
@@ -366,7 +619,7 @@ pub fn idle_hint() -> u32 {
 /// again when this returns.
 pub fn idle() {
     let hint = DEEP_IDLE.load(Relaxed);
-    if hint == u64::MAX {
+    if hint == u64::MAX || FAKE_IDLE.load(Relaxed) {
         return crate::interrupts::cpu_irq::enable_and_hlt();
     }
     static WORD: AtomicU64 = AtomicU64::new(0);
@@ -722,6 +975,21 @@ pub fn sample() -> Sample {
 /// 0x60D and 0x3F8 to 0x3FA), and the share of the time this core was awake (MPERF). The
 /// package only sleeps deeply when every core and the graphics do: this says whether it does.
 pub fn idle_report() -> Option<String> {
+    let r = idle_report_now();
+    if let Some(t) = &r {
+        *LAST_IDLE.lock() = Some(t.clone());
+    }
+    r
+}
+
+static LAST_IDLE: Mutex<Option<String>> = Mutex::new(None);
+
+/// The last minute's idle report (for the check of this computer).
+pub fn last_idle_report() -> Option<String> {
+    LAST_IDLE.lock().clone()
+}
+
+fn idle_report_now() -> Option<String> {
     const MSRS: [u32; 8] = [0xE7, 0x3FC, 0x3FD, 0x3FE, 0x60D, 0x3F8, 0x3F9, 0x3FA];
     static BEFORE: Mutex<Option<(u64, [u64; 8])>> = Mutex::new(None);
     if !info().intel {

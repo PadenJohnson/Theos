@@ -221,6 +221,9 @@ pub struct Settings {
     /// this computer yet, 1 being tried (a start that finds this knows the last try never
     /// got as far as saying it worked), 2 works, 3 leave it off.
     pub deep_idle: u8,
+    /// The firmware's deeper idle state, when it lists one (`cpu::DeeperTrial`): 0 not tried
+    /// here yet, 1 being tried, 2 works and kept, 3 leave it off, 4 it cost more power here.
+    pub deeper_idle: u8,
     /// The graphics chip's own engines (`intelgt`: the blitter, the video decoder), marked the
     /// same way in the two low bits (0 not tried here yet, 1 being tried, 2 work, 3 leave them
     /// alone); above them, which revision of Theos's engine code the mark is about
@@ -252,6 +255,7 @@ impl Settings {
         self.deep_chosen = from.deep_chosen;
         self.deep_pending = from.deep_pending;
         self.deep_idle = from.deep_idle;
+        self.deeper_idle = from.deeper_idle;
         self.engines = from.engines;
         self.local_network = from.local_network;
         self
@@ -333,6 +337,7 @@ impl Settings {
             kids_break: 0,
             bedtime: 0,
             deep_idle: 0,
+            deeper_idle: 0,
             engines: 0,
             local_network: false,
         };
@@ -406,7 +411,7 @@ impl Settings {
         t += &format!("kids={}\nkids_pin={}\nkids_apps={}\n", self.kids as u8, self.kids_pin, self.kids_apps);
         t += &format!("kids_break={}\nbedtime={}\n", self.kids_break, self.bedtime);
         t += &format!("keyboard={}\nkeyboard2={}\n", self.keyboard, self.keyboard2);
-        t += &format!("deep_idle={}\nengines={}\n", self.deep_idle, self.engines);
+        t += &format!("deep_idle={}\ndeeper_idle={}\nengines={}\n", self.deep_idle, self.deeper_idle, self.engines);
         t += &format!("local_network={}\n", self.local_network as u8);
         t += &format!("slide_clock={}\nslide_album={}\nslide_fill={}\n", self.slide_clock as u8, self.slide_album as u8, self.slide_fill as u8);
         t += &format!("bass={}\ntreble={}\nvoices={}\neven={}\n", self.bass, self.treble, self.voices as u8, self.even as u8);
@@ -514,6 +519,7 @@ impl Settings {
                 "kids_break" if n < BREAKS.len() => s.kids_break = n,
                 "bedtime" if n < BEDTIMES.len() => s.bedtime = n,
                 "deep_idle" if n <= 3 => s.deep_idle = n as u8,
+                "deeper_idle" if n <= 4 => s.deeper_idle = n as u8,
                 "engines" if n <= 255 => s.engines = n as u8,
                 "local_network" => s.local_network = n != 0,
                 _ => {}

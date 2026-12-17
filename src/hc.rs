@@ -170,4 +170,11 @@ impl Hc {
     pub fn shutdown(&mut self) {
         both!(self, h => h.shutdown())
     }
+    /// Whether the controller's own interrupt can be relied on (xHCI on a PC, proven).
+    pub fn heard(&self) -> bool {
+        match self {
+            Hc::X(h) => h.heard(),
+            _ => false,
+        }
+    }
 }

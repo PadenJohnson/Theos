@@ -693,6 +693,8 @@ pub struct Desktop {
     family: crate::family::Family,
     /// The big files an install left on the stick, copied in the background (`later.rs`).
     later: crate::later::Later,
+    /// The check of this computer, under way (`checkup.rs`).
+    checkup: Option<crate::checkup::Checkup>,
     /// The photo frame / screensaver, while it's showing.
     slideshow: Option<crate::frame::Slideshow>,
     /// A scroll bar being dragged: the app, and where on the bar it was grabbed.
@@ -947,6 +949,7 @@ impl Desktop {
             backup: crate::backup::BackupApp::new(),
             family: crate::family::Family::new(),
             later: crate::later::Later::new(),
+            checkup: None,
             slideshow: None,
             sb_drag: None,
             last_input: 0,
@@ -2639,25 +2642,27 @@ impl Desktop {
 
     pub fn busy(&self) -> bool {
         // (Something fading in is drawn again each tick until it's all there.)
-        !self.appear.is_empty() || self.job.is_some() || self.copy.is_some() || self.disks.busy() || self.backup.busy() || self.import.busy() || self.family.busy() || self.later.busy() || self.slideshow.as_ref().map_or(false, |s| s.busy())
+        !self.appear.is_empty() || self.checkup.is_some() || self.job.is_some() || self.copy.is_some() || self.disks.busy() || self.backup.busy() || self.import.busy() || self.family.busy() || self.later.busy() || self.slideshow.as_ref().map_or(false, |s| s.busy())
     }
 
     /// How many ticks the main loop may sleep when nothing has just happened (the timer is set
     /// that far ahead: `interrupts::idle_for`). One while anything is going on that wants
-    /// looking after every tick without showing it (sound, speech, the network, work in the
-    /// background, a recording). Three (a thirtieth of a second) with keyboards, mice or
-    /// touchpads that have to be asked for their news: nothing interrupts Theos for those, and
-    /// the first key or movement after a pause mustn't be felt to wait; the same with the
-    /// local network on and settled. Else ten: a PS/2
-    /// keyboard or touchpad wakes Theos at once anyway, and everything else here keeps time in
-    /// seconds. Asleep (the screen off, waiting for a key): twenty-five, five with a keyboard
-    /// that's asked.
+    /// looking after every tick without showing it (speech, the network getting going, work
+    /// in the background, a recording). Three (a thirtieth of a second) with keyboards, mice
+    /// or touchpads that have to be asked for their news: nothing interrupts Theos for those,
+    /// and the first key or movement after a pause mustn't be felt to wait; the same with the
+    /// local network on and settled. A USB controller or network card whose own interrupt is
+    /// proven (`irq.rs`) wakes Theos itself, so its devices aren't asked. Five while sound
+    /// plays: it's queued three tenths of a second ahead. Else ten: a PS/2 keyboard or
+    /// touchpad wakes Theos at once anyway, and everything else here keeps time in tenths of a
+    /// second or more. Asleep (the screen off, waiting for a key): a hundred, five with a
+    /// keyboard that's asked.
     pub fn quiet_ticks(&self) -> u64 {
         // (The local network, joined and with nothing under way, is like a device that has to
         // be asked: what arrives waits in the card's ring.)
-        let asked = self.usb.polled_input() || crate::i2chid::any() || (self.net.on && self.net.settled());
+        let asked = self.usb.polled_input() || crate::i2chid::any() || (self.net.on && self.net.settled() && !self.net.heard());
         if self.asleep {
-            return if asked { 5 } else { 25 };
+            return if asked { 5 } else { 100 };
         }
         // (An app that runs separately with something under way, or a frame due soon.)
         let hosted = self.hosted_soon(crate::interrupts::TICKS.load(core::sync::atomic::Ordering::Relaxed));
@@ -2665,10 +2670,17 @@ impl Desktop {
             return 1;
         }
         let cap = hosted.unwrap_or(u64::MAX);
-        if self.busy() || (self.net.on && !self.net.settled()) || crate::hda::sounding() || crate::speak::active() || self.studio_busy() || self.hosted_awake() || self.hint.is_some() {
+        if self.busy() || (self.net.on && !self.net.settled()) || crate::speak::active() || self.studio_busy() || self.hosted_awake() || self.hint.is_some() {
             return 1;
         }
-        (if asked { 3 } else { 10 }).min(cap)
+        (if asked {
+            3
+        } else if crate::hda::sounding() {
+            5
+        } else {
+            10
+        })
+        .min(cap)
     }
 
     /// The desktop's picture is being recorded or enlarged from (the Recording Studio, the
@@ -2907,6 +2919,7 @@ impl Desktop {
             return redraw;
         }
         redraw |= self.tick_scan(now);
+        redraw |= self.tick_checkup();
         // The menu's search: songs' titles and artists are read a few at a time, and what's
         // found is looked for again as they come in.
         if self.apps_menu.is_some() && self.find_index.as_mut().is_some_and(|i| i.step(&mut self.storage, &mut self.usb)) {
@@ -6475,6 +6488,10 @@ impl Desktop {
                         self.people_action(a);
                         redraw = true;
                     }
+                    SettingsAction::CheckComputer => {
+                        self.start_checkup();
+                        redraw = true;
+                    }
                     SettingsAction::TrySpeech => {
                         crate::speak::say(crate::speak::SAMPLE, "Hello. This is how Theos reads books, the encyclopedia and your documents aloud.");
                         redraw = true;
@@ -7410,6 +7427,90 @@ impl Desktop {
         s.deep_idle = v;
         self.apply_settings(s);
         self.storage.library.is_some() && self.storage.read_root_file(&mut self.usb, "Settings.txt").is_some_and(|b| core::str::from_utf8(&b).is_ok_and(|t| t.lines().any(|l| l.trim() == alloc::format!("deep_idle={}", v))))
+    }
+
+    /// Start the check of this computer (`checkup.rs`): the last report kept as the one to
+    /// compare with.
+    pub fn start_checkup(&mut self) {
+        if self.checkup.is_some() {
+            return;
+        }
+        let last = crate::display::read_boot_file(&mut self.storage, &mut self.usb, crate::checkup::FILE).map(|b| String::from_utf8_lossy(&b).into_owned());
+        // (A finished one: kept to compare with. One still under way was never finished.)
+        let last = last.filter(|t| !t.contains("Under way: "));
+        if let Some(t) = &last {
+            let _ = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &[(crate::checkup::PREVIOUS, t.as_bytes())]);
+        }
+        kprintln!("checkup: checking this computer{}", if last.is_some() { " (the last check kept to compare with)" } else { "" });
+        self.checkup = Some(crate::checkup::Checkup::new(last.as_deref()));
+    }
+
+    /// At start: a check that was under way when Theos stopped carries on, the step it
+    /// stopped in recorded as the one that stopped it.
+    pub fn resume_checkup(&mut self) {
+        let Some(now) = crate::display::read_boot_file(&mut self.storage, &mut self.usb, crate::checkup::FILE) else { return };
+        let now = String::from_utf8_lossy(&now).into_owned();
+        let prev = crate::display::read_boot_file(&mut self.storage, &mut self.usb, crate::checkup::PREVIOUS).map(|b| String::from_utf8_lossy(&b).into_owned());
+        if let Some((c, step)) = crate::checkup::Checkup::resume(&now, prev.as_deref()) {
+            kprintln!("checkup: Theos stopped during \"{}\" last time; carrying on after it", step);
+            self.toast = Some((format!("Carrying on with the check of this computer (Theos stopped during \"{}\")", step), Self::now() + 8 * HZ));
+            self.checkup = Some(c);
+        }
+    }
+
+    /// The check, a step a turn: each noted on the stick before it runs.
+    fn tick_checkup(&mut self) -> bool {
+        let Some(mut c) = self.checkup.take() else { return false };
+        if c.finished() {
+            let report = c.finish();
+            let n = c.counts();
+            let saved = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &[(crate::checkup::FILE, report.as_bytes())]);
+            let msg = format!(
+                "Checked: {} good, {} worth knowing, {} problem{}{}{}",
+                n[0],
+                n[1],
+                n[2],
+                if n[2] == 1 { "" } else { "s" },
+                if n[3] > 0 { format!(", {} that stopped Theos", n[3]) } else { String::new() },
+                match &saved {
+                    Ok(()) => format!(" (all of it in {} on the Theos stick)", crate::checkup::FILE),
+                    Err(e) => format!(" (not saved: {})", e),
+                }
+            );
+            kprintln!("checkup: {}", msg);
+            self.toast = Some((msg, Self::now() + 10 * HZ));
+            return true;
+        }
+        let asked = self.usb.polled_input();
+        let net = self.net.on.then(|| self.net.heard());
+        let marks = (self.settings.deep_idle, self.settings.deeper_idle);
+        let mut ctx = crate::checkup::Ctx { storage: &mut self.storage, usb: &mut self.usb, usb_asked: asked, net, deep_marks: marks };
+        if let Some(report) = c.turn(&mut ctx) {
+            // (If this can't be written, the check still runs: it just can't carry on after
+            // a hang.)
+            let _ = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &[(crate::checkup::FILE, report.as_bytes())]);
+        }
+        self.checkup = Some(c);
+        true
+    }
+
+    /// Switched off in the ordinary way during a check: it's marked unfinished, not as a
+    /// step that stopped Theos.
+    pub fn checkup_switching_off(&mut self) {
+        if let Some(c) = self.checkup.take() {
+            let (k, of, what) = c.progress();
+            let text = format!("{}Not finished: Theos was switched off during step {} of {} ({}).\r\n", c.finish().replace("Under way: ", "Was under way: "), k + 1, of, what);
+            let _ = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &[(crate::checkup::FILE, text.as_bytes())]);
+        }
+    }
+
+    /// Note in the settings how the firmware's deeper idle state did (see
+    /// `Settings::deeper_idle`). True once it's saved.
+    pub fn set_deeper_idle_mark(&mut self, v: u8) -> bool {
+        let mut s = self.settings;
+        s.deeper_idle = v;
+        self.apply_settings(s);
+        self.storage.library.is_some() && self.storage.read_root_file(&mut self.usb, "Settings.txt").is_some_and(|b| core::str::from_utf8(&b).is_ok_and(|t| t.lines().any(|l| l.trim() == alloc::format!("deeper_idle={}", v))))
     }
 
     /// Note in the settings how the graphics chip's engines are doing (see

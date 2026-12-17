@@ -683,6 +683,11 @@ impl Net {
         self.on && self.link && joined && lan.ready() && lan.conns.iter().all(|c| c.gone()) && self.printers.iter().all(|p| p.asked) && !lan.browser.watched
     }
 
+    /// The card's own interrupt is proven: what arrives wakes Theos, so it needn't be asked.
+    pub fn heard(&self) -> bool {
+        matches!(&self.card, Some(Card::Intel(c)) if c.heard())
+    }
+
     /// The Printers app is open (ask the link more often), or not.
     pub fn watch(&mut self, watched: bool) {
         if let Some(lan) = &mut self.lan {

@@ -77,6 +77,25 @@ pub fn deep_idle_hint() -> Option<(u32, u32)> {
 
 pub fn set_deep_idle(_hint: Option<u32>) {}
 
+pub fn fake_deep_idle() {}
+
+pub const DEEPER_UNTRIED: u8 = 0;
+pub const DEEPER_TRYING: u8 = 1;
+pub const DEEPER_FAILED: u8 = 3;
+
+/// The PC's trial of the firmware's deeper idle state: nothing to try here.
+pub struct DeeperTrial;
+
+impl DeeperTrial {
+    pub const fn new() -> DeeperTrial {
+        DeeperTrial
+    }
+    pub fn on_trial(&self) -> bool {
+        false
+    }
+    pub fn turn(&mut self, _now: u64, _mark: u8, _ready: bool, _save: &mut dyn FnMut(u8) -> bool) {}
+}
+
 /// Microseconds since start.
 pub fn now_us() -> u64 {
     (timestamp() as u128 * 1_000_000 / freq() as u128) as u64

@@ -45,6 +45,8 @@ pub enum SettingsAction {
     KidsPin { then_on: bool },
     /// The people who use the computer (`people.rs`).
     People(PersonAct),
+    /// Check this computer (`checkup.rs`).
+    CheckComputer,
 }
 
 /// What Settings > People asks the desktop for.
@@ -170,6 +172,7 @@ enum Act {
     ReadNotices,
     NaturalVoice,
     TrySpeech,
+    CheckComputer,
     OneClick,
     Steady,
     /// The mouse's or the touchpad's speed set to this (1..=20), or (Slide) where the
@@ -976,6 +979,7 @@ impl SettingsApp {
                 ui.end_card();
             }
         }
+        self.check_card(ui);
         match crate::hwmon::latest() {
             Some(r) => {
                 ui.card(&format!("Sensors ({})", r.chip));
@@ -996,6 +1000,37 @@ impl SettingsApp {
                 ui.end_card();
             }
         }
+    }
+
+    /// Check this computer: the button, how far a check has got, and the last one's results
+    /// (what's worth knowing and what's wrong first).
+    fn check_card(&self, ui: &mut Ui) {
+        use crate::checkup::{Status, Verdict};
+        ui.card("Check this computer");
+        let status = crate::checkup::status();
+        let running = matches!(status, Some(Status::Running(..)));
+        let row = ui.row("Safety, speed and power use", "All of it written to CHECKUP.TXT on the Theos stick", ROW + 8);
+        ui.button(Rect::new(row.x + row.w - 170, row.y + (row.h - 38) / 2, 170, 38), if running { "Checking..." } else { "Check now" }, !running, if running { Act::None } else { Act::CheckComputer });
+        match status {
+            Some(Status::Running(k, n, what)) => ui.info(&format!("Step {} of {}", k, n), what),
+            Some(Status::Done(list)) => {
+                let count = |v: Verdict| list.iter().filter(|x| x.1 == v).count();
+                let (good, notes, problems, stopped) = (count(Verdict::Good), count(Verdict::Note), count(Verdict::Problem), count(Verdict::Stopped));
+                let mut sum = format!("{} good, {} worth knowing, {} problem{}", good, notes, problems, if problems == 1 { "" } else { "s" });
+                if stopped > 0 {
+                    sum.push_str(&format!(", {} that stopped Theos", stopped));
+                }
+                ui.info("Last check", &sum);
+                for v in [Verdict::Stopped, Verdict::Problem, Verdict::Note] {
+                    for (title, _, text) in list.iter().filter(|x| x.1 == v) {
+                        let label = format!("{}: {}", title, v.word());
+                        ui.stacked_long(&label, text, "");
+                    }
+                }
+            }
+            None => {}
+        }
+        ui.end_card();
     }
 
     fn appearance(&self, ui: &mut Ui, s: &Settings, screen: (usize, usize)) {
@@ -1799,6 +1834,7 @@ impl SettingsApp {
             Act::ReadNotices => n.read_notices = !n.read_notices,
             Act::NaturalVoice => n.natural_voice = !n.natural_voice,
             Act::TrySpeech => return SettingsAction::TrySpeech,
+            Act::CheckComputer => return SettingsAction::CheckComputer,
             Act::OneClick => n.one_click = !n.one_click,
             Act::Steady => n.steady = !n.steady,
             Act::Spell(i) => n.spelling = i,

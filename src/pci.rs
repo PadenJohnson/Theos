@@ -97,6 +97,13 @@ fn ecam_at(bus: u8, dev: u8, func: u8, off: u8) -> Option<u64> {
     Some(base + (((bus - first) as u64) << 20 | (dev as u64 & 31) << 15 | (func as u64 & 7) << 12 | off as u64))
 }
 
+/// Configuration space is reached through memory (ECAM, every PCI Express PC), with no lock:
+/// safe to touch from inside an interrupt.
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+pub fn config_lock_free() -> bool {
+    ECAM.load(Relaxed) != 0 && BRCM.load(Relaxed) == 0
+}
+
 pub fn read32(bus: u8, dev: u8, func: u8, off: u8) -> u32 {
     let _pi = (BRCM.load(Relaxed) != 0).then(|| CONFIG.lock());
     if let Some(a) = ecam_at(bus, dev, func, off & 0xFC) {

@@ -432,6 +432,16 @@ fn with_boot_read<R>(storage: &mut Storage, usb: &mut Usb, f: impl FnOnce(&mut f
     run(&mut dev, total)
 }
 
+/// A file at the top of the boot partition (None if it isn't there or can't be read).
+pub fn read_boot_file(storage: &mut Storage, usb: &mut Usb, name: &str) -> Option<Vec<u8>> {
+    with_boot_esp(storage, usb, |vol, dev| {
+        let root = vol.root();
+        let f = vol.find(dev, &root, name).map_err(|e| String::from(e.message()))?.ok_or("not there")?;
+        vol.read_file(dev, &f).map_err(|e| String::from(e.message()))
+    })
+    .ok()
+}
+
 /// The files in a folder at the top of the boot partition (the demo songs in "music").
 pub fn boot_folder(storage: &mut Storage, usb: &mut Usb, folder: &str) -> Result<Vec<fs::DirEntry>, String> {
     with_boot_read(storage, usb, |vol, dev| {

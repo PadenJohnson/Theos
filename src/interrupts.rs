@@ -100,7 +100,16 @@ pub fn tickless_start(allowed: bool) {
 
 /// (Times the timer woke the first core, long sleeps it was set for) since the last call.
 pub fn timer_wakes() -> (u64, u64) {
-    (TIMER_WAKES.swap(0, Ordering::Relaxed), LONG_SLEEPS.swap(0, Ordering::Relaxed))
+    let w = TIMER_WAKES.swap(0, Ordering::Relaxed);
+    LAST_MINUTE.store(w, Ordering::Relaxed);
+    (w, LONG_SLEEPS.swap(0, Ordering::Relaxed))
+}
+
+/// The wake-ups in the last minute the log counted (None before the first).
+static LAST_MINUTE: AtomicU64 = AtomicU64::new(u64::MAX);
+
+pub fn last_minute_wakes() -> Option<u64> {
+    Some(LAST_MINUTE.load(Ordering::Relaxed)).filter(|&w| w != u64::MAX)
 }
 
 /// The first core with nothing to do: sleep until an interrupt, the timer's coming `ticks`
@@ -571,6 +580,12 @@ fn quiet_lapic() {
     kprintln!("theos: local APIC at {:#x} quieted", phys);
 }
 
+/// Whether an interrupt on this vector is waiting at this core's local APIC (requested,
+/// not yet taken: interrupts are held off).
+pub fn apic_pending(vector: u8) -> bool {
+    APIC_MODE.load(Ordering::Relaxed) && lapic_read(0x200 + (vector as u32 / 32) * 0x10) & (1 << (vector % 32)) != 0
+}
+
 fn lapic_eoi() {
     let v = LAPIC.load(Ordering::Relaxed);
     if v != 0 {
@@ -724,6 +739,11 @@ pub fn handle(f: &mut Frame, float: &mut FloatState) {
         }
         // The local APIC's own spurious interrupt: needs no acknowledgement.
         VEC_LAPIC_SPURIOUS => note_stray("APIC spurious"),
+        // A device's own interrupt (`irq.rs`): its doorbell rung, nothing more here.
+        v if crate::irq::owns(v) => {
+            crate::irq::arrived(v);
+            lapic_eoi();
+        }
         // Any other vector (an interrupt the firmware set up): acknowledged at the APIC.
         _ => {
             lapic_eoi();
