@@ -1395,6 +1395,19 @@ Kids mode.
   On a Latitude E6530 left alone for four minutes (Wi-Fi joined, a USB mouse): 2,123
   wake-ups a minute, the first core in its deepest sleep 96% of the time, the whole
   processor drawing 5.1 W.
+- **Devices that wake Theos themselves** (new, *waiting for a try*): a USB 3 controller and
+  an Intel wired network card now send Theos an interrupt of their own when they have
+  something (a key, the mouse moving, a frame from the network), instead of Theos asking
+  them every 30 milliseconds. Each is made to send one on purpose at start and trusted
+  only if it arrives; one that floods Theos (over 2,000 in a tenth of a second) is
+  silenced and asked again. In the test emulator, idle with a USB keyboard and mouse: 631
+  wake-ups a minute instead of 2,004; with the local network on as well, 629. Sound
+  playing wakes Theos 20 times a second instead of 100, and with the screen asleep it
+  sleeps a second at a time.
+- **The firmware's deeper idle state, measured** (new, *waiting for a try*): where a
+  laptop's firmware lists a deeper sleep for idle cores than Theos picks itself (C7 on the
+  E6530), Theos measures a quiet minute at each, with the processor's own energy counter,
+  and keeps the deeper one only if it works and costs no more.
 - **Disk health** (new): the disks inside the computer keep their own health reports, and
   Theos reads them: Drives shows each one's health, temperature, hours of use and (for SSDs)
   how much of its life is used. A disk that says it is failing, or has places it can no
@@ -1878,6 +1891,22 @@ In sections with a sidebar, saved in Theos storage:
 
 ## Diagnostics
 
+- **Check this computer** (new): Settings > This PC, "Check now". In one go, Theos looks
+  at what keeps the computer safe (the processor's guards, known processor flaws, whether
+  the firmware's flash chip and private memory are locked, the security chip, whether
+  devices can be kept to their own memory, the random numbers),
+  how quick it is (one core and all of them, the memory, encrypting, each disk and the
+  stick, read only) and how little power it uses (which devices wake Theos themselves,
+  how deeply idle cores sleep, the power drawn), and writes it all in plain words to
+  CHECKUP.TXT on the Theos stick, with what each finding means. Settings shows what's
+  worth knowing and what's wrong. A step that hangs the computer is recorded as the one
+  that did, and the check carries on after it at the next start; each figure says what it
+  was at the last check; and nothing in the report names the people, the computer's
+  serial numbers or its network addresses. *Tried in the emulator as a PC and as a
+  Raspberry Pi (whose own safety checks are still to come).*
+- **The processor's guards** (new): on processors that have them, the kernel never runs
+  code from an app's memory (SMEP) and apps can't read where the kernel keeps its tables
+  (UMIP).
 - F12 shows the log; S saves it (and what the NVIDIA driver read) to the Theos stick.
 - A crash screen with what went wrong and the build, for reporting problems.
 - **One app failing no longer stops everything** (new). Theos is one program, which is what

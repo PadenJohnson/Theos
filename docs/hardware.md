@@ -145,7 +145,9 @@ started) and that the boot photos and the stick are found.
 
 The local network (printers and scanners in the house; never the internet: see
 [network.md](network.md)) runs on a wired card. Two drivers, both polled, neither started
-until the network is switched on in Printers:
+until the network is switched on in Printers (since 2026-12-17 an Intel card with MSI
+wakes Theos itself when a frame comes or the link changes, instead of being asked every
+30 ms: [development.md](development.md), "Devices that wake Theos"):
 
 - **Intel** (`e1000.rs`): the legacy descriptor rings every generation takes. The plain
   cards (8254x; 82571 to 82574, 82583) are reset first; the ones built into Intel chipsets
@@ -672,7 +674,11 @@ the computer off or restarting it from Theos's menu within that minute puts the 
 `nodeepidle` leaves it off. To see what it saves, the log now says once a minute what the
 processor drew over that minute (`cpu: ... package 4.2 W`). Not done: AMD processors (their
 deeper states are entered through an I/O port the firmware describes, not MWAIT hints).
-(Choosing the processor's speed came on 2026-12-09: see below.)
+(Choosing the processor's speed came on 2026-12-09: see below. Since 2026-12-17 a deeper
+state the firmware lists, C7 on the E6530, is measured for a minute against Theos's own
+and kept if it works and costs no more; and SMEP and UMIP are switched on where the
+processor has them: [development.md](development.md), "Devices that wake Theos, and a
+check of this computer".)
 
 ## The processor's speed, and a timer that doesn't tick (2026-12-09)
 
@@ -918,7 +924,10 @@ Theos drove USB 3 (xHCI) controllers fully and USB 2 (EHCI) ones for drives, pri
 phones and hubs, but keyboards and mice only on USB 3: EHCI had no interrupt transfers, and
 USB 1 controllers weren't driven at all. So on the E6530 a mouse in a USB-2-only port did
 nothing, and on PCs from before about 2010 (no USB 3, and slow devices on USB 1 controllers)
-only a PS/2 keyboard worked. Since 2026-11-30 every kind is driven, all polled:
+only a PS/2 keyboard worked. Since 2026-11-30 every kind is driven, all polled (since
+2026-12-17 a USB 3 controller with MSI-X or MSI wakes Theos itself when it has an event, so
+its keyboards and mice needn't be asked every 30 ms: [development.md](development.md),
+"Devices that wake Theos"):
 
 - **EHCI** (`ehci.rs`): interrupt transfers on the periodic schedule (a queue head per
   endpoint, asked every frame, split transactions for keyboards behind a USB 2 hub). A

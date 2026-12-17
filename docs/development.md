@@ -97,6 +97,7 @@ may point the other way now.)
 - [NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)](#nvidia-the-laptops-dark-hdmi-and-sound-over-hdmi-2026-12-15)
 - [Raspberry Pi 5 (2026-12-13)](#raspberry-pi-5-2026-12-13)
 - [More from the firmware: processors, temperatures, fans, interrupts (2026-12-17, later)](#more-from-the-firmware-processors-temperatures-fans-interrupts-2026-12-17-later)
+- [Devices that wake Theos, and a check of this computer (2026-12-17, evening)](#devices-that-wake-theos-and-a-check-of-this-computer-2026-12-17-evening)
 
 # Building, trying and releasing
 
@@ -257,6 +258,10 @@ Boot options (`--cmdline`):
 | `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
 | `testtouch` | Pretend touch-screen touches: a tap on the Applications button, a tap on Settings, then (4 seconds later) a swipe up in it, which scrolls it |
 | `nodeepidle` | Idle cores only halt (no deep idle states; see hardware.md) |
+| `fakedeepidle` | QEMU: deep idle chosen as on an Intel laptop whose firmware lists C7 (the cores still only halt), so deep idle's trial and then the deeper state's measured trial run (`cpu::DeeperTrial`; needs a library for the marks, e.g. `--internal sata:<image>`) |
+| `irqstormtest` | 40 s after start, the first device with its own interrupt is flooded with it (self-interrupts on its vector) until the storm guard silences it (`irq: ... silenced, and asked again`) |
+| `checkup` | Check this computer as soon as the desktop is ready (as Settings > This PC's "Check now"); the report goes to CHECKUP.TXT on the boot stick (use `--boot-stick`: the development boot folder isn't a stick Theos can write to) |
+| `checkuphang=<step>` | That step of the check hangs on purpose (`memory`, `disks`, ...: the keys in `checkup.rs`), to see the next start carry on after it |
 | `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
 | `notickless` | A steady 100 Hz timer tick, counted, instead of the timer set for when Theos next needs to look |
 | `testhealth` | Every internal disk says it is failing: Drives shows it in red and the desktop gives its warning 20 seconds after start |
@@ -3449,4 +3454,131 @@ first reading took 657 ms where the crate took 1,498 ms on the same laptop.
   laptop tables as before.
 - **Left:** deep idle as deep as the firmware lists (C7 on the E6530), tried as carefully
   as deep idle was; interrupts taken through these routes (a laptop with nothing polling
-  sleeps deeper); desktops, whose firmware's code Theos still leaves alone.
+  sleeps deeper); desktops, whose firmware's code Theos still leaves alone. (The first two
+  are taken up in the next section.)
+
+## Devices that wake Theos, and a check of this computer (2026-12-17, evening)
+
+Two pieces of work from one list, aimed at fast, frugal and safe.
+
+**Devices that interrupt** (`src/irq.rs`). Theos's drivers look at their devices in the
+main loop, and until now the loop also had to wake every 30 ms just to ask a USB keyboard
+or mouse, a Bluetooth adapter or the joined local network whether they had anything (2,004
+wake-ups a minute, idle, in the test machine with a USB keyboard and mouse). Now a device
+with message-signalled interrupts (MSI-X or MSI: every PCI Express device has one) can
+wake the first core itself, on a vector of its own (0x90 to 0xCF, handed out in turn).
+Three rules:
+
+- **The interrupt only rings a doorbell.** No driver code runs in it: it notes which
+  device it was (one bit), counts it, acknowledges the local APIC and returns; the driver
+  runs in the main loop as before. Nothing a device sends reaches further than that bit.
+- **Proven before trusted.** Each device is made to send one interrupt on purpose when
+  it's set up: the USB controller a command that does nothing (No Op, type 23), the Intel
+  network card a link change it raises itself (ICS). Only if it arrives within 50 ms (or
+  is waiting at the local APIC) is the device trusted; otherwise its interrupt is
+  switched off and it's asked as before, and the log says which.
+- **A storm guard.** More than 2,000 interrupts in a tenth of a second from one device
+  (a fault, or a device that means harm) and it's silenced: masked at once where that
+  needs no lock (an MSI-X entry's own mask; MSI where configuration space is memory,
+  ECAM, which every PCI Express PC has), else at the main loop's next turn; its old-style
+  interrupt line held off too (the command register's "interrupt disable"); its devices
+  asked again; a line in the log.
+
+The devices moderate themselves too: the USB controller sends at most one a millisecond
+(IMOD 4000, in 250 ns steps), the network card the same (ITR 3906, in 256 ns steps), so a
+burst is one wake-up. After deep sleep and hibernation every proven source is set up
+again (the firmware restores a device's header, not its interrupt registers); a device
+set up again keeps its vector and is proven again.
+
+Done for USB 3 controllers (xHCI, interrupter 0) and Intel's wired network cards (MSI
+only: on the 82574 MSI-X wants its causes mapped to entries, IVAR). After the
+controller's interrupt the driver clears "event handler busy" even when the events were
+read before it came, or no other would come; the network card's causes are read (which
+clears them) before its ring. With them heard, the main loop's longest sleep is a tenth
+of a second, as with a PS/2 keyboard; while sound plays it's now 50 ms (it was 10: sound
+is queued 300 ms ahead); with the screen asleep and nothing to ask, a second (it was a
+quarter).
+
+In the test machine (4 cores, a USB keyboard and mouse, idle, a minute after start):
+631 wake-ups a minute, against 2,004 before. With the local network on as well (an
+e1000e card on QEMU's network): 629. Typing into Notes and the pointer as before. Deep
+sleep and back: the controller set up and proven again on the same vector. Boot option
+`irqstormtest` floods the USB controller's vector 40 s in: silenced after 2,000 in a
+tenth of a second, and the keyboard and mouse asked again (2,211 wake-ups that minute).
+The log: `irq: USB 1b36:000d interrupts by MSI-X on vector 0x90: proven`, and once a
+minute `irq: interrupts in the last minute: USB 1b36:000d 0, network (Intel) 0`. On the
+Raspberry Pi nothing changes yet (`src/irq_none.rs`: its PCI Express controller's MSI
+isn't set up).
+
+**The firmware's deeper idle state, measured** (`cpu::DeeperTrial`). The E6530's firmware
+lists C7 (MWAIT 0x30) below Theos's own choice from the processor (C6). Deeper isn't
+always cheaper (a core woken often fills its emptied caches again), so it's measured on
+the computer: once deep idle itself is confirmed, 90 seconds after start, a minute at
+Theos's own depth, then (the mark `deeper_idle=1` saved first) a minute at the
+firmware's, each with the package's energy counter (RAPL), the first core's time awake
+(MPERF) and the C7 residency counters. Kept (`deeper_idle=2`, and used at once at later
+starts) unless both minutes were quiet (the core awake under 5%) and the deeper one drew
+over 5% more (`=4`: back to Theos's own). A start that finds `1` leaves it off (`=3`);
+switching off from the menu during the trial puts `0` back. The two minutes go to the log
+(`cpu: idle at MWAIT hint 0x20: package 2.31 W, ...`). Also fixed: the firmware's limit
+on idle depth is read on another core and could arrive before Theos chose its own depth,
+in which case it was lost; now whichever comes second applies both. Boot option
+`fakedeepidle` plays the E6530's case in QEMU (the cores only halt): the trial ran its two
+minutes and kept the deeper state, and the next start used it at once.
+
+**The processor's guards** (`cpu::guards`, every core as it starts, and again after deep
+sleep): SMEP (the kernel never runs code from an app's memory) and UMIP (an app can't run
+SGDT and the like) where the processor has them. Theos's loader never marks the kernel's
+own pages as reachable from an app, so nothing of the kernel's is affected. The E6530's
+Ivy Bridge has SMEP, not UMIP. SMAP (the kernel touching an app's memory only on purpose)
+is left for later: every place the kernel reads an app's memory would have to say so.
+Tried with `--cpu max`: the desktop, a game running separately (Neon Grill), deep sleep.
+
+**Check this computer** (`src/checkup.rs`; Settings > This PC, "Check now"; boot option
+`checkup`). Fourteen steps, each short, one a turn of the main loop so the screen shows how
+far it has got:
+
+| Group | Steps |
+|---|---|
+| Safe | the processor's guards (no-execute, write protection, SMEP, UMIP; SMAP offered); known flaws (Meltdown from ARCH_CAPABILITIES' RDCL_NO, else any Intel processor is taken as open to it; MDS; the microcode revision); the firmware's own protection (Intel: BIOS_CNTL's write enable, lock and SMM-only bits at 0xDC of the SPI controller 0:31.5 or the LPC bridge 0:31.0; SMRAMC's D_LCK at 0x88 of the host bridge from Sandy Bridge on); the TPM (the TPM2 or TCPA table; its maker from the TIS registers where it has them); devices kept to their own memory (a DMAR or IVRS table); random numbers (RDRAND and RDSEED: 64 words each, no repeats, no all ones or zeros, ones within four spreads of half; Theos's own store) |
+| Quick | one core and all of them (a multiply-and-shift loop, 20 million rounds, alone and on every core); the memory (copying 32 MiB, and a random walk through 32 MiB for how long a read takes); encrypting (AES over a megabyte, eight times); each internal disk and the stick (read only: up to 32 MiB from the start, then 4 KiB from all over for a second) |
+| Frugal | which devices wake Theos themselves, and the last minute's wake-ups; how deeply idle cores sleep (and the deeper trial's result, and the last minute's residencies); the power drawn and the battery |
+| Devices | a second monitor, sound, the disks' own health reports, the battery's health |
+
+The report goes to CHECKUP.TXT on the stick's boot partition (an installed Theos's own),
+in plain words: each finding's line, then what it means and what could be done. Three
+things make it more than a list:
+
+- **It survives what it finds.** Before each step the report so far is written with
+  `Under way: <step>` at its end. A start that finds that line records the step as the one
+  that stopped Theos and carries on after it, with what was found before it (its lines,
+  explanations and figures read back). Switching off from the menu during a check writes
+  "Not finished" instead. Boot option `checkuphang=<step>` hangs that step on purpose: in
+  the test machine the next start said `Theos stopped during "The memory's speed" last
+  time; carrying on after it` and finished.
+- **It compares.** The last finished report is kept as CHECKPREV.TXT; each figure (a list
+  of `name=value` at the end of the report) that moved by more than 5% says what it was
+  ("at the last check, encrypting was 20 MB a second").
+- **It names nothing personal**: no serial numbers, network addresses, names or file
+  names, so it can be passed on to get help.
+
+In the test machine, as a PC with `--cpu max` from a stick image: 10 good, 3 worth knowing
+(no TPM, no IOMMU table, idle cores only halt), 1 problem (QEMU's chipset leaves the flash
+chip unlocked), in 48 seconds (most of it the memory walk, slow when emulated). On the
+Raspberry Pi kernel the six safe steps and two frugal ones say they aren't checked there
+yet. On the E6530 it should say: SMEP on, UMIP not on this processor; open to Meltdown
+(see below); a TPM 1.2; VT-d listed; the firmware's lock as Dell set it.
+
+**What the check already found to do**, now on the to-do list (STATUS.md): on processors
+open to Meltdown (the E6530's), keep the kernel's memory out of an app's address space
+while it runs (page table isolation); SMAP; the IOMMU, so a device on an ExpressCard or
+Thunderbolt port can't read all memory; Secure Boot's state passed to the kernel (the
+loader knows it, the kernel isn't told; it waits for the next change to the loader, since
+each one has to be enrolled again on computers with Secure Boot); a TPM 2.0 for storage
+keys, with the locking plan.
+
+**Left of the interrupts:** the Realtek network card, Intel Wi-Fi, HD Audio, SATA and
+NVMe with their own interrupts (the same three rules); devices without MSI (USB 2's EHCI,
+older sound chips) through the firmware's interrupt routes (`pciroutes.rs`), level
+triggered; the Raspberry Pi's PCI Express interrupts; and the desktop working out when it
+next has something to do, instead of looking every tenth of a second.
