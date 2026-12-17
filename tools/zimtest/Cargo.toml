@@ -6,3 +6,6 @@ description = "Checks Theos's ZIM (offline Wikipedia) reader and xz decoder on t
 
 [dependencies]
 ruzstd = { version = "0.9", default-features = false }
+
+[profile.release]
+overflow-checks = true
