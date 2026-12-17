@@ -600,7 +600,7 @@ impl Shooter {
     /// Nothing solid between two points?
     fn clear_line(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> bool {
         let (dx, dy) = (x1 - x0, y1 - y0);
-        let len = libm::sqrtf(dx * dx + dy * dy);
+        let len = real::sqrtf(dx * dx + dy * dy);
         let n = (len / 0.2) as i32 + 1;
         for k in 1..n {
             let t = k as f32 / n as f32;
@@ -613,7 +613,7 @@ impl Shooter {
 
     /// Distance along a ray to the first wall (doors count when mostly closed).
     fn wall_distance(&self, x: f32, y: f32, a: f32) -> f32 {
-        let (dx, dy) = (libm::cosf(a), libm::sinf(a));
+        let (dx, dy) = (real::cosf(a), real::sinf(a));
         let mut d = 0.0;
         while d < 40.0 {
             d += 0.05;
@@ -679,7 +679,7 @@ impl Shooter {
 
     fn hitscan(&mut self, a: f32, dmg: i32, sfx: &mut Sfx) {
         let wall = self.wall_distance(self.x, self.y, a);
-        let (dx, dy) = (libm::cosf(a), libm::sinf(a));
+        let (dx, dy) = (real::cosf(a), real::sinf(a));
         // The nearest robot or barrel the ray passes through.
         let mut best: Option<(f32, bool, usize)> = None;
         for (i, e) in self.enemies.iter().enumerate() {
@@ -753,19 +753,19 @@ impl Shooter {
         self.blasts.push((x, y, 30));
         sfx.play(Sound::Boom);
         for k in 0..self.enemies.len() {
-            let d = libm::sqrtf(sq(self.enemies[k].x - x) + sq(self.enemies[k].y - y));
+            let d = real::sqrtf(sq(self.enemies[k].x - x) + sq(self.enemies[k].y - y));
             if d < 2.5 {
                 self.damage_enemy(k, (90.0 * (1.0 - d / 2.5)) as i32 + 10, sfx);
             }
         }
-        let d = libm::sqrtf(sq(self.x - x) + sq(self.y - y));
+        let d = real::sqrtf(sq(self.x - x) + sq(self.y - y));
         if d < 2.5 {
             self.hurt_player((50.0 * (1.0 - d / 2.5)) as i32, sfx);
         }
         // Chain reactions.
         for k in 0..self.things.len() {
             if k != i && self.things[k].sprite == SP_BARREL && !self.things[k].taken {
-                let d = libm::sqrtf(sq(self.things[k].x - x) + sq(self.things[k].y - y));
+                let d = real::sqrtf(sq(self.things[k].x - x) + sq(self.things[k].y - y));
                 if d < 2.0 {
                     self.things[k].hp = 0;
                     self.explode(k, sfx);
@@ -802,7 +802,7 @@ impl Shooter {
     /// within a square and a half, if it's a shut door; and any shut door his shoulders
     /// would brush. (Going backwards counts: it's the way he moves, not the way he looks.)
     fn walk_up_to_doors(&mut self, mx: f32, my: f32, sfx: &mut Sfx) {
-        let len = libm::sqrtf(mx * mx + my * my);
+        let len = real::sqrtf(mx * mx + my * my);
         if len <= 0.0 {
             return;
         }
@@ -842,7 +842,7 @@ impl Shooter {
         // exit switch exactly, or stand square on to it.
         let mut found = None;
         for off in [0.0f32, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6] {
-            let (dx, dy) = (libm::cosf(self.angle + off), libm::sinf(self.angle + off));
+            let (dx, dy) = (real::cosf(self.angle + off), real::sinf(self.angle + off));
             let mut d = 0.1;
             while d < 1.7 {
                 let (cx, cy) = ((self.x + dx * d) as i32, (self.y + dy * d) as i32);
@@ -947,7 +947,7 @@ impl Shooter {
             }
             e.flash = (e.flash - 1).max(0);
             let (dx, dy) = (px - e.x, py - e.y);
-            let dist = libm::sqrtf(dx * dx + dy * dy).max(0.01);
+            let dist = real::sqrtf(dx * dx + dy * dy).max(0.01);
             e.sight -= 1;
             if e.sight <= 0 {
                 e.sight = 12;
@@ -997,10 +997,10 @@ impl Shooter {
                         };
                         e.cool = cool + rand_below(40) as i32;
                         e.flash = 8;
-                        let base = libm::atan2f(dy, dx);
+                        let base = real::atan2f(dy, dx);
                         for s in 0..n {
                             let a = base + (s as f32 - (n - 1) as f32 / 2.0) * spread + (rand_below(100) as f32 / 100.0 - 0.5) * 0.08;
-                            self.bolts.push(Bolt { x: e.x, y: e.y, dx: libm::cosf(a) * spd * 0.01, dy: libm::sinf(a) * spd * 0.01, dmg, life: 600 });
+                            self.bolts.push(Bolt { x: e.x, y: e.y, dx: real::cosf(a) * spd * 0.01, dy: real::sinf(a) * spd * 0.01, dmg, life: 600 });
                         }
                         sfx.play(Sound::Flip);
                     }
@@ -1101,7 +1101,7 @@ impl Shooter {
         if self.held & K_RIGHT != 0 {
             self.angle += turn;
         }
-        let (dx, dy) = (libm::cosf(self.angle), libm::sinf(self.angle));
+        let (dx, dy) = (real::cosf(self.angle), real::sinf(self.angle));
         let mut mx = 0.0;
         let mut my = 0.0;
         let sp = 3.4 * 0.01 * run;
@@ -1302,7 +1302,7 @@ impl Shooter {
         }
         let (px, py) = (ox + (self.x * s as f32) as i32, oy + (self.y * s as f32) as i32);
         c.circle(px, py, (s / 3).max(2), rgb(255, 255, 255));
-        super::line(c, px, py, px + (libm::cosf(self.angle) * s as f32) as i32, py + (libm::sinf(self.angle) * s as f32) as i32, 2, rgb(255, 255, 255));
+        super::line(c, px, py, px + (real::cosf(self.angle) * s as f32) as i32, py + (real::sinf(self.angle) * s as f32) as i32, 2, rgb(255, 255, 255));
     }
 
     fn title_buttons(r: Rect) -> ([Rect; 3], [Rect; 3]) {

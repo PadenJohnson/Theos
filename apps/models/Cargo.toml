@@ -6,4 +6,4 @@ description = "Theos's 3D Viewer and 3D Editor as a program of their own, run fo
 
 [dependencies]
 theos-app = { path = "../sdk" }
-libm = "0.2"
+real = { path = "../../src/math/real" }

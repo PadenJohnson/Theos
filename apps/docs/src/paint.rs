@@ -76,7 +76,7 @@ fn stamp_polys(kind: usize, cx: f32, cy: f32, r: f32) -> (Vec<Vec<(f32, f32)>>, 
                 .map(|k| {
                     let a = -pi / 2.0 + k as f32 * pi / 5.0;
                     let rr = if k % 2 == 0 { r } else { r * 0.42 };
-                    (cx + rr * libm::cosf(a), cy + rr * libm::sinf(a))
+                    (cx + rr * real::cosf(a), cy + rr * real::sinf(a))
                 })
                 .collect();
             (alloc::vec![pts], Vec::new())
@@ -86,9 +86,9 @@ fn stamp_polys(kind: usize, cx: f32, cy: f32, r: f32) -> (Vec<Vec<(f32, f32)>>, 
             let pts = (0..64)
                 .map(|k| {
                     let t = k as f32 * 2.0 * pi / 64.0;
-                    let s = libm::sinf(t);
+                    let s = real::sinf(t);
                     let x = 16.0 * s * s * s;
-                    let y = 13.0 * libm::cosf(t) - 5.0 * libm::cosf(2.0 * t) - 2.0 * libm::cosf(3.0 * t) - libm::cosf(4.0 * t);
+                    let y = 13.0 * real::cosf(t) - 5.0 * real::cosf(2.0 * t) - 2.0 * real::cosf(3.0 * t) - real::cosf(4.0 * t);
                     (cx + x / 17.0 * r, cy - y / 17.0 * r - r * 0.1)
                 })
                 .collect();
@@ -99,7 +99,7 @@ fn stamp_polys(kind: usize, cx: f32, cy: f32, r: f32) -> (Vec<Vec<(f32, f32)>>, 
             let mut v: Vec<Vec<(f32, f32)>> = (0..5)
                 .map(|k| {
                     let a = -pi / 2.0 + k as f32 * 2.0 * pi / 5.0;
-                    circle(cx + 0.55 * r * libm::cosf(a), cy + 0.55 * r * libm::sinf(a), 0.42 * r)
+                    circle(cx + 0.55 * r * real::cosf(a), cy + 0.55 * r * real::sinf(a), 0.42 * r)
                 })
                 .collect();
             v.push(circle(cx, cy, 0.3 * r));
@@ -110,7 +110,7 @@ fn stamp_polys(kind: usize, cx: f32, cy: f32, r: f32) -> (Vec<Vec<(f32, f32)>>, 
             let mut v = alloc::vec![circle(cx, cy, 0.5 * r)];
             for k in 0..8 {
                 let a = k as f32 * pi / 4.0;
-                let (ca, sa) = (libm::cosf(a), libm::sinf(a));
+                let (ca, sa) = (real::cosf(a), real::sinf(a));
                 let (pa, pb) = (-sa, ca);
                 v.push(alloc::vec![
                     (cx + 0.62 * r * ca + 0.12 * r * pa, cy + 0.62 * r * sa + 0.12 * r * pb),
@@ -127,11 +127,11 @@ fn stamp_polys(kind: usize, cx: f32, cy: f32, r: f32) -> (Vec<Vec<(f32, f32)>>, 
             let mut smile = Vec::new();
             for k in 0..=16 {
                 let a = pi * 0.15 + k as f32 * pi * 0.7 / 16.0;
-                smile.push((cx + 0.6 * r * libm::cosf(a), cy + 0.6 * r * libm::sinf(a)));
+                smile.push((cx + 0.6 * r * real::cosf(a), cy + 0.6 * r * real::sinf(a)));
             }
             for k in (0..=16).rev() {
                 let a = pi * 0.15 + k as f32 * pi * 0.7 / 16.0;
-                smile.push((cx + 0.45 * r * libm::cosf(a), cy + 0.45 * r * libm::sinf(a)));
+                smile.push((cx + 0.45 * r * real::cosf(a), cy + 0.45 * r * real::sinf(a)));
             }
             white.push(smile);
             (face, white)
@@ -323,7 +323,7 @@ fn ellipse_poly(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<(f32, f32)> {
     let n = ((rx + ry) as usize / 2).clamp(16, 180);
     (0..n).map(|k| {
         let t = k as f32 * core::f32::consts::TAU / n as f32;
-        (cx + rx * libm::cosf(t), cy + ry * libm::sinf(t))
+        (cx + rx * real::cosf(t), cy + ry * real::sinf(t))
     }).collect()
 }
 
@@ -336,7 +336,7 @@ fn round_rect_poly(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> Vec<(f32, f32)
     for (cx, cy, start) in corners {
         for k in 0..=8 {
             let t = (start + k as f32 * 90.0 / 8.0).to_radians();
-            v.push((cx + r * libm::cosf(t), cy + r * libm::sinf(t)));
+            v.push((cx + r * real::cosf(t), cy + r * real::sinf(t)));
         }
     }
     v
@@ -1153,7 +1153,7 @@ impl PaintEd {
                 let dir = if b == Btn::RotR { 1 } else { -1 };
                 for k in 0..14 {
                     let t = (200.0 + k as f32 * 18.0).to_radians();
-                    let (px, py) = (cx as f32 + 7.0 * libm::cosf(t) * dir as f32, cy as f32 + 7.0 * libm::sinf(t));
+                    let (px, py) = (cx as f32 + 7.0 * real::cosf(t) * dir as f32, cy as f32 + 7.0 * real::sinf(t));
                     c.fill_rect(px as i32 - 1, py as i32 - 1, 2, 2, ink);
                 }
                 let hx = cx + 7 * dir;

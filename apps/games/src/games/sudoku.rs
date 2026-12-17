@@ -364,7 +364,7 @@ impl Sudoku {
             if self.won_at != 0 && now < self.won_at + WAVE_US {
                 let t = (now - self.won_at) as f32 / 1e6 * 5.0 - (i % 9 + i / 9) as f32 * 0.45;
                 if t > 0.0 && t < core::f32::consts::PI {
-                    z += 0.7 * libm::sinf(t);
+                    z += 0.7 * real::sinf(t);
                 }
             }
             let row = if self.given[i] { 0 } else if clash[i] { 2 } else { 1 };
@@ -398,7 +398,7 @@ impl Sudoku {
         }
         let look = |z: f32| -> Option<usize> {
             let p = self.stage.on_table((x - v.x) as f32 + 0.5, (y - v.y) as f32 + 0.5, z)?;
-            let (cx, cy) = (libm::floorf(p[0] + 4.5), libm::floorf(4.5 - p[1]));
+            let (cx, cy) = (real::floorf(p[0] + 4.5), real::floorf(4.5 - p[1]));
             (cx >= 0.0 && cy >= 0.0 && cx < 9.0 && cy < 9.0).then(|| cy as usize * 9 + cx as usize)
         };
         match look(HIGH) {

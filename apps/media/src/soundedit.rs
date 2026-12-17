@@ -420,7 +420,7 @@ impl SoundEditor {
         let mut new = Vec::with_capacity(n * 2);
         for i in 0..n {
             for c in &ch {
-                new.push(libm::roundf(c[i] * 32768.0).clamp(-32768.0, 32767.0) as i16);
+                new.push(real::roundf(c[i] * 32768.0).clamp(-32768.0, 32767.0) as i16);
             }
         }
         self.change(a, z - a, new, what);
@@ -526,7 +526,7 @@ impl SoundEditor {
                 meter.push(&crate::math::audio::to_f32(&self.pcm[a * 2..z * 2]));
                 let was = meter.integrated();
                 if was > -69.0 {
-                    let gain = libm::powf(10.0, ((-14.0 - was) / 20.0) as f32);
+                    let gain = real::powf(10.0, ((-14.0 - was) / 20.0) as f32);
                     self.reshape("Even out", &|ch| {
                         let mut lim = crate::math::audio::Limiter::new(0.97);
                         for i in 0..ch[0].len() {
@@ -920,13 +920,13 @@ impl SoundEditor {
         // Time marks along the top.
         let secs_per_px = self.zoom / RATE as f64;
         let step = [0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0, 30.0, 60.0, 300.0, 600.0].into_iter().find(|&s| s / secs_per_px >= 90.0).unwrap_or(1200.0);
-        let first = libm::ceil(self.view as f64 / RATE as f64 / step) * step;
+        let first = real::ceil(self.view as f64 / RATE as f64 / step) * step;
         let mut t = first;
         while t * RATE as f64 <= self.view as f64 + w.w as f64 * self.zoom {
             let x = self.x_of((t * RATE as f64) as usize);
             c.fill_rect(x, w.y, 1, w.h, rgb(40, 46, 58));
             let s = t as u64;
-            let label = if step < 1.0 { format!("{}:{:02}.{:02}", s / 60, s % 60, libm::round((t - s as f64) * 100.0) as u64) } else { format!("{}:{:02}", s / 60, s % 60) };
+            let label = if step < 1.0 { format!("{}:{:02}.{:02}", s / 60, s % 60, real::round((t - s as f64) * 100.0) as u64) } else { format!("{}:{:02}", s / 60, s % 60) };
             if x + 4 + text_width(&label, Size::Small, false) < w.x + w.w {
                 c.text(x + 4, w.y + 4, &label, Size::Small, false, rgb(130, 140, 156));
             }

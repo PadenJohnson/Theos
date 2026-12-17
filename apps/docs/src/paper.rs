@@ -113,8 +113,8 @@ impl Paper {
     fn fill(&mut self, top: f64, bottom: f64, spans: impl Fn(f64, &mut [(f64, f64); 2]) -> usize) {
         let k = self.k();
         let (w, h) = (self.canvas.w, self.canvas.h);
-        let y0 = (libm::floor(top * k) as i64).clamp(0, h as i64);
-        let y1 = (libm::ceil(bottom * k) as i64).clamp(0, h as i64);
+        let y0 = (real::floor(top * k) as i64).clamp(0, h as i64);
+        let y1 = (real::ceil(bottom * k) as i64).clamp(0, h as i64);
         let ink = self.ink;
         for y in y0..y1 {
             let (mut first, mut last) = (w, 0usize);
@@ -189,11 +189,11 @@ impl Paper {
             if reach <= 0.0 {
                 return 0;
             }
-            let half = libm::sqrt(reach);
+            let half = real::sqrt(reach);
             let hole = inner * inner - dy * dy;
             if hollow > 0.0 && hole > 0.0 {
                 // (A ring: the outside's stretch with the inside's taken out of its middle.)
-                let gap = libm::sqrt(hole);
+                let gap = real::sqrt(hole);
                 out[0] = (cx - half, cx - gap);
                 out[1] = (cx + gap, cx + half);
                 2
@@ -224,7 +224,7 @@ impl Paper {
     pub fn line(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) {
         let (x0, y0, x1, y1) = (near(x0), near(y0), near(x1), near(y1));
         let (dx, dy) = (x1 - x0, y1 - y0);
-        let len = libm::sqrt(dx * dx + dy * dy);
+        let len = real::sqrt(dx * dx + dy * dy);
         let half = self.pen / 2.0;
         if len < 0.01 {
             return self.disc(x0, y0, half.max(0.6), 0.0);
@@ -255,7 +255,7 @@ impl Paper {
             // (Within a corner's height of the top or the bottom, the sides come in along
             // the corner's curve.)
             let from_edge = (at - y).min(y + tall - at);
-            let inset = if from_edge < r { r - libm::sqrt((r * r - (r - from_edge) * (r - from_edge)).max(0.0)) } else { 0.0 };
+            let inset = if from_edge < r { r - real::sqrt((r * r - (r - from_edge) * (r - from_edge)).max(0.0)) } else { 0.0 };
             out[0] = (x + inset, x + wide - inset);
             1
         });
@@ -274,7 +274,7 @@ impl Paper {
 
     /// How tall the letters are in the picture's pixels.
     fn letters_tall(&self) -> u16 {
-        (libm::round(self.letters as f64 * self.k()) as u16).clamp(1, 3200)
+        (real::round(self.letters as f64 * self.k()) as u16).clamp(1, 3200)
     }
 
     pub fn triangle(&mut self, p: [(f64, f64); 3]) {
@@ -327,7 +327,7 @@ impl Paper {
                     let a = turned * core::f64::consts::PI / 180.0;
                     self.ink = darker;
                     self.pen = (r / 6.0).clamp(1.5, 4.0);
-                    self.line(at[0] + r * 0.25 * libm::cos(a), at[1] + r * 0.25 * libm::sin(a), at[0] + r * 0.8 * libm::cos(a), at[1] + r * 0.8 * libm::sin(a));
+                    self.line(at[0] + r * 0.25 * real::cos(a), at[1] + r * 0.25 * real::sin(a), at[0] + r * 0.8 * real::cos(a), at[1] + r * 0.8 * real::sin(a));
                 }
             }
         }
@@ -375,8 +375,8 @@ impl Paper {
         let k = self.k();
         let (x, y, wide, tall) = (x * k, y * k, wide * k, tall * k);
         let (pw, ph) = (self.canvas.w, self.canvas.h);
-        let (x0, y0) = ((libm::floor(x) as i64).clamp(0, pw as i64), (libm::floor(y) as i64).clamp(0, ph as i64));
-        let (x1, y1) = ((libm::ceil(x + wide) as i64).clamp(0, pw as i64), (libm::ceil(y + tall) as i64).clamp(0, ph as i64));
+        let (x0, y0) = ((real::floor(x) as i64).clamp(0, pw as i64), (real::floor(y) as i64).clamp(0, ph as i64));
+        let (x1, y1) = ((real::ceil(x + wide) as i64).clamp(0, pw as i64), (real::ceil(y + tall) as i64).clamp(0, ph as i64));
         if x1 <= x0 || y1 <= y0 {
             return;
         }
@@ -393,7 +393,7 @@ impl Paper {
                     for i in 0..nx {
                         let u = (px as f64 + (i as f64 + 0.5) / nx as f64 - x) * sx - 0.5;
                         let v = (py as f64 + (j as f64 + 0.5) / ny as f64 - y) * sy - 0.5;
-                        let (fu, fv) = (libm::floor(u), libm::floor(v));
+                        let (fu, fv) = (real::floor(u), real::floor(v));
                         let (tu, tv) = ((u - fu) as f32, (v - fv) as f32);
                         let (iu, iv) = (fu as i64, fv as i64);
                         for (c, w) in [(at(iu, iv), (1.0 - tu) * (1.0 - tv)), (at(iu + 1, iv), tu * (1.0 - tv)), (at(iu, iv + 1), (1.0 - tu) * tv), (at(iu + 1, iv + 1), tu * tv)] {
@@ -420,14 +420,14 @@ impl Paper {
     /// (clockwise): a thing's own picture in a game's world.
     pub fn picture_turned(&mut self, img: &crate::image::Image, cx: f64, cy: f64, wide: f64, tall: f64, degrees: f64) {
         let (cx, cy, wide, tall) = (near(cx), near(cy), near(wide), near(tall));
-        let turned = libm::fmod(near(degrees), 360.0);
+        let turned = real::fmod(near(degrees), 360.0);
         if turned.abs() < 0.05 {
             return self.picture(img, cx - wide / 2.0, cy - tall / 2.0, wide, tall);
         }
         if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) {
             return;
         }
-        let (sin, cos) = (libm::sin(turned * core::f64::consts::PI / 180.0), libm::cos(turned * core::f64::consts::PI / 180.0));
+        let (sin, cos) = (real::sin(turned * core::f64::consts::PI / 180.0), real::cos(turned * core::f64::consts::PI / 180.0));
         // (From here on in the paper's own pixels.)
         let k = self.k();
         let (cx, cy, wide, tall) = (cx * k, cy * k, wide * k, tall * k);
@@ -435,8 +435,8 @@ impl Paper {
         // (The box on the paper that the turned picture fits in.)
         let (ex, ey) = (hw * cos.abs() + hh * sin.abs(), hw * sin.abs() + hh * cos.abs());
         let (pw, ph) = (self.canvas.w, self.canvas.h);
-        let (x0, y0) = ((libm::floor(cx - ex) as i64).clamp(0, pw as i64), (libm::floor(cy - ey) as i64).clamp(0, ph as i64));
-        let (x1, y1) = ((libm::ceil(cx + ex) as i64).clamp(0, pw as i64), (libm::ceil(cy + ey) as i64).clamp(0, ph as i64));
+        let (x0, y0) = ((real::floor(cx - ex) as i64).clamp(0, pw as i64), (real::floor(cy - ey) as i64).clamp(0, ph as i64));
+        let (x1, y1) = ((real::ceil(cx + ex) as i64).clamp(0, pw as i64), (real::ceil(cy + ey) as i64).clamp(0, ph as i64));
         if x1 <= x0 || y1 <= y0 {
             return;
         }
@@ -451,7 +451,7 @@ impl Paper {
                     continue;
                 }
                 let (u, v) = ((lx + hw) * sx - 0.5, (ly + hh) * sy - 0.5);
-                let (fu, fv) = (libm::floor(u), libm::floor(v));
+                let (fu, fv) = (real::floor(u), real::floor(v));
                 let (tu, tv) = ((u - fu) as f32, (v - fv) as f32);
                 let (iu, iv) = (fu as i64, fv as i64);
                 let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
@@ -486,7 +486,7 @@ impl Paper {
         let face = self.face();
         // (Letters as tall as they are on the screen, drawn at its own pixels.)
         let (k, tall) = (self.k(), self.letters_tall());
-        self.canvas.text_face(libm::round(x * k * 64.0) as i32, libm::round(y * k) as i32 + tall as i32 * 4 / 5, &shown, face, tall, self.ink);
+        self.canvas.text_face(real::round(x * k * 64.0) as i32, real::round(y * k) as i32 + tall as i32 * 4 / 5, &shown, face, tall, self.ink);
         self.drawn += shown.len() * tall as usize * tall as usize / 2;
     }
 }

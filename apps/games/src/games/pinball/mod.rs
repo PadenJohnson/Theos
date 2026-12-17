@@ -1149,7 +1149,7 @@ impl Pinball {
             return (0.0, 0.0);
         }
         let k = (25 - t) as f32 / 25.0;
-        let w = libm::sinf(t as f32 * 1.9) * k;
+        let w = real::sinf(t as f32 * 1.9) * k;
         (w * 0.025, -w.abs() * 0.04)
     }
 

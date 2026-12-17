@@ -549,7 +549,7 @@ impl Cards {
                 continue;
             }
             let dragged = want[i][2] >= 0.4;
-            let k = 1.0 - libm::expf(-dt * if dragged { 45.0 } else { 16.0 });
+            let k = 1.0 - real::expf(-dt * if dragged { 45.0 } else { 16.0 });
             for j in 0..4 {
                 let d = want[i][j] - self.shown[i][j];
                 if d.abs() > 0.002 {
@@ -602,8 +602,8 @@ impl Cards {
                     let s = self.shown[i];
                     // On its way it rises (the further to go, the higher), and turning over
                     // it needs room for its edge.
-                    let far = libm::hypotf(want[i][0] - s[0], want[i][1] - s[1]);
-                    let lift = (far * 0.3).min(0.7) + 0.5 * libm::sinf(s[3] * core::f32::consts::PI);
+                    let far = real::hypotf(want[i][0] - s[0], want[i][1] - s[1]);
+                    let lift = (far * 0.3).min(0.7) + 0.5 * real::sinf(s[3] * core::f32::consts::PI);
                     Mat4::translate([s[0], s[1], s[2] + lift + THICK / 2.0]).mul(&Mat4::rotate_y(s[3] * core::f32::consts::PI)).mul(&Mat4::translate([0.0, 0.0, -THICK / 2.0]))
                 }
             };

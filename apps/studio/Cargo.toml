@@ -6,4 +6,4 @@ description = "Theos's Recording Studio as a program of its own: the only one th
 
 [dependencies]
 theos-app = { path = "../sdk" }
-libm = "0.2"
+real = { path = "../../src/math/real" }

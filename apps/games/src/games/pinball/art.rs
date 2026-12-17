@@ -99,11 +99,11 @@ pub(super) fn lamps() -> Vec<LampDef> {
     v.push(l(430.0, 627.0, Shape::Pill(50.0, 12.0), MAGENTA, "JACKPOT"));
     for d in 0..5 {
         let a = (-90.0 + 72.0 * d as f32).to_radians();
-        v.push(l(PLATE.0 + 40.0 * libm::cosf(a), PLATE.1 + 40.0 * libm::sinf(a), Shape::Dish(d, 15.0), DISH_COLORS[d], ""));
+        v.push(l(PLATE.0 + 40.0 * real::cosf(a), PLATE.1 + 40.0 * real::sinf(a), Shape::Dish(d, 15.0), DISH_COLORS[d], ""));
     }
     for k in 0..12 {
         let a = (-90.0 + 30.0 * k as f32).to_radians();
-        v.push(l(PLATE.0 + 80.0 * libm::cosf(a), PLATE.1 + 80.0 * libm::sinf(a), Shape::Circle(4.5), YELLOW, ""));
+        v.push(l(PLATE.0 + 80.0 * real::cosf(a), PLATE.1 + 80.0 * real::sinf(a), Shape::Circle(4.5), YELLOW, ""));
     }
     v.push(l(255.0, 699.0, Shape::Pill(108.0, 16.0), RED, "LUNCH RUSH"));
     for (k, t) in ["2X", "3X", "4X", "5X"].iter().enumerate() {
@@ -149,14 +149,14 @@ pub(super) fn rrect(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> Vec<(f32, f32
     for (cx, cy, a0) in [(x1 - r, y0 + r, -90.0f32), (x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, 90.0), (x0 + r, y0 + r, 180.0)] {
         for i in 0..=6 {
             let a = (a0 + 15.0 * i as f32).to_radians();
-            v.push((cx + r * libm::cosf(a), cy + r * libm::sinf(a)));
+            v.push((cx + r * real::cosf(a), cy + r * real::sinf(a)));
         }
     }
     v
 }
 
 fn rotate(pts: &[(f32, f32)], deg: f32, cx: f32, cy: f32) -> Vec<(f32, f32)> {
-    let (s, c) = (libm::sinf(deg.to_radians()), libm::cosf(deg.to_radians()));
+    let (s, c) = (real::sinf(deg.to_radians()), real::cosf(deg.to_radians()));
     pts.iter().map(|&(x, y)| (cx + x * c - y * s, cy + x * s + y * c)).collect()
 }
 
@@ -354,7 +354,7 @@ impl Art {
         });
         let sc = p(SAUCER.0, SAUCER.1);
         raised.circle_with(sc.0, sc.1, u(22.0), |nx, ny| {
-            let d = libm::sqrtf(nx * nx + ny * ny);
+            let d = real::sqrtf(nx * nx + ny * ny);
             if d < 0.76 {
                 // The hole: dark, deeper towards the far side.
                 (scale(0x140c0e, 1.0 - ny * 0.3), 255)
@@ -429,7 +429,7 @@ fn playfield_outline() -> Vec<(f32, f32)> {
     let n = 28;
     for i in 1..n {
         let a = core::f32::consts::PI * (1.0 + i as f32 / n as f32);
-        v.push((310.0 + 280.0 * libm::cosf(a), 300.0 + 280.0 * libm::sinf(a)));
+        v.push((310.0 + 280.0 * real::cosf(a), 300.0 + 280.0 * real::sinf(a)));
     }
     v.push((590.0, 300.0));
     v.push((590.0, 1000.0));
@@ -457,7 +457,7 @@ fn starburst(l: &mut Layer, c: (f32, f32), r: f32, col: u32, a: u32) {
     for i in 0..12 {
         let ang = (i as f32 * 30.0 + 7.0).to_radians();
         let len = if i % 2 == 0 { r } else { r * 0.6 };
-        let (ex, ey) = (c.0 + len * libm::cosf(ang), c.1 + len * libm::sinf(ang));
+        let (ex, ey) = (c.0 + len * real::cosf(ang), c.1 + len * real::sinf(ang));
         l.capsule(c.0, c.1, ex, ey, r * 0.025 + 0.6, col, a);
         l.circle(ex, ey, r * 0.07 + 0.8, col, a);
     }
@@ -470,7 +470,7 @@ fn twinkle(l: &mut Layer, c: (f32, f32), r: f32, col: u32) {
         .map(|i| {
             let a = (i as f32 * 45.0 - 90.0).to_radians();
             let rr = if i % 2 == 0 { r } else { r * 0.22 };
-            (c.0 + rr * libm::cosf(a), c.1 + rr * libm::sinf(a))
+            (c.0 + rr * real::cosf(a), c.1 + rr * real::sinf(a))
         })
         .collect();
     l.poly(&pts, col, 170);
@@ -511,7 +511,7 @@ fn shape_points(shape: Shape, k: f32, cx: f32, cy: f32) -> Option<Vec<(f32, f32)
             Some((0..10).map(|i| {
                 let a = (i as f32 * 36.0 - 90.0).to_radians();
                 let rr = if i % 2 == 0 { r } else { r * 0.45 };
-                (cx + rr * libm::cosf(a), cy + rr * libm::sinf(a))
+                (cx + rr * real::cosf(a), cy + rr * real::sinf(a))
             }).collect())
         }
         Shape::Circle(_) | Shape::Dish(..) => None,
@@ -560,7 +560,7 @@ fn lamp_sprite(d: &LampDef, lit: bool, s: f32) -> Sprite {
     l.draw(&rim, 0, 0, 200);
     let color = d.color;
     fill_shape(&mut l, d.shape, k, cx, cy, |x, y| {
-        let dist = (libm::sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy)) / rad.max(1.0)).min(1.0);
+        let dist = (real::sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy)) / rad.max(1.0)).min(1.0);
         if lit {
             (mixc(lighten(color, 0.75), color, (dist * 300.0).min(255.0) as u32), 255)
         } else {
@@ -605,7 +605,7 @@ pub(super) fn food(l: &mut Layer, dish: usize, cx: f32, cy: f32, r: f32, dim: bo
             let mut dome = Vec::new();
             for i in 0..=16 {
                 let a = core::f32::consts::PI * (1.0 + i as f32 / 16.0);
-                dome.push((cx + 0.64 * r * libm::cosf(a), cy - 0.1 * r + 0.55 * r * libm::sinf(a)));
+                dome.push((cx + 0.64 * r * real::cosf(a), cy - 0.1 * r + 0.55 * r * real::sinf(a)));
             }
             l.poly(&dome, c(0xe8a24c), 255);
             for &(dx, dy) in &[(-0.3, -0.4), (0.0, -0.5), (0.3, -0.38), (-0.12, -0.3), (0.16, -0.28)] {
@@ -686,17 +686,17 @@ fn bumper_sprite(kind: usize, lit: bool, s: f32) -> Sprite {
         0 => {
             // Burger: lettuce peeking out, a sesame bun.
             cap.circle_with(cx, cy, r, |nx, ny| {
-                let a = libm::atan2f(ny, nx);
-                let edge = 0.94 + 0.06 * libm::sinf(a * 9.0);
+                let a = real::atan2f(ny, nx);
+                let edge = 0.94 + 0.06 * real::sinf(a * 9.0);
                 if nx * nx + ny * ny <= edge * edge { (0x58b040, 255) } else { (0, 0) }
             });
             cap.circle(cx, cy, r * 0.88, 0xd89038, 255);
             cap.circle(cx - r * 0.18, cy - r * 0.2, r * 0.5, 0xe6a650, 140);
             for i in 0..11 {
                 let a = (i as f32 * 137.5).to_radians();
-                let d = r * 0.62 * libm::sqrtf((i as f32 + 0.5) / 11.0);
-                let (sx, sy) = (cx + d * libm::cosf(a), cy + d * libm::sinf(a));
-                let (ex, ey) = (sx + r * 0.08 * libm::cosf(a * 2.0), sy + r * 0.08 * libm::sinf(a * 2.0));
+                let d = r * 0.62 * real::sqrtf((i as f32 + 0.5) / 11.0);
+                let (sx, sy) = (cx + d * real::cosf(a), cy + d * real::sinf(a));
+                let (ex, ey) = (sx + r * 0.08 * real::cosf(a * 2.0), sy + r * 0.08 * real::sinf(a * 2.0));
                 cap.capsule(sx, sy, ex, ey, r * 0.045, 0xfff2d0, 255);
             }
         }
@@ -704,8 +704,8 @@ fn bumper_sprite(kind: usize, lit: bool, s: f32) -> Sprite {
             // Donut: dough, wavy pink icing, sprinkles, the hole.
             cap.circle(cx, cy, r, 0xc88446, 255);
             cap.circle_with(cx, cy, r * 0.9, |nx, ny| {
-                let a = libm::atan2f(ny, nx);
-                let edge = 0.93 + 0.07 * libm::sinf(a * 7.0);
+                let a = real::atan2f(ny, nx);
+                let edge = 0.93 + 0.07 * real::sinf(a * 7.0);
                 let d2 = nx * nx + ny * ny;
                 if d2 <= edge * edge && d2 >= 0.4 * 0.4 { (0xff6eb2, 255) } else { (0, 0) }
             });
@@ -713,22 +713,22 @@ fn bumper_sprite(kind: usize, lit: bool, s: f32) -> Sprite {
             for i in 0..16 {
                 let a = (i as f32 * 61.0 + 13.0).to_radians();
                 let d = r * (0.48 + 0.3 * ((i * 7 % 5) as f32 / 4.0));
-                let (sx, sy) = (cx + d * libm::cosf(a), cy + d * libm::sinf(a));
+                let (sx, sy) = (cx + d * real::cosf(a), cy + d * real::sinf(a));
                 let b = a * 3.0;
-                cap.capsule(sx, sy, sx + r * 0.1 * libm::cosf(b), sy + r * 0.1 * libm::sinf(b), r * 0.035, cols[i % 5], 255);
+                cap.capsule(sx, sy, sx + r * 0.1 * real::cosf(b), sy + r * 0.1 * real::sinf(b), r * 0.035, cols[i % 5], 255);
             }
             cap.circle_with(cx, cy, r * 0.3, |nx, ny| (chrome(nx * 0.8, ny * 0.8), 255));
         }
         _ => {
             // Cherry pie: crimped crust, red filling, a lattice.
             cap.circle_with(cx, cy, r, |nx, ny| {
-                let a = libm::atan2f(ny, nx);
-                let edge = 0.95 + 0.05 * libm::sinf(a * 16.0);
+                let a = real::atan2f(ny, nx);
+                let edge = 0.95 + 0.05 * real::sinf(a * 16.0);
                 if nx * nx + ny * ny <= edge * edge { (0xd9a352, 255) } else { (0, 0) }
             });
             cap.circle(cx, cy, r * 0.8, 0xb0182c, 255);
             for d in [-0.45f32, 0.0, 0.45] {
-                let half = libm::sqrtf((0.8f32 * 0.8 - d * d).max(0.0)) * r;
+                let half = real::sqrtf((0.8f32 * 0.8 - d * d).max(0.0)) * r;
                 cap.capsule(cx + d * r, cy - half, cx + d * r, cy + half, r * 0.08, 0xeab86a, 255);
                 cap.capsule(cx - half, cy + d * r, cx + half, cy + d * r, r * 0.08, 0xeab86a, 255);
             }
@@ -829,7 +829,7 @@ fn ramp_sprite(s: f32) -> Sprite {
     while d < total - 14.0 {
         let (a, b) = (point_at(d), point_at(d + 1.0));
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len = libm::sqrtf(dx * dx + dy * dy).max(1e-3);
+        let len = real::sqrtf(dx * dx + dy * dy).max(1e-3);
         let (fx, fy) = (dx / len, dy / len);
         let (nx, ny) = (-fy, fx);
         let tip = p(a.0 + fx * 6.0, a.1 + fy * 6.0);
@@ -869,7 +869,7 @@ fn ramp_sprite(s: f32) -> Sprite {
 }
 
 fn dist(a: (f32, f32), b: (f32, f32)) -> f32 {
-    libm::sqrtf((b.0 - a.0) * (b.0 - a.0) + (b.1 - a.1) * (b.1 - a.1))
+    real::sqrtf((b.0 - a.0) * (b.0 - a.0) + (b.1 - a.1) * (b.1 - a.1))
 }
 
 fn point_at(mut d: f32) -> (f32, f32) {
@@ -892,7 +892,7 @@ fn offset_path(off: f32) -> Vec<(f32, f32)> {
             let a = RAMP[if i == 0 { 0 } else { i - 1 }];
             let b = RAMP[if i == n - 1 { n - 1 } else { i + 1 }];
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-            let len = libm::sqrtf(dx * dx + dy * dy).max(1e-3);
+            let len = real::sqrtf(dx * dx + dy * dy).max(1e-3);
             (RAMP[i].0 + dy / len * off, RAMP[i].1 - dx / len * off)
         })
         .collect()
@@ -902,7 +902,7 @@ fn offset_path(off: f32) -> Vec<(f32, f32)> {
 
 /// A flipper: white plastic, red rubber edge, shaded as a rounded bar, a chrome pivot cap.
 pub(super) fn flipper(c: &mut Canvas, s: f32, x0: i32, y0: i32, px: f32, py: f32, len: f32, angle: f32, pressed: bool) {
-    let (dx, dy) = (libm::cosf(angle), libm::sinf(angle));
+    let (dx, dy) = (real::cosf(angle), real::sinf(angle));
     let (r0, r1) = (10.5f32, 6.8f32);
     let (tx, ty) = (px + dx * len, py + dy * len);
     let minx = ((px.min(tx) - r0 - 1.0) * s) as i32 + x0;
@@ -919,7 +919,7 @@ pub(super) fn flipper(c: &mut Canvas, s: f32, x0: i32, y0: i32, px: f32, py: f32
             let r = r0 + (r1 - r0) * t;
             let (ax, ay) = (px + dx * len * t, py + dy * len * t);
             let (ox, oy) = (x - ax, y - ay);
-            let d = libm::sqrtf(ox * ox + oy * oy);
+            let d = real::sqrtf(ox * ox + oy * oy);
             let cov = ((r - d) * s + 0.5).clamp(0.0, 1.0);
             if cov <= 0.0 {
                 continue;
@@ -937,7 +937,7 @@ pub(super) fn flipper(c: &mut Canvas, s: f32, x0: i32, y0: i32, px: f32, py: f32
     for yy in iy0..=iy1 {
         for xx in ix0..=ix1 {
             let (nx, ny) = ((xx as f32 + 0.5 - cx) / cr, (yy as f32 + 0.5 - cy) / cr);
-            let d = libm::sqrtf(nx * nx + ny * ny);
+            let d = real::sqrtf(nx * nx + ny * ny);
             let cov = ((1.0 - d) * cr + 0.5).clamp(0.0, 1.0);
             if cov > 0.0 {
                 c.blend(xx, yy, chrome(nx.clamp(-1.0, 1.0), ny.clamp(-1.0, 1.0)), (cov * 255.0) as u32);
@@ -948,10 +948,10 @@ pub(super) fn flipper(c: &mut Canvas, s: f32, x0: i32, y0: i32, px: f32, py: f32
 
 /// The spinner's flap seen from above as it turns: a chrome plate whose width changes.
 pub(super) fn spinner(c: &mut Canvas, s: f32, x0: i32, y0: i32, angle: f32, lit: bool) {
-    let half = libm::fabsf(libm::cosf(angle)) * 4.5 + 0.8;
+    let half = real::fabsf(real::cosf(angle)) * 4.5 + 0.8;
     let (xa, xb) = (SPINNER.0 + 9.0, SPINNER.1 - 9.0);
     let (ya, yb) = (SPINNER.2 - half, SPINNER.2 + half);
-    let face = libm::sinf(angle) > 0.0;
+    let face = real::sinf(angle) > 0.0;
     for yy in (y0 + (ya * s) as i32)..=(y0 + (yb * s) as i32) {
         let t = (((yy - y0) as f32 / s - ya) / (yb - ya).max(0.1)).clamp(0.0, 1.0);
         let base = if lit { 0xffe08a } else { 0xd8dde6 };

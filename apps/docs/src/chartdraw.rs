@@ -292,7 +292,7 @@ fn scatter(c: &mut Canvas, plot: Rect, ch: &Chart, d: &Data) {
     let (x0, x1, xs) = scale::value_axis(xlo, xhi, (plot.w / 70).clamp(3, 10) as usize);
     let (y0, y1, ys) = scale::value_axis(ylo, yhi, (plot.h / 40).clamp(3, 10) as usize);
     let (xd, yd) = (scale::decimals(xs), scale::decimals(ys));
-    let ylabels: Vec<String> = (0..=libm::round((y1 - y0) / ys) as usize).map(|i| label(y0 + ys * i as f64, yd)).collect();
+    let ylabels: Vec<String> = (0..=real::round((y1 - y0) / ys) as usize).map(|i| label(y0 + ys * i as f64, yd)).collect();
     let lab_w = ylabels.iter().map(|l| w64(l, face, px)).max().unwrap_or(0);
     let eq_h = if ch.trend { 16 * pts.len().min(4) as i32 + 4 } else { 0 };
     let area = Rect::new(plot.x + lab_w + 8, plot.y, plot.w - lab_w - 8, plot.h - 22 - eq_h);
@@ -306,7 +306,7 @@ fn scatter(c: &mut Canvas, plot: Rect, ch: &Chart, d: &Data) {
         let w = w64(l, face, px);
         c.text_face((area.x - 6 - w) * 64, py + 5, l, face, px, INK);
     }
-    let nx = libm::round((x1 - x0) / xs) as usize;
+    let nx = real::round((x1 - x0) / xs) as usize;
     let every = scale::label_every(nx + 1, w64(&label(x1, xd), face, px) as f64, 10.0, area.w as f64);
     for i in (0..=nx).step_by(every) {
         let x = x0 + xs * i as f64;
@@ -353,8 +353,8 @@ fn pie(c: &mut Canvas, plot: Rect, d: &Data) {
     for (i, v) in vals.iter().enumerate() {
         let a1 = a0 + v / total * core::f64::consts::TAU;
         let col = COLOURS[i % COLOURS.len()];
-        let steps = (libm::ceil((a1 - a0) * rad as f64 / 4.0) as usize).max(1);
-        let at = |a: f64| (cx + (libm::cos(a) * rad as f64) as i32, cy + (libm::sin(a) * rad as f64) as i32);
+        let steps = (real::ceil((a1 - a0) * rad as f64 / 4.0) as usize).max(1);
+        let at = |a: f64| (cx + (real::cos(a) * rad as f64) as i32, cy + (real::sin(a) * rad as f64) as i32);
         for k in 0..steps {
             let (s, e) = (a0 + (a1 - a0) * k as f64 / steps as f64, a0 + (a1 - a0) * (k + 1) as f64 / steps as f64);
             c.triangle([(cx, cy), at(s), at(e)], col);
@@ -363,7 +363,7 @@ fn pie(c: &mut Canvas, plot: Rect, d: &Data) {
         if v / total >= 0.04 {
             let mid = (a0 + a1) / 2.0;
             let pct = format!("{:.0}%", v / total * 100.0);
-            let (lx, ly) = (cx + (libm::cos(mid) * rad as f64 * 0.65) as i32, cy + (libm::sin(mid) * rad as f64 * 0.65) as i32);
+            let (lx, ly) = (cx + (real::cos(mid) * rad as f64 * 0.65) as i32, cy + (real::sin(mid) * rad as f64 * 0.65) as i32);
             let w = w64(&pct, Face::SansBold, 13);
             c.text_face((lx - w / 2) * 64, ly + 5, &pct, Face::SansBold, 13, rgb(255, 255, 255));
         }

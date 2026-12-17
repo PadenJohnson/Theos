@@ -258,7 +258,7 @@ fn col_px(sh: &Sheet, c: u32) -> i32 {
 
 /// A column width in Excel's characters for a width in pixels (col_px backwards).
 fn px_to_width(px: i32) -> f32 {
-    libm::roundf((px - 8).max(4) as f32 / (1.3 * char_w() as f32) * 4.0) / 4.0
+    real::roundf((px - 8).max(4) as f32 / (1.3 * char_w() as f32) * 4.0) / 4.0
 }
 
 fn face_of(st: &Style) -> Face {
@@ -2606,7 +2606,7 @@ impl SheetEditor {
                 let h = (h0 + y - y0).max(8);
                 self.drag_changes();
                 let s = self.sheet;
-                self.wb.sheets[s].heights.insert(row, libm::roundf((h as f32 / PX_PER_PT) * 4.0) / 4.0);
+                self.wb.sheets[s].heights.insert(row, real::roundf((h as f32 / PX_PER_PT) * 4.0) / 4.0);
                 return true;
             }
             _ => {}

@@ -697,7 +697,7 @@ pub fn layout(n: &Node, size: f32, depth: u32) -> Boxed {
                     '(' | ')' => (0..=16).map(|k| {
                         // A flattened arc from top to bottom.
                         let a = k as f32 / 16.0;
-                        let bulge = libm::sinf(a * core::f32::consts::PI);
+                        let bulge = real::sinf(a * core::f32::consts::PI);
                         (x0 + (x1 - x0) * bulge, top + (bottom - top) * a)
                     }).collect(),
                     '[' | ']' => Vec::from([(x0, top), (x1, top), (x1, bottom), (x0, bottom)]),

@@ -240,7 +240,7 @@ impl Mines {
             }
             let p = self.place(i);
             let (dx, dy) = ((p[0] - centre[0]) as f64, (p[1] - centre[1]) as f64);
-            let d = libm::sqrt(dx * dx + dy * dy);
+            let d = real::sqrt(dx * dx + dy * dy);
             let tile = Body::block([TILE as f64, TILE as f64, HIGH as f64], 1.0).at([p[0] as f64, p[1] as f64, HIGH as f64 / 2.0]).surface(0.6, 0.3);
             if d < 3.6 {
                 let push = 13.0 / (1.0 + d);
@@ -420,7 +420,7 @@ impl Mines {
         let v = Self::view(r);
         let look = |z: f32| -> Option<usize> {
             let p = self.stage.on_table((x - v.x) as f32 + 0.5, (y - v.y) as f32 + 0.5, z)?;
-            let (cx, cy) = (libm::floorf(p[0] + self.w as f32 / 2.0), libm::floorf(self.h as f32 / 2.0 - p[1]));
+            let (cx, cy) = (real::floorf(p[0] + self.w as f32 / 2.0), real::floorf(self.h as f32 / 2.0 - p[1]));
             (cx >= 0.0 && cy >= 0.0 && (cx as usize) < self.w && (cy as usize) < self.h).then(|| cy as usize * self.w + cx as usize)
         };
         match look(HIGH) {

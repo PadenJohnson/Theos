@@ -6,4 +6,4 @@ description = "Theos's music and media editing apps as a program of their own (M
 
 [dependencies]
 theos-app = { path = "../sdk" }
-libm = "0.2"
+real = { path = "../../src/math/real" }

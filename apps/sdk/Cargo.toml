@@ -5,4 +5,4 @@ edition = "2021"
 description = "What a separate Theos app is built with: the calls into Theos, memory, and Theos's own drawing, fonts and maths"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }

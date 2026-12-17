@@ -203,11 +203,11 @@ struct Camera {
 
 impl Camera {
     fn back(&self) -> V3 {
-        let (sy, cy, sp, cp) = (libm::sinf(self.yaw), libm::cosf(self.yaw), libm::sinf(self.pitch), libm::cosf(self.pitch));
+        let (sy, cy, sp, cp) = (real::sinf(self.yaw), real::cosf(self.yaw), real::sinf(self.pitch), real::cosf(self.pitch));
         [cp * cy, cp * sy, sp]
     }
     fn right(&self) -> V3 {
-        [-libm::sinf(self.yaw), libm::cosf(self.yaw), 0.0]
+        [-real::sinf(self.yaw), real::cosf(self.yaw), 0.0]
     }
 }
 
@@ -246,7 +246,7 @@ impl View {
             2.0 * self.half_h / h
         } else {
             let depth = math::dot(math::sub(p, self.eye), math::scale(self.back, -1.0)).max(0.001);
-            2.0 * depth * libm::tanf(FOV / 2.0) / h
+            2.0 * depth * real::tanf(FOV / 2.0) / h
         }
     }
 
@@ -260,7 +260,7 @@ impl View {
             let o = math::add(self.eye, math::add(math::scale(self.right, nx * self.half_h * aspect), math::scale(self.up, -ny * self.half_h)));
             (math::add(o, math::scale(self.back, self.behind)), math::scale(self.back, -1.0))
         } else {
-            let t = libm::tanf(FOV / 2.0);
+            let t = real::tanf(FOV / 2.0);
             let d = math::add(math::scale(self.back, -1.0), math::add(math::scale(self.right, nx * t * aspect), math::scale(self.up, -ny * t)));
             (self.eye, math::normalize(d))
         }
@@ -1114,8 +1114,8 @@ impl Editor3d {
                     Some(n) => n.to_radians(),
                     None => {
                         let Some(ps) = pivot_s else { return };
-                        let a0 = libm::atan2f(-(t.start.1 as f32 - ps.1), t.start.0 as f32 - ps.0);
-                        let a1 = libm::atan2f(-(self.pointer.1 as f32 - ps.1), self.pointer.0 as f32 - ps.0);
+                        let a0 = real::atan2f(-(t.start.1 as f32 - ps.1), t.start.0 as f32 - ps.0);
+                        let a1 = real::atan2f(-(self.pointer.1 as f32 - ps.1), self.pointer.0 as f32 - ps.0);
                         let sign = if math::dot(axis, v.back) >= 0.0 { 1.0 } else { -1.0 };
                         (a1 - a0) * sign
                     }
@@ -1206,7 +1206,7 @@ impl Editor3d {
         let centre = math::scale(math::add(lo, hi), 0.5);
         let radius = (math::length(math::sub(hi, lo)) / 2.0).max(0.3);
         self.cam.target = centre;
-        self.cam.dist = radius / libm::sinf(FOV / 2.0) * 1.1;
+        self.cam.dist = radius / real::sinf(FOV / 2.0) * 1.1;
         self.dirty = true;
     }
 
@@ -1217,7 +1217,7 @@ impl Editor3d {
         let up = math::cross(back, right);
         let eye = math::add(c.target, math::scale(back, c.dist));
         let aspect = r.w.max(1) as f32 / r.h.max(1) as f32;
-        let half_h = c.dist * libm::tanf(FOV / 2.0);
+        let half_h = c.dist * real::tanf(FOV / 2.0);
         let wpp = 2.0 * half_h / r.h.max(1) as f32;
         let (proj, behind, per_unit) = if c.ortho {
             let reach = c.dist * 20.0 + 100.0;
@@ -1336,7 +1336,7 @@ impl Editor3d {
         let tlas = Tlas::build(&instances);
         let glass = self.objects.iter().any(|o| !o.hidden && o.finish == 4);
         let scene = Scene::new(&tlas, &things, Sky::day([0.0, 0.0, 1.0], [0.45, -0.5, 0.72]), if glass { 8 } else { 5 });
-        let cam = crate::g3d::path::Camera { eye: if v.ortho { math::add(v.eye, math::scale(v.back, v.behind)) } else { v.eye }, right: v.right, up: v.up, back: v.back, tan_half: libm::tanf(FOV / 2.0), ortho: v.ortho.then_some(v.half_h), lens: 0.0, focus: 1.0 };
+        let cam = crate::g3d::path::Camera { eye: if v.ortho { math::add(v.eye, math::scale(v.back, v.behind)) } else { v.eye }, right: v.right, up: v.up, back: v.back, tan_half: real::tanf(FOV / 2.0), ortho: v.ortho.then_some(v.half_h), lens: 0.0, focus: 1.0 };
         self.picture.reproject = true;
         self.picture.look = look;
         let before = self.picture.shown;
@@ -1502,7 +1502,7 @@ impl Editor3d {
                     for k in 0..48 {
                         let a0 = core::f32::consts::TAU * k as f32 / 48.0;
                         let a1 = core::f32::consts::TAU * (k + 1) as f32 / 48.0;
-                        let p = |a: f32| math::add(pivot, math::scale(math::add(math::scale(u, libm::cosf(a)), math::scale(w, libm::sinf(a))), len * 0.9));
+                        let p = |a: f32| math::add(pivot, math::scale(math::add(math::scale(u, real::cosf(a)), math::scale(w, real::sinf(a))), len * 0.9));
                         ls.extend_from_slice(&[LV { p: p(a0), c }, LV { p: p(a1), c }]);
                     }
                 }
@@ -1545,7 +1545,7 @@ impl Editor3d {
         };
         if kind != Kind::Rotate {
             if let Some(c) = v.project(pivot) {
-                consider(libm::hypotf(c.0 - x, c.1 - y) - 3.0, Handle::Centre);
+                consider(real::hypotf(c.0 - x, c.1 - y) - 3.0, Handle::Centre);
             }
         }
         for i in 0..3 {
@@ -1555,7 +1555,7 @@ impl Editor3d {
                     let pts: Vec<(f32, f32)> = (0..=48)
                         .filter_map(|k| {
                             let a = core::f32::consts::TAU * k as f32 / 48.0;
-                            v.project(math::add(pivot, math::scale(math::add(math::scale(u, libm::cosf(a)), math::scale(w, libm::sinf(a))), len * 0.9))).map(|p| (p.0, p.1))
+                            v.project(math::add(pivot, math::scale(math::add(math::scale(u, real::cosf(a)), math::scale(w, real::sinf(a))), len * 0.9))).map(|p| (p.0, p.1))
                         })
                         .collect();
                     let d = pts.windows(2).map(|s| seg_dist(x, y, s[0], s[1])).fold(f32::MAX, f32::min);
@@ -2069,7 +2069,7 @@ impl Editor3d {
                         return true;
                     }
                     if let Some(vw) = self.view {
-                        let hit = self.nav_balls(&vw).into_iter().rev().find(|b| libm::hypotf(b.0 - x as f32, b.1 - y as f32) <= 11.0);
+                        let hit = self.nav_balls(&vw).into_iter().rev().find(|b| real::hypotf(b.0 - x as f32, b.1 - y as f32) <= 11.0);
                         if let Some((_, _, _, k, pos)) = hit {
                             let h = core::f32::consts::FRAC_PI_2;
                             match (k, pos) {
@@ -2834,7 +2834,7 @@ fn seg_dist(x: f32, y: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len2 = dx * dx + dy * dy;
     let t = if len2 > 0.0 { (((x - a.0) * dx + (y - a.1) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
-    libm::hypotf(x - (a.0 + t * dx), y - (a.1 + t * dy))
+    real::hypotf(x - (a.0 + t * dx), y - (a.1 + t * dy))
 }
 
 /// Where a ray meets a triangle (Möller and Trumbore's way): how far along it.

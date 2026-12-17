@@ -1644,7 +1644,7 @@ pub fn star(c: &mut Canvas, cx: i32, cy: i32, r: i32, color: u32, filled: bool) 
         .map(|k| {
             let a = core::f32::consts::PI * (k as f32 / 5.0) - core::f32::consts::FRAC_PI_2;
             let rr = if k % 2 == 0 { r as f32 } else { r as f32 * 0.42 };
-            (cx + (libm::cosf(a) * rr) as i32, cy + (libm::sinf(a) * rr) as i32)
+            (cx + (real::cosf(a) * rr) as i32, cy + (real::sinf(a) * rr) as i32)
         })
         .collect();
     if filled {

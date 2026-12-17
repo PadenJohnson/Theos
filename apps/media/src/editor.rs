@@ -669,7 +669,7 @@ impl Editor {
         let lum: Vec<u8> = small.px.iter().map(|&p| ((((p >> 16) & 255) * 54 + ((p >> 8) & 255) * 183 + (p & 255) * 19) >> 8) as u8).collect();
         match crate::math::hough::tilt(&lum, small.w, small.h, 20.0) {
             Some(t) => {
-                let tenths = libm::roundf(t.degrees * 10.0).clamp(-450.0, 450.0) as i32;
+                let tenths = real::roundf(t.degrees * 10.0).clamp(-450.0, 450.0) as i32;
                 self.change(|e| e.straighten = tenths);
                 let by = if t.upright { "an upright edge" } else { "the horizon" };
                 kprintln!("editor: levelled by {}: {:.2} degrees", by, t.degrees);
@@ -828,8 +828,8 @@ impl Editor {
         let area = Self::image_area(r);
         let (a, b, c, d) = self.view_map(r);
         // Where u and v are 0 and 1.
-        let (x0, x1) = (libm::ceilf(-a / b) as i32, ((1.0 - a) / b) as i32);
-        let (y0, y1) = (libm::ceilf(-c / d) as i32, ((1.0 - c) / d) as i32);
+        let (x0, x1) = (real::ceilf(-a / b) as i32, ((1.0 - a) / b) as i32);
+        let (y0, y1) = (real::ceilf(-c / d) as i32, ((1.0 - c) / d) as i32);
         let (x0, x1) = (x0.max(area.x), x1.min(area.x + area.w));
         let (y0, y1) = (y0.max(area.y), y1.min(area.y + area.h));
         Rect::new(x0, y0, (x1 - x0).max(1), (y1 - y0).max(1))

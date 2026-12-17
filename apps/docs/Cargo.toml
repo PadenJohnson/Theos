@@ -6,4 +6,4 @@ description = "Theos's document and reading apps as a program of their own (Writ
 
 [dependencies]
 theos-app = { path = "../sdk" }
-libm = "0.2"
+real = { path = "../../src/math/real" }

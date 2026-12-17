@@ -56,18 +56,18 @@ const LIGHT: (f32, f32, f32) = (-0.42, -0.58, 0.70);
 /// A lit sphere's colour at normalised offset (nx, ny) from its centre (inside the unit
 /// circle): base colour, how much ambient light, specular strength and sharpness.
 pub fn sphere(base: u32, nx: f32, ny: f32, ambient: f32, spec: f32, power: f32) -> u32 {
-    let nz = libm::sqrtf((1.0 - nx * nx - ny * ny).max(0.0));
+    let nz = real::sqrtf((1.0 - nx * nx - ny * ny).max(0.0));
     let (lx, ly, lz) = LIGHT;
     let d = (nx * lx + ny * ly + nz * lz).max(0.0);
     // Reflection of the light, seen from straight above.
     let rz = 2.0 * d * nz - lz;
-    let s = libm::powf(rz.max(0.0), power) * spec;
+    let s = real::powf(rz.max(0.0), power) * spec;
     lighten(scale(base, ambient + (1.0 - ambient) * d * 1.15), s)
 }
 
 /// A chrome ball: the bright ceiling reflected above, the dark playfield below, a hot spot.
 pub fn chrome(nx: f32, ny: f32) -> u32 {
-    let nz = libm::sqrtf((1.0 - nx * nx - ny * ny).max(0.0));
+    let nz = real::sqrtf((1.0 - nx * nx - ny * ny).max(0.0));
     // Reflected view ray's vertical component picks sky or floor.
     let up = -ny * 0.8 + nz * 0.25;
     let base = if up > 0.05 {
@@ -79,7 +79,7 @@ pub fn chrome(nx: f32, ny: f32) -> u32 {
     let d = (nx * lx + ny * ly + nz * lz).max(0.0);
     let rz = 2.0 * d * nz - lz;
     let rim = (1.0 - nz) * 0.35;
-    lighten(scale(base, 1.0 - rim), libm::powf(rz.max(0.0), 40.0))
+    lighten(scale(base, 1.0 - rim), real::powf(rz.max(0.0), 40.0))
 }
 
 impl Layer {
@@ -133,8 +133,8 @@ impl Layer {
                 if pair.len() < 2 {
                     break;
                 }
-                let x0 = libm::ceilf(pair[0] - 0.5).max(0.0) as i32;
-                let x1 = libm::floorf(pair[1] - 0.5).min(self.w as f32 - 1.0) as i32;
+                let x0 = real::ceilf(pair[0] - 0.5).max(0.0) as i32;
+                let x1 = real::floorf(pair[1] - 0.5).min(self.w as f32 - 1.0) as i32;
                 for x in x0..=x1 {
                     let (c, a) = f(x as f32 + 0.5, cy);
                     self.over_i(y as usize * self.w + x as usize, c, a);
@@ -152,8 +152,8 @@ impl Layer {
         if r <= 0.0 {
             return;
         }
-        let (y0, y1) = (libm::floorf(cy - r).max(0.0) as i32, libm::ceilf(cy + r).min(self.h as f32 - 1.0) as i32);
-        let (x0, x1) = (libm::floorf(cx - r).max(0.0) as i32, libm::ceilf(cx + r).min(self.w as f32 - 1.0) as i32);
+        let (y0, y1) = (real::floorf(cy - r).max(0.0) as i32, real::ceilf(cy + r).min(self.h as f32 - 1.0) as i32);
+        let (x0, x1) = (real::floorf(cx - r).max(0.0) as i32, real::ceilf(cx + r).min(self.w as f32 - 1.0) as i32);
         for y in y0..=y1 {
             let dy = (y as f32 + 0.5 - cy) / r;
             for x in x0..=x1 {
@@ -181,9 +181,9 @@ impl Layer {
     pub fn capsule_with(&mut self, ax: f32, ay: f32, bx: f32, by: f32, r: f32, mut f: impl FnMut(f32, f32) -> (u32, u32)) {
         let (dx, dy) = (bx - ax, by - ay);
         let len2 = (dx * dx + dy * dy).max(1e-6);
-        let len = libm::sqrtf(len2);
-        let (y0, y1) = (libm::floorf(ay.min(by) - r).max(0.0) as i32, libm::ceilf(ay.max(by) + r).min(self.h as f32 - 1.0) as i32);
-        let (x0, x1) = (libm::floorf(ax.min(bx) - r).max(0.0) as i32, libm::ceilf(ax.max(bx) + r).min(self.w as f32 - 1.0) as i32);
+        let len = real::sqrtf(len2);
+        let (y0, y1) = (real::floorf(ay.min(by) - r).max(0.0) as i32, real::ceilf(ay.max(by) + r).min(self.h as f32 - 1.0) as i32);
+        let (x0, x1) = (real::floorf(ax.min(bx) - r).max(0.0) as i32, real::ceilf(ax.max(bx) + r).min(self.w as f32 - 1.0) as i32);
         for y in y0..=y1 {
             let py = y as f32 + 0.5;
             for x in x0..=x1 {

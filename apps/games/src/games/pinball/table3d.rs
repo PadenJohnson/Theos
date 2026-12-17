@@ -419,7 +419,7 @@ impl Table3d {
 /// left of that direction; its picture runs along it once.
 fn upright(a: [f32; 2], b: [f32; 2], z0: f32, z1: f32) -> Mesh {
     let d = [b[0] - a[0], b[1] - a[1]];
-    let l = libm::sqrtf(d[0] * d[0] + d[1] * d[1]).max(1e-6);
+    let l = real::sqrtf(d[0] * d[0] + d[1] * d[1]).max(1e-6);
     let normal = [d[1] / l, -d[0] / l, 0.0];
     let v = |p: [f32; 2], z: f32, uv: [f32; 2]| Vertex { pos: [p[0], p[1], z], normal, uv };
     Mesh { vertices: alloc::vec![v(a, z0, [0.0, 1.0]), v(b, z0, [1.0, 1.0]), v(b, z1, [1.0, 0.0]), v(a, z1, [0.0, 0.0])], indices: alloc::vec![0, 1, 2, 0, 2, 3] }

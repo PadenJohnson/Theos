@@ -35,7 +35,7 @@ pub const T_STOP: u32 = 41;
 /// Gravity along the table (towards the player) and into it: the table leans 8 degrees.
 pub const ALONG: f64 = 1400.0;
 pub fn into_table() -> f64 {
-    libm::sqrt(9810.0 * 9810.0 - ALONG * ALONG)
+    real::sqrt(9810.0 * 9810.0 - ALONG * ALONG)
 }
 
 /// How high the rails stand, and where the glass is.
@@ -74,8 +74,8 @@ pub fn ramp_line() -> Vec<([f64; 2], f64)> {
     let mut pts: Vec<[f64; 2]> = Vec::new();
     for w in RAMP.windows(2) {
         let (a, b) = ([w[0].0 as f64, w[0].1 as f64], [w[1].0 as f64, w[1].1 as f64]);
-        let l = libm::hypot(b[0] - a[0], b[1] - a[1]);
-        let n = libm::ceil(l / 12.0).max(1.0) as usize;
+        let l = real::hypot(b[0] - a[0], b[1] - a[1]);
+        let n = real::ceil(l / 12.0).max(1.0) as usize;
         for k in 0..n {
             let t = k as f64 / n as f64;
             pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
@@ -85,22 +85,22 @@ pub fn ramp_line() -> Vec<([f64; 2], f64)> {
     pts.push([last.0 as f64, last.1 as f64]);
     // Heights along it: up the first leg (level at both ends), level round the hairpin
     // (points 4 to 10 of the path), down the second leg to the lip.
-    let arc = |i: usize| -> f64 { RAMP[..=i].windows(2).map(|w| libm::hypot((w[1].0 - w[0].0) as f64, (w[1].1 - w[0].1) as f64)).sum() };
+    let arc = |i: usize| -> f64 { RAMP[..=i].windows(2).map(|w| real::hypot((w[1].0 - w[0].0) as f64, (w[1].1 - w[0].1) as f64)).sum() };
     let (s1, s2) = (arc(4), arc(10));
     let total = arc(RAMP.len() - 1);
     let mut s = 0.0;
     let mut out = Vec::with_capacity(pts.len());
     for (k, &p) in pts.iter().enumerate() {
         if k > 0 {
-            s += libm::hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]);
+            s += real::hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]);
         }
         let h = if s <= s1 {
-            RAMP_TOP * (1.0 - libm::cos(core::f64::consts::PI * s / s1)) / 2.0
+            RAMP_TOP * (1.0 - real::cos(core::f64::consts::PI * s / s1)) / 2.0
         } else if s <= s2 {
             RAMP_TOP
         } else {
             let u = ((s - s2) / (total - s2)).clamp(0.0, 1.0);
-            RAMP_LIP + (RAMP_TOP - RAMP_LIP) * (1.0 + libm::cos(core::f64::consts::PI * u)) / 2.0
+            RAMP_LIP + (RAMP_TOP - RAMP_LIP) * (1.0 + real::cos(core::f64::consts::PI * u)) / 2.0
         };
         out.push((p, h));
     }
@@ -115,7 +115,7 @@ pub fn ramp_edges() -> Vec<(V3, V3)> {
         .map(|k| {
             let (a, b) = (line[k.saturating_sub(1)].0, line[(k + 1).min(n - 1)].0);
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let l = libm::hypot(dx, dy).max(1e-9);
+            let l = real::hypot(dx, dy).max(1e-9);
             // (Left of the way up: x across, y towards the player.)
             let side = [dy / l * RAMP_HALF, -dx / l * RAMP_HALF];
             let (c, h) = line[k];
@@ -128,18 +128,18 @@ pub fn ramp_edges() -> Vec<(V3, V3)> {
 /// corners.
 pub fn bar_points(a: [f64; 2], b: [f64; 2], ra: f64, rb: f64, z0: f64, z1: f64) -> Vec<V3> {
     let d = [b[0] - a[0], b[1] - a[1]];
-    let l = libm::hypot(d[0], d[1]).max(1e-6);
-    let along = libm::atan2(d[1], d[0]);
-    let lean = libm::asin(((ra - rb) / l).clamp(-1.0, 1.0));
+    let l = real::hypot(d[0], d[1]).max(1e-6);
+    let along = real::atan2(d[1], d[0]);
+    let lean = real::asin(((ra - rb) / l).clamp(-1.0, 1.0));
     let mut outline = Vec::new();
     let steps = 6;
     for i in 0..=steps {
         let t = along + core::f64::consts::FRAC_PI_2 - lean + (core::f64::consts::PI + 2.0 * lean) * i as f64 / steps as f64;
-        outline.push([a[0] + ra * libm::cos(t), a[1] + ra * libm::sin(t)]);
+        outline.push([a[0] + ra * real::cos(t), a[1] + ra * real::sin(t)]);
     }
     for i in 0..=steps {
         let t = along - core::f64::consts::FRAC_PI_2 + lean + (core::f64::consts::PI - 2.0 * lean) * i as f64 / steps as f64;
-        outline.push([b[0] + rb * libm::cos(t), b[1] + rb * libm::sin(t)]);
+        outline.push([b[0] + rb * real::cos(t), b[1] + rb * real::sin(t)]);
     }
     outline.iter().flat_map(|p| [[p[0], p[1], z0], [p[0], p[1], z1]]).collect()
 }
@@ -228,7 +228,7 @@ impl Machine {
         for k in 0..n {
             let a0 = core::f64::consts::PI * (1.0 + k as f64 / n as f64);
             let a1 = core::f64::consts::PI * (1.0 + (k + 1) as f64 / n as f64);
-            rail(&mut world, (310.0 + 280.0 * libm::cos(a0), 300.0 + 280.0 * libm::sin(a0)), (310.0 + 280.0 * libm::cos(a1), 300.0 + 280.0 * libm::sin(a1)), 5.0, T_WALL);
+            rail(&mut world, (310.0 + 280.0 * real::cos(a0), 300.0 + 280.0 * real::sin(a0)), (310.0 + 280.0 * real::cos(a1), 300.0 + 280.0 * real::sin(a1)), 5.0, T_WALL);
         }
         rail(&mut world, (590.0, 300.0), (590.0, 1000.0), 5.0, T_WALL);
         // The plunger lane's wall.
@@ -256,7 +256,7 @@ impl Machine {
             let r = BUMPER_R as f64;
             let pts: Vec<V3> = (0..40).map(|i| {
                 let a = (i % 20) as f64 / 20.0 * core::f64::consts::TAU;
-                [bx as f64 + r * libm::cos(a), by as f64 + r * libm::sin(a), if i < 20 { -2.0 } else { 30.0 }]
+                [bx as f64 + r * real::cos(a), by as f64 + r * real::sin(a), if i < 20 { -2.0 } else { 30.0 }]
             }).collect();
             world.add(fixed_solid(&pts, T_BUMPER + k as u32));
         }
@@ -287,7 +287,7 @@ impl Machine {
                 // (Out from the ramp: the way from its middle to this edge.)
                 let mid = [(l0[0] + r0[0]) / 2.0, (l0[1] + r0[1]) / 2.0];
                 let o = [a[0] - mid[0], a[1] - mid[1]];
-                let ol = libm::hypot(o[0], o[1]).max(1e-9) / 2.5;
+                let ol = real::hypot(o[0], o[1]).max(1e-9) / 2.5;
                 let off = [o[0] / ol, o[1] / ol];
                 let foot = if low && start_part { -2.0 } else { 0.0 };
                 let (za, zb) = (if foot < 0.0 { foot } else { a[2] - RAMP_THICK }, if foot < 0.0 { foot } else { b[2] - RAMP_THICK });
@@ -301,7 +301,7 @@ impl Machine {
                 let pts = [[across[0][0], across[0][1], -2.0], [across[1][0], across[1][1], -2.0], [across[0][0], across[0][1], z], [across[1][0], across[1][1], z]];
                 let back: Vec<V3> = pts.iter().map(|p| {
                     let d = [l1[0] - l0[0], l1[1] - l0[1]];
-                    let dl = libm::hypot(d[0], d[1]).max(1e-9) / 3.0;
+                    let dl = real::hypot(d[0], d[1]).max(1e-9) / 3.0;
                     [p[0] + d[0] / dl, p[1] + d[1] / dl, p[2]]
                 }).collect();
                 let all: Vec<V3> = pts.iter().copied().chain(back).collect();
@@ -319,7 +319,7 @@ impl Machine {
         // the lane's side so it only swings out of the lane.
         let (ga, gb) = (GATE[0], GATE[1]);
         let d = [gb.0 - ga.0, gb.1 - ga.1];
-        let dl = libm::hypot(d[0], d[1]);
+        let dl = real::hypot(d[0], d[1]);
         let u = [d[0] / dl, d[1] / dl];
         // (Towards the lane: the side the plunger is on.)
         let n = [-u[1], u[0]];
@@ -435,7 +435,7 @@ impl Machine {
         // The spinner: its plate turned about the axle (x), from hanging; a turn counts each
         // time it goes over the top (as a real spinner's switch counts), not as it sways.
         let m = self.world.bodies[self.spinner].matrix();
-        let a = libm::atan2(m[1][2], m[2][2]);
+        let a = real::atan2(m[1][2], m[2][2]);
         let over = self.spinner_angle.abs() > core::f64::consts::FRAC_PI_2 && a.abs() > core::f64::consts::FRAC_PI_2 && (a > 0.0) != (self.spinner_angle > 0.0);
         if over {
             self.spinner_turns += 1.0;

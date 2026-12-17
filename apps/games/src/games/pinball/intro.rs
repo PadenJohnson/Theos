@@ -66,7 +66,7 @@ impl V3 {
         v3(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x)
     }
     fn len(self) -> f32 {
-        libm::sqrtf(self.dot(self))
+        real::sqrtf(self.dot(self))
     }
     fn norm(self) -> V3 {
         self * (1.0 / self.len().max(1e-6))
@@ -178,7 +178,7 @@ struct Frame {
 impl Frame {
     fn new() -> Frame {
         let a = 6.5f32.to_radians();
-        Frame { origin: v3(0.0, 80.0, 0.0), along: v3(0.0, libm::sinf(a), -libm::cosf(a)), upb: v3(0.0, libm::cosf(a), libm::sinf(a)) }
+        Frame { origin: v3(0.0, 80.0, 0.0), along: v3(0.0, real::sinf(a), -real::cosf(a)), upb: v3(0.0, real::cosf(a), real::sinf(a)) }
     }
     /// A point on the body: across, along (front to back), up from its bottom.
     fn at(&self, u: f32, v: f32, w: f32) -> V3 {
@@ -396,7 +396,7 @@ fn backglass() -> Image {
     neon_text(&mut l, 264.0 * k, 168.0 * k, "GRILL", (58.0 * k) as u16, 0xff2a8a, 0xffe0f0);
     for i in 0..22 {
         let a = (i as f32 / 22.0) * core::f32::consts::TAU;
-        let (bx, by) = (264.0 + 210.0 * libm::cosf(a), 110.0 + 92.0 * libm::sinf(a));
+        let (bx, by) = (264.0 + 210.0 * real::cosf(a), 110.0 + 92.0 * real::sinf(a));
         if by > 26.0 && by < 200.0 {
             l.circle(bx * k, by * k, 4.0 * k, 0xffe070, 255);
             l.circle(bx * k - k, by * k - k, 1.5 * k, 0xffffff, 255);
@@ -716,7 +716,7 @@ impl Intro {
         let orbit = |t: f32| {
             let a = (-40.0 + 7.0 * smooth(t / T_MOVE)).to_radians();
             let r = 255.0;
-            pivot + v3(r * libm::sinf(a), 64.0 - 6.0 * smooth(t / T_MOVE), r * libm::cosf(a))
+            pivot + v3(r * real::sinf(a), 64.0 - 6.0 * smooth(t / T_MOVE), r * real::cosf(a))
         };
         let f1 = h * 1.12;
         let f2 = h * 1.3;
@@ -809,7 +809,7 @@ impl Intro {
                 vmax = vmax.max(p.v);
             }
             let texels = ((umax - umin) * full.w as f32) * ((vmax - vmin) * full.h as f32);
-            let ratio = libm::sqrtf(texels / (area.abs() * 0.5).max(1.0));
+            let ratio = real::sqrtf(texels / (area.abs() * 0.5).max(1.0));
             let mut level = 0;
             let mut r = ratio;
             while r > 1.6 && level + 1 < tx.mips.len() {
@@ -826,7 +826,7 @@ impl Intro {
                 Mat::Flat(c) => scale(c, lit),
                 Mat::Chrome => {
                     let sheen = (n.dot(key) * 0.5 + 0.5).clamp(0.0, 1.0);
-                    lighten(scale(0x8a92a0, 0.5 + 0.7 * sheen), libm::powf(sheen, 8.0) * 0.6)
+                    lighten(scale(0x8a92a0, 0.5 + 0.7 * sheen), real::powf(sheen, 8.0) * 0.6)
                 }
                 Mat::Tex(_) => scale(sample(mip.unwrap(), u, v), lit),
                 Mat::Lit(_, l) => {

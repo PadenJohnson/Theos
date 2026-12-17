@@ -494,7 +494,7 @@ impl Worker {
                                 let (px_, py_) = (xx as f32 + 0.5, yy as f32 + 0.5);
                                 let qx = (rad - px_).max(px_ - (fw - rad)).max(0.0);
                                 let qy = (rad - py_).max(py_ - (fh - rad)).max(0.0);
-                                let dist = libm::sqrtf(qx * qx + qy * qy) - rad;
+                                let dist = real::sqrtf(qx * qx + qy * qy) - rad;
                                 let cov = (0.5 - dist).clamp(0.0, 1.0);
                                 if cov <= 0.0 {
                                     continue;

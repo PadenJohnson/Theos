@@ -405,7 +405,7 @@ impl Sliding {
     fn at(&self, x: i32) -> f64 {
         let part = ((x - self.line.0) as f64 / (self.line.1 - self.line.0).max(1) as f64).clamp(0.0, 1.0);
         let v = self.range.0 + (self.range.1 - self.range.0) * part;
-        if self.whole { libm::round(v) } else { v }
+        if self.whole { real::round(v) } else { v }
     }
 }
 

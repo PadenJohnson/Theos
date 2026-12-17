@@ -212,7 +212,7 @@ impl Tune {
             self.wave = (0..WAVE)
                 .map(|k| {
                     let x = k as f32 * core::f32::consts::TAU / WAVE as f32;
-                    (libm::sinf(x) + 0.28 * libm::sinf(2.0 * x) + 0.12 * libm::sinf(3.0 * x)) / 1.3
+                    (real::sinf(x) + 0.28 * real::sinf(2.0 * x) + 0.12 * real::sinf(3.0 * x)) / 1.3
                 })
                 .collect();
         }

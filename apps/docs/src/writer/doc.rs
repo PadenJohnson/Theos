@@ -341,7 +341,7 @@ impl Doc {
         let v = crate::doc::formula::eval_text(&wb, 0, &g);
         // Whole numbers with thousands commas, as Word shows a sum.
         match v.parse::<f64>() {
-            Ok(n) if n == libm::trunc(n) && n.abs() < 1e15 => {
+            Ok(n) if n == real::trunc(n) && n.abs() < 1e15 => {
                 let digits = alloc::format!("{}", n.abs() as i64);
                 let mut out = alloc::string::String::new();
                 for (k, ch) in digits.chars().enumerate() {

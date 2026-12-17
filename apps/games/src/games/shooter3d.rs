@@ -363,8 +363,8 @@ impl View3d {
         self.depth.fill(1.0);
         // The camera: at the player's eyes, level, 53 degrees from top to bottom (what the
         // ray caster showed).
-        let eye = at(g.x, g.y, 0.5 + libm::sinf(g.bob) * 0.012);
-        let forward = [libm::cosf(g.angle), -libm::sinf(g.angle), 0.0];
+        let eye = at(g.x, g.y, 0.5 + real::sinf(g.bob) * 0.012);
+        let forward = [real::cosf(g.angle), -real::sinf(g.angle), 0.0];
         let view_proj = Mat4::perspective(0.927, w as f32 / h as f32, 0.04, 48.0).mul(&Mat4::look_at(eye, math::add(eye, forward), [0.0, 0.0, 1.0]));
         let vp = Viewport { x: 0.0, y: 0.0, w: w as f32, h: h as f32, min_depth: 0.0, max_depth: 1.0 };
         let solid = Pipeline { cull: Cull::Back, depth_compare: Compare::LessOrEqual, ..Pipeline::SOLID };
@@ -426,7 +426,7 @@ impl View3d {
         self.depth.fill(1.0);
         let mut paint: [Batch; 14] = core::array::from_fn(|_| Batch::default());
         let side = math::normalize(math::cross(forward, [0.0, 0.0, 1.0]));
-        let sway = libm::sinf(g.bob);
+        let sway = real::sinf(g.bob);
         let hand = math::add(math::add(math::add(eye, math::scale(forward, 0.36)), math::scale(side, 0.125 + sway * 0.006)), [0.0, 0.0, -0.125 - sway.abs() * 0.008 - if g.muzzle > 0 { 0.006 } else { 0.0 }]);
         let hold = Mat4::translate(hand).mul(&Mat4::rotate_z(-g.angle));
         let mut part = |p: Paint, size: [f32; 3], off: [f32; 3]| bx(&mut paint, &self.cube, p, &hold, size, [off[0], off[1], off[2] - size[2] / 2.0]);
@@ -465,7 +465,7 @@ impl View3d {
         for t in g.things.iter().filter(|t| !t.taken) {
             let m = Mat4::translate(at(t.x, t.y, 0.0));
             // (Keys and weapons hover and turn, to be noticed.)
-            let hover = Mat4::translate(at(t.x, t.y, 0.3 + 0.03 * libm::sinf(turn * 2.0))).mul(&Mat4::rotate_z(turn));
+            let hover = Mat4::translate(at(t.x, t.y, 0.3 + 0.03 * real::sinf(turn * 2.0))).mul(&Mat4::rotate_z(turn));
             match t.sprite {
                 SP_HEALTH | SP_BIGHEALTH => {
                     let k = if t.sprite == SP_BIGHEALTH { 1.5 } else { 1.0 };
@@ -533,7 +533,7 @@ impl View3d {
         if self.wrecked.len() != g.enemies.len() {
             self.wrecked = g.enemies.iter().map(|e| e.dead > 0).collect();
         }
-        let float = libm::sinf(g.ticks as f32 * 0.1);
+        let float = real::sinf(g.ticks as f32 * 0.1);
         for (i, e) in g.enemies.iter().enumerate() {
             if e.dead > 0 {
                 if !self.wrecked[i] {
@@ -543,7 +543,7 @@ impl View3d {
                 continue;
             }
             self.wrecked[i] = false;
-            let face = -libm::atan2f(g.y - e.y, g.x - e.x);
+            let face = -real::atan2f(g.y - e.y, g.x - e.x);
             let hit = e.flash > 0;
             let lift = if e.kind == Kind::Drone { 0.42 + 0.04 * float } else { 0.0 };
             let m = Mat4::translate(at(e.x, e.y, lift)).mul(&Mat4::rotate_z(face));
@@ -623,10 +623,10 @@ impl View3d {
             let size = [big * (0.5 + rnd()), big * (0.5 + rnd()), big * (0.4 + 0.6 * rnd())];
             let a = rnd() * core::f32::consts::TAU;
             let out = 0.6 + 1.7 * rnd();
-            let p = at(x + 0.12 * libm::cosf(a), y + 0.12 * libm::sinf(a), 0.15 + 0.6 * rnd());
+            let p = at(x + 0.12 * real::cosf(a), y + 0.12 * real::sinf(a), 0.15 + 0.6 * rnd());
             let b = Body::block([size[0] as f64, size[1] as f64, size[2] as f64], 1.0)
                 .at([p[0] as f64, p[1] as f64, p[2] as f64])
-                .moving([(out * libm::cosf(a)) as f64, (-out * libm::sinf(a)) as f64, 1.5 + 2.5 * rnd() as f64], [(rnd() * 16.0 - 8.0) as f64, (rnd() * 16.0 - 8.0) as f64, (rnd() * 10.0 - 5.0) as f64])
+                .moving([(out * real::cosf(a)) as f64, (-out * real::sinf(a)) as f64, 1.5 + 2.5 * rnd() as f64], [(rnd() * 16.0 - 8.0) as f64, (rnd() * 16.0 - 8.0) as f64, (rnd() * 10.0 - 5.0) as f64])
                 .surface(0.6, 0.3);
             let paint = if k % 4 == 3 { Paint::Dark } else if k % 5 == 4 { Paint::Orange } else { body };
             self.pieces.push(Piece { body: self.world.add(b), size, paint });
@@ -646,7 +646,7 @@ impl View3d {
                 // A piece that has got into a wall goes back the way it came.
                 for p in &self.pieces {
                     let b = &mut self.world.bodies[p.body];
-                    let c = g.cell(libm::floor(b.pos[0]) as i32, libm::floor(-b.pos[1]) as i32);
+                    let c = g.cell(real::floor(b.pos[0]) as i32, real::floor(-b.pos[1]) as i32);
                     if c != EMPTY && !b.asleep {
                         b.pos[0] -= b.vel[0] * dt * 1.5;
                         b.pos[1] -= b.vel[1] * dt * 1.5;

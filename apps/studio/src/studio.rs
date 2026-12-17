@@ -1177,7 +1177,7 @@ impl Studio {
             let (Some(vr), Some(mr)) = (at(vol_b), at(mute_b)) else { continue };
             // The meter above the slider (green, then yellow, then red near the top).
             let lv = if on { (level as f32 / 32767.0).min(1.0) } else { 0.0 };
-            let db = if lv > 0.0 { (20.0 * libm::log10f(lv) + 60.0).max(0.0) / 60.0 } else { 0.0 };
+            let db = if lv > 0.0 { (20.0 * real::log10f(lv) + 60.0).max(0.0) / 60.0 } else { 0.0 };
             let mw = vr.w;
             c.round_rect(vr.x, vr.y - 14, mw, 8, 3, rgb(24, 26, 30));
             let fill = (mw as f32 * db) as i32;

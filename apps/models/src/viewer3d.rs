@@ -333,9 +333,9 @@ impl Viewer3d {
         let key = [self.yaw.to_bits(), self.pitch.to_bits(), self.zoom.to_bits(), self.colour as u32, self.material as u32, self.checkered as u32, self.chosen as u32].iter().fold(0xCBF2_9CE4_8422_2325u64, |k, v| (k ^ *v as u64).wrapping_mul(0x100_0000_01B3));
         // The same view as the rasterizer's: its camera looks along -z at a model tipped by
         // `pitch`; here the model and its floor stay level and the camera goes up instead.
-        let dist = 1.12 / libm::sinf(FOVY / 2.0) / self.zoom * if w < h { h as f32 / w as f32 } else { 1.0 };
-        let (sp, cp) = (libm::sinf(self.pitch), libm::cosf(self.pitch));
-        let cam = Camera { eye: [0.0, dist * sp, dist * cp], right: [1.0, 0.0, 0.0], up: [0.0, cp, -sp], back: [0.0, sp, cp], tan_half: libm::tanf(FOVY / 2.0), ortho: None, lens: 0.0, focus: dist };
+        let dist = 1.12 / real::sinf(FOVY / 2.0) / self.zoom * if w < h { h as f32 / w as f32 } else { 1.0 };
+        let (sp, cp) = (real::sinf(self.pitch), real::cosf(self.pitch));
+        let cam = Camera { eye: [0.0, dist * sp, dist * cp], right: [1.0, 0.0, 0.0], up: [0.0, cp, -sp], back: [0.0, sp, cp], tan_half: real::tanf(FOVY / 2.0), ortho: None, lens: 0.0, focus: dist };
         let model = Mat4::rotate_y(self.yaw).mul(&Mat4::scale([1.0 / *radius; 3])).mul(&Mat4::translate(math::scale(*middle, -1.0)));
         let mut instances = vec![Instance { blas: rt.blas.clone(), transform: model, custom: 0, mask: 0xFF }];
         // (Seen from underneath there's no floor in the way.)
@@ -402,7 +402,7 @@ impl Viewer3d {
         self.depth.fill(1.0);
         let fovy = FOVY;
         // Far enough back that the ball around the model fits.
-        let dist = 1.12 / libm::sinf(fovy / 2.0) / self.zoom * if w < h { h as f32 / w as f32 } else { 1.0 };
+        let dist = 1.12 / real::sinf(fovy / 2.0) / self.zoom * if w < h { h as f32 / w as f32 } else { 1.0 };
         let eye = [0.0, 0.0, dist];
         let model = Mat4::rotate_x(self.pitch).mul(&Mat4::rotate_y(self.yaw)).mul(&Mat4::scale([1.0 / self.radius; 3])).mul(&Mat4::translate(math::scale(self.middle, -1.0)));
         let view = Mat4::look_at(eye, [0.0; 3], [0.0, 1.0, 0.0]);
