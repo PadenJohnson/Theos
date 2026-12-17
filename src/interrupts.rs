@@ -173,9 +173,13 @@ fn load_tables() {
         match made.iter().find(|m| m.0 == id) {
             Some(m) => m.1,
             None => {
-                let stack: &'static mut [u8] = alloc::vec![0u8; EMERGENCY_STACK].leak();
-                let tables = alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::CoreTables::new(rsp0, stack.as_ptr() as u64 + EMERGENCY_STACK as u64)));
+                // (Whole pages each: page table isolation shows them to an app, `pti.rs`.)
+                let stack = unsafe { alloc::alloc::alloc_zeroed(core::alloc::Layout::from_size_align(EMERGENCY_STACK, 4096).unwrap()) };
+                assert!(!stack.is_null(), "no memory for a core's double fault stack");
+                let tables = alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::CoreTables::new(rsp0, stack as u64 + EMERGENCY_STACK as u64)));
                 let at = tables as *mut x86::CoreTables as usize;
+                crate::pti::core_pages(stack as u64, EMERGENCY_STACK as u64, true);
+                crate::pti::core_pages(at as u64, core::mem::size_of::<x86::CoreTables>() as u64, false);
                 made.push((id, at));
                 at
             }
@@ -187,7 +191,9 @@ fn load_tables() {
     tables.load();
     let table = TABLE.call_once(|| {
         let (call, turn) = crate::user::gates();
-        alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::InterruptTable::new(&[(VEC_APP_CALL, call, true), (VEC_APP_TURN, turn, true)])))
+        let t = alloc::boxed::Box::leak(alloc::boxed::Box::new(x86::InterruptTable::new(&[(VEC_APP_CALL, call, true), (VEC_APP_TURN, turn, true)])));
+        crate::pti::core_pages(t as *const _ as u64, core::mem::size_of::<x86::InterruptTable>() as u64, false);
+        t
     });
     x86::load_interrupts(table);
 }

@@ -29,6 +29,13 @@ SECTIONS
     . += CONSTANT(MAXPAGESIZE);
 
     .text : {
+        /* The code that takes the processor into and out of an app, on pages of its own:
+           page table isolation (src/pti.rs) shows an app these and no other code. */
+        . = ALIGN(4096);
+        __theos_entry_start = .;
+        *(.text.theos_entry .text.theos_entry.*)
+        . = ALIGN(4096);
+        __theos_entry_end = .;
         *(.text .text.*)
     } :text
 

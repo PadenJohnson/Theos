@@ -87,8 +87,9 @@ pub const fn segments(task_state: u64) -> [u64; 7] {
 }
 
 /// One core's own tables, kept together (and kept for good: the processor goes on reading
-/// them).
-#[repr(C, align(16))]
+/// them). A page to themselves, so that page table isolation (`pti.rs`) can show an app
+/// these and nothing beside them.
+#[repr(C, align(4096))]
 pub struct CoreTables {
     pub segments: [u64; 7],
     pub task_state: TaskState,
@@ -309,9 +310,13 @@ mod pc {
     // floating-point and vector state below it, saved too (512 bytes, at an address that
     // divides by 16; `rbp` keeps the frame's place, and a called function keeps `rbp`).
     // Theos's own floating-point settings for the handler (an app's may be the
-    // processor's at this moment), then the handler, and everything put back.
+    // processor's at this moment), then the handler, and everything put back. With page
+    // table isolation on (`pti.rs`), the first thing after the registers are saved (on a
+    // stack the shadow tables have) is the full tables, if it came from a shadow (CR3's bit
+    // 12), and the last before going back to an app is its shadow. All of this is in
+    // `.text.theos_entry`, the code an app's shadow tables hold.
     global_asm!(
-        ".section .text.theos_vectors, \"ax\"",
+        ".section .text.theos_entry, \"ax\"",
         ".balign 16",
         ".global theos_vectors",
         "theos_vectors:",
@@ -345,6 +350,13 @@ mod pc {
         "push rcx",
         "push rbx",
         "push rax",
+        "cmp byte ptr [rip + theos_pti_on], 0",
+        "je .Ltheos_full",
+        "mov rax, cr3",
+        "btr rax, 12",
+        "jnc .Ltheos_full",
+        "mov cr3, rax",
+        ".Ltheos_full:",
         "mov rbp, rsp",
         "sub rsp, 512",
         "and rsp, -16",
@@ -355,6 +367,15 @@ mod pc {
         "call theos_interrupt",
         "fxrstor64 [rsp]",
         "mov rsp, rbp",
+        // (Back to an app: its shadow. The saved code segment's low bits say ring 3.)
+        "cmp byte ptr [rip + theos_pti_on], 0",
+        "je .Ltheos_back",
+        "test byte ptr [rsp + 144], 3",
+        "jz .Ltheos_back",
+        "mov rax, cr3",
+        "bts rax, 12",
+        "mov cr3, rax",
+        ".Ltheos_back:",
         "pop rax",
         "pop rbx",
         "pop rcx",
@@ -396,8 +417,8 @@ mod pc {
         crate::interrupts::handle(frame, float);
     }
 
-    /// The interrupt table every core shares.
-    #[repr(C, align(16))]
+    /// The interrupt table every core shares (a page of its own: see `CoreTables`).
+    #[repr(C, align(4096))]
     pub struct InterruptTable(pub [Gate; 256]);
 
     impl InterruptTable {

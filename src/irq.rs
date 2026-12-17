@@ -210,7 +210,8 @@ pub fn attach_msi(dev: &Device, name: &str) -> Option<Line> {
 }
 
 fn attach_as(dev: &Device, name: &str, msix: bool) -> Option<Line> {
-    if dev.domain != 0 || !crate::interrupts::apic_timer() {
+    // (Boot option "nomsi": every device asked, as before.)
+    if dev.domain != 0 || !crate::interrupts::apic_timer() || crate::boot_option("nomsi") {
         return None;
     }
     let mut g = SOURCES.lock();

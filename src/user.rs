@@ -3664,13 +3664,18 @@ impl Hosted {
 
     /// How many ticks until it next wants looking at (None: nothing until something happens
     /// in its window).
-    pub fn soon(&self, now: u64) -> Option<u64> {
+    pub fn soon(&self, now: u64, visible: bool) -> Option<u64> {
         if self.failed.is_some() {
             return Some(0);
         }
         let l = self.link.as_ref()?;
         if l.running.load(SeqCst) || l.desk.load(SeqCst) || l.ended.lock().is_some() || l.picture.lock().fresh || !l.inbox.lock().is_empty() {
             return Some(0);
+        }
+        // (A frame it asked for comes only while its window shows, or while it's busy with
+        // something hidden, as `tick` gives them: else it's no reason to look sooner.)
+        if !visible && l.status.load(SeqCst) & crate::appabi::status::BUSY == 0 {
+            return None;
         }
         match l.frame_at.load(SeqCst) {
             0 => None,
@@ -3807,8 +3812,11 @@ mod pc {
     /// answers where its stack starts, for its TSS.
     pub fn new_core() -> u64 {
         let id = core_id();
-        let block = unsafe { alloc::alloc::alloc_zeroed(Layout::from_size_align(TRAP_STACK + core::mem::size_of::<Core>(), 16).unwrap()) };
+        // (Whole pages, nothing else on them: page table isolation shows them to an app.)
+        let size = (TRAP_STACK + core::mem::size_of::<Core>() + 4095) & !4095;
+        let block = unsafe { alloc::alloc::alloc_zeroed(Layout::from_size_align(size, 4096).unwrap()) };
         assert!(!block.is_null(), "no memory for a core's trap stack");
+        crate::pti::core_pages(block as u64, size as u64, true);
         let c = unsafe { block.add(TRAP_STACK) } as *mut Core;
         // Its old place, if it had one; else the next.
         let slot = (0..COUNT.load(SeqCst) as usize).find(|&i| unsafe { CORES[i].load(SeqCst).as_ref() }.is_some_and(|k| k.id == id)).unwrap_or_else(|| COUNT.fetch_add(1, SeqCst) as usize);
@@ -3885,7 +3893,13 @@ mod pc {
     /// Let the app run: the kernel's own registers are put by, the app's taken up, and the
     /// processor goes to ring 3. Returns when the app comes back (1: a call, 2: its turn is
     /// over, 3: a fault), as if this had been an ordinary call. Interrupts must be off.
+    ///
+    /// The way out is built on the core's trap stack, just below its `Core` (where the
+    /// processor puts the same five words coming back), not on the kernel's stack: with page
+    /// table isolation on (`pti.rs`) the last few instructions run on the app's shadow
+    /// tables, which have the trap stack and this code and nothing else of Theos's.
     #[unsafe(naked)]
+    #[link_section = ".text.theos_entry"]
     unsafe extern "C" fn enter(regs: *mut Regs, core: *mut Core) -> u64 {
         core::arch::naked_asm!(
             "push rbx",
@@ -3897,12 +3911,17 @@ mod pc {
             "mov [rsi], rsp",
             "mov [rsi + 8], rdi",
             "fxrstor64 [rdi + 160]",
-            "push {ss}",
-            "push qword ptr [rdi + 136]",
-            "push qword ptr [rdi + 128]",
-            "push {cs}",
-            "push qword ptr [rdi + 120]",
-            "mov rax, [rdi]",
+            "lea rsp, [rsi - 40]",
+            "mov rax, [rdi + 120]",
+            "mov [rsp], rax",
+            "mov qword ptr [rsp + 8], {cs}",
+            "mov rax, [rdi + 128]",
+            "mov [rsp + 16], rax",
+            "mov rax, [rdi + 136]",
+            "mov [rsp + 24], rax",
+            "mov qword ptr [rsp + 32], {ss}",
+            "push qword ptr [rdi + 40]",
+            "push qword ptr [rdi]",
             "mov rbx, [rdi + 8]",
             "mov rcx, [rdi + 16]",
             "mov rdx, [rdi + 24]",
@@ -3916,7 +3935,14 @@ mod pc {
             "mov r13, [rdi + 96]",
             "mov r14, [rdi + 104]",
             "mov r15, [rdi + 112]",
-            "mov rdi, [rdi + 40]",
+            "cmp byte ptr [rip + theos_pti_on], 0",
+            "je 3f",
+            "mov rax, cr3",
+            "bts rax, 12",
+            "mov cr3, rax",
+            "3:",
+            "pop rax",
+            "pop rdi",
             "iretq",
             ss = const USER_SS as i32,
             cs = const USER_CS as i32,
@@ -3926,13 +3952,24 @@ mod pc {
     /// Where `int 0x80` and `int 0x81` arrive: on the core's trap stack, the processor's
     /// five words about where the app was, and the core's `Core` just above them. The app's
     /// registers saved, the kernel's stack taken up again, and `enter` returns.
+    ///
+    /// With page table isolation on, the first thing (after `rax` is put by, on the trap
+    /// stack) is the app's full tables in place of its shadow.
     macro_rules! gate {
         ($name:ident, $left:literal) => {
             #[unsafe(naked)]
+            #[link_section = ".text.theos_entry"]
             unsafe extern "C" fn $name() {
                 core::arch::naked_asm!(
                     "cld",
                     "push rax",
+                    "cmp byte ptr [rip + theos_pti_on], 0",
+                    "je 4f",
+                    "mov rax, cr3",
+                    "btr rax, 12",
+                    "jnc 4f",
+                    "mov cr3, rax",
+                    "4:",
                     "mov rax, [rsp + 56]",
                     "mov [rax + 8], rbx",
                     "mov [rax + 16], rcx",
@@ -4006,7 +4043,9 @@ mod pc {
     /// top-level entry it will ever have (an empty table where there's none), so the copy
     /// every app's address space starts with never goes out of date; then this core's part.
     pub fn init() {
-        let root = crate::x86::page_tables();
+        // (With page table isolation, the kernel's table moved to where bit 12 of its address
+        // is clear.)
+        let root = crate::pti::start(crate::x86::page_tables());
         KERNEL_ROOT.store(root, SeqCst);
         let top = (root + crate::memory::hhdm()) as *mut u64;
         let mut made = 0;
@@ -4055,6 +4094,9 @@ mod pc {
             return Left::Fault(String::from("Theos stopped it"));
         }
         core.deadline.store(until, SeqCst);
+        if crate::pti::on() {
+            crate::pti::ENTERED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+        }
         let how = unsafe { enter(regs, core as *const Core as *mut Core) };
         // (The kernel's own floating-point settings, whatever the app chose for itself.)
         let mxcsr: u32 = 0x1F80;
@@ -4140,6 +4182,8 @@ mod pc {
     pub struct Space {
         root: *mut u64,
         tables: Vec<*mut u64>,
+        /// The root is the first of a pair, its shadow the second (page table isolation).
+        paired: bool,
     }
 
     fn table_of(phys: u64) -> *mut u64 {
@@ -4148,17 +4192,22 @@ mod pc {
 
     impl Space {
         pub fn new() -> Option<Space> {
-            let root = new_page() as *mut u64;
+            let paired = crate::pti::on();
+            let root = if paired { unsafe { alloc::alloc::alloc_zeroed(Layout::from_size_align(8192, 8192).unwrap()) } } else { new_page() } as *mut u64;
             if root.is_null() {
                 return None;
             }
-            // The kernel's half, which never changes at the top level (`init`).
+            // The kernel's half, which never changes at the top level (`init`); and the
+            // shadow's, which has only the way back into Theos.
             unsafe { core::ptr::copy_nonoverlapping(table_of(KERNEL_ROOT.load(SeqCst)).add(256), root.add(256), 256) };
-            Some(Space { root, tables: alloc::vec![root] })
+            if paired {
+                crate::pti::fill_shadow(unsafe { root.add(512) });
+            }
+            Some(Space { root, tables: Vec::new(), paired })
         }
 
         pub fn tables(&self) -> usize {
-            self.tables.len()
+            self.tables.len() + 1 + self.paired as usize
         }
 
         pub fn root(&self) -> u64 {
@@ -4182,6 +4231,10 @@ mod pc {
                     self.tables.push(t);
                     // (Present, writable, for ring 3: the last table says what each page allows.)
                     unsafe { *e = crate::memory::phys_of(t) | 7 };
+                    // (A top-level entry: the shadow has the app's half too.)
+                    if level == 3 && self.paired {
+                        unsafe { *self.root.add(512 + (virt >> 39 & 511) as usize) = *e };
+                    }
                 }
                 table = table_of(unsafe { *e } & 0x000F_FFFF_FFFF_F000);
             }
@@ -4220,6 +4273,11 @@ mod pc {
             self.leave();
             for &t in &self.tables {
                 free_page(t as *mut u8);
+            }
+            if self.paired {
+                unsafe { alloc::alloc::dealloc(self.root as *mut u8, Layout::from_size_align(8192, 8192).unwrap()) };
+            } else {
+                free_page(self.root as *mut u8);
             }
         }
     }

@@ -2378,7 +2378,8 @@ impl Desktop {
 
     /// The apps that run separately: how many ticks until one next wants looking at.
     fn hosted_soon(&self, now: u64) -> Option<u64> {
-        self.hosted.iter().filter_map(|(_, h)| h.soon(now)).min()
+        let showing = !self.asleep && !self.screen_off;
+        self.hosted.iter().filter_map(|(app, h)| h.soon(now, showing && self.windows.iter().any(|w| w.app == *app && !w.minimized))).min()
     }
 
     /// A new state for `app`. The old one is left where it is, never dropped: it may be half
@@ -2653,34 +2654,73 @@ impl Desktop {
     /// and the first key or movement after a pause mustn't be felt to wait; the same with the
     /// local network on and settled. A USB controller or network card whose own interrupt is
     /// proven (`irq.rs`) wakes Theos itself, so its devices aren't asked. Five while sound
-    /// plays: it's queued three tenths of a second ahead. Else ten: a PS/2 keyboard or
-    /// touchpad wakes Theos at once anyway, and everything else here keeps time in tenths of a
-    /// second or more. Asleep (the screen off, waiting for a key): a hundred, five with a
-    /// keyboard that's asked.
-    pub fn quiet_ticks(&self) -> u64 {
+    /// plays (it's queued three tenths of a second ahead), unless the sound chip's own
+    /// interrupt wakes Theos each tenth of a second. Else ten with a window open (an app may
+    /// be counting time); with none, until the next thing due (the clock's next minute, a
+    /// notice going away), a second at most (`next_due`). A PS/2 keyboard or touchpad wakes
+    /// Theos at once anyway. Asleep (the screen off, waiting for a key): a hundred, five with
+    /// a keyboard that's asked.
+    /// With why (for the log's count of what kept Theos waking every tick).
+    pub fn quiet(&self) -> (u64, &'static str) {
         // (The local network, joined and with nothing under way, is like a device that has to
         // be asked: what arrives waits in the card's ring.)
         let asked = self.usb.polled_input() || crate::i2chid::any() || (self.net.on && self.net.settled() && !self.net.heard());
         if self.asleep {
-            return if asked { 5 } else { 100 };
+            return (if asked { 5 } else { 100 }, "asleep");
         }
         // (An app that runs separately with something under way, or a frame due soon.)
         let hosted = self.hosted_soon(crate::interrupts::TICKS.load(core::sync::atomic::Ordering::Relaxed));
         if hosted.is_some_and(|t| t <= 1) {
-            return 1;
+            return (1, "an app's turn or frame");
         }
         let cap = hosted.unwrap_or(u64::MAX);
-        if self.busy() || (self.net.on && !self.net.settled()) || crate::speak::active() || self.studio_busy() || self.hosted_awake() || self.hint.is_some() {
-            return 1;
-        }
-        (if asked {
-            3
-        } else if crate::hda::sounding() {
-            5
+        // (An app playing something wants every tick; not when all it does is play sound on
+        // a chip that wakes Theos itself, with its window out of sight.)
+        let awake = self.hosted_awake() && !(crate::hda::heard_playing() && self.windows.iter().all(|w| w.minimized));
+        let why = if self.busy() {
+            Some("work under way")
+        } else if self.net.on && !self.net.settled() {
+            Some("the network")
+        } else if crate::speak::active() {
+            Some("reading aloud")
+        } else if self.studio_busy() {
+            Some("the Recording Studio")
+        } else if awake {
+            Some("an app playing")
+        } else if self.hint.is_some() {
+            Some("a hint")
         } else {
-            10
-        })
-        .min(cap)
+            None
+        };
+        if let Some(w) = why {
+            return (1, w);
+        }
+        let (t, w) = if asked {
+            (3, "devices asked")
+        } else if crate::hda::sounding() && !crate::hda::heard_playing() {
+            (5, "sound")
+        } else if self.windows.iter().any(|w| !w.minimized) {
+            (10, "a window open")
+        } else {
+            (self.next_due(), "idle")
+        };
+        if cap < t {
+            (cap, "an app's frame")
+        } else {
+            (t, w)
+        }
+    }
+
+    /// With no window open: ticks until the next thing on the screen is due to change, a
+    /// second at most: the clock's next minute, a notice going away.
+    fn next_due(&self) -> u64 {
+        let now = Self::now();
+        let (_, _, sec) = crate::rtc::time();
+        let mut due = HZ.min((60 - sec.min(59) as u64) * HZ);
+        if let Some((_, end)) = &self.toast {
+            due = due.min(end.saturating_sub(now));
+        }
+        due.max(1)
     }
 
     /// The desktop's picture is being recorded or enlarged from (the Recording Studio, the
@@ -7502,6 +7542,16 @@ impl Desktop {
             let text = format!("{}Not finished: Theos was switched off during step {} of {} ({}).\r\n", c.finish().replace("Under way: ", "Was under way: "), k + 1, of, what);
             let _ = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &[(crate::checkup::FILE, text.as_bytes())]);
         }
+    }
+
+    /// Note in the settings how keeping devices to Theos's memory did (see
+    /// `Settings::iommu`). True once it's saved.
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+    pub fn set_iommu_mark(&mut self, v: u8) -> bool {
+        let mut s = self.settings;
+        s.iommu = v;
+        self.apply_settings(s);
+        self.storage.library.is_some() && self.storage.read_root_file(&mut self.usb, "Settings.txt").is_some_and(|b| core::str::from_utf8(&b).is_ok_and(|t| t.lines().any(|l| l.trim() == alloc::format!("iommu={}", v))))
     }
 
     /// Note in the settings how the firmware's deeper idle state did (see

@@ -142,7 +142,14 @@ struct Ctl {
     in_ring: Dma,
     recording: bool,
     in_pos: u32,
+    /// Its own interrupt, proven (`irq.rs`): a tenth of a second of sound played wakes
+    /// Theos, which then queues more. None: Theos keeps time by the timer, as before.
+    line: Option<crate::irq::Line>,
 }
+
+/// The output ring in pieces of a tenth of a second (19,200 bytes: a multiple of 128, as
+/// each piece's address must be), each marked to interrupt when it's been played.
+const PIECES: usize = 10;
 
 /// Every controller, and what plays where.
 pub struct Sound {
@@ -249,6 +256,7 @@ impl Ctl {
             in_ring: Dma::new(RING_BYTES, 4096),
             recording: false,
             in_pos: 0,
+            line: None,
         };
         let gcap = h.r16(0x00);
         let iss = ((gcap >> 8) & 0xF) as u64;
@@ -292,6 +300,7 @@ impl Ctl {
             return None;
         }
         h.setup_stream();
+        h.own_interrupt(dev);
         let names: Vec<String> = h.outs.iter().map(|o| format!("{} (pin {})", o.name, o.pin)).collect();
         let ins: Vec<String> = h.ins.iter().map(|i| format!("{} (pin {})", i.name, i.pin)).collect();
         kprintln!("hda: {:04x}:{:04x} ready: {} jack(s) {:?}, {} monitor pin(s), {} input(s) {:?}", dev.vendor, dev.device, h.outs.len(), names, h.digi.len(), h.ins.len(), ins);
@@ -835,26 +844,29 @@ impl Ctl {
         self.wait(10, |h| h.r8(sd) & 1 != 0);
         self.w8(sd, self.r8(sd) & !1);
         self.wait(10, |h| h.r8(sd) & 1 == 0);
-        // Two buffer descriptors: the two halves of the ring.
-        let half = (RING_BYTES / 2) as u64;
+        // Ten buffer descriptors, a tenth of a second each, each marked to interrupt when it's
+        // been played (which only reaches Theos if its interrupt is on: `own_interrupt`).
+        let piece = (RING_BYTES / PIECES) as u64;
         let p = self.ring.phys();
         let bdl = self.bdl.ptr::<u32>();
-        for i in 0..2u64 {
-            let a = p + i * half;
+        for i in 0..PIECES as u64 {
+            let a = p + i * piece;
             unsafe {
                 write_volatile(bdl.add(i as usize * 4), a as u32);
                 write_volatile(bdl.add(i as usize * 4 + 1), (a >> 32) as u32);
-                write_volatile(bdl.add(i as usize * 4 + 2), half as u32);
-                write_volatile(bdl.add(i as usize * 4 + 3), 0);
+                write_volatile(bdl.add(i as usize * 4 + 2), piece as u32);
+                write_volatile(bdl.add(i as usize * 4 + 3), 1);
             }
         }
-        flush_line(bdl as usize);
+        for off in (0..PIECES * 16).step_by(64) {
+            flush_line(bdl as usize + off);
+        }
         fence();
         let b = self.bdl.phys();
         self.w32(sd + 0x18, b as u32);
         self.w32(sd + 0x1C, (b >> 32) as u32);
         self.w32(sd + 0x08, RING_BYTES as u32);
-        self.w16(sd + 0x0C, 1);
+        self.w16(sd + 0x0C, PIECES as u16 - 1);
         self.w16(sd + 0x12, FORMAT);
         // Stream tag in bits 23:20 of the control register (byte 2).
         self.w8(sd + 2, (TAG << 4) as u8);
@@ -886,14 +898,47 @@ impl Ctl {
         self.written = written.max(played);
         self.played = played;
         self.w8(self.sd + 3, 0x1C); // clear status
-        self.w8(self.sd, self.r8(self.sd) | 2);
+        // (Running; and interrupting at each piece's end, if its interrupt is proven.)
+        self.w8(self.sd, self.r8(self.sd) | 2 | if self.line.is_some() { 4 } else { 0 });
         self.running = true;
         self.last_lpib = self.lpib();
     }
 
     fn stop(&mut self) {
-        self.w8(self.sd, self.r8(self.sd) & !2);
+        self.w8(self.sd, self.r8(self.sd) & !(2 | 4));
         self.running = false;
+    }
+
+    /// Its own interrupt (MSI), proven with a codec's answer (the response ring's interrupt,
+    /// for that one answer), then kept for the output stream's pieces only.
+    fn own_interrupt(&mut self, dev: &pci::Device) {
+        let Some(l) = crate::irq::attach_msi(dev, "sound (HD Audio)") else { return };
+        let codec = self.codecs.first().map_or(0, |c| c.addr);
+        self.w16(0x5A, 1);
+        self.w8(0x5C, 2 | 1);
+        self.w32(0x20, 1 << 31 | 1 << 30);
+        let came = crate::irq::prove(l, || {
+            let _ = self.cmd(codec, 0, 0xF00 << 8);
+        });
+        // (Answers no longer interrupt; the output stream does, if proven.)
+        self.w8(0x5C, 2);
+        self.w16(0x5A, 0xFF);
+        self.w8(0x5D, 0x05);
+        if came {
+            self.line = Some(l);
+            let index = (self.sd - 0x80) / 0x20;
+            self.w32(0x20, 1 << 31 | 1 << index);
+        } else {
+            self.w32(0x20, 0);
+        }
+    }
+
+    /// After its interrupt: the stream's status cleared (else no other comes).
+    fn interrupted(&mut self) {
+        if crate::irq::rung(self.line) {
+            self.w8(self.sd + 3, 0x1C);
+            self.w8(0x5D, 0x05);
+        }
     }
 
     /// Copy frames into the ring at absolute frame position `at`, and write them back from
@@ -1188,6 +1233,12 @@ pub fn init(devices: &[pci::Device]) {
     *SOUND.lock() = Some(s);
 }
 
+/// Sound is playing on a controller whose own interrupt wakes Theos each tenth of a second
+/// (then the main loop needn't set its timer for it).
+pub fn heard_playing() -> bool {
+    SOUND.lock().as_ref().is_some_and(|s| !s.usb_out && s.ctls.get(s.active).is_some_and(|c| c.running && crate::irq::heard(c.line)))
+}
+
 pub fn available() -> bool {
     SOUND.lock().as_ref().is_some_and(|s| s.using.is_some())
 }
@@ -1275,6 +1326,9 @@ pub fn test(key: u32) {
 pub fn poll(now: u64) {
     let mut g = SOUND.lock();
     let Some(s) = g.as_mut() else { return };
+    for c in s.ctls.iter_mut() {
+        c.interrupted();
+    }
     if let Some(end) = s.test_end {
         let (running, played, _) = s.clock();
         if played >= end || !running {

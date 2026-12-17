@@ -979,6 +979,7 @@ impl SettingsApp {
                 ui.end_card();
             }
         }
+        self.security_card(ui);
         self.check_card(ui);
         match crate::hwmon::latest() {
             Some(r) => {
@@ -1000,6 +1001,47 @@ impl SettingsApp {
                 ui.end_card();
             }
         }
+    }
+
+    /// What keeps this computer safe, as Theos has it now.
+    fn security_card(&self, ui: &mut Ui) {
+        ui.card("Security");
+        ui.info(
+            "Secure Boot",
+            match crate::secure_boot() {
+                Some("1") => "On: Theos's own signature checked at every start",
+                Some("0") => "Off (in the computer's setup)",
+                Some("bios") => "None: started the old way, by the BIOS",
+                _ => "Not told (an older boot loader on this stick)",
+            },
+        );
+        #[cfg(target_arch = "x86_64")]
+        {
+            let (on, pages) = crate::pti::state();
+            let v = if on { format!("Kept out of apps' reach ({}): an app sees {} pages of it", crate::pti::why(), pages) } else { format!("No need to hide it: {}", crate::pti::why()) };
+            ui.info("Theos's memory", &v);
+            let v = match crate::iommu::summary() {
+                Some(s) if s.on => format!("Kept to Theos's heap (VT-d): {} device(s); anything plugged in later kept out", s.devices),
+                Some(s) if s.units > 0 => format!("VT-d left off: {}", s.note),
+                Some(s) if !s.note.is_empty() => String::from(s.note.as_str()),
+                _ => String::from("Not looked at yet"),
+            };
+            ui.info("Devices and memory", &v);
+            let (g, smap, _, nx) = crate::cpu::guard_state();
+            let mut on = Vec::new();
+            if nx {
+                on.push("no-execute");
+            }
+            if g & crate::cpu::GUARD_SMEP != 0 {
+                on.push("SMEP");
+            }
+            if g & crate::cpu::GUARD_UMIP != 0 {
+                on.push("UMIP");
+            }
+            let v = format!("{}{}", on.join(", "), if smap { " (SMAP offered, not used yet)" } else { "" });
+            ui.info("The processor's guards", &v);
+        }
+        ui.end_card();
     }
 
     /// Check this computer: the button, how far a check has got, and the last one's results

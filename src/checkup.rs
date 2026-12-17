@@ -77,7 +77,8 @@ struct Step {
     group: Group,
 }
 
-const STEPS: [Step; 14] = [
+const STEPS: [Step; 15] = [
+    Step { key: "boot", title: "Started safely (Secure Boot)", group: Group::Safe },
     Step { key: "guards", title: "The processor's guards", group: Group::Safe },
     Step { key: "flaws", title: "Known processor flaws", group: Group::Safe },
     Step { key: "firmware", title: "The firmware's own protection", group: Group::Safe },
@@ -397,6 +398,7 @@ fn run(key: &str, ctx: &mut Ctx) -> Finding {
         "disks" => disks(ctx),
         "wakes" => wakes(ctx),
         "random" => random(),
+        "boot" => boot(),
         "devices" => devices(ctx),
         #[cfg(target_arch = "x86_64")]
         _ => pc::run(key, ctx),
@@ -608,6 +610,15 @@ fn wakes(ctx: &mut Ctx) -> Finding {
     f
 }
 
+fn boot() -> Finding {
+    match crate::secure_boot() {
+        Some("1") => found(Verdict::Good, String::from("On: the firmware checked Theos's boot loader, and the loader checked Theos's own signature on the kernel"), "With Secure Boot on, a start-up file that someone has changed (on the stick or the disk) isn't run: the computer starts nothing it can't check."),
+        Some("0") => found(Verdict::Note, String::from("Off: the computer would start start-up files that someone has changed"), "Secure Boot is in the computer's setup (often under Security or Boot). With it on, Theos's loader is enrolled once (secureboot/README.md) and from then on checks the kernel's signature at every start."),
+        Some("bios") => found(Verdict::Note, String::from("Started the old way, by the BIOS: there's no Secure Boot"), "Computers since about 2012 can start by UEFI instead (in their setup, often called UEFI, or legacy boot off), which brings Secure Boot."),
+        _ => found(Verdict::Note, String::from("Not told: the boot loader on this stick is older than the one that says"), "Theos's boot loader tells Theos whether Secure Boot is on since December 2026; a new Theos stick has it."),
+    }
+}
+
 fn random() -> Finding {
     let mut own = [0u8; 4096];
     let mut v = Verdict::Good;
@@ -725,11 +736,19 @@ mod pc {
         let micro = crate::interrupts::rdmsr_safe(0x8B).map(|v| v >> 32).filter(|v| *v != 0);
         let free = |bit: u64| !i.intel || caps.is_some_and(|c| c & (1 << bit) != 0);
         let micro_text = micro.map_or(String::new(), |m| format!("; microcode revision {:#x}", m));
+        if !free(0) && crate::pti::on() {
+            let (_, pages) = crate::pti::state();
+            return found(
+                Verdict::Good,
+                format!("Open to Meltdown, and kept from it: an app's address space holds only {} pages of Theos's{}", pages, micro_text),
+                "Intel processors from before 2019 can be made to read memory an app isn't allowed to, a little at a time. Here Theos keeps its memory out of an app's address space while the app runs (page table isolation): all the app has of Theos's is the code that brings the processor back into Theos, the tables the processor needs for that, and the stacks it lands on. Each call an app makes costs two switches of the page tables.",
+            );
+        }
         if !free(0) {
             let mut f = found(
                 Verdict::Problem,
                 format!("An app could read the kernel's memory through this processor's Meltdown flaw{}", micro_text),
-                "Intel processors from before 2019 can be made to read memory an app isn't allowed to, a little at a time. Theos's apps are its own, but a program written in Bravo runs as an app too. The cure is to keep the kernel's memory out of an app's address space while it runs (what Linux calls page table isolation): on Theos's to-do list.",
+                "Intel processors from before 2019 can be made to read memory an app isn't allowed to, a little at a time. Theos keeps its memory out of an app's address space on such processors (page table isolation), but it's off here: the boot option nopti.",
             );
             if edx7 & (1 << 10) == 0 && i.intel {
                 f.more += " The processor's microcode also lacks the instruction for clearing its buffers (MD_CLEAR): the computer's maker may have a firmware update with newer microcode.";
@@ -819,6 +838,19 @@ mod pc {
     }
 
     fn iommu() -> Finding {
+        if let Some(s) = crate::iommu::summary() {
+            if s.on {
+                let refused = if s.refused > 0 { format!("; {} request(s) refused so far", s.refused) } else { String::new() };
+                return found(
+                    Verdict::Good,
+                    format!("On (VT-d): {} device(s) reach only Theos's heap{}; anything plugged in from now on is kept out{}", s.devices, if s.regions > 0 { format!(" and the {} stretch(es) the firmware reserves for them", s.regions) } else { String::new() }, refused),
+                    "Each device that was there when Theos started may read and write only the memory Theos gives devices (its heap and a small pool below 4 GiB), and what the firmware says it needs. Not Theos's code or data, not the firmware's memory. A device plugged in later (an ExpressCard, Thunderbolt) gets no memory at all.",
+                );
+            }
+            if !s.note.is_empty() && s.units > 0 {
+                return found(Verdict::Note, format!("VT-d is listed; Theos left it off: {}", s.note), "Theos tries it carefully, as it does the deeper idle states: a try that hung, or a device that needed memory it wasn't given, leaves it off from then on (boot option iommu tries again).");
+            }
+        }
         let which = if crate::firmware::table(b"DMAR").is_some() {
             Some("VT-d")
         } else if crate::firmware::table(b"IVRS").is_some() {

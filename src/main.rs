@@ -150,6 +150,10 @@ mod checkup;
 mod interrupts;
 #[cfg(target_arch = "x86_64")]
 mod irq;
+#[cfg(target_arch = "x86_64")]
+mod pti;
+#[cfg(target_arch = "x86_64")]
+mod iommu;
 #[cfg(not(target_arch = "x86_64"))]
 #[path = "irq_none.rs"]
 mod irq;
@@ -377,6 +381,15 @@ extern "C" fn kernel_main() -> ! {
     mmio::setup_core();
     serial::init();
     kprintln!("theos: kernel entered (build {}, {})", crate::stamp::build(), if cfg!(target_arch = "aarch64") { "64-bit ARM" } else { "64-bit PC" });
+    kprintln!(
+        "theos: started {}",
+        match secure_boot() {
+            Some("1") => "by UEFI with Secure Boot on (the kernel's signature checked)",
+            Some("0") => "by UEFI, Secure Boot off",
+            Some("bios") => "by the BIOS (no Secure Boot)",
+            _ => "by a loader that doesn't say whether Secure Boot is on (an older one, or Limine)",
+        }
+    );
 
     assert!(BASE_REVISION.is_supported(), "bootloader does not support our protocol revision");
 
@@ -1003,6 +1016,16 @@ extern "C" fn kernel_main() -> ! {
     if boot_option("checkup") {
         desktop.start_checkup();
     }
+    // Devices kept to Theos's memory (VT-d), tried as carefully as deep idle: a try that
+    // never finished leaves it off; a minute without trouble and it works here.
+    #[cfg(target_arch = "x86_64")]
+    let mut iommu_confirm_at = {
+        if desktop.settings().iommu == iommu::TRYING {
+            desktop.set_iommu_mark(iommu::FAILED);
+        }
+        iommu::start(desktop.settings().iommu, &mut |m| desktop.set_iommu_mark(m));
+        iommu::summary().is_some_and(|s| s.on).then(|| TICKS.load(Relaxed) + 60 * HZ)
+    };
     let crash_test = EXECUTABLE_CMDLINE_REQUEST
         .get_response()
         .map(|r| r.cmdline().to_bytes().windows(9).any(|w| w == b"crashtest"))
@@ -1167,16 +1190,22 @@ extern "C" fn kernel_main() -> ! {
     // The timer is set a tick ahead until this tick (something was just typed, moved or
     // drawn); after it, as far ahead as the desktop says nothing needs looking at.
     let mut lively_until = 0u64;
+    // What kept the loop to every tick, counted for the log once a minute.
+    let mut wake_reasons: alloc::vec::Vec<(&'static str, u32)> = alloc::vec::Vec::new();
     loop {
         // Sleep until an interrupt (keyboard, mouse or the timer), without losing a wakeup
         // that arrives in between. The timer comes a tick from now while things are going
-        // on, further ahead when they aren't (`Desktop::quiet_ticks`).
+        // on, further ahead when they aren't (`Desktop::quiet`).
         // While photos are decoding, don't sleep: keep working between input events.
         cpu_irq::disable();
         if ps2::pending() || (desktop.busy() && !desktop.asleep()) {
+            note_wake_reason(&mut wake_reasons, if ps2::pending() { "keys and the pointer" } else { "work under way" });
             cpu_irq::enable();
         } else {
-            let quiet = if TICKS.load(Relaxed) < lively_until { 1 } else { desktop.quiet_ticks() };
+            let (quiet, why) = if TICKS.load(Relaxed) < lively_until { (1, "something moving on the screen") } else { desktop.quiet() };
+            if quiet <= 1 {
+                note_wake_reason(&mut wake_reasons, why);
+            }
             interrupts::idle_for(quiet);
         }
         // The processor's speed for what comes next, from how busy this core has been.
@@ -1280,6 +1309,17 @@ extern "C" fn kernel_main() -> ! {
         }
         if now >= next_deeper_look {
             next_deeper_look = now + HZ;
+            #[cfg(target_arch = "x86_64")]
+            if let Some(m) = iommu::turn() {
+                iommu_confirm_at = None;
+                desktop.set_iommu_mark(m);
+            }
+            #[cfg(target_arch = "x86_64")]
+            if iommu_confirm_at.is_some_and(|t| now >= t) {
+                iommu_confirm_at = None;
+                desktop.set_iommu_mark(iommu::WORKS);
+                kprintln!("iommu: a minute without trouble: it works here");
+            }
             let (mark, ready) = (desktop.settings().deeper_idle, desktop.settings().deep_idle == 2);
             deeper.turn(now, mark, ready, &mut |m| desktop.set_deeper_idle_mark(m));
         }
@@ -1301,8 +1341,18 @@ extern "C" fn kernel_main() -> ! {
             if let Some(r) = irq::report() {
                 kprintln!("irq: {}", r);
             }
+            #[cfg(target_arch = "x86_64")]
+            if let Some(r) = pti::report() {
+                kprintln!("{}", r);
+            }
             let (wakes, long) = interrupts::timer_wakes();
             kprintln!("timer: woke the processor {} times in the last minute ({} with a steady tick); set further ahead than a tick {} times", wakes, 60 * HZ, long);
+            if !wake_reasons.is_empty() {
+                wake_reasons.sort_by(|a, b| b.1.cmp(&a.1));
+                let parts: alloc::vec::Vec<alloc::string::String> = wake_reasons.iter().map(|(w, n)| alloc::format!("{} {}", w, n)).collect();
+                kprintln!("timer: kept to every tick by: {}", parts.join(", "));
+                wake_reasons.clear();
+            }
             let (sent, full) = screen.traffic();
             if full > 0 {
                 kprintln!("display: sent {} of {} pixels to the screen ({}%)", sent, full, sent * 100 / full);
@@ -1457,6 +1507,10 @@ extern "C" fn kernel_main() -> ! {
                 }
                 if deeper.on_trial() {
                     desktop.set_deeper_idle_mark(cpu::DEEPER_UNTRIED);
+                }
+                #[cfg(target_arch = "x86_64")]
+                if iommu_confirm_at.take().is_some() {
+                    desktop.set_iommu_mark(iommu::UNTRIED);
                 }
                 desktop.checkup_switching_off();
                 if engines_confirm_at.take().is_some() {
@@ -1703,6 +1757,8 @@ fn hibernate_now(desktop: &mut Desktop, acpi: &power::Acpi, screen: [u64; 4], no
         interrupts::resume();
         pci::restore_all();
         #[cfg(target_arch = "x86_64")]
+        iommu::after_sleep();
+        #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);
         cpu_irq::enable();
@@ -1763,6 +1819,8 @@ fn deep_sleep(desktop: &mut Desktop, acpi: &power::Acpi) -> bool {
         interrupts::resume();
         pci::restore_all();
         #[cfg(target_arch = "x86_64")]
+        iommu::after_sleep();
+        #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);
         cpu_irq::enable();
@@ -1786,6 +1844,21 @@ fn boot_resolution() -> Option<(u32, u32)> {
     let v = c.split_whitespace().find_map(|w| w.strip_prefix("res="))?;
     let (a, b) = v.split_once('x')?;
     Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+/// One more turn of the main loop kept to the next tick, for this reason.
+fn note_wake_reason(counts: &mut alloc::vec::Vec<(&'static str, u32)>, why: &'static str) {
+    match counts.iter_mut().find(|c| c.0 == why) {
+        Some(c) => c.1 += 1,
+        None => counts.push((why, 1)),
+    }
+}
+
+/// What Theos's boot loader said of Secure Boot (`theos.secureboot=`, the last such word:
+/// the loader puts its own at the end and takes out any the settings had): "1" on, "0" off,
+/// "bios" started by the BIOS. None: not told (an older loader, or Limine).
+fn secure_boot() -> Option<&'static str> {
+    boot_words().split_whitespace().filter_map(|w| w.strip_prefix("theos.secureboot=")).last()
 }
 
 /// The kernel command line's words (boot options).

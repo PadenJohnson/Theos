@@ -224,6 +224,8 @@ fn guards() {
         core::arch::asm!("mov cr4, {}", in(reg) cr4, options(nomem, nostack));
     }
     GUARDS.store(on, Relaxed);
+    // (Page table isolation: no page kept across a switch of tables, on this core too.)
+    crate::pti::global_off();
 }
 
 /// What guards this core has on, and what the processor offers that Theos doesn't use yet
