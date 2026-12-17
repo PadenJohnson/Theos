@@ -1661,7 +1661,17 @@ Kids mode.
 - **New: Theos's own reader of the firmware's code** (December 2026): the battery, the lid,
   the buttons and the screen's brightness come from the laptop's own ACPI code, now run by
   Theos's own interpreter. Tried on 90 laptops' tables: every one the old reader managed,
-  and the brightness of five more (and a lid), four to seven times as quickly.
+  and the brightness of five more (and a lid), four to seven times as quickly. On the
+  Latitude E6530 it reads the battery in about two-thirds of a second, against a second
+  and a half before.
+- **New: temperatures and fans from the firmware** (*waiting for a try*): Settings > This
+  PC shows the laptop's own temperatures and its fans' speeds ("Inside the computer").
+  Past the firmware's critical temperature Theos turns the computer off safely, before the
+  hardware cuts the power; past its hot one it sleeps; past its passive one the processor
+  slows a step at a time until it cools; and fans the firmware leaves to the system are
+  switched on and off at its temperatures. The processor's speeds follow the firmware's
+  limit (lowered when the laptop is hot or on a weak charger), and its idle states the
+  firmware's list, once told what Theos handles (the E6530 loads that list only then).
 - **Sleep**: closing the lid, the power button, Sleep in the power menu, a Sleep key, or no
   use for a while (Settings > Display: 30 minutes unless changed; Never is a choice). Opening
   the lid, the power button, a key or a click wakes it as it was. A desktop PC's power button

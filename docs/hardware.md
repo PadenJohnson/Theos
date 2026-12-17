@@ -877,7 +877,11 @@ methods read EC registers through an `EmbeddedControl` operation region.
 
 So Theos runs the firmware's AML, as Windows and Linux do (`aml/`, `battery.rs`), with its
 own interpreter (`src/aml/interp`, since December 2026; until then the
-[acpi](https://github.com/rust-osdev/acpi) crate, vendored with Theos's fixes):
+[acpi](https://github.com/rust-osdev/acpi) crate, vendored with Theos's fixes). Since
+17 December 2026 it also tells the processor objects what Theos handles (`_OSC` / `_PDC`)
+and reads their speeds, limit and idle states, reads thermal zones and fans and acts on
+them, and reads the PCI interrupt routes (`processor.rs`, `thermal.rs`, `pciroutes.rs`;
+[development.md](development.md), "More from the firmware"):
 
 1. At start, if the DSDT or an SSDT mentions a battery (PNP0C0A), a worker core loads them,
    initializes the namespace (`_STA`, `_INI`), finds the battery bays, chargers (ACPI0003)

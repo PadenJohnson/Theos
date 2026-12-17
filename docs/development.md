@@ -96,6 +96,7 @@ may point the other way now.)
 - [Two screens at start: the loader's black screen (2026-12-13, last)](#two-screens-at-start-the-loaders-black-screen-2026-12-13-last)
 - [NVIDIA: the laptop's dark HDMI, and sound over HDMI (2026-12-15)](#nvidia-the-laptops-dark-hdmi-and-sound-over-hdmi-2026-12-15)
 - [Raspberry Pi 5 (2026-12-13)](#raspberry-pi-5-2026-12-13)
+- [More from the firmware: processors, temperatures, fans, interrupts (2026-12-17, later)](#more-from-the-firmware-processors-temperatures-fans-interrupts-2026-12-17-later)
 
 # Building, trying and releasing
 
@@ -216,7 +217,8 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
   boots at 1024x768 with boot option `res=WxH`, and Theos sizes QEMU's ramfb itself
   (`arch/aarch64/ramfb.rs`, through fw_cfg) as it switches the Bochs VBE card on a PC.
 - `--acpi-table <file.aml>`: an extra ACPI table: `tools/acpitest/tests/qemu/battery.aml` (a
-  battery that runs down) or `laptop.aml` (a lid that closes at 70 s, firmware brightness);
+  battery that runs down), `laptop.aml` (a lid that closes at 70 s, firmware brightness) or
+  `thermal.aml` (a zone that warms until Theos turns off: with `--expect-exit`);
   they need `--smp 4` (the firmware's code runs on a second core).
 - `--events shake`: the mouse shaken from side to side as quickly as a person does (the log
   says "theos: the mouse was shaken" when Theos makes the pointer big to find it).
@@ -3386,3 +3388,65 @@ edk2-platforms `rpi5-dev` branch, kept in ~/.cache/theos-pi5/src); no Pi 5 to tr
   mouse and a click worked.
 - Read in a first Pi 5 log: "theos: Raspberry Pi 5 (N MiB)", "rp1: peripherals at ... chip ID",
   the two "xhci RP1 USB n" lines and their ports, the SD card, "smp: ... cores".
+
+## More from the firmware: processors, temperatures, fans, interrupts (2026-12-17, later)
+
+Now that the reader of the firmware's code is Theos's own, more of what laptops' firmware
+says is read and used. First, the E6530's log of this morning's build (de00494) settled
+the reader on real hardware: the lid, 96 brightness levels, three battery bays and the
+embedded controller found, the battery read (93%, discharging, "DELL 5CGM4A7" LION
+Samsung SDI), the NVIDIA chip's VBIOS from the firmware's `_ROM` (59 KiB in 27 ms); the
+first reading took 657 ms where the crate took 1,498 ms on the same laptop.
+
+- **Tables loaded at run time.** The reader does `Load` (a table the firmware keeps in
+  memory, from an operation region or a buffer, checked for its kind, length and check
+  sum) and `LoadTable` (by signature and names, through `firmware.rs`). Many laptops keep
+  their idle states and their other cores' speeds this way, loading them only once told
+  what the system handles.
+- **The processor** (`src/processor.rs`). Each processor object is told what Theos
+  handles: `_OSC` (Intel's processor UUID), else the older `_PDC`, with the capabilities
+  Linux gives (C-states by MWAIT, speeds by the processor's own register, worked out from
+  CPUID). Then the first one's speeds (`_PSS`), the fastest allowed now (`_PPC`), how
+  speeds are asked for (`_PCT`) and its idle states (`_CST`: each one's MWAIT hint,
+  latency and power) are read. Used: the speed control goes no faster than `_PPC` allows
+  (Intel's ratios, AMD's states; the firmware lowers it when hot or on a weak charger, and
+  says so with `Notify (CPU, 0x80)`, which is followed), and deep idle no deeper than the
+  firmware lists. The E6530's tables list one state deeper than Theos's own choice (C7,
+  MWAIT 0x30, against C6); Theos keeps its own there.
+- **Temperatures and fans** (`src/thermal.rs`). Thermal zones: `_TMP` every ten seconds
+  (at once when the firmware notifies the zone), and its limits. Past `_CRT` twice in a
+  row Theos turns the computer off, safely, as from the menu (before the hardware cuts
+  the power); past `_HOT` it sleeps; past `_PSV` the processor is held down a step each
+  look (no boost, half speed, the slowest) and let go a step at a time 2 °C below; past
+  each `_ACx` its fans (`_ALx`: power resources or fan devices) go on, and off again 2 °C
+  below. Zones are asked to prefer fans (`_SCP (0)`), as Linux asks. Fans (PNP0C0B): their
+  speed from `_FST`. A zone whose `_TMP` fails three times in a row is left alone.
+  Settings > This PC has a new card, "Inside the computer": each zone's temperature (and
+  where Theos turns off), each fan's speed; and the processor card the firmware's speeds
+  and idle states.
+- **Interrupt routes** (`src/pciroutes.rs`). Every bridge's `_PRT`, through link devices
+  (PNP0C0F: their `_CRS`) where it says so, after telling the firmware the I/O APIC is in
+  use (`\_PIC (1)`). Theos polls its devices, so nothing takes these yet: they're kept
+  (`aml::pci_route`) for drivers that will.
+- **Names in packages** keep where they point: a power resource or link device named in a
+  package becomes its path (found by the search rules, since a package may name what's
+  defined after it), so `_ALx` and `_PRT` can be followed.
+- **Checked** with `tools/acpitest` on the 90 laptops: the battery and laptop readings
+  exactly as before. Of the 79 that get that far, 65 accept the capabilities (64 by
+  `_OSC`, one by `_PDC`; the other 14 have nothing to tell, mostly AMD laptops and two
+  Chromebooks), 15 load more tables when told, 77 list idle states, 75 speeds, and 67
+  have thermal zones (one to ten; their temperatures are made up, the embedded controller
+  being pretend). Four ThinkPads' `_TMP` waits on hardware the pretend one doesn't have.
+  The E6530's tables laid out as on the laptop (the three it loads itself in `dynamic/`,
+  handed over when its code asks): told by `_OSC`, the firmware loads Cpu0Cst, ApIst and
+  ApCst; idle states C1, C2 (MWAIT 0x10, 80 µs) and C3 (MWAIT 0x30, 109 µs); the zone
+  THM, critical at 107 °C; 100 interrupt routes straight to the I/O APIC.
+- **In the test machine:** `tools/acpitest/tests/qemu/thermal.aml` (`./test.sh --smp 4
+  --acpi-table tools/acpitest/tests/qemu/thermal.aml --expect-exit --seconds 160`), a zone
+  that warms a degree a second: its fan went on at 50 °C, the processor was held down
+  three steps past 60 °C, and past 75 °C twice Theos turned the computer off. QEMU's own
+  128 interrupt routes go through its link devices to inputs 20 to 23. The battery and
+  laptop tables as before.
+- **Left:** deep idle as deep as the firmware lists (C7 on the E6530), tried as carefully
+  as deep idle was; interrupts taken through these routes (a laptop with nothing polling
+  sleeps deeper); desktops, whose firmware's code Theos still leaves alone.
