@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 16 December 2026.*
+*Kept up to date with the code. Last brought up to date: 17 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part.
@@ -223,7 +223,7 @@ people's code. Where it stood that day: the kernel is about 229,000 lines of Rus
 apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
 pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
 decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
-ACPI reader, a logging frame, and PC processor structures). (A day later: two; see 6
+ACPI reader, a logging frame, and PC processor structures). (Two days later: none; see 6
 below.) Bravo is Theos's own, and since this month Theos makes machine code from it by
 itself, on the computer it runs on.
 The recommendation follows from that: **make Bravo the way Theos is added to**, and let
@@ -293,9 +293,10 @@ In this order:
    THEOSBOOT and THEOS now. How, for any other such stick, is in
    [docs/development.md](docs/development.md), "The name".)
 6. **Fewer pieces from elsewhere**, easiest first, each only when Theos's own gives the
-   same answers in tests. The list, kept here:
+   same answers in tests. **Done** (17 December 2026): the kernel, the apps and the boot
+   loader build nothing from elsewhere. The list, kept here:
 
-   **Replaced** (all on 16 December 2026):
+   **Replaced** (on 16 and 17 December 2026):
 
    | Piece (the library it was) | What it did | Theos's own now |
    |---|---|---|
@@ -310,18 +311,15 @@ In this order:
    | Writing JPEG (`jpeg-encoder`) | Saving photos, scans and thumbnails | `src/imgfmt/jpegout.rs`: the very file libjpeg writes, byte for byte; smaller files than the library's, and quicker |
    | The zstd unpacker (`ruzstd`, in the apps only) | Reading the encyclopedias' articles and pictures | `src/zstd.rs`: the same bytes out of all 5,080 clusters of five encyclopedias (10.4 GB) and of files packed every way `zstd` can, twice as quick |
    | The font reader (`ttf-parser`, with `core_maths`) | Letters' outlines, widths and measures from the font files: Theos's own, and those inside PDFs (TrueType, OpenType, CFF) | `src/fontfile/`: the same answers for every character, glyph and name of 127 fonts and 63 CFF fonts, every outline to the last bit |
+   | The mathematics library (`libm`) | Sines, roots, powers, logarithms, rounding: 55 functions, in 125 files | `src/math/real` (the `real` crate): every single-precision function correctly rounded, proved on all 4,294,967,296 inputs of each; double precision within half a unit for exp, log, pow, atan2 and hypot, 0.54 for the trigonometric functions; the very same bits on the PC and the Pi; sincos and sincosf new |
+   | The ACPI reader (`acpi`, kept in `vendor/` with Theos's fixes, with `bit_field`, `bitflags`, `byteorder`, `lock_api`, `pci_types`, `scopeguard`, `smallvec`, `spinning_top`, `static_assertions`) | Running the firmware's own code for batteries, lids, brightness | `src/aml/interp`: on the 90 laptops' tables, the same 79 read; 81 exactly as before and nine better (brightness on five more, two lids); four to seven times quicker; a fifth of the size |
 
-   **Still to replace**, in the order they'll be taken:
+   **Still to replace:** nothing. Every piece is Theos's own.
 
-   | Piece (the library it is) | What it does | Where it's used | What replacing it takes |
-   |---|---|---|---|
-   | The mathematics library (`libm`) | Sines, roots, powers, rounding | 98 files | Each function to the last bit, or a stated error, over many values; last because everything rests on it |
-   | The ACPI reader (`acpi`, kept in `vendor/` with Theos's fixes; it brings `bit_field`, `bitflags`, `byteorder`, `lock_api`, `pci_types`, `scopeguard`, `smallvec`, `spinning_top`, `static_assertions`) | Running the firmware's own code for batteries, lids, brightness | `aml.rs`, `battery.rs`, `laptop.rs` | The same readings from the 90 laptops' tables kept for it; left longest: it's the largest, and where a mistake costs most |
-
-   Counting what each brings with it, the kernel builds 11 pieces from elsewhere today
-   (29 at the start of 16 December 2026); the apps another one. The boot loader builds
-   none. The tools that run on the computer Theos is made on aren't counted: they aren't
-   part of Theos.
+   Counting what each brings with it, the kernel builds no piece from elsewhere today (29 at
+   the start of 16 December 2026); nor do the apps or the boot loader. The tools that run on
+   the computer Theos is made on aren't counted: they aren't part of Theos (some check
+   Theos's own pieces against the libraries they replaced).
 
    The PC processor's structures weren't copied but made a better way, the way Theos's ARM
    side already was: every interrupt comes in through one piece of code that saves the
@@ -337,6 +335,17 @@ In this order:
    replaced; writing a little quicker, with files a tenth smaller. Photos' thumbnails are
    now read straight from a big photo at an eighth of its size (libjpeg's very pixels at
    that size too): 3.3 times quicker, in a sixty-fourth of the memory.
+
+   The mathematics wasn't matched but bettered: where the library's single-precision
+   functions were a unit off now and then, Theos's give the nearest f32 to the exact
+   answer for every input, proved by trying all four billion of each; and the PC and the
+   Pi give the very same bits. Powers are 1.8 to 2.8 times quicker than the library's,
+   exp and log as quick or quicker, sines within a tenth
+   ([docs/development.md](docs/development.md), "Functions of a real number").
+
+   And the ACPI reader, written anew from the specification, reads every laptop the crate
+   did, nine of them better, in a fifth of the code and four to seven times as quickly
+   ([docs/development.md](docs/development.md), "The ACPI reader").
 
 Found on the way, and put right: a PC whose timer is the old one (no I/O APIC in its
 firmware's list) stopped at "Getting the keyboard and mouse ready" from 15 December,
