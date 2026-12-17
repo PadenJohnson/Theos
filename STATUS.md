@@ -66,6 +66,13 @@ on it yet. The feature list marks each *waiting for a try*.
 - Theos's own mathematics on both kinds of computer (since 17 December 2026): every app
   that draws or sounds rests on it; in the test machine everything looks and sounds as it
   did
+- Devices that wake Theos with their own interrupts (17 December 2026, evening): USB 3
+  controllers and Intel's wired network cards; the firmware's deeper idle state (C7 on
+  the E6530) measured for a minute against Theos's own; SMEP and UMIP. The E6530's log
+  would settle it: its `irq:` lines (proven, and the counts each minute), the
+  `timer: woke` counts, and the two `cpu: idle at MWAIT hint` lines three minutes in
+- Check this computer (Settings > This PC, "Check now"): its CHECKUP.TXT from the E6530
+  is the next thing worth having from it
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -178,6 +185,45 @@ things under the passphrase they sign in with; Theos's storage partition; the wh
 drive, asked for by the loader; the security chip (TPM) as a way in, which is what makes
 a short PIN safe; a recovery code for whoever asks for one; a file locked for someone
 else, with an established scheme and a post-quantum one together.
+
+## Done 17 December 2026, evening: devices that wake Theos, and a check of this computer
+
+The first two of the recommendations after the firmware work, with the weight on fast,
+frugal and safe ([docs/development.md](docs/development.md), "Devices that wake Theos,
+and a check of this computer"):
+
+- **Devices that interrupt.** The USB 3 controller and Intel's wired network cards wake
+  Theos themselves (MSI-X or MSI) instead of being asked every 30 ms: proven with one
+  interrupt sent on purpose before they're trusted, a storm guard that silences a device
+  flooding Theos, set up again after sleep. Idle in the test machine with a USB keyboard
+  and mouse: 631 wake-ups a minute, against 2,004; the network on as well: 629. Sound
+  playing: 20 wake-ups a second instead of 100; the screen asleep: one a second.
+- **The firmware's deeper idle state, measured**: a quiet minute at each depth, with the
+  processor's own energy counter; kept only if it works and costs no more.
+- **The processor's guards**: SMEP and UMIP on, where the processor has them.
+- **Check this computer**: fourteen steps on safety, speed and power use, written in plain
+  words to CHECKUP.TXT on the stick; it carries on after a step that hangs the computer,
+  compares each figure with the last check, and names nothing personal.
+
+Still to do from this, in the order I'd take them:
+
+1. **Keep the kernel's memory out of an app's reach on processors open to Meltdown**
+   (Intel's before 2019, the E6530's among them): page table isolation, as Linux does. The
+   check reports it as a problem on such processors.
+2. **The IOMMU** (VT-d, AMD-Vi): each device kept to its own memory, so one plugged into
+   an ExpressCard, Thunderbolt or FireWire port can't read the rest.
+3. **More devices with their own interrupts**: HD Audio (then sound needn't wake Theos
+   on a timer at all), the Realtek network card, Intel Wi-Fi, SATA and NVMe; devices
+   without MSI (USB 2's EHCI, older sound chips) through the firmware's interrupt routes;
+   the Raspberry Pi's PCI Express interrupts.
+4. **Waking by deadline**: the desktop working out when it next has something to do (the
+   clock's next minute, a toast's end), instead of looking every tenth of a second.
+5. **SMAP** where the processor has it (Broadwell, 2014, and newer): every place the
+   kernel reads an app's memory marked.
+6. **Secure Boot's state passed to the kernel**, with the next change to the boot loader
+   (each change has to be enrolled again on computers with Secure Boot, so it waits for
+   one that's needed anyway); and a TPM 2.0 for storage keys, with the locking plan.
+7. The check's safety steps on the Raspberry Pi (its own registers).
 
 ## Next: six advances, in this order
 
@@ -384,9 +430,10 @@ didn't build either, since Photos learned every photo type; they do again since
    states read and followed; thermal zones and fans read and acted on (off when critical,
    sleep when hot, slower when passive, fans on when active), shown in Settings > This
    PC; the interrupt routes read and kept ([docs/development.md](docs/development.md),
-   "More from the firmware"). What it leads to: deep idle as deep as the firmware lists
-   (C7 on the E6530), tried carefully; then devices' interrupts through those routes, so
-   a laptop with nothing polling sleeps deeper.
+   "More from the firmware"). What it led to: deep idle as deep as the firmware lists
+   (C7 on the E6530), measured before it's kept, and devices' own interrupts (both done
+   the same evening, above); interrupts through the firmware's routes for devices without
+   MSI are still to come.
 4. Then the six advances above, from the first (the graphics chip drawing).
 
 Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
