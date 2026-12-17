@@ -4,7 +4,7 @@
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use ttf_parser::OutlineBuilder;
+use crate::fontfile::OutlineBuilder;
 
 pub struct Type1 {
     names: Vec<String>,

@@ -205,11 +205,30 @@ pub fn peek_size(b: &[u8]) -> Option<(usize, usize)> {
     None
 }
 
-pub fn decode_preview(bytes: &[u8], min: usize) -> Result<(Image, (usize, usize)), &'static str> {
-    if sniff(bytes) == Some(Format::Heif) {
-        if let Some(t) = crate::imgfmt::heif::decode_thumb(bytes, min) {
-            return Ok(t);
+/// A picture for a thumbnail of at most `box_w` by `box_h`, and the picture's whole size
+/// (turned upright). HEIC: the small picture the file carries, if it's big enough. JPEG:
+/// read at an eighth, a quarter or half of its size where that's still no smaller than the
+/// thumbnail it makes (for a camera's photo, an eighth: a fraction of the work and of the
+/// memory). Anything else: the whole picture.
+pub fn decode_preview(bytes: &[u8], box_w: usize, box_h: usize) -> Result<(Image, (usize, usize)), &'static str> {
+    match sniff(bytes) {
+        Some(Format::Heif) => {
+            if let Some(t) = crate::imgfmt::heif::decode_thumb(bytes, box_w) {
+                return Ok(t);
+            }
         }
+        Some(Format::Jpeg) => {
+            if let Some(info) = crate::imgfmt::jpeg::info(bytes) {
+                let turn = crate::imgfmt::jpeg_orientation(bytes);
+                let (w, h) = if (5..=8).contains(&turn) { (info.h, info.w) } else { (info.w, info.h) };
+                let (fw, fh) = fit(w, h, box_w.max(1), box_h.max(1));
+                if let Some(eighths) = [1, 2, 4].into_iter().find(|&e| (w * e).div_ceil(8) >= fw && (h * e).div_ceil(8) >= fh) {
+                    let img = crate::imgfmt::jpeg::decode_scaled(bytes, eighths)?;
+                    return Ok((crate::imgfmt::orient(img, turn), (w, h)));
+                }
+            }
+        }
+        _ => {}
     }
     let img = decode(bytes)?;
     let size = (img.w, img.h);

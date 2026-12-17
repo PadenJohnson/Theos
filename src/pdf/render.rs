@@ -13,7 +13,7 @@ use super::func::Func;
 use super::obj::{Dict, Lexer, Obj, Tok};
 use crate::gfx::{mix, Canvas};
 use crate::raster::Raster;
-use ttf_parser::OutlineBuilder;
+use crate::fontfile::OutlineBuilder;
 
 // (A page's transforms are Theos's shared 2D ones, PDF's order: `math::geom::affine`.)
 pub use crate::math::geom::affine::{apply, invert, mul, scale_of, IDENTITY as ID};

@@ -119,6 +119,8 @@ mod files;
 // Packing and unpacking (deflate, zlib): zip files, PNG, PDF, TIFF, the word list.
 mod flate;
 mod font;
+// Font files read: TrueType and OpenType (Theos's letters, and fonts inside PDFs), and CFF.
+mod fontfile;
 mod frame;
 mod media;
 mod fs;

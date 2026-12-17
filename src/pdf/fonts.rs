@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 use super::file::PdfFile;
 use super::obj::{Dict, Obj};
 use crate::font::Face;
-use ttf_parser::{GlyphId, OutlineBuilder};
+use crate::fontfile::{GlyphId, OutlineBuilder};
 
 // ---- encodings --------------------------------------------------------------------------------
 
@@ -279,7 +279,7 @@ impl PdfFont {
             f.load_program(file, fdesc.as_dict(), &base_name);
             if let Prog::Cff(data) = &f.prog {
                 // CID-keyed CFF: CID -> glyph through the charset.
-                if let Some(t) = ttf_parser::cff::Table::parse(data) {
+                if let Some(t) = crate::fontfile::cff::Table::parse(data) {
                     let mut map = Vec::new();
                     for g in 0..t.number_of_glyphs() {
                         if let Some(cid) = t.glyph_cid(GlyphId(g)) {
@@ -348,11 +348,11 @@ impl PdfFont {
             let ch = name.as_deref().and_then(name_to_char).or_else(|| if name.is_none() { base_char(base, code as u8) } else { None });
             f.code_char[code] = ch;
             f.code_gid[code] = match &f.prog {
-                Prog::Sfnt(data) => match ttf_parser::Face::parse(data, 0) {
+                Prog::Sfnt(data) => match crate::fontfile::Face::parse(data, 0) {
                     Ok(face) => sfnt_gid(&face, code as u8, ch, name.as_deref(), symbolic || !has_enc),
                     Err(_) => 0,
                 },
-                Prog::Cff(data) => match ttf_parser::cff::Table::parse(data) {
+                Prog::Cff(data) => match crate::fontfile::cff::Table::parse(data) {
                     Some(t) => {
                         let nm = name.clone().or_else(|| if has_enc { ch.and_then(char_to_name) } else { None });
                         nm.and_then(|n| t.glyph_index_by_name(&n)).or_else(|| t.glyph_index(code as u8)).map(|g| g.0).unwrap_or(0)
@@ -378,7 +378,7 @@ impl PdfFont {
             return;
         };
         if let Some((_, data)) = file.stream_data(&file.dget(d, "FontFile2")) {
-            if let Ok(face) = ttf_parser::Face::parse(&data, 0) {
+            if let Ok(face) = crate::fontfile::Face::parse(&data, 0) {
                 self.upem = face.units_per_em() as f32;
                 self.prog = Prog::Sfnt(data);
                 return;
@@ -386,15 +386,15 @@ impl PdfFont {
         }
         if let Some((sd, data)) = file.stream_data(&file.dget(d, "FontFile3")) {
             if sd.is("Subtype", "OpenType") {
-                if let Ok(face) = ttf_parser::Face::parse(&data, 0) {
+                if let Ok(face) = crate::fontfile::Face::parse(&data, 0) {
                     self.upem = face.units_per_em() as f32;
                     self.prog = Prog::Sfnt(data);
                     return;
                 }
             }
-            if let Some(t) = ttf_parser::cff::Table::parse(&data) {
-                let m = t.matrix();
-                self.cff_scale = if m.sx != 0.0 { m.sx * 1000.0 } else { 1.0 };
+            if let Some(t) = crate::fontfile::cff::Table::parse(&data) {
+                let sx = t.matrix()[0];
+                self.cff_scale = if sx != 0.0 { sx * 1000.0 } else { 1.0 };
                 self.prog = Prog::Cff(data);
                 return;
             }
@@ -489,7 +489,7 @@ impl PdfFont {
                 let (upem, ..) = f.vmetrics(*face);
                 f.char_units(*face, ch) as f32 * 1000.0 / upem as f32
             }
-            Prog::Sfnt(data) => ttf_parser::Face::parse(data, 0).ok().and_then(|face| face.glyph_hor_advance(GlyphId(self.code_gid[code as usize & 255]))).map(|a| a as f32 * 1000.0 / self.upem).unwrap_or(500.0),
+            Prog::Sfnt(data) => crate::fontfile::Face::parse(data, 0).ok().and_then(|face| face.glyph_hor_advance(GlyphId(self.code_gid[code as usize & 255]))).map(|a| a as f32 * 1000.0 / self.upem).unwrap_or(500.0),
             Prog::Type1(t1) => t1.width(self.code_gid[code as usize & 255] as usize),
             _ => 500.0,
         }
@@ -500,7 +500,7 @@ impl PdfFont {
         let mut sc = Scale { inner: b, s: 1.0 / self.upem, sx: 1.0 };
         match &self.prog {
             Prog::Sfnt(data) => {
-                let Ok(face) = ttf_parser::Face::parse(data, 0) else { return };
+                let Ok(face) = crate::fontfile::Face::parse(data, 0) else { return };
                 let gid = if self.two_byte {
                     let cid = self.cid(code);
                     match &self.cid_to_gid {
@@ -513,7 +513,7 @@ impl PdfFont {
                 face.outline_glyph(GlyphId(gid), &mut sc);
             }
             Prog::Cff(data) => {
-                let Some(t) = ttf_parser::cff::Table::parse(data) else { return };
+                let Some(t) = crate::fontfile::cff::Table::parse(data) else { return };
                 let gid = if self.two_byte {
                     let cid = self.cid(code);
                     match &self.cid_to_gid {
@@ -578,15 +578,15 @@ impl OutlineBuilder for Scale<'_> {
     }
 }
 
-fn sfnt_gid(face: &ttf_parser::Face, code: u8, ch: Option<char>, name: Option<&str>, symbolic: bool) -> u16 {
-    use ttf_parser::PlatformId;
-    let Some(cmap) = face.tables().cmap else {
+fn sfnt_gid(face: &crate::fontfile::Face, code: u8, ch: Option<char>, name: Option<&str>, symbolic: bool) -> u16 {
+    // (Platforms: 0 Unicode, 1 Macintosh, 3 Windows.)
+    if !face.has_cmap() {
         return name.and_then(|n| face.glyph_index_by_name(n)).map(|g| g.0).unwrap_or(code as u16);
-    };
-    let sub = |pid: PlatformId, eid: u16, c: u32| cmap.subtables.into_iter().find(|s| s.platform_id == pid && s.encoding_id == eid).and_then(|s| s.glyph_index(c)).map(|g| g.0);
+    }
+    let sub = |platform: u16, encoding: u16, c: u32| face.subtable(platform, encoding).and_then(|s| s.glyph_index(c)).map(|g| g.0);
     if !symbolic {
         if let Some(c) = ch {
-            if let Some(g) = sub(PlatformId::Windows, 1, c as u32).or_else(|| sub(PlatformId::Unicode, 3, c as u32)).or_else(|| face.glyph_index(c).map(|g| g.0)) {
+            if let Some(g) = sub(3, 1, c as u32).or_else(|| sub(0, 3, c as u32)).or_else(|| face.glyph_index(c).map(|g| g.0)) {
                 return g;
             }
         }
@@ -595,9 +595,9 @@ fn sfnt_gid(face: &ttf_parser::Face, code: u8, ch: Option<char>, name: Option<&s
         }
     }
     // Symbolic: (3,0) at F000+code, then (1,0) by code.
-    sub(PlatformId::Windows, 0, 0xF000 + code as u32)
-        .or_else(|| sub(PlatformId::Windows, 0, code as u32))
-        .or_else(|| sub(PlatformId::Macintosh, 0, code as u32))
+    sub(3, 0, 0xF000 + code as u32)
+        .or_else(|| sub(3, 0, code as u32))
+        .or_else(|| sub(1, 0, code as u32))
         .or_else(|| ch.and_then(|c| face.glyph_index(c)).map(|g| g.0))
         .unwrap_or(0)
 }

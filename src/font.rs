@@ -1,12 +1,12 @@
 //! Smooth, proportional text: the Noto Sans and Noto Serif families, and Noto Sans Math for
 //! the symbols they lack (SIL Open Font License, see fonts/OFL.txt). Outlines are read on
-//! demand with ttf-parser and filled by our own rasteriser; every glyph is drawn once per
-//! pixel size and kept.
+//! demand by Theos's own font reader (`fontfile/`) and filled by its own rasteriser; every
+//! glyph is drawn once per pixel size and kept.
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use crate::sync::Mutex;
-use ttf_parser::{GlyphId, OutlineBuilder};
+use crate::fontfile::{GlyphId, OutlineBuilder};
 
 use crate::raster::Raster;
 
@@ -89,7 +89,7 @@ pub struct Glyph {
 }
 
 pub struct Fonts {
-    faces: [Option<ttf_parser::Face<'static>>; 10],
+    faces: [Option<crate::fontfile::Face<'static>>; 10],
     glyphs: BTreeMap<(u8, u32, u16), Glyph>,
     units: BTreeMap<(u8, u32), u16>,
 }
@@ -135,10 +135,10 @@ impl OutlineBuilder for ToRaster<'_> {
 }
 
 impl Fonts {
-    pub fn face(&mut self, face: Face) -> &ttf_parser::Face<'static> {
+    pub fn face(&mut self, face: Face) -> &crate::fontfile::Face<'static> {
         let i = face as usize;
         if self.faces[i].is_none() {
-            self.faces[i] = Some(ttf_parser::Face::parse(data_at(i), 0).expect("built-in font"));
+            self.faces[i] = Some(crate::fontfile::Face::parse(data_at(i), 0).expect("built-in font"));
         }
         self.faces[i].as_ref().unwrap()
     }
@@ -207,7 +207,7 @@ impl Fonts {
 }
 
 /// Rasterise one glyph of a font at `px` pixels per em.
-pub fn render(f: &ttf_parser::Face, gid: GlyphId, px: f32) -> Glyph {
+pub fn render(f: &crate::fontfile::Face, gid: GlyphId, px: f32) -> Glyph {
     let s = px / f.units_per_em() as f32;
     let adv = (f.glyph_hor_advance(gid).unwrap_or(0) as f32 * s * 64.0 + 0.5) as i32;
     let Some(bb) = f.glyph_bounding_box(gid) else { return Glyph { xmin: 0, ymin: 0, w: 0, h: 0, adv, cov: Vec::new() } };

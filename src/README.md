@@ -94,6 +94,7 @@ summary of what it does.
 | `i2c.rs`, `i2chid.rs`, `bt.rs` | I2C controllers, touchpads and touch screens on them, and Bluetooth keyboards and mice |
 | `optical.rs` | CD and DVD drives (ATAPI on SATA and IDE) |
 | `xz.rs` | xz decompression (the Encyclopedia's ZIM files, the voices) |
+| `fontfile/` | Font files read: TrueType and OpenType (`mod.rs`: measures, character maps, widths, outlines, names) and CFF (`cff.rs`, as PDFs carry it too); `names.rs` the standard glyph names. For `font.rs` and the PDF reader |
 | `flate.rs` | Deflate, plain and in zlib's wrapping, packed and unpacked: zip files (Word and Excel documents, e-books), PNG, PDF, TIFF, the spelling word list |
 | (Mail, the Camera, the Voice Recorder) | Run separately now, in `../apps/tools` with Experiments and Show me how (`guide.rs` here, built in there; the kernel keeps the things it points at and its icon): `mail.rs`, `mailui.rs` (reading `.eml` and `.mbox` email files — RFC 5322/MIME parsing, encoded-word headers, multipart, base64/quoted-printable, charsets, attachments — and the app that lists and shows them), `camera.rs` (photos into Photos > Camera), `recorder.rs` (FLAC into Music > Recordings), through Theos's calls for files, the camera and the microphone |
 | `printers.rs`, `print.rs`, `printlang.rs` | The Printers app (its Print and Scan tabs, ink levels), page layout and printer languages |

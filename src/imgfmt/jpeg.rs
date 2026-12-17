@@ -59,8 +59,21 @@ pub fn info(bytes: &[u8]) -> Option<Info> {
 
 /// The picture.
 pub fn decode(bytes: &[u8]) -> Result<Image, &'static str> {
+    decode_scaled(bytes, 8)
+}
+
+/// The picture at `eighths` eighths of its size (1, 2, 4 or 8), each side rounded up: the
+/// smaller sizes for little more than reading the file, as each block of 8 by 8 is turned
+/// straight into 1, 2 or 4 samples across (libjpeg's reduced transforms, so the pixels are
+/// its pixels at that size too). The colour, kept at half the detail, is made at twice the
+/// size where that saves bringing it up afterwards, as libjpeg does.
+pub fn decode_scaled(bytes: &[u8], eighths: usize) -> Result<Image, &'static str> {
     let mut d = Decoder::headers(bytes)?;
     crate::image::check_size(d.w, d.h)?;
+    d.size = match eighths {
+        1 | 2 | 4 => eighths,
+        _ => 8,
+    };
     d.scans()?;
     Ok(d.picture())
 }
@@ -282,6 +295,9 @@ struct Component {
     tall: usize,
     /// For a progressive picture: its blocks' numbers as they build up over the sweeps.
     numbers: Vec<i16>,
+    /// How many samples across (and down) each block is made: 8, or fewer for a smaller
+    /// picture (`decode_scaled`).
+    size: usize,
 }
 
 struct Decoder<'a> {
@@ -294,6 +310,8 @@ struct Decoder<'a> {
     comps: Vec<Component>,
     hmax: usize,
     vmax: usize,
+    /// The picture's size in eighths (8: whole).
+    size: usize,
     tables: [[u16; 64]; 4],
     dc: [Option<Codes>; 4],
     ac: [Option<Codes>; 4],
@@ -314,7 +332,7 @@ impl<'a> Decoder<'a> {
         if !data.starts_with(&[0xFF, 0xD8]) {
             return Err(NOT_ONE);
         }
-        let mut d = Decoder { data, first_scan: 0, w: 0, h: 0, progressive: false, comps: Vec::new(), hmax: 1, vmax: 1, tables: [[1; 64]; 4], dc: [None, None, None, None], ac: [None, None, None, None], restart: 0, adobe: None, jfif: false };
+        let mut d = Decoder { data, first_scan: 0, w: 0, h: 0, progressive: false, comps: Vec::new(), hmax: 1, vmax: 1, size: 8, tables: [[1; 64]; 4], dc: [None, None, None, None], ac: [None, None, None, None], restart: 0, adobe: None, jfif: false };
         let mut at = 2;
         loop {
             let (mark, body, next) = d.segment(at).ok_or(NOT_ONE)?;
@@ -335,7 +353,7 @@ impl<'a> Decoder<'a> {
                         if !(1..=4).contains(&h) || !(1..=4).contains(&v) || c[2] > 3 {
                             return Err(NOT_ONE);
                         }
-                        d.comps.push(Component { id: c[0], h, v, table: c[2] as usize, across: 0, down: 0, plane: Vec::new(), wide: 0, tall: 0, numbers: Vec::new() });
+                        d.comps.push(Component { id: c[0], h, v, table: c[2] as usize, across: 0, down: 0, plane: Vec::new(), wide: 0, tall: 0, numbers: Vec::new(), size: 8 });
                     }
                     d.hmax = d.comps.iter().map(|c| c.h).max().unwrap_or(1);
                     d.vmax = d.comps.iter().map(|c| c.v).max().unwrap_or(1);
@@ -423,10 +441,17 @@ impl<'a> Decoder<'a> {
         // Whole units across and down (a unit: one block of the coarsest component, more of
         // the finer ones).
         let (units_x, units_y) = (w.div_ceil(8 * hmax), h.div_ceil(8 * vmax));
+        let least = self.size;
         for c in &mut self.comps {
             (c.across, c.down) = (units_x * c.h, units_y * c.v);
-            (c.wide, c.tall) = ((w * c.h).div_ceil(hmax), (h * c.v).div_ceil(vmax));
-            c.plane = vec![128; c.across * 8 * c.down * 8];
+            // A component kept at less detail is made bigger by the transform where that
+            // brings it to the picture's size, instead of being brought up afterwards.
+            c.size = least;
+            while c.size < 8 && (hmax * least) % (c.h * c.size * 2) == 0 && (vmax * least) % (c.v * c.size * 2) == 0 {
+                c.size *= 2;
+            }
+            (c.wide, c.tall) = ((w * c.h * c.size).div_ceil(hmax * 8), (h * c.v * c.size).div_ceil(vmax * 8));
+            c.plane = vec![128; c.across * c.size * c.down * c.size];
             if progressive {
                 c.numbers = vec![0; c.across * c.down * 64];
             }
@@ -454,14 +479,14 @@ impl<'a> Decoder<'a> {
             // The numbers are all in: each block times its table, and turned back into samples.
             for c in &mut self.comps {
                 let table = &self.tables[c.table];
-                let stride = c.across * 8;
+                let (n, stride) = (c.size, c.across * c.size);
                 for b in 0..c.across * c.down {
                     let mut block = [0i32; 64];
                     for k in 0..64 {
                         block[ZIGZAG[k] as usize] = c.numbers[b * 64 + ZIGZAG[k] as usize] as i32 * table[k] as i32;
                     }
                     let (bx, by) = (b % c.across, b / c.across);
-                    samples(&block, &mut c.plane[by * 8 * stride + bx * 8..], stride);
+                    turn_back(&block, &mut c.plane[by * n * stride + bx * n..], stride, n);
                 }
                 c.numbers = Vec::new();
             }
@@ -492,8 +517,9 @@ impl<'a> Decoder<'a> {
         // over several, unit by unit, each unit so many blocks of each.
         let alone = n == 1;
         let (units_x, units_y) = if alone {
+            // (Its own blocks, counted at the picture's whole size whatever size it's made.)
             let c = &self.comps[which[0].0];
-            (c.wide.div_ceil(8), c.tall.div_ceil(8))
+            ((self.w * c.h).div_ceil(self.hmax).div_ceil(8), (self.h * c.v).div_ceil(self.vmax).div_ceil(8))
         } else {
             (self.w.div_ceil(8 * self.hmax), self.h.div_ceil(8 * self.vmax))
         };
@@ -539,8 +565,8 @@ impl<'a> Decoder<'a> {
                                 }
                             } else {
                                 let (dc, ac) = (self.dc[dc].as_ref().ok_or(DAMAGED)?, self.ac[ac].as_ref().ok_or(DAMAGED)?);
-                                let stride = c.across * 8;
-                                whole_block(&mut bits, dc, ac, &self.tables[c.table], &mut before[k], &mut c.plane[by * 8 * stride + bx * 8..], stride)?;
+                                let (n, stride) = (c.size, c.across * c.size);
+                                whole_block(&mut bits, dc, ac, &self.tables[c.table], &mut before[k], &mut c.plane[by * n * stride + bx * n..], stride, n)?;
                             }
                         }
                     }
@@ -558,7 +584,7 @@ impl<'a> Decoder<'a> {
     /// The samples made the picture: the colour brought up to full detail and turned into
     /// red, green and blue, a band of rows on each core.
     fn picture(&self) -> Image {
-        let (w, h) = (self.w, self.h);
+        let (w, h) = self.out_size();
         let mut px = vec![0u32; w * h];
         let kind = self.colours();
         const BAND: usize = 16;
@@ -609,15 +635,19 @@ impl<'a> Decoder<'a> {
     /// nearer sample three parts to the farther one's one, across and down; for other
     /// ratios, each sample repeated). Made in `out` where it has to be made.
     fn full_row<'s>(&'s self, c: &'s Component, y: usize, out: &'s mut [u8], work: &mut [u16]) -> &'s [u8] {
-        let w = self.w;
-        let stride = c.across * 8;
+        let w = self.out_size().0;
+        let stride = c.across * c.size;
         let row = |r: usize| &c.plane[r * stride..r * stride + stride];
-        let (fh, fv) = (self.hmax / c.h, self.vmax / c.v);
-        let exact = self.hmax % c.h == 0 && self.vmax % c.v == 0;
+        // The component's detail beside the picture's, counting what the transform made.
+        let (h_in, v_in) = (c.h * c.size / self.size, c.v * c.size / self.size);
+        let (fh, fv) = (self.hmax / h_in, self.vmax / v_in);
+        let exact = self.hmax % h_in == 0 && self.vmax % v_in == 0;
+        // (At an eighth of the size, colour is only ever repeated, as libjpeg repeats it.)
+        let smooth = self.size > 1;
         let n = c.wide;
         if exact && fh == 1 && fv == 1 {
             return &row(y)[..w];
-        } else if exact && fh == 2 && fv == 1 && n > 2 && out.len() >= 2 * n {
+        } else if exact && fh == 2 && fv == 1 && smooth && n > 2 && out.len() >= 2 * n {
             let s = &row(y)[..n];
             let o = &mut out[..2 * n];
             o[0] = s[0];
@@ -629,12 +659,12 @@ impl<'a> Decoder<'a> {
             }
             o[2 * n - 2] = ((s[n - 1] as u16 * 3 + s[n - 2] as u16 + 1) >> 2) as u8;
             o[2 * n - 1] = s[n - 1];
-        } else if exact && fh == 1 && fv == 2 {
+        } else if exact && fh == 1 && fv == 2 && smooth {
             let (near, far, bias) = self.two_rows(c, y);
             for ((o, &near), &far) in out[..w].iter_mut().zip(&row(near)[..w]).zip(&row(far)[..w]) {
                 *o = ((near as u16 * 3 + far as u16 + bias) >> 2) as u8;
             }
-        } else if exact && fh == 2 && fv == 2 && n > 2 && out.len() >= 2 * n {
+        } else if exact && fh == 2 && fv == 2 && smooth && n > 2 && out.len() >= 2 * n {
             let (near, far, _) = self.two_rows(c, y);
             let work = &mut work[..n];
             for ((k, &near), &far) in work.iter_mut().zip(&row(near)[..n]).zip(&row(far)[..n]) {
@@ -651,12 +681,17 @@ impl<'a> Decoder<'a> {
             o[2 * n - 1] = ((work[n - 1] * 4 + 7) >> 4) as u8;
         } else {
             // (Each sample repeated: any other ratio, and pictures too narrow for the rest.)
-            let s = row((y * c.v / self.vmax).min(c.down * 8 - 1));
+            let s = row((y * v_in / self.vmax).min(c.down * c.size - 1));
             for x in 0..w {
-                out[x] = s[(x * c.h / self.hmax).min(stride - 1)];
+                out[x] = s[(x * h_in / self.hmax).min(stride - 1)];
             }
         }
         &out[..w]
+    }
+
+    /// The picture's size as it's made (a whole one, or `size` eighths of it).
+    fn out_size(&self) -> (usize, usize) {
+        ((self.w * self.size).div_ceil(8), (self.h * self.size).div_ceil(8))
     }
 
     /// For a component with half the rows: the row of its samples nearest to picture row
@@ -677,7 +712,7 @@ impl<'a> Decoder<'a> {
 /// A whole block of a baseline picture: its 64 numbers read, each times its table's, and
 /// turned straight into samples. `before`: the block before's first number, which this
 /// one's is told as a difference from.
-fn whole_block(bits: &mut Bits, dc: &Codes, ac: &Codes, table: &[u16; 64], before: &mut i32, out: &mut [u8], stride: usize) -> Result<(), &'static str> {
+fn whole_block(bits: &mut Bits, dc: &Codes, ac: &Codes, table: &[u16; 64], before: &mut i32, out: &mut [u8], stride: usize, n: usize) -> Result<(), &'static str> {
     let mut block = [0i32; 64];
     let size = bits.value(dc)? as u32;
     if size > 11 {
@@ -723,14 +758,14 @@ fn whole_block(bits: &mut Bits, dc: &Codes, ac: &Codes, table: &[u16; 64], befor
         k += 1;
     }
     if plain {
-        // Nothing but the first number: the whole block is one flat value.
+        // Nothing but the first number: the whole block is one flat value (at any size).
         let v = ((block[0] as i64 + 4) >> 3) + 128;
         let v = v.clamp(0, 255) as u8;
-        for r in 0..8 {
-            out[r * stride..r * stride + 8].fill(v);
+        for r in 0..n {
+            out[r * stride..r * stride + n].fill(v);
         }
     } else {
-        samples(&block, out, stride);
+        turn_back(&block, out, stride, n);
     }
     Ok(())
 }
@@ -854,6 +889,109 @@ fn finer_more(bits: &mut Bits, codes: &Codes, block: &mut [i16], first: usize, l
 /// The transform turned back: a block's 64 numbers (each already times its table's) into 8
 /// rows of 8 samples at `out`, `stride` apart. The reference decoder's accurate integer
 /// way, sum for sum (its `jidctint`), so the samples are the same as its to the last unit.
+/// A block's numbers turned back into `n` by `n` samples (8, or 4, 2 or 1 for a smaller
+/// picture).
+fn turn_back(block: &[i32; 64], out: &mut [u8], stride: usize, n: usize) {
+    match n {
+        8 => samples(block, out, stride),
+        4 => samples4(block, out, stride),
+        2 => samples2(block, out, stride),
+        _ => {
+            // (Only the first number: the block's mean.)
+            let v = (block[0].wrapping_add(4) >> 3).wrapping_add(128);
+            out[0] = v.clamp(0, 255) as u8;
+        }
+    }
+}
+
+/// A block into 4 by 4 samples: libjpeg's reduced transform (`jpeg_idct_4x4`), which uses
+/// only the numbers that a picture half as wide has room for.
+fn samples4(block: &[i32; 64], out: &mut [u8], stride: usize) {
+    use core::num::Wrapping as W;
+    type N = W<i32>;
+    const BITS: usize = 13;
+    const PASS1: usize = 2;
+    const F_0_211: N = W(1730);
+    const F_0_509: N = W(4176);
+    const F_0_601: N = W(4926);
+    const F_0_765: N = W(6270);
+    const F_0_899: N = W(7373);
+    const F_1_061: N = W(8697);
+    const F_1_451: N = W(11893);
+    const F_1_847: N = W(15137);
+    const F_2_172: N = W(17799);
+    const F_2_562: N = W(20995);
+    #[inline(always)]
+    fn cut(x: N, n: usize) -> N {
+        (x + W(1 << (n - 1))) >> n
+    }
+    // Four numbers out of eight (0, 2, 6 for the even part, 1, 3, 5, 7 for the odd).
+    #[inline(always)]
+    fn four(v: [N; 8], shift: usize) -> [N; 4] {
+        let t0 = v[0] << (BITS + 1);
+        let t2 = v[2] * F_1_847 - v[6] * F_0_765;
+        let (t10, t12) = (t0 + t2, t0 - t2);
+        let (z1, z2, z3, z4) = (v[7], v[5], v[3], v[1]);
+        let o0 = -(z1 * F_0_211) + z2 * F_1_451 - z3 * F_2_172 + z4 * F_1_061;
+        let o2 = -(z1 * F_0_509) - z2 * F_0_601 + z3 * F_0_899 + z4 * F_2_562;
+        [cut(t10 + o2, shift), cut(t12 + o0, shift), cut(t12 - o0, shift), cut(t10 - o2, shift)]
+    }
+    let b = |i: usize| W(block[i]);
+    let mut work = [[W(0i32); 8]; 4];
+    for x in 0..8 {
+        if x == 4 {
+            continue;
+        }
+        let col = [b(x), b(8 + x), b(16 + x), b(24 + x), b(32 + x), b(40 + x), b(48 + x), b(56 + x)];
+        let o = four(col, BITS - PASS1 + 1);
+        for r in 0..4 {
+            work[r][x] = o[r];
+        }
+    }
+    for r in 0..4 {
+        let o = four(work[r], BITS + PASS1 + 3 + 1);
+        let line = &mut out[r * stride..r * stride + 4];
+        for x in 0..4 {
+            line[x] = (o[x] + W(128)).0.clamp(0, 255) as u8;
+        }
+    }
+}
+
+/// A block into 2 by 2 samples (`jpeg_idct_2x2`).
+fn samples2(block: &[i32; 64], out: &mut [u8], stride: usize) {
+    use core::num::Wrapping as W;
+    type N = W<i32>;
+    const BITS: usize = 13;
+    const PASS1: usize = 2;
+    const F_0_720: N = W(5906);
+    const F_0_850: N = W(6967);
+    const F_1_272: N = W(10426);
+    const F_3_624: N = W(29692);
+    #[inline(always)]
+    fn cut(x: N, n: usize) -> N {
+        (x + W(1 << (n - 1))) >> n
+    }
+    #[inline(always)]
+    fn two(v: [N; 8], shift: usize) -> [N; 2] {
+        let t10 = v[0] << (BITS + 2);
+        let t0 = -(v[7] * F_0_720) + v[5] * F_0_850 - v[3] * F_1_272 + v[1] * F_3_624;
+        [cut(t10 + t0, shift), cut(t10 - t0, shift)]
+    }
+    let b = |i: usize| W(block[i]);
+    let mut work = [[W(0i32); 8]; 2];
+    for x in [0, 1, 3, 5, 7] {
+        let col = [b(x), b(8 + x), b(16 + x), b(24 + x), b(32 + x), b(40 + x), b(48 + x), b(56 + x)];
+        let o = two(col, BITS - PASS1 + 2);
+        work[0][x] = o[0];
+        work[1][x] = o[1];
+    }
+    for r in 0..2 {
+        let o = two(work[r], BITS + PASS1 + 3 + 2);
+        out[r * stride] = (o[0] + W(128)).0.clamp(0, 255) as u8;
+        out[r * stride + 1] = (o[1] + W(128)).0.clamp(0, 255) as u8;
+    }
+}
+
 fn samples(block: &[i32; 64], out: &mut [u8], stride: usize) {
     // (Sums that wrap round rather than overflow: a damaged file's numbers can be anything.
     // In 32 bits, which a sound file's numbers never fill, so that eight columns or rows
