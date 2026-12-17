@@ -17,7 +17,8 @@ extends the desktop), with the choices in Settings for anyone who wants them.
 
 ## Small and fast
 
-Theos doesn't sit on top of another system. There's no Linux underneath, no C library and
+Theos doesn't sit on top of another system. There's no Linux underneath, no C library, no
+code from elsewhere (since December 2026 every line is Theos's own, the boot loader too) and
 no background services: the kernel, the desktop and all 37 apps are one file to start (one
 program, with an engine on top where an app can run as a program of its own; the
 Calculator, the games, the Recording Studio, the everyday tools, and the document and
@@ -28,14 +29,15 @@ measured, not estimated.
 | | |
 |---|---|
 | **Runs in 256 MB of RAM** | The whole graphical desktop — photos, video, 3D, the lot — boots to a ready desktop in 256 MB (it uses whatever more the computer has for your photos and videos). Below 256 MB it says so and stops; at 768 MB and up there's plenty of room. |
-| **One file, 29 MB** | The kernel, every driver, the desktop, 37 apps, every photo, video and sound decoder, the fonts and the spelling dictionary — a single file, nothing to install. |
-| **A 115 MB download** | The whole system as a USB image, with seven songs, nineteen books (most with their pictures) and a natural voice already on it. |
-| **At the desktop in 2.6 seconds** | From Theos's first instruction to a working desktop on a 2012 laptop (Dell Latitude E6530), 1.7 s of it waiting for USB devices to answer. With no real devices to wait for, a Raspberry Pi 4's processor does it in 0.55 s (in a virtual machine). Every start logs its own time. |
+| **One file, 32 MB** | The kernel, every driver, the desktop, 37 apps, every photo, video and sound decoder, the fonts and the spelling dictionary — a single file, nothing to install. |
+| **A 122 MB download** | The whole system as a USB image (`theos-small.img.xz`), with seven songs, nineteen books (most with their pictures) and a natural voice already on it; the image with the Family Pack's films, music, photos and books is 1.1 GB. |
+| **At the desktop in 3.7 seconds** | From Theos's first instruction to a working desktop on a 2012 laptop (Dell Latitude E6530, its last log). With no real devices to wait for, a Raspberry Pi 4's processor does it in 0.8 s (in a virtual machine). Every start logs its own time. |
 | **Every core** | Work that can be shared is: a job in 16 parts took 80 ms on one core and 10 ms on the eight threads of a 2012 Core i7 laptop. A playing video decodes on a core of its own, so the pointer and the sound never wait for it. |
 | **All of the memory, none wasted** | The whole of the computer's memory is one pool (13 GB of the 16 on that laptop), with small blocks handed out in a few instructions. |
-| **Quiet when idle** | With nothing to do, the cores sleep in the processor's low-power states between interrupts: on a 2012 laptop left alone with Wi-Fi joined, the first core was in its deepest sleep 96% of the time and the whole processor drew 5.1 W. |
+| **Quiet when idle** | With nothing to do, the cores sleep in the processor's low-power states between interrupts: on a 2012 laptop left alone with Wi-Fi joined, the first core was in its deepest sleep 96% of the time and the whole processor drew 5.1 W. Since then devices wake Theos themselves instead of being asked every 30 ms, and with nothing due it sleeps until the next thing is: in the test machine, 91 wake-ups a minute idle (2,004 before), where a steady 100-a-second timer would make 6,000. |
+| **Safe where it matters** | Each app in an address space of its own; on processors open to Meltdown an app sees 76 pages of Theos's memory instead of all of it, and on others this costs nothing; devices kept to the memory Theos gives them (VT-d); the kernel's signature checked with Secure Boot on. Settings > This PC shows it all, and "Check this computer" writes it down. |
 | **Its own decoders, checked** | HEVC, H.264, VP9, MP3, AAC, FLAC and the rest are written for Theos in Rust and compared with FFmpeg picture by picture; lossless sound matches exactly. The VP9 decoder plays 720p at 30 frames a second on a single Raspberry Pi 4 core, and 57 on its four (new: each column of a picture's tiles decoded on a core of its own). |
-| **231,000 lines of Rust** | And 32 small libraries (boot protocol, fonts, JPEG and PNG, ACPI). No C code in Theos itself. |
+| **246,000 lines of Rust** | In the kernel (336,000 with the apps, the boot loader and the test tools), and no libraries from elsewhere: the ACPI reader, the mathematics, fonts, JPEG, PNG and the rest are Theos's own now. No C code. |
 | **Tested before every release** | Each change is built for the PC and the Pi and started in three virtual computers (UEFI, BIOS, Raspberry Pi) before the download is replaced; tools on the host check the decoders, the spreadsheet engine (367 checks), Writer and Spreadsheets themselves (235 checks: every button on screen at four window sizes, and each one used) and the file systems. |
 
 ## Every highlight

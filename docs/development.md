@@ -3677,7 +3677,8 @@ says how Theos was started; Settings > This PC has a Security card (Secure Boot,
 memory, devices and memory, the processor's guards); the check of this computer has a
 first step, "Started safely". Tried: UEFI with Secure Boot off, PC and ARM. Not tried: with
 it on (that needs the signed image and MokManager's enrolment: the code is the same with
-the other word), and the BIOS's. The loader changed, so a computer that enrolled the old one
+the other word). The BIOS's was seen in the release's BIOS boot test (`theos: started by
+the BIOS (no Secure Boot)`). The loader changed, so a computer that enrolled the old one
 asks once more.
 
 A test note: typing with `type:` holds each key 100 ms and sends the next 60 ms later, so a
