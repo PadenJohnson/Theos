@@ -63,14 +63,10 @@ fn u64_at(b: &[u8], p: usize) -> u64 {
     u64::from_le_bytes(b[p..p + 8].try_into().unwrap())
 }
 
-/// zstd: a whole frame (or several) in memory.
+/// zstd: a whole frame (or several) in memory, by Theos's own unpacker (`src/zstd.rs`). (A
+/// cluster is a few megabytes at most; a damaged one can't make more than this.)
 fn unzstd(data: &[u8]) -> Option<Vec<u8>> {
-    use ruzstd::io::Read;
-    let mut src = data;
-    let mut dec = ruzstd::decoding::StreamingDecoder::new(&mut src).ok()?;
-    let mut out = Vec::new();
-    dec.read_to_end(&mut out).ok()?;
-    Some(out)
+    crate::zstd::decompress(data, 256 << 20).ok()
 }
 
 impl Zim {
@@ -305,6 +301,21 @@ impl Zim {
             }
         }
         None
+    }
+
+    /// An article by its title (as Discover's topics name them): at its path, spaces as
+    /// underscores, else a title the same but for capitals. The article itself, redirects
+    /// followed; none if it isn't one.
+    pub fn article(&mut self, rd: &mut dyn At, title: &str) -> Option<u32> {
+        let ns = self.content_ns;
+        if let Some((j, e)) = self.find(rd, ns, &title.replace(' ', "_")).and_then(|i| self.resolve(rd, i)) {
+            if let Kind::Blob { mime, .. } = e.kind {
+                if self.mime(mime).starts_with("text/html") {
+                    return Some(j);
+                }
+            }
+        }
+        self.search(rd, title, 4).into_iter().find(|(_, n)| n.eq_ignore_ascii_case(title)).map(|(i, _)| i)
     }
 
     /// Metadata, such as "Title", "Description", "Language", "Date".

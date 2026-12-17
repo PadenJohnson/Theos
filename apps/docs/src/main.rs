@@ -1,6 +1,6 @@
 //! Theos's document and reading apps as a program of their own, started for one of them in
 //! each window (`theos_app::arg`): Writer, PDF, the Text Editor, Paint, Spreadsheets, Books,
-//! the Encyclopedia, and (here because they're built on the Text Editor and on each other)
+//! Discover, and (here because they're built on the Text Editor and on each other)
 //! Bravo's editor and the Terminal. Each is its source as it was written inside the kernel (moved here,
 //! or built from `src/` where the kernel shares it), with what the desktop did for it done
 //! here through Theos's calls: the printers and printing, the window's title, a file opened
@@ -91,11 +91,18 @@ mod textedit;
 mod textfield;
 #[allow(dead_code)]
 mod wiki;
+/// Discover's own parts (progress, quizzes, stars) and its topics.
+mod discover;
+mod topics;
 #[allow(dead_code)]
 mod writer;
 #[allow(dead_code)]
 #[path = "../../../src/xz.rs"]
 mod xz;
+/// zstd, as the encyclopedias pack their articles (Theos's own, in the kernel's folder).
+#[allow(dead_code)]
+#[path = "../../../src/zstd.rs"]
+mod zstd;
 #[allow(dead_code)]
 mod zim;
 
@@ -517,7 +524,12 @@ impl theos_app::App for Window {
                 let soon = b.busy() || speak::reading_for(speak::BOOKS);
                 (redraw, soon)
             }
-            Doc::Wiki(w) => (w.follow_reading(), speak::reading_for(speak::ENCYCLOPEDIA)),
+            // Discover: the sentence read aloud kept on screen; the tiles' and cards' pictures
+            // made a couple at a time; what's been read kept.
+            Doc::Wiki(w) => {
+                let (made, more) = w.tick(storage, usb);
+                (w.follow_reading() | made, more || speak::reading_for(speak::DISCOVER))
+            }
             // A program running in Bravo's editor, or its text checked after a pause; what
             // the Terminal is in the middle of (each asks for its own next frame).
             Doc::Shell(d) => (d.tick(), false),

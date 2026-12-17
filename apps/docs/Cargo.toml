@@ -2,9 +2,8 @@
 name = "docs"
 version = "0.1.0"
 edition = "2021"
-description = "Theos's document and reading apps as a program of their own (Writer, PDF, Text Editor, Paint, Spreadsheets, Books, Encyclopedia), run for one of them in each window"
+description = "Theos's document and reading apps as a program of their own (Writer, PDF, Text Editor, Paint, Spreadsheets, Books, Discover), run for one of them in each window"
 
 [dependencies]
 theos-app = { path = "../sdk" }
 libm = "0.2"
-ruzstd = { version = "0.9", default-features = false }
