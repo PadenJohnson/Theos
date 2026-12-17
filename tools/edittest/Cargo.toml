@@ -6,7 +6,6 @@ description = "Host tests for Writer and Spreadsheets: the real editors driven b
 
 [dependencies]
 libm = "0.2"
-ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
 
 [profile.release]
 debug = false

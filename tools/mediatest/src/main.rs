@@ -522,7 +522,7 @@ fn image_test(path: &str, reference: Option<&str>) {
     println!("{:?} {}x{} opaque {} in {:.1} ms", image::sniff(&bytes), img.w, img.h, img.opaque, ms);
     if std::env::var("MT_PREVIEW").is_ok() {
         let t0 = Instant::now();
-        match image::decode_preview(&bytes, 160) {
+        match image::decode_preview(&bytes, 168, 120) {
             Ok((p, (w, h))) => println!("preview {}x{} of {}x{} in {:.1} ms", p.w, p.h, w, h, t0.elapsed().as_secs_f64() * 1000.0),
             Err(e) => println!("preview failed: {}", e),
         }

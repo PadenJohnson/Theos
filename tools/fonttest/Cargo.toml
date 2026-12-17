@@ -1,0 +1,12 @@
+[package]
+name = "fonttest"
+version = "0.1.0"
+edition = "2021"
+description = "Theos's own font-file reader (src/fontfile/) against the library it took the place of"
+
+[dependencies]
+# The library Theos used until December 2026, kept here only to check against.
+ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "std"] }
+
+[profile.release]
+overflow-checks = true

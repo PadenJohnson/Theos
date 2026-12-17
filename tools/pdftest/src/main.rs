@@ -17,6 +17,9 @@ mod math;
 #[path = "../../../src/raster.rs"]
 #[allow(dead_code)]
 mod raster;
+#[path = "../../../src/fontfile/mod.rs"]
+#[allow(dead_code)]
+mod fontfile;
 #[path = "../../../src/font.rs"]
 #[allow(dead_code)]
 mod font;

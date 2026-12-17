@@ -6,7 +6,6 @@ description = "Host test for Theos's PDF reader (src/pdf): renders pages to PNG"
 
 [dependencies]
 libm = "0.2"
-ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
 
 [profile.release]
 debug = false

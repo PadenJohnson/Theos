@@ -11,7 +11,9 @@
 //!   jpeg    the JPEG reader (`src/imgfmt/jpeg.rs`) on the .jpg files in the folders given:
 //!           against the pixels in NAME.rgb where there's one beside it (`make_jpegs.py`
 //!           makes many kinds, each with what libjpeg, the standard decoder, gives), and
-//!           beside the `zune-jpeg` library: how far each is from the other, how quick
+//!           beside the `zune-jpeg` library: how far each is from the other, how quick;
+//!           read at 1, 2 and 4 eighths of the size, against libjpeg's own readings at
+//!           those sizes where `make_jpeg_small.py` has kept them (NAME.e1.rgb ...)
 //!   jpegout the JPEG writer (`src/imgfmt/jpegout.rs`) on the folders given: for every
 //!           NAME.rgb with NAME.qNN.jpg files beside it (`make_jpegout.py` makes them: the
 //!           pixels, and what libjpeg, the standard encoder, writes for them at quality
@@ -19,6 +21,7 @@
 //!           the library; how small, how true and how quick beside the `jpeg-encoder` library
 //!   jpegspeed, jpegoutspeed FOLDER   the reader, or the writer, alone on the photos given,
 //!           for timing or a profiler
+//!   jpegsmall FILE EIGHTHS OUT   one picture read at so many eighths, written as .rgb
 
 extern crate alloc;
 
@@ -526,6 +529,50 @@ fn jpeg_checks(t: &mut Tally, args: &[String]) {
     }
     let mp = pixels as f64 / 1e6;
     println!("      {:.1} million pixels: Theos {:.1} a second on one core, {:.1} on all; the library {:.1} (millions)", mp, mp / ours_time, shared_pixels as f64 / 1e6 / shared_time.max(1e-9), mp / theirs_time);
+    // Read smaller: libjpeg's pixels at 1, 2 and 4 eighths of the size, where
+    // `make_jpeg_small.py` has kept them beside the picture.
+    let (mut small_same, mut small_tried) = (0, 0);
+    let mut small_wrong: Vec<String> = Vec::new();
+    let (mut whole_time, mut eighth_time, mut big_pixels) = (0.0, 0.0, 0usize);
+    for (name, bytes) in &all {
+        let stem = name.rsplit_once('.').map_or(name.clone(), |n| n.0.to_string());
+        for e in [1usize, 2, 4] {
+            let Ok(want) = std::fs::read(format!("{}.e{}.rgb", stem, e)) else { continue };
+            small_tried += 1;
+            let (w, h) = (u32::from_le_bytes(want[0..4].try_into().unwrap()) as usize, u32::from_le_bytes(want[4..8].try_into().unwrap()) as usize);
+            let px: Vec<[u8; 3]> = want[8..].chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+            match jpeg::decode_scaled(bytes, e) {
+                Ok(img) if (img.w, img.h) == (w, h) => {
+                    let rgb: Vec<[u8; 3]> = img.px.iter().map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+                    let (most, count) = apart(&rgb, &px);
+                    if count == 0 {
+                        small_same += 1;
+                    } else {
+                        let first = rgb.iter().zip(&px).position(|(a, b)| a != b).unwrap_or(0);
+                        small_wrong.push(format!("{} at {}/8: {} of {} pixels differ, by up to {} (the first at {},{})", name, e, count, px.len(), most, first % w, first / w));
+                    }
+                }
+                Ok(img) => small_wrong.push(format!("{} at {}/8: {} by {}, libjpeg {} by {}", name, e, img.w, img.h, w, h)),
+                Err(err) => small_wrong.push(format!("{} at {}/8: {}", name, e, err)),
+            }
+        }
+        // How much quicker an eighth is, on the big ones.
+        if let Some(i) = jpeg::info(bytes).filter(|i| i.w * i.h >= 1_000_000) {
+            let at = Instant::now();
+            let _ = jpeg::decode(bytes);
+            whole_time += at.elapsed().as_secs_f64();
+            let at = Instant::now();
+            let _ = jpeg::decode_scaled(bytes, 1);
+            eighth_time += at.elapsed().as_secs_f64();
+            big_pixels += i.w * i.h;
+        }
+    }
+    if small_tried > 0 {
+        t.ok(&format!("read at 1, 2 and 4 eighths of the size, libjpeg's pixels exactly, for {} of {}{}", small_same, small_tried, if small_wrong.is_empty() { String::new() } else { format!(": e.g. {:#?}", &small_wrong[..small_wrong.len().min(400)]) }), small_same == small_tried);
+    }
+    if big_pixels > 0 {
+        println!("      photos of a million pixels or more ({:.1} million pixels): whole {:.0} ms, at an eighth {:.0} ms", big_pixels as f64 / 1e6, whole_time * 1000.0, eighth_time * 1000.0);
+    }
     // Damage: never a panic.
     let mut r = Rand(11);
     let mut tried = 0;
@@ -541,6 +588,7 @@ fn jpeg_checks(t: &mut Tally, args: &[String]) {
                 }
             }
             let _ = jpeg::decode(&bad);
+            let _ = jpeg::decode_scaled(&bad, [1, 2, 4][tried % 3]);
             let _ = jpeg::info(&bad);
             tried += 1;
         }
@@ -711,6 +759,20 @@ fn main() {
         jpegout_checks(&mut t, rest);
     }
     // (For measuring with a profiler: Theos's reader alone, a few times over.)
+    // (For looking into a difference: Theos's reading of one picture at so many eighths.)
+    if which == "jpegsmall" {
+        let bytes = std::fs::read(&rest[0]).unwrap();
+        let e: usize = rest[1].parse().unwrap();
+        let img = jpeg::decode_scaled(&bytes, e).unwrap();
+        let mut out = Vec::new();
+        out.extend_from_slice(&(img.w as u32).to_le_bytes());
+        out.extend_from_slice(&(img.h as u32).to_le_bytes());
+        for p in &img.px {
+            out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
+        }
+        std::fs::write(&rest[2], out).unwrap();
+        return;
+    }
     if which == "jpegspeed" {
         let all = files(rest);
         let at = Instant::now();
