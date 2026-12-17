@@ -261,7 +261,7 @@ fn exp_rotation(x: &mut [f32], len: usize, stride: usize, k: usize, spread: i32)
     }
     let gain = len as f32 / (len + (20 - 5 * spread) as usize * k) as f32;
     let theta = PI * gain * gain / 4.0;
-    let (c, s) = (libm::cosf(theta), libm::sinf(theta));
+    let (c, s) = (real::cosf(theta), real::sinf(theta));
     let mut stride2 = 0;
     if len >= stride << 3 {
         stride2 = 1;
@@ -351,7 +351,7 @@ fn renormalize(x: &mut [f32], gain: f32) {
     for v in x.iter() {
         g += v * v;
     }
-    let g = gain / libm::sqrtf(g);
+    let g = gain / real::sqrtf(g);
     for v in x.iter_mut() {
         *v *= g;
     }
@@ -1068,7 +1068,7 @@ impl Celt {
                 let idx = rc.uint(v);
                 let mut iy = [0i32; 176];
                 let norm = cwrsi(n, k, idx, &mut iy);
-                let g = gain / libm::sqrtf(norm);
+                let g = gain / real::sqrtf(norm);
                 for i in 0..n {
                     self.coeffs[x + i] = g * iy[i] as f32;
                 }
@@ -1131,7 +1131,7 @@ impl Celt {
             }
             blocks <<= recombine;
             if let Some(o) = lowband_out {
-                let s = libm::sqrtf(n0 as f32);
+                let s = real::sqrtf(n0 as f32);
                 for i in 0..n0 {
                     self.norm[o + i] = s * self.coeffs[x + i];
                 }
@@ -1156,8 +1156,8 @@ impl Celt {
             }
             return;
         }
-        let g0 = 1.0 / libm::sqrtf(e0);
-        let g1 = 1.0 / libm::sqrtf(e1);
+        let g0 = 1.0 / real::sqrtf(e0);
+        let g1 = 1.0 / real::sqrtf(e1);
         for i in 0..n {
             let v0 = mid * self.coeffs[x + i];
             let v1 = self.coeffs[y + i];
@@ -1172,8 +1172,8 @@ impl Celt {
             let mut renorm = false;
             let n = range(i) << self.size;
             let depth = (1 + self.pulses[i]) / n as i32;
-            let thresh = libm::exp2f(-1.0 - 0.125 * depth as f32);
-            let sqrt_1 = 1.0 / libm::sqrtf(n as f32);
+            let thresh = real::exp2f(-1.0 - 0.125 * depth as f32);
+            let sqrt_1 = 1.0 / real::sqrtf(n as f32);
             let xo = base + (bands(i) << self.size);
             let mut prev = [self.block[ch].prev_energy[0][i], self.block[ch].prev_energy[1][i]];
             if self.channels == 1 {
@@ -1181,7 +1181,7 @@ impl Celt {
                 prev[1] = prev[1].max(self.block[1].prev_energy[1][i]);
             }
             let ediff = (self.block[ch].energy[i] - prev[0].min(prev[1])).max(0.0);
-            let mut r = libm::exp2f(1.0 - ediff);
+            let mut r = real::exp2f(1.0 - ediff);
             if self.size == 3 {
                 r *= SQRT_2;
             }
@@ -1282,7 +1282,7 @@ impl Celt {
             for i in start_band..end_band {
                 let o = ch * 960 + (bands(i) << self.size);
                 let log_norm = self.block[ch].energy[i] + CELT_MEAN_ENERGY[i];
-                let norm = libm::exp2f(log_norm.min(32.0));
+                let norm = real::exp2f(log_norm.min(32.0));
                 for v in &mut self.coeffs[o..o + (range(i) << self.size)] {
                     *v *= norm;
                 }

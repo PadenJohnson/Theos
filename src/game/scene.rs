@@ -32,8 +32,8 @@ pub const WORDS_MOST: usize = 1024 * 1024;
 
 /// A number as a scene has it: whole where it is whole, otherwise to a thousandth.
 fn number(v: f64) -> String {
-    let rounded = libm::round(v * 1000.0) / 1000.0;
-    if rounded == libm::trunc(rounded) && rounded.abs() < 1.0e15 {
+    let rounded = real::round(v * 1000.0) / 1000.0;
+    if rounded == real::trunc(rounded) && rounded.abs() < 1.0e15 {
         format!("{}", rounded as i64)
     } else {
         format!("{}", rounded)
@@ -290,7 +290,7 @@ impl World {
                     let n_of = |k: usize| num(&w, k).map_err(at);
                     let thing = |k: usize| -> Result<u32, String> {
                         let which = num(&w, k).map_err(at)?;
-                        made.get((which as usize).wrapping_sub(1)).copied().filter(|_| which >= 1.0 && which == libm::trunc(which)).ok_or_else(|| at(format!("there's no thing {} above this line to join", which)))
+                        made.get((which as usize).wrapping_sub(1)).copied().filter(|_| which >= 1.0 && which == real::trunc(which)).ok_or_else(|| at(format!("there's no thing {} above this line to join", which)))
                     };
                     match join {
                         "hinge" => fresh.hinge(thing(1)?, thing(2)?, n_of(3)?, n_of(4)?),

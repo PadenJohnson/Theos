@@ -356,10 +356,10 @@ mod imp {
         map(a, b, |x, y| x / y)
     }
     pub fn sqrt(a: F4) -> F4 {
-        a.map(libm::sqrtf)
+        a.map(real::sqrtf)
     }
     pub fn floor(a: F4) -> F4 {
-        a.map(libm::floorf)
+        a.map(real::floorf)
     }
     /// # Safety
     /// `p` to `p + 3` must be readable.

@@ -3,21 +3,16 @@
 //! and touchpads and touch screens on I2C (HID over I2C: PNP0C50), with where they are: the
 //! I2C controller, the device's address on it, and the pin that says it has something to say.
 //!
-//! Like `battery.rs` this uses only `alloc` and the acpi crate, so `tools/acpitest` runs it
-//! against other laptops' tables.
+//! Like `battery.rs` this uses only `alloc` and Theos's AML interpreter, so `tools/acpitest`
+//! runs it against other laptops' tables.
 
 use alloc::format;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::str::FromStr;
 
-use acpi::aml::namespace::{AmlName, NamespaceLevelKind};
-use acpi::aml::object::{Object, WrappedObject};
-use acpi::aml::{AmlError, Interpreter};
-use acpi::Handler;
-
-use crate::battery::eval;
+use crate::aml::interp::{text as aml_text, Aml, Error, Host, Name, Value};
+use crate::battery::{elements, eval};
 
 /// HID over I2C's `_DSM`: function 1 gives the HID descriptor's register.
 const HID_I2C_DSM: [u8; 16] = [0xF7, 0xF6, 0xDF, 0x3C, 0x67, 0x42, 0x55, 0x45, 0xAD, 0x05, 0xB3, 0x0A, 0x3D, 0x89, 0x38, 0xDE];
@@ -32,7 +27,7 @@ pub enum Attention {
 
 #[derive(Clone, Debug)]
 pub struct I2cHid {
-    pub dev: AmlName,
+    pub dev: Name,
     pub hid: String,
     /// The I2C controller (its path), the device's 7-bit address and the bus speed (Hz).
     pub controller: String,
@@ -61,18 +56,18 @@ pub struct I2cController {
 
 #[derive(Clone, Debug, Default)]
 pub struct Laptop {
-    pub lids: Vec<AmlName>,
-    pub power_buttons: Vec<AmlName>,
-    pub sleep_buttons: Vec<AmlName>,
+    pub lids: Vec<Name>,
+    pub power_buttons: Vec<Name>,
+    pub sleep_buttons: Vec<Name>,
     /// Display outputs with brightness control, the built-in screen's first.
-    pub backlights: Vec<AmlName>,
+    pub backlights: Vec<Name>,
     pub i2c_hid: Vec<I2cHid>,
     pub controllers: Vec<I2cController>,
 }
 
-fn int(o: &WrappedObject) -> Option<u64> {
-    match &**o {
-        Object::Integer(v) => Some(*v),
+fn int(o: &Value) -> Option<u64> {
+    match o {
+        Value::Integer(v) => Some(*v),
         _ => None,
     }
 }
@@ -84,30 +79,30 @@ fn eisa(id: u64) -> String {
     format!("{}{}{}{:04X}", c(26), c(21), c(16), v & 0xFFFF)
 }
 
-fn id_text(o: &Object) -> Option<String> {
+fn id_text(o: &Value) -> Option<String> {
     match o {
-        Object::Integer(v) => Some(eisa(*v)),
-        Object::String(s) => Some(s.clone()),
+        Value::Integer(v) => Some(eisa(*v)),
+        Value::String(s) => Some(aml_text(s)),
         _ => None,
     }
 }
 
 /// `_HID` and every `_CID`.
-fn ids<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Vec<String> {
+fn ids<H: Host>(i: &Aml<H>, dev: &Name) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(Some(o)) = eval(i, dev, "_HID", vec![]) {
         out.extend(id_text(&o));
     }
     if let Ok(Some(o)) = eval(i, dev, "_CID", vec![]) {
-        match &*o {
-            Object::Package(p) => out.extend(p.iter().filter_map(|e| id_text(&e.clone().unwrap_reference()))),
-            other => out.extend(id_text(other)),
+        match elements(&o) {
+            Some(p) => out.extend(p.iter().filter_map(id_text)),
+            None => out.extend(id_text(&o)),
         }
     }
     out
 }
 
-fn present<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> bool {
+fn present<H: Host>(i: &Aml<H>, dev: &Name) -> bool {
     match eval(i, dev, "_STA", vec![]) {
         Ok(Some(o)) => int(&o).is_none_or(|v| v & 1 != 0),
         Ok(None) => true,
@@ -115,13 +110,13 @@ fn present<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> bool {
     }
 }
 
-fn has<H: Handler>(i: &Interpreter<H>, dev: &AmlName, name: &str) -> bool {
-    AmlName::from_str(name).and_then(|n| n.resolve(dev)).is_ok_and(|p| i.namespace.lock().get(p).is_ok())
+fn has<H: Host>(i: &Aml<H>, dev: &Name, name: &str) -> bool {
+    Name::from_str(name).and_then(|n| n.resolve(dev)).is_ok_and(|p| i.get(&p).is_some())
 }
 
-fn buffer(o: Option<WrappedObject>) -> Option<Vec<u8>> {
-    match &*o? {
-        Object::Buffer(b) => Some(b.clone()),
+fn buffer(o: Option<Value>) -> Option<Vec<u8>> {
+    match o? {
+        Value::Buffer(b) => Some(b),
         _ => None,
     }
 }
@@ -177,19 +172,19 @@ pub fn parse_crs(b: &[u8]) -> (Option<(String, u16, u32)>, Option<Attention>, Op
 }
 
 /// The register of a HID-over-I2C device's descriptor (`_DSM` function 1).
-fn hid_descriptor<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Option<u16> {
-    let args = vec![Object::Buffer(HID_I2C_DSM.to_vec()).wrap(), Object::Integer(1).wrap(), Object::Integer(1).wrap(), Object::Package(Vec::new()).wrap()];
+fn hid_descriptor<H: Host>(i: &Aml<H>, dev: &Name) -> Option<u16> {
+    let args = vec![Value::Buffer(HID_I2C_DSM.to_vec()), Value::Integer(1), Value::Integer(1), Value::Package(Vec::new())];
     let o = eval(i, dev, "_DSM", args).ok()??;
-    match &*o {
-        Object::Integer(v) => Some(*v as u16),
-        Object::Buffer(b) if !b.is_empty() => Some(b.iter().take(2).rev().fold(0u16, |a, &x| a << 8 | x as u16)),
+    match &o {
+        Value::Integer(v) => Some(*v as u16),
+        Value::Buffer(b) if !b.is_empty() => Some(b.iter().take(2).rev().fold(0u16, |a, &x| a << 8 | x as u16)),
         _ => None,
     }
 }
 
-fn controller<H: Handler>(i: &Interpreter<H>, from: &AmlName, path: &str) -> I2cController {
+fn controller<H: Host>(i: &Aml<H>, from: &Name, path: &str) -> I2cController {
     let mut c = I2cController { path: String::from(path), ..I2cController::default() };
-    let Ok(p) = AmlName::from_str(path).and_then(|n| n.resolve(from)) else { return c };
+    let Ok(p) = Name::from_str(path).and_then(|n| n.resolve(from)) else { return c };
     c.path = p.as_string();
     if let Ok(Some(o)) = eval(i, &p, "_ADR", vec![]) {
         if let Some(a) = int(&o) {
@@ -199,8 +194,8 @@ fn controller<H: Handler>(i: &Interpreter<H>, from: &AmlName, path: &str) -> I2c
     c.hid = ids(i, &p).into_iter().next();
     let counts = |name: &str| -> Option<(u16, u16, u16)> {
         let o = eval(i, &p, name, vec![]).ok()??;
-        let Object::Package(v) = &*o else { return None };
-        let n = |k: usize| v.get(k).and_then(|e| int(&e.clone().unwrap_reference())).map(|x| x as u16);
+        let v = elements(&o)?;
+        let n = |k: usize| v.get(k).and_then(int).map(|x| x as u16);
         Some((n(0)?, n(1)?, n(2).unwrap_or(0)))
     };
     c.fast = counts("FMCN");
@@ -212,16 +207,9 @@ fn controller<H: Handler>(i: &Interpreter<H>, from: &AmlName, path: &str) -> I2c
 }
 
 /// Find everything.
-pub fn find<H: Handler>(i: &Interpreter<H>) -> Laptop {
-    let mut devices = Vec::new();
-    let _ = i.namespace.lock().traverse(|path, level| {
-        if level.kind == NamespaceLevelKind::Device {
-            devices.push(path.clone());
-        }
-        Ok(true)
-    });
+pub fn find<H: Host>(i: &Aml<H>) -> Laptop {
     let mut l = Laptop::default();
-    for p in devices {
+    for (p, _) in i.devices().into_iter().filter(|(_, k)| *k == "device") {
         let ids = ids(i, &p);
         let is = |id: &str| ids.iter().any(|x| x == id);
         if is("PNP0C0D") {
@@ -259,37 +247,37 @@ pub fn find<H: Handler>(i: &Interpreter<H>) -> Laptop {
 }
 
 /// Is the lid open? (`_LID`: zero when closed.)
-pub fn lid_open<H: Handler>(i: &Interpreter<H>, lid: &AmlName) -> Result<Option<bool>, AmlError> {
+pub fn lid_open<H: Host>(i: &Aml<H>, lid: &Name) -> Result<Option<bool>, Error> {
     Ok(eval(i, lid, "_LID", vec![])?.as_ref().and_then(int).map(|v| v != 0))
 }
 
 /// The brightness levels the screen supports (`_BCL`, per cent, without its first two
 /// entries, which are the levels for "plugged in" and "on battery"), lowest first.
-pub fn levels<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Result<Vec<u8>, AmlError> {
+pub fn levels<H: Host>(i: &Aml<H>, dev: &Name) -> Result<Vec<u8>, Error> {
     let Some(o) = eval(i, dev, "_BCL", vec![])? else { return Ok(Vec::new()) };
-    let Object::Package(p) = &*o else { return Ok(Vec::new()) };
-    let mut v: Vec<u8> = p.iter().skip(2).filter_map(|e| int(&e.clone().unwrap_reference())).filter(|&x| x <= 100).map(|x| x as u8).collect();
+    let Some(p) = elements(&o) else { return Ok(Vec::new()) };
+    let mut v: Vec<u8> = p.iter().skip(2).filter_map(int).filter(|&x| x <= 100).map(|x| x as u8).collect();
     v.sort_unstable();
     v.dedup();
     Ok(v)
 }
 
 /// Set the brightness (`_BCM`, one of `levels`).
-pub fn set_level<H: Handler>(i: &Interpreter<H>, dev: &AmlName, level: u8) -> Result<(), AmlError> {
-    eval(i, dev, "_BCM", vec![Object::Integer(level as u64).wrap()])?;
+pub fn set_level<H: Host>(i: &Aml<H>, dev: &Name, level: u8) -> Result<(), Error> {
+    eval(i, dev, "_BCM", vec![Value::Integer(level as u64)])?;
     Ok(())
 }
 
 /// The brightness now (`_BQC`), if the firmware says.
-pub fn current_level<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Result<Option<u8>, AmlError> {
+pub fn current_level<H: Host>(i: &Aml<H>, dev: &Name) -> Result<Option<u8>, Error> {
     Ok(eval(i, dev, "_BQC", vec![])?.as_ref().and_then(int).filter(|&v| v <= 100).map(|v| v as u8))
 }
 
 /// Tell the graphics device the system handles brightness (`_DOS` on the output's parent:
 /// the firmware shouldn't change it by itself, as Linux tells Windows 8-era firmware).
-pub fn take_brightness<H: Handler>(i: &Interpreter<H>, output: &AmlName) {
-    if let Ok(parent) = AmlName::from_str("^").and_then(|n| n.resolve(output)) {
-        let _ = eval(i, &parent, "_DOS", vec![Object::Integer(4).wrap()]);
+pub fn take_brightness<H: Host>(i: &Aml<H>, output: &Name) {
+    if let Ok(parent) = Name::from_str("^").and_then(|n| n.resolve(output)) {
+        let _ = eval(i, &parent, "_DOS", vec![Value::Integer(4)]);
     }
 }
 
@@ -329,14 +317,13 @@ pub fn describe(l: &Laptop) -> String {
 /// The general-purpose event that wakes the computer for a device (`_PRW`'s first element,
 /// when it's a plain number in the first GPE block), after telling the device to arm its wake
 /// (`_DSW` for sleep state 3, or the older `_PSW`).
-pub fn arm_wake<H: Handler>(i: &Interpreter<H>, dev: &AmlName, on: bool) -> Option<u32> {
+pub fn arm_wake<H: Host>(i: &Aml<H>, dev: &Name, on: bool) -> Option<u32> {
     let has_dsw = has(i, dev, "_DSW");
     if has_dsw {
-        let _ = eval(i, dev, "_DSW", vec![Object::Integer(on as u64).wrap(), Object::Integer(3).wrap(), Object::Integer(3).wrap()]);
+        let _ = eval(i, dev, "_DSW", vec![Value::Integer(on as u64), Value::Integer(3), Value::Integer(3)]);
     } else if has(i, dev, "_PSW") {
-        let _ = eval(i, dev, "_PSW", vec![Object::Integer(on as u64).wrap()]);
+        let _ = eval(i, dev, "_PSW", vec![Value::Integer(on as u64)]);
     }
     let o = eval(i, dev, "_PRW", vec![]).ok()??;
-    let Object::Package(p) = &*o else { return None };
-    int(&p.first()?.clone().unwrap_reference()).map(|v| v as u32)
+    int(elements(&o)?.first()?).map(|v| v as u32)
 }

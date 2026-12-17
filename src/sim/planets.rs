@@ -74,8 +74,8 @@ impl PlanetScene {
                 // (Each in a random direction: points spread evenly would look like a net.)
                 let z = 2.0 * r.next() - 1.0;
                 let a = r.next() * core::f32::consts::TAU;
-                let s = libm::sqrtf(1.0 - z * z);
-                ([s * libm::cosf(a), s * libm::sinf(a), z], (70.0 + 185.0 * r.next() * r.next()) as u8)
+                let s = real::sqrtf(1.0 - z * z);
+                ([s * real::cosf(a), s * real::sinf(a), z], (70.0 + 185.0 * r.next() * r.next()) as u8)
             })
             .collect();
         let skins = [Skin::Sun, Skin::Ember, Skin::Mercury, Skin::Venus, Skin::Earth, Skin::Mars, Skin::Comet, Skin::Thrown].into_iter().map(|k| (k, skin(k, seed))).collect();
@@ -143,7 +143,7 @@ impl PlanetScene {
                 let g = tau * tau;
                 let mut b = Bodies::new(g, 0.002);
                 let (m1, m2, d) = (1.0, 0.6, 0.5);
-                let v = libm::sqrt(g * (m1 + m2) / d);
+                let v = real::sqrt(g * (m1 + m2) / d);
                 b.add([-d * m2 / (m1 + m2), 0.0, 0.0], [0.0, -v * m2 / (m1 + m2), 0.0], m1);
                 b.add([d * m1 / (m1 + m2), 0.0, 0.0], [0.0, v * m1 / (m1 + m2), 0.0], m2);
                 self.looks.push((Skin::Sun, 0.13, 0xFFD278));
@@ -180,7 +180,7 @@ fn skin(k: Skin, seed: u32) -> Texture {
         let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
         // (Noise round the globe's middle, so the picture's two ends meet.)
         let a = u * core::f32::consts::TAU;
-        let (cx, cy) = (libm::cosf(a) * 2.0 + 3.0, libm::sinf(a) * 2.0 + 3.0);
+        let (cx, cy) = (real::cosf(a) * 2.0 + 3.0, real::sinf(a) * 2.0 + 3.0);
         let n = |s: f32, k: u32| (layered(cx * s, cy * s + v * 4.0 * s, seed ^ k, 4) + layered(cy * s + 7.0, v * 4.0 * s, seed ^ k ^ 0x55, 3)) * 0.5;
         let lat = (v - 0.5).abs() * 2.0;
         match k {
@@ -195,7 +195,7 @@ fn skin(k: Skin, seed: u32) -> Texture {
                 rgb_f(g, g * 0.96, g * 0.92)
             }
             Skin::Venus => {
-                let band = libm::sinf(v * 18.0 + n(1.5, 3) * 6.0) * 0.5 + 0.5;
+                let band = real::sinf(v * 18.0 + n(1.5, 3) * 6.0) * 0.5 + 0.5;
                 rgb_f(222.0 + 20.0 * band, 196.0 + 26.0 * band, 140.0 + 30.0 * band)
             }
             Skin::Earth => {
@@ -218,7 +218,7 @@ fn skin(k: Skin, seed: u32) -> Texture {
                 rgb_f(g, g, g * 1.04)
             }
             Skin::Thrown => {
-                let band = libm::sinf(v * 12.0 + n(1.2, 8) * 5.0) * 0.5 + 0.5;
+                let band = real::sinf(v * 12.0 + n(1.2, 8) * 5.0) * 0.5 + 0.5;
                 rgb_f(120.0 + 60.0 * band, 210.0 + 30.0 * band, 190.0 + 30.0 * band)
             }
         }
@@ -248,9 +248,9 @@ impl Scene for PlanetScene {
         // The camera, turning slowly round, a little above the plane.
         let turn = 0.6 + self.time * 0.04;
         let fovy = 0.7f32;
-        let dist = self.across * 0.5 / libm::tanf(fovy / 2.0) * 1.15;
-        let (up, out_) = (libm::sinf(0.5), libm::cosf(0.5));
-        let eye = [dist * out_ * libm::cosf(turn - 1.57), dist * out_ * libm::sinf(turn - 1.57), dist * up];
+        let dist = self.across * 0.5 / real::tanf(fovy / 2.0) * 1.15;
+        let (up, out_) = (real::sinf(0.5), real::cosf(0.5));
+        let eye = [dist * out_ * real::cosf(turn - 1.57), dist * out_ * real::sinf(turn - 1.57), dist * up];
         let places: Vec<V3> = (0..self.bodies.p.len()).map(|i| self.place(i)).collect();
         let suns = self.suns();
         let st = &mut self.stage;
@@ -288,7 +288,7 @@ impl Scene for PlanetScene {
                 for &s in &suns {
                     let d = math::sub(places[s], p);
                     let r2 = math::dot(d, d).max(1e-6);
-                    light = math::add(light, math::scale(d, 1.0 / (r2 * libm::sqrtf(r2))));
+                    light = math::add(light, math::scale(d, 1.0 / (r2 * real::sqrtf(r2))));
                 }
                 st.light = if math::length(light) > 0.0 { math::normalize(light) } else { [0.0, 0.0, 1.0] };
                 let mut look = Look::with(tex).shiny(0.08);
@@ -357,8 +357,8 @@ impl Scene for PlanetScene {
         // the view: about the speed of an orbit there).
         let p = [a[0] as f64, a[1] as f64, 0.0];
         let total: f64 = self.bodies.m.iter().sum();
-        let r = libm::sqrt(p[0] * p[0] + p[1] * p[1]).max(0.1);
-        let orbit = libm::sqrt(self.bodies.g * total / r);
+        let r = real::sqrt(p[0] * p[0] + p[1] * p[1]).max(0.1);
+        let orbit = real::sqrt(self.bodies.g * total / r);
         let k = orbit / (self.across as f64 / 3.0);
         let v = [(b[0] - a[0]) as f64 * k, (b[1] - a[1]) as f64 * k, 0.0];
         self.bodies.add(p, v, 1e-9);

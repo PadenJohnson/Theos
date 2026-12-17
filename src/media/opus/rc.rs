@@ -202,7 +202,7 @@ impl<'a> Rc<'a> {
 
 /// Integer square root (floor).
 pub fn isqrt(x: u32) -> u32 {
-    let mut r = libm::sqrt(x as f64) as u32;
+    let mut r = real::sqrt(x as f64) as u32;
     while r * r > x {
         r -= 1;
     }

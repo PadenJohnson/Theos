@@ -97,7 +97,7 @@ fn value(code: &Code, v: &Value, depth: u32, out: &mut String) -> Result<(), Str
         }
         Value::Number(n) if n.is_finite() => {
             // (All of it, so it comes back the same; with a point, so it reads as a number.)
-            let size = libm::fabs(*n);
+            let size = real::fabs(*n);
             let mut written = String::new();
             if size != 0.0 && (size >= 1e16 || size < 1e-6) {
                 let _ = write!(written, "{:e}", n);

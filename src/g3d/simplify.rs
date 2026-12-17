@@ -157,7 +157,7 @@ pub fn simplify(positions: &[V3], indices: &[u32], target: usize) -> Simplified 
     for f in &faces {
         let (a, b, c) = (wide(pos[f[0] as usize]), wide(pos[f[1] as usize]), wide(pos[f[2] as usize]));
         let cr = cross64(sub64(b, a), sub64(c, a));
-        let len = libm::sqrt(cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]);
+        let len = real::sqrt(cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]);
         if len <= 0.0 {
             continue;
         }
@@ -180,7 +180,7 @@ pub fn simplify(positions: &[V3], indices: &[u32], target: usize) -> Simplified 
         let (pa, pb) = (wide(pos[a as usize]), wide(pos[b as usize]));
         let e = sub64(pb, pa);
         let side = cross64(e, fnrm);
-        let len = libm::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+        let len = real::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
         if len > 0.0 {
             let nn = [side[0] / len, side[1] / len, side[2] / len];
             let el2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];

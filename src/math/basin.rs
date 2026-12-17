@@ -100,7 +100,7 @@ impl Basin {
     /// The depth at (x, y), between the columns' middles.
     pub fn depth_at(&self, x: f32, y: f32) -> f32 {
         let (fx, fy) = (x / self.dx - 0.5, y / self.dx - 0.5);
-        let (i, j) = (libm::floorf(fx), libm::floorf(fy));
+        let (i, j) = (real::floorf(fx), real::floorf(fy));
         let (tx, ty) = (fx - i, fy - j);
         let (i, j) = (i as isize, j as isize);
         let a = self.hc(i, j) + (self.hc(i + 1, j) - self.hc(i, j)) * tx;
@@ -138,7 +138,7 @@ impl Basin {
         let mut steps = 0;
         while left > 1e-7 && steps < 400 {
             let fast = self.u.iter().chain(self.v.iter()).fold(0.0f32, |a, &b| a.max(b.abs()));
-            let wave = libm::sqrtf(self.gravity * self.deepest());
+            let wave = real::sqrtf(self.gravity * self.deepest());
             let short = (CFL * self.dx / (wave + fast).max(1e-3)).min(left);
             self.substep(short);
             left -= short;
@@ -309,7 +309,7 @@ impl Basin {
         for j in (cj - reach).max(0)..(cj + reach + 1).min(ny as isize) {
             for i in (ci - reach).max(1)..(ci + reach + 1).min(nx as isize) {
                 let (fx, fy) = (i as f32 * dx - x, (j as f32 + 0.5) * dx - y);
-                let w = share * libm::expf(-(fx * fx + fy * fy) / (r * r));
+                let w = share * real::expf(-(fx * fx + fy * fy) / (r * r));
                 let f = j as usize * (nx + 1) + i as usize;
                 self.u[f] += (vel[0] - self.u[f]) * w;
             }
@@ -317,7 +317,7 @@ impl Basin {
         for j in (cj - reach).max(1)..(cj + reach + 1).min(ny as isize) {
             for i in (ci - reach).max(0)..(ci + reach + 1).min(nx as isize) {
                 let (fx, fy) = ((i as f32 + 0.5) * dx - x, j as f32 * dx - y);
-                let w = share * libm::expf(-(fx * fx + fy * fy) / (r * r));
+                let w = share * real::expf(-(fx * fx + fy * fy) / (r * r));
                 let f = j as usize * nx + i as usize;
                 self.v[f] += (vel[1] - self.v[f]) * w;
             }
@@ -333,7 +333,7 @@ impl Basin {
         for j in (cj - reach).max(0)..(cj + reach + 1).min(self.ny as isize) {
             for i in (ci - reach).max(0)..(ci + reach + 1).min(self.nx as isize) {
                 let (fx, fy) = ((i as f32 + 0.5) * dx - x, (j as f32 + 0.5) * dx - y);
-                let w = libm::expf(-(fx * fx + fy * fy) / (r * r));
+                let w = real::expf(-(fx * fx + fy * fy) / (r * r));
                 if w > 1e-4 {
                     v.push((j as usize * self.nx + i as usize, w));
                 }

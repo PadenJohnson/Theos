@@ -57,7 +57,7 @@ fn basis() -> [[f32; N]; K] {
     let mut b = [[0f32; N]; K];
     for (k, row) in b.iter_mut().enumerate() {
         for (n, v) in row.iter_mut().enumerate() {
-            *v = libm::cosf(core::f32::consts::PI * k as f32 * (2 * n + 1) as f32 / (2 * N) as f32);
+            *v = real::cosf(core::f32::consts::PI * k as f32 * (2 * n + 1) as f32 / (2 * N) as f32);
         }
     }
     b

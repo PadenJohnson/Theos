@@ -111,7 +111,7 @@ pub fn ray_body(b: &Body, o: V3, d: V3) -> Option<f32> {
             if disc < 0.0 {
                 return None;
             }
-            let t = -bb - libm::sqrt(disc);
+            let t = -bb - real::sqrt(disc);
             (t > 0.0).then_some(t as f32)
         }
         Shape::Hull(h) => {
@@ -181,7 +181,7 @@ pub fn nearest_on_screen(stage: &Stage, points: impl Iterator<Item = V3>, x: f32
 /// A smooth noise from 0 to 1 that changes about once a unit (values at whole numbers mixed
 /// smoothly between), the same everywhere for the same `seed`.
 pub fn noise(x: f32, y: f32, seed: u32) -> f32 {
-    let (fx, fy) = (libm::floorf(x), libm::floorf(y));
+    let (fx, fy) = (real::floorf(x), real::floorf(y));
     let (ix, iy) = (fx as i32, fy as i32);
     let (tx, ty) = (x - fx, y - fy);
     let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
@@ -234,13 +234,13 @@ pub fn wood(w: usize, h: usize, boards: usize, seed: u32) -> Texture {
         // The grain: bands bent by a slow noise, finer streaks along the board.
         let (fx, fy) = (x as f32 / w as f32, y as f32 / bh);
         let bend = layered(fx * 3.0, fy * 0.7 + b as f32 * 7.0, seed ^ 0x77, 3);
-        let band = libm::sinf((fy * 9.0 + bend * 7.0) * core::f32::consts::TAU * 0.5);
+        let band = real::sinf((fy * 9.0 + bend * 7.0) * core::f32::consts::TAU * 0.5);
         let streak = noise(fx * 160.0, fy * 6.0 + b as f32 * 31.0, seed ^ 0x1234);
         let g = (0.93 + 0.05 * band + 0.06 * (streak - 0.5)) * tone;
         // A dark line where two boards meet, and where boards end.
         let seam_y = (y as f32 - b as f32 * bh).min((b as f32 + 1.0) * bh - y as f32);
         let e = fx * 2.0 + unit(hash(b ^ seed)) * 2.0;
-        let end = e - libm::floorf(e);
+        let end = e - real::floorf(e);
         let seam = if seam_y < 1.5 || end < 0.004 { 0.62 } else { 1.0 };
         rgb_f(212.0 * g * seam, 176.0 * g * seam, 132.0 * g * seam)
     })
@@ -267,9 +267,9 @@ pub fn sphere_points(n: usize) -> Vec<V3> {
     (0..n)
         .map(|i| {
             let z = 1.0 - (2 * i + 1) as f32 / n as f32;
-            let r = libm::sqrtf((1.0 - z * z).max(0.0));
+            let r = real::sqrtf((1.0 - z * z).max(0.0));
             let a = i as f32 * 2.399_963;
-            [r * libm::cosf(a), r * libm::sinf(a), z]
+            [r * real::cosf(a), r * real::sinf(a), z]
         })
         .collect()
 }
@@ -321,7 +321,7 @@ pub fn halo(v: &mut Vec<GlowVertex>, ix: &mut Vec<u32>, stage: &Stage, p: V3, r:
     for (k, (rr, f)) in [(0.3f32, 0.33f32), (1.0, 0.0)].into_iter().enumerate() {
         for i in 0..N {
             let a = i as f32 / N as f32 * core::f32::consts::TAU;
-            let d = math::add(math::scale(right, libm::cosf(a) * r * rr), math::scale(up, libm::sinf(a) * r * rr));
+            let d = math::add(math::scale(right, real::cosf(a) * r * rr), math::scale(up, real::sinf(a) * r * rr));
             v.push(GlowVertex { pos: math::add(p, d), light: [light[0] * f, light[1] * f, light[2] * f] });
             let _ = k;
         }

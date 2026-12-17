@@ -129,8 +129,20 @@ pub fn rp1_base() -> Option<u64> {
     None
 }
 
+/// Every table with this signature (the SSDTs), in the order the firmware lists them.
+pub fn all(sig: &[u8; 4]) -> alloc::vec::Vec<&'static [u8]> {
+    let mut out = alloc::vec::Vec::new();
+    find(|t| {
+        if &t[0..4] == sig {
+            out.push(t);
+        }
+        false
+    });
+    out
+}
+
 /// The first table `want` picks.
-fn find(want: impl Fn(&[u8]) -> bool) -> Option<&'static [u8]> {
+fn find(mut want: impl FnMut(&'static [u8]) -> bool) -> Option<&'static [u8]> {
     let rsdp = RSDP.load(Relaxed);
     if rsdp == 0 {
         return None;

@@ -12,7 +12,7 @@
 //!
 //! `kit` is the sub-languages: the words for one kind of work each (`use graphics`).
 //!
-//! Nothing here uses the kernel: only `alloc` and `libm`, so it builds for Theos, for its
+//! Nothing here uses the kernel: only `alloc` and `real`, so it builds for Theos, for its
 //! apps, and for `tools/bravotest` on another computer, which checks all of it.
 
 use alloc::string::String;

@@ -1,0 +1,14 @@
+# Theos's own functions of a real number (sines, roots, powers, logarithms, rounding and the
+# rest), in place of the libm library. A crate of its own so that the kernel, the apps' SDK and
+# the host tools all reach it as `real::`, as they reached `libm::`. Checked by tools/realtest.
+[package]
+name = "real"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "lib.rs"
+
+# (`--cfg real_dekker` makes ARM take the PC's way to an exact product, for tools/realtest.)
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(real_dekker)'] }

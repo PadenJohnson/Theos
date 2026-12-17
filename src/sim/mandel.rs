@@ -97,11 +97,11 @@ impl MandelScene {
     fn shape(&mut self, cw: usize, ch: usize, half: bool) {
         let pal = &self.palette;
         let counts = &self.counts;
-        let colour = |n: f32| if n < 0.0 { rgb(14, 16, 30) } else { pal[((libm::sqrtf(n) * 60.0) as usize) % pal.len()] };
+        let colour = |n: f32| if n < 0.0 { rgb(14, 16, 30) } else { pal[((real::sqrtf(n) * 60.0) as usize) % pal.len()] };
         self.colours = view::picture(cw, ch, &|x, y| colour(counts[y * cw + x]) & 0x00FF_FFFF);
         // How high: the counts' logarithm, from the least seen to near the most (the few
         // points that take longest would flatten the rest).
-        let mut logs: Vec<f32> = counts.iter().step_by(37).filter(|&&n| n >= 0.0).map(|&n| libm::logf(1.0 + n)).collect();
+        let mut logs: Vec<f32> = counts.iter().step_by(37).filter(|&&n| n >= 0.0).map(|&n| real::logf(1.0 + n)).collect();
         logs.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
         let (low, top) = match logs.len() {
             0 => (0.0, 1.0),
@@ -117,7 +117,7 @@ impl MandelScene {
                 for y in j * by..(j + 1) * by {
                     for x in i * bx..(i + 1) * bx {
                         let n = counts[y * cw + x];
-                        sum += if n < 0.0 { 1.08 } else { ((libm::logf(1.0 + n) - low) / (top - low)).clamp(0.0, 1.0) };
+                        sum += if n < 0.0 { 1.08 } else { ((real::logf(1.0 + n) - low) / (top - low)).clamp(0.0, 1.0) };
                     }
                 }
                 self.heights[j * gw + i] = HIGH * sum / (bx * by) as f32;
@@ -233,7 +233,7 @@ impl Scene for MandelScene {
             // A third of the way there each step.
             self.centre.0 += (c.0 - self.centre.0) * 0.33;
             self.centre.1 += (c.1 - self.centre.1) * 0.33;
-            self.width *= libm::pow(wd / self.width, 0.33);
+            self.width *= real::pow(wd / self.width, 0.33);
             if (self.width / wd - 1.0).abs() < 0.01 {
                 self.centre = c;
                 self.width = wd;

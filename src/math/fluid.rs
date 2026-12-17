@@ -193,7 +193,7 @@ impl Fluid {
                 let (t, b) = (j.saturating_sub(1), (j + 1).min(h - 1));
                 let gx = (curl[j * w + r].abs() - curl[j * w + l].abs()) * 0.5;
                 let gy = (curl[b * w + i].abs() - curl[t * w + i].abs()) * 0.5;
-                let len = libm::sqrtf(gx * gx + gy * gy) + 1e-5;
+                let len = real::sqrtf(gx * gx + gy * gy) + 1e-5;
                 let c = curl[j * w + i];
                 unsafe {
                     *fx.0.add(j * w + i) = k * gy / len * c;
@@ -326,12 +326,12 @@ impl Fluid {
         let left = self.project();
         self.advect_dye(dt);
         if keep_flow < 1.0 {
-            let k = libm::powf(keep_flow.max(1e-6), dt);
+            let k = real::powf(keep_flow.max(1e-6), dt);
             self.u.iter_mut().for_each(|x| *x *= k);
             self.v.iter_mut().for_each(|x| *x *= k);
         }
         if keep_dye < 1.0 {
-            let k = libm::powf(keep_dye.max(1e-6), dt);
+            let k = real::powf(keep_dye.max(1e-6), dt);
             for c in self.dye.iter_mut() {
                 *c = [c[0] * k, c[1] * k, c[2] * k, 0.0];
             }
@@ -344,12 +344,12 @@ impl Fluid {
     pub fn splat(&mut self, x: f32, y: f32, radius: f32, du: f32, dv: f32, dye: [f32; 3]) {
         let (w, h) = (self.w as i32, self.h as i32);
         let r = radius.max(0.5);
-        let reach = libm::ceilf(4.0 * r) as i32 + 1;
-        let (cx, cy) = (libm::floorf(x) as i32, libm::floorf(y) as i32);
+        let reach = real::ceilf(4.0 * r) as i32 + 1;
+        let (cx, cy) = (real::floorf(x) as i32, real::floorf(y) as i32);
         // (Nothing beyond four radii, the same on every side.)
         let fall = |dx: f32, dy: f32| {
             let d2 = dx * dx + dy * dy;
-            if d2 > 16.0 * r * r { 0.0 } else { libm::expf(-d2 / (2.0 * r * r)) }
+            if d2 > 16.0 * r * r { 0.0 } else { real::expf(-d2 / (2.0 * r * r)) }
         };
         for j in (cy - reach).max(0)..(cy + reach + 1).min(h) {
             for i in (cx - reach).max(0)..(cx + reach + 1).min(w) {

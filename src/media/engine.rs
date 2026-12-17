@@ -592,8 +592,8 @@ impl Engine {
                         r += at(first + t as i64, 1) * w;
                     }
                 }
-                out.push(libm::roundf(l).clamp(-32768.0, 32767.0) as i16);
-                out.push(libm::roundf(r).clamp(-32768.0, 32767.0) as i16);
+                out.push(real::roundf(l).clamp(-32768.0, 32767.0) as i16);
+                out.push(real::roundf(r).clamp(-32768.0, 32767.0) as i16);
             }
         }
         // Drop what's been played (keeping what the filter still needs behind the next sample).

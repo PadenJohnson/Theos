@@ -146,7 +146,7 @@ impl Encoder {
         let mut cos = [[0f32; 16]; 8];
         for (i, row) in cos.iter_mut().enumerate() {
             for (k, c) in row.iter_mut().enumerate() {
-                *c = libm::cosf((i as f32 + 0.5) * (k as f32 - 4.0) * core::f32::consts::PI / 8.0);
+                *c = real::cosf((i as f32 + 0.5) * (k as f32 - 4.0) * core::f32::consts::PI / 8.0);
             }
         }
         Encoder { rate: if rate == 44100 { 2 } else { 3 }, bitpool: bitpool.clamp(2, 250), x: [[0.0; 80]; 2], cos }

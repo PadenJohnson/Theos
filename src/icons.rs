@@ -108,13 +108,13 @@ pub fn tile(c: &mut Canvas, x: i32, y: i32, (top, bottom): (u32, u32)) {
             let (px, py) = (i as f32 + 0.5 - 32.0, j as f32 + 0.5 - 32.0);
             let (qx, qy) = (px.abs() - (32.0 - R as f32), py.abs() - (32.0 - R as f32));
             let (ox, oy) = (qx.max(0.0), qy.max(0.0));
-            let outside = libm::sqrtf(ox * ox + oy * oy) + qx.max(qy).min(0.0) - R as f32;
+            let outside = real::sqrtf(ox * ox + oy * oy) + qx.max(qy).min(0.0) - R as f32;
             let inside = -outside;
             if inside <= -1.0 {
                 continue;
             }
             let (gx, gy) = if qx > 0.0 && qy > 0.0 {
-                let k = libm::sqrtf(ox * ox + oy * oy).max(1e-6);
+                let k = real::sqrtf(ox * ox + oy * oy).max(1e-6);
                 (px.signum() * ox / k, py.signum() * oy / k)
             } else if qx > qy {
                 (px.signum(), 0.0)
@@ -127,7 +127,7 @@ pub fn tile(c: &mut Canvas, x: i32, y: i32, (top, bottom): (u32, u32)) {
             let n = norm([gx * slope + px / 32.0 * 0.08, gy * slope + py / 32.0 * 0.08, 1.0]);
             let lit = dot(n, l) - l[2];
             let shade = (1.0 + 0.5 * lit).clamp(0.6, 1.35);
-            let spec = libm::powf(dot(n, hv).max(0.0), 48.0) * 0.55 * (1.0 - t);
+            let spec = real::powf(dot(n, hv).max(0.0), 48.0) * 0.55 * (1.0 - t);
             let ch = |s: u32| {
                 let v = ((base >> s) & 255) as f32 * shade + 255.0 * spec;
                 (v.clamp(0.0, 255.0) as u32) << s
@@ -179,7 +179,7 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.circle(x + 32, y + 32, 19, rgb(245, 246, 250));
             for k in 0..12 {
                 let a = core::f32::consts::PI * 2.0 * k as f32 / 12.0;
-                let (px, py) = (x + 32 + (libm::sinf(a) * 16.0) as i32, y + 32 - (libm::cosf(a) * 16.0) as i32);
+                let (px, py) = (x + 32 + (real::sinf(a) * 16.0) as i32, y + 32 - (real::cosf(a) * 16.0) as i32);
                 c.circle(px, py, if k % 3 == 0 { 2 } else { 1 }, rgb(60, 64, 76));
             }
             c.line_thick(x + 32, y + 32, x + 23, y + 26, 3, rgb(40, 44, 56));
@@ -414,7 +414,7 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             let p = |k: i32| {
                 let a = core::f32::consts::PI * k as f32 / 5.0 - core::f32::consts::FRAC_PI_2;
                 let rr = if k % 2 == 0 { r } else { r * 0.42 };
-                (sx + (libm::cosf(a) * rr) as i32, sy + (libm::sinf(a) * rr) as i32)
+                (sx + (real::cosf(a) * rr) as i32, sy + (real::sinf(a) * rr) as i32)
             };
             for k in 0..10 {
                 c.triangle([(sx, sy), p(k), p(k + 1)], rgb(255, 204, 40));
@@ -492,7 +492,7 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             let (cx, cy) = (x + 32, y + 32);
             for k in 0..8 {
                 let a = core::f32::consts::PI * 2.0 * k as f32 / 8.0;
-                let (tx, ty) = (cx + (libm::sinf(a) * 18.0) as i32, cy - (libm::cosf(a) * 18.0) as i32);
+                let (tx, ty) = (cx + (real::sinf(a) * 18.0) as i32, cy - (real::cosf(a) * 18.0) as i32);
                 c.circle(tx, ty, 6, WHITE);
             }
             c.circle(cx, cy, 18, WHITE);

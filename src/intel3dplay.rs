@@ -566,10 +566,10 @@ impl<M: Memory> Player<'_, M> {
                 if s.cull != 1 {
                     return Err(String::from("the chip told to drop triangles by their facing: not modelled"));
                 }
-                let x0 = (libm::floor(x.iter().cloned().fold(f64::MAX, f64::min)) as i64).max(rect[0] as i64);
-                let x1 = (libm::ceil(x.iter().cloned().fold(f64::MIN, f64::max)) as i64).min(rect[2] as i64);
-                let y0 = (libm::floor(y.iter().cloned().fold(f64::MAX, f64::min)) as i64).max(rect[1] as i64);
-                let y1 = (libm::ceil(y.iter().cloned().fold(f64::MIN, f64::max)) as i64).min(rect[3] as i64);
+                let x0 = (real::floor(x.iter().cloned().fold(f64::MAX, f64::min)) as i64).max(rect[0] as i64);
+                let x1 = (real::ceil(x.iter().cloned().fold(f64::MIN, f64::max)) as i64).min(rect[2] as i64);
+                let y0 = (real::floor(y.iter().cloned().fold(f64::MAX, f64::min)) as i64).max(rect[1] as i64);
+                let y1 = (real::ceil(y.iter().cloned().fold(f64::MIN, f64::max)) as i64).min(rect[3] as i64);
                 // Edge k runs from corner k+1 to k+2; inside is where all three are positive
                 // (or zero on a top or left edge).
                 let sign = if area > 0.0 { 1.0 } else { -1.0 };
@@ -708,10 +708,10 @@ fn sample(s: &(Surface, bool, bool, *const u8), uv: [f32; 2]) -> [f32; 4] {
     }
     let (fx, fy) = (uv[0] as f64 * w as f64, uv[1] as f64 * h as f64);
     if !linear {
-        return texel(libm::floor(fx) as i64, libm::floor(fy) as i64);
+        return texel(real::floor(fx) as i64, real::floor(fy) as i64);
     }
     let (fx, fy) = (fx - 0.5, fy - 0.5);
-    let (x0, y0) = (libm::floor(fx), libm::floor(fy));
+    let (x0, y0) = (real::floor(fx), real::floor(fy));
     let (ax, ay) = ((fx - x0) as f32, (fy - y0) as f32);
     let (x0, y0) = (x0 as i64, y0 as i64);
     let (a, b, c, d) = (texel(x0, y0), texel(x0 + 1, y0), texel(x0, y0 + 1), texel(x0 + 1, y0 + 1));

@@ -678,7 +678,7 @@ fn of_key(k: &Key) -> Value {
 /// A number as people write it (and as Bravo reads it back), to fifteen figures.
 fn number_text(v: f64, out: &mut String) {
     use core::fmt::Write;
-    let size = libm::fabs(v);
+    let size = real::fabs(v);
     if v == 0.0 {
         out.push('0');
     } else if v.is_nan() {
@@ -1108,7 +1108,7 @@ impl<'a> Machine<'a> {
                     // Between its least and its most, whatever is answered.
                     let (lo, hi) = if least <= most { (least, most) } else { (most, least) };
                     let to = if to.is_finite() { to.clamp(lo, hi) } else { lo };
-                    self.stack[slot as usize] = if whole { Value::Whole(libm::round(to) as i64) } else { Value::Number(to) };
+                    self.stack[slot as usize] = if whole { Value::Whole(real::round(to) as i64) } else { Value::Number(to) };
                 }
                 // (An answer about something that isn't what it says: nothing happens.)
                 _ => {}
@@ -2717,9 +2717,9 @@ impl<'a> Machine<'a> {
             }
             Builtin::TextToWhole => text(&a)?.trim().parse::<i64>().map_or(Value::Nothing, Value::Whole),
             Builtin::ToText => Value::Text(self.shown(&a)?),
-            Builtin::Round => whole(libm::round(number(&a)?))?,
-            Builtin::Floor => whole(libm::floor(number(&a)?))?,
-            Builtin::Ceiling => whole(libm::ceil(number(&a)?))?,
+            Builtin::Round => whole(real::round(number(&a)?))?,
+            Builtin::Floor => whole(real::floor(number(&a)?))?,
+            Builtin::Ceiling => whole(real::ceil(number(&a)?))?,
             Builtin::AbsW => match a {
                 Value::Whole(w) => match w.checked_abs() {
                     Some(v) => Value::Whole(v),
@@ -2727,7 +2727,7 @@ impl<'a> Machine<'a> {
                 },
                 _ => return broken(),
             },
-            Builtin::AbsN => Value::Number(libm::fabs(number(&a)?)),
+            Builtin::AbsN => Value::Number(real::fabs(number(&a)?)),
             Builtin::MinW | Builtin::MaxW => match (a, b2) {
                 (Value::Whole(x), Value::Whole(y)) => Value::Whole(if b == Builtin::MinW { x.min(y) } else { x.max(y) }),
                 _ => return broken(),
@@ -2781,13 +2781,13 @@ impl<'a> Machine<'a> {
                     number_text(n, &mut said);
                     return stop(line, format!("the square root of a number below zero ({}) was asked for", said));
                 }
-                Value::Number(libm::sqrt(n))
+                Value::Number(real::sqrt(n))
             }
-            Builtin::Sin => Value::Number(libm::sin(number(&a)?)),
-            Builtin::Cos => Value::Number(libm::cos(number(&a)?)),
-            Builtin::Tan => Value::Number(libm::tan(number(&a)?)),
-            Builtin::Atan2 => Value::Number(libm::atan2(number(&a)?, number(&b2)?)),
-            Builtin::Power => Value::Number(libm::pow(number(&a)?, number(&b2)?)),
+            Builtin::Sin => Value::Number(real::sin(number(&a)?)),
+            Builtin::Cos => Value::Number(real::cos(number(&a)?)),
+            Builtin::Tan => Value::Number(real::tan(number(&a)?)),
+            Builtin::Atan2 => Value::Number(real::atan2(number(&a)?, number(&b2)?)),
+            Builtin::Power => Value::Number(real::pow(number(&a)?, number(&b2)?)),
             Builtin::Add | Builtin::Insert | Builtin::RemoveItem | Builtin::RemoveKey | Builtin::Clear | Builtin::Sort | Builtin::Reverse => return broken(),
         })
     }

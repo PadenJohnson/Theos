@@ -288,8 +288,8 @@ impl Space {
     fn reach(form: Form) -> f64 {
         match form {
             Form::Ball { radius } => radius,
-            Form::Solid { wide, deep, tall } => libm::sqrt(wide * wide + deep * deep + tall * tall) / 2.0,
-            Form::Block { wide, tall } => libm::sqrt(wide * wide + 1.0 + tall * tall) / 2.0,
+            Form::Solid { wide, deep, tall } => real::sqrt(wide * wide + deep * deep + tall * tall) / 2.0,
+            Form::Block { wide, tall } => real::sqrt(wide * wide + 1.0 + tall * tall) / 2.0,
         }
     }
 
@@ -324,7 +324,7 @@ impl Space {
             return Ok(true);
         }
         let g = self.bodies.gravity;
-        let size = libm::sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+        let size = real::sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
         let down = if size > 1.0e-9 { [g[0] / size, g[1] / size, g[2] / size] } else { [0.0, 0.0, -1.0] };
         Ok(self.met.iter().any(|m| {
             let (other, way) = if m.a == id {

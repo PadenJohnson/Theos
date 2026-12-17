@@ -1,11 +1,11 @@
 //! Probability: the bell curve and its inverse, Student's t, chi-squared, the binomial,
 //! Poisson and exponential distributions, and the special functions under them (the
 //! regularized incomplete beta and gamma functions, by their continued fractions and
-//! series, Numerical Recipes ch. 6; erf and log-gamma from libm). Inverses that have no
+//! series, Numerical Recipes ch. 6; erf and log-gamma from `real`). Inverses that have no
 //! formula are found by `solve::seek`. For the spreadsheet's NORM.DIST, T.DIST, CHISQ.DIST,
 //! BINOM.DIST and the rest; checked against SciPy to 1e-9 (`tools/mathtest`).
 
-use libm::{erfc, exp, lgamma, log, sqrt};
+use real::{erfc, exp, lgamma, log, sqrt};
 
 const SQRT2: f64 = core::f64::consts::SQRT_2;
 

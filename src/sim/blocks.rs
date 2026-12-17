@@ -155,24 +155,24 @@ impl BlocksScene {
                 let n = 30;
                 let (thick, wide, high) = (0.1, 0.5, 1.0);
                 let mut t = 0.0f64;
-                let path = |t: f64| [-4.4 + t, 1.6 * libm::sin(t * 0.75), 0.0];
+                let path = |t: f64| [-4.4 + t, 1.6 * real::sin(t * 0.75), 0.0];
                 for i in 0..n {
                     let p = path(t);
                     let q = path(t + 0.01);
-                    let dir = libm::atan2(q[1] - p[1], q[0] - p[0]);
+                    let dir = real::atan2(q[1] - p[1], q[0] - p[0]);
                     let c = (i % 7) as u32;
                     let id = self.block([thick, wide, high], [p[0], p[1], high / 2.0], dir, c);
                     if i == 0 {
                         // The first one leant over onto the next.
                         let b = &self.world.bodies[id];
-                        let rot = crate::math::rigid3::q_mul(about([-libm::sin(dir), libm::cos(dir), 0.0], 0.3), b.rot);
+                        let rot = crate::math::rigid3::q_mul(about([-real::sin(dir), real::cos(dir), 0.0], 0.3), b.rot);
                         self.world.bodies[id] = b.clone().turned(rot);
                     }
                     // (Along the curve, a domino's height and a half apart.)
                     let mut walked = 0.0;
                     while walked < 0.42 {
                         let (a, b) = (path(t), path(t + 0.01));
-                        walked += libm::hypot(b[0] - a[0], b[1] - a[1]);
+                        walked += real::hypot(b[0] - a[0], b[1] - a[1]);
                         t += 0.01;
                     }
                 }
@@ -223,7 +223,7 @@ impl BlocksScene {
                     let x = (i as f64 - 2.0) * (2.0 * r + 0.003);
                     let (px, pz) = if i == 0 {
                         let a = 0.75f64;
-                        (x - hang * libm::sin(a), top - hang * libm::cos(a))
+                        (x - hang * real::sin(a), top - hang * real::cos(a))
                     } else {
                         (x, top - hang)
                     };
@@ -231,7 +231,7 @@ impl BlocksScene {
                     self.world.bodies[b].grip = 0.0;
                     self.world.bodies[b].slide = 0.0;
                     self.world.bodies[b].bounce = 1.0;
-                    let rod = libm::sqrt(hang * hang + spread * spread);
+                    let rod = real::sqrt(hang * hang + spread * spread);
                     for y in [-spread, spread] {
                         self.world.join(Joint::new(Link::Rod(rod), b, [0.0, 0.0, 0.0], None, [x, y, top]));
                     }
@@ -268,7 +268,7 @@ impl BlocksScene {
                     // A can: two rings of twelve.
                     3 => (0..24).map(|i| {
                         let a = (i % 12) as f64 / 12.0 * core::f64::consts::TAU;
-                        [libm::cos(a) * size * 0.7, libm::sin(a) * size * 0.7, if i < 12 { -size } else { size }]
+                        [real::cos(a) * size * 0.7, real::sin(a) * size * 0.7, if i < 12 { -size } else { size }]
                     }).collect(),
                     // A pyramid on a square.
                     _ => alloc::vec![[-size, -size, -size * 0.6], [size, -size, -size * 0.6], [size, size, -size * 0.6], [-size, size, -size * 0.6], [0.0, 0.0, size * 1.1]],
@@ -321,7 +321,7 @@ impl Scene for BlocksScene {
                 let p = b.world(at);
                 let r = [p[0] - b.pos[0], p[1] - b.pos[1], p[2] - b.pos[2]];
                 let mut want = [(to[0] - p[0]) * 10.0, (to[1] - p[1]) * 10.0, (to[2] - p[2]) * 10.0];
-                let fast = libm::sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
+                let fast = real::sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
                 if fast > 14.0 {
                     want = [want[0] * 14.0 / fast, want[1] * 14.0 / fast, want[2] * 14.0 / fast];
                 }

@@ -1408,8 +1408,8 @@ impl St {
                 for bnd in 0..self.num_spx_bands {
                     let bs = self.spx_band_sizes[bnd];
                     let nratio = ((bin + (bs >> 1)) as f32 / self.spx_dst_end as f32 - blend).clamp(0.0, 1.0);
-                    let nblend = libm::sqrtf(3.0 * nratio);
-                    let sblend = libm::sqrtf(1.0 - nratio);
+                    let nblend = real::sqrtf(3.0 * nratio);
+                    let sblend = real::sqrtf(1.0 - nratio);
                     bin += bs;
                     let e = b.read(4) as i32;
                     let mut m = b.read(2) as i32;
@@ -1481,7 +1481,7 @@ impl St {
                     acc += v * v;
                     bin += 1;
                 }
-                rms[bnd] = libm::sqrtf(acc / bs as f32);
+                rms[bnd] = real::sqrtf(acc / bs as f32);
             }
             if self.spx_atten[ch] >= 0 {
                 let a = &SPX_ATTEN[self.spx_atten[ch] as usize * 3..];

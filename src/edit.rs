@@ -234,7 +234,7 @@ pub fn orient(src: &Image, turns: u8, flip: bool) -> Image {
 /// same-shaped rectangle inside the turned picture, as a part of it).
 fn straighten_parts(tenths: i32, w: usize, h: usize) -> (f32, f32, f32) {
     let a = tenths as f32 / 10.0 * core::f32::consts::PI / 180.0;
-    let (s, c) = (libm::sinf(a), libm::cosf(a));
+    let (s, c) = (real::sinf(a), real::cosf(a));
     let (w, h) = (w as f32, h as f32);
     let (sa, ca) = (s.abs(), c.abs());
     (s, c, (w / (w * ca + h * sa)).min(h / (w * sa + h * ca)))
@@ -258,7 +258,7 @@ fn page_pixels(q: [u16; 8], w: usize, h: usize) -> (usize, usize) {
         }
         None => (sw, sh),
     };
-    ((libm::roundf(pw) as usize).max(2), (libm::roundf(ph) as usize).max(2))
+    ((real::roundf(pw) as usize).max(2), (real::roundf(ph) as usize).max(2))
 }
 
 /// The map from the flattened page (parts of it across and down) to the turned picture
@@ -450,8 +450,8 @@ pub fn auto_white(img: &Image) -> (i32, i32) {
     // The light's colour, and the sliders that take it out.
     let base = white(6504.0, 0.0);
     let (k, duv) = temperature_of([e[0] * base[0], e[1] * base[1], e[2] * base[2]]);
-    let t = libm::roundf((1e6 / 6504.0 - 1e6 / k) / MIREDS * 100.0).clamp(-100.0, 100.0) as i32;
-    let m = libm::roundf(duv / 0.02 * 100.0).clamp(-100.0, 100.0) as i32;
+    let t = real::roundf((1e6 / 6504.0 - 1e6 / k) / MIREDS * 100.0).clamp(-100.0, 100.0) as i32;
+    let m = real::roundf(duv / 0.02 * 100.0).clamp(-100.0, 100.0) as i32;
     kprintln!("editor: auto white balance: the light looks {:.0} K, Duv {:+.4} -> temperature {} tint {}", k, duv, t, m);
     (t, m)
 }
@@ -460,7 +460,7 @@ pub fn auto_white(img: &Image) -> (i32, i32) {
 /// and fade in one lookup per channel.
 fn tone_tables(e: &Edits) -> [[u8; 256]; 3] {
     let ev = e.exposure as f32 / 100.0 * 2.0; // up to ±2 stops
-    let gain = libm::powf(2.0, ev);
+    let gain = real::powf(2.0, ev);
     // White balance: each channel scaled so the photo looks lit by the sliders' light.
     let wb = wb_gains(e.temperature, e.tint);
     let gains = [gain * wb[0], gain * wb[1], gain * wb[2]];
@@ -523,7 +523,7 @@ fn luminance(img: &Image) -> Vec<u8> {
 /// sharpening were tuned with).
 fn twice_box(r: usize) -> f32 {
     let w = (2 * r + 1) as f32;
-    libm::sqrtf((w * w - 1.0) / 6.0)
+    real::sqrtf((w * w - 1.0) / 6.0)
 }
 
 /// What clarity and sharpening need from a picture: its brightness, and blurred versions
@@ -588,7 +588,7 @@ pub fn soften(img: &mut Image, e: &Edits, view: View) {
             let dy = y as f32 + 0.5 - fy;
             for x in 0..w {
                 let dx = x as f32 + 0.5 - fx;
-                let t = ((libm::sqrtf(dx * dx + dy * dy) - r0) / (r1 - r0)).clamp(0.0, 1.0);
+                let t = ((real::sqrtf(dx * dx + dy * dy) - r0) / (r1 - r0)).clamp(0.0, 1.0);
                 let m = (t * t * (3.0 - 2.0 * t) * 255.0) as u32;
                 if m > 0 {
                     let i = y * w + x;
@@ -776,11 +776,11 @@ pub fn auto(img: &Image, e: &Edits) -> Edits {
     let lin = &*TO_LINEAR;
     // Exposure: bring the middle brightness to about 46% grey.
     let target = 118usize;
-    let ev = libm::log2f(lin[target] as f32 / (lin[mid.clamp(1, 254) as usize] as f32).max(1.0));
+    let ev = real::log2f(lin[target] as f32 / (lin[mid.clamp(1, 254) as usize] as f32).max(1.0));
     let exposure = ((ev / 2.0 * 100.0) as i32).clamp(-60, 70);
     // Where the darkest/brightest end up after that exposure (roughly).
     let shift = |v: i32| -> i32 {
-        let l = lin[v.clamp(0, 255) as usize] as f32 * libm::powf(2.0, exposure as f32 / 50.0);
+        let l = lin[v.clamp(0, 255) as usize] as f32 * real::powf(2.0, exposure as f32 / 50.0);
         TO_SRGB[(l as usize).min(4095)] as i32
     };
     let (lo2, hi2) = (shift(lo), shift(hi));

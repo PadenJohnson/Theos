@@ -35,11 +35,11 @@ impl Sh9 {
     /// over the sphere (a Fibonacci spiral; a few hundred are plenty for a smooth sky).
     pub fn project(n: usize, f: impl Fn(V3) -> V3) -> Sh9 {
         let mut s = Sh9::default();
-        let golden = core::f32::consts::PI * (3.0 - libm::sqrtf(5.0));
+        let golden = core::f32::consts::PI * (3.0 - real::sqrtf(5.0));
         let w = 4.0 * core::f32::consts::PI / n.max(1) as f32;
         for i in 0..n {
             let z = 1.0 - (2.0 * i as f32 + 1.0) / n as f32;
-            let r = libm::sqrtf((1.0 - z * z).max(0.0));
+            let r = real::sqrtf((1.0 - z * z).max(0.0));
             let (sn, cs) = super::trig::sincos(golden * i as f32);
             let d = [r * cs, r * sn, z];
             let c = f(d);

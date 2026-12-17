@@ -73,8 +73,8 @@ impl Raster {
     pub fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
         let (x0, y0) = self.cur;
         let (ddx, ddy) = (x0 - 2.0 * x1 + x, y0 - 2.0 * y1 + y);
-        let dd = libm::sqrtf(ddx * ddx + ddy * ddy);
-        let n = (libm::sqrtf(dd * 2.0) as usize + 1).min(64);
+        let dd = real::sqrtf(ddx * ddx + ddy * ddy);
+        let n = (real::sqrtf(dd * 2.0) as usize + 1).min(64);
         let mut px = (x0, y0);
         for k in 1..=n {
             let t = k as f32 / n as f32;
@@ -91,7 +91,7 @@ impl Raster {
         let d1 = (x0 - 2.0 * x1 + x2).abs() + (y0 - 2.0 * y1 + y2).abs();
         let d2 = (x1 - 2.0 * x2 + x).abs() + (y1 - 2.0 * y2 + y).abs();
         let dd = d1.max(d2);
-        let n = (libm::sqrtf(dd * 3.0) as usize + 1).min(100);
+        let n = (real::sqrtf(dd * 3.0) as usize + 1).min(100);
         let mut px = (x0, y0);
         for k in 1..=n {
             let t = k as f32 / n as f32;

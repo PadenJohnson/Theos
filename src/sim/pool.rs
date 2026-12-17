@@ -80,7 +80,7 @@ struct Light {
 
 fn towards(elev: f32, bearing: f32) -> V3 {
     let (e, b) = (elev.to_radians(), bearing.to_radians());
-    [libm::cosf(e) * libm::cosf(b), libm::cosf(e) * libm::sinf(b), libm::sinf(e)]
+    [real::cosf(e) * real::cosf(b), real::cosf(e) * real::sinf(b), real::sinf(e)]
 }
 
 fn lights() -> [Light; 3] {
@@ -97,7 +97,7 @@ const LAMP_COL: V3 = [1.0, 0.93, 0.78];
 
 fn sky(l: &Light, r: V3) -> V3 {
     let up = r[2].max(0.0);
-    let k = libm::sqrtf(up);
+    let k = real::sqrtf(up);
     let near = math::dot(r, l.sun).max(0.0);
     let (mut g2, mut g8) = (near * near, near);
     for _ in 0..3 {
@@ -124,7 +124,7 @@ fn ripple(x: f32, y: f32, t: f32) -> [f32; 2] {
 /// tile a little different; `band`: the darker blue tiles along the top of the walls.
 fn tiles(a: f32, b: f32, band: bool, seed: u32) -> V3 {
     let (ta, tb) = (a / TILE, b / TILE);
-    let (ia, ib) = (libm::floorf(ta), libm::floorf(tb));
+    let (ia, ib) = (real::floorf(ta), real::floorf(tb));
     let (fa, fb) = (ta - ia, tb - ib);
     let edge = fa.min(1.0 - fa).min(fb).min(1.0 - fb);
     if edge < 0.045 {
@@ -228,7 +228,7 @@ fn refract(d: V3, n: V3) -> V3 {
     let eta = 1.0 / WATER;
     let cos_i = (-math::dot(d, n)).clamp(0.0, 1.0);
     let k = 1.0 - eta * eta * (1.0 - cos_i * cos_i);
-    math::normalize(math::add(math::scale(d, eta), math::scale(n, eta * cos_i - libm::sqrtf(k.max(0.0)))))
+    math::normalize(math::add(math::scale(d, eta), math::scale(n, eta * cos_i - real::sqrtf(k.max(0.0)))))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -353,7 +353,7 @@ impl PoolScene {
     fn pavers() -> Texture {
         view::picture(256, 256, &|x, y| {
             let (fx, fy) = (x as f32 / 128.0, y as f32 / 128.0);
-            let (ix, iy) = (libm::floorf(fx), libm::floorf(fy));
+            let (ix, iy) = (real::floorf(fx), real::floorf(fy));
             let edge = (fx - ix).min(1.0 - (fx - ix)).min(fy - iy).min(1.0 - (fy - iy));
             let n = view::noise(x as f32 * 0.21, y as f32 * 0.21, 9) * 0.10 + view::noise(x as f32 * 0.9, y as f32 * 0.9, 4) * 0.04;
             let shade = unit(hash(ix as u32 * 31 + iy as u32 * 17 + 5)) * 0.08;
@@ -484,7 +484,7 @@ impl PoolScene {
             let c = math::dot(oc, oc) - t.r * t.r * 1.6;
             let disc = b * b - c;
             if disc >= 0.0 {
-                let s = -b - libm::sqrtf(disc);
+                let s = -b - real::sqrtf(disc);
                 if s > 0.0 && best.is_none_or(|(_, bs)| s < bs) {
                     best = Some((k, s));
                 }
@@ -553,7 +553,7 @@ impl PoolScene {
         for a in 0..self.toys.len() {
             for b in a + 1..self.toys.len() {
                 let d = [self.toys[b].p[0] - self.toys[a].p[0], self.toys[b].p[1] - self.toys[a].p[1]];
-                let dist = libm::sqrtf(d[0] * d[0] + d[1] * d[1]);
+                let dist = real::sqrtf(d[0] * d[0] + d[1] * d[1]);
                 let min = (self.toys[a].r + self.toys[b].r) * 0.95;
                 if dist < min && dist > 1e-5 {
                     let push = (min - dist) * 0.5 / dist;
@@ -682,13 +682,13 @@ impl Lit<'_> {
                 for &(c, r, _) in self.toys {
                     let s = c[2] / (-self.under_sun[2]).max(0.1);
                     let (sx, sy) = (c[0] + self.under_sun[0] * s, c[1] + self.under_sun[1] * s);
-                    let d = libm::sqrtf((q[0] - sx) * (q[0] - sx) + (q[1] - sy) * (q[1] - sy));
+                    let d = real::sqrtf((q[0] - sx) * (q[0] - sx) + (q[1] - sy) * (q[1] - sy));
                     shade *= 0.45 + 0.55 * ((d - r * 0.55) / (r * 0.6)).clamp(0.0, 1.0);
                 }
             }
             let path = way / (-self.under_sun[2]).max(0.2);
             for c in 0..3 {
-                light[c] += l.sun_col[c] * direct * shade * libm::expf(-TAKES[c] * path) * 0.92;
+                light[c] += l.sun_col[c] * direct * shade * real::expf(-TAKES[c] * path) * 0.92;
             }
         } else if sunlit(q, l.sun) {
             let facing = math::dot(n, l.sun).max(0.0);
@@ -700,14 +700,14 @@ impl Lit<'_> {
             for &(p, dir) in &LAMPS {
                 let d = math::sub(p, q);
                 let d2 = math::dot(d, d);
-                let dist = libm::sqrtf(d2).max(1e-4);
+                let dist = real::sqrtf(d2).max(1e-4);
                 if dist < 0.028 && f.normal() == dir {
                     // (The lamp itself.)
                     return [3.0 * LAMP_COL[0], 3.0 * LAMP_COL[1], 3.0 * LAMP_COL[2]];
                 }
                 let towards = math::scale(d, 1.0 / dist);
-                let falls = (math::dot(n, towards)).max(0.0) * libm::powf((math::dot(dir, math::scale(towards, -1.0))).max(0.0), 0.6);
-                let k = 0.25 * falls / (0.02 + d2) * if under { libm::expf(-TAKES[2] * dist) } else { 0.0 };
+                let falls = (math::dot(n, towards)).max(0.0) * real::powf((math::dot(dir, math::scale(towards, -1.0))).max(0.0), 0.6);
+                let k = 0.25 * falls / (0.02 + d2) * if under { real::expf(-TAKES[2] * dist) } else { 0.0 };
                 for c in 0..3 {
                     light[c] += LAMP_COL[c] * k;
                 }
@@ -826,7 +826,7 @@ impl Shader for Surface<'_> {
             let cc = math::dot(oc, oc) - rr * rr;
             let disc = b * b - cc;
             if disc > 0.0 {
-                let st = -b - libm::sqrtf(disc);
+                let st = -b - real::sqrtf(disc);
                 if st > 0.0 && st < s {
                     s = st;
                     let q = math::add(p, math::scale(t, st));
@@ -851,7 +851,7 @@ impl Shader for Surface<'_> {
             g
         };
         let through: V3 = core::array::from_fn(|c| {
-            let kept = libm::expf(-TAKES[c] * s);
+            let kept = real::expf(-TAKES[c] * s);
             seen[c] * kept + glow[c] * (1.0 - kept)
         });
         let m = 1.0 - cos_i;
@@ -869,8 +869,8 @@ impl Scene for PoolScene {
         // The paddle at the near end, pushing the water to and fro.
         if self.paddle {
             let w = core::f32::consts::TAU / PADDLE_T;
-            self.paddle_x = PADDLE_X + PADDLE_A * libm::sinf(w * t);
-            let speed = PADDLE_A * w * libm::cosf(w * t);
+            self.paddle_x = PADDLE_X + PADDLE_A * real::sinf(w * t);
+            let speed = PADDLE_A * w * real::cosf(w * t);
             let i = (self.paddle_x / DX) as usize + 1;
             for j in 0..NY {
                 self.basin.u[j * (NX + 1) + i] = speed;
@@ -887,7 +887,7 @@ impl Scene for PoolScene {
         for _ in 0..2 {
             let (x, y) = (self.rng.unit() as f32 * LX, self.rng.unit() as f32 * LY);
             let a = self.rng.unit() as f32 * core::f32::consts::TAU;
-            self.basin.stir(x, y, 0.05, [0.03 * libm::cosf(a), 0.03 * libm::sinf(a)], 0.25);
+            self.basin.stir(x, y, 0.05, [0.03 * real::cosf(a), 0.03 * real::sinf(a)], 0.25);
         }
         // Rain: drops falling, each landing as a little dent in the water (its rings).
         if self.rain {
@@ -946,7 +946,7 @@ impl Scene for PoolScene {
         self.work_out_caustics(&z, &l);
         let mid = [LX / 2.0, LY / 2.0, 0.12];
         let (el, dist) = (0.70f32, 2.15f32);
-        let eye = [mid[0] + dist * libm::cosf(el) * libm::cosf(self.yaw), mid[1] + dist * libm::cosf(el) * libm::sinf(self.yaw), mid[2] + dist * libm::sinf(el)];
+        let eye = [mid[0] + dist * real::cosf(el) * real::cosf(self.yaw), mid[1] + dist * real::cosf(el) * real::sinf(self.yaw), mid[2] + dist * real::sinf(el)];
         let bright = l.bright;
         let st = &mut self.stage;
         st.begin(w, h, 0);
@@ -964,8 +964,8 @@ impl Scene for PoolScene {
             for &e in &elevs {
                 for a in 0..=AZ {
                     let az = a as f32 / AZ as f32 * core::f32::consts::TAU;
-                    let (ce, se) = (libm::cosf(e.to_radians()), libm::sinf(e.to_radians()));
-                    let dir = [ce * libm::cosf(az), ce * libm::sinf(az), se];
+                    let (ce, se) = (real::cosf(e.to_radians()), real::sinf(e.to_radians()));
+                    let dir = [ce * real::cosf(az), ce * real::sinf(az), se];
                     gv.push(GlowVertex { pos: math::add(eye, math::scale(dir, far)), light: sky(&l, [dir[0], dir[1], dir[2].max(0.0)]) });
                 }
             }
@@ -980,9 +980,9 @@ impl Scene for PoolScene {
             if l.lamps {
                 for k in 0..200u32 {
                     let (u, v) = (unit(hash(k * 2 + 31)), unit(hash(k * 2 + 32)));
-                    let e = libm::asinf(0.08 + 0.92 * v * v);
+                    let e = real::asinf(0.08 + 0.92 * v * v);
                     let az = u * core::f32::consts::TAU;
-                    let dir = [libm::cosf(e) * libm::cosf(az), libm::cosf(e) * libm::sinf(az), libm::sinf(e)];
+                    let dir = [real::cosf(e) * real::cosf(az), real::cosf(e) * real::sinf(az), real::sinf(e)];
                     let b = 0.35 + 0.8 * unit(hash(k + 777));
                     view::halo(&mut gv, &mut gi, st, math::add(eye, math::scale(dir, far * 0.8)), far * 0.003, [b * 0.9, b * 0.92, b]);
                 }
@@ -1071,7 +1071,7 @@ impl Scene for PoolScene {
             // standing (its spout at the rim on its +x side), turned to face the pool, tipped
             // over and moved so its spout is there.
             let spout = [POUR_AT[0] + 0.05, POUR_AT[1] - 0.10, TOP + 0.30];
-            let face = libm::atan2f(POUR_AT[1] - spout[1], POUR_AT[0] - spout[0]);
+            let face = real::atan2f(POUR_AT[1] - spout[1], POUR_AT[0] - spout[0]);
             let turn = Mat4::rotate_z(face).mul(&Mat4::rotate_y(1.95));
             let lip = [0.085, 0.0, 0.205];
             let at = math::sub(spout, turn.direction(lip));
@@ -1089,7 +1089,7 @@ impl Scene for PoolScene {
             let mut prev = spout;
             for k in 1..=n {
                 let f = k as f32 / n as f32;
-                let p = [spout[0] + (POUR_AT[0] - spout[0]) * libm::sqrtf(f), spout[1] + (POUR_AT[1] - spout[1]) * libm::sqrtf(f), spout[2] + (level - spout[2]) * f];
+                let p = [spout[0] + (POUR_AT[0] - spout[0]) * real::sqrtf(f), spout[1] + (POUR_AT[1] - spout[1]) * real::sqrtf(f), spout[2] + (level - spout[2]) * f];
                 let r = 0.012 * (1.0 - 0.45 * f);
                 st.put(&self.drum, &view::stick(prev, p, r), &water);
                 prev = p;

@@ -203,7 +203,7 @@ impl NumFmt {
             NumFmt::General | NumFmt::Custom(_) => general(n),
             NumFmt::Number { decimals, thousands } => fixed(n, decimals, thousands),
             NumFmt::Money { symbol, decimals } => {
-                let s = fixed(libm::fabs(n), decimals, true);
+                let s = fixed(real::fabs(n), decimals, true);
                 if n < 0.0 {
                     format!("-{}{}", symbol, s)
                 } else {
@@ -658,15 +658,15 @@ pub fn general(n: f64) -> String {
     if n == 0.0 {
         return String::from("0");
     }
-    let a = libm::fabs(n);
+    let a = real::fabs(n);
     if a >= 1e11 || a < 1e-9 {
         // Scientific: 1.23457E+12
-        let exp = libm::floor(libm::log10(a)) as i32;
-        let mant = n / libm::pow(10.0, exp as f64);
+        let exp = real::floor(real::log10(a)) as i32;
+        let mant = n / real::pow(10.0, exp as f64);
         let m = trim_zeros(format!("{:.5}", mant));
         return format!("{}E{}{:02}", m, if exp < 0 { '-' } else { '+' }, exp.abs());
     }
-    let int_digits = if a >= 1.0 { libm::floor(libm::log10(a)) as i32 + 1 } else { 1 };
+    let int_digits = if a >= 1.0 { real::floor(real::log10(a)) as i32 + 1 } else { 1 };
     let decimals = (10 - int_digits).clamp(0, 10) as usize;
     trim_zeros(format!("{:.*}", decimals, n))
 }
@@ -791,7 +791,7 @@ pub fn date_serial(y: i64, m: i64, d: i64) -> f64 {
 }
 
 pub fn date_parts(serial: f64) -> (i64, i64, i64) {
-    civil_from_days(libm::floor(serial) as i64 + EXCEL_EPOCH)
+    civil_from_days(real::floor(serial) as i64 + EXCEL_EPOCH)
 }
 
 pub fn date_text(serial: f64) -> String {
@@ -804,7 +804,7 @@ pub fn date_text(serial: f64) -> String {
 
 /// The day of the week of a date: 0 Sunday to 6 Saturday.
 pub fn weekday(serial: f64) -> u32 {
-    (libm::floor(serial) as i64 + EXCEL_EPOCH + 4).rem_euclid(7) as u32
+    (real::floor(serial) as i64 + EXCEL_EPOCH + 4).rem_euclid(7) as u32
 }
 
 pub const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -818,7 +818,7 @@ pub fn date_format(code: &str, serial: f64) -> String {
     }
     let first = code.split(';').next().unwrap_or(code);
     let (y, mo, d) = date_parts(serial);
-    let secs = (libm::round((serial - libm::floor(serial)) * 86400.0) as i64).clamp(0, 86399);
+    let secs = (real::round((serial - real::floor(serial)) * 86400.0) as i64).clamp(0, 86399);
     let (h, mi, sec) = (secs / 3600, secs / 60 % 60, secs % 60);
     let ch: Vec<char> = first.chars().collect();
     let lower: Vec<char> = first.to_ascii_lowercase().chars().collect();

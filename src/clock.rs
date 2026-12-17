@@ -368,7 +368,7 @@ impl ClockApp {
         let lit = (steps as u64 * left / total) as i32;
         for k in 0..steps {
             let a = core::f32::consts::PI * 2.0 * k as f32 / steps as f32 - core::f32::consts::PI / 2.0;
-            let (px, py) = (cx + (libm::cosf(a) * rad as f32) as i32, cy + (libm::sinf(a) * rad as f32) as i32);
+            let (px, py) = (cx + (real::cosf(a) * rad as f32) as i32, cy + (real::sinf(a) * rad as f32) as i32);
             c.circle(px, py, 5, if k < lit { ACCENT } else { rgb(226, 230, 238) });
         }
         let secs = left.div_ceil(HZ);

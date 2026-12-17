@@ -3,28 +3,25 @@
 //! adapter (ACPI0003). That code mostly asks the laptop's embedded controller (EC), the small
 //! processor that looks after the battery, keyboard and fans.
 //!
-//! This file finds the devices and makes sense of their answers; `aml.rs` runs the code on the
-//! machine. It uses nothing from the kernel but `alloc` and the acpi crate, so the host tool
-//! `tools/acpitest` runs this same file against other laptops' ACPI tables.
+//! This file finds the devices and makes sense of their answers; `aml/` runs the code on the
+//! machine. It uses nothing from the kernel but `alloc` and Theos's AML interpreter
+//! (`aml::interp`), so the host tool `tools/acpitest` runs this same file against other
+//! laptops' ACPI tables.
 
 use alloc::format;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::str::FromStr;
 
-use acpi::aml::namespace::{AmlName, NamespaceLevelKind};
-use acpi::aml::object::{Object, WrappedObject};
-use acpi::aml::{AmlError, Interpreter};
-use acpi::Handler;
+use crate::aml::interp::{text as aml_text, Aml, Error, Host, Name, Value};
 
 /// The devices the firmware describes.
 #[derive(Clone, Debug, Default)]
 pub struct Devices {
-    pub batteries: Vec<AmlName>,
-    pub adapters: Vec<AmlName>,
+    pub batteries: Vec<Name>,
+    pub adapters: Vec<Name>,
     /// The embedded controller, and its data and command ports.
-    pub ec: Option<(AmlName, u16, u16)>,
+    pub ec: Option<(Name, u16, u16)>,
 }
 
 /// What a battery is (changes rarely: read again now and then).
@@ -161,20 +158,29 @@ impl Power {
     }
 }
 
-fn path(name: &str, scope: &AmlName) -> Result<AmlName, AmlError> {
-    AmlName::from_str(name)?.resolve(scope)
+fn path(name: &str, scope: &Name) -> Result<Name, Error> {
+    Name::from_str(name)?.resolve(scope)
 }
 
 /// Evaluate `name` under device `dev` (a method or a plain value). None if it isn't there.
-pub fn eval<H: Handler>(i: &Interpreter<H>, dev: &AmlName, name: &str, args: Vec<WrappedObject>) -> Result<Option<WrappedObject>, AmlError> {
-    Ok(i.evaluate_if_present(path(name, dev)?, args)?.map(|o| o.unwrap_reference()))
+pub fn eval<H: Host>(i: &Aml<H>, dev: &Name, name: &str, args: Vec<Value>) -> Result<Option<Value>, Error> {
+    i.eval(&path(name, dev)?, args)
 }
 
-fn int(o: &WrappedObject) -> Option<u64> {
-    match &*o.clone().unwrap_reference() {
-        Object::Integer(v) => Some(*v),
-        Object::Buffer(b) if !b.is_empty() => Some(b.iter().take(8).rev().fold(0u64, |a, &x| a << 8 | x as u64)),
-        Object::String(s) => {
+/// A package's elements.
+pub fn elements(o: &Value) -> Option<Vec<Value>> {
+    match o {
+        Value::Package(p) => Some(p.iter().map(|e| e.borrow().clone()).collect()),
+        _ => None,
+    }
+}
+
+fn int(o: &Value) -> Option<u64> {
+    match o {
+        Value::Integer(v) => Some(*v),
+        Value::Buffer(b) if !b.is_empty() => Some(b.iter().take(8).rev().fold(0u64, |a, &x| a << 8 | x as u64)),
+        Value::String(s) => {
+            let s = aml_text(s);
             let s = s.trim();
             match s.strip_prefix("0x").or(s.strip_prefix("0X")) {
                 Some(h) => u64::from_str_radix(h, 16).ok(),
@@ -185,18 +191,18 @@ fn int(o: &WrappedObject) -> Option<u64> {
     }
 }
 
-fn text(o: &WrappedObject) -> String {
-    let s = match &*o.clone().unwrap_reference() {
-        Object::String(s) => s.clone(),
-        Object::Buffer(b) => b.iter().take_while(|&&c| c != 0).map(|&c| if c.is_ascii_graphic() || c == b' ' { c as char } else { ' ' }).collect(),
-        Object::Integer(v) if *v != 0 => format!("{}", v),
+fn text(o: &Value) -> String {
+    let s = match o {
+        Value::String(s) => aml_text(s),
+        Value::Buffer(b) => b.iter().take_while(|&&c| c != 0).map(|&c| if c.is_ascii_graphic() || c == b' ' { c as char } else { ' ' }).collect(),
+        Value::Integer(v) if *v != 0 => format!("{}", v),
         _ => String::new(),
     };
     String::from(s.trim_matches(|c: char| c == '\0' || c.is_whitespace()))
 }
 
 /// A 32-bit value from a battery package; all ones means "unknown".
-fn value(p: &[WrappedObject], at: usize) -> Option<u32> {
+fn value(p: &[Value], at: usize) -> Option<u32> {
     let v = int(p.get(at)?)? as u32;
     (v != 0xFFFF_FFFF).then_some(v)
 }
@@ -208,20 +214,20 @@ fn eisa(id: u64) -> String {
     format!("{}{}{}{:04X}", c(26), c(21), c(16), v & 0xFFFF)
 }
 
-fn hid<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Option<String> {
+fn hid<H: Host>(i: &Aml<H>, dev: &Name) -> Option<String> {
     let o = eval(i, dev, "_HID", vec![]).ok()??;
-    match &*o {
-        Object::Integer(v) => Some(eisa(*v)),
-        Object::String(s) => Some(s.clone()),
+    match &o {
+        Value::Integer(v) => Some(eisa(*v)),
+        Value::String(s) => Some(aml_text(s)),
         _ => None,
     }
 }
 
 /// The embedded controller's ports from its resources: the first I/O port is for data, the
 /// second for commands and status.
-fn ec_ports<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Option<(u16, u16)> {
+fn ec_ports<H: Host>(i: &Aml<H>, dev: &Name) -> Option<(u16, u16)> {
     let o = eval(i, dev, "_CRS", vec![]).ok()??;
-    let Object::Buffer(b) = &*o else { return None };
+    let Value::Buffer(b) = &o else { return None };
     let mut ports = Vec::new();
     let mut at = 0;
     while at < b.len() {
@@ -248,16 +254,9 @@ fn ec_ports<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Option<(u16, u16)>
 }
 
 /// Find the batteries, AC adapters and embedded controller.
-pub fn find<H: Handler>(i: &Interpreter<H>) -> Devices {
-    let mut devices = Vec::new();
-    let _ = i.namespace.lock().traverse(|path, level| {
-        if level.kind == NamespaceLevelKind::Device {
-            devices.push(path.clone());
-        }
-        Ok(true)
-    });
+pub fn find<H: Host>(i: &Aml<H>) -> Devices {
     let mut d = Devices::default();
-    for p in devices {
+    for (p, _) in i.devices().into_iter().filter(|(_, k)| *k == "device") {
         match hid(i, &p).as_deref() {
             Some("PNP0C0A") => d.batteries.push(p),
             Some("ACPI0003") => d.adapters.push(p),
@@ -273,30 +272,27 @@ pub fn find<H: Handler>(i: &Interpreter<H>) -> Devices {
 
 /// Tell the firmware the embedded controller's address space is ready (`_REG`), as an
 /// operating system does once it can reach the EC. Much firmware only uses the EC after this.
-pub fn connect_ec<H: Handler>(i: &Interpreter<H>, d: &Devices) -> Result<(), AmlError> {
+pub fn connect_ec<H: Host>(i: &Aml<H>, d: &Devices) -> Result<(), Error> {
     if let Some((ec, ..)) = &d.ec {
-        eval(i, ec, "_REG", vec![Object::Integer(3).wrap(), Object::Integer(1).wrap()])?;
+        eval(i, ec, "_REG", vec![Value::Integer(3), Value::Integer(1)])?;
     }
     Ok(())
 }
 
 /// `_STA`: bit 0 = the device exists, bit 4 = a battery is in it. Without one, both.
-fn status<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Result<u64, AmlError> {
+fn status<H: Host>(i: &Aml<H>, dev: &Name) -> Result<u64, Error> {
     Ok(match eval(i, dev, "_STA", vec![])? {
         Some(o) => int(&o).unwrap_or(0x1F),
         None => 0x1F,
     })
 }
 
-fn package(o: Option<WrappedObject>) -> Option<Vec<WrappedObject>> {
-    match &*o? {
-        Object::Package(p) => Some(p.clone()),
-        _ => None,
-    }
+fn package(o: Option<Value>) -> Option<Vec<Value>> {
+    elements(&o?)
 }
 
 /// What a battery is: `_BIX` (ACPI 4 and later) or else `_BIF`.
-pub fn read_info<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Result<Option<Info>, AmlError> {
+pub fn read_info<H: Host>(i: &Aml<H>, dev: &Name) -> Result<Option<Info>, Error> {
     if let Some(p) = package(eval(i, dev, "_BIX", vec![])?).filter(|p| p.len() >= 20) {
         return Ok(Some(Info {
             mwh: value(&p, 1) == Some(0),
@@ -328,7 +324,7 @@ pub fn read_info<H: Handler>(i: &Interpreter<H>, dev: &AmlName) -> Result<Option
 
 /// A battery's state now (`_STA`, `_BST`). Keeps `info` as it was unless `refresh` asks for
 /// a new one (or there's none yet).
-pub fn read_battery<H: Handler>(i: &Interpreter<H>, dev: &AmlName, old: Option<&Battery>, refresh: bool) -> Result<Battery, AmlError> {
+pub fn read_battery<H: Host>(i: &Aml<H>, dev: &Name, old: Option<&Battery>, refresh: bool) -> Result<Battery, Error> {
     let mut b = Battery { name: dev.as_string(), ..Battery::default() };
     let sta = status(i, dev)?;
     b.present = sta & 1 != 0 && sta & 0x10 != 0;
@@ -353,7 +349,7 @@ pub fn read_battery<H: Handler>(i: &Interpreter<H>, dev: &AmlName, old: Option<&
 }
 
 /// Everything: each battery and whether the charger is plugged in.
-pub fn read<H: Handler>(i: &Interpreter<H>, d: &Devices, old: Option<&Power>, refresh: bool) -> Result<Power, AmlError> {
+pub fn read<H: Host>(i: &Aml<H>, d: &Devices, old: Option<&Power>, refresh: bool) -> Result<Power, Error> {
     let mut p = Power::default();
     for dev in &d.batteries {
         let name = dev.as_string();

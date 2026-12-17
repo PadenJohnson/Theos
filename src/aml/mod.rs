@@ -4,8 +4,8 @@
 //! Every PC's firmware describes its devices in ACPI tables, and for some of them it supplies
 //! small programs in a bytecode called AML: how to ask the battery for its charge, how to tell
 //! whether the charger is plugged in. Windows and Linux run those programs, and so does Theos,
-//! with the acpi crate's interpreter (vendored in vendor/acpi, with fixes found by running it
-//! over real laptops' tables: tools/acpitest). `battery.rs` finds the devices and reads them.
+//! with its own interpreter (`interp`, kernel-free so that `tools/acpitest` runs it over real
+//! laptops' tables). `battery.rs` finds the devices and reads them.
 //!
 //! The interpreter runs on a worker core, never the first: it may wait on slow hardware, and
 //! firmware code can do things nobody tested. If it panics anyway, the panic handler returns
@@ -16,18 +16,14 @@
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
-use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::ptr::{read_volatile, write_volatile, NonNull};
+use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 
-use acpi::aml::op_region::{OpRegion, RegionHandler, RegionSpace};
-use acpi::aml::{AmlError, Interpreter};
-use acpi::registers::FixedRegisters;
-use acpi::sdt::facs::Facs;
-use acpi::sdt::fadt::Fadt;
-use acpi::{AcpiTables, Handle, Handler, PciAddress, PhysicalMapping, RawPhysicalMapping};
+pub mod interp;
+
 use alloc::collections::BTreeMap;
+use interp::{Aml, Error, Host, Name, Value};
 use crate::sync::Mutex;
 use crate::port::Port;
 
@@ -96,90 +92,80 @@ fn write_n(a: usize, n: usize, value: u64) {
     }
 }
 
-fn pci_at(a: PciAddress, off: u16) -> Option<(u8, u8, u8, u8)> {
-    (a.segment() == 0 && off < 256).then_some((a.bus(), a.device(), a.function(), off as u8))
-}
-
 #[derive(Clone, Copy)]
 pub struct Os;
 
-impl Handler for Os {
-    unsafe fn map_physical_region<T>(&self, physical_address: usize, size: usize) -> RawPhysicalMapping<T> {
-        let v = virt(physical_address as u64, size.max(1) as u64);
-        unsafe { RawPhysicalMapping::new(physical_address, NonNull::new(v as *mut T).expect("null mapping"), size, size) }
+impl Host for Os {
+    fn read_mem(&self, a: u64, n: usize) -> u64 {
+        read_n(a as usize, n)
     }
-    unsafe fn unmap_physical_region<T>(&self, _region: RawPhysicalMapping<T>) {}
-
-    fn read_u8(&self, a: usize) -> u8 {
-        read_n(a, 1) as u8
+    fn write_mem(&self, a: u64, n: usize, v: u64) {
+        write_n(a as usize, n, v)
     }
-    fn read_u16(&self, a: usize) -> u16 {
-        read_n(a, 2) as u16
-    }
-    fn read_u32(&self, a: usize) -> u32 {
-        read_n(a, 4) as u32
-    }
-    fn read_u64(&self, a: usize) -> u64 {
-        read_n(a, 8)
-    }
-    fn write_u8(&self, a: usize, v: u8) {
-        write_n(a, 1, v as u64)
-    }
-    fn write_u16(&self, a: usize, v: u16) {
-        write_n(a, 2, v as u64)
-    }
-    fn write_u32(&self, a: usize, v: u32) {
-        write_n(a, 4, v as u64)
-    }
-    fn write_u64(&self, a: usize, v: u64) {
-        write_n(a, 8, v)
-    }
-
-    fn read_io_u8(&self, port: u16) -> u8 {
-        unsafe { Port::<u8>::new(port).read() }
-    }
-    fn read_io_u16(&self, port: u16) -> u16 {
-        unsafe { Port::<u16>::new(port).read() }
-    }
-    fn read_io_u32(&self, port: u16) -> u32 {
-        unsafe { Port::<u32>::new(port).read() }
-    }
-    fn write_io_u8(&self, port: u16, v: u8) {
-        unsafe { Port::<u8>::new(port).write(v) }
-    }
-    fn write_io_u16(&self, port: u16, v: u16) {
-        unsafe { Port::<u16>::new(port).write(v) }
-    }
-    fn write_io_u32(&self, port: u16, v: u32) {
-        unsafe { Port::<u32>::new(port).write(v) }
-    }
-
-    fn read_pci_u8(&self, a: PciAddress, off: u16) -> u8 {
-        pci_at(a, off).map_or(0xFF, |(b, d, f, o)| crate::pci::read8(b, d, f, o))
-    }
-    fn read_pci_u16(&self, a: PciAddress, off: u16) -> u16 {
-        pci_at(a, off).map_or(0xFFFF, |(b, d, f, o)| crate::pci::read16(b, d, f, o))
-    }
-    fn read_pci_u32(&self, a: PciAddress, off: u16) -> u32 {
-        pci_at(a, off).map_or(0xFFFF_FFFF, |(b, d, f, o)| crate::pci::read32(b, d, f, o))
-    }
-    fn write_pci_u8(&self, a: PciAddress, off: u16, v: u8) {
-        if let Some((b, d, f, o)) = pci_at(a, off) {
-            crate::pci::write8(b, d, f, o, v)
+    fn read_io(&self, port: u16, n: usize) -> u64 {
+        unsafe {
+            match n {
+                1 => Port::<u8>::new(port).read() as u64,
+                2 => Port::<u16>::new(port).read() as u64,
+                4 => Port::<u32>::new(port).read() as u64,
+                _ => Port::<u32>::new(port).read() as u64 | (Port::<u32>::new(port.wrapping_add(4)).read() as u64) << 32,
+            }
         }
     }
-    fn write_pci_u16(&self, a: PciAddress, off: u16, v: u16) {
-        if let Some((b, d, f, o)) = pci_at(a, off) {
-            crate::pci::write16(b, d, f, o, v)
+    fn write_io(&self, port: u16, n: usize, v: u64) {
+        unsafe {
+            match n {
+                1 => Port::<u8>::new(port).write(v as u8),
+                2 => Port::<u16>::new(port).write(v as u16),
+                4 => Port::<u32>::new(port).write(v as u32),
+                _ => {
+                    Port::<u32>::new(port).write(v as u32);
+                    Port::<u32>::new(port.wrapping_add(4)).write((v >> 32) as u32);
+                }
+            }
         }
     }
-    fn write_pci_u32(&self, a: PciAddress, off: u16, v: u32) {
-        if let Some((b, d, f, o)) = pci_at(a, off) {
-            crate::pci::write32(b, d, f, o, v)
+    fn read_pci(&self, seg: u16, bus: u8, dev: u8, func: u8, off: u16, n: usize) -> u64 {
+        if seg != 0 || off >= 256 {
+            return u64::MAX;
+        }
+        let o = off as u8;
+        match n {
+            1 => crate::pci::read8(bus, dev, func, o) as u64,
+            2 => crate::pci::read16(bus, dev, func, o) as u64,
+            4 => crate::pci::read32(bus, dev, func, o) as u64,
+            _ => crate::pci::read32(bus, dev, func, o) as u64 | (crate::pci::read32(bus, dev, func, o.wrapping_add(4)) as u64) << 32,
+        }
+    }
+    fn write_pci(&self, seg: u16, bus: u8, dev: u8, func: u8, off: u16, n: usize, v: u64) {
+        if seg != 0 || off >= 256 {
+            return;
+        }
+        let o = off as u8;
+        match n {
+            1 => crate::pci::write8(bus, dev, func, o, v as u8),
+            2 => crate::pci::write16(bus, dev, func, o, v as u16),
+            4 => crate::pci::write32(bus, dev, func, o, v as u32),
+            _ => {
+                crate::pci::write32(bus, dev, func, o, v as u32);
+                crate::pci::write32(bus, dev, func, o.wrapping_add(4), (v >> 32) as u32);
+            }
+        }
+    }
+    /// The embedded controller's space (3), once its ports are known.
+    fn region(&self, space: u8, addr: u64, n: usize, write: Option<u64>) -> Result<u64, Error> {
+        let ports = EC_PORTS.load(SeqCst);
+        if space != 3 || ports == 0 {
+            return Err(Error::NoHandler(space));
+        }
+        let ec = Ec { data: (ports >> 16) as u16, cmd: ports as u16 };
+        match write {
+            Some(v) => ec.write_n(addr, n, v).map(|_| 0),
+            None => ec.read_n(addr, n),
         }
     }
 
-    fn nanos_since_boot(&self) -> u64 {
+    fn nanos(&self) -> u64 {
         crate::cpu::now_us() * 1000
     }
     fn stall(&self, us: u64) {
@@ -193,22 +179,15 @@ impl Handler for Os {
         self.stall(ms * 1000);
     }
 
-    // Only one core ever runs the firmware's code, one method at a time, so its mutexes are
-    // always free.
-    fn create_mutex(&self) -> Handle {
-        static NEXT: AtomicU32 = AtomicU32::new(1);
-        Handle(NEXT.fetch_add(1, SeqCst))
-    }
-    fn acquire(&self, _mutex: Handle, _timeout: u16) -> Result<(), AmlError> {
-        Ok(())
-    }
-    fn release(&self, _mutex: Handle) {}
-
-    fn handle_notify(&self, object: &acpi::aml::object::WrappedObject, value: u64) {
+    fn notify(&self, dev: &Name, value: u64) {
         let mut n = NOTIFIES.lock();
         if n.len() < 64 {
-            n.push((object.id(), value));
+            n.push((dev.clone(), value));
         }
+    }
+
+    fn say(&self, words: core::fmt::Arguments) {
+        heard(words);
     }
 }
 
@@ -231,7 +210,7 @@ impl Ec {
         unsafe { Port::<u8>::new(self.cmd).read() }
     }
 
-    fn wait(&self, ready: impl Fn(u8) -> bool) -> Result<(), AmlError> {
+    fn wait(&self, ready: impl Fn(u8) -> bool) -> Result<(), Error> {
         let end = crate::cpu::now_us() + 50_000;
         loop {
             if ready(self.status()) {
@@ -241,20 +220,20 @@ impl Ec {
                 if EC_TIMEOUTS.fetch_add(1, SeqCst) < 3 {
                     kprintln!("battery: the embedded controller didn't answer (status {:#x})", self.status());
                 }
-                return Err(AmlError::HostError(String::from("embedded controller timeout")));
+                return Err(Error::Host(String::from("embedded controller timeout")));
             }
             core::hint::spin_loop();
         }
     }
 
-    fn send(&self, port: u16, v: u8) -> Result<(), AmlError> {
+    fn send(&self, port: u16, v: u8) -> Result<(), Error> {
         self.wait(|s| s & EC_IBF == 0)?;
         unsafe { Port::<u8>::new(port).write(v) };
         Ok(())
     }
 
-    fn read(&self, at: u64) -> Result<u8, AmlError> {
-        let at = u8::try_from(at).map_err(|_| AmlError::HostError(String::from("EC address past 255")))?;
+    fn read(&self, at: u64) -> Result<u8, Error> {
+        let at = u8::try_from(at).map_err(|_| Error::Host(String::from("EC address past 255")))?;
         // A stale byte the firmware left would be taken for the answer.
         if self.status() & EC_OBF != 0 {
             unsafe { Port::<u8>::new(self.data).read() };
@@ -265,15 +244,15 @@ impl Ec {
         Ok(unsafe { Port::<u8>::new(self.data).read() })
     }
 
-    fn write(&self, at: u64, v: u8) -> Result<(), AmlError> {
-        let at = u8::try_from(at).map_err(|_| AmlError::HostError(String::from("EC address past 255")))?;
+    fn write(&self, at: u64, v: u8) -> Result<(), Error> {
+        let at = u8::try_from(at).map_err(|_| Error::Host(String::from("EC address past 255")))?;
         self.send(self.cmd, 0x81)?;
         self.send(self.data, at)?;
         self.send(self.data, v)?;
         self.wait(|s| s & EC_IBF == 0)
     }
 
-    fn read_n(&self, at: u64, n: usize) -> Result<u64, AmlError> {
+    fn read_n(&self, at: u64, n: usize) -> Result<u64, Error> {
         let mut v = 0;
         for k in (0..n).rev() {
             v = v << 8 | self.read(at + k as u64)? as u64;
@@ -281,7 +260,7 @@ impl Ec {
         Ok(v)
     }
 
-    fn write_n(&self, at: u64, n: usize, v: u64) -> Result<(), AmlError> {
+    fn write_n(&self, at: u64, n: usize, v: u64) -> Result<(), Error> {
         for k in 0..n {
             self.write(at + k as u64, (v >> (8 * k)) as u8)?;
         }
@@ -289,37 +268,10 @@ impl Ec {
     }
 }
 
-impl RegionHandler for Ec {
-    fn read_u8(&self, r: &OpRegion) -> Result<u8, AmlError> {
-        self.read(r.base)
-    }
-    fn read_u16(&self, r: &OpRegion) -> Result<u16, AmlError> {
-        self.read_n(r.base, 2).map(|v| v as u16)
-    }
-    fn read_u32(&self, r: &OpRegion) -> Result<u32, AmlError> {
-        self.read_n(r.base, 4).map(|v| v as u32)
-    }
-    fn read_u64(&self, r: &OpRegion) -> Result<u64, AmlError> {
-        self.read_n(r.base, 8)
-    }
-    fn write_u8(&self, r: &OpRegion, v: u8) -> Result<(), AmlError> {
-        self.write(r.base, v)
-    }
-    fn write_u16(&self, r: &OpRegion, v: u16) -> Result<(), AmlError> {
-        self.write_n(r.base, 2, v as u64)
-    }
-    fn write_u32(&self, r: &OpRegion, v: u32) -> Result<(), AmlError> {
-        self.write_n(r.base, 4, v as u64)
-    }
-    fn write_u64(&self, r: &OpRegion, v: u64) -> Result<(), AmlError> {
-        self.write_n(r.base, 8, v)
-    }
-}
-
 // ---- reading the batteries in the background ----------------------------------------------
 
 struct Machine {
-    interp: Interpreter<Os>,
+    interp: Aml<Os>,
     devices: Devices,
     last: Option<Power>,
     reads: u32,
@@ -327,8 +279,8 @@ struct Machine {
     laptop: Laptop,
     /// The brightness levels of the screen (`_BCL`), lowest first.
     levels: Vec<u8>,
-    /// Which object is which device, to tell notifications apart.
-    ids: Vec<(usize, Dev)>,
+    /// Which device is which, to tell notifications apart.
+    ids: Vec<(Name, Dev)>,
     lid_errors: u32,
 }
 
@@ -349,8 +301,8 @@ pub enum Event {
     SleepButton,
 }
 
-/// Notifications from the firmware's code: (device object, value).
-static NOTIFIES: Mutex<alloc::vec::Vec<(usize, u64)>> = Mutex::new(alloc::vec::Vec::new());
+/// Notifications from the firmware's code: (device, value).
+static NOTIFIES: Mutex<alloc::vec::Vec<(Name, u64)>> = Mutex::new(alloc::vec::Vec::new());
 static EVENTS: Mutex<alloc::vec::Vec<Event>> = Mutex::new(alloc::vec::Vec::new());
 /// The lid: 0 unknown, 1 open, 2 closed.
 static LID: AtomicU32 = AtomicU32::new(0);
@@ -383,10 +335,10 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static STOPPED: AtomicBool = AtomicBool::new(false);
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
-/// The crate's warnings and errors go to the log (a few: some firmware warns a lot).
+/// The interpreter's warnings go to the log (a few: some firmware warns a lot).
 static LOG_LINES: AtomicU32 = AtomicU32::new(0);
 
-fn heard(_level: u8, words: core::fmt::Arguments) {
+fn heard(words: core::fmt::Arguments) {
     if LOG_LINES.fetch_add(1, SeqCst) < 30 {
         kprintln!("acpi: {}", words);
     }
@@ -413,7 +365,6 @@ pub fn start(rsdp_phys: u64, cmdline: &str) {
         STOPPED.store(true, SeqCst);
         return;
     }
-    acpi::said::to(heard, 2);
     CRASH_TEST.store(cmdline.split_whitespace().any(|w| w == "batterycrashtest"), SeqCst);
     RSDP.store(rsdp_phys, SeqCst);
     NEXT.store(0, SeqCst);
@@ -464,29 +415,28 @@ fn first_reading() {
     }
 }
 
-fn aml_of(t: &acpi::AmlTable) -> &'static [u8] {
-    let v = virt(t.phys_address as u64, t.length as u64);
-    unsafe { core::slice::from_raw_parts((v + 36) as *const u8, (t.length as usize).saturating_sub(36)) }
+/// A table's AML: what follows its 36-byte header.
+fn aml_of(t: &'static [u8]) -> &'static [u8] {
+    let len = u32::from_le_bytes([t[4], t[5], t[6], t[7]]) as usize;
+    &t[36.min(t.len())..len.clamp(36, t.len())]
 }
 
-fn init(rsdp: u64) -> Result<Option<Machine>, String> {
-    let tables = unsafe { AcpiTables::from_rsdp(Os, rsdp as usize) }.map_err(|e| format!("tables: {:?}", e))?;
-    let dsdt = tables.dsdt().map_err(|e| format!("no DSDT: {:?}", e))?;
-    if !core::iter::once(dsdt).chain(tables.ssdts()).any(|t| battery::mentions_battery(aml_of(&t)) || mentions_lid(aml_of(&t))) {
+fn init(_rsdp: u64) -> Result<Option<Machine>, String> {
+    // (crate::firmware has the tables: it was given the RSDP at start.)
+    let dsdt = crate::firmware::dsdt().ok_or("no DSDT")?;
+    let ssdts = crate::firmware::all(b"SSDT");
+    if !core::iter::once(dsdt).chain(ssdts.iter().copied()).any(|t| battery::mentions_battery(aml_of(t)) || mentions_lid(aml_of(t))) {
         return Ok(None);
     }
-    let fadt = tables.find_table::<Fadt>().ok_or("no FADT")?;
-    let regs = FixedRegisters::new(&fadt, Os).map_err(|e| format!("registers: {:?}", e))?;
-    let facs = fadt.facs_address().ok().filter(|&a| a != 0).map(|a| unsafe { PhysicalMapping::new(a, core::mem::size_of::<Facs>(), Os) });
-    let interp = Interpreter::new(Os, dsdt.revision, Arc::new(regs), facs);
-    interp.load_table(aml_of(&dsdt)).map_err(|e| format!("DSDT: {:?}", e))?;
-    for t in tables.ssdts() {
-        if let Err(e) = interp.load_table(aml_of(&t)) {
-            kprintln!("acpi: an SSDT at {:#x} stopped loading: {:?}", t.phys_address, e);
+    let interp = Aml::new(Os, dsdt[8]);
+    interp.load_table(aml_of(dsdt)).map_err(|e| format!("DSDT: {:?}", e))?;
+    for (k, t) in ssdts.iter().enumerate() {
+        if let Err(e) = interp.load_table(aml_of(t)) {
+            kprintln!("acpi: SSDT {} stopped loading: {:?}", k + 1, e);
         }
     }
     // As Linux does without an ECDT: devices first, then the EC's address space, then `_REG`.
-    interp.initialize_namespace();
+    interp.initialize();
     // A second graphics chip whose VBIOS the firmware keeps (`_ROM`).
     crate::nvidia::optimus::second_look(&interp);
     let devices = battery::find(&interp);
@@ -495,7 +445,8 @@ fn init(rsdp: u64) -> Result<Option<Machine>, String> {
         return Ok(None);
     }
     if let Some((_, data, cmd)) = devices.ec {
-        interp.install_region_handler(RegionSpace::EmbeddedControl, Box::new(Ec { data, cmd }));
+        EC_PORTS.store((data as u32) << 16 | cmd as u32, SeqCst);
+        interp.connect(3);
         if let Err(e) = battery::connect_ec(&interp, &devices) {
             kprintln!("acpi: the EC's _REG failed: {:?}", e);
         }
@@ -503,11 +454,7 @@ fn init(rsdp: u64) -> Result<Option<Machine>, String> {
     let last = if devices.batteries.is_empty() { None } else { Some(battery::read(&interp, &devices, None, true).map_err(|e| format!("first reading: {:?}", e))?) };
     kprintln!("laptop: {}", laptop::describe(&laptop));
     let mut ids = alloc::vec::Vec::new();
-    let mut id_of = |p: &acpi::aml::namespace::AmlName, d: Dev| {
-        if let Ok(o) = interp.namespace.lock().get(p.clone()) {
-            ids.push((o.id(), d));
-        }
-    };
+    let mut id_of = |p: &Name, d: Dev| ids.push((p.clone(), d));
     laptop.lids.iter().for_each(|p| id_of(p, Dev::Lid));
     laptop.backlights.iter().for_each(|p| id_of(p, Dev::Backlight));
     laptop.power_buttons.iter().for_each(|p| id_of(p, Dev::PowerButton));
@@ -523,9 +470,6 @@ fn init(rsdp: u64) -> Result<Option<Machine>, String> {
             }
             kprintln!("laptop: brightness levels {:?}, now {:?}", levels, BRIGHTNESS.load(SeqCst));
         }
-    }
-    if let Some((_, data, cmd)) = devices.ec {
-        EC_PORTS.store((data as u32) << 16 | cmd as u32, SeqCst);
     }
     *I2C.lock() = Some((laptop.i2c_hid.clone(), laptop.controllers.clone()));
     let mut m = Machine { interp, devices, last, reads: 1, errors: 0, laptop, levels, ids, lid_errors: 0 };
@@ -585,7 +529,7 @@ fn next_reading() {
         let m = g.as_mut()?;
         laptop_work(m);
         if m.devices.batteries.is_empty() || CYCLES.fetch_add(1, SeqCst) % BATTERY_EVERY != 0 {
-            return Some(Err((AmlError::HostError(String::new()), u32::MAX)));
+            return Some(Err((Error::Host(String::new()), u32::MAX)));
         }
         m.reads += 1;
         let refresh = m.reads % INFO_EVERY == 0;
@@ -668,7 +612,7 @@ fn laptop_work(m: &mut Machine) {
             if port.status() & EC_OBF != 0 {
                 unsafe { Port::<u8>::new(data).read() };
             }
-            let q = (|| -> Result<u8, AmlError> {
+            let q = (|| -> Result<u8, Error> {
                 port.send(cmd, 0x84)?;
                 port.wait(|s| s & EC_OBF != 0)?;
                 Ok(unsafe { Port::<u8>::new(data).read() })
@@ -787,8 +731,8 @@ pub fn sleep_method(name: &'static str, state: u64) {
                     WAKE_GPE.store(gpe.map(|g| g + 1).unwrap_or(0), SeqCst);
                 }
             }
-            let root = acpi::aml::namespace::AmlName::root();
-            Some(battery::eval(&m.interp, &root, name, alloc::vec![acpi::aml::object::Object::Integer(state).wrap()]))
+            let root = Name::root();
+            Some(battery::eval(&m.interp, &root, name, alloc::vec![Value::Integer(state)]))
         });
         match r {
             Some(Some(Ok(_))) => kprintln!("acpi: {}({}) done", name, state),

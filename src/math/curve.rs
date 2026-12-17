@@ -61,9 +61,9 @@ pub fn cubic_at(p0: P, p1: P, p2: P, p3: P, t: f32) -> P {
 /// the tolerance (from how sharply the curve can bend: its control points' second
 /// differences), which for an arc of a circle is as few as can be.
 pub fn flatten_cubic(p0: P, p1: P, p2: P, p3: P, tol: f32, out: &mut Vec<P>) {
-    let dd = |a: P, b: P, c: P| libm::sqrtf((a.0 - 2.0 * b.0 + c.0) * (a.0 - 2.0 * b.0 + c.0) + (a.1 - 2.0 * b.1 + c.1) * (a.1 - 2.0 * b.1 + c.1));
+    let dd = |a: P, b: P, c: P| real::sqrtf((a.0 - 2.0 * b.0 + c.0) * (a.0 - 2.0 * b.0 + c.0) + (a.1 - 2.0 * b.1 + c.1) * (a.1 - 2.0 * b.1 + c.1));
     let m = dd(p0, p1, p2).max(dd(p1, p2, p3));
-    let n = (libm::ceilf(libm::sqrtf(0.75 * m / tol.max(1e-3))) as usize).clamp(1, 500);
+    let n = (real::ceilf(real::sqrtf(0.75 * m / tol.max(1e-3))) as usize).clamp(1, 500);
     for k in 1..n {
         out.push(cubic_at(p0, p1, p2, p3, k as f32 / n as f32));
     }
@@ -81,11 +81,11 @@ pub fn flatten_quad(p0: P, p1: P, p2: P, tol: f32, out: &mut Vec<P>) {
 /// as points within `tol` of it, both ends included.
 pub fn arc(c: P, r: f32, a0: f32, a1: f32, tol: f32) -> Vec<P> {
     let r = r.abs();
-    let step = if r <= tol { core::f32::consts::FRAC_PI_2 } else { 2.0 * libm::acosf((1.0 - tol / r).clamp(-1.0, 1.0)) };
-    let n = (libm::ceilf((a1 - a0).abs() / step.max(1e-3)) as usize).clamp(1, 512);
+    let step = if r <= tol { core::f32::consts::FRAC_PI_2 } else { 2.0 * real::acosf((1.0 - tol / r).clamp(-1.0, 1.0)) };
+    let n = (real::ceilf((a1 - a0).abs() / step.max(1e-3)) as usize).clamp(1, 512);
     (0..=n).map(|k| {
         let a = a0 + (a1 - a0) * k as f32 / n as f32;
-        (c.0 + r * libm::cosf(a), c.1 + r * libm::sinf(a))
+        (c.0 + r * real::cosf(a), c.1 + r * real::sinf(a))
     }).collect()
 }
 
@@ -144,7 +144,7 @@ pub fn stroke(line: &[P], closed: bool, s: &Style, tol: f32) -> Vec<Vec<P>> {
     let dir = |i: usize| {
         let (a, b) = (pts[i % n], pts[(i + 1) % n]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len = libm::sqrtf(dx * dx + dy * dy).max(1e-9);
+        let len = real::sqrtf(dx * dx + dy * dy).max(1e-9);
         (dx / len, dy / len)
     };
     // Each straight piece: a rectangle.
@@ -171,7 +171,7 @@ pub fn stroke(line: &[P], closed: bool, s: &Style, tol: f32) -> Vec<Vec<P>> {
         match s.join {
             Join::Bevel => push(&mut out, vec![p, a, b]),
             Join::Round => {
-                let (a0, mut a1) = (libm::atan2f(a.1 - p.1, a.0 - p.0), libm::atan2f(b.1 - p.1, b.0 - p.0));
+                let (a0, mut a1) = (real::atan2f(a.1 - p.1, a.0 - p.0), real::atan2f(b.1 - p.1, b.0 - p.0));
                 // The short way round.
                 while a1 - a0 > core::f32::consts::PI {
                     a1 -= core::f32::consts::TAU;
@@ -185,11 +185,11 @@ pub fn stroke(line: &[P], closed: bool, s: &Style, tol: f32) -> Vec<Vec<P>> {
             }
             Join::Miter => {
                 // The mitre's length over the width is 1 / sin(half the angle between).
-                let half = libm::acosf((-dot).clamp(-1.0, 1.0)) / 2.0;
-                let ratio = 1.0 / libm::sinf(half).max(1e-6);
+                let half = real::acosf((-dot).clamp(-1.0, 1.0)) / 2.0;
+                let ratio = 1.0 / real::sinf(half).max(1e-6);
                 if ratio <= s.miter_limit {
                     let (bx, by) = (a.0 + b.0 - 2.0 * p.0, a.1 + b.1 - 2.0 * p.1);
-                    let bl = libm::sqrtf(bx * bx + by * by).max(1e-9);
+                    let bl = real::sqrtf(bx * bx + by * by).max(1e-9);
                     let tip = (p.0 + bx / bl * hw * ratio, p.1 + by / bl * hw * ratio);
                     push(&mut out, vec![p, a, tip, b]);
                 } else {
@@ -206,7 +206,7 @@ pub fn stroke(line: &[P], closed: bool, s: &Style, tol: f32) -> Vec<Vec<P>> {
                 Cap::Butt => {}
                 Cap::Square => push(&mut out, vec![(p.0 + nx, p.1 + ny), (p.0 + nx + ux * hw, p.1 + ny + uy * hw), (p.0 - nx + ux * hw, p.1 - ny + uy * hw), (p.0 - nx, p.1 - ny)]),
                 Cap::Round => {
-                    let a0 = libm::atan2f(ny, nx);
+                    let a0 = real::atan2f(ny, nx);
                     let mut poly = arc(p, hw, a0, a0 - core::f32::consts::PI, tol);
                     poly.push(p);
                     push(&mut out, poly);
@@ -233,7 +233,7 @@ pub fn dash(line: &[P], closed: bool, pattern: &[f32], phase: f32) -> Vec<Vec<P>
     // Where in the pattern the line starts.
     let mut k = 0;
     let mut left = pattern[0];
-    let mut skip = phase - libm::floorf(phase / total) * total;
+    let mut skip = phase - real::floorf(phase / total) * total;
     while skip > 0.0 {
         if skip >= left {
             skip -= left;
@@ -250,7 +250,7 @@ pub fn dash(line: &[P], closed: bool, pattern: &[f32], phase: f32) -> Vec<Vec<P>
     }
     for seg in pts.windows(2) {
         let (a, b) = (seg[0], seg[1]);
-        let mut len = libm::sqrtf((b.0 - a.0) * (b.0 - a.0) + (b.1 - a.1) * (b.1 - a.1));
+        let mut len = real::sqrtf((b.0 - a.0) * (b.0 - a.0) + (b.1 - a.1) * (b.1 - a.1));
         if len <= 0.0 {
             continue;
         }
@@ -295,7 +295,7 @@ pub fn smooth(points: &[P], tol: f32) -> Vec<P> {
         let (p1, p2) = (points[i], points[i + 1]);
         let p3 = points[(i + 2).min(n - 1)];
         // Centripetal knots: the square root of each step's length.
-        let d = |a: P, b: P| libm::sqrtf(libm::sqrtf((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1))).max(1e-4);
+        let d = |a: P, b: P| real::sqrtf(real::sqrtf((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1))).max(1e-4);
         let (d0, d1, d2) = (d(p0, p1), d(p1, p2), d(p2, p3));
         // The tangents at p1 and p2, and from them the Bézier's control points.
         let tan = |a: P, b: P, c: P, da: f32, db: f32| {

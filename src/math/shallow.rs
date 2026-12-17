@@ -90,7 +90,7 @@ fn speed_of(h: f32, q: f32) -> f32 {
         return 0.0;
     }
     let h4 = h * h * h * h;
-    core::f32::consts::SQRT_2 * h * q / libm::sqrtf(h4 + h4.max(1e-10))
+    core::f32::consts::SQRT_2 * h * q / real::sqrtf(h4 + h4.max(1e-10))
 }
 
 impl Channel {
@@ -263,8 +263,8 @@ impl Channel {
                 // (What leaves along the outgoing characteristic, u − 2c, is kept; the
                 // incoming one, u + 2c, is the sea's.)
                 Some((hs, us)) => {
-                    let (ui, ci) = (speed_of(hr, qr), libm::sqrtf(g * hr));
-                    let (rin, rout) = (us + 2.0 * libm::sqrtf(g * hs.max(0.0)), ui - 2.0 * ci);
+                    let (ui, ci) = (speed_of(hr, qr), real::sqrtf(g * hr));
+                    let (rin, rout) = (us + 2.0 * real::sqrtf(g * hs.max(0.0)), ui - 2.0 * ci);
                     let c = ((rin - rout) / 4.0).max(0.0);
                     let hg = c * c / g;
                     (hg, hg * (rin + rout) / 2.0, br)
@@ -344,7 +344,7 @@ fn face((hl, ql, bl): (f32, f32, f32), (hr, qr, br): (f32, f32, f32), g: f32) ->
     let b = bl.max(br);
     let (hls, hrs) = ((hl + bl - b).max(0.0), (hr + br - b).max(0.0));
     let (qls, qrs) = (hls * ul, hrs * ur);
-    let (cl, cr) = (libm::sqrtf(g * hls), libm::sqrtf(g * hrs));
+    let (cl, cr) = (real::sqrtf(g * hls), real::sqrtf(g * hrs));
     let ap = (ul + cl).max(ur + cr).max(0.0);
     let am = (ul - cl).min(ur - cr).min(0.0);
     let (step_l, step_r) = (0.5 * g * (hl * hl - hls * hls), 0.5 * g * (hr * hr - hrs * hrs));

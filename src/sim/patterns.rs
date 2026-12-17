@@ -64,8 +64,8 @@ impl PatternScene {
         for _ in 0..30 {
             let z = 2.0 * r.next() - 1.0;
             let a = r.next() * core::f32::consts::TAU;
-            let s = libm::sqrtf(1.0 - z * z);
-            self.coat.seed(&self.points, [s * libm::cosf(a), s * libm::sinf(a), z], 0.1);
+            let s = real::sqrtf(1.0 - z * z);
+            self.coat.seed(&self.points, [s * real::cosf(a), s * real::sinf(a), z], 0.1);
         }
         self.seed = self.seed.wrapping_add(0x9E37_79B9);
     }
@@ -84,7 +84,7 @@ impl PatternScene {
         if disc < 0.0 {
             return None;
         }
-        let p = math::add(c, math::scale(d, -b - libm::sqrtf(disc)));
+        let p = math::add(c, math::scale(d, -b - real::sqrtf(disc)));
         // (Turned back: the pose's turning undone, its transpose.)
         let turned = Mat4::rotate_x(0.35).mul(&Mat4::rotate_z(self.turn));
         let m = turned.0;

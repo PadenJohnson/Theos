@@ -42,7 +42,7 @@ impl Scalar for f32 {
     const TINY: f32 = 1e-20;
     #[inline]
     fn sqrt(self) -> f32 {
-        libm::sqrtf(self)
+        real::sqrtf(self)
     }
 }
 
@@ -52,7 +52,7 @@ impl Scalar for f64 {
     const TINY: f64 = 1e-300;
     #[inline]
     fn sqrt(self) -> f64 {
-        libm::sqrt(self)
+        real::sqrt(self)
     }
 }
 
@@ -195,7 +195,7 @@ pub mod affine {
     /// How much it enlarges lengths, on average (the square root of how much it enlarges areas):
     /// for a line's width.
     pub fn scale_of(m: &Affine) -> f32 {
-        libm::sqrtf((m[0] * m[3] - m[1] * m[2]).abs())
+        real::sqrtf((m[0] * m[3] - m[1] * m[2]).abs())
     }
 
     pub fn translate(x: f32, y: f32) -> Affine {
@@ -282,7 +282,7 @@ impl Box2 {
 
     /// The whole pixels it touches (x0, y0, x1, y1), on a screen.
     pub fn pixels(&self) -> (i32, i32, i32, i32) {
-        (libm::floorf(self.x0) as i32, libm::floorf(self.y0) as i32, libm::ceilf(self.x1) as i32, libm::ceilf(self.y1) as i32)
+        (real::floorf(self.x0) as i32, real::floorf(self.y0) as i32, real::ceilf(self.x1) as i32, real::ceilf(self.y1) as i32)
     }
 }
 
@@ -407,7 +407,7 @@ impl Mat4 {
     }
 
     pub fn rotate_x(a: f32) -> Mat4 {
-        let (s, c) = (libm::sinf(a), libm::cosf(a));
+        let (s, c) = (real::sinf(a), real::cosf(a));
         let mut m = Mat4::IDENTITY;
         m.0[1] = [0.0, c, s, 0.0];
         m.0[2] = [0.0, -s, c, 0.0];
@@ -415,7 +415,7 @@ impl Mat4 {
     }
 
     pub fn rotate_y(a: f32) -> Mat4 {
-        let (s, c) = (libm::sinf(a), libm::cosf(a));
+        let (s, c) = (real::sinf(a), real::cosf(a));
         let mut m = Mat4::IDENTITY;
         m.0[0] = [c, 0.0, -s, 0.0];
         m.0[2] = [s, 0.0, c, 0.0];
@@ -423,7 +423,7 @@ impl Mat4 {
     }
 
     pub fn rotate_z(a: f32) -> Mat4 {
-        let (s, c) = (libm::sinf(a), libm::cosf(a));
+        let (s, c) = (real::sinf(a), real::cosf(a));
         let mut m = Mat4::IDENTITY;
         m.0[0] = [c, s, 0.0, 0.0];
         m.0[1] = [-s, c, 0.0, 0.0];
@@ -458,7 +458,7 @@ impl Mat4 {
 
     /// Turning by `angle` about the direction `axis` (one long), the right-hand way.
     pub fn rotate_axis(axis: V3, angle: f32) -> Mat4 {
-        let (s, c) = (libm::sinf(angle), libm::cosf(angle));
+        let (s, c) = (real::sinf(angle), real::cosf(angle));
         let [x, y, z] = axis;
         let t = 1.0 - c;
         Mat4([[t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0.0], [t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0.0], [t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0.0], [0.0, 0.0, 0.0, 1.0]])
@@ -468,12 +468,12 @@ impl Mat4 {
     pub fn to_euler_xyz(&self) -> V3 {
         let m = |r: usize, c: usize| self.0[c][r];
         let sb = (-m(2, 0)).clamp(-1.0, 1.0);
-        let b = libm::asinf(sb);
-        if libm::fabsf(sb) < 0.999_999 {
-            [libm::atan2f(m(2, 1), m(2, 2)), b, libm::atan2f(m(1, 0), m(0, 0))]
+        let b = real::asinf(sb);
+        if real::fabsf(sb) < 0.999_999 {
+            [real::atan2f(m(2, 1), m(2, 2)), b, real::atan2f(m(1, 0), m(0, 0))]
         } else {
             // Straight up or down: x and z turn about the same line; all of it goes to z.
-            [0.0, b, libm::atan2f(-m(0, 1), m(1, 1))]
+            [0.0, b, real::atan2f(-m(0, 1), m(1, 1))]
         }
     }
 
@@ -481,7 +481,7 @@ impl Mat4 {
     /// whole vertical angle; y is flipped (clip y points down) and depth runs 0 at `near` to
     /// 1 at `far`.
     pub fn perspective(fovy: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
-        let f = 1.0 / libm::tanf(fovy / 2.0);
+        let f = 1.0 / real::tanf(fovy / 2.0);
         Mat4([[f / aspect, 0.0, 0.0, 0.0], [0.0, -f, 0.0, 0.0], [0.0, 0.0, far / (near - far), -1.0], [0.0, 0.0, near * far / (near - far), 0.0]])
     }
 

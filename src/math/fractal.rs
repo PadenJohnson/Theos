@@ -40,7 +40,7 @@ pub fn escape(x: f64, y: f64, most: u32) -> f32 {
 #[inline]
 fn smooth(n: u32, mag2: f32) -> f32 {
     // log2(log2 |z|) with |z|² = mag2.
-    let l = libm::log2f(0.5 * libm::log2f(mag2.max(1.0001)));
+    let l = real::log2f(0.5 * real::log2f(mag2.max(1.0001)));
     (n as f32 + 1.0 - l).max(0.0)
 }
 
@@ -106,5 +106,5 @@ pub fn row(out: &mut [f32], x0: f64, dx: f64, y: f64, most: u32) {
 /// as the detail there takes longer to show.
 pub fn depth_for(width: f64) -> u32 {
     let zoom = (3.0 / width.max(1e-16)).max(1.0);
-    (120.0 + 70.0 * libm::log2(zoom)) as u32
+    (120.0 + 70.0 * real::log2(zoom)) as u32
 }

@@ -56,7 +56,7 @@
 //! three times as quick (8 small steps do what 24 did).
 //!
 //! In double precision. Units are the caller's (metres, kilograms and seconds with gravity
-//! 9.81 are natural). Only `core`, `alloc` and `libm`.
+//! 9.81 are natural). Only `core`, `alloc` and `real`.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -133,7 +133,7 @@ pub fn q_mul(a: Quat, b: Quat) -> Quat {
     ]
 }
 fn q_unit(q: Quat) -> Quat {
-    let l = libm::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    let l = real::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
     if l > 1e-300 {
         [q[0] / l, q[1] / l, q[2] / l, q[3] / l]
     } else {
@@ -152,8 +152,8 @@ pub fn q_matrix(q: Quat) -> M3 {
 /// Turning by `angle` about `axis`, the right-hand way.
 pub fn about(axis: V3, angle: f64) -> Quat {
     let a = unit(axis);
-    let s = libm::sin(angle / 2.0);
-    [a[0] * s, a[1] * s, a[2] * s, libm::cos(angle / 2.0)]
+    let s = real::sin(angle / 2.0);
+    [a[0] * s, a[1] * s, a[2] * s, real::cos(angle / 2.0)]
 }
 /// Turning about x, then y, then z (the 3D Editor's and Blender's "XYZ Euler").
 pub fn from_euler_xyz(r: V3) -> Quat {
@@ -163,12 +163,12 @@ pub fn from_euler_xyz(r: V3) -> Quat {
 pub fn to_euler_xyz(q: Quat) -> V3 {
     let m = q_matrix(q);
     let sb = (-m[2][0]).clamp(-1.0, 1.0);
-    let b = libm::asin(sb);
+    let b = real::asin(sb);
     if sb.abs() < 0.999_999 {
-        [libm::atan2(m[2][1], m[2][2]), b, libm::atan2(m[1][0], m[0][0])]
+        [real::atan2(m[2][1], m[2][2]), b, real::atan2(m[1][0], m[0][0])]
     } else {
         // Straight up or down: x and z turn about the same line; all of it goes to z.
-        [0.0, b, libm::atan2(-m[0][1], m[1][1])]
+        [0.0, b, real::atan2(-m[0][1], m[1][1])]
     }
 }
 /// `v` turned by `q`.
@@ -185,15 +185,15 @@ pub fn facing(to: V3) -> Quat {
     if c < -1.0 + 1e-12 {
         return [1.0, 0.0, 0.0, 0.0];
     }
-    about(cross([0.0, 0.0, 1.0], t), libm::acos(c))
+    about(cross([0.0, 0.0, 1.0], t), real::acos(c))
 }
 /// `q` turned further by the turning vector `w` (its direction the axis, its length the
 /// angle), exactly.
 fn turned_by(q: Quat, w: V3) -> Quat {
     let angle = len(w);
     // sin(angle / 2) / angle, and its limit.
-    let k = if angle < 1e-6 { 0.5 - angle * angle / 48.0 } else { libm::sin(angle / 2.0) / angle };
-    q_unit(q_mul([w[0] * k, w[1] * k, w[2] * k, libm::cos(angle / 2.0)], q))
+    let k = if angle < 1e-6 { 0.5 - angle * angle / 48.0 } else { real::sin(angle / 2.0) / angle };
+    q_unit(q_mul([w[0] * k, w[1] * k, w[2] * k, real::cos(angle / 2.0)], q))
 }
 /// Two directions at right angles to `n` and each other: `u` x `v` is `n`.
 fn basis(n: V3) -> (V3, V3) {
@@ -296,9 +296,9 @@ fn spread(n: usize) -> Vec<V3> {
     }
     for i in 0..n {
         let z = 1.0 - (2 * i + 1) as f64 / n as f64;
-        let r = libm::sqrt((1.0 - z * z).max(0.0));
+        let r = real::sqrt((1.0 - z * z).max(0.0));
         let a = i as f64 * 2.399_963_229_728_653;
-        out.push([r * libm::cos(a), r * libm::sin(a), z]);
+        out.push([r * real::cos(a), r * real::sin(a), z]);
     }
     out
 }
@@ -380,7 +380,7 @@ impl Hull {
                     if l2 < 1e-4 * dot(e1, e1) * dot(e2, e2) {
                         continue;
                     }
-                    let nrm = mul(nrm, 1.0 / libm::sqrt(l2));
+                    let nrm = mul(nrm, 1.0 / real::sqrt(l2));
                     let d = dot(nrm, pts[i]);
                     let (mut above, mut below) = (false, false);
                     for p in &pts {
@@ -567,7 +567,7 @@ fn ring(pts: &[V3], on: &[u32], n: V3, eps: f64) -> Vec<u32> {
     // the right by more than `eps`.)
     let keeps = |o: (f64, f64, u32), a: (f64, f64, u32), b: (f64, f64, u32)| {
         let cr = (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
-        cr > eps * libm::hypot(b.0 - o.0, b.1 - o.1)
+        cr > eps * real::hypot(b.0 - o.0, b.1 - o.1)
     };
     for &q in &p {
         while hull.len() >= 2 && !keeps(hull[hull.len() - 2], hull[hull.len() - 1], q) {
@@ -1083,7 +1083,7 @@ pub struct Stats {
 
 /// How two bodies' surfaces combine: (grip, slide, bounce).
 pub fn usual_mix(a: &Body, b: &Body) -> (f64, f64, f64) {
-    (libm::sqrt(a.grip * b.grip), libm::sqrt(a.slide * b.slide), a.bounce.max(b.bounce))
+    (real::sqrt(a.grip * b.grip), real::sqrt(a.slide * b.slide), a.bounce.max(b.bounce))
 }
 
 /// Room to work in, kept between pairs.
@@ -1704,7 +1704,7 @@ impl World {
             // can); solved as a 2 by 2 it pointed aside by as much as the two directions
             // differ, and sliding things were held back a tenth too little.
             let (k11, k12, k22) = (k(1, 1), k(1, 2), k(2, 2));
-            let most = 0.5 * (k11 + k22) + libm::sqrt(0.25 * (k11 - k22) * (k11 - k22) + k12 * k12);
+            let most = 0.5 * (k11 + k22) + real::sqrt(0.25 * (k11 - k22) * (k11 - k22) + k12 * k12);
             c.k_t = if most > 0.0 { 1.0 / most } else { 0.0 };
             if first_time {
                 c.closing = dot(sub(b.point_vel(c.rb), a.point_vel(c.ra)), c.n);
@@ -1764,7 +1764,7 @@ impl World {
                 }
                 // Stiff: undone as a spring 60 times a second would, well damped. Soft: as
                 // the spring of that softness on what it carries, a little damped.
-                tie.soft = if j.soft > 0.0 && mass > 0.0 { contact::soft(libm::sqrt(1.0 / (j.soft * mass)) / core::f64::consts::TAU, 0.3, h) } else { contact::soft((60.0f64).min(0.25 / h), 2.0, h) };
+                tie.soft = if j.soft > 0.0 && mass > 0.0 { contact::soft(real::sqrt(1.0 / (j.soft * mass)) / core::f64::consts::TAU, 0.3, h) } else { contact::soft((60.0f64).min(0.25 / h), 2.0, h) };
             }
             self.ties.push(tie);
         }
@@ -2182,7 +2182,7 @@ fn hull_ball(h: &Body, hull: &Hull, ball: &Body, r: f64, look: f64) -> Touches {
             }
             best
         });
-        let d = libm::sqrt(d2);
+        let d = real::sqrt(d2);
         if d - r > look {
             return Touches::none();
         }
@@ -2405,7 +2405,7 @@ fn hull_hull(a: &Body, ha: &Hull, b: &Body, hb: &Hull, look: f64, tol: f64, s: &
             if l2 < 2.5e-5 * dot(e1, e1) * dot(e2, e2) {
                 continue;
             }
-            let mut n = mul(n, 1.0 / libm::sqrt(l2));
+            let mut n = mul(n, 1.0 / real::sqrt(l2));
             if dot(n, p1) < 0.0 {
                 n = mul(n, -1.0);
             }

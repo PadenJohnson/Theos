@@ -70,16 +70,16 @@ impl Imdct {
         let (m, l) = (n / 2, n / 4);
         let pre = (0..l).map(|j| {
             let a = PI * j as f32 / m as f32;
-            (libm::cosf(a), libm::sinf(a))
+            (real::cosf(a), real::sinf(a))
         });
         let post = (0..l).map(|p| {
             let a = PI * (p as f32 + 0.25) / m as f32;
-            (libm::cosf(a), libm::sinf(a))
+            (real::cosf(a), real::sinf(a))
         });
         let bits = l.trailing_zeros();
         let rev = (0..l).map(|i| (i as u32).reverse_bits() as usize >> (32 - bits)).collect();
-        let wr = (0..l / 2).map(|i| libm::cosf(2.0 * PI * i as f32 / l as f32)).collect();
-        let wi = (0..l / 2).map(|i| libm::sinf(2.0 * PI * i as f32 / l as f32)).collect();
+        let wr = (0..l / 2).map(|i| real::cosf(2.0 * PI * i as f32 / l as f32)).collect();
+        let wi = (0..l / 2).map(|i| real::sinf(2.0 * PI * i as f32 / l as f32)).collect();
         Imdct { n, pre: pre.collect(), post: post.collect(), rev, wr, wi }
     }
 
@@ -142,7 +142,7 @@ pub fn imdct_reference(input: &[f32], n: usize) -> Vec<f32> {
         .map(|i| {
             let mut s = 0f32;
             for (k, &x) in input.iter().enumerate() {
-                s += x * libm::cosf(2.0 * PI / n as f32 * (i as f32 + n0) * (k as f32 + 0.5));
+                s += x * real::cosf(2.0 * PI / n as f32 * (i as f32 + n0) * (k as f32 + 0.5));
             }
             s * 2.0 / n as f32
         })
@@ -175,7 +175,7 @@ pub(crate) fn kbd(n: usize, alpha: f32) -> Vec<f32> {
     let kernel: Vec<f32> = (0..=half)
         .map(|j| {
             let t = (j as f32 - half as f32 / 2.0) / (half as f32 / 2.0);
-            bessel_i0(PI * alpha * libm::sqrtf((1.0 - t * t).max(0.0)))
+            bessel_i0(PI * alpha * real::sqrtf((1.0 - t * t).max(0.0)))
         })
         .collect();
     let total: f32 = kernel.iter().sum();
@@ -183,7 +183,7 @@ pub(crate) fn kbd(n: usize, alpha: f32) -> Vec<f32> {
     (0..half)
         .map(|i| {
             acc += kernel[i];
-            libm::sqrtf(acc / total)
+            real::sqrtf(acc / total)
         })
         .collect()
 }
@@ -273,8 +273,8 @@ impl Aac {
         let codes: [(&[u16], &[u8]); 11] = [(&CODES1, &BITS1), (&CODES2, &BITS2), (&CODES3, &BITS3), (&CODES4, &BITS4), (&CODES5, &BITS5), (&CODES6, &BITS6), (&CODES7, &BITS7), (&CODES8, &BITS8), (&CODES9, &BITS9), (&CODES10, &BITS10), (&CODES11, &BITS11)];
         let books = codes.iter().map(|(c, b)| Book::new(&c.iter().map(|&x| x as u32).collect::<Vec<_>>(), b)).collect();
         let sf_book = Book::new(&SF_CODE, &SF_BITS);
-        let pow43 = (0..8192).map(|i| libm::powf(i as f32, 4.0 / 3.0)).collect();
-        let sine = |n: usize| (0..n / 2).map(|i| libm::sinf(PI / n as f32 * (i as f32 + 0.5))).collect::<Vec<f32>>();
+        let pow43 = (0..8192).map(|i| real::powf(i as f32, 4.0 / 3.0)).collect();
+        let sine = |n: usize| (0..n / 2).map(|i| real::sinf(PI / n as f32 * (i as f32 + 0.5))).collect::<Vec<f32>>();
         Ok(Aac {
             rate,
             channels,
@@ -451,7 +451,7 @@ impl Aac {
                             for _ in 0..order {
                                 let raw = b.read(cbits) as i32;
                                 let v = if raw >= 1 << (cbits - 1) { raw - (1 << cbits) } else { raw };
-                                tmp.push(libm::sinf(v as f32 / if v >= 0 { iqfac } else { iqfac_m }));
+                                tmp.push(real::sinf(v as f32 / if v >= 0 { iqfac } else { iqfac_m }));
                             }
                             // Reflection coefficients -> LPC.
                             let mut a = vec![0f32; order + 1];
@@ -564,7 +564,7 @@ impl Aac {
                             ics.spec[base + k] = r;
                             e += r * r;
                         }
-                        let scale = libm::powf(2.0, 0.25 * ics.sf[g][s] as f32) / libm::sqrtf(e.max(1e-9));
+                        let scale = real::powf(2.0, 0.25 * ics.sf[g][s] as f32) / real::sqrtf(e.max(1e-9));
                         for k in lo..hi {
                             ics.spec[base + k] *= scale;
                         }
@@ -573,7 +573,7 @@ impl Aac {
                     if cb == 0 || cb >= 13 {
                         continue;
                     }
-                    let gain = libm::powf(2.0, 0.25 * (ics.sf[g][s] - 100) as f32);
+                    let gain = real::powf(2.0, 0.25 * (ics.sf[g][s] - 100) as f32);
                     for k in lo..hi {
                         let v = q[base + k];
                         if v != 0 {
@@ -780,7 +780,7 @@ impl Aac {
                 for w in 0..glen {
                     let base = if short { (win0 + w) * 128 } else { 0 };
                     if rt == 14 || rt == 15 {
-                        let mut scale = libm::powf(0.5, 0.25 * r.sf[g][s] as f32);
+                        let mut scale = real::powf(0.5, 0.25 * r.sf[g][s] as f32);
                         if rt == 14 {
                             scale = -scale;
                         }

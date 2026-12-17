@@ -70,11 +70,11 @@ fn spiky_slope(r: f32) -> f32 {
 fn apart(i: usize, j: usize, dx: f32, dy: f32) -> (f32, f32, f32) {
     let r2 = dx * dx + dy * dy;
     if r2 > 1e-8 {
-        return (dx, dy, libm::sqrtf(r2));
+        return (dx, dy, real::sqrtf(r2));
     }
     let a = (i.wrapping_mul(2_654_435_761) ^ j.wrapping_mul(40_503)) as u32 as f32 * (1.0 / 4_294_967_296.0) * core::f32::consts::TAU;
     let s = if i < j { 1e-4 } else { -1e-4 };
-    (s * libm::cosf(a), s * libm::sinf(a), 1e-4)
+    (s * real::cosf(a), s * real::sinf(a), 1e-4)
 }
 
 impl Liquid {
@@ -265,7 +265,7 @@ impl Liquid {
         for (p, v) in self.p.iter().zip(self.v.iter_mut()) {
             let d2 = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);
             if d2 < r * r {
-                let f = 1.0 - libm::sqrtf(d2) / r;
+                let f = 1.0 - real::sqrtf(d2) / r;
                 v[0] += dx * f;
                 v[1] += dy * f;
             }

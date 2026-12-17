@@ -20,7 +20,7 @@ use super::fft::Fft;
 
 /// The Hann window of `n` points (periodic: overlapping by halves or quarters adds up even).
 pub fn hann(n: usize) -> Vec<f32> {
-    (0..n).map(|i| 0.5 - 0.5 * libm::cosf(core::f32::consts::TAU * i as f32 / n as f32)).collect()
+    (0..n).map(|i| 0.5 - 0.5 * real::cosf(core::f32::consts::TAU * i as f32 / n as f32)).collect()
 }
 
 pub struct Spectrum {
@@ -59,14 +59,14 @@ impl Spectrum {
 pub fn bands(power: &[f32], rate: f32, bands: usize, lo: f32, hi: f32) -> Vec<f32> {
     let n = (power.len() - 1) * 2;
     let bin = rate / n as f32;
-    let ratio = libm::powf(hi / lo, 1.0 / bands as f32);
+    let ratio = real::powf(hi / lo, 1.0 / bands as f32);
     (0..bands)
         .map(|b| {
-            let (f0, f1) = (lo * libm::powf(ratio, b as f32), lo * libm::powf(ratio, b as f32 + 1.0));
+            let (f0, f1) = (lo * real::powf(ratio, b as f32), lo * real::powf(ratio, b as f32 + 1.0));
             let (k0, k1) = (((f0 / bin) as usize).max(1), ((f1 / bin) as usize).max(1));
             let k1 = k1.max(k0 + 1).min(power.len());
             let sum: f32 = power[k0.min(power.len() - 1)..k1].iter().sum();
-            10.0 * libm::log10f(sum.max(1e-12))
+            10.0 * real::log10f(sum.max(1e-12))
         })
         .collect()
 }
@@ -86,7 +86,7 @@ pub fn reduce_noise(x: &mut [f32], strength: f32) -> f32 {
         return -120.0;
     }
     let fft = Fft::new(N);
-    let win: Vec<f32> = hann(N).iter().map(|w| libm::sqrtf(*w)).collect();
+    let win: Vec<f32> = hann(N).iter().map(|w| real::sqrtf(*w)).collect();
     let frames = (len - N) / HOP + 1;
     let bins = N / 2 + 1;
     // The quietest tenth of the stretches, by their level.
@@ -170,5 +170,5 @@ pub fn reduce_noise(x: &mut [f32], strength: f32) -> f32 {
     let end = (frames - 1) * HOP + N;
     flush(x, &mut acc, &mut wacc, end, &mut done);
     let total: f32 = noise.iter().sum::<f32>() / (N as f32 * N as f32 * 0.5);
-    10.0 * libm::log10f(total.max(1e-12))
+    10.0 * real::log10f(total.max(1e-12))
 }

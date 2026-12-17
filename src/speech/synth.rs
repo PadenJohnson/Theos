@@ -264,7 +264,7 @@ fn segments(phones: &[Phone], v: &Voice) -> Vec<Seg> {
                     if !voiced && (before_vowel || nxt.is_none()) {
                         let to = nxt.map(|q| fl(q.f)).unwrap_or(f);
                         let stressed = phones.get(i + 1).is_some_and(|q| q.stress);
-                        segs.push(Seg { ms: if before_vowel { if stressed { 65.0 } else { 45.0 } } else { 30.0 } * libm::sqrtf(v.slow), f: [(to[0] + 250.0) / 2.0, (to[1] + f[1]) / 2.0, (to[2] + f[2]) / 2.0], av: 0.0, ah: 58.0, af: 0.0, hiss: Hiss::None, nasal: 0.0, accent: 0.0, vowel: false, sharp: true });
+                        segs.push(Seg { ms: if before_vowel { if stressed { 65.0 } else { 45.0 } } else { 30.0 } * real::sqrtf(v.slow), f: [(to[0] + 250.0) / 2.0, (to[1] + f[1]) / 2.0, (to[2] + f[2]) / 2.0], av: 0.0, ah: 58.0, af: 0.0, hiss: Hiss::None, nasal: 0.0, accent: 0.0, vowel: false, sharp: true });
                     }
                 }
             }
@@ -292,9 +292,9 @@ struct Res {
 impl Res {
     fn coef(f: f32, bw: f32) -> (f32, f32, f32) {
         let sr = RATE as f32;
-        let r = libm::expf(-PI * bw / sr);
+        let r = real::expf(-PI * bw / sr);
         let c = -r * r;
-        let b = 2.0 * r * libm::cosf(2.0 * PI * f / sr);
+        let b = 2.0 * r * real::cosf(2.0 * PI * f / sr);
         (1.0 - b - c, b, c)
     }
     fn set(&mut self, f: f32, bw: f32) {
@@ -305,9 +305,9 @@ impl Res {
         let (a, b, c) = Res::coef(f, bw);
         let w = 2.0 * PI * f / RATE as f32;
         // |1 - b e^-jw - c e^-2jw|
-        let re = 1.0 - b * libm::cosf(w) - c * libm::cosf(2.0 * w);
-        let im = b * libm::sinf(w) + c * libm::sinf(2.0 * w);
-        let mag = libm::sqrtf(re * re + im * im).max(1e-9);
+        let re = 1.0 - b * real::cosf(w) - c * real::cosf(2.0 * w);
+        let im = b * real::sinf(w) + c * real::sinf(2.0 * w);
+        let mag = real::sqrtf(re * re + im * im).max(1e-9);
         self.a = mag;
         let _ = a;
         self.b = b;
@@ -332,7 +332,7 @@ fn db(v: f32) -> f32 {
     if v <= 0.0 {
         0.0
     } else {
-        libm::powf(10.0, (v - 60.0) / 20.0)
+        real::powf(10.0, (v - 60.0) / 20.0)
     }
 }
 
@@ -380,7 +380,7 @@ pub fn render(phones: &[Phone], question: bool, v: &Voice) -> Vec<i16> {
     let mut frames = 0usize;
     for s in &segs {
         t += s.ms;
-        let until = (libm::roundf(t / 5.0) as usize).max(frames + 1);
+        let until = (real::roundf(t / 5.0) as usize).max(frames + 1);
         while frames < until {
             for k in 0..3 {
                 fr[k].push(s.f[k] * v.size);
@@ -462,8 +462,8 @@ pub fn render(phones: &[Phone], question: bool, v: &Voice) -> Vec<i16> {
                 r.set_peak(f * v.size.min(1.08), bw);
                 r
             }).collect();
-            par_gain = peaks.iter().map(|&(_, _, g)| libm::powf(10.0, g / 20.0)).collect();
-            bypass = libm::powf(10.0, flat / 20.0);
+            par_gain = peaks.iter().map(|&(_, _, g)| real::powf(10.0, g / 20.0)).collect();
+            bypass = real::powf(10.0, flat / 20.0);
         }
         let (a_v, a_h, a_f) = (av[i], ah[i], af[i]);
 
@@ -513,7 +513,7 @@ pub fn render(phones: &[Phone], question: bool, v: &Voice) -> Vec<i16> {
         }
     }
     // Loudness: the same for every sentence.
-    let rms = libm::sqrtf(out.iter().map(|x| x * x).sum::<f32>() / out.len().max(1) as f32).max(1e-6);
+    let rms = real::sqrtf(out.iter().map(|x| x * x).sum::<f32>() / out.len().max(1) as f32).max(1e-6);
     let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs())).max(1e-6);
     let gain = (0.16 / rms).min(0.9 / peak);
     out.iter().map(|x| (x * gain * 32767.0).clamp(-32767.0, 32767.0) as i16).collect()

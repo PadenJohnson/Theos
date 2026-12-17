@@ -20,11 +20,11 @@ impl Imdct {
         let (m, l) = (full / 2, full / 4);
         let pre = (0..l).map(|j| {
             let a = PI * j as f32 / m as f32;
-            (libm::cosf(a), libm::sinf(a))
+            (real::cosf(a), real::sinf(a))
         });
         let post = (0..l).map(|p| {
             let a = PI * (p as f32 + 0.25) / m as f32;
-            (libm::cosf(a), libm::sinf(a))
+            (real::cosf(a), real::sinf(a))
         });
         Imdct { n, pre: pre.collect(), post: post.collect(), fft: Fft::new(l) }
     }
@@ -73,7 +73,7 @@ impl Fft {
         let tw = (0..n)
             .map(|t| {
                 let a = 2.0 * PI * t as f32 / n as f32;
-                (libm::cosf(a), libm::sinf(a))
+                (real::cosf(a), real::sinf(a))
             })
             .collect();
         Fft { n, factors, tw }

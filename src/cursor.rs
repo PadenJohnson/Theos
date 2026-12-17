@@ -152,7 +152,7 @@ fn inset(p: &[(f32, f32)], d: f32) -> Vec<(f32, f32)> {
     let side = |i: usize| {
         let (a, b) = (p[i], p[(i + 1) % n]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len = libm::sqrtf(dx * dx + dy * dy).max(1e-6);
+        let len = real::sqrtf(dx * dx + dy * dy).max(1e-6);
         let (nx, ny) = (-dy / len * s, dx / len * s);
         ((a.0 + nx * d, a.1 + ny * d), (dx, dy))
     };

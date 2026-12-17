@@ -767,7 +767,7 @@ impl DtsDec {
 }
 
 fn to_i16(x: f32) -> i16 {
-    libm::rintf(x * 32768.0).clamp(-32768.0, 32767.0) as i16
+    real::rintf(x * 32768.0).clamp(-32768.0, 32767.0) as i16
 }
 
 /// The start of a core frame, in the usual 16-bit big- or little-endian layout. Returns its

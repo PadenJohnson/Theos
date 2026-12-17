@@ -31,8 +31,8 @@ impl Fft {
         while half < n {
             for k in 0..half {
                 let a = core::f64::consts::PI * k as f64 / half as f64;
-                cos.push(libm::cos(a) as f32);
-                sin.push(libm::sin(a) as f32);
+                cos.push(real::cos(a) as f32);
+                sin.push(real::sin(a) as f32);
             }
             half *= 2;
         }
@@ -95,8 +95,8 @@ impl Cosines {
         let (mut cos, mut sin) = (Vec::with_capacity(n), Vec::with_capacity(n));
         for k in 0..n {
             let a = core::f64::consts::PI * k as f64 / (2 * n) as f64;
-            cos.push(libm::cos(a) as f32);
-            sin.push(libm::sin(a) as f32);
+            cos.push(real::cos(a) as f32);
+            sin.push(real::sin(a) as f32);
         }
         Cosines { fft: Fft::new(n), cos, sin }
     }

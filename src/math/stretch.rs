@@ -34,7 +34,7 @@ pub struct Stretch {
 
 impl Stretch {
     pub fn new(speed: f32) -> Stretch {
-        let win = (0..N).map(|i| 0.5 - 0.5 * libm::cosf(core::f32::consts::TAU * i as f32 / N as f32)).collect();
+        let win = (0..N).map(|i| 0.5 - 0.5 * real::cosf(core::f32::consts::TAU * i as f32 / N as f32)).collect();
         Stretch { speed, win, inp: Vec::new(), start: 0, pieces: 0, natural: 0.0, acc: vec![0.0; N * 2], ready: Vec::new() }
     }
 
@@ -85,7 +85,7 @@ impl Stretch {
                         yy += b * b;
                         i += every;
                     }
-                    xy / libm::sqrtf(yy + 1e-9)
+                    xy / real::sqrtf(yy + 1e-9)
                 };
                 // Roughly first (every eighth place, every eighth sample), then closely round
                 // the best (every place, every second sample).
@@ -156,7 +156,7 @@ pub fn stretch(pcm: &[f32], speed: f32) -> Vec<f32> {
     s.push(pcm);
     // (Silence after it, so its end is laid down too.)
     s.push(&vec![0.0; (N + SEARCH) * 2 * 2]);
-    let want = libm::round((pcm.len() / 2) as f64 / speed as f64) as usize;
+    let want = real::round((pcm.len() / 2) as f64 / speed as f64) as usize;
     let mut out = s.pull(want);
     out.resize(want * 2, 0.0);
     out
@@ -165,7 +165,7 @@ pub fn stretch(pcm: &[f32], speed: f32) -> Vec<f32> {
 /// A whole sound `semitones` higher (or lower), as long as it was: stretched to last longer
 /// by the pitch's ratio, then made that much shorter by resampling (which raises the pitch).
 pub fn shift_pitch(pcm: &[f32], semitones: f32) -> Vec<f32> {
-    let ratio = libm::powf(2.0, semitones / 12.0);
+    let ratio = real::powf(2.0, semitones / 12.0);
     let longer = stretch(pcm, 1.0 / ratio);
     let mut out = super::audio::resample(&longer, ratio as f64);
     out.resize(pcm.len(), 0.0);

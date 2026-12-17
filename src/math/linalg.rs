@@ -209,7 +209,7 @@ pub fn cholesky_solve(a: &mut [f64], n: usize, b: &mut [f64]) -> bool {
         if d <= 1e-12 {
             return false;
         }
-        let d = libm::sqrt(d);
+        let d = real::sqrt(d);
         a[j * n + j] = d;
         for i in j + 1..n {
             let mut s = a[i * n + j];
@@ -249,7 +249,7 @@ pub fn least_squares(a: &Mat, b: &[f64]) -> Option<Vec<f64>> {
     let tiny = a.scale() * m as f64 * f64::EPSILON * 16.0;
     for k in 0..n {
         // The reflection that zeroes column k below the diagonal.
-        let norm = libm::sqrt((k..m).map(|i| r.at(i, k) * r.at(i, k)).sum::<f64>());
+        let norm = real::sqrt((k..m).map(|i| r.at(i, k) * r.at(i, k)).sum::<f64>());
         if norm <= tiny {
             return None;
         }
@@ -337,11 +337,11 @@ pub fn fit(x: &Mat, y: &[f64], intercept: bool) -> Option<Fit> {
         Some(inv) => (0..p).map(|i| inv.at(i, i)).collect(),
         None => vec![0.0; p],
     };
-    let se: Vec<f64> = (0..k).map(|i| libm::sqrt(var * diag[i])).collect();
-    let se_intercept = if intercept { libm::sqrt(var * diag[k]) } else { 0.0 };
+    let se: Vec<f64> = (0..k).map(|i| real::sqrt(var * diag[i])).collect();
+    let se_intercept = if intercept { real::sqrt(var * diag[k]) } else { 0.0 };
     let model_df = (p - intercept as usize) as f64;
     let f = if df > 0.0 && ss_resid > 0.0 && model_df > 0.0 { (ss_reg / model_df) / (ss_resid / df) } else { f64::INFINITY };
-    Some(Fit { coef: c[..k].to_vec(), intercept: if intercept { c[k] } else { 0.0 }, r2, se_y: libm::sqrt(var), se, se_intercept, f, df, ss_reg, ss_resid })
+    Some(Fit { coef: c[..k].to_vec(), intercept: if intercept { c[k] } else { 0.0 }, r2, se_y: real::sqrt(var), se, se_intercept, f, df, ss_reg, ss_resid })
 }
 
 /// The line y = slope x + intercept closest to the points, and the correlation of x and y
@@ -364,6 +364,6 @@ pub fn line(x: &[f64], y: &[f64]) -> Option<(f64, f64, f64)> {
         return None;
     }
     let slope = sxy / sxx;
-    let r = if syy > 0.0 { sxy / libm::sqrt(sxx * syy) } else { 0.0 };
+    let r = if syy > 0.0 { sxy / real::sqrt(sxx * syy) } else { 0.0 };
     Some((slope, my - slope * mx, r))
 }

@@ -119,14 +119,14 @@ impl PondScene {
             let a = self.rng.next() * core::f32::consts::TAU;
             let out = 0.25 + 0.5 * self.rng.next();
             let up = 1.2 + 1.3 * self.rng.next();
-            self.drops.push(([mx, my, 0.01], [libm::cosf(a) * out, libm::sinf(a) * out, up], 0.005 + 0.006 * self.rng.next()));
+            self.drops.push(([mx, my, 0.01], [real::cosf(a) * out, real::sinf(a) * out, up], 0.005 + 0.006 * self.rng.next()));
         }
     }
 
     /// A finger drawn through the water from (x0, y0) to (x1, y1).
     pub fn finger(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
         let (Some((ax, ay)), Some((bx, by))) = (self.on_water(x0, y0), self.on_water(x1, y1)) else { return };
-        let len = libm::sqrtf((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+        let len = real::sqrtf((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
         let steps = ((len / 0.012) as usize + 1).min(40);
         for s in 0..steps {
             let t = (s as f32 + 0.5) / steps as f32;
@@ -144,7 +144,7 @@ impl PondScene {
                 let size = 0.5 + self.rng.next();
                 self.drops.push(([x, y, 1.2], [0.0, 0.0, -6.0], 0.0025 * size));
                 // (Drops come at random: the wait for the next is as likely short as that.)
-                self.next_drop += -libm::logf(1.0 - 0.999 * self.rng.next()) / rain;
+                self.next_drop += -real::logf(1.0 - 0.999 * self.rng.next()) / rain;
             }
         }
         // The drops in the air fall; those that reach the water make rings there.
@@ -275,7 +275,7 @@ impl Shader for Water<'_> {
         // Off the surface: the sky that way, brighter towards the horizon, and the sun.
         let r = math::sub(d, math::scale(n, -2.0 * cos_i));
         let up = r[2].clamp(0.0, 1.0);
-        let k = libm::sqrtf(up);
+        let k = real::sqrtf(up);
         let sky = [0.80 + (0.40 - 0.80) * k, 0.88 + (0.60 - 0.88) * k, 0.95 + (0.88 - 0.95) * k];
         // (The sun is small: its mirror image is a few degrees across at most, with a soft
         // brightness round it, so only the waves' sides tipped just right catch it.)
@@ -292,7 +292,7 @@ impl Shader for Water<'_> {
         // Through it: bent (Snell's law), down to the floor or a wall.
         let eta = 1.0 / WATER;
         let k2 = 1.0 - eta * eta * (1.0 - cos_i * cos_i);
-        let t = math::add(math::scale(d, eta), math::scale(n, eta * cos_i - libm::sqrtf(k2.max(0.0))));
+        let t = math::add(math::scale(d, eta), math::scale(n, eta * cos_i - real::sqrtf(k2.max(0.0))));
         let down = (-t[2]).max(0.05);
         let s = self.depth / down;
         let f = math::add(p, math::scale(t, s));
@@ -318,7 +318,7 @@ impl Shader for Water<'_> {
         // little of its own green-blue from the light scattered in it.
         let mut under = [0.0f32; 3];
         for c in 0..3 {
-            let kept = libm::expf(-TAKES[c] * path);
+            let kept = real::expf(-TAKES[c] * path);
             under[c] = seen[c] * kept + [0.03, 0.09, 0.08][c] * (1.0 - kept);
         }
         // How much is mirrored at this angle (Schlick).
@@ -458,7 +458,7 @@ fn pebbles(w: usize, h: usize, seed: u32) -> Vec<u32> {
         let long = 0.8 + 0.45 * unit(hash(id ^ 0x7f4a_7c15));
         Some(((cx as f32 + 0.2 + 0.6 * unit(k)) * size, (cy as f32 + 0.2 + 0.6 * unit(hash(k))) * size, r * long, r / long, id))
     };
-    let light = { let (x, y, z) = (-0.42f32, -0.5f32, 0.76f32); let k = 1.0 / libm::sqrtf(x * x + y * y + z * z); (x * k, y * k, z * k) };
+    let light = { let (x, y, z) = (-0.42f32, -0.5f32, 0.76f32); let k = 1.0 / real::sqrtf(x * x + y * y + z * z); (x * k, y * k, z * k) };
     const BAND: usize = 16;
     par::run(h.div_ceil(BAND), &|part| {
         let dst = &dst;
@@ -474,23 +474,23 @@ fn pebbles(w: usize, h: usize, seed: u32) -> Vec<u32> {
                     for nx in cx - 1..=cx + 1 {
                         let Some((mx, my, rx, ry, id)) = pebble(nx, ny) else { continue };
                         let (ex, ey) = ((fx - mx) / rx, (fy - my) / ry);
-                        let q = libm::sqrtf(ex * ex + ey * ey);
+                        let q = real::sqrtf(ex * ex + ey * ey);
                         if q < best {
                             best = q;
                             on = Some((ex, ey, id));
                         }
                         // (The shadow lies down and to the right of the pebble.)
                         let (sx, sy) = ((fx - mx - 0.22 * rx) / rx, (fy - my - 0.26 * ry) / ry);
-                        shadow = shadow.min(libm::sqrtf(sx * sx + sy * sy));
+                        shadow = shadow.min(real::sqrtf(sx * sx + sy * sy));
                     }
                 }
                 let grain = unit(hash(x as u32 ^ hash(y as u32 ^ seed)));
                 let rgb: [f32; 3] = match on {
                     Some((ex, ey, id)) if best < 1.0 => {
                         // A dome: its slope from how far out, lit from the top left.
-                        let z = libm::sqrtf(1.0 - best * best);
+                        let z = real::sqrtf(1.0 - best * best);
                         let (nx, ny, nz) = (ex * 0.8, ey * 0.8, z + 0.25);
-                        let k = 1.0 / libm::sqrtf(nx * nx + ny * ny + nz * nz);
+                        let k = 1.0 / real::sqrtf(nx * nx + ny * ny + nz * nz);
                         let lit = ((nx * light.0 + ny * light.1 + nz * light.2) * k).max(0.0);
                         let tone = 0.88 + 0.24 * unit(hash(id ^ 0x1234_5678));
                         // (A fine speckle in the stone, and a soft rim.)

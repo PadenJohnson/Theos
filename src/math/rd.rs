@@ -256,5 +256,5 @@ impl OnSurface {
 }
 
 fn area_of(c: [f32; 3]) -> f32 {
-    0.5 * libm::sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2])
+    0.5 * real::sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2])
 }

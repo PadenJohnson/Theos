@@ -743,30 +743,30 @@ impl<'a> Eval<'a> {
             },
             "ROUND" | "ROUNDUP" | "ROUNDDOWN" if n == 2 => {
                 let x = self.eval(s, &args[0]).as_num()?;
-                let d = libm::trunc(self.eval(s, &args[1]).as_num()?);
-                let m = libm::pow(10.0, d);
+                let d = real::trunc(self.eval(s, &args[1]).as_num()?);
+                let m = real::pow(10.0, d);
                 let y = x * m;
                 let y = match name {
-                    "ROUND" => libm::round(y),
+                    "ROUND" => real::round(y),
                     "ROUNDUP" => {
                         if y >= 0.0 {
-                            libm::ceil(y - 1e-9)
+                            real::ceil(y - 1e-9)
                         } else {
-                            libm::floor(y + 1e-9)
+                            real::floor(y + 1e-9)
                         }
                     }
-                    _ => libm::trunc(y),
+                    _ => real::trunc(y),
                 };
                 Ok(Value::Num(y / m))
             }
-            "INT" if n == 1 => Ok(Value::Num(libm::floor(self.eval(s, &args[0]).as_num()?))),
-            "ABS" if n == 1 => Ok(Value::Num(libm::fabs(self.eval(s, &args[0]).as_num()?))),
+            "INT" if n == 1 => Ok(Value::Num(real::floor(self.eval(s, &args[0]).as_num()?))),
+            "ABS" if n == 1 => Ok(Value::Num(real::fabs(self.eval(s, &args[0]).as_num()?))),
             "SQRT" if n == 1 => {
                 let x = self.eval(s, &args[0]).as_num()?;
                 if x < 0.0 {
                     return Err(ERR_NUM);
                 }
-                Ok(Value::Num(libm::sqrt(x)))
+                Ok(Value::Num(real::sqrt(x)))
             }
             "POWER" if n == 2 => Ok(binary("^", self.eval(s, &args[0]), self.eval(s, &args[1]))),
             "MOD" if n == 2 => {
@@ -775,7 +775,7 @@ impl<'a> Eval<'a> {
                 if b == 0.0 {
                     return Err(ERR_DIV);
                 }
-                Ok(Value::Num(a - b * libm::floor(a / b)))
+                Ok(Value::Num(a - b * real::floor(a / b)))
             }
             "AND" | "OR" => {
                 let mut acc = name == "AND";
@@ -1171,24 +1171,24 @@ impl<'a> Eval<'a> {
                     }))
                 }
                 "DATE" if n == 3 => {
-                    let (y, m, d) = (libm::floor(self.num(s, &args[0])?) as i64, libm::floor(self.num(s, &args[1])?) as i64, libm::floor(self.num(s, &args[2])?));
+                    let (y, m, d) = (real::floor(self.num(s, &args[0])?) as i64, real::floor(self.num(s, &args[1])?) as i64, real::floor(self.num(s, &args[2])?));
                     if !(0..=9999).contains(&y) {
                         return Err(ERR_NUM);
                     }
                     let (y, m) = month_of(y * 12 + m - 1);
                     Ok(Value::Num(date_serial(y, m, 1) + d - 1.0))
                 }
-                "DAYS" if n == 2 => Ok(Value::Num(libm::floor(self.date(s, &args[0])?) - libm::floor(self.date(s, &args[1])?))),
+                "DAYS" if n == 2 => Ok(Value::Num(real::floor(self.date(s, &args[0])?) - real::floor(self.date(s, &args[1])?))),
                 "EDATE" | "EOMONTH" if n == 2 => {
                     let (y, m, d) = date_parts(self.date(s, &args[0])?);
-                    let months = y * 12 + m - 1 + libm::trunc(self.num(s, &args[1])?) as i64;
+                    let months = y * 12 + m - 1 + real::trunc(self.num(s, &args[1])?) as i64;
                     let (y1, m1) = month_of(months);
                     let (y2, m2) = month_of(months + 1);
                     let last = date_serial(y2, m2, 1) - 1.0;
                     Ok(Value::Num(if name == "EOMONTH" { last } else { (date_serial(y1, m1, 1) + (d - 1) as f64).min(last) }))
                 }
                 "DATEDIF" if n == 3 => {
-                    let (a, b) = (libm::floor(self.date(s, &args[0])?), libm::floor(self.date(s, &args[1])?));
+                    let (a, b) = (real::floor(self.date(s, &args[0])?), real::floor(self.date(s, &args[1])?));
                     if b < a {
                         return Err(ERR_NUM);
                     }
@@ -1209,7 +1209,7 @@ impl<'a> Eval<'a> {
                 }
                 "HOUR" | "MINUTE" | "SECOND" if n == 1 => {
                     let x = self.date(s, &args[0])?;
-                    let secs = libm::round((x - libm::floor(x)) * 86400.0) as i64 % 86400;
+                    let secs = real::round((x - real::floor(x)) * 86400.0) as i64 % 86400;
                     Ok(Value::Num(match name {
                         "HOUR" => secs / 3600,
                         "MINUTE" => secs / 60 % 60,
@@ -1348,7 +1348,7 @@ impl<'a> Eval<'a> {
                     }
                     let mean = v.iter().sum::<f64>() / v.len() as f64;
                     let var = v.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / over;
-                    Ok(Value::Num(if name.starts_with("STDEV") { libm::sqrt(var) } else { var }))
+                    Ok(Value::Num(if name.starts_with("STDEV") { real::sqrt(var) } else { var }))
                 }
                 "COUNTBLANK" if n == 1 => {
                     let (si, r0, c0, r1, c1) = self.rect(s, &args[0])?;
@@ -1421,7 +1421,7 @@ impl<'a> Eval<'a> {
                         "STEYX" if x.len() < 3 => Err(ERR_DIV),
                         "STEYX" => {
                             let ss: f64 = x.iter().zip(&y).map(|(x, y)| (y - intercept - slope * x) * (y - intercept - slope * x)).sum();
-                            finite(libm::sqrt(ss / (x.len() - 2) as f64))
+                            finite(real::sqrt(ss / (x.len() - 2) as f64))
                         }
                         _ => finite(r),
                     }
@@ -1448,12 +1448,12 @@ impl<'a> Eval<'a> {
                 "PI" if n == 0 => Ok(Value::Num(core::f64::consts::PI)),
                 "RAND" if n == 0 => Ok(Value::Num(rand())),
                 "RANDBETWEEN" if n == 2 => {
-                    let (lo, hi) = (libm::ceil(self.num(s, &args[0])?), libm::floor(self.num(s, &args[1])?));
+                    let (lo, hi) = (real::ceil(self.num(s, &args[0])?), real::floor(self.num(s, &args[1])?));
                     if hi < lo {
                         return Err(ERR_NUM);
                     }
                     // (Each whole number as likely: not a scaled fraction, which isn't quite.)
-                    Ok(Value::Num(if hi - lo < 9.0e15 { (lo as i64 + crate::math::rand::below((hi - lo) as u64 + 1) as i64) as f64 } else { lo + libm::floor(rand() * (hi - lo + 1.0)) }))
+                    Ok(Value::Num(if hi - lo < 9.0e15 { (lo as i64 + crate::math::rand::below((hi - lo) as u64 + 1) as i64) as f64 } else { lo + real::floor(rand() * (hi - lo + 1.0)) }))
                 }
                 "FLOOR" | "CEILING" if want(1, 2) => {
                     let x = self.num(s, &args[0])?;
@@ -1461,45 +1461,45 @@ impl<'a> Eval<'a> {
                     if step == 0.0 {
                         return Ok(Value::Num(0.0));
                     }
-                    finite(if name == "FLOOR" { libm::floor(x / step) } else { libm::ceil(x / step) } * step)
+                    finite(if name == "FLOOR" { real::floor(x / step) } else { real::ceil(x / step) } * step)
                 }
                 "MROUND" if n == 2 => {
                     let (x, step) = (self.num(s, &args[0])?, self.num(s, &args[1])?);
                     if step == 0.0 {
                         return Ok(Value::Num(0.0));
                     }
-                    finite(libm::round(x / step) * step)
+                    finite(real::round(x / step) * step)
                 }
                 "TRUNC" if want(1, 2) => {
                     let x = self.num(s, &args[0])?;
-                    let p = libm::pow(10.0, libm::trunc(self.opt(s, args, 1, 0.0)?));
-                    finite(libm::trunc(x * p) / p)
+                    let p = real::pow(10.0, real::trunc(self.opt(s, args, 1, 0.0)?));
+                    finite(real::trunc(x * p) / p)
                 }
                 "SIGN" if n == 1 => {
                     let x = self.num(s, &args[0])?;
                     Ok(Value::Num(if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 }))
                 }
-                "EXP" if n == 1 => finite(libm::exp(self.num(s, &args[0])?)),
+                "EXP" if n == 1 => finite(real::exp(self.num(s, &args[0])?)),
                 "LN" | "LOG10" if n == 1 => {
                     let x = self.num(s, &args[0])?;
                     if x <= 0.0 {
                         return Err(ERR_NUM);
                     }
-                    finite(if name == "LN" { libm::log(x) } else { libm::log10(x) })
+                    finite(if name == "LN" { real::log(x) } else { real::log10(x) })
                 }
                 "LOG" if want(1, 2) => {
                     let (x, base) = (self.num(s, &args[0])?, self.opt(s, args, 1, 10.0)?);
                     if x <= 0.0 || base <= 0.0 || base == 1.0 {
                         return Err(ERR_NUM);
                     }
-                    finite(libm::log(x) / libm::log(base))
+                    finite(real::log(x) / real::log(base))
                 }
                 "SIN" | "COS" | "TAN" | "RADIANS" | "DEGREES" if n == 1 => {
                     let x = self.num(s, &args[0])?;
                     finite(match name {
-                        "SIN" => libm::sin(x),
-                        "COS" => libm::cos(x),
-                        "TAN" => libm::tan(x),
+                        "SIN" => real::sin(x),
+                        "COS" => real::cos(x),
+                        "TAN" => real::tan(x),
                         "RADIANS" => x * core::f64::consts::PI / 180.0,
                         _ => x * 180.0 / core::f64::consts::PI,
                     })
@@ -1556,7 +1556,7 @@ impl<'a> Eval<'a> {
                     let (rate, periods, x) = (self.num(s, &args[0])?, self.num(s, &args[1])?, self.num(s, &args[2])?);
                     let y = self.opt(s, args, 3, 0.0)?;
                     let at_start = self.opt(s, args, 4, 0.0)? != 0.0;
-                    let grow = libm::pow(1.0 + rate, periods);
+                    let grow = real::pow(1.0 + rate, periods);
                     let early = if at_start { 1.0 + rate } else { 1.0 };
                     finite(match name {
                         // x: what's borrowed, y: what should be left at the end
@@ -1574,7 +1574,7 @@ impl<'a> Eval<'a> {
                 "NPV" if n >= 2 => {
                     let rate = self.num(s, &args[0])?;
                     let v = self.nums(s, &args[1..])?;
-                    finite(v.iter().enumerate().map(|(i, x)| x / libm::pow(1.0 + rate, i as f64 + 1.0)).sum())
+                    finite(v.iter().enumerate().map(|(i, x)| x / real::pow(1.0 + rate, i as f64 + 1.0)).sum())
                 }
                 "IRR" if want(1, 2) => {
                     let v = self.nums(s, &args[..1])?;
@@ -1582,7 +1582,7 @@ impl<'a> Eval<'a> {
                     if !(v.iter().any(|&x| x > 0.0) && v.iter().any(|&x| x < 0.0)) {
                         return Err(ERR_NUM);
                     }
-                    let npv = |r: f64| if r <= -1.0 { f64::NAN } else { v.iter().enumerate().map(|(i, x)| x / libm::pow(1.0 + r, i as f64)).sum::<f64>() };
+                    let npv = |r: f64| if r <= -1.0 { f64::NAN } else { v.iter().enumerate().map(|(i, x)| x / real::pow(1.0 + r, i as f64)).sum::<f64>() };
                     finite(solve::seek(&mut |r| npv(r), guess, 0.05, 1e-12, 60).ok_or(ERR_NUM)?)
                 }
                 "XNPV" | "XIRR" if (name == "XNPV" && n == 3) || (name == "XIRR" && want(2, 3)) => {
@@ -1592,7 +1592,7 @@ impl<'a> Eval<'a> {
                     if v.len() != d.len() || v.is_empty() {
                         return Err(ERR_NUM);
                     }
-                    let xnpv = |r: f64| if r <= -1.0 { f64::NAN } else { v.iter().zip(&d).map(|(x, t)| x / libm::pow(1.0 + r, (t - d[0]) / 365.0)).sum::<f64>() };
+                    let xnpv = |r: f64| if r <= -1.0 { f64::NAN } else { v.iter().zip(&d).map(|(x, t)| x / real::pow(1.0 + r, (t - d[0]) / 365.0)).sum::<f64>() };
                     if name == "XNPV" {
                         return finite(xnpv(self.num(s, &args[0])?));
                     }
@@ -1612,7 +1612,7 @@ impl<'a> Eval<'a> {
                         if r.abs() < 1e-12 {
                             return pv + pay * periods + fv;
                         }
-                        let g = libm::pow(1.0 + r, periods);
+                        let g = real::pow(1.0 + r, periods);
                         pv * g + pay * (1.0 + if at_start { r } else { 0.0 }) * (g - 1.0) / r + fv
                     };
                     finite(solve::seek(&mut |r| left(r), guess, 0.01, 1e-12, 60).ok_or(ERR_NUM)?)
@@ -1631,7 +1631,7 @@ impl<'a> Eval<'a> {
                     if a / b <= 0.0 {
                         return Err(ERR_NUM);
                     }
-                    finite(libm::log(a / b) / libm::log(1.0 + rate))
+                    finite(real::log(a / b) / real::log(1.0 + rate))
                 }
                 "IPMT" | "PPMT" if want(4, 6) => {
                     let (rate, per, periods, pv) = (self.num(s, &args[0])?, self.num(s, &args[1])?, self.num(s, &args[2])?, self.num(s, &args[3])?);
@@ -1640,11 +1640,11 @@ impl<'a> Eval<'a> {
                     if per < 1.0 || per > periods {
                         return Err(ERR_NUM);
                     }
-                    let g = libm::pow(1.0 + rate, periods);
+                    let g = real::pow(1.0 + rate, periods);
                     let early = if at_start { 1.0 + rate } else { 1.0 };
                     let pay = if rate == 0.0 { -(pv + fv) / periods } else { -rate * (pv * g + fv) / (early * (g - 1.0)) };
                     // What's owed after k payments.
-                    let owed = |k: f64| if rate == 0.0 { pv + pay * k } else { pv * libm::pow(1.0 + rate, k) + pay * early * (libm::pow(1.0 + rate, k) - 1.0) / rate };
+                    let owed = |k: f64| if rate == 0.0 { pv + pay * k } else { pv * real::pow(1.0 + rate, k) + pay * early * (real::pow(1.0 + rate, k) - 1.0) / rate };
                     // (Paid at the start of each period, a payment holds the interest of the
                     // period before: none in the first.)
                     let interest = if at_start {
@@ -1685,7 +1685,7 @@ impl<'a> Eval<'a> {
                     finite((x - mean) / sd)
                 }
                 "T.DIST" | "T.DIST.2T" | "T.DIST.RT" | "TDIST" if n == 2 || n == 3 => {
-                    let (x, df) = (self.num(s, &args[0])?, libm::trunc(self.num(s, &args[1])?));
+                    let (x, df) = (self.num(s, &args[0])?, real::trunc(self.num(s, &args[1])?));
                     if df < 1.0 {
                         return Err(ERR_NUM);
                     }
@@ -1696,7 +1696,7 @@ impl<'a> Eval<'a> {
                         "T.DIST.RT" if n == 2 => 1.0 - stats::t_cdf(x, df),
                         "T.DIST.2T" if n == 2 && x >= 0.0 => 2.0 * (1.0 - stats::t_cdf(x, df)),
                         "TDIST" if n == 3 && x >= 0.0 => {
-                            let tails = libm::trunc(self.num(s, &args[2])?);
+                            let tails = real::trunc(self.num(s, &args[2])?);
                             match tails as i64 {
                                 1 => 1.0 - stats::t_cdf(x, df),
                                 2 => 2.0 * (1.0 - stats::t_cdf(x, df)),
@@ -1707,7 +1707,7 @@ impl<'a> Eval<'a> {
                     })
                 }
                 "T.INV" | "T.INV.2T" | "TINV" if n == 2 => {
-                    let (p, df) = (self.num(s, &args[0])?, libm::trunc(self.num(s, &args[1])?));
+                    let (p, df) = (self.num(s, &args[0])?, real::trunc(self.num(s, &args[1])?));
                     if df < 1.0 {
                         return Err(ERR_NUM);
                     }
@@ -1715,22 +1715,22 @@ impl<'a> Eval<'a> {
                     finite(stats::t_inv(q, df).ok_or(ERR_NUM)?)
                 }
                 "CONFIDENCE" | "CONFIDENCE.NORM" | "CONFIDENCE.T" if n == 3 => {
-                    let (alpha, sd, size) = (self.num(s, &args[0])?, self.num(s, &args[1])?, libm::trunc(self.num(s, &args[2])?));
+                    let (alpha, sd, size) = (self.num(s, &args[0])?, self.num(s, &args[1])?, real::trunc(self.num(s, &args[2])?));
                     if !(alpha > 0.0 && alpha < 1.0) || sd <= 0.0 || size < 1.0 || (name == "CONFIDENCE.T" && size < 2.0) {
                         return Err(if name == "CONFIDENCE.T" && size == 1.0 { ERR_DIV } else { ERR_NUM });
                     }
                     let z = if name == "CONFIDENCE.T" { stats::t_inv(1.0 - alpha / 2.0, size - 1.0) } else { stats::norm_inv(1.0 - alpha / 2.0) };
-                    finite(z.ok_or(ERR_NUM)? * sd / libm::sqrt(size))
+                    finite(z.ok_or(ERR_NUM)? * sd / real::sqrt(size))
                 }
                 "BINOM.DIST" | "BINOMDIST" if n == 4 => {
-                    let (k, tries, p) = (libm::trunc(self.num(s, &args[0])?), libm::trunc(self.num(s, &args[1])?), self.num(s, &args[2])?);
+                    let (k, tries, p) = (real::trunc(self.num(s, &args[0])?), real::trunc(self.num(s, &args[1])?), self.num(s, &args[2])?);
                     if k < 0.0 || k > tries || !(0.0..=1.0).contains(&p) {
                         return Err(ERR_NUM);
                     }
                     finite(if truthy(self.eval(s, &args[3]))? { stats::binom_cdf(k, tries, p) } else { stats::binom_pmf(k, tries, p) })
                 }
                 "POISSON.DIST" | "POISSON" if n == 3 => {
-                    let (k, mean) = (libm::trunc(self.num(s, &args[0])?), self.num(s, &args[1])?);
+                    let (k, mean) = (real::trunc(self.num(s, &args[0])?), self.num(s, &args[1])?);
                     if k < 0.0 || mean < 0.0 {
                         return Err(ERR_NUM);
                     }
@@ -1741,10 +1741,10 @@ impl<'a> Eval<'a> {
                     if x < 0.0 || lambda <= 0.0 {
                         return Err(ERR_NUM);
                     }
-                    finite(if truthy(self.eval(s, &args[2]))? { 1.0 - libm::exp(-lambda * x) } else { lambda * libm::exp(-lambda * x) })
+                    finite(if truthy(self.eval(s, &args[2]))? { 1.0 - real::exp(-lambda * x) } else { lambda * real::exp(-lambda * x) })
                 }
                 "CHISQ.DIST" | "CHISQ.DIST.RT" | "CHIDIST" if (name == "CHISQ.DIST" && n == 3) || (name != "CHISQ.DIST" && n == 2) => {
-                    let (x, df) = (self.num(s, &args[0])?, libm::trunc(self.num(s, &args[1])?));
+                    let (x, df) = (self.num(s, &args[0])?, real::trunc(self.num(s, &args[1])?));
                     if x < 0.0 || df < 1.0 {
                         return Err(ERR_NUM);
                     }
@@ -1755,7 +1755,7 @@ impl<'a> Eval<'a> {
                     })
                 }
                 "CHISQ.INV" | "CHISQ.INV.RT" | "CHIINV" if n == 2 => {
-                    let (p, df) = (self.num(s, &args[0])?, libm::trunc(self.num(s, &args[1])?));
+                    let (p, df) = (self.num(s, &args[0])?, real::trunc(self.num(s, &args[1])?));
                     if df < 1.0 {
                         return Err(ERR_NUM);
                     }
@@ -1771,16 +1771,16 @@ impl<'a> Eval<'a> {
                 "ERF" if want(1, 2) => {
                     let a = self.num(s, &args[0])?;
                     finite(match args.get(1) {
-                        Some(e) => libm::erf(self.num(s, e)?) - libm::erf(a),
-                        None => libm::erf(a),
+                        Some(e) => real::erf(self.num(s, e)?) - real::erf(a),
+                        None => real::erf(a),
                     })
                 }
-                "ERFC" if n == 1 => finite(libm::erfc(self.num(s, &args[0])?)),
+                "ERFC" if n == 1 => finite(real::erfc(self.num(s, &args[0])?)),
                 "PERCENTILE" | "PERCENTILE.INC" | "QUARTILE" | "QUARTILE.INC" if n == 2 => {
                     let mut v = self.nums(s, &args[..1])?;
                     let k = self.num(s, &args[1])?;
                     let k = if name.starts_with("QUARTILE") {
-                        let q = libm::trunc(k);
+                        let q = real::trunc(k);
                         if !(0.0..=4.0).contains(&q) {
                             return Err(ERR_NUM);
                         }
@@ -1793,7 +1793,7 @@ impl<'a> Eval<'a> {
                     }
                     v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
                     let at = k * (v.len() - 1) as f64;
-                    let (i, f) = (libm::floor(at) as usize, at - libm::floor(at));
+                    let (i, f) = (real::floor(at) as usize, at - real::floor(at));
                     finite(if i + 1 < v.len() { v[i] + f * (v[i + 1] - v[i]) } else { v[i] })
                 }
                 _ => Err(NOT_MINE),
@@ -1890,7 +1890,7 @@ fn binary(op: &str, a: Value, b: Value) -> Value {
                     }
                     x / y
                 }
-                _ => libm::pow(x, y),
+                _ => real::pow(x, y),
             };
             if r.is_nan() || r.is_infinite() {
                 Value::Err(ERR_NUM)

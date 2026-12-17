@@ -1,6 +1,6 @@
 //! Sines and cosines of a fraction of a turn (`t` turns = 2πt radians). Sampling turns
 //! random numbers into angles all the time (a direction round a normal, a place on a disc);
-//! `libm`'s functions handle any angle to the last bit, which costs. Here: the turn is cut
+//! `real`'s functions handle any angle to the last bit, which costs. Here: the turn is cut
 //! to the nearest quarter (a rotation by whole quarters is exact: the two swapped and their
 //! signs changed, without a branch), and the eighth of a turn left either side is a short
 //! polynomial (Cephes's single-precision ones: within 2e-7 of the true value everywhere,

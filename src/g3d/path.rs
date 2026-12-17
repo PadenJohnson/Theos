@@ -347,7 +347,7 @@ impl Lamps {
         let k = cdf.partition_point(|&c| c <= v * cdf[cdf.len() - 1]).min(cdf.len() - 1);
         let q = &self.list[g.first as usize + k];
         // Evenly over the triangle (the square folded onto it).
-        let r = libm::sqrtf(u1);
+        let r = real::sqrtf(u1);
         let (b1, b2) = (1.0 - r, u2 * r);
         let point = math::add(q.a, math::add(math::scale(q.e1, b1), math::scale(q.e2, b2)));
         Some((point, q.n, q.emission, w[gi] / total * q.chance / q.area.max(1e-12)))
@@ -475,7 +475,7 @@ impl Film {
 
 /// A place on a disc of radius 1, evenly.
 fn disc(u1: f32, u2: f32) -> (f32, f32) {
-    let r = libm::sqrtf(u1);
+    let r = real::sqrtf(u1);
     let (s, c) = crate::math::trig::sincos_turns(u2);
     (r * c, r * s)
 }
@@ -512,7 +512,7 @@ fn shadow(scene: &Scene, mut from: V3, dir: V3, mut tmax: f32, rays: &mut u64) -
                 if pane <= 0.0 {
                     return None;
                 }
-                tint = pbr::mul(tint, t.material.base.map(|c| libm::sqrtf(c) * pane * 0.92));
+                tint = pbr::mul(tint, t.material.base.map(|c| real::sqrtf(c) * pane * 0.92));
                 let step = h.t + 2e-4 * (1.0 + h.t);
                 from = math::add(from, math::scale(dir, step));
                 tmax -= step;
@@ -608,7 +608,7 @@ fn radiance(scene: &Scene, mut ray: Ray, rng: &mut Rng, rays: &mut u64, mut seen
                 let (chance, ln) = scene.lamps.chance_at(hit.instance, hit.primitive, last_p, last_n);
                 let to = math::sub(p, last_p);
                 let d2 = math::dot(to, to);
-                let cos_l = if d2 > 0.0 { (math::dot(ln, to) / libm::sqrtf(d2)).abs() } else { 0.0 };
+                let cos_l = if d2 > 0.0 { (math::dot(ln, to) / real::sqrtf(d2)).abs() } else { 0.0 };
                 if chance > 0.0 && cos_l > 1e-4 {
                     w = pbr::mis(last_pdf, (1.0 - last_sun_share) * chance * d2 / cos_l);
                 }
@@ -629,7 +629,7 @@ fn radiance(scene: &Scene, mut ray: Ray, rng: &mut Rng, rays: &mut u64, mut seen
             let (dir, went_through) = pbr::glass(&m, n, v, hit.front, rng);
             if went_through {
                 // Tinted on the way in and on the way out: the base colour after both.
-                through = pbr::mul(through, m.base.map(libm::sqrtf));
+                through = pbr::mul(through, m.base.map(real::sqrtf));
             }
             ray = Ray { origin: off(p, if went_through { math::scale(ng, -1.0) } else { ng }), dir, tmin: 0.0, tmax: f32::MAX };
             continue;
@@ -659,7 +659,7 @@ fn radiance(scene: &Scene, mut ray: Ray, rng: &mut Rng, rays: &mut u64, mut seen
             scene.lamps.sample(p, n, u0, u1, u2).and_then(|(q, ln, le, chance)| {
                 let to = math::sub(q, p);
                 let d2 = math::dot(to, to);
-                let d = libm::sqrtf(d2);
+                let d = real::sqrtf(d2);
                 let l = math::scale(to, 1.0 / d.max(1e-12));
                 let cos_l = math::dot(ln, l).abs();
                 // (Stopping short of the lamp itself.)
@@ -839,7 +839,7 @@ fn reproject(hist: &History, now: &Frame, w: usize, h: usize) -> (Vec<V3>, Vec<f
         };
         // The four pixels round that place, each used if it saw the same thing there.
         let (fx, fy) = (u - 0.5, v - 0.5);
-        let (x0, y0) = (libm::floorf(fx) as i32, libm::floorf(fy) as i32);
+        let (x0, y0) = (real::floorf(fx) as i32, real::floorf(fy) as i32);
         let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
         let (mut sum, mut wsum, mut worth_sum) = ([0.0f32; 3], 0.0f32, 0.0f32);
         for (dx, dy, wt) in [(0, 0, (1.0 - tx) * (1.0 - ty)), (1, 0, tx * (1.0 - ty)), (0, 1, (1.0 - tx) * ty), (1, 1, tx * ty)] {
@@ -1054,7 +1054,7 @@ impl Progressive {
                     *l = [s[0] * k, s[1] * k, s[2] * k];
                 }
                 let t = now();
-                self.grain = if n <= 16 { post::Grain::new(w, h, &self.light, &self.film.albedo, &self.film.normal, &self.film.depth, 1.0 / libm::sqrtf(n as f32)).map(|g| (g, n)) } else { None };
+                self.grain = if n <= 16 { post::Grain::new(w, h, &self.light, &self.film.albedo, &self.film.normal, &self.film.depth, 1.0 / real::sqrtf(n as f32)).map(|g| (g, n)) } else { None };
                 self.filter_us += now() - t;
                 if self.grain.is_none() {
                     self.settle(n);

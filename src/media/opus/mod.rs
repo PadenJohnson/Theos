@@ -206,8 +206,8 @@ impl Resampler {
                             return 0.0;
                         }
                         let fc = 0.97;
-                        let sinc = if tau == 0.0 { fc } else { libm::sin(core::f64::consts::PI * tau * fc) / (core::f64::consts::PI * tau) };
-                        (sinc * bessel_i0(beta * libm::sqrt(1.0 - x * x)) / bessel_i0(beta)) as f32
+                        let sinc = if tau == 0.0 { fc } else { real::sin(core::f64::consts::PI * tau * fc) / (core::f64::consts::PI * tau) };
+                        (sinc * bessel_i0(beta * real::sqrt(1.0 - x * x)) / bessel_i0(beta)) as f32
                     })
                     .collect();
                 let sum: f32 = t.iter().sum();
@@ -374,7 +374,7 @@ impl OpusDec {
             preskip = u16::from_le_bytes([head[10], head[11]]) as usize;
             let g = i16::from_le_bytes([head[16], head[17]]);
             if g != 0 {
-                gain = libm::powf(10.0, g as f32 / (20.0 * 256.0));
+                gain = real::powf(10.0, g as f32 / (20.0 * 256.0));
             }
             let family = head[18];
             if family == 0 || head.len() < 21 + channels {

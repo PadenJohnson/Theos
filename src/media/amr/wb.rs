@@ -219,7 +219,7 @@ impl Wb {
                 let e = &mut self.exc[EXC + i];
                 *e *= self.pitch_gain[0];
                 *e += self.fixed_gain[0] * self.fixed_vector[i];
-                *e = libm::truncf(*e);
+                *e = real::truncf(*e);
             }
             let fg = self.fixed_gain[0];
             let synth_gain = noise_enhancer(fg, &mut self.prev_tr_gain, voice_fac, stab_fac);

@@ -730,7 +730,7 @@ fn auto_height(sh: &Sheet, r: u32) -> f32 {
         let lines = match (&cell.content, cell.style.wrap) {
             (Content::Text(t), true) => {
                 let per = (sh.width(*c) * 11.0 / cell.style.points()).max(1.0);
-                t.split('\n').map(|l| libm::ceilf(l.chars().count() as f32 / per).max(1.0)).sum::<f32>()
+                t.split('\n').map(|l| real::ceilf(l.chars().count() as f32 / per).max(1.0)).sum::<f32>()
             }
             _ => 1.0,
         };
@@ -1031,7 +1031,7 @@ fn types_extra_drawing(types: &mut String, n: usize) {
 
 /// A number as Excel stores it (shortest round-trip form).
 fn num_text(n: f64) -> String {
-    if n == libm::trunc(n) && libm::fabs(n) < 1e15 {
+    if n == real::trunc(n) && real::fabs(n) < 1e15 {
         format!("{}", n as i64)
     } else {
         format!("{}", n)

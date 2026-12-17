@@ -16,7 +16,7 @@
 //! whoever shows the game draws it: Bravo's paper in the editor and the program window,
 //! a list of lines in `tools/bravotest`.
 //!
-//! Like the mathematics core and Bravo it uses nothing of the kernel (`alloc` and `libm`),
+//! Like the mathematics core and Bravo it uses nothing of the kernel (`alloc` and `real`),
 //! so the same code runs in Theos's apps and in the tools that check it.
 //!
 //! Lengths are in dots, times in seconds, y goes down (as on Bravo's paper), angles are in
@@ -366,7 +366,7 @@ impl World {
     pub fn rod(&mut self, a: u32, b: u32) -> Result<(), String> {
         let (ia, ib) = self.two(a, b)?;
         let (pa, pb) = (self.bodies.bodies[ia].pos, self.bodies.bodies[ib].pos);
-        let far = libm::hypot(pb[0] - pa[0], pb[1] - pa[1]);
+        let far = real::hypot(pb[0] - pa[0], pb[1] - pa[1]);
         self.join(rigid::Link::Rod(far), ia, [0.0, 0.0], Some(ib), [0.0, 0.0])
     }
 
@@ -382,7 +382,7 @@ impl World {
         let ia = self.place_of(a)?;
         let p = [tame(x, FAR), tame(y, FAR)];
         let at = self.bodies.bodies[ia].pos;
-        let far = length.map_or(libm::hypot(p[0] - at[0], p[1] - at[1]), |l| tame(l, FAR).max(0.0));
+        let far = length.map_or(real::hypot(p[0] - at[0], p[1] - at[1]), |l| tame(l, FAR).max(0.0));
         self.join(rigid::Link::Rope(far), ia, [0.0, 0.0], None, p)
     }
 
@@ -624,7 +624,7 @@ impl World {
     fn reach(form: Form) -> f64 {
         match form {
             Form::Ball { radius } => radius,
-            Form::Block { wide, tall } | Form::Solid { wide, tall, .. } => libm::sqrt(wide * wide + tall * tall) / 2.0,
+            Form::Block { wide, tall } | Form::Solid { wide, tall, .. } => real::sqrt(wide * wide + tall * tall) / 2.0,
         }
     }
 
@@ -670,7 +670,7 @@ impl World {
             return Ok(true);
         }
         let g = self.bodies.gravity;
-        let size = libm::sqrt(g[0] * g[0] + g[1] * g[1]);
+        let size = real::sqrt(g[0] * g[0] + g[1] * g[1]);
         // (Down is the way things fall; in a world without falling, down the picture.)
         let down = if size > 1.0e-9 { [g[0] / size, g[1] / size] } else { [0.0, 1.0] };
         Ok(self.met.iter().any(|m| {

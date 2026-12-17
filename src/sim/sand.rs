@@ -80,7 +80,7 @@ impl SandScene {
         for y in 0..NY {
             for x in 0..NX {
                 let (dx, dy) = (x as f32 - NX as f32 * 0.22, y as f32 - NY as f32 * 0.72);
-                let heap = (14.0 - libm::sqrtf(dx * dx + dy * dy) * 0.8).max(0.0) as usize;
+                let heap = (14.0 - real::sqrtf(dx * dx + dy * dy) * 0.8).max(0.0) as usize;
                 for z in 0..(2 + heap).min(NZ) {
                     s.put(x as i32, y as i32, z as i32, SAND);
                 }
@@ -308,7 +308,7 @@ impl SandScene {
         for s in 0..=steps {
             let t = t0.max(0.0) + (t1 - t0.max(0.0)) * s as f32 / steps as f32;
             let c = to_cube(math::add(o, math::scale(d, t)));
-            let (cx, cy, cz) = (libm::floorf(c[0]) as i32, libm::floorf(c[1]) as i32, libm::floorf(c[2]) as i32);
+            let (cx, cy, cz) = (real::floorf(c[0]) as i32, real::floorf(c[1]) as i32, real::floorf(c[2]) as i32);
             if cx < 0 || cy < 0 || cx >= NX as i32 || cy >= NY as i32 {
                 before = None;
                 continue;
@@ -386,8 +386,8 @@ impl Scene for SandScene {
         if self.pour {
             // A trickle from the top, wandering round.
             let t = self.frame as f32 * 0.002;
-            let x = (NX as f32 / 2.0 + libm::sinf(t) * NX as f32 * 0.3) as i32;
-            let y = (NY as f32 / 2.0 + libm::sinf(t * 1.7) * NY as f32 * 0.25) as i32;
+            let x = (NX as f32 / 2.0 + real::sinf(t) * NX as f32 * 0.3) as i32;
+            let y = (NY as f32 / 2.0 + real::sinf(t * 1.7) * NY as f32 * 0.25) as i32;
             for _ in 0..10 {
                 let (dx, dy) = ((self.rand() % 3) as i32 - 1, (self.rand() % 3) as i32 - 1);
                 self.put(x + dx, y + dy, NZ as i32 - 2, SAND);

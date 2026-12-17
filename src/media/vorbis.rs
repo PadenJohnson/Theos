@@ -58,7 +58,7 @@ fn ilog(x: u32) -> u32 {
 fn float32(x: u32) -> f32 {
     let mant = (x & 0x1f_ffff) as f32;
     let exp = ((x & 0x7fe0_0000) >> 21) as i32 - 788;
-    let v = mant * libm::powf(2.0, exp as f32);
+    let v = mant * real::powf(2.0, exp as f32);
     if x & 0x8000_0000 != 0 {
         -v
     } else {
@@ -218,7 +218,7 @@ fn parse_codebook(b: &mut LeBits) -> Option<Codebook> {
         let seq = b.flag();
         let nvals = if lookup == 1 {
             // The largest r with r^dims <= entries.
-            let mut r = (libm::powf(entries as f32, 1.0 / dims as f32)) as usize;
+            let mut r = (real::powf(entries as f32, 1.0 / dims as f32)) as usize;
             while (r + 1).checked_pow(dims as u32).is_some_and(|p| p <= entries) {
                 r += 1;
             }
@@ -370,8 +370,8 @@ impl VorbisDec {
                         // Rising half of the Vorbis power-complementary window.
                         self.windows[k] = (0..n / 2)
                             .map(|i| {
-                                let s = libm::sinf((i as f32 + 0.5) / n as f32 * core::f32::consts::PI);
-                                libm::sinf(core::f32::consts::FRAC_PI_2 * s * s)
+                                let s = real::sinf((i as f32 + 0.5) / n as f32 * core::f32::consts::PI);
+                                real::sinf(core::f32::consts::FRAC_PI_2 * s * s)
                             })
                             .collect();
                     }

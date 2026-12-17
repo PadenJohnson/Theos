@@ -1,12 +1,18 @@
 //! Theos's mathematics core: the numerical pieces several parts of Theos share, written once,
 //! checked once (`tools/mathtest`), and kept free of the kernel (only `core`, `alloc` and
-//! `libm`), so the host tools that check the 3D core, the voice and the rest build them too.
+//! `real`), so the host tools that check the 3D core, the voice and the rest build them too.
+//!
+//! The functions of a real number underneath it all (sines, roots, powers, logarithms,
+//! rounding) are the `real` crate beside these files (`src/math/real`, Theos's own since
+//! December 2026, in place of the libm library): single precision correctly rounded for
+//! every input, double precision within a hair of half a unit, the same bits on the PC and
+//! the Pi (`tools/realtest`).
 //!
 //! - `f4`: four numbers at once in the processor's vector registers (NEON, SSE2, or plain).
 //! - `par`: spreading a loop over the processor's cores (the kernel gives `smp::run`).
 //! - `trig`: sines and cosines of a fraction of a turn, for the many random angles of
-//!   sampling: a polynomial on an eighth of a turn, six times quicker than `libm`'s and
-//!   within 2e-7 of it.
+//!   sampling: a polynomial on an eighth of a turn, quicker than `real`'s and within
+//!   2e-7 of it.
 //! - `rand`: one random-number generator for Theos's own randomness (games, shuffles, RAND,
 //!   screensavers): SplitMix64, safe on every core at once, unbiased below n, fair shuffles.
 //! - `seq`: numbers that spread out (Owen-scrambled Sobol, Burley 2020) and a plain random

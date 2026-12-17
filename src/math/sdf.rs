@@ -67,18 +67,18 @@ impl Shape {
                 };
                 let (qx, qy) = (px.abs() - half[0] + r, py.abs() - half[1] + r);
                 let (ox, oy) = (qx.max(0.0), qy.max(0.0));
-                libm::sqrtf(ox * ox + oy * oy) + qx.max(qy).min(0.0) - r
+                real::sqrtf(ox * ox + oy * oy) + qx.max(qy).min(0.0) - r
             }
             Shape::Circle { c, r } => {
                 let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
-                libm::sqrtf(dx * dx + dy * dy) - r
+                real::sqrtf(dx * dx + dy * dy) - r
             }
             Shape::Capsule { a, b, r } => {
                 let (pax, pay, bax, bay) = (p[0] - a[0], p[1] - a[1], b[0] - a[0], b[1] - a[1]);
                 let l2 = bax * bax + bay * bay;
                 let h = if l2 > 0.0 { ((pax * bax + pay * bay) / l2).clamp(0.0, 1.0) } else { 0.0 };
                 let (dx, dy) = (pax - bax * h, pay - bay * h);
-                libm::sqrtf(dx * dx + dy * dy) - r
+                real::sqrtf(dx * dx + dy * dy) - r
             }
         }
     }
@@ -128,7 +128,7 @@ impl Shape {
             Shape::RoundBox { c, half, r } => {
                 let (top, bottom) = (c[1] - half[1] + r[0].max(r[1]) + 0.5, c[1] + half[1] - r[2].max(r[3]) - 0.5);
                 // (Rows whose middles lie from top to bottom.)
-                let (y0, y1) = (libm::ceilf(top - 0.5) as i32, libm::floorf(bottom - 0.5) as i32 + 1);
+                let (y0, y1) = (real::ceilf(top - 0.5) as i32, real::floorf(bottom - 0.5) as i32 + 1);
                 (y1 > y0).then_some((y0, y1))
             }
             _ => None,
@@ -142,7 +142,7 @@ impl Shape {
         let yc = y as f32 + 0.5;
         // (The pixels whose middles lie from l to r.)
         let span = |l: f32, r: f32| -> Option<(i32, i32)> {
-            let (x0, x1) = (libm::ceilf(l - 0.5) as i32, libm::floorf(r - 0.5) as i32 + 1);
+            let (x0, x1) = (real::ceilf(l - 0.5) as i32, real::floorf(r - 0.5) as i32 + 1);
             (x1 > x0).then_some((x0, x1))
         };
         match *self {
@@ -163,7 +163,7 @@ impl Shape {
                     return None;
                 }
                 // (Where the circle half a pixel in crosses this row's middle.)
-                let hw = libm::sqrtf(ri * ri - dy * dy);
+                let hw = real::sqrtf(ri * ri - dy * dy);
                 span(c[0] - hw, c[0] + hw)
             }
             Shape::Capsule { .. } => None,
@@ -323,7 +323,7 @@ fn shadow_line(b: Box2, r: f32, sigma: f32, yc: f32, xc: f32, step_x: f32, out: 
     // it, within three and a half sigmas (beyond, less than a twentieth of a shade is left).
     let (start, end) = ((-reach).clamp(py - hy, py + hy), reach.clamp(py - hy, py + hy));
     let k = core::f32::consts::FRAC_1_SQRT_2 / sigma;
-    let mass = |t: f32| 0.5 * libm::erff(t * k);
+    let mass = |t: f32| 0.5 * real::erff(t * k);
     // The slices are closer together towards an end that is the shape's own top or bottom:
     // there a rounded shape's width grows as a square root, which spaced by squares grows
     // evenly (taken at each slice's middle, then nearly exact).
@@ -345,7 +345,7 @@ fn shadow_line(b: Box2, r: f32, sigma: f32, yc: f32, xc: f32, step_x: f32, out: 
         let g = mass(t1) - mass(t0);
         let dy = py - at((i as f32 + 0.5) / n);
         let delta = (hy - r - dy.abs()).min(0.0);
-        *sl = (hx - r + libm::sqrtf((r * r - delta * delta).max(0.0)), g);
+        *sl = (hx - r + real::sqrtf((r * r - delta * delta).max(0.0)), g);
         all += g;
     }
     // (Away from the corners every slice is as wide as the box: one slice does.)

@@ -87,7 +87,7 @@ pub fn more(k_inv: f64, speed: f64, bias: f64, mass_scale: f64, impulse_scale: f
 /// direction.
 #[inline]
 pub fn cone(t: [f64; 2], pressed: f64, grip: f64, slide: f64) -> [f64; 2] {
-    let size = libm::sqrt(t[0] * t[0] + t[1] * t[1]);
+    let size = real::sqrt(t[0] * t[0] + t[1] * t[1]);
     if size <= grip * pressed {
         return t;
     }

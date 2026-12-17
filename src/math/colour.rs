@@ -22,7 +22,7 @@ pub fn srgb_to_linear(c: f32) -> f32 {
     if c <= 0.040_45 {
         c / 12.92
     } else {
-        libm::powf((c + 0.055) / 1.055, 2.4)
+        real::powf((c + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -31,7 +31,7 @@ pub fn linear_to_srgb(l: f32) -> f32 {
     if l <= 0.003_130_8 {
         l * 12.92
     } else {
-        1.055 * libm::powf(l, 1.0 / 2.4) - 0.055
+        1.055 * real::powf(l, 1.0 / 2.4) - 0.055
     }
 }
 
@@ -90,7 +90,7 @@ pub fn oklab(c: [f32; 3]) -> [f32; 3] {
     let l = 0.412_221_47 * c[0] + 0.536_332_55 * c[1] + 0.051_445_995 * c[2];
     let m = 0.211_903_5 * c[0] + 0.680_699_5 * c[1] + 0.107_396_96 * c[2];
     let s = 0.088_302_46 * c[0] + 0.281_718_85 * c[1] + 0.629_978_7 * c[2];
-    let (l, m, s) = (libm::cbrtf(l), libm::cbrtf(m), libm::cbrtf(s));
+    let (l, m, s) = (real::cbrtf(l), real::cbrtf(m), real::cbrtf(s));
     [
         0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
         1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
@@ -114,17 +114,17 @@ pub fn from_oklab(lab: [f32; 3]) -> [f32; 3] {
 /// OKLab's polar form: lightness, chroma (how colourful) and hue (radians).
 pub fn oklch(c: [f32; 3]) -> [f32; 3] {
     let [l, a, b] = oklab(c);
-    [l, libm::sqrtf(a * a + b * b), libm::atan2f(b, a)]
+    [l, real::sqrtf(a * a + b * b), real::atan2f(b, a)]
 }
 
 pub fn from_oklch(lch: [f32; 3]) -> [f32; 3] {
-    from_oklab([lch[0], lch[1] * libm::cosf(lch[2]), lch[1] * libm::sinf(lch[2])])
+    from_oklab([lch[0], lch[1] * real::cosf(lch[2]), lch[1] * real::sinf(lch[2])])
 }
 
 /// How different two colours look (the distance in OKLab; about 0.02 is just noticeable).
 pub fn difference(a: [f32; 3], b: [f32; 3]) -> f32 {
     let (p, q) = (oklab(a), oklab(b));
-    libm::sqrtf((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]))
+    real::sqrtf((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]))
 }
 
 /// Whether linear light can be shown (each channel 0 to 1, within rounding).
@@ -193,7 +193,7 @@ fn locus_uv(kelvin: f32) -> ((f32, f32), (f32, f32)) {
     let q0 = { let (x, y) = kelvin_xy(1e6 / (mired - 1.0)); xy_to_uv(x, y) };
     let q1 = { let (x, y) = kelvin_xy(1e6 / (mired + 1.0)); xy_to_uv(x, y) };
     let (dx, dy) = (q1.0 - q0.0, q1.1 - q0.1);
-    let len = libm::sqrtf(dx * dx + dy * dy).max(1e-12);
+    let len = real::sqrtf(dx * dx + dy * dy).max(1e-12);
     // Turned a quarter: above the locus (larger v) is greener.
     let (nx, ny) = (-dy / len, dx / len);
     let n = if ny >= 0.0 { (nx, ny) } else { (-nx, -ny) };
@@ -300,7 +300,7 @@ pub fn light_in(px: &[u32]) -> [f32; 3] {
     if n < 100 {
         return [1.0, 1.0, 1.0];
     }
-    let c = sum.map(|s| libm::pow(s / n as f64, 1.0 / 6.0) as f32);
+    let c = sum.map(|s| real::pow(s / n as f64, 1.0 / 6.0) as f32);
     let y = luminance(c).max(1e-6);
     c.map(|v| v / y)
 }

@@ -44,7 +44,7 @@ impl Bodies {
             for j in i + 1..n {
                 let d = [self.p[j][0] - self.p[i][0], self.p[j][1] - self.p[i][1], self.p[j][2] - self.p[i][2]];
                 let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + s2;
-                let inv = self.g / (r2 * libm::sqrt(r2));
+                let inv = self.g / (r2 * real::sqrt(r2));
                 for k in 0..3 {
                     self.a[i][k] += d[k] * inv * self.m[j];
                     self.a[j][k] -= d[k] * inv * self.m[i];
@@ -79,7 +79,7 @@ impl Bodies {
             e += 0.5 * self.m[i] * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
             for j in i + 1..n {
                 let d = [self.p[j][0] - self.p[i][0], self.p[j][1] - self.p[i][1], self.p[j][2] - self.p[i][2]];
-                e -= self.g * self.m[i] * self.m[j] / libm::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + s2);
+                e -= self.g * self.m[i] * self.m[j] / real::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + s2);
             }
         }
         e
@@ -126,8 +126,8 @@ impl Bodies {
 /// `angle`: (place, speed). (The speed there, from the vis-viva equation: v² = g m (2/r - 1/a).)
 pub fn orbit_start(g: f64, m: f64, a: f64, e: f64, angle: f64) -> (V3, V3) {
     let r = a * (1.0 - e);
-    let speed = libm::sqrt(g * m * (2.0 / r - 1.0 / a));
-    let (s, c) = (libm::sin(angle), libm::cos(angle));
+    let speed = real::sqrt(g * m * (2.0 / r - 1.0 / a));
+    let (s, c) = (real::sin(angle), real::cos(angle));
     ([r * c, r * s, 0.0], [-speed * s, speed * c, 0.0])
 }
 
@@ -135,9 +135,9 @@ pub fn orbit_start(g: f64, m: f64, a: f64, e: f64, angle: f64) -> (V3, V3) {
 /// about the line through the origin at angle `node` in the plane (where the tipped orbit
 /// crosses the plane, as astronomers give a planet's orbit).
 pub fn tilted((p, v): (V3, V3), inclination: f64, node: f64) -> (V3, V3) {
-    let k = [libm::cos(node), libm::sin(node), 0.0];
+    let k = [real::cos(node), real::sin(node), 0.0];
     // Rodrigues' formula: x turned about k by the angle.
-    let (s, c) = (libm::sin(inclination), libm::cos(inclination));
+    let (s, c) = (real::sin(inclination), real::cos(inclination));
     let turn = |x: V3| {
         let kx = [k[1] * x[2] - k[2] * x[1], k[2] * x[0] - k[0] * x[2], k[0] * x[1] - k[1] * x[0]];
         let kd = k[0] * x[0] + k[1] * x[1] + k[2] * x[2];

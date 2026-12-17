@@ -1261,7 +1261,7 @@ pub fn test(key: u32) {
     for k in 0..total {
         let f = if k < RATE as u64 * 15 / 100 { 660.0 } else { 990.0 };
         let fade = 1.0 - k as f64 / total as f64;
-        let v = (libm::sin(k as f64 * f * 2.0 * core::f64::consts::PI / RATE as f64) * 9000.0 * fade) as i16;
+        let v = (real::sin(k as f64 * f * 2.0 * core::f64::consts::PI / RATE as f64) * 9000.0 * fade) as i16;
         pcm.push(v);
         pcm.push(v);
     }
@@ -1470,7 +1470,7 @@ pub fn self_test(pump: &mut dyn FnMut()) {
             for i in 0..n as u64 {
                 let k = t + i;
                 let f = if k < RATE as u64 / 2 { 440.0 } else { 880.0 };
-                let v = (libm::sin(k as f64 * f * 2.0 * core::f64::consts::PI / RATE as f64) * 12000.0) as i16;
+                let v = (real::sin(k as f64 * f * 2.0 * core::f64::consts::PI / RATE as f64) * 12000.0) as i16;
                 buf.push(v);
                 buf.push(v);
             }

@@ -29,14 +29,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::str::FromStr;
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use crate::sync::Mutex;
 
-use acpi::aml::namespace::{AmlName, NamespaceLevelKind};
-use acpi::aml::object::Object;
-use acpi::aml::Interpreter;
-use acpi::Handler;
+use crate::aml::interp::{Aml, Host, Name, Value};
 
 use super::bios::{Bios, Init};
 use super::{Bar0, Report, REPORT};
@@ -175,19 +171,12 @@ pub fn old_chip(r: &Bar0, chipset: u32) {
 
 /// Once the firmware's code can be run (on a worker core): ask it for the chip's VBIOS, and
 /// read what stage 1 reads with it.
-pub fn second_look<H: Handler>(i: &Interpreter<H>) {
+pub fn second_look<H: Host>(i: &Aml<H>) {
     if !WANT_ROM.swap(false, SeqCst) {
         return;
     }
-    let mut devices = Vec::new();
-    let _ = i.namespace.lock().traverse(|path, level| {
-        if level.kind == NamespaceLevelKind::Device {
-            devices.push(path.clone());
-        }
-        Ok(true)
-    });
-    let has_rom = |dev: &AmlName| AmlName::from_str("_ROM").and_then(|n| n.resolve(dev)).is_ok_and(|p| i.namespace.lock().get(p).is_ok());
-    let Some(dev) = devices.into_iter().find(has_rom) else {
+    let has_rom = |dev: &Name| Name::from_str("_ROM").and_then(|n| n.resolve(dev)).is_ok_and(|p| i.get(&p).is_some());
+    let Some(dev) = i.devices().into_iter().filter(|(_, k)| *k == "device").map(|(p, _)| p).find(has_rom) else {
         kprintln!("nvidia: the firmware has no copy of the chip's VBIOS (no _ROM method)");
         return;
     };
@@ -195,10 +184,10 @@ pub fn second_look<H: Handler>(i: &Interpreter<H>) {
     let mut rom: Vec<u8> = Vec::new();
     // 4096 bytes a call; images are 60 to 200 KiB. A chunk of zeros is past the end.
     for off in (0..0x40000u64).step_by(0x1000) {
-        let args = vec![Object::Integer(off).wrap(), Object::Integer(0x1000).wrap()];
+        let args = vec![Value::Integer(off), Value::Integer(0x1000)];
         let chunk = match crate::battery::eval(i, &dev, "_ROM", args) {
-            Ok(Some(o)) => match &*o {
-                Object::Buffer(b) => b.clone(),
+            Ok(Some(o)) => match o {
+                Value::Buffer(b) => b,
                 _ => Vec::new(),
             },
             Ok(None) => Vec::new(),

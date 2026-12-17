@@ -103,31 +103,31 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
     use crate::math::audio::{resample, Biquad, Loudness};
     let tau = core::f32::consts::TAU;
     let pk = Biquad::peak(1000.0, 1.0, 6.0, 48_000.0);
-    let g = 20.0 * libm::log10(pk.gain_at(1000.0, 48_000.0));
+    let g = 20.0 * real::log10(pk.gain_at(1000.0, 48_000.0));
     if (g - 6.0).abs() > 0.05 {
         return Err(format!("a +6 dB peak is {:.2} dB", g));
     }
     let mut m = Loudness::new();
-    let one: Vec<f32> = (0..48_000 * 3).flat_map(|i| [libm::sinf(tau * 997.0 * i as f32 / 48_000.0), 0.0]).collect();
+    let one: Vec<f32> = (0..48_000 * 3).flat_map(|i| [real::sinf(tau * 997.0 * i as f32 / 48_000.0), 0.0]).collect();
     m.push(&one);
     let l = m.integrated();
     if (l + 3.01).abs() > 0.05 {
         return Err(format!("BS.1770's check reads {:.2} LUFS", l));
     }
-    let src: Vec<f32> = (0..22_050).flat_map(|i| { let v = 0.5 * libm::sinf(tau * 1000.0 * i as f32 / 44_100.0); [v, v] }).collect();
+    let src: Vec<f32> = (0..22_050).flat_map(|i| { let v = 0.5 * real::sinf(tau * 1000.0 * i as f32 / 44_100.0); [v, v] }).collect();
     let out = resample(&src, 44_100.0 / 48_000.0);
     let (mut e, mut s) = (0.0f64, 0.0f64);
     for i in 2000..20_000 {
-        let want = 0.5 * libm::sin(core::f64::consts::TAU * 1000.0 * i as f64 / 48_000.0);
+        let want = 0.5 * real::sin(core::f64::consts::TAU * 1000.0 * i as f64 / 48_000.0);
         e += (out[i * 2] as f64 - want) * (out[i * 2] as f64 - want);
         s += want * want;
     }
-    let snr = 10.0 * libm::log10(s / e.max(1e-30));
+    let snr = 10.0 * real::log10(s / e.max(1e-30));
     if snr < 70.0 {
         return Err(format!("a resampled tone is {:.1} dB clean", snr));
     }
     // Slower: as long as asked, the same pitch (counted by the zero crossings).
-    let tone: Vec<f32> = (0..96_000).flat_map(|i| { let v = 0.5 * libm::sinf(tau * 440.0 * i as f32 / 48_000.0); [v, v] }).collect();
+    let tone: Vec<f32> = (0..96_000).flat_map(|i| { let v = 0.5 * real::sinf(tau * 440.0 * i as f32 / 48_000.0); [v, v] }).collect();
     let slow = crate::math::stretch::stretch(&tone, 0.8);
     let mid = &slow[20_000..slow.len() - 40_000];
     let crossings = mid.chunks_exact(2).zip(mid.chunks_exact(2).skip(1)).filter(|(a, b)| (a[0] < 0.0) != (b[0] < 0.0)).count();
@@ -136,7 +136,7 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
         return Err(format!("slower: {:.1} Hz, {} frames", hz, slow.len() / 2));
     }
     // A click on a tone, mended.
-    let mut x: Vec<f32> = (0..20_000).map(|i| 0.3 * libm::sinf(tau * 300.0 * i as f32 / 48_000.0) + 0.1 * libm::sinf(tau * 700.0 * i as f32 / 48_000.0)).collect();
+    let mut x: Vec<f32> = (0..20_000).map(|i| 0.3 * real::sinf(tau * 300.0 * i as f32 / 48_000.0) + 0.1 * real::sinf(tau * 700.0 * i as f32 / 48_000.0)).collect();
     let clean = x.clone();
     for k in 0..5 {
         x[10_000 + k] += 0.5;
@@ -149,7 +149,7 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
     // The stage: everything up at once on a loud tune never clips.
     let tone_was = FX.lock().as_ref().map(|f| f.tone);
     set(Tone { bass: 10.0, treble: 10.0, voices: true, even: true });
-    let loud: Vec<i16> = (0..48_000).flat_map(|i| { let v = (30_000.0 * libm::sinf(tau * 80.0 * i as f32 / 48_000.0)) as i16; [v, v] }).collect();
+    let loud: Vec<i16> = (0..48_000).flat_map(|i| { let v = (30_000.0 * real::sinf(tau * 80.0 * i as f32 / 48_000.0)) as i16; [v, v] }).collect();
     let out = process(&loud).unwrap_or_default();
     let peak = out.iter().map(|v| (*v as i32).abs()).max().unwrap_or(0);
     set(tone_was.unwrap_or_default());

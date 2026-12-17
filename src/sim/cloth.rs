@@ -122,7 +122,7 @@ impl ClothScene {
                     let length = 1.9 + 0.3 * k as f32;
                     let gap = length / links as f32;
                     let a = k as f32 * 1.3;
-                    let lean = [libm::cosf(a) * 0.64, libm::sinf(a) * 0.64, -0.77];
+                    let lean = [real::cosf(a) * 0.64, real::sinf(a) * 0.64, -0.77];
                     let first = b.add([x, 0.0, 4.2], 0.0);
                     let mut last = first;
                     for i in 1..=links {
@@ -161,7 +161,7 @@ impl ClothScene {
                 if jelly && p[0] < RAMP_END {
                     // Out of the slope the shortest way: along its normal.
                     let n = [-RAMP_RISE, 0.0, 1.0];
-                    let k = 1.0 / libm::sqrtf(1.0 + RAMP_RISE * RAMP_RISE);
+                    let k = 1.0 / real::sqrtf(1.0 + RAMP_RISE * RAMP_RISE);
                     let depth = (floor - p[2]) * k;
                     p[0] += n[0] * k * depth;
                     p[2] += n[2] * k * depth;
@@ -187,8 +187,8 @@ impl ClothScene {
         const ALONG: f32 = 0.06;
         let mass = 0.25 * GAP * GAP;
         let t = self.time;
-        let gust = 6.0 + 3.0 * libm::sinf(t * 0.7) + 1.5 * libm::sinf(t * 2.3);
-        let wind = [gust, 0.8 * libm::sinf(t * 1.1), 0.0];
+        let gust = 6.0 + 3.0 * real::sinf(t * 0.7) + 1.5 * real::sinf(t * 2.3);
+        let wind = [gust, 0.8 * real::sinf(t * 1.1), 0.0];
         let b = &mut self.body;
         for j in 0..FY - 1 {
             for i in 0..FX - 1 {
@@ -320,8 +320,8 @@ fn flag_picture() -> Texture {
         let band = y * 3 / h;
         let mut c = [0x1F8A8Au32, 0xF4EBD6, 0xE86A4E][band.min(2)];
         let (dx, dy) = (x as f32 - 62.0, y as f32 - 100.0);
-        let r = libm::sqrtf(dx * dx + dy * dy);
-        let rays = libm::cosf(libm::atan2f(dy, dx) * 12.0);
+        let r = real::sqrtf(dx * dx + dy * dy);
+        let rays = real::cosf(real::atan2f(dy, dx) * 12.0);
         if r < 26.0 || (r < 40.0 && rays > 0.55 && r > 30.0) {
             c = 0xF2B632;
         }

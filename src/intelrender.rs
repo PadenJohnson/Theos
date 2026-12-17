@@ -861,7 +861,7 @@ fn test_scene() -> Result<Scenes, String> {
     for swz in [crate::intelvd::swizzled(), !crate::intelvd::swizzled()] {
         DEPTH_SWIZZLED.store(swz, Relaxed);
         s.depth_out(&mut rows);
-        let off = places.iter().map(|&(x, y, z)| libm::fabsf(f32::from_bits(rows[(y * w + x) as usize]) - z)).fold(0.0f32, f32::max);
+        let off = places.iter().map(|&(x, y, z)| real::fabsf(f32::from_bits(rows[(y * w + x) as usize]) - z)).fold(0.0f32, f32::max);
         if off < 0.003 {
             found = Some(swz);
             break;
@@ -881,7 +881,7 @@ fn test_scene() -> Result<Scenes, String> {
     job(&mut s, &square(8.0, 8.0, 40.0, 40.0, [0.3; 4], lit(1.0, 3), lit(0.0, 1)), &[Part { mix: Mix::Over, depth: Use::Seen, ..plain(0) }], false)?;
     near(at(&mut s, 20, 20), 0xBF6A_638A, 8, "glass over a lit picture")?;
     let d = depth_at(&s, &mut rows, 20, 20);
-    if libm::fabsf(d - 0.5) > 0.003 {
+    if real::fabsf(d - 0.5) > 0.003 {
         return Err(format!("glass was remembered in the depths ({} where 0.5 was)", d));
     }
     let mut said = format!("two draws in a job, a picture times a coloured light, highlights, glass; depths read back and put back{}; a 64x48 job of two draws in {} us", if swz { " (tiled memory swizzled)" } else { "" }, us);

@@ -54,7 +54,7 @@ const FACE: f32 = 1.0 / 9.0;
 /// (the two eased into each other), with a sandbar offshore that's higher in some places
 /// than others.
 fn bed(x: f32, y: f32) -> f32 {
-    let bar = 0.5 * libm::expf(-((x - 27.0) / 3.5) * ((x - 27.0) / 3.5)) * (0.55 + 0.45 * libm::sinf(core::f32::consts::TAU * y / W));
+    let bar = 0.5 * real::expf(-((x - 27.0) / 3.5) * ((x - 27.0) / 3.5)) * (0.55 + 0.45 * real::sinf(core::f32::consts::TAU * y / W));
     let d = x - SHORE;
     // (Over 4 m either side of the edge, from one slope to the other.)
     let t = ((d + 4.0) / 8.0).clamp(0.0, 1.0);
@@ -95,7 +95,7 @@ struct Light {
 /// left).
 fn towards(elev: f32, bearing: f32) -> V3 {
     let (e, b) = (elev.to_radians(), bearing.to_radians());
-    [-libm::cosf(e) * libm::cosf(b), -libm::cosf(e) * libm::sinf(b), libm::sinf(e)]
+    [-real::cosf(e) * real::cosf(b), -real::cosf(e) * real::sinf(b), real::sinf(e)]
 }
 
 fn lights() -> [Light; 4] {
@@ -111,7 +111,7 @@ fn lights() -> [Light; 4] {
 /// overhead, and round the sun its glow.
 fn sky(l: &Light, r: V3) -> V3 {
     let up = r[2].max(0.0);
-    let k = libm::sqrtf(up);
+    let k = real::sqrtf(up);
     let near = math::dot(r, l.sun).max(0.0);
     let (mut g2, mut g8) = (near * near, near);
     for _ in 0..3 {
@@ -185,7 +185,7 @@ impl BeachScene {
 
     /// The incoming wave's height at the open sea's edge, `y` along the shore, at time `t`.
     fn incoming(t: f32, y: f32) -> f32 {
-        SURF.iter().map(|&(a, period, m)| a * libm::cosf(core::f32::consts::TAU * (t / period - m * y / W))).sum()
+        SURF.iter().map(|&(a, period, m)| a * real::cosf(core::f32::consts::TAU * (t / period - m * y / W))).sum()
     }
 
     /// The swell's height at (x, y) at time `t` (deep water: each wave's speed g/ω).
@@ -196,8 +196,8 @@ impl BeachScene {
                 let w = core::f32::consts::TAU / period;
                 let k = w * w / G;
                 let ky = (core::f32::consts::TAU * m / W).clamp(-0.9 * k, 0.9 * k);
-                let kx = libm::sqrtf(k * k - ky * ky);
-                a * libm::cosf(kx * x + ky * y - w * t + start)
+                let kx = real::sqrtf(k * k - ky * ky);
+                a * real::cosf(kx * x + ky * y - w * t + start)
             })
             .sum()
     }
@@ -216,7 +216,7 @@ impl BeachScene {
             let (c, s) = unsafe { (&mut *rows.0.add(j), &mut *sprays.0.add(j)) };
             let y = (j as f32 + 0.5) * W / NY as f32;
             let eta = Self::incoming(t, y);
-            c.sea = Some((d0 + eta, eta * libm::sqrtf(G / d0)));
+            c.sea = Some((d0 + eta, eta * real::sqrtf(G / d0)));
             steps.fetch_add(c.step(dt), core::sync::atomic::Ordering::Relaxed);
             s.throw(c, dt);
             s.step(c, dt);
@@ -233,7 +233,7 @@ impl BeachScene {
             for i in 0..NX {
                 let u = c.speed(i);
                 let from = (i as f32 - u * dt / dx).clamp(0.0, NX as f32 - 1.001);
-                let (k, f) = (from as usize, from - libm::floorf(from));
+                let (k, f) = (from as usize, from - real::floorf(from));
                 let carried = old[k] + (old[k + 1] - old[k]) * f;
                 let (l, r) = (i.saturating_sub(1), (i + 1).min(NX - 1));
                 let steep = ((c.h[r] + c.bed[r]) - (c.h[l] + c.bed[l])).abs() / (2.0 * dx) - SLOPE;
@@ -362,7 +362,7 @@ struct Sea {
     time: f32,
 }
 
-/// A sine quick enough for every pixel (the shader's patterns don't need `libm`'s last bit).
+/// A sine quick enough for every pixel (the shader's patterns don't need `real`'s last bit).
 #[inline]
 fn sin(x: f32) -> f32 {
     crate::math::trig::sincos(x).0
@@ -432,14 +432,14 @@ impl Shader for Sea {
         let under: V3 = if depth < 40.0 {
             let eta = 1.0 / WATER;
             let k2 = 1.0 - eta * eta * (1.0 - cos_i * cos_i);
-            let tdir = math::add(math::scale(d, eta), math::scale(n, eta * cos_i - libm::sqrtf(k2.max(0.0))));
+            let tdir = math::add(math::scale(d, eta), math::scale(n, eta * cos_i - real::sqrtf(k2.max(0.0))));
             let path = depth / (-tdir[2]).max(0.18);
             let f = math::add(p, math::scale(tdir, path));
             // (Wet sand, with the ripples the waves leave in it.)
             let marks = 0.92 + 0.08 * sin(f[0] * 6.0 + sin(f[1] * 1.3) * 2.0);
             let sand = [0.60 * marks, 0.52 * marks, 0.38 * marks];
             core::array::from_fn(|c| {
-                let kept = libm::expf(-TAKES[c] * path);
+                let kept = real::expf(-TAKES[c] * path);
                 sand[c] * lit_floor[c] * kept + scatter[c] * (1.0 - kept)
             })
         } else {
@@ -481,7 +481,7 @@ impl Scene for BeachScene {
         // The viewer stands on the beach, looking out to sea.
         let (yaw, bx) = (self.yaw, 58.0);
         let eye = [bx, W * 0.5, bed(bx, W * 0.5) + 1.65];
-        let ahead = [-libm::cosf(yaw), -libm::sinf(yaw), -0.06];
+        let ahead = [-real::cosf(yaw), -real::sinf(yaw), -0.06];
         // (The water at every point first: its top, depth and foam. A dry point next to water
         // takes that water's level, so the water's surface meets the sand where the two really
         // cross, not at the nearest point: the edge is smooth.)
@@ -520,8 +520,8 @@ impl Scene for BeachScene {
             for &e in &elevs {
                 for a in 0..=AZ {
                     let az = a as f32 / AZ as f32 * core::f32::consts::TAU;
-                    let (ce, se) = (libm::cosf(e.to_radians()), libm::sinf(e.to_radians()));
-                    let dir = [ce * libm::cosf(az), ce * libm::sinf(az), se];
+                    let (ce, se) = (real::cosf(e.to_radians()), real::sinf(e.to_radians()));
+                    let dir = [ce * real::cosf(az), ce * real::sinf(az), se];
                     let c = sky(&l, [dir[0], dir[1], dir[2].max(0.0)]);
                     gv.push(GlowVertex { pos: math::add(eye, math::scale(dir, FAR * 1.2)), light: c });
                 }
@@ -540,9 +540,9 @@ impl Scene for BeachScene {
             if l.stars {
                 for k in 0..260u32 {
                     let (u, v) = (unit(hash(k * 2 + 11)), unit(hash(k * 2 + 12)));
-                    let e = libm::asinf(0.06 + 0.94 * v * v);
+                    let e = real::asinf(0.06 + 0.94 * v * v);
                     let az = u * core::f32::consts::TAU;
-                    let dir = [libm::cosf(e) * libm::cosf(az), libm::cosf(e) * libm::sinf(az), libm::sinf(e)];
+                    let dir = [real::cosf(e) * real::cosf(az), real::cosf(e) * real::sinf(az), real::sinf(e)];
                     let b = 0.35 + 0.9 * unit(hash(k + 999));
                     view::halo(&mut gv, &mut gi, st, math::add(eye, math::scale(dir, FAR)), FAR * 0.0028, [b * 0.9, b * 0.92, b]);
                 }
@@ -562,7 +562,7 @@ impl Scene for BeachScene {
         let mut sea = Mesh::default();
         {
             let far_cols = 26usize;
-            let far_x: Vec<f32> = (0..far_cols).map(|k| -FAR * libm::powf(1.0 - k as f32 / far_cols as f32, 3.0) - 0.0001).collect();
+            let far_x: Vec<f32> = (0..far_cols).map(|k| -FAR * real::powf(1.0 - k as f32 / far_cols as f32, 3.0) - 0.0001).collect();
             let edge: Vec<(f32, f32, f32)> = (0..NY).map(|j| grid[j * NX]).collect();
             let rows_y = NY * copies.len() + 1;
             let cols = far_cols + NX;
@@ -573,7 +573,7 @@ impl Scene for BeachScene {
                     let (x, (z, depth, foam)) = if k < far_cols {
                         let x = far_x[k];
                         let wave = match water {
-                            Water::Surf => Self::incoming(time + x / libm::sqrtf(G * 2.8), y),
+                            Water::Surf => Self::incoming(time + x / real::sqrtf(G * 2.8), y),
                             Water::Swell => Self::swell(time, x, y),
                         };
                         // (Near the edge, the far sea's wave brought to the worked-out water's.)
@@ -607,7 +607,7 @@ impl Scene for BeachScene {
                     let jitter = (unit(hash((j * 977 + k) as u32)) - 0.5) * dy;
                     for &c in &copies {
                         let y = (j as f32 + 0.5) * dy + jitter + c * W;
-                        let r = libm::sqrtf(d.size) * 0.9;
+                        let r = real::sqrtf(d.size) * 0.9;
                         drops.add(&self.ball, &Mat4::translate([d.p[0], y, d.p[1]]).mul(&Mat4::scale([r, r, r])));
                     }
                 }

@@ -24,9 +24,9 @@ impl Dct8 {
     pub fn new() -> Dct8 {
         let mut c = [[0.0f32; 8]; 8];
         for (k, row) in c.iter_mut().enumerate() {
-            let scale = if k == 0 { libm::sqrt(1.0 / 8.0) } else { libm::sqrt(2.0 / 8.0) };
+            let scale = if k == 0 { real::sqrt(1.0 / 8.0) } else { real::sqrt(2.0 / 8.0) };
             for (j, v) in row.iter_mut().enumerate() {
-                *v = (scale * libm::cos(core::f64::consts::PI * (2 * j + 1) as f64 * k as f64 / 16.0)) as f32;
+                *v = (scale * real::cos(core::f64::consts::PI * (2 * j + 1) as f64 * k as f64 / 16.0)) as f32;
             }
         }
         Dct8 { c }

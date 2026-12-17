@@ -211,10 +211,10 @@ pub fn render(f: &crate::fontfile::Face, gid: GlyphId, px: f32) -> Glyph {
     let s = px / f.units_per_em() as f32;
     let adv = (f.glyph_hor_advance(gid).unwrap_or(0) as f32 * s * 64.0 + 0.5) as i32;
     let Some(bb) = f.glyph_bounding_box(gid) else { return Glyph { xmin: 0, ymin: 0, w: 0, h: 0, adv, cov: Vec::new() } };
-    let xmin = libm::floorf(bb.x_min as f32 * s) as i32;
-    let xmax = libm::ceilf(bb.x_max as f32 * s) as i32;
-    let ymin = libm::floorf(bb.y_min as f32 * s) as i32;
-    let ymax = libm::ceilf(bb.y_max as f32 * s) as i32;
+    let xmin = real::floorf(bb.x_min as f32 * s) as i32;
+    let xmax = real::ceilf(bb.x_max as f32 * s) as i32;
+    let ymin = real::floorf(bb.y_min as f32 * s) as i32;
+    let ymax = real::ceilf(bb.y_max as f32 * s) as i32;
     let (w, h) = ((xmax - xmin).max(1) as usize, (ymax - ymin).max(1) as usize);
     let mut r = Raster::new(w, h);
     let mut b = ToRaster { r: &mut r, m: [s, 0.0, 0.0, -s, -xmin as f32, ymax as f32] };

@@ -39,7 +39,7 @@ pub const POOR: f32 = 1.0;
 
 /// How many pixels a brush of radius `r` along `pts` covers (near enough).
 pub fn area(pts: &[(f32, f32)], r: f32) -> f32 {
-    let len: f32 = pts.windows(2).map(|s| libm::sqrtf((s[1].0 - s[0].0) * (s[1].0 - s[0].0) + (s[1].1 - s[0].1) * (s[1].1 - s[0].1))).sum();
+    let len: f32 = pts.windows(2).map(|s| real::sqrtf((s[1].0 - s[0].0) * (s[1].0 - s[0].0) + (s[1].1 - s[0].1) * (s[1].1 - s[0].1))).sum();
     core::f32::consts::PI * r * r + 2.0 * r * len
 }
 
@@ -48,7 +48,7 @@ impl Spot {
     pub fn at(&self, w: usize, h: usize) -> (Vec<(f32, f32)>, f32, (i32, i32)) {
         let pts = self.path.iter().map(|p| (p[0] * w as f32, p[1] * h as f32)).collect();
         let r = (self.radius * w.max(h) as f32).max(1.0);
-        let off = (libm::roundf(self.from[0] * w as f32) as i32, libm::roundf(self.from[1] * h as f32) as i32);
+        let off = (real::roundf(self.from[0] * w as f32) as i32, real::roundf(self.from[1] * h as f32) as i32);
         (pts, r, off)
     }
 }
@@ -74,7 +74,7 @@ fn bounds(pts: &[(f32, f32)], reach: f32, w: usize, h: usize) -> (i32, i32, i32,
         x1 = x1.max(x);
         y1 = y1.max(y);
     }
-    let f = |v: f32| libm::floorf(v) as i32;
+    let f = |v: f32| real::floorf(v) as i32;
     (f(x0 - reach).max(0), f(y0 - reach).max(0), (f(x1 + reach) + 1).min(w as i32), (f(y1 + reach) + 1).min(h as i32))
 }
 
@@ -86,10 +86,10 @@ fn distances(pts: &[(f32, f32)], reach: f32, x0: i32, y0: i32, bw: usize, bh: us
     for (a, b) in segs {
         let (ex, ey) = (b.0 - a.0, b.1 - a.1);
         let len2 = ex * ex + ey * ey;
-        let lo_x = (libm::floorf(a.0.min(b.0) - reach) as i32 - x0).max(0);
-        let hi_x = (libm::ceilf(a.0.max(b.0) + reach) as i32 - x0).min(bw as i32 - 1);
-        let lo_y = (libm::floorf(a.1.min(b.1) - reach) as i32 - y0).max(0);
-        let hi_y = (libm::ceilf(a.1.max(b.1) + reach) as i32 - y0).min(bh as i32 - 1);
+        let lo_x = (real::floorf(a.0.min(b.0) - reach) as i32 - x0).max(0);
+        let hi_x = (real::ceilf(a.0.max(b.0) + reach) as i32 - x0).min(bw as i32 - 1);
+        let lo_y = (real::floorf(a.1.min(b.1) - reach) as i32 - y0).max(0);
+        let hi_y = (real::ceilf(a.1.max(b.1) + reach) as i32 - y0).min(bh as i32 - 1);
         for j in lo_y..=hi_y {
             for i in lo_x..=hi_x {
                 // The cell's middle.
@@ -874,10 +874,10 @@ pub fn faded_tables(hist: &[[u32; 256]]) -> [[u8; 256]; 3] {
     for c in 0..3 {
         let (lo, hi, mid) = ends[c];
         let want = mid + 0.2 * (middle - mid);
-        let gamma = (libm::logf(want) / libm::logf(mid)).clamp(0.5, 2.0);
+        let gamma = (real::logf(want) / real::logf(mid)).clamp(0.5, 2.0);
         for v in 0..256 {
             let t = ((v as f32 - lo as f32) / (hi - lo) as f32).clamp(0.0, 1.0);
-            out[c][v] = (libm::powf(t, gamma) * 255.0 + 0.5) as u8;
+            out[c][v] = (real::powf(t, gamma) * 255.0 + 0.5) as u8;
         }
     }
     out
@@ -929,7 +929,7 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
     let (mut edge, mut n) = (0.0f32, 0.0f32);
     for k in 0..w * h {
         let (x, y) = ((k % w) as f32 + 0.5, (k / w) as f32 + 0.5);
-        let d = libm::sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
+        let d = real::sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
         if (d - r).abs() < 2.0 {
             edge += level(px[k], clean[k]) as f32;
             n += 1.0;
@@ -979,7 +979,7 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
     let mut px: Vec<u32> = smooth
         .iter()
         .map(|&p| {
-            let g = |v: u32, rng: &mut crate::math::seq::Pcg| { let (u1, u2) = (rng.next().max(1e-7), rng.next()); let n = libm::sqrtf(-2.0 * libm::logf(u1)) * libm::cosf(core::f32::consts::TAU * u2); ((v as f32) + 10.0 * n).clamp(0.0, 255.0) as u32 };
+            let g = |v: u32, rng: &mut crate::math::seq::Pcg| { let (u1, u2) = (rng.next().max(1e-7), rng.next()); let n = real::sqrtf(-2.0 * real::logf(u1)) * real::cosf(core::f32::consts::TAU * u2); ((v as f32) + 10.0 * n).clamp(0.0, 255.0) as u32 };
             0xFF00_0000 | g((p >> 16) & 0xFF, &mut rng) << 16 | g((p >> 8) & 0xFF, &mut rng) << 8 | g(p & 0xFF, &mut rng)
         })
         .collect();

@@ -22,28 +22,28 @@ pub fn boxes(sigma: f32, passes: usize) -> Vec<usize> {
     let n = passes.max(1) as f32;
     let s2 = sigma.max(0.0) * sigma.max(0.0);
     // The ideal width, then the odd widths either side of it and how many of each.
-    let ideal = libm::sqrtf(12.0 * s2 / n + 1.0);
-    let mut lo = libm::floorf(ideal) as i32;
+    let ideal = real::sqrtf(12.0 * s2 / n + 1.0);
+    let mut lo = real::floorf(ideal) as i32;
     if lo % 2 == 0 {
         lo -= 1;
     }
     let lo = lo.max(1);
     let hi = lo + 2;
     let lo_f = lo as f32;
-    let m = libm::roundf((12.0 * s2 - n * lo_f * lo_f - 4.0 * n * lo_f - 3.0 * n) / (-4.0 * lo_f - 4.0)).clamp(0.0, n) as usize;
+    let m = real::roundf((12.0 * s2 - n * lo_f * lo_f - 4.0 * n * lo_f - 3.0 * n) / (-4.0 * lo_f - 4.0)).clamp(0.0, n) as usize;
     (0..passes.max(1)).map(|i| (if i < m { lo } else { hi } as usize - 1) / 2).collect()
 }
 
 /// How far the boxes actually spread (their combined standard deviation).
 pub fn spread(radii: &[usize]) -> f32 {
     let v: f32 = radii.iter().map(|&r| ((2 * r + 1) * (2 * r + 1) - 1) as f32 / 12.0).sum();
-    libm::sqrtf(v)
+    real::sqrtf(v)
 }
 
 /// A small Gaussian's weights (radius 3σ), in 15-bit fixed point adding up to 32768.
 fn kernel_q15(sigma: f32) -> Vec<u32> {
-    let r = libm::ceilf(3.0 * sigma) as i32;
-    let w: Vec<f32> = (-r..=r).map(|i| libm::expf(-(i * i) as f32 / (2.0 * sigma * sigma))).collect();
+    let r = real::ceilf(3.0 * sigma) as i32;
+    let w: Vec<f32> = (-r..=r).map(|i| real::expf(-(i * i) as f32 / (2.0 * sigma * sigma))).collect();
     let total: f32 = w.iter().sum();
     let mut q: Vec<u32> = w.iter().map(|v| (v / total * 32768.0 + 0.5) as u32).collect();
     // Exactly 32768 (the rounding's leftover on the middle), so an even picture stays even.
@@ -249,8 +249,8 @@ pub fn gauss_f32(plane: &mut [f32], w: usize, h: usize, sigma: f32) {
     let mut tmp = vec![0.0f32; len];
     if sigma < 3.0 {
         // The Gaussian's own weights, across then down.
-        let r = libm::ceilf(3.0 * sigma) as isize;
-        let k: Vec<f32> = (-r..=r).map(|i| libm::expf(-(i * i) as f32 / (2.0 * sigma * sigma))).collect();
+        let r = real::ceilf(3.0 * sigma) as isize;
+        let k: Vec<f32> = (-r..=r).map(|i| real::expf(-(i * i) as f32 / (2.0 * sigma * sigma))).collect();
         let total: f32 = k.iter().sum();
         let k: Vec<f32> = k.iter().map(|v| v / total).collect();
         for y in 0..h {
@@ -314,5 +314,5 @@ pub fn edge(d: f32, sigma: f32) -> f32 {
     if sigma <= 0.0 {
         return if d <= 0.0 { 1.0 } else { 0.0 };
     }
-    0.5 * libm::erfcf(d / (sigma * core::f32::consts::SQRT_2))
+    0.5 * real::erfcf(d / (sigma * core::f32::consts::SQRT_2))
 }

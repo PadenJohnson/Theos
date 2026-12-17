@@ -107,7 +107,7 @@ impl Spring {
         let w = self.omega;
         let c1 = self.value - target;
         let c2 = self.velocity + w * c1;
-        let e = libm::expf(-w * dt.max(0.0));
+        let e = real::expf(-w * dt.max(0.0));
         self.value = target + (c1 + c2 * dt) * e;
         self.velocity = (c2 - w * (c1 + c2 * dt)) * e;
     }

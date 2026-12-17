@@ -151,7 +151,7 @@ impl Nb {
             }
             set_fixed_vector(&mut self.exc[EXC..], &fs, self.fixed_gain[4], SUB);
             for i in 0..SUB {
-                self.exc[EXC + i] = libm::truncf(self.exc[EXC + i]);
+                self.exc[EXC + i] = real::truncf(self.exc[EXC + i]);
             }
             let lsf = self.lsf_q[sub];
             let avg = self.lsf_avg;
@@ -406,7 +406,7 @@ impl Nb {
     fn fixed_gain_smooth(&mut self, lsf: &[f32; ORDER], avg: &[f32; ORDER]) -> f32 {
         let mut diff = 0.0f32;
         for i in 0..ORDER {
-            diff = (diff as f64 + libm::fabs((avg[i] - lsf[i]) as f64) / avg[i] as f64) as f32;
+            diff = (diff as f64 + real::fabs((avg[i] - lsf[i]) as f64) / avg[i] as f64) as f32;
         }
         self.diff_count = self.diff_count.wrapping_add(1);
         if diff as f64 <= 0.65 {
@@ -494,7 +494,7 @@ impl Nb {
             scale_to_energy(&mut e, energy, SUB);
         }
         lp_synthesis(&mut self.samples_in, ORDER, lpc, &e, SUB, ORDER);
-        self.samples_in[ORDER..].iter().any(|s| libm::fabsf(*s) > 32768.0)
+        self.samples_in[ORDER..].iter().any(|s| real::fabsf(*s) > 32768.0)
     }
 
     fn update_state(&mut self) {

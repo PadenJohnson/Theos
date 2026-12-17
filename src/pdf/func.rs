@@ -111,9 +111,9 @@ fn run_calc(code: &[Op], st: &mut Vec<f32>, depth: u32) {
                     "div" => b2(st, |a, b| if b != 0.0 { a / b } else { 0.0 }),
                     "idiv" => b2(st, |a, b| if b as i32 != 0 { (a as i32 / b as i32) as f32 } else { 0.0 }),
                     "mod" => b2(st, |a, b| if b as i32 != 0 { (a as i32 % b as i32) as f32 } else { 0.0 }),
-                    "exp" => b2(st, libm::powf),
+                    "exp" => b2(st, real::powf),
                     "atan" => b2(st, |a, b| {
-                        let d = libm::atan2f(a, b).to_degrees();
+                        let d = real::atan2f(a, b).to_degrees();
                         if d < 0.0 {
                             d + 360.0
                         } else {
@@ -122,16 +122,16 @@ fn run_calc(code: &[Op], st: &mut Vec<f32>, depth: u32) {
                     }),
                     "abs" => b1(st, |a| a.abs()),
                     "neg" => b1(st, |a| -a),
-                    "ceiling" => b1(st, libm::ceilf),
-                    "floor" => b1(st, libm::floorf),
-                    "round" => b1(st, libm::roundf),
-                    "truncate" | "cvi" => b1(st, libm::truncf),
+                    "ceiling" => b1(st, real::ceilf),
+                    "floor" => b1(st, real::floorf),
+                    "round" => b1(st, real::roundf),
+                    "truncate" | "cvi" => b1(st, real::truncf),
                     "cvr" => {}
-                    "sqrt" => b1(st, |a| libm::sqrtf(a.max(0.0))),
-                    "sin" => b1(st, |a| libm::sinf(a.to_radians())),
-                    "cos" => b1(st, |a| libm::cosf(a.to_radians())),
-                    "ln" => b1(st, |a| libm::logf(a.max(1e-30))),
-                    "log" => b1(st, |a| libm::log10f(a.max(1e-30))),
+                    "sqrt" => b1(st, |a| real::sqrtf(a.max(0.0))),
+                    "sin" => b1(st, |a| real::sinf(a.to_radians())),
+                    "cos" => b1(st, |a| real::cosf(a.to_radians())),
+                    "ln" => b1(st, |a| real::logf(a.max(1e-30))),
+                    "log" => b1(st, |a| real::log10f(a.max(1e-30))),
                     "eq" => b2(st, |a, b| (a == b) as i32 as f32),
                     "ne" => b2(st, |a, b| (a != b) as i32 as f32),
                     "gt" => b2(st, |a, b| (a > b) as i32 as f32),
@@ -252,7 +252,7 @@ impl Func {
         match self {
             Func::Exp { c0, c1, n, domain } => {
                 let x = input.first().copied().unwrap_or(0.0).clamp(domain[0], domain[1]);
-                let t = if *n == 1.0 { x } else { libm::powf(x, *n) };
+                let t = if *n == 1.0 { x } else { real::powf(x, *n) };
                 c0.iter().zip(c1.iter()).map(|(a, b)| a + t * (b - a)).collect()
             }
             Func::Stitch { domain, funcs, bounds, encode } => {
@@ -277,9 +277,9 @@ impl Func {
                     let e = if d1 != d0 { e0 + (x - d0) * (e1 - e0) / (d1 - d0) } else { e0 };
                     let e = e.clamp(0.0, (size[i] - 1) as f32);
                     if i == 0 {
-                        frac = e - libm::floorf(e);
+                        frac = e - real::floorf(e);
                     }
-                    idx.push(libm::floorf(e) as usize);
+                    idx.push(real::floorf(e) as usize);
                 }
                 let max = ((1u64 << bps) - 1) as f32;
                 let sample = |idx: &[usize], j: usize| -> f32 {

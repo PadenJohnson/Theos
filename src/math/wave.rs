@@ -56,8 +56,8 @@ impl Pond {
         for n in 0..h {
             for m in 0..w {
                 let (kx, ky) = (pi * m as f32 / lx, pi * n as f32 / ly);
-                let k = libm::sqrtf(kx * kx + ky * ky);
-                let w2 = (GRAVITY * k + TENSION * k * k * k) * libm::tanhf(k * depth);
+                let k = real::sqrtf(kx * kx + ky * ky);
+                let w2 = (GRAVITY * k + TENSION * k * k * k) * real::tanhf(k * depth);
                 rate2.push(w2);
                 if m == 0 && n == 0 {
                     // (The pond's level as a whole doesn't move.)
@@ -65,11 +65,11 @@ impl Pond {
                     continue;
                 }
                 let g = if calm > 0.0 { 1.0 / calm } else { 0.0 } + 2.0 * thick * k * k;
-                let e = libm::expf(-g * dt);
+                let e = real::expf(-g * dt);
                 let wd2 = w2 - g * g;
                 if wd2 > 1e-6 {
-                    let wd = libm::sqrtf(wd2);
-                    let (s, c) = (libm::sinf(wd * dt), libm::cosf(wd * dt));
+                    let wd = real::sqrtf(wd2);
+                    let (s, c) = (real::sinf(wd * dt), real::cosf(wd * dt));
                     step.push([e * (c + g / wd * s), e * s / wd, -e * w2 / wd * s, e * (c - g / wd * s)]);
                 } else {
                     // (Too much friction to swing: it just sinks back.)
@@ -86,11 +86,11 @@ impl Pond {
     fn bell(&self, x: f32, y: f32, radius: f32) -> (Vec<f32>, Vec<f32>) {
         let pi = core::f32::consts::PI;
         let side = |n: usize, l: f32, at: f32| -> Vec<f32> {
-            let norm = radius * libm::sqrtf(2.0 * pi) / l;
+            let norm = radius * real::sqrtf(2.0 * pi) / l;
             (0..n)
                 .map(|m| {
                     let k = pi * m as f32 / l;
-                    let fall = libm::expf(-0.5 * k * k * radius * radius);
+                    let fall = real::expf(-0.5 * k * k * radius * radius);
                     // (Waves too short for the bell to hold aren't worth working out.)
                     if fall < 1e-7 {
                         return 0.0;
@@ -140,7 +140,7 @@ impl Pond {
 
     /// The rate (radians a second) wave (m, n) swings at.
     pub fn rate(&self, m: usize, n: usize) -> f32 {
-        libm::sqrtf(self.rate2[n * self.w + m])
+        real::sqrtf(self.rate2[n * self.w + m])
     }
 
     /// `dt` seconds on: every wave turned, then the surface's heights from them.

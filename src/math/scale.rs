@@ -8,8 +8,8 @@ pub fn nice_num(x: f64, round: bool) -> f64 {
     if !(x > 0.0) || !x.is_finite() {
         return 1.0;
     }
-    let e = libm::floor(libm::log10(x));
-    let p = libm::pow(10.0, e);
+    let e = real::floor(real::log10(x));
+    let p = real::pow(10.0, e);
     let f = x / p;
     let n = if round {
         if f < 1.5 {
@@ -54,8 +54,8 @@ pub fn ticks(lo: f64, hi: f64, n: usize) -> (f64, f64, f64) {
     let n = n.max(2) as f64;
     let range = nice_num(hi - lo, false);
     let step = nice_num(range / (n - 1.0), true);
-    let first = libm::floor(lo / step + 1e-9) * step;
-    let last = libm::ceil(hi / step - 1e-9) * step;
+    let first = real::floor(lo / step + 1e-9) * step;
+    let last = real::ceil(hi / step - 1e-9) * step;
     (first, last.max(first + step), step)
 }
 
@@ -80,7 +80,7 @@ pub fn decimals(step: f64) -> usize {
     }
     let mut d = 0;
     let mut s = step;
-    while d < 10 && libm::fabs(s - libm::round(s)) > 1e-6 * s.max(1.0) {
+    while d < 10 && real::fabs(s - real::round(s)) > 1e-6 * s.max(1.0) {
         s *= 10.0;
         d += 1;
     }
@@ -94,5 +94,5 @@ pub fn label_every(count: usize, width: f64, gap: f64, length: f64) -> usize {
         return 1;
     }
     let need = count as f64 * (width + gap);
-    (libm::ceil(need / length) as usize).max(1)
+    (real::ceil(need / length) as usize).max(1)
 }

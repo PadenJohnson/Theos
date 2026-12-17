@@ -57,8 +57,8 @@ pub fn run() -> Result<String, String> {
     let total: f32 = img.iter().sum();
     let var: f32 = (0..w * h).map(|i| { let d = (i % w) as f32 - 100.0; img[i] * d * d }).sum::<f32>() / total;
     let s = blur::spread(&blur::boxes(12.0, 3));
-    if (total - 1.0).abs() > 1e-3 || (libm::sqrtf(var) / s - 1.0).abs() > 0.01 {
-        return Err(format!("blur: total {} spread {} (boxes {})", total, libm::sqrtf(var), s));
+    if (total - 1.0).abs() > 1e-3 || (real::sqrtf(var) / s - 1.0).abs() > 0.01 {
+        return Err(format!("blur: total {} spread {} (boxes {})", total, real::sqrtf(var), s));
     }
     if blur::gauss_u8(&vec![77u8; 64 * 48], 64, 48, 5.0).iter().any(|&v| v != 77) {
         return Err(String::from("blur: an even picture changed"));
@@ -76,7 +76,7 @@ pub fn run() -> Result<String, String> {
     let stripes: Vec<u32> = (0..400 * 300usize).map(|i| if ((i % 400) * 7 / 3) % 2 == 0 { 0xFFFF_FFFF } else { 0xFF00_0000 }).collect();
     let small = resize::resize(&stripes, 400, 300, 100, 75, resize::Filter::Lanczos);
     let mean = small.iter().map(|&p| (p & 255) as f32).sum::<f32>() / small.len() as f32;
-    let sd = libm::sqrtf(small.iter().map(|&p| { let d = (p & 255) as f32 - mean; d * d }).sum::<f32>() / small.len() as f32);
+    let sd = real::sqrtf(small.iter().map(|&p| { let d = (p & 255) as f32 - mean; d * d }).sum::<f32>() / small.len() as f32);
     if sd > 10.0 {
         return Err(format!("resize: stripes shrunk spread {}", sd));
     }
@@ -118,7 +118,7 @@ pub fn run() -> Result<String, String> {
     let photo = Image { w: pw, h: ph, px: (0..pw * ph).map(|i| if inside((i % pw) as f32 + 0.5, (i / pw) as f32 + 0.5) { 0xFFF0_EEE8 } else { 0xFF30_3438 }).collect(), opaque: true };
     let lum: Vec<u8> = photo.px.iter().map(|&p| (p & 255) as u8).collect();
     let found = resize::find_page(&lum, pw, ph).ok_or("the page wasn't found")?;
-    let off = (0..4).map(|k| libm::sqrtf((found[k].0 - corners[k].0) * (found[k].0 - corners[k].0) + (found[k].1 - corners[k].1) * (found[k].1 - corners[k].1))).fold(0.0f32, f32::max);
+    let off = (0..4).map(|k| real::sqrtf((found[k].0 - corners[k].0) * (found[k].0 - corners[k].0) + (found[k].1 - corners[k].1) * (found[k].1 - corners[k].1))).fold(0.0f32, f32::max);
     if off > 3.0 {
         return Err(format!("page corners {} pixels off", off));
     }

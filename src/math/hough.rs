@@ -66,18 +66,18 @@ pub fn tilt(lum: &[u8], w: usize, h: usize, max_deg: f32) -> Option<Tilt> {
         return None;
     }
     let mean = total / edges.len() as f32;
-    let diag = libm::sqrtf((w * w + h * h) as f32) as usize + 2;
+    let diag = real::sqrtf((w * w + h * h) as f32) as usize + 2;
     let n_ang = (2.0 * max_deg / STEP) as usize + 1;
     let spread = (2.0 / STEP) as i32;
     // Two accumulators: lines near level (their normal near 90 degrees) and near upright
     // (normal near 0).
     let mut level = vec![0f32; n_ang * 2 * diag];
     let mut upright = vec![0f32; n_ang * 2 * diag];
-    let (sin_t, cos_t): (Vec<f32>, Vec<f32>) = (0..n_ang).map(|i| (-max_deg + i as f32 * STEP).to_radians()).map(|a| (libm::sinf(a), libm::cosf(a))).unzip();
+    let (sin_t, cos_t): (Vec<f32>, Vec<f32>) = (0..n_ang).map(|i| (-max_deg + i as f32 * STEP).to_radians()).map(|a| (real::sinf(a), real::cosf(a))).unzip();
     for &(x, y, gx, gy) in &edges {
         let m = gx.abs() + gy.abs();
         // The normal's direction, in -45..135 degrees.
-        let mut phi = libm::atan2f(gy, gx).to_degrees();
+        let mut phi = real::atan2f(gy, gx).to_degrees();
         if phi < -45.0 {
             phi += 180.0;
         }
@@ -133,7 +133,7 @@ pub fn tilt(lum: &[u8], w: usize, h: usize, max_deg: f32) -> Option<Tilt> {
     // pixels of it, along their spread: total least squares), which isn't held to the
     // grid's tenths: its lean (the normal's turn, as above).
     let refine = |d: f32, rho0: f32, is_level: bool| -> f32 {
-        let (sd, cd) = (libm::sinf(d.to_radians()), libm::cosf(d.to_radians()));
+        let (sd, cd) = (real::sinf(d.to_radians()), real::cosf(d.to_radians()));
         let (mut sw, mut sx, mut sy) = (0.0f64, 0.0f64, 0.0f64);
         let mut pts = Vec::new();
         for &(x, y, gx, gy) in &edges {
@@ -144,7 +144,7 @@ pub fn tilt(lum: &[u8], w: usize, h: usize, max_deg: f32) -> Option<Tilt> {
             }
             // (Its own direction must agree too: not a crossing line's edge.)
             let (nx, ny) = if is_level { (-sd, cd) } else { (cd, sd) };
-            let m = libm::sqrtf(gx * gx + gy * gy).max(1e-6);
+            let m = real::sqrtf(gx * gx + gy * gy).max(1e-6);
             if ((gx * nx + gy * ny) / m).abs() < 0.995 {
                 continue;
             }
@@ -165,7 +165,7 @@ pub fn tilt(lum: &[u8], w: usize, h: usize, max_deg: f32) -> Option<Tilt> {
             sxy += wgt * (x - mx) * (y - my);
         }
         // The direction of most spread, in degrees (y down).
-        let beta = (0.5 * libm::atan2(2.0 * sxy, sxx - syy)).to_degrees() as f32;
+        let beta = (0.5 * real::atan2(2.0 * sxy, sxx - syy)).to_degrees() as f32;
         let d2 = if is_level {
             beta
         } else {

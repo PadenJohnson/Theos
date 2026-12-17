@@ -83,7 +83,7 @@ impl Cs {
                 let (fx, fz) = (fy + a / 500.0, fy - b / 200.0);
                 let f = |t: f32| if t > 0.2069 { t * t * t } else { (t - 0.1379) * 0.1284 };
                 let (x, y, z) = (0.9505 * f(fx), f(fy), 1.089 * f(fz));
-                let lin = |c: f32| if c <= 0.0031308 { 12.92 * c } else { 1.055 * libm::powf(c.max(0.0), 1.0 / 2.4) - 0.055 };
+                let lin = |c: f32| if c <= 0.0031308 { 12.92 * c } else { 1.055 * real::powf(c.max(0.0), 1.0 / 2.4) - 0.055 };
                 pack(lin(3.2406 * x - 1.5372 * y - 0.4986 * z), lin(-0.9689 * x + 1.8758 * y + 0.0415 * z), lin(0.0557 * x - 0.204 * y + 1.057 * z))
             }
             Cs::Indexed(ix) => {
@@ -286,7 +286,7 @@ impl Shading {
                     if disc < 0.0 {
                         return self.bg;
                     }
-                    let sq = libm::sqrtf(disc);
+                    let sq = real::sqrtf(disc);
                     let s1 = (b + sq) / a;
                     let s2 = (b - sq) / a;
                     if r0 + s1 * dr >= 0.0 {
@@ -1211,7 +1211,7 @@ impl Ren<'_> {
             return;
         }
         let q = |v: f32| (v * 256.0) as i32;
-        let (fx, fy) = (libm::floorf(ox), libm::floorf(oy));
+        let (fx, fy) = (real::floorf(ox), real::floorf(oy));
         let (sx, sy) = (((ox - fx) * 4.0) as u8, ((oy - fy) * 4.0) as u8);
         let key = (font_id, code, [q(trm[0]), q(trm[1]), q(trm[2]), q(trm[3])], sx, sy);
         let cached = self.doc.glyphs.borrow().get(&key).cloned();
@@ -1223,8 +1223,8 @@ impl Ren<'_> {
                 font.outline(code, &mut PathBuilder { m, out: &mut path });
                 let b = match bbox(&path) {
                     Some((x0, y0, x1, y1)) if x1 - x0 < 2000.0 && y1 - y0 < 2000.0 => {
-                        let (gx0, gy0) = (libm::floorf(x0) as i32 - 1, libm::floorf(y0) as i32 - 1);
-                        let (w, h) = ((libm::ceilf(x1) as i32 - gx0 + 1) as usize, (libm::ceilf(y1) as i32 - gy0 + 1) as usize);
+                        let (gx0, gy0) = (real::floorf(x0) as i32 - 1, real::floorf(y0) as i32 - 1);
+                        let (w, h) = ((real::ceilf(x1) as i32 - gx0 + 1) as usize, (real::ceilf(y1) as i32 - gy0 + 1) as usize);
                         let mut r = Raster::new(w, h);
                         feed(&mut r, &path, gx0 as f32, gy0 as f32);
                         GlyphBmp { x0: gx0, y0: gy0, w, h, cov: r.mask(false) }
@@ -1575,8 +1575,8 @@ pub fn draw_image(c: &mut Canvas, img: &Img, m: &M, clip: Option<&Clip>, alpha: 
     let (cw, ch) = (c.w as i32, c.h as i32);
     let mut bx0 = (x0 as i32).max(0);
     let mut by0 = (y0 as i32).max(0);
-    let mut bx1 = (libm::ceilf(x1) as i32).min(cw);
-    let mut by1 = (libm::ceilf(y1) as i32).min(ch);
+    let mut bx1 = (real::ceilf(x1) as i32).min(cw);
+    let mut by1 = (real::ceilf(y1) as i32).min(ch);
     if let Some(cl) = clip {
         let (a, b, cc, d) = cl.bounds();
         bx0 = bx0.max(a);

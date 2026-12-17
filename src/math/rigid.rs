@@ -38,7 +38,7 @@
 //! before it's pushed back, below what single precision can tell apart a few metres from
 //! the origin (friction, which follows that push, came out a tenth off). Units are the
 //! caller's; metres, kilograms and seconds with gravity 9.81 are natural (`World::new`), and
-//! any other length unit can be said (`World::with_unit`). Only `core`, `alloc` and `libm`.
+//! any other length unit can be said (`World::with_unit`). Only `core`, `alloc` and `real`.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -318,7 +318,7 @@ impl Body {
     pub fn turned(mut self, angle: f64) -> Body {
         self.angle = angle;
         self.prev_angle = angle;
-        self.cs = (libm::cos(angle), libm::sin(angle));
+        self.cs = (real::cos(angle), real::sin(angle));
         self.prev_cs = self.cs;
         self
     }
@@ -367,7 +367,7 @@ impl Body {
     pub fn place(&mut self, pos: V2, angle: f64) {
         self.pos = pos;
         self.angle = angle;
-        self.cs = (libm::cos(angle), libm::sin(angle));
+        self.cs = (real::cos(angle), real::sin(angle));
         self.prev_pos = pos;
         self.prev_angle = angle;
         self.prev_cs = self.cs;
@@ -412,7 +412,7 @@ impl Body {
     fn push(&mut self, r: V2, p: V2) {
         self.pos = add(self.pos, mul(p, self.inv_mass));
         self.angle += self.inv_inertia * cross(r, p);
-        self.cs = (libm::cos(self.angle), libm::sin(self.angle));
+        self.cs = (real::cos(self.angle), real::sin(self.angle));
     }
 
     /// Change its velocity by an impulse `p` at `r`.
@@ -583,7 +583,7 @@ pub struct Stats {
 /// How two bodies' surfaces combine: (grip, slide, bounce). The usual: the friction's
 /// geometric mean, the bouncier's bounce.
 pub fn usual_mix(a: &Body, b: &Body) -> (f64, f64, f64) {
-    (libm::sqrt(a.grip * b.grip), libm::sqrt(a.slide * b.slide), a.bounce.max(b.bounce))
+    (real::sqrt(a.grip * b.grip), real::sqrt(a.slide * b.slide), a.bounce.max(b.bounce))
 }
 
 pub struct World {
@@ -658,7 +658,7 @@ impl World {
     pub fn add(&mut self, mut b: Body) -> usize {
         b.prev_pos = b.pos;
         b.prev_angle = b.angle;
-        b.cs = (libm::cos(b.angle), libm::sin(b.angle));
+        b.cs = (real::cos(b.angle), real::sin(b.angle));
         b.prev_cs = b.cs;
         self.bodies.push(b);
         self.bodies.len() - 1
@@ -996,7 +996,7 @@ impl World {
             if (b.moves() && !b.asleep) || b.kinematic {
                 b.pos = add(b.pos, mul(b.vel, h));
                 b.angle += b.spin * h;
-                b.cs = (libm::cos(b.angle), libm::sin(b.angle));
+                b.cs = (real::cos(b.angle), real::sin(b.angle));
             }
         }
         // Where a circle touches now (it may have rolled on, or over a corner).

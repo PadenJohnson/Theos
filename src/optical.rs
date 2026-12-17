@@ -325,7 +325,7 @@ fn test_disc(cdb: &[u8; 12], len: usize) -> Result<Vec<u8>, u32> {
                 let root = [261.63f32, 349.23, 466.16][t];
                 for i in 0..audiocd::RAW / 4 {
                     let k = (sector as usize * (audiocd::RAW / 4) + i) as f32 / 44_100.0;
-                    let x = [1.0f32, 1.26, 1.5].iter().map(|m| libm::sinf(core::f32::consts::TAU * root * m * k)).sum::<f32>() / 3.0;
+                    let x = [1.0f32, 1.26, 1.5].iter().map(|m| real::sinf(core::f32::consts::TAU * root * m * k)).sum::<f32>() / 3.0;
                     let smp = ((x * 9000.0) as i16).to_le_bytes();
                     let o = s * audiocd::RAW + i * 4;
                     v[o..o + 2].copy_from_slice(&smp);

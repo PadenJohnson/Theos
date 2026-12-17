@@ -10,13 +10,13 @@
 //! 0..1440: an evening sunset west of Greenwich is past midnight UTC); latitude north and
 //! longitude east are positive.
 
-use libm::{acos, asin, cos, sin, tan};
+use real::{acos, asin, cos, sin, tan};
 
 const RAD: f64 = core::f64::consts::PI / 180.0;
 
 /// `x` brought into 0..360.
 fn wrap(x: f64) -> f64 {
-    x - 360.0 * libm::floor(x / 360.0)
+    x - 360.0 * real::floor(x / 360.0)
 }
 
 /// The Julian day of a date (Gregorian) at `minutes` after midnight UTC.
@@ -24,7 +24,7 @@ pub fn julian_day(y: i32, m: u32, d: u32, minutes: f64) -> f64 {
     let (y, m) = if m <= 2 { (y - 1, m + 12) } else { (y, m) };
     let a = y.div_euclid(100);
     let b = 2 - a + a.div_euclid(4);
-    libm::floor(365.25 * (y + 4716) as f64) + libm::floor(30.6001 * (m + 1) as f64) + d as f64 + b as f64 - 1524.5 + minutes / 1440.0
+    real::floor(365.25 * (y + 4716) as f64) + real::floor(30.6001 * (m + 1) as f64) + d as f64 + b as f64 - 1524.5 + minutes / 1440.0
 }
 
 /// The sun's declination (degrees) and the equation of time (minutes) at Julian day `jd`.
@@ -156,15 +156,15 @@ pub fn next_phase(jd: f64, elongation: f64) -> f64 {
 
 /// A Julian day as (year, month, day, minutes after midnight UTC).
 pub fn calendar_date(jd: f64) -> (i32, u32, u32, f64) {
-    let z = libm::floor(jd + 0.5);
+    let z = real::floor(jd + 0.5);
     let f = jd + 0.5 - z;
-    let alpha = libm::floor((z - 1_867_216.25) / 36_524.25);
-    let a = z + 1.0 + alpha - libm::floor(alpha / 4.0);
+    let alpha = real::floor((z - 1_867_216.25) / 36_524.25);
+    let a = z + 1.0 + alpha - real::floor(alpha / 4.0);
     let b = a + 1524.0;
-    let c = libm::floor((b - 122.1) / 365.25);
-    let d = libm::floor(365.25 * c);
-    let e = libm::floor((b - d) / 30.6001);
-    let day = (b - d - libm::floor(30.6001 * e)) as u32;
+    let c = real::floor((b - 122.1) / 365.25);
+    let d = real::floor(365.25 * c);
+    let e = real::floor((b - d) / 30.6001);
+    let day = (b - d - real::floor(30.6001 * e)) as u32;
     let month = if e < 14.0 { e - 1.0 } else { e - 13.0 } as u32;
     let year = if month > 2 { c - 4716.0 } else { c - 4715.0 } as i32;
     (year, month, day, f * 1440.0)

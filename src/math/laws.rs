@@ -168,5 +168,5 @@ pub fn ease(before: f64, now: f64, inner: f64, slack: f64) -> Option<f64> {
     if extra <= slack || inner <= 0.0 {
         return None;
     }
-    Some(libm::sqrt(((inner - extra) / inner).max(0.0)))
+    Some(real::sqrt(((inner - extra) / inner).max(0.0)))
 }

@@ -3223,7 +3223,7 @@ impl Desktop {
                 let body = self.windows[i].body();
                 s.step(to as f32, (now.saturating_sub(at)) as f32 / HZ as f32);
                 let done = s.settled(to as f32, 0.5);
-                self.set_scroll(app, body, if done { to } else { libm::roundf(s.value) as i32 });
+                self.set_scroll(app, body, if done { to } else { real::roundf(s.value) as i32 });
                 redraw = true;
                 glided_top = self.top_body().is_some_and(|(a, _)| a == app);
                 if !done {
@@ -6701,7 +6701,7 @@ impl Desktop {
                         };
                         let mut s = crate::math::motion::Spring::new(from, 0.22);
                         s.velocity = speed;
-                        self.set_scroll(app, body, libm::roundf(from) as i32);
+                        self.set_scroll(app, body, real::roundf(from) as i32);
                         self.glide = Some((app, to.clamp(0, max.max(0)), s, now));
                     }
                 }
@@ -7725,7 +7725,7 @@ impl Desktop {
         let g = crate::math::colour::screen_gains(6504.0, 1e6 / mired);
         // The gains are for light; a pixel's value is sRGB, which scaling by the gain to the
         // power 1/2.2 scales the light it gives by about the gain.
-        let q = g.map(|v| (libm::powf(v, 1.0 / 2.2) * 256.0 + 0.5) as u32);
+        let q = g.map(|v| (real::powf(v, 1.0 / 2.2) * 256.0 + 0.5) as u32);
         let changed = crate::screen::set_tint(q);
         // The display engine's colour tables do it where they can (nothing spent on each
         // pixel); else the pixels are warmed on their way to the screen.

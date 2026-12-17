@@ -285,7 +285,7 @@ pub fn moon_event(y: u16, m: u8, d: u8, off: i32) -> Option<u8> {
 
 /// Minutes after midnight as the clock shows them ("7:04 AM").
 pub fn clock(s: &crate::settings::Settings, minutes: f64) -> alloc::string::String {
-    let t = (libm::round(minutes) as i64).rem_euclid(1440);
+    let t = (real::round(minutes) as i64).rem_euclid(1440);
     s.clock_text((t / 60) as u8, (t % 60) as u8)
 }
 
@@ -300,5 +300,5 @@ pub fn sun_line(s: &crate::settings::Settings, t: &SunToday) -> alloc::string::S
 
 /// "Waxing crescent moon, 12% lit".
 pub fn moon_line(t: &SunToday) -> alloc::string::String {
-    alloc::format!("{}, {}% lit", t.moon.name(), libm::round(t.moon.lit * 100.0) as u32)
+    alloc::format!("{}, {}% lit", t.moon.name(), real::round(t.moon.lit * 100.0) as u32)
 }

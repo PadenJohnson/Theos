@@ -119,7 +119,7 @@ impl Body {
     /// be (the floor, the walls).
     pub fn step(&mut self, dt: f32, steps: usize, bound: &dyn Fn(&mut V3)) {
         let h = dt / steps.max(1) as f32;
-        let damp = libm::powf(self.keep, h);
+        let damp = real::powf(self.keep, h);
         let g = self.gravity;
         for _ in 0..steps.max(1) {
             for i in 0..self.p.len() {

@@ -43,7 +43,7 @@ impl Biquad {
 
     fn parts(f: f64, q: f64, rate: f64) -> (f64, f64, f64) {
         let w = core::f64::consts::TAU * f / rate;
-        let (s, c) = (libm::sin(w), libm::cos(w));
+        let (s, c) = (real::sin(w), real::cos(w));
         (s, c, s / (2.0 * q))
     }
 
@@ -60,7 +60,7 @@ impl Biquad {
     /// `db` more (or less) round `f`, over a width set by `q`.
     pub fn peak(f: f64, q: f64, db: f64, rate: f64) -> Biquad {
         let (_, c, al) = Self::parts(f, q, rate);
-        let a = libm::pow(10.0, db / 40.0);
+        let a = real::pow(10.0, db / 40.0);
         Biquad::new(1.0 + al * a, -2.0 * c, 1.0 - al * a, 1.0 + al / a, -2.0 * c, 1.0 - al / a)
     }
 
@@ -68,18 +68,18 @@ impl Biquad {
     /// bump).
     pub fn low_shelf(f: f64, db: f64, rate: f64) -> Biquad {
         let (s, c, _) = Self::parts(f, 1.0, rate);
-        let a = libm::pow(10.0, db / 40.0);
-        let al = s / 2.0 * libm::sqrt(2.0);
-        let r = 2.0 * libm::sqrt(a) * al;
+        let a = real::pow(10.0, db / 40.0);
+        let al = s / 2.0 * real::sqrt(2.0);
+        let r = 2.0 * real::sqrt(a) * al;
         Biquad::new(a * ((a + 1.0) - (a - 1.0) * c + r), 2.0 * a * ((a - 1.0) - (a + 1.0) * c), a * ((a + 1.0) - (a - 1.0) * c - r), (a + 1.0) + (a - 1.0) * c + r, -2.0 * ((a - 1.0) + (a + 1.0) * c), (a + 1.0) + (a - 1.0) * c - r)
     }
 
     /// `db` more (or less) above `f`.
     pub fn high_shelf(f: f64, db: f64, rate: f64) -> Biquad {
         let (s, c, _) = Self::parts(f, 1.0, rate);
-        let a = libm::pow(10.0, db / 40.0);
-        let al = s / 2.0 * libm::sqrt(2.0);
-        let r = 2.0 * libm::sqrt(a) * al;
+        let a = real::pow(10.0, db / 40.0);
+        let al = s / 2.0 * real::sqrt(2.0);
+        let r = 2.0 * real::sqrt(a) * al;
         Biquad::new(a * ((a + 1.0) + (a - 1.0) * c + r), -2.0 * a * ((a - 1.0) + (a + 1.0) * c), a * ((a + 1.0) + (a - 1.0) * c - r), (a + 1.0) - (a - 1.0) * c + r, 2.0 * ((a - 1.0) - (a + 1.0) * c), (a + 1.0) - (a - 1.0) * c - r)
     }
 
@@ -98,9 +98,9 @@ impl Biquad {
         let w = core::f64::consts::TAU * f / rate;
         // H(z) at z = e^(iw): numerator and denominator as complex numbers.
         let at = |c: [f64; 3]| {
-            let re = c[0] + c[1] * libm::cos(w) + c[2] * libm::cos(2.0 * w);
-            let im = -c[1] * libm::sin(w) - c[2] * libm::sin(2.0 * w);
-            libm::sqrt(re * re + im * im)
+            let re = c[0] + c[1] * real::cos(w) + c[2] * real::cos(2.0 * w);
+            let im = -c[1] * real::sin(w) - c[2] * real::sin(2.0 * w);
+            real::sqrt(re * re + im * im)
         };
         at([self.b[0] as f64, self.b[1] as f64, self.b[2] as f64]) / at([1.0, self.a[0] as f64, self.a[1] as f64])
     }
@@ -122,7 +122,7 @@ pub fn k_weighting() -> [Biquad; 2] {
 /// Loudness in LUFS from a mean square (both channels' added).
 #[inline]
 pub fn lufs(ms: f64) -> f64 {
-    -0.691 + 10.0 * libm::log10(ms.max(1e-20))
+    -0.691 + 10.0 * real::log10(ms.max(1e-20))
 }
 
 /// Measuring loudness as BS.1770 does: blocks of 400 ms every 100 ms.
@@ -216,7 +216,7 @@ pub struct Limiter {
 
 impl Limiter {
     pub fn new(ceiling: f32) -> Limiter {
-        Limiter { ceiling, env: 0.0, back: libm::expf(-1.0 / (0.1 * RATE)) }
+        Limiter { ceiling, env: 0.0, back: real::expf(-1.0 / (0.1 * RATE)) }
     }
 
     #[inline]
@@ -265,7 +265,7 @@ impl Leveller {
         }
         let block = sum / frames as f64;
         let secs = frames as f64 / RATE as f64;
-        let keep = libm::exp(-secs / 1.5);
+        let keep = real::exp(-secs / 1.5);
         self.ms = self.ms * keep + block * (1.0 - keep);
         let loud = lufs(self.ms) as f32;
         let from = self.gain_db;
@@ -273,11 +273,11 @@ impl Leveller {
             let want = (self.target - loud).clamp(-self.most, self.most);
             // Down within half a second, up over four.
             let tau = if want < self.gain_db { 0.5 } else { 4.0 };
-            let k = 1.0 - libm::expf(-(secs as f32) / tau);
+            let k = 1.0 - real::expf(-(secs as f32) / tau);
             self.gain_db += (want - self.gain_db) * k;
         }
         // The change spread over the block, so it never clicks.
-        let (g0, g1) = (libm::powf(10.0, from / 20.0), libm::powf(10.0, self.gain_db / 20.0));
+        let (g0, g1) = (real::powf(10.0, from / 20.0), real::powf(10.0, self.gain_db / 20.0));
         for (i, f) in pcm.chunks_exact_mut(2).enumerate() {
             let g = g0 + (g1 - g0) * i as f32 / frames as f32;
             f[0] *= g;
@@ -311,9 +311,9 @@ pub fn sinc_table(cutoff: f64, taps: usize, phases: usize) -> Vec<f32> {
         for (t, v) in row.iter_mut().enumerate() {
             let d = (t as f64 - (taps / 2 - 1) as f64) - frac;
             let x = 2.0 * cutoff * d;
-            let sinc = if x.abs() < 1e-9 { 1.0 } else { libm::sin(core::f64::consts::PI * x) / (core::f64::consts::PI * x) };
+            let sinc = if x.abs() < 1e-9 { 1.0 } else { real::sin(core::f64::consts::PI * x) / (core::f64::consts::PI * x) };
             let w = d / (taps as f64 / 2.0);
-            let win = if w.abs() >= 1.0 { 0.0 } else { i0(beta * libm::sqrt(1.0 - w * w)) / norm };
+            let win = if w.abs() >= 1.0 { 0.0 } else { i0(beta * real::sqrt(1.0 - w * w)) / norm };
             *v = 2.0 * cutoff * sinc * win;
             sum += *v;
         }
@@ -360,5 +360,5 @@ pub fn to_f32(pcm: &[i16]) -> Vec<f32> {
 }
 
 pub fn to_i16(pcm: &[f32]) -> Vec<i16> {
-    pcm.iter().map(|&s| libm::roundf(s * 32768.0).clamp(-32768.0, 32767.0) as i16).collect()
+    pcm.iter().map(|&s| real::roundf(s * 32768.0).clamp(-32768.0, 32767.0) as i16).collect()
 }

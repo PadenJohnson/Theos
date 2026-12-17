@@ -170,7 +170,7 @@ impl Develop {
     #[inline]
     pub fn byte(&self, light: f32) -> u32 {
         let x = (light * self.exposure).clamp(0.0, TOP);
-        self.table[(libm::sqrtf(x / TOP) * STEPS as f32) as usize] as u32
+        self.table[(real::sqrtf(x / TOP) * STEPS as f32) as usize] as u32
     }
 
     /// A pixel (X8R8G8B8) from linear light.
@@ -399,7 +399,7 @@ pub fn check_fours() -> f32 {
                 [[0.0, 1.0, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]][(x / 7 + y / 9) % 3]
             } else {
                 let (a, b) = (x as f32 * 0.07, y as f32 * 0.05);
-                let v = [libm::sinf(a) * libm::cosf(b), libm::cosf(a), libm::sinf(b) * 0.4];
+                let v = [real::sinf(a) * real::cosf(b), real::cosf(a), real::sinf(b) * 0.4];
                 super::math::normalize(v)
             };
             let d = if y < 4 { 1e30 } else { 2.0 + (x / 11) as f32 * 0.7 + rnd() * 0.05 };

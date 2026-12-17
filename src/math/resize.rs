@@ -56,7 +56,7 @@ impl Filter {
                     1.0
                 } else if x < 3.0 {
                     let px = core::f32::consts::PI * x;
-                    3.0 * libm::sinf(px) * libm::sinf(px / 3.0) / (px * px)
+                    3.0 * real::sinf(px) * real::sinf(px / 3.0) / (px * px)
                 } else {
                     0.0
                 }
@@ -77,12 +77,12 @@ fn taps(src: usize, dst: usize, f: Filter) -> Taps {
     let scale = src as f32 / dst as f32;
     let widen = scale.max(1.0);
     let reach = f.reach() * widen;
-    let n = (libm::ceilf(reach) as usize * 2 + 1).min(src.max(1));
+    let n = (real::ceilf(reach) as usize * 2 + 1).min(src.max(1));
     let mut first = Vec::with_capacity(dst);
     let mut w = vec![0.0f32; dst * n];
     for i in 0..dst {
         let centre = (i as f32 + 0.5) * scale - 0.5;
-        let start = (libm::floorf(centre - reach) as isize + 1).clamp(0, (src - n) as isize) as usize;
+        let start = (real::floorf(centre - reach) as isize + 1).clamp(0, (src - n) as isize) as usize;
         let ws = &mut w[i * n..(i + 1) * n];
         let mut sum = 0.0;
         for (k, v) in ws.iter_mut().enumerate() {
@@ -173,7 +173,7 @@ fn pack(acc: [f32; 4], opaque: bool) -> u32 {
 /// cubic over the 4 by 4 pixels round it: premultiplied light, 0 to 255 and alpha 0 to 1.
 /// Outside the picture its edge carries on.
 pub fn sample(px: &[u32], w: usize, h: usize, x: f32, y: f32) -> [f32; 4] {
-    let (fx, fy) = (libm::floorf(x), libm::floorf(y));
+    let (fx, fy) = (real::floorf(x), real::floorf(y));
     let (ix, iy) = (fx as isize, fy as isize);
     let (tx, ty) = (x - fx, y - fy);
     let wts = |t: f32| [Filter::Cubic.weight(t + 1.0), Filter::Cubic.weight(t), Filter::Cubic.weight(1.0 - t), Filter::Cubic.weight(2.0 - t)];
@@ -219,8 +219,8 @@ pub fn warp(px: &[u32], sw: usize, sh: usize, dw: usize, dh: usize, map: &(dyn F
                 let p = map(cx, cy);
                 // How much a pixel's width here covers of the source.
                 let (px1, py1) = (map(cx + 1.0, cy), map(cx, cy + 1.0));
-                let span = libm::sqrtf((px1.0 - p.0) * (px1.0 - p.0) + (px1.1 - p.1) * (px1.1 - p.1)).max(libm::sqrtf((py1.0 - p.0) * (py1.0 - p.0) + (py1.1 - p.1) * (py1.1 - p.1)));
-                let n = (libm::ceilf(span - 0.25) as usize).clamp(1, 4);
+                let span = real::sqrtf((px1.0 - p.0) * (px1.0 - p.0) + (px1.1 - p.1) * (px1.1 - p.1)).max(real::sqrtf((py1.0 - p.0) * (py1.0 - p.0) + (py1.1 - p.1) * (py1.1 - p.1)));
+                let n = (real::ceilf(span - 0.25) as usize).clamp(1, 4);
                 let mut acc = [0.0f32; 4];
                 if n == 1 {
                     acc = sample(px, sw, sh, p.0, p.1);
@@ -300,7 +300,7 @@ impl Homography {
 /// How big a page photographed with these corners (top-left, top-right, bottom-right,
 /// bottom-left) is, seen square on: each side the longer of the two opposite it.
 pub fn page_size(c: [(f32, f32); 4]) -> (f32, f32) {
-    let d = |a: (f32, f32), b: (f32, f32)| libm::sqrtf((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1));
+    let d = |a: (f32, f32), b: (f32, f32)| real::sqrtf((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1));
     (d(c[0], c[1]).max(d(c[3], c[2])), d(c[0], c[3]).max(d(c[1], c[2])))
 }
 
@@ -334,7 +334,7 @@ pub fn page_aspect(c: [(f32, f32); 4], w: f32, h: f32) -> Option<f32> {
     } else {
         (n2[0] * n2[0] + n2[1] * n2[1]) / (n3[0] * n3[0] + n3[1] * n3[1])
     };
-    let r = libm::sqrt(r2) as f32;
+    let r = real::sqrt(r2) as f32;
     (r.is_finite() && (0.1..10.0).contains(&r)).then_some(r)
 }
 
@@ -429,7 +429,7 @@ pub fn order_corners(q: [(f32, f32); 4]) -> [(f32, f32); 4] {
     let (cx, cy) = (q.iter().map(|p| p.0).sum::<f32>() / 4.0, q.iter().map(|p| p.1).sum::<f32>() / 4.0);
     let mut v = q;
     // Round by angle from the middle (clockwise on a screen, starting from straight left).
-    v.sort_by(|a, b| libm::atan2f(a.1 - cy, a.0 - cx).partial_cmp(&libm::atan2f(b.1 - cy, b.0 - cx)).unwrap_or(core::cmp::Ordering::Equal));
+    v.sort_by(|a, b| real::atan2f(a.1 - cy, a.0 - cx).partial_cmp(&real::atan2f(b.1 - cy, b.0 - cx)).unwrap_or(core::cmp::Ordering::Equal));
     // Start at the corner nearest the top left.
     let first = (0..4).min_by(|&a, &b| (v[a].0 + v[a].1).partial_cmp(&(v[b].0 + v[b].1)).unwrap_or(core::cmp::Ordering::Equal)).unwrap_or(0);
     [v[first], v[(first + 1) % 4], v[(first + 2) % 4], v[(first + 3) % 4]]

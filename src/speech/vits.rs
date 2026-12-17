@@ -19,7 +19,7 @@
 //! Piper's "low" voices (16 kHz) and "medium" ones (22 kHz) differ only in sizes and in
 //! the decoder's residual blocks, which the weights' names and shapes tell apart.
 //! Convolutions are spread over the processor's cores, an output channel a part. Like the
-//! rest of `speech` this uses only `alloc` and `libm`: `tools/speechtest` runs it on another
+//! rest of `speech` this uses only `alloc` and `real`: `tools/speechtest` runs it on another
 //! computer and compares it with Piper's own engine.
 
 use alloc::collections::BTreeMap;
@@ -246,15 +246,15 @@ fn leaky(x: &T2, slope: f32) -> T2 {
 }
 
 fn gelu(v: f32) -> f32 {
-    0.5 * v * (1.0 + libm::erff(v * core::f32::consts::FRAC_1_SQRT_2))
+    0.5 * v * (1.0 + real::erff(v * core::f32::consts::FRAC_1_SQRT_2))
 }
 
 fn sigmoid(v: f32) -> f32 {
-    1.0 / (1.0 + libm::expf(-v))
+    1.0 / (1.0 + real::expf(-v))
 }
 
 fn softplus(v: f32) -> f32 {
-    if v > 20.0 { v } else { libm::log1pf(libm::expf(v)) }
+    if v > 20.0 { v } else { real::log1pf(real::expf(v)) }
 }
 
 /// Normalise each time step across the channels (LayerNorm over C), then scale and shift.
@@ -271,7 +271,7 @@ fn layer_norm(x: &mut T2, gamma: &[f32], beta: &[f32]) {
             let d = x.d[i * t + j] - mean;
             var += d * d;
         }
-        let inv = 1.0 / libm::sqrtf(var / c as f32 + 1e-5);
+        let inv = 1.0 / real::sqrtf(var / c as f32 + 1e-5);
         for i in 0..c {
             let v = (x.d[i * t + j] - mean) * inv;
             x.d[i * t + j] = v * gamma[i] + beta[i];
@@ -630,7 +630,7 @@ impl Voice {
         let (m_p, logs_p, x) = self.encode(ids);
         let logw = self.durations(&x, noise_w, &mut rng);
         // Each phoneme's frames.
-        let mut frames: Vec<usize> = logw.iter().map(|&l| libm::ceilf(libm::expf(l) * length_scale).max(0.0) as usize).collect();
+        let mut frames: Vec<usize> = logw.iter().map(|&l| real::ceilf(real::expf(l) * length_scale).max(0.0) as usize).collect();
         let total: usize = frames.iter().sum();
         if total == 0 {
             frames[0] = 1;
@@ -643,7 +643,7 @@ impl Voice {
             for _ in 0..n {
                 for ch in 0..c {
                     let (m, s) = (m_p.d[ch * m_p.t + p], logs_p.d[ch * m_p.t + p]);
-                    z.d[ch * total + f] = m + rng.normal() * libm::expf(s) * noise_scale;
+                    z.d[ch * total + f] = m + rng.normal() * real::expf(s) * noise_scale;
                 }
                 f += 1;
             }
@@ -658,7 +658,7 @@ impl Voice {
         let emb = self.t("enc_p.emb.weight");
         let h = self.hidden;
         let n = ids.len();
-        let scale = libm::sqrtf(h as f32);
+        let scale = real::sqrtf(h as f32);
         let mut x = T2::zeros(h, n);
         for (j, &id) in ids.iter().enumerate() {
             let id = (id as usize).min(emb.dims[0] - 1);
@@ -692,7 +692,7 @@ impl Voice {
         let rel_k = self.tn(p("emb_rel_k"));
         let rel_v = self.tn(p("emb_rel_v"));
         let (n, dk, w) = (x.t, self.hidden / self.heads, self.window as isize);
-        let inv = 1.0 / libm::sqrtf(dk as f32);
+        let inv = 1.0 / real::sqrtf(dk as f32);
         let mut out = T2::zeros(self.hidden, n);
         let mut scores = vec![0.0f32; n];
         for hd in 0..self.heads {
@@ -716,7 +716,7 @@ impl Voice {
                 }
                 let mut sum = 0.0;
                 for s in scores.iter_mut() {
-                    *s = libm::expf(*s - max);
+                    *s = real::expf(*s - max);
                     sum += *s;
                 }
                 for s in scores.iter_mut() {
@@ -777,7 +777,7 @@ impl Voice {
             hh.add(&h);
             self.ddsconv(&mut hh, &alloc::format!("dp.flows.{}.convs", f));
             let hh = conv(&hh, self.tn(alloc::format!("dp.flows.{}.proj.weight", f)), Some(self.tn(alloc::format!("dp.flows.{}.proj.bias", f))), 1, 1);
-            let filt = libm::sqrtf(h.c as f32);
+            let filt = real::sqrtf(h.c as f32);
             for j in 0..n {
                 let col: Vec<f32> = (0..hh.c).map(|c| hh.d[c * n + j]).collect();
                 z1[j] = spline_inverse(z1[j], &col, filt);
@@ -787,7 +787,7 @@ impl Voice {
         // The affine flow, backwards: (z - m) * exp(-logs).
         let m = &self.t("dp.flows.0.m").d;
         let scale: Vec<f32> = match self.w.get("dp.flows.0.logs") {
-            Some(l) => l.d.iter().map(|&v| libm::expf(-v)).collect(),
+            Some(l) => l.d.iter().map(|&v| real::expf(-v)).collect(),
             None => self.w.get("/dp/flows.0/Exp_output_0").map(|t| t.d.clone()).unwrap_or(vec![1.0, 1.0]),
         };
         z0.iter().map(|&v| (v - m[0]) * scale[0]).collect()
@@ -812,7 +812,7 @@ impl Voice {
                 let x_in = conv(&h, self.tn(p(&alloc::format!("enc.in_layers.{}.weight", i))), Some(self.tn(p(&alloc::format!("enc.in_layers.{}.bias", i)))), 1, 1);
                 let mut acts = T2::zeros(hc, t);
                 for k in 0..hc * t {
-                    acts.d[k] = libm::tanhf(x_in.d[k]) * sigmoid(x_in.d[hc * t + k]);
+                    acts.d[k] = real::tanhf(x_in.d[k]) * sigmoid(x_in.d[hc * t + k]);
                 }
                 let rs = conv(&acts, self.tn(p(&alloc::format!("enc.res_skip_layers.{}.weight", i))), Some(self.tn(p(&alloc::format!("enc.res_skip_layers.{}.bias", i)))), 1, 1);
                 if i + 1 < n_layers {
@@ -871,7 +871,7 @@ impl Voice {
         // (The last leaky ReLU has PyTorch's default slope.)
         let x = leaky(&x, 0.01);
         let y = conv(&x, self.t("dec.conv_post.weight"), self.w.get("dec.conv_post.bias"), 1, 1);
-        y.d.iter().map(|&v| libm::tanhf(v)).collect()
+        y.d.iter().map(|&v| real::tanhf(v)).collect()
     }
 }
 
@@ -892,7 +892,7 @@ fn spline_inverse(y: f32, p: &[f32], filt: f32) -> f32 {
         let mut e = [0.0f32; BINS];
         let mut s = 0.0;
         for k in 0..BINS {
-            e[k] = libm::expf(v[k] - m);
+            e[k] = real::expf(v[k] - m);
             s += e[k];
         }
         e.map(|x| x / s)
@@ -915,7 +915,7 @@ fn spline_inverse(y: f32, p: &[f32], filt: f32) -> f32 {
     let cw = cumul(&uw, MIN_W);
     let ch = cumul(&uh, MIN_H);
     // Derivatives at the knots: the ends fixed so the tails join smoothly (1 there).
-    let constant = libm::logf(libm::expf(1.0 - MIN_D) - 1.0);
+    let constant = real::logf(real::expf(1.0 - MIN_D) - 1.0);
     let mut d = [0.0f32; BINS + 1];
     for k in 0..=BINS {
         let u = if k == 0 || k == BINS { constant } else { p[2 * BINS + k - 1] };
@@ -941,7 +941,7 @@ fn spline_inverse(y: f32, p: &[f32], filt: f32) -> f32 {
     let b = h * d0 - dy * (d0 + d1 - 2.0 * delta);
     let c = -delta * dy;
     let disc = (b * b - 4.0 * a * c).max(0.0);
-    let root = (2.0 * c) / (-b - libm::sqrtf(disc));
+    let root = (2.0 * c) / (-b - real::sqrtf(disc));
     root * w + x0
 }
 
@@ -957,6 +957,6 @@ impl Rng {
     }
     fn normal(&mut self) -> f32 {
         let (a, b) = (self.next(), self.next());
-        libm::sqrtf(-2.0 * libm::logf(a)) * libm::cosf(core::f32::consts::TAU * b)
+        real::sqrtf(-2.0 * real::logf(a)) * real::cosf(core::f32::consts::TAU * b)
     }
 }

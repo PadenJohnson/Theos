@@ -453,7 +453,7 @@ pub fn pitch(name: &str) -> Option<f64> {
         return None;
     }
     // (Steps from the A of 440, twelve to a doubling.)
-    Some(440.0 * libm::pow(2.0, ((octave - 4) * 12 + steps - 9) as f64 / 12.0))
+    Some(440.0 * real::pow(2.0, ((octave - 4) * 12 + steps - 9) as f64 / 12.0))
 }
 
 /// The file a name given to `store` means, in the program's own folder: the name itself, with
@@ -658,7 +658,7 @@ pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {
         "spread" => {
             let mean = n.iter().sum::<f64>() / n.len() as f64;
             let squares: f64 = n.iter().map(|x| (x - mean) * (x - mean)).sum();
-            Value::Number(libm::sqrt(squares / (n.len() - 1) as f64))
+            Value::Number(real::sqrt(squares / (n.len() - 1) as f64))
         }
         "sorted" => {
             n.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));

@@ -330,7 +330,7 @@ impl<'a> Work<'a> {
                 let (sx, sy) = unpack(v);
                 // SAFETY: inside the picture (a match lies wholly in it).
                 let src = unsafe { *cur.add((sy as i32 + dy) as usize * w + (sx as i32 + dx) as usize) };
-                let wt = libm::expf(-(f32::from_bits(m.unlike[at].load(Relaxed)) - closest) / usual);
+                let wt = real::expf(-(f32::from_bits(m.unlike[at].load(Relaxed)) - closest) / usual);
                 for c in 0..3 {
                     sum[c] += wt * src[c];
                 }

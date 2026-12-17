@@ -157,12 +157,12 @@ pub fn set_accent(c: Option<u32>) -> bool {
 pub fn accent_from(px: &[u32]) -> Option<u32> {
     use crate::math::colour::{contrast, fit, palette, pack, unpack};
     let pal = palette(px, 6);
-    let (score, lab) = pal.iter().filter(|c| c.1 >= 0.03).map(|(lab, share)| (libm::sqrtf(lab[1] * lab[1] + lab[2] * lab[2]) * libm::sqrtf(*share), *lab)).max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal))?;
-    let chroma = libm::sqrtf(lab[1] * lab[1] + lab[2] * lab[2]);
+    let (score, lab) = pal.iter().filter(|c| c.1 >= 0.03).map(|(lab, share)| (real::sqrtf(lab[1] * lab[1] + lab[2] * lab[2]) * real::sqrtf(*share), *lab)).max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal))?;
+    let chroma = real::sqrtf(lab[1] * lab[1] + lab[2] * lab[2]);
     if chroma < 0.035 || score <= 0.0 {
         return None;
     }
-    let hue = libm::atan2f(lab[2], lab[1]);
+    let hue = real::atan2f(lab[2], lab[1]);
     let white = [1.0f32; 3];
     let need = contrast(unpack(BLUE), white);
     let mut l = 0.62f32;
@@ -210,7 +210,7 @@ fn filter_light(f: Filter, y: usize) -> u8 {
             if y >= 248 {
                 255
             } else {
-                (libm::powf(y as f32 / 248.0, 1.6) * 255.0) as u8
+                (real::powf(y as f32 / 248.0, 1.6) * 255.0) as u8
             }
         }
         Filter::Dark => {
@@ -899,7 +899,7 @@ impl Canvas {
             return self.flat(|me| me.line_thick(a, b, cc, dd, ww, c));
         }
         let (dx, dy) = ((x1 - x0) as f32, (y1 - y0) as f32);
-        let len = libm::sqrtf(dx * dx + dy * dy).max(0.001);
+        let len = real::sqrtf(dx * dx + dy * dy).max(0.001);
         let half = w.max(1) as f32 / 2.0;
         let (nx, ny) = (-dy / len * half, dx / len * half);
         let pts = [(x0 as f32 + nx, y0 as f32 + ny), (x1 as f32 + nx, y1 as f32 + ny), (x1 as f32 - nx, y1 as f32 - ny), (x0 as f32 - nx, y0 as f32 - ny)];
@@ -1130,7 +1130,7 @@ pub fn isqrt(n: i32) -> i32 {
     if n <= 0 {
         return 0;
     }
-    libm::sqrt(n as f64) as i32
+    real::sqrt(n as f64) as i32
 }
 
 impl Canvas {

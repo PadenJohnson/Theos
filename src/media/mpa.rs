@@ -141,10 +141,10 @@ struct Tables {
 }
 
 fn sinf(x: f32) -> f32 {
-    libm::sinf(x)
+    real::sinf(x)
 }
 fn cosf(x: f32) -> f32 {
-    libm::cosf(x)
+    real::cosf(x)
 }
 const PI: f32 = core::f32::consts::PI;
 
@@ -161,8 +161,8 @@ impl Tables {
         for s in 0..16 {
             quad_a.insert(QUAD_CODES[s] as u32, QUAD_BITS[s] as u32, s as u8);
         }
-        let pow43 = (0..8207).map(|i| if i == 0 { 0.0 } else { libm::powf(i as f32, 4.0 / 3.0) }).collect();
-        let pow2q = (-512..128).map(|q| libm::exp2f(q as f32 / 4.0)).collect();
+        let pow43 = (0..8207).map(|i| if i == 0 { 0.0 } else { real::powf(i as f32, 4.0 / 3.0) }).collect();
+        let pow2q = (-512..128).map(|q| real::exp2f(q as f32 / 4.0)).collect();
         let mut cos36 = vec![0f32; 36 * 18];
         for i in 0..36 {
             for k in 0..18 {
@@ -199,7 +199,7 @@ impl Tables {
         let c = [-0.6f32, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037];
         let (mut cs, mut ca) = ([0f32; 8], [0f32; 8]);
         for i in 0..8 {
-            let s = libm::sqrtf(1.0 + c[i] * c[i]);
+            let s = real::sqrtf(1.0 + c[i] * c[i]);
             cs[i] = 1.0 / s;
             ca[i] = c[i] / s;
         }
@@ -303,7 +303,7 @@ fn dct32(x: &mut [f32; 32]) {
         let mut b = [0f32; 16];
         for i in 0..h {
             a[i] = x[i] + x[n - 1 - i];
-            b[i] = (x[i] - x[n - 1 - i]) / (2.0 * libm::cosf(PI * (2 * i + 1) as f32 / (2 * n) as f32));
+            b[i] = (x[i] - x[n - 1 - i]) / (2.0 * real::cosf(PI * (2 * i + 1) as f32 / (2 * n) as f32));
         }
         dct(&mut a[..h]);
         dct(&mut b[..h]);
@@ -655,7 +655,7 @@ fn to16(v: f32) -> i16 {
 
 /// Layer 1/2 scale factor: 2^(1 - i/3).
 fn sf_value(i: u32) -> f32 {
-    libm::exp2f(1.0 - i as f32 / 3.0)
+    real::exp2f(1.0 - i as f32 / 3.0)
 }
 
 /// A layer 1/2 sample code to its value in (-1, 1).
@@ -866,14 +866,14 @@ fn stereo(t: &Tables, h: &Header, r: &Granule, xr: &mut [[f32; 576]; 2]) {
             if sf == 6 {
                 return Some((1.0, 0.0));
             }
-            let f = libm::tanf(sf as f32 * PI / 12.0);
+            let f = real::tanf(sf as f32 * PI / 12.0);
             Some((f / (1.0 + f), 1.0 / (1.0 + f)))
         } else {
             if sf >= 16 {
                 return None;
             }
             let j = (r.sfc & 1) as f32;
-            let f = libm::exp2f(-(j + 1.0) * ((sf + 1) >> 1) as f32 / 4.0);
+            let f = real::exp2f(-(j + 1.0) * ((sf + 1) >> 1) as f32 / 4.0);
             Some(if sf & 1 == 1 { (f, 1.0) } else { (1.0, f) })
         }
     };

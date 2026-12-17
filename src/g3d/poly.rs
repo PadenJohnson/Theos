@@ -6,7 +6,7 @@
 //! The editor's world has z up, as Blender's and 3D printers' have; OBJ files have y up, so
 //! reading and writing them turns the model as Blender does (`load`, `obj_text`).
 //!
-//! Like the rest of `g3d` this uses only `alloc` and `libm`: `tools/g3dtest` checks it.
+//! Like the rest of `g3d` this uses only `alloc` and `real`: `tools/g3dtest` checks it.
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -55,10 +55,10 @@ impl Poly {
         p.pts.push([0.0, 0.0, 1.0]);
         for i in 1..r {
             let phi = core::f32::consts::PI * i as f32 / r as f32;
-            let (rad, z) = (libm::sinf(phi), libm::cosf(phi));
+            let (rad, z) = (real::sinf(phi), real::cosf(phi));
             for j in 0..s {
                 let a = core::f32::consts::TAU * j as f32 / s as f32;
-                p.pts.push([rad * libm::cosf(a), rad * libm::sinf(a), z]);
+                p.pts.push([rad * real::cosf(a), rad * real::sinf(a), z]);
             }
         }
         p.pts.push([0.0, 0.0, -1.0]);
@@ -83,7 +83,7 @@ impl Poly {
         for z in [-1.0f32, 1.0] {
             for j in 0..n {
                 let a = core::f32::consts::TAU * j as f32 / n as f32;
-                p.pts.push([libm::cosf(a), libm::sinf(a), z]);
+                p.pts.push([real::cosf(a), real::sinf(a), z]);
             }
         }
         for j in 0..n {
@@ -101,7 +101,7 @@ impl Poly {
         let mut p = Poly::default();
         for j in 0..n {
             let a = core::f32::consts::TAU * j as f32 / n as f32;
-            p.pts.push([libm::cosf(a), libm::sinf(a), -1.0]);
+            p.pts.push([real::cosf(a), real::sinf(a), -1.0]);
         }
         p.pts.push([0.0, 0.0, 1.0]);
         for j in 0..n {
@@ -120,8 +120,8 @@ impl Poly {
             let u = core::f32::consts::TAU * i as f32 / na as f32;
             for j in 0..nt {
                 let v = core::f32::consts::TAU * j as f32 / nt as f32;
-                let r = major + minor * libm::cosf(v);
-                p.pts.push([r * libm::cosf(u), r * libm::sinf(u), minor * libm::sinf(v)]);
+                let r = major + minor * real::cosf(v);
+                p.pts.push([r * real::cosf(u), r * real::sinf(u), minor * real::sinf(v)]);
             }
         }
         let at = |i: u32, j: u32| (i % na) * nt + j % nt;
@@ -237,7 +237,7 @@ impl Poly {
         let mut p = Poly::default();
         let mut at: BTreeMap<[i32; 3], u32> = BTreeMap::new();
         let mut index = |v: V3, p: &mut Poly| -> u32 {
-            let key = v.map(|c| libm::roundf(c * 100_000.0) as i32);
+            let key = v.map(|c| real::roundf(c * 100_000.0) as i32);
             *at.entry(key).or_insert_with(|| {
                 p.pts.push(v);
                 p.pts.len() as u32 - 1

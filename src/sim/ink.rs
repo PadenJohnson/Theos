@@ -64,7 +64,7 @@ impl Ink {
     /// each way (so the pressure's grids halve five times).
     pub fn new(w: usize, h: usize, dark: bool, seed: u32) -> Ink {
         let (w, h) = (w.max(64), h.max(64));
-        let cell = libm::sqrtf((w * h) as f32 / 46_000.0).max(3.0);
+        let cell = real::sqrtf((w * h) as f32 / 46_000.0).max(3.0);
         let grid = |n: usize| (((n as f32 / cell / 32.0) + 0.5) as usize).max(2) * 32;
         let (gw, gh) = (grid(w), grid(h));
         let mut fluid = Fluid::new(gw, gh);
@@ -86,7 +86,7 @@ impl Ink {
         let (sx, sy) = (self.fluid.w as f32 / self.view.0 as f32, self.fluid.h as f32 / self.view.1 as f32);
         let (ax, ay, bx, by) = (x0 * sx, y0 * sy, x1 * sx, y1 * sy);
         let (dx, dy) = (bx - ax, by - ay);
-        let len = libm::sqrtf(dx * dx + dy * dy);
+        let len = real::sqrtf(dx * dx + dy * dy);
         // (Cells a second, kept within what a hand does.)
         let speed = (len / dt.max(1e-3)).min(260.0);
         let (ux, uy) = if len > 1e-4 { (dx / len * speed, dy / len * speed) } else { (0.0, 0.0) };
@@ -123,7 +123,7 @@ impl Ink {
                     _ => (along * gw, 0.92 * gh),
                 };
                 let (tx, ty) = ((0.3 + 0.4 * self.rng.next()) * gw, (0.3 + 0.4 * self.rng.next()) * gh);
-                let d = libm::sqrtf((tx - x) * (tx - x) + (ty - y) * (ty - y)).max(1.0);
+                let d = real::sqrtf((tx - x) * (tx - x) + (ty - y) * (ty - y)).max(1.0);
                 let speed = 110.0 + 110.0 * self.rng.next();
                 // (Never the ink before again; black only on paper, and seldom.)
                 let mut ink = (self.rng.next() * 6.0) as usize % 6;

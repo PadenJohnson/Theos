@@ -106,15 +106,15 @@ pub fn ggx_d(nh: f32, alpha: f32) -> f32 {
 /// microfacet formula folded in (the "visibility" form).
 pub fn ggx_v(nl: f32, nv: f32, alpha: f32) -> f32 {
     let a2 = alpha * alpha;
-    let gv = nl * libm::sqrtf(nv * nv * (1.0 - a2) + a2);
-    let gl = nv * libm::sqrtf(nl * nl * (1.0 - a2) + a2);
+    let gv = nl * real::sqrtf(nv * nv * (1.0 - a2) + a2);
+    let gl = nv * real::sqrtf(nl * nl * (1.0 - a2) + a2);
     if gv + gl > 0.0 { 0.5 / (gv + gl) } else { 0.0 }
 }
 
 /// How much of one direction's shadowing is left (Smith's G1 for GGX).
 fn ggx_g1(nx: f32, alpha: f32) -> f32 {
     let a2 = alpha * alpha;
-    2.0 * nx / (nx + libm::sqrtf(a2 + (1.0 - a2) * nx * nx))
+    2.0 * nx / (nx + real::sqrtf(a2 + (1.0 - a2) * nx * nx))
 }
 
 /// The surface's answer: of light arriving from `l`, how much leaves towards `v` (both
@@ -228,10 +228,10 @@ impl Rng {
 /// cosine, as such a surface scatters).
 pub fn cosine_direction(n: V3, u1: f32, u2: f32) -> V3 {
     let (t, b) = basis(n);
-    let r = libm::sqrtf(u1);
+    let r = real::sqrtf(u1);
     let (sn, cs) = trig::sincos_turns(u2);
     let (x, y) = (r * cs, r * sn);
-    let z = libm::sqrtf((1.0 - u1).max(0.0));
+    let z = real::sqrtf((1.0 - u1).max(0.0));
     math::normalize([t[0] * x + b[0] * y + n[0] * z, t[1] * x + b[1] * y + n[1] * z, t[2] * x + b[2] * y + n[2] * z])
 }
 
@@ -242,14 +242,14 @@ pub fn ggx_normal(n: V3, v: V3, alpha: f32, u1: f32, u2: f32) -> V3 {
     // The view direction in the surface's own frame, stretched.
     let ve = math::normalize([alpha * math::dot(v, t), alpha * math::dot(v, b), math::dot(v, n)]);
     let lensq = ve[0] * ve[0] + ve[1] * ve[1];
-    let t1 = if lensq > 1e-12 { math::scale([-ve[1], ve[0], 0.0], 1.0 / libm::sqrtf(lensq)) } else { [1.0, 0.0, 0.0] };
+    let t1 = if lensq > 1e-12 { math::scale([-ve[1], ve[0], 0.0], 1.0 / real::sqrtf(lensq)) } else { [1.0, 0.0, 0.0] };
     let t2 = math::cross(ve, t1);
-    let r = libm::sqrtf(u1);
+    let r = real::sqrtf(u1);
     let (sin_phi, cos_phi) = trig::sincos_turns(u2);
     let p1 = r * cos_phi;
     let s = 0.5 * (1.0 + ve[2]);
-    let p2 = (1.0 - s) * libm::sqrtf((1.0 - p1 * p1).max(0.0)) + s * r * sin_phi;
-    let nh = math::add(math::add(math::scale(t1, p1), math::scale(t2, p2)), math::scale(ve, libm::sqrtf((1.0 - p1 * p1 - p2 * p2).max(0.0))));
+    let p2 = (1.0 - s) * real::sqrtf((1.0 - p1 * p1).max(0.0)) + s * r * sin_phi;
+    let nh = math::add(math::add(math::scale(t1, p1), math::scale(t2, p2)), math::scale(ve, real::sqrtf((1.0 - p1 * p1 - p2 * p2).max(0.0))));
     let h = math::normalize([alpha * nh[0], alpha * nh[1], nh[2].max(0.0)]);
     math::normalize([t[0] * h[0] + b[0] * h[1] + n[0] * h[2], t[1] * h[0] + b[1] * h[1] + n[1] * h[2], t[2] * h[0] + b[2] * h[1] + n[2] * h[2]])
 }
@@ -364,7 +364,7 @@ pub fn glass(m: &Material, n: V3, v: V3, entering: bool, rng: &mut Rng) -> (V3, 
         // Too shallow to get out: all of it is reflected.
         return (reflect(v, h), false);
     }
-    let cos_t = libm::sqrtf(1.0 - sin2_t);
+    let cos_t = real::sqrtf(1.0 - sin2_t);
     // Fresnel's own formulas, for light of both polarisations.
     let (n1, n2) = if entering { (1.0, m.ior) } else { (m.ior, 1.0) };
     let rs = (n1 * cos_i - n2 * cos_t) / (n1 * cos_i + n2 * cos_t);
@@ -428,7 +428,7 @@ impl Sky {
     pub fn dome(&self, d: V3) -> V3 {
         let t = math::dot(d, self.up);
         if t >= 0.0 {
-            let k = libm::sqrtf(t);
+            let k = real::sqrtf(t);
             core::array::from_fn(|i| self.horizon[i] + (self.zenith[i] - self.horizon[i]) * k)
         } else {
             let k = (-t * 6.0).min(1.0);
@@ -450,7 +450,7 @@ impl Sky {
     pub fn to_sun(&self, u1: f32, u2: f32) -> V3 {
         let (t, b) = basis(self.sun);
         let cos = 1.0 - u1 * (1.0 - self.sun_cos());
-        let sin = libm::sqrtf((1.0 - cos * cos).max(0.0));
+        let sin = real::sqrtf((1.0 - cos * cos).max(0.0));
         let (sn, cs) = trig::sincos_turns(u2);
         let (x, y) = (sin * cs, sin * sn);
         math::normalize([t[0] * x + b[0] * y + self.sun[0] * cos, t[1] * x + b[1] * y + self.sun[1] * cos, t[2] * x + b[2] * y + self.sun[2] * cos])

@@ -82,7 +82,7 @@ pub fn show(screen: &Screen) {
     for y in y0.max(0)..y1.min(hi) {
         for x in x0.max(0)..x1.min(wi) {
             let (dx, dy) = (x as f32 + 0.5 - sx as f32, y as f32 + 0.5 - sy as f32);
-            let d = libm::sqrtf(dx * dx + dy * dy);
+            let d = real::sqrtf(dx * dx + dy * dy);
             if d >= rg {
                 continue;
             }
@@ -238,7 +238,7 @@ fn draw_bar(value: f32, frame: Option<u32>) {
             let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
             let dx = if cx < rad { rad - cx } else if cx > b.w as f32 - rad { cx - (b.w as f32 - rad) } else { 0.0 };
             let dy = cy - rad;
-            let d = libm::sqrtf(dx * dx + dy * dy);
+            let d = real::sqrtf(dx * dx + dy * dy);
             let cover = (rad - d + 0.5).clamp(0.0, 1.0);
             if cover <= 0.0 {
                 row[x as usize] = bg;

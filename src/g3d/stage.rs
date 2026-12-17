@@ -231,7 +231,7 @@ fn sample_mip_px(t: &Texture, s: Sampler, u: f32, v: f32, ddx: [f32; 2], ddy: [f
 #[inline(always)]
 fn sample_in(t: &Texture, s: Sampler, u: f32, v: f32) -> V4 {
     if matches!(s.address, Address::Repeat) {
-        sample(t, u - libm::floorf(u), v - libm::floorf(v))
+        sample(t, u - real::floorf(u), v - real::floorf(v))
     } else {
         sample(t, u, v)
     }
@@ -268,7 +268,7 @@ fn sample_mip(t: &Texture, s: Sampler, u: f32, v: f32, ddx: [f32; 2], ddy: [f32;
     core::array::from_fn(|k| a[k] + (b[k] - a[k]) * f)
 }
 
-/// The whole number at or below `v` (quicker than `libm::floorf` here, where numbers are small).
+/// The whole number at or below `v` (quicker than `real::floorf` here, where numbers are small).
 #[inline(always)]
 fn floor(v: f32) -> f32 {
     let t = v as i32 as f32;
@@ -1147,7 +1147,7 @@ impl Stage {
         self.forward = math::normalize(math::sub(at, eye));
         self.right = math::normalize(math::cross(self.forward, up));
         self.up = math::cross(self.right, self.forward);
-        self.tan_half = libm::tanf(fovy / 2.0);
+        self.tan_half = real::tanf(fovy / 2.0);
         self.near = near;
         self.far = far;
         self.focus = math::length(math::sub(at, eye)).max(1e-3);
@@ -1158,7 +1158,7 @@ impl Stage {
     /// `half_d` each way from `middle`, `height` high. `room` is how much of the picture the
     /// box may take (0.95: nearly all).
     pub fn look_down(&mut self, middle: V3, half_w: f32, half_d: f32, height: f32, tilt: f32, fovy: f32, room: f32) {
-        let dir = [0.0, -libm::sinf(tilt), libm::cosf(tilt)];
+        let dir = [0.0, -real::sinf(tilt), real::cosf(tilt)];
         let mut dist = (half_w + half_d) * 2.0 + height;
         for _ in 0..6 {
             self.camera(math::add(middle, math::scale(dir, dist)), middle, [0.0, 1.0, 0.0], fovy);
@@ -1636,7 +1636,7 @@ impl Stage {
         // Each place's eight directions, turned by one of 16 angles (four by four places).
         let dirs: [[(f32, f32); 8]; 16] = core::array::from_fn(|t| core::array::from_fn(|k| {
             let ang = t as f32 * (core::f32::consts::TAU / 16.0) + k as f32 * core::f32::consts::FRAC_PI_4;
-            (libm::cosf(ang) * TAPS[k], libm::sinf(ang) * TAPS[k])
+            (real::cosf(ang) * TAPS[k], real::sinf(ang) * TAPS[k])
         }));
         {
             let out = Shared(raw.as_mut_ptr());
@@ -2232,7 +2232,7 @@ pub fn drum(r0: f32, r1: f32, h: f32, n: u32) -> Mesh {
     let slope = (r0 - r1) / h.max(1e-6);
     for i in 0..=n {
         let a = i as f32 / n as f32 * core::f32::consts::TAU;
-        let (s, c) = (libm::sinf(a), libm::cosf(a));
+        let (s, c) = (real::sinf(a), real::cosf(a));
         let normal = math::normalize([c, s, slope]);
         m.vertices.push(Vertex { pos: [r0 * c, r0 * s, 0.0], normal, uv: [0.0, 0.0] });
         m.vertices.push(Vertex { pos: [r1 * c, r1 * s, h], normal, uv: [0.0, 0.0] });
@@ -2246,7 +2246,7 @@ pub fn drum(r0: f32, r1: f32, h: f32, n: u32) -> Mesh {
     m.vertices.push(Vertex { pos: [0.0, 0.0, h], normal: [0.0, 0.0, 1.0], uv: [0.5, 0.5] });
     for i in 0..=n {
         let a = i as f32 / n as f32 * core::f32::consts::TAU;
-        let (s, c) = (libm::sinf(a), libm::cosf(a));
+        let (s, c) = (real::sinf(a), real::cosf(a));
         m.vertices.push(Vertex { pos: [r1 * c, r1 * s, h], normal: [0.0, 0.0, 1.0], uv: [0.5 + 0.5 * c, 0.5 - 0.5 * s] });
     }
     for i in 0..n {
@@ -2281,19 +2281,19 @@ pub fn prism(outline: &[[f32; 2]], h: f32) -> Mesh {
 /// `h` high (a flipper, a rail, a rubber).
 pub fn bar(a: [f32; 2], b: [f32; 2], ra: f32, rb: f32, h: f32) -> Mesh {
     let d = [b[0] - a[0], b[1] - a[1]];
-    let l = libm::sqrtf(d[0] * d[0] + d[1] * d[1]).max(1e-6);
-    let along = libm::atan2f(d[1], d[0]);
+    let l = real::sqrtf(d[0] * d[0] + d[1] * d[1]).max(1e-6);
+    let along = real::atan2f(d[1], d[0]);
     // (The two circles' outer tangents meet them this far round from straight across.)
-    let lean = libm::asinf(((ra - rb) / l).clamp(-1.0, 1.0));
+    let lean = real::asinf(((ra - rb) / l).clamp(-1.0, 1.0));
     let mut outline = Vec::new();
     let steps = 8;
     for i in 0..=steps {
         let t = along + core::f32::consts::FRAC_PI_2 - lean + (core::f32::consts::PI + 2.0 * lean) * i as f32 / steps as f32;
-        outline.push([a[0] + ra * libm::cosf(t), a[1] + ra * libm::sinf(t)]);
+        outline.push([a[0] + ra * real::cosf(t), a[1] + ra * real::sinf(t)]);
     }
     for i in 0..=steps {
         let t = along - core::f32::consts::FRAC_PI_2 + lean + (core::f32::consts::PI - 2.0 * lean) * i as f32 / steps as f32;
-        outline.push([b[0] + rb * libm::cosf(t), b[1] + rb * libm::sinf(t)]);
+        outline.push([b[0] + rb * real::cosf(t), b[1] + rb * real::sinf(t)]);
     }
     prism(&outline, h)
 }
@@ -2311,7 +2311,7 @@ pub fn card(w: f32, d: f32, t: f32, r: f32, face: [f32; 4], back: [f32; 4], edge
     for (cx, cy, a0) in [(x - r, y - r, 0.0f32), (-x + r, y - r, 0.25), (-x + r, -y + r, 0.5), (x - r, -y + r, 0.75)] {
         for i in 0..=steps {
             let a = (a0 + 0.25 * i as f32 / steps as f32) * core::f32::consts::TAU;
-            out.push([cx + r * libm::cosf(a), cy + r * libm::sinf(a)]);
+            out.push([cx + r * real::cosf(a), cy + r * real::sinf(a)]);
         }
     }
     let n = out.len() as u32;

@@ -63,7 +63,7 @@
 //! time (`math::f4`: NEON or SSE2), and their depths are tested and written four at a time;
 //! other shaders get a call a pixel. Depth is the same number whichever way a pixel is
 //! drawn (the plane every 64 pixels, single-precision steps between), so something drawn
-//! over the same triangles another way meets them exactly. This file uses nothing of the kernel but `alloc` and `libm`: `tools/g3dtest` runs
+//! over the same triangles another way meets them exactly. This file uses nothing of the kernel but `alloc` and `real`: `tools/g3dtest` runs
 //! it on another computer and checks the rules above pixel by pixel.
 
 // (The whole of the model is here, and `tools/g3dtest` checks all of it; Theos's own first
@@ -325,12 +325,12 @@ impl Texture {
         }
         // How many of the image's pixels a screen pixel spans, each way.
         let (ax, ay) = ([ddx[0] * self.w as f32, ddx[1] * self.h as f32], [ddy[0] * self.w as f32, ddy[1] * self.h as f32]);
-        let (lx, ly) = (libm::sqrtf(ax[0] * ax[0] + ax[1] * ax[1]), libm::sqrtf(ay[0] * ay[0] + ay[1] * ay[1]));
+        let (lx, ly) = (real::sqrtf(ax[0] * ax[0] + ax[1] * ax[1]), real::sqrtf(ay[0] * ay[0] + ay[1] * ay[1]));
         let (major, minor, along) = if lx >= ly { (lx, ly, ddx) } else { (ly, lx, ddy) };
-        let taps = if s.anisotropy > 1 && minor > 0.0 { libm::ceilf((major / minor).min(s.anisotropy as f32)) as usize } else { 1 }.max(1);
+        let taps = if s.anisotropy > 1 && minor > 0.0 { real::ceilf((major / minor).min(s.anisotropy as f32)) as usize } else { 1 }.max(1);
         let span = (major / taps as f32).max(1e-8);
-        let lod = (libm::log2f(span)).clamp(0.0, self.mips.len() as f32);
-        let (l0, f) = (libm::floorf(lod) as usize, lod - libm::floorf(lod));
+        let lod = (real::log2f(span)).clamp(0.0, self.mips.len() as f32);
+        let (l0, f) = (real::floorf(lod) as usize, lod - real::floorf(lod));
         let mut sum = [0.0f32; 4];
         for k in 0..taps {
             let t = (k as f32 + 0.5) / taps as f32 - 0.5;
@@ -366,10 +366,10 @@ impl Texture {
         }
         let (x, y) = (u * self.w as f32, v * self.h as f32);
         if s.filter == Filter::Nearest {
-            return self.texel(libm::floorf(x) as i32, libm::floorf(y) as i32, s.address);
+            return self.texel(real::floorf(x) as i32, real::floorf(y) as i32, s.address);
         }
         let (x, y) = (x - 0.5, y - 0.5);
-        let (x0, y0) = (libm::floorf(x), libm::floorf(y));
+        let (x0, y0) = (real::floorf(x), real::floorf(y));
         let (fx, fy) = (x - x0, y - y0);
         let (x0, y0) = (x0 as i32, y0 as i32);
         let (a, b, c, d) = (self.texel(x0, y0, s.address), self.texel(x0 + 1, y0, s.address), self.texel(x0, y0 + 1, s.address), self.texel(x0 + 1, y0 + 1, s.address));
@@ -521,7 +521,7 @@ pub fn draw<S: Shader>(t: &mut Target, vp: &Viewport, pipe: &Pipeline, shader: &
     // Assembly: clip, divide, move to the viewport, cull.
     let count = indices.map_or(vertices.len(), |i| i.len());
     let index = |k: usize| indices.map_or(k, |i| i[k] as usize);
-    let scissor = [(libm::floorf(vp.x) as i32).max(0), (libm::floorf(vp.y) as i32).max(0), (libm::ceilf(vp.x + vp.w) as i32).min(t.w as i32), (libm::ceilf(vp.y + vp.h) as i32).min(t.h as i32)];
+    let scissor = [(real::floorf(vp.x) as i32).max(0), (real::floorf(vp.y) as i32).max(0), (real::ceilf(vp.x + vp.w) as i32).min(t.w as i32), (real::ceilf(vp.y + vp.h) as i32).min(t.h as i32)];
     if matches!(pipe.topology, Topology::LineList | Topology::LineStrip | Topology::PointList) {
         let mut out = Small { scissor, att };
         match pipe.topology {
@@ -652,7 +652,7 @@ pub fn assemble<S: Shader>(vp: &Viewport, pipe: &Pipeline, shader: &S, vertices:
     // Whether a triangle on the screen is drawn, and which way it faces (from its corners in
     // 1/16 pixels, as the drawing rounds them).
     let facing = |a: &[f32; 4], b: &[f32; 4], c: &[f32; 4]| -> Option<bool> {
-        let r = |v: f32| libm::roundf(v * SUB) as i64;
+        let r = |v: f32| real::roundf(v * SUB) as i64;
         let area2 = (r(b[0]) - r(a[0])) * (r(c[1]) - r(a[1])) - (r(c[0]) - r(a[0])) * (r(b[1]) - r(a[1]));
         if area2 == 0 {
             return None;
@@ -896,8 +896,8 @@ fn setup(c: &[Shaded; 3], nv: usize, vp: &Viewport, pipe: &Pipeline, scissor: [i
         // The viewport transform (Vulkan 1.3, 26.9).
         let xs = vp.x + (p[0] * iw[i] + 1.0) * 0.5 * vp.w;
         let ys = vp.y + (p[1] * iw[i] + 1.0) * 0.5 * vp.h;
-        x[i] = libm::roundf(xs * SUB) as i32;
-        y[i] = libm::roundf(ys * SUB) as i32;
+        x[i] = real::roundf(xs * SUB) as i32;
+        y[i] = real::roundf(ys * SUB) as i32;
         z[i] = vp.min_depth + p[2] * iw[i] * (vp.max_depth - vp.min_depth);
     }
     // Twice the area, signed; Vulkan's area is minus half of it, and a positive one means
@@ -1442,14 +1442,14 @@ fn line<S: Shader>(a: &Shaded, b: &Shaded, nv: usize, vp: &Viewport, pipe: &Pipe
     }
     // Along the longer direction: the pixel centres from the start (included) to the end
     // (left out).
-    let x_major = libm::fabsf(dx) >= libm::fabsf(dy);
+    let x_major = real::fabsf(dx) >= real::fabsf(dy);
     let (pa, pb, qa, qb) = if x_major { (p.x, q.x, p.y, q.y) } else { (p.y, q.y, p.x, q.x) };
-    let (i0, i1) = if pb > pa { (libm::ceilf(pa - 0.5) as i32, libm::ceilf(pb - 0.5) as i32) } else { (libm::floorf(pb - 0.5) as i32 + 1, libm::floorf(pa - 0.5) as i32 + 1) };
-    let width = (libm::roundf(pipe.line_width) as i32).max(1);
+    let (i0, i1) = if pb > pa { (real::ceilf(pa - 0.5) as i32, real::ceilf(pb - 0.5) as i32) } else { (real::floorf(pb - 0.5) as i32 + 1, real::floorf(pa - 0.5) as i32 + 1) };
+    let width = (real::roundf(pipe.line_width) as i32).max(1);
     let limit = if x_major { (out.scissor[0] - 1, out.scissor[2] + 1) } else { (out.scissor[1] - 1, out.scissor[3] + 1) };
     for i in i0.max(limit.0)..i1.min(limit.1) {
         let t = (i as f32 + 0.5 - pa) / (pb - pa);
-        let centre = libm::floorf(qa + t * (qb - qa)) as i32;
+        let centre = real::floorf(qa + t * (qb - qa)) as i32;
         let z = p.z + t * (q.z - p.z);
         let iw = p.iw + t * (q.iw - p.iw);
         let mut var = [[0.0f32; 4]; MAX_VARYINGS];
@@ -1481,8 +1481,8 @@ fn point<S: Shader>(s: &Shaded, nv: usize, vp: &Viewport, pipe: &Pipeline, shade
             var[j][k] = q.var[j][k] / q.iw;
         }
     }
-    let (x0, x1) = (libm::ceilf(q.x - half - 0.5) as i32, libm::ceilf(q.x + half - 0.5) as i32);
-    let (y0, y1) = (libm::ceilf(q.y - half - 0.5) as i32, libm::ceilf(q.y + half - 0.5) as i32);
+    let (x0, x1) = (real::ceilf(q.x - half - 0.5) as i32, real::ceilf(q.x + half - 0.5) as i32);
+    let (y0, y1) = (real::ceilf(q.y - half - 0.5) as i32, real::ceilf(q.y + half - 0.5) as i32);
     for py in y0..y1 {
         for px in x0..x1 {
             fragment_at(px, py, q.z, &var, pipe, shader, out);

@@ -29,7 +29,7 @@ impl AmrDec {
 }
 
 fn to_i16(x: f32) -> i16 {
-    let v = libm::rintf(x * 32768.0);
+    let v = real::rintf(x * 32768.0);
     v.clamp(-32768.0, 32767.0) as i16
 }
 
@@ -257,7 +257,7 @@ pub(crate) fn circ_add(out: &mut [f32], input: &[f32], lagged: &[f32], lag: usiz
 pub(crate) fn scale_to_energy(v: &mut [f32], sum_of_squares: f32, n: usize) {
     let mut s = dot(v, v, n);
     if s != 0.0 {
-        s = libm::sqrt((sum_of_squares / s) as f64) as f32;
+        s = real::sqrt((sum_of_squares / s) as f64) as f32;
     }
     for x in v.iter_mut().take(n) {
         *x *= s;
@@ -268,7 +268,7 @@ pub(crate) fn adaptive_gain_control(v: &mut [f32], speech: f32, n: usize, alpha:
     let post = dot(v, v, n);
     let mut g = 1.0f32;
     if post != 0.0 {
-        g = libm::sqrt((speech / post) as f64) as f32;
+        g = real::sqrt((speech / post) as f64) as f32;
     }
     g = (g as f64 * (1.0 - alpha as f64)) as f32;
     let mut m = *mem;
@@ -309,7 +309,7 @@ pub(crate) fn set_min_dist(lsf: &mut [f32], min: f64, n: usize) {
 
 pub(crate) fn lsf2lspd(lsp: &mut [f64], lsf: &[f32], n: usize) {
     for i in 0..n {
-        lsp[i] = libm::cos(2.0 * core::f64::consts::PI * lsf[i] as f64);
+        lsp[i] = real::cos(2.0 * core::f64::consts::PI * lsf[i] as f64);
     }
 }
 
@@ -369,7 +369,7 @@ pub(crate) fn amrwb_lsp2lpc(lsp: &[f64], lp: &mut [f32], order: usize) {
 }
 
 fn exp10(x: f64) -> f64 {
-    libm::exp2(core::f64::consts::LOG2_10 * x)
+    real::exp2(core::f64::consts::LOG2_10 * x)
 }
 
 /// The fixed (pulse) gain from its correction factor and the predicted energy; updates the
@@ -377,9 +377,9 @@ fn exp10(x: f64) -> f64 {
 pub(crate) fn amr_set_fixed_gain(factor: f32, mean_energy: f32, pred_err: &mut [f32; 4], energy_mean: f32, pred: &[f32]) -> f32 {
     let sp = dot(pred, pred_err, 4);
     let e = if mean_energy != 0.0 { mean_energy } else { 1.0 };
-    let val = factor as f64 * exp10(0.05 * (sp + energy_mean) as f64) / libm::sqrtf(e) as f64;
+    let val = factor as f64 * exp10(0.05 * (sp + energy_mean) as f64) / real::sqrtf(e) as f64;
     pred_err.copy_within(1..4, 0);
-    pred_err[3] = (20.0 * libm::log10f(factor) as f64) as f32;
+    pred_err[3] = (20.0 * real::log10f(factor) as f64) as f32;
     val as f32
 }
 
