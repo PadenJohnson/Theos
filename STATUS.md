@@ -308,6 +308,7 @@ In this order:
    | PNG pictures (`zune-png`, with `zune-inflate`, `zune-core`) | Reading PNG pictures | `src/imgfmt/png.rs` |
    | Reading JPEG (`zune-jpeg`) | Reading photos | `src/imgfmt/jpeg.rs`: the very pixels libjpeg gives (the decoder nearly every program uses), and quicker than the library |
    | Writing JPEG (`jpeg-encoder`) | Saving photos, scans and thumbnails | `src/imgfmt/jpegout.rs`: the very file libjpeg writes, byte for byte; smaller files than the library's, and quicker |
+   | The zstd unpacker (`ruzstd`, in the apps only) | Reading the encyclopedias' articles and pictures | `src/zstd.rs`: the same bytes out of all 5,080 clusters of five encyclopedias (10.4 GB) and of files packed every way `zstd` can, twice as quick |
    | The font reader (`ttf-parser`, with `core_maths`) | Letters' outlines, widths and measures from the font files: Theos's own, and those inside PDFs (TrueType, OpenType, CFF) | `src/fontfile/`: the same answers for every character, glyph and name of 127 fonts and 63 CFF fonts, every outline to the last bit |
 
    **Still to replace**, in the order they'll be taken:
@@ -316,7 +317,6 @@ In this order:
    |---|---|---|---|
    | The mathematics library (`libm`) | Sines, roots, powers, rounding | 98 files | Each function to the last bit, or a stated error, over many values; last because everything rests on it |
    | The ACPI reader (`acpi`, kept in `vendor/` with Theos's fixes; it brings `bit_field`, `bitflags`, `byteorder`, `lock_api`, `pci_types`, `scopeguard`, `smallvec`, `spinning_top`, `static_assertions`) | Running the firmware's own code for batteries, lids, brightness | `aml.rs`, `battery.rs`, `laptop.rs` | The same readings from the 90 laptops' tables kept for it; left longest: it's the largest, and where a mistake costs most |
-   | In the apps only: the zstd unpacker (`ruzstd`) | Reading an encyclopedia's file | the Encyclopedia | The same articles out of the same files |
 
    Counting what each brings with it, the kernel builds 11 pieces from elsewhere today
    (29 at the start of 16 December 2026); the apps another one. The boot loader builds
