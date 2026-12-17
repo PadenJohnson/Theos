@@ -37,7 +37,10 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
    that one is skipped for the real ones behind it, as Limine does. (Before 2026-12-13 the
    loader took the console's output only, and stopped with "the screen has no 32-bit
    framebuffer" when a card lit two monitors.)
-6. Answers: framebuffers (each with its modes and EDID), memory map, HHDM, stack size, command line,
+6. Answers: framebuffers (each with its modes and EDID), memory map, HHDM, stack size, command
+   line (the settings' `cmdline`, with `theos.secureboot=1`, `=0` or `=bios` put at its end by
+   the loader itself, and any such word in the settings taken out: see
+   [secureboot/README.md](../secureboot/README.md)),
    ACPI RSDP, SMBIOS, the date (ARM), the kernel's file and the disk it came from (GPT disk
    and partition IDs, which Theos uses to find its own stick), the modules, and on ARM the
    other cores.

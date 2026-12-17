@@ -59,7 +59,9 @@ Theos is built on:
 - Laptop ACPI tables shared through the [Linux hardware database](https://github.com/linuxhw/ACPI),
   which the battery code is checked against.
 - Reference: the [nouveau](https://nouveau.freedesktop.org/) project's work on NVIDIA hardware,
-  Linux's drivers for how hardware behaves, and FFmpeg, which every decoder is checked against.
+  Linux's drivers for how hardware behaves (and Linux's page table isolation, whose way of
+  switching by CR3's bit 12 Theos's follows), and FFmpeg, which every decoder is checked
+  against.
 
 The video in the screenshots is Steamboat Willie (1928), public domain in the United States
 since 2024.

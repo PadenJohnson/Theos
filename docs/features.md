@@ -1404,6 +1404,15 @@ Kids mode.
   wake-ups a minute instead of 2,004; with the local network on as well, 629. Sound
   playing wakes Theos 20 times a second instead of 100, and with the screen asleep it
   sleeps a second at a time.
+- **Waking by deadline** (new): with no window open, Theos sleeps until the next thing
+  that's due (the clock's next minute, a notice going away), up to a second, instead of
+  looking ten times a second: 91 wake-ups a minute idle in the test emulator (631 before,
+  2,004 before the devices' own interrupts). The log counts what kept Theos waking every
+  tick, once a minute.
+- **Sound by interrupt** (new, *waiting for a try*): the built-in sound chip tells Theos
+  each time a tenth of a second has played, and Music, minimised, is given its next piece
+  then. Playing a song minimised in the emulator: the timer woke Theos 30 times a minute
+  instead of 6,051, the chip 606 times, and the song came through no worse.
 - **The firmware's deeper idle state, measured** (new, *waiting for a try*): where a
   laptop's firmware lists a deeper sleep for idle cores than Theos picks itself (C7 on the
   E6530), Theos measures a quiet minute at each, with the processor's own energy counter,
@@ -1907,6 +1916,21 @@ In sections with a sidebar, saved in Theos storage:
 - **The processor's guards** (new): on processors that have them, the kernel never runs
   code from an app's memory (SMEP) and apps can't read where the kernel keeps its tables
   (UMIP).
+- **Theos's memory out of apps' reach** (new, *waiting for a try*): on processors open to
+  Meltdown (Intel's from before 2019, the E6530's among them), an app runs with almost none
+  of Theos's memory in its address space: only the code and tables the processor needs to
+  come back into Theos (76 pages with four cores, in the emulator), so there's nothing
+  for it to read. Every way an app can fail was tried with it on, and deep sleep and
+  hibernation with an app running.
+- **Devices kept to Theos's memory** (new, *waiting for a try*): on computers with Intel's
+  VT-d, every device that was there when Theos started may reach only the memory Theos
+  gives devices (its heap), not Theos's code, its data or the firmware's memory; a device
+  plugged in later (an ExpressCard, Thunderbolt) reaches nothing. Tried carefully: if a
+  device Theos let in is ever refused something, VT-d is switched off at once and left off
+  on that computer.
+- **Secure Boot, said** (new): Theos's boot loader tells Theos whether Secure Boot is on;
+  Settings > This PC has a Security card with it, the memory and device protections and the
+  processor's guards, and the check of this computer says it too.
 - F12 shows the log; S saves it (and what the NVIDIA driver read) to the Theos stick.
 - A crash screen with what went wrong and the build, for reporting problems.
 - **One app failing no longer stops everything** (new). Theos is one program, which is what

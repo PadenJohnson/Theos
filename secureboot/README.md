@@ -17,9 +17,16 @@ kernel. Theos starts like this:
    carries a valid signature by the key built into the loader. Otherwise it stops with a
    message saying why (not signed, signed by someone else, or changed since it was signed).
 
+5. The loader tells the kernel what it found, as the last word of the kernel's command line:
+   `theos.secureboot=1` (on: the kernel's signature was checked), `=0` (off), or `=bios`
+   (started by the BIOS, which has no Secure Boot). Any such word in the boot settings is
+   taken out first, so the settings file (which nothing signs) can't claim it. Settings >
+   This PC's Security card, the check of this computer and the start of the log say it.
+
 So the chain stays checked all the way to Theos itself, and the fingerprint shim keeps is the
 loader's alone: a new Theos (a new kernel) needs no new approval, only a new boot loader
-does, which should be rare.
+does, which should be rare. (The loader changed on 17 December 2026, to tell the kernel the
+above: a computer that enrolled an earlier loader asks once more.)
 
 Why a fingerprint and not a signing key for the loader: when shim approves the next program
 by a key, it requires that program to have the kernel checked by shim too (shim's own check

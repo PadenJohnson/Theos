@@ -728,7 +728,7 @@ kinds haven't run on a real processor yet. To tell what idling costs now, the lo
 each minute how deeply the first core and the package slept (`cpu: this core awake ...`, from
 the processor's residency counters).
 
-**Timer** (`interrupts::idle_for`, `Desktop::quiet_ticks`). The main loop used to be woken by a
+**Timer** (`interrupts::idle_for`, `Desktop::quiet`). The main loop used to be woken by a
 steady 100 Hz tick. With the local APIC timer (and on ARM the generic timer) the first core,
 about to sleep, now asks the desktop how long nothing will need looking at, sets the timer
 once for then, and sleeps: one tick while anything is going on that wants every tick without

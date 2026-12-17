@@ -98,6 +98,7 @@ may point the other way now.)
 - [Raspberry Pi 5 (2026-12-13)](#raspberry-pi-5-2026-12-13)
 - [More from the firmware: processors, temperatures, fans, interrupts (2026-12-17, later)](#more-from-the-firmware-processors-temperatures-fans-interrupts-2026-12-17-later)
 - [Devices that wake Theos, and a check of this computer (2026-12-17, evening)](#devices-that-wake-theos-and-a-check-of-this-computer-2026-12-17-evening)
+- [Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said (2026-12-17, night)](#theoss-memory-out-of-apps-reach-devices-kept-to-it-sound-by-interrupt-waking-by-deadline-secure-boot-said-2026-12-17-night)
 
 # Building, trying and releasing
 
@@ -261,6 +262,9 @@ Boot options (`--cmdline`):
 | `fakedeepidle` | QEMU: deep idle chosen as on an Intel laptop whose firmware lists C7 (the cores still only halt), so deep idle's trial and then the deeper state's measured trial run (`cpu::DeeperTrial`; needs a library for the marks, e.g. `--internal sata:<image>`) |
 | `irqstormtest` | 40 s after start, the first device with its own interrupt is flooded with it (self-interrupts on its vector) until the storm guard silences it (`irq: ... silenced, and asked again`) |
 | `checkup` | Check this computer as soon as the desktop is ready (as Settings > This PC's "Check now"); the report goes to CHECKUP.TXT on the boot stick (use `--boot-stick`: the development boot folder isn't a stick Theos can write to) |
+| `pti`, `nopti` | Page table isolation on (as on a processor open to Meltdown) or off, whatever the processor says (`pti.rs`) |
+| `iommu`, `noiommu`, `iommufaulttest` | VT-d tried even after a failed try, or left off; `iommufaulttest` gives the network card empty tables so its first frame is refused and the safety net switches VT-d off (`iommu.rs`; QEMU: `QEMU_EXTRA="-device intel-iommu"`, and a library for the mark) |
+| `nomsi` | No device gets an interrupt of its own: every one asked, as before `irq.rs` (for comparing, and on a computer where they misbehave) |
 | `checkuphang=<step>` | That step of the check hangs on purpose (`memory`, `disks`, ...: the keys in `checkup.rs`), to see the next start carry on after it |
 | `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
 | `notickless` | A steady 100 Hz timer tick, counted, instead of the timer set for when Theos next needs to look |
@@ -3581,4 +3585,107 @@ keys, with the locking plan.
 NVMe with their own interrupts (the same three rules); devices without MSI (USB 2's EHCI,
 older sound chips) through the firmware's interrupt routes (`pciroutes.rs`), level
 triggered; the Raspberry Pi's PCI Express interrupts; and the desktop working out when it
-next has something to do, instead of looking every tenth of a second.
+next has something to do, instead of looking every tenth of a second. (Most of this is taken
+up in the next section.)
+
+## Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said (2026-12-17, night)
+
+The three recommendations after the check of this computer, then Secure Boot's state.
+
+**Page table isolation** (`src/pti.rs`, `x86.rs`'s entry stub, `user.rs`'s `enter` and
+gates). On a processor open to Meltdown (an Intel one that doesn't say RDCL_NO in
+ARCH_CAPABILITIES; boot options `pti` and `nopti` force it), every app's address space
+comes as two top-level tables side by side, 8 KiB-aligned: the full one, and a shadow with
+the app's half and only what the processor touches on the way back into Theos: the entry
+code (the 256 vector stubs, the common stub, `enter`, the two gates: the linker puts
+`.text.theos_entry` on pages of its own, 8 KiB), a page holding the flag the entry code
+reads, the interrupt table, each core's segment table and task state (now a page each), and
+each core's trap stack and double fault stack (now whole pages). The app runs on the
+shadow; the entry code clears CR3's bit 12 before it touches anything else, and sets it
+again just before `iretq` back to ring 3; `enter` builds the way out on the trap stack
+rather than the kernel's. The kernel's own table is copied to an 8 KiB boundary first, so
+bit 12 only ever means a shadow, and global pages are switched off (CR4.PGE) while it's on.
+The shadow's kernel half is 256 tables made once and shared by every app. No PCID yet:
+each switch empties the processor's address cache.
+
+In the test machine (`pti`): 22 pages of Theos's in an app's view at start, 76 with four
+cores (Settings shows it); Neon Grill runs as before; all ten ways an app can fail
+(`failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang,parthang,partfault:Mines`)
+end the app with the right reason and nothing else; deep sleep with the game running (it
+entered Theos 5,431 times the minute after); hibernation with the game running (back after
+201 s, 15,000 entries a minute after). A test note: `--expect-exit` stops QEMU 3.5 s after
+the last event, so hibernation needs a long `wait:` after the click (or it's cut off while
+writing).
+
+**Devices kept to Theos's memory** (`src/iommu.rs`, Intel VT-d). From the DMAR table: each
+unit, its devices (scope paths followed through bridges), the reserved stretches (RMRR).
+Each device there at start gets a context entry pointing at second-level tables that map
+exactly Theos's two pools (the heap and the low pool: every buffer any driver gives a
+device comes from them, `Dma::new`), at their own addresses, in 2 MiB pages where the unit
+has them; a device the firmware reserves stretches for gets tables of its own with those
+too; requests from behind a bridge to old-style PCI (arriving as the bridge's secondary bus,
+devfn 0) are mapped too. A unit that lists nothing but display controllers (Intel's
+graphics-only unit) is left alone, and so is one the firmware already switched on. Tables
+are written back from the caches where the unit doesn't look in them (ECAP.C). Then the root
+table, the context cache and IOTLB forgotten (register-based), and translation on. No
+interrupt remapping: MSI still works as before. Devices plugged in later have no entry:
+their requests are refused.
+
+It's tried as deep idle is: `iommu=1` saved first, `2` after a minute; a start that finds
+`1` leaves it off (`3`). Each second the fault records are read: a device it let in that was
+refused means a gap in the tables, so translation goes off at once and `iommu=4` (the log
+says which device, which address, read or write); a device that was kept out is only
+logged. Switched off before power off and restart; set up again after deep sleep and
+hibernation. Boot options `iommu` (try even after a failed try), `noiommu`,
+`iommufaulttest` (the network card given empty tables).
+
+In QEMU (`QEMU_EXTRA="-device intel-iommu"`, a library for the mark): QEMU lists its seven
+devices one by one; 4-level tables, 2 MiB pages, written back from the caches; the network
+got its address through it, typing into Notes worked, a minute later "it works here".
+`iommufaulttest`: `device 00:02.0 was refused reading 0x1af8000 (reason 0x6)`, switched off,
+`iommu=4`, and the network got its address anyway. Deep sleep with it on (and page table
+isolation, and a game): back, nothing refused, confirmed after its minute.
+
+**Sound by interrupt** (`hda.rs`). The output ring (a second) is now ten pieces of a tenth
+of a second (19,200 bytes each, a multiple of 128 as their addresses need), each marked to
+interrupt when played. The controller's MSI is proven with a codec's answer (the response
+ring's interrupt, on for that one answer); then only the output stream interrupts, its
+status cleared each time in `hda::poll`. While sound plays on a chip whose interrupt is
+proven, the loop needs no timer for it; and an app that says it's playing (`status::AWAKE`)
+no longer keeps the loop to every tick when its window is out of sight and the sound is on
+such a chip. One fix on the way: a minimised app's asked-for frame counted as due although
+frames only go to visible (or busy) apps, so the loop turned every tick for nothing
+(`Hosted::soon` now knows whether the window shows).
+
+Music playing a song, minimised, in the emulator: the timer woke Theos 30 times a minute
+instead of 6,051, the sound chip 606 times (ten a second). The emulator can't decode in
+real time in a debug kernel either way, so the captured sound has gaps; of 5,385 stretches
+of 20 ms after the start, 1,916 were silent this way against 2,044 the old way (`nomsi`).
+
+**Waking by deadline** (`Desktop::quiet`, `next_due`). With no window open, the loop sleeps
+until the next thing due: the clock's next minute, a notice's end; a second at most. Idle,
+a USB keyboard and mouse: 91 wake-ups a minute (631 before, 2,004 before the devices' own
+interrupts). With a window open it's a tenth of a second as before (an app may count time).
+And once a minute the log says what kept the loop to every tick (`timer: kept to every tick
+by: an app's turn or frame 6577, something moving on the screen 19`): what found the frame
+bug above.
+
+**Secure Boot said** (`loader/`, `main.rs`'s `secure_boot`). The loader puts
+`theos.secureboot=1`, `=0` or `=bios` at the end of the kernel's command line, after taking
+out any such word the settings had (nothing signs the settings). The log's second line
+says how Theos was started; Settings > This PC has a Security card (Secure Boot, Theos's
+memory, devices and memory, the processor's guards); the check of this computer has a
+first step, "Started safely". Tried: UEFI with Secure Boot off, PC and ARM. Not tried: with
+it on (that needs the signed image and MokManager's enrolment: the code is the same with
+the other word), and the BIOS's. The loader changed, so a computer that enrolled the old one
+asks once more.
+
+A test note: typing with `type:` holds each key 100 ms and sends the next 60 ms later, so a
+letter typed again two letters later can overlap its own earlier press and be lost; the old
+polled way lost more than the interrupt way (`Kept_to_its_meorm` against
+`Kept_to_its_memorym`). It's the test tool, not the drivers.
+
+**Left:** AMD's IOMMU (AMD-Vi, the Ryzen PC); PCID, so the switches don't empty the address
+cache; SMAP; the Realtek card, Wi-Fi, SATA and NVMe with their own interrupts, and devices
+without MSI through the firmware's routes; the waking by deadline for open windows (each
+app saying when it next needs to change); a Secure Boot try with the signed image.
