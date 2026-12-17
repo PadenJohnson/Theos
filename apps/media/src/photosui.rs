@@ -1013,7 +1013,7 @@ impl Photos {
         p.state = match fetch(&p.source).and_then(|bytes| {
             taken = image::exif_date(&bytes);
             bytes_hash = Some(crate::math::check::xxh64(&bytes, 0));
-            if want_full { image::decode(&bytes).map(|f| (f.w, f.h, f)) } else { image::decode_preview(&bytes, THUMB_W as usize).map(|(f, (w, h))| (w, h, f)) }
+            if want_full { image::decode(&bytes).map(|f| (f.w, f.h, f)) } else { image::decode_preview(&bytes, THUMB_W as usize, THUMB_H as usize).map(|(f, (w, h))| (w, h, f)) }
         }) {
             Ok((src_w, src_h, full)) => {
                 p.src_w = src_w;
@@ -1071,7 +1071,13 @@ impl Photos {
         }
         let work: Vec<(usize, Result<Bytes, &'static str>)> = order.iter().map(|&i| (i, fetch(&self.photos[i].source))).collect();
         // A decoded picture takes about 8 bytes a pixel while being made (plus the copies).
+        // (A JPEG is read for its thumbnail at a fraction of its size: an eighth for a
+        // camera's photo, half for a small one. A quarter's room is allowed for.)
         let estimate = |b: &Result<Bytes, &'static str>| match b {
+            Ok(bytes) if image::sniff(bytes) == Some(image::Format::Jpeg) => match image::peek_size(bytes) {
+                Some((w, h)) => (w / 4 + 1).saturating_mul(h / 4 + 1).saturating_mul(8) + (16 << 20),
+                None => bytes.len().saturating_mul(12) + (16 << 20),
+            },
             Ok(bytes) => match image::peek_size(bytes) {
                 Some((w, h)) => w.saturating_mul(h).saturating_mul(8) + (16 << 20),
                 None => bytes.len().saturating_mul(12) + (16 << 20),
@@ -1096,7 +1102,7 @@ impl Photos {
             let results = &results;
             crate::smp::run(group.len(), &|j| {
                 let r = match &group[j].1 {
-                    Ok(bytes) => image::decode_preview(bytes, THUMB_W as usize).map(|(full, (w, h))| {
+                    Ok(bytes) => image::decode_preview(bytes, THUMB_W as usize, THUMB_H as usize).map(|(full, (w, h))| {
                         let image = shrink_owned(full, max_w, max_h);
                         let thumb = image.shrink_to_fit(THUMB_W as usize, THUMB_H as usize);
                         // Its bytes' hash and how it looks (for Duplicates).

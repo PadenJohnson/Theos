@@ -6,4 +6,3 @@ description = "What a separate Theos app is built with: the calls into Theos, me
 
 [dependencies]
 libm = "0.2"
-ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }

@@ -56,6 +56,10 @@ pub mod gfx;
 #[allow(dead_code)]
 #[path = "../../../src/font.rs"]
 pub mod font;
+/// Font files read (the kernel's file): TrueType, OpenType and CFF.
+#[allow(dead_code)]
+#[path = "../../../src/fontfile/mod.rs"]
+pub mod fontfile;
 #[allow(dead_code)]
 #[path = "../../../src/raster.rs"]
 pub mod raster;
