@@ -280,6 +280,38 @@ for you.
    side of locking.
 6. **Smooth frames**: variable refresh rates and frames paced to the screen, for games.
 
+## To do: quicker 3D and 2D with smaller numbers (quantization), where a computer gains
+
+Set down on 17 December 2026 after looking at where quantization could help Theos. Much of
+the 3D core's and the desktop's time goes on moving numbers through memory, not on working
+them out: the 3D grain filter keeps sixteen 32-bit numbers a pixel (about 65 MB a picture at
+1280x800), shadow and depth maps are 32-bit, and the desktop's glass, shadows and blurs pass
+whole screens of pixels several times. Holding those as 16-bit floats or 8- and 16-bit whole
+numbers moves half or a quarter as much. The blur already works this way (16-bit planes,
+15-bit weights), and so does finding photos that look alike (a 64-bit fingerprint).
+
+It's to be **a choice made for each computer, not a change for all**:
+
+- **Only where it gains.** Whether it helps depends on the processor: 16-bit floats need
+  F16C on a PC (Intel since Ivy Bridge, the E6530's; AMD since 2012) and are always there on
+  64-bit ARM; 8-bit arithmetic is only quicker with dot-product instructions (the Pi 5's
+  Cortex-A76, Intel and AMD processors with VNNI), and slower than floats on the Pi 4 and
+  older PCs. So Theos looks at what the processor has, then measures: the same 3D scenes and
+  desktop drawing both ways for a few seconds, kept the quick way only if it's quicker on
+  that computer, under a settings mark as deep idle is.
+- **Only where nobody can see the difference.** Each quick path is held against the full one
+  on the test scenes (`tools/g3dtest`, `selftest=graphics`): no more than a fraction of a
+  step of 255 apart on average, as the 3D core's vector paths are now. The last step down
+  to the screen's 8 bits is dithered, so gradients don't band.
+- **Settings shows it** (Settings > Display: "Drawing with smaller numbers: automatic, on,
+  off"), and a boot option turns it off for comparing.
+
+In order: 16-bit floats for the 3D grain filter's planes and the post-processing; 16-bit
+depth for the lamp's shadow map; the desktop's glass, shadows and scaling in 16-bit whole
+numbers sixteen pixels at a time; 8-bit arithmetic on processors with dot products. (Also
+found, not yet on this list: the natural voice's weights, sound's last step to 16 bits, and
+dithering on the display chip for 6-bit laptop panels.)
+
 ## Being worked on now: Theos on its own feet
 
 Recommended on 15 December 2026 and taken up the day after ("work on 1 through 6"), with
