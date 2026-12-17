@@ -33,7 +33,7 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Disks => (rgb(160, 178, 90), rgb(92, 112, 42)),
         App::Settings => (rgb(172, 180, 194), rgb(104, 113, 130)),
         App::Books => (rgb(210, 130, 70), rgb(150, 75, 35)),
-        App::Encyclopedia => (rgb(255, 255, 255), rgb(234, 236, 242)),
+        App::Discover => (rgb(120, 206, 255), rgb(36, 118, 214)),
         App::Guide => (rgb(40, 205, 225), rgb(0, 138, 170)),
         App::Writer => (rgb(80, 140, 245), rgb(30, 80, 190)),
         App::Documents => (rgb(60, 200, 120), rgb(20, 140, 70)),
@@ -400,13 +400,25 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.round_rect(x + 40, y + 8, 4, 9, 2, rgb(90, 96, 106));
             c.text_face((x + 22) * 64, y + 49, "31", crate::font::Face::SansBold, 20, rgb(40, 44, 52));
         }
-        App::Encyclopedia => {
-            // A globe made of puzzle pieces: a grey ball with a W.
-            c.circle(x + 32, y + 32, 22, rgb(70, 74, 82));
-            c.circle(x + 32, y + 32, 20, rgb(236, 238, 242));
-            c.fill_rect(x + 12, y + 31, 40, 2, rgb(190, 194, 200));
-            c.fill_rect(x + 31, y + 12, 2, 40, rgb(190, 194, 200));
-            c.text_face((x + 18) * 64, y + 41, "W", crate::font::Face::SerifBold, 26, rgb(40, 44, 52));
+        App::Discover => {
+            // The world under a magnifying glass, and a star to win.
+            c.circle(x + 28, y + 29, 19, rgb(255, 255, 255));
+            c.circle(x + 28, y + 29, 17, rgb(52, 128, 220));
+            c.circle(x + 21, y + 23, 7, rgb(96, 196, 92));
+            c.circle(x + 31, y + 36, 6, rgb(96, 196, 92));
+            c.circle(x + 35, y + 21, 4, rgb(96, 196, 92));
+            c.ring(x + 37, y + 37, 13, 4, rgb(255, 255, 255), 255);
+            c.line_thick(x + 46, y + 46, x + 55, y + 55, 6, rgb(255, 255, 255));
+            // (A star: ten triangles from its middle.)
+            let (sx, sy, r) = (x + 50, y + 14, 9.0f32);
+            let p = |k: i32| {
+                let a = core::f32::consts::PI * k as f32 / 5.0 - core::f32::consts::FRAC_PI_2;
+                let rr = if k % 2 == 0 { r } else { r * 0.42 };
+                (sx + (libm::cosf(a) * rr) as i32, sy + (libm::sinf(a) * rr) as i32)
+            };
+            for k in 0..10 {
+                c.triangle([(sx, sy), p(k), p(k + 1)], rgb(255, 204, 40));
+            }
         }
         App::Books => {
             // An open book: two pages with lines of text, and a ribbon.

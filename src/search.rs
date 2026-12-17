@@ -1,7 +1,7 @@
 //! Search from the Applications menu: what's typed there finds not only apps but your things
 //! too: documents, photos, songs, videos and books in Theos storage (by name), people in
 //! Contacts, notes (by what's written in them), and an offer to look the words up in the
-//! Encyclopedia. Each result opens in its app, at that thing.
+//! Discover. Each result opens in its app, at that thing.
 //!
 //! The files are listed once when the search starts (`Index::build`); people and notes are
 //! looked through as they are at that moment (the desktop does that, it owns those apps).
@@ -23,7 +23,7 @@ pub enum Target {
     /// A person in Contacts, a note (their places in the lists).
     Contact(usize),
     Note(usize),
-    /// Look the words up in the Encyclopedia.
+    /// Look the words up in Discover.
     LookUp(String),
 }
 
@@ -94,7 +94,7 @@ pub fn app_for(name: &str) -> Option<App> {
         _ if crate::movie::is_music(name) => App::Music,
         _ if crate::movie::is_video(name) => App::Videos,
         "epub" => App::Books,
-        "zim" => App::Encyclopedia,
+        "zim" => App::Discover,
         "xlsx" | "csv" => App::Documents,
         "pdf" => App::Pdf,
         "bravo" => App::Bravo,
@@ -126,7 +126,7 @@ impl Index {
         if storage.library.is_some() {
             for (dir, entry) in storage.all_files(usb, &|n| app_for(n).is_some()) {
                 let Some(app) = app_for(&entry.name) else { continue };
-                if app == App::Encyclopedia {
+                if app == App::Discover {
                     has_encyclopedia = true;
                     continue;
                 }

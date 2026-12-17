@@ -33,7 +33,7 @@ pub enum App {
     Calendar,
     Paint,
     Books,
-    Encyclopedia,
+    Discover,
     Guide,
     Clock,
     Notes,
@@ -62,7 +62,7 @@ pub enum App {
 }
 
 /// Every app, in the list's order (an app's place here is `app as u16`).
-pub const ALL: [App; 47] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Encyclopedia, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6, App::GameStudio];
+pub const ALL: [App; 47] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Discover, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6, App::GameStudio];
 
 impl App {
     /// The app at this place in `ALL`.
@@ -97,7 +97,7 @@ impl App {
             App::Calendar => "Calendar",
             App::Paint => "Paint",
             App::Books => "Books",
-            App::Encyclopedia => "Encyclopedia",
+            App::Discover => "Discover",
             App::Printers => "Printers",
             App::Backup => "Backup",
             App::Import => "Import",
@@ -152,7 +152,7 @@ impl App {
             App::Calendar => ("Birthdays, appointments and holidays", "dates diary appointment"),
             App::Paint => ("Draw and paint pictures", "draw drawing colour color"),
             App::Books => ("Read e-books", "ebook epub reading"),
-            App::Encyclopedia => ("Look things up in Wikipedia, without the internet", "wikipedia look up"),
+            App::Discover => ("Learn about animals, space and much more, with quizzes and stars", "encyclopedia wikipedia vikidia learn look up quiz kids"),
             App::Printers => ("Print, scan, and see how much ink is left", "print scan scanner ink"),
             App::Backup => ("Keep a copy of everything on a USB drive", "copy save safe"),
             App::Import => ("Bring in photos and videos from a camera, phone or USB drive", "camera phone usb sd card"),
@@ -226,7 +226,7 @@ impl App {
             App::Videos => (560, 380),
             App::Calendar => (640, 540),
             App::Books => (640, 480),
-            App::Encyclopedia => (720, 480),
+            App::Discover => (980, 700),
             App::Guide => (720, 560),
             App::Printers => (860, 600),
             App::Clock => (640, 520),

@@ -177,7 +177,7 @@ pub mod programs {
     pub static PAINT: Program = doc("Paint", &[], rgb(250, 250, 252));
     pub static SPREADSHEETS: Program = doc("Spreadsheets", &[], rgb(250, 250, 252));
     pub static BOOKS: Program = doc("Books", &["Books.txt"], rgb(250, 248, 244));
-    pub static ENCYCLOPEDIA: Program = doc("Encyclopedia", &[], rgb(250, 250, 252));
+    pub static DISCOVER: Program = doc("Discover", &["Discoveries.txt"], rgb(255, 253, 248));
     /// Bravo's editor and the Terminal (in the same program: both run Bravo programs).
     pub static BRAVO: Program = doc("Bravo", &["Programs.txt"], rgb(250, 250, 252));
     pub static TERMINAL: Program = doc("Terminal", &[], rgb(22, 24, 29));

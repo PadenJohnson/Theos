@@ -27,7 +27,14 @@ pub use crate::apps::{App, GAMES};
 /// Every app, not only the menu's: Photo Frame, Import, Camera and the others that open from
 /// a button in another app are found by name too. (Drives was called Disks.)
 pub fn app_named(name: &str) -> Option<App> {
-    let name = if name.eq_ignore_ascii_case("Disks") { "Drives" } else { name };
+    // (Drives was Disks, and Discover the Encyclopedia.)
+    let name = if name.eq_ignore_ascii_case("Disks") {
+        "Drives"
+    } else if name.eq_ignore_ascii_case("Encyclopedia") {
+        "Discover"
+    } else {
+        name
+    };
     crate::apps::ALL.into_iter().find(|a| a.name().eq_ignore_ascii_case(name))
 }
 
@@ -63,7 +70,7 @@ fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // The document and reading apps (`apps/docs` numbers them in this order).
-    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Encyclopedia, &p::ENCYCLOPEDIA), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL), (App::Program, &p::PROGRAM)].into_iter().enumerate() {
+    for (k, (app, prog)) in [(App::Writer, &p::WRITER), (App::Pdf, &p::PDF), (App::TextEdit, &p::TEXT_EDITOR), (App::Paint, &p::PAINT), (App::Documents, &p::SPREADSHEETS), (App::Books, &p::BOOKS), (App::Discover, &p::DISCOVER), (App::Bravo, &p::BRAVO), (App::Terminal, &p::TERMINAL), (App::Program, &p::PROGRAM)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // The other windows for people's own programs: the same program as the first's (the
@@ -164,7 +171,7 @@ const APPS: [MenuEntry; 15] = [
     MenuEntry::App(App::Writer),
     MenuEntry::App(App::Documents),
     MenuEntry::App(App::Paint),
-    MenuEntry::App(App::Encyclopedia),
+    MenuEntry::App(App::Discover),
     MenuEntry::App(App::Guide),
     MenuEntry::App(App::Settings),
     MenuEntry::Folder(Folder::Games),
@@ -5231,7 +5238,7 @@ impl Desktop {
         self.windows.push(Window { app, x, y, w, h, minimized: false, restore: None });
         self.order.push(app);
         // The editors want all the room they can get.
-        if matches!(app, App::GameStudio | App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Bravo | App::Calendar | App::Paint | App::Books | App::Encyclopedia) {
+        if matches!(app, App::GameStudio | App::Lab | App::Editor3d | App::Photos | App::Documents | App::Movie | App::Studio | App::Videos | App::Music | App::SoundEditor | App::Pinball | App::Shooter | App::Writer | App::Pdf | App::TextEdit | App::Bravo | App::Calendar | App::Paint | App::Books | App::Discover) {
             self.set_maximized(app, true);
         }
         kprintln!("theos: open {}", app.name());
@@ -5279,7 +5286,7 @@ impl Desktop {
         }
         // Closing what's being read aloud stops the reading.
         let reader = match app {
-            App::Encyclopedia => Some(crate::speak::ENCYCLOPEDIA),
+            App::Discover => Some(crate::speak::DISCOVER),
             App::Books => Some(crate::speak::BOOKS),
             App::Writer | App::TextEdit | App::Pdf | App::Documents => Some(crate::speak::DOCUMENTS),
             _ => None,
@@ -5623,7 +5630,7 @@ impl Desktop {
     // ---- the menu's search: your things -----------------------------------------------------
 
     /// What's typed in the Applications menu changed: find the things that match (files in
-    /// Theos storage by name, people, notes, and an offer to look it up in the Encyclopedia).
+    /// Theos storage by name, people, notes, and an offer to look it up in Discover).
     fn update_find(&mut self) {
         use crate::search::{rank, rank_near, Hit, Target};
         self.find_hits.clear();
@@ -5684,8 +5691,8 @@ impl Desktop {
         }
         hits.sort_by_key(|h| h.rank);
         hits.truncate(10);
-        if idx.has_encyclopedia && allowed(App::Encyclopedia) {
-            hits.push(Hit { app: App::Encyclopedia, title: format!("Look up \"{}\"", typed), detail: String::from("In the Encyclopedia"), target: Target::LookUp(typed), rank: 9 });
+        if idx.has_encyclopedia && allowed(App::Discover) {
+            hits.push(Hit { app: App::Discover, title: format!("Look up \"{}\"", typed), detail: String::from("In Discover"), target: Target::LookUp(typed), rank: 9 });
         }
         self.find_hits = hits;
     }
@@ -5757,8 +5764,8 @@ impl Desktop {
                 }
             }
             Target::LookUp(q) => {
-                self.open(App::Encyclopedia);
-                if let Some(h) = self.hosted(App::Encyclopedia) {
+                self.open(App::Discover);
+                if let Some(h) = self.hosted(App::Discover) {
                     h.open(crate::user::ToOpen::LookUp(q));
                 }
             }
@@ -6265,7 +6272,7 @@ impl Desktop {
             }
             let body = win.body();
             let kind = match win.app {
-                App::Settings | App::Files | App::Import | App::Music | App::Videos | App::Books | App::Mail | App::Encyclopedia | App::Guide | App::Contacts | App::Disks | App::Printers | App::Backup | App::Pdf => Kind::Scroll,
+                App::Settings | App::Files | App::Import | App::Music | App::Videos | App::Books | App::Mail | App::Discover | App::Guide | App::Contacts | App::Disks | App::Printers | App::Backup | App::Pdf => Kind::Scroll,
                 _ => Kind::Drag,
             };
             a.push((body.x, body.y, body.w, body.h, kind));

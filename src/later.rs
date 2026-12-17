@@ -7,7 +7,7 @@
 //! when it's complete; one interrupted (the stick taken out, the computer turned off) starts
 //! again the next time.
 //!
-//! The Encyclopedia adds to the same list (`add`): an encyclopedia on a USB drive kept on the
+//! Discover adds to the same list (`add`): an encyclopedia on a USB drive kept on the
 //! computer (in Theos storage's Encyclopedia folder), and, for a newer edition of one already
 //! there, the old one deleted once the new one is complete. So encyclopedias can be added or
 //! brought up to date later, over USB.
@@ -100,7 +100,7 @@ impl Later {
         self.state == State::Copying
     }
 
-    /// One more file to copy from a USB drive (the Encyclopedia's "Keep on this computer" and
+    /// One more file to copy from a USB drive (Discover's "Keep on this computer" and
     /// "Update"): kept in the list, so it carries on after a restart. Err: why not.
     pub fn add(&mut self, storage: &mut Storage, usb: &mut Usb, item: Item) -> Result<(), &'static str> {
         if storage.library.is_none() {

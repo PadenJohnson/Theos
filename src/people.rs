@@ -71,9 +71,9 @@ pub fn settings_file(id: u32) -> String {
 }
 
 /// The files in the library that are each person's own (by their first person's names).
-pub const OWN_FILES: [&str; 11] = [
+pub const OWN_FILES: [&str; 12] = [
     "Notes.txt", "Contacts.vcf", "Calendar.txt", "Favorites.txt", "Recent.txt", "Books.txt", "Videos.txt", "Playlists.txt", "Programs.txt",
-    "Desktop picture.jpg", "Desktop picture.png",
+    "Desktop picture.jpg", "Desktop picture.png", "Discoveries.txt",
 ];
 
 /// Person `id`'s copy of one of `OWN_FILES` (anything else is everyone's, its name as it is).

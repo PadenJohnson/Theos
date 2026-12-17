@@ -29,7 +29,7 @@ use crate::usb::Usb;
 
 /// Who asked for the reading (so an app can follow its own and go on at the end).
 pub const BOOKS: u32 = 1;
-pub const ENCYCLOPEDIA: u32 = 2;
+pub const DISCOVER: u32 = 2;
 pub const DOCUMENTS: u32 = 3;
 pub const NOTICE: u32 = 4;
 pub const SAMPLE: u32 = 5;

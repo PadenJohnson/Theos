@@ -183,7 +183,7 @@ fn doc_badge(name: &str) -> Option<(App, &'static str)> {
         "pdf" => (App::Pdf, "P"),
         "bravo" => (App::Bravo, "B"),
         "epub" => (App::Books, "B"),
-        "zim" => (App::Encyclopedia, "W"),
+        "zim" => (App::Discover, "W"),
         _ => return None,
     })
 }

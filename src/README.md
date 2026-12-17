@@ -93,7 +93,8 @@ summary of what it does.
 | `laptop.rs`, `backlight.rs` | A laptop's lid, buttons, brightness and I2C touch devices from its firmware; the screen's backlight |
 | `i2c.rs`, `i2chid.rs`, `bt.rs` | I2C controllers, touchpads and touch screens on them, and Bluetooth keyboards and mice |
 | `optical.rs` | CD and DVD drives (ATAPI on SATA and IDE) |
-| `xz.rs` | xz decompression (the Encyclopedia's ZIM files, the voices) |
+| `xz.rs` | xz decompression (Discover's older ZIM files, the voices) |
+| `zstd.rs` | zstd unpacked: Discover's ZIM files since 2021 (built into `../apps/docs`) |
 | `fontfile/` | Font files read: TrueType and OpenType (`mod.rs`: measures, character maps, widths, outlines, names) and CFF (`cff.rs`, as PDFs carry it too); `names.rs` the standard glyph names. For `font.rs` and the PDF reader |
 | `flate.rs` | Deflate, plain and in zlib's wrapping, packed and unpacked: zip files (Word and Excel documents, e-books), PNG, PDF, TIFF, the spelling word list |
 | (Mail, the Camera, the Voice Recorder) | Run separately now, in `../apps/tools` with Experiments and Show me how (`guide.rs` here, built in there; the kernel keeps the things it points at and its icon): `mail.rs`, `mailui.rs` (reading `.eml` and `.mbox` email files — RFC 5322/MIME parsing, encoded-word headers, multipart, base64/quoted-printable, charsets, attachments — and the app that lists and shows them), `camera.rs` (photos into Photos > Camera), `recorder.rs` (FLAC into Music > Recordings), through Theos's calls for files, the camera and the microphone |
@@ -104,7 +105,7 @@ summary of what it does.
 
 | File | What it is |
 |---|---|
-| (Writer, PDF, the Text Editor, Paint, Spreadsheets, Books, the Encyclopedia) | Run separately now: `../apps/docs` (`writer/`: Word files, their layout, equations, fields, the table of contents; `pdfui.rs`; `textedit.rs`; `paint.rs`; `documents.rs` and `sheetui.rs` with `chartdraw.rs`: Spreadsheets; `books.rs`, `epub.rs`, `reader.rs`: Books; `wiki.rs`, `zim.rs`: the Encyclopedia, offline Wikipedia from Kiwix's ZIM files), printing, opening and their files through Theos's calls |
+| (Writer, PDF, the Text Editor, Paint, Spreadsheets, Books, Discover) | Run separately now: `../apps/docs` (`writer/`: Word files, their layout, equations, fields, the table of contents; `pdfui.rs`; `textedit.rs`; `paint.rs`; `documents.rs` and `sheetui.rs` with `chartdraw.rs`: Spreadsheets; `books.rs`, `epub.rs`, `reader.rs`: Books; `wiki.rs`, `zim.rs`: the Encyclopedia, offline Wikipedia from Kiwix's ZIM files), printing, opening and their files through Theos's calls |
 | `docshell.rs`, `docapps.rs` | What the document apps share (the list of files, New, saving, "Save changes?", the print dialog, a file picker; built into `../apps/docs`), and which app opens which document, for Files and the search too |
 | `pdf/` | Reading, drawing, editing and writing PDFs (the PDF app, Writer's "Save as PDF", scans kept as PDFs) |
 | `doc/` | Spreadsheet and Word files' insides, shared with `../apps/docs`: .xlsx/.csv, formulas (`formula_more.rs`: the everyday functions; `fnhelp.rs`: what each takes), charts (`chart.rs`), filling series (`fill.rs`), ZIP and XML |

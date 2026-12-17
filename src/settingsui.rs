@@ -725,7 +725,7 @@ impl SettingsApp {
         let help = if crate::smp::threads() < 2 { String::from("Needs a processor with two cores or more") } else { help };
         let row = ui.row("Natural voice", &help, ROW + 8);
         ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.natural_voice && usable, act: Act::NaturalVoice }));
-        let row = ui.row(if s.natural_voice && usable { "Built-in voice" } else { "Voice" }, "When there's no natural voice. Books, the Encyclopedia and documents have a Read aloud button", ROW + 8);
+        let row = ui.row(if s.natural_voice && usable { "Built-in voice" } else { "Voice" }, "When there's no natural voice. Books, Discover and documents have a Read aloud button", ROW + 8);
         let opts: Vec<(&str, bool, bool, Act)> = VOICES.iter().enumerate().map(|(i, &l)| (l, s.voice == i, true, Act::Voice(i))).collect();
         ui.seg(row, &opts);
         let row = ui.row("Speed", "How quickly it reads", ROW + 8);

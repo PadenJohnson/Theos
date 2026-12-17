@@ -48,7 +48,7 @@ pub const KIDS_CHOICES: [(&str, &[crate::desktop::App]); 16] = {
         ("Music", &[Music]),
         ("Paint", &[Paint]),
         ("Books", &[Books]),
-        ("Encyclopedia", &[Encyclopedia]),
+        ("Discover", &[Discover]),
         ("Games", &[Mines, Solitaire, FreeCell, Sudoku, Pinball, Shooter]),
         ("Calculator", &[Calculator]),
         ("Calendar", &[Calendar]),
