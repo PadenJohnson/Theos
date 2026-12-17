@@ -124,7 +124,7 @@ measured, not estimated.
   out over all of them; whatever goes wrong in it, only it is closed, and all its memory
   is back at once. The Calculator, all six games, the Recording Studio, Experiments, Show
   me how, Mail, the Camera, the Voice Recorder, the Clock, the Calendar, Notes, Contacts,
-  Writer, PDF, the Text Editor, Paint, Spreadsheets, Books, the Encyclopedia, Music, the
+  Writer, PDF, the Text Editor, Paint, Spreadsheets, Books, Discover, Music, the
   Sound Editor, the Video Editor, Photos, Photo Frame, Videos, the 3D Viewer and the 3D Editor run on it (every app; Theos's own tools stay in it), unchanged to look at and use; each
   gets only what it needs (the studio alone sees the screen; the apps that open files may
   use your files, the document apps your printers, the Camera the camera, the Recorder the
@@ -153,8 +153,9 @@ measured, not estimated.
   place, with nineteen books on a new stick, most with their pictures: Peter Rabbit, Mother
   Goose, Winnie-the-Pooh, the Wizard of Oz with Denslow's pictures, Treasure Island and more.
   New: pages set as a printed book is, justified with even spaces and hyphens where they help.
-- **Wikipedia, offline.** The Encyclopedia reads Kiwix's ZIM files, from the 50,000 best-known
-  articles to all of Wikipedia with pictures, with title search and working links.
+- **Learning, offline, made for children.** Discover reads Kiwix's ZIM files (Vikidia, Simple
+  English Wikipedia, or all of Wikipedia with pictures): topics with pictures, the fact of the
+  day, articles read aloud, and a quiz made from each article, with stars to win.
 - **Email, offline** (new). Mail opens the `.eml` and `.mbox` files your email program saves,
   brought over on a USB stick — read your messages and save their attachments, with nothing
   ever sent and no internet needed.

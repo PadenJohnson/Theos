@@ -64,7 +64,7 @@ hardware, but haven't been confirmed on a real PC yet.
   screen settings.
 - A centred Applications launcher kept simple (new): fifteen tiles, the everyday apps
   themselves (Photos, Videos, Music, Books, Mail, Calendar, Files, Writer, Spreadsheets, Paint,
-  the Encyclopedia, Show me how, Settings) and two folders, Games and More (Clock, Notes,
+  Discover, Show me how, Settings) and two folders, Games and More (Clock, Notes,
   Contacts, Calculator, PDF, the 3D Viewer, Experiments, Printers, Backup, Bravo, the
   Terminal). Apps that did one
   part of another's job are now buttons in it, so each thing has one place: Photos has
@@ -451,7 +451,7 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 - Settings > Kids: a grown-up chooses a four-digit PIN (typed twice, on a big keypad) and
   which apps kids may use: Photos (with its slideshow and camera), Videos, Music, Paint,
-  Books, the Encyclopedia, the games, Calculator, Show me how and Experiments at first,
+  Books, Discover, the games, Calculator, Show me how and Experiments at first,
   Calendar, Writer (and text files), Clock and Notes if wanted.
 - With kids mode on, the Applications menu shows only those; Settings, Files and its drives,
   bringing photos in, Backup and Printers can't be opened, the desktop's and the taskbar's
@@ -535,7 +535,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 - A bar above the taskbar shows the sentence being read in large type, with Back and Next (a
   sentence), Pause and Stop. Music pauses while it reads.
 - Books: Read aloud from the page you're on (the page turns along, into the next chapter).
-  Encyclopedia: from what's on screen to the end of the article (it scrolls along). Documents
+  Discover: from what's on screen to the end of the article (it scrolls along), and a quiz's
+  question and answers. Documents
   and Text Editor: the whole document, or what's selected.
 - Settings > Sound > Reading aloud: the natural voice on or off, a lower or higher built-in
   voice, slow, normal or fast (both voices), "Read notices aloud" (the messages at the bottom
@@ -588,31 +589,49 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 - **Read aloud** reads from the top of the page you're on; the pages turn as it reads, and it
   goes on into the next chapter (see Reading aloud below).
 
-## Encyclopedia
+## Discover
 
-- Wikipedia without the internet: the ZIM files Kiwix makes (library.kiwix.org), from the
-  50,000 best-known articles in 300 MB to all of English Wikipedia with pictures in about
-  100 GB, and Wiktionary, Project Gutenberg, WikiHow and the rest made the same way. Files
-  are found in an Encyclopedia (or Books) folder in Theos storage, on USB drives and on the
-  Theos stick; with none, the app says where to get one.
-- **Added or brought up to date over USB** (new): an encyclopedia on a USB drive has **Keep on
-  this computer** in the list (copied into Theos storage's Encyclopedia folder in the
-  background, carrying on after a restart whenever the drive is plugged in); a newer edition
-  of one already kept (Kiwix's names end in the date: "..._2026-09.zim") has **Update**
-  instead, and the old edition is deleted once the new one is whole.
-- Type in the box (or just start typing) to find an article by its title; redirects show
-  where they lead. Links go to other articles, Back (or Backspace) returns to where you were
-  on the page before, and Home shows the file's first page; "Surprise me" opens an article
-  picked at random (a good way to learn something new). Pictures, section headings,
-  lists and the boxes of facts are shown; references and navigation boxes are left out.
+Learning for children (the Encyclopedia until December 2026), from an encyclopedia kept on the
+computer, without the internet.
+
+- **A home page made for a child** (new): "What shall we discover today?", the **fact of the
+  day** (a different article's first sentences each day, with its picture, and Read more), and
+  thirteen big **topics**, each a coloured tile with a picture from the encyclopedia itself:
+  Animals, Dinosaurs, Space, Our planet, Plants, My body, Science, Machines, Long ago, Famous
+  people, Countries, Art and music, Sports, and **Surprise me!** (an article at random). A
+  topic shows its articles as cards with their pictures, the stars won on each.
+- **Articles** in big, clear letters, with their pictures; **Read aloud** reads from what's on
+  screen, scrolling along. Links lead on to other articles; Back (or Backspace) returns, to the
+  topic at the end; Home goes home.
+- **Quiz me** (new): at the end of an article (or from the bar), three questions made from the
+  article itself: one of its sentences with a word left out (something it tells about, or a
+  number such as a year) and three answers to choose from, each sounding right to someone who
+  hasn't read it. A star for each right answer; the right one goes green, a wrong one red with
+  the answer shown. **Read it to me** reads the question and its answers aloud, for a child
+  still learning to read; 1, 2 and 3 answer from the keyboard. Measured on the topics'
+  articles: 233 of Simple English Wikipedia's 235 have a quiz, and 177 of Vikidia's 196 (the
+  rest are stubs of a sentence or two).
+- **My stars** (new): the stars won, how many articles discovered, each topic's progress as
+  a bar, and the ones read lately. Each person has their own (Discoveries.txt), so brothers
+  and sisters each keep theirs.
+- The children's encyclopedia opens first: **Vikidia** (written for 8 to 13 year olds, 74 MB)
+  or the **Simple English Wikipedia** (short sentences, everyday words, with pictures: 2.9 GB);
+  with none, the app says where to get them. Any of Kiwix's ZIM files works the same way
+  (library.kiwix.org): the whole of English Wikipedia, Wiktionary, Project Gutenberg and the
+  rest. Files are found in an Encyclopedia (or Books) folder in Theos storage, on USB drives
+  and on the Theos stick; **Libraries** in the bar chooses between several.
+- **Added or brought up to date over USB**: an encyclopedia on a USB drive has **Keep on this
+  computer** in the list (copied into Theos storage's Encyclopedia folder in the background,
+  carrying on after a restart whenever the drive is plugged in); a newer edition of one
+  already kept (Kiwix's names end in the date: "..._2026-09.zim") has **Update** instead, and
+  the old edition is deleted once the new one is whole.
+- Type anywhere to look something up by its title ("What do you want to learn about?");
+  redirects show where they lead.
 - Big files open as quickly as small ones: the file is read in pieces as needed, with
-  Theos's own xz decoder for files made before 2021 and zstd for newer ones. Read aloud reads
-  the article from what's on screen, scrolling along. Checked with
-  all of English Wikipedia's 6.9 million articles in 14 GB (the "all mini" file: each
-  article's introduction) and the 50,000 best-known articles with pictures in 7 GB; on an
-  exFAT drive Theos reads only the part of the file it needs, however far in. For children:
-  Vikidia (an encyclopedia written for 8 to 13 year olds, 74 MB) and the Simple English
-  Wikipedia (short sentences, everyday words, with pictures: 2.9 GB) open the same way.
+  Theos's own xz decoder for files made before 2021 and its own zstd for newer ones (twice as
+  quick as the library it replaced). Checked with all of English Wikipedia's 6.9 million
+  articles in 14 GB and the 50,000 best-known articles with pictures in 7 GB; on an exFAT
+  drive Theos reads only the part of the file it needs, however far in.
 
 ## Mail
 
@@ -851,12 +870,12 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   arrow keys) is on is for ("Contacts: Names, phone numbers, addresses and birthdays").
   **Type to find an app**: just start typing while the menu is open; it finds apps by name or
   by what they're for or known as ("word" finds Writer, "excel" Spreadsheets, "alarm" Clock,
-  "wikipedia" the Encyclopedia), apps inside the folders too; Backspace takes letters away, Esc
+  "wikipedia" or "encyclopedia" Discover), apps inside the folders too; Backspace takes letters away, Esc
   shows everything again, Enter opens the first. **It finds your things too**: under the apps
   found, "Your things" lists the documents, photos, songs, videos and books in Theos storage
   whose names have the words (songs by title, artist and album as well), the people in
   Contacts (by name, number or address), your notes (by anything written in them), and an
-  offer to look the words up in the Encyclopedia. The arrow keys go down into the list; Enter
+  offer to look the words up in Discover. The arrow keys go down into the list; Enter
   or a click opens the thing in its app: the photo in Photos, the song playing in Music, the
   person in Contacts. **A slip of the fingers is forgiven** (new): "calender" finds the
   Calendar, "exel" Spreadsheets, "wrighter" Writer, "fotos" Photos and "Jonh" John (a letter

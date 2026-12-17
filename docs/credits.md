@@ -27,12 +27,12 @@ Theos is built on:
   "Kathleen" voice trained on a CC0 data set; pronunciations from the
   [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict)'s word list as
   [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3) says them.
-- Small Rust crates: ruzstd (the Encyclopedia's files) and libm, and Isaac Woods'
-  [acpi](https://github.com/rust-osdev/acpi) crate for running laptops' battery code.
-  Theos used ten more until 16 December 2026, and is grateful for them: limine (the boot
-  hand-over), spin (locks), log, noto-sans-mono-bitmap (fixed-width letters), x86_64 (the
-  PC processor's tables and instructions), miniz_oxide (packing), zune-png and zune-jpeg
-  (reading pictures), jpeg-encoder (writing photos) and Yevhenii Reizner's
+- Small Rust crates: libm, and Isaac Woods' [acpi](https://github.com/rust-osdev/acpi) crate
+  for running laptops' battery code. Theos used eleven more until December 2026, and is
+  grateful for them: limine (the boot hand-over), spin (locks), log, noto-sans-mono-bitmap
+  (fixed-width letters), x86_64 (the PC processor's tables and instructions), miniz_oxide
+  (packing), zune-png and zune-jpeg (reading pictures), jpeg-encoder (writing photos), ruzstd
+  (the encyclopedias' files) and Yevhenii Reizner's
   [ttf-parser](https://github.com/harfbuzz/ttf-parser) (reading font files: Theos's reader
   was written to give its very answers, from what its sources do); what they did is
   Theos's own code now. The list is to go on getting shorter ([STATUS.md](../STATUS.md), "Theos on its own

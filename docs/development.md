@@ -57,6 +57,7 @@ may point the other way now.)
 - [Fewer apps, each in one place (2026-12-12)](#fewer-apps-each-in-one-place-2026-12-12)
 - [Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)](#photos-and-videos-open-at-once-the-slideshows-choices-shim-2026-12-12-later)
 - [Writer and Spreadsheets (2026-12-08)](#writer-and-spreadsheets-2026-12-08)
+- [Discover: learning for children, and its own zstd (2026-12-16, night)](#discover-learning-for-children-and-its-own-zstd-2026-12-16-night)
 
 **Bravo, in the order it was built**
 
@@ -1816,6 +1817,50 @@ Writer:
   takes the lock.
 python-docx reads the files back: the page size, header and footer with their fields, the
 contents' styles and TOC field, a table with its formula field, an equation as Office Math.
+
+## Discover: learning for children, and its own zstd (2026-12-16, night)
+
+Asked for: "Rename and design the encyclopedia app to focus around learning for kids", with
+its zstd unpacker the eleventh of the pieces from elsewhere to go.
+
+- **zstd** (`src/zstd.rs`, was `ruzstd`, built into `apps/docs`): frames and their blocks
+  (kept, repeated, packed), literals as they are or Huffman-coded in one stream or four, and
+  sequences coded with FSE tables (the format's own, one value, given, or the last block's),
+  the last three distances kept; skippable frames skipped; the check sum (xxHash64, Theos's
+  own `math::check`) checked. Reading backwards 64 bits at a time; a copy that runs into
+  itself done a doubling stretch at a time. Checked with `tools/zimtest zstd`: all 5,080
+  zstd clusters of five encyclopedias (Vikidia, Simple English Wikipedia, the best-known
+  articles, two small ones: 10.4 GB unpacked) the same as the library's, at 251 MB a second
+  against its 136; 105 files packed by the `zstd` program every way it can (levels 1 to 22,
+  long windows, small blocks, no check sum, no size, empty, one byte, random bytes, several
+  frames with a skippable one between) the same as the files they came from; 11,950 damaged
+  streams, never a stop. Nothing from elsewhere is left in the apps but the maths library.
+- **The app** (`apps/docs/src/wiki.rs`, `discover.rs`, `topics.rs`): Discover now, the
+  Encyclopedia until now (the old name still finds it, in saved settings and in the menu's
+  search). Five views: home (the fact of the day, thirteen topic tiles and Surprise me), a
+  topic's articles as cards with their pictures, an article in 19-pixel letters, the quiz,
+  and My stars. The topics are lists of titles (`topics.rs`); each is looked up in the file
+  as it opens (`Zim::article`: its path, else a title the same but for capitals), and one
+  that isn't there is left out: Simple English Wikipedia has all 235, Vikidia 196
+  (`zimtest topics`). A tile's picture is its first article's first picture (the next
+  article's if it has none), cut to fill the tile; pictures are made two at a time between
+  frames, so the page shows at once and fills in.
+- **The quiz** (`discover::make_quiz`) is made from the article itself, so every article has
+  one in any encyclopedia: sentences from its first paragraphs that read as sentences (not a
+  fact box's "Habitat: · Savannah", not the licence at the foot), each with a word taken
+  out: one the article links on from (a thing it tells about), or a number. The two wrong
+  answers are other words the article links from, of about the same length and with a
+  capital where the answer has one (for a short article, its topic's other titles: "blood"
+  beside "bone" and "skin"), or for a number, numbers near it (a year ten to a hundred off).
+  `zimtest quiz` writes every topic article's questions out to be read: 699 questions for
+  233 of Simple English Wikipedia's 235 articles, 464 for 177 of Vikidia's 196. A trap on
+  the way: a sort's key with chance in it must be worked out once per item, or the sort
+  sees an order that changes and stops the program.
+- **Stars** are kept in "Discoveries.txt", one of the files each person has their own copy
+  of (`people::OWN_FILES`): an article's title and its best quiz's stars.
+- **Checked in the test machine** (ARM, Vikidia in a library on NVMe): the home page with
+  the fact of the day and every topic's picture, a topic's cards, an article, a quiz answered
+  from the keyboard (its stars in the bar and the file saved), My stars.
 
 # Bravo, in the order it was built
 

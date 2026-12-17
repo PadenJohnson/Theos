@@ -14,7 +14,7 @@ Etcher write either as it is, no unpacking needed; or `theos-usb.zip` for option
 rebuilt and boot-tested every time new work is pushed.
 
 **Encyclopedias** (Wikipedia and others from library.kiwix.org) were never in the images: put
-the `.zim` file on a USB drive, plug it in, and the Encyclopedia reads it from there. Its list
+the `.zim` file on a USB drive, plug it in, and Discover reads it from there. Its list
 offers **Keep on this computer** (copied into Theos storage in the background) and, for a newer
 edition of one already kept (same name, a later date at the end), **Update** (the old edition
 goes once the new one is whole).

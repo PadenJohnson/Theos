@@ -98,7 +98,7 @@ canvas (`App::native`) is sent the scale with its size, draws at the screen's pi
 same layout pixels, and its picture is placed as it is. 28 of the 41 apps do, and a
 person's own programs (16 December 2026; the list, app by app, is in
 [apps/README.md](../apps/README.md)): the system tools, the everyday tools, Writer,
-Spreadsheets, the Text Editor, Books, the Encyclopedia, Bravo, the Terminal, Photos,
+Spreadsheets, the Text Editor, Books, Discover, Bravo, the Terminal, Photos,
 Videos, Music, the Sound and Video Editors, and everything written in Bravo (the
 Calculator, the Game Studio, a person's programs). The others (PDF, Paint, the games, the
 3D apps, Experiments, the Camera, the Recording Studio) make the picture in their middle
