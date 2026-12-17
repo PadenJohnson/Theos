@@ -1,11 +1,11 @@
 # Theos: one no_std Rust crate for 64-bit PCs, built for the bare-metal
 # x86_64-unknown-none target (see .cargo/config.toml) and started by Theos's own boot loader
-# (loader/). The dependencies are small no_std crates: maths, TrueType font parsing, and the
-# ACPI tables and interpreter (vendor/acpi: the acpi crate with Theos's fixes). The list is
-# getting shorter: the boot hand-over (src/handover.rs), locks (src/sync.rs), logging, the
-# fixed-width letters, the PC processor's structures (src/x86.rs), packing (src/flate.rs)
-# and reading and writing JPEG and PNG (src/imgfmt/) were crates too until December 2026
-# (STATUS.md, "Theos on its own feet").
+# (loader/). The dependencies are small no_std crates: maths, and the ACPI tables and
+# interpreter (vendor/acpi: the acpi crate with Theos's fixes). The list is getting shorter:
+# the boot hand-over (src/handover.rs), locks (src/sync.rs), logging, the fixed-width
+# letters, the PC processor's structures (src/x86.rs), packing (src/flate.rs), reading and
+# writing JPEG and PNG (src/imgfmt/) and reading font files (src/fontfile/) were crates too
+# until December 2026 (STATUS.md, "Theos on its own feet").
 
 [package]
 name = "theos"
@@ -14,7 +14,6 @@ edition = "2021"
 
 [dependencies]
 libm = "0.2"
-ttf-parser = { version = "0.25", default-features = false, features = ["glyph-names", "no-std-float"] }
 acpi = { path = "vendor/acpi", default-features = false, features = ["aml"] }
 
 [profile.dev]
