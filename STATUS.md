@@ -73,6 +73,11 @@ on it yet. The feature list marks each *waiting for a try*.
   `timer: woke` counts, and the two `cpu: idle at MWAIT hint` lines three minutes in
 - Check this computer (Settings > This PC, "Check now"): its CHECKUP.TXT from the E6530
   is the next thing worth having from it
+- Theos's memory out of apps' reach on processors open to Meltdown, devices kept to Theos's
+  memory by VT-d, sound by interrupt (17 December 2026, night). The E6530 is open to
+  Meltdown and has VT-d: its log's `pti:` and `iommu:` lines, `iommu=2` in Settings.txt a
+  minute after start, and whether everything (USB, the disk, Wi-Fi, sound, the NVIDIA chip)
+  still works
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -201,29 +206,37 @@ and a check of this computer"):
 - **The firmware's deeper idle state, measured**: a quiet minute at each depth, with the
   processor's own energy counter; kept only if it works and costs no more.
 - **The processor's guards**: SMEP and UMIP on, where the processor has them.
-- **Check this computer**: fourteen steps on safety, speed and power use, written in plain
+- **Check this computer**: fifteen steps (since the night's Secure Boot step) on safety, speed and power use, written in plain
   words to CHECKUP.TXT on the stick; it carries on after a step that hangs the computer,
   compares each figure with the last check, and names nothing personal.
 
-Still to do from this, in the order I'd take them:
+## Done 17 December 2026, night: Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said
 
-1. **Keep the kernel's memory out of an app's reach on processors open to Meltdown**
-   (Intel's before 2019, the E6530's among them): page table isolation, as Linux does. The
-   check reports it as a problem on such processors.
-2. **The IOMMU** (VT-d, AMD-Vi): each device kept to its own memory, so one plugged into
-   an ExpressCard, Thunderbolt or FireWire port can't read the rest.
-3. **More devices with their own interrupts**: HD Audio (then sound needn't wake Theos
-   on a timer at all), the Realtek network card, Intel Wi-Fi, SATA and NVMe; devices
-   without MSI (USB 2's EHCI, older sound chips) through the firmware's interrupt routes;
-   the Raspberry Pi's PCI Express interrupts.
-4. **Waking by deadline**: the desktop working out when it next has something to do (the
-   clock's next minute, a toast's end), instead of looking every tenth of a second.
-5. **SMAP** where the processor has it (Broadwell, 2014, and newer): every place the
-   kernel reads an app's memory marked.
-6. **Secure Boot's state passed to the kernel**, with the next change to the boot loader
-   (each change has to be enrolled again on computers with Secure Boot, so it waits for
-   one that's needed anyway); and a TPM 2.0 for storage keys, with the locking plan.
-7. The check's safety steps on the Raspberry Pi (its own registers).
+([docs/development.md](docs/development.md), the section of that name.)
+
+- **Page table isolation** on processors open to Meltdown: an app's address space holds 76
+  pages of Theos's (with four cores) instead of all of it. Every way an app can fail, deep
+  sleep and hibernation tried with it on.
+- **VT-d**: every device there at start reaches only Theos's heap; anything plugged in later
+  reaches nothing; switched off at once if a device it let in is refused something.
+- **Sound by interrupt**: the sound chip says when each tenth of a second has played; a
+  song playing minimised woke the timer 30 times a minute instead of 6,051.
+- **Waking by deadline** with no window open: 91 wake-ups a minute idle (631 before).
+- **Secure Boot said** by the boot loader: in the log, Settings > This PC's new Security
+  card and the check.
+
+Still to do from these, in the order I'd take them:
+
+1. **More devices with their own interrupts**: the Realtek network card, Intel Wi-Fi,
+   SATA and NVMe; devices without MSI (USB 2's EHCI, older sound chips) through the
+   firmware's interrupt routes; the Raspberry Pi's PCI Express interrupts.
+2. **AMD's IOMMU** (AMD-Vi), for the Ryzen PC.
+3. **Waking by deadline with windows open**: each app saying when it next needs to change.
+4. **PCID** where the processor has it (the E6530's has), so isolation's switches don't
+   empty the address cache; then **SMAP** (Broadwell, 2014, and newer).
+5. A Secure Boot try with the signed image; a TPM 2.0 for storage keys, with the locking
+   plan.
+6. The check's safety steps on the Raspberry Pi (its own registers).
 
 ## Next: six advances, in this order
 
