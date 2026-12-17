@@ -223,7 +223,7 @@ people's code. Where it stood that day: the kernel is about 229,000 lines of Rus
 apps 59,000; Theos is built on another computer with Rust's tools; and it uses twelve
 pieces written elsewhere (a boot hand-over, locks, a fixed-width font, JPEG and PNG
 decoders, a JPEG encoder, the deflate packer, a font reader, a mathematics library, the
-ACPI reader, a logging frame, and PC processor structures). (A day later: three; see 6
+ACPI reader, a logging frame, and PC processor structures). (A day later: two; see 6
 below.) Bravo is Theos's own, and since this month Theos makes machine code from it by
 itself, on the computer it runs on.
 The recommendation follows from that: **make Bravo the way Theos is added to**, and let
@@ -308,17 +308,17 @@ In this order:
    | PNG pictures (`zune-png`, with `zune-inflate`, `zune-core`) | Reading PNG pictures | `src/imgfmt/png.rs` |
    | Reading JPEG (`zune-jpeg`) | Reading photos | `src/imgfmt/jpeg.rs`: the very pixels libjpeg gives (the decoder nearly every program uses), and quicker than the library |
    | Writing JPEG (`jpeg-encoder`) | Saving photos, scans and thumbnails | `src/imgfmt/jpegout.rs`: the very file libjpeg writes, byte for byte; smaller files than the library's, and quicker |
+   | The font reader (`ttf-parser`, with `core_maths`) | Letters' outlines, widths and measures from the font files: Theos's own, and those inside PDFs (TrueType, OpenType, CFF) | `src/fontfile/`: the same answers for every character, glyph and name of 127 fonts and 63 CFF fonts, every outline to the last bit |
 
    **Still to replace**, in the order they'll be taken:
 
    | Piece (the library it is) | What it does | Where it's used | What replacing it takes |
    |---|---|---|---|
-   | The font reader (`ttf-parser`, with `core_maths`) | Finding letters' outlines and measures in the font files | `font.rs` and three others | The same outlines and widths for every letter of every font Theos carries |
    | The mathematics library (`libm`) | Sines, roots, powers, rounding | 98 files | Each function to the last bit, or a stated error, over many values; last because everything rests on it |
    | The ACPI reader (`acpi`, kept in `vendor/` with Theos's fixes; it brings `bit_field`, `bitflags`, `byteorder`, `lock_api`, `pci_types`, `scopeguard`, `smallvec`, `spinning_top`, `static_assertions`) | Running the firmware's own code for batteries, lids, brightness | `aml.rs`, `battery.rs`, `laptop.rs` | The same readings from the 90 laptops' tables kept for it; left longest: it's the largest, and where a mistake costs most |
    | In the apps only: the zstd unpacker (`ruzstd`) | Reading an encyclopedia's file | the Encyclopedia | The same articles out of the same files |
 
-   Counting what each brings with it, the kernel builds 13 pieces from elsewhere today
+   Counting what each brings with it, the kernel builds 11 pieces from elsewhere today
    (29 at the start of 16 December 2026); the apps another one. The boot loader builds
    none. The tools that run on the computer Theos is made on aren't counted: they aren't
    part of Theos.
@@ -334,9 +334,9 @@ In this order:
    the last unit: Theos reads a JPEG to exactly the pixels libjpeg gives, and writes the
    file libjpeg writes, byte for byte ([docs/development.md](docs/development.md),
    "Packing, PNG and JPEG"). Reading is a quarter quicker than with the library it
-   replaced; writing a little quicker, with files a tenth smaller. **Still to do better** there: a small picture
-   straight from a big photo for thumbnails (reading at an eighth of the size, which JPEG
-   allows for little more than the cost of reading the file).
+   replaced; writing a little quicker, with files a tenth smaller. Photos' thumbnails are
+   now read straight from a big photo at an eighth of its size (libjpeg's very pixels at
+   that size too): 3.3 times quicker, in a sixty-fourth of the memory.
 
 Found on the way, and put right: a PC whose timer is the old one (no I/O APIC in its
 firmware's list) stopped at "Getting the keyboard and mouse ready" from 15 December,
