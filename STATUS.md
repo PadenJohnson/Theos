@@ -56,6 +56,12 @@ on it yet. The feature list marks each *waiting for a try*.
   ready", and whether sleep still comes back
 - Apps at Settings > Size's Large and Extra large on a real big screen, now that 28 of
   them are drawn at its own pixels
+- A laptop's battery, lid, buttons and brightness through Theos's own reader of the
+  firmware's code (since 17 December 2026; checked on 90 laptops' tables and in the test
+  machine). The E6530's log would settle it: the "battery:" and "laptop:" lines, as before
+- Theos's own mathematics on both kinds of computer (since 17 December 2026): every app
+  that draws or sounds rests on it; in the test machine everything looks and sounds as it
+  did
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -355,9 +361,25 @@ now (`doublefaulttest`): it does reach the crash screen on its own stack.
 
 Found on the way, and left as found: two of `tools/nvtest`'s 36 checks fail (the pixel
 clock's order, and a pretend head that keeps no timing until its clock is set), the same
-with this work and without it, so from before it; and `tools/pdftest` doesn't build, and
-by its history hasn't since Photos learned every photo type (it lacks the modules the
-picture code now needs). Neither is in what a push checks.
+with this work and without it, so from before it. (`tools/pdftest` and `tools/printtest`
+didn't build either, since Photos learned every photo type; they do again since
+17 December.) Neither is in what a push checks.
+
+**What I'd do next** (recommended 17 December 2026, now that nothing comes from elsewhere):
+
+1. **The new reader on the E6530**: one boot and its log (battery, lid, brightness, sleep
+   and waking), to know the firmware's code runs on real hardware as it did with the
+   crate.
+2. **Four at once, correctly rounded**: `sinf`, `cosf`, `expf` and `logf` for four numbers
+   at a time in the vector registers (NEON on the Pi, SSE2 on the PC), giving the very
+   bits the one-at-a-time functions give (checked on every input the same way), for the
+   3D core's, the pictures' and the sound's loops. The quick path already does each in
+   double precision with a check at the end, which is what vectors are good at.
+3. **More from the firmware's code**, now that the reader is Theos's own: temperatures
+   and fans (thermal zones), the processor's speeds and idle states as the firmware
+   gives them (`_PSS`, `_CST`; some laptops load those tables at run time, which needs
+   `Load`), and where each PCI device's interrupt goes (`_PRT`).
+4. Then the six advances above, from the first (the graphics chip drawing).
 
 Not recommended: rewriting the kernel itself away from Rust. What Rust gives there
 (memory that can't be misused by mistake, in the part where a mistake takes everything
