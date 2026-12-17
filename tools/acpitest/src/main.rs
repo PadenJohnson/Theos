@@ -16,6 +16,13 @@
 //! afterwards, as when the EC has finished a request (SMBus transfers). Memory the firmware
 //! writes keeps what was written; I/O ports read 0; PCI configuration space reads all ones.
 //! ACPITEST_TRACE=1 shows the firmware's notifications too.
+//!
+//! After the battery and the laptop, what the firmware says of the processor once told what
+//! the system handles (src/processor.rs), the temperatures and fans (src/thermal.rs) and the
+//! interrupt routes (src/pciroutes.rs). A machine's folder may have a `dynamic/` folder: the
+//! tables its firmware loads itself (`Load`), only then, found by the names its own list of
+//! them gives (Intel's processor tables); without one, every table is loaded at start and
+//! also handed over when asked for.
 extern crate alloc;
 
 #[path = "../../../src/math/smooth.rs"]
@@ -38,6 +45,15 @@ mod battery;
 #[path = "../../../src/laptop.rs"]
 #[allow(dead_code)]
 mod laptop;
+#[path = "../../../src/processor.rs"]
+#[allow(dead_code)]
+mod processor;
+#[path = "../../../src/thermal.rs"]
+#[allow(dead_code)]
+mod thermal;
+#[path = "../../../src/pciroutes.rs"]
+#[allow(dead_code)]
+mod pciroutes;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -67,6 +83,11 @@ impl Ec {
 }
 
 struct Host {
+    /// Tables the firmware loads at run time (a machine's `dynamic/` folder, else every
+    /// table: their names and where the firmware's code keeps them, from its packages of
+    /// (name, address, length)).
+    later: Vec<Vec<u8>>,
+    kept_at: HashMap<u64, [u8; 8]>,
     mem: RefCell<HashMap<u64, u8>>,
     io_reads: Rc<Cell<u32>>,
     ec: Rc<Ec>,
@@ -123,6 +144,12 @@ impl interp::Host for Host {
             println!("    notify {} {:#x}", dev, v);
         }
     }
+    fn table(&self, addr: u64, _len: usize) -> Option<Vec<u8>> {
+        // The table the firmware's own list puts at this address, found by its name.
+        let name = self.kept_at.get(&addr)?;
+        let bare = |n: &[u8]| -> Vec<u8> { n.iter().copied().take_while(|&c| c != 0).collect::<Vec<u8>>().trim_ascii_end().to_ascii_uppercase() };
+        self.later.iter().find(|t| t.len() >= 24 && bare(&t[16..24]) == bare(name)).cloned()
+    }
     fn say(&self, words: core::fmt::Arguments) {
         println!("    acpi: {}", words);
     }
@@ -144,6 +171,24 @@ fn tables(dir: &Path) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
     Ok((dsdt, s))
 }
 
+/// Where the firmware's code keeps tables to load later: Intel's processor tables list them
+/// as a package of (name of 8 characters, address, length).
+fn kept_at(tables: &[&Vec<u8>]) -> HashMap<u64, [u8; 8]> {
+    let mut out = HashMap::new();
+    for t in tables {
+        for k in 0..t.len().saturating_sub(20) {
+            // String "XXXXXXXX", then DWord address.
+            if t[k] == 0x0D && t[k + 9] == 0 && t[k + 10] == 0x0C && t[k + 1..k + 9].iter().all(|c| c.is_ascii_graphic() || *c == b' ') {
+                let addr = u32::from_le_bytes([t[k + 11], t[k + 12], t[k + 13], t[k + 14]]) as u64;
+                let mut name = [0u8; 8];
+                name.copy_from_slice(&t[k + 1..k + 9]);
+                out.insert(addr, name);
+            }
+        }
+    }
+    out
+}
+
 fn body(t: &[u8]) -> &[u8] {
     let len = u32::from_le_bytes([t[4], t[5], t[6], t[7]]) as usize;
     &t[36.min(t.len())..len.clamp(36, t.len())]
@@ -161,7 +206,14 @@ fn run(dir: &Path) -> Result<String, String> {
     let (dsdt, ssdts) = tables(dir)?;
     let ec = Rc::new(Ec::new());
     let io = Rc::new(Cell::new(0));
-    let host = Host { mem: RefCell::new(HashMap::new()), io_reads: io.clone(), ec: ec.clone(), trace: std::env::var_os("ACPITEST_TRACE").is_some() };
+    // A machine's dynamic/ folder: the tables its firmware loads itself (only then); without
+    // one, every table is loaded at start and also handed over when asked for.
+    let dynamic: Vec<Vec<u8>> = std::fs::read_dir(dir.join("dynamic"))
+        .map(|d| d.filter_map(|e| e.ok()).filter_map(|e| std::fs::read(e.path()).ok()).collect())
+        .unwrap_or_default();
+    let later = if dynamic.is_empty() { ssdts.clone() } else { dynamic };
+    let kept = kept_at(&ssdts.iter().chain(later.iter()).collect::<Vec<_>>());
+    let host = Host { later, kept_at: kept, mem: RefCell::new(HashMap::new()), io_reads: io.clone(), ec: ec.clone(), trace: std::env::var_os("ACPITEST_TRACE").is_some() };
     let t0 = Instant::now();
     let interp = Aml::new(host, dsdt[8]);
     interp.load_table(body(&dsdt)).map_err(|e| format!("loading the DSDT: {e:?}"))?;
@@ -216,6 +268,24 @@ fn run(dir: &Path) -> Result<String, String> {
             Err(e) => println!("    {}._BCL FAILED: {:?}", b.as_string(), e),
         }
     }
+    // What the firmware says about the processor, the temperatures and fans, and the
+    // interrupts (src/processor.rs, thermal.rs, pciroutes.rs).
+    let cpu = processor::start(&interp, processor::INTEL_TYPICAL);
+    println!("    processor: {}", processor::describe(&cpu));
+    let zones = thermal::find(&interp);
+    let fans = thermal::fans(&interp);
+    println!("    thermal: {}", thermal::describe(&zones, &fans));
+    for z in &zones {
+        match thermal::temperature(&interp, z) {
+            Ok(t) => println!("    {}: {}", z.path, t.map_or(String::from("no temperature"), thermal::celsius_text)),
+            Err(e) => println!("    {}._TMP FAILED: {:?}", z.path, e),
+        }
+    }
+    for f in &fans {
+        println!("    fan {}: {:?} turns a minute", f, thermal::fan_speed(&interp, f));
+    }
+    let _ = battery::eval(&interp, &Name::root(), "_PIC", vec![interp::Value::Integer(1)]);
+    println!("    pci: {}", pciroutes::describe(&pciroutes::find(&interp)));
     let all = t0.elapsed();
     if let Ok(want) = std::fs::read_to_string(dir.join("expected.txt")) {
         let got = battery::describe(&p2);
