@@ -1,12 +1,10 @@
-# acpitest: runs Theos's battery code (src/battery.rs) on the host against a laptop's ACPI
-# tables, with a pretend embedded controller. See src/main.rs.
+# acpitest: runs Theos's battery and laptop code and its own AML interpreter on the host
+# against a laptop's ACPI tables, with a pretend embedded controller. See src/main.rs.
 [package]
 name = "acpitest"
 version = "0.1.0"
 edition = "2021"
 
-[dependencies]
-acpi = { path = "../../vendor/acpi", default-features = false, features = ["aml"] }
-
 [profile.release]
 debug = true
+overflow-checks = true

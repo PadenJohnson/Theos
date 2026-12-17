@@ -1,0 +1,14 @@
+# realtest: Theos's own functions of a real number (src/math/real) against the libm library
+# they replaced (kept here, and only here, as the reference) and mpmath. See src/main.rs.
+[package]
+name = "realtest"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+real = { path = "../../src/math/real" }
+libm = "0.2"
+
+[profile.release]
+overflow-checks = true
+debug = 1

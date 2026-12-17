@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build acpitest and run it on each folder given, each in its own process with a time limit
-# (firmware code can wait forever on the pretend hardware). Cargo is started from outside
-# Theos's folder so Theos's own build settings (.cargo/config.toml: its target and build-std)
-# don't apply to this host tool.
+# (firmware code can wait on the pretend hardware). Cargo is started from outside Theos's
+# folder so Theos's own build settings (.cargo/config.toml: its target and build-std) don't
+# apply to this host tool.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-(cd / && cargo +nightly build -q --release --manifest-path "$here/Cargo.toml") || exit 1
+(cd / && cargo +stable build -q --release --manifest-path "$here/Cargo.toml") || exit 1
 bin="$here/target/release/acpitest"
 ok=0 bad=0
 for d in "$@"; do

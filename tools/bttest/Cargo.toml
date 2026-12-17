@@ -5,4 +5,4 @@ edition = "2021"
 description = "Checks Theos's Bluetooth stack (src/bt.rs) against a pretend adapter, on the host PC"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }

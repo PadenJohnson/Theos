@@ -3,12 +3,87 @@
 
 extern crate alloc;
 
+macro_rules! kprintln {
+    ($($t:tt)*) => { println!($($t)*) };
+}
+
+/// (Theos's own locks, which the shared files reach as `crate::sync`.)
+#[path = "../../../src/sync.rs"]
+#[allow(dead_code)]
+mod sync;
 #[path = "../../../src/math/mod.rs"]
 #[allow(dead_code)]
 mod math;
 #[path = "../../../src/flate.rs"]
 #[allow(dead_code)]
 mod flate;
+// The picture readers (`src/image.rs`) bring every photo format, and HEIF and WebP bring the
+// video decoders with them: the same pieces mediatest has.
+#[path = "../../../src/imgfmt/mod.rs"]
+#[allow(dead_code)]
+mod imgfmt;
+#[path = "../../../src/media/mod.rs"]
+#[allow(dead_code)]
+mod media;
+#[path = "../../../src/video/bits.rs"]
+#[allow(dead_code)]
+pub mod bits;
+#[path = "../../../src/video/tables.rs"]
+#[allow(dead_code)]
+pub mod tables;
+#[path = "../../../src/video/h264d.rs"]
+#[allow(dead_code)]
+pub mod h264d;
+#[path = "../../../src/video/h264cavlc.rs"]
+#[allow(dead_code)]
+pub mod h264cavlc;
+#[path = "../../../src/video/h264cabac.rs"]
+#[allow(dead_code)]
+pub mod h264cabac;
+#[path = "../../../src/video/h264.rs"]
+#[allow(dead_code)]
+pub mod h264;
+#[path = "../../../src/video/aac.rs"]
+#[allow(dead_code)]
+pub mod aac;
+#[path = "../../../src/video/mp4src.rs"]
+#[allow(dead_code)]
+pub mod mp4src;
+#[path = "../../../src/video/mp4read.rs"]
+#[allow(dead_code)]
+pub mod mp4read;
+#[path = "../../../src/video/avi.rs"]
+#[allow(dead_code)]
+pub mod avi;
+/// The kernel's module layout, for `crate::video::...` paths.
+mod video {
+    pub use super::{aac, avi, bits, h264d, mp4read, mp4src, tables};
+}
+/// What the decoders ask of the kernel: no other cores here.
+#[allow(dead_code)]
+mod smp {
+    pub fn can_spawn() -> bool {
+        false
+    }
+    pub fn spawn(t: Box<dyn FnOnce() + Send>) -> Result<(), Box<dyn FnOnce() + Send>> {
+        Err(t)
+    }
+    pub fn sleep_on(_w: &core::sync::atomic::AtomicU64, _seen: u64) {}
+    pub fn ring() {}
+    pub fn threads() -> usize {
+        1
+    }
+    pub fn run(n: usize, f: &(dyn Fn(usize) + Sync)) {
+        (0..n).for_each(f)
+    }
+}
+#[allow(dead_code)]
+mod cpu {
+    pub fn now_us() -> u64 {
+        static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        T0.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
+    }
+}
 #[path = "../../../src/image.rs"]
 #[allow(dead_code)]
 mod image;

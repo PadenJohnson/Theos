@@ -5,4 +5,4 @@ edition = "2021"
 description = "Theos's text to speech (src/speech) on the host PC: sentences to WAV files, and their sounds"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }

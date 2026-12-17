@@ -5,4 +5,4 @@ edition = "2021"
 description = "Checks Theos's mathematics core (src/math) on the host PC: accuracy, evenness and speed"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }

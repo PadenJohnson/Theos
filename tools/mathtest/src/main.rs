@@ -1,5 +1,5 @@
 //! mathtest: Theos's mathematics core (src/math) checked on the host PC: the quick sines
-//! and cosines against double precision (and timed against libm's), the scrambled Sobol
+//! and cosines against double precision (and timed against Theos's correctly rounded ones, `real`), the scrambled Sobol
 //! numbers' evenness, spherical harmonics against adding light up direction by direction,
 //! the four-at-once numbers against one at a time, and spreading work over threads.
 //!
@@ -172,12 +172,12 @@ fn trig_checks() {
     for _ in 0..8 {
         for &u in &us {
             let a = u * std::f32::consts::TAU;
-            acc += libm::sinf(a) + libm::cosf(a);
+            acc += real::sinf(a) + real::cosf(a);
         }
     }
     let slow = t0.elapsed().as_secs_f64() / (8.0 * us.len() as f64) * 1e9;
-    println!("      sine and cosine of a turn: {:.1} ns quick, {:.1} ns libm ({:.1} times quicker) [{}]", quick, slow, slow / quick, acc as i32 & 1);
-    check("trig: quicker than libm's sine and cosine", quick < slow, (quick, slow));
+    println!("      sine and cosine of a turn: {:.1} ns quick, {:.1} ns real ({:.1} times quicker) [{}]", quick, slow, slow / quick, acc as i32 & 1);
+    check("trig: quicker than real's sine and cosine", quick < slow, (quick, slow));
 }
 
 fn seq_checks() {
@@ -1918,7 +1918,7 @@ fn sdf_checks() {
     println!("      a rounded box moved by quarter pixels: its area to {:.4}%; a ring's to {:.3}%, each pixel within {:.3}", worst_area * 100.0, (got / ring_area - 1.0).abs() * 100.0, worst_ring);
     check("sdf: a shape's area the same wherever it lies (to 0.1%), and an outline's (to 0.5%)", worst_area < 0.001 && (got / ring_area - 1.0).abs() < 0.005 && worst_ring < 0.1, (worst_area, got / ring_area));
     // erf, and shadows against the shape blurred point by point.
-    let worst_erf = (0..2000).map(|i| (i as f64 / 200.0 - 5.0) as f32).map(|x| (sdf::erf(x) - libm::erf(x as f64) as f32).abs()).fold(0.0f32, f32::max);
+    let worst_erf = (0..2000).map(|i| (i as f64 / 200.0 - 5.0) as f32).map(|x| (sdf::erf(x) - real::erf(x as f64) as f32).abs()).fold(0.0f32, f32::max);
     let mut worst_sh = 0.0f32;
     let mut mass_err = 0.0f32;
     for &(w, h, r, sigma) in &[(40.0f32, 24.0f32, 8.0f32, 6.0f32), (60.0, 30.0, 0.0, 4.0), (8.0, 8.0, 4.0, 8.0), (30.0, 30.0, 15.0, 3.0), (100.0, 12.0, 6.0, 10.0)] {
@@ -1937,7 +1937,7 @@ fn sdf_checks() {
                 let delta = (hy - rr - yy.abs()).min(0.0);
                 let half = hx - rr + (rr * rr - delta * delta).max(0.0).sqrt();
                 let gy = (-(py - cy - yy).powi(2) / (2.0 * (sigma as f64).powi(2))).exp() / (sigma as f64 * (2.0 * std::f64::consts::PI).sqrt());
-                a += gy * dyy * 0.5 * (libm::erf((px - cx + half) / s2) - libm::erf((px - cx - half) / s2));
+                a += gy * dyy * 0.5 * (real::erf((px - cx + half) / s2) - real::erf((px - cx - half) / s2));
                 yy += dyy;
             }
             a
@@ -2610,7 +2610,7 @@ fn solve_checks() {
     // The bell curve's inverse back where it started, from a billionth to near 1.
     let mut worst: f64 = 0.0;
     for k in 1..2000 {
-        let p = libm::pow(10.0, -9.0 + 9.0 * k as f64 / 2000.0) * 0.999_999;
+        let p = real::pow(10.0, -9.0 + 9.0 * k as f64 / 2000.0) * 0.999_999;
         let z = stats::norm_inv(p).unwrap();
         worst = worst.max((stats::norm_cdf(z) - p).abs() / p);
     }

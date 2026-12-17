@@ -5,7 +5,7 @@ edition = "2021"
 description = "Checks Bravo, Theos's language for apps (src/bravo), on the host PC: reading, the standard form, checking, running, and speed"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }
 
 [profile.release]
 overflow-checks = true

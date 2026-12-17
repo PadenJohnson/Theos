@@ -5,7 +5,7 @@ edition = "2021"
 description = "Host tests for Theos's media engine (src/media): containers and decoders against FFmpeg"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }
 
 [profile.release]
 debug = false

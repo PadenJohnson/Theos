@@ -5,7 +5,7 @@ edition = "2021"
 description = "Locks and unlocks Theos's locked files on another computer (src/lock.rs, the same code Theos runs), and checks the format"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }
 
 [profile.release]
 overflow-checks = true

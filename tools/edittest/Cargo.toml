@@ -5,7 +5,7 @@ edition = "2021"
 description = "Host tests for Writer and Spreadsheets: the real editors driven by key presses and clicks, their files saved and read back"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }
 
 [profile.release]
 debug = false

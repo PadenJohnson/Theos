@@ -5,4 +5,4 @@ edition = "2021"
 description = "Host tests for the spreadsheet engine in src/doc (formulas, xlsx, csv)"
 
 [dependencies]
-libm = "0.2"
+real = { path = "../../src/math/real" }

@@ -1,3 +1,2 @@
-# The acpi crate needs nightly (allocator_api), like Theos itself.
 [toolchain]
-channel = "nightly"
+channel = "stable"
