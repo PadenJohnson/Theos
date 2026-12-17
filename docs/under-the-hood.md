@@ -237,7 +237,6 @@ i7-3740QM, Intel graphics, a second monitor on its VGA socket). Driver work is f
 | [`assets/`](../assets) | Built-in desktop photos (CC0) and the spelling dictionary |
 | [`fonts/`](../fonts) | Noto Sans and Noto Serif |
 | [`secureboot/`](../secureboot) | Secure Boot: shim, MokManager and how they're used |
-| [`vendor/acpi/`](../vendor/acpi) | The acpi crate (ACPI tables and the AML interpreter) with Theos's fixes ([what changed](../vendor/acpi/README.theos.md)) |
 | [`samples/`](../samples) | Test photos for development |
 | `run.sh`, `test.sh` | Run Theos in QEMU, and headless tests (`run.ps1`, `test.ps1` on Windows) |
 | `Cargo.toml`, `build.rs`, `linker.ld`, `theos.conf` | The crate, its build script, the kernel's memory layout (`linker-aarch64.ld` for ARM), the boot settings |

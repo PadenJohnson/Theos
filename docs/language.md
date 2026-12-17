@@ -1048,7 +1048,7 @@ standard written form.
 
 ## How it's built
 
-`src/bravo` uses nothing of the kernel (only `alloc` and `libm`), so it builds for Theos,
+`src/bravo` uses nothing of the kernel (only `alloc` and Theos's own maths, `real`), so it builds for Theos,
 for its apps, and for the test tool. A program's text goes through:
 
 | File | What it does |

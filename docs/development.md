@@ -50,6 +50,8 @@ may point the other way now.)
 - [The PC's processor: one way in for every interrupt (2026-12-16, night)](#the-pcs-processor-one-way-in-for-every-interrupt-2026-12-16-night)
 - [Packing, PNG and JPEG: Theos's own (2026-12-16, late)](#packing-png-and-jpeg-theoss-own-2026-12-16-late)
 - [Font files: Theos's own reader (2026-12-16, last)](#font-files-theoss-own-reader-2026-12-16-last)
+- [Functions of a real number: Theos's own (2026-12-17)](#functions-of-a-real-number-theoss-own-2026-12-17)
+- [The ACPI reader: Theos's own (2026-12-17)](#the-acpi-reader-theoss-own-2026-12-17)
 
 **Apps**
 
@@ -1567,6 +1569,148 @@ with it) gave way to `src/fontfile/`. The kernel builds 11 pieces from elsewhere
   guide with its CID font and four TrueType fonts; a document in TrueType) opened in the
   PDF app by this build and by the one before it: the screens identical to the pixel
   (`~/.cache/theos-test/fontlib.img` here).
+
+## Functions of a real number: Theos's own (2026-12-17)
+
+The eleventh of the twelve pieces from elsewhere: the mathematics library (`libm`) gave way
+to `src/math/real`, a small crate of Theos's own (a crate so that the kernel, the apps' SDK
+and the host tools all reach it as `real::`, as they reached `libm::`; 125 files changed
+one word). The apps now build nothing from elsewhere; the kernel builds 10 pieces from
+elsewhere, all of them the ACPI reader and what it brings.
+
+- **What it has.** The 55 functions Theos used: sines, cosines and tangents and their
+  inverses, exponentials and logarithms (e, 2, 10, and near nothing), powers, square and
+  cube roots, the hyperbolic functions, `hypot`, `erf` and `erfc`, `lgamma`, `fmod`,
+  rounding to whole numbers, `fabs`; each in single precision (f32) and double (f64) as
+  Theos used them. And two new ones, `sincos` and `sincosf`: both for the cost of one.
+- **Single precision is correctly rounded.** Every f32 function gives the f32 nearest the
+  exact answer, for every input; the library was a unit off now and then. How: each is
+  first worked out quickly in double precision, with a known bound on how far off that can
+  be (2^-43 to 2^-51 of the answer, by function). If every number within the bound rounds
+  to the same f32, that's the answer; the test is done on the answer's bits (the 29 bits
+  rounding drops say how far it is from halfway between two f32s), a few integer steps.
+  About one input in a million or less is too near halfway to say; those are worked out
+  again in **double-double**, a number kept as the sum of two doubles (about 32 digits),
+  which settles them. `erfcf` has one input (of four billion) even that can't settle, and
+  it's in a table of one.
+- **Proved on every input.** `tools/realtest f32 all` runs each of the 23 single-precision
+  functions (and the PC's own rounding, below) on all 4,294,967,296 inputs, against the
+  library's double precision, which settles nearly all of them; the few it can't (a
+  handful to 18,000 a function) go to `check.py`, which works them out with mpmath to 120
+  digits. Result: not one wrong, in any. `powf`, `atan2f` and `hypotf` take two inputs, so
+  100 million random pairs each instead, with the same result; `powf`'s exact cases
+  (`powf(4097, 2)` is exactly halfway between two f32s, so is `powf(103041, 1.5)`) are
+  found and worked out exactly, as whole numbers.
+- **Double precision** is double-double inside for exp, log, pow, the trigonometric
+  functions and their inverses, rounded once at the end. Measured against mpmath on 5,000
+  inputs each (huge and tiny ones included): exp, exp2, log, log2, log10, log1p, pow,
+  atan, atan2, hypot and tanh within 0.500 of a unit in the last place (correctly rounded
+  on every input tried); asin and acos 0.507; sin, cos and tan 0.536 (0.525 for huge
+  angles, brought back exactly from 192 bits of 2/π); expm1 0.61; cosh 0.98; sinh, atanh,
+  acosh, erf 1.1 to 1.3; erfc 2.2; lgamma 1.8 (3.0 beside its noughts at -2.46 and so on,
+  where it's nearly nothing).
+- **The same bits on the PC and the Pi.** No fused multiply-add where it would change a
+  rounding. Exact products (a times b as two numbers, the second what rounding the first
+  lost) are made on ARM by one fused multiply-add and on the PC by Dekker's splitting:
+  both exact, so the same two numbers. `realtest same`, built once each way, fingerprints
+  every function's answers (every 61st f32 input, four million doubles, eight million
+  pairs): identical. Square roots and rounding to whole numbers are the processors' own
+  instructions where they have them (all of them on ARM; square roots on the PC, whose
+  basic instruction set has no rounding instruction: there it's done on the number's bits,
+  exactly, and `realtest` checks that way too, on every f32 and 124 million doubles).
+- **Inside.** exp: 2^(j/128) from a table as two doubles, e^r by a short polynomial. log:
+  the significand cut into 128 slices by its bits, each with a reciprocal of 21 bits (so
+  that multiplying by it is exact) and its logarithm as two doubles; the two slices beside
+  1 have exactly 1, so that log x near 1 has nothing to cancel. pow: log as two doubles,
+  times y exactly, into exp. sin and cos: the angle brought back by π/2 in three parts
+  (exact products) below 1.6 million, and by Payne and Hanek's method above: x times
+  just the 192 bits of 2/π that matter for it, as whole numbers. The quick quarter turn
+  takes both polynomials and chooses, rather than branching four ways (random angles
+  guess wrong three times in four). atan: atan(i/16) from a table and the rest by a
+  polynomial; `atan2f` makes that rest with one division whose top and bottom are exact
+  (i/16 has five bits, the inputs 24), so it's rounded only once. erfc: e^(-x²) (with x²
+  exact) times a polynomial in four pieces and, past 6, in 1/x². lgamma: polynomials
+  through its noughts at 1 and 2, Stirling's series past 12, and the reflection for
+  negative x with sin(πx) worked out exactly near whole numbers. fmod: long division on
+  the significands, exact.
+- **The tables and polynomials** are made by `tools/realtest/gen.py` with mpmath to 100
+  digits (near-best polynomials by Chebyshev fitting, each fitted to the part left after
+  the leading terms), into `src/math/real/tables.rs`. Polynomials are worked in pairs,
+  (c0 + c1 x) + x² (c2 + c3 x) + ..., half as many steps waiting on each other.
+- **Speed**, nanoseconds a call on a Raspberry Pi 4 (`realtest speed`), Theos's (and the
+  library's): powf 65 (182), pow 116 (205), exp 37 (46), expf 29 (33), log 44 (46), logf 31
+  (29), sinf 39 (35), cosf 37 (34), tanf 44 (36), sin 64 (50), atan2f 66 (44), atan2 90
+  (59), asin 75 (43), sqrt and sqrtf the same (the processor's), floor 1.8 (16.5), round
+  1.8 (8.8). So powers are 1.8 to 2.8 times quicker, exp and log as quick or quicker, the
+  sines within a tenth in single precision and a fifth in double; the inverse functions
+  and erf are slower (they work harder for their last bit). Got there by: the quarter
+  turn chosen without a branch; polynomials in pairs; short polynomials for the quick
+  paths (only about 13 digits are needed there); one division in a double-double
+  division; the exact product by one fused multiply-add on ARM; the rounding test on the
+  bits.
+- **At the edges** (`realtest edges`): every function at signed noughts, infinities, NaN,
+  the smallest and largest numbers and the whole numbers and halves near them gives what
+  the library gives. That found seven mistakes before anything used it (asin and acos of
+  ±1, atan of infinity, sinh and cosh past their overflow, pow(-1, huge), atan2 of the
+  largest numbers, lgamma(1)'s sign), and a random check found an eighth (hypot of numbers
+  above 10^154 overflowed its squares); all put right.
+- **Found on the way:** `tools/pdftest` and `tools/printtest` hadn't built since the
+  picture codecs moved into `src/imgfmt/` (16 December); they include the decoders now.
+
+## The ACPI reader: Theos's own (2026-12-17)
+
+The last of the twelve pieces from elsewhere: the acpi crate (kept in `vendor/acpi` with
+Theos's fixes, and the nine crates it brought) gave way to `src/aml/interp`, Theos's own
+reader of the firmware's ACPI code. The kernel now builds nothing from elsewhere: its
+`Cargo.lock` lists Theos and `real`, and nothing else (29 pieces at the start of
+16 December 2026).
+
+- **What it is.** An interpreter for AML, the bytecode a PC's firmware writes its devices'
+  small programs in (how to ask the battery for its charge, whether the lid is shut, the
+  screen's brightness levels), written from the ACPI specification (6.5: chapter 5 for
+  the namespace and its search rules, 19 for each operation, 20 for the bytes), following
+  ACPICA (the reference that Linux and others use) where the specification leaves a
+  choice. 2,349 lines in five files: `name.rs` (names, as text and as bytes), `value.rs`
+  (integers, strings, buffers, packages and the namespace's objects, and AML's
+  conversions between them), `run.rs` (loading tables and running methods: it walks the
+  bytes and does what they say as it goes: every statement and expression of AML 6.5 but
+  loading tables at run time (Load, LoadTable), data regions, and fields reached as
+  buffers (SMBus, serial buses)), `field.rs` (fields of memory, I/O ports, PCI configuration space and
+  the embedded controller, read and written a unit at a time, with each update rule) and
+  `mod.rs` (the `Host` it reaches the machine through, and its errors). The crate was
+  12,225 lines. Kernel-free, so `tools/acpitest` runs it on the computer Theos is made on.
+- **How it behaves where the crate didn't.** Packages and buffers handed to a method are the
+  caller's own (`ECG6 (One, BST0)` fills BST0, as Dell's battery code expects); a store to
+  an argument or a local replaces only that; `DerefOf (P [i]) [2] = x` changes the package
+  inside P (HP's); a package built by running code holds its fields' values; what an
+  expression gives can be measured where a name could be (`SizeOf (DerefOf (P [i]))`); a
+  definition that fails while loading is skipped and loading goes on (the crate dropped the
+  rest of the table); a `While` that doesn't end stops after a million rounds or two
+  seconds. Everything the crate was fixed for (listed in its README in the repository's
+  history) is done here from the start: the embedded controller's region, `Not` and the
+  operations with a target, `Acquire`'s value, a method without `Return` giving 0,
+  `ToString` on any bytes, `Mid` and `Alias` on real tables, notifications to Theos.
+- **Checked** with `tools/acpitest` on the tables of 90 laptops (Acer, Apple, ASUS, Dell,
+  HP, Huawei, Lenovo, MSI, Samsung, Sony, Toshiba and more), against the crate's readings:
+  the same 79 read and the same 11 not (84 and 6 with the embedded controller that
+  finishes its requests). 81 machines read exactly as before. The other nine read better:
+  the screen's brightness can be set on five where the crate failed (two HP ZBooks, three
+  Toshibas); a Toshiba's lid is read where the crate failed; two Huawei lids follow what
+  the firmware wrote to memory (the crate's pretend memory forgot writes); and a ThinkPad
+  that asks System Management Mode for the brightness now waits for it, as on the real
+  machine, where the crate stopped before getting there. Quicker: loading the 79 machines'
+  tables took 0.7 s instead of 5.1, everything 21 s instead of 97.
+- **In the test machine:** the pretend battery (`tools/acpitest/tests/qemu/battery.aml`)
+  reads 76%, discharging, "SOLON-42" LION, as before; with `laptop.aml` the lid is found,
+  the brightness levels read and set, the lid closes at 70 s, Theos goes to sleep and the
+  firmware's `_PTS` runs, with the lid armed to wake it.
+- **The glue** (`src/aml/mod.rs`, which was `src/aml.rs`) gets the tables from Theos's own
+  `firmware.rs` (which can list every SSDT now), reaches the embedded controller as
+  address space 3 once its ports are known, and tells notifications apart by the device's
+  name. `battery.rs`, `laptop.rs` and the NVIDIA code's VBIOS search changed only in
+  names: `AmlName` is `Name`, `Object` is `Value`, `Interpreter` is `Aml`.
+- `tools/acpitest` builds with stable Rust now, like the other tools (the crate needed
+  nightly).
 
 # Apps
 

@@ -1624,6 +1624,11 @@ Kids mode.
   on all cores, and a playing video's pictures are decoded on a core of their own.
 - The processor's floating-point and vector unit is used everywhere (SSE2, and AVX2 switched
   on where the processor has it), instead of floating point done in software.
+- **New: Theos's own mathematics.** Sines, powers, logarithms, square roots and the rest
+  are worked out by Theos's own code (December 2026), not a library's. In single precision
+  each answer is the nearest number to the exact one, for every one of the four billion
+  inputs (the library was a unit off now and then); powers are about twice as quick as
+  before; and a PC and a Raspberry Pi give the very same answers, to the last bit.
 - All of the computer's memory is used for the heap (it stopped at 2 GB), with quick lists for
   small blocks; Settings > This PC shows how much is in use.
 - Settings > This PC: the processor (name, cores and threads, its clock live, base and boost
@@ -1653,6 +1658,10 @@ Kids mode.
 - Notices when the charger is plugged in or pulled out, and when the battery runs low (10%)
   and very low (5%). At 3% Theos turns the computer off safely a minute later, unless the
   charger comes.
+- **New: Theos's own reader of the firmware's code** (December 2026): the battery, the lid,
+  the buttons and the screen's brightness come from the laptop's own ACPI code, now run by
+  Theos's own interpreter. Tried on 90 laptops' tables: every one the old reader managed,
+  and the brightness of five more (and a lid), four to seven times as quickly.
 - **Sleep**: closing the lid, the power button, Sleep in the power menu, a Sleep key, or no
   use for a while (Settings > Display: 30 minutes unless changed; Never is a choice). Opening
   the lid, the power button, a key or a click wakes it as it was. A desktop PC's power button

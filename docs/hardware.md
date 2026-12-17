@@ -875,9 +875,9 @@ AML, and those mostly talk to the embedded controller (EC), a small processor on
 ports. On the E6530 the EC sits at 0x930/0x934, not the usual 0x62/0x66, and its battery
 methods read EC registers through an `EmbeddedControl` operation region.
 
-So Theos runs the firmware's AML, as Windows and Linux do (`aml.rs`, `battery.rs`), with the
-interpreter from the [acpi](https://github.com/rust-osdev/acpi) crate (vendored in
-`vendor/acpi`):
+So Theos runs the firmware's AML, as Windows and Linux do (`aml/`, `battery.rs`), with its
+own interpreter (`src/aml/interp`, since December 2026; until then the
+[acpi](https://github.com/rust-osdev/acpi) crate, vendored with Theos's fixes):
 
 1. At start, if the DSDT or an SSDT mentions a battery (PNP0C0A), a worker core loads them,
    initializes the namespace (`_STA`, `_INI`), finds the battery bays, chargers (ACPI0003)
@@ -893,7 +893,8 @@ interpreter from the [acpi](https://github.com/rust-osdev/acpi) crate (vendored 
 `tools/acpitest` runs `battery.rs` on the Pi or a PC against other laptops' tables (from the
 [linuxhw/ACPI](https://github.com/linuxhw/ACPI) collection of dumps people shared), with a
 pretend EC. The crate's first try on 90 laptops of 18 makes: 35 worked. The problems found
-were fixed in the vendored copy (listed in `vendor/acpi/README.theos.md`): EC regions never
+were fixed in the vendored copy (listed in its `README.theos.md`, in the repository's
+history; Theos's own interpreter does all of it from the start): EC regions never
 reached their handler; `Not` and four other operations always failed; `Acquire` gave no
 value; a method without `Return` threw its caller off; `ToString`, `Mid` and `Alias` failed
 on real tables; and several panics. Now 86 of the 90 get through (the other four wait on
@@ -1065,7 +1066,7 @@ on a real USB drive.
 (PNP0C50/ACPI0C50: `_CRS` gives the I2C serial-bus connection, i.e. controller path, 7-bit
 address and speed, and the GpioInt or Interrupt; `_DSM` function 1 with the HID-over-I2C UUID
 gives the HID descriptor register; the controller's `_ADR`, `_CRS` and `FMCN`/`SSCN` its
-location and timing). The interpreter now passes `Notify` on (vendor/acpi), so brightness keys
+location and timing). The interpreter passes `Notify` on, so brightness keys
 (0x86/0x87 on the output) and buttons arrive; the embedded controller's queued events are
 read with its query command (0x84) and their `_Qxx` methods run, as an OS's SCI handler
 would, polled each second or at once when the EC's status shows SCI_EVT. `tools/acpitest`

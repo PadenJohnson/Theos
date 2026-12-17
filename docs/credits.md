@@ -27,15 +27,27 @@ Theos is built on:
   "Kathleen" voice trained on a CC0 data set; pronunciations from the
   [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict)'s word list as
   [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3) says them.
-- Small Rust crates: libm, and Isaac Woods' [acpi](https://github.com/rust-osdev/acpi) crate
-  for running laptops' battery code. Theos used eleven more until December 2026, and is
-  grateful for them: limine (the boot hand-over), spin (locks), log, noto-sans-mono-bitmap
+- Rust crates Theos used until December 2026, and is grateful for: Isaac Woods'
+  [acpi](https://github.com/rust-osdev/acpi) crate (running laptops' battery code: Theos's
+  own reader of the firmware's code was checked against its readings on 90 laptops), limine (the boot hand-over), spin (locks), log, noto-sans-mono-bitmap
   (fixed-width letters), x86_64 (the PC processor's tables and instructions), miniz_oxide
   (packing), zune-png and zune-jpeg (reading pictures), jpeg-encoder (writing photos), ruzstd
-  (the encyclopedias' files) and Yevhenii Reizner's
+  (the encyclopedias' files), Yevhenii Reizner's
   [ttf-parser](https://github.com/harfbuzz/ttf-parser) (reading font files: Theos's reader
-  was written to give its very answers, from what its sources do); what they did is
-  Theos's own code now. The list is to go on getting shorter ([STATUS.md](../STATUS.md), "Theos on its own
+  was written to give its very answers, from what its sources do) and libm (the
+  mathematics library, from musl's, itself from Sun's fdlibm); what they did is Theos's own
+  code now. Theos builds nothing from elsewhere today.
+- Theos's reader of the firmware's ACPI code (`src/aml/interp`) follows the ACPI
+  specification (UEFI Forum) and, where it leaves a choice, what Intel's
+  [ACPICA](https://acpica.org) does; ACPICA's `iasl` turned the laptops' tables into text
+  to read while checking it.
+- Theos's own mathematics (`src/math/real`) stands on others' ideas: exp and log by tables
+  of 128 as Szabolcs Nagy made them for Arm's optimized-routines; correctly rounded single
+  precision checked on every input, as the [CORE-MATH](https://core-math.gitlabpages.inria.fr/)
+  project (Paul Zimmermann and others) does it; exact products by Dekker and Veltkamp's
+  splitting; large angles reduced by Payne and Hanek's method; and its tables and
+  polynomials worked out with Fredrik Johansson's [mpmath](https://mpmath.org) (BSD), which
+  also settles the hardest cases in its tests. The list is to go on getting shorter ([STATUS.md](../STATUS.md), "Theos on its own
   feet").
 - The [Independent JPEG Group](https://ijg.org)'s libjpeg (and libjpeg-turbo, which carries
   it on): Theos's JPEG reader and writer do each step as it does (its whole-number
