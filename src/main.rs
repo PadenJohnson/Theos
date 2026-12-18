@@ -786,6 +786,11 @@ extern "C" fn kernel_main() -> ! {
     // (The natural voice's weights in 16 bits where that's no slower: timed as it's read.)
     speech::vits::set_numbers(settings.numbers);
     speech::vits::set_clock(cpu::now_us);
+    // (Boot option "saystream": a sentence made a stretch at a time always plays while it's
+    // made, gaps or not: for hearing the stretches on a test machine too slow to do it.)
+    if boot_option("saystream") {
+        speak::STREAM_ALWAYS.store(true, Relaxed);
+    }
     if boot_option("saytest") {
         speak::SAY_TEST.store(true, Relaxed);
     }

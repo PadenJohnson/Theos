@@ -18,7 +18,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use crate::sync::{Mutex, Once};
 
 use crate::fs::DirEntry;
@@ -45,7 +45,7 @@ struct Speaking {
     sentences: Vec<Sentence>,
     /// The sentence being queued, and how far (frames of `pcm`).
     at: usize,
-    pcm: Arc<Vec<i16>>,
+    pcm: Arc<Made>,
     pos: usize,
     /// Where each queued sentence starts playing (frames since the output started).
     starts: Vec<(usize, u64)>,
@@ -289,6 +289,13 @@ pub fn load_step(storage: &mut Storage, usb: &mut Usb, now: u64) -> bool {
     }
 }
 
+/// Boot option "saystream": a sentence made a stretch at a time always plays while it's made.
+pub static STREAM_ALWAYS: AtomicBool = AtomicBool::new(false);
+/// How long the natural voice last took to make a whole sentence, in milliseconds a second
+/// of speech (0: none made yet): where it's too slow for playing early to be safe, the
+/// sentence a reading waits for is made whole too.
+static MAKING_SPEED: AtomicU64 = AtomicU64::new(0);
+
 /// Boot option "saytest": two test sentences read aloud 20 seconds after start (for checking
 /// the voices in QEMU: `test.sh --sound`, then tools/speechtest/hear.py).
 pub static SAY_TEST: AtomicBool = AtomicBool::new(false);
@@ -306,7 +313,80 @@ fn waiting_reading() -> bool {
 // ---- making sentences with the natural voice ----------------------------------------------------
 
 /// A sentence made by the natural voice, ready to play: (reading, sentence, sound).
-static MADE: Mutex<Vec<(u64, usize, Arc<Vec<i16>>)>> = Mutex::new(Vec::new());
+static MADE: Mutex<Vec<(u64, usize, Arc<Made>)>> = Mutex::new(Vec::new());
+
+/// A sentence's sound as the output takes it: made whole, or a stretch at a time (then it
+/// grows while it plays, and `done` says when it's all there).
+struct Made {
+    pcm: Mutex<Vec<i16>>,
+    done: AtomicBool,
+    /// Made a stretch at a time: the voice's samples the sentence will have and has so far,
+    /// and the time its stretches took to decode (microseconds), to tell when it can start.
+    total: AtomicUsize,
+    so_far: AtomicUsize,
+    us: AtomicU64,
+    rate: u32,
+    /// Another sentence of the reading follows (made after this one is finished).
+    more: bool,
+}
+
+impl Made {
+    fn whole(pcm: Vec<i16>) -> Made {
+        Made { pcm: Mutex::new(pcm), done: AtomicBool::new(true), total: AtomicUsize::new(0), so_far: AtomicUsize::new(0), us: AtomicU64::new(0), rate: 1, more: false }
+    }
+
+    fn frames(&self) -> usize {
+        self.pcm.lock().len() / 2
+    }
+
+    /// Whether it can start playing without a gap: it's all made, or, at the speed its
+    /// stretches have been made so far (their margins included, so slower than the rest will
+    /// be), the next stretch (twice as long as the last) will be made before what's made has
+    /// played, and the rest of it, and the next sentence after it (taken to be as long), before
+    /// the end of it has played. (A first try started at once and left gaps of 0.2 s after the
+    /// first two stretches and 0.56 s before the next sentence, on a computer that makes the
+    /// voice only a little quicker than it speaks.)
+    fn can_start(&self) -> bool {
+        if self.done.load(SeqCst) {
+            return true;
+        }
+        let (total, so_far, us) = (self.total.load(SeqCst), self.so_far.load(SeqCst), self.us.load(SeqCst));
+        if so_far == 0 || total == 0 {
+            return false;
+        }
+        if STREAM_ALWAYS.load(SeqCst) {
+            return true;
+        }
+        let per = us as f64 / so_far as f64;
+        let played_us = |samples: usize| samples as f64 * 1e6 / self.rate.max(1) as f64;
+        let rest = per * (total - so_far) as f64 + if self.more { per * total as f64 } else { 0.0 };
+        let next = per * (2 * so_far).min(total - so_far) as f64;
+        rest <= played_us(total) - 100_000.0 && next <= played_us(so_far)
+    }
+}
+
+/// How loud the voice's last few sentences were at their loudest: a sentence that starts
+/// playing before it's all made is turned up only as far as the loudest of those allows.
+static LOUDEST: Mutex<Vec<f32>> = Mutex::new(Vec::new());
+/// Before any: about the most Piper's voices reach (Kathleen's sentences: 0.12 to 0.25).
+const LOUDEST_FIRST: f32 = 0.25;
+
+fn note_loudest(peak: f32) {
+    let mut l = LOUDEST.lock();
+    l.push(peak);
+    if l.len() > 4 {
+        l.remove(0);
+    }
+}
+
+fn loudest_lately() -> f32 {
+    let l = LOUDEST.lock();
+    if l.is_empty() {
+        LOUDEST_FIRST
+    } else {
+        l.iter().fold(0.0f32, |m, &p| m.max(p))
+    }
+}
 /// A sentence is being made on another core.
 static MAKING: AtomicBool = AtomicBool::new(false);
 
@@ -323,20 +403,107 @@ fn make_ahead(s: &Speaking) {
     let Some(k) = want else { return };
     let ipa = s.sentences[k].ipa.clone();
     let (id, slow) = (s.id, VOICE.lock().slow);
+    // The sentence the reading is waiting for is made a stretch at a time, so it can start
+    // playing before it's finished; the ones made ahead are made whole (a stretch at a time
+    // costs more in all, for the margins each stretch is made with).
+    let more = k + 1 < s.sentences.len();
+    // (Not where a whole sentence has shown the voice too slow here: playing early needs it
+    // made, in stretches, in under about a third of the time it takes to say (half, with no
+    // sentence after it to make).)
+    let speed = MAKING_SPEED.load(SeqCst);
+    let quick = speed == 0 || speed <= if more { 300 } else { 500 } || STREAM_ALWAYS.load(SeqCst);
+    let waited_for = k == s.at && quick;
     MAKING.store(true, SeqCst);
     let task: crate::smp::Task = Box::new(move || {
         let t0 = crate::cpu::now_us();
         let ids = voice.phoneme_ids(&ipa);
         let seed = ipa.bytes().fold(k as u64 + 1, |h, b| h.wrapping_mul(31).wrapping_add(b as u64));
-        let mono = voice.speak_with(&ids, voice.noise_scale, voice.length_scale * slow, voice.noise_w, seed);
-        let pcm = to_output(&mono, voice.rate);
-        let ms = (crate::cpu::now_us() - t0) / 1000;
-        kprintln!("speech: sentence {} made in {} ms ({} ms of speech)", k + 1, ms, mono.len() as u64 * 1000 / voice.rate.max(1) as u64);
-        MADE.lock().push((id, k, Arc::new(pcm)));
+        if waited_for {
+            let made = Arc::new(Made { pcm: Mutex::new(Vec::new()), done: AtomicBool::new(false), total: AtomicUsize::new(0), so_far: AtomicUsize::new(0), us: AtomicU64::new(0), rate: voice.rate, more });
+            MADE.lock().push((id, k, made.clone()));
+            let mut out = ToOutput::new(voice.rate, loudest_lately());
+            let mut first = None;
+            let mut whole_rest = false;
+            voice.speak_in_parts(&ids, voice.noise_scale, voice.length_scale * slow, voice.noise_w, seed, &mut |p: vits::Part| {
+                first.get_or_insert(crate::cpu::now_us() - t0);
+                let pcm = out.add(p.sound, p.total);
+                made.pcm.lock().extend_from_slice(&pcm);
+                made.total.store(p.total, SeqCst);
+                made.us.fetch_add(p.us, SeqCst);
+                made.so_far.fetch_add(p.sound.len(), SeqCst);
+                // (If it can't start yet, this computer makes the voice too slowly for
+                // playing early to be safe: the rest in one go, which costs least.)
+                whole_rest |= !made.can_start();
+                !whole_rest
+            });
+            made.done.store(true, SeqCst);
+            note_loudest(out.loudest);
+            let ms = (crate::cpu::now_us() - t0) / 1000;
+            kprintln!("speech: sentence {} made a stretch at a time: the first ready in {} ms, all in {} ms ({} ms of speech){}", k + 1, first.unwrap_or(0) / 1000, ms, out.samples as u64 * 1000 / voice.rate.max(1) as u64, if whole_rest { "; too slow here to play while made, so the rest in one go" } else { "" });
+        } else {
+            let mono = voice.speak_with(&ids, voice.noise_scale, voice.length_scale * slow, voice.noise_w, seed);
+            let pcm = to_output(&mono, voice.rate);
+            note_loudest(mono.iter().fold(0.0f32, |m, &x| m.max(x.abs())));
+            let ms = (crate::cpu::now_us() - t0) / 1000;
+            let speech_ms = mono.len() as u64 * 1000 / voice.rate.max(1) as u64;
+            MAKING_SPEED.store(ms * 1000 / speech_ms.max(1), SeqCst);
+            kprintln!("speech: sentence {} made in {} ms ({} ms of speech)", k + 1, ms, mono.len() as u64 * 1000 / voice.rate.max(1) as u64);
+            MADE.lock().push((id, k, Arc::new(Made::whole(pcm))));
+        }
         MAKING.store(false, SeqCst);
     });
     if crate::smp::spawn(task).is_err() {
         MAKING.store(false, SeqCst);
+    }
+}
+
+/// The voice's sound a stretch at a time, as the output takes it: the same samples as
+/// `to_output` gives for the whole (each output sample comes when both voice samples it's
+/// between are there), at the loudness the voice's recent sentences had (turned down if this
+/// one turns out louder, so it never clips).
+struct ToOutput {
+    mono: Vec<f32>,
+    rate: u32,
+    /// Output frames given so far; what the loudness is set by (the recent sentences' loudest,
+    /// or this one's if it's louder); this one's loudest sample; the voice's samples given.
+    next: usize,
+    peak: f32,
+    loudest: f32,
+    samples: usize,
+}
+
+impl ToOutput {
+    fn new(rate: u32, loudest: f32) -> ToOutput {
+        ToOutput { mono: Vec::new(), rate, next: 0, peak: loudest, loudest: 0.0, samples: 0 }
+    }
+
+    /// Another stretch (`total`: the voice's samples the sentence will have): what's now
+    /// ready of the output.
+    fn add(&mut self, part: &[f32], total: usize) -> Vec<i16> {
+        self.mono.extend_from_slice(part);
+        self.samples += part.len();
+        self.loudest = part.iter().fold(self.loudest, |m, &x| m.max(x.abs()));
+        self.peak = self.peak.max(self.loudest);
+        let gain = 0.9 * 32767.0 / self.peak.max(1.0 / 8.0);
+        let n = (total as u64 * OUT_RATE as u64 / self.rate.max(1) as u64) as usize;
+        let all = self.mono.len() >= total;
+        let step = self.rate as f32 / OUT_RATE as f32;
+        let mut out = Vec::new();
+        while self.next < n {
+            let x = self.next as f32 * step;
+            let k = x as usize;
+            if !all && k + 1 >= self.mono.len() {
+                break;
+            }
+            let f = x - k as f32;
+            let a = self.mono.get(k).copied().unwrap_or(0.0);
+            let b = self.mono.get(k + 1).copied().unwrap_or(0.0);
+            let v = ((a + (b - a) * f) * gain) as i16;
+            out.push(v);
+            out.push(v);
+            self.next += 1;
+        }
+        out
     }
 }
 
@@ -383,7 +550,7 @@ pub fn say(from: u32, text: &str) {
     let id = NEXT_ID.fetch_add(1, SeqCst);
     MADE.lock().clear();
     hda::start(hda::SPEECH);
-    let mut s = Speaking { from, sentences, at: 0, pcm: Arc::new(Vec::new()), pos: 0, starts: Vec::new(), paused: false, natural, waiting, id, have: false };
+    let mut s = Speaking { from, sentences, at: 0, pcm: Arc::new(Made::whole(Vec::new())), pos: 0, starts: Vec::new(), paused: false, natural, waiting, id, have: false };
     render(&mut s);
     *NOW.lock() = Some(s);
 }
@@ -479,9 +646,15 @@ fn render(s: &mut Speaking) {
         return;
     }
     if s.natural.is_some() {
-        let found = MADE.lock().iter().find(|m| m.0 == s.id && m.1 == s.at).map(|m| m.2.clone());
+        // (A sentence still being made a stretch at a time is taken once the rest will be
+        // made before it's needed.)
+        let found = MADE.lock().iter().find(|m| m.0 == s.id && m.1 == s.at && m.2.can_start()).map(|m| m.2.clone());
         match found {
             Some(pcm) => {
+                if !pcm.done.load(SeqCst) {
+                    let rate = pcm.rate.max(1) as usize;
+                    kprintln!("speech: sentence {} starts playing while it's made ({} of its {} ms made)", s.at + 1, pcm.so_far.load(SeqCst) * 1000 / rate, pcm.total.load(SeqCst) * 1000 / rate);
+                }
                 s.pcm = pcm;
                 s.have = true;
                 // Keep a few behind for Back; forget the rest.
@@ -490,7 +663,7 @@ fn render(s: &mut Speaking) {
                 s.starts.retain(|(k, _)| *k < at);
                 s.starts.push((at, hda::write_pos()));
             }
-            None => s.pcm = Arc::new(Vec::new()),
+            None => s.pcm = Arc::new(Made::whole(Vec::new())),
         }
         make_ahead(s);
         return;
@@ -508,7 +681,7 @@ fn render(s: &mut Speaking) {
             pcm.push(x as i16);
         }
     }
-    s.pcm = Arc::new(pcm);
+    s.pcm = Arc::new(Made::whole(pcm));
     s.have = true;
     s.starts.retain(|(k, _)| *k < s.at);
     s.starts.push((s.at, hda::write_pos()));
@@ -563,7 +736,13 @@ pub fn tick() -> bool {
                 break;
             }
         }
-        let frames = s.pcm.len() / 2;
+        let frames = s.pcm.frames();
+        if s.pos >= frames && !s.pcm.done.load(SeqCst) {
+            // Made a stretch at a time and the next isn't here yet (the start was judged to be
+            // safe, so this is rare): a moment's silence.
+            hda::queue(hda::SPEECH, &alloc::vec![0i16; want.min(480) * 2]);
+            break;
+        }
         if s.pos >= frames {
             if s.at + 1 >= s.sentences.len() {
                 // Done once the last of it has played.
@@ -586,7 +765,7 @@ pub fn tick() -> bool {
             continue;
         }
         let n = want.min(frames - s.pos);
-        hda::queue(hda::SPEECH, &s.pcm[s.pos * 2..(s.pos + n) * 2]);
+        hda::queue(hda::SPEECH, &s.pcm.pcm.lock()[s.pos * 2..(s.pos + n) * 2]);
         s.pos += n;
         want -= n;
     }

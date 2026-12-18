@@ -91,6 +91,21 @@ pub fn numbers_found() -> Option<(bool, u64, u64)> {
     }
 }
 
+/// A stretch of a sentence's sound (`Voice::speak_in_parts`): the samples, how many the whole
+/// sentence will have, and how long this stretch took to decode (microseconds, its margins
+/// included; 0 with no clock).
+pub struct Part<'a> {
+    pub sound: &'a [f32],
+    pub total: usize,
+    pub us: u64,
+}
+
+/// Speaking a stretch at a time (`Voice::speak_in_parts`): the first stretch's frames (about a
+/// quarter of a second at Piper's 62.5 frames a second for its low voices, 86 for the others),
+/// each one after twice the last, up to `LATER_PART`.
+const FIRST_PART: usize = 16;
+const LATER_PART: usize = 128;
+
 /// The smallest weight kept in 16 bits (32,768 numbers, 128 KB as 32-bit floats). Smaller
 /// ones stay in the first- and second-level caches whichever way they're kept, so widening
 /// them only costs time; bigger ones are read from memory each sentence, and half as much to
@@ -808,6 +823,8 @@ pub struct Voice {
     kernels: usize,
     /// ResBlock1 (medium and high voices) or ResBlock2 (low).
     resblock1: bool,
+    /// The frames either side a stretch is decoded with (`reach` and two to spare).
+    margin: usize,
 }
 
 /// Tiny JSON reading: the parts of Piper's `.onnx.json` that are needed.
@@ -948,6 +965,11 @@ impl Voice {
             kernels,
             resblock1,
             w,
+            margin: 0,
+        })
+        .map(|mut v| {
+            v.margin = v.reach() + 2;
+            v
         })
     }
 
@@ -982,6 +1004,115 @@ impl Voice {
     }
 
     pub fn speak_with(&self, ids: &[u32], noise_scale: f32, length_scale: f32, noise_w: f32, seed: u64) -> Vec<f32> {
+        let z = self.latent(ids, noise_scale, length_scale, noise_w, seed);
+        self.decode(&z)
+    }
+
+    /// The same sound a stretch at a time: `out` is given each stretch as soon as it's made,
+    /// the first (a quarter of a second or so) as soon as it can be, so a reading can start
+    /// playing before the sentence is finished. Together the stretches are `speak_with`'s
+    /// sound exactly, bit for bit: the decoder is all convolutions, so each stretch is made
+    /// with `PART_MARGIN` frames more either side, which are then cut off (where it reaches,
+    /// a stretch made alone would differ from the whole near its ends). The encoder, the
+    /// durations and the flow are done for the whole sentence first.
+    ///
+    /// `out` answers whether to go on a stretch at a time: false, and the rest is made in one
+    /// (where playing can't start early, the margins would only cost time).
+    pub fn speak_in_parts(&self, ids: &[u32], noise_scale: f32, length_scale: f32, noise_w: f32, seed: u64, out: &mut dyn FnMut(Part) -> bool) {
+        let z = self.latent(ids, noise_scale, length_scale, noise_w, seed);
+        // (Samples a frame: the upsampling layers' strides multiplied.)
+        let per: usize = (0..self.ups).map(|i| (self.w.get(&alloc::format!("dec.ups.{}.weight", i)).map_or(2, |t| t.dims[2]) / 2).max(1)).product();
+        let total = z.t * per;
+        let mut t = now_us();
+        self.decode_in_parts(&z, self.margin, &mut |p| {
+            let now = now_us();
+            let us = match (t, now) {
+                (Some(a), Some(b)) => b.saturating_sub(a),
+                _ => 0,
+            };
+            t = now;
+            out(Part { sound: p, total, us })
+        });
+    }
+
+    /// How many frames either side of it a decoded sample depends on: from the last layer
+    /// back, each convolution's reach at its own rate ((kernel - 1) / 2 times its dilation;
+    /// the residual blocks side by side, so the furthest of them), each upsampling dividing
+    /// it by its stride and adding its own kernel's reach (two inputs either side). For
+    /// Kathleen it's 12, which is what `speechtest --parts` finds: with 10 a stretch differs
+    /// from the whole, with 12 it's the same.
+    fn reach(&self) -> usize {
+        let taps = |name: &str| self.w.get(name).map_or(1, |t| t.dims[2]);
+        let mut r = (taps("dec.conv_post.weight") - 1) / 2;
+        let dil2: [[usize; 2]; 3] = [[1, 2], [2, 6], [3, 12]];
+        for i in (0..self.ups).rev() {
+            let mut far = 0;
+            for j in 0..self.kernels {
+                let b = i * self.kernels + j;
+                let reach = if self.resblock1 {
+                    [1usize, 3, 5].iter().enumerate().map(|(d, &dil)| (taps(&alloc::format!("dec.resblocks.{}.convs1.{}.weight", b, d)) - 1) / 2 * dil + (taps(&alloc::format!("dec.resblocks.{}.convs2.{}.weight", b, d)) - 1) / 2).sum()
+                } else {
+                    dil2[j % 3].iter().enumerate().map(|(d, &dil)| (taps(&alloc::format!("dec.resblocks.{}.convs.{}.weight", b, d)) - 1) / 2 * dil).sum()
+                };
+                far = far.max(reach);
+            }
+            let k = taps(&alloc::format!("dec.ups.{}.weight", i));
+            let stride = (k / 2).max(1);
+            r = (r + far).div_ceil(stride) + k.div_ceil(stride);
+        }
+        r + (taps("dec.conv_pre.weight") - 1) / 2
+    }
+
+    /// `z` decoded a stretch at a time with `margin` frames either side (`speak_in_parts`).
+    fn decode_in_parts(&self, z: &T2, margin: usize, out: &mut dyn FnMut(&[f32]) -> bool) {
+        let total = z.t;
+        let (mut a, mut size) = (0, FIRST_PART);
+        while a < total {
+            // (What's left is about as much as the margins would add: all of it at once.)
+            let b = if total - a <= size + margin { total } else { a + size };
+            if a == 0 && b == total {
+                out(&self.decode(z));
+                return;
+            }
+            let (lo, hi) = (a.saturating_sub(margin), (b + margin).min(total));
+            let part = T2 { c: z.c, t: hi - lo, d: (0..z.c).flat_map(|ch| z.d[ch * total + lo..ch * total + hi].iter().copied()).collect() };
+            let y = self.decode(&part);
+            // (The decoder makes the same number of samples for every frame.)
+            let per = y.len() / (hi - lo);
+            let go_on = out(&y[(a - lo) * per..(b - lo) * per]);
+            a = b;
+            size = if go_on { (size * 2).min(LATER_PART) } else { total };
+        }
+    }
+
+    /// The margin a stretch is made with (frames either side): `reach` and two more.
+    #[allow(dead_code)]
+    pub fn part_margin(&self) -> usize {
+        self.margin
+    }
+
+    /// For `tools/speechtest --parts`: whether a sentence decoded a stretch at a time with
+    /// each of `margins` (frames either side) comes out exactly as decoded whole.
+    #[allow(dead_code)]
+    pub fn check_parts(&self, ids: &[u32], seed: u64, margins: &[usize]) -> Vec<(usize, bool)> {
+        let z = self.latent(ids, self.noise_scale, self.length_scale, self.noise_w, seed);
+        let whole = self.decode(&z);
+        margins
+            .iter()
+            .map(|&m| {
+                let mut got: Vec<f32> = Vec::new();
+                self.decode_in_parts(&z, m, &mut |p| {
+                    got.extend_from_slice(p);
+                    true
+                });
+                (m, got.len() == whole.len() && got.iter().zip(&whole).all(|(a, b)| a.to_bits() == b.to_bits()))
+            })
+            .collect()
+    }
+
+    /// The encoder, the durations, the noise and the flow: the sound's frames before the
+    /// decoder (channels by frames).
+    fn latent(&self, ids: &[u32], noise_scale: f32, length_scale: f32, noise_w: f32, seed: u64) -> T2 {
         let mut rng = Rng(seed | 1);
         let (m_p, logs_p, x) = self.encode(ids);
         let logw = self.durations(&x, noise_w, &mut rng);
@@ -1004,8 +1135,7 @@ impl Voice {
                 f += 1;
             }
         }
-        let z = self.flow_back(z);
-        self.decode(&z)
+        self.flow_back(z)
     }
 
     // ---- 1. the text encoder ----------------------------------------------------------------
