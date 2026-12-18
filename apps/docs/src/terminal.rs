@@ -118,7 +118,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 8] = [
+const MACHINE_CODE_TEST: [(&str, &str); 10] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
     ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
     ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
@@ -127,6 +127,8 @@ const MACHINE_CODE_TEST: [(&str, &str); 8] = [
     ("an item that isn't there", include_str!("../../../tools/bravotest/tests/run/native_item.bravo")),
     ("dividing by nothing", include_str!("../../../tools/bravotest/tests/run/native_zero.bravo")),
     ("bits, fields of fields, items added", include_str!("../../../tools/bravotest/tests/run/native_bits.bravo")),
+    ("lists added to, counted and set in a record", include_str!("../../../tools/bravotest/tests/run/native_lists.bravo")),
+    ("small functions written into their callers", include_str!("../../../tools/bravotest/tests/run/written_in.bravo")),
 ];
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
