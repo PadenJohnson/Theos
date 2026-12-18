@@ -20,7 +20,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Ins, Kind, Op, Pattern, Place, Query, Share, Stmt, TextPiece, Type, NOWHERE};
+use super::code::{App, Arg, Block, Builtin, Chunk, Code, Cond, Expr, Function, Ins, Kind, Op, Pattern, Place, Query, Share, Stmt, TextPiece, Type, NOWHERE};
 use super::kit;
 use super::pure;
 
@@ -32,13 +32,20 @@ pub fn lower(code: &mut Code) {
     let first = code.functions.len() + code.app.as_ref().map_or(0, |a| 2 + a.does.len());
     // (And what kind of value each field of each record holds, for the places fields are
     // read into.)
-    let fields = code.records.iter().map(|r| r.fields.iter().map(|f| kind_of(&f.1)).collect()).collect();
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping };
+    let fields = code.records.iter().map(|r| r.fields.iter().map(|f| f.1.clone()).collect()).collect();
+    // (Small functions are written into the functions that call them, where nothing a
+    // person looks at depends on there being a call: not when the program's to be stepped
+    // through.)
+    let inline: Vec<Option<Callee>> = if code.stepping { Vec::new() } else { code.functions.iter().enumerate().map(|(k, f)| inlinable(f, k as u32)).collect() };
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
-        let mut l = Lower::new(f.slots, false, all);
+        let room = inline_room(&f.body, &all.inline, 0);
+        let mut l = Lower::new(f.slots + room, false, all);
         l.types = core::mem::take(&mut f.types);
+        l.types.resize((f.slots + room) as usize, Type::Unit);
+        (l.next_extra, l.extra_end) = (f.slots, f.slots + room);
         l.line = f.line;
         l.block(core::mem::take(&mut f.body));
         l.line = f.line;
@@ -68,9 +75,324 @@ struct All {
     pure: Vec<bool>,
     first: u32,
     extra: Vec<Chunk>,
-    fields: Vec<Vec<Kind>>,
+    fields: Vec<Vec<Type>>,
     /// The program is to be stepped through: each line begins with `Ins::Line`.
     stepping: bool,
+    /// For each function, its body and what goes with it if it's small and plain enough to
+    /// be written into the functions that call it (`Lower::inline`).
+    inline: Vec<Option<Callee>>,
+}
+
+/// A function to be written into its callers: its body, which of its parameters are
+/// `change` ones, how many places its frame has, and their types.
+#[derive(Clone)]
+struct Callee {
+    body: Block,
+    params: Vec<bool>,
+    slots: u32,
+    types: Vec<Type>,
+}
+
+/// At most this many statements and values in a function written into its callers; at
+/// most this many places in its frame; and written in at most this deep (a function written
+/// into one that's being written in).
+const INLINE_SIZE: usize = 160;
+const INLINE_SLOTS: u32 = 40;
+const INLINE_DEEP: usize = 2;
+
+/// Can this function be written into its callers? Small, and only of what can be: not a
+/// `for each change` (whose items, out of the list while it goes round, a failure would
+/// leave out), a question (which has places of its own in a frame laid out as its
+/// function's), a window's parts, or a call of itself.
+fn inlinable(f: &Function, me: u32) -> Option<Callee> {
+    let mut size = 0usize;
+    if f.slots > INLINE_SLOTS || !plain_block(&f.body, me, &mut size) || size > INLINE_SIZE {
+        return None;
+    }
+    Some(Callee { body: f.body.clone(), params: f.params.clone(), slots: f.slots, types: f.types.clone() })
+}
+
+fn plain_block(b: &Block, me: u32, size: &mut usize) -> bool {
+    b.iter().all(|(_, s)| plain_stmt(s, me, size))
+}
+
+fn plain_stmt(s: &Stmt, me: u32, size: &mut usize) -> bool {
+    *size += 1;
+    let e = |x: &Expr, size: &mut usize| plain_expr(x, me, size);
+    match s {
+        Stmt::Let(_, x) | Stmt::Show(x) | Stmt::Fail(x) | Stmt::Expr(x) => e(x, size),
+        Stmt::Assign(p, x) => plain_place(p, me, size) && e(x, size),
+        Stmt::If(arms, otherwise) => {
+            arms.iter().all(|(c, b)| {
+                (match c {
+                    Cond::Expr(x) | Cond::Have(_, x) => e(x, size),
+                }) && plain_block(b, me, size)
+            }) && otherwise.as_ref().is_none_or(|b| plain_block(b, me, size))
+        }
+        Stmt::While(x, b) | Stmt::Repeat(x, b, _) | Stmt::ForEach(_, x, b) | Stmt::ForEachEntry(_, _, x, b) | Stmt::Try(x, _, b) => e(x, size) && plain_block(b, me, size),
+        Stmt::ForRange(_, a, z, step, b, _) => e(a, size) && e(z, size) && step.as_ref().is_none_or(|x| e(x, size)) && plain_block(b, me, size),
+        Stmt::When(x, arms, otherwise) => e(x, size) && arms.iter().all(|(_, b)| plain_block(b, me, size)) && otherwise.as_ref().is_none_or(|b| plain_block(b, me, size)),
+        Stmt::Return(x) => x.as_ref().is_none_or(|x| e(x, size)),
+        Stmt::Leave | Stmt::Skip => true,
+        _ => false,
+    }
+}
+
+fn plain_place(p: &Place, me: u32, size: &mut usize) -> bool {
+    match p {
+        Place::Local(_) => true,
+        Place::Field(inner, _) => plain_place(inner, me, size),
+        Place::Item(inner, x, _) | Place::Entry(inner, x) => plain_place(inner, me, size) && plain_expr(x, me, size),
+    }
+}
+
+fn plain_expr(x: &Expr, me: u32, size: &mut usize) -> bool {
+    *size += 1;
+    let args = |a: &[Arg], size: &mut usize| {
+        a.iter().all(|a| match a {
+            Arg::Value(x) => plain_expr(x, me, size),
+            Arg::Change(p) => plain_place(p, me, size),
+        })
+    };
+    match x {
+        Expr::From(_) | Expr::Take(_) => false,
+        Expr::Call(f, _, _) if *f == me => false,
+        Expr::Call(_, a, _) | Expr::Builtin(_, a, _) => args(a, size),
+        Expr::Kit(_, _, v, _) | Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => v.iter().all(|x| plain_expr(x, me, size)),
+        Expr::Table(pairs) => pairs.iter().all(|(k, v)| plain_expr(k, me, size) && plain_expr(v, me, size)),
+        Expr::Pieces(pieces) => pieces.iter().all(|p| match p {
+            TextPiece::Code(x) => plain_expr(x, me, size),
+            TextPiece::Lit(_) => true,
+        }),
+        Expr::Kept(a, _, _) | Expr::Field(a, _) | Expr::Neg(a, _, _) | Expr::Not(a) => plain_expr(a, me, size),
+        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::Binary(_, a, b, _) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => plain_expr(a, me, size) && plain_expr(b, me, size),
+        _ => true,
+    }
+}
+
+/// How many places of its own a function needs for what's written into it: each call of a
+/// function to be written in, its frame, and what's written into that in turn.
+fn inline_room(b: &Block, inline: &[Option<Callee>], deep: usize) -> u32 {
+    if deep >= INLINE_DEEP {
+        return 0;
+    }
+    let mut room = 0;
+    each_call(b, &mut |f| {
+        if let Some(Some(c)) = inline.get(f as usize) {
+            room += c.slots + inline_room(&c.body, inline, deep + 1);
+        }
+    });
+    room
+}
+
+/// Every call of one of the program's functions in a block, wherever it stands.
+fn each_call(b: &Block, f: &mut dyn FnMut(u32)) {
+    fn expr(x: &Expr, f: &mut dyn FnMut(u32)) {
+        match x {
+            Expr::Call(g, a, _) => {
+                f(*g);
+                args(a, f);
+            }
+            Expr::Builtin(_, a, _) => args(a, f),
+            Expr::Kit(_, _, v, _) | Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => v.iter().for_each(|x| expr(x, f)),
+            Expr::Table(pairs) => pairs.iter().for_each(|(k, v)| {
+                expr(k, f);
+                expr(v, f);
+            }),
+            Expr::Pieces(pieces) => pieces.iter().for_each(|p| {
+                if let TextPiece::Code(x) = p {
+                    expr(x, f);
+                }
+            }),
+            Expr::Kept(a, _, _) | Expr::Field(a, _) | Expr::Neg(a, _, _) | Expr::Not(a) => expr(a, f),
+            Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::Binary(_, a, b, _) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Try(a, b, _) => {
+                expr(a, f);
+                expr(b, f);
+            }
+            Expr::From(q) => {
+                expr(&q.over, f);
+                [&q.filter, &q.sort, &q.select].into_iter().flatten().for_each(|x| expr(x, f));
+            }
+            _ => {}
+        }
+    }
+    fn args(a: &[Arg], f: &mut dyn FnMut(u32)) {
+        for a in a {
+            match a {
+                Arg::Value(x) => expr(x, f),
+                Arg::Change(p) => place(p, f),
+            }
+        }
+    }
+    fn place(p: &Place, f: &mut dyn FnMut(u32)) {
+        match p {
+            Place::Local(_) => {}
+            Place::Field(inner, _) => place(inner, f),
+            Place::Item(inner, x, _) | Place::Entry(inner, x) => {
+                place(inner, f);
+                expr(x, f);
+            }
+        }
+    }
+    fn block(b: &Block, f: &mut dyn FnMut(u32)) {
+        for (_, s) in b {
+            match s {
+                Stmt::Let(_, x) | Stmt::Show(x) | Stmt::Fail(x) | Stmt::Expr(x) | Stmt::Label(x) => expr(x, f),
+                Stmt::Assign(p, x) => {
+                    place(p, f);
+                    expr(x, f);
+                }
+                Stmt::If(arms, otherwise) => {
+                    for (c, b) in arms {
+                        match c {
+                            Cond::Expr(x) | Cond::Have(_, x) => expr(x, f),
+                        }
+                        block(b, f);
+                    }
+                    if let Some(b) = otherwise {
+                        block(b, f);
+                    }
+                }
+                Stmt::While(x, b) | Stmt::Repeat(x, b, _) | Stmt::ForEach(_, x, b) | Stmt::ForEachEntry(_, _, x, b) | Stmt::Try(x, _, b) => {
+                    expr(x, f);
+                    block(b, f);
+                }
+                Stmt::ForEachChange(_, p, b) => {
+                    place(p, f);
+                    block(b, f);
+                }
+                Stmt::ForRange(_, a, z, step, b, _) => {
+                    expr(a, f);
+                    expr(z, f);
+                    if let Some(x) = step {
+                        expr(x, f);
+                    }
+                    block(b, f);
+                }
+                Stmt::When(x, arms, otherwise) => {
+                    expr(x, f);
+                    arms.iter().for_each(|(_, b)| block(b, f));
+                    if let Some(b) = otherwise {
+                        block(b, f);
+                    }
+                }
+                Stmt::Return(Some(x)) => expr(x, f),
+                _ => {}
+            }
+        }
+    }
+    block(b, f);
+}
+
+/// A function's body with its places moved to where its caller has them (`map`: for each
+/// of its places, the caller's).
+fn renamed(b: Block, map: &[u32]) -> Block {
+    let m = |s: u32| map.get(s as usize).copied().unwrap_or(s);
+    fn expr(x: Expr, m: &dyn Fn(u32) -> u32) -> Expr {
+        let bx = |a: Box<Expr>| Box::new(expr(*a, m));
+        let v = |v: Vec<Expr>| v.into_iter().map(|x| expr(x, m)).collect::<Vec<_>>();
+        match x {
+            Expr::Local(s) => Expr::Local(m(s)),
+            Expr::Call(g, a, l) => Expr::Call(g, args(a, m), l),
+            Expr::Builtin(b, a, l) => Expr::Builtin(b, args(a, m), l),
+            Expr::Kit(k, f, a, l) => Expr::Kit(k, f, v(a), l),
+            Expr::Record(r, a) => Expr::Record(r, v(a)),
+            Expr::Case(c, k, a) => Expr::Case(c, k, v(a)),
+            Expr::List(a) => Expr::List(v(a)),
+            Expr::Table(pairs) => Expr::Table(pairs.into_iter().map(|(k, x)| (expr(k, m), expr(x, m))).collect()),
+            Expr::Pieces(pieces) => Expr::Pieces(
+                pieces
+                    .into_iter()
+                    .map(|p| match p {
+                        TextPiece::Code(x) => TextPiece::Code(expr(x, m)),
+                        lit => lit,
+                    })
+                    .collect(),
+            ),
+            Expr::Kept(a, t, l) => Expr::Kept(bx(a), t, l),
+            Expr::Field(a, k) => Expr::Field(bx(a), k),
+            Expr::Neg(a, n, l) => Expr::Neg(bx(a), n, l),
+            Expr::Not(a) => Expr::Not(bx(a)),
+            Expr::Item(a, b, l) => Expr::Item(bx(a), bx(b), l),
+            Expr::Entry(a, b) => Expr::Entry(bx(a), bx(b)),
+            Expr::Binary(op, a, b, l) => Expr::Binary(op, bx(a), bx(b), l),
+            Expr::And(a, b) => Expr::And(bx(a), bx(b)),
+            Expr::Or(a, b) => Expr::Or(bx(a), bx(b)),
+            Expr::OrElse(a, b) => Expr::OrElse(bx(a), bx(b)),
+            Expr::Try(a, b, s) => Expr::Try(bx(a), bx(b), m(s)),
+            other => other,
+        }
+    }
+    fn args(a: Vec<Arg>, m: &dyn Fn(u32) -> u32) -> Vec<Arg> {
+        a.into_iter()
+            .map(|a| match a {
+                Arg::Value(x) => Arg::Value(expr(x, m)),
+                Arg::Change(p) => Arg::Change(place(p, m)),
+            })
+            .collect()
+    }
+    fn place(p: Place, m: &dyn Fn(u32) -> u32) -> Place {
+        match p {
+            Place::Local(s) => Place::Local(m(s)),
+            Place::Field(inner, k) => Place::Field(Box::new(place(*inner, m)), k),
+            Place::Item(inner, x, l) => Place::Item(Box::new(place(*inner, m)), Box::new(expr(*x, m)), l),
+            Place::Entry(inner, x) => Place::Entry(Box::new(place(*inner, m)), Box::new(expr(*x, m))),
+        }
+    }
+    fn block(b: Block, m: &dyn Fn(u32) -> u32) -> Block {
+        b.into_iter()
+            .map(|(line, s)| {
+                let s = match s {
+                    Stmt::Let(s, x) => Stmt::Let(m(s), expr(x, m)),
+                    Stmt::Assign(p, x) => Stmt::Assign(place(p, m), expr(x, m)),
+                    Stmt::If(arms, otherwise) => Stmt::If(
+                        arms.into_iter()
+                            .map(|(c, b)| {
+                                (
+                                    match c {
+                                        Cond::Expr(x) => Cond::Expr(expr(x, m)),
+                                        Cond::Have(s, x) => Cond::Have(m(s), expr(x, m)),
+                                    },
+                                    block(b, m),
+                                )
+                            })
+                            .collect(),
+                        otherwise.map(|b| block(b, m)),
+                    ),
+                    Stmt::While(x, b) => Stmt::While(expr(x, m), block(b, m)),
+                    Stmt::Repeat(x, b, l) => Stmt::Repeat(expr(x, m), block(b, m), l),
+                    Stmt::ForEach(s, x, b) => Stmt::ForEach(m(s), expr(x, m), block(b, m)),
+                    Stmt::ForEachEntry(k, v, x, b) => Stmt::ForEachEntry(m(k), m(v), expr(x, m), block(b, m)),
+                    Stmt::ForRange(s, a, z, step, b, l) => Stmt::ForRange(m(s), expr(a, m), expr(z, m), step.map(|x| expr(x, m)), block(b, m), l),
+                    Stmt::When(x, arms, otherwise) => Stmt::When(
+                        expr(x, m),
+                        arms.into_iter()
+                            .map(|(ps, b)| {
+                                (
+                                    ps.into_iter()
+                                        .map(|p| match p {
+                                            Pattern::Case(c, held) => Pattern::Case(c, held.into_iter().map(m).collect()),
+                                            other => other,
+                                        })
+                                        .collect(),
+                                    block(b, m),
+                                )
+                            })
+                            .collect(),
+                        otherwise.map(|b| block(b, m)),
+                    ),
+                    Stmt::Return(x) => Stmt::Return(x.map(|x| expr(x, m))),
+                    Stmt::Show(x) => Stmt::Show(expr(x, m)),
+                    Stmt::Fail(x) => Stmt::Fail(expr(x, m)),
+                    Stmt::Expr(x) => Stmt::Expr(expr(x, m)),
+                    Stmt::Try(x, s, b) => Stmt::Try(expr(x, m), m(s), block(b, m)),
+                    other => other,
+                };
+                (line, s)
+            })
+            .collect()
+    }
+    block(b, &m)
 }
 
 /// The kind of value a type's values are, where machine code works on it directly.
@@ -103,7 +425,7 @@ fn op_kind(op: Op) -> Kind {
 /// The kind of value a tree works out, where its shape says (a number written out, a
 /// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
 /// wherever it isn't plain: that's always safe to say.
-fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Kind>]) -> Kind {
+fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kind {
     match e {
         Expr::Whole(_) => Kind::Whole,
         Expr::Number(_) => Kind::Number,
@@ -112,7 +434,7 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Kind>]) -> Kin
         Expr::Local(slot) if *slot < locals => types.get(*slot as usize).map_or(Kind::Other, kind_of),
         Expr::Field(inner, k) => match &**inner {
             Expr::Local(slot) if *slot < locals => match types.get(*slot as usize) {
-                Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(*k as usize)).copied().unwrap_or(Kind::Other),
+                Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(*k as usize)).map_or(Kind::Other, kind_of),
                 _ => Kind::Other,
             },
             _ => Kind::Other,
@@ -127,16 +449,44 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Kind>]) -> Kin
     }
 }
 
-fn kinds(ops: &[Ins], exprs: &[Expr], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Kind>]) -> (Vec<Kind>, Vec<Kind>) {
+fn kinds(ops: &[Ins], exprs: &[Expr], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>]) -> (Vec<Kind>, Vec<Kind>) {
     let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, kind_of) } else { Kind::Other };
-    let reads = ops
-        .iter()
-        .map(|ins| match *ins {
-            Ins::Field(_, record, k) if record < locals => match types.get(record as usize) {
-                Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(k as usize)).copied().unwrap_or(Kind::Other),
+    let field = |record: Option<&Type>, k: u32| -> Option<&Type> {
+        match record {
+            Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(k as usize)),
+            _ => None,
+        }
+    };
+    // A working place a field was read into by the instruction just before, and the field's
+    // type: a field of that, an item of its list, or its count is read next. (Not where an
+    // instruction is gone to from elsewhere, where the place may have come by something
+    // else.)
+    let mut aimed = vec![false; ops.len() + 1];
+    for ins in ops {
+        if let Some(a) = super::native::goes_to(ins).and_then(|t| aimed.get_mut(t as usize)) {
+            *a = true;
+        }
+    }
+    let mut just: Option<(u32, &Type)> = None;
+    let mut reads = Vec::with_capacity(ops.len());
+    for (pc, ins) in ops.iter().enumerate() {
+        if aimed[pc] {
+            just = None;
+        }
+        let type_of = |s: u32| -> Option<&Type> {
+            if s < locals {
+                types.get(s as usize)
+            } else {
+                just.filter(|(t, _)| *t == s).map(|(_, ty)| ty)
+            }
+        };
+        reads.push(match *ins {
+            Ins::Field(_, record, k) => field(type_of(record), k).map_or(Kind::Other, kind_of),
+            Ins::Item(_, list, _) => match type_of(list) {
+                Some(Type::List(of)) => kind_of(of),
                 _ => Kind::Other,
             },
-            Ins::Item(_, list, _) | Ins::EachNext(list, ..) if list < locals => match types.get(list as usize) {
+            Ins::EachNext(list, ..) if list < locals => match types.get(list as usize) {
                 Some(Type::List(of)) => kind_of(of),
                 _ => Kind::Other,
             },
@@ -148,8 +498,12 @@ fn kinds(ops: &[Ins], exprs: &[Expr], locals: u32, slots: u32, types: &[Type], f
             // tree's shape says.)
             Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields)),
             _ => Kind::Other,
-        })
-        .collect();
+        });
+        just = match *ins {
+            Ins::Field(d, record, k) if d >= locals => field(type_of(record), k).map(|t| (d, t)),
+            _ => None,
+        };
+    }
     ((0..slots).map(named).collect(), reads)
 }
 
@@ -252,6 +606,14 @@ struct Lower<'a> {
     part: bool,
     window: bool,
     returns: Vec<usize>,
+    /// The function's places kept for what's written into it (`inline`): the next that's
+    /// free, and one past the last.
+    next_extra: u32,
+    extra_end: u32,
+    /// The functions being written in now, innermost last; and for each, where its answer
+    /// goes, its `return`s (jumps to its end), and how many scopes were open before it.
+    inline_stack: Vec<u32>,
+    inlined: Vec<(u32, Vec<usize>, usize)>,
 }
 
 /// Does working this out need instructions of its own: does it call one of the program's
@@ -396,7 +758,7 @@ fn of_numbers(op: Op) -> bool {
 
 impl<'a> Lower<'a> {
     fn new(locals: u32, part: bool, all: &'a mut All) -> Lower<'a> {
-        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new() }
+        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new(), next_extra: locals, extra_end: locals, inline_stack: Vec::new(), inlined: Vec::new() }
     }
 
     fn done(self) -> Chunk {
@@ -802,6 +1164,12 @@ impl<'a> Lower<'a> {
     /// places (what's handed over to be changed is found, and taken when the call is
     /// made), then the call.
     fn call(&mut self, f: u32, args: Vec<Arg>, line: u32, dst: u32) {
+        if let Some(Some(callee)) = self.all.inline.get(f as usize) {
+            if self.can_inline(f, callee, &args) {
+                let callee = callee.clone();
+                return self.inline(f, callee, args, dst);
+            }
+        }
         let at = self.temps(args.len() as u32);
         for (k, a) in args.into_iter().enumerate() {
             match a {
@@ -813,6 +1181,68 @@ impl<'a> Lower<'a> {
             }
         }
         self.emit_at(Ins::Call(f, at, dst), line);
+    }
+
+    /// Can this call have the function written in instead? Not in a window's description,
+    /// not too deep, not inside itself, if there's room, and if what it's handed to change
+    /// is each one of this function's own names, no two the same (anything else is handed
+    /// over the ordinary way, which checks two aren't the same thing as it goes).
+    fn can_inline(&self, f: u32, callee: &Callee, args: &[Arg]) -> bool {
+        if self.window || self.part || self.inner || self.inline_stack.len() >= INLINE_DEEP || self.inline_stack.contains(&f) || self.next_extra + callee.slots > self.extra_end || args.len() != callee.params.len() {
+            return false;
+        }
+        let mut changed: Vec<u32> = Vec::new();
+        for a in args {
+            if let Arg::Change(p) = a {
+                match p {
+                    Place::Local(s) if *s < self.locals && !changed.contains(s) => changed.push(*s),
+                    _ => return false,
+                }
+            }
+        }
+        true
+    }
+
+    /// The function written in where it's called: its places given places of this one's own
+    /// (a `change` parameter is the caller's variable itself), what it's handed worked out
+    /// into them, its body, and its places let go of after (as its frame would have been).
+    /// A `return` in it is a jump to its end, its answer put where the call's goes; a
+    /// `fail` in it goes where the call's would, to the `try` around the call.
+    fn inline(&mut self, f: u32, callee: Callee, args: Vec<Arg>, dst: u32) {
+        let base = self.next_extra;
+        self.next_extra += callee.slots;
+        let mut map: Vec<u32> = (0..callee.slots).map(|k| base + k).collect();
+        for (k, a) in args.into_iter().enumerate() {
+            match a {
+                Arg::Value(e) => self.value(e, base + k as u32),
+                Arg::Change(Place::Local(s)) => map[k] = s,
+                Arg::Change(_) => {}
+            }
+        }
+        for k in 0..callee.slots {
+            if map[k as usize] == base + k {
+                if let Some(t) = callee.types.get(k as usize) {
+                    self.types[(base + k) as usize] = t.clone();
+                }
+            }
+        }
+        let body = renamed(callee.body, &map);
+        let line = self.line;
+        self.inline_stack.push(f);
+        self.inlined.push((dst, Vec::new(), self.scopes.len()));
+        self.block(body);
+        let (_, ends, _) = self.inlined.pop().unwrap_or((NOWHERE, Vec::new(), 0));
+        self.inline_stack.pop();
+        self.line = line;
+        let here = self.here();
+        self.patch_all(ends, here);
+        // (Only what's counted has anything to let go of: a whole number, a number or a
+        // truth is left where it is, to be written over.)
+        for k in 0..callee.slots {
+            if map[k as usize] == base + k && !callee.types.get(k as usize).is_some_and(|t| kind_of(t).plain()) {
+                self.emit(Ins::Clear(base + k));
+            }
+        }
     }
 
     /// A question whose parts only work values out: the cores may answer it between them.
@@ -1079,6 +1509,18 @@ impl<'a> Lower<'a> {
                     let i = self.operand(*index, false);
                     self.emit_at(Ins::SetItem(slot, i, v), at);
                 }
+                // An item of a variable's field's list (`c.quick[j + 1] = v`): the item's
+                // number worked out into a place first (after the value, as the tree does
+                // it), so machine code can find the item.
+                Place::Item(inner, index, at) if matches!(&*inner, Place::Field(r, _) if matches!(**r, Place::Local(_))) && !changes(&index) => {
+                    let later = busy(&index);
+                    let v = self.operand(e, later);
+                    let i = self.operand(*index, false);
+                    let index = if i >= self.locals { Expr::Take(i) } else { Expr::Local(i) };
+                    self.places.push(Place::Item(inner, Box::new(index), at));
+                    let p = self.places.len() as u32 - 1;
+                    self.emit(Ins::Put(p, v));
+                }
                 p => {
                     let v = self.temp();
                     self.value(e, v);
@@ -1295,6 +1737,28 @@ impl<'a> Lower<'a> {
                 self.patch_all(ends, here);
                 if self.is_temp(subject) {
                     self.emit(Ins::Clear(subject));
+                }
+            }
+            // (In a function written in: its answer where the call's goes, and on to its end.)
+            Stmt::Return(value) if !self.inlined.is_empty() => {
+                let (dst, scopes) = self.inlined.last().map_or((NOWHERE, 0), |c| (c.0, c.2));
+                if let Some(e) = value {
+                    if dst == NOWHERE {
+                        let t = self.temp();
+                        self.value(e, t);
+                        self.emit(Ins::Clear(t));
+                    } else {
+                        self.value(e, dst);
+                    }
+                }
+                let inner: Vec<Scope> = self.scopes.split_off(scopes.min(self.scopes.len()));
+                let saved = core::mem::replace(&mut self.scopes, inner);
+                self.close(true);
+                let inner = core::mem::replace(&mut self.scopes, saved);
+                self.scopes.extend(inner);
+                let j = self.emit(Ins::Jump(0));
+                if let Some(c) = self.inlined.last_mut() {
+                    c.1.push(j);
                 }
             }
             Stmt::Return(value) => {

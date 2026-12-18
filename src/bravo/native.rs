@@ -86,10 +86,14 @@ pub struct Layout {
     pub whole: u8,
     pub number: u8,
     pub truth: u8,
-    /// (The byte that says a place holds nothing.)
+    /// (The byte that says a place holds nothing, and the one that says it holds a list.)
     pub nothing: u8,
+    pub list: u8,
+    /// Where, in what a list's place points to, the items are, how many there are, and how
+    /// many there's room for.
     pub items: u32,
     pub len: u32,
+    pub room: u32,
 }
 
 /// How big a value is, where what it holds is, and where a truth's is.
@@ -154,8 +158,13 @@ pub fn layout() -> Option<Layout> {
         return None;
     }
     let find = |want: usize| (1..4).find(|k| words[*k] == want).filter(|k| (1..4).filter(|j| words[*j] == want).count() == 1 && *k > 0);
-    let (items, len) = (find(at)?, find(3)?);
-    Some(Layout { whole: tags.0, number: tags.1, truth: tags.2, nothing, items: items as u32 * 8, len: len as u32 * 8 })
+    let (items, len, room) = (find(at)?, find(3)?, find(room)?);
+    // (A list's kind is none of the others; a text's and a table's aren't a list's.)
+    let kind = byte(&list, 0);
+    if kind == nothing || kind == tags.0 || kind == tags.1 || kind == tags.2 || byte(&Value::Text(text), 0) == kind || byte(&Value::Table(table), 0) == kind {
+        return None;
+    }
+    Some(Layout { whole: tags.0, number: tags.1, truth: tags.2, nothing, list: kind, items: items as u32 * 8, len: len as u32 * 8, room: room as u32 * 8 })
 }
 
 // ---- what a processor is asked for ---------------------------------------------------------------
@@ -1176,11 +1185,94 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.number(1, self.lay.nothing as i64);
                 self.a.if_cmp(if matches!(ins, Ins::IfNothing(..)) { Cond::Eq } else { Cond::Ne }, 0, 1, self.at[to as usize]);
             }
+            // How many items a list has (a text's letters and a table's entries are the
+            // interpreter's to count).
+            Ins::Count(d, s) if self.free(d, Whole) => {
+                let out = self.out(pc);
+                self.a.load_byte(0, s, 0);
+                self.a.number(1, self.lay.list as i64);
+                self.a.if_cmp(Cond::Ne, 0, 1, out);
+                self.a.load(0, s, HELD);
+                self.a.load_at(2, 0, self.lay.len);
+                self.put_whole(d, 2);
+            }
+            // A whole number, a number or a truth added to the end of a list held only
+            // here that has room for it. A list held elsewhere too (which gets a copy of
+            // its own first) or a full one (which moves to a bigger place) is the
+            // interpreter's. The item is written before the count says it's there.
+            Ins::Push(list, src) if self.kind(src) != Other => {
+                let out = self.out(pc);
+                self.a.load_byte(0, list, 0);
+                self.a.number(1, self.lay.list as i64);
+                self.a.if_cmp(Cond::Ne, 0, 1, out);
+                self.a.load(0, list, HELD);
+                self.a.load_at(2, 0, 0);
+                self.a.number(3, 1);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load_at(1, 0, self.lay.len);
+                self.a.load_at(2, 0, self.lay.room);
+                self.a.if_below(1, 2, false, out);
+                self.a.load_at(2, 0, self.lay.items);
+                self.a.step_on(2, 1);
+                self.a.load(3, src, 0);
+                self.a.store_at(2, 0, 3);
+                self.a.load(3, src, HELD);
+                self.a.store_at(2, HELD, 3);
+                self.a.number(3, 1);
+                self.a.add(1, 3, out);
+                self.a.store_at(0, self.lay.len, 1);
+            }
+            Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
             Ins::Call(f, args, d) => return self.call(pc, f, args, d),
             Ins::Return(r) => return self.give_back(pc, Some(r)),
             Ins::ReturnNothing => return self.give_back(pc, None),
             _ => return false,
         }
+        true
+    }
+
+    /// An item of a list that's a field of one of the function's records, set to a whole
+    /// number, a number or a truth (`c.quick[j + 1] = v`; the item's number is in a place).
+    /// The record and the list must each be held only here (else they're the
+    /// interpreter's, which gives each its own copy first), and what the item held is
+    /// written over only if it's of the same kind (nothing to let go of).
+    fn put_item(&mut self, pc: usize, p: u32, src: u32) -> bool {
+        let Some(Place::Item(inner, index, _)) = self.chunk.places.get(p as usize) else { return false };
+        let (Place::Field(record, k), Expr::Local(i) | Expr::Take(i)) = (&**inner, &**index) else { return false };
+        let Place::Local(r) = **record else { return false };
+        let (k, i) = (*k, *i);
+        let tag = match self.kind(src) {
+            Kind::Whole => self.lay.whole,
+            Kind::Number => self.lay.number,
+            Kind::Truth => self.lay.truth,
+            _ => return false,
+        };
+        if self.kind(i) != Kind::Whole || k >= FIELDS {
+            return false;
+        }
+        let out = self.out(pc);
+        self.items(r, false, Some(out));
+        self.a.load_byte_at(2, 0, k * VALUE);
+        self.a.number(3, self.lay.list as i64);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+        self.a.load_at(0, 0, k * VALUE + HELD);
+        self.a.load_at(2, 0, 0);
+        self.a.number(3, 1);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+        self.a.load(1, i, HELD);
+        self.a.number(3, 1);
+        self.a.sub(1, 3, out);
+        self.a.load_at(2, 0, self.lay.len);
+        self.a.if_below(1, 2, false, out);
+        self.a.load_at(0, 0, self.lay.items);
+        self.a.step_on(0, 1);
+        self.a.load_byte_at(2, 0, 0);
+        self.a.number(3, tag as i64);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+        self.a.load(3, src, 0);
+        self.a.store_at(0, 0, 3);
+        self.a.load(3, src, HELD);
+        self.a.store_at(0, HELD, 3);
         true
     }
 
@@ -1395,7 +1487,7 @@ impl<A: Asm> Maker<'_, A> {
 }
 
 /// The instruction an instruction may go to (besides the one after it).
-fn goes_to(ins: &Ins) -> Option<u32> {
+pub(super) fn goes_to(ins: &Ins) -> Option<u32> {
     match *ins {
         Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => Some(t),
         Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::EachNext(_, _, t) | Ins::RangeNext(_, _, t) | Ins::UnlessCase(_, _, t) => Some(t),
