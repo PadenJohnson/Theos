@@ -279,6 +279,38 @@ picture", "A beach that looks more real".)
   glass would gain too little to see; 8-bit sums wait for a processor with dot products.
   What's left is in "To do: quicker 3D and 2D with smaller numbers" below.
 
+## Done 18 December 2026, later: the voice's tensors fused, on every core, packed once
+
+([docs/development.md](docs/development.md), "The voice's tensors".) The natural voice, Theos's
+one neural network, as a framework's compiler would treat it, by hand: the steps between its
+convolutions done inside them (activations as the input is read, residual connections as
+the result is stored), nothing zeroed that's written anyway, every step on every core, the
+attention's dot products along memory and on every core, and the weights packed for the
+inner loop once instead of at every convolution. The same sound, bit for bit. 29% quicker
+in the speech tool on a Pi 4 (4.68 s to 3.30 s for 12.2 s of speech), 14% inside Theos
+(ARM, debug build), 8 MB less memory.
+
+## To do: Theos's tensors
+
+Set down on 18 December 2026 after looking into it. In the order I'd take them:
+
+1. **The first sound of a reading sooner**: the voice's decoder run a stretch of frames at a
+   time (with enough overlap that the result is the same), so the first words play while
+   the rest of the sentence is made. Only the first sentence of a reading waits today.
+2. **The voice packed ahead**: the packed weights kept in Theos storage after the first
+   time, so reading the voice is one read, not a read and a packing (about a second on a
+   Pi 4).
+3. **Fewer multiplications in the decoder** (Winograd's way, for its small kernels): up to
+   2 to 3 times quicker per layer on ARM in the papers, but not the same numbers: only if
+   the speech checks (`tools/speechtest/check.py`) hear no difference.
+4. **The duration predictor and the flow's remaining steps** on every core (the spline flow
+   and the grouped convolutions).
+5. **For apps with neural networks** (none yet): one copy of a model for every app that uses
+   it, its big buffers in 2 MiB pages (apps have 4 KiB ones; Theos's own memory already has
+   the biggest), and the processor's speed raised while a burst of tensor work runs.
+6. **8-bit sums with dot products** (a Pi 5, Intel and AMD with VNNI), with the smaller
+   numbers' list below.
+
 ## Next: six advances, in this order
 
 Set down on 15 December 2026 as what to work on next. None of them is machine learning:
