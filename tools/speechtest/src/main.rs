@@ -84,6 +84,37 @@ fn found() {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     numbers(&args);
+    // --parts voice.onnx "text": each sentence decoded a stretch at a time against whole, with
+    // margins of 0 to 24 frames: which come out exactly the same.
+    if args.get(1).map(|s| s.as_str()) == Some("--parts") {
+        speech::vits::set_runner(threads);
+        let lex = speech::ipa::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
+        let onnx = std::fs::read(&args[2]).unwrap();
+        let json = std::fs::read_to_string(format!("{}.json", args[2])).unwrap();
+        let v = speech::vits::Voice::load(&onnx, &json).unwrap_or_else(|e| panic!("{}", e));
+        println!("the voice decodes each stretch with {} frames either side", v.part_margin());
+        let margins: Vec<usize> = (0..=24).step_by(2).chain([v.part_margin()]).collect();
+        for (n, s) in speech::text::prepare_with(&args[3], Some(&lex)).iter().enumerate() {
+            let ids = v.phoneme_ids(&s.ipa);
+            let r = v.check_parts(&ids, n as u64 + 1, &margins);
+            let exact: Vec<String> = r.iter().map(|(m, ok)| format!("{}:{}", m, if *ok { "same" } else { "differs" })).collect();
+            println!("{} ({} phonemes): {}", s.text, ids.len(), exact.join(" "));
+            // How soon the first stretch is ready, against the whole sentence.
+            let t = std::time::Instant::now();
+            let whole = v.speak_with(&ids, v.noise_scale, v.length_scale, v.noise_w, n as u64 + 1);
+            let all = t.elapsed();
+            let t = std::time::Instant::now();
+            let (mut first, mut parts) = (None, 0);
+            v.speak_in_parts(&ids, v.noise_scale, v.length_scale, v.noise_w, n as u64 + 1, &mut |p| {
+                first.get_or_insert((t.elapsed(), p.sound.len()));
+                parts += 1;
+                true
+            });
+            let (f, flen) = first.unwrap();
+            println!("   {:.2} s of speech: whole in {} ms; a stretch at a time, the first ({} ms of sound) in {} ms, all {} in {} ms", whole.len() as f32 / v.rate as f32, all.as_millis(), flen as u32 * 1000 / v.rate, f.as_millis(), parts, t.elapsed().as_millis());
+        }
+        return;
+    }
     // --check: the voice's convolution with 16-bit weights against 32-bit (none apart).
     if args.get(1).map(|s| s.as_str()) == Some("--check") {
         speech::vits::set_runner(threads);
