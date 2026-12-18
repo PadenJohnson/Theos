@@ -18,6 +18,7 @@
 
 use alloc::vec;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, AtomicU8, Ordering::Relaxed};
 
 use super::math::V3;
 use super::pbr;
@@ -39,19 +40,86 @@ const TAP: [[f32; 5]; 5] = {
     t
 };
 
+/// How the grain filter keeps its planes between passes: 32-bit floats, or 16-bit ones
+/// (`math::half`: half the memory to move, about three significant figures kept, which is
+/// far more than a blur that ends in 8-bit pixels needs). Worked on as 32-bit floats either
+/// way. `Grain` chooses for each computer (`numbers`).
+pub trait Num: Copy + Default + Send + Sync + 'static {
+    fn put(v: f32) -> Self;
+    fn get(self) -> f32;
+    /// Four from `p`, as floats.
+    ///
+    /// # Safety
+    /// `p` must point at four.
+    unsafe fn load4(p: *const Self) -> F4;
+    /// # Safety
+    /// `p` must have room for four.
+    unsafe fn store4(p: *mut Self, v: F4);
+}
+
+impl Num for f32 {
+    #[inline(always)]
+    fn put(v: f32) -> f32 {
+        v
+    }
+    #[inline(always)]
+    fn get(self) -> f32 {
+        self
+    }
+    #[inline(always)]
+    unsafe fn load4(p: *const f32) -> F4 {
+        unsafe { crate::math::f4::load_ptr(p) }
+    }
+    #[inline(always)]
+    unsafe fn store4(p: *mut f32, v: F4) {
+        unsafe { crate::math::f4::store_ptr(p, v) }
+    }
+}
+
+/// A 16-bit float (only used where the processor converts them itself: `half::available`).
+#[derive(Clone, Copy, Default)]
+#[repr(transparent)]
+pub struct Half(u16);
+
+/// The largest a half keeps (the sky's distance is 1e30: it's kept as this, which is just as
+/// far for the filter's purposes).
+const HALF_TOP: f32 = 65_000.0;
+
+impl Num for Half {
+    #[inline(always)]
+    fn put(v: f32) -> Half {
+        Half(crate::math::half::to_f16(v.clamp(-HALF_TOP, HALF_TOP)))
+    }
+    #[inline(always)]
+    fn get(self) -> f32 {
+        crate::math::half::from_f16(self.0)
+    }
+    #[inline(always)]
+    unsafe fn load4(p: *const Half) -> F4 {
+        unsafe { crate::math::half::load4(p as *const u16) }
+    }
+    #[inline(always)]
+    unsafe fn store4(p: *mut Half, v: F4) {
+        use crate::math::f4::{max, min, splat};
+        unsafe { crate::math::half::store4(p as *mut u16, min(max(v, splat(-HALF_TOP)), splat(HALF_TOP))) }
+    }
+}
+
+use crate::math::f4::F4;
+
 /// One pass of the grain filter: what it reads.
-struct Pass<'a> {
+struct Pass<'a, N: Num> {
     w: usize,
     step: usize,
     per_sigma: f32,
     /// Facing (x, y, z), distance, the reciprocal of the distance's tolerance.
-    guide: [&'a [f32]; 5],
+    guide: [&'a [N]; 5],
     /// Brightness, the reciprocal of its tolerance.
-    bright: [&'a [f32]; 2],
-    cur: [&'a [f32]; 3],
+    bright: [&'a [N]; 2],
+    cur: [&'a [N]; 3],
 }
 
-impl Pass<'_> {
+impl<N: Num> Pass<'_, N> {
     /// How much a tap counts, on top of its place in the kernel: about the same distance
     /// (the nearer's tolerance), not lit too differently (the brighter's), and facing the
     /// same way (the cosine to a high power, 1 when the two face exactly alike: both the
@@ -78,8 +146,8 @@ impl Pass<'_> {
         // SAFETY: callers keep every tap inside the picture, so `q` is below the picture's
         // size, which is every list's length.
         unsafe {
-            let g = |k: usize| *self.guide[k].get_unchecked(q);
-            ([g(0), g(1), g(2), g(3), g(4)], [*self.bright[0].get_unchecked(q), *self.bright[1].get_unchecked(q)], [*self.cur[0].get_unchecked(q), *self.cur[1].get_unchecked(q), *self.cur[2].get_unchecked(q)])
+            let g = |k: usize| self.guide[k].get_unchecked(q).get();
+            ([g(0), g(1), g(2), g(3), g(4)], [self.bright[0].get_unchecked(q).get(), self.bright[1].get_unchecked(q).get()], [self.cur[0].get_unchecked(q).get(), self.cur[1].get_unchecked(q).get(), self.cur[2].get_unchecked(q).get()])
         }
     }
 
@@ -103,14 +171,16 @@ impl Pass<'_> {
     }
 
     /// Four pixels side by side from (x, y), all of whose taps across are inside the
-    /// picture: the same sums as `weight`'s, four at a time (`f4`).
+    /// picture: the same sums as `weight`'s, four at a time (`f4`), as red, green and blue.
     #[inline(never)]
-    fn four(&self, x: usize, y: usize, up: usize, down: usize) -> [[f32; 4]; 3] {
+    fn four(&self, x: usize, y: usize, up: usize, down: usize) -> [F4; 3] {
         use crate::math::f4::*;
         let (w, step) = (self.w, self.step);
         let at = y * w + x;
-        let g0: [F4; 5] = core::array::from_fn(|k| load(self.guide[k], at));
-        let b0 = [load(self.bright[0], at), load(self.bright[1], at)];
+        // SAFETY: as `at`: every tap is inside the picture.
+        let ld = |s: &[N], q: usize| unsafe { N::load4(s.as_ptr().add(q)) };
+        let g0: [F4; 5] = core::array::from_fn(|k| ld(self.guide[k], at));
+        let b0 = [ld(self.bright[0], at), ld(self.bright[1], at)];
         let (ps, one, zero, quarter) = (splat(self.per_sigma), splat(1.0), splat(0.0), splat(0.25));
         let mut sum = [zero; 3];
         let mut weight = zero;
@@ -118,8 +188,8 @@ impl Pass<'_> {
             let row = (y + ty * step - 2 * step) * w;
             for tx in 0..5 {
                 let q = row + x + tx * step - 2 * step;
-                let g1: [F4; 5] = core::array::from_fn(|k| load(self.guide[k], q));
-                let b1 = [load(self.bright[0], q), load(self.bright[1], q)];
+                let g1: [F4; 5] = core::array::from_fn(|k| ld(self.guide[k], q));
+                let b1 = [ld(self.bright[0], q), ld(self.bright[1], q)];
                 let dd = mul(abs(sub(g0[3], g1[3])), max(g0[4], g1[4]));
                 let dl = mul(mul(abs(sub(b0[0], b1[0])), min(b0[1], b1[1])), ps);
                 let f = max(sub(one, mul(add(dd, dl), quarter)), zero);
@@ -133,14 +203,14 @@ impl Pass<'_> {
                 let same = and(and(eq(g0[0], g1[0]), eq(g0[1], g1[1])), eq(g0[2], g1[2]));
                 let k = mul(splat(TAP[ty][tx]), mul(select(same, one, n32), mul(f2, f2)));
                 for (s, plane) in sum.iter_mut().zip(self.cur) {
-                    *s = add(*s, mul(load(plane, q), k));
+                    *s = add(*s, mul(ld(plane, q), k));
                 }
                 weight = add(weight, k);
             }
         }
-        let (weight, sum) = (store(weight), sum.map(store));
-        let c0: [[f32; 4]; 3] = core::array::from_fn(|k| store(load(self.cur[k], at)));
-        core::array::from_fn(|k| core::array::from_fn(|i| if weight[i] > 0.0 { sum[k][i] / weight[i] } else { c0[k][i] }))
+        // (Where no tap counted, the pixel as it was.)
+        let none = le(weight, zero);
+        core::array::from_fn(|k| select(none, ld(self.cur[k], at), div(sum[k], weight)))
     }
 }
 
@@ -191,7 +261,106 @@ pub fn denoise(w: usize, h: usize, colour: &mut [V3], albedo: &[V3], normal: &[V
 }
 
 /// The grain filter a pass at a time, so whatever shows the picture can be drawn between
-/// them (a pass of a big picture takes a good part of a second on a slow computer).
+/// them (a pass of a big picture takes a good part of a second on a slow computer). Its
+/// planes are 32-bit or 16-bit floats, as this computer does better (`numbers`).
+pub enum Grain {
+    Full(Filter<f32>),
+    Half(Filter<Half>),
+}
+
+impl Grain {
+    /// Ready to filter `colour` (None: there's nothing to do).
+    pub fn new(w: usize, h: usize, colour: &[V3], albedo: &[V3], normal: &[V3], depth: &[f32], strength: f32) -> Option<Grain> {
+        if use_half() {
+            Filter::new(w, h, colour, albedo, normal, depth, strength).map(Grain::Half)
+        } else {
+            Filter::new(w, h, colour, albedo, normal, depth, strength).map(Grain::Full)
+        }
+    }
+
+    /// The next pass. True when all five are done.
+    pub fn pass(&mut self) -> bool {
+        match self {
+            Grain::Full(f) => f.pass(),
+            Grain::Half(f) => f.pass(),
+        }
+    }
+
+    /// The filtered light, with the surfaces' colours back, into `colour`.
+    pub fn finish(self, colour: &mut [V3]) {
+        let (n, us, half) = match self {
+            Grain::Full(f) => (f.w * f.h, f.finish(colour), false),
+            Grain::Half(f) => (f.w * f.h, f.finish(colour), true),
+        };
+        timed(half, n, us);
+    }
+}
+
+// ---- 32-bit or 16-bit, for this computer ------------------------------------------------------
+//
+// Settings > Display > Drawing, "Smaller numbers": automatic (0), on (1), off (2). On
+// automatic, the first filters of pictures alternate between the two ways, each timed; the
+// 16-bit way is kept only if it took at least 5% less time a pixel at its best. Only where
+// the processor converts halves itself (`half::available`); never where it doesn't.
+
+static NUMBERS: AtomicU8 = AtomicU8::new(0);
+/// What automatic found: 0 still timing, 1 32-bit, 2 16-bit.
+static FOUND: AtomicU8 = AtomicU8::new(0);
+/// The best tenths of a nanosecond a pixel each way so far (u64::MAX: not timed yet), and how many
+/// pictures each way have been timed.
+static BEST: [AtomicU64; 2] = [const { AtomicU64::new(u64::MAX) }; 2];
+static TIMED: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+/// Pictures timed each way before choosing.
+const TRIES: u64 = 3;
+
+/// Settings > Display's choice (0 automatic, 1 on, 2 off).
+pub fn set_numbers(choice: u8) {
+    NUMBERS.store(choice.min(2), Relaxed);
+}
+
+fn use_half() -> bool {
+    if !crate::math::half::available() {
+        return false;
+    }
+    match NUMBERS.load(Relaxed) {
+        1 => true,
+        2 => false,
+        _ => match FOUND.load(Relaxed) {
+            1 => false,
+            2 => true,
+            // (Still timing: the way with fewer tries so far.)
+            _ => TIMED[1].load(Relaxed) < TIMED[0].load(Relaxed),
+        },
+    }
+}
+
+fn timed(half: bool, pixels: usize, us: u64) {
+    if us == 0 || pixels < 4096 || FOUND.load(Relaxed) != 0 || NUMBERS.load(Relaxed) != 0 {
+        return;
+    }
+    let k = half as usize;
+    BEST[k].fetch_min(us * 10_000 / pixels as u64, Relaxed);
+    TIMED[k].fetch_add(1, Relaxed);
+    if TIMED[0].load(Relaxed) >= TRIES && TIMED[1].load(Relaxed) >= TRIES {
+        let (full, half) = (BEST[0].load(Relaxed), BEST[1].load(Relaxed));
+        FOUND.store(if half * 100 <= full * 95 { 2 } else { 1 }, Relaxed);
+    }
+}
+
+/// What this computer found, once it has (for the log, Settings and the check of this
+/// computer): whether 16-bit is used, and the best tenths of a nanosecond a pixel each way
+/// (32, 16).
+pub fn numbers_found() -> Option<(bool, u64, u64)> {
+    if !crate::math::half::available() {
+        return None;
+    }
+    match FOUND.load(Relaxed) {
+        0 => None,
+        f => Some((f == 2, BEST[0].load(Relaxed), BEST[1].load(Relaxed))),
+    }
+}
+
+/// The filter itself, its planes kept as `N`.
 ///
 /// What's the same for every tap is worked out once a pixel, not once a tap: the
 /// reciprocals of each pixel's distance's tolerance and (for the passes that ask) its
@@ -201,53 +370,55 @@ pub fn denoise(w: usize, h: usize, colour: &mut [V3], albedo: &[V3], normal: &[V
 /// of a pixel's taps are inside the picture four pixels go at once (`f4`); taps outside it
 /// are left out by the loops' bounds, not tried one by one. Pixels whose first surfaces face
 /// exactly alike (a flat side, the sky) skip the cosine's power.
-pub struct Grain {
+pub struct Filter<N: Num> {
     w: usize,
     h: usize,
     strength: f32,
     /// The surfaces' own colours (divided out first, put back at the end).
     albedo: Vec<V3>,
     /// Facing (x, y, z), distance, the reciprocal of the distance's tolerance.
-    guide: [Vec<f32>; 5],
+    guide: [Vec<N>; 5],
     /// The light (red, green, blue) as the last pass left it, and room for the next's.
-    cur: [Vec<f32>; 3],
-    next: [Vec<f32>; 3],
+    cur: [Vec<N>; 3],
+    next: [Vec<N>; 3],
     /// Brightness and the reciprocal of its tolerance (the passes that ask).
-    bright: [Vec<f32>; 2],
+    bright: [Vec<N>; 2],
     pass: usize,
+    /// Microseconds the passes took (0: no clock).
+    us: u64,
 }
 
 const BAND: usize = 16;
 
 /// `K` lists of `n` numbers, number `at` of each from `f(at)`, filled on every core.
-fn planes<const K: usize>(n: usize, h: usize, w: usize, f: &(dyn Fn(usize) -> [f32; K] + Sync)) -> [Vec<f32>; K] {
-    let mut out: [Vec<f32>; K] = core::array::from_fn(|_| vec![0.0f32; n]);
-    let ptrs: [Shared<f32>; K] = core::array::from_fn(|k| Shared(out[k].as_mut_ptr()));
+fn planes<N: Num, const K: usize>(n: usize, h: usize, w: usize, f: &(dyn Fn(usize) -> [f32; K] + Sync)) -> [Vec<N>; K] {
+    let mut out: [Vec<N>; K] = core::array::from_fn(|_| vec![N::default(); n]);
+    let ptrs: [Shared<N>; K] = core::array::from_fn(|k| Shared(out[k].as_mut_ptr()));
     super::run(h.div_ceil(BAND), &|b| {
         let ptrs = &ptrs;
         for at in b * BAND * w..((b + 1) * BAND * w).min(n) {
             let v = f(at);
             for k in 0..K {
                 // SAFETY: each band writes its own numbers, all below `n`.
-                unsafe { *ptrs[k].0.add(at) = v[k] };
+                unsafe { *ptrs[k].0.add(at) = N::put(v[k]) };
             }
         }
     });
     out
 }
 
-impl Grain {
-    /// Ready to filter `colour` (None: there's nothing to do).
-    pub fn new(w: usize, h: usize, colour: &[V3], albedo: &[V3], normal: &[V3], depth: &[f32], strength: f32) -> Option<Grain> {
+impl<N: Num> Filter<N> {
+    fn new(w: usize, h: usize, colour: &[V3], albedo: &[V3], normal: &[V3], depth: &[f32], strength: f32) -> Option<Filter<N>> {
         if w == 0 || h == 0 || strength <= 0.0 || colour.len() < w * h || albedo.len() < w * h || normal.len() < w * h || depth.len() < w * h {
             return None;
         }
+        let t0 = super::stage::now_us();
         let n = w * h;
         let bands = h.div_ceil(BAND);
-        let [ar, ag, ab] = planes(n, h, w, &|at| { let a = albedo[at]; [a[0].max(0.02), a[1].max(0.02), a[2].max(0.02)] });
+        let [ar, ag, ab] = planes::<f32, 3>(n, h, w, &|at| { let a = albedo[at]; [a[0].max(0.02), a[1].max(0.02), a[2].max(0.02)] });
         let albedo: Vec<V3> = (0..n).map(|at| [ar[at], ag[at], ab[at]]).collect();
         // The light without the surface's own colour.
-        let [wr, wg, wb, lum] = planes(n, h, w, &|at| {
+        let [wr, wg, wb, lum] = planes::<f32, 4>(n, h, w, &|at| {
             let (c, a) = (colour[at], albedo[at]);
             let v = [c[0] / a[0], c[1] / a[1], c[2] / a[2]];
             [v[0], v[1], v[2], pbr::luminance(v)]
@@ -283,24 +454,28 @@ impl Grain {
             });
         }
         let work = &work;
-        Some(Grain {
+        let f = Filter {
             w,
             h,
             strength,
             guide: planes(n, h, w, &|at| { let (nm, d) = (normal[at], depth[at]); [nm[0], nm[1], nm[2], d, 1.0 / (d.abs() * 0.05 + 1e-6)] }),
             cur: planes(n, h, w, &|at| work[at]),
-            next: [vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]],
-            bright: [vec![0.0f32; n], vec![0.0f32; n]],
+            next: [vec![N::default(); n], vec![N::default(); n], vec![N::default(); n]],
+            bright: [vec![N::default(); n], vec![N::default(); n]],
             albedo,
             pass: 0,
-        })
+            us: 0,
+        };
+        let t1 = super::stage::now_us();
+        Some(Filter { us: t1.saturating_sub(t0), ..f })
     }
 
     /// The next pass. True when all five are done.
-    pub fn pass(&mut self) -> bool {
+    fn pass(&mut self) -> bool {
         if self.pass >= 5 {
             return true;
         }
+        let t0 = super::stage::now_us();
         let (w, h, n) = (self.w, self.h, self.w * self.h);
         let bands = h.div_ceil(BAND);
         let step = 1usize << self.pass;
@@ -318,10 +493,10 @@ impl Grain {
             super::run(bands, &|b| {
                 let (bl, bi) = (&bl, &bi);
                 for at in b * BAND * w..((b + 1) * BAND * w).min(n) {
-                    let l = pbr::luminance([cur[0][at], cur[1][at], cur[2][at]]);
+                    let l = pbr::luminance([cur[0][at].get(), cur[1][at].get(), cur[2][at].get()]);
                     unsafe {
-                        *bl.0.add(at) = l;
-                        *bi.0.add(at) = 1.0 / (l + 0.05);
+                        *bl.0.add(at) = N::put(l);
+                        *bi.0.add(at) = N::put(1.0 / (l + 0.05));
                     }
                 }
             });
@@ -344,9 +519,9 @@ impl Grain {
                 let inner1 = w.saturating_sub(2 * step).max(inner0);
                 let fours = (inner1 - inner0) / 4;
                 let put = |x: usize, c: V3| unsafe {
-                    *outs[0].0.add(y * w + x) = c[0];
-                    *outs[1].0.add(y * w + x) = c[1];
-                    *outs[2].0.add(y * w + x) = c[2];
+                    *outs[0].0.add(y * w + x) = N::put(c[0]);
+                    *outs[1].0.add(y * w + x) = N::put(c[1]);
+                    *outs[2].0.add(y * w + x) = N::put(c[2]);
                 };
                 for x in (0..inner0).chain(inner0 + 4 * fours..w) {
                     put(x, pd.one(x, y, up, down));
@@ -354,23 +529,78 @@ impl Grain {
                 for k in 0..fours {
                     let x = inner0 + 4 * k;
                     let c = pd.four(x, y, up, down);
-                    for i in 0..4 {
-                        put(x + i, [c[0][i], c[1][i], c[2][i]]);
+                    for (o, v) in outs.iter().zip(c) {
+                        // SAFETY: four of this row's own pixels, inside the picture.
+                        unsafe { N::store4(o.0.add(y * w + x), v) };
                     }
                 }
             }
         });
         core::mem::swap(&mut self.cur, &mut self.next);
         self.pass += 1;
+        self.us += super::stage::now_us().saturating_sub(t0);
         self.pass >= 5
     }
 
-    /// The filtered light, with the surfaces' colours back, into `colour`.
-    pub fn finish(self, colour: &mut [V3]) {
+    /// The filtered light, with the surfaces' colours back, into `colour`. Answers the
+    /// microseconds the filter took (0: no clock, or not all its passes run).
+    fn finish(self, colour: &mut [V3]) -> u64 {
         for (at, (c, a)) in colour.iter_mut().zip(&self.albedo).enumerate() {
-            *c = [self.cur[0][at] * a[0], self.cur[1][at] * a[1], self.cur[2][at] * a[2]];
+            *c = [self.cur[0][at].get() * a[0], self.cur[1][at].get() * a[1], self.cur[2][at].get() * a[2]];
+        }
+        if self.pass >= 5 { self.us } else { 0 }
+    }
+}
+
+/// The grain filter run on a made-up picture both ways, 32-bit and 16-bit planes: the
+/// largest difference between the two results as a share of the light (with a floor of
+/// 1/50 for the darkest), and the mean. (`tools/g3dtest`, every run; on a processor without its
+/// own conversions the 16-bit way is never chosen, and this answers None.)
+pub fn check_half(w: usize, h: usize) -> Option<(f32, f32)> {
+    if !crate::math::half::available() {
+        return None;
+    }
+    let n = w * h;
+    let mut seed = 0x9E37_79B9u32;
+    let mut rnd = move || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as f32 / 16_777_216.0
+    };
+    let (mut colour, mut albedo, mut normal, mut depth) = (vec![[0.0f32; 3]; n], vec![[0.0f32; 3]; n], vec![[0.0f32; 3]; n], vec![0.0f32; n]);
+    for y in 0..h {
+        for x in 0..w {
+            let at = y * w + x;
+            let sky = y < h / 8;
+            normal[at] = if sky { [0.0; 3] } else if x < w / 2 { [[0.0, 1.0, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]][(x / 13 + y / 17) % 3] } else { super::math::normalize([real::sinf(x as f32 * 0.03), real::cosf(x as f32 * 0.03), 0.3]) };
+            depth[at] = if sky { 1e30 } else { 2.0 + (x / 23) as f32 * 0.7 + rnd() * 0.05 };
+            albedo[at] = if sky { [0.4, 0.6, 0.9] } else { [0.3 + 0.5 * ((x / 9) % 2) as f32, 0.5, 0.4] };
+            let speck = if rnd() < 0.02 { 20.0 } else { 1.0 };
+            colour[at] = core::array::from_fn(|k| albedo[at][k] * rnd() * 2.0 * speck);
         }
     }
+    let run = |half: bool| {
+        let mut out = colour.clone();
+        if half {
+            let mut f = Filter::<Half>::new(w, h, &colour, &albedo, &normal, &depth, 1.0).unwrap();
+            while !f.pass() {}
+            f.finish(&mut out);
+        } else {
+            let mut f = Filter::<f32>::new(w, h, &colour, &albedo, &normal, &depth, 1.0).unwrap();
+            while !f.pass() {}
+            f.finish(&mut out);
+        }
+        out
+    };
+    let (full, half) = (run(false), run(true));
+    let (mut worst, mut total) = (0.0f32, 0.0f32);
+    for (a, b) in full.iter().zip(&half) {
+        for k in 0..3 {
+            let d = (a[k] - b[k]).abs() / a[k].abs().max(0.02);
+            worst = worst.max(d);
+            total += d;
+        }
+    }
+    Some((worst, total / (3 * n) as f32))
 }
 
 /// The grain filter's four-at-a-time sums against its one-at-a-time ones, on a made-up
@@ -422,7 +652,7 @@ pub fn check_fours() -> f32 {
                 let (up, down) = ((y / step).min(2), ((h - 1 - y) / step).min(2));
                 let mut x = 2 * step;
                 while x + 4 <= w.saturating_sub(2 * step) {
-                    let c4 = pass.four(x, y, up, down);
+                    let c4 = pass.four(x, y, up, down).map(crate::math::f4::store);
                     for i in 0..4 {
                         let c1 = pass.one(x + i, y, up, down);
                         for k in 0..3 {

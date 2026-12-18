@@ -340,6 +340,8 @@ enum DockItem {
     Keyboard,
     /// A laptop's battery: its charge, beside the clock.
     Battery,
+    /// The sound: its loudness at a glance, and the panel to change it.
+    Sound,
     Power,
 }
 
@@ -602,6 +604,13 @@ pub struct Desktop {
     power_warned: u8,
     /// The volume before the mute key, to go back to.
     volume_before_mute: u8,
+    /// The sound panel above the taskbar's speaker is open; its slider is being dragged.
+    sound_panel: bool,
+    sound_drag: bool,
+    /// The loudness while it's being changed (heard at once, saved a moment after the last
+    /// change rather than on every step of a drag or the wheel).
+    vol_live: Option<u8>,
+    vol_save_at: Option<u64>,
     /// The taskbar item under the pointer.
     dock_hover: Option<DockItem>,
     /// Calendar reminders showing (the first on screen), the ones already shown (so each
@@ -897,6 +906,10 @@ impl Desktop {
             power_at: 0,
             power_warned: 100,
             volume_before_mute: 50,
+            sound_panel: false,
+            sound_drag: false,
+            vol_live: None,
+            vol_save_at: None,
             dock_hover: None,
             reminders: Vec::new(),
             reminded: Vec::new(),
@@ -1144,6 +1157,8 @@ impl Desktop {
     fn apply_settings(&mut self, n: Settings) {
         let old = self.settings;
         self.settings = n;
+        // (Smaller numbers in drawing, for the 3D drawn here; the apps read it themselves.)
+        crate::g3d::post::set_numbers(n.numbers);
         // The Calendar's holidays: the chosen town's country's.
         crate::holidays::set_country(crate::places::country(n.place));
         if n != old {
@@ -1704,6 +1719,152 @@ impl Desktop {
             None => {}
         }
         true
+    }
+
+    // ---- the sound, from the taskbar ------------------------------------------------------
+
+    /// The loudness now (while it's being changed, as it's heard).
+    fn volume_now(&self) -> u8 {
+        self.vol_live.unwrap_or(self.settings.volume)
+    }
+
+    /// Heard at once; kept in the settings a second after the last change.
+    fn set_volume_live(&mut self, v: u8) {
+        let v = v.min(100);
+        crate::hda::set_volume(v);
+        self.vol_live = Some(v);
+        self.vol_save_at = Some(Self::now() + HZ);
+    }
+
+    /// A changed loudness put into the settings (and saved) once it's settled.
+    fn settle_volume(&mut self, now: u64) {
+        if self.vol_save_at.is_some_and(|t| now >= t) {
+            self.vol_save_at = None;
+            if let Some(v) = self.vol_live.take() {
+                let mut s = self.settings;
+                if v == 0 && s.volume > 0 {
+                    self.volume_before_mute = s.volume;
+                }
+                s.volume = v;
+                self.apply_settings(s);
+            }
+        }
+    }
+
+    fn sound_button(&self) -> Option<Rect> {
+        self.dock_layout().1.into_iter().find(|(i, _)| *i == DockItem::Sound).map(|(_, r)| r)
+    }
+
+    /// The panel above the speaker: the speaker (sound off and on again), the slider, how
+    /// loud, where it plays, and the way to Settings > Sound.
+    fn sound_panel_rect(&self) -> Rect {
+        let b = self.sound_button().unwrap_or(Rect::new(0, 0, 0, 0));
+        let (dock, _) = self.dock_layout();
+        let m = self.dock_screen();
+        let (w, h) = (344, 166);
+        Rect::new((b.x + b.w / 2 - w / 2).clamp(m.x + 8, m.x + m.w - w - 8), dock.y - 12 - h, w, h)
+    }
+
+    fn sound_mute_rect(&self) -> Rect {
+        let p = self.sound_panel_rect();
+        Rect::new(p.x + 16, p.y + 18, 44, 44)
+    }
+
+    /// The slider's track (where a press counts: a little taller than it's drawn).
+    fn sound_slider_rect(&self) -> Rect {
+        let p = self.sound_panel_rect();
+        Rect::new(p.x + 76, p.y + 22, p.w - 76 - 70, 36)
+    }
+
+    fn sound_settings_rect(&self) -> Rect {
+        let p = self.sound_panel_rect();
+        Rect::new(p.x + p.w - 16 - 132, p.y + p.h - 16 - 36, 132, 36)
+    }
+
+    /// The loudness for a press or drag at `x` along the slider.
+    fn volume_at(&self, x: i32) -> u8 {
+        let s = self.sound_slider_rect();
+        (((x - s.x - 9) * 100 + (s.w - 18) / 2) / (s.w - 18).max(1)).clamp(0, 100) as u8
+    }
+
+    fn draw_sound(&self, c: &mut Canvas) {
+        if !self.sound_panel {
+            return;
+        }
+        let p = self.sound_panel_rect();
+        c.elevation(p.x, p.y, p.w, p.h, 18, 2);
+        c.glass(p.x, p.y, p.w, p.h, 18, GLASS, 175);
+        let v = self.volume_now();
+        // The speaker: pressed, the sound goes off (and on again as it was).
+        let mb = self.sound_mute_rect();
+        let (bg, ink) = if v == 0 { (rgb(232, 236, 242), INK_DIM) } else { (crate::gfx::accent(), rgb(255, 255, 255)) };
+        c.round_rect(mb.x, mb.y, mb.w, mb.h, mb.h / 2, bg);
+        draw_speaker(c, mb.x + mb.w / 2 - 2, mb.y + mb.h / 2, v, ink);
+        // The slider: a rounded track, filled to the knob in the highlight colour.
+        let s = self.sound_slider_rect();
+        let (tx, tw, ty) = (s.x + 9, s.w - 18, s.y + s.h / 2);
+        let kx = tx + tw * v as i32 / 100;
+        c.round_rect(tx, ty - 3, tw, 6, 3, rgb(208, 214, 224));
+        if kx > tx {
+            c.round_rect(tx, ty - 3, kx - tx + 3, 6, 3, crate::gfx::accent());
+        }
+        c.circle_alpha(kx, ty + 2, 12, 0, 40);
+        c.circle(kx, ty, 11, rgb(255, 255, 255));
+        c.circle(kx, ty, 4, crate::gfx::accent());
+        let pct = if v == 0 { String::from("Off") } else { format!("{}%", v) };
+        c.text_centered(p.x + p.w - 38, s.y + 7, &pct, Size::Small, true, INK);
+        // Where it plays, and the way to the rest.
+        let place = match crate::hda::using() {
+            Some((name, _)) => format!("Playing through {}", name),
+            None if crate::hda::available() => String::from("Playing through the computer"),
+            None => String::from("No sound device Theos can use"),
+        };
+        let place = crate::photos::ellipsize(&place, p.w - 36, Size::Small, false);
+        c.text(p.x + 18, p.y + 78, &place, Size::Small, false, INK_DIM);
+        let sb = self.sound_settings_rect();
+        c.round_rect(sb.x, sb.y, sb.w, sb.h, sb.h / 2, rgb(238, 241, 246));
+        c.text_centered(sb.x + sb.w / 2, sb.y + 9, "Sound settings", Size::Small, true, INK);
+    }
+
+    /// Clicks on the speaker or its panel. None = not for us.
+    fn sound_click(&mut self, x: i32, y: i32) -> Option<bool> {
+        let on_button = self.sound_button().is_some_and(|b| b.contains(x, y));
+        if !self.sound_panel {
+            if on_button {
+                self.sound_panel = true;
+                self.power_menu = false;
+                return Some(true);
+            }
+            return None;
+        }
+        if self.sound_mute_rect().contains(x, y) {
+            let v = self.volume_now();
+            if v > 0 {
+                self.volume_before_mute = v;
+                self.set_volume_live(0);
+            } else {
+                self.set_volume_live(self.volume_before_mute.max(10));
+            }
+            self.vol_save_at = Some(Self::now());
+            return Some(true);
+        }
+        if self.sound_slider_rect().contains(x, y) {
+            let v = self.volume_at(x);
+            self.set_volume_live(v);
+            self.sound_drag = true;
+            return Some(true);
+        }
+        if self.sound_settings_rect().contains(x, y) {
+            self.sound_panel = false;
+            self.open_settings(Page::Sound, false);
+            return Some(true);
+        }
+        if self.sound_panel_rect().contains(x, y) {
+            return Some(false);
+        }
+        // Anywhere else (the speaker again too): the panel goes.
+        self.sound_panel = false;
+        Some(true)
     }
 
     fn draw_power(&self, c: &mut Canvas) {
@@ -2898,6 +3059,8 @@ impl Desktop {
 
     /// Periodic work: USB plug/unplug and input, loading the next photo. Returns true to redraw.
     pub fn tick(&mut self, now: u64) -> bool {
+        // (A loudness changed from the taskbar, kept once it's settled.)
+        self.settle_volume(now);
         let mut redraw = self.close_failed(now);
         redraw |= core::mem::take(&mut self.draw_soon);
         redraw |= self.tick_hosted(now);
@@ -5415,6 +5578,10 @@ impl Desktop {
             DockItem::Entry(MenuEntry::App(a)) if a.is_program() => Some(self.host(a).and_then(|h| h.title()).unwrap_or_else(|| String::from("Program"))),
             DockItem::Entry(e) => Some(String::from(self.entry_name(e))),
             DockItem::Battery => self.power.as_ref().map(crate::battery::status_text),
+            DockItem::Sound => Some(match self.volume_now() {
+                0 => String::from("Sound off"),
+                v => format!("Volume {}%", v),
+            }),
             DockItem::Gather => Some(String::from("Bring all windows back")),
             DockItem::Keyboard => Some(String::from(if self.osk.open { "Hide the on-screen keyboard" } else { "On-screen keyboard" })),
             DockItem::Lock => Some(String::from("Kids mode (grown-ups: click to turn it off)")),
@@ -5450,7 +5617,7 @@ impl Desktop {
         let clock_w = self.dock_clock_w();
         let battery_w = self.dock_battery_w();
         let divider = if n > 1 { Self::DOCK_DIVIDER } else { 0 };
-        let fixed = 12 + 17 + clock_w + 10 + 40 + 10 + divider + if battery_w > 0 { battery_w + 6 } else { 0 };
+        let fixed = 12 + 17 + clock_w + 10 + 40 + 10 + divider + if battery_w > 0 { battery_w + 6 } else { 0 } + 40 + 6;
         let step = (DOCK_ICON + DOCK_GAP).min((m.w - 24 - fixed) / n.max(1)).max(24);
         let width = 12 + n * step - DOCK_GAP + fixed;
         let dock = Rect::new(m.x + (m.w - width) / 2, m.y + m.h - DOCK_H - (BAR_H - DOCK_H) / 2, width, DOCK_H);
@@ -5461,9 +5628,14 @@ impl Desktop {
             .map(|(i, &it)| (it, Rect::new(dock.x + 12 + i as i32 * step + if i > 0 { divider } else { 0 }, iy, DOCK_ICON, DOCK_ICON)))
             .collect();
         let px = dock.x + dock.w - 10 - 40;
+        // (Right to left: the power button, the clock, the battery, the speaker.)
+        let mut left = px - 10 - clock_w;
         if battery_w > 0 {
-            v.push((DockItem::Battery, Rect::new(px - 10 - clock_w - 6 - battery_w, dock.y + 4, battery_w, DOCK_H - 8)));
+            left -= 6 + battery_w;
+            v.push((DockItem::Battery, Rect::new(left, dock.y + 4, battery_w, DOCK_H - 8)));
         }
+        left -= 6 + 40;
+        v.push((DockItem::Sound, Rect::new(left, dock.y + (DOCK_H - 40) / 2, 40, 40)));
         v.push((DockItem::Power, Rect::new(px, dock.y + (DOCK_H - 40) / 2, 40, 40)));
         (dock, v)
     }
@@ -5877,13 +6049,13 @@ impl Desktop {
         c.glass(dock.x, dock.y, dock.w, dock.h, 20, GLASS, 118);
         let focus = self.focused_app();
         let hover = self.dock_hover.filter(|_| s.contains(self.pointer.0, self.pointer.1));
-        if items.len() > 1 && items[1].0 != DockItem::Battery && items[1].0 != DockItem::Power {
+        if items.len() > 1 && !matches!(items[1].0, DockItem::Battery | DockItem::Sound | DockItem::Power) {
             // A divider between the Applications button and the open apps.
             let x = items[0].1.x + items[0].1.w + (DOCK_GAP + Self::DOCK_DIVIDER) / 2;
             c.fill_rect_alpha(x, dock.y + 14, 1, dock.h - 28, 0, 40);
         }
         for &(item, r) in &items {
-            if hover == Some(item) && matches!(item, DockItem::Entry(_) | DockItem::Battery | DockItem::Gather | DockItem::Lock) {
+            if hover == Some(item) && matches!(item, DockItem::Entry(_) | DockItem::Battery | DockItem::Gather | DockItem::Lock | DockItem::Sound) && !(item == DockItem::Sound && self.sound_panel) {
                 c.round_rect_alpha(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14, rgb(255, 255, 255), 170);
             }
             match item {
@@ -5917,6 +6089,12 @@ impl Desktop {
                     if let Some(p) = &self.power {
                         draw_battery(c, r, p);
                     }
+                }
+                DockItem::Sound => {
+                    if self.sound_panel && in_use {
+                        c.round_rect(r.x, r.y, r.w, r.h, 12, rgb(214, 220, 230));
+                    }
+                    draw_speaker(c, r.x + r.w / 2 - 2, r.y + r.h / 2, self.volume_now(), INK);
                 }
                 DockItem::Keyboard => {
                     // A keyboard: its outline and three rows of keys.
@@ -5976,7 +6154,7 @@ impl Desktop {
         let clock_w = self.dock_clock_w();
         let px = items.last().unwrap().1.x;
         let cx = px - 10 - clock_w;
-        let sep = items.iter().find(|(it, _)| *it == DockItem::Battery).map_or(cx, |(_, r)| r.x);
+        let sep = items.iter().find(|(it, _)| *it == DockItem::Sound).map_or(cx, |(_, r)| r.x);
         c.fill_rect_alpha(sep - 9, dock.y + 12, 1, dock.h - 24, 0, 40);
         let (clock, date) = self.clock_strings();
         if date.is_empty() {
@@ -6276,6 +6454,7 @@ impl Desktop {
         self.draw_screen_time(c);
         let power = self.fade(Fade::Power, now).map(|a| (a, Saved::take(c, self.main_screen())));
         self.draw_power(c);
+        self.draw_sound(c);
         if let Some((a, s)) = power {
             s.fade_in(c, a);
         }
@@ -6733,6 +6912,28 @@ impl Desktop {
         if pressed && self.hint.take().is_some() {
             redraw = true;
         }
+        // The sound panel's slider while it's dragged; the wheel over the speaker or its
+        // panel (up for louder, a twentieth a notch).
+        if self.sound_drag {
+            if buttons & 1 != 0 {
+                if moved {
+                    let v = self.volume_at(x);
+                    self.set_volume_live(v);
+                    return true;
+                }
+                return redraw;
+            }
+            self.sound_drag = false;
+            self.vol_save_at = Some(Self::now());
+            return true;
+        }
+        if wheel != 0 && (self.sound_panel && self.sound_panel_rect().contains(x, y) || self.dock_item_at(x, y).is_some_and(|(i, _)| i == DockItem::Sound)) {
+            let step = 5 * wheel.unsigned_abs().min(4);
+            let v = self.volume_now();
+            let v = if wheel < 0 { v.saturating_add(step).min(100) } else { v.saturating_sub(step) };
+            self.set_volume_live(v);
+            return true;
+        }
         // The reading-aloud bar sits above everything but menus.
         if pressed && self.apps_menu.is_none() && !self.power_menu && self.reading_click(x, y) {
             return true;
@@ -7000,6 +7201,11 @@ impl Desktop {
             return r;
         }
         if let Some(r) = self.power_click(x, y) {
+            self.apps_menu = None;
+            self.sound_panel = false;
+            return r;
+        }
+        if let Some(r) = self.sound_click(x, y) {
             self.apps_menu = None;
             return r;
         }
@@ -7334,6 +7540,10 @@ impl Desktop {
                 return true;
             }
             return false;
+        }
+        if self.sound_panel && sc == 0x01 {
+            self.sound_panel = false;
+            return true;
         }
         if self.desk_menu.is_some() && sc & 0x80 == 0 {
             self.desk_menu = None;
@@ -8016,6 +8226,34 @@ impl Desktop {
 
 /// The battery in the taskbar: how full it is (green, then amber and red as it runs low), a
 /// lightning bolt while charging, and the charge underneath.
+/// A speaker centred near (cx, cy) in `ink`: with one, two or three waves for how loud it
+/// is, and a cross when the sound is off.
+fn draw_speaker(c: &mut Canvas, cx: i32, cy: i32, volume: u8, ink: u32) {
+    let x = cx - 6;
+    c.round_rect(x - 5, cy - 4, 6, 8, 1, ink);
+    c.triangle([(x, cy - 4), (x + 7, cy - 10), (x + 7, cy + 10)], ink);
+    c.triangle([(x, cy - 4), (x, cy + 4), (x + 7, cy + 10)], ink);
+    if volume == 0 {
+        c.line_thick(x + 11, cy - 4, x + 18, cy + 3, 2, ink);
+        c.line_thick(x + 11, cy + 3, x + 18, cy - 4, 2, ink);
+        return;
+    }
+    let waves = if volume < 34 { 1 } else if volume < 67 { 2 } else { 3 };
+    for k in 0..waves {
+        // An arc a little more than a quarter round, its middle level with the cone's.
+        let r = 6.0 + 4.5 * k as f32;
+        let mut last: Option<(i32, i32)> = None;
+        for step in 0..=8 {
+            let a = (-50.0 + 100.0 * step as f32 / 8.0) * core::f32::consts::PI / 180.0;
+            let p = (x + 7 + (r * real::cosf(a)) as i32, cy + (r * real::sinf(a)) as i32);
+            if let Some(q) = last {
+                c.line_thick(q.0, q.1, p.0, p.1, 2, ink);
+            }
+            last = Some(p);
+        }
+    }
+}
+
 fn draw_battery(c: &mut Canvas, r: Rect, p: &crate::battery::Power) {
     let pc = p.percent().unwrap_or(0) as i32;
     let (bw, bh) = (28, 14);

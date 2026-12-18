@@ -227,6 +227,9 @@ pub struct Settings {
     /// Devices kept to Theos's memory (`iommu.rs`): 0 not tried here yet, 1 being tried, 2
     /// works, 3 leave it off (a try never finished), 4 a device needed more than it was given.
     pub iommu: u8,
+    /// Smaller numbers in drawing (`g3d::post::set_numbers`): 0 automatic (where this
+    /// computer is measured to be quicker with them), 1 on, 2 off.
+    pub numbers: u8,
     /// The graphics chip's own engines (`intelgt`: the blitter, the video decoder), marked the
     /// same way in the two low bits (0 not tried here yet, 1 being tried, 2 work, 3 leave them
     /// alone); above them, which revision of Theos's engine code the mark is about
@@ -260,6 +263,7 @@ impl Settings {
         self.deep_idle = from.deep_idle;
         self.deeper_idle = from.deeper_idle;
         self.iommu = from.iommu;
+        self.numbers = from.numbers;
         self.engines = from.engines;
         self.local_network = from.local_network;
         self
@@ -343,6 +347,7 @@ impl Settings {
             deep_idle: 0,
             deeper_idle: 0,
             iommu: 0,
+            numbers: 0,
             engines: 0,
             local_network: false,
         };
@@ -416,7 +421,7 @@ impl Settings {
         t += &format!("kids={}\nkids_pin={}\nkids_apps={}\n", self.kids as u8, self.kids_pin, self.kids_apps);
         t += &format!("kids_break={}\nbedtime={}\n", self.kids_break, self.bedtime);
         t += &format!("keyboard={}\nkeyboard2={}\n", self.keyboard, self.keyboard2);
-        t += &format!("deep_idle={}\ndeeper_idle={}\niommu={}\nengines={}\n", self.deep_idle, self.deeper_idle, self.iommu, self.engines);
+        t += &format!("deep_idle={}\ndeeper_idle={}\niommu={}\nengines={}\nnumbers={}\n", self.deep_idle, self.deeper_idle, self.iommu, self.engines, self.numbers);
         t += &format!("local_network={}\n", self.local_network as u8);
         t += &format!("slide_clock={}\nslide_album={}\nslide_fill={}\n", self.slide_clock as u8, self.slide_album as u8, self.slide_fill as u8);
         t += &format!("bass={}\ntreble={}\nvoices={}\neven={}\n", self.bass, self.treble, self.voices as u8, self.even as u8);
@@ -526,6 +531,7 @@ impl Settings {
                 "deep_idle" if n <= 3 => s.deep_idle = n as u8,
                 "deeper_idle" if n <= 4 => s.deeper_idle = n as u8,
                 "iommu" if n <= 4 => s.iommu = n as u8,
+                "numbers" if n <= 2 => s.numbers = n as u8,
                 "engines" if n <= 255 => s.engines = n as u8,
                 "local_network" => s.local_network = n != 0,
                 _ => {}

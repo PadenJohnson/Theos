@@ -297,9 +297,17 @@ enum Step {
     Base,
     /// The older nouveau's own value for that (0x311, both heads).
     OldBounds,
+    /// The base channel given the same picture as the core channel's, and the two updated
+    /// together: each update waits for the other's (nouveau base827c_image_set and
+    /// base507c_update with INTERLOCK_WITH_CORE; core507d_update with
+    /// INTERLOCK_WITH_BASE0). This is how nouveau always sets a mode on these chips: a core
+    /// update alone, with no picture in the base channel, is the one thing Theos did that
+    /// nouveau never does (the E6530's engine refused it as "invalid state", code 0x0e, on
+    /// 17 December 2026, every other step having been tried).
+    BasePicture,
 }
 
-const STEPS: [Step; 5] = [Step::Caps, Step::Cursors, Step::Bounds, Step::Base, Step::OldBounds];
+const STEPS: [Step; 6] = [Step::Caps, Step::Cursors, Step::Bounds, Step::Base, Step::OldBounds, Step::BasePicture];
 
 impl Step {
     fn words(self) -> &'static str {
@@ -309,6 +317,7 @@ impl Step {
             Step::Bounds => "the base channel allowed",
             Step::Base => "the base channel started",
             Step::OldBounds => "the older nouveau's bounds",
+            Step::BasePicture => "the picture in the base channel too, both updated together",
         }
     }
 }
@@ -614,6 +623,8 @@ impl Light<'_, '_> {
         let mut bounds = 0;
         let mut lit = false;
         let mut codes = Vec::new();
+        let mut update = 0;
+        let mut base_started = bases_on;
         for (k, step) in STEPS.iter().enumerate() {
             match step {
                 Step::Caps => self.caps(&mut core)?,
@@ -621,11 +632,23 @@ impl Light<'_, '_> {
                 Step::Cursors => self.cursors(),
                 Step::Bounds => bounds = 0x301,
                 Step::Base if bases_on => {}
-                Step::Base => self.base(self.head),
+                Step::Base => {
+                    self.base(self.head);
+                    base_started = true;
+                }
                 Step::OldBounds => bounds = 0x311,
+                Step::BasePicture => {
+                    if !base_started {
+                        self.base(self.head);
+                    }
+                    bounds = 0x301;
+                    self.base_picture(self.head, pitch);
+                    // (The core's update waits for the base channel's: INTERLOCK_WITH_BASE.)
+                    update = 2 << (self.head * 8);
+                }
             }
             let from = core.put();
-            self.commands(&mut core, pitch, bounds, 3)?;
+            self.commands(&mut core, pitch, bounds, 3, update)?;
             core.kick(r);
             kprintln!("nvidia:   {} bytes of commands sent to the core channel (with {})", core.put() - from, STEPS[..=k].iter().map(|s| s.words()).collect::<Vec<_>>().join(", "));
             let result = self.supervise(&core, false)?;
@@ -1046,10 +1069,44 @@ impl Light<'_, '_> {
         kprintln!("nvidia:   head {}'s base channel {} ({:#x}, before {:#x})", head, if ok { "started" } else { "didn't start" }, r.rd(0x610200 + ctrl * 0x10), before);
     }
 
+    /// The base channel's own picture, the same as the core channel's (nouveau
+    /// base827c_image_set: no tearing, the context DMA, no gain or offset, the picture's
+    /// place, size, layout and format), then its update, which waits for the core's
+    /// (INTERLOCK_WITH_CORE). Its command buffer, in video memory, from the start.
+    fn base_picture(&self, head: u32, pitch: u32) {
+        let r = self.r;
+        let ctrl = 1 + head;
+        let push = PUSH_BASE + head as u64 * 0x1000;
+        let m = &self.mode;
+        let words = [
+            1 << 18 | 0x0084,
+            0,
+            1 << 18 | 0x00c0,
+            VRAM_HANDLE,
+            2 << 18 | 0x0110,
+            0,
+            0,
+            5 << 18 | 0x0800,
+            (FB >> 8) as u32,
+            0,
+            m.hdisplay | m.vdisplay << 16,
+            1 << 20 | (pitch >> 8) << 8,
+            0xcf << 8,
+            1 << 18 | 0x0080,
+            1,
+        ];
+        vram_write(r, push, &words);
+        flush(r);
+        r.wr(0x640000 + ctrl * 0x1000, (words.len() * 4) as u32);
+        let read = super::poll_ms(r, 100_000_000, 200, |r| r.rd(0x640004 + ctrl * 0x1000) == (words.len() * 4) as u32);
+        kprintln!("nvidia:   head {}'s base channel given the picture ({} bytes{}; state {:#x})", head, words.len() * 4, if read { ", read" } else { ", not all read yet" }, r.rd(0x610200 + ctrl * 0x10));
+    }
+
     /// The mode set, as nouveau's core507d/head507d/head827d/sor507d send it. `bounds`: what
     /// head 0's base channel may show (0: nothing). `part`: how much of it before the update
     /// (0 nothing, 1 the output, 2 and the head's timing, 3 and the picture: all of it).
-    fn commands(&self, c: &mut Core, pitch: u32, bounds: u32, part: u8) -> Result<(), String> {
+    /// `update`: the update's interlocks (0: the core channel alone).
+    fn commands(&self, c: &mut Core, pitch: u32, bounds: u32, part: u8, update: u32) -> Result<(), String> {
         let m = &self.mode;
         let h = self.head * 0x400;
         if part == 0 {
@@ -1098,7 +1155,7 @@ impl Light<'_, '_> {
         // Size; pitch layout and the pitch in 256-byte units; A8R8G8B8; the context DMA.
         c.mthd(0x0868 + h, &[m.hdisplay | m.vdisplay << 16, 1 << 20 | (pitch >> 8) << 8, 0xcf << 8, VRAM_HANDLE])?;
         c.mthd(0x08c0 + h, &[0])?;
-        c.mthd(0x0080, &[0])?; // UPDATE
+        c.mthd(0x0080, &[update])?; // UPDATE
         Ok(())
     }
 

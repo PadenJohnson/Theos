@@ -165,6 +165,8 @@ enum Act {
     BoldText,
     Magnifier(usize),
     Night(usize),
+    /// Display > Drawing, "Smaller numbers": automatic, on, off.
+    Numbers(u8),
     Warmth(usize),
     Accent(usize),
     Voice(usize),
@@ -1300,6 +1302,15 @@ impl SettingsApp {
         ui.seg(row, &opts);
         ui.end_card();
 
+        ui.card("Drawing");
+        // Quicker 3D with 16-bit numbers where this processor gains (`g3d::post`).
+        let can = crate::math::half::available();
+        let help = if can { "16-bit numbers where this computer draws quicker with them (ray-traced 3D, so far)" } else { "This processor has no quick way with 16-bit numbers, so it never uses them" };
+        let row = ui.row("Smaller numbers", help, ROW + 8);
+        let opts: Vec<(&str, bool, bool, Act)> = ["Automatic", "On", "Off"].iter().enumerate().map(|(i, &l)| (l, s.numbers as usize == i, can, Act::Numbers(i as u8))).collect();
+        ui.seg(row, &opts);
+        ui.end_card();
+
         self.screens(ui, s, &info);
 
         ui.card("When the computer isn't used");
@@ -1357,7 +1368,13 @@ impl SettingsApp {
             } else {
                 "A second monitor needs Intel graphics (2011 on) or an NVIDIA RTX 20, GTX 16 or RTX 30 card; not this one yet"
             };
-            ui.row("One screen", how, ROW + 8);
+            // (The note is long for a narrow window: on as many lines as it needs.)
+            let lines = crate::docshell::wrap_lines(how, ui.w - 40, 3);
+            let row = ui.row("", "", ROW + 8 + 20 * (lines.len() as i32 - 1));
+            ui.text(row.x, row.y + 12, "One screen", Size::Small, true, INK);
+            for (k, l) in lines.iter().enumerate() {
+                ui.text(row.x, row.y + 34 + 20 * k as i32, l, Size::Small, false, DIM);
+            }
             ui.end_card();
             return;
         };
@@ -1869,6 +1886,7 @@ impl SettingsApp {
             Act::BoldText => n.bold_text = !n.bold_text,
             Act::Magnifier(i) => n.magnifier = i,
             Act::Night(i) => n.night = i,
+            Act::Numbers(i) => n.numbers = i,
             Act::Warmth(i) => n.warmth = i,
             Act::Accent(i) => n.accent = i,
             Act::Voice(i) => n.voice = i,

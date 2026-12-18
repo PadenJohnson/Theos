@@ -1115,6 +1115,13 @@ extern "C" fn kernel_main() -> ! {
     if cmdline.split_whitespace().any(|w| w == "selftest=grain") {
         let worst = g3d::post::check_fours();
         kprintln!("selftest: grain {} (largest difference {:e})", if worst < 1e-5 { "PASSED" } else { "FAILED" }, worst);
+        // And 16-bit floats: the conversions (on a PC, F16C's), and the filter with its
+        // planes in them against 32-bit.
+        let bad = math::half::check();
+        kprintln!("selftest: half {} ({} conversions differed; the processor's own: {})", if bad == 0 { "PASSED" } else { "FAILED" }, bad, if math::half::available() { "checked" } else { "not on this processor" });
+        if let Some((worst, mean)) = g3d::post::check_half(320, 200) {
+            kprintln!("selftest: grain in 16 bits {} (at worst {:.4} of the light, {:.5} on average)", if worst < 0.03 && mean < 0.002 { "PASSED" } else { "FAILED" }, worst, mean);
+        }
     }
     // Boot option "selftest=experiments": the fluid and wave solvers and the pictures made
     // of them, with this processor's vector instructions.

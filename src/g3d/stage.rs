@@ -55,7 +55,7 @@ pub fn set_clock(now_us: fn() -> u64) {
     CLOCK.store(now_us as usize, core::sync::atomic::Ordering::Relaxed);
 }
 
-fn now_us() -> u64 {
+pub(super) fn now_us() -> u64 {
     match CLOCK.load(core::sync::atomic::Ordering::Relaxed) {
         0 => 0,
         // SAFETY: only ever set from a `fn() -> u64` above.

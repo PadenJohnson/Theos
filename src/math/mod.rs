@@ -140,6 +140,7 @@ pub mod fractal;
 pub mod fuzzy;
 pub mod geom;
 pub mod grid;
+pub mod half;
 pub mod hough;
 pub mod hyphen;
 pub mod laws;
