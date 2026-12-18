@@ -60,7 +60,7 @@ struct Window {
 impl Window {
     fn new() -> Window {
         // (The 3D core's clock, which times the grain filter both ways; and Settings >
-        // Display > Drawing, "Smaller numbers".)
+        // This PC > Processor, "Smaller numbers".)
         g3d::stage::set_clock(crate::cpu::now_us);
         let settings = theos_app::settings_text();
         g3d::post::set_numbers(theos_app::setting(&settings, "numbers").and_then(|v| v.parse().ok()).unwrap_or(0));
