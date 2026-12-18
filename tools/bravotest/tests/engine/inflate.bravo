@@ -1,0 +1,452 @@
+-- Deflate unpacked in Bravo, step for step as Theos's unpacker in Rust (src/flate.rs) does
+-- it: the first part of Theos's kernel written in Bravo, to see how close Bravo's machine
+-- code comes to Rust's on an engine's work. `bravotest engine` hands it packed bytes as
+-- "packed.bin", and holds what it writes as "out.bin" against the bytes they were packed
+-- from, timing it against the Rust.
+
+use machine
+
+-- The packed bytes, read a few bits at a time, lowest first.
+record Bits
+    data: list of whole
+    pos: whole = 1  -- the next byte to take in (places count from 1)
+    buf: whole = 0  -- the next `n` bits, lowest first
+    n: whole = 0
+end
+
+-- One set of Huffman codes, for reading: by the next ten bits, the code's length times 4096
+-- plus its symbol (0 where the code is longer); for longer codes, for each length the first
+-- code, one past the last (moved up to 16 bits), and where its symbols start.
+record Codes
+    quick: list of whole
+    first: list of whole
+    past: list of whole
+    start: list of whole
+    symbols: list of whole
+    lengths: list of whole
+end
+
+-- At least 48 bits in hand, unless the bytes run out.
+function fill(change b: Bits)
+    while b.n <= 48 and b.pos <= count(b.data)
+        b.buf = bits_or(b.buf, shift_left(b.data[b.pos], b.n))
+        b.pos = b.pos + 1
+        b.n = b.n + 8
+    end
+end
+
+-- The next `k` bits, which must be in hand already.
+function take(change b: Bits, k: whole) returns whole can fail
+    if k > b.n then
+        fail "the packed bytes stop before the end"
+    end
+    let v = low_bits(b.buf, k)
+    b.buf = shift_right(b.buf, k)
+    b.n = b.n - k
+    return v
+end
+
+-- On to the next whole byte; the bytes in hand are given back.
+function to_byte(change b: Bits)
+    let odd = b.n mod 8
+    b.buf = shift_right(b.buf, odd)
+    b.n = b.n - odd
+    b.pos = b.pos - b.n div 8
+    b.buf = 0
+    b.n = 0
+end
+
+-- `code`'s lowest `bits` bits the other way round.
+function reversed(code: whole, bits: whole) returns whole
+    var out = 0
+    var c = code
+    repeat bits times
+        out = bits_or(shift_left(out, 1), bits_and(c, 1))
+        c = shift_right(c, 1)
+    end
+    return out
+end
+
+-- So many of one thing.
+function filled(how_many: whole, value: whole) returns list of whole
+    var l: list of whole = []
+    repeat how_many times
+        add(change l, value)
+    end
+    return l
+end
+
+-- A set of codes from each symbol's code length (0: no code).
+function codes_of(lens: list of whole) returns Codes can fail
+    var c = Codes(
+        quick: filled(1024, 0),
+        first: filled(16, 0),
+        past: filled(17, 0),
+        start: filled(16, 0),
+        symbols: filled(320, 0),
+        lengths: filled(320, 0),
+    )
+    var counted = filled(16, 0)
+    for each l in lens
+        counted[l + 1] = counted[l + 1] + 1
+    end
+    counted[1] = 0
+    var room = 0
+    var used = 0
+    for i from 1 to 15
+        room = room + shift_left(counted[i + 1], 15 - i)
+        used = used + counted[i + 1]
+    end
+    -- (All the room there is, no more and no less; less only where at most one symbol has a
+    -- code at all.)
+    if room > 32768 or (room < 32768 and used > 1) then
+        fail "the packed bytes are damaged"
+    end
+    var next = filled(16, 0)
+    var code = 0
+    var k = 0
+    for i from 1 to 15
+        next[i + 1] = code
+        c.first[i + 1] = code
+        c.start[i + 1] = k
+        code = code + counted[i + 1]
+        if counted[i + 1] is not 0 and code - 1 >= shift_left(1, i) then
+            fail "the packed bytes are damaged"
+        end
+        c.past[i + 1] = shift_left(code, 16 - i)
+        code = shift_left(code, 1)
+        k = k + counted[i + 1]
+    end
+    c.past[17] = 65536
+    for symbol from 0 to count(lens) - 1
+        let l = lens[symbol + 1]
+        if l > 0 then
+            let at = next[l + 1] - c.first[l + 1] + c.start[l + 1]
+            c.symbols[at + 1] = symbol
+            c.lengths[at + 1] = l
+            if l <= 10 then
+                var j = reversed(next[l + 1], l)
+                while j < 1024
+                    c.quick[j + 1] = l * 4096 + symbol
+                    j = j + shift_left(1, l)
+                end
+            end
+            next[l + 1] = next[l + 1] + 1
+        end
+    end
+    return c
+end
+
+-- The next symbol (its bits must be in hand).
+function read(c: Codes, change b: Bits) returns whole can fail
+    let q = c.quick[low_bits(b.buf, 10) + 1]
+    if q is not 0 then
+        let l = q div 4096
+        if l > b.n then
+            fail "the packed bytes stop before the end"
+        end
+        b.buf = shift_right(b.buf, l)
+        b.n = b.n - l
+        return q mod 4096
+    end
+    -- A longer code: its bits the other way round are below `past` for its own length.
+    let k = reversed(low_bits(b.buf, 16), 16)
+    var l = 11
+    while l < 16 and k >= c.past[l + 1]
+        l = l + 1
+    end
+    if l >= 16 then
+        fail "the packed bytes are damaged"
+    end
+    let at = shift_right(k, 16 - l) - c.first[l + 1] + c.start[l + 1]
+    if at < 0 or at >= 320 or c.lengths[at + 1] is not l then
+        fail "the packed bytes are damaged"
+    end
+    if l > b.n then
+        fail "the packed bytes stop before the end"
+    end
+    b.buf = shift_right(b.buf, l)
+    b.n = b.n - l
+    return c.symbols[at + 1]
+end
+
+-- A block's literals and matches, until its end mark.
+function block(change b: Bits, literal: Codes, distance: Codes, change out: list of whole) can fail
+    let len_base = [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        15,
+        17,
+        19,
+        23,
+        27,
+        31,
+        35,
+        43,
+        51,
+        59,
+        67,
+        83,
+        99,
+        115,
+        131,
+        163,
+        195,
+        227,
+        258,
+    ]
+    let len_more = [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        5,
+        0,
+    ]
+    let dist_base = [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        9,
+        13,
+        17,
+        25,
+        33,
+        49,
+        65,
+        97,
+        129,
+        193,
+        257,
+        385,
+        513,
+        769,
+        1025,
+        1537,
+        2049,
+        3073,
+        4097,
+        6145,
+        8193,
+        12289,
+        16385,
+        24577,
+    ]
+    let dist_more = [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5,
+        6,
+        6,
+        7,
+        7,
+        8,
+        8,
+        9,
+        9,
+        10,
+        10,
+        11,
+        11,
+        12,
+        12,
+        13,
+        13,
+    ]
+    while true
+        if b.n < 48 then
+            fill(change b)
+        end
+        let s = try read(literal, change b)
+        if s < 256 then
+            add(change out, s)
+        else if s is 256 then
+            return
+        else
+            let ls = s - 257
+            if ls >= 29 then
+                fail "the packed bytes are damaged"
+            end
+            let length = len_base[ls + 1] + try take(change b, len_more[ls + 1])
+            let d = try read(distance, change b)
+            if d >= 30 then
+                fail "the packed bytes are damaged"
+            end
+            let back = dist_base[d + 1] + try take(change b, dist_more[d + 1])
+            if back > count(out) then
+                fail "the packed bytes are damaged"
+            end
+            let from = count(out) - back
+            for i from 1 to length
+                add(change out, out[from + i])
+            end
+        end
+    end
+end
+
+-- A block's own codes, which it begins by describing.
+function dynamic(change b: Bits, change literal: Codes, change distance: Codes) can fail
+    let order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+    fill(change b)
+    let literals = try take(change b, 5) + 257
+    let distances = try take(change b, 5) + 1
+    let how_many = try take(change b, 4) + 4
+    if literals > 286 or distances > 30 then
+        fail "the packed bytes are damaged"
+    end
+    var small = filled(19, 0)
+    for i from 1 to how_many
+        fill(change b)
+        small[order[i] + 1] = try take(change b, 3)
+    end
+    let small_codes = try codes_of(small)
+    var lens = filled(literals + distances, 0)
+    var i = 0
+    while i < literals + distances
+        fill(change b)
+        let s = try read(small_codes, change b)
+        var what = 0
+        var times = 1
+        if s <= 15 then
+            what = s
+        else if s is 16 and i > 0 then
+            what = lens[i]
+            times = 3 + try take(change b, 2)
+        else if s is 17 then
+            times = 3 + try take(change b, 3)
+        else if s is 18 then
+            times = 11 + try take(change b, 7)
+        else
+            fail "the packed bytes are damaged"
+        end
+        if i + times > literals + distances then
+            fail "the packed bytes are damaged"
+        end
+        repeat times times
+            lens[i + 1] = what
+            i = i + 1
+        end
+    end
+    if lens[257] is 0 then
+        fail "the packed bytes are damaged"
+    end
+    var lit_lens: list of whole = []
+    for j from 1 to literals
+        add(change lit_lens, lens[j])
+    end
+    var dist_lens: list of whole = []
+    for j from literals + 1 to literals + distances
+        add(change dist_lens, lens[j])
+    end
+    literal = try codes_of(lit_lens)
+    distance = try codes_of(dist_lens)
+end
+
+-- Plain deflate unpacked.
+function inflate(data: list of whole) returns list of whole can fail
+    var b = Bits(data: data)
+    var out: list of whole = []
+    var last = false
+    while not last
+        fill(change b)
+        last = try take(change b, 1) is 1
+        let kind = try take(change b, 2)
+        if kind is 0 then
+            -- A stored block: how many bytes (twice, the second time upside down), then them.
+            to_byte(change b)
+            if b.pos + 3 > count(b.data) then
+                fail "the packed bytes stop before the end"
+            end
+            let length = unsigned(b.data, b.pos, 2)
+            if bits_xor(length, unsigned(b.data, b.pos + 2, 2)) is not 65535 then
+                fail "the packed bytes are damaged"
+            end
+            b.pos = b.pos + 4
+            if b.pos + length - 1 > count(b.data) then
+                fail "the packed bytes stop before the end"
+            end
+            for i from 0 to length - 1
+                add(change out, b.data[b.pos + i])
+            end
+            b.pos = b.pos + length
+        else if kind is 1 then
+            var lit_lens = filled(288, 8)
+            for i from 145 to 256
+                lit_lens[i] = 9
+            end
+            for i from 257 to 280
+                lit_lens[i] = 7
+            end
+            let literal = try codes_of(lit_lens)
+            let distance = try codes_of(filled(32, 5))
+            try block(change b, literal, distance, change out)
+        else if kind is 2 then
+            var literal = try codes_of([0])
+            var distance = try codes_of([0])
+            try dynamic(change b, change literal, change distance)
+            try block(change b, literal, distance, change out)
+        else
+            fail "the packed bytes are damaged"
+        end
+    end
+    return out
+end
+
+function unpack(packed: list of whole) can fail
+    write_bytes("out.bin", try inflate(packed))
+end
+
+function main()
+    if have packed = read_bytes("packed.bin") then
+        try unpack(packed) else
+            show "not unpacked: {problem}"
+        end
+    else
+        show "no packed.bin"
+    end
+end

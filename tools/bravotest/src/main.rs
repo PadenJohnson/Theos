@@ -1748,6 +1748,7 @@ fn work(args: Vec<String>) -> i32 {
                 0
             }
         },
+        Some("engine") => engine(),
         Some("bench") => {
             bench();
             0
@@ -1792,6 +1793,7 @@ fn work(args: Vec<String>) -> i32 {
                 too_deep(&mut score);
                 for_ever(&mut score, base);
                 no_room(&mut score);
+                engine_exact(&mut score);
                 fuzz(&mut score, 30_000);
                 println!();
                 println!("{} checks, {} failed", score.checks, score.bad);
@@ -1826,4 +1828,103 @@ fn main() {
     // Everything on a thread with the stack a Theos app has.
     let worker = std::thread::Builder::new().stack_size(APP_STACK).spawn(move || work(args)).expect("starting a thread");
     std::process::exit(worker.join().unwrap_or(101));
+}
+
+/// `bravotest engine`: the first part of Theos's kernel written in Bravo, the deflate
+/// unpacker (`tests/engine/inflate.bravo`), held against Theos's own in Rust (`src/flate.rs`):
+/// bytes packed by the Rust packer are unpacked by the Bravo program, which must give back
+/// the very bytes they were packed from; each is timed, the Bravo with machine code and with
+/// the interpreter alone.
+fn engine() -> i32 {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
+    let code = match compiled(&source, &here.join("tests/engine")) {
+        Ok(c) => c,
+        Err(problems) => {
+            problems.iter().for_each(|p| eprintln!("{}", p));
+            return 1;
+        }
+    };
+    // What's packed: text (this language's own description), bytes that don't pack (as a
+    // file already packed), a short phrase (the fixed codes), and long runs (matches that
+    // run into themselves).
+    let text = std::fs::read(here.join("../../docs/language.md")).expect("docs/language.md");
+    let mut noise = Vec::new();
+    let mut x = 0x2545_F491u32;
+    for _ in 0..20_000 {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        noise.push((x >> 24) as u8);
+    }
+    let cases: Vec<(&str, Vec<u8>)> = vec![
+        ("docs/language.md", text),
+        ("bytes that don't pack", noise),
+        ("a short phrase", b"hello hello hello, said the parrot".to_vec()),
+        ("long runs", (0..60_000).map(|i| if i % 5000 < 4000 { 0 } else { (i % 7) as u8 }).collect()),
+    ];
+    let mut bad = 0;
+    for (name, data) in &cases {
+        let packed = bravotest::flate::deflate(data);
+        let t = Instant::now();
+        let mut rust = Duration::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            let back = bravotest::flate::inflate(&packed, usize::MAX).expect("Rust unpacks its own");
+            rust = rust.min(t.elapsed());
+            assert_eq!(&back, data);
+        }
+        let _ = t;
+        let mut line = format!("{}: {} bytes packed to {}; Rust {:.2} ms", name, data.len(), packed.len(), rust.as_secs_f64() * 1000.0);
+        for native in [true, false] {
+            let mut out = Out::new(1 << 30);
+            out.byte_files.insert(String::from("packed.bin"), packed.clone());
+            let t = Instant::now();
+            let stopped = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err();
+            let took = t.elapsed();
+            let same = out.byte_files.get("out.bin").is_some_and(|b| b == data);
+            if let Some(s) = stopped {
+                line += &format!("; Bravo stopped at line {}: {}", s.line, s.message);
+                bad += 1;
+                continue;
+            }
+            if !same {
+                bad += 1;
+            }
+            line += &format!("; Bravo {} {:.1} ms ({:.0} times Rust){}", if native { "with machine code" } else { "interpreted" }, took.as_secs_f64() * 1000.0, took.as_secs_f64() / rust.as_secs_f64(), if same { "" } else { " NOT THE SAME BYTES" });
+        }
+        println!("{}", line);
+    }
+    if bad == 0 {
+        println!("ok    the Bravo unpacker gave back every byte, as the Rust one does");
+        0
+    } else {
+        println!("FAIL  {} runs of the Bravo unpacker went wrong", bad);
+        1
+    }
+}
+
+/// The kernel's parts written in Bravo give the very bytes their Rust ones give, with machine
+/// code and without (the times are `bravotest engine`'s).
+fn engine_exact(score: &mut Score) {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let Ok(source) = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")) else {
+        score.check("engine: tests/engine/inflate.bravo is there", false, String::new);
+        return;
+    };
+    let code = compiled(&source, &here.join("tests/engine"));
+    score.check("engine: the deflate unpacker in Bravo passes the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
+    let Ok(code) = code else { return };
+    let text = std::fs::read(here.join("../../docs/language.md")).unwrap_or_default();
+    let runs: Vec<u8> = (0..30_000).map(|i| if i % 3000 < 2400 { 0 } else { (i % 7) as u8 }).collect();
+    for (name, data) in [("text", text), ("long runs", runs), ("a short phrase", b"hello hello hello".to_vec())] {
+        let packed = bravotest::flate::deflate(&data);
+        for native in [true, false] {
+            let mut out = Out::new(1 << 30);
+            out.byte_files.insert(String::from("packed.bin"), packed.clone());
+            let stopped = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err();
+            let same = stopped.is_none() && out.byte_files.get("out.bin").is_some_and(|b| *b == data);
+            score.check(&format!("engine: the deflate unpacker in Bravo gives back {} as packed by Theos's packer ({})", name, if native { "with machine code" } else { "interpreted" }), same, || format!("stopped: {:?}", stopped.map(|s| (s.line, s.message))));
+        }
+    }
 }

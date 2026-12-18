@@ -14,3 +14,8 @@ pub mod math;
 pub mod game;
 #[path = "../../../src/bravo/mod.rs"]
 pub mod bravo;
+/// Theos's deflate packer and unpacker in Rust: what the first part of the kernel written in
+/// Bravo (`tests/engine/inflate.bravo`) is held against.
+#[allow(dead_code)]
+#[path = "../../../src/flate.rs"]
+pub mod flate;

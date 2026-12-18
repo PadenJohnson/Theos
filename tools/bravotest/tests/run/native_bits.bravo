@@ -1,0 +1,58 @@
+-- `machine`'s words for bits, done as instructions and machine code: every one, with
+-- counts at and past their edges, numbers below nothing, fields of fields, and items added
+-- to a list; the last stops the program, as it must with machine code and without.
+
+use machine
+
+record Inner
+    bits: whole = 0
+    row: list of whole = []
+end
+
+record Outer
+    inner: Inner = Inner()
+    n: whole = 0
+end
+
+function mix(seed: whole, rounds: whole) returns whole
+    var x = seed
+    repeat rounds times
+        x = bits_xor(x, shift_left(low_bits(x, 40), 13))
+        x = bits_xor(x, shift_right(x, 7))
+        x = bits_and(bits_or(x, 1), bits_not(shift_left(1, 62)))
+    end
+    return x
+end
+
+function main()
+    show bits_and(12, 10)
+    show bits_or(12, 10)
+    show bits_xor(12, 10)
+    show bits_not(0)
+    show bits_not(-1)
+    show shift_left(1, 0)
+    show shift_left(1, 63)
+    show shift_left(3, 62)
+    show shift_right(-16, 2)
+    show shift_right(255, 63)
+    show low_bits(-1, 0)
+    show low_bits(-1, 1)
+    show low_bits(-1, 63)
+    show low_bits(-1, 64)
+    show low_bits(1000, 3)
+    show mix(12345, 1000)
+    var o = Outer()
+    for i from 1 to 20
+        o.inner.bits = bits_or(o.inner.bits, shift_left(1, i))
+        add(change o.inner.row, low_bits(o.inner.bits, i div 2))
+        o.n = o.n + count(o.inner.row)
+    end
+    show o.inner.bits
+    show o.inner.row
+    show o.n
+    var places = 60
+    while places < 70
+        show shift_left(1, places)
+        places = places + 1
+    end
+end
