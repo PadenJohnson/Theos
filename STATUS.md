@@ -74,6 +74,10 @@ to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The kernel into Bravo: the first part** (18 December, night): the deflate unpacker
+  written in Bravo gives back every byte the Rust one does; Bravo's compiler learned
+  `machine`'s words for bits, a field's lists and adding to a list as instructions and
+  machine code, which made it twice as quick (121 times slower than Rust, from 246).
 - **The first sound sooner, begun** (18 December): the sentence a reading waits for is made a
   stretch at a time, each exactly as the whole would have it, and plays while the rest is
   made once the rest is sure to come in time; made whole as before where a computer is too
@@ -114,11 +118,19 @@ Newest first; each has its account, with figures, in
 - **Locking**: every part optional, the person chooses what's locked and how hard, the
   computer's security chip used where there is one, and by default no key that restores
   everything (a forgotten passphrase means the file stays locked).
-- **Bravo is how Theos is added to**, and Rust shrinks to the kernel and the engines. The
-  translator from Bravo to Rust is dropped (it would have tied Theos's apps to Rust's
-  compiler for good); the game studio is written in Bravo. The kernel itself stays in Rust:
-  memory that can't be misused by mistake, in the part where a mistake takes everything
-  down, is worth more than being without it, until Bravo can promise the same.
+- **Bravo all the way** (18 December 2026): Bravo is how Theos is added to, and the kernel
+  moves into it too, a part at a time, each held against the Rust one in tests and timed,
+  and moved only once it's as quick; Rust's core last. Bravo already promises what Rust
+  gives the kernel (no memory misused by mistake), with checks where Rust has proofs. The
+  translator from Bravo to Rust is dropped (it would have tied Theos to Rust's compiler for
+  good); the game studio is written in Bravo.
+- **Bravo programs kept apart by the language**, not by the processor (18 December 2026):
+  code Theos's compiler has checked needs no switch of page tables to call into Theos, as
+  in Microsoft's Singularity (which measured hardware isolation at 25 to 33% of the time,
+  the language's checks under 5%). Apps in Rust keep the processor's protection.
+- **Learning, where it measures better** (18 December 2026): measured rules as now; a
+  learned read-ahead at start; small neural predictors in the system where they beat the
+  rules on the computer itself; and learning in Bravo's compiler once it optimises.
 - **Quicker ways are chosen on each computer, not for all**: tried both ways where it runs,
   kept only where it gains, and only where nobody can see or hear the difference (held
   against the full way by the tests); Settings shows what was chosen, with On and Off for
@@ -130,15 +142,41 @@ Newest first; each has its account, with figures, in
 Across everything below, in this order:
 
 1. **The E6530's next log** (no code: it settles most of the list above).
-2. **The first sound of a reading sooner, finished** (The voice, 1).
-3. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
+2. **The kernel into Bravo, the compiler's next lessons** (The kernel in Bravo, 1): until
+   Bravo's machine code is close to Rust's, no part can move without making Theos slower.
+3. **The first sound of a reading sooner, finished** (The voice, 1).
+4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
-4. **The graphics chip doing the drawing** (Graphics, 1): the largest single gain, for games
+5. **The graphics chip doing the drawing** (Graphics, 1): the largest single gain, for games
    and for the desktop.
-5. **Storage that checks itself and can go back in time** (Storage, 1).
-6. **Permissions for each app** (Safety, 1).
+6. **Storage that checks itself and can go back in time** (Storage, 1).
+7. **Permissions for each app** (Safety, 1).
 
 ## To do
+
+### The kernel in Bravo
+
+Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately").
+([docs/development.md](docs/development.md), "The kernel into Bravo";
+[docs/language.md](docs/language.md), "How fast".)
+
+1. **The compiler's next lessons**, in the order the first part's profile gives them: calls
+   that hand a record over to be changed, in machine code, and small functions written
+   into their callers; adding to a list and `count` in machine code; values kept in the
+   processor's registers across instructions; then the optimiser proper (loops, registers
+   for a whole function). Measured each time on the unpacker against Rust (`bravotest
+   engine`: 121 times slower now); parts move once it's within a little of Rust.
+2. **What a kernel needs of the language**: numbers of an exact size as types of their own
+   (`byte`, `int32`, `array 16 of byte`) and a list of bytes a byte each (a byte takes
+   sixteen now); then, under the language's checks, a device's memory and its interrupts
+   handed to the code that drives it.
+3. **The parts, easiest first**, each exact against the Rust and as quick: the engines that
+   only work bytes and numbers out (deflate, PNG, zstd, JPEG, the check sums), then the
+   file systems, then the drivers, and the core (memory, interrupts, the cores' work) last.
+4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
+5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
+   switch of page tables, for programs the compiler has checked; Rust apps keep the
+   processor's protection.
 
 ### Graphics and the screen
 
@@ -233,6 +271,18 @@ remembered).
    Bridge): with the picture still, the panel shows its own copy and the graphics link and
    the memory reads behind it rest.
 
+### Learning, where it measures better
+
+1. **A learned read-ahead at start**: Theos notes which parts of the disk each start reads,
+   in order, and reads them in one sweep the next time (as Windows' prefetch does):
+   statistics, not a network; a quicker start on slow disks and sticks.
+2. **Small neural predictors in the system** (as LinnOS predicts slow disk reads with a
+   three-layer network): first, how long a core will be idle, to choose how deeply it
+   sleeps; each kept only where, on the computer itself, it measures better than the rule
+   it would replace, and run on the neural engine ("The voice and the neural engine", 3).
+3. **Learning in Bravo's compiler** (as Google's MLGO does for LLVM's inlining: 3 to 7%
+   smaller code): once the compiler optimises at all.
+
 ### Safety and privacy
 
 1. **Permissions for each app**: an app reaches only what it was given (its own folder, a
@@ -267,22 +317,18 @@ Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
 
 ([docs/language.md](docs/language.md), [docs/games.md](docs/games.md).)
 
-1. **More of a program as machine code**: items added to a list (which needs a list's memory
-   counted by its room, not its items); counted values written into lists and records;
-   texts compared; tables; loops that change each item of a list on every core, and a way
-   to see what was shared out. (Keeping machine code between runs isn't needed: measured, a
-   program is read, checked and given machine code in about a hundredth of a second.)
-2. **Numbers of an exact size** in the `machine` sub-language, as types of their own
-   (`byte`, `int32`, `array 16 of byte`): what makes big files and fast work on them
-   possible (bytes are a list of whole numbers now: sixteen bytes of memory a byte); then
-   one of Theos's small pieces rewritten in Bravo with them.
-3. **More of Theos's own apps in Bravo**: the Clock, then Notes; for them, an app closing
+1. **More of a program as machine code**, beyond what the kernel's parts need ("The kernel in
+   Bravo", 1): counted values written into lists and records; texts compared; tables;
+   loops that change each item of a list on every core, and a way to see what was shared
+   out. (Keeping machine code between runs isn't needed: measured, a program is read,
+   checked and given machine code in about a hundredth of a second.)
+2. **More of Theos's own apps in Bravo**: the Clock, then Notes; for them, an app closing
    itself.
-4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
+3. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
    canvas that fills the window); and a way to say part of the state follows a thing.
-5. **Later**: charts in `data`; a place for files many programs share; searching the guide;
+4. **Later**: charts in `data`; a place for files many programs share; searching the guide;
    a written definition of the language, with a version 1 programs can rely on; the visual
    builder (screens laid out by dragging, then blocks for code).
 
