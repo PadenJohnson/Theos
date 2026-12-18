@@ -74,6 +74,11 @@ to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The compiler's first lessons for the kernel** (18 December, last): small functions are
+  written into the functions that call them, and machine code now adds to a list, counts
+  one, reads a list in a record and sets its items; the unpacker in Bravo is six times
+  quicker (11 ms instead of 65 for 77 KB of text: 20 times slower than Rust, from 126),
+  with every check holding on the Pi and in the test machine as a PC.
 - **The kernel into Bravo: the first part** (18 December, night): the deflate unpacker
   written in Bravo gives back every byte the Rust one does; Bravo's compiler learned
   `machine`'s words for bits, a field's lists and adding to a list as instructions and
@@ -142,8 +147,9 @@ Newest first; each has its account, with figures, in
 Across everything below, in this order:
 
 1. **The E6530's next log** (no code: it settles most of the list above).
-2. **The kernel into Bravo, the compiler's next lessons** (The kernel in Bravo, 1): until
-   Bravo's machine code is close to Rust's, no part can move without making Theos slower.
+2. **The kernel into Bravo, the compiler's next lessons** (The kernel in Bravo, 1): values
+   kept in the processor's registers next. Until Bravo's machine code is close to Rust's,
+   no part can move without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -160,12 +166,16 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
 ([docs/development.md](docs/development.md), "The kernel into Bravo";
 [docs/language.md](docs/language.md), "How fast".)
 
-1. **The compiler's next lessons**, in the order the first part's profile gives them: calls
-   that hand a record over to be changed, in machine code, and small functions written
-   into their callers; adding to a list and `count` in machine code; values kept in the
-   processor's registers across instructions; then the optimiser proper (loops, registers
-   for a whole function). Measured each time on the unpacker against Rust (`bravotest
-   engine`: 121 times slower now); parts move once it's within a little of Rust.
+1. **The compiler's next lessons**, in the order the unpacker's profile gives them. Done
+   (18 December): small functions written into their callers (which also took away the
+   calls that handed a record over), and adding to a list, `count`, a record's lists read
+   and their items set, in machine code. Next: values kept in the processor's registers
+   across instructions (machine code is now three quarters of the time, and each
+   instruction reads and writes its places in memory, a record's field through three
+   addresses each time); then the packed bytes read into a list a byte at a time (4%) and lists let
+   go of (7%); then the optimiser proper (loops, registers for a whole function). Measured
+   each time on the unpacker against Rust (`bravotest engine`: 20 times slower now);
+   parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
    (`byte`, `int32`, `array 16 of byte`) and a list of bytes a byte each (a byte takes
    sixteen now); then, under the language's checks, a device's memory and its interrupts
