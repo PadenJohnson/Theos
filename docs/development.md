@@ -53,6 +53,7 @@ may point the other way now.)
 - [Functions of a real number: Theos's own (2026-12-17)](#functions-of-a-real-number-theoss-own-2026-12-17)
 - [The ACPI reader: Theos's own (2026-12-17)](#the-acpi-reader-theoss-own-2026-12-17)
 - [Smaller numbers, the second step: the natural voice in 16 bits, and what wasn't worth it (2026-12-18)](#smaller-numbers-the-second-step-the-natural-voice-in-16-bits-and-what-wasnt-worth-it-2026-12-18)
+- [The voice's tensors: fused, on every core, packed once (2026-12-18, later)](#the-voices-tensors-fused-on-every-core-packed-once-2026-12-18-later)
 
 **Apps**
 
@@ -1793,6 +1794,91 @@ twice (once under the name the exporter gave them, once under the one Theos uses
 - *8-bit sums with dot-product instructions*: none of the computers at hand has them (the
   Pi 4's Cortex-A72, the E6530's Ivy Bridge and the Ryzen 7 5800X's Zen 3 don't; a Pi 5's
   Cortex-A76 does). Left until one can be measured.
+
+## The voice's tensors: fused, on every core, packed once (2026-12-18, later)
+
+Asked for: "find and research and be inventive of making the OS tensors efficient, effective
+and fast ... at low levels of the machine ... or set up the OS to better the tensors". The
+natural voice (`speech/vits.rs`) is Theos's one neural network, so it was the test bed. What
+an ML framework's compiler does (fusing steps, planning memory, choosing kernels for the
+machine) Theos does by hand here, and Theos, being the whole system, also owns what a
+framework can't: the page tables, the cores and their waking, the processor's speed.
+
+**Measured first** (`tools/speechtest`, 12.2 s of speech, the Pi 4's processor, with a
+stage timer since taken out): four threads made it only 2.1 times quicker than one (9.41 s
+against 4.53). The convolutions themselves spread well; what didn't were the steps between
+them, each on one core, over signals of several megabytes in the decoder:
+
+- a leaky ReLU copied the whole signal before every decoder convolution, and each residual
+  connection added two signals in a pass of its own;
+- each convolution's result was first filled with zeros, then written over;
+- the flow's gate (tanh times sigmoid) and its sums, and the decoder's averaging and last
+  tanh, were each a loop on one core;
+- the encoder's attention (530 ms of its 1,138) ran on one core, reading each place's query
+  and key `n` numbers apart;
+- every convolution's weights were packed into its inner loop's layout again at every call,
+  on one core: 250 to 340 ms of the 3.6 s.
+
+**What was done**, all of it leaving the sound bit for bit the same (the same numbers summed
+in the same order; `speechtest` wrote identical files before and after, both ways of keeping
+the weights):
+
+- **Fused steps.** A convolution takes what's done to its input as it's read (`Pre`: a
+  leaky ReLU, a ReLU) and something to add as it stores its result (`conv_with`'s `add`,
+  `store_row`): the activation happens as each core copies its block, the residual
+  connection as the sums leave the registers. The decoder's blocks no longer copy their
+  input at all (`y` is `x` itself until a convolution makes a new one), and the last
+  block's sum and the average are one pass.
+- **No zeroing** of results every number of which is written (`T2::unset`).
+- **Every step on every core** (`each`: stretches of 16,384 numbers; shorter ones stay on
+  one core), and the transposed convolutions' phases put in place an output channel a part.
+- **Attention by rows**: each head's queries and keys laid out as rows of their numbers,
+  so the dot products read along memory, and eight query places a part, on every core.
+- **Weights packed once**, when the voice is read (`Tensor::packed`, a packing for each
+  phase of the upsampling layers), in place of the weights as read: the same memory, no
+  packing per sentence. Reading the voice takes about 0.3 s more for it, in the background.
+
+**Results.** On the Pi 4's processor (the speech tool): 4.68 s at the start of the day, 4.06
+after the fusion, 3.55 with the attention, 3.30 with the packing: 29% less, as the speech
+tool runs it. The peak memory fell another 8 MB (110 MB with the big weights in 16 bits).
+In Theos itself (64-bit ARM under KVM, four cores, the debug kernel), the two test
+sentences took 2,261 and 2,278 ms before and 1,945 and 1,970 after: 14% less there (the
+speech tool starts threads for every step, which the old code's many small steps paid for
+more; Theos's cores are already waiting). Checked again: `speechtest --check` and the
+kernel's `selftest=grain` hold the fused convolution with 16-bit weights against 32-bit,
+no difference, on ARM and on a PC in QEMU.
+
+**At the machine's level, what Theos already does**, found while looking:
+
+- *Big pages.* The research says large pages help a big model by sparing the processor's
+  address cache (one paper measured page-table walks falling from 7.7% of the cycles to
+  0.7%). Theos's boot loader already maps all of Theos's memory with the largest pages that
+  fit (1 GiB and 2 MiB), and the voice lives there. Apps' memory is in 4 KiB pages: a
+  neural network in an app would want its big buffers in 2 MiB ones.
+- *Waking the cores.* A sentence is a few hundred steps spread over the cores. The cores
+  linger 100 µs after each before sleeping (`smp::LINGER_US`), so a step after a step
+  doesn't wait for them to wake from the deep idle states.
+- *Instructions for this processor.* Each path is measured where it runs (the voice's 16-bit
+  weights, the grain filter's planes) and the quicker kept.
+
+**Looked at and not done:**
+
+- *Depth-first tiling of the decoder* (running a stretch of time through every layer before
+  the next, so the signals stay in the caches): its reach is about 12 frames either way and
+  its last stage holds about 16 KB a frame, so stretches small enough for the Pi 4's 1 MB
+  second-level cache would have to overlap by as much as they hold, doubling the work. It
+  doesn't pay for speed here. It would pay for the first sound of a reading coming sooner
+  (on the to-do).
+- *Winograd's fewer multiplications* for the decoder's small kernels: up to 2 to 3 times
+  quicker per layer on ARM in the papers, but not the same numbers, and less accurate as
+  the kernel grows: to be tried with the speech checks (`check.py`) before trusting it.
+- *8-bit sums with dot products*: no processor at hand has them.
+
+Sources read: the DeFiNES depth-first scheduling paper (arXiv 2212.05344), Lin, Georganas
+and Owens on fusing convolutions on multicore CPUs (EasyChair preprint NLd7), the SLIDE
+paper's huge-page measurements (arXiv 1903.03129), Ampere's arm64 page-size guide, a study
+of streaming vocoders on CPUs (arXiv 2506.03554), and papers on Winograd convolution on ARM
+and its accuracy (arXiv 1903.01521, 1803.10986).
 
 # Apps
 

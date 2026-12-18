@@ -536,7 +536,10 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   background; a reading asked for before then waits for it. Settings > Sound > Natural voice
   shows which one and turns it off. It needs a processor with two cores or more. **Less
   memory** (new): the voice's big weights stay in 16 bits where that's as quick (see Smaller
-  numbers), and weights it kept twice are kept once: 58 MB less, and as quick.
+  numbers), and weights it kept twice are kept once: 58 MB less, and as quick. **Quicker**
+  (new): the voice's steps run inside its convolutions and on every core, and its weights
+  are arranged once when it's read: each sentence is made about 14% quicker in Theos on a
+  Pi 4's processor, with the same sound.
 - **The built-in voice**, when there's no natural one: made inside Theos as the talking
   computers of the 1980s made theirs (no voice recordings at all): English spelling turned
   into sounds by the US Navy's letter-to-sound rules
