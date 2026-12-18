@@ -78,9 +78,9 @@ on it yet. The feature list marks each *waiting for a try*.
   Meltdown and has VT-d: its log's `pti:` and `iommu:` lines, `iommu=2` in Settings.txt a
   minute after start, and whether everything (USB, the disk, Wi-Fi, sound, the NVIDIA chip)
   still works
-- 16-bit numbers in the 3D Viewer's ray-traced view, chosen by measuring (17 December 2026,
-  late): the E6530's log line `3d: the grain filter took ... kept on this computer` says
-  what its processor found
+- 16-bit numbers in the 3D Viewer's ray-traced view and in the natural voice, chosen by
+  measuring (17 and 18 December 2026): the E6530's log lines `3d: the grain filter took ...
+  kept on this computer` and `speech: a test layer took ...` say what its processor found
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -249,7 +249,7 @@ picture", "A beach that looks more real".)
 
 - **The first step of smaller numbers**: the ray-traced view's grain filter keeps its planes
   as 16-bit floats where the processor converts them itself, chosen on each computer by
-  timing both ways (Settings > Display > Drawing, "Smaller numbers": Automatic, On, Off).
+  timing both ways (Settings' "Smaller numbers": Automatic, On, Off; now in This PC).
   Within 0.2% of the 32-bit filter on average. On the Pi 4's processor 16-bit is 23% slower
   on one core and 7% quicker on all four.
 - **Zooming in Photos**: the wheel round the pointer, - and + buttons, a click to 250% and
@@ -262,6 +262,22 @@ picture", "A beach that looks more real".)
 - **The beach in Experiments**: clouds, a flat horizon, haze, deep blue to turquoise water
   with caustics in the shallows, sand with grains, wind ripples and a wet shine; the
   waves as they were. A picture takes about a third longer.
+
+## Done 18 December 2026: smaller numbers, the second step
+
+([docs/development.md](docs/development.md), "Smaller numbers, the second step".)
+
+- **The natural voice in 16 bits**: its big weights stay the voice file's own 16-bit numbers
+  where the processor widens them itself and it's as quick (timed as the voice is read);
+  its inner loop takes a tap's eight weights at once, in either size. Weights it kept twice
+  are kept once. On a Pi 4: 58 MB less memory, as quick, the same sound either way (its
+  tiniest weights, under 2^-14, now taken as nothing on every computer: a change of at most
+  0.4%, which can't be heard).
+- **Settings' "Smaller numbers"** moved to This PC > Processor, and says what the voice
+  found.
+- The rest of the list measured: the 3D post-processing, the shadow map and the desktop's
+  glass would gain too little to see; 8-bit sums wait for a processor with dot products.
+  What's left is in "To do: quicker 3D and 2D with smaller numbers" below.
 
 ## Next: six advances, in this order
 
@@ -328,16 +344,30 @@ It's to be **a choice made for each computer, not a change for all**:
   on the test scenes (`tools/g3dtest`, `selftest=graphics`): no more than a fraction of a
   step of 255 apart on average, as the 3D core's vector paths are now. The last step down
   to the screen's 8 bits is dithered, so gradients don't band.
-- **Settings shows it** (Settings > Display > Drawing: "Smaller numbers: automatic, on,
-  off"); On and Off are there for comparing.
+- **Settings shows it** (Settings > This PC > Processor: "Smaller numbers: automatic, on,
+  off", and what the voice found); On and Off are there for comparing.
 
 **Done (17 December 2026, late):** 16-bit floats for the 3D grain filter's planes, measured
 on each computer as it runs (three pictures each way, kept if at least 5% quicker); held to
-the 32-bit filter by `tools/g3dtest`. Left, in order: 16-bit floats for the rest of the
-post-processing; 16-bit depth for the lamp's shadow map; the desktop's glass, shadows and scaling in 16-bit whole
-numbers sixteen pixels at a time; 8-bit arithmetic on processors with dot products. (Also
-found, not yet on this list: the natural voice's weights, sound's last step to 16 bits, and
-dithering on the display chip for 6-bit laptop panels.)
+the 32-bit filter by `tools/g3dtest`.
+
+**Done (18 December 2026):** the natural voice's big weights kept in 16 bits where that's as
+quick (timed as the voice is read), and the weights it kept twice kept once: 58 MB less on a
+Pi 4, as quick, the same sound either way. **Measured and left alone**, as they'd gain
+too little to see: the rest of the ray-traced view's post-processing (29 ms of a picture
+whose grain filter takes 827), the lamp's shadow map (5 to 9 ms of 72 to 146: at most 2 ms
+to save), the desktop's glass (already 16-bit whole numbers, and remembered).
+
+Left, in the order I'd take them:
+
+1. **The ray tracer's tree of boxes in fewer bits**, for big models: each box kept as small
+   steps within its parent's (8 or 16 bits instead of six 32-bit floats), as fast ray
+   tracers do. Worth it only where the tree is bigger than the caches (a model of hundreds
+   of thousands of triangles), so to be measured on such a model first.
+2. **8-bit sums on processors with dot products** (a Pi 5's Cortex-A76, Intel and AMD with
+   VNNI): none of the computers at hand has them, so it waits for one that can be measured.
+3. Sound's last step down to 16 bits dithered, and dithering on the display chip for 6-bit
+   laptop panels (for quality, not speed).
 
 ## Being worked on now: Theos on its own feet
 
