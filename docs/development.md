@@ -83,6 +83,7 @@ may point the other way now.)
 - [The Calculator in Bravo, and what Bravo needed for it (2026-12-16)](#the-calculator-in-bravo-and-what-bravo-needed-for-it-2026-12-16)
 - [The Game Studio, in Bravo (2026-12-16, later)](#the-game-studio-in-bravo-2026-12-16-later)
 - [`for each change` in machine code, and `machine` (2026-12-16, afternoon)](#for-each-change-in-machine-code-and-machine-2026-12-16-afternoon)
+- [The kernel into Bravo: the first part, and what the compiler learned (2026-12-18, night)](#the-kernel-into-bravo-the-first-part-and-what-the-compiler-learned-2026-12-18-night)
 
 **Games and 3D**
 
@@ -3154,6 +3155,72 @@ Third and fourth of the six under "Theos on its own feet".
 - **Measured** (`bravotest bench`, Raspberry Pi 4, nothing else running): balls 25.3 ms
   (65 before; 153 the interpreter alone, 205 stepped), calls 46.5, fib 19.9, primes 79.5,
   words 419.
+
+## The kernel into Bravo: the first part, and what the compiler learned (2026-12-18, night)
+
+Asked: "Is the kernel still in Rust? I would like you to work on replacing that ... research
+options for simplicity and speed". It is: 248,000 lines in 410 files (1,068 `unsafe`
+blocks, 181 of machine code written in), with 60,000 more in the apps and 4,000 in the boot
+loader; Bravo's compiler is 15,000 of the kernel's lines. Looked at first: Project Oberon
+(a whole system, its compiler included, in its own language, in about 12,000 lines),
+Microsoft's Singularity (programs in a checked language kept apart without the processor's
+protection: hardware isolation measured at 25 to 33% of the time, the language's checks
+under 5%), TempleOS (one language from the kernel to the shell, compiled as it's used), and
+learning in systems (LinnOS's small network deciding per disk read, Google's MLGO steering a
+compiler's choices). The choices put to the person, and what they chose:
+
+- **Bravo all the way**: Bravo grows what a kernel needs and an optimising compiler, and the
+  kernel moves into it a part at a time, each held against the Rust one in tests and timed,
+  the Rust core last;
+- **first, one engine part in Bravo**, to measure the distance;
+- **Bravo programs kept apart by the language**, not the processor, for speed;
+- **learning**: measured rules as now, a learned read-ahead at start, small neural
+  predictors where they measure better than rules, and learning in Bravo's compiler.
+
+**The first part** (`tools/bravotest/tests/engine/inflate.bravo`): deflate unpacked, step for
+step as `src/flate.rs` does it (bits read lowest first, canonical Huffman codes looked up by
+ten bits at once, the fixed and the stored blocks, matches that run into themselves),
+about 300 lines. `bravotest engine` packs text, bytes that don't pack, a short phrase and
+long runs with Theos's packer, has the Bravo program unpack them, holds the result against
+the original, and times both; Bravo's regular checks now include it (with machine code and
+without). It gave back every byte the first time.
+
+**How far it was**, on the Pi 4's processor (77 KB of text): Rust 0.54 ms; Bravo 132 ms with
+machine code, 155 ms without: machine code barely helped. `bravotest ins` showed why: every
+`bits_and`, `shift_left` and `low_bits` was handed back to the interpreter as a word of
+`machine`, as were `count(b.data)` and `b.data[b.pos]` (a field's list) and every
+`add(change out, s)`, each a tree the interpreter walks between pieces of machine code.
+
+**What the compiler learned**:
+
+- **Bits as sums** (`Op::AndW`, `OrW`, `XorW`, `ShlW`, `ShrW`, `LowW`): the lowering makes
+  `machine`'s words for bits into instructions (`bits_not` an exclusive-or with every bit),
+  the interpreter does them with the very sentences the words say for a count out of
+  range, and machine code does them on both processors (`Asm::bits`: and, or, eor, lslv,
+  asrv on ARM; and, or, xor, shl and sar by `cl` on a PC), handing a count past 63 back to
+  the interpreter to say so (or, for `low_bits` 64, to keep all of it).
+- **A field of a field, and an item or the count of a field's list**: the outer part into
+  a working place, the instruction, and the working place emptied at once (something still
+  holding a list would have it copied the next time it changed).
+- **Something added to one of the function's lists** (`add(change list, x)`): the `Push`
+  instruction, where it was a tree.
+- Checked: all of Bravo's checks (661 now), and a new test program
+  (`tests/run/native_bits.bravo`: every bit word, counts at and past their edges, numbers
+  below nothing, fields of fields, items added, a shift past 63 stopping the program) the
+  same with machine code and without; it's also in the Terminal's `selftest`, which is how
+  the PC's machine code is tried: in the test machine as a PC, all eight of its programs
+  showed what the interpreter alone shows, the new one to the last sentence.
+
+**Results**: the text in 64 ms instead of 132 (121 times Rust, from 246), long runs in 7.8
+instead of 20 (32 times Rust). The profile of what's left says where the rest goes: the
+interpreter's own loop is 46% of the time, and most of the remainder is the work around
+calls that hand a record over to be changed (`fill(change b)`, `take(change b, k)`,
+`read(codes, change b)`: frames, handing over, letting go of values) and adding to a list.
+Machine code itself hardly shows. So the next lessons, in order: calls that hand a record
+over, in machine code, with small functions written into their callers; adding to a list
+and `count` in machine code; values kept in the processor's registers across
+instructions. A part moves into the kernel only once it's as quick as the Rust it
+replaces.
 
 # Games and 3D
 

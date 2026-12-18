@@ -952,7 +952,8 @@ program with a sentence, as an item that isn't there does. What `machine` isn't,
 be for some time, is a way to reach hardware from a program: that needs a way for Theos to
 hand one device to one program as it hands apps their files. Numbers of an exact size as
 types of their own (`byte`, `int32`, `array 16 of byte`) are still only designed: until
-then `low_bits` does their work.
+then `low_bits` does their work. The words for bits are worked out as sums are, by
+instructions and machine code (since 18 December 2026): an engine's loops are full of them.
 
 ## Safe by design, and fast for the same reason
 
@@ -1301,13 +1302,24 @@ What's left of the speed, in order:
    here does yet: machine code calls nothing but itself); values kept in the processor's
    registers across instructions. Each widens what's covered; none needs anything of the
    language changed.
-2. **Through Rust, for apps that ship with Theos.** Because a Bravo program is all values
-   with known types, each construct has a direct equivalent in Rust. A translator on the
-   computer that builds Theos turns a Bravo app into Rust, and Rust's optimiser does the
-   rest: the speed of an app written in Rust by hand, without Theos needing that optimiser
-   itself.
-3. **Its own optimiser.** Closing the last of the gap on Theos itself is the long part:
-   years of work for C's and Rust's compilers.
+2. **Its own optimiser.** Closing the last of the gap on Theos itself is the long part:
+   years of work for C's and Rust's compilers, and now the way: Theos's kernel is to move
+   into Bravo (decided 18 December 2026), a part at a time, each only once it's as quick
+   as the Rust it replaces. (A translator from Bravo to Rust stood here; it was dropped on
+   16 December, as it would have tied Theos to Rust's compiler for good.)
+
+**The first part of the kernel in Bravo** (18 December 2026, night): the deflate unpacker,
+`tools/bravotest/tests/engine/inflate.bravo`, byte for byte as `src/flate.rs`, timed by
+`bravotest engine` on the Pi 4 (77 KB of text):
+
+| | Bravo with machine code | Bravo, the interpreter alone | Rust | Times slower than Rust |
+|---|---|---|---|---|
+| That morning | 132 ms | 155 ms | 0.54 ms | 246 |
+| With `machine`'s words for bits, a field's list and adding to a list as instructions and machine code | 64 ms | 111 ms | 0.53 ms | 121 |
+
+What it measured next: calls that hand a record over to be changed are most of what's
+left, then adding to a list and `count`; machine code itself hardly shows
+([development.md](development.md), "The kernel into Bravo").
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1317,7 +1329,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (648 checks: 90 programs run and held against what they should show,
+   `tools/bravotest` (661 checks: 91 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
@@ -1352,12 +1364,17 @@ stops making things from taking the computer's memory.
    over every core (questions asked of lists, and such tasks). Next for it: loops that
    change each item of a list by itself, and a way for a program's writer to see what was
    shared out.
-8. The translator to Rust, and one of Theos's small apps rewritten in Bravo to prove it.
+8. **Done:** one of Theos's apps rewritten in Bravo (the Calculator, then the Game
+   Studio). The translator to Rust that stood here is dropped (16 December 2026).
 9. **Begun:** Bravo's own compiler in Theos. Machine code is made, for the PC and for ARM,
-   from the instructions for sums, comparisons, loops, plain values in lists and records,
-   calls of the program's own functions, and texts, lists, tables and records handed
-   about; the rest is still the interpreter's ("How it's built", "How fast"). Next:
-   `for each change`, counted values written into lists and records, texts compared.
+   from the instructions for sums, comparisons, bits, loops, plain values in lists and
+   records, calls of the program's own functions, `for each change`, and texts, lists,
+   tables and records handed about; the rest is still the interpreter's ("How it's built",
+   "How fast"). **Then the kernel** (decided 18 December 2026): Bravo grows what a
+   kernel needs and an optimiser, and Theos's kernel moves into it a part at a time; the
+   first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"). Next:
+   calls that hand a record over in machine code, small functions written into their
+   callers, adding to a list and `count` in machine code, values kept in registers.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the
