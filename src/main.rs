@@ -783,6 +783,9 @@ extern "C" fn kernel_main() -> ! {
     gfx::set_bold_all(settings.bold_text);
     speak::set_voice(settings.speech_voice());
     speak::set_natural(settings.natural_voice);
+    // (The natural voice's weights in 16 bits where that's no slower: timed as it's read.)
+    speech::vits::set_numbers(settings.numbers);
+    speech::vits::set_clock(cpu::now_us);
     if boot_option("saytest") {
         speak::SAY_TEST.store(true, Relaxed);
     }
@@ -1119,6 +1122,9 @@ extern "C" fn kernel_main() -> ! {
         // planes in them against 32-bit.
         let bad = math::half::check();
         kprintln!("selftest: half {} ({} conversions differed; the processor's own: {})", if bad == 0 { "PASSED" } else { "FAILED" }, bad, if math::half::available() { "checked" } else { "not on this processor" });
+        if let Some(d) = speech::vits::check_half() {
+            kprintln!("selftest: the voice's 16-bit weights {} (largest difference from 32-bit {:e})", if d == 0.0 { "PASSED" } else { "FAILED" }, d);
+        }
         if let Some((worst, mean)) = g3d::post::check_half(320, 200) {
             kprintln!("selftest: grain in 16 bits {} (at worst {:.4} of the light, {:.5} on average)", if worst < 0.03 && mean < 0.002 { "PASSED" } else { "FAILED" }, worst, mean);
         }

@@ -298,7 +298,7 @@ impl Grain {
 
 // ---- 32-bit or 16-bit, for this computer ------------------------------------------------------
 //
-// Settings > Display > Drawing, "Smaller numbers": automatic (0), on (1), off (2). On
+// Settings > This PC > Processor, "Smaller numbers": automatic (0), on (1), off (2). On
 // automatic, the first filters of pictures alternate between the two ways, each timed; the
 // 16-bit way is kept only if it took at least 5% less time a pixel at its best. Only where
 // the processor converts halves itself (`half::available`); never where it doesn't.

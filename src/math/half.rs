@@ -132,6 +132,25 @@ pub unsafe fn load4(p: *const u16) -> F4 {
     }
 }
 
+/// Eight halves from `p` as two sets of four floats (the first four, the next four). Only
+/// where `available()`.
+///
+/// # Safety
+/// `p` must point at eight halves.
+#[inline(always)]
+pub unsafe fn load8(p: *const u16) -> (F4, F4) {
+    #[cfg(target_arch = "aarch64")]
+    {
+        let (lo, hi): (F4, F4);
+        unsafe { core::arch::asm!("ldr {h:q}, [{p}]", "fcvtl {lo:v}.4s, {h:v}.4h", "fcvtl2 {hi:v}.4s, {h:v}.8h", h = out(vreg) _, lo = out(vreg) lo, hi = out(vreg) hi, p = in(reg) p, options(pure, readonly, nostack, preserves_flags)) };
+        (lo, hi)
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    unsafe {
+        (load4(p), load4(p.add(4)))
+    }
+}
+
 /// Four floats into four halves at `p` (to the nearest, ties to even).
 ///
 /// # Safety

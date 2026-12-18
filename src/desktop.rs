@@ -1157,8 +1157,10 @@ impl Desktop {
     fn apply_settings(&mut self, n: Settings) {
         let old = self.settings;
         self.settings = n;
-        // (Smaller numbers in drawing, for the 3D drawn here; the apps read it themselves.)
+        // (Smaller numbers: for the 3D drawn here (the apps read it themselves) and the
+        // natural voice the next time it's read.)
         crate::g3d::post::set_numbers(n.numbers);
+        crate::speech::vits::set_numbers(n.numbers);
         // The Calendar's holidays: the chosen town's country's.
         crate::holidays::set_country(crate::places::country(n.place));
         if n != old {

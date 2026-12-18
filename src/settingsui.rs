@@ -165,7 +165,7 @@ enum Act {
     BoldText,
     Magnifier(usize),
     Night(usize),
-    /// Display > Drawing, "Smaller numbers": automatic, on, off.
+    /// This PC > Processor, "Smaller numbers": automatic, on, off.
     Numbers(u8),
     Warmth(usize),
     Accent(usize),
@@ -579,7 +579,7 @@ impl SettingsApp {
                 ui.end_card();
             }
             Page::Bluetooth => self.bluetooth(&mut ui),
-            Page::ThisPc => self.this_pc(&mut ui),
+            Page::ThisPc => self.this_pc(&mut ui, s),
             Page::About => {
                 ui.card("Theos");
                 let row = ui.row("Version", "", ROW);
@@ -843,7 +843,7 @@ impl SettingsApp {
         ui.end_card();
     }
 
-    fn this_pc(&self, ui: &mut Ui) {
+    fn this_pc(&self, ui: &mut Ui, s: &Settings) {
         // A laptop's battery first: what people look for here.
         if let Some(p) = crate::aml::latest().filter(|p| p.has_battery()) {
             ui.card("Battery");
@@ -913,6 +913,23 @@ impl SettingsApp {
             ui.info("Power", &format!("{}.{} W for the whole package", mw / 1000, mw % 1000 / 100));
         }
         ui.info("Vector unit", &crate::cpu::simd_text());
+        // 16-bit numbers where this processor is as quick or quicker with them (`g3d::post`,
+        // the natural voice's weights): tried both ways on each computer.
+        let can = crate::math::half::available();
+        let help = if can { "16-bit numbers where they're as quick here: ray-traced 3D, the natural voice" } else { "This processor has no quick way with 16-bit numbers, so it never uses them" };
+        let row = ui.row("Smaller numbers", help, ROW + 8);
+        let opts: Vec<(&str, bool, bool, Act)> = ["Automatic", "On", "Off"].iter().enumerate().map(|(i, &l)| (l, s.numbers as usize == i, can, Act::Numbers(i as u8))).collect();
+        ui.seg(row, &opts);
+        if let Some((half, full, h)) = crate::speech::vits::numbers_found() {
+            let what = if half { "Its big weights in 16 bits" } else { "Its weights in 32 bits" };
+            let v = if full > 0 && h > 0 {
+                let pct = (full as i64 - h as i64) * 100 / full as i64;
+                format!("{}: a test layer {}% {} with 16-bit", what, pct.abs(), if pct >= 0 { "quicker" } else { "slower" })
+            } else {
+                format!("{}, as chosen", what)
+            };
+            ui.info("The natural voice", &v);
+        }
         // What the firmware's code says about it (laptops).
         if let Some(f) = crate::aml::processor_now() {
             if let Some((lo, hi, n, allowed)) = f.speeds {
@@ -1299,15 +1316,6 @@ impl SettingsApp {
         ui.seg(row, &opts);
         let row = ui.row("How warm", "Like a lamp, or a candle", ROW + 8);
         let opts: Vec<(&str, bool, bool, Act)> = WARMTH.iter().enumerate().map(|(i, &(l, _))| (l, s.warmth == i, s.night != 0, Act::Warmth(i))).collect();
-        ui.seg(row, &opts);
-        ui.end_card();
-
-        ui.card("Drawing");
-        // Quicker 3D with 16-bit numbers where this processor gains (`g3d::post`).
-        let can = crate::math::half::available();
-        let help = if can { "16-bit numbers where this computer draws quicker with them (ray-traced 3D, so far)" } else { "This processor has no quick way with 16-bit numbers, so it never uses them" };
-        let row = ui.row("Smaller numbers", help, ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = ["Automatic", "On", "Off"].iter().enumerate().map(|(i, &l)| (l, s.numbers as usize == i, can, Act::Numbers(i as u8))).collect();
         ui.seg(row, &opts);
         ui.end_card();
 

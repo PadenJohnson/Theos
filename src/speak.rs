@@ -209,6 +209,11 @@ pub fn load_step(storage: &mut Storage, usb: &mut Usb, now: u64) -> bool {
         match r {
             Ok(v) => {
                 kprintln!("speech: natural voice \"{}\" ready ({} Hz)", name, v.rate);
+                match vits::numbers_found() {
+                    Some((half, 0, _)) => kprintln!("speech: its big weights kept in {} bits, as chosen in Settings", if half { 16 } else { 32 }),
+                    Some((half, full, h)) => kprintln!("speech: a test layer took {} us with 32-bit weights, {} us with 16-bit: its big weights kept in {} bits on this computer", full, h, if half { 16 } else { 32 }),
+                    None => {}
+                }
                 n.voice = Some(Arc::new(v));
                 n.status = Natural::Ready(name);
             }

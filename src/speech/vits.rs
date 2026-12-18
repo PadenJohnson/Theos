@@ -21,6 +21,13 @@
 //! Convolutions are spread over the processor's cores, an output channel a part. Like the
 //! rest of `speech` this uses only `alloc` and `real`: `tools/speechtest` runs it on another
 //! computer and compares it with Piper's own engine.
+//!
+//! A voice stored with 16-bit weights (Piper's are 32-bit; Theos's copies are converted to
+//! 16-bit, half the size) can be kept that way while it runs: the convolutions' weights stay
+//! the file's own 16-bit numbers and are widened eight at a time as they're used, by the
+//! processor's own instructions. The sound is the same, bit for bit, as with them widened
+//! when the voice is read. Whether a computer does it is measured as the voice is read
+//! (`set_numbers`, `numbers_found`): it's kept if it's no slower there.
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -43,6 +50,121 @@ fn par(n: usize, f: &(dyn Fn(usize) + Sync)) {
 struct Shared(*mut f32);
 unsafe impl Sync for Shared {}
 unsafe impl Send for Shared {}
+
+// ---- 32-bit or 16-bit weights, for this computer ----------------------------------------------
+
+use core::sync::atomic::{AtomicU64, AtomicU8, Ordering::Relaxed};
+
+/// Settings' "Smaller numbers" (0 automatic, 1 on, 2 off), as `g3d::post` has it.
+static NUMBERS: AtomicU8 = AtomicU8::new(0);
+/// What the last voice read found: 0 nothing (a 32-bit voice, or no quick conversions), 1
+/// kept 32-bit, 2 kept 16-bit; and the time of a convolution each way (microseconds).
+static FOUND: AtomicU8 = AtomicU8::new(0);
+static TIMES: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+/// A clock in microseconds, to time the two ways (the kernel's, or the host's).
+static CLOCK: AtomicU64 = AtomicU64::new(0);
+
+/// Settings' choice, for the next voice read.
+pub fn set_numbers(choice: u8) {
+    NUMBERS.store(choice.min(2), Relaxed);
+}
+
+/// The clock to time the two ways with (microseconds).
+pub fn set_clock(f: fn() -> u64) {
+    CLOCK.store(f as usize as u64, Relaxed);
+}
+
+fn now_us() -> Option<u64> {
+    match CLOCK.load(Relaxed) {
+        0 => None,
+        // SAFETY: only ever a `fn() -> u64`, stored by `set_clock`.
+        f => Some(unsafe { core::mem::transmute::<usize, fn() -> u64>(f as usize) }()),
+    }
+}
+
+/// What the last voice read found: whether its weights are kept in 16 bits, and a test
+/// convolution's time each way (32-bit, 16-bit; microseconds; 0 where not timed).
+pub fn numbers_found() -> Option<(bool, u64, u64)> {
+    match FOUND.load(Relaxed) {
+        0 => None,
+        f => Some((f == 2, TIMES[0].load(Relaxed), TIMES[1].load(Relaxed))),
+    }
+}
+
+/// The smallest weight kept in 16 bits (32,768 numbers, 128 KB as 32-bit floats). Smaller
+/// ones stay in the first- and second-level caches whichever way they're kept, so widening
+/// them only costs time; bigger ones are read from memory each sentence, and half as much to
+/// read pays for the widening. (Found by timing the whole voice on the Pi 4's processor with
+/// thresholds from 8,192 to 262,144: below 32,768 it was slower than 32-bit, at 32,768 as
+/// quick, with nearly all of the memory saved.)
+const KEEP_HALF_FROM: usize = 32_768;
+
+/// The convolution with 16-bit weights against the same weights widened to 32-bit, on
+/// made-up numbers (an awkward number of outputs, a dilation, an offset): the largest
+/// difference, which should be none at all. None where the processor can't widen halves
+/// itself (`selftest=grain` on a PC, `tools/speechtest --check` on ARM).
+pub fn check_half() -> Option<f32> {
+    if !crate::math::half::available() {
+        return None;
+    }
+    let (co, ci, k, t) = (2 * GW + 3, 24, 5, 77);
+    let mut r = 0x9E37_79B9u32;
+    let mut next = move || {
+        r ^= r << 13;
+        r ^= r >> 17;
+        r ^= r << 5;
+        r as f32 / 4_294_967_296.0 - 0.5
+    };
+    let h: Vec<u16> = (0..co * ci * k).map(|_| crate::math::half::to_f16(next())).map(|h| if h & 0x7C00 == 0 { h & 0x8000 } else { h }).collect();
+    let full = Tensor { dims: vec![co, ci, k], d: h.iter().map(|&v| crate::math::half::from_f16(v)).collect(), h: Vec::new() };
+    let half = Tensor { dims: vec![co, ci, k], d: Vec::new(), h };
+    let x = T2 { c: ci, t, d: (0..ci * t).map(|_| next()).collect() };
+    let bias: Vec<f32> = (0..co).map(|_| next()).collect();
+    let order: Vec<usize> = (0..k).collect();
+    let run = |w: &Tensor| conv_core(&x, &pack(w, co, ci, &order, |o, i, kk| (o * ci + i) * k + kk), co, k, 2, -4, &bias, t);
+    let (a, b) = (run(&full), run(&half));
+    Some(a.d.iter().zip(&b.d).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max))
+}
+
+/// Whether to keep this voice's convolution weights in 16 bits: only if the file has them so
+/// and the processor widens them itself; on automatic, timed on the voice's biggest layer
+/// both ways (the best of three each) and kept if it's no slower (it also halves the voice's
+/// memory).
+fn keep_half(w: &BTreeMap<String, Tensor>) -> bool {
+    FOUND.store(0, Relaxed);
+    TIMES[0].store(0, Relaxed);
+    TIMES[1].store(0, Relaxed);
+    let Some((_, big)) = w.iter().filter(|(n, t)| t.dims.len() == 3 && !t.h.is_empty() && !n.contains("emb_rel") && !n.starts_with("dec.ups")).max_by_key(|(_, t)| t.h.len()) else { return false };
+    if !crate::math::half::available() {
+        return false;
+    }
+    let choice = NUMBERS.load(Relaxed);
+    let half = match (choice, now_us()) {
+        (1, _) => true,
+        (2, _) => false,
+        (_, None) => true,
+        (_, Some(_)) => {
+            let (co, ci, k) = (big.dims[0], big.dims[1], big.dims[2]);
+            let full = Tensor { dims: big.dims.clone(), d: big.h.iter().map(|&h| crate::math::half::from_f16(h)).collect(), h: Vec::new() };
+            let order: Vec<usize> = (0..k).collect();
+            let x = T2 { c: ci, t: 512, d: (0..ci * 512).map(|i| (i as u32).wrapping_mul(2654435761) as f32 / 4.3e9 - 0.5).collect() };
+            let mut best = [u64::MAX; 2];
+            for round in 0..6 {
+                let which = round % 2;
+                let wp = pack(if which == 0 { &full } else { big }, co, ci, &order, |o, i, kk| (o * ci + i) * k + kk);
+                let bias = vec![0.0; co];
+                let t0 = now_us().unwrap_or(0);
+                let _ = conv_core(&x, &wp, co, k, 1, -((k / 2) as isize), &bias, x.t);
+                best[which] = best[which].min(now_us().unwrap_or(0) - t0);
+            }
+            TIMES[0].store(best[0], Relaxed);
+            TIMES[1].store(best[1], Relaxed);
+            best[1] <= best[0]
+        }
+    };
+    FOUND.store(if half { 2 } else { 1 }, Relaxed);
+    half
+}
 
 // ---- reading the ONNX file (protocol buffers, the parts needed) -------------------------------
 
@@ -93,36 +215,21 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A weight: its shape and numbers.
+/// A weight: its shape and numbers, as 32-bit floats (`d`) or, for a convolution's weights
+/// kept in 16 bits, as the file's halves (`h`; then `d` is empty).
 #[derive(Clone)]
 pub struct Tensor {
     pub dims: Vec<usize>,
     pub d: Vec<f32>,
+    pub h: Vec<u16>,
 }
 
-fn f16_to_f32(h: u16) -> f32 {
-    let sign = ((h >> 15) as u32) << 31;
-    let exp = ((h >> 10) & 0x1f) as u32;
-    let man = (h & 0x3ff) as u32;
-    let bits = if exp == 0 {
-        if man == 0 {
-            sign
-        } else {
-            // Subnormal: normalise it.
-            let mut e = 127 - 15 + 1;
-            let mut m = man;
-            while m & 0x400 == 0 {
-                m <<= 1;
-                e -= 1;
-            }
-            sign | (e << 23) | ((m & 0x3ff) << 13)
-        }
-    } else if exp == 31 {
-        sign | 0x7f80_0000 | (man << 13)
-    } else {
-        sign | ((exp + 127 - 15) << 23) | (man << 13)
-    };
-    f32::from_bits(bits)
+impl Tensor {
+    /// Number `i`, whichever way it's kept.
+    #[inline]
+    fn at(&self, i: usize) -> f32 {
+        if self.h.is_empty() { self.d[i] } else { crate::math::half::from_f16(self.h[i]) }
+    }
 }
 
 fn tensor(b: &[u8]) -> Option<(String, Tensor)> {
@@ -145,13 +252,17 @@ fn tensor(b: &[u8]) -> Option<(String, Tensor)> {
             _ => {}
         }
     }
-    let d: Vec<f32> = match dtype {
-        1 if !raw.is_empty() => raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(),
-        1 => floats,
-        10 => raw.chunks_exact(2).map(|c| f16_to_f32(u16::from_le_bytes([c[0], c[1]]))).collect(),
-        _ => return Some((name, Tensor { dims, d: Vec::new() })),
+    // (16-bit weights are kept as they are for now: `Voice::load` decides.)
+    let (d, h): (Vec<f32>, Vec<u16>) = match dtype {
+        1 if !raw.is_empty() => (raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(), Vec::new()),
+        1 => (floats, Vec::new()),
+        // (Halves too small to be normal, under 2^-14, are taken as nothing, with their sign:
+        // a PC set for speed widens them to nothing anyway (QEMU's does), so the voice is the
+        // same whichever way its weights are kept.)
+        10 => (Vec::new(), raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).map(|h| if h & 0x7C00 == 0 { h & 0x8000 } else { h }).collect()),
+        _ => (Vec::new(), Vec::new()),
     };
-    Some((name, Tensor { dims, d }))
+    Some((name, Tensor { dims, d, h }))
 }
 
 /// A node: its kind and the names of its inputs.
@@ -196,12 +307,18 @@ pub fn read_onnx(file: &[u8]) -> Result<BTreeMap<String, Tensor>, &'static str> 
             _ => {}
         }
     }
+    // (An unnamed weight is moved to its name, not copied: the copies were 6.9 million numbers
+    // in Piper's voices, kept for nothing.)
+    let mut moved = Vec::new();
     for (op, inputs) in &nodes {
         if op == "Conv" && inputs.len() >= 3 && inputs[2].ends_with(".bias") {
             let want = alloc::format!("{}weight", inputs[2].trim_end_matches("bias"));
             if !weights.contains_key(&want) {
                 if let Some(t) = weights.get(&inputs[1]).cloned() {
                     weights.insert(want, t);
+                    if inputs[1].starts_with("onnx::") {
+                        moved.push(inputs[1].clone());
+                    }
                 }
             }
         }
@@ -210,6 +327,9 @@ pub fn read_onnx(file: &[u8]) -> Result<BTreeMap<String, Tensor>, &'static str> 
                 weights.insert(String::from("enc_p.emb.weight"), t);
             }
         }
+    }
+    for name in moved {
+        weights.remove(&name);
     }
     Ok(weights)
 }
@@ -289,27 +409,96 @@ const GW: usize = 8;
 #[cfg(not(target_arch = "aarch64"))]
 const GW: usize = 4;
 
+/// Weights packed for `conv_core`, [group of `GW` outputs][in][tap][GW]: 32-bit floats, or
+/// the voice file's own 16-bit ones.
+enum Packed {
+    Full(Vec<f32>),
+    Half(Vec<u16>),
+}
+
 /// The heart of `conv`: `GW` output channels by eight time steps, the sums kept in
 /// registers through every input channel and tap. `x`: the input block from its first step
 /// (rows `xw` apart); `w`: the packed weights [in][tap][GW]; `out`: rows `t` apart, `on` of
-/// them, `m` steps each.
+/// them, `m` steps each. On 64-bit ARM each tap's eight weights come in as two vectors (or
+/// as eight halves widened, `HALF`), each multiplied in by its lane: four loads for sixteen
+/// multiply-adds, where one weight at a time took ten (the Cortex-A72 has one load unit).
+#[cfg(target_arch = "aarch64")]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-unsafe fn micro(x: *const f32, xw: usize, w: *const f32, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, t: usize, on: usize, m: usize) {
+unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, t: usize, on: usize, m: usize) {
+    use core::arch::aarch64::{float32x4_t, vdupq_n_f32, vfmaq_laneq_f32, vld1q_f32, vst1q_f32};
+    let mut a: [float32x4_t; 2 * GW] = core::array::from_fn(|i| unsafe { vdupq_n_f32(bias[i / 2]) });
+    let mut wp = w;
+    let step = if HALF { 2 * GW } else { 4 * GW };
+    for ci in 0..cig {
+        let xrow = unsafe { x.add(ci * xw) };
+        for kk in 0..k {
+            unsafe {
+                let xs = xrow.add(kk * dil);
+                let (x0, x1) = (vld1q_f32(xs), vld1q_f32(xs.add(4)));
+                let (w0, w1) = if HALF { crate::math::half::load8(wp as *const u16) } else { (vld1q_f32(wp as *const f32), vld1q_f32((wp as *const f32).add(4))) };
+                macro_rules! lane {
+                    ($j:expr, $v:ident, $l:expr) => {
+                        a[2 * $j] = vfmaq_laneq_f32::<$l>(a[2 * $j], x0, $v);
+                        a[2 * $j + 1] = vfmaq_laneq_f32::<$l>(a[2 * $j + 1], x1, $v);
+                    };
+                }
+                lane!(0, w0, 0);
+                lane!(1, w0, 1);
+                lane!(2, w0, 2);
+                lane!(3, w0, 3);
+                lane!(4, w1, 0);
+                lane!(5, w1, 1);
+                lane!(6, w1, 2);
+                lane!(7, w1, 3);
+                wp = wp.add(step);
+            }
+        }
+    }
+    let mut tmp = [0.0f32; 8];
+    for j in 0..on {
+        unsafe {
+            vst1q_f32(tmp.as_mut_ptr(), a[2 * j]);
+            vst1q_f32(tmp.as_mut_ptr().add(4), a[2 * j + 1]);
+            core::ptr::copy_nonoverlapping(tmp.as_ptr(), out.add(j * t), m);
+        }
+    }
+}
+
+/// The same on a PC (SSE2: four outputs, each weight spread across a vector; with `HALF`, a
+/// tap's four weights widened by F16C first, then each spread from its lane).
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, t: usize, on: usize, m: usize) {
     use crate::math::f4::{load_ptr as load, madd, splat, store_ptr as store, F4 as V};
     let mut a: [V; 2 * GW] = core::array::from_fn(|i| splat(bias[i / 2]));
     let mut wp = w;
+    let step = if HALF { 2 * GW } else { 4 * GW };
     for ci in 0..cig {
         let xrow = unsafe { x.add(ci * xw) };
         for kk in 0..k {
             let xs = unsafe { xrow.add(kk * dil) };
             let (x0, x1) = unsafe { (load(xs), load(xs.add(4))) };
-            for j in 0..GW {
-                let wj = unsafe { splat(*wp.add(j)) };
-                a[2 * j] = madd(a[2 * j], wj, x0);
-                a[2 * j + 1] = madd(a[2 * j + 1], wj, x1);
+            if HALF {
+                #[cfg(target_arch = "x86_64")]
+                {
+                    use core::arch::x86_64::_mm_shuffle_ps as shuf;
+                    let ws = unsafe { crate::math::half::load4(wp as *const u16) };
+                    let wl: [V; 4] = unsafe { [shuf::<0x00>(ws, ws), shuf::<0x55>(ws, ws), shuf::<0xAA>(ws, ws), shuf::<0xFF>(ws, ws)] };
+                    for j in 0..GW {
+                        a[2 * j] = madd(a[2 * j], wl[j], x0);
+                        a[2 * j + 1] = madd(a[2 * j + 1], wl[j], x1);
+                    }
+                }
+            } else {
+                for j in 0..GW {
+                    let wj = unsafe { splat(*(wp as *const f32).add(j)) };
+                    a[2 * j] = madd(a[2 * j], wj, x0);
+                    a[2 * j + 1] = madd(a[2 * j + 1], wj, x1);
+                }
             }
-            wp = unsafe { wp.add(GW) };
+            wp = unsafe { wp.add(step) };
         }
     }
     let mut tmp = [0.0f32; 8];
@@ -329,7 +518,7 @@ unsafe fn micro(x: *const f32, xw: usize, w: *const f32, cig: usize, k: usize, d
 /// copied together first, so the inner loop (`micro`) reads one small, contiguous piece of
 /// memory however long the rows are.
 #[allow(clippy::too_many_arguments)]
-fn conv_core(x: &T2, wp: &[f32], co: usize, taps: usize, dil: usize, off: isize, bias: &[f32], out_t: usize) -> T2 {
+fn conv_core(x: &T2, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize, bias: &[f32], out_t: usize) -> T2 {
     let cig = x.c;
     let halo = (taps - 1) * dil + 8;
     let blocks = out_t.div_ceil(TB).max(1);
@@ -362,28 +551,46 @@ fn conv_core(x: &T2, wp: &[f32], co: usize, taps: usize, dil: usize, off: isize,
             let o0 = q * GW;
             let on = GW.min(co - o0);
             let b4: [f32; GW] = core::array::from_fn(|j| if j < on { bias[o0 + j] } else { 0.0 });
-            let wq = wp[q * cig * taps * GW..].as_ptr();
+            let at = q * cig * taps * GW;
             for tt in (0..n).step_by(8) {
                 let m = 8.min(n - tt);
-                unsafe { micro(local.as_ptr().add(tt), bw, wq, cig, taps, dil, b4, out.0.add(o0 * out_t + t0 + tt), out_t, on, m) };
+                let (xs, o) = (unsafe { local.as_ptr().add(tt) }, unsafe { out.0.add(o0 * out_t + t0 + tt) });
+                match wp {
+                    Packed::Full(w) => unsafe { micro::<false>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, out_t, on, m) },
+                    Packed::Half(w) => unsafe { micro::<true>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, out_t, on, m) },
+                }
             }
         }
     });
     y
 }
 
-/// Weights [out][in][tap] packed for `conv_core`, taking taps in the order `order` lists.
-fn pack(co: usize, ci: usize, order: &[usize], get: impl Fn(usize, usize, usize) -> f32) -> Vec<f32> {
+/// Weights [out][in][tap] packed for `conv_core`, taking taps in the order `order` lists:
+/// in 16 bits if `w` keeps them so (each weight `at(o, i, tap)` in `w`).
+fn pack(w: &Tensor, co: usize, ci: usize, order: &[usize], at: impl Fn(usize, usize, usize) -> usize) -> Packed {
     let taps = order.len();
-    let mut p = vec![0.0f32; co.div_ceil(GW) * ci * taps * GW];
+    let n = co.div_ceil(GW) * ci * taps * GW;
+    let place = |o: usize, i: usize, m: usize| (((o / GW) * ci + i) * taps + m) * GW + o % GW;
+    if !w.h.is_empty() {
+        let mut p = vec![0u16; n];
+        for o in 0..co {
+            for i in 0..ci {
+                for (m, &kk) in order.iter().enumerate() {
+                    p[place(o, i, m)] = w.h[at(o, i, kk)];
+                }
+            }
+        }
+        return Packed::Half(p);
+    }
+    let mut p = vec![0.0f32; n];
     for o in 0..co {
         for i in 0..ci {
             for (m, &kk) in order.iter().enumerate() {
-                p[(((o / GW) * ci + i) * taps + m) * GW + o % GW] = get(o, i, kk);
+                p[place(o, i, m)] = w.d[at(o, i, kk)];
             }
         }
     }
-    p
+    Packed::Full(p)
 }
 
 /// A 1-D convolution keeping the length ("same" padding), weights [out][in / groups][k].
@@ -396,7 +603,7 @@ fn conv(x: &T2, w: &Tensor, b: Option<&Tensor>, dil: usize, groups: usize) -> T2
     };
     if groups == 1 {
         let order: Vec<usize> = (0..k).collect();
-        let wp = pack(co, cig, &order, |o, i, kk| w.d[(o * cig + i) * k + kk]);
+        let wp = pack(w, co, cig, &order, |o, i, kk| (o * cig + i) * k + kk);
         return conv_core(x, &wp, co, k, dil, -(pad as isize), &bias, x.t);
     }
     // Depthwise or grouped (the duration predictor's): each output channel its own inputs.
@@ -412,7 +619,7 @@ fn conv(x: &T2, w: &Tensor, b: Option<&Tensor>, dil: usize, groups: usize) -> T2
             let xr = x.row((o / per_group) * cig + ci);
             for kk in 0..k {
                 let off = (kk * dil) as isize - pad as isize;
-                let wv = w.d[(o * cig + ci) * k + kk];
+                let wv = w.at((o * cig + ci) * k + kk);
                 for (j, d) in row.iter_mut().enumerate() {
                     let src = j as isize + off;
                     if src >= 0 && (src as usize) < t {
@@ -450,7 +657,7 @@ fn conv_t(x: &T2, w: &Tensor, b: &Tensor, stride: usize, pad: usize) -> T2 {
             continue;
         }
         let off = (r as isize + pad as isize - order[0] as isize).div_euclid(stride as isize);
-        let wp = pack(co, ci, &order, |o, i, kk| w.d[(i * co + o) * k + kk]);
+        let wp = pack(w, co, ci, &order, |o, i, kk| (i * co + o) * k + kk);
         let part = conv_core(x, &wp, co, order.len(), 1, off, &b.d, n);
         for o in 0..co {
             for q in 0..n {
@@ -553,7 +760,16 @@ fn json_ids(json: &str) -> BTreeMap<char, u32> {
 
 impl Voice {
     pub fn load(onnx: &[u8], json: &str) -> Result<Voice, &'static str> {
-        let w = read_onnx(onnx)?;
+        let mut w = read_onnx(onnx)?;
+        // The convolutions' weights kept in 16 bits, if that's chosen; everything else (and
+        // they otherwise) widened to 32-bit floats now.
+        let half = keep_half(&w);
+        for (name, t) in w.iter_mut() {
+            if !t.h.is_empty() && !(half && t.dims.len() == 3 && !name.contains("emb_rel") && t.h.len() >= KEEP_HALF_FROM) {
+                t.d = t.h.iter().map(|&h| crate::math::half::from_f16(h)).collect();
+                t.h = Vec::new();
+            }
+        }
         let need = |n: &str| w.contains_key(n);
         if !need("enc_p.emb.weight") || !need("enc_p.proj.weight") || !need("dec.conv_pre.weight") || !need("flow.flows.0.pre.weight") {
             return Err("it isn't a Piper voice Theos knows");
