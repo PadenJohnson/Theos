@@ -84,13 +84,150 @@ struct All {
 }
 
 /// A function to be written into its callers: its body, which of its parameters are
-/// `change` ones, how many places its frame has, and their types.
+/// `change` ones, how many places its frame has, their types, and which of its names it
+/// changes (sets, or a part of, or hands over to be changed).
 #[derive(Clone)]
 struct Callee {
     body: Block,
     params: Vec<bool>,
     slots: u32,
     types: Vec<Type>,
+    changed: Vec<u32>,
+}
+
+/// The names a block changes: set, a part set, handed over to be changed, or given a
+/// value by a loop, a `have`, a `try` or a `when`.
+fn changed_names(b: &Block, out: &mut Vec<u32>) {
+    fn root(p: &Place) -> u32 {
+        match p {
+            Place::Local(s) => *s,
+            Place::Field(inner, _) | Place::Item(inner, ..) | Place::Entry(inner, _) => root(inner),
+        }
+    }
+    fn expr(x: &Expr, out: &mut Vec<u32>) {
+        match x {
+            Expr::Call(_, a, _) | Expr::Builtin(_, a, _) => {
+                for a in a {
+                    match a {
+                        Arg::Value(x) => expr(x, out),
+                        Arg::Change(p) => {
+                            out.push(root(p));
+                            place(p, out);
+                        }
+                    }
+                }
+            }
+            Expr::Kit(_, _, v, _) | Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => v.iter().for_each(|x| expr(x, out)),
+            Expr::Table(pairs) => pairs.iter().for_each(|(k, v)| {
+                expr(k, out);
+                expr(v, out);
+            }),
+            Expr::Pieces(pieces) => pieces.iter().for_each(|p| {
+                if let TextPiece::Code(x) = p {
+                    expr(x, out);
+                }
+            }),
+            Expr::Kept(a, _, _) | Expr::Field(a, _) | Expr::Neg(a, _, _) | Expr::Not(a) => expr(a, out),
+            Expr::Try(a, b, s) => {
+                out.push(*s);
+                expr(a, out);
+                expr(b, out);
+            }
+            Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::Binary(_, a, b, _) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) => {
+                expr(a, out);
+                expr(b, out);
+            }
+            Expr::From(q) => {
+                out.push(q.slot);
+                expr(&q.over, out);
+                [&q.filter, &q.sort, &q.select].into_iter().flatten().for_each(|x| expr(x, out));
+            }
+            _ => {}
+        }
+    }
+    fn place(p: &Place, out: &mut Vec<u32>) {
+        match p {
+            Place::Local(_) => {}
+            Place::Field(inner, _) => place(inner, out),
+            Place::Item(inner, x, _) | Place::Entry(inner, x) => {
+                place(inner, out);
+                expr(x, out);
+            }
+        }
+    }
+    for (_, s) in b {
+        match s {
+            Stmt::Let(slot, x) => {
+                out.push(*slot);
+                expr(x, out);
+            }
+            Stmt::Assign(p, x) => {
+                out.push(root(p));
+                place(p, out);
+                expr(x, out);
+            }
+            Stmt::Show(x) | Stmt::Fail(x) | Stmt::Expr(x) | Stmt::Label(x) => expr(x, out),
+            Stmt::If(arms, otherwise) => {
+                for (c, b) in arms {
+                    match c {
+                        Cond::Expr(x) => expr(x, out),
+                        Cond::Have(slot, x) => {
+                            out.push(*slot);
+                            expr(x, out);
+                        }
+                    }
+                    changed_names(b, out);
+                }
+                if let Some(b) = otherwise {
+                    changed_names(b, out);
+                }
+            }
+            Stmt::While(x, b) | Stmt::Repeat(x, b, _) => {
+                expr(x, out);
+                changed_names(b, out);
+            }
+            Stmt::ForEach(slot, x, b) | Stmt::Try(x, slot, b) => {
+                out.push(*slot);
+                expr(x, out);
+                changed_names(b, out);
+            }
+            Stmt::ForEachEntry(k, v, x, b) => {
+                out.extend([*k, *v]);
+                expr(x, out);
+                changed_names(b, out);
+            }
+            Stmt::ForEachChange(slot, p, b) => {
+                out.extend([*slot, root(p)]);
+                place(p, out);
+                changed_names(b, out);
+            }
+            Stmt::ForRange(slot, a, z, step, b, _) => {
+                out.push(*slot);
+                expr(a, out);
+                expr(z, out);
+                if let Some(x) = step {
+                    expr(x, out);
+                }
+                changed_names(b, out);
+            }
+            Stmt::When(x, arms, otherwise) => {
+                expr(x, out);
+                for (patterns, b) in arms {
+                    for p in patterns {
+                        if let Pattern::Case(_, held) = p {
+                            out.extend(held.iter().copied());
+                        }
+                    }
+                    changed_names(b, out);
+                }
+                if let Some(b) = otherwise {
+                    changed_names(b, out);
+                }
+            }
+            Stmt::Return(Some(x)) => expr(x, out),
+            _ => {}
+        }
+    }
 }
 
 /// At most this many statements and values in a function written into its callers; at
@@ -109,7 +246,9 @@ fn inlinable(f: &Function, me: u32) -> Option<Callee> {
     if f.slots > INLINE_SLOTS || !plain_block(&f.body, me, &mut size) || size > INLINE_SIZE {
         return None;
     }
-    Some(Callee { body: f.body.clone(), params: f.params.clone(), slots: f.slots, types: f.types.clone() })
+    let mut changed = Vec::new();
+    changed_names(&f.body, &mut changed);
+    Some(Callee { body: f.body.clone(), params: f.params.clone(), slots: f.slots, types: f.types.clone(), changed })
 }
 
 fn plain_block(b: &Block, me: u32, size: &mut usize) -> bool {
@@ -1212,8 +1351,15 @@ impl<'a> Lower<'a> {
         let base = self.next_extra;
         self.next_extra += callee.slots;
         let mut map: Vec<u32> = (0..callee.slots).map(|k| base + k).collect();
+        // (A value handed over that's one of this function's names, which the function
+        // never changes, is read where it is, rather than copied, when nothing can change
+        // it while the function runs: it isn't also handed over to be changed, and nothing
+        // else handed over changes anything.)
+        let changed: Vec<u32> = args.iter().filter_map(|a| if let Arg::Change(Place::Local(s)) = a { Some(*s) } else { None }).collect();
+        let quiet = !args.iter().any(|a| matches!(a, Arg::Value(e) if changes(e)));
         for (k, a) in args.into_iter().enumerate() {
             match a {
+                Arg::Value(Expr::Local(s)) if quiet && s < self.locals && !changed.contains(&s) && !callee.changed.contains(&(k as u32)) => map[k] = s,
                 Arg::Value(e) => self.value(e, base + k as u32),
                 Arg::Change(Place::Local(s)) => map[k] = s,
                 Arg::Change(_) => {}

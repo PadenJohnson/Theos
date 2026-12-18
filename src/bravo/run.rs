@@ -304,7 +304,12 @@ fn take_apart(mut pile: Vec<Value>) {
 
 impl Drop for Items {
     fn drop(&mut self) {
-        if self.0.iter().any(Value::holds) {
+        // (Nothing counted in it, as in a list of numbers: nothing to let go of item by
+        // item, so the items go with the list's memory, not looked at one at a time.)
+        if self.0.iter().all(|v| matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_) | Value::Case(_, _, None))) {
+            // SAFETY: none of these holds anything: letting each go would do nothing.
+            unsafe { self.0.set_len(0) };
+        } else if self.0.iter().any(Value::holds) {
             take_apart(core::mem::take(&mut self.0));
         }
     }

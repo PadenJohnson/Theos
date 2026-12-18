@@ -499,10 +499,10 @@ pub fn here(kit: &str, function: &str) -> bool {
 /// 0 to 255.
 pub fn bytes_in(v: Option<&Value>) -> Result<Vec<u8>, String> {
     let Some(Value::List(items)) = v else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
-    let mut out = Vec::with_capacity(items.len());
-    for (k, item) in items.iter().enumerate() {
+    let mut out = alloc::vec![0u8; items.len()];
+    for (k, (byte, item)) in out.iter_mut().zip(items.iter()).enumerate() {
         match item {
-            Value::Whole(b) if (0..=255).contains(b) => out.push(*b as u8),
+            Value::Whole(b) if (0..=255).contains(b) => *byte = *b as u8,
             Value::Whole(b) => return Err(format!("a byte is a whole number from 0 to 255, and item {} of these is {}", k + 1, b)),
             _ => return Err(String::from("Bravo itself went wrong here (a list of whole numbers was expected)")),
         }

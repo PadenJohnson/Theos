@@ -217,8 +217,10 @@ pub enum Bit {
 pub struct Label(pub u32);
 
 /// A processor's machine code, written a piece at a time. Four registers for whole
-/// numbers (0 to 3) and two for numbers (0 and 1) are all that's asked of it; the frame and
-/// the `Ctx` are kept where it likes.
+/// numbers (0 to 3) and two for numbers (0 and 1) are what every piece works in; six more
+/// (4 to 9) keep whole numbers from one instruction to the next, and one (10) where a
+/// record's fields are, and those are only moved to and from, and written to a frame's
+/// place. The frame and the `Ctx` are kept where it likes.
 pub trait Asm {
     /// The code so far, with every `jump` pointed at where its label was bound.
     fn bytes(&mut self) -> Vec<u8>;
@@ -234,7 +236,10 @@ pub trait Asm {
     fn leave(&mut self, pc: u32);
     /// One more round of a loop: to `out` if no more may be done.
     fn round(&mut self, out: Label);
-    /// Eight bytes of a frame's place (so many bytes into it) into a register, and back.
+    /// One register's eight bytes into another (any of 0 to 10).
+    fn mov(&mut self, to: u8, from: u8);
+    /// Eight bytes of a frame's place (so many bytes into it) into a register, and back
+    /// (`store` from any of 0 to 10).
     fn load(&mut self, r: u8, slot: u32, at: u32);
     fn store(&mut self, slot: u32, at: u32, r: u8);
     /// One byte (a truth), and the byte that says what kind of value a place holds.
@@ -318,6 +323,18 @@ fn cond_of(op: Op) -> Option<(Cond, Kind)> {
 /// The most places a frame may have for its chunk to be given machine code (a processor
 /// reaches so far from the frame's beginning in one instruction).
 const PLACES: u32 = 250;
+/// The registers that keep whole numbers from one instruction to the next (`Asm`: 4 to
+/// 9), and the one for where a record's fields are.
+const KEPT: usize = 6;
+const FIRST_KEPT: u8 = 4;
+const FIELDS_REG: u8 = 10;
+/// Which working places may be read again, a bit each (a frame has at most `PLACES`).
+type Live = [u64; 4];
+const ALL_LIVE: Live = [u64::MAX; 4];
+
+fn has(live: &Live, k: u32) -> bool {
+    live.get(k as usize / 64).is_some_and(|w| w >> (k % 64) & 1 == 1)
+}
 /// The furthest field of a record machine code reads.
 const FIELDS: u32 = 1000;
 
@@ -411,6 +428,113 @@ fn taken_in_place(p: &Place, out: &mut Vec<u32>) {
             taken(e, out);
         }
     }
+}
+
+/// The places an instruction reads, and those it writes (after reading what it reads),
+/// into `r` and `w`, where that's plain; false for one that may read any of them, or go
+/// anywhere (a call, a failure, anything of the interpreter's own), and for giving back
+/// (a question's part leaves its answer in the frame for whoever ran it).
+fn uses(chunk: &Chunk, ins: Ins, r: &mut Vec<u32>, w: &mut Vec<u32>) -> bool {
+    r.clear();
+    w.clear();
+    match ins {
+        Ins::Small(d, _) | Ins::Number(d, _) | Ins::Truth(d, _) | Ins::Clear(d) => w.push(d),
+        Ins::Move(d, s) | Ins::Not(d, s) | Ins::Count(d, s) | Ins::Field(d, s, _) | Ins::BinaryK(_, d, s, _) | Ins::BinaryF(_, d, s, _) => {
+            r.push(s);
+            w.push(d);
+        }
+        // (What's taken is empty after.)
+        Ins::Take(d, s) => {
+            r.push(s);
+            w.extend([d, s]);
+        }
+        Ins::Binary(_, d, x, y) | Ins::Item(d, x, y) => {
+            r.extend([x, y]);
+            w.push(d);
+        }
+        Ins::SetField(x, _, s) | Ins::Push(x, s) => r.extend([x, s]),
+        Ins::SetItem(l, i, s) => r.extend([l, i, s]),
+        Ins::Put(p, s) => {
+            r.push(s);
+            if let Some(p) = chunk.places.get(p as usize) {
+                taken_in_place(p, r);
+            }
+        }
+        Ins::Jump(_) | Ins::Round => {}
+        Ins::If(x, _) | Ins::Unless(x, _) | Ins::IfNothing(x, _) | Ins::IfSome(x, _) | Ins::IfOpK(_, x, _, _) | Ins::UnlessOpK(_, x, _, _) | Ins::IfOpF(_, x, _, _) | Ins::UnlessOpF(_, x, _, _) | Ins::RepeatNext(x, _) => r.push(x),
+        Ins::IfOp(_, x, y, _) | Ins::UnlessOp(_, x, y, _) => r.extend([x, y]),
+        Ins::RangeNext(x, slot, _) => {
+            r.extend([x, x + 1, x + 2]);
+            w.push(slot);
+        }
+        Ins::RangeStep(x, _) => r.extend([x, x + 2]),
+        Ins::EachNext(list, slot, _) => {
+            r.extend([list, list + 1]);
+            w.push(slot);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Which working places may be read again after each instruction, and as each begins:
+/// followed back from every instruction's reads along every way there is to go. An
+/// instruction `uses` can't say of reads every working place.
+fn liveness(chunk: &Chunk) -> (Vec<Live>, Vec<Live>) {
+    let (n, locals) = (chunk.ops.len(), chunk.locals);
+    let bit = |live: &mut Live, slot: u32, on: bool| {
+        if slot != NOWHERE && slot >= locals && slot - locals < 256 {
+            let k = (slot - locals) as usize;
+            if on {
+                live[k / 64] |= 1 << (k % 64);
+            } else {
+                live[k / 64] &= !(1 << (k % 64));
+            }
+        }
+    };
+    let (mut live_in, mut live_out) = (vec![[0u64; 4]; n], vec![[0u64; 4]; n]);
+    let (mut r, mut w) = (Vec::new(), Vec::new());
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for pc in (0..n).rev() {
+            let ins = chunk.ops[pc];
+            let mut out = [0u64; 4];
+            // (Past the last instruction, whoever ran the code may read any of them: a
+            // question's part leaves its answer in the frame.)
+            let mut join = |to: usize| {
+                let l = live_in.get(to).copied().unwrap_or(ALL_LIVE);
+                for k in 0..4 {
+                    out[k] |= l[k];
+                }
+            };
+            if !matches!(ins, Ins::Jump(_) | Ins::Return(_) | Ins::ReturnNothing) {
+                join(pc + 1);
+            }
+            if let Some(t) = goes_to(&ins) {
+                join(t as usize);
+            }
+            let mut inn = out;
+            if uses(chunk, ins, &mut r, &mut w) {
+                w.iter().for_each(|s| bit(&mut inn, *s, false));
+                r.iter().for_each(|s| bit(&mut inn, *s, true));
+            } else {
+                inn = ALL_LIVE;
+            }
+            if inn != live_in[pc] || out != live_out[pc] {
+                (live_in[pc], live_out[pc]) = (inn, out);
+                changed = true;
+            }
+        }
+    }
+    (live_in, live_out)
+}
+
+/// May an instruction's machine code keep what's kept in registers as it is? Not a call,
+/// or giving back (which go to other code), nor the few with a way through them that
+/// misses writing a place (those are made with nothing kept, and keep nothing).
+fn keeps(ins: &Ins) -> bool {
+    !matches!(ins, Ins::Call(..) | Ins::Return(_) | Ins::ReturnNothing | Ins::RangeStep(..) | Ins::ChangeNextIn(..) | Ins::ChangeBackIn(..))
 }
 
 /// What each working place holds as each instruction is come to (a row for each
@@ -666,9 +790,200 @@ struct Maker<'a, A: Asm> {
     /// this instruction" is for each that might need it.
     at: Vec<Label>,
     out: Vec<Option<Label>>,
+    /// Whole numbers kept in registers from one instruction to the next (`FIRST_KEPT` on):
+    /// for each register, the place it's the value of, and whether that place's memory is
+    /// behind it (written in the register only). Nothing is kept where code may be come to
+    /// from elsewhere, so the interpreter, and every jump, find everything in memory.
+    kept: [Option<(u32, bool)>; KEPT],
+    /// Whether this instruction may keep what it works out in a register.
+    keeping: bool,
+    /// The places that were only in a register as this instruction began, and which: what
+    /// its way back to the interpreter writes to memory first (`stubs`, for each).
+    snap: Vec<(u32, usize)>,
+    stubs: Vec<Vec<(u32, usize)>>,
+    /// The record (one of the function's names) whose fields' address is in `FIELDS_REG`,
+    /// and whether it's known to be held only here.
+    fields_of: Option<(u32, bool)>,
+    /// Which working places may be read again after each instruction, and as it begins.
+    live_out: Vec<Live>,
+    live_in: Vec<Live>,
+    /// Where an instruction may be come to other than from the one before it.
+    aimed: Vec<bool>,
+    /// How many of the instructions after this one its machine code has done too.
+    skip: usize,
 }
 
 impl<A: Asm> Maker<'_, A> {
+    // ---- whole numbers kept in registers ----
+
+    fn kept_of(&self, slot: u32) -> Option<usize> {
+        self.kept.iter().position(|e| e.is_some_and(|(s, _)| s == slot))
+    }
+
+    /// A kept place's memory brought up to date, if it's behind (it stays kept).
+    fn write_back(&mut self, k: usize) {
+        if let Some((slot, true)) = self.kept[k] {
+            self.a.store(slot, HELD, FIRST_KEPT + k as u8);
+            self.a.store_kind(slot, self.lay.whole);
+            self.kept[k] = Some((slot, false));
+        }
+    }
+
+    /// Before going where something else may read the frame: each place only in a
+    /// register written to memory, if it may be read there (one of the function's names,
+    /// or a working place in `live`); one that won't be is simply let go of.
+    fn flush(&mut self, live: Live) {
+        for k in 0..KEPT {
+            if let Some((slot, true)) = self.kept[k] {
+                if slot < self.chunk.locals || has(&live, slot - self.chunk.locals) {
+                    self.write_back(k);
+                } else {
+                    self.kept[k] = None;
+                }
+            }
+        }
+    }
+
+    /// Before this instruction goes to another: what may be read after it, written.
+    fn leaving(&mut self) {
+        let live = self.live_out.get(self.pc).copied().unwrap_or(ALL_LIVE);
+        self.flush(live);
+    }
+
+    /// Nothing kept any more.
+    fn forget(&mut self) {
+        self.kept = [None; KEPT];
+        self.fields_of = None;
+    }
+
+    /// A register to keep something in: a free one, or one whose place's memory is up to
+    /// date, or (`spill`) one written back first. Never one this instruction's way back
+    /// to the interpreter will write from.
+    fn free_reg(&mut self, spill: bool) -> Option<usize> {
+        let mine = |m: &Self, k: usize| m.snap.iter().any(|(_, r)| *r == k);
+        if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_none() && !mine(self, *k)) {
+            return Some(k);
+        }
+        if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_some_and(|(_, dirty)| !dirty) && !mine(self, *k)) {
+            self.kept[k] = None;
+            return Some(k);
+        }
+        if spill {
+            if let Some(k) = (0..KEPT).find(|k| !mine(self, *k)) {
+                self.write_back(k);
+                self.kept[k] = None;
+                return Some(k);
+            }
+        }
+        None
+    }
+
+    /// Is a place read by one of the next few instructions, before anything that has
+    /// everything written to memory (a call, giving back, a place come to from elsewhere)?
+    /// Only then is it worth keeping in a register.
+    fn read_soon(&self, slot: u32) -> bool {
+        let (mut r, mut w) = (Vec::new(), Vec::new());
+        for q in self.pc + 1..(self.pc + 12).min(self.chunk.ops.len()) {
+            let ins = self.chunk.ops[q];
+            if self.aimed.get(q) != Some(&false) || !keeps(&ins) || !uses(self.chunk, ins, &mut r, &mut w) {
+                return false;
+            }
+            if r.contains(&slot) {
+                return true;
+            }
+            if w.contains(&slot) || matches!(ins, Ins::Jump(_)) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// A place written: what's kept of it goes, and so does its record's fields' address.
+    fn release(&mut self, slot: u32) {
+        if let Some(k) = self.kept_of(slot) {
+            self.kept[k] = None;
+        }
+        if self.fields_of.is_some_and(|(s, _)| s == slot) {
+            self.fields_of = None;
+        }
+    }
+
+    /// Eight bytes of a place into a register: from the register it's kept in (or, for the
+    /// first eight, what a whole number's are), or from memory. One of the function's
+    /// whole-number names read from memory is kept as it is, for the next time.
+    fn ld(&mut self, r: u8, slot: u32, at: u32) {
+        if let Some(k) = self.kept_of(slot) {
+            match at {
+                HELD => return self.a.mov(r, FIRST_KEPT + k as u8),
+                0 => return self.a.number(r, self.lay.whole as i64),
+                _ => self.write_back(k),
+            }
+        }
+        self.a.load(r, slot, at);
+        if self.keeping && at == HELD && r < FIRST_KEPT && slot < self.chunk.locals && self.chunk.kinds.get(slot as usize) == Some(&Kind::Whole) && self.read_soon(slot) {
+            if let Some(k) = self.free_reg(false) {
+                self.a.mov(FIRST_KEPT + k as u8, r);
+                self.kept[k] = Some((slot, false));
+            }
+        }
+    }
+
+    fn ld_byte(&mut self, r: u8, slot: u32, at: u32) {
+        if let Some(k) = self.kept_of(slot) {
+            if at == 0 {
+                return self.a.number(r, self.lay.whole as i64);
+            }
+            self.write_back(k);
+        }
+        self.a.load_byte(r, slot, at);
+    }
+
+    fn ld_n(&mut self, f: u8, slot: u32) {
+        if let Some(k) = self.kept_of(slot) {
+            self.write_back(k);
+        }
+        self.a.load_n(f, slot);
+    }
+
+    fn st(&mut self, slot: u32, at: u32, r: u8) {
+        self.release(slot);
+        self.a.store(slot, at, r);
+    }
+
+    fn st_byte(&mut self, slot: u32, at: u32, r: u8) {
+        self.release(slot);
+        self.a.store_byte(slot, at, r);
+    }
+
+    fn st_kind(&mut self, slot: u32, kind: u8) {
+        self.release(slot);
+        self.a.store_kind(slot, kind);
+    }
+
+    fn st_n(&mut self, slot: u32, f: u8) {
+        self.release(slot);
+        self.a.store_n(slot, f);
+    }
+
+    /// Where a record's fields are, into register 0, from the record in a place (`mine`:
+    /// to `out` unless it's held only here). For one of the function's names, the address
+    /// is kept in `FIELDS_REG` from one instruction to the next, and whether it's held
+    /// only here is remembered once found (until anything gets one more holder).
+    fn fields(&mut self, slot: u32, mine: Option<Label>) {
+        if slot >= self.chunk.locals {
+            return self.items(slot, false, mine);
+        }
+        if let Some((s, alone)) = self.fields_of {
+            if s == slot && (alone || mine.is_none()) {
+                return self.a.mov(0, FIELDS_REG);
+            }
+        }
+        let alone = mine.is_some() || self.fields_of.is_some_and(|(s, alone)| s == slot && alone);
+        self.items(slot, false, mine);
+        self.a.mov(FIELDS_REG, 0);
+        self.fields_of = Some((slot, alone));
+    }
+
     /// What a place holds as this instruction is come to.
     fn held(&self, slot: u32) -> Holds {
         if slot < self.chunk.locals {
@@ -708,39 +1023,55 @@ impl<A: Asm> Maker<'_, A> {
     }
 
     /// Back to the interpreter at this instruction, from wherever in its code.
+    /// (On the way, what was only in a register as the instruction began is written to
+    /// memory: the interpreter carries the instruction out from there.)
     fn out(&mut self, pc: usize) -> Label {
         match self.out[pc] {
             Some(l) => l,
             None => {
                 let l = self.a.label();
                 self.out[pc] = Some(l);
+                self.stubs[pc] = self.snap.clone();
                 l
             }
         }
     }
 
-    /// A whole number into a place: what it holds, and that it's a whole number.
+    /// A whole number into a place: kept in a register where there's one (memory is
+    /// written later, where something else may read it), or what it holds and that it's
+    /// a whole number written to memory. Done last in an instruction, after anything that
+    /// may go back to the interpreter.
     fn put_whole(&mut self, slot: u32, r: u8) {
-        self.a.store(slot, HELD, r);
-        self.a.store_kind(slot, self.lay.whole);
+        self.release(slot);
+        let k = if self.keeping && self.read_soon(slot) { self.free_reg(true) } else { None };
+        match k {
+            Some(k) => {
+                self.a.mov(FIRST_KEPT + k as u8, r);
+                self.kept[k] = Some((slot, true));
+            }
+            None => {
+                self.a.store(slot, HELD, r);
+                self.a.store_kind(slot, self.lay.whole);
+            }
+        }
     }
 
     fn put_truth(&mut self, slot: u32, r: u8) {
-        self.a.store_byte(slot, TRUTH, r);
-        self.a.store_kind(slot, self.lay.truth);
+        self.st_byte(slot, TRUTH, r);
+        self.st_kind(slot, self.lay.truth);
     }
 
     fn put_number(&mut self, slot: u32, f: u8) {
-        self.a.store_n(slot, f);
-        self.a.store_kind(slot, self.lay.number);
+        self.st_n(slot, f);
+        self.st_kind(slot, self.lay.number);
     }
 
     /// Sixteen bytes from one place to another.
     fn copy(&mut self, to: u32, from: u32) {
-        self.a.load(2, from, 0);
-        self.a.store(to, 0, 2);
-        self.a.load(2, from, HELD);
-        self.a.store(to, HELD, 2);
+        self.ld(2, from, 0);
+        self.st(to, 0, 2);
+        self.ld(2, from, HELD);
+        self.st(to, HELD, 2);
     }
 
     /// Where a list's (or a record's) items are, into register 0, from the list in a
@@ -748,7 +1079,7 @@ impl<A: Asm> Maker<'_, A> {
     /// is its only holder (so it may be written to where it is). Register 1 is left alone;
     /// 2 and 3 are used.
     fn items(&mut self, slot: u32, count: bool, mine: Option<Label>) {
-        self.a.load(0, slot, HELD);
+        self.ld(0, slot, HELD);
         if let Some(out) = mine {
             // (Held once, and not shown to other cores: the count is exactly one.)
             self.a.load_at(2, 0, 0);
@@ -774,9 +1105,9 @@ impl<A: Asm> Maker<'_, A> {
         match op {
             Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
                 let out = self.out(pc);
-                self.a.load(0, x, HELD);
+                self.ld(0, x, HELD);
                 match y {
-                    Some(y) => self.a.load(1, y, HELD),
+                    Some(y) => self.ld(1, y, HELD),
                     None => self.a.number(1, whole),
                 }
                 match op {
@@ -789,9 +1120,9 @@ impl<A: Asm> Maker<'_, A> {
             }
             Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
                 let out = self.out(pc);
-                self.a.load(0, x, HELD);
+                self.ld(0, x, HELD);
                 match y {
-                    Some(y) => self.a.load(1, y, HELD),
+                    Some(y) => self.ld(1, y, HELD),
                     None => self.a.number(1, whole),
                 }
                 self.a.bits(
@@ -808,9 +1139,9 @@ impl<A: Asm> Maker<'_, A> {
                 self.put_whole(d, 0);
             }
             Op::AddN | Op::SubN | Op::MulN | Op::DivN if kd == Number && kx == Number && ky.is_none_or(|k| k == Number) => {
-                self.a.load_n(0, x);
+                self.ld_n(0, x);
                 match y {
-                    Some(y) => self.a.load_n(1, y),
+                    Some(y) => self.ld_n(1, y),
                     None => self.a.number_n(1, number.to_bits()),
                 }
                 if op == Op::DivN {
@@ -835,9 +1166,9 @@ impl<A: Asm> Maker<'_, A> {
                 let Some((cond, kind)) = self.compares(op, kx, ky) else { return false };
                 match kind {
                     Number => {
-                        self.a.load_n(0, x);
+                        self.ld_n(0, x);
                         match y {
-                            Some(y) => self.a.load_n(1, y),
+                            Some(y) => self.ld_n(1, y),
                             None => self.a.number_n(1, number.to_bits()),
                         }
                         let yes = self.a.label();
@@ -876,15 +1207,15 @@ impl<A: Asm> Maker<'_, A> {
     /// Two whole numbers, or two truths, into registers 0 and 1.
     fn both(&mut self, kind: Kind, x: u32, y: Option<u32>, whole: i64) {
         if kind == Kind::Truth {
-            self.a.load_byte(0, x, TRUTH);
+            self.ld_byte(0, x, TRUTH);
             match y {
-                Some(y) => self.a.load_byte(1, y, TRUTH),
+                Some(y) => self.ld_byte(1, y, TRUTH),
                 None => self.a.number(1, whole),
             }
         } else {
-            self.a.load(0, x, HELD);
+            self.ld(0, x, HELD);
             match y {
-                Some(y) => self.a.load(1, y, HELD),
+                Some(y) => self.ld(1, y, HELD),
                 None => self.a.number(1, whole),
             }
         }
@@ -897,14 +1228,16 @@ impl<A: Asm> Maker<'_, A> {
         let Some((cond, kind)) = self.compares(op, kx, ky) else { return false };
         let to = self.at[to as usize];
         if kind == Kind::Number {
-            self.a.load_n(0, x);
+            self.ld_n(0, x);
             match y {
-                Some(y) => self.a.load_n(1, y),
+                Some(y) => self.ld_n(1, y),
                 None => self.a.number_n(1, number.to_bits()),
             }
+            self.leaving();
             self.a.if_cmp_n(cond, 0, 1, so, to);
         } else {
             self.both(kind, x, y, whole);
+            self.leaving();
             self.a.if_cmp(if so { cond } else { cond.not() }, 0, 1, to);
         }
         true
@@ -919,6 +1252,11 @@ impl<A: Asm> Maker<'_, A> {
         if self.holds.get(pc).is_some_and(|row| row.first() == Some(&Holds::Unreached)) {
             return false;
         }
+        if let Ins::Field(t, record, field) = ins {
+            if self.field_list(pc, t, record, field) {
+                return true;
+            }
+        }
         match ins {
             Ins::Small(d, v) if self.free(d, Whole) => {
                 self.a.number(0, v as i64);
@@ -932,6 +1270,10 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.number(0, v as i64);
                 self.put_truth(d, 0);
             }
+            Ins::Move(d, s) | Ins::Take(d, s) if self.kind(s) == Whole && self.free(d, Whole) => {
+                self.ld(0, s, HELD);
+                self.put_whole(d, 0);
+            }
             Ins::Move(d, s) | Ins::Take(d, s) if self.kind(s) != Other && self.free(d, self.kind(s)) => self.copy(d, s),
             // Something counted, to a place with nothing to let go of: there's one more
             // holder of it.
@@ -939,45 +1281,49 @@ impl<A: Asm> Maker<'_, A> {
                 let out = self.out(pc);
                 let copy = self.a.label();
                 self.make_way(d, out);
-                self.a.load(2, s, 0);
-                self.a.load(3, s, HELD);
-                self.a.load_byte(0, s, 0);
+                self.ld(2, s, 0);
+                self.ld(3, s, HELD);
+                self.ld_byte(0, s, 0);
                 self.a.number(1, self.lay.nothing as i64);
                 self.a.if_cmp(Cond::Eq, 0, 1, copy);
                 self.hold(3, 0, 1, out);
                 self.a.bind(copy);
-                self.a.store(d, 0, 2);
-                self.a.store(d, HELD, 3);
+                self.st(d, 0, 2);
+                self.st(d, HELD, 3);
             }
             // Whatever a working place holds, moved to a place with nothing to let go
             // of: nobody holds it more or less than before.
             Ins::Take(d, s) if s >= self.chunk.locals && d != s && self.clear(d) => {
                 self.copy(d, s);
-                self.a.store_kind(s, self.lay.nothing);
+                self.st_kind(s, self.lay.nothing);
             }
             // Something counted moved into a place that holds something counted.
             Ins::Take(d, s) if s >= self.chunk.locals && d != s && self.held(s) == Holds::Counted && self.held(d) == Holds::Counted => {
                 let out = self.out(pc);
                 self.let_go(d, out);
                 self.copy(d, s);
-                self.a.store_kind(s, self.lay.nothing);
+                self.st_kind(s, self.lay.nothing);
             }
-            Ins::Clear(r) if self.clear(r) => self.a.store_kind(r, self.lay.nothing),
+            Ins::Clear(r) if self.clear(r) => self.st_kind(r, self.lay.nothing),
             Ins::Clear(r) if self.held(r) == Holds::Counted => {
                 let out = self.out(pc);
                 self.let_go(r, out);
             }
             Ins::Not(d, s) if self.kind(s) == Truth && self.free(d, Truth) => {
-                self.a.load_byte(0, s, TRUTH);
+                self.ld_byte(0, s, TRUTH);
                 self.a.flip(0);
                 self.put_truth(d, 0);
             }
             Ins::Binary(op, d, x, y) => return self.binary(pc, op, d, x, Some(y), 0, 0.0),
             Ins::BinaryK(op, d, x, v) => return self.binary(pc, op, d, x, None, v as i64, 0.0),
             Ins::BinaryF(op, d, x, v) => return self.binary(pc, op, d, x, None, 0, v as f64),
-            Ins::Jump(to) => self.a.jump(self.at[to as usize]),
+            Ins::Jump(to) => {
+                self.leaving();
+                self.a.jump(self.at[to as usize]);
+            }
             Ins::If(r, to) | Ins::Unless(r, to) if self.kind(r) == Truth => {
-                self.a.load_byte(0, r, TRUTH);
+                self.ld_byte(0, r, TRUTH);
+                self.leaving();
                 self.a.if_zero(0, matches!(ins, Ins::Unless(..)), self.at[to as usize]);
             }
             Ins::IfOp(op, x, y, to) => return self.branch(op, x, Some(y), 0, 0.0, true, to),
@@ -992,8 +1338,9 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::RepeatNext(left, to) if self.kind(left) == Whole => {
                 let out = self.out(pc);
-                self.a.load(0, left, HELD);
+                self.ld(0, left, HELD);
                 self.a.number(1, 0);
+                self.leaving();
                 self.a.if_cmp(Cond::Le, 0, 1, self.at[to as usize]);
                 self.a.round(out);
                 self.a.number(1, 1);
@@ -1004,10 +1351,11 @@ impl<A: Asm> Maker<'_, A> {
                 let out = self.out(pc);
                 let (down, on) = (self.a.label(), self.a.label());
                 let over = self.at[to as usize];
-                self.a.load(0, r, HELD);
-                self.a.load(1, r + 1, HELD);
-                self.a.load(2, r + 2, HELD);
+                self.ld(0, r, HELD);
+                self.ld(1, r + 1, HELD);
+                self.ld(2, r + 2, HELD);
                 self.a.number(3, 0);
+                self.leaving();
                 // (Going up, past the end is over; going down, below it is.)
                 self.a.if_cmp(Cond::Lt, 2, 3, down);
                 self.a.if_cmp(Cond::Gt, 0, 1, over);
@@ -1022,24 +1370,26 @@ impl<A: Asm> Maker<'_, A> {
                 // (Past what a whole number holds: the loop is over, as it is for the
                 // interpreter.)
                 let done = self.a.label();
-                self.a.load(0, r, HELD);
-                self.a.load(1, r + 2, HELD);
+                self.ld(0, r, HELD);
+                self.ld(1, r + 2, HELD);
                 self.a.add(0, 1, done);
                 self.put_whole(r, 0);
+                self.leaving();
                 self.a.jump(self.at[top as usize]);
                 self.a.bind(done);
             }
             Ins::EachNext(list, slot, to) if self.reads().plain() && self.free(slot, self.reads()) && self.kind(list + 1) == Whole => {
                 let out = self.out(pc);
-                self.a.load(1, list + 1, HELD);
+                self.ld(1, list + 1, HELD);
                 self.items(list, true, None);
+                self.leaving();
                 self.a.if_below(1, 2, false, self.at[to as usize]);
                 self.a.round(out);
                 self.a.step_on(0, 1);
                 self.a.load_at(3, 0, 0);
-                self.a.store(slot, 0, 3);
+                self.st(slot, 0, 3);
                 self.a.load_at(3, 0, HELD);
-                self.a.store(slot, HELD, 3);
+                self.st(slot, HELD, 3);
                 self.a.number(3, 1);
                 self.a.add(1, 3, out);
                 self.put_whole(list + 1, 1);
@@ -1047,44 +1397,50 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Item(d, list, index) if self.reads().plain() && self.free(d, self.reads()) && self.kind(index) == Whole => {
                 // (Item 1 is the first: one less, and it has to be below how many there are.)
                 let out = self.out(pc);
-                self.a.load(1, index, HELD);
+                self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
                 self.items(list, true, None);
                 self.a.if_below(1, 2, false, out);
                 self.a.step_on(0, 1);
-                self.a.load_at(3, 0, 0);
-                self.a.store(d, 0, 3);
-                self.a.load_at(3, 0, HELD);
-                self.a.store(d, HELD, 3);
+                if self.reads() == Whole {
+                    self.a.load_at(3, 0, HELD);
+                    self.put_whole(d, 3);
+                } else {
+                    self.a.load_at(3, 0, 0);
+                    self.st(d, 0, 3);
+                    self.a.load_at(3, 0, HELD);
+                    self.st(d, HELD, 3);
+                }
             }
             // The same three for a list of texts, lists, tables or records, and a field
             // that's one: there's one more holder of what's read.
             Ins::EachNext(list, slot, to) if self.reads() == Kind::Counted && self.takes_counted(slot) && self.kind(list + 1) == Whole => {
                 let out = self.out(pc);
-                self.a.load(1, list + 1, HELD);
+                self.ld(1, list + 1, HELD);
                 self.items(list, true, None);
+                self.leaving();
                 self.a.if_below(1, 2, false, self.at[to as usize]);
                 self.a.round(out);
                 self.make_way(slot, out);
-                self.a.load(1, list + 1, HELD);
+                self.ld(1, list + 1, HELD);
                 self.items(list, false, None);
                 self.a.step_on(0, 1);
                 self.fetch(0, slot, out);
-                self.a.load(1, list + 1, HELD);
+                self.ld(1, list + 1, HELD);
                 self.a.number(3, 1);
                 self.a.add(1, 3, out);
                 self.put_whole(list + 1, 1);
             }
             Ins::Item(d, list, index) if self.reads() == Kind::Counted && self.takes_counted(d) && self.kind(index) == Whole => {
                 let out = self.out(pc);
-                self.a.load(1, index, HELD);
+                self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
                 self.items(list, true, None);
                 self.a.if_below(1, 2, false, out);
                 self.make_way(d, out);
-                self.a.load(1, index, HELD);
+                self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
                 self.items(list, false, None);
@@ -1094,35 +1450,40 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Field(d, record, field) if self.reads() == Kind::Counted && self.takes_counted(d) && field < 250 => {
                 let out = self.out(pc);
                 self.make_way(d, out);
-                self.items(record, false, None);
+                self.fields(record, None);
                 self.fetch(field * VALUE, d, out);
             }
             Ins::SetItem(list, index, src) if self.kind(src) != Other && self.kind(index) == Whole => {
                 let out = self.out(pc);
-                self.a.load(1, index, HELD);
+                self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
                 self.items(list, true, Some(out));
                 self.a.if_below(1, 2, false, out);
                 self.a.step_on(0, 1);
-                self.a.load(3, src, 0);
+                self.ld(3, src, 0);
                 self.a.store_at(0, 0, 3);
-                self.a.load(3, src, HELD);
+                self.ld(3, src, HELD);
                 self.a.store_at(0, HELD, 3);
             }
-            Ins::Field(d, record, field) if self.reads().plain() && self.free(d, self.reads()) && field < FIELDS => {
-                self.items(record, false, None);
-                self.a.load_at(3, 0, field * VALUE);
-                self.a.store(d, 0, 3);
+            Ins::Field(d, record, field) if self.reads() == Whole && self.free(d, Whole) && field < FIELDS => {
+                self.fields(record, None);
                 self.a.load_at(3, 0, field * VALUE + HELD);
-                self.a.store(d, HELD, 3);
+                self.put_whole(d, 3);
+            }
+            Ins::Field(d, record, field) if self.reads().plain() && self.free(d, self.reads()) && field < FIELDS => {
+                self.fields(record, None);
+                self.a.load_at(3, 0, field * VALUE);
+                self.st(d, 0, 3);
+                self.a.load_at(3, 0, field * VALUE + HELD);
+                self.st(d, HELD, 3);
             }
             Ins::SetField(record, field, src) if self.kind(src) != Other && field < FIELDS => {
                 let out = self.out(pc);
-                self.items(record, false, Some(out));
-                self.a.load(3, src, 0);
+                self.fields(record, Some(out));
+                self.ld(3, src, 0);
                 self.a.store_at(0, field * VALUE, 3);
-                self.a.load(3, src, HELD);
+                self.ld(3, src, HELD);
                 self.a.store_at(0, field * VALUE + HELD, 3);
             }
             // A changing loop over a list that's one of the function's own names: the
@@ -1133,10 +1494,10 @@ impl<A: Asm> Maker<'_, A> {
                 let (slot, state) = (both & 0xFFFF, both >> 16);
                 let out = self.out(pc);
                 // (Something still out, or the list done: not this code's to see to.)
-                self.a.load_byte(0, state + 1, TRUTH);
+                self.ld_byte(0, state + 1, TRUTH);
                 self.a.if_zero(0, false, out);
-                self.a.load(1, state, HELD);
-                self.a.load(2, state + 2, HELD);
+                self.ld(1, state, HELD);
+                self.ld(2, state + 2, HELD);
                 self.a.if_cmp(Cond::Ge, 1, 2, out);
                 // (The list must be this holder's alone, and still have that item.)
                 self.items(list, true, Some(out));
@@ -1144,9 +1505,9 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.round(out);
                 self.a.step_on(0, 1);
                 self.a.load_at(3, 0, 0);
-                self.a.store(slot, 0, 3);
+                self.st(slot, 0, 3);
                 self.a.load_at(3, 0, HELD);
-                self.a.store(slot, HELD, 3);
+                self.st(slot, HELD, 3);
                 self.a.store_kind_at(0, 0, self.lay.nothing);
                 self.a.number(3, 1);
                 self.a.add(1, 3, out);
@@ -1157,9 +1518,9 @@ impl<A: Asm> Maker<'_, A> {
                 let (slot, state) = (both & 0xFFFF, both >> 16);
                 let out = self.out(pc);
                 let done = self.a.label();
-                self.a.load_byte(0, state + 1, TRUTH);
+                self.ld_byte(0, state + 1, TRUTH);
                 self.a.if_zero(0, true, done);
-                self.a.load(1, state, HELD);
+                self.ld(1, state, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
                 self.items(list, true, Some(out));
@@ -1170,29 +1531,30 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.load_byte_at(2, 0, 0);
                 self.a.number(3, self.lay.nothing as i64);
                 self.a.if_cmp(Cond::Ne, 2, 3, out);
-                self.a.load(3, slot, 0);
+                self.ld(3, slot, 0);
                 self.a.store_at(0, 0, 3);
-                self.a.load(3, slot, HELD);
+                self.ld(3, slot, HELD);
                 self.a.store_at(0, HELD, 3);
-                self.a.store_kind(slot, self.lay.nothing);
+                self.st_kind(slot, self.lay.nothing);
                 self.a.number(3, 0);
                 self.put_truth(state + 1, 3);
                 self.a.bind(done);
             }
             // Something that may be nothing, looked at: which way to go.
             Ins::IfNothing(r, to) | Ins::IfSome(r, to) => {
-                self.a.load_byte(0, r, 0);
+                self.ld_byte(0, r, 0);
                 self.a.number(1, self.lay.nothing as i64);
+                self.leaving();
                 self.a.if_cmp(if matches!(ins, Ins::IfNothing(..)) { Cond::Eq } else { Cond::Ne }, 0, 1, self.at[to as usize]);
             }
             // How many items a list has (a text's letters and a table's entries are the
             // interpreter's to count).
             Ins::Count(d, s) if self.free(d, Whole) => {
                 let out = self.out(pc);
-                self.a.load_byte(0, s, 0);
+                self.ld_byte(0, s, 0);
                 self.a.number(1, self.lay.list as i64);
                 self.a.if_cmp(Cond::Ne, 0, 1, out);
-                self.a.load(0, s, HELD);
+                self.ld(0, s, HELD);
                 self.a.load_at(2, 0, self.lay.len);
                 self.put_whole(d, 2);
             }
@@ -1202,10 +1564,10 @@ impl<A: Asm> Maker<'_, A> {
             // interpreter's. The item is written before the count says it's there.
             Ins::Push(list, src) if self.kind(src) != Other => {
                 let out = self.out(pc);
-                self.a.load_byte(0, list, 0);
+                self.ld_byte(0, list, 0);
                 self.a.number(1, self.lay.list as i64);
                 self.a.if_cmp(Cond::Ne, 0, 1, out);
-                self.a.load(0, list, HELD);
+                self.ld(0, list, HELD);
                 self.a.load_at(2, 0, 0);
                 self.a.number(3, 1);
                 self.a.if_cmp(Cond::Ne, 2, 3, out);
@@ -1214,9 +1576,9 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.if_below(1, 2, false, out);
                 self.a.load_at(2, 0, self.lay.items);
                 self.a.step_on(2, 1);
-                self.a.load(3, src, 0);
+                self.ld(3, src, 0);
                 self.a.store_at(2, 0, 3);
-                self.a.load(3, src, HELD);
+                self.ld(3, src, HELD);
                 self.a.store_at(2, HELD, 3);
                 self.a.number(3, 1);
                 self.a.add(1, 3, out);
@@ -1251,7 +1613,7 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         let out = self.out(pc);
-        self.items(r, false, Some(out));
+        self.fields(r, Some(out));
         self.a.load_byte_at(2, 0, k * VALUE);
         self.a.number(3, self.lay.list as i64);
         self.a.if_cmp(Cond::Ne, 2, 3, out);
@@ -1259,7 +1621,7 @@ impl<A: Asm> Maker<'_, A> {
         self.a.load_at(2, 0, 0);
         self.a.number(3, 1);
         self.a.if_cmp(Cond::Ne, 2, 3, out);
-        self.a.load(1, i, HELD);
+        self.ld(1, i, HELD);
         self.a.number(3, 1);
         self.a.sub(1, 3, out);
         self.a.load_at(2, 0, self.lay.len);
@@ -1269,10 +1631,68 @@ impl<A: Asm> Maker<'_, A> {
         self.a.load_byte_at(2, 0, 0);
         self.a.number(3, tag as i64);
         self.a.if_cmp(Cond::Ne, 2, 3, out);
-        self.a.load(3, src, 0);
+        self.ld(3, src, 0);
         self.a.store_at(0, 0, 3);
-        self.a.load(3, src, HELD);
+        self.ld(3, src, HELD);
         self.a.store_at(0, HELD, 3);
+        true
+    }
+
+    /// A list in a record's field read only for an item or its count (`c.quick[i]`,
+    /// `count(b.data)`): the field into a working place, the item or count, and the working
+    /// place emptied, done as one, reading the list where it is: nobody holds it more or
+    /// less than before. Anything out of the ordinary goes back to the interpreter at the
+    /// first of the three, with nothing done. False if it isn't that.
+    fn field_list(&mut self, pc: usize, t: u32, record: u32, field: u32) -> bool {
+        let ops = &self.chunk.ops;
+        let (Some(next), Some(Ins::Clear(c))) = (ops.get(pc + 1).copied(), ops.get(pc + 2).copied()) else { return false };
+        if c != t || t < self.chunk.locals || field >= FIELDS || self.reads() != Kind::Counted || self.aimed.get(pc + 1) != Some(&false) || self.aimed.get(pc + 2) != Some(&false) {
+            return false;
+        }
+        // (What's asked of the second instruction is asked as it's come to.)
+        self.pc = pc + 1;
+        let fits = match next {
+            Ins::Item(d, l, i) => l == t && i != t && d != t && self.kind(i) == Kind::Whole && self.reads().plain() && self.free(d, self.reads()),
+            Ins::Count(d, l) => l == t && d != t && self.free(d, Kind::Whole),
+            _ => false,
+        };
+        let reads = self.reads();
+        self.pc = pc;
+        if !fits {
+            return false;
+        }
+        let out = self.out(pc);
+        self.fields(record, None);
+        self.a.load_byte_at(2, 0, field * VALUE);
+        self.a.number(3, self.lay.list as i64);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+        self.a.load_at(0, 0, field * VALUE + HELD);
+        match next {
+            Ins::Item(d, _, i) => {
+                self.ld(1, i, HELD);
+                self.a.number(3, 1);
+                self.a.sub(1, 3, out);
+                self.a.load_at(2, 0, self.lay.len);
+                self.a.if_below(1, 2, false, out);
+                self.a.load_at(0, 0, self.lay.items);
+                self.a.step_on(0, 1);
+                if reads == Kind::Whole {
+                    self.a.load_at(3, 0, HELD);
+                    self.put_whole(d, 3);
+                } else {
+                    self.a.load_at(3, 0, 0);
+                    self.st(d, 0, 3);
+                    self.a.load_at(3, 0, HELD);
+                    self.st(d, HELD, 3);
+                }
+            }
+            Ins::Count(d, _) => {
+                self.a.load_at(2, 0, self.lay.len);
+                self.put_whole(d, 2);
+            }
+            _ => {}
+        }
+        self.skip = 2;
         true
     }
 
@@ -1337,11 +1757,11 @@ impl<A: Asm> Maker<'_, A> {
         // What it's handed is moved into the new frame's first places (and gone from
         // here); its other places hold nothing.
         for k in 0..callee.params {
-            self.a.load(3, args + k, 0);
+            self.ld(3, args + k, 0);
             self.a.store_at(2, k * VALUE, 3);
-            self.a.load(3, args + k, HELD);
+            self.ld(3, args + k, HELD);
             self.a.store_at(2, k * VALUE + HELD, 3);
-            self.a.store_kind(args + k, self.lay.nothing);
+            self.st_kind(args + k, self.lay.nothing);
         }
         for k in callee.params..callee.slots {
             self.a.store_kind_at(2, k * VALUE, self.lay.nothing);
@@ -1356,6 +1776,8 @@ impl<A: Asm> Maker<'_, A> {
     /// nothing done, if other cores may be counting it too (which is done the careful
     /// way, by the interpreter). Two more registers are used (`a` and `b`).
     fn hold(&mut self, at: u8, a: u8, b: u8, out: Label) {
+        // (Whatever it is, it may be the record whose fields' address is kept.)
+        self.fields_of = self.fields_of.map(|(s, _)| (s, false));
         self.a.load_at(a, at, 0);
         self.a.number(b, 0);
         self.a.if_cmp(Cond::Lt, a, b, out);
@@ -1376,9 +1798,9 @@ impl<A: Asm> Maker<'_, A> {
         self.hold(3, 1, 2, out);
         self.a.bind(copy);
         self.a.load_at(3, 0, at);
-        self.a.store(to, 0, 3);
+        self.st(to, 0, 3);
         self.a.load_at(3, 0, at + HELD);
-        self.a.store(to, HELD, 3);
+        self.st(to, HELD, 3);
     }
 
     /// Is a place one that something counted can be put in: empty of anything counted
@@ -1401,17 +1823,17 @@ impl<A: Asm> Maker<'_, A> {
     /// Registers 0, 1 and 3 are used.
     fn let_go(&mut self, slot: u32, out: Label) {
         let done = self.a.label();
-        self.a.load_byte(0, slot, 0);
+        self.ld_byte(0, slot, 0);
         self.a.number(1, self.lay.nothing as i64);
         self.a.if_cmp(Cond::Eq, 0, 1, done);
-        self.a.load(3, slot, HELD);
+        self.ld(3, slot, HELD);
         self.a.load_at(0, 3, 0);
         self.a.number(1, 2);
         self.a.if_cmp(Cond::Lt, 0, 1, out);
         self.a.number(1, 1);
         self.a.sub(0, 1, out);
         self.a.store_at(3, 0, 0);
-        self.a.store_kind(slot, self.lay.nothing);
+        self.st_kind(slot, self.lay.nothing);
         self.a.bind(done);
     }
 
@@ -1469,9 +1891,9 @@ impl<A: Asm> Maker<'_, A> {
         self.a.step_on(3, 2);
         match src {
             Some(r) => {
-                self.a.load(2, r, 0);
+                self.ld(2, r, 0);
                 self.a.store_at(3, 0, 2);
-                self.a.load(2, r, HELD);
+                self.ld(2, r, HELD);
                 self.a.store_at(3, HELD, 2);
             }
             None => self.a.store_kind_at(3, 0, self.lay.nothing),
@@ -1511,28 +1933,9 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
     let begins = a.here();
     let at: Vec<Label> = (0..=n).map(|_| a.label()).collect();
     a.bind(entries[k]);
-    let mut m = Maker { a, lay, code, chunk, entries, callable, holds, pc: 0, at, out: vec![None; n] };
-    let mut made = vec![false; n];
-    for (pc, ins) in chunk.ops.iter().enumerate() {
-        let here = m.at[pc];
-        m.a.bind(here);
-        made[pc] = m.one(pc, *ins);
-        if !made[pc] {
-            m.a.leave(pc as u32);
-        }
-    }
-    let end = m.at[n];
-    m.a.bind(end);
-    m.a.leave(n as u32);
-    for pc in 0..n {
-        if let Some(l) = m.out[pc] {
-            m.a.bind(l);
-            m.a.leave(pc as u32);
-        }
-    }
-    // Where it's worth going in: where the interpreter arrives at two or more instructions
-    // in a row that have machine code (the first of them, or one that's gone to, or the
-    // one after a call, where the interpreter arrives when it was the one to give back).
+    // Where an instruction may be come to other than from the one before it: gone to, or
+    // the one after a call (where the interpreter arrives when it was the one to give
+    // back). Those, and where the interpreter goes into machine code, have nothing kept.
     let mut aimed = vec![false; n + 1];
     for (pc, ins) in chunk.ops.iter().enumerate() {
         if let Some(t) = goes_to(ins) {
@@ -1542,6 +1945,75 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
         }
         if matches!(ins, Ins::Call(..)) {
             aimed[pc + 1] = true;
+        }
+    }
+    let (live_in, live_out) = liveness(chunk);
+    let mut m = Maker { a, lay, code, chunk, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0 };
+    let mut made = vec![false; n];
+    // (Whether the code made last goes on into the next instruction's.)
+    let mut falls = false;
+    let mut pc = 0;
+    while pc < n {
+        let ins = &chunk.ops[pc];
+        m.pc = pc;
+        let live = m.live_in[pc];
+        if pc == 0 || aimed[pc] || !falls {
+            if falls {
+                m.flush(live);
+            }
+            m.forget();
+        }
+        let here = m.at[pc];
+        m.a.bind(here);
+        m.keeping = keeps(ins);
+        if !m.keeping {
+            m.flush(live);
+            m.forget();
+        }
+        m.snap = (0..KEPT).filter_map(|k| m.kept[k].filter(|(_, dirty)| *dirty).map(|(slot, _)| (slot, k))).collect();
+        made[pc] = m.one(pc, *ins);
+        // (Instructions done with this one's machine code: made, with none of their own.)
+        let first = pc;
+        for _ in 0..core::mem::take(&mut m.skip) {
+            pc += 1;
+            let here = m.at[pc];
+            m.a.bind(here);
+            made[pc] = true;
+        }
+        let ins = &chunk.ops[pc];
+        if !made[first] {
+            m.flush(live);
+            m.forget();
+            m.a.leave(pc as u32);
+        } else if !m.keeping {
+            m.forget();
+        } else {
+            // (Working places not read again let go of, written or not.)
+            for k in 0..KEPT {
+                if let Some((slot, _)) = m.kept[k] {
+                    if slot >= chunk.locals && !has(&m.live_out[pc], slot - chunk.locals) {
+                        m.kept[k] = None;
+                    }
+                }
+            }
+        }
+        falls = made[pc] && !matches!(ins, Ins::Jump(_) | Ins::Return(_) | Ins::ReturnNothing);
+        pc += 1;
+    }
+    if falls {
+        m.flush(ALL_LIVE);
+    }
+    let end = m.at[n];
+    m.a.bind(end);
+    m.a.leave(n as u32);
+    for pc in 0..n {
+        if let Some(l) = m.out[pc] {
+            m.a.bind(l);
+            for (slot, k) in core::mem::take(&mut m.stubs[pc]) {
+                m.a.store(slot, HELD, FIRST_KEPT + k as u8);
+                m.a.store_kind(slot, m.lay.whole);
+            }
+            m.a.leave(pc as u32);
         }
     }
     let mut fast = chunk.ops.clone();

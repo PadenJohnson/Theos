@@ -4,8 +4,11 @@
 //! The frame's address stays in rdi, as it arrives. The `Ctx`'s arrives in rdx, which
 //! dividing needs, so it's moved to r9 on the way in. The four registers for whole numbers
 //! are rax, rcx, rdx and rsi, the two for numbers xmm0 and xmm1; r8 and xmm2 are used
-//! inside a piece and never kept across one. None of these has to be put back before going
-//! back.
+//! inside a piece and never kept across one. The six that keep whole numbers from one
+//! instruction to the next are r10, r11, rbx, r12, r13 and r14, and the one for a record's
+//! fields r15. rbx and r12 to r15 are the caller's to have back as they were: they're kept
+//! on the stack on the way in and put back on the way out (every way back goes through
+//! the one way out).
 
 use alloc::vec::Vec;
 
@@ -20,6 +23,8 @@ pub struct X64 {
     jumps: Vec<(u32, Label)>,
     /// Something was to be gone to that was never bound.
     unbound: bool,
+    /// The one way out, where the registers the caller wants back are put back.
+    out: Option<Label>,
 }
 
 const RDI: u8 = 7;
@@ -27,7 +32,7 @@ const R8: u8 = 8;
 const R9: u8 = 9;
 
 fn r(reg: u8) -> u8 {
-    [0, 1, 2, 6][reg as usize & 3]
+    [0, 1, 2, 6, 10, 11, 3, 12, 13, 14, 15][reg as usize]
 }
 
 impl X64 {
@@ -92,8 +97,14 @@ impl Asm for X64 {
     }
 
     fn way_in(&mut self) {
-        // mov r9, rdx; jmp rsi
+        // push rbx; push r12; push r13; push r14; push r15; mov r9, rdx; jmp rsi
+        self.put(&[0x53, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57]);
         self.put(&[0x49, 0x89, 0xD1, 0xFF, 0xE6]);
+        // The way out: pop r15; pop r14; pop r13; pop r12; pop rbx; ret
+        let out = self.label();
+        self.bind(out);
+        self.put(&[0x41, 0x5F, 0x41, 0x5E, 0x41, 0x5D, 0x41, 0x5C, 0x5B, 0xC3]);
+        self.out = Some(out);
     }
 
     fn label(&mut self) -> Label {
@@ -114,10 +125,13 @@ impl Asm for X64 {
     }
 
     fn leave(&mut self, pc: u32) {
-        // mov eax, pc; ret
+        // mov eax, pc; jmp out
         self.code.push(0xB8);
         self.put(&pc.to_le_bytes());
-        self.code.push(0xC3);
+        match self.out {
+            Some(out) => self.far(&[0xE9], out),
+            None => self.unbound = true,
+        }
     }
 
     fn round(&mut self, out: Label) {
@@ -125,6 +139,13 @@ impl Asm for X64 {
         self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);
         self.far(&[0x0F, 0x84], out);
         self.put(&[0x49, 0xFF, 0xC8, 0x4D, 0x89, 0x01]);
+    }
+
+    fn mov(&mut self, to: u8, from: u8) {
+        // mov to, from
+        self.rex(true, r(from), r(to));
+        self.code.push(0x89);
+        self.regs(r(from), r(to));
     }
 
     fn load(&mut self, reg: u8, slot: u32, at: u32) {
