@@ -1,0 +1,55 @@
+-- Machine code's adding to a list, counting, and setting an item of a field's list: a list
+-- held twice (the one added to gets a copy of its own first, and the other doesn't change),
+-- a full one (it moves to a bigger place), counts of a list, a text and a table, a record or
+-- its list held twice when an item is set, and an item that isn't there, which stops the
+-- program as it must with machine code and without.
+
+record Codes
+    quick: list of whole = []
+    names: list of text = []
+    n: whole = 0
+end
+
+function filled(how_many: whole, value: whole) returns list of whole
+    var l: list of whole = []
+    repeat how_many times
+        add(change l, value)
+    end
+    return l
+end
+
+function main()
+    var a: list of whole = []
+    for i from 1 to 100
+        add(change a, i)
+    end
+    let kept = a
+    add(change a, 101)
+    show count(a)
+    show count(kept)
+    show a[101]
+    var t = "héllo"
+    show count(t)
+    let table = ["one": 1, "two": 2]
+    show count(table)
+    var c = Codes(quick: filled(8, 0), names: ["x"])
+    let before = c
+    for j from 1 to 8
+        c.quick[j] = j * j
+    end
+    show c.quick
+    show before.quick
+    let list_before = c.quick
+    c.quick[1] = -1
+    show c.quick[1]
+    show list_before[1]
+    var total = 0
+    for round from 1 to 200
+        c.quick[round mod 8 + 1] = c.quick[round mod 8 + 1] + round
+        total = total + count(c.quick)
+    end
+    show c.quick
+    show total
+    var k = 9
+    c.quick[k] = 1
+end

@@ -1,0 +1,165 @@
+-- Small functions written into the functions that call them: a `return` from inside loops,
+-- a `fail` caught where the call is, what's handed over to change and what isn't, the same
+-- function twice in one sum, three deep (the third a call), a function that calls itself,
+-- choices, maybes, lists and tables gone round, answers thrown away, and a stop inside one,
+-- which names the line it's on. Stepped through line by line nothing is written in, and
+-- the checks hold that it does the same.
+
+record Counter
+    n: whole = 0
+    seen: list of whole = []
+end
+
+choice Shape
+    dot
+    square(side: whole)
+    box(wide: whole, high: whole)
+end
+
+-- The first item at least `least`, from inside two loops.
+function first_over(rows: list of list of whole, least: whole) returns whole
+    for each row in rows
+        for each x in row
+            if x >= least then
+                return x
+            end
+        end
+    end
+    return -1
+end
+
+function bump(change c: Counter, by: whole)
+    c.n = c.n + by
+    add(change c.seen, by)
+end
+
+-- Changes, then fails part way: what was changed stays changed.
+function bump_twice(change c: Counter, by: whole) can fail
+    bump(change c, by)
+    if by > 5 then
+        fail "too big: {by}"
+    end
+    bump(change c, by)
+end
+
+-- Its own copy of what it's handed, changed.
+function doubled(x: whole) returns whole
+    var y = x
+    y = y * 2
+    return y
+end
+
+function area(s: Shape) returns whole
+    when s
+        is dot
+            return 0
+        is square(side)
+            return side * side
+        is box(wide, high)
+            return wide * high
+    end
+end
+
+function half(n: whole) returns maybe whole
+    if n mod 2 is 0 then
+        return n div 2
+    end
+    return nothing
+end
+
+function halved_or(n: whole, otherwise: whole) returns whole
+    if have h = half(n) then
+        return h
+    end
+    return otherwise
+end
+
+function inner(x: whole) returns whole
+    return x + 1
+end
+
+function middle(x: whole) returns whole
+    return inner(x) * 10
+end
+
+function outer(x: whole) returns whole
+    return middle(x) + middle(x + 1)
+end
+
+function count_down(n: whole) returns whole
+    if n <= 0 then
+        return 0
+    end
+    return inner(n) + count_down(n - 1)
+end
+
+function total(t: table of text to whole) returns whole
+    var sum = 0
+    for each name, value in t
+        sum = sum + value
+    end
+    return sum
+end
+
+function made(n: whole) returns list of whole
+    var l: list of whole = []
+    for i from 1 to n
+        add(change l, i * i)
+    end
+    return l
+end
+
+function noted(n: whole) returns text
+    return "n is {n}, twice is {doubled(n)}"
+end
+
+function risky(n: whole) returns whole can fail
+    if n is 3 then
+        fail "three"
+    end
+    return n
+end
+
+function safe(n: whole) returns whole
+    return try risky(n) else -1
+end
+
+function nth(l: list of whole, k: whole) returns whole
+    return l[k]
+end
+
+function main()
+    show first_over([[1, 2], [3, 40, 5], [60]], 10)
+    show first_over([[1]], 10)
+    var c = Counter()
+    bump(change c, 2)
+    try bump_twice(change c, 3) else
+        show "not bumped: {problem}"
+    end
+    try bump_twice(change c, 7) else
+        show "not bumped: {problem}"
+    end
+    show c.n
+    show c.seen
+    var x = 21
+    show doubled(x)
+    show x
+    show doubled(x) + doubled(x + 1)
+    show area(dot) + area(square(3)) + area(box(2, 5))
+    show halved_or(10, 99)
+    show halved_or(7, 99)
+    show outer(4)
+    show count_down(5)
+    show total(["a": 1, "b": 20, "c": 300])
+    var sum = 0
+    for k from 1 to 1000
+        let l = made(k mod 7)
+        sum = sum + count(l)
+    end
+    show sum
+    made(3)
+    show noted(8)
+    show safe(2) + safe(3)
+    show nth([4, 5, 6], 2)
+    show nth([4, 5, 6], 4)
+end

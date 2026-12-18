@@ -1748,7 +1748,7 @@ fn work(args: Vec<String>) -> i32 {
                 0
             }
         },
-        Some("engine") => engine(),
+        Some("engine") => engine(args.get(1).is_some_and(|a| a == "native")),
         Some("bench") => {
             bench();
             0
@@ -1770,7 +1770,9 @@ fn work(args: Vec<String>) -> i32 {
                     for (at, ins) in chunk.ops.iter().enumerate() {
                         // (`>`: where the interpreter goes into machine code.)
                         let way_in = matches!(chunk.fast.get(at), Some(bravo::code::Ins::Native(_)));
-                        println!("  {}{:4}  line {:<4} {:?}", if way_in { '>' } else { ' ' }, at, bravo::line_of(chunk.lines[at]), ins);
+                        // (And the kind of what it reads or works out, where the types say.)
+                        let reads = chunk.reads.get(at).filter(|k| !matches!(k, bravo::code::Kind::Other)).map_or(String::new(), |k| format!("  -> {:?}", k));
+                        println!("  {}{:4}  line {:<4} {:?}{}", if way_in { '>' } else { ' ' }, at, bravo::line_of(chunk.lines[at]), ins, reads);
                     }
                     for (at, tree) in chunk.exprs.iter().enumerate() {
                         println!("  tree {}: {:?}", at, tree);
@@ -1835,7 +1837,10 @@ fn main() {
 /// bytes packed by the Rust packer are unpacked by the Bravo program, which must give back
 /// the very bytes they were packed from; each is timed, the Bravo with machine code and with
 /// the interpreter alone.
-fn engine() -> i32 {
+/// `bravotest engine`: the deflate unpacker in Bravo timed against the Rust one (each the
+/// quickest of five runs). `bravotest engine native`: only with machine code, the text
+/// fifty times over, for a profiler to look at.
+fn engine(only_native: bool) -> i32 {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
     let code = match compiled(&source, &here.join("tests/engine")) {
@@ -1875,14 +1880,26 @@ fn engine() -> i32 {
             assert_eq!(&back, data);
         }
         let _ = t;
+        if only_native {
+            for _ in 0..if name.starts_with("docs") { 50 } else { 0 } {
+                let mut out = Out::new(1 << 30);
+                out.byte_files.insert(String::from("packed.bin"), packed.clone());
+                let _ = bravo::run::run(&code, &mut out, Limits { native: true, ..Limits::default() });
+            }
+            continue;
+        }
         let mut line = format!("{}: {} bytes packed to {}; Rust {:.2} ms", name, data.len(), packed.len(), rust.as_secs_f64() * 1000.0);
         for native in [true, false] {
-            let mut out = Out::new(1 << 30);
-            out.byte_files.insert(String::from("packed.bin"), packed.clone());
-            let t = Instant::now();
-            let stopped = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err();
-            let took = t.elapsed();
-            let same = out.byte_files.get("out.bin").is_some_and(|b| b == data);
+            let mut took = Duration::MAX;
+            let (mut stopped, mut same) = (None, true);
+            for _ in 0..5 {
+                let mut out = Out::new(1 << 30);
+                out.byte_files.insert(String::from("packed.bin"), packed.clone());
+                let t = Instant::now();
+                stopped = stopped.or(bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err());
+                took = took.min(t.elapsed());
+                same &= out.byte_files.get("out.bin").is_some_and(|b| b == data);
+            }
             if let Some(s) = stopped {
                 line += &format!("; Bravo stopped at line {}: {}", s.line, s.message);
                 bad += 1;
