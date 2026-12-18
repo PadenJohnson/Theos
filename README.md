@@ -176,6 +176,9 @@ to your family, you can support its development on Ko-fi:
 
 Theos is one Rust program on the bare machine: no Linux underneath, no C library and no
 outside crates, about 246,000 lines with its own drivers, decoders, 3D graphics and physics.
+Its kernel is to move into Bravo, Theos's own language, a part at a time, each only once
+it's as quick as the Rust it replaces (the first, the deflate unpacker, runs byte for byte
+already: [STATUS.md](STATUS.md), "The kernel in Bravo").
 [docs/under-the-hood.md](docs/under-the-hood.md) has the measured figures, every highlight in
 full, the hardware it runs on and how the code is laid out;
 [docs/development.md](docs/development.md) covers building, testing and the release hook.
