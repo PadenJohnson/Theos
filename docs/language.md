@@ -1160,8 +1160,23 @@ is only worked out (`-b.vx`) now says what kind of value it gives where its shap
 it, so one such tree in a loop no longer makes everything after it the interpreter's.
 And looking at something that may be nothing (`if have`, `or else`) is machine code's.
 
+**Small functions written in, and lists in machine code** (18 December 2026). A small
+function (up to 160 statements and values, 40 names, and no `for each change`, question,
+window or call of itself in it) is written into each function that calls it, two deep:
+its names get places of the caller's own, a name it's handed to `change` is the caller's
+name itself (when that's a name of the caller's, and no two are the same), what it's
+handed is worked out into its places, a `return` is a jump to its end with the answer
+where the call's goes, and a `fail` goes to the `try` around the call as it would have.
+Its counted values are let go of after it, as its frame's would have been. Nothing of it
+is seen: a stop in it names its own line, and a program made to be stepped through has
+nothing written in, so each step is where the program says. Machine code now also adds a
+whole number, a number or a truth to a list held only there that has room, counts a list
+(a text's letters and a table's entries are still the interpreter's to count), reads the
+items of a list in a record's field (the field's type says what they are), and sets one,
+when the record and the list are each held only there.
+
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
-everything of Theos's own; so do tables, and lists changed in length.
+everything of Theos's own; so do tables, and lists that move to a bigger place.
 That was a measured choice: in the program of words and a table under "How fast", about a
 fifth of the time is the interpreter finding out what to do, and the rest is the work
 itself (the table's keys looked up and compared, memory got and given back, the texts
@@ -1316,10 +1331,19 @@ What's left of the speed, in order:
 |---|---|---|---|---|
 | That morning | 132 ms | 155 ms | 0.54 ms | 246 |
 | With `machine`'s words for bits, a field's list and adding to a list as instructions and machine code | 64 ms | 111 ms | 0.53 ms | 121 |
+| The same, timed as the tool does now (the quickest of five runs) | 64.9 ms | 104.5 ms | 0.52 ms | 126 |
+| With small functions written into their callers | 35.7 ms | | | 65 |
+| And adding to a list and `count` in machine code | 29.0 ms | | | 56 |
+| And a list in a record's field known to be one, so machine code reads its items | 15.8 ms | | | 30 |
+| And an item of a record's list set by machine code (the last, 18 December) | 10.7 ms | 75 ms | 0.53 ms | 20 |
 
-What it measured next: calls that hand a record over to be changed are most of what's
-left, then adding to a list and `count`; machine code itself hardly shows
-([development.md](development.md), "The kernel into Bravo").
+(The second, third and fourth of the new rows were single runs.) The rest, from the same
+tool: long runs in 2.7 ms (10 times Rust, from 29), the short phrase in 0.3 ms instead of
+1.3, the bytes that don't pack in 1.3 ms instead of 3.0. Machine code is now three quarters
+of the time, and what's left is what it does itself: each instruction reads and writes
+its places in memory. So next: values kept in the processor's registers
+([development.md](development.md), "Small functions written in, and lists in machine
+code").
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1329,7 +1353,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (661 checks: 91 programs run and held against what they should show,
+   `tools/bravotest` (673 checks: 93 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
@@ -1372,9 +1396,8 @@ stops making things from taking the computer's memory.
    tables and records handed about; the rest is still the interpreter's ("How it's built",
    "How fast"). **Then the kernel** (decided 18 December 2026): Bravo grows what a
    kernel needs and an optimiser, and Theos's kernel moves into it a part at a time; the
-   first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"). Next:
-   calls that hand a record over in machine code, small functions written into their
-   callers, adding to a list and `count` in machine code, values kept in registers.
+   first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), and
+   small functions are written into their callers. Next: values kept in registers.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the

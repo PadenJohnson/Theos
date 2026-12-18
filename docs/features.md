@@ -1233,7 +1233,9 @@ Kids mode.
     line. A loop over numbers runs more than twice as fast for it, and a program that's
     mostly its own functions calling each other six to eight times as fast, and a loop
     that changes each item of a list where it stands (`for each change`) about two and a
-    half times as fast again (Raspberry Pi 4).
+    half times as fast again (Raspberry Pi 4). Small functions are written into the
+    functions that call them, and lists are added to, counted and changed in records by
+    machine code: a deflate unpacker written in Bravo became six times as quick for it.
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots

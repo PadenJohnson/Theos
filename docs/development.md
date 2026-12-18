@@ -84,6 +84,7 @@ may point the other way now.)
 - [The Game Studio, in Bravo (2026-12-16, later)](#the-game-studio-in-bravo-2026-12-16-later)
 - [`for each change` in machine code, and `machine` (2026-12-16, afternoon)](#for-each-change-in-machine-code-and-machine-2026-12-16-afternoon)
 - [The kernel into Bravo: the first part, and what the compiler learned (2026-12-18, night)](#the-kernel-into-bravo-the-first-part-and-what-the-compiler-learned-2026-12-18-night)
+- [Small functions written in, and lists in machine code (2026-12-18, last)](#small-functions-written-in-and-lists-in-machine-code-2026-12-18-last)
 
 **Games and 3D**
 
@@ -3221,6 +3222,93 @@ over, in machine code, with small functions written into their callers; adding t
 and `count` in machine code; values kept in the processor's registers across
 instructions. A part moves into the kernel only once it's as quick as the Rust it
 replaces.
+
+## Small functions written in, and lists in machine code (2026-12-18, last)
+
+Asked: "Please continue work on whats recommended first". The first of "What I'd do next"
+needs the laptop (its next log), so this is the second: the compiler's next lessons, in
+the order the unpacker's profile gave them.
+
+**Timed the same way before and after.** `bravotest engine` now gives each run the
+quickest of five, as it does Rust's (a single run was what it gave before), and
+`bravotest engine native` runs only the machine code, the text fifty times over, for a
+profiler. Timed that way, the last commit's unpacker took 64.9 ms for the 77 KB of text
+(126 times Rust), 104.5 ms with the interpreter alone.
+
+**Small functions written into their callers** (`lower.rs`: `inlinable`, `Lower::inline`).
+Before any function is lowered, each that's small enough (160 statements and values, 40
+names) and plain enough (no `for each change`, whose item out of its list a failure would
+leave out; no question, which has places of its own in a frame laid out as its
+function's; no window; no call of itself) is kept as it was read. Each function that calls
+one gets extra places, enough for every such call in it and for those in them, two deep
+(`inline_room`). At a call, if there's room, it isn't a window's description or an app's
+part, and what's handed to `change` is each a name of the caller's own with no two the
+same, the body is written in: its names moved to the extra places (`renamed`), except a
+`change` parameter, which becomes the caller's name itself; what it's handed worked out
+into its places first, in order; then the body. A `return` is the answer put where the
+call's goes and a jump to the end; a `fail` needs nothing, since a `try` stands in a stack
+shared by every frame and the nearest is the caller's, as it would have been. Its counted
+values are let go of after it, as its frame's would have been (wholes, numbers and truths
+are left, to be written over). A program made to be stepped through has nothing written
+in. In the unpacker, `fill`, `take`, `to_byte`, `reversed` and `read` vanish into `block`
+and `dynamic`, and `inflate` and `unpack` into `main`; `codes_of`, `block` and `dynamic`
+are too big and stay calls. **35.7 ms** (one run), and the interpreter alone gains too
+(104.5 to 85 ms, one run): the calls that handed `b` over were much of what it did.
+
+**Adding to a list and `count` in machine code** (`native.rs`). `Layout` now finds a
+list's kind byte and where its room is kept (a list of three made with room for seven, as
+the other places were found). `Count` of a list is two loads; of anything else (a text's
+letters, a table's entries) it's the interpreter's. `Push` of a whole number, a number
+or a truth writes the item and then the new count, when the list is held only here and
+has room; a list held twice (which gets a copy first) or full (which moves to a bigger
+place) is the interpreter's. **29.0 ms** (one run).
+
+**A record's list known to be one.** `bravotest ins` now shows the kind each instruction
+reads, which showed `b.data[b.pos]` as an `Item` of unknown kind: the list was read from
+the record into a working place, and only the function's own names had types. The kinds
+pass (`kinds`) now carries a field's type to the instruction right after the one that read
+it (never to one that's gone to from elsewhere), so a list's items read from a field, a
+field of a field, and their counts are machine code's. **15.8 ms**, the quickest of five.
+
+**What still went back to the interpreter.** A counter added for the purpose and taken
+out again (where machine code handed back, by function and instruction) gave the rest:
+the `Clear`s of a written-in function's whole-number places, 400,000 times each in a run
+(a `Clear` of a name's place is the interpreter's; now there's none for a whole, a
+number or a truth), and `c.quick[j + 1] = ...` in `codes_of`, 122,000 times (an item of a
+field's list, set by following a place the interpreter's way). That's now lowered with
+the item's number worked out first, and machine code sets it when the record and the
+list are each held only here and the item holds the same kind (`put_item`). After both,
+machine code hands back under a thousand times a run.
+
+**Results** (Pi 4, quickest of five):
+
+| | Bravo with machine code | the interpreter alone | Rust | times Rust |
+|---|---|---|---|---|
+| 77 KB of text, before | 64.9 ms | 104.5 ms | 0.52 ms | 126 |
+| 77 KB of text, now | 10.7 ms | 75 ms | 0.53 ms | 20 |
+| long runs (60,000 bytes) | 8.0 to 2.7 ms | 12.4 to 11.8 ms | 0.28 ms | 29 to 10 |
+| a short phrase | 1.3 to 0.3 ms | | | |
+| bytes that don't pack (20,000) | 3.0 to 1.3 ms | | | |
+
+**Checked**: Bravo's checks, 673 now, with machine code and without; two new test
+programs, `tests/run/written_in.bravo` (a `return` from inside two loops, a `fail`
+caught where the call is, with what was changed before it staying changed, a parameter's
+own copy, one function twice in one sum, three deep, a function that calls itself,
+choices, maybes, a table gone round, a list made and let go of a thousand times, an
+answer thrown away, and a stop inside one naming its own line) and
+`tests/run/native_lists.bravo` (a list held twice added to, a full one, counts of a
+list, a text and a table, a record and its list each held twice when an item is set, an
+item that isn't there); each is also held against itself stepped through line by line
+(where nothing is written in) and must leave nothing held. Both are in the Terminal's
+`selftest`; in the test machine as a PC all ten of its programs showed what the
+interpreter alone shows.
+
+**What's left.** Machine code is now three quarters of the time; the interpreter's own
+loop a few per cent; reading the packed bytes into a list a byte at a time 4%; letting go
+of lists at the end 7%. What machine code does itself is the rest: each instruction reads
+and writes its places in the frame's memory, and a record's field is three loads away
+(the place, what it points to, the fields). So the next lesson is values kept in the
+processor's registers across instructions, then the optimiser proper.
 
 # Games and 3D
 
