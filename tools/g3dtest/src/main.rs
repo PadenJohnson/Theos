@@ -1439,6 +1439,18 @@ fn developing() {
         check("grain: worked out once a pixel, the same picture as a division a tap (to within rounding)", worst < 1e-3, worst);
         let fours = post::check_fours();
         check("grain: four pixels at a time (the processor's vector instructions) as one at a time", fours < 1e-5, fours);
+        // 16-bit numbers: the conversions exact (every half, the ties, the processor's own
+        // against the software's), and the grain filter with 16-bit planes within a fraction
+        // of a percent of the 32-bit one.
+        let bad = math::half::check();
+        check("half: 16-bit floats to and from 32-bit, rounded to the nearest (ties to even), the processor's own conversions the same", bad == 0, bad as f32);
+        match post::check_half(320, 200) {
+            Some((worst, mean)) => {
+                check("grain: with 16-bit planes, within 3% of 32-bit at worst", worst < 0.03, worst);
+                check("grain: with 16-bit planes, within 0.2% of 32-bit on average", mean < 0.002, mean);
+            }
+            None => println!("(grain with 16-bit planes: this processor has no conversions of its own; not checked)"),
+        }
     }
     // The path tracer's numbers: a pixel's first 16 samples put one pair in each sixteenth
     // of the square, its first 64 one in each sixty-fourth, for every pair of dimensions.
@@ -2302,8 +2314,28 @@ fn main() {
     if args.get(1).map(|s| s.as_str()) == Some("denoisebench") {
         // The grain filter alone on a picture of `w` by `h` (a showcase sample), one thread.
         let n = |k: usize, d: usize| args.get(k).and_then(|s| s.parse().ok()).unwrap_or(d);
-        let (w, h, reps) = (n(2, 1324), n(3, 779), n(4, 3));
-        g3d::set_runner(|n, f| (0..n).for_each(f), 1);
+        let (w, h, reps, threads) = (n(2, 1324), n(3, 779), n(4, 3), n(5, 1));
+        if threads > 1 {
+            static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+            N.store(threads, std::sync::atomic::Ordering::Relaxed);
+            fn pool(n: usize, f: &(dyn Fn(usize) + Sync)) {
+                let next = std::sync::atomic::AtomicUsize::new(0);
+                std::thread::scope(|s| {
+                    for _ in 0..N.load(std::sync::atomic::Ordering::Relaxed) {
+                        s.spawn(|| loop {
+                            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if i >= n {
+                                break;
+                            }
+                            f(i);
+                        });
+                    }
+                });
+            }
+            g3d::set_runner(pool, threads);
+        } else {
+            g3d::set_runner(|n, f| (0..n).for_each(f), 1);
+        }
         let stage = Stage::showcase();
         let tlas = stage.tlas();
         let things = stage.things();
@@ -2311,13 +2343,38 @@ fn main() {
         let cam = Camera { lens: 0.0, focus: 7.5, ..look([0.6, 2.6, 7.2], [0.0, 0.8, 0.0], 0.7) };
         let mut film = Film::new(w, h);
         film.render(&scene, &cam, h);
-        let t = std::time::Instant::now();
-        for _ in 0..reps {
+        // Both ways: 32-bit planes, then 16-bit ones where this processor converts them.
+        let mut pictures = Vec::new();
+        for (choice, name) in [(2u8, "32-bit"), (1, "16-bit")] {
+            if choice == 1 && !math::half::available() {
+                println!("16-bit: this processor has no conversions of its own");
+                break;
+            }
+            post::set_numbers(choice);
             let mut a = film.sum.clone();
-            post::denoise(w, h, &mut a, &film.albedo, &film.normal, &film.depth, 1.0);
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                a = film.sum.clone();
+                post::denoise(w, h, &mut a, &film.albedo, &film.normal, &film.depth, 1.0);
+            }
+            let s = t.elapsed().as_secs_f64() / reps as f64;
+            println!("{}x{} {}: {:.1} ms a filter, {:.2} ns a tap", w, h, name, s * 1000.0, s * 1e9 / (w * h * 125) as f64);
+            pictures.push(a);
         }
-        let s = t.elapsed().as_secs_f64() / reps as f64;
-        println!("{}x{}: {:.1} ms a filter, {:.1} ns a tap", w, h, s * 1000.0, s * 1e9 / (w * h * 125) as f64);
+        if let [a, b] = &pictures[..] {
+            // How far apart the two are once developed for the screen (8-bit steps).
+            let dev = post::Develop::new(1.0);
+            let (mut worst, mut total) = (0i32, 0i64);
+            for (p, q) in a.iter().zip(b) {
+                let (x, y) = (dev.pixel(*p), dev.pixel(*q));
+                for k in 0..3 {
+                    let d = (((x >> (8 * k)) & 255) as i32 - ((y >> (8 * k)) & 255) as i32).abs();
+                    worst = worst.max(d);
+                    total += d as i64;
+                }
+            }
+            println!("on the screen: {:.3} of 255 apart on average, {} at most", total as f64 / (3 * a.len()) as f64, worst);
+        }
         return;
     }
     if args.get(1).map(|s| s.as_str()) == Some("viewer") {
