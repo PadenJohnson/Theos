@@ -54,6 +54,7 @@ may point the other way now.)
 - [The ACPI reader: Theos's own (2026-12-17)](#the-acpi-reader-theoss-own-2026-12-17)
 - [Smaller numbers, the second step: the natural voice in 16 bits, and what wasn't worth it (2026-12-18)](#smaller-numbers-the-second-step-the-natural-voice-in-16-bits-and-what-wasnt-worth-it-2026-12-18)
 - [The voice's tensors: fused, on every core, packed once (2026-12-18, later)](#the-voices-tensors-fused-on-every-core-packed-once-2026-12-18-later)
+- [The first sound sooner: the voice a stretch at a time (2026-12-18, evening)](#the-first-sound-sooner-the-voice-a-stretch-at-a-time-2026-12-18-evening)
 
 **Apps**
 
@@ -283,7 +284,8 @@ Boot options (`--cmdline`):
 | `testvmd` | QEMU's NVMe drives as if behind an Intel VMD controller (Rapid Storage) |
 | `selftest=card` | With `--internal sd:<image>`: add a 300 KB file to the SD card, read it back and compare (logs "selftest: card PASSED") |
 | `floodtest` | The same log line 500 times: the log keeps 40 and every 100th after |
-| `saytest` | Two test sentences read aloud 20 seconds after start (with `--sound`, `tools/speechtest/hear.py` writes down what it hears) |
+| `saytest` | Two test sentences read aloud 20 seconds after start (with `--sound`, `tools/speechtest/hear.py` writes down what it hears; on ARM `--sound` too, or there's nothing to read through) |
+| `saystream` | A sentence made a stretch at a time plays at once, gaps or not (to hear the stretches on a test machine too slow for them) |
 | `testsensors=nuvoton` (or `ite`, `fintek`, `msi`, `nct6775`, `nct6776`, `winbond`, `w83667`) | A pretend motherboard sensor chip with made-up readings (Settings > This PC) |
 | `uncacheddma` | 64-bit ARM: use DMA buffers and the screen uncached, as on a Raspberry Pi 4 (only with `--tcg`) |
 | `nonvidia`, `nolight` | Don't start the NVIDIA driver; don't light a second monitor |
@@ -1879,6 +1881,65 @@ and Owens on fusing convolutions on multicore CPUs (EasyChair preprint NLd7), th
 paper's huge-page measurements (arXiv 1903.03129), Ampere's arm64 page-size guide, a study
 of streaming vocoders on CPUs (arXiv 2506.03554), and papers on Winograd convolution on ARM
 and its accuracy (arXiv 1903.01521, 1803.10986).
+
+## The first sound sooner: the voice a stretch at a time (2026-12-18, evening)
+
+The first item of "To do: Theos's tensors" in [STATUS.md](../STATUS.md), begun: a reading
+waits for its first sentence to be made whole before anything plays.
+
+**Exact stretches.** The voice's decoder is all convolutions, so a stretch of frames made
+with enough frames either side comes out exactly as the whole would (`decode_in_parts`).
+How many is worked out from the voice's own layers when it's read (`Voice::reach`: each
+convolution's reach at its rate, the residual blocks side by side, each upsampling dividing
+by its stride and adding its own kernel's): 12 frames for Kathleen, and for a medium voice
+(LJSpeech, the other kind of residual block). `tools/speechtest --parts` tries margins from 0
+to 24 on real sentences: with 10 frames a stretch differs from the whole, with 12 it's the
+same bit for bit, for both voices. Stretches are made with the reach and two more.
+
+**Stretches** (`Voice::speak_in_parts`): the first 16 frames (a quarter of a second), each
+after twice the last, up to 128; each handed over with the sentence's whole length and the
+time it took to decode, and the voice told after each whether to go on in stretches or make
+the rest in one. In the speech tool on the Pi 4's processor:
+
+| Sentence | Made whole | First stretch ready | All of it in stretches |
+| --- | --- | --- | --- |
+| 2.4 s of speech | 762 ms | 475 ms | 1,033 ms |
+| 6.8 s | 1,824 ms | 988 ms | 2,330 ms |
+
+The rest of the first stretch's wait is the encoder, the durations and the flow, done for the
+whole sentence first; and the margins cost a third or so more in all.
+
+**Playing while it's made** (`speak.rs`). Only the sentence a reading is waiting for is made
+in stretches (the ones made ahead are made whole, as before). Its sound grows while it plays
+(`Made`), converted to the output's 48 kHz a stretch at a time with the same samples as
+whole (`ToOutput`). It starts playing only when, at the speed its stretches have been made,
+the next stretch (twice the last) will be there before what's made has played, and the rest
+of it and the next sentence before its end (`Made::can_start`). Its loudness is set by the
+voice's last few sentences' loudest (Kathleen's: 0.12 to 0.25 of full scale; turned down if
+this one turns out louder), since its own loudest isn't known until it's finished.
+
+**Tried in Theos** (64-bit ARM under KVM, four cores, the release kernel). The first stretch
+was ready in about 900 ms; made whole, a sentence took 1,770 ms. But making it in stretches
+took 2,470 ms for 2,384 ms of speech: this computer, under QEMU, makes the voice only a little
+quicker than it speaks. A first rule started it at once and left gaps of 0.2 s after the
+first two stretches and 0.56 s before the next sentence (measured in the recording); the
+rule above leaves none. Where it can't start early the rest is made in one go (the first
+sentence then took 1,975 ms, against 1,770 whole), and once a whole sentence has shown the
+voice too slow here (more than about a third of the time it takes to say, half with no
+sentence after it), later readings make it whole from the start. Where the voice is quicker
+(the speech tool's figures on the same processor, a faster PC) the first sound comes in
+roughly half the time. Boot option `saystream` plays a stretch-made sentence at once
+regardless, to hear the stretches on a slow test machine: the recording was heard as the
+right words, broken where the gaps were.
+
+**Found on the way**: the same test layer of the voice took 69 ms in Theos under KVM and 32 ms
+in the speech tool, on the same Pi. Theos keeps overflow checks on in its release build, and
+QEMU's own threads share the four cores, but neither has been shown to be the reason yet.
+
+**Next, for this item**: keep each layer's edge from one stretch to the next instead of making
+the margins again (no extra work at all, which would let a slower computer play early too);
+the flow a stretch at a time too (it's convolutions as well); and the reason Theos was slower
+than the speech tool.
 
 # Apps
 
