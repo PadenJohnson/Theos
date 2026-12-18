@@ -1175,6 +1175,17 @@ whole number, a number or a truth to a list held only there that has room, count
 items of a list in a record's field (the field's type says what they are), and sets one,
 when the record and the list are each held only there.
 
+**Whole numbers kept in registers** (18 December 2026, later). A whole number an
+instruction works out stays in one of six registers kept for the purpose when an
+instruction soon after reads it, and a record's fields' address in one more; nothing is
+written to the frame until something else may read it there. Before a jump to another
+instruction, each place only in a register is written if anything may read it after
+(which working places may be read again is followed back through the instructions);
+where code is come to from elsewhere, nothing is kept; and an instruction's way back to the
+interpreter writes what was only in registers as it began, so the interpreter finds the
+frame as the instruction found it. A list in a record's field read only for an item or its
+count (`c.quick[i]`) is read where it is, with no holder more and none fewer.
+
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
 everything of Theos's own; so do tables, and lists that move to a bigger place.
 That was a measured choice: in the program of words and a table under "How fast", about a
@@ -1311,12 +1322,13 @@ there was machine code; the same program with sharing off for the middle column)
 What's left of the speed, in order:
 
 1. **More of a program as machine code.** Done: calls from machine code to machine code,
-   and texts, lists, tables and records handed about. Left: `for each change`; a
-   record's field and a list's item *written* when what's written is counted; texts
-   compared; the interpreter's own functions called from machine code (which nothing
-   here does yet: machine code calls nothing but itself); values kept in the processor's
-   registers across instructions. Each widens what's covered; none needs anything of the
-   language changed.
+   texts, lists, tables and records handed about, `for each change`, small functions
+   written into their callers, and whole numbers kept in registers between instructions.
+   Left: a record's field and a list's item *written* when what's written is counted;
+   texts compared; the interpreter's own functions called from machine code (which
+   nothing here does yet: machine code calls nothing but itself); values kept in
+   registers across a loop's way back. Each widens what's covered; none needs anything of
+   the language changed.
 2. **Its own optimiser.** Closing the last of the gap on Theos itself is the long part:
    years of work for C's and Rust's compilers, and now the way: Theos's kernel is to move
    into Bravo (decided 18 December 2026), a part at a time, each only once it's as quick
@@ -1336,14 +1348,16 @@ What's left of the speed, in order:
 | And adding to a list and `count` in machine code | 29.0 ms | | | 56 |
 | And a list in a record's field known to be one, so machine code reads its items | 15.8 ms | | | 30 |
 | And an item of a record's list set by machine code (the last, 18 December) | 10.7 ms | 75 ms | 0.53 ms | 20 |
+| The same on today's text (80 KB: this description grew) | 10.5 ms | 76 ms | 0.53 ms | 20 |
+| With whole numbers kept in registers between instructions | 8.0 ms | | | 15 |
+| And a field's list read for an item or its count as one, values handed over read in place, lists of numbers let go of at once | 6.8 ms | 76 ms | 0.54 ms | 12 to 13 |
 
-(The second, third and fourth of the new rows were single runs.) The rest, from the same
-tool: long runs in 2.7 ms (10 times Rust, from 29), the short phrase in 0.3 ms instead of
-1.3, the bytes that don't pack in 1.3 ms instead of 3.0. Machine code is now three quarters
-of the time, and what's left is what it does itself: each instruction reads and writes
-its places in memory. So next: values kept in the processor's registers
-([development.md](development.md), "Small functions written in, and lists in machine
-code").
+(The second, third and fourth rows after the first two were single runs.) The rest, from
+the same tool: long runs in 2.2 ms (8 times Rust, from 29 that morning), the bytes that
+don't pack in 0.9 ms instead of 3.0. What's left is mostly each instruction's own checks
+(is the list held only here, has it room, is the item there) and a loop's own count, which
+still goes through memory at every round: keeping values across a loop's way back is the
+optimiser's ([development.md](development.md), "Whole numbers kept in registers").
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1353,7 +1367,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (673 checks: 93 programs run and held against what they should show,
+   `tools/bravotest` (679 checks: 94 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
@@ -1396,8 +1410,10 @@ stops making things from taking the computer's memory.
    tables and records handed about; the rest is still the interpreter's ("How it's built",
    "How fast"). **Then the kernel** (decided 18 December 2026): Bravo grows what a
    kernel needs and an optimiser, and Theos's kernel moves into it a part at a time; the
-   first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), and
-   small functions are written into their callers. Next: values kept in registers.
+   first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), small
+   functions are written into their callers, and whole numbers are kept in registers
+   between instructions. Next: the optimiser proper, beginning with values kept across a
+   loop's way back.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the

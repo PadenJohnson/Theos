@@ -85,6 +85,7 @@ may point the other way now.)
 - [`for each change` in machine code, and `machine` (2026-12-16, afternoon)](#for-each-change-in-machine-code-and-machine-2026-12-16-afternoon)
 - [The kernel into Bravo: the first part, and what the compiler learned (2026-12-18, night)](#the-kernel-into-bravo-the-first-part-and-what-the-compiler-learned-2026-12-18-night)
 - [Small functions written in, and lists in machine code (2026-12-18, last)](#small-functions-written-in-and-lists-in-machine-code-2026-12-18-last)
+- [Whole numbers kept in registers (2026-12-18, after that)](#whole-numbers-kept-in-registers-2026-12-18-after-that)
 
 **Games and 3D**
 
@@ -3309,6 +3310,102 @@ of lists at the end 7%. What machine code does itself is the rest: each instruct
 and writes its places in the frame's memory, and a record's field is three loads away
 (the place, what it points to, the fields). So the next lesson is values kept in the
 processor's registers across instructions, then the optimiser proper.
+
+## Whole numbers kept in registers (2026-12-18, after that)
+
+Asked: "Please work on your next recommendation": values kept in the processor's
+registers from one instruction to the next, which the round before found was what was
+left (each instruction read its places from the frame's memory and wrote its answer
+back, and a record's field was three loads away).
+
+**Registers to keep things in.** The assemblers had four registers for whole numbers,
+used inside each instruction's code and never kept across one. Each now has six more and
+one for a record's fields (`Asm::mov` moves between them; `store` writes any of them to a
+frame's place). On ARM they are x3 to x8 and x16, which nothing else uses and the caller
+doesn't want back. On a PC only r10 and r11 are free like that, so the rest are rbx and
+r12 to r15, which the caller does want back: they're put on the stack on the way in, and
+every way out now goes through one place that puts them back (`leave` jumps there).
+
+**What's kept** (`native.rs`, `Maker::kept`). A whole number an instruction works out
+(`put_whole`) goes into a free register instead of the frame, marked as ahead of memory,
+when an instruction soon after reads it (`read_soon`: one of the next twelve, before any
+call, giving back, or place come to from elsewhere; otherwise there's nothing to gain, and
+`fib`, which is nearly all calls, was 7% slower until this was added). Every read of a
+frame's place by any instruction's code now goes through the maker (`ld`, `st` and the
+rest): a kept place is read from its register (its kind byte is a whole number's), and
+a place written any other way stops being kept. One of the function's whole-number names
+read from memory is kept too, unchanged, if it's read again soon.
+
+**Where memory has to be up to date.** The interpreter, and code that's jumped to, find
+everything in memory, as before. So:
+
+- before any jump to another instruction, each place only in a register is written,
+  if anything may read it after (`leaving`);
+- where an instruction may be come to other than from the one before it, nothing is kept
+  (what the code just above it had is written first, on its way in);
+- before going back to the interpreter, at an instruction it hasn't code for, everything
+  is written;
+- an instruction's way back to the interpreter in the middle of its work (a sum past what
+  a whole number holds, a list that's full or held twice, no rounds left) writes what was
+  only in registers *as the instruction began* (`snap`, `stubs`), and nothing that
+  instruction does may take one of those registers. So the interpreter finds the frame as
+  the instruction found it, and carries it out from the start, as it always has;
+- a call, giving back, and the few instructions with a way through them that misses
+  writing a place (`keeps`) have everything written first and keep nothing.
+
+**Which working places may be read again** (`liveness`): followed back from every
+instruction's reads along every way there is to go (`uses` says what each common
+instruction reads and writes; any other is taken to read every place, as is giving back,
+since a question's part leaves its answer in the frame for whoever ran it, and the end of
+the code). A working place nothing reads again is let go of without being written at
+all: most of what an instruction works out is read once, by the next.
+
+**A record's fields' address** (`Maker::fields`) is kept in its register for one of the
+function's records, so `b.n`, `b.buf` and `b.pos` one after another load the address once.
+Whether the record is held only here (which setting a field needs) is remembered once
+found, until anything gets one more holder.
+
+**Then, as the machine code showed** (`BRAVO_DUMP=FOLDER` now writes each program's machine
+code out, for `objdump -b binary` beside a profiler's addresses):
+
+- a value a written-in function is handed is read from the caller's own name, not copied,
+  when the function never changes that name and nothing else handed over changes anything
+  (`Lower::inline`, `changed_names`): `read(literal, change b)` no longer copies the
+  `Codes` record and lets it go each time;
+- a list in a record's field read only for an item or its count (`c.quick[i]`,
+  `count(b.data)`), three instructions, is done as one, reading the list where it is
+  (`field_list`): no holder more and one fewer, which was most of those instructions'
+  machine code;
+- a list with nothing counted in it is let go of all at once rather than item by item
+  (`Items::drop`), and bytes for a file are written into place (`bytes_in`).
+
+**Results** (Pi 4, quickest of five; the text has grown since the last round, so both are
+timed on today's: 80 KB):
+
+| | the last commit | registers | and values read in place | and a field's list read as one | and lists let go of at once |
+|---|---|---|---|---|---|
+| the text | 10.5 ms (20 times Rust) | 8.0 | 7.9 | 7.2 | 6.7 to 6.8 (12 to 13 times Rust) |
+| long runs | 2.7 ms | 2.5 | | 2.5 | 2.2 (8 times Rust) |
+| bytes that don't pack | 1.3 ms | 1.2 | | 1.1 | 0.9 |
+
+Bravo's other timed programs, before and after (`bravotest bench`): `balls` 25.0 to 23.5 ms,
+`calls` 28.5 to 25.2, `primes` 37.3 to 35.4, `fib` 18.5 to 18.4, `words` (mostly texts
+and a table, the interpreter's) unchanged.
+
+**Checked**: Bravo's checks (679 now) with machine code and without, and 100,000 damaged
+programs; a new test program, `tests/run/native_kept.bravo`, goes back to the interpreter
+in the middle of stretches whose results are only in registers (a list that fills up, a
+list held twice, a stop), gives a record another holder and a new value while its fields'
+address is kept, makes a call in the middle, reads values where branches meet, and reads
+items and counts through a record's list. It's in the Terminal's `selftest` too, which
+is how the PC's registers are tried.
+
+**What's left.** The loop's own state (a `for`'s count, where it ends, its step) still goes
+through memory at every round, since nothing is kept where code is jumped to; keeping
+values across a loop's way back needs each place jumped to to say what it expects in
+which register, and every way there to put it so: the optimiser proper. And most of each
+instruction's code is still checks the interpreter would also make (is the list held only
+here, has it room, is the item there), each instruction by itself.
 
 # Games and 3D
 
