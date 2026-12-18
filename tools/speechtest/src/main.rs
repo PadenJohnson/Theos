@@ -58,8 +58,41 @@ fn threads(n: usize, f: &(dyn Fn(usize) + Sync)) {
     });
 }
 
+/// The host's clock for the voice's timing of 16-bit weights against 32-bit (microseconds).
+fn host_us() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
+}
+
+/// `--numbers 0|1|2` anywhere: the natural voice's weights as Settings' "Smaller numbers"
+/// would have them (0 automatic: timed both ways; 1 16-bit; 2 32-bit); and what was found.
+fn numbers(args: &[String]) {
+    speech::vits::set_clock(host_us);
+    if let Some(n) = args.iter().position(|a| a == "--numbers").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()) {
+        speech::vits::set_numbers(n);
+    }
+}
+
+fn found() {
+    match speech::vits::numbers_found() {
+        Some((half, 0, _)) => eprintln!("weights kept in {} bits (as chosen)", if half { "16 (the big ones)" } else { "32" }),
+        Some((half, full, h)) => eprintln!("weights kept in {} bits (a test convolution: {} us with 32-bit weights, {} us with 16-bit)", if half { "16 (the big ones)" } else { "32" }, full, h),
+        None => eprintln!("weights kept in 32 bits (the voice's own, or no quick way to widen 16-bit ones here)"),
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    numbers(&args);
+    // --check: the voice's convolution with 16-bit weights against 32-bit (none apart).
+    if args.get(1).map(|s| s.as_str()) == Some("--check") {
+        speech::vits::set_runner(threads);
+        match speech::vits::check_half() {
+            Some(d) => println!("{} the voice's 16-bit weights against 32-bit: largest difference {:e}", if d == 0.0 { "ok   " } else { "FAIL " }, d),
+            None => println!("no quick way to widen 16-bit numbers on this processor"),
+        }
+        return;
+    }
     // --vits voice.onnx out.f32 "[1, 41, 0, ...]" [noise_scale length_scale noise_w]: the
     // natural voice from phoneme numbers, as raw 32-bit floats (to compare with Piper's).
     if args.get(1).map(|s| s.as_str()) == Some("--vits") {
@@ -69,8 +102,9 @@ fn main() {
         let t = std::time::Instant::now();
         let v = speech::vits::Voice::load(&onnx, &json).unwrap_or_else(|e| panic!("{}", e));
         eprintln!("loaded in {:?}", t.elapsed());
+        found();
         let ids: Vec<u32> = args[4].trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|s| s.trim().parse().ok()).collect();
-        let s: Vec<f32> = args[5..].iter().filter_map(|a| a.parse().ok()).collect();
+        let s: Vec<f32> = args[5..].iter().take_while(|a| *a != "--numbers").filter_map(|a| a.parse().ok()).collect();
         let (ns, ls, nw) = if s.len() == 3 { (s[0], s[1], s[2]) } else { (v.noise_scale, v.length_scale, v.noise_w) };
         let t = std::time::Instant::now();
         let audio = v.speak_with(&ids, ns, ls, nw, 1);
@@ -115,6 +149,7 @@ fn main() {
         let json = std::fs::read_to_string(format!("{}.json", args[k + 1])).unwrap();
         let v = speech::vits::Voice::load(&onnx, &json).unwrap_or_else(|e| panic!("{}", e));
         eprintln!("dictionary ({} words) and voice loaded in {:?}", lex.len(), t.elapsed());
+        found();
         let speed: f32 = args.iter().position(|a| a == "--rate").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let t = std::time::Instant::now();
         let mut pcm: Vec<i16> = Vec::new();
