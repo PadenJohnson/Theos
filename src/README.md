@@ -115,7 +115,7 @@ summary of what it does.
 | `pdf/` | Reading, drawing, editing and writing PDFs (the PDF app, Writer's "Save as PDF", scans kept as PDFs) |
 | `doc/` | Spreadsheet and Word files' insides, shared with `../apps/docs`: .xlsx/.csv, formulas (`formula_more.rs`: the everyday functions; `fnhelp.rs`: what each takes), charts (`chart.rs`), filling series (`fill.rs`), ZIP and XML |
 | `spell.rs` | Spelling for every app that edits text |
-| `speak.rs`, `speech/` | Reading aloud: sentences played as they're made; the natural voice (`speech/vits.rs`: Piper's VITS voices run by Theos on every core, from the voice's ONNX file, its big weights kept in 16 bits where that's as quick; `speech/ipa.rs`: words to IPA with the pronouncing dictionary) and the built-in one (`speech/text.rs`, `rules.rs`, `words.rs`: text to sounds; `synth.rs`: a formant synthesizer) |
+| `speak.rs`, `speech/` | Reading aloud: sentences played as they're made; the natural voice (`speech/vits.rs`: Piper's VITS voices run by Theos on every core, from the voice's ONNX file, its big weights kept in 16 bits where that's as quick, packed once for the inner loop, with the steps between convolutions done inside them and on every core; `speech/ipa.rs`: words to IPA with the pronouncing dictionary) and the built-in one (`speech/text.rs`, `rules.rs`, `words.rs`: text to sounds; `synth.rs`: a formant synthesizer) |
 
 ## Photos, videos and sound files
 

@@ -116,12 +116,13 @@ pub fn check_half() -> Option<f32> {
         r as f32 / 4_294_967_296.0 - 0.5
     };
     let h: Vec<u16> = (0..co * ci * k).map(|_| crate::math::half::to_f16(next())).map(|h| if h & 0x7C00 == 0 { h & 0x8000 } else { h }).collect();
-    let full = Tensor { dims: vec![co, ci, k], d: h.iter().map(|&v| crate::math::half::from_f16(v)).collect(), h: Vec::new() };
-    let half = Tensor { dims: vec![co, ci, k], d: Vec::new(), h };
+    let full = Tensor { dims: vec![co, ci, k], d: h.iter().map(|&v| crate::math::half::from_f16(v)).collect(), h: Vec::new(), packed: Vec::new() };
+    let half = Tensor { dims: vec![co, ci, k], d: Vec::new(), h, packed: Vec::new() };
     let x = T2 { c: ci, t, d: (0..ci * t).map(|_| next()).collect() };
+    let x2 = T2 { c: co, t, d: (0..co * t).map(|_| next()).collect() };
     let bias: Vec<f32> = (0..co).map(|_| next()).collect();
     let order: Vec<usize> = (0..k).collect();
-    let run = |w: &Tensor| conv_core(&x, &pack(w, co, ci, &order, |o, i, kk| (o * ci + i) * k + kk), co, k, 2, -4, &bias, t);
+    let run = |w: &Tensor| conv_core(&x, Pre::Leaky(0.1), &pack(w, co, ci, &order, |o, i, kk| (o * ci + i) * k + kk), co, k, 2, -4, &bias, t, Some(&x2));
     let (a, b) = (run(&full), run(&half));
     Some(a.d.iter().zip(&b.d).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max))
 }
@@ -145,7 +146,7 @@ fn keep_half(w: &BTreeMap<String, Tensor>) -> bool {
         (_, None) => true,
         (_, Some(_)) => {
             let (co, ci, k) = (big.dims[0], big.dims[1], big.dims[2]);
-            let full = Tensor { dims: big.dims.clone(), d: big.h.iter().map(|&h| crate::math::half::from_f16(h)).collect(), h: Vec::new() };
+            let full = Tensor { dims: big.dims.clone(), d: big.h.iter().map(|&h| crate::math::half::from_f16(h)).collect(), h: Vec::new(), packed: Vec::new() };
             let order: Vec<usize> = (0..k).collect();
             let x = T2 { c: ci, t: 512, d: (0..ci * 512).map(|i| (i as u32).wrapping_mul(2654435761) as f32 / 4.3e9 - 0.5).collect() };
             let mut best = [u64::MAX; 2];
@@ -154,7 +155,7 @@ fn keep_half(w: &BTreeMap<String, Tensor>) -> bool {
                 let wp = pack(if which == 0 { &full } else { big }, co, ci, &order, |o, i, kk| (o * ci + i) * k + kk);
                 let bias = vec![0.0; co];
                 let t0 = now_us().unwrap_or(0);
-                let _ = conv_core(&x, &wp, co, k, 1, -((k / 2) as isize), &bias, x.t);
+                let _ = conv_core(&x, Pre::None, &wp, co, k, 1, -((k / 2) as isize), &bias, x.t, None);
                 best[which] = best[which].min(now_us().unwrap_or(0) - t0);
             }
             TIMES[0].store(best[0], Relaxed);
@@ -222,6 +223,9 @@ pub struct Tensor {
     pub dims: Vec<usize>,
     pub d: Vec<f32>,
     pub h: Vec<u16>,
+    /// A convolution's weights packed for its inner loop once, when the voice is read (one
+    /// for each phase of a transposed one); then `d` and `h` are emptied.
+    packed: Vec<Packed>,
 }
 
 impl Tensor {
@@ -262,7 +266,7 @@ fn tensor(b: &[u8]) -> Option<(String, Tensor)> {
         10 => (Vec::new(), raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).map(|h| if h & 0x7C00 == 0 { h & 0x8000 } else { h }).collect()),
         _ => (Vec::new(), Vec::new()),
     };
-    Some((name, Tensor { dims, d, h }))
+    Some((name, Tensor { dims, d, h, packed: Vec::new() }))
 }
 
 /// A node: its kind and the names of its inputs.
@@ -354,15 +358,53 @@ impl T2 {
     fn rows(&self, from: usize, n: usize) -> T2 {
         T2 { c: n, t: self.t, d: self.d[from * self.t..(from + n) * self.t].to_vec() }
     }
+    /// `c` by `t` numbers not yet set: for a result every number of which is written before
+    /// anything reads it (a convolution's), so it isn't first filled with zeros for nothing.
+    #[allow(clippy::uninit_vec)]
+    fn unset(c: usize, t: usize) -> T2 {
+        let mut d = Vec::with_capacity(c * t);
+        // SAFETY: f32 has no invalid values, and the caller writes every one before reading.
+        unsafe { d.set_len(c * t) };
+        T2 { c, t, d }
+    }
     fn add(&mut self, o: &T2) {
-        for (a, b) in self.d.iter_mut().zip(&o.d) {
-            *a += b;
-        }
+        let b = &o.d;
+        each(&mut self.d, &|k, a| *a += b[k]);
     }
 }
 
-fn leaky(x: &T2, slope: f32) -> T2 {
-    T2 { c: x.c, t: x.t, d: x.d.iter().map(|&v| if v < 0.0 { v * slope } else { v }).collect() }
+/// `f(k, &mut v[k])` for every `k`, a stretch of the numbers on each core. (The voice's
+/// steps between the convolutions were each done on one core: a long sentence's decoder
+/// works on signals of several megabytes.)
+fn each(v: &mut [f32], f: &(dyn Fn(usize, &mut f32) + Sync)) {
+    const PART: usize = 1 << 14;
+    let n = v.len();
+    // (A short one isn't worth waking the other cores for.)
+    if n <= 2 * PART {
+        for (k, x) in v.iter_mut().enumerate() {
+            f(k, x);
+        }
+        return;
+    }
+    let p = Shared(v.as_mut_ptr());
+    par(n.div_ceil(PART), &|part| {
+        let p = &p;
+        for k in part * PART..((part + 1) * PART).min(n) {
+            // SAFETY: each part has its own stretch.
+            f(k, unsafe { &mut *p.0.add(k) });
+        }
+    });
+}
+
+/// What's done to a convolution's input as it's read: nothing, or a leaky ReLU with this
+/// slope. Done as each part copies its block, so the whole signal isn't first copied
+/// through it on one core.
+#[derive(Clone, Copy)]
+enum Pre {
+    None,
+    Leaky(f32),
+    /// A ReLU (`max(0)`, as it was done before, so a negative becomes +0, not -0).
+    Relu,
 }
 
 fn gelu(v: f32) -> f32 {
@@ -411,6 +453,7 @@ const GW: usize = 4;
 
 /// Weights packed for `conv_core`, [group of `GW` outputs][in][tap][GW]: 32-bit floats, or
 /// the voice file's own 16-bit ones.
+#[derive(Clone)]
 enum Packed {
     Full(Vec<f32>),
     Half(Vec<u16>),
@@ -425,7 +468,7 @@ enum Packed {
 #[cfg(target_arch = "aarch64")]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, t: usize, on: usize, m: usize) {
+unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, res: *const f32, t: usize, on: usize, m: usize) {
     use core::arch::aarch64::{float32x4_t, vdupq_n_f32, vfmaq_laneq_f32, vld1q_f32, vst1q_f32};
     let mut a: [float32x4_t; 2 * GW] = core::array::from_fn(|i| unsafe { vdupq_n_f32(bias[i / 2]) });
     let mut wp = w;
@@ -460,7 +503,7 @@ unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: u
         unsafe {
             vst1q_f32(tmp.as_mut_ptr(), a[2 * j]);
             vst1q_f32(tmp.as_mut_ptr().add(4), a[2 * j + 1]);
-            core::ptr::copy_nonoverlapping(tmp.as_ptr(), out.add(j * t), m);
+            store_row(&tmp, out.add(j * t), res, j * t, m);
         }
     }
 }
@@ -470,7 +513,7 @@ unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: u
 #[cfg(not(target_arch = "aarch64"))]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, t: usize, on: usize, m: usize) {
+unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: usize, k: usize, dil: usize, bias: [f32; GW], out: *mut f32, res: *const f32, t: usize, on: usize, m: usize) {
     use crate::math::f4::{load_ptr as load, madd, splat, store_ptr as store, F4 as V};
     let mut a: [V; 2 * GW] = core::array::from_fn(|i| splat(bias[i / 2]));
     let mut wp = w;
@@ -506,7 +549,24 @@ unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: u
         unsafe {
             store(tmp.as_mut_ptr(), a[2 * j]);
             store(tmp.as_mut_ptr().add(4), a[2 * j + 1]);
-            core::ptr::copy_nonoverlapping(tmp.as_ptr(), out.add(j * t), m);
+            store_row(&tmp, out.add(j * t), res, j * t, m);
+        }
+    }
+}
+
+/// Up to eight sums into the output row at `o`, plus the residual's numbers at the same
+/// place (`res` + `at`) if there's one (`res` not null): the residual connection added as
+/// the result is stored, not in a pass of its own. (Its sum is the same either way round.)
+#[inline(always)]
+unsafe fn store_row(tmp: &[f32; 8], o: *mut f32, res: *const f32, at: usize, m: usize) {
+    unsafe {
+        if res.is_null() {
+            core::ptr::copy_nonoverlapping(tmp.as_ptr(), o, m);
+        } else {
+            let r = res.add(at);
+            for i in 0..m {
+                *o.add(i) = tmp[i] + *r.add(i);
+            }
         }
     }
 }
@@ -518,7 +578,10 @@ unsafe fn micro<const HALF: bool>(x: *const f32, xw: usize, w: *const u8, cig: u
 /// copied together first, so the inner loop (`micro`) reads one small, contiguous piece of
 /// memory however long the rows are.
 #[allow(clippy::too_many_arguments)]
-fn conv_core(x: &T2, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize, bias: &[f32], out_t: usize) -> T2 {
+/// `pre` is done to each input number as it's read; `add` (the same shape as the result) is
+/// added to it as it's stored.
+#[allow(clippy::too_many_arguments)]
+fn conv_core(x: &T2, pre: Pre, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize, bias: &[f32], out_t: usize, add: Option<&T2>) -> T2 {
     let cig = x.c;
     let halo = (taps - 1) * dil + 8;
     let blocks = out_t.div_ceil(TB).max(1);
@@ -526,10 +589,12 @@ fn conv_core(x: &T2, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize
     // Few blocks (a short input): split the output channels too, so every core has work.
     let groups = (32 / blocks).clamp(1, quads.max(1));
     let per = quads.div_ceil(groups);
-    let mut y = T2::zeros(co, out_t);
+    let mut y = T2::unset(co, out_t);
     let out = Shared(y.d.as_mut_ptr());
+    let res = add.filter(|a| a.d.len() == co * out_t).map_or(core::ptr::null(), |a| a.d.as_ptr());
+    let res = Shared(res as *mut f32);
     par(blocks * groups, &|part| {
-        let out = &out;
+        let (out, res) = (&out, &res);
         let (blk, g) = (part / groups, part % groups);
         let t0 = blk * TB;
         if t0 >= out_t {
@@ -543,7 +608,12 @@ fn conv_core(x: &T2, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize
             for j in 0..bw {
                 let src = t0 as isize + j as isize + off;
                 if src >= 0 && (src as usize) < x.t {
-                    local[i * bw + j] = row[src as usize];
+                    let v = row[src as usize];
+                    local[i * bw + j] = match pre {
+                        Pre::Leaky(slope) if v < 0.0 => v * slope,
+                        Pre::Relu => v.max(0.0),
+                        _ => v,
+                    };
                 }
             }
         }
@@ -554,10 +624,12 @@ fn conv_core(x: &T2, wp: &Packed, co: usize, taps: usize, dil: usize, off: isize
             let at = q * cig * taps * GW;
             for tt in (0..n).step_by(8) {
                 let m = 8.min(n - tt);
-                let (xs, o) = (unsafe { local.as_ptr().add(tt) }, unsafe { out.0.add(o0 * out_t + t0 + tt) });
+                let start = o0 * out_t + t0 + tt;
+                let (xs, o) = (unsafe { local.as_ptr().add(tt) }, unsafe { out.0.add(start) });
+                let r = if res.0.is_null() { core::ptr::null() } else { unsafe { res.0.add(start) as *const f32 } };
                 match wp {
-                    Packed::Full(w) => unsafe { micro::<false>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, out_t, on, m) },
-                    Packed::Half(w) => unsafe { micro::<true>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, out_t, on, m) },
+                    Packed::Full(w) => unsafe { micro::<false>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, r, out_t, on, m) },
+                    Packed::Half(w) => unsafe { micro::<true>(xs, bw, w[at..].as_ptr() as *const u8, cig, taps, dil, b4, o, r, out_t, on, m) },
                 }
             }
         }
@@ -593,6 +665,48 @@ fn pack(w: &Tensor, co: usize, ci: usize, order: &[usize], at: impl Fn(usize, us
     Packed::Full(p)
 }
 
+/// A 1-D convolution keeping the length ("same" padding), with `pre` done to its input as
+/// it's read and `add` added to its result as it's stored (an ordinary convolution, `groups`
+/// 1).
+fn conv_with(x: &T2, pre: Pre, w: &Tensor, b: Option<&Tensor>, dil: usize, add: Option<&T2>) -> T2 {
+    let (co, k) = (w.dims[0], w.dims[2]);
+    let pad = dil * (k - 1) / 2;
+    let bias: Vec<f32> = match b {
+        Some(b) => b.d.clone(),
+        None => vec![0.0; co],
+    };
+    let own;
+    let wp = match w.packed.first() {
+        Some(p) => p,
+        None => {
+            own = pack_conv(w);
+            &own
+        }
+    };
+    conv_core(x, pre, wp, co, k, dil, -(pad as isize), &bias, x.t, add)
+}
+
+/// An ordinary convolution's weights packed for `conv_core`.
+fn pack_conv(w: &Tensor) -> Packed {
+    let (co, cig, k) = (w.dims[0], w.dims[1], w.dims[2]);
+    let order: Vec<usize> = (0..k).collect();
+    pack(w, co, cig, &order, |o, i, kk| (o * cig + i) * k + kk)
+}
+
+/// A transposed convolution's taps for output phase `r` (`k` taps, `stride`, `pad`), largest
+/// first (smallest input offset first).
+fn phase_taps(k: usize, stride: usize, pad: usize, r: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..k).filter(|&kk| (r as isize + pad as isize - kk as isize).rem_euclid(stride as isize) == 0).collect();
+    order.reverse();
+    order
+}
+
+/// A transposed convolution's weights packed for each phase.
+fn pack_phases(w: &Tensor, stride: usize, pad: usize) -> Vec<Packed> {
+    let (ci, co, k) = (w.dims[0], w.dims[1], w.dims[2]);
+    (0..stride).map(|r| pack(w, co, ci, &phase_taps(k, stride, pad, r), |o, i, kk| (i * co + o) * k + kk)).collect()
+}
+
 /// A 1-D convolution keeping the length ("same" padding), weights [out][in / groups][k].
 fn conv(x: &T2, w: &Tensor, b: Option<&Tensor>, dil: usize, groups: usize) -> T2 {
     let (co, cig, k) = (w.dims[0], w.dims[1], w.dims[2]);
@@ -602,9 +716,7 @@ fn conv(x: &T2, w: &Tensor, b: Option<&Tensor>, dil: usize, groups: usize) -> T2
         None => vec![0.0; co],
     };
     if groups == 1 {
-        let order: Vec<usize> = (0..k).collect();
-        let wp = pack(w, co, cig, &order, |o, i, kk| (o * cig + i) * k + kk);
-        return conv_core(x, &wp, co, k, dil, -(pad as isize), &bias, x.t);
+        return conv_with(x, Pre::None, w, b, dil, None);
     }
     // Depthwise or grouped (the duration predictor's): each output channel its own inputs.
     let t = x.t;
@@ -636,34 +748,43 @@ fn conv(x: &T2, w: &Tensor, b: Option<&Tensor>, dil: usize, groups: usize) -> T2
 /// `q * stride + r` takes the kernel taps `kk` with `r + pad - kk` a multiple of the stride,
 /// each from input `q + (r + pad - kk) / stride`: so each phase `r` is an ordinary
 /// convolution of the input (worked by `conv_core`), and the phases are then interleaved.
-fn conv_t(x: &T2, w: &Tensor, b: &Tensor, stride: usize, pad: usize) -> T2 {
+fn conv_t(x: &T2, pre: Pre, w: &Tensor, b: &Tensor, stride: usize, pad: usize) -> T2 {
     let (ci, co, k) = (w.dims[0], w.dims[1], w.dims[2]);
     let len = (x.t - 1) * stride + k - 2 * pad;
-    let mut y = T2::zeros(co, len);
+    // (Every place is written below, by one phase or another.)
+    let mut y = T2::unset(co, len);
+    let yp = Shared(y.d.as_mut_ptr());
     for r in 0..stride {
         let n = (len + stride - 1 - r) / stride;
         if n == 0 {
             continue;
         }
-        // The taps for this phase, largest first (smallest input offset first).
-        let mut order: Vec<usize> = (0..k).filter(|&kk| (r as isize + pad as isize - kk as isize).rem_euclid(stride as isize) == 0).collect();
-        order.reverse();
-        if order.is_empty() {
-            for o in 0..co {
+        let order = phase_taps(k, stride, pad, r);
+        // (Each phase's results put in their places on every core: an output channel a part.)
+        let put = |val: &(dyn Fn(usize, usize) -> f32 + Sync)| {
+            par(co, &|o| {
+                let yp = &yp;
                 for q in 0..n {
-                    y.d[o * len + q * stride + r] = b.d[o];
+                    // SAFETY: each part writes only its own channel's places.
+                    unsafe { *yp.0.add(o * len + q * stride + r) = val(o, q) };
                 }
-            }
+            });
+        };
+        if order.is_empty() {
+            put(&|o, _| b.d[o]);
             continue;
         }
         let off = (r as isize + pad as isize - order[0] as isize).div_euclid(stride as isize);
-        let wp = pack(w, co, ci, &order, |o, i, kk| (i * co + o) * k + kk);
-        let part = conv_core(x, &wp, co, order.len(), 1, off, &b.d, n);
-        for o in 0..co {
-            for q in 0..n {
-                y.d[o * len + q * stride + r] = part.d[o * n + q];
+        let own;
+        let wp = match w.packed.get(r) {
+            Some(p) => p,
+            None => {
+                own = pack(w, co, ci, &order, |o, i, kk| (i * co + o) * k + kk);
+                &own
             }
-        }
+        };
+        let part = conv_core(x, pre, wp, co, order.len(), 1, off, &b.d, n, None);
+        put(&|o, q| part.d[o * n + q]);
     }
     y
 }
@@ -769,6 +890,25 @@ impl Voice {
                 t.d = t.h.iter().map(|&h| crate::math::half::from_f16(h)).collect();
                 t.h = Vec::new();
             }
+        }
+        // Every convolution's weights packed for its inner loop now, once, in place of the
+        // weights as read (they were packed again at every convolution of every sentence, on
+        // one core: 7 to 9% of the voice's time). Not the grouped ones (`convs_sep`, done
+        // another way) or the attention's position tables. The transposed ones (`dec.ups`) a
+        // packing for each phase of their stride (`decode`'s: half the kernel).
+        for (name, t) in w.iter_mut() {
+            if t.dims.len() != 3 || name.contains("emb_rel") || name.contains("convs_sep") || !name.ends_with(".weight") {
+                continue;
+            }
+            t.packed = if name.starts_with("dec.ups.") {
+                let k = t.dims[2];
+                let stride = k / 2;
+                pack_phases(t, stride, (k - stride) / 2)
+            } else {
+                vec![pack_conv(t)]
+            };
+            t.d = Vec::new();
+            t.h = Vec::new();
         }
         let need = |n: &str| w.contains_key(n);
         if !need("enc_p.emb.weight") || !need("enc_p.proj.weight") || !need("dec.conv_pre.weight") || !need("flow.flows.0.pre.weight") {
@@ -887,9 +1027,9 @@ impl Voice {
             let y = self.attention(&x, l);
             x.add(&y);
             layer_norm(&mut x, &self.tn(p("norm_layers_1.#.gamma")).d, &self.tn(p("norm_layers_1.#.beta")).d);
-            let mut f = conv(&x, self.tn(p("ffn_layers.#.conv_1.weight")), Some(self.tn(p("ffn_layers.#.conv_1.bias"))), 1, 1);
-            f.d.iter_mut().for_each(|v| *v = v.max(0.0));
-            let f = conv(&f, self.tn(p("ffn_layers.#.conv_2.weight")), Some(self.tn(p("ffn_layers.#.conv_2.bias"))), 1, 1);
+            let f = conv(&x, self.tn(p("ffn_layers.#.conv_1.weight")), Some(self.tn(p("ffn_layers.#.conv_1.bias"))), 1, 1);
+            // (Its ReLU done as the second convolution reads it.)
+            let f = conv_with(&f, Pre::Relu, self.tn(p("ffn_layers.#.conv_2.weight")), Some(self.tn(p("ffn_layers.#.conv_2.bias"))), 1, None);
             x.add(&f);
             layer_norm(&mut x, &self.tn(p("norm_layers_2.#.gamma")).d, &self.tn(p("norm_layers_2.#.beta")).d);
         }
@@ -909,22 +1049,34 @@ impl Voice {
         let rel_v = self.tn(p("emb_rel_v"));
         let (n, dk, w) = (x.t, self.hidden / self.heads, self.window as isize);
         let inv = 1.0 / real::sqrtf(dk as f32);
-        let mut out = T2::zeros(self.hidden, n);
-        let mut scores = vec![0.0f32; n];
-        for hd in 0..self.heads {
+        let mut out = T2::unset(self.hidden, n);
+        // Each place's query and key as a row of its `dk` numbers (they're columns in `q`
+        // and `k`): the dot products then read along memory, not `n` numbers apart. Summed
+        // in the same order as before, so the answers are the same. A part is eight query
+        // places of one head, on every core.
+        let rows = |m: &T2| -> Vec<f32> { (0..self.heads * n * dk).map(|z| { let (hd, i, d) = (z / (n * dk), z / dk % n, z % dk); m.d[(hd * dk + d) * n + i] }).collect() };
+        let (qr, kr) = (rows(&q), rows(&k));
+        let o = Shared(out.d.as_mut_ptr());
+        let groups = n.div_ceil(8);
+        par(self.heads * groups, &|part| {
+            let o = &o;
+            let (hd, g) = (part / groups, part % groups);
             let base = hd * dk;
-            for i in 0..n {
+            let mut scores = vec![0.0f32; n];
+            for i in g * 8..(g * 8 + 8).min(n) {
+                let qi = &qr[(hd * n + i) * dk..(hd * n + i + 1) * dk];
                 let mut max = f32::MIN;
                 for j in 0..n {
+                    let kj = &kr[(hd * n + j) * dk..(hd * n + j + 1) * dk];
                     let mut s = 0.0;
                     for d in 0..dk {
-                        s += q.d[(base + d) * n + i] * k.d[(base + d) * n + j];
+                        s += qi[d] * kj[d];
                     }
                     let r = j as isize - i as isize;
                     if r.abs() <= w {
-                        let e = ((r + w) as usize) * dk;
+                        let e = &rel_k.d[((r + w) as usize) * dk..][..dk];
                         for d in 0..dk {
-                            s += q.d[(base + d) * n + i] * rel_k.d[e + d];
+                            s += qi[d] * e[d];
                         }
                     }
                     scores[j] = s * inv;
@@ -939,9 +1091,10 @@ impl Voice {
                     *s /= sum;
                 }
                 for d in 0..dk {
+                    let vd = &v.d[(base + d) * n..(base + d + 1) * n];
                     let mut acc = 0.0;
                     for j in 0..n {
-                        acc += scores[j] * v.d[(base + d) * n + j];
+                        acc += scores[j] * vd[j];
                     }
                     for r in -w..=w {
                         let j = i as isize + r;
@@ -949,10 +1102,11 @@ impl Voice {
                             acc += scores[j as usize] * rel_v.d[((r + w) as usize) * dk + d];
                         }
                     }
-                    out.d[(base + d) * n + i] = acc;
+                    // SAFETY: each part writes only its own places' outputs.
+                    unsafe { *o.0.add((base + d) * n + i) = acc };
                 }
             }
-        }
+        });
         conv(&out, self.tn(p("conv_o.weight")), Some(self.tn(p("conv_o.bias"))), 1, 1)
     }
 
@@ -1026,24 +1180,22 @@ impl Voice {
             let n_layers = (0..16).take_while(|i| self.w.contains_key(&p(&alloc::format!("enc.in_layers.{}.weight", i)))).count();
             for i in 0..n_layers {
                 let x_in = conv(&h, self.tn(p(&alloc::format!("enc.in_layers.{}.weight", i))), Some(self.tn(p(&alloc::format!("enc.in_layers.{}.bias", i)))), 1, 1);
-                let mut acts = T2::zeros(hc, t);
-                for k in 0..hc * t {
-                    acts.d[k] = real::tanhf(x_in.d[k]) * sigmoid(x_in.d[hc * t + k]);
-                }
+                // (The gate, and the sums after, on every core: they were each on one.)
+                let mut acts = T2::unset(hc, t);
+                let xi = &x_in.d;
+                each(&mut acts.d, &|k, a| *a = real::tanhf(xi[k]) * sigmoid(xi[hc * t + k]));
                 let rs = conv(&acts, self.tn(p(&alloc::format!("enc.res_skip_layers.{}.weight", i))), Some(self.tn(p(&alloc::format!("enc.res_skip_layers.{}.bias", i)))), 1, 1);
+                let r = &rs.d;
                 if i + 1 < n_layers {
-                    for k in 0..hc * t {
-                        h.d[k] += rs.d[k];
-                        output.d[k] += rs.d[hc * t + k];
-                    }
+                    each(&mut h.d, &|k, v| *v += r[k]);
+                    each(&mut output.d, &|k, v| *v += r[hc * t + k]);
                 } else {
                     output.add(&rs);
                 }
             }
             let m = conv(&output, self.tn(p("post.weight")), Some(self.tn(p("post.bias"))), 1, 1);
-            for k in 0..half * t {
-                z.d[half * t + k] -= m.d[k];
-            }
+            let md = &m.d;
+            each(&mut z.d[half * t..half * t + half * t], &|k, v| *v -= md[k]);
         }
         z
     }
@@ -1058,36 +1210,52 @@ impl Voice {
             let up = self.tn(alloc::format!("dec.ups.{}.weight", i));
             let k = up.dims[2];
             let stride = k / 2;
-            x = conv_t(&leaky(&x, 0.1), up, self.tn(alloc::format!("dec.ups.{}.bias", i)), stride, (k - stride) / 2);
+            // (Each leaky ReLU is done as the convolution after it reads its input, and each
+            // residual connection as the convolution before it stores its result: no passes
+            // of their own over the signal, which here is megabytes long.)
+            x = conv_t(&x, Pre::Leaky(0.1), up, self.tn(alloc::format!("dec.ups.{}.bias", i)), stride, (k - stride) / 2);
             let mut sum: Option<T2> = None;
+            let inv = 1.0 / self.kernels as f32;
             for j in 0..self.kernels {
                 let r = i * self.kernels + j;
-                let mut y = x.clone();
+                // (`y` is `x` itself until the block's first convolution gives a new one.)
+                let mut y: Option<T2> = None;
                 if self.resblock1 {
                     for (d, &dil) in [1usize, 3, 5].iter().enumerate() {
-                        let a = conv(&leaky(&y, 0.1), self.tn(alloc::format!("dec.resblocks.{}.convs1.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs1.{}.bias", r, d))), dil, 1);
-                        let b = conv(&leaky(&a, 0.1), self.tn(alloc::format!("dec.resblocks.{}.convs2.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs2.{}.bias", r, d))), 1, 1);
-                        y.add(&b);
+                        let cur = y.as_ref().unwrap_or(&x);
+                        let a = conv_with(cur, Pre::Leaky(0.1), self.tn(alloc::format!("dec.resblocks.{}.convs1.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs1.{}.bias", r, d))), dil, None);
+                        let b = conv_with(&a, Pre::Leaky(0.1), self.tn(alloc::format!("dec.resblocks.{}.convs2.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs2.{}.bias", r, d))), 1, Some(cur));
+                        y = Some(b);
                     }
                 } else {
                     for (d, &dil) in dil2[j % 3].iter().enumerate() {
-                        let a = conv(&leaky(&y, 0.1), self.tn(alloc::format!("dec.resblocks.{}.convs.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs.{}.bias", r, d))), dil, 1);
-                        y.add(&a);
+                        let cur = y.as_ref().unwrap_or(&x);
+                        let a = conv_with(cur, Pre::Leaky(0.1), self.tn(alloc::format!("dec.resblocks.{}.convs.{}.weight", r, d)), Some(self.tn(alloc::format!("dec.resblocks.{}.convs.{}.bias", r, d))), dil, Some(cur));
+                        y = Some(a);
                     }
                 }
+                let y = y.unwrap_or_else(|| x.clone());
                 match sum.as_mut() {
+                    // (The last block's sum and the average in one pass.)
+                    Some(s) if j + 1 == self.kernels => {
+                        let yd = &y.d;
+                        each(&mut s.d, &|k, v| *v = (*v + yd[k]) * inv);
+                    }
                     Some(s) => s.add(&y),
+                    None if j + 1 == self.kernels => {
+                        let mut y = y;
+                        each(&mut y.d, &|_, v| *v *= inv);
+                        sum = Some(y);
+                    }
                     None => sum = Some(y),
                 }
             }
             x = sum.unwrap_or(x);
-            let inv = 1.0 / self.kernels as f32;
-            x.d.iter_mut().for_each(|v| *v *= inv);
         }
         // (The last leaky ReLU has PyTorch's default slope.)
-        let x = leaky(&x, 0.01);
-        let y = conv(&x, self.t("dec.conv_post.weight"), self.w.get("dec.conv_post.bias"), 1, 1);
-        y.d.iter().map(|&v| real::tanhf(v)).collect()
+        let mut y = conv_with(&x, Pre::Leaky(0.01), self.t("dec.conv_post.weight"), self.w.get("dec.conv_post.bias"), 1, None);
+        each(&mut y.d, &|_, v| *v = real::tanhf(*v));
+        y.d
     }
 }
 
