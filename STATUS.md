@@ -78,6 +78,9 @@ on it yet. The feature list marks each *waiting for a try*.
   Meltdown and has VT-d: its log's `pti:` and `iommu:` lines, `iommu=2` in Settings.txt a
   minute after start, and whether everything (USB, the disk, Wi-Fi, sound, the NVIDIA chip)
   still works
+- 16-bit numbers in the 3D Viewer's ray-traced view, chosen by measuring (17 December 2026,
+  late): the E6530's log line `3d: the grain filter took ... kept on this computer` says
+  what its processor found
 
 What a log from such a computer should show, and how to send one:
 [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
@@ -238,6 +241,28 @@ Still to do from these, in the order I'd take them:
    plan.
 6. The check's safety steps on the Raspberry Pi (its own registers).
 
+## Done 17 December 2026, late: smaller numbers where they pay, zooming in Photos, the volume on the taskbar, the laptop's HDMI, a more real beach
+
+([docs/development.md](docs/development.md): "Smaller numbers where a computer gains", "Zooming
+in on photos, and the volume on the taskbar", "NVIDIA: the laptop's HDMI, the base channel's
+picture", "A beach that looks more real".)
+
+- **The first step of smaller numbers**: the ray-traced view's grain filter keeps its planes
+  as 16-bit floats where the processor converts them itself, chosen on each computer by
+  timing both ways (Settings > Display > Drawing, "Smaller numbers": Automatic, On, Off).
+  Within 0.2% of the 32-bit filter on average. On the Pi 4's processor 16-bit is 23% slower
+  on one core and 7% quicker on all four.
+- **Zooming in Photos**: the wheel round the pointer, - and + buttons, a click to 250% and
+  back, dragging round, up to 1,600%, with a sharper copy read when the screen needs it.
+- **The volume on the taskbar**: a speaker by the clock and a glass panel with mute, a
+  slider, the wheel, where the sound goes and Sound settings.
+- **The laptop's HDMI**: its log showed both heads now keep their timing; every whole
+  update was refused as "invalid state". A sixth way gives the base channel the picture
+  and updates the two together, as nouveau always does. *Waiting for the next log.*
+- **The beach in Experiments**: clouds, a flat horizon, haze, deep blue to turquoise water
+  with caustics in the shallows, sand with grains, wind ripples and a wet shine; the
+  waves as they were. A picture takes about a third longer.
+
 ## Next: six advances, in this order
 
 Set down on 15 December 2026 as what to work on next. None of them is machine learning:
@@ -303,11 +328,13 @@ It's to be **a choice made for each computer, not a change for all**:
   on the test scenes (`tools/g3dtest`, `selftest=graphics`): no more than a fraction of a
   step of 255 apart on average, as the 3D core's vector paths are now. The last step down
   to the screen's 8 bits is dithered, so gradients don't band.
-- **Settings shows it** (Settings > Display: "Drawing with smaller numbers: automatic, on,
-  off"), and a boot option turns it off for comparing.
+- **Settings shows it** (Settings > Display > Drawing: "Smaller numbers: automatic, on,
+  off"); On and Off are there for comparing.
 
-In order: 16-bit floats for the 3D grain filter's planes and the post-processing; 16-bit
-depth for the lamp's shadow map; the desktop's glass, shadows and scaling in 16-bit whole
+**Done (17 December 2026, late):** 16-bit floats for the 3D grain filter's planes, measured
+on each computer as it runs (three pictures each way, kept if at least 5% quicker); held to
+the 32-bit filter by `tools/g3dtest`. Left, in order: 16-bit floats for the rest of the
+post-processing; 16-bit depth for the lamp's shadow map; the desktop's glass, shadows and scaling in 16-bit whole
 numbers sixteen pixels at a time; 8-bit arithmetic on processors with dot products. (Also
 found, not yet on this list: the natural voice's weights, sound's last step to 16 bits, and
 dithering on the display chip for 6-bit laptop panels.)
