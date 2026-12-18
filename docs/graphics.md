@@ -452,7 +452,8 @@ opacity multiplies it, the result written.
 
 ### Whole scenes: the 3D stage drawn by the chip (2026-12-15)
 
-The first of the six advances in [STATUS.md](../STATUS.md), begun: **the games' and
+The first item of "Graphics and the screen" in [STATUS.md](../STATUS.md)'s to-do (it was the
+first of six advances set down on 15 December), begun: **the games' and
 Experiments' 3D pictures filled in by the graphics chip**, where there is one Theos draws
 with (Ivy Bridge so far). **Untried on a real chip**: it was written and checked on a
 Raspberry Pi, against a player of the chip's commands (below). On the E6530 the processor

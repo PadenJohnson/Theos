@@ -1884,7 +1884,7 @@ and its accuracy (arXiv 1903.01521, 1803.10986).
 
 ## The first sound sooner: the voice a stretch at a time (2026-12-18, evening)
 
-The first item of "To do: Theos's tensors" in [STATUS.md](../STATUS.md), begun: a reading
+The first item of "The voice and the neural engine" in [STATUS.md](../STATUS.md)'s to-do, begun: a reading
 waits for its first sentence to be made whole before anything plays.
 
 **Exact stretches.** The voice's decoder is all convolutions, so a stretch of frames made

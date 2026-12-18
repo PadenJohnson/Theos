@@ -47,8 +47,7 @@ Theos is built on:
   project (Paul Zimmermann and others) does it; exact products by Dekker and Veltkamp's
   splitting; large angles reduced by Payne and Hanek's method; and its tables and
   polynomials worked out with Fredrik Johansson's [mpmath](https://mpmath.org) (BSD), which
-  also settles the hardest cases in its tests. The list is to go on getting shorter ([STATUS.md](../STATUS.md), "Theos on its own
-  feet").
+  also settles the hardest cases in its tests.
 - The [Independent JPEG Group](https://ijg.org)'s libjpeg (and libjpeg-turbo, which carries
   it on): Theos's JPEG reader and writer do each step as it does (its whole-number
   transforms, its colour sums, its ways of bringing colour up and down to full and half
