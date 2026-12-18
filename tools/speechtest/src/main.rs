@@ -42,11 +42,11 @@ fn wav(path: &str, pcm: &[i16], rate: u32) {
     std::fs::write(path, b).unwrap();
 }
 
-/// Threads standing in for the kernel's cores.
+/// Threads standing in for the kernel's cores (four, or `THREADS` from the environment).
 fn threads(n: usize, f: &(dyn Fn(usize) + Sync)) {
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| {
-        for _ in 0..4 {
+        for _ in 0..std::env::var("THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(4) {
             s.spawn(|| loop {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 if i >= n {
