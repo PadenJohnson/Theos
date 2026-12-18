@@ -701,6 +701,18 @@ that one thing is done) and one that never does: 36 checks. *Waiting for the nex
 the lines to read are `nvidia:   the outputs' power for normal use: ...`, then
 `nvidia:   head 0 as it is after start-up: it keeps ...` and those after it.
 
+**17 December: the heads keep their timing; the update is refused.** The log of 17
+December has both heads keeping their timing straight after start-up (powering the outputs
+for normal use did it). The whole mode set was then refused on every one of the five ways,
+"invalid state" (code 0x0e) on the final UPDATE, with every command read. Held word by
+word against nouveau's headers, all Theos sends matches; what it didn't do is the one thing
+nouveau always does on these chips: give the base channel the picture too and update the
+two together, each waiting for the other. That's now a sixth way (`Step::BasePicture`;
+`tools/nvtest light`, 36 checks). *Waiting for the next log*: `nvidia:   head 0's base
+channel given the picture (60 bytes, read; ...)` and whether `HDMI 1: lit` follows. If it's
+refused still, a register dump from Linux's nouveau on the laptop, once it has lit the
+monitor, is the way to compare.
+
 ## Tested PCs
 
 - **GeForce RTX 3080 Founders Edition 10 GB (GA102, Ampere, 2020)**, 1920x1080: recognised

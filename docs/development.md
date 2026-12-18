@@ -60,6 +60,7 @@ may point the other way now.)
 - [Photos and Videos open at once; the slideshow's choices; shim (2026-12-12, later)](#photos-and-videos-open-at-once-the-slideshows-choices-shim-2026-12-12-later)
 - [Writer and Spreadsheets (2026-12-08)](#writer-and-spreadsheets-2026-12-08)
 - [Discover: learning for children, and its own zstd (2026-12-16, night)](#discover-learning-for-children-and-its-own-zstd-2026-12-16-night)
+- [Zooming in on photos, and the volume on the taskbar (2026-12-17, late)](#zooming-in-on-photos-and-the-volume-on-the-taskbar-2026-12-17-late)
 
 **Bravo, in the order it was built**
 
@@ -89,6 +90,8 @@ may point the other way now.)
 - [3D speed (2026-12-14, later)](#3d-speed-2026-12-14-later)
 - [The game layer, and Bravo's `game` and `game3d` (2026-12-15)](#the-game-layer-and-bravos-game-and-game3d-2026-12-15)
 - [Things joined in a game (2026-12-15, evening)](#things-joined-in-a-game-2026-12-15-evening)
+- [Smaller numbers where a computer gains: the grain filter in 16 bits (2026-12-17, late)](#smaller-numbers-where-a-computer-gains-the-grain-filter-in-16-bits-2026-12-17-late)
+- [A beach that looks more real (2026-12-17, late)](#a-beach-that-looks-more-real-2026-12-17-late)
 
 **Graphics cards, screens and boards**
 
@@ -99,6 +102,7 @@ may point the other way now.)
 - [More from the firmware: processors, temperatures, fans, interrupts (2026-12-17, later)](#more-from-the-firmware-processors-temperatures-fans-interrupts-2026-12-17-later)
 - [Devices that wake Theos, and a check of this computer (2026-12-17, evening)](#devices-that-wake-theos-and-a-check-of-this-computer-2026-12-17-evening)
 - [Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said (2026-12-17, night)](#theoss-memory-out-of-apps-reach-devices-kept-to-it-sound-by-interrupt-waking-by-deadline-secure-boot-said-2026-12-17-night)
+- [NVIDIA: the laptop's HDMI, the base channel's picture (2026-12-17, late)](#nvidia-the-laptops-hdmi-the-base-channels-picture-2026-12-17-late)
 
 # Building, trying and releasing
 
@@ -249,7 +253,7 @@ Boot options (`--cmdline`):
 | `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
 | `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
 | `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
-| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED") |
+| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED"); then 16-bit floats through the processor's own conversions ("selftest: half PASSED"; F16C on a PC: QEMU's `--cpu max` has it) and the filter with 16-bit planes against 32-bit ("selftest: grain in 16 bits PASSED") |
 | `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
 | `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
@@ -2017,6 +2021,53 @@ its zstd unpacker the eleventh of the pieces from elsewhere to go.
   the fact of the day and every topic's picture, a topic's cards, an article, a quiz answered
   from the keyboard (its stars in the bar and the file saved), My stars.
 
+## Zooming in on photos, and the volume on the taskbar (2026-12-17, late)
+
+Asked for together with the 16-bit work: "a way to zoom into photos by clicking and
+scrolling and plus and minus buttons in the photos app", and "a sound adjuster on the
+desktop, probably in the taskbar, that looks modern".
+
+**Zooming in Photos' full-size view** (`apps/media/src/photosui.rs`; the editor had its own
+zoom already):
+
+- The wheel zooms round the pointer; the - and + buttons in a glass bar at the bottom of
+  the photo and the - and + keys zoom a step (a quarter) round the middle. Between the
+  buttons is how big it's shown: clicking it goes back to the whole photo, or from the
+  whole photo to each of its pixels on one of the screen's (as 0 on the keyboard goes
+  back). A click without a drag zooms to 250% at that point, or back to the whole photo if
+  zoomed; a drag moves a zoomed photo. Up to 1,600%; the arrows at the sides still go to
+  the next and previous photo.
+- Where it's looking is kept as the point of the photo in the middle of the window, in
+  ten-thousandths of its width and height, so it's the same whichever copy of the photo is
+  shown and whatever the window's size; it's kept from going past the photo's edges.
+- What's on screen is resampled from the copy each time the zoom, the place or the window
+  changes (`zoom_pixels`: 16.16 fixed point, between four pixels while a photo pixel is
+  less than four screen pixels across, then square, as a zoomed photo should look), on all
+  cores in bands of 32 rows, and kept until something changes.
+- The viewer shows a copy sized to the screen. When the screen wants more pixels than that
+  copy has and the photo has them, a sharper copy is decoded in the background (at most
+  `editor::DETAIL`, 3072 across, as the editor zooms to), first in the queue; the log says
+  "photos: a sharper copy for zooming in, W x H in N ms". It's dropped on going back to the
+  grid.
+- Tried in QEMU: wheel to 78%, + to 98%, a click back to the whole photo, a click to
+  126% (the photo was large), a drag, and the sharper copy of a 4000x3000 photo.
+
+**The volume on the taskbar** (`src/desktop.rs`, `DockItem::Sound`):
+
+- A speaker on the dock left of the battery and clock, drawn with the canvas (body, cone,
+  one to three arcs for the volume, a cross when it's off). Pointing at it says "Volume N%"
+  or "Sound off".
+- Clicking opens a glass panel above it (344 by 166): a round mute button in the accent
+  colour, a slider with its knob, the volume in figures ("Off" when muted), where the
+  sound goes (the jack or device Settings > Sound chose, or "No sound device Theos can
+  use"), and a Sound settings button. The wheel over the speaker or the panel moves the
+  volume 5% a notch (rolled away from you, louder).
+- The volume is set on the sound chip at once (`hda::set_volume`) but written to the
+  settings a second after the last change (`settle_volume` in the tick), so a drag doesn't
+  write a file a pixel; mute keeps the volume before it (`volume_before_mute`).
+- Tried in QEMU: pointing, the panel, dragging to 80%, the wheel to 70%, mute; on ARM the
+  panel's layout with no sound device.
+
 # Bravo, in the order it was built
 
 ## A language for apps: Bravo (2026-12-14)
@@ -3301,6 +3352,105 @@ The game-studio list's third item, the first half ([games.md](games.md)).
   its nail, a door hangs under its pin, crates stay a rod apart, a scene's words read
   back give the same words) and `swing.bravo` in the test machine.
 
+## Smaller numbers where a computer gains: the grain filter in 16 bits (2026-12-17, late)
+
+The first step of the to-do in [STATUS.md](../STATUS.md), "quicker 3D and 2D with smaller
+numbers". The ray-traced view's grain filter (`g3d::post`, the à-trous filter in
+[3d-graphics.md](3d-graphics.md)) reads, for each of the 25 taps of each of its five
+passes, planes of numbers about the pixels round it: the surface's normal and depth (and
+how far apart depths may be), and the light being filtered, written again after each
+pass. Those planes can now be kept as 16-bit floats instead of 32-bit; every sum is still
+done on 32-bit floats, four pixels at a time as before.
+
+- **`src/math/half.rs`**: to and from 16-bit floats in software (`to_f16`, `from_f16`:
+  nearest, ties to even, small numbers and infinities as IEEE 754 says), and four at a
+  time by the processor's own instructions where it has them (`load4`, `store4`): F16C on
+  a PC (`vcvtph2ps`, `vcvtps2ph`; Intel since Ivy Bridge, the E6530's, AMD since 2012;
+  `available` also asks that the AVX state they live in is switched on) and NEON's
+  `fcvtl`/`fcvtn` on every 64-bit ARM. `half::check` holds the software against all
+  65,536 halves and the halfway points between neighbours, then every half and 100,000
+  random floats through the processor's own conversions. One difference is allowed: Theos
+  runs a PC's vector unit flushing numbers too small to be normal to nothing (for speed),
+  and QEMU's PC then gives nothing for a number under 2^-14 (about 0.00006), even one
+  that would round up to 2^-14; nothing else differs. The kernel's `selftest=grain` runs
+  this and the 16-bit filter's check on a PC (`./test.sh --cpu max --cmdline
+  selftest=grain`: both passed), `tools/g3dtest` on ARM.
+- **`post::Num`**: the filter is generic over how its planes are kept, `f32` or
+  `post::Half`, which loads and stores four at a time through `half::load4`/`store4`
+  (values past 65,000 held there). `post::Grain` is `Full` or `Half`.
+- **Each computer chooses** (Settings > Display > Drawing, "Smaller numbers": Automatic,
+  On, Off; `numbers=` in Settings.txt). On Automatic the first pictures' filters go one way
+  and then the other, each timed a pixel; after three each way 16-bit is kept if its best
+  was at least 5% quicker, else 32-bit, for as long as the app runs. The 3D Viewer says
+  once in the log what was found ("3d: the grain filter took X ns a pixel with 16-bit
+  numbers, Y with 32-bit: ... kept on this computer"). Where the processor can't convert
+  them itself 16-bit is never used and the row is greyed.
+- **Held to the full path** by `tools/g3dtest`'s checks: on a made-up picture the 16-bit
+  filter's light is within 3% of the 32-bit filter's at worst and 0.2% on average;
+  `g3dtest denoisebench` puts both on the screen: 0.015 of 255 apart on average, 2 at
+  most.
+- **Measured on the Pi 4's processor** (Cortex-A72), a 1280x800 picture: on one core
+  16-bit is the slower (2,531 ms a filter against 2,053: the conversions cost more than
+  the memory they save); on all four it's the quicker (789 against 848 ms, 7%), because
+  with four cores reading at once memory is what holds them back. That is why it's
+  measured where it runs rather than decided by the processor's name.
+- Left of the to-do, in order: 16-bit depth for the lamp's shadow map; the desktop's
+  glass, shadows and scaling in 16-bit whole numbers; 8-bit sums where the processor has
+  dot-product instructions. The E6530's log will say what its own processor found.
+
+## A beach that looks more real (2026-12-17, late)
+
+Asked for: "see if you can make the ocean in experimental look more real, the waves look
+pretty good but I think the water, sky and beach are missing color or texture". The waves
+(the shallow-water strips and the swell) are as they were; everything drawn over them is
+new or changed (`src/sim/beach.rs`). How it looks: [features.md](features.md),
+Experiments.
+
+- **A flat horizon.** The sea was drawn over the worked-out stretch three times over, 120 m
+  along the shore, and out to sea from there: seen at an angle, its far end rose into a
+  hill against the sky. The sea and the sand now go on along the shore to the horizon on
+  either side (`rows_along`: the stretch's rows, then rows further and further apart).
+- **The far sea.** It was a flat mirror of the pale horizon, because the small ripples are
+  only drawn near by. They're still counted further off: a sea in a light wind leans about
+  0.15 either way on average (as Cox and Munk measured from the sun's glitter on it), so it
+  faces the eye more squarely, mirrors less, and mirrors the bluer sky higher up. The
+  floor goes on down beyond the stretch (a metre in twenty) and the water's own murk
+  (`CLOUDY`, every colour 0.10 a metre, beside the red, green and blue it takes) hides it a
+  few metres down: turquoise over the sand and the sandbar, deep blue further out.
+- **The shallows.** The floor is the sand (lighter than wet sand in the air), lit through
+  a moving net of caustics (`caustic`): each ripple is a little lens, the light through a
+  point of the surface lands where the slope there sends it, and a patch of floor is as
+  bright as one over how much the landing squeezes it, the Jacobian, worked out from seven
+  ripples' curvatures. Where it comes near nothing are the bright lines. Sharp in the
+  shallows, softer deeper, and left out where a pixel is too big to show them. The
+  regular stripes the floor had are gone.
+- **Clouds.** A layer 1.5 km up drifting on the wind, at every pixel of a sky dome drawn
+  by its own shader (`SkyDome`), looked up in a square of noise made once with the scene
+  (`Tile`: 256 by 256, smooth noise at five sizes, then spread evenly from 0 to 1 so that
+  a light's cover of 0.3 covers 30% of the sky). Greyer where thick, in their own shade on
+  the side away from a low sun, their thin edges shining near it; gold and pink at sunset,
+  moonlit at night. They dim the sun or moon in front, hide the stars behind, and the sea
+  and the wet sand mirror them. The sun's tight glow was widened by a second, tighter one
+  in its place (the whole sky had gone the sun's colour at sunset).
+- **The sand** has its own shader (`SandLook`): patches from 10 m to half a metre; grains
+  near by, now and then a dark one or a pale bit of shell; ripples the wind has made, 13 cm
+  apart, where it's dry; darker where wet; and where the sea has just drained off, a film
+  that mirrors the sky and the sun. Detail is shown only where a pixel is a quarter of its
+  size or less (`shown`; how far a pixel reaches comes from the triangle's own rates of
+  change, `DERIVATIVES`), so nothing shimmers. It's lit by the sun and by the sky's colour,
+  at the brightness the eye settles to (`Lit`): not dim in the morning's low sun, darker
+  than the sky with the sun low in front.
+- **Haze**: the sea and the sand fade towards the horizon's colour that way with distance
+  (half by 3 to 6 km, by the light).
+- **Cost.** Timed by `tools/mathtest scene beach...` on the Pi 4's processor: one core at
+  the app's 604 by 437, 237 ms a picture before and 326 after; four cores at 840 by 580,
+  121 before and about 160 after. To get there: a quick 2 to the x (to a part in 10,000;
+  `real`'s is right to the last bit and too slow for every pixel), fewer noise lookups,
+  and no haze nearer than 25 m (it would change less than 1%).
+- Tried in the test machine (64-bit ARM, KVM): all four lights and both waters. In QEMU at
+  800x600 the beach's row in Experiments is now at (52, 211), Water at (345, 67) and Light
+  at (475, 67).
+
 # Graphics cards, screens and boards
 
 ## More NVIDIA cards: HDMI and Turing (2026-12-13, later)
@@ -3690,3 +3840,28 @@ polled way lost more than the interrupt way (`Kept_to_its_meorm` against
 cache; SMAP; the Realtek card, Wi-Fi, SATA and NVMe with their own interrupts, and devices
 without MSI through the firmware's routes; the waking by deadline for open windows (each
 app saying when it next needs to change); a Secure Boot try with the signed image.
+
+## NVIDIA: the laptop's HDMI, the base channel's picture (2026-12-17, late)
+
+[graphics.md](graphics.md) has the account. The E6530's log of 17 December settled the
+question of the 15th: both heads now keep their timing after start-up (they wanted their
+outputs powered for normal use, `evo::powers`). The whole mode set was then refused on all
+five ways tried, "invalid state", code 0x0e, on the final UPDATE, the engine having read
+every command.
+
+Held word by word against nouveau's `core507d`, `head507d`, `head827d`, `sor507d` and the
+GT214 display class headers, everything Theos sends matched: each head method, the
+picture's context DMA object (0x0009_003d), its entry in the hash table. One thing nouveau
+does on these chips that Theos never did: it never updates the core channel alone. It
+gives the base channel the same picture (`base827c_image_set`) and the two updates wait
+for each other (`base507c_update` with INTERLOCK_WITH_CORE, `core507d_update` with
+INTERLOCK_WITH_BASE0, bit 1 for head 0, bit 9 for head 1). That is now a sixth way
+(`Step::BasePicture`): the base channel started if it isn't, its picture (no tearing, the
+context DMA, the place, size, layout and format) and its interlocked update written to its
+own command buffer in video memory and handed to it, then the core channel's mode set with
+its update interlocked with the base. `tools/nvtest light`: 36 checks.
+
+*What the next log must show:* `nvidia:   head 0's base channel given the picture (60
+bytes, read; state ...)`, then either no refusal and `HDMI 1: lit`, or the refusal's code.
+If it's still refused, the next step is a register dump from Linux's nouveau on the same
+laptop after it has lit the monitor, compared word by word with Theos's.

@@ -62,6 +62,12 @@ hardware, but haven't been confirmed on a real PC yet.
   name), the battery on laptops, the clock and the power button. With two monitors every screen has one; right-click it for its options:
   the taskbar on every screen, the date, the 24-hour clock, and the way to the sound and
   screen settings.
+- **The volume on the taskbar** (new): a speaker beside the clock, its waves showing how
+  loud (crossed out when the sound is off; point at it for "Volume 80%"). Click it for a
+  small glass panel: the mute button, a slider (drag it, or turn the mouse wheel over the
+  speaker or the panel), the volume in figures, where the sound is going, and Sound
+  settings. Changes are heard at once and kept a second after the last one; unmuting
+  brings back the volume it had. Esc or a click elsewhere closes it.
 - A centred Applications launcher kept simple (new): fifteen tiles, the everyday apps
   themselves (Photos, Videos, Music, Books, Mail, Calendar, Files, Writer, Spreadsheets, Paint,
   Discover, Show me how, Settings) and two folders, Games and More (Clock, Notes,
@@ -104,6 +110,12 @@ hardware, but haven't been confirmed on a real PC yet.
   a photo, not shown in Files), so the next time Photos opens they're all there without a
   photo being read. Only new or changed photos are read (the ones on screen first). 26 Family
   Pack photos: about 9 s the first time in QEMU, 1.5 s after.
+- **Zooming in on a photo** (new, in the full-size view): turn the mouse wheel over it to
+  zoom in and out round the pointer, or use the - and + buttons at the bottom (and the -,
+  + and 0 keys); a click zooms in to 250% where you clicked, and another click goes back to
+  the whole photo. Drag to move round a zoomed photo; up to 1,600%. Zoomed in further than
+  the copy on screen has detail for, Photos reads a sharper copy (up to 3072 pixels across)
+  by itself, so what you see is the photo's own detail.
 - Thumbnail grid, full-screen viewer, and a Lightroom-style editor: histogram, Auto, Light
   (exposure, contrast, highlights, shadows, whites, blacks), Color (temperature, tint,
   vibrance, saturation, black & white), Effects (clarity, vignette, sharpen, fade), 12 presets
@@ -1019,6 +1031,13 @@ in 3D have them too):
   under the moon and stars; the water follows the light as the pond's does: the sky
   mirrored more the further off you look, the sun's (or the moon's) glitter in a path
   across the waves, the sand seen through the shallows as turquoise and deep water blue.
+  **Drawn more as it really looks** (new): clouds drift across the sky, gold and pink at
+  sunset, moonlit at night (hiding the stars behind them), mirrored in the sea; the sea is
+  flat to the horizon whichever way you look and fades into the haze there; out past the
+  sandbar it's deep blue, over the sand turquoise, and in the shallows the sunlight
+  through the ripples makes a moving net of bright lines on the sand. The sand has grains,
+  a few dark ones and bits of shell, paler and pinker patches, ripples the wind has made,
+  and where a wave has just drained away a wet shine with the sky in it.
   Drag to look along the beach. (The drops aren't a third choice: a beach's worth of sea
   as drops would be millions of them.)
 - **Cloth, rope, jelly**: a flag on a pole in a garden, the wind pressing on every bit of
@@ -1810,7 +1829,11 @@ In sections with a sidebar, saved in Theos storage:
   moon in the Clock and Calendar, Night light at sunset and the Calendar's holidays (which
   country's it shows is said there); nothing leaves the computer.
 - **Display**: resolution, the monitor's name and refresh rate, Night light (see above), the
-  screens (see above), and the screensaver. **Refresh rate** (new): Automatic, or any rate
+  screens (see above), and the screensaver. **Drawing, "Smaller numbers"** (new):
+  Automatic, On or Off. 16-bit numbers instead of 32-bit in the 3D Viewer's ray-traced
+  view's grain filter, where the processor converts them itself (on a PC since 2012, every
+  64-bit ARM); on Automatic each computer tries both ways on its first pictures and keeps
+  16-bit only if it was at least 5% quicker there. **Refresh rate** (new): Automatic, or any rate
   the monitor Theos lights itself offers at its size and its socket carries (from everything
   its EDID lists: detailed timings, CTA modes, standard ones; a 1440p gaming monitor's 60,
   100, 120 and 144 Hz, say). On Intel graphics it changes at once (the monitor lit again
