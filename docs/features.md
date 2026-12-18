@@ -534,7 +534,9 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   offline speech recogniser misheard 9% of the words of 40 standard test sentences, against
   48% for the built-in voice. The voice is found ten seconds after start and read in the
   background; a reading asked for before then waits for it. Settings > Sound > Natural voice
-  shows which one and turns it off. It needs a processor with two cores or more.
+  shows which one and turns it off. It needs a processor with two cores or more. **Less
+  memory** (new): the voice's big weights stay in 16 bits where that's as quick (see Smaller
+  numbers), and weights it kept twice are kept once: 58 MB less, and as quick.
 - **The built-in voice**, when there's no natural one: made inside Theos as the talking
   computers of the 1980s made theirs (no voice recordings at all): English spelling turned
   into sounds by the US Navy's letter-to-sound rules
@@ -1672,6 +1674,13 @@ Kids mode.
   before; and a PC and a Raspberry Pi give the very same answers, to the last bit.
 - All of the computer's memory is used for the heap (it stopped at 2 GB), with quick lists for
   small blocks; Settings > This PC shows how much is in use.
+- **Smaller numbers** (new, Settings > This PC > Processor): Automatic, On or Off. 16-bit
+  numbers instead of 32-bit where the processor converts them itself (on a PC since 2012,
+  every 64-bit ARM) and they're as quick there: the 3D Viewer's ray-traced view's grain
+  filter (each computer tries both ways on its first pictures and keeps 16-bit only if it
+  was at least 5% quicker) and the natural voice's big weights (timed as the voice is read,
+  kept if no slower, and 58 MB less memory on a Pi 4). The card says what the voice
+  found.
 - Settings > This PC: the processor (name, cores and threads, its clock live, base and boost
   speeds, temperature and package power: on AMD Ryzen with each chiplet's temperature, on Intel
   Core the hottest core's), Intel's hybrid processors (12th generation and newer) as their
@@ -1829,11 +1838,7 @@ In sections with a sidebar, saved in Theos storage:
   moon in the Clock and Calendar, Night light at sunset and the Calendar's holidays (which
   country's it shows is said there); nothing leaves the computer.
 - **Display**: resolution, the monitor's name and refresh rate, Night light (see above), the
-  screens (see above), and the screensaver. **Drawing, "Smaller numbers"** (new):
-  Automatic, On or Off. 16-bit numbers instead of 32-bit in the 3D Viewer's ray-traced
-  view's grain filter, where the processor converts them itself (on a PC since 2012, every
-  64-bit ARM); on Automatic each computer tries both ways on its first pictures and keeps
-  16-bit only if it was at least 5% quicker there. **Refresh rate** (new): Automatic, or any rate
+  screens (see above), and the screensaver. **Refresh rate** (new): Automatic, or any rate
   the monitor Theos lights itself offers at its size and its socket carries (from everything
   its EDID lists: detailed timings, CTA modes, standard ones; a 1440p gaming monitor's 60,
   100, 120 and 144 Hz, say). On Intel graphics it changes at once (the monitor lit again

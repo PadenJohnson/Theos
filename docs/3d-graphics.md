@@ -202,7 +202,7 @@ PC; `f4` in post.rs, checked against one at a time by `g3dtest` on ARM and the k
 (`post::Half`, through the processor's own conversions, `math::half`): half the memory
 read on every tap, within 0.2% of the light on average. Each computer tries both on its
 first pictures and keeps 16-bit only if it was at least 5% quicker there (Settings >
-Display > Drawing, "Smaller numbers"); on the Pi 4's processor it's slower on one core and
+This PC > Processor, "Smaller numbers"); on the Pi 4's processor it's slower on one core and
 7% quicker on four. `post` also has the glow round very bright
 light (`bloom`) and `Gather`: the rasterizer's pictures drawn a fraction of a pixel aside
 from each other and averaged, for edges as smooth as the path tracer's.

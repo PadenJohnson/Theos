@@ -52,6 +52,7 @@ may point the other way now.)
 - [Font files: Theos's own reader (2026-12-16, last)](#font-files-theoss-own-reader-2026-12-16-last)
 - [Functions of a real number: Theos's own (2026-12-17)](#functions-of-a-real-number-theoss-own-2026-12-17)
 - [The ACPI reader: Theos's own (2026-12-17)](#the-acpi-reader-theoss-own-2026-12-17)
+- [Smaller numbers, the second step: the natural voice in 16 bits, and what wasn't worth it (2026-12-18)](#smaller-numbers-the-second-step-the-natural-voice-in-16-bits-and-what-wasnt-worth-it-2026-12-18)
 
 **Apps**
 
@@ -253,7 +254,7 @@ Boot options (`--cmdline`):
 | `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
 | `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
 | `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
-| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED"); then 16-bit floats through the processor's own conversions ("selftest: half PASSED"; F16C on a PC: QEMU's `--cpu max` has it) and the filter with 16-bit planes against 32-bit ("selftest: grain in 16 bits PASSED") |
+| `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED"); then 16-bit floats through the processor's own conversions ("selftest: half PASSED"; F16C on a PC: QEMU's `--cpu max` has it), the natural voice's convolution with 16-bit weights against 32-bit ("selftest: the voice's 16-bit weights PASSED") and the filter with 16-bit planes against 32-bit ("selftest: grain in 16 bits PASSED") |
 | `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
 | `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
@@ -1726,6 +1727,72 @@ reader of the firmware's ACPI code. The kernel now builds nothing from elsewhere
   names: `AmlName` is `Name`, `Object` is `Value`, `Interpreter` is `Aml`.
 - `tools/acpitest` builds with stable Rust now, like the other tools (the crate needed
   nightly).
+
+## Smaller numbers, the second step: the natural voice in 16 bits, and what wasn't worth it (2026-12-18)
+
+Asked for: "keep working on the next steps of the quantization work". The to-do in
+[STATUS.md](../STATUS.md) listed, after the grain filter: the rest of the 3D post-processing,
+the lamp's shadow map, the desktop's glass, shadows and scaling, and 8-bit sums on
+processors with dot products; and, found but not on the list, the natural voice's weights.
+Each was measured before anything was changed.
+
+**The natural voice: done.** Theos's copy of the voice (Kathleen) is stored in 16 bits, but
+was widened to 32-bit floats as it was read, and the unnamed WaveNet weights were kept
+twice (once under the name the exporter gave them, once under the one Theos uses).
+
+- Unnamed weights are now moved to their names, not copied (`read_onnx`): 6.9 million
+  numbers, 28 MB, that nothing read.
+- A convolution's weights of 32,768 numbers or more stay the file's own 16-bit numbers
+  (`Tensor::h`; `Packed::Half`). The inner loop (`micro::<true>`) widens a tap's eight
+  weights at once (`math::half::load8`: one 16-byte load and NEON's `fcvtl`/`fcvtl2`; four
+  at a time by F16C on a PC) and multiplies each in by its lane (`vfmaq_laneq_f32`). The
+  32-bit loop does the same with two vector loads (`micro::<false>`), where it used to load
+  and spread each weight on its own: ten loads for sixteen multiply-adds became four, on a
+  processor (the Pi 4's) with one load unit. That alone made the whole voice 2% quicker.
+- Smaller weights stay 32-bit: they sit in the caches either way, so widening them only
+  costs time. Found by timing the whole voice on the Pi 4's processor (12.2 s of speech,
+  three runs each) with the limit at 8,192 to 262,144 numbers: below 32,768 it was slower
+  than all 32-bit (4.65 to 4.87 s against 4.58), at 32,768 as quick (4.58 s), with nearly all
+  of the memory saved.
+- **The sound is the same both ways**, bit for bit: a half widened is exactly the float it
+  stands for, and the sums are done in the same order. With one change: halves too small to
+  be normal (under 2^-14) are taken as nothing when the voice is read, because a PC set for
+  speed widens them to nothing (QEMU's does: `selftest=grain`'s half check), which would
+  have made the two ways differ there.
+  That moved the voice from what it was by at most 140 in 32,767 (0.4%; 3 on average),
+  which can't be heard. `tools/speechtest --check` and the kernel's `selftest=grain` hold a
+  convolution with 16-bit weights against 32-bit: no difference at all, on ARM and on a PC
+  in QEMU.
+- **Memory** (the speech tool's peak, one short sentence, before the tiny weights were taken
+  as nothing, which doesn't change it): 154.7 MB before, 128.0 MB without
+  the copies, 96.6 MB with the big weights in 16 bits: 58 MB less.
+- **Each computer chooses** as it reads the voice (`vits::keep_half`): only if the file's
+  weights are 16-bit and the processor widens them itself; on Automatic the voice's biggest
+  layer is timed both ways (best of three) and 16-bit is kept if it's no slower. The log
+  says "speech: a test layer took X us with 32-bit weights, Y us with 16-bit: its big
+  weights kept in 16 bits on this computer"; Settings > This PC shows it. On the Pi 4's
+  processor: 36 against 32 ms (the speech tool), and in Theos on ARM (KVM, the debug
+  kernel) 99.9 against 72.7 ms.
+- Settings' "Smaller numbers" moved from Display > Drawing to This PC > Processor now that
+  it covers the voice too.
+
+**What wasn't worth it, measured on the Pi 4's processor:**
+
+- *The rest of the ray-traced view's post-processing*: the glow takes 7 ms and the colours
+  22 ms of a 1280x800 picture, against 827 ms for the grain filter (`g3dtest viewer`). Even
+  halving them couldn't be seen.
+- *The lamp's shadow map*: clearing, drawing and scanning it took 5 to 9 ms of pictures of
+  72 to 146 ms (the pool, the cloth, the tower at 1280x800): clearing 1.4 ms, drawing 2 to
+  5.5 (most of it working out which pixels each triangle covers, which 16 bits wouldn't
+  change), scanning 1.8. Halving the memory part would save about 2 ms, under 2% of a
+  picture, for a second depth format in the rasterizer. Not done.
+- *The desktop's glass*: it is already worked out in 16-bit whole numbers (a quarter-size
+  picture of what's behind, 8.6 fixed point, `math::blur::boxes_u16`) and remembered
+  between frames; a menu redraw measured 2 ms at 1080p on the laptop. Nothing to gain.
+- *The 3D core's floating-point picture* (`Target::hdr`): only the tests use it.
+- *8-bit sums with dot-product instructions*: none of the computers at hand has them (the
+  Pi 4's Cortex-A72, the E6530's Ivy Bridge and the Ryzen 7 5800X's Zen 3 don't; a Pi 5's
+  Cortex-A76 does). Left until one can be measured.
 
 # Apps
 
@@ -3379,7 +3446,8 @@ done on 32-bit floats, four pixels at a time as before.
   `post::Half`, which loads and stores four at a time through `half::load4`/`store4`
   (values past 65,000 held there). `post::Grain` is `Full` or `Half`.
 - **Each computer chooses** (Settings > Display > Drawing, "Smaller numbers": Automatic,
-  On, Off; `numbers=` in Settings.txt). On Automatic the first pictures' filters go one way
+  On, Off; `numbers=` in Settings.txt; moved to This PC > Processor on 18 December, when it
+  came to cover the natural voice too). On Automatic the first pictures' filters go one way
   and then the other, each timed a pixel; after three each way 16-bit is kept if its best
   was at least 5% quicker, else 32-bit, for as long as the app runs. The 3D Viewer says
   once in the log what was found ("3d: the grain filter took X ns a pixel with 16-bit
