@@ -192,6 +192,17 @@ pub enum Sum {
     Div,
 }
 
+/// What's done to a whole number's bits (`Asm::bits`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Bit {
+    And,
+    Or,
+    Xor,
+    Left,
+    Right,
+    Low,
+}
+
 /// A place in the code still to be made, to go to.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Label(pub u32);
@@ -226,6 +237,12 @@ pub trait Asm {
     fn add(&mut self, a: u8, b: u8, over: Label);
     fn sub(&mut self, a: u8, b: u8, over: Label);
     fn mul(&mut self, a: u8, b: u8, over: Label);
+    /// Register 0's bits with register 1's into register 0: and, or, either but not both;
+    /// moved left (bits off the top gone) or right (the sign kept) as many places as
+    /// register 1 says, or kept to that many of the lowest. To `out` if register 1 isn't
+    /// from 0 to 63 for the last three (the interpreter says so, or keeps all 64). Register
+    /// 3 is used.
+    fn bits(&mut self, b: Bit, out: Label);
     /// Register 0 divided by register 1, rounding down, into register 0: how many times,
     /// or (`rest`) what's left over. To `hard` if register 1 is 0 or -1 (which the
     /// interpreter deals with). Register 2 is used.
@@ -759,6 +776,26 @@ impl<A: Asm> Maker<'_, A> {
                     Op::MulW => self.a.mul(0, 1, out),
                     _ => self.a.div(op == Op::ModW, out),
                 }
+                self.put_whole(d, 0);
+            }
+            Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
+                let out = self.out(pc);
+                self.a.load(0, x, HELD);
+                match y {
+                    Some(y) => self.a.load(1, y, HELD),
+                    None => self.a.number(1, whole),
+                }
+                self.a.bits(
+                    match op {
+                        Op::AndW => Bit::And,
+                        Op::OrW => Bit::Or,
+                        Op::XorW => Bit::Xor,
+                        Op::ShlW => Bit::Left,
+                        Op::ShrW => Bit::Right,
+                        _ => Bit::Low,
+                    },
+                    out,
+                );
                 self.put_whole(d, 0);
             }
             Op::AddN | Op::SubN | Op::MulN | Op::DivN if kd == Number && kx == Number && ky.is_none_or(|k| k == Number) => {

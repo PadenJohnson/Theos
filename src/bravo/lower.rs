@@ -90,7 +90,7 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT => Kind::Truth,
@@ -342,7 +342,36 @@ fn compares(op: Op) -> bool {
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW)
+}
+
+/// A `machine` word that works bits out, as the operation it is (and whether it takes one
+/// value: `bits_not`, done as `bits_xor` with every bit).
+fn bit_op(k: u16, f: u16) -> Option<(Op, bool)> {
+    let kit = kit::KITS.get(k as usize)?;
+    if kit.name != "machine" {
+        return None;
+    }
+    Some(match kit.functions.get(f as usize)?.name {
+        "bits_and" => (Op::AndW, false),
+        "bits_or" => (Op::OrW, false),
+        "bits_xor" => (Op::XorW, false),
+        "bits_not" => (Op::XorW, true),
+        "shift_left" => (Op::ShlW, false),
+        "shift_right" => (Op::ShrW, false),
+        "low_bits" => (Op::LowW, false),
+        _ => return None,
+    })
+}
+
+/// A field of a field ... of one of the function's names: what an instruction can reach
+/// by working the outer parts out into working places first.
+fn reachable(e: &Expr) -> bool {
+    match e {
+        Expr::Local(_) => true,
+        Expr::Field(inner, _) => reachable(inner),
+        _ => false,
+    }
 }
 
 fn small(e: &Expr) -> Option<i32> {
@@ -550,6 +579,16 @@ impl<'a> Lower<'a> {
         // Nothing in it that needs instructions: the simple shapes have their own, and the
         // rest stays a tree.
         match e {
+            // (`machine`'s words for bits are sums, and done as sums: by instructions, and
+            // machine code. A word handed back to the interpreter each time stopped machine
+            // code at every one, which an engine's loops are full of.)
+            Expr::Kit(k, f, args, line) if bit_op(k, f).is_some() => {
+                let Some((op, one)) = bit_op(k, f) else { return };
+                let mut given = args.into_iter();
+                let a = given.next().unwrap_or(Expr::Whole(0));
+                let b = if one { Expr::Whole(-1) } else { given.next().unwrap_or(Expr::Whole(0)) };
+                self.value(Expr::Binary(op, Box::new(a), Box::new(b), line), dst);
+            }
             Expr::Local(s) => {
                 if s != dst {
                     self.emit(Ins::Move(dst, s));
@@ -612,14 +651,35 @@ impl<'a> Lower<'a> {
                 let Expr::Local(s) = *inner else { return };
                 self.emit(Ins::Field(dst, s, k));
             }
+            // (A field of a field: the outer one into a working place first, which is
+            // emptied again at once, so that nothing holds the record a moment longer than
+            // the instruction needs it: something still holding it would have it copied the
+            // next time it's changed.)
+            Expr::Field(inner, k) if reachable(&inner) => {
+                let s = self.operand(*inner, false);
+                self.emit(Ins::Field(dst, s, k));
+                self.emit(Ins::Clear(s));
+            }
             Expr::Item(list, index, line) if matches!(*list, Expr::Local(_)) && plain_index(&index) => {
                 let Expr::Local(s) = *list else { return };
                 let i = self.operand(*index, false);
                 self.emit_at(Ins::Item(dst, s, i), line);
             }
+            Expr::Item(list, index, line) if reachable(&list) && (plain_index(&index) || reachable(&index)) => {
+                let i = self.operand(*index, false);
+                let s = self.operand(*list, false);
+                self.emit_at(Ins::Item(dst, s, i), line);
+                self.emit(Ins::Clear(s));
+            }
             Expr::Builtin(Builtin::Count, args, _) if matches!(args.first(), Some(Arg::Value(Expr::Local(_)))) && args.len() == 1 => {
                 let Some(Arg::Value(Expr::Local(s))) = args.first() else { return };
                 self.emit(Ins::Count(dst, *s));
+            }
+            Expr::Builtin(Builtin::Count, args, _) if matches!(args.first(), Some(Arg::Value(e)) if reachable(e)) && args.len() == 1 => {
+                let Some(Arg::Value(e)) = args.into_iter().next() else { return };
+                let s = self.operand(e, false);
+                self.emit(Ins::Count(dst, s));
+                self.emit(Ins::Clear(s));
             }
             Expr::Call(f, args, line) => self.call(f, args, line, dst),
             Expr::Builtin(Builtin::Ask, args, line) => {
@@ -1285,6 +1345,14 @@ impl<'a> Lower<'a> {
             }
             Stmt::Expr(e) => match e {
                 Expr::Call(f, args, at) => self.call(f, args, at, NOWHERE),
+                // (Something added to the end of one of the function's own lists: an
+                // instruction of its own, the value worked out first.)
+                Expr::Builtin(Builtin::Add, args, _) if matches!(args.as_slice(), [Arg::Change(Place::Local(_)), Arg::Value(_)]) => {
+                    let mut given = args.into_iter();
+                    let (Some(Arg::Change(Place::Local(list))), Some(Arg::Value(x))) = (given.next(), given.next()) else { return };
+                    let v = self.operand(x, false);
+                    self.emit(Ins::Push(list, v));
+                }
                 e if !busy(&e) => {
                     let tree = self.tree(e);
                     self.emit(Ins::Do(tree));

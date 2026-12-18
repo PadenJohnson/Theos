@@ -9,7 +9,7 @@
 
 use alloc::vec::Vec;
 
-use super::native::{Asm, Cond, Label, Sum};
+use super::native::{Asm, Bit, Cond, Label, Sum};
 
 #[derive(Default)]
 pub struct X64 {
@@ -184,6 +184,36 @@ impl Asm for X64 {
         self.put(&[0x0F, 0xAF]);
         self.regs(r(a), r(b));
         self.far(&[0x0F, 0x80], over);
+    }
+
+    fn bits(&mut self, b: Bit, out: Label) {
+        match b {
+            // and / or / xor rax, rcx
+            Bit::And | Bit::Or | Bit::Xor => {
+                self.rex(true, r(1), r(0));
+                self.code.push(match b {
+                    Bit::And => 0x21,
+                    Bit::Or => 0x09,
+                    _ => 0x31,
+                });
+                self.regs(r(1), r(0));
+            }
+            _ => {
+                // cmp rcx, 63; ja out (a count below nothing is a very big one here)
+                self.put(&[0x48, 0x83, 0xF9, 0x3F]);
+                self.far(&[0x0F, 0x87], out);
+                match b {
+                    // shl rax, cl / sar rax, cl
+                    Bit::Left => self.put(&[0x48, 0xD3, 0xE0]),
+                    Bit::Right => self.put(&[0x48, 0xD3, 0xF8]),
+                    // rsi = (1 << cl) - 1; and rax, rsi
+                    _ => {
+                        self.number(3, 1);
+                        self.put(&[0x48, 0xD3, 0xE6, 0x48, 0xFF, 0xCE, 0x48, 0x21, 0xF0]);
+                    }
+                }
+            }
+        }
     }
 
     fn div(&mut self, rest: bool, hard: Label) {

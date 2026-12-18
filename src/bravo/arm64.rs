@@ -8,7 +8,7 @@
 
 use alloc::vec::Vec;
 
-use super::native::{Asm, Cond, Label, Sum};
+use super::native::{Asm, Bit, Cond, Label, Sum};
 
 #[derive(Default)]
 pub struct Arm64 {
@@ -211,6 +211,33 @@ impl Asm for Arm64 {
         // cmp x13, a, asr #63
         self.put(0xEB80_001F | x(a) << 16 | 63 << 10 | T << 5);
         self.b_cond(NE, over);
+    }
+
+    fn bits(&mut self, b: Bit, out: Label) {
+        let (a, c, t) = (x(0), x(1), x(3));
+        match b {
+            // and / orr / eor a, a, c
+            Bit::And => self.put(0x8A00_0000 | c << 16 | a << 5 | a),
+            Bit::Or => self.put(0xAA00_0000 | c << 16 | a << 5 | a),
+            Bit::Xor => self.put(0xCA00_0000 | c << 16 | a << 5 | a),
+            _ => {
+                // cmp c, #63; b.hi out (a count below nothing is a very big one here)
+                self.put(0xF100_FC1F | c << 5);
+                self.b_cond(HI, out);
+                match b {
+                    // lslv / asrv a, a, c
+                    Bit::Left => self.put(0x9AC0_2000 | c << 16 | a << 5 | a),
+                    Bit::Right => self.put(0x9AC0_2800 | c << 16 | a << 5 | a),
+                    // t = (1 << c) - 1; and a, a, t
+                    _ => {
+                        self.wide(t, 1);
+                        self.put(0x9AC0_2000 | c << 16 | t << 5 | t);
+                        self.put(0xD100_0400 | t << 5 | t);
+                        self.put(0x8A00_0000 | t << 16 | a << 5 | a);
+                    }
+                }
+            }
+        }
     }
 
     fn div(&mut self, rest: bool, hard: Label) {

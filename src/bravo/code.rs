@@ -214,6 +214,16 @@ pub enum Op {
     LeT,
     GtT,
     GeT,
+    /// `machine`'s words for bits, as the sums they are (the lowering makes them so, so
+    /// that instructions and machine code do them): `bits_and`, `bits_or`, `bits_xor`
+    /// (`bits_not` is a `bits_xor` with every bit), `shift_left`, `shift_right` and
+    /// `low_bits`.
+    AndW,
+    OrW,
+    XorW,
+    ShlW,
+    ShrW,
+    LowW,
 }
 
 /// Theos's own functions, the ones every program has.
