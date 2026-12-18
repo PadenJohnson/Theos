@@ -53,10 +53,17 @@ struct Window {
     usb: Usb,
     /// The state last told to Theos (`status_bits`).
     told: u64,
+    /// The log was told what this computer draws quicker with (`g3d::post::numbers_found`).
+    numbers_told: bool,
 }
 
 impl Window {
     fn new() -> Window {
+        // (The 3D core's clock, which times the grain filter both ways; and Settings >
+        // Display > Drawing, "Smaller numbers".)
+        g3d::stage::set_clock(crate::cpu::now_us);
+        let settings = theos_app::settings_text();
+        g3d::post::set_numbers(theos_app::setting(&settings, "numbers").and_then(|v| v.parse().ok()).unwrap_or(0));
         let (mut storage, mut usb) = (Storage::new(), Usb::new());
         let tool = match theos_app::arg() {
             0 => {
@@ -66,7 +73,7 @@ impl Window {
             }
             _ => Tool::Editor(alloc::boxed::Box::new(Editor3d::new())),
         };
-        let mut w = Window { tool, storage, usb, told: u64::MAX };
+        let mut w = Window { tool, storage, usb, told: u64::MAX, numbers_told: false };
         w.tell();
         theos_app::frame_in(1);
         w
@@ -83,6 +90,12 @@ impl Window {
         if bits != self.told {
             self.told = bits;
             theos_app::status_bits(bits);
+        }
+        if !self.numbers_told {
+            if let Some((half, full_ns, half_ns)) = g3d::post::numbers_found() {
+                self.numbers_told = true;
+                kprintln!("3d: the grain filter took {}.{} ns a pixel with 16-bit numbers, {}.{} with 32-bit: {}", half_ns / 10, half_ns % 10, full_ns / 10, full_ns % 10, if half { "16-bit kept on this computer" } else { "32-bit kept on this computer" });
+            }
         }
     }
 }

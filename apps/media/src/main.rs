@@ -617,7 +617,7 @@ impl theos_app::App for Window {
             Tool::Music(m) => m.on_release(&mut self.storage, &mut self.usb),
             Tool::Sound(s) => s.on_release(),
             Tool::Movie(m) => m.on_release(),
-            Tool::Photos(p) => p.on_release() | self.photos(),
+            Tool::Photos(p) => p.on_release(_r) | self.photos(),
             Tool::Videos(v) => v.on_release(),
         };
         self.after();
@@ -646,7 +646,7 @@ impl theos_app::App for Window {
             Tool::Music(m) => m.on_wheel(delta, r),
             Tool::Sound(s) => s.on_wheel(delta, x, r),
             Tool::Movie(m) => m.on_wheel(delta, x, y, r),
-            Tool::Photos(p) => p.on_wheel(delta, r),
+            Tool::Photos(p) => p.on_wheel(delta, x, y, r),
             Tool::Videos(v) => v.on_wheel(delta, r),
         }
     }

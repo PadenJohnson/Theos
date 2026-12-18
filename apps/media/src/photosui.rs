@@ -32,6 +32,87 @@ const VIEW_BG: u32 = rgb(24, 26, 30);
 const VIEW_BAR: u32 = rgb(38, 41, 48);
 const VIEW_TEXT: u32 = rgb(230, 232, 236);
 
+/// The viewer's zoom: 100 is the whole photo; up to sixteen times that.
+const ZOOM_MAX: u32 = 1600;
+/// A click on the whole photo zooms in this far, to where it was clicked.
+const CLICK_ZOOM: u32 = 250;
+
+/// What a zoomed view was worked out from (worked out again when any of it changes).
+#[derive(Clone, Copy, PartialEq)]
+struct ZoomKey {
+    i: usize,
+    zoom: u32,
+    centre: (i32, i32),
+    d: (i32, i32, i32, i32),
+    sharp: bool,
+    quick: bool,
+}
+
+/// The view's `ow` by `oh` screen pixels of `src` with `centre` (ten-thousandths of the
+/// photo) in the middle, the photo `zw` by `zh` screen pixels big. `smooth`: each pixel from
+/// the four photo pixels round it (bilinear), else from the nearest (always past four
+/// times, where the photo's pixels are meant to be seen). Rows on every core.
+fn zoom_pixels(src: &Image, ow: usize, oh: usize, centre: (i32, i32), zw: i64, zh: i64, smooth: bool) -> Vec<u32> {
+    let mut out = alloc::vec![VIEW_BG | crate::gfx::KEEP; ow * oh];
+    if src.w == 0 || src.h == 0 || zw <= 0 || zh <= 0 {
+        return out;
+    }
+    let (w, h) = (src.w as i64, src.h as i64);
+    // In 16.16 photo pixels: the step from one screen pixel to the next, and where the
+    // view's first pixel's middle falls (pixels' middles at .5).
+    let (du, dv) = (w * 65536 / zw, h * 65536 / zh);
+    let u0 = centre.0 as i64 * w * 65536 / 10_000 - (ow as i64 / 2) * du + du / 2 - 32768;
+    let v0 = centre.1 as i64 * h * 65536 / 10_000 - (oh as i64 / 2) * dv + dv / 2 - 32768;
+    let smooth = smooth && du >= 65536 / 4;
+    struct Out(*mut u32);
+    unsafe impl Sync for Out {}
+    let o = Out(out.as_mut_ptr());
+    const BAND: usize = 32;
+    crate::math::par::run(oh.div_ceil(BAND), &|b| {
+        let o = &o;
+        for y in b * BAND..((b + 1) * BAND).min(oh) {
+            let v = v0 + y as i64 * dv;
+            if v < -32768 || v >= h * 65536 - 32768 {
+                continue;
+            }
+            // SAFETY: each band writes its own rows.
+            let line = unsafe { core::slice::from_raw_parts_mut(o.0.add(y * ow), ow) };
+            if smooth {
+                let (y0, fy) = (v >> 16, (v & 0xFFFF) as u32);
+                let (ya, yb) = (y0.clamp(0, h - 1) as usize, (y0 + 1).clamp(0, h - 1) as usize);
+                let (ra, rb) = (&src.px[ya * src.w..][..src.w], &src.px[yb * src.w..][..src.w]);
+                for (x, p) in line.iter_mut().enumerate() {
+                    let u = u0 + x as i64 * du;
+                    if u < -32768 || u >= w * 65536 - 32768 {
+                        continue;
+                    }
+                    let (x0, fx) = (u >> 16, (u & 0xFFFF) as u32);
+                    let (xa, xb) = (x0.clamp(0, w - 1) as usize, (x0 + 1).clamp(0, w - 1) as usize);
+                    let (a, bb, cc, dd) = (ra[xa], ra[xb], rb[xa], rb[xb]);
+                    let mut px = 0u32;
+                    for sh in [0, 8, 16] {
+                        let ch = |q: u32| (q >> sh) & 255;
+                        let top = ch(a) * (65536 - fx) + ch(bb) * fx;
+                        let bot = ch(cc) * (65536 - fx) + ch(dd) * fx;
+                        let v = ((top >> 8) * (65536 - fy) / 65536 + (bot >> 8) * fy / 65536 + 128) >> 8;
+                        px |= v.min(255) << sh;
+                    }
+                    *p = px | crate::gfx::KEEP;
+                }
+            } else {
+                let row = &src.px[((v + 32768) >> 16).clamp(0, h - 1) as usize * src.w..][..src.w];
+                for (x, p) in line.iter_mut().enumerate() {
+                    let u = u0 + x as i64 * du + 32768;
+                    if u >= 0 && u < w * 65536 {
+                        *p = (row[(u >> 16) as usize] & 0xFF_FFFF) | crate::gfx::KEEP;
+                    }
+                }
+            }
+        }
+    });
+    out
+}
+
 pub use crate::photos::Source;
 #[allow(unused_imports)]
 use crate::gfx::{ellipsize, ellipsize_left};
@@ -182,11 +263,26 @@ pub struct Photos {
     visible: (usize, usize),
     /// The viewed photo scaled to the current view area: (index, w, h, image).
     view_cache: Option<(usize, i32, i32, Image)>,
-    /// The viewer's zoom (100: the whole photo fits; up to 800), the point of the photo at the
-    /// middle of the view (its own pixels), and where a drag to move it started.
+    /// The viewer's zoom (100: the whole photo fits; up to `ZOOM_MAX`), the point of the
+    /// photo at the middle of the view (in ten-thousandths of its width and height, whichever
+    /// copy of it is drawn), and where a drag to move it started.
     zoom: u32,
     centre: (i32, i32),
     pan_from: Option<(i32, i32, (i32, i32))>,
+    /// A press on the photo, and whether the pointer has moved much since: a click zooms in
+    /// where it was (or back out to the whole photo), a drag moves a zoomed photo about.
+    press: Option<(i32, i32)>,
+    moved: bool,
+    /// A sharper copy of the viewed photo for zooming in (its index, and the copy: up to
+    /// `editor::DETAIL` across), and the photo it's wanted for.
+    detail: Option<(usize, Image)>,
+    detail_want: Option<usize>,
+    /// The zoomed view as last worked out (from what, and its pixels), so it's worked out
+    /// again only when the zoom, the place or the copy changes.
+    zoom_view: Option<(ZoomKey, Vec<u32>)>,
+    /// The screen's own pixels to two layout pixels, as last drawn (for the zoom's "100%":
+    /// one photo pixel to one of the screen's).
+    scale: i32,
     last_click: Option<(usize, u64)>,
     /// Where these photos came from, e.g. "VACATION / DCIM".
     origin: String,
@@ -269,8 +365,14 @@ impl Photos {
             visible: (0, 0),
             view_cache: None,
             zoom: 100,
-            centre: (0, 0),
+            centre: (5000, 5000),
             pan_from: None,
+            press: None,
+            moved: false,
+            detail: None,
+            detail_want: None,
+            zoom_view: None,
+            scale: 2,
             last_click: None,
             origin: String::new(),
             max_w,
@@ -806,19 +908,32 @@ impl Photos {
     /// moved around).
     pub fn on_drag(&mut self, x: i32, y: i32, r: Rect) -> bool {
         if self.editor.is_none() {
+            if let Some((px, py)) = self.press {
+                if (x - px).abs() > 4 || (y - py).abs() > 4 {
+                    self.moved = true;
+                }
+            }
             if let (Some((x0, y0, c0)), Mode::View(i)) = (self.pan_from, self.mode) {
-                let Some((w, _)) = self.image_size(i) else { return false };
-                let zw = self.zoomed_width(i, r).max(1);
-                self.centre = (c0.0 - (x - x0) * w / zw, c0.1 - (y - y0) * w / zw);
-                self.clamp_centre(i);
+                let (zw, zh) = self.zoomed_size(i, r);
+                self.centre = (c0.0 - ((x - x0) as i64 * 10_000 / zw.max(1) as i64) as i32, c0.1 - ((y - y0) as i64 * 10_000 / zh.max(1) as i64) as i32);
+                self.clamp_centre(i, r);
                 return true;
             }
         }
         self.editor.as_mut().map(|e| e.on_drag(x, y, r)).unwrap_or(false)
     }
 
-    pub fn on_release(&mut self) -> bool {
-        self.pan_from = None;
+    pub fn on_release(&mut self, r: Rect) -> bool {
+        let dragged = self.pan_from.take().is_some() && self.moved;
+        // A click on the photo (pressed and let go without moving): in to where it was, or
+        // out to the whole photo if it's zoomed already.
+        if let (Some((x, y)), false, Mode::View(i), None) = (self.press.take(), self.moved, self.mode, &self.editor) {
+            return if self.zoom > 100 { self.zoom_to(i, 100, None, r) } else { self.zoom_to(i, CLICK_ZOOM, Some((x, y)), r) };
+        }
+        if dragged {
+            // (Drawn while moving the quick way; now smoothly again.)
+            return true;
+        }
         self.editor.as_mut().map(|e| e.on_release()).unwrap_or(false)
     }
 
@@ -835,31 +950,86 @@ impl Photos {
         }
     }
 
-    /// How wide the photo is on screen at this zoom.
-    fn zoomed_width(&self, i: usize, r: Rect) -> i32 {
-        let Some((w, h)) = self.image_size(i) else { return 1 };
+    /// How big the photo is on screen at this zoom (layout pixels across and down).
+    fn zoomed_size(&self, i: usize, r: Rect) -> (i32, i32) {
+        let Some((w, h)) = self.image_size(i) else { return (1, 1) };
         let ia = Self::image_area(r);
         let fit = (ia.w as i64 * 1000 / w.max(1) as i64).min(ia.h as i64 * 1000 / h.max(1) as i64);
-        (w as i64 * fit / 1000 * self.zoom as i64 / 100) as i32
+        let k = fit * self.zoom as i64 / 100;
+        ((w as i64 * k / 1000) as i32, (h as i64 * k / 1000) as i32)
     }
 
-    fn clamp_centre(&mut self, i: usize) {
-        if let Some((w, h)) = self.image_size(i) {
-            self.centre = (self.centre.0.clamp(0, w), self.centre.1.clamp(0, h));
+    /// The middle kept where the photo fills the view (no empty edge beside a zoomed photo),
+    /// and in the middle across or down where it doesn't fill it.
+    fn clamp_centre(&mut self, i: usize, r: Rect) {
+        let ia = Self::image_area(r);
+        let (zw, zh) = self.zoomed_size(i, r);
+        let keep = |c: i32, view: i32, size: i32| {
+            if size <= view {
+                5000
+            } else {
+                let half = (view as i64 * 5000 / size as i64) as i32;
+                c.clamp(half, 10_000 - half)
+            }
+        };
+        self.centre = (keep(self.centre.0, ia.w, zw), keep(self.centre.1, ia.h, zh));
+    }
+
+    /// Zoom to `z` (100: the whole photo), keeping the point under (x, y) where it is if
+    /// given, else the middle. True if anything changed.
+    fn zoom_to(&mut self, i: usize, z: u32, at: Option<(i32, i32)>, r: Rect) -> bool {
+        if self.image_size(i).is_none() {
+            return false;
         }
+        let z = z.clamp(100, ZOOM_MAX);
+        let z = if z < 110 { 100 } else { z };
+        if z == self.zoom {
+            return false;
+        }
+        let ia = Self::image_area(r);
+        let (cx, cy) = (ia.x + ia.w / 2, ia.y + ia.h / 2);
+        let (zw, zh) = self.zoomed_size(i, r);
+        let (x, y) = at.unwrap_or((cx, cy));
+        // The photo's point under (x, y), in ten-thousandths.
+        let p = (self.centre.0 as i64 + (x - cx) as i64 * 10_000 / zw.max(1) as i64, self.centre.1 as i64 + (y - cy) as i64 * 10_000 / zh.max(1) as i64);
+        self.zoom = z;
+        let (zw, zh) = self.zoomed_size(i, r);
+        self.centre = ((p.0 - (x - cx) as i64 * 10_000 / zw.max(1) as i64) as i32, (p.1 - (y - cy) as i64 * 10_000 / zh.max(1) as i64) as i32);
+        self.clamp_centre(i, r);
+        true
     }
 
-    /// Zoom in (true) or out, keeping the middle where it is; out to 100 fits it again.
-    fn zoom_by(&mut self, inward: bool) -> bool {
+    /// Zoom in (true) or out a step (a quarter), about the middle; out to 100 fits it again.
+    fn zoom_by(&mut self, inward: bool, r: Rect) -> bool {
         let Mode::View(i) = self.mode else { return false };
-        let Some((w, h)) = self.image_size(i) else { return false };
-        if self.zoom == 100 {
-            self.centre = (w / 2, h / 2);
-        }
-        let z = if inward { (self.zoom * 5 / 4).min(800) } else { (self.zoom * 4 / 5).max(100) };
-        let changed = z != self.zoom;
-        self.zoom = if z < 110 { 100 } else { z };
-        changed
+        let z = if inward { self.zoom * 5 / 4 } else { self.zoom * 4 / 5 };
+        self.zoom_to(i, z, None, r)
+    }
+
+    /// How big the photo is shown, as a share of its own pixels to the screen's (100: each to
+    /// each).
+    fn shown_percent(&self, i: usize, r: Rect) -> u32 {
+        let Some(p) = self.photos.get(i) else { return 100 };
+        let (zw, _) = self.zoomed_size(i, r);
+        (zw as i64 * self.scale.max(1) as i64 / 2 * 100 / p.src_w.max(1) as i64) as u32
+    }
+
+    /// The zoom at which one of the photo's pixels is one of the screen's ("100%").
+    fn actual_zoom(&self, i: usize, r: Rect) -> u32 {
+        let Some(p) = self.photos.get(i) else { return 100 };
+        let Some((w, h)) = self.image_size(i) else { return 100 };
+        let ia = Self::image_area(r);
+        let fit = (ia.w as i64 * 1000 / w.max(1) as i64).min(ia.h as i64 * 1000 / h.max(1) as i64);
+        // Layout pixels across at fit, in the screen's own; against the photo's own width.
+        let fit_screen = w as i64 * fit / 1000 * self.scale.max(1) as i64 / 2;
+        (p.src_w.max(1) as i64 * 100 / fit_screen.max(1)).clamp(100, ZOOM_MAX as i64) as u32
+    }
+
+    /// The zoom bar at the foot of the photo: minus, how big, plus.
+    fn zoom_bar(r: Rect) -> (Rect, Rect, Rect) {
+        let ia = Self::image_area(r);
+        let bar = Rect::new(ia.x + ia.w / 2 - 104, ia.y + ia.h - 56, 208, 44);
+        (Rect::new(bar.x + 4, bar.y + 4, 44, 36), Rect::new(bar.x + 52, bar.y + 4, 104, 36), Rect::new(bar.x + 160, bar.y + 4, 44, 36))
     }
 
     fn editor_action(&mut self, a: EditorAction) -> bool {
@@ -961,12 +1131,28 @@ impl Photos {
     }
 
     pub fn needs_loading(&self) -> bool {
-        self.photos.iter().any(|p| matches!(p.state, State::Pending)) || self.needs_full().is_some() || self.editor.as_ref().is_some_and(|e| e.wants_big())
+        self.photos.iter().any(|p| matches!(p.state, State::Pending)) || self.needs_full().is_some() || self.editor.as_ref().is_some_and(|e| e.wants_big()) || self.detail_want.is_some()
     }
 
     /// Decode the next pending photos: the one being viewed on its own (full size), or else
     /// thumbnails, several at once over all the cores. Returns true if any was processed.
     pub fn load_next(&mut self, fetch: &mut dyn FnMut(&Source) -> Result<Bytes, &'static str>) -> bool {
+        // The viewer zoomed in past its screen-sized copy: a sharper one, decoded again.
+        if let Some(i) = self.detail_want.take() {
+            if matches!(self.mode, Mode::View(v) if v == i) && !matches!(&self.detail, Some((k, _)) if *k == i) {
+                let t0 = ticks();
+                match self.photos.get(i).map(|p| p.source.clone()).ok_or("gone").and_then(|s| fetch(&s)).and_then(|b| image::decode(&b)) {
+                    Ok(full) => {
+                        let img = shrink_owned(full, crate::editor::DETAIL, crate::editor::DETAIL);
+                        kprintln!("photos: a sharper copy for zooming in, {}x{} in {} ms", img.w, img.h, (ticks() - t0) * 1000 / HZ);
+                        self.detail = Some((i, img));
+                        self.zoom_view = None;
+                    }
+                    Err(e) => kprintln!("photos: no sharper copy for zooming in: {}", e),
+                }
+                return true;
+            }
+        }
         // The editor zoomed in past its small copy: the photo decoded again, kept no bigger
         // than `editor::DETAIL` across.
         if let Some(e) = self.editor.as_mut().filter(|e| e.wants_big()) {
@@ -1738,35 +1924,46 @@ impl Photos {
                     let scaled = img.shrink_to_fit(d.w.max(1) as usize, d.h.max(1) as usize);
                     self.view_cache = Some((i, d.w, d.h, scaled));
                 }
+                self.scale = c.scale as i32;
                 if self.zoom > 100 {
-                    // Zoomed: the part of the photo around `centre`, enlarged (each screen
-                    // pixel from the nearest photo pixel), clipped to the view.
-                    let (w, h) = (img.w as i32, img.h as i32);
-                    let fit = (ia.w as i64 * 1000 / w.max(1) as i64).min(ia.h as i64 * 1000 / h.max(1) as i64);
-                    // (Layout pixels per photo pixel, x1000; then the screen's own, which
-                    // is what the picture's pixels below are: `c.scale` halves of one to a
-                    // layout pixel.)
-                    let scale = fit * self.zoom as i64 / 100;
-                    let scale = scale * c.scale as i64 / 2;
-                    let (cx, cy) = (d.x + d.w / 2, d.y + d.h / 2);
-                    let (cw, chh) = (c.w as i32, c.px.len() as i32 / (c.w as i32).max(1));
-                    for sy in d.y.max(0)..(d.y + d.h).min(chh) {
-                        let py = self.centre.1 as i64 + (sy - cy) as i64 * 1000 / scale.max(1);
-                        if py < 0 || py >= h as i64 {
-                            continue;
-                        }
-                        let row = &img.px[py as usize * img.w..][..img.w];
-                        let line = sy as usize * c.w;
-                        for sx in d.x.max(0)..(d.x + d.w).min(cw) {
-                            let px = self.centre.0 as i64 + (sx - cx) as i64 * 1000 / scale.max(1);
-                            if px >= 0 && px < w as i64 {
-                                c.px[line + sx as usize] = (row[px as usize] & 0xFF_FFFF) | crate::gfx::KEEP;
+                    // Zoomed: the part of the photo round `centre`, from the sharper copy
+                    // once it's here (asked for as soon as the screen shows more of the
+                    // photo's pixels than its screen-sized copy has), worked out again only
+                    // when something changed; smoothly, or each screen pixel from the
+                    // nearest photo pixel while it's being moved and when it's enlarged
+                    // past four times.
+                    let (zw, zh) = self.zoomed_size(i, r);
+                    let (dzw, dzh) = (zw as i64 * c.scale as i64 / 2, zh as i64 * c.scale as i64 / 2);
+                    let sharp = matches!(&self.detail, Some((k, _)) if *k == i);
+                    if !sharp && dzw > img.w as i64 && self.photos[i].src_w > img.w {
+                        self.detail_want = Some(i);
+                    }
+                    let src = match &self.detail {
+                        Some((k, big)) if *k == i => big,
+                        _ => img,
+                    };
+                    let quick = self.moved && self.pan_from.is_some();
+                    let key = ZoomKey { i, zoom: self.zoom, centre: self.centre, d: (d.x, d.y, d.w, d.h), sharp, quick };
+                    if self.zoom_view.as_ref().map(|z| z.0) != Some(key) {
+                        let px = zoom_pixels(src, d.w.max(0) as usize, d.h.max(0) as usize, self.centre, dzw, dzh, !quick);
+                        self.zoom_view = Some((key, px));
+                    }
+                    if let Some((_, px)) = &self.zoom_view {
+                        let (cw, chh) = (c.w as i32, c.px.len() as i32 / (c.w as i32).max(1));
+                        for row in 0..d.h {
+                            let sy = d.y + row;
+                            if sy < 0 || sy >= chh {
+                                continue;
                             }
+                            let (x0, x1) = (d.x.max(0), (d.x + d.w).min(cw));
+                            if x1 <= x0 {
+                                continue;
+                            }
+                            let from = (row * d.w + (x0 - d.x)) as usize;
+                            let at = sy as usize * c.w + x0 as usize;
+                            c.px[at..at + (x1 - x0) as usize].copy_from_slice(&px[from..from + (x1 - x0) as usize]);
                         }
                     }
-                    let label = format!("{}%", self.zoom);
-                    c.round_rect(ia.x + ia.w - 80, ia.y + 8, 70, 30, 10, rgb(30, 32, 40));
-                    c.text_centered(ia.x + ia.w - 45, ia.y + 13, &label, Size::Small, true, VIEW_TEXT);
                 } else if let Some((_, _, _, s)) = &self.view_cache {
                     // (How big it is as things are laid out, for its place; its pixels go on
                     // the screen as they are.)
@@ -1788,6 +1985,26 @@ impl Photos {
                 c.text_centered(ia.x + ia.w / 2, ia.y + ia.h / 2 - 24, "Can't open this file", Size::Medium, true, VIEW_TEXT);
                 c.text_centered(ia.x + ia.w / 2, ia.y + ia.h / 2 + 8, e, Size::Small, false, rgb(170, 176, 186));
             }
+        }
+
+        // The zoom bar: minus, how big (the whole photo, or how many of its pixels to one of
+        // the screen's: 100% is each to each), plus. Frosted, at the photo's foot.
+        if self.has_full(i) {
+            let (minus, label, plus) = Self::zoom_bar(r);
+            let bar = Rect::new(minus.x - 4, minus.y - 4, plus.x + plus.w + 4 - (minus.x - 4), minus.h + 8);
+            c.shadow(bar.x, bar.y + 3, bar.w, bar.h, bar.h / 2, 12, 70);
+            c.glass(bar.x, bar.y, bar.w, bar.h, bar.h / 2, rgb(28, 30, 38), 190);
+            let can_out = self.zoom > 100;
+            let can_in = self.zoom < ZOOM_MAX;
+            let ink = |on: bool| if on { rgb(240, 242, 246) } else { rgb(110, 114, 124) };
+            let (mx, my) = (minus.x + minus.w / 2, minus.y + minus.h / 2);
+            c.line_thick(mx - 8, my, mx + 8, my, 3, ink(can_out));
+            let (px, py) = (plus.x + plus.w / 2, plus.y + plus.h / 2);
+            c.line_thick(px - 8, py, px + 8, py, 3, ink(can_in));
+            c.line_thick(px, py - 8, px, py + 8, 3, ink(can_in));
+            let text = if self.zoom == 100 { String::from("Whole photo") } else { format!("{}%", self.shown_percent(i, r)) };
+            c.round_rect_alpha(label.x, label.y + 2, label.w, label.h - 4, (label.h - 4) / 2, rgb(255, 255, 255), 26);
+            c.text_centered(label.x + label.w / 2, label.y + 8, &text, Size::Small, true, VIEW_TEXT);
         }
 
         // Prev / next arrows
@@ -1876,7 +2093,14 @@ impl Photos {
     fn open_view(&mut self, i: usize) {
         self.mode = Mode::View(i);
         self.zoom = 100;
+        self.centre = (5000, 5000);
         self.pan_from = None;
+        self.press = None;
+        // (Another photo's sharper copy and zoomed view are let go.)
+        if !matches!(&self.detail, Some((k, _)) if *k == i) {
+            self.detail = None;
+        }
+        self.zoom_view = None;
         self.selected = Some(i);
         kprintln!("theos: view photo {}", self.photos[i].name);
     }
@@ -1884,6 +2108,9 @@ impl Photos {
     fn back_to_grid(&mut self, r: Rect) {
         self.mode = Mode::Grid;
         self.view_cache = None;
+        self.detail = None;
+        self.zoom_view = None;
+        self.zoom = 100;
         self.scroll_to_selected(r);
         kprintln!("theos: photo grid");
     }
@@ -2080,16 +2307,35 @@ impl Photos {
                     self.back_to_grid(r);
                     return true;
                 }
+                // The zoom bar: out a step, in a step; how big: the whole photo again, or (from
+                // the whole photo) each of its pixels to one of the screen's.
+                if self.has_full(i) {
+                    let (minus, label, plus) = Self::zoom_bar(r);
+                    if minus.contains(x, y) {
+                        return self.zoom_by(false, r);
+                    }
+                    if plus.contains(x, y) {
+                        return self.zoom_by(true, r);
+                    }
+                    if label.contains(x, y) {
+                        let z = if self.zoom > 100 { 100 } else { self.actual_zoom(i, r) };
+                        return self.zoom_to(i, z, None, r);
+                    }
+                }
                 if Self::arrow(r, false).contains(x, y) {
                     return self.step(-1);
                 }
-                // Zoomed: pressing the photo starts moving it around.
-                if self.zoom > 100 && Self::image_area(r).contains(x, y) {
-                    self.pan_from = Some((x, y, self.centre));
-                    return false;
-                }
                 if Self::arrow(r, true).contains(x, y) {
                     return self.step(1);
+                }
+                // The photo pressed: a click zooms (when it's let go without moving), a drag
+                // moves a zoomed photo about.
+                if Self::image_area(r).contains(x, y) && self.has_full(i) {
+                    self.press = Some((x, y));
+                    self.moved = false;
+                    if self.zoom > 100 {
+                        self.pan_from = Some((x, y, self.centre));
+                    }
                 }
                 false
             }
@@ -2118,7 +2364,7 @@ impl Photos {
         }
     }
 
-    pub fn on_wheel(&mut self, delta: i8, r: Rect) -> bool {
+    pub fn on_wheel(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool {
         if let Some(e) = &mut self.editor {
             return e.on_wheel(delta, r);
         }
@@ -2131,8 +2377,18 @@ impl Photos {
                 self.scroll = (self.scroll + delta as i32 * WHEEL_STEP).clamp(0, self.max_scroll(r));
                 self.scroll != old
             }
-            // In the viewer the wheel flips through photos.
-            Mode::View(_) => self.step(if delta > 0 { 1 } else { -1 }),
+            // In the viewer the wheel zooms, about the point under the pointer (the arrows,
+            // the keys and a swipe go from photo to photo).
+            Mode::View(i) => {
+                if !Self::image_area(r).contains(x, y) {
+                    return false;
+                }
+                let mut z = self.zoom;
+                for _ in 0..delta.unsigned_abs().min(4) {
+                    z = if delta < 0 { z * 5 / 4 } else { z * 4 / 5 };
+                }
+                self.zoom_to(i, z, Some((x, y)), r)
+            }
         }
     }
 
@@ -2193,12 +2449,9 @@ impl Photos {
                 0x53 => self.delete(i), // Delete
                 // + (or =) and -: zoom (a pinch on a touch screen sends these, with Ctrl);
                 // 0: fit again.
-                0x0D | 0x4E => self.zoom_by(true),
-                0x0C | 0x4A => self.zoom_by(false),
-                0x0B => {
-                    self.zoom = 100;
-                    true
-                }
+                0x0D | 0x4E => self.zoom_by(true, r),
+                0x0C | 0x4A => self.zoom_by(false, r),
+                0x0B => self.zoom_to(i, 100, None, r),
                 0x1D => false,
                 0x19 => {
                     // P: print
