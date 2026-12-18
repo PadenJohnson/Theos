@@ -290,13 +290,25 @@ inner loop once instead of at every convolution. The same sound, bit for bit. 29
 in the speech tool on a Pi 4 (4.68 s to 3.30 s for 12.2 s of speech), 14% inside Theos
 (ARM, debug build), 8 MB less memory.
 
+## Done 18 December 2026, evening: the first sound sooner, begun
+
+([docs/development.md](docs/development.md), "The first sound sooner".) The sentence a
+reading waits for is made a stretch at a time, each stretch exactly as the whole sentence
+would have it (the margin worked out from the voice's own layers, checked on two voices),
+and starts playing while the rest is made, but only once the rest is sure to come in time.
+On the Pi 4's processor the first quarter-second is ready in about 60% of the time the whole
+sentence takes. Where a computer makes the voice too slowly for that to be safe, it's made
+whole as before. Boot option `saystream` to hear the stretches on a slow test machine.
+
 ## To do: Theos's tensors
 
 Set down on 18 December 2026 after looking into it. In the order I'd take them:
 
-1. **The first sound of a reading sooner**: the voice's decoder run a stretch of frames at a
-   time (with enough overlap that the result is the same), so the first words play while
-   the rest of the sentence is made. Only the first sentence of a reading waits today.
+1. **The first sound of a reading sooner** (begun 18 December, above). Next: each layer's
+   edge kept from one stretch to the next instead of the margins made again (then a
+   stretch costs nothing extra, and slower computers can play early too); the flow a
+   stretch at a time as well; and why the same layer took 69 ms in Theos under KVM and 32
+   in the speech tool on the same Pi.
 2. **The voice packed ahead**: the packed weights kept in Theos storage after the first
    time, so reading the voice is one read, not a read and a packing (about a second on a
    Pi 4).
@@ -310,6 +322,46 @@ Set down on 18 December 2026 after looking into it. In the order I'd take them:
    the biggest), and the processor's speed raised while a burst of tensor work runs.
 6. **8-bit sums with dot products** (a Pi 5, Intel and AMD with VNNI), with the smaller
    numbers' list below.
+7. **A neural engine in Theos itself** (`src/nn`), beside the maths core, instead of each
+   network carrying its own: tensors of any shape kept in 32 or 16 bits; the few
+   operations networks are made of (the matrix product, convolution, attention,
+   activations) written once, fused and on every core, on the same four-wide vector layer
+   and 16-bit conversions the 3D core uses; each model read once, packed once (and kept
+   packed in storage), and shared read-only by every app that uses it; one queue for the
+   cores, so a sentence and a picture don't fight. The voice would be its first user, and
+   the only other networks in view, listening (speech to text) and reading a scanned page,
+   would be small models on it, run offline. The matrix product at its centre is also
+   what the 3D core's bulk work (many vertices through one matrix) and the photo tools'
+   colour transforms are, so they'd share it.
+
+## To do: saving where nobody would notice
+
+Set down on 18 December 2026 after looking into old and new tricks: ways for Theos to do
+less at the bottom of the system where no one would see or hear the difference. In the
+order I'd take them:
+
+1. **Sound in deep buffers**: when no one is waiting on the sound (a song playing with the
+   screen asleep or its app minimised, a reading aloud), pieces of a second or more
+   instead of a tenth, so the processor wakes a tenth as often (Android plays media this
+   way, in buffers of 100 ms or more, to save power), and the sound chip powered down after
+   a few seconds of silence. Measurable in QEMU (wake-ups a minute) before any hardware.
+2. **Colour cycling** for screensavers and still scenes: one picture of palette numbers and
+   a palette that changes over time, so water runs and the sky goes from day to dusk
+   without a pixel redrawn (Mark Ferrari's scenes in the 1990s did this). In software, a
+   picture costs one table look-up a pixel instead of a simulation; on Intel graphics the
+   main plane can show 8-bit palette pixels itself, and Theos already writes that
+   palette (Night light), so an animated screensaver would cost the processor 256 colours
+   a frame and it could stay asleep.
+3. **A backlight that follows the picture** (as Intel's DPST does in hardware): on a
+   laptop, the backlight dimmed a little and the picture's values raised to match wherever
+   nothing would clip (most of a dark or middling screen), changing slowly enough not to be
+   seen. The backlight is a laptop's largest single draw; Intel claims up to 70% of the
+   backlight's power on films (its own figure). Ivy Bridge has the histogram hardware.
+4. **Panel Self Refresh** on laptops whose screens have it (eDP 1.3 and later; Intel since
+   Ivy Bridge): with the picture still, the panel shows its own copy and the graphics
+   link and the memory reads behind it rest.
+5. Slow ambient animations at the frame rate they need (a clock's second hand, a glow), not
+   the screen's.
 
 ## Next: six advances, in this order
 
