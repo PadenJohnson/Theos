@@ -1,0 +1,89 @@
+-- Whole numbers kept in registers between instructions, and a record's fields' address
+-- kept: going back to the interpreter in the middle of a stretch whose results are only
+-- in registers (a list that's full, a list held twice, a stop), a record given another
+-- holder or a new value while its fields' address is kept, a call in the middle, values
+-- read after loops and branches meet, and items and counts read through a record's lists.
+
+record Point
+    x: whole = 0
+    y: whole = 0
+end
+
+record Bag
+    items: list of whole = []
+    seen: whole = 0
+end
+
+function twice(n: whole) returns whole
+    return n * 2
+end
+
+function main()
+    -- The list fills up every so often (the interpreter moves it), with what was worked
+    -- out just before only in registers.
+    var l: list of whole = []
+    var total = 0
+    for i from 1 to 1000
+        let a = i * 3
+        let b = a + i
+        add(change l, b)
+        total = total + a + b + count(l)
+    end
+    show total
+    -- The list held twice: the one added to gets its own copy, in the interpreter.
+    var m: list of whole = [1, 2, 3]
+    var sum = 0
+    for i from 1 to 50
+        let before = m
+        let c = i * i
+        add(change m, c)
+        sum = sum + c + count(before) + count(m)
+    end
+    show sum
+    -- A record given another holder, and a new value, while its fields' address is kept.
+    var p = Point(x: 1, y: 2)
+    p.x = p.x + 10
+    let kept = p
+    p.y = p.y + 20
+    show "{kept.x} {kept.y} {p.x} {p.y}"
+    p = Point(x: 100, y: 200)
+    p.x = p.x + 1
+    show "{p.x} {p.y} {kept.x}"
+    -- A call in the middle, and values read where branches meet.
+    var k = 0
+    var odd = 0
+    while k < 30
+        let t = twice(k) + k
+        if t mod 2 is 1 then
+            odd = odd + t
+        else
+            odd = odd - 1
+        end
+        k = k + 1
+    end
+    show odd
+    -- Items and counts read through a record's list.
+    var bag = Bag(items: [5, 6, 7, 8])
+    for i from 1 to 4
+        bag.seen = bag.seen + bag.items[i] * count(bag.items)
+    end
+    show bag.seen
+    var nested = 0
+    for i from 1 to 20
+        for j from 1 to 20
+            nested = nested + i * j - (i + j) mod 7
+        end
+    end
+    show nested
+    -- A stop in the middle of a stretch: what was shown before it is all there is.
+    var big = 1
+    var steps = 0
+    while true
+        let next = big * 3
+        steps = steps + 1
+        big = next + 1
+        if steps mod 10 is 0 then
+            show "{steps} {big}"
+        end
+    end
+end

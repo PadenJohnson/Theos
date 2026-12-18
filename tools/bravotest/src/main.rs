@@ -795,6 +795,11 @@ fn runnable(bytes: &[u8]) -> Option<usize> {
         return None;
     }
     all.0 = at + bytes.len();
+    // (`BRAVO_DUMP=FOLDER`: each program's machine code also written there, named by where
+    // it's put in memory, for a disassembler and a profiler's addresses.)
+    if let Ok(folder) = std::env::var("BRAVO_DUMP") {
+        let _ = std::fs::write(Path::new(&folder).join(format!("code-{:x}.bin", at)), bytes);
+    }
     unsafe {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
         // (An ARM processor keeps what it's about to run apart from what's been written:
