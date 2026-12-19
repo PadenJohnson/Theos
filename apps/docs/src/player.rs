@@ -178,13 +178,12 @@ impl Player {
             Some(Kept::Library(dir, _)) => crate::bravorun::Beside::Folder(dir.clone()),
             _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
         };
-        let began = theos_app::cpu::now_us();
-        match crate::bravorun::compile(&source, &self.name, &beside) {
+        match crate::bravorun::made_ready(&source, &self.name, &beside, false) {
             Ok(code) => {
                 self.stage.start(code, &self.name);
-                // (How long reading and checking it took, for the log: an app written in
-                // Bravo is made ready each time it's opened.)
-                theos_app::log(&format!("bravo: {} read and checked in {} ms ({} lines)", self.name, (theos_app::cpu::now_us() - began) / 1000, source.lines().count()));
+                // (How long making it ready took, for the log: a program is made ready the
+                // first time it's opened, and taken as it was after that.)
+                theos_app::log(&format!("bravo: {} {} ({} lines)", self.name, crate::bravorun::last_made(), source.lines().count()));
                 self.state = (String::from("Running"), false);
                 self.going = true;
             }

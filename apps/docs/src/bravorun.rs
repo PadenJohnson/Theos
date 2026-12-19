@@ -380,33 +380,168 @@ pub fn compile(source: &str, name: &str, beside: &Beside) -> Result<Code, Vec<cr
 
 /// The same, and `stepping`: made to be stepped through a line at a time (`Runner::step`).
 pub fn compile_for(source: &str, name: &str, beside: &Beside, stepping: bool) -> Result<Code, Vec<crate::bravo::Problem>> {
-    let (mut storage, mut usb) = (Storage::new(), Usb::new());
+    compile_noting(source, name, beside, stepping, &mut Vec::new())
+}
+
+/// The same, noting each file the program uses and its text's hash.
+fn compile_noting(source: &str, name: &str, beside: &Beside, stepping: bool, used: &mut Vec<(String, [u8; 32])>) -> Result<Code, Vec<crate::bravo::Problem>> {
     crate::bravo::compile_for(source, name, &mut |wanted| {
-        let file = format!("{}.bravo", wanted);
-        let said = |e: crate::fs::FsError| String::from(e.message());
-        let missing = || format!("there's no `{}` beside the program", file);
-        let bytes = match beside {
-            Beside::Folder(dir) => {
-                let entry = storage.list(&mut usb, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
-                storage.read_file(&mut usb, &entry).map_err(said)?
-            }
-            Beside::Drive(drive, vol, dir) => {
-                let entry = usb.list(*drive, *vol, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
-                usb.read_file(*drive, *vol, &entry).map_err(said)?
-            }
-            Beside::Anywhere => {
-                let lower = file.to_lowercase();
-                let (_, entry) = storage.all_files(&mut usb, &|n| n.to_lowercase() == lower).into_iter().next().ok_or_else(|| format!("there's no `{}` in Theos storage", file))?;
-                storage.read_file(&mut usb, &entry).map_err(said)?
-            }
-            Beside::Nowhere(why) => return Err(String::from(*why)),
-        };
-        if bytes.len() > 2 * 1024 * 1024 {
-            return Err(format!("`{}` is too big to be part of a program (over 2 MB)", file));
-        }
-        let text = String::from_utf8_lossy(&bytes);
-        Ok(String::from(text.strip_prefix('\u{FEFF}').unwrap_or(&text)))
+        let text = read_used(beside, wanted)?;
+        used.push((String::from(wanted), hash(&[text.as_bytes()])));
+        Ok(text)
     }, stepping)
+}
+
+/// The text of a file a program uses (`use "shapes"`), from beside it.
+fn read_used(beside: &Beside, wanted: &str) -> Result<String, String> {
+    let (mut storage, mut usb) = (Storage::new(), Usb::new());
+    let file = format!("{}.bravo", wanted);
+    let said = |e: crate::fs::FsError| String::from(e.message());
+    let missing = || format!("there's no `{}` beside the program", file);
+    let bytes = match beside {
+        Beside::Folder(dir) => {
+            let entry = storage.list(&mut usb, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
+            storage.read_file(&mut usb, &entry).map_err(said)?
+        }
+        Beside::Drive(drive, vol, dir) => {
+            let entry = usb.list(*drive, *vol, dir).map_err(said)?.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case(&file)).ok_or_else(missing)?;
+            usb.read_file(*drive, *vol, &entry).map_err(said)?
+        }
+        Beside::Anywhere => {
+            let lower = file.to_lowercase();
+            let (_, entry) = storage.all_files(&mut usb, &|n| n.to_lowercase() == lower).into_iter().next().ok_or_else(|| format!("there's no `{}` in Theos storage", file))?;
+            storage.read_file(&mut usb, &entry).map_err(said)?
+        }
+        Beside::Nowhere(why) => return Err(String::from(*why)),
+    };
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Err(format!("`{}` is too big to be part of a program (over 2 MB)", file));
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(String::from(text.strip_prefix('\u{FEFF}').unwrap_or(&text)))
+}
+
+fn hash(parts: &[&[u8]]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    crate::math::blake2::blake2b(&mut out, parts);
+    out
+}
+
+/// A program made ready since the app started: what it was made from (its text's hash with
+/// how it was made, and each file it uses with its text's hash), the program made ready,
+/// machine code and all, and when it was last asked for.
+struct Made {
+    key: [u8; 32],
+    used: Vec<(String, [u8; 32])>,
+    code: Code,
+    asked: u64,
+}
+
+/// The programs made ready since the app started (the most recently asked for kept, up to
+/// `MADE_MOST`). A program run again unchanged is taken from here: nothing read and checked
+/// again, and no machine code made a second time, which also keeps the memory Theos lets
+/// an app run machine code from (32 MB, never given back) from filling up with copies.
+static MADE: crate::sync::Mutex<Vec<Made>> = crate::sync::Mutex::new(Vec::new());
+const MADE_MOST: usize = 8;
+
+/// How the last program was made ready: taken from those made ready already (true), and
+/// how long it took (microseconds). For the log.
+static LAST: crate::sync::Mutex<(bool, u64)> = crate::sync::Mutex::new((false, 0));
+
+/// A program's text made ready to run: checked, as instructions, and with machine code for
+/// this processor; or, if it was made ready since the app started and neither it nor any
+/// file it uses has changed, that one again.
+pub fn made_ready(source: &str, name: &str, beside: &Beside, stepping: bool) -> Result<Code, Vec<crate::bravo::Problem>> {
+    let began = theos_app::cpu::now_us();
+    let key = hash(&[source.as_bytes(), &[stepping as u8], name.as_bytes()]);
+    let found = {
+        let made = MADE.lock();
+        made.iter().position(|m| m.key == key).map(|k| (k, made[k].used.clone()))
+    };
+    if let Some((k, used)) = found {
+        // (Each file it uses read again: one changed beside it means making it again.)
+        if used.iter().all(|(n, h)| read_used(beside, n).is_ok_and(|t| hash(&[t.as_bytes()]) == *h)) {
+            let mut made = MADE.lock();
+            if let Some(m) = made.get_mut(k).filter(|m| m.key == key) {
+                m.asked = began;
+                *LAST.lock() = (true, theos_app::cpu::now_us() - began);
+                return Ok(m.code.clone());
+            }
+        }
+    }
+    // Kept by Theos from an earlier opening (since it started): read back, machine code and
+    // all, if what it was made from is still the same.
+    if let Some(code) = theos_app::kept(&key).and_then(|bytes| from_kept(&bytes, beside)) {
+        remember(key, code.1, code.0.clone(), began);
+        *LAST.lock() = (true, theos_app::cpu::now_us() - began);
+        return Ok(code.0);
+    }
+    let mut used = Vec::new();
+    let mut code = compile_noting(source, name, beside, stepping, &mut used)?;
+    let mut machine = Vec::new();
+    if LIMITS.native {
+        crate::bravo::native::make(&mut code, &mut |bytes| {
+            machine = bytes.to_vec();
+            theos_app::code(bytes)
+        });
+    }
+    // Theos keeps it for the next time it's opened: what it was made from, then the program.
+    let mut kept = Vec::new();
+    kept.extend_from_slice(&(used.len() as u32).to_le_bytes());
+    for (n, h) in &used {
+        kept.extend_from_slice(&(n.len() as u16).to_le_bytes());
+        kept.extend_from_slice(n.as_bytes());
+        kept.extend_from_slice(h);
+    }
+    kept.extend_from_slice(&crate::bravo::image::to_bytes(&code, (!machine.is_empty()).then_some(&machine[..])));
+    theos_app::keep(&key, &kept);
+    remember(key, used, code.clone(), began);
+    *LAST.lock() = (false, theos_app::cpu::now_us() - began);
+    Ok(code)
+}
+
+/// A program kept by Theos (`made_ready`), read back if every file it uses is as it was:
+/// the program, and those files.
+fn from_kept(b: &[u8], beside: &Beside) -> Option<(Code, Vec<(String, [u8; 32])>)> {
+    let n = u32::from_le_bytes(b.get(..4)?.try_into().ok()?) as usize;
+    let mut at = 4;
+    let mut used = Vec::new();
+    for _ in 0..n.min(64) {
+        let len = u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?) as usize;
+        let name = core::str::from_utf8(b.get(at + 2..at + 2 + len)?).ok()?;
+        let mut h = [0u8; 32];
+        h.copy_from_slice(b.get(at + 2 + len..at + 34 + len)?);
+        used.push((String::from(name), h));
+        at += 34 + len;
+    }
+    if !used.iter().all(|(n, h)| read_used(beside, n).is_ok_and(|t| hash(&[t.as_bytes()]) == *h)) {
+        return None;
+    }
+    let code = crate::bravo::image::from_bytes(&b[at..], &mut |m| theos_app::code(m))?;
+    Some((code, used))
+}
+
+/// A program made ready kept in the app's own list too (the most recently asked for).
+fn remember(key: [u8; 32], used: Vec<(String, [u8; 32])>, code: Code, asked: u64) {
+    let mut made = MADE.lock();
+    made.retain(|m| m.key != key);
+    if made.len() >= MADE_MOST {
+        if let Some(oldest) = (0..made.len()).min_by_key(|&k| made[k].asked) {
+            made.remove(oldest);
+        }
+    }
+    made.push(Made { key, used, code, asked });
+}
+
+/// How the last program was made ready, in words: "made ready in 40 ms" or "taken as it was
+/// made ready before, in 2.1 ms".
+pub fn last_made() -> String {
+    let (again, us) = *LAST.lock();
+    if again {
+        format!("taken as it was made ready before, in {}.{} ms", us / 1000, us / 100 % 10)
+    } else {
+        format!("made ready in {} ms (read, checked, machine code)", us / 1000)
+    }
 }
 
 /// Where something in a program is, as it's said: its line, with its file if that's one
@@ -1239,7 +1374,8 @@ impl Runner {
         // Machine code for the parts of it a processor can do directly, in memory Theos
         // lets this app run (if there's none to be had, the program is simply without).
         // Made here, when it's about to run, and not each time it's only checked.
-        if limits.native {
+        // (Not again for a program that has it: `made_ready`'s.)
+        if limits.native && code.enter == 0 {
             crate::bravo::native::make(&mut code, &mut |bytes| theos_app::code(bytes));
         }
         let machine_code = code.enter != 0;

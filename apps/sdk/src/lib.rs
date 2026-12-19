@@ -1421,6 +1421,24 @@ pub fn about(which: u64) -> Option<u64> {
     (said != call::NONE).then_some(said)
 }
 
+/// Something this app has made, kept by Theos for the next time the app is opened, until
+/// Theos restarts (`call::KEEP`: in memory, never on a drive; 16 MiB at the most; let go of
+/// first when it's the longest not asked for). True: kept.
+pub fn keep(key: &[u8; 32], bytes: &[u8]) -> bool {
+    sys(call::KEEP, key.as_ptr() as u64, bytes.as_ptr() as u64, bytes.len() as u64).0 == 1
+}
+
+/// What was kept under `key` (`keep`), if anything still is.
+pub fn kept(key: &[u8; 32]) -> Option<alloc::vec::Vec<u8>> {
+    let len = sys(call::KEPT, key.as_ptr() as u64, 0, 0).0;
+    if len == call::NONE {
+        return None;
+    }
+    let mut out = alloc::vec![0u8; len as usize];
+    let again = sys(call::KEPT, key.as_ptr() as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
+    (again == len).then_some(out)
+}
+
 /// The window fills the main screen (a video full screen), or not.
 pub fn fullscreen(on: bool) {
     sys(call::FULLSCREEN, on as u64, 0, 0);

@@ -307,9 +307,28 @@ impl BravoEd {
     /// anywhere in Theos storage by name.
     /// (`stepping`: made to be gone through a line at a time.)
     fn compiled(&mut self, stepping: bool) -> Result<crate::bravo::code::Code, Vec<crate::bravo::Problem>> {
+        self.made(stepping, false)
+    }
+
+    /// The same, `to_run`: to be run as it is (not stepped through), so with machine code,
+    /// and taken as it was if it was run before unchanged (`bravorun::made_ready`).
+    fn made(&mut self, stepping: bool, to_run: bool) -> Result<crate::bravo::code::Code, Vec<crate::bravo::Problem>> {
         let source = self.ed.text();
+        if to_run && !stepping {
+            let beside = self.beside(&source);
+            return crate::bravorun::made_ready(&source, &self.name, &beside, false);
+        }
         if !source.contains("use \"") {
             return crate::bravo::compile_for(&source, "", &mut |_| Err(String::from("there's nowhere here to look for a program's other files")), stepping);
+        }
+        let beside = self.beside(&source);
+        crate::bravorun::compile_for(&source, &self.name, &beside, stepping)
+    }
+
+    /// Where the program's other files are looked for.
+    fn beside(&mut self, source: &str) -> crate::bravorun::Beside {
+        if !source.contains("use \"") {
+            return crate::bravorun::Beside::Nowhere("there's nowhere here to look for a program's other files");
         }
         if self.folder.is_none() {
             let found = if self.name.is_empty() {
@@ -321,11 +340,10 @@ impl BravoEd {
             };
             self.folder = Some(found);
         }
-        let beside = match self.folder.clone().flatten() {
+        match self.folder.clone().flatten() {
             Some(dir) => crate::bravorun::Beside::Folder(dir),
             None => crate::bravorun::Beside::Anywhere,
-        };
-        crate::bravorun::compile_for(&source, &self.name, &beside, stepping)
+        }
     }
 
     /// Bravo's guide in the pane; with a word, at what it says about the word.
@@ -423,7 +441,7 @@ impl BravoEd {
         self.folder = None;
         self.keep_stops();
         let stepping = first.is_some() || !self.stops.is_empty();
-        match self.compiled(stepping) {
+        match self.made(stepping, true) {
             Err(_) => self.check(r),
             Ok(code) => {
                 self.forget();

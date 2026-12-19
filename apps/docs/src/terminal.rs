@@ -611,7 +611,8 @@ impl Terminal {
                             (Drive::Usb { drive, vol, .. }, Some(dir)) => crate::bravorun::Beside::Drive(*drive, *vol, dir.clone()),
                             _ => crate::bravorun::Beside::Nowhere("its folder couldn't be looked in"),
                         };
-                        match crate::bravorun::compile(&source, &f.name, &beside) {
+                        let made = if command == "check" { crate::bravorun::compile(&source, &f.name, &beside) } else { crate::bravorun::made_ready(&source, &f.name, &beside, false) };
+                        match made {
                         Err(problems) => {
                             for p in &problems {
                                 match &p.file {
