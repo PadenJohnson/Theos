@@ -36,10 +36,13 @@ pub enum T {
     Tally,
     /// A text, or nothing.
     MaybeText,
-    /// A list of whole numbers (bytes are kept so: each from 0 to 255); one, or nothing;
-    /// and a whole number, or nothing.
+    /// A list of whole numbers; one, or nothing; and a whole number, or nothing.
     Wholes,
     MaybeWholes,
+    /// A list of bytes, a byte each (a list of whole numbers will do where one is taken:
+    /// each has to be from 0 to 255); one, or nothing.
+    Bytes,
+    MaybeBytes,
     MaybeWhole,
     /// A thing in a game's world; a list of them; one, or nothing.
     Thing,
@@ -379,20 +382,20 @@ pub const MACHINE: Kit = Kit {
         v("shift_left", &[("a", Whole), ("places", Whole)], Whole),
         v("shift_right", &[("a", Whole), ("places", Whole)], Whole),
         v("low_bits", &[("a", Whole), ("count", Whole)], Whole),
-        v("unsigned", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
-        v("unsigned_big", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
-        v("signed", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
-        v("signed_big", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Whole),
-        v("float_at", &[("bytes", Wholes), ("place", Whole)], Number),
-        v("double_at", &[("bytes", Wholes), ("place", Whole)], Number),
-        v("text_at", &[("bytes", Wholes), ("place", Whole), ("count", Whole)], Text),
-        v("bytes_of", &[("n", Whole), ("count", Whole)], Wholes),
-        v("bytes_of_big", &[("n", Whole), ("count", Whole)], Wholes),
-        v("bytes_of_text", &[("words", Text)], Wholes),
-        v("float_bytes", &[("n", Number)], Wholes),
-        v("double_bytes", &[("n", Number)], Wholes),
-        f("read_bytes", &[("file", Text)], MaybeWholes),
-        f("write_bytes", &[("file", Text), ("bytes", Wholes)], Nothing),
+        v("unsigned", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
+        v("unsigned_big", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
+        v("signed", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
+        v("signed_big", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
+        v("float_at", &[("bytes", Bytes), ("place", Whole)], Number),
+        v("double_at", &[("bytes", Bytes), ("place", Whole)], Number),
+        v("text_at", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Text),
+        v("bytes_of", &[("n", Whole), ("count", Whole)], Bytes),
+        v("bytes_of_big", &[("n", Whole), ("count", Whole)], Bytes),
+        v("bytes_of_text", &[("words", Text)], Bytes),
+        v("float_bytes", &[("n", Number)], Bytes),
+        v("double_bytes", &[("n", Number)], Bytes),
+        f("read_bytes", &[("file", Text)], MaybeBytes),
+        f("write_bytes", &[("file", Text), ("bytes", Bytes)], Nothing),
         f("cores", &[], Whole),
         f("memory", &[], Whole),
         f("memory_free", &[], Whole),
@@ -495,9 +498,17 @@ pub fn here(kit: &str, function: &str) -> bool {
     kit == "machine" && !matches!(function, "read_bytes" | "write_bytes" | "cores" | "memory" | "memory_free" | "battery")
 }
 
-/// A row of bytes as a program has it (a list of whole numbers), made sure of: each from
-/// 0 to 255.
+/// A row of bytes as a program has it: a list of bytes, as it is, or a list of whole
+/// numbers, made sure of (each from 0 to 255).
 pub fn bytes_in(v: Option<&Value>) -> Result<Vec<u8>, String> {
+    bytes_seen(v).map(|b| b.into_owned())
+}
+
+/// The same, without a copy where it's a list of bytes already.
+pub fn bytes_seen(v: Option<&Value>) -> Result<alloc::borrow::Cow<'_, [u8]>, String> {
+    if let Some(Value::Bytes(b)) = v {
+        return Ok(alloc::borrow::Cow::Borrowed(&b.0[..]));
+    }
     let Some(Value::List(items)) = v else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
     let mut out = alloc::vec![0u8; items.len()];
     for (k, (byte, item)) in out.iter_mut().zip(items.iter()).enumerate() {
@@ -507,12 +518,12 @@ pub fn bytes_in(v: Option<&Value>) -> Result<Vec<u8>, String> {
             _ => return Err(String::from("Bravo itself went wrong here (a list of whole numbers was expected)")),
         }
     }
-    Ok(out)
+    Ok(alloc::borrow::Cow::Owned(out))
 }
 
-/// Bytes as a program has them.
+/// Bytes as a program has them: a list of bytes.
 pub fn bytes_out(bytes: &[u8]) -> Value {
-    Value::List(Counted::new(Items(bytes.iter().map(|b| Value::Whole(*b as i64)).collect())))
+    Value::Bytes(Counted::new(super::run::Bytes(bytes.to_vec())))
 }
 
 /// The `machine` sub-language's words that are worked out here (`None`: not one of them).
@@ -523,7 +534,7 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
     };
     // So many bytes of a row from a place (counted from 1): they have to be there.
     let part = |count: i64, most: i64| -> Result<Vec<u8>, String> {
-        let bytes = bytes_in(args.first())?;
+        let bytes = bytes_seen(args.first())?;
         let place = whole(1);
         if !(1..=most).contains(&count) {
             return Err(format!("`{}` takes from 1 to {} bytes at a time, and {} were asked for", function, most, count));

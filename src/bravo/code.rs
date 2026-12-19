@@ -23,6 +23,9 @@ pub enum Type {
     Choice(usize),
     /// A colour (the `graphics` sub-language's).
     Colour,
+    /// A byte: only as a list's items (`list of byte`, held a byte each), and read from
+    /// there as a whole number.
+    Byte,
     /// A thing in a game's world (the `game` sub-languages'): which one, as a number the
     /// program can't do sums with.
     Thing,
@@ -254,6 +257,11 @@ pub enum Builtin {
     EndsWith,
     Replace,
     WholeToNumber,
+    /// A list of whole numbers made a list of bytes (`bytes(...)`, and `[...]` where a list
+    /// of bytes is wanted: each has to be from 0 to 255), and a list of bytes made a list
+    /// of whole numbers (where one is wanted).
+    ToBytes,
+    FromBytes,
     TextToNumber,
     TextToWhole,
     ToText,
@@ -650,6 +658,9 @@ pub struct Chunk {
     /// each instruction, the kind of value it reads or works out, where the types say.
     pub kinds: Vec<Kind>,
     pub reads: Vec<Kind>,
+    /// For each instruction, whether the list it reads or changes is a list of bytes, by
+    /// its type (so machine code reads a byte, not a value).
+    pub bytes: Vec<bool>,
     /// With machine code made (`native.rs`): the instructions again, with `Ins::Native`
     /// where machine code can be gone into (empty: there's none); and where this chunk's
     /// machine code is in memory.

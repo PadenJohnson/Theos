@@ -32,6 +32,18 @@ pub fn write(code: &Code, v: &Value) -> Result<String, String> {
     let mut out = String::new();
     // (A list's or a table's things a line each, so the file reads well: one member a line.)
     match v {
+        Value::Bytes(b) if !b.is_empty() => {
+            // (Bytes sixteen to a line.)
+            out.push_str("[\n");
+            for row in b.chunks(16) {
+                out.push_str("    ");
+                for x in row {
+                    let _ = write!(out, "{}, ", x);
+                }
+                out.push('\n');
+            }
+            out.push_str("]\n");
+        }
         Value::List(items) if !items.is_empty() => {
             out.push_str("[\n");
             for i in items.iter() {
@@ -119,6 +131,17 @@ fn value(code: &Code, v: &Value, depth: u32, out: &mut String) -> Result<(), Str
         Value::List(items) => {
             out.push('[');
             row(items, out)?;
+            out.push(']');
+        }
+        // (A list of bytes is written as a list of whole numbers, and read back as bytes.)
+        Value::Bytes(b) => {
+            out.push('[');
+            for (k, x) in b.iter().enumerate() {
+                if k > 0 {
+                    out.push_str(", ");
+                }
+                let _ = write!(out, "{}", x);
+            }
             out.push(']');
         }
         Value::Table(t) => {
@@ -308,6 +331,21 @@ impl Reader<'_> {
                 self.sym(Sym::RParen)?;
                 Value::Colour(c)
             }
+            Type::List(item) if **item == Type::Byte => {
+                self.sym(Sym::LBracket)?;
+                let mut out = Vec::new();
+                loop {
+                    if self.is(Sym::RBracket) {
+                        self.at += 1;
+                        break;
+                    }
+                    out.push(u8::try_from(self.whole()?).ok()?);
+                    if self.after_one(Sym::RBracket)? {
+                        break;
+                    }
+                }
+                Value::Bytes(Counted::new(super::run::Bytes(out)))
+            }
             Type::List(item) => {
                 self.sym(Sym::LBracket)?;
                 let mut out = Vec::new();
@@ -323,6 +361,8 @@ impl Reader<'_> {
                 }
                 Value::List(Counted::new(Items(out)))
             }
+            // (A byte by itself is never wanted: only a list of them.)
+            Type::Byte => return None,
             Type::Table(k, v) => {
                 self.sym(Sym::LBracket)?;
                 let mut out = BTreeMap::new();

@@ -494,6 +494,21 @@ impl Asm for X64 {
         self.regs(R8, r(base));
     }
 
+    fn step_bytes(&mut self, base: u8, count: u8) {
+        // add base, count
+        self.rex(true, r(count), r(base));
+        self.code.push(0x01);
+        self.regs(r(count), r(base));
+    }
+
+    fn store_byte_at(&mut self, base: u8, at: u32, reg: u8) {
+        // mov byte [base + at], reg's low byte (the byte before makes it the low byte of
+        // whichever register, sil and r8b to r15b alike)
+        self.rex(false, r(reg), r(base));
+        self.code.push(0x88);
+        self.mem(r(reg), r(base), at);
+    }
+
     fn load_n(&mut self, f: u8, slot: u32) {
         self.put(&[0xF2, 0x0F, 0x10]);
         self.mem(f, RDI, slot * 16 + 8);
@@ -615,7 +630,10 @@ impl Asm for X64 {
     }
 
     fn load_byte_at(&mut self, reg: u8, base: u8, at: u32) {
-        // movzx reg32, byte [base + at]
+        // movzx reg32, byte [base + at] (with the byte before for registers past the eighth)
+        if r(reg) >= 8 || r(base) >= 8 {
+            self.rex(false, r(reg), r(base));
+        }
         self.put(&[0x0F, 0xB6]);
         self.mem(r(reg), r(base), at);
     }

@@ -237,9 +237,73 @@ pub enum Value {
     Nothing,
     /// A colour (the `graphics` sub-language's), as red, green and blue in 24 bits.
     Colour(u32),
+    /// A list of bytes (`list of byte`), a byte each: its items are read as whole numbers,
+    /// and only those from 0 to 255 can be put in.
+    Bytes(Counted<Bytes>),
 }
 
 const _: () = assert!(core::mem::size_of::<Value>() <= 16);
+
+/// A list of bytes' items.
+#[derive(Clone, Default)]
+#[repr(transparent)]
+pub struct Bytes(pub Vec<u8>);
+
+impl core::ops::Deref for Bytes {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Vec<u8> {
+        &self.0
+    }
+}
+impl core::ops::DerefMut for Bytes {
+    fn deref_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.0
+    }
+}
+
+/// A whole number to go in a list of bytes: from 0 to 255, or the program is stopped.
+pub(super) fn byte_from(v: &Value, line: u32) -> Res<u8> {
+    match v {
+        Value::Whole(b) if (0..=255).contains(b) => Ok(*b as u8),
+        Value::Whole(b) => stop(line, format!("a byte is a whole number from 0 to 255, and {} was to be put in a list of bytes", b)),
+        _ => broken(),
+    }
+}
+
+/// A list of whole numbers made a list of bytes (each checked), and back.
+pub(super) fn to_bytes(v: Value, line: u32) -> Res<Value> {
+    match v {
+        Value::Bytes(_) => Ok(v),
+        Value::List(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for (k, item) in items.iter().enumerate() {
+                match item {
+                    Value::Whole(b) if (0..=255).contains(b) => out.push(*b as u8),
+                    Value::Whole(b) => return stop(line, format!("a byte is a whole number from 0 to 255, and item {} is {}", k + 1, b)),
+                    _ => return broken(),
+                }
+            }
+            Ok(Value::Bytes(Counted::new(Bytes(out))))
+        }
+        _ => broken(),
+    }
+}
+
+pub(super) fn from_bytes(v: Value) -> Value {
+    match v {
+        Value::Bytes(b) => Value::List(Counted::new(Items(b.iter().map(|x| Value::Whole(*x as i64)).collect()))),
+        v => v,
+    }
+}
+
+/// A list's items as values, to go through (a list of bytes' made so for the purpose).
+fn listed(v: Value) -> Option<Counted<Items>> {
+    match v {
+        Value::List(items) => Some(items),
+        Value::Bytes(b) => Some(Counted::new(Items(b.iter().map(|x| Value::Whole(*x as i64)).collect()))),
+        _ => None,
+    }
+}
 
 /// A list's items, a record's fields, or what a case holds.
 #[derive(Clone, Default)]
@@ -639,6 +703,7 @@ fn same(a: &Value, b: &Value) -> bool {
                     pile.extend(x.iter().zip(y.iter()));
                 }
             }
+            (Value::Bytes(x), Value::Bytes(y)) if x.0 == y.0 => {}
             (Value::Table(x), Value::Table(y)) if x.len() == y.len() => {
                 if !Counted::ptr_eq(x, y) {
                     for ((k, p), (l, q)) in x.iter().zip(y.iter()) {
@@ -770,6 +835,16 @@ fn text_in(code: &Code, v: &Value, quoted: bool, depth: u32, limit: usize, out: 
             }
             out.push(']');
         }
+        Value::Bytes(b) => {
+            out.push('[');
+            for (k, x) in b.iter().enumerate() {
+                if !between(k, limit, out) {
+                    break;
+                }
+                let _ = write!(out, "{}", x);
+            }
+            out.push(']');
+        }
         Value::Table(t) => {
             out.push('[');
             if t.is_empty() {
@@ -842,6 +917,56 @@ fn grows(items: &Counted<Items>, room: &mut Room) -> Res<()> {
         room.takes(items.len().max(4) * 2 * VALUE)?;
     }
     Ok(())
+}
+
+/// A list of bytes to change, likewise (its room: a byte an item).
+fn own_bytes<'a>(b: &'a mut Counted<Bytes>, room: &mut Room) -> Res<&'a mut Bytes> {
+    if !Counted::alone(b) {
+        room.takes(b.len() + HEAD)?;
+    }
+    Ok(Counted::make_mut(b))
+}
+
+fn grows_bytes(b: &Counted<Bytes>, room: &mut Room) -> Res<()> {
+    if b.len() == b.capacity() {
+        room.takes(b.len().max(16) * 2)?;
+    }
+    Ok(())
+}
+
+/// An item of a list of bytes, as a whole number (it has to be there).
+fn byte_item(b: &Bytes, i: i64, line: u32) -> Res<Value> {
+    if i < 1 || i as u64 > b.len() as u64 {
+        return stop(line, no_item(i, b.len()));
+    }
+    Ok(Value::Whole(b[(i - 1) as usize] as i64))
+}
+
+/// What's in a place, taken out (as `place`, with `Nothing` left), or a value put there.
+/// An item of a list of bytes isn't a value of its own: it's read as a whole number (and
+/// left where it is), and what's put there has to be a byte.
+fn take_from(stack: &mut [Value], room: &mut Room, root: usize, steps: &[Step]) -> Res<Value> {
+    if let Some((Step::Item(i, line), up)) = steps.split_last() {
+        if let Value::Bytes(b) = place(stack, room, root, up)? {
+            return byte_item(b, *i, *line);
+        }
+    }
+    place(stack, room, root, steps).map(|p| core::mem::replace(p, Value::Nothing))
+}
+
+fn put_in(stack: &mut [Value], room: &mut Room, root: usize, steps: &[Step], v: Value) -> Res<()> {
+    if let Some((Step::Item(i, line), up)) = steps.split_last() {
+        if let Value::Bytes(b) = place(stack, room, root, up)? {
+            let n = b.len();
+            if *i < 1 || *i as u64 > n as u64 {
+                return stop(*line, no_item(*i, n));
+            }
+            let x = byte_from(&v, *line)?;
+            own_bytes(b, room)?[(*i - 1) as usize] = x;
+            return Ok(());
+        }
+    }
+    place(stack, room, root, steps).map(|p| *p = v)
 }
 
 /// A table's entries to change, likewise.
@@ -1001,7 +1126,7 @@ impl<'a> Machine<'a> {
     fn put(&mut self, p: &Place, base: usize, v: Value) -> Res<()> {
         let mut steps = core::mem::take(&mut self.scratch);
         let done = match self.steps(p, base, &mut steps) {
-            Ok(root) => place(&mut self.stack, &mut self.room, base + root as usize, &steps).map(|there| *there = v),
+            Ok(root) => put_in(&mut self.stack, &mut self.room, base + root as usize, &steps, v),
             Err(e) => Err(e),
         };
         steps.clear();
@@ -1653,8 +1778,11 @@ impl<'a> Machine<'a> {
                     }
                     Ins::Item(dst, list, index) => {
                         let Value::Whole(i) = at!(index) else { return broken() };
-                        let Value::List(items) = &at!(list) else { return broken() };
-                        let v = tri!(item(items, i, chunk.lines[pc - 1]));
+                        let v = match &at!(list) {
+                            Value::List(items) => tri!(item(items, i, chunk.lines[pc - 1])),
+                            Value::Bytes(b) => tri!(byte_item(b, i, chunk.lines[pc - 1])),
+                            _ => return broken(),
+                        };
                         at!(dst) = v;
                     }
                     Ins::Put(p, src) => {
@@ -1669,15 +1797,28 @@ impl<'a> Machine<'a> {
                     Ins::SetItem(list, index, src) => {
                         let v = grab!(src);
                         let Value::Whole(i) = at!(index) else { return broken() };
-                        let Value::List(items) = &mut self.stack[base + list as usize] else { return broken() };
-                        if i < 1 || i as u64 > items.len() as u64 {
-                            return stop(chunk.lines[pc - 1], no_item(i, items.len()));
+                        let line = chunk.lines[pc - 1];
+                        match &mut self.stack[base + list as usize] {
+                            Value::List(items) => {
+                                if i < 1 || i as u64 > items.len() as u64 {
+                                    return stop(line, no_item(i, items.len()));
+                                }
+                                tri!(own(items, &mut self.room))[(i - 1) as usize] = v;
+                            }
+                            Value::Bytes(b) => {
+                                if i < 1 || i as u64 > b.len() as u64 {
+                                    return stop(line, no_item(i, b.len()));
+                                }
+                                let x = tri!(byte_from(&v, line));
+                                tri!(own_bytes(b, &mut self.room))[(i - 1) as usize] = x;
+                            }
+                            _ => return broken(),
                         }
-                        tri!(own(items, &mut self.room))[(i - 1) as usize] = v;
                     }
                     Ins::Count(dst, of) => {
                         let n = match &at!(of) {
                             Value::List(items) => items.len() as i64,
+                            Value::Bytes(b) => b.len() as i64,
                             Value::Table(t) => t.len() as i64,
                             Value::Text(t) => t.chars().count() as i64,
                             _ => return broken(),
@@ -1686,9 +1827,18 @@ impl<'a> Machine<'a> {
                     }
                     Ins::Push(list, src) => {
                         let v = grab!(src);
-                        let Value::List(items) = &mut self.stack[base + list as usize] else { return broken() };
-                        tri!(grows(items, &mut self.room));
-                        tri!(own(items, &mut self.room)).push(v);
+                        match &mut self.stack[base + list as usize] {
+                            Value::List(items) => {
+                                tri!(grows(items, &mut self.room));
+                                tri!(own(items, &mut self.room)).push(v);
+                            }
+                            Value::Bytes(b) => {
+                                let x = tri!(byte_from(&v, chunk.lines[pc - 1]));
+                                tri!(grows_bytes(b, &mut self.room));
+                                tri!(own_bytes(b, &mut self.room)).push(x);
+                            }
+                            _ => return broken(),
+                        }
                     }
                     Ins::Shared(which, list, dst) => {
                         let share = &chunk.shares[which as usize];
@@ -1772,10 +1922,13 @@ impl<'a> Machine<'a> {
                     // ---- loops ----
                     Ins::EachNext(list, slot, to) => {
                         let Value::Whole(i) = at!(list + 1) else { return broken() };
-                        let Value::List(items) = &at!(list) else { return broken() };
-                        match items.get(i as usize) {
+                        let next = match &at!(list) {
+                            Value::List(items) => items.get(i as usize).cloned(),
+                            Value::Bytes(b) => b.get(i as usize).map(|x| Value::Whole(*x as i64)),
+                            _ => return broken(),
+                        };
+                        match next {
                             Some(v) => {
-                                let v = v.clone();
                                 at!(slot) = v;
                                 at!(list + 1) = Value::Whole(i + 1);
                                 round!(pc);
@@ -1836,8 +1989,11 @@ impl<'a> Machine<'a> {
                     Ins::ChangeOpen(p, slot, state) => {
                         let mut steps = Vec::new();
                         let root = base + tri!(self.steps(&chunk.places[p as usize], base, &mut steps)) as usize;
-                        let Value::List(items) = tri!(place(&mut self.stack, &mut self.room, root, &steps)) else { return broken() };
-                        let count = items.len();
+                        let count = match tri!(place(&mut self.stack, &mut self.room, root, &steps)) {
+                            Value::List(items) => items.len(),
+                            Value::Bytes(b) => b.len(),
+                            _ => return broken(),
+                        };
                         let frames = self.now.frames.len() as u32;
                         // How the loop stands is kept in three places of the frame: how
                         // many items it has taken out, whether one is out now, and how
@@ -1858,7 +2014,7 @@ impl<'a> Machine<'a> {
                             let Some(o) = self.now.outs.last_mut() else { return broken() };
                             // The item out of the list, to be worked on.
                             o.steps.push(Step::Item(item + 1, 0));
-                            let taken = place(&mut self.stack, &mut self.room, o.root, &o.steps).map(|p| core::mem::replace(p, Value::Nothing));
+                            let taken = take_from(&mut self.stack, &mut self.room, o.root, &o.steps);
                             o.steps.pop();
                             match taken {
                                 Ok(v) => {
@@ -1881,7 +2037,7 @@ impl<'a> Machine<'a> {
                             let Value::Whole(item) = self.stack[state] else { return broken() };
                             let v = core::mem::replace(&mut self.stack[o.at], Value::Nothing);
                             o.steps.push(Step::Item(item, 0));
-                            let put = place(&mut self.stack, &mut self.room, o.root, &o.steps).map(|p| *p = v);
+                            let put = put_in(&mut self.stack, &mut self.room, o.root, &o.steps, v);
                             o.steps.pop();
                             if let Err(e) = put {
                                 return Err(at_line(e, chunk.lines[pc - 1]));
@@ -2256,12 +2412,15 @@ impl<'a> Machine<'a> {
             Expr::Item(list, index, line) => {
                 let Value::Whole(i) = self.eval(index, base)? else { return broken() };
                 if let Expr::Local(s) = &**list {
-                    if let Value::List(items) = &self.stack[base + *s as usize] {
-                        return item(items, i, *line);
+                    match &self.stack[base + *s as usize] {
+                        Value::List(items) => return item(items, i, *line),
+                        Value::Bytes(b) => return byte_item(b, i, *line),
+                        _ => {}
                     }
                 }
                 match self.eval(list, base)? {
                     Value::List(items) => return item(&items, i, *line),
+                    Value::Bytes(b) => return byte_item(&b, i, *line),
                     _ => return broken(),
                 }
             }
@@ -2445,6 +2604,7 @@ impl<'a> Machine<'a> {
             for v in &given[..n] {
                 match v {
                     Value::List(items) => self.room.takes(items.len() * VALUE + HEAD)?,
+                    Value::Bytes(b) => self.room.takes(b.len() + HEAD)?,
                     Value::Text(words) if !the.native => self.room.takes(words.len() * VALUE + HEAD)?,
                     _ => {}
                 }
@@ -2468,7 +2628,7 @@ impl<'a> Machine<'a> {
     #[cold]
     #[inline(never)]
     fn query(&mut self, q: &super::code::Query, base: usize) -> Res<Value> {
-        let Value::List(items) = self.eval(&q.over, base)? else { return broken() };
+        let Some(items) = listed(self.eval(&q.over, base)?) else { return broken() };
         let at = base + q.slot as usize;
         let mut found: Vec<(Value, Value)> = Vec::new();
         for item in items.iter() {
@@ -2585,6 +2745,43 @@ impl<'a> Machine<'a> {
                     own(items, room)?.reverse();
                     Value::Nothing
                 }
+                // A list of bytes: what's put in has to be a byte.
+                (Builtin::Add, Value::Bytes(b)) => {
+                    let x = byte_from(&b2, line)?;
+                    grows_bytes(b, room)?;
+                    own_bytes(b, room)?.push(x);
+                    Value::Nothing
+                }
+                (Builtin::Insert, Value::Bytes(bytes)) => {
+                    let Value::Whole(at) = b2 else { return broken() };
+                    let n = bytes.len();
+                    if at < 1 || at as u64 > n as u64 + 1 {
+                        return stop(line, format!("there's no place {} to put it: the list has {} item{}, so the places go from 1 to {}", at, n, if n == 1 { "" } else { "s" }, n + 1));
+                    }
+                    let x = byte_from(&c, line)?;
+                    grows_bytes(bytes, room)?;
+                    own_bytes(bytes, room)?.insert((at - 1) as usize, x);
+                    Value::Nothing
+                }
+                (Builtin::RemoveItem, Value::Bytes(bytes)) => {
+                    let Value::Whole(at) = b2 else { return broken() };
+                    if at < 1 || at as u64 > bytes.len() as u64 {
+                        return stop(line, no_item(at, bytes.len()));
+                    }
+                    Value::Whole(own_bytes(bytes, room)?.remove((at - 1) as usize) as i64)
+                }
+                (Builtin::Clear, Value::Bytes(bytes)) => {
+                    *bytes = Counted::new(Bytes::default());
+                    Value::Nothing
+                }
+                (Builtin::Reverse, Value::Bytes(bytes)) => {
+                    own_bytes(bytes, room)?.reverse();
+                    Value::Nothing
+                }
+                (Builtin::Sort, Value::Bytes(bytes)) => {
+                    own_bytes(bytes, room)?.sort_unstable();
+                    Value::Nothing
+                }
                 (Builtin::Sort, Value::List(items)) => {
                     // (Sorting borrows half as much again to work in.)
                     room.takes(items.len() * VALUE / 2)?;
@@ -2620,22 +2817,26 @@ impl<'a> Machine<'a> {
         Ok(match b {
             Builtin::Count => Value::Whole(match &a {
                 Value::List(items) => items.len() as i64,
+                Value::Bytes(b) => b.len() as i64,
                 Value::Table(t) => t.len() as i64,
                 Value::Text(t) => t.chars().count() as i64,
                 _ => return broken(),
             }),
             Builtin::Contains => Value::Truth(match (&a, &b2) {
                 (Value::List(items), x) => items.iter().any(|i| same(i, x)),
+                (Value::Bytes(b), Value::Whole(x)) => b.iter().any(|i| *i as i64 == *x),
                 (Value::Text(t), Value::Text(x)) => t.contains(x.as_str()),
                 _ => return broken(),
             }),
             Builtin::Find => match (&a, &b2) {
                 (Value::List(items), x) => items.iter().position(|i| same(i, x)).map_or(Value::Nothing, |k| Value::Whole(k as i64 + 1)),
+                (Value::Bytes(b), Value::Whole(x)) => b.iter().position(|i| *i as i64 == *x).map_or(Value::Nothing, |k| Value::Whole(k as i64 + 1)),
                 (Value::Text(t), Value::Text(x)) => t.find(x.as_str()).map_or(Value::Nothing, |at| Value::Whole(t[..at].chars().count() as i64 + 1)),
                 _ => return broken(),
             },
             Builtin::First | Builtin::Last => match &a {
                 Value::List(items) => (if b == Builtin::First { items.first() } else { items.last() }).cloned().unwrap_or(Value::Nothing),
+                Value::Bytes(bytes) => (if b == Builtin::First { bytes.first() } else { bytes.last() }).map_or(Value::Nothing, |x| Value::Whole(*x as i64)),
                 _ => return broken(),
             },
             Builtin::Keys | Builtin::Values => match &a {
@@ -2645,6 +2846,19 @@ impl<'a> Machine<'a> {
                 }
                 _ => return broken(),
             },
+            // A list of whole numbers as bytes (each has to be one), and bytes as whole numbers.
+            Builtin::ToBytes => {
+                if let Value::List(items) = &a {
+                    self.room.takes(items.len() + HEAD)?;
+                }
+                to_bytes(a, line)?
+            }
+            Builtin::FromBytes => {
+                if let Value::Bytes(bytes) = &a {
+                    self.room.takes(bytes.len() * VALUE + HEAD)?;
+                }
+                from_bytes(a)
+            }
             Builtin::Has => match &a {
                 Value::Table(t) => Value::Truth(t.contains_key(&key_of(b2)?)),
                 _ => return broken(),
@@ -2923,6 +3137,13 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
             out.extend(x.iter().cloned());
             out.extend(y.iter().cloned());
             Value::List(Counted::new(Items(out)))
+        }
+        (Op::Join, Value::Bytes(x), Value::Bytes(y)) => {
+            room.takes(x.len() + y.len() + HEAD)?;
+            let mut out = Vec::with_capacity(x.len() + y.len());
+            out.extend_from_slice(&x);
+            out.extend_from_slice(&y);
+            Value::Bytes(Counted::new(Bytes(out)))
         }
         (Op::Eq, x, y) => Value::Truth(same(&x, &y)),
         (Op::Ne, x, y) => Value::Truth(!same(&x, &y)),

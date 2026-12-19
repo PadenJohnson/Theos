@@ -94,6 +94,12 @@ pub struct Layout {
     pub items: u32,
     pub len: u32,
     pub room: u32,
+    /// The byte that says a place holds a list of bytes, and where its bytes, how many, and
+    /// how many there's room for are.
+    pub bytes: u8,
+    pub b_items: u32,
+    pub b_len: u32,
+    pub b_room: u32,
 }
 
 /// How big a value is, where what it holds is, and where a truth's is.
@@ -164,7 +170,31 @@ pub fn layout() -> Option<Layout> {
     if kind == nothing || kind == tags.0 || kind == tags.1 || kind == tags.2 || byte(&Value::Text(text), 0) == kind || byte(&Value::Table(table), 0) == kind {
         return None;
     }
-    Some(Layout { whole: tags.0, number: tags.1, truth: tags.2, nothing, list: kind, items: items as u32 * 8, len: len as u32 * 8, room: room as u32 * 8 })
+    // A list of bytes, three with room for nineteen, held twice, likewise.
+    let mut raw: Vec<u8> = Vec::with_capacity(19);
+    raw.extend([1u8, 2, 3]);
+    let (b_at, b_room) = (raw.as_ptr() as usize, raw.capacity());
+    if b_room == 3 {
+        return None;
+    }
+    let b_held = Counted::new(super::run::Bytes(raw));
+    let bytes = Value::Bytes(b_held.clone());
+    let b_place = Counted::address(&b_held);
+    if word(&bytes) != b_place as u64 {
+        return None;
+    }
+    // SAFETY: as for the list above (`Bytes` is its `Vec` and nothing else).
+    let b_words: [usize; 4] = unsafe { (b_place as *const [usize; 4]).read() };
+    if b_words[0] != 2 {
+        return None;
+    }
+    let b_find = |want: usize| (1..4).find(|k| b_words[*k] == want).filter(|_| (1..4).filter(|j| b_words[*j] == want).count() == 1);
+    let (b_items, b_len, b_room) = (b_find(b_at)?, b_find(3)?, b_find(b_room)?);
+    let b_kind = byte(&bytes, 0);
+    if [nothing, tags.0, tags.1, tags.2, kind].contains(&b_kind) {
+        return None;
+    }
+    Some(Layout { whole: tags.0, number: tags.1, truth: tags.2, nothing, list: kind, items: items as u32 * 8, len: len as u32 * 8, room: room as u32 * 8, bytes: b_kind, b_items: b_items as u32 * 8, b_len: b_len as u32 * 8, b_room: b_room as u32 * 8 })
 }
 
 // ---- what a processor is asked for ---------------------------------------------------------------
@@ -294,6 +324,10 @@ pub trait Asm {
     fn load_at(&mut self, r: u8, base: u8, at: u32);
     fn store_at(&mut self, base: u8, at: u32, r: u8);
     fn step_on(&mut self, base: u8, count: u8);
+    /// An address moved on by a byte for each of a count; and a register's lowest byte
+    /// written at an address (so many bytes on).
+    fn step_bytes(&mut self, base: u8, count: u8);
+    fn store_byte_at(&mut self, base: u8, at: u32, r: u8);
     /// Numbers: a place's into a register and back, one written out, a sum (`a` is `a`
     /// and `b`), go to if two compare so (or don't: `so` false, which is also where "not
     /// a number" goes), and go to if one is nothing.
@@ -1462,6 +1496,25 @@ impl<A: Asm> Maker<'_, A> {
         self.a.load_at(0, 0, self.lay.items);
     }
 
+    /// To `out` unless a place holds a list of values (not a list of bytes, which is held
+    /// another way); and unless it holds a list of bytes. Registers 2 and 3 are used.
+    fn a_list(&mut self, slot: u32, out: Label) {
+        self.ld_byte(2, slot, 0);
+        self.a.number(3, self.lay.list as i64);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+    }
+
+    fn a_bytes(&mut self, slot: u32, out: Label) {
+        self.ld_byte(2, slot, 0);
+        self.a.number(3, self.lay.bytes as i64);
+        self.a.if_cmp(Cond::Ne, 2, 3, out);
+    }
+
+    /// Is the list this instruction reads or changes a list of bytes, by its type?
+    fn on_bytes(&self, pc: usize) -> bool {
+        self.chunk.bytes.get(pc) == Some(&true)
+    }
+
     /// A sum or a comparison into a place: the place it goes, the first thing's place, and
     /// the second's (or, with none, a whole number or a number written out).
     fn binary(&mut self, pc: usize, op: Op, d: u32, x: u32, y: Option<u32>, whole: i64, number: f64) -> bool {
@@ -1714,6 +1767,96 @@ impl<A: Asm> Maker<'_, A> {
             }
         }
         match ins {
+            // A list of bytes (by its type): a byte read as a whole number, or a whole number
+            // from 0 to 255 put in or added as a byte. Anything out of the ordinary (not a
+            // list of bytes after all, held elsewhere too, full, an item that isn't there,
+            // a number that isn't a byte) is the interpreter's.
+            Ins::Item(d, list, index) if self.on_bytes(pc) && self.free(d, Whole) && self.kind(index) == Whole => {
+                let out = self.out(pc);
+                self.a_bytes(list, out);
+                let i = self.src(index, 1);
+                self.a.sum_k(true, 1, i, 1, out);
+                self.ld(0, list, HELD);
+                self.a.load_at(2, 0, self.lay.b_len);
+                self.a.if_below(1, 2, false, out);
+                self.a.load_at(0, 0, self.lay.b_items);
+                self.a.step_bytes(0, 1);
+                match self.dest(d, false) {
+                    Some(r) => self.a.load_byte_at(r, 0, 0),
+                    None => {
+                        self.a.load_byte_at(3, 0, 0);
+                        self.put_whole(d, 3);
+                    }
+                }
+            }
+            Ins::Push(list, src) if self.on_bytes(pc) && self.kind(src) == Whole => {
+                let out = self.out(pc);
+                self.a_bytes(list, out);
+                self.ld(0, list, HELD);
+                self.a.load_at(2, 0, 0);
+                self.a.number(3, 1);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load_at(1, 0, self.lay.b_len);
+                self.a.load_at(2, 0, self.lay.b_room);
+                self.a.if_below(1, 2, false, out);
+                let v = self.src(src, 3);
+                self.a.number(2, 256);
+                self.a.if_below(v, 2, false, out);
+                self.a.load_at(2, 0, self.lay.b_items);
+                self.a.step_bytes(2, 1);
+                self.a.store_byte_at(2, 0, v);
+                self.a.sum_k(false, 1, 1, 1, out);
+                self.a.store_at(0, self.lay.b_len, 1);
+            }
+            Ins::SetItem(list, index, src) if self.on_bytes(pc) && self.kind(src) == Whole && self.kind(index) == Whole => {
+                let out = self.out(pc);
+                self.a_bytes(list, out);
+                let i = self.src(index, 1);
+                self.a.sum_k(true, 1, i, 1, out);
+                self.ld(0, list, HELD);
+                self.a.load_at(2, 0, 0);
+                self.a.number(3, 1);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load_at(2, 0, self.lay.b_len);
+                self.a.if_below(1, 2, false, out);
+                let v = self.src(src, 3);
+                self.a.number(2, 256);
+                self.a.if_below(v, 2, false, out);
+                self.a.load_at(2, 0, self.lay.b_items);
+                self.a.step_bytes(2, 1);
+                self.a.store_byte_at(2, 0, v);
+            }
+            // Going round a list whose items are whole numbers, held either way: which is
+            // seen as it goes (the list is in a working place, whose type isn't known).
+            Ins::EachNext(list, slot, to) if self.reads() == Whole && self.free(slot, Whole) && self.kind(list + 1) == Whole => {
+                let out = self.out(pc);
+                let (bytes, join) = (self.a.label(), self.a.label());
+                self.ld(1, list + 1, HELD);
+                self.ld(0, list, HELD);
+                let to = self.to(to);
+                self.ld_byte(2, list, 0);
+                self.a.number(3, self.lay.list as i64);
+                self.a.if_cmp(Cond::Ne, 2, 3, bytes);
+                self.a.load_at(2, 0, self.lay.len);
+                self.a.if_below(1, 2, false, to);
+                self.a.load_at(0, 0, self.lay.items);
+                self.a.step_on(0, 1);
+                self.a.load_at(3, 0, HELD);
+                self.a.jump(join);
+                self.a.bind(bytes);
+                self.a.number(3, self.lay.bytes as i64);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load_at(2, 0, self.lay.b_len);
+                self.a.if_below(1, 2, false, to);
+                self.a.load_at(0, 0, self.lay.b_items);
+                self.a.step_bytes(0, 1);
+                self.a.load_byte_at(3, 0, 0);
+                self.a.bind(join);
+                self.a.round(out);
+                self.a.sum_k(false, 1, 1, 1, out);
+                self.put_whole(slot, 3);
+                self.put_whole(list + 1, 1);
+            }
             Ins::Small(d, v) if self.free(d, Whole) => {
                 self.a.number(0, v as i64);
                 self.put_whole(d, 0);
@@ -1830,6 +1973,7 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::EachNext(list, slot, to) if self.reads().plain() && self.free(slot, self.reads()) && self.kind(list + 1) == Whole => {
                 let out = self.out(pc);
+                self.a_list(list, out);
                 self.ld(1, list + 1, HELD);
                 self.items(list, true, None);
                 let to = self.to(to);
@@ -1847,6 +1991,7 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Item(d, list, index) if self.reads().plain() && self.free(d, self.reads()) && self.kind(index) == Whole => {
                 // (Item 1 is the first: one less, and it has to be below how many there are.)
                 let out = self.out(pc);
+                self.a_list(list, out);
                 let i = self.src(index, 1);
                 self.a.sum_k(true, 1, i, 1, out);
                 self.items(list, true, None);
@@ -1871,6 +2016,7 @@ impl<A: Asm> Maker<'_, A> {
             // that's one: there's one more holder of what's read.
             Ins::EachNext(list, slot, to) if self.reads() == Kind::Counted && self.takes_counted(slot) && self.kind(list + 1) == Whole => {
                 let out = self.out(pc);
+                self.a_list(list, out);
                 self.ld(1, list + 1, HELD);
                 self.items(list, true, None);
                 let to = self.to(to);
@@ -1888,6 +2034,7 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::Item(d, list, index) if self.reads() == Kind::Counted && self.takes_counted(d) && self.kind(index) == Whole => {
                 let out = self.out(pc);
+                self.a_list(list, out);
                 self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
@@ -1909,6 +2056,7 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::SetItem(list, index, src) if self.kind(src) != Other && self.kind(index) == Whole => {
                 let out = self.out(pc);
+                self.a_list(list, out);
                 self.ld(1, index, HELD);
                 self.a.number(3, 1);
                 self.a.sub(1, 3, out);
@@ -1953,6 +2101,7 @@ impl<A: Asm> Maker<'_, A> {
                 let (slot, state) = (both & 0xFFFF, both >> 16);
                 let out = self.out(pc);
                 // (Something still out, or the list done: not this code's to see to.)
+                self.a_list(list, out);
                 self.ld_byte(0, state + 1, TRUTH);
                 self.a.if_zero(0, false, out);
                 self.ld(1, state, HELD);
@@ -1977,6 +2126,7 @@ impl<A: Asm> Maker<'_, A> {
                 let (slot, state) = (both & 0xFFFF, both >> 16);
                 let out = self.out(pc);
                 let done = self.a.label();
+                self.a_list(list, out);
                 self.ld_byte(0, state + 1, TRUTH);
                 self.a.if_zero(0, true, done);
                 self.ld(1, state, HELD);
@@ -2010,11 +2160,12 @@ impl<A: Asm> Maker<'_, A> {
             // interpreter's to count).
             Ins::Count(d, s) if self.free(d, Whole) => {
                 let out = self.out(pc);
+                let (tag, len) = if self.on_bytes(pc) { (self.lay.bytes, self.lay.b_len) } else { (self.lay.list, self.lay.len) };
                 self.ld_byte(0, s, 0);
-                self.a.number(1, self.lay.list as i64);
+                self.a.number(1, tag as i64);
                 self.a.if_cmp(Cond::Ne, 0, 1, out);
                 self.ld(0, s, HELD);
-                self.a.load_at(2, 0, self.lay.len);
+                self.a.load_at(2, 0, len);
                 self.put_whole(d, 2);
             }
             // A whole number, a number or a truth added to the end of a list held only
@@ -2071,6 +2222,31 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         let out = self.out(pc);
+        if self.on_bytes(pc) {
+            // (A list of bytes: the number has to be a byte.)
+            if tag != self.lay.whole {
+                return false;
+            }
+            self.fields(r, Some(out));
+            self.a.load_byte_at(2, 0, k * VALUE);
+            self.a.number(3, self.lay.bytes as i64);
+            self.a.if_cmp(Cond::Ne, 2, 3, out);
+            self.a.load_at(0, 0, k * VALUE + HELD);
+            self.a.load_at(2, 0, 0);
+            self.a.number(3, 1);
+            self.a.if_cmp(Cond::Ne, 2, 3, out);
+            let at = self.src(i, 1);
+            self.a.sum_k(true, 1, at, 1, out);
+            self.a.load_at(2, 0, self.lay.b_len);
+            self.a.if_below(1, 2, false, out);
+            let v = self.src(src, 3);
+            self.a.number(2, 256);
+            self.a.if_below(v, 2, false, out);
+            self.a.load_at(2, 0, self.lay.b_items);
+            self.a.step_bytes(2, 1);
+            self.a.store_byte_at(2, 0, v);
+            return true;
+        }
         self.fields(r, Some(out));
         self.a.load_byte_at(2, 0, k * VALUE);
         self.a.number(3, self.lay.list as i64);
@@ -2115,32 +2291,43 @@ impl<A: Asm> Maker<'_, A> {
             _ => false,
         };
         let reads = self.reads();
+        let bytes = self.on_bytes(pc + 1);
         self.pc = pc;
-        if !fits {
+        if !fits || bytes && matches!(next, Ins::Item(..)) && reads != Kind::Whole {
             return false;
         }
         let out = self.out(pc);
         self.fields(record, None);
         self.a.load_byte_at(2, 0, field * VALUE);
-        self.a.number(3, self.lay.list as i64);
+        self.a.number(3, if bytes { self.lay.bytes } else { self.lay.list } as i64);
         self.a.if_cmp(Cond::Ne, 2, 3, out);
         self.a.load_at(0, 0, field * VALUE + HELD);
+        let (len, items) = if bytes { (self.lay.b_len, self.lay.b_items) } else { (self.lay.len, self.lay.items) };
         match next {
             Ins::Item(d, _, i) => {
                 let i = self.src(i, 1);
                 self.a.sum_k(true, 1, i, 1, out);
-                self.a.load_at(2, 0, self.lay.len);
+                self.a.load_at(2, 0, len);
                 self.a.if_below(1, 2, false, out);
-                self.a.load_at(0, 0, self.lay.items);
-                self.a.step_on(0, 1);
+                self.a.load_at(0, 0, items);
+                if bytes {
+                    self.a.step_bytes(0, 1);
+                } else {
+                    self.a.step_on(0, 1);
+                }
                 if reads == Kind::Whole {
                     self.pc = pc + 1;
                     let to = self.dest(d, false);
                     self.pc = pc;
-                    match to {
-                        Some(r) => self.a.load_at(r, 0, HELD),
-                        None => {
-                            self.a.load_at(3, 0, HELD);
+                    match (to, bytes) {
+                        (Some(r), false) => self.a.load_at(r, 0, HELD),
+                        (Some(r), true) => self.a.load_byte_at(r, 0, 0),
+                        (None, _) => {
+                            if bytes {
+                                self.a.load_byte_at(3, 0, 0);
+                            } else {
+                                self.a.load_at(3, 0, HELD);
+                            }
                             self.put_whole(d, 3);
                         }
                     }
@@ -2152,7 +2339,7 @@ impl<A: Asm> Maker<'_, A> {
                 }
             }
             Ins::Count(d, _) => {
-                self.a.load_at(2, 0, self.lay.len);
+                self.a.load_at(2, 0, len);
                 self.put_whole(d, 2);
             }
             _ => {}

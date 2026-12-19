@@ -28,8 +28,8 @@ const MOST_TYPES: usize = 60_000;
 pub const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-pub const BUILTINS: [&str; 43] = [
-    "count", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
+pub const BUILTINS: [&str; 44] = [
+    "count", "bytes", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
     "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random", "ask",
     "copy", "copied",
 ];
@@ -266,6 +266,14 @@ fn given(n: usize, what: &str) -> String {
     }
 }
 
+/// A list's item as it's read: a byte as a whole number, anything else as it is.
+fn read_as(item: &Type) -> Type {
+    match item {
+        Type::Byte => Type::Whole,
+        t => t.clone(),
+    }
+}
+
 /// A whole number where a number is wanted, as a number.
 fn widen(c: code::Expr, line: u32) -> code::Expr {
     match c {
@@ -338,6 +346,7 @@ impl Checker {
             Type::Choice(c) => self.choices[*c].name.clone(),
             Type::Colour => String::from("Colour"),
             Type::Thing => String::from("Thing"),
+            Type::Byte => String::from("byte"),
             Type::Var(k) => self.type_vars.get(*k as usize).cloned().unwrap_or_else(|| String::from("?")),
             Type::Unit => String::from("nothing at all"),
             Type::NothingYet => String::from("nothing"),
@@ -353,6 +362,9 @@ impl Checker {
             return true;
         }
         match (have, want) {
+            // (A whole number can go where a byte is wanted: whether it's one is seen when
+            // it's put in a list of bytes.)
+            (Type::Whole, Type::Byte) | (Type::Byte, Type::Whole) => true,
             (Type::NothingYet, Type::Maybe(_)) => true,
             (Type::EmptyList, Type::List(_)) => true,
             (Type::EmptyTable, Type::Table(..)) => true,
@@ -368,6 +380,10 @@ impl Checker {
                 "number" => Type::Number,
                 "truth" => Type::Truth,
                 "text" => Type::Text,
+                "byte" => {
+                    self.problem(*line, 1, String::from("`byte` is for a list's items, `list of byte` (a byte each); a byte by itself is a whole number, `whole`"));
+                    Type::Wrong
+                }
                 "Colour" if self.uses_kit("graphics") => Type::Colour,
                 "Colour" => {
                     self.problem(*line, 1, String::from("`Colour` is the `graphics` sub-language's: put `use graphics` at the top of the program"));
@@ -409,6 +425,7 @@ impl Checker {
                     Type::Var(self.type_vars.len() as u8 - 1)
                 }
             }
+            ast::TypeExpr::List(t) if matches!(&**t, ast::TypeExpr::Name(n, _) if n == "byte") => Type::List(Counted::new(Type::Byte)),
             ast::TypeExpr::List(t) => Type::List(Counted::new(self.ty(t))),
             ast::TypeExpr::Table(k, v) => {
                 let (line, key) = (first_line(k), self.ty(k));
@@ -1140,7 +1157,7 @@ impl Checker {
                 self.loops += 1;
                 let out = match (&t, second) {
                     (Type::List(item), None) => {
-                        let slot = self.declare(name, (**item).clone(), Kind::Item, line);
+                        let slot = self.declare(name, read_as(item), Kind::Item, line);
                         code::Stmt::ForEach(slot, o, self.stmts(body))
                     }
                     (Type::Table(k, v), Some(second)) => {
@@ -1174,7 +1191,7 @@ impl Checker {
                 }
                 let (p, t, root) = self.place(over, false)?;
                 let item = match &t {
-                    Type::List(item) => (**item).clone(),
+                    Type::List(item) => read_as(item),
                     Type::Wrong => Type::Wrong,
                     other => {
                         self.at(over, format!("`for each change` goes through a list, but this is `{}`", self.say(other)));
@@ -1572,7 +1589,7 @@ impl Checker {
                 match &t {
                     Type::List(item) => {
                         let i = self.need(index, &Type::Whole, "an item's number");
-                        Some((Place::Item(Box::new(p), Box::new(i), e.line), (**item).clone(), root))
+                        Some((Place::Item(Box::new(p), Box::new(i), e.line), read_as(item), root))
                     }
                     Type::Table(k, v) if entry => {
                         let key = self.need(index, k, "the key");
@@ -1615,8 +1632,22 @@ impl Checker {
         if t == Type::Whole && number_wanted {
             (c, t) = (widen(c, e.line), Type::Number);
         }
+        // `[]` where a list of bytes is wanted is made one; a list of bytes where a list of
+        // whole numbers is wanted becomes one (copied); never the other way round.
+        let list_of = |w: &Type, of: &Type| match w {
+            Type::List(i) => **i == *of,
+            Type::Maybe(m) => matches!(&**m, Type::List(i) if **i == *of),
+            _ => false,
+        };
+        if t == Type::EmptyList && list_of(want, &Type::Byte) {
+            (c, t) = (code::Expr::Builtin(Builtin::ToBytes, vec![Arg::Value(c)], e.line), Type::List(Counted::new(Type::Byte)));
+        }
+        if list_of(&t, &Type::Byte) && list_of(want, &Type::Whole) {
+            (c, t) = (code::Expr::Builtin(Builtin::FromBytes, vec![Arg::Value(c)], e.line), Type::List(Counted::new(Type::Whole)));
+        }
         if !Self::fits(&t, want) {
             let hint = match (&t, want) {
+                (Type::List(a), Type::List(b)) if **a == Type::Whole && **b == Type::Byte => " (`bytes(...)` makes a list of whole numbers a list of bytes, each from 0 to 255)",
                 (Type::Number, Type::Whole) => " (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)",
                 (Type::Maybe(inner), w) if **inner == *w => " (it might be nothing: look with `if have`, or give a fallback with `or else`)",
                 (_, Type::Text) => " (`text(...)` turns it into text, or put it in a text as `{...}`)",
@@ -1723,7 +1754,7 @@ impl Checker {
                 match &t {
                     Type::List(item) => {
                         let i = self.need(index, &Type::Whole, "an item's number");
-                        (code::Expr::Item(Box::new(c), Box::new(i), e.line), (**item).clone())
+                        (code::Expr::Item(Box::new(c), Box::new(i), e.line), read_as(item))
                     }
                     Type::Table(k, v) => {
                         let key = self.need(index, k, "the key");
@@ -1742,6 +1773,7 @@ impl Checker {
                 };
                 if items.is_empty() {
                     return match item_want {
+                        Some(Type::Byte) => (code::Expr::Builtin(Builtin::ToBytes, vec![Arg::Value(code::Expr::List(Vec::new()))], e.line), Type::List(Counted::new(Type::Byte))),
                         Some(t) => (code::Expr::List(Vec::new()), Type::List(Counted::new(t))),
                         None => (code::Expr::List(Vec::new()), Type::EmptyList),
                     };
@@ -1758,7 +1790,25 @@ impl Checker {
                     let numbers = found.iter().all(|f| matches!(f.1, Type::Whole | Type::Number)) && found.iter().any(|f| f.1 == Type::Number);
                     if numbers { Type::Number } else { found[0].1.clone() }
                 });
-                let out = items.iter().zip(found).map(|(i, (c, t))| self.fit(i, c, t, &item_ty, "an item of this list")).collect();
+                let out: Vec<code::Expr> = items.iter().zip(found).map(|(i, (c, t))| self.fit(i, c, t, &item_ty, "an item of this list")).collect();
+                // (A list of bytes: made as whole numbers, then as bytes, each checked; one
+                // written out that isn't a byte is said now.)
+                if item_ty == Type::Byte {
+                    for (i, c) in items.iter().zip(&out) {
+                        let written = match c {
+                            code::Expr::Whole(v) => Some(*v),
+                            code::Expr::Neg(inner, ..) => match &**inner {
+                                code::Expr::Whole(v) => Some(v.wrapping_neg()),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        if let Some(v) = written.filter(|v| !(0..=255).contains(v)) {
+                            self.at(i, format!("a byte is a whole number from 0 to 255, and this is {}", v));
+                        }
+                    }
+                    return (code::Expr::Builtin(Builtin::ToBytes, vec![Arg::Value(code::Expr::List(out))], e.line), Type::List(Counted::new(Type::Byte)));
+                }
                 (code::Expr::List(out), Type::List(Counted::new(item_ty)))
             }
             ExprKind::Table(pairs) => {
@@ -1849,7 +1899,7 @@ impl Checker {
     fn query(&mut self, e: &ast::Expr, name: &str, over: &ast::Expr, filter: Option<&ast::Expr>, sort: Option<&ast::Expr>, select: Option<&ast::Expr>) -> (code::Expr, Type) {
         let (o, t) = self.expr(over, None);
         let item = match &t {
-            Type::List(item) => (**item).clone(),
+            Type::List(item) => read_as(item),
             Type::Wrong => Type::Wrong,
             Type::EmptyList => {
                 self.at(over, String::from("this list is always empty, so there's nothing to ask of it"));
@@ -2201,6 +2251,8 @@ impl Checker {
             T::MaybeText => Type::Maybe(Counted::new(Type::Text)),
             T::Wholes => Type::List(Counted::new(Type::Whole)),
             T::MaybeWholes => Type::Maybe(Counted::new(Type::List(Counted::new(Type::Whole)))),
+            T::Bytes => Type::List(Counted::new(Type::Byte)),
+            T::MaybeBytes => Type::Maybe(Counted::new(Type::List(Counted::new(Type::Byte)))),
             T::MaybeWhole => Type::Maybe(Counted::new(Type::Whole)),
             T::Thing => Type::Thing,
             T::Things => Type::List(Counted::new(Type::Thing)),
@@ -2224,6 +2276,14 @@ impl Checker {
                 let of_things = |t: &Type| matches!(t, Type::List(i) | Type::Maybe(i) if **i == Type::Thing);
                 if t == Type::Thing || of_things(&t) {
                     self.at(&a.value, String::from("a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are"));
+                }
+                out.push(c);
+            } else if *pt == T::Bytes {
+                // (Whole numbers will do: each has to be a byte, which is seen as it's read.)
+                let (c, t) = self.expr(&a.value, Some(&want));
+                let whole = matches!(&t, Type::List(item) if **item == Type::Whole);
+                if !whole && !Self::fits(&t, &want) {
+                    self.at(&a.value, format!("`{}` needs a list of bytes, but this is `{}`", pname, self.say(&t)));
                 }
                 out.push(c);
             } else if *pt == T::Numbers {
@@ -2401,6 +2461,18 @@ impl Checker {
                 }
                 made(Builtin::Count, vec![Arg::Value(c)], Type::Whole)
             }
+            "bytes" => {
+                if !takes(self, 1) {
+                    return wrong;
+                }
+                let (c, t) = any(self, 0);
+                match &t {
+                    Type::List(item) if matches!(**item, Type::Whole | Type::Byte) => {}
+                    Type::EmptyList | Type::Wrong => {}
+                    other => self.at(&args[0].value, format!("`bytes` makes a list of whole numbers a list of bytes, and this is `{}`", self.say(other))),
+                }
+                made(Builtin::ToBytes, vec![Arg::Value(c)], Type::List(Counted::new(Type::Byte)))
+            }
             "add" | "insert" => {
                 let k = if name == "add" { 2 } else { 3 };
                 if !takes(self, k) {
@@ -2428,7 +2500,7 @@ impl Checker {
                 match &t {
                     Type::List(item) => {
                         let at = of(self, 1, &Type::Whole, "which item");
-                        made(Builtin::RemoveItem, vec![Arg::Change(p), at], (**item).clone())
+                        made(Builtin::RemoveItem, vec![Arg::Change(p), at], read_as(item))
                     }
                     Type::Table(k, _) => {
                         let key = of(self, 1, k, "the key");
@@ -2449,7 +2521,7 @@ impl Checker {
                 let ok = match (name, &t) {
                     (_, Type::Wrong) => true,
                     ("clear", Type::List(_) | Type::Table(..)) | ("reverse", Type::List(_)) => true,
-                    ("sort", Type::List(item)) => matches!(**item, Type::Whole | Type::Number | Type::Text | Type::Wrong),
+                    ("sort", Type::List(item)) => matches!(**item, Type::Whole | Type::Byte | Type::Number | Type::Text | Type::Wrong),
                     _ => false,
                 };
                 if !ok {
@@ -2496,7 +2568,7 @@ impl Checker {
                 }
                 let (c, t) = any(self, 0);
                 let item = match &t {
-                    Type::List(item) => (**item).clone(),
+                    Type::List(item) => read_as(item),
                     Type::Wrong => Type::Wrong,
                     other => {
                         self.at(&args[0].value, format!("`{}` gives a list's {} item, and this is `{}`", name, name, self.say(other)));

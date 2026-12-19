@@ -407,6 +407,16 @@ impl Asm for Arm64 {
         self.put(0x8B00_0000 | x(count) << 16 | 4 << 10 | x(base) << 5 | x(base));
     }
 
+    fn step_bytes(&mut self, base: u8, count: u8) {
+        // add base, base, count
+        self.put(0x8B00_0000 | x(count) << 16 | x(base) << 5 | x(base));
+    }
+
+    fn store_byte_at(&mut self, base: u8, at: u32, r: u8) {
+        // strb w, [base, #at]
+        self.put(0x3900_0000 | (at & 0xFFF) << 10 | x(base) << 5 | x(r));
+    }
+
     fn load_n(&mut self, f: u8, slot: u32) {
         self.put(0xFD40_0000 | ((slot * 16 + 8) / 8) << 10 | FRAME << 5 | d(f));
     }
