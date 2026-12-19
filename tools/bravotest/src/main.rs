@@ -759,11 +759,42 @@ fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::co
     let own = NAMED.get().cloned().unwrap_or_default();
     let mut code = bravo::compile_for(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
+    let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
-        bravo::native::make(&mut code, &mut runnable);
+        bravo::native::make(&mut code, &mut |bytes| {
+            machine = Some(bytes.to_vec());
+            runnable(bytes)
+        });
+    }
+    // Kept as bytes and read back, as Theos keeps a program made ready for the next time
+    // (`THROUGH_IMAGE`; `BRAVO_IMAGE=1`: every program so); the bytes the read-back program
+    // makes must be the bytes again.
+    if THROUGH_IMAGE.load(Relaxed) || std::env::var("BRAVO_IMAGE").is_ok_and(|v| v == "1") {
+        let bytes = bravo::image::to_bytes(&code, machine.as_deref());
+        let placed = std::cell::Cell::new(false);
+        let again = bravo::image::from_bytes(&bytes, &mut |m| {
+            placed.set(true);
+            runnable(m)
+        });
+        match again {
+            Some(again) => {
+                if placed.get() && bravo::image::to_bytes(&again, machine.as_deref()) != bytes {
+                    IMAGE_UNSTABLE.fetch_add(1, Relaxed);
+                }
+                code = again;
+            }
+            None => {
+                IMAGE_UNSTABLE.fetch_add(1, Relaxed);
+            }
+        }
     }
     Ok(code)
 }
+
+/// Programs are kept as bytes and read back before they run (`compiled_for`).
+static THROUGH_IMAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How many programs' bytes didn't read back, or read back to other bytes.
+static IMAGE_UNSTABLE: AtomicUsize = AtomicUsize::new(0);
 
 /// Memory that may be run, for programs' machine code: one long stretch asked of Linux
 /// the first time, handed out a piece after another and never taken back (the tool makes
@@ -1065,6 +1096,12 @@ fn from_files(score: &mut Score) {
         // With machine code made for some of it, it does what the interpreter alone does.
         let alone = told_how(&source, true, &answers, Limits { native: false, ..Limits::default() }).0;
         score.check(&format!("{}: the same with machine code as without", name), alone == got, || differ(&alone, &got));
+        // Kept as bytes and read back (machine code and all, put somewhere else), as Theos
+        // keeps a program made ready for the next time it's opened, it does the same.
+        THROUGH_IMAGE.store(true, Relaxed);
+        let kept = told_on(&source, true, &answers, true).0;
+        THROUGH_IMAGE.store(false, Relaxed);
+        score.check(&format!("{}: the same kept as bytes and read back", name), kept == got, || differ(&got, &kept));
         // What went to the cores came out as it does on one. (A program named `shared...`
         // is there to try that: some of it has to have gone, where there are cores.)
         if shared > 0 || name.contains("shared") {
@@ -1795,6 +1832,8 @@ fn work(args: Vec<String>) -> i32 {
             let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some() };
             from_files(&mut score);
             if !score.bless {
+                let unstable = IMAGE_UNSTABLE.load(Relaxed);
+                score.check("every program kept as bytes reads back, and to the same bytes", unstable == 0, || format!("{} didn't", unstable));
                 words_are_written_down(&mut score);
                 the_guide_is_right(&mut score);
                 too_deep(&mut score);
@@ -1852,16 +1891,28 @@ fn engine(only_native: bool) -> i32 {
     // and checked, turned into instructions, then machine code), best of five.
     for (name, path) in [("the unpacker", here.join("tests/engine/inflate.bravo")), ("the Calculator", here.join("../../apps/bravo/calculator.bravo"))] {
         let text = std::fs::read_to_string(&path).expect("a program");
-        let (mut checked, mut machine, mut bytes) = (Duration::MAX, Duration::MAX, 0);
+        let (mut checked, mut machine, mut bytes, mut kept, mut read_back) = (Duration::MAX, Duration::MAX, 0, 0, Duration::MAX);
         for _ in 0..5 {
             let t = Instant::now();
             let Ok(mut code) = bravo::compile_for(&text, "", &mut |_| Err(String::from("none")), false) else { break };
             checked = checked.min(t.elapsed());
             let t = Instant::now();
-            bytes = bravo::native::make(&mut code, &mut runnable);
+            let mut made = Vec::new();
+            bytes = bravo::native::make(&mut code, &mut |b| {
+                made = b.to_vec();
+                runnable(b)
+            });
             machine = machine.min(t.elapsed());
+            // And kept as bytes, then read back with its machine code put in place (as
+            // Theos does for a program opened again).
+            let image = bravo::image::to_bytes(&code, Some(&made));
+            kept = image.len();
+            let t = Instant::now();
+            let again = bravo::image::from_bytes(&image, &mut runnable);
+            read_back = read_back.min(t.elapsed());
+            assert!(again.is_some_and(|c| c.enter != 0), "the program kept as bytes read back with its machine code");
         }
-        println!("{} ({} lines): read and checked in {:.2} ms, machine code ({} bytes) in {:.2} ms", name, text.lines().count(), checked.as_secs_f64() * 1e3, bytes, machine.as_secs_f64() * 1e3);
+        println!("{} ({} lines): read and checked in {:.2} ms, machine code ({} bytes) in {:.2} ms; kept as {} bytes, read back in {:.2} ms", name, text.lines().count(), checked.as_secs_f64() * 1e3, bytes, machine.as_secs_f64() * 1e3, kept, read_back.as_secs_f64() * 1e3);
     }
     let code = match compiled(&source, &here.join("tests/engine")) {
         Ok(c) => c,
