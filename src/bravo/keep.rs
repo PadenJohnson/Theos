@@ -27,23 +27,39 @@ const LONGEST: usize = 32 * 1024 * 1024;
 
 // ---- writing --------------------------------------------------------------------------------
 
+/// A list of numbers of a size, sixteen to a line.
+fn rows<T: core::fmt::Display>(b: &[T], out: &mut String) {
+    out.push_str("[\n");
+    for row in b.chunks(16) {
+        out.push_str("    ");
+        for x in row {
+            let _ = write!(out, "{}, ", x);
+        }
+        out.push('\n');
+    }
+    out.push_str("]\n");
+}
+
+/// The same in a row (inside something else).
+fn in_row<T: core::fmt::Display>(b: &[T], out: &mut String) {
+    out.push('[');
+    for (k, x) in b.iter().enumerate() {
+        if k > 0 {
+            out.push_str(", ");
+        }
+        let _ = write!(out, "{}", x);
+    }
+    out.push(']');
+}
+
 /// A value as words. `Err`: why it can't be kept.
 pub fn write(code: &Code, v: &Value) -> Result<String, String> {
     let mut out = String::new();
     // (A list's or a table's things a line each, so the file reads well: one member a line.)
     match v {
-        Value::Bytes(b) if !b.is_empty() => {
-            // (Bytes sixteen to a line.)
-            out.push_str("[\n");
-            for row in b.chunks(16) {
-                out.push_str("    ");
-                for x in row {
-                    let _ = write!(out, "{}, ", x);
-                }
-                out.push('\n');
-            }
-            out.push_str("]\n");
-        }
+        Value::Bytes(b) if !b.is_empty() => rows(&b, &mut out),
+        Value::Int16s(b) if !b.is_empty() => rows(&b, &mut out),
+        Value::Int32s(b) if !b.is_empty() => rows(&b, &mut out),
         Value::List(items) if !items.is_empty() => {
             out.push_str("[\n");
             for i in items.iter() {
@@ -133,17 +149,11 @@ fn value(code: &Code, v: &Value, depth: u32, out: &mut String) -> Result<(), Str
             row(items, out)?;
             out.push(']');
         }
-        // (A list of bytes is written as a list of whole numbers, and read back as bytes.)
-        Value::Bytes(b) => {
-            out.push('[');
-            for (k, x) in b.iter().enumerate() {
-                if k > 0 {
-                    out.push_str(", ");
-                }
-                let _ = write!(out, "{}", x);
-            }
-            out.push(']');
-        }
+        // (A list of bytes is written as a list of whole numbers, and read back as bytes;
+        // likewise 16- and 32-bit numbers.)
+        Value::Bytes(b) => in_row(&b, out),
+        Value::Int16s(b) => in_row(&b, out),
+        Value::Int32s(b) => in_row(&b, out),
         Value::Table(t) => {
             out.push('[');
             if t.is_empty() {
@@ -331,20 +341,25 @@ impl Reader<'_> {
                 self.sym(Sym::RParen)?;
                 Value::Colour(c)
             }
-            Type::List(item) if **item == Type::Byte => {
+            Type::List(item) if matches!(**item, Type::Byte | Type::Int16 | Type::Int32) => {
                 self.sym(Sym::LBracket)?;
-                let mut out = Vec::new();
+                let mut out: Vec<i64> = Vec::new();
                 loop {
                     if self.is(Sym::RBracket) {
                         self.at += 1;
                         break;
                     }
-                    out.push(u8::try_from(self.whole()?).ok()?);
+                    out.push(self.whole()?);
                     if self.after_one(Sym::RBracket)? {
                         break;
                     }
                 }
-                Value::Bytes(Counted::new(super::run::Bytes(out)))
+                // (Each has to fit, or what was kept isn't what's asked for.)
+                match **item {
+                    Type::Byte => Value::Bytes(Counted::new(super::run::Packed(out.iter().map(|&w| u8::try_from(w).ok()).collect::<Option<_>>()?))),
+                    Type::Int16 => Value::Int16s(Counted::new(super::run::Packed(out.iter().map(|&w| i16::try_from(w).ok()).collect::<Option<_>>()?))),
+                    _ => Value::Int32s(Counted::new(super::run::Packed(out.iter().map(|&w| i32::try_from(w).ok()).collect::<Option<_>>()?))),
+                }
             }
             Type::List(item) => {
                 self.sym(Sym::LBracket)?;
@@ -362,7 +377,7 @@ impl Reader<'_> {
                 Value::List(Counted::new(Items(out)))
             }
             // (A byte by itself is never wanted: only a list of them.)
-            Type::Byte => return None,
+            Type::Byte | Type::Int16 | Type::Int32 => return None,
             Type::Table(k, v) => {
                 self.sym(Sym::LBracket)?;
                 let mut out = BTreeMap::new();

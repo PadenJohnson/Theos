@@ -523,7 +523,7 @@ pub fn bytes_seen(v: Option<&Value>) -> Result<alloc::borrow::Cow<'_, [u8]>, Str
 
 /// Bytes as a program has them: a list of bytes.
 pub fn bytes_out(bytes: &[u8]) -> Value {
-    Value::Bytes(Counted::new(super::run::Bytes(bytes.to_vec())))
+    Value::Bytes(Counted::new(super::run::Packed(bytes.to_vec())))
 }
 
 /// The `machine` sub-language's words that are worked out here (`None`: not one of them).

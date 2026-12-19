@@ -501,6 +501,57 @@ impl Asm for X64 {
         self.regs(r(count), r(base));
     }
 
+    fn step_sized(&mut self, base: u8, count: u8, size: u8) {
+        if size == 1 {
+            return self.step_bytes(base, count);
+        }
+        // mov r8, count; shl r8, 1 or 2; add base, r8
+        self.rex(true, r(count), R8);
+        self.code.push(0x89);
+        self.regs(r(count), R8);
+        self.put(&[0x49, 0xC1, 0xE0, size.trailing_zeros() as u8]);
+        self.rex(true, R8, r(base));
+        self.code.push(0x01);
+        self.regs(R8, r(base));
+    }
+
+    fn load_sized(&mut self, reg: u8, base: u8, at: u32, size: u8) {
+        match size {
+            1 => self.load_byte_at(reg, base, at),
+            // movsx reg64, word [base + at]
+            2 => {
+                self.rex(true, r(reg), r(base));
+                self.put(&[0x0F, 0xBF]);
+                self.mem(r(reg), r(base), at);
+            }
+            // movsxd reg64, dword [base + at]
+            _ => {
+                self.rex(true, r(reg), r(base));
+                self.code.push(0x63);
+                self.mem(r(reg), r(base), at);
+            }
+        }
+    }
+
+    fn store_sized(&mut self, base: u8, at: u32, reg: u8, size: u8) {
+        match size {
+            1 => self.store_byte_at(base, at, reg),
+            // mov word [base + at], reg16 (the size's byte first, then the register's)
+            2 => {
+                self.code.push(0x66);
+                self.rex(false, r(reg), r(base));
+                self.code.push(0x89);
+                self.mem(r(reg), r(base), at);
+            }
+            // mov dword [base + at], reg32
+            _ => {
+                self.rex(false, r(reg), r(base));
+                self.code.push(0x89);
+                self.mem(r(reg), r(base), at);
+            }
+        }
+    }
+
     fn store_byte_at(&mut self, base: u8, at: u32, reg: u8) {
         // mov byte [base + at], reg's low byte (the byte before makes it the low byte of
         // whichever register, sil and r8b to r15b alike)

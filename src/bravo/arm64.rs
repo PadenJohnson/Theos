@@ -417,6 +417,30 @@ impl Asm for Arm64 {
         self.put(0x3900_0000 | (at & 0xFFF) << 10 | x(base) << 5 | x(r));
     }
 
+    fn step_sized(&mut self, base: u8, count: u8, size: u8) {
+        // add base, base, count, lsl #(0, 1 or 2)
+        let shift = size.trailing_zeros();
+        self.put(0x8B00_0000 | x(count) << 16 | shift << 10 | x(base) << 5 | x(base));
+    }
+
+    fn load_sized(&mut self, r: u8, base: u8, at: u32, size: u8) {
+        match size {
+            1 => self.load_byte_at(r, base, at),
+            // ldrsh x, [base, #at]; ldrsw x, [base, #at] (the offset counted in items)
+            2 => self.put(0x7980_0000 | (at / 2 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+            _ => self.put(0xB980_0000 | (at / 4 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+        }
+    }
+
+    fn store_sized(&mut self, base: u8, at: u32, r: u8, size: u8) {
+        match size {
+            1 => self.store_byte_at(base, at, r),
+            // strh w, [base, #at]; str w, [base, #at]
+            2 => self.put(0x7900_0000 | (at / 2 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+            _ => self.put(0xB900_0000 | (at / 4 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+        }
+    }
+
     fn load_n(&mut self, f: u8, slot: u32) {
         self.put(0xFD40_0000 | ((slot * 16 + 8) / 8) << 10 | FRAME << 5 | d(f));
     }

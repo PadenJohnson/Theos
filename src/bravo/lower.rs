@@ -588,8 +588,17 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
     }
 }
 
-fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>]) -> (Vec<Kind>, Vec<Kind>, Vec<bool>) {
-    let of_bytes = |t: Option<&Type>| matches!(t, Some(Type::List(i)) if **i == Type::Byte);
+fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>]) -> (Vec<Kind>, Vec<Kind>, Vec<u8>) {
+    // (How many bytes a list's items take, where it's a list of numbers of a size.)
+    let of_bytes = |t: Option<&Type>| match t {
+        Some(Type::List(i)) => match **i {
+            Type::Byte => 1u8,
+            Type::Int16 => 2,
+            Type::Int32 => 4,
+            _ => 0,
+        },
+        _ => 0,
+    };
     let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, kind_of) } else { Kind::Other };
     let field = |record: Option<&Type>, k: u32| -> Option<&Type> {
         match record {
@@ -624,22 +633,22 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         // (A list of bytes: what's read of it is a whole number.)
         let list_bytes = match *ins {
             Ins::Item(_, list, _) | Ins::Count(_, list) => of_bytes(type_of(list)),
-            Ins::SetItem(list, ..) | Ins::Push(list, _) | Ins::EachNext(list, ..) => list < locals && of_bytes(types.get(list as usize)),
+            Ins::SetItem(list, ..) | Ins::Push(list, _) | Ins::EachNext(list, ..) if list < locals => of_bytes(types.get(list as usize)),
             Ins::Put(p, _) => match places.get(p as usize) {
                 Some(Place::Item(inner, ..)) => match &**inner {
                     Place::Field(r, k) => match &**r {
                         Place::Local(r) => of_bytes(field(types.get(*r as usize), *k)),
-                        _ => false,
+                        _ => 0,
                     },
-                    _ => false,
+                    _ => 0,
                 },
-                _ => false,
+                _ => 0,
             },
-            _ => false,
+            _ => 0,
         };
         bytes.push(list_bytes);
         reads.push(match *ins {
-            Ins::Item(..) | Ins::EachNext(..) if list_bytes => Kind::Whole,
+            Ins::Item(..) | Ins::EachNext(..) if list_bytes != 0 => Kind::Whole,
             Ins::Field(_, record, k) => field(type_of(record), k).map_or(Kind::Other, kind_of),
             Ins::Item(_, list, _) => match type_of(list) {
                 Some(Type::List(of)) => kind_of(of),

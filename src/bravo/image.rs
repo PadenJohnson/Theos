@@ -34,7 +34,7 @@ use super::share::Counted;
 
 const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// Changed whenever what's written here changes.
-const FORMAT: u16 = 1;
+const FORMAT: u16 = 2;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 
@@ -289,13 +289,15 @@ choice!(Type {
     8 => Choice(a),
     9 => Colour,
     10 => Byte,
-    11 => Thing,
-    12 => Var(a),
-    13 => Unit,
-    14 => NothingYet,
-    15 => EmptyList,
-    16 => EmptyTable,
-    17 => Wrong,
+    11 => Int16,
+    12 => Int32,
+    13 => Thing,
+    14 => Var(a),
+    15 => Unit,
+    16 => NothingYet,
+    17 => EmptyList,
+    18 => EmptyTable,
+    19 => Wrong,
 });
 
 choice!(Op {
@@ -360,28 +362,30 @@ choice!(Builtin {
     24 => WholeToNumber,
     25 => ToBytes,
     26 => FromBytes,
-    27 => TextToNumber,
-    28 => TextToWhole,
-    29 => ToText,
-    30 => Round,
-    31 => Floor,
-    32 => Ceiling,
-    33 => AbsW,
-    34 => AbsN,
-    35 => MinW,
-    36 => MinN,
-    37 => MaxW,
-    38 => MaxN,
-    39 => Random,
-    40 => Ask,
-    41 => Copy,
-    42 => Copied,
-    43 => Sqrt,
-    44 => Sin,
-    45 => Cos,
-    46 => Tan,
-    47 => Atan2,
-    48 => Power,
+    27 => ToInt16,
+    28 => ToInt32,
+    29 => TextToNumber,
+    30 => TextToWhole,
+    31 => ToText,
+    32 => Round,
+    33 => Floor,
+    34 => Ceiling,
+    35 => AbsW,
+    36 => AbsN,
+    37 => MinW,
+    38 => MinN,
+    39 => MaxW,
+    40 => MaxN,
+    41 => Random,
+    42 => Ask,
+    43 => Copy,
+    44 => Copied,
+    45 => Sqrt,
+    46 => Sin,
+    47 => Cos,
+    48 => Tan,
+    49 => Atan2,
+    50 => Power,
 });
 
 choice!(Kind {

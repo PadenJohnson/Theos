@@ -86,6 +86,12 @@ pub(super) fn show(v: &Value) {
             Value::Bytes(b) => {
                 Counted::show(b);
             }
+            Value::Int16s(b) => {
+                Counted::show(b);
+            }
+            Value::Int32s(b) => {
+                Counted::show(b);
+            }
             // (Something marked already has everything in it marked: `share.rs`.)
             Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
                 if Counted::show(items) {
