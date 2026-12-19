@@ -1245,6 +1245,11 @@ Kids mode.
     Raspberry Pi 4's speed); then it keeps it made ready, machine code and all, until it
     restarts, and the next opening takes 2.7 ms. A program changed, or a file it uses
     changed, is made ready afresh. Nothing made is kept on a drive.
+  - **Lists of 16- and 32-bit numbers (new)**: `list of int16` and `list of int32` hold
+    whole numbers from -32768 to 32767 two bytes each and from -2147483648 to 2147483647
+    four bytes each, for sound's samples and tables of codes; everything a list can do they
+    can, `int16s(...)` and `int32s(...)` make them, and a number that doesn't fit stops the
+    program with a sentence. The unpacker written in Bravo is 7% quicker with its tables so.
   - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
     where a list of whole numbers takes sixteen bytes an item: for files, pictures and
     anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,

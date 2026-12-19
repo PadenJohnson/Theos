@@ -138,6 +138,12 @@ bytes. Its items are whole numbers as they're read; one put in that isn't from 0
 stops the program. It goes where a list of whole numbers is wanted (as a copy), and
 `bytes(list)` makes a list of whole numbers one.
 
+A `list of int16` and a `list of int32` are the same for bigger numbers: from -32768 to
+32767 kept two bytes each, and from -2147483648 to 2147483647 kept four bytes each (sound's
+samples, a table of codes, anything that's many numbers of a known size). `int16s(list)` and
+`int32s(list)` make a list of whole numbers one of them, and `[...]` does where one is
+wanted.
+
 ## Something that might be nothing
 
 ```bravo
@@ -1041,6 +1047,8 @@ What every program has:
 - `ask(question)`: shows the question, waits, and gives what's typed as a text
 - `count(x)`: how many items a list has, entries a table has, or letters a text has
 - `bytes(list)`: a list of whole numbers as a `list of byte` (each has to be from 0 to 255)
+- `int16s(list)`: a list of whole numbers as a `list of int16` (each from -32768 to 32767)
+- `int32s(list)`: a list of whole numbers as a `list of int32` (each from -2147483648 to 2147483647)
 - `add(change list, item)`: puts an item at the end of a list
 - `insert(change list, place, item)`: puts an item in a list at a place
 - `remove(change list, place)`: takes an item out of a list; `remove(change table, key)` an entry out of a table

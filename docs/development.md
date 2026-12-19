@@ -92,6 +92,7 @@ may point the other way now.)
 - [Instructions on the kept registers themselves (2026-12-19)](#instructions-on-the-kept-registers-themselves-2026-12-19)
 - [Lists of bytes, a byte each (2026-12-19, later)](#lists-of-bytes-a-byte-each-2026-12-19-later)
 - [Made ready once: Bravo programs kept, machine code and all (2026-12-19, night)](#made-ready-once-bravo-programs-kept-machine-code-and-all-2026-12-19-night)
+- [Lists of 16- and 32-bit numbers (2026-12-19, late night)](#lists-of-16--and-32-bit-numbers-2026-12-19-late-night)
 
 **Games and 3D**
 
@@ -3818,6 +3819,53 @@ Pi 4, or there are several); the kernel's parts in Bravo made into machine code 
 kernel is built (needed by the first part that moves); kept on the drive between restarts
 (only sealed, with a key the drive doesn't hold: the security chip); machine code made for
 the very processor it's on, while it's idle.
+
+## Lists of 16- and 32-bit numbers (2026-12-19, late night)
+
+The next of the kernel's needs ("The kernel in Bravo", 2): `list of int16` and `list of
+int32`, whole numbers from -32768 to 32767 kept two bytes each and from -2147483648 to
+2147483647 kept four, as `list of byte` keeps 0 to 255 a byte each (sound's samples, tables of
+codes, anything that's many numbers of a known size). Built by making the list of bytes'
+code serve all three rather than by copying it:
+
+- **The checker**: `int16` and `int32` only as a list's items (by themselves they're
+  `whole`, and it says so); a whole number goes where one is wanted and is checked when it's
+  put in; `[...]` and `[]` where such a list is wanted are made one, every number written out
+  checked now ("an int32 is a whole number from -2147483648 to 2147483647, and this is
+  2147483648"); `int16s(list)` and `int32s(list)` make a list of whole numbers one (46 of
+  Theos's own words now); any of the three goes where a list of whole numbers is wanted, as a
+  copy.
+- **The interpreter**: `Packed<T>` (`Bytes`, `Int16s`, `Int32s`) and a `Size` trait (what
+  one is in words, the least and most, the conversions), so every list word, item, count,
+  `for each`, `for each change`, `&`, `is`, showing, keeping (`store`) and sharing over the
+  cores is written once and used three ways. What's said when a number doesn't fit names its
+  kind: "an int16 is a whole number from -32768 to 32767, and 32768 was to be put in a list
+  of int16".
+- **Instructions**: each instruction notes how many bytes its list's items take (0 for a
+  list of values, then 1, 2 or 4) instead of whether it's a list of bytes.
+- **Machine code**: the layout looked at as Theos starts now includes the two new kinds'
+  bytes, and a list of 16- or 32-bit numbers must have its bytes, count and room where a list
+  of bytes has them (else no machine code at all). Every place machine code read or wrote a
+  byte takes the item's size: the address moved on by the size for each item, a 16- or 32-bit
+  number read with its sign (`ldrsh`, `ldrsw` on ARM; `movsx`, `movsxd` on PCs) and written
+  as its lowest two or four bytes (`strh`, `str w`; a `mov` with the size's prefix), a number
+  checked to fit before it's written (two comparisons, against the least and the most), and a
+  loop over a list in a working place sees which of the four kinds it is as it goes.
+- **The compiled form** (`image.rs`, format 2): the two new types and words.
+
+**Measured** (`bravotest engine`, Pi 4, 87 KB of text): the unpacker with its code tables
+in lists of 32-bit numbers, 3.8 ms instead of 4.1 (6.6 times Rust); long runs 1.0 ms
+instead of 1.1 (under four times Rust).
+
+**Checked:** `tests/run/ints.bravo` (every list word on both kinds, the least and most of
+each, held where a list of whole numbers is wanted, a record's lists read and set, a list
+held twice changed, a thousand added, a number that doesn't fit stopping the program) with
+machine code and without, kept as bytes and read back, and stepped through; `tests/reject/
+ints.bravo` (the two by themselves, numbers written out that don't fit, a list of whole
+numbers or of 16-bit numbers where 32-bit ones are wanted, the words given what they don't
+take); 804 checks. On Theos, the Terminal's `selftest` runs it with machine code and without
+in the PC test machine, which is what checks the PC's new instructions (the tool runs on the
+Pi's ARM processor).
 
 # Games and 3D
 

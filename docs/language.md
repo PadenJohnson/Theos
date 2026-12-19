@@ -154,6 +154,7 @@ and `let`s, in any order. It starts at `function main()`; or it's an app, which 
 | `text` | words | `"Hello, {name}!"` |
 | `list of T` | things in order, counted from 1 | `[1, 2, 3]`, `[]` |
 | `list of byte` | whole numbers from 0 to 255, kept a byte each (`byte` is only a list's items: a byte by itself is a `whole`) | `[255, 0, 7]` |
+| `list of int16`, `list of int32` | whole numbers from -32768 to 32767 kept two bytes each, and from -2147483648 to 2147483647 kept four bytes each (likewise only a list's items) | `[-1, 30000]` |
 | `table of K to V` | a value for each key (keys are `whole` or `text`) | `["Ann": 31]`, `[:]` |
 | `maybe T` | a `T`, or nothing | `nothing`, or any `T` |
 | a record | things with names | `Item(name: "Milk", price: 1.25)` |
@@ -413,7 +414,7 @@ where a program stopped. Two files of one program can't both have a function, a 
 
 | | |
 |---|---|
-| Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse`, `bytes(l)` (a list of whole numbers as a `list of byte`, each checked) |
+| Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse`, `bytes(l)` (a list of whole numbers as a `list of byte`, each checked), `int16s(l)` and `int32s(l)` (as a `list of int16` or `list of int32`) |
 | Tables | `count`, `t[key]` (a maybe), `t[key] = value`, `has`, `remove(change t, key)`, `keys`, `values`, `clear` |
 | Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
 | Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
@@ -958,8 +959,9 @@ A byte that isn't from 0 to 255, or bytes asked for past the end of the row, sto
 program with a sentence, as an item that isn't there does. What `machine` isn't, and won't
 be for some time, is a way to reach hardware from a program: that needs a way for Theos to
 hand one device to one program as it hands apps their files. Of numbers of an exact size,
-the list of bytes is made; the rest (`int32` and the like, `array 16 of byte`) are still
-only designed: until then `low_bits` does their work. The words for bits are worked out as sums are, by
+lists of bytes and of 16- and 32-bit numbers are made (`list of int16`, `list of int32`);
+the rest (`uint32`, `float32`, `array 16 of byte`) are still only designed: until then
+`low_bits` does their work. The words for bits are worked out as sums are, by
 instructions and machine code (since 18 December 2026): an engine's loops are full of them.
 
 ## Safe by design, and fast for the same reason
@@ -1374,6 +1376,8 @@ What's left of the speed, in order:
 | With a loop's own values kept from round to round (82 KB of text now) | 6.5 ms | 75 ms | 0.54 ms | 12 |
 | With instructions reading and writing the kept registers themselves, and bits and dividing by a power of two as one instruction (19 December) | 5.6 ms | 75 ms | 0.54 ms | 10 |
 | With its bytes in lists of bytes, a byte each (84 KB of text now) | 3.9 ms | 75 ms | 0.59 ms | 7 |
+| The same on today's text (87 KB) | 4.1 ms | 82 ms | 0.58 ms | 7 |
+| With its code tables in lists of 32-bit numbers, four bytes each (19 December, night) | 3.8 ms | 83 ms | 0.58 ms | 7 (6.6) |
 
 A program is made ready on the computer it's starting on (read, checked, turned into
 instructions, then machine code for that processor), and `bravotest engine` says how long
@@ -1405,14 +1409,14 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (796 checks: 97 programs run and held against what they should show,
+   `tools/bravotest` (804 checks: 98 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each kept as bytes and read back (its machine code put somewhere else) and held
    against the same, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
    on one core; 9 programs stepped through, with
    what's seen at each stop; Theos's own apps written in Bravo run as their scripts say;
-   480 mistakes each turned down with its own sentence;
+   492 mistakes each turned down with its own sentence;
    every program in the guide and every word of the language being in it; programs
    nested too deeply to follow; programs that call themselves for ever, take all the
    memory or never end; 30,000 damaged programs).
@@ -1452,9 +1456,9 @@ stops making things from taking the computer's memory.
    first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), small
    functions are written into their callers, and whole numbers are kept in registers
    between instructions and, a loop's own, from one round to the next, which instructions
-   read and write where they are, and lists of bytes are held a byte each. Next: the rest
-   of the numbers of an exact size (lists of 16- and 32-bit numbers first: the unpacker's
-   code tables).
+   read and write where they are, and lists of bytes are held a byte each, and lists of
+   16- and 32-bit numbers two and four bytes each (the unpacker's code tables). Next:
+   registers for a whole function, and numbers (not only whole numbers) kept in them.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the
