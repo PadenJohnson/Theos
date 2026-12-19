@@ -32,24 +32,26 @@ These work in the test machine and are written for real hardware, but nobody has
 on it yet. The feature list marks each *waiting for a try*. What a log should show, and how
 to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
 
-**The E6530's log of 19 December** (build 9994a7a) settled most of the last list: the
-graphics chip draws the Experiments' 3D scenes (shadows too); the USB 3 controller's and the
-sound chip's interrupts are proven; Theos's memory is kept out of apps' reach and 20 devices
-are kept to its own (kept after the trial minute), with USB, the disk, sound, Wi-Fi and the
-video engine all working; the firmware's processor, temperature and PCI lines are there;
-the voice keeps its big weights in 16 bits there. HDMI on its NVIDIA chip was refused again
-on all six ways. **Its next log**, the lines to read:
+**The E6530's logs of 19 December** (builds 9994a7a and 933) settled most of the last list:
+the graphics chip draws the Experiments' 3D scenes (shadows too), now 5.6 ms a picture at
+its fastest clock (17.2 before); the USB 3 controller's and the sound chip's interrupts are
+proven; Theos's memory is kept out of apps' reach and 20 devices are kept to its own, with
+USB, the disk, sound, Wi-Fi and the video engine all working; the voice keeps its big weights
+in 16 bits there, and the 3D Viewer's grain filter rightly keeps 32-bit; Theos installs on
+its disk and starts from it in 4.5 s. HDMI on its NVIDIA chip was refused again on all six
+ways. **Its next log**, the lines to read:
 
+- **The stick, seen after installing**: a `usb: port 6 ... "USB Flash Drive"` line in the
+  installed Theos's log (or `usb: USB 3 port 6: a device the controller didn't say was
+  there ...: setting it up`), then `later: copying 3 file(s) ...` and diagnostics saved on
+  the stick.
 - **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
   monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
   Theos's and nouveau's are held register by register.
-- **The graphics clock**: `intelgt: the graphics clock runs at N MHz (...)` at start and
-  `intelgt: 3D jobs: the fastest graphics clock asked for: N MHz before, N MHz now` once a
-  3D app draws, then an app's `its first 20 jobs for the graphics chip ... took ...` line
-  (17.2 ms for the chip's drawing on 19 December).
-- Not tried on 19 December: **sleep** (with Theos's own interrupts), **a reading aloud**
-  (`starts playing while it's made`), **the ray-traced view's** `3d: the grain filter
-  took ...`, and **CHECKUP.TXT** (Settings > This PC, "Check now").
+- Not tried yet: **sleep** (with Theos's own interrupts), **a reading aloud** (`starts
+  playing while it's made`), **the vault** (Files, To vault, Lock vault), **a Bravo program
+  opened twice** (`bravo: Calculator taken as it was made ready before, in N ms`), and
+  **CHECKUP.TXT** (Settings > This PC, "Check now").
 
 **Other computers:**
 
@@ -73,6 +75,12 @@ on all six ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The stick seen after installing** (19 December, night): the E6530's installed Theos
+  didn't see the Memorex stick (its USB 3 link came up after Theos's first look, and the
+  controller never said so). Now a port's old change bits are cleared at start and, once a
+  second, any USB 3 port with a device on it that isn't set up is set up. Checked in the test
+  machine with the controller's word ignored (`testdeafusb`). The same log: 3D drawing on
+  the chip 5.6 ms a picture at the fastest clock, instead of 17.2.
 - **Made ready once** (19 December, night): a Bravo program made ready (checked, as
   instructions, machine code and all) is kept as bytes and read back with its machine code
   put anywhere (`src/bravo/image.rs`), and Theos keeps things for an app until it restarts
@@ -256,9 +264,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    ([docs/graphics.md](docs/graphics.md), [docs/3d-graphics.md](docs/3d-graphics.md)).
    **Begun** (15 December): on Intel's Ivy Bridge the chip fills in the 3D stage's scenes
    (solid and see-through things, labels, shadows on a table), checked against a player of
-   the chip's commands; **works on the E6530** (19 December), but the chip took 17 ms a
-   picture to draw and 10 ms to copy back, so it now asks for its fastest clock while 3D
-   jobs come (waiting for the next log). Next, in order: the picture and its depths kept in the chip's
+   the chip's commands; **works on the E6530** (19 December): at the fastest clock, which
+   it now asks for while 3D jobs come, the chip draws a picture in 5.6 ms (17.2 before),
+   and copying it back, 10.4 ms, is the largest part left. Next, in order: the picture and its depths kept in the chip's
    memory instead of copied, with the chip's own four samples a pixel and smaller copies of
    pictures; the stage's shaders as the chip's own programs (an assembler checked by the
    same player), so chrome and water go to the chip too; the desktop's windows as layers
