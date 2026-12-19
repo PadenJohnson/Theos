@@ -379,13 +379,34 @@ tested with `--arm`, now at any screen size. Measured on the Pi 4:
 ## The pre-push hook
 
 Pushing `main` runs `.githooks/pre-push` (turn it on once per clone with
-`git config core.hooksPath .githooks`; needs Linux, QEMU and a logged-in `gh`): it rebuilds the
-USB images (the PC's and the Raspberry Pi's), boot-tests the PC's with UEFI and with an old BIOS
-and the Pi's in QEMU's ARM machine (when `qemu-system-aarch64` is on PATH or in
-`$QEMU_AARCH64`), and publishes them as the GitHub release
-[`latest`](https://github.com/PadenJohnson/Theos/releases/tag/latest), so the download always
-matches the code. Then, if a Theos USB stick is plugged in, `tools/update-stick.sh` puts the same
-Theos on it (the PC's or the Pi's, whichever the stick has): only `boot/kernel` on its THEOSBOOT partition is replaced (copied in, checked, then
+`git config core.hooksPath .githooks`; needs Linux, QEMU and a logged-in `gh`). Since 19
+December 2026 there are two kinds of push:
+
+- **An ordinary push** builds the PC's and the Raspberry Pi's release kernels (so nothing that
+  doesn't build goes up), strips and signs them for a stick (`tools/make-usb.sh --kernels`, 8
+  s), and, if a Theos USB stick is plugged in, puts the same Theos on it. About four minutes
+  after a small change. The release on GitHub isn't touched.
+- **A release**, a checkpoint: `tools/release.sh` (or `tools/release.sh 0.10` to give the next
+  version, which commits `VERSION` first) tags the commit `v0.9` and pushes it with its tag.
+  The hook sees the tag, checks it's `VERSION`'s, and then rebuilds the USB images (the PC's
+  and the Raspberry Pi's), boot-tests the PC's with UEFI and with an old BIOS and the Pi's in
+  QEMU's ARM machine (when `qemu-system-aarch64` is on PATH or in `$QEMU_AARCH64`), and
+  publishes them as the GitHub release
+  [`latest`](https://github.com/PadenJohnson/Theos/releases/tag/latest), titled "Theos 0.9
+  (build 925)"; then the stick. About 40 minutes. The release stays as it is until the next
+  checkpoint, whatever is pushed in between.
+
+**Versions.** `VERSION` holds the last checkpoint's version (0.9 is the first). The kernel
+carries it and its build number, which counts the commits (`git rev-list --count HEAD`, so it
+goes up at every push): Settings > About says "0.9, build 925 (2026-12-19)", the log's first
+line `theos: kernel entered (Theos 0.9, build 925, commit d7d038c, 64-bit PC)`, the crash
+screen and the log viewer the same, and an update on a USB drive is named by them too (the
+kernel's `THEOS-VERSION:0.9:925;` mark beside its old `THEOS-KERNEL:` one; kernels from
+before have only that). The stick's update says which it put on: "now has Theos 0.9, build
+925 (d7d038c)".
+
+Then, if a Theos USB stick is plugged in, `tools/update-stick.sh` puts the same Theos on it
+(the PC's or the Pi's, whichever the stick has): only `boot/kernel` on its THEOSBOOT partition is replaced (copied in, checked, then
 renamed over the old one; on an older stick whose 64 MiB THEOSBOOT has no room for two kernels,
 written over the old one and checked; the stick's kernel has no symbol table, `mkimg strip`,
 so it's 1.6 MB smaller, while the build's own copy keeps it for `mkimg sym`), the user's THEOS partition isn't touched, the log the stick carries
@@ -393,19 +414,21 @@ so it's 1.6 MB smaller, while the build's own copy keeps it for `mkimg sym`), th
 `~/.cache/theos-stick-logs` first, and both partitions are unmounted at the end so the stick can
 be pulled straight out. No stick: nothing happens. The script also works on its own.
 
-What makes it quicker (since 2026-12-03): the two kernels build at the same time (the Pi's in
-`target/pi`, so the two cargo runs don't wait for each other); the boot tests boot the images'
-own kernels (`test.sh --no-build`) all at once, each in its own folder (`--out`, 768 MB each);
-the images are compressed for the release once they've booted (alongside the boot tests, xz
-on every core starved the emulated PC until the old BIOS's reads from the USB stick timed out,
-2026-12-10); and the build script no
-longer watches `.git/index` (which `git status` rewrites), which made kernels build from scratch
-when nothing had changed. The release kernels build incrementally (`CARGO_INCREMENTAL=1`):
-after a small change one takes about 40 seconds instead of nearly 5 minutes (measured on the
-Raspberry Pi 4 the hook runs on), at the cost of code split into more pieces, which may run a
-few percent slower; `THEOS_FULL_BUILD=1 git push` builds the usual way. Building release
-kernels by hand, set `CARGO_INCREMENTAL=1` too, or the next push starts from scratch. Each step
-logs to `test-out/` and the hook says how long it has taken so far.
+What makes it quicker (since 2026-12-03): the two kernels build one after the other (the
+Pi's in `target/pi`; both at once restarted the Raspberry Pi 4 they were built on); the
+boot tests boot the images' own kernels (`test.sh --no-build`) all at once, each in its own
+folder (`--out`, 768 MB each); the images are compressed for the release once they've booted
+(alongside the boot tests, xz on every core starved the emulated PC until the old BIOS's
+reads from the USB stick timed out, 2026-12-10); the build script no longer watches
+`.git/index` (which `git status` rewrites), which made kernels build from scratch when
+nothing had changed; and the Family Pack is linked into the images' folders, not copied
+(2026-12-19: 580 s for the images instead of 786). The release kernels build incrementally
+(`CARGO_INCREMENTAL=1`): after a small change one takes about 40 seconds instead of nearly 5
+minutes (measured on the Raspberry Pi 4 the hook runs on), at the cost of code split into
+more pieces, which may run a few percent slower; `THEOS_FULL_BUILD=1 git push` builds the
+usual way. Building release kernels by hand, set `CARGO_INCREMENTAL=1` too, or the next push
+starts from scratch. Each step logs to `test-out/` and the hook says how long it has taken
+so far.
 
 ## Trying it on a real PC
 
@@ -561,6 +584,10 @@ Measured on the push of a452cad (Raspberry Pi 4, 44.7 minutes in all): the two k
   notes name, may not, so it's left as it is until that's decided.
 - **Uploading**: the two images with the Family Pack (1.1 GB each, compressed) are most of
   it, and they change at every push only because their kernel does.
+
+So, asked whether the images need to go up at every push: they don't any more. An ordinary
+push builds the kernels and updates the stick (a few minutes), and the images are made,
+tested and published at checkpoints, each a version (see "The pre-push hook").
 - **Bravo programs** are made ready each time they start (read, checked, turned into
   instructions, then machine code for the processor they're on): measured with `bravotest
   engine`, the Calculator's 833 lines take 8.5 ms and 7.9 ms, the unpacker's 452 lines 3.6

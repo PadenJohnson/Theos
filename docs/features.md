@@ -1968,6 +1968,11 @@ In sections with a sidebar, saved in Theos storage:
   system is replaced; photos, documents and settings stay. Theos says whether the USB copy is
   newer, and a power cut during the update leaves the old or the new version. A PC's Theos is
   never put on a Raspberry Pi, or the other way round.
+- **Versions** (new): Theos has a version, made at each checkpoint (0.9 is the first), and a
+  build number that goes up with every change in between. Settings > About says which this
+  is ("0.9, build 925"), as do the log, the crash screen and an update offered from a USB
+  drive. The download on GitHub is the newest version, published once it's been built and
+  started in the test machine.
 
 ## Diagnostics
 
