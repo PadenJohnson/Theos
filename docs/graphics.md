@@ -533,6 +533,23 @@ can: what's proven is tried first, a picture's holes and the shadows' marks last
 granted apart (the stage leaves a thing with holes, or a table's shadows, to the processor
 where the chip lacks one), and a job that stops the engine costs only what that job tried.
 
+**Tried on the E6530 on 19 December (build 9994a7a)**: `intelrender: scenes work` (two draws
+in a job in 33 us; holes in pictures and shadows on a table too), and the Experiments' scenes
+went to the chip (the first: 1724 x 917, 5 draws, 3,390 triangles, the chip 17.4 ms; shadows
+from the lamp drawn by it too). Its first twenty jobs took on average 0.03 ms checking and
+copying corners, 2.0 ms copying the picture and depths to the chip, 17.2 ms for the chip's
+drawing and 10.2 ms copying back, so the stage's quality steps dropped to plain pictures,
+and at times back to the processor. The chip's own drawing is most of it, and Theos had
+never asked the chip for a clock: on these chips the graphics runs at whatever the firmware
+left until a driver asks (i915 does). So now it asks (`intelgt::clock_busy`): the clock's
+range is read at start (`RP_STATE_CAP`, through the memory controller's registers mirrored
+in the chip's, steps of 50 MHz), and while 3D jobs come the fastest is asked for
+(`RPNSWREQ`, as i915 asks on Sandy and Ivy Bridge); two seconds after the last job, the clock
+the firmware left is asked for again (never lower, so the blitter that puts the desktop on
+the screen is no slower than before). *Waiting for the next log*: `intelgt: the graphics
+clock runs at N MHz (it goes from N to N MHz, N for long)` and `intelgt: 3D jobs: the fastest
+graphics clock asked for: N MHz before, N MHz now`, then the jobs' times again.
+
 **What the next log from the E6530 must show** (build after 2026-12-15, `intelgt::REV` 4, so
 the engines get a fresh trial):
 
@@ -713,6 +730,17 @@ two together, each waiting for the other. That's now a sixth way (`Step::BasePic
 channel given the picture (60 bytes, read; ...)` and whether `HDMI 1: lit` follows. If it's
 refused still, a register dump from Linux's nouveau on the laptop, once it has lit the
 monitor, is the way to compare.
+
+**19 December: refused on the sixth way too.** With an ASUS VG249 on HDMI (1920 x 1080 at
+60 Hz, its EDID read), the chip started, both heads kept their timing, and the base channel
+was given the picture, but the final update was refused as before, "invalid state" (code
+0x0e), on all six ways. One new thing: the base channel hadn't read all its commands when
+the core's update came ("60 bytes, not all read yet"). Every way nouveau has of doing it has
+now been tried as nouveau does it, so the next step is to see the engine as nouveau leaves it
+with the monitor lit: `tools/nvdump.py`, run with `sudo` from a Linux live stick on the
+laptop with the monitor showing the desktop, reads the same registers Theos saves in
+NVREGS.BIN (the same list, the same form) and writes NVREGS-LINUX.BIN beside itself. The two
+files, held register by register, say what nouveau's engine holds that Theos's doesn't.
 
 ## Tested PCs
 

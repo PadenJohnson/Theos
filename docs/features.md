@@ -1416,7 +1416,9 @@ Kids mode.
   desktop, drawing 3D models, showing videos on its overlay plane. If a part ever stops
   answering, it drops out of that line and Theos does that work itself again.
 - **The games' and Experiments' 3D pictures filled in by the graphics chip** (new; Intel
-  Ivy Bridge; *waiting for a try*: written and checked without the chip): Mines,
+  Ivy Bridge; worked on the Latitude E6530 on 19 December 2026, the Experiments' scenes
+  drawn by its chip, shadows too; its pictures still take the chip 17 ms, which is next):
+  Mines,
   Solitaire, Sudoku, Neon Grill, the Experiments and a Bravo program's 3D view hand the
   chip their solid things, see-through things, labels and shadows on a table, and it fills
   them in; the processor still works out where every corner goes and how much light
@@ -1435,7 +1437,8 @@ Kids mode.
   On a Latitude E6530 left alone for four minutes (Wi-Fi joined, a USB mouse): 2,123
   wake-ups a minute, the first core in its deepest sleep 96% of the time, the whole
   processor drawing 5.1 W.
-- **Devices that wake Theos themselves** (new, *waiting for a try*): a USB 3 controller and
+- **Devices that wake Theos themselves** (new; the USB 3 controller's and the sound chip's
+  interrupts worked on the Latitude E6530, 19 December 2026): a USB 3 controller and
   an Intel wired network card now send Theos an interrupt of their own when they have
   something (a key, the mouse moving, a frame from the network), instead of Theos asking
   them every 30 milliseconds. Each is made to send one on purpose at start and trusted
@@ -1963,13 +1966,16 @@ In sections with a sidebar, saved in Theos storage:
 - **The processor's guards** (new): on processors that have them, the kernel never runs
   code from an app's memory (SMEP) and apps can't read where the kernel keeps its tables
   (UMIP).
-- **Theos's memory out of apps' reach** (new, *waiting for a try*): on processors open to
+- **Theos's memory out of apps' reach** (new; on, and everything worked, on the Latitude
+  E6530, 19 December 2026): on processors open to
   Meltdown (Intel's from before 2019, the E6530's among them), an app runs with almost none
   of Theos's memory in its address space: only the code and tables the processor needs to
   come back into Theos (76 pages with four cores, in the emulator), so there's nothing
   for it to read. Every way an app can fail was tried with it on, and deep sleep and
   hibernation with an app running.
-- **Devices kept to Theos's memory** (new, *waiting for a try*): on computers with Intel's
+- **Devices kept to Theos's memory** (new; on for 20 devices, and kept after its trial
+  minute, on the Latitude E6530, 19 December 2026, with USB, the disk, sound, Wi-Fi's chip
+  and videos all working): on computers with Intel's
   VT-d, every device that was there when Theos started may reach only the memory Theos
   gives devices (its heap), not Theos's code, its data or the firmware's memory; a device
   plugged in later (an ExpressCard, Thunderbolt) reaches nothing. Tried carefully: if a

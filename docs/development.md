@@ -112,6 +112,7 @@ may point the other way now.)
 - [Devices that wake Theos, and a check of this computer (2026-12-17, evening)](#devices-that-wake-theos-and-a-check-of-this-computer-2026-12-17-evening)
 - [Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said (2026-12-17, night)](#theoss-memory-out-of-apps-reach-devices-kept-to-it-sound-by-interrupt-waking-by-deadline-secure-boot-said-2026-12-17-night)
 - [NVIDIA: the laptop's HDMI, the base channel's picture (2026-12-17, late)](#nvidia-the-laptops-hdmi-the-base-channels-picture-2026-12-17-late)
+- [The E6530's log of 19 December: 3D on its chip, and the graphics clock (2026-12-19)](#the-e6530s-log-of-19-december-3d-on-its-chip-and-the-graphics-clock-2026-12-19)
 
 # Building, trying and releasing
 
@@ -4550,3 +4551,58 @@ its update interlocked with the base. `tools/nvtest light`: 36 checks.
 bytes, read; state ...)`, then either no refusal and `HDMI 1: lit`, or the refusal's code.
 If it's still refused, the next step is a register dump from Linux's nouveau on the same
 laptop after it has lit the monitor, compared word by word with Theos's.
+
+## The E6530's log of 19 December: 3D on its chip, and the graphics clock (2026-12-19)
+
+The stick came back from the Latitude E6530 with build 9994a7a's logs (THEOSLOG.TXT, and
+LASTLOG.TXT from its shutdown; the DISK-*.TXT beside them are an older build's, from the
+laptop's own disk). Read against the list in STATUS.md:
+
+- **The graphics chip drawing 3D: works.** `intelrender: scenes work` (two draws in a job
+  in 33 us, holes in pictures and shadows on a table too); the Experiments' scenes went to
+  the chip (1724 x 917, 5 draws, 3,390 triangles), shadows from the lamp too. But slowly:
+  the first twenty jobs took on average 0.03 ms on corners, 2.0 ms copying to the chip,
+  **17.2 ms for the chip's drawing** and 10.2 ms copying back, and the stage's quality
+  steps dropped to plain pictures, at times back to the processor.
+- **Interrupts by MSI**: the USB 3 controller's and the sound chip's are proven, and counted
+  each minute (384 and 205 in the first). The timer still woke the processor about 6,000
+  times a minute, kept to every tick by something moving on the screen (the Experiments
+  were running), so the cores' deepest sleep was under 1%.
+- **PTI and the IOMMU**: both on; 20 devices kept to Theos's memory, the setting kept
+  after the trial minute (`iommu` 1, then 2); USB, the disk, sound, Wi-Fi (it joined the
+  home network) and the video engine (H.264, its pictures matching Theos's decoder's) all
+  worked with them.
+- **The firmware**: 8 processor objects, speeds 1200 to 2701 MHz in 16 steps, idle states
+  C1, C2 and C3 from `_CST`; one thermal zone (critical 107 °C); 100 interrupt routes on 14
+  bridges.
+- **The voice**: a test layer took 13.4 ms with 32-bit weights and 13.0 ms with 16-bit, so
+  its big weights are kept in 16 bits there.
+- **HDMI on the NVIDIA chip**: an ASUS VG249 was found on HDMI 1 (1920 x 1080 at 60 Hz),
+  the chip started, both heads kept their timing, the base channel was given the picture,
+  and the update was refused on all six ways, "invalid state" (code 0x0e), the base
+  channel's own commands "not all read yet" when the core's update came.
+- Not tried: sleep, reading aloud, the ray-traced view, the checkup.
+
+**What was done about it.**
+
+- *HDMI*: every way nouveau has of doing it has now been tried as nouveau does it, so the
+  next step is to see the engine as nouveau leaves it. `tools/nvdump.py` is a small script
+  for a Linux live stick on the laptop: with `sudo`, and the monitor lit by nouveau, it
+  reads the chip's registers through the file Linux gives for them (`resource0`, read only,
+  32 bits at a time) and writes the very list Theos saves in NVREGS.BIN, in the same form,
+  as NVREGS-LINUX.BIN. (Checked here: its list is held against `optimus.rs`'s SNAPSHOT, the
+  same 27 ranges; with no NVIDIA chip it says so.)
+- *The graphics clock*: Theos had never asked the chip for one, and on Sandy and Ivy Bridge
+  the graphics runs at whatever the firmware left until a driver asks (Linux's i915 does).
+  Now `intelgt` reads the clock's range at start (`RP_STATE_CAP`, 0x145998, the memory
+  controller's register mirrored in the chip's; RP0, RP1 and RPn in steps of 50 MHz) and
+  where it is (`RPSTAT1`), and logs it; while 3D jobs come it asks for the fastest
+  (`RPNSWREQ`, 0xA008, the step in bits 31 to 25, as i915 asks on these chips), logging the
+  first time what the clock was and what it became; two seconds after the last job it asks
+  for the clock the firmware left (never lower, so the blitter that puts the desktop on the
+  screen is no slower than before); after deep sleep it asks again. Untried: the test
+  machine has no Intel chip.
+
+*What the next log must show:* `intelgt: the graphics clock runs at N MHz (it goes from N to
+N MHz, N for long)`, `intelgt: 3D jobs: the fastest graphics clock asked for: N MHz before,
+N MHz now`, and the jobs' times again; and, from Linux, NVREGS-LINUX.BIN.

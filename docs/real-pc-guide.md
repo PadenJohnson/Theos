@@ -129,7 +129,11 @@ means approving once more.) With Secure Boot off, none of this appears.
   dock's DVI); VGA works on a Latitude E6530. If it stays dark, F12 then S saves the log
   (lines starting `intel:`) to the stick. On laptops that also have an NVIDIA chip, the HDMI
   and DisplayPort sockets may be wired to that chip, which Theos can't light yet (the log's
-  `nvidia:` lines say which sockets are its): use VGA there for now.
+  `nvidia:` lines say which sockets are its): use VGA there for now. To help with that, on a
+  laptop whose HDMI monitor Linux lights: start a Linux live stick (Ubuntu or Fedora) with
+  the monitor plugged in and showing the desktop, put `tools/nvdump.py` on the Theos stick,
+  and run `sudo python3 nvdump.py` from there. It only reads the NVIDIA chip's display
+  registers, and writes NVREGS-LINUX.BIN beside itself for comparing with Theos's own.
 - **A second monitor on an NVIDIA card** is lit on RTX 30 series cards over DisplayPort
   (works on an RTX 3080); HDMI and DVI sockets, and RTX 20 and GTX 16 series cards, are new
   and not yet tried. If it stays dark, press F12, then L to try again, then S to save the log
