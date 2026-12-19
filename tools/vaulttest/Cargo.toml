@@ -1,0 +1,11 @@
+[package]
+name = "vaulttest"
+version = "0.1.0"
+edition = "2021"
+description = "Checks Theos's vault (src/vault.rs, the same code Theos runs) on another computer: files put in and taken out byte for byte, what's kept once and packed, locking, damage found, a job stopped part way"
+
+[dependencies]
+real = { path = "../../src/math/real" }
+
+[profile.release]
+overflow-checks = true
