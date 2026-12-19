@@ -73,6 +73,12 @@ on all six ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Made ready once** (19 December, night): a Bravo program made ready (checked, as
+  instructions, machine code and all) is kept as bytes and read back with its machine code
+  put anywhere (`src/bravo/image.rs`), and Theos keeps things for an app until it restarts
+  (`call::KEEP`): the Calculator opened again starts in 2.7 ms instead of 41 (at a Pi 4's
+  speed). The first piece of ahead-of-time compilation and caching; the rest is under
+  Bravo below.
 - **The vault** (19 December, evening): a place in Files where things are kept in less
   room (every stretch that's the same as one already in kept once, what packs packed) and,
   if wanted, under a passphrase (the vault's key a `.locked` file; pieces and names
@@ -177,6 +183,10 @@ Newest first; each has its account, with figures, in
   kept only where it gains, and only where nobody can see or hear the difference (held
   against the full way by the tests); Settings shows what was chosen, with On and Off for
   comparing.
+- **Ahead-of-time compilation and caching where it measures as helpful** (19 December
+  2026): made once and kept, wherever making it again costs time a person would notice or
+  that's needed elsewhere; nothing that can run kept on a drive unless it's sealed with a
+  key the drive doesn't hold.
 - **Versions and checkpoints** (19 December 2026): the images on GitHub are made, tested and
   published only at a checkpoint, a version (0.9 the first; then 0.10, 0.11...); pushes in
   between build the kernels and update the stick. Theos shows its version and build number
@@ -231,6 +241,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
 3. **The parts, easiest first**, each exact against the Rust and as quick: the engines that
    only work bytes and numbers out (deflate, PNG, zstd, JPEG, the check sums), then the
    file systems, then the drivers, and the core (memory, interrupts, the cores' work) last.
+   The first to move needs Bravo made into machine code ahead of time, when the kernel is
+   built (the kernel has no compiler while it runs): from the bytes `image.rs` keeps
+   (begun 19 December), with what the machine code hands back to carried in the kernel.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
@@ -383,15 +396,21 @@ Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
 1. **More of a program as machine code**, beyond what the kernel's parts need ("The kernel in
    Bravo", 1): counted values written into lists and records; texts compared; tables;
    loops that change each item of a list on every core, and a way to see what was shared
-   out. (Keeping machine code between runs isn't needed: measured, a program is read,
-   checked and given machine code in about a hundredth of a second.)
-2. **More of Theos's own apps in Bravo**: the Clock, then Notes; for them, an app closing
+   out.
+2. **Ahead of time, the next steps** (each when it measures as worth it; [docs/language.md](docs/language.md),
+   "Order of work", 12): the kernel's parts in Bravo made into machine code when the
+   kernel is built (needed by the first part that moves into Bravo); Theos's own programs
+   made ready when Theos is built, so their first opening is quick too (when that's over
+   about 50 ms on a Pi 4: the Calculator is 41); programs kept on the drive between
+   restarts, sealed with a key the drive doesn't hold (after the security chip, Locking
+   7); machine code made for the very processor it's on, while it's idle, and kept.
+3. **More of Theos's own apps in Bravo**: the Clock, then Notes; for them, an app closing
    itself.
-3. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
+4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
    canvas that fills the window); and a way to say part of the state follows a thing.
-4. **Later**: charts in `data`; a place for files many programs share; searching the guide;
+5. **Later**: charts in `data`; a place for files many programs share; searching the guide;
    a written definition of the language, with a version 1 programs can rely on; the visual
    builder (screens laid out by dragging, then blocks for code).
 
