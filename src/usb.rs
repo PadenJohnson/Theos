@@ -179,6 +179,8 @@ pub struct Usb {
     pub bt_save: Option<String>,
     next_id: u32,
     next_hub_poll: u64,
+    /// When `sweep` next looks for devices the controller didn't say were there.
+    next_sweep: u64,
     /// CD/DVD drives inside the PC; the disc in one shows up in `drives` while it's in.
     pub optical: Vec<crate::optical::Optical>,
     /// SD card slots built into the computer; the card in one shows up in `drives`.
@@ -479,6 +481,7 @@ impl Usb {
             bt_save: None,
             next_id: 1,
             next_hub_poll: 0,
+            next_sweep: 0,
             waiting: Vec::new(),
             next_slot_check: 0,
             optical: crate::optical::take(),
@@ -534,6 +537,10 @@ impl Usb {
             }
         }
         let now = TICKS.load(Relaxed);
+        if now >= self.next_sweep {
+            self.next_sweep = now + HZ;
+            changed |= self.sweep();
+        }
         if !self.hubs.is_empty() && now >= self.next_hub_poll {
             self.next_hub_poll = now + HZ / 4;
             changed |= self.poll_hubs();
@@ -557,6 +564,48 @@ impl Usb {
             let ci = self.cameras[k].ctrl;
             let (cams, hcs) = (&mut self.cameras, &mut self.hcs);
             cams[k].pump(&mut hcs[ci]);
+        }
+        changed
+    }
+
+    /// A device on a USB 3 controller's own port that's connected but was never set up,
+    /// set up now: the controller is meant to say when a port changes, and one that didn't
+    /// (its change from before Theos still set, a link slower to come up than the look at
+    /// start) left a stick unseen until it was plugged in again. Looked at once a second;
+    /// a device that can't be set up is tried three times, then left until it's plugged in
+    /// again.
+    fn sweep(&mut self) -> bool {
+        let mut changed = false;
+        for ci in 0..self.hcs.len() {
+            if !matches!(self.hcs[ci], Hc::X(_)) {
+                continue;
+            }
+            for port in 1..=self.hcs[ci].ports() {
+                let connected = self.hcs[ci].port_connected(port);
+                if !connected {
+                    self.failed.retain(|&(c, h, p, _)| !(c == ci && h == 0 && p == port));
+                    continue;
+                }
+                let present = self.devs.iter().any(|d| d.ctrl == ci && d.place.parent.is_none() && d.place.root_port == port);
+                let tries = self.failed.iter().find(|&&(c, h, p, _)| c == ci && h == 0 && p == port).map_or(0, |f| f.3);
+                if present || tries >= 3 {
+                    continue;
+                }
+                kprintln!("usb: {} port {}: a device the controller didn't say was there (status {:#010x}): setting it up", self.hcs[ci].kind(), port, self.hcs[ci].portsc(port));
+                if let Some(speed) = self.hcs[ci].reset_port(port) {
+                    let place = Place { root_port: port, route: 0, depth: 0, tt: None, parent: None };
+                    changed |= self.attach(ci, place, speed);
+                }
+                if !self.devs.iter().any(|d| d.ctrl == ci && d.place.parent.is_none() && d.place.root_port == port) {
+                    match self.failed.iter_mut().find(|f| f.0 == ci && f.1 == 0 && f.2 == port) {
+                        Some(f) => f.3 += 1,
+                        None => self.failed.push((ci, 0, port, 1)),
+                    }
+                    if tries + 1 == 3 {
+                        kprintln!("usb: {} port {}: the device there couldn't be set up; left alone until it's plugged in again", self.hcs[ci].kind(), port);
+                    }
+                }
+            }
         }
         changed
     }

@@ -53,6 +53,11 @@ pub const CC_STALL: u8 = 6;
 pub const CC_SHORT: u8 = 13;
 
 // PORTSC bits
+/// Boot option "testdeafusb": the USB 3 controller's word that a port changed, and the
+/// look at its ports at start, ignored, as if it had said nothing (so only `Usb::sweep`
+/// finds what's plugged in: the check that it does).
+pub static DEAF: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 const PORT_CCS: u32 = 1 << 0;
 const PORT_PED: u32 = 1 << 1;
 const PORT_PR: u32 = 1 << 4;
@@ -414,9 +419,20 @@ impl Xhci {
             }
         }
         wait_until(50, || false); // let link training settle
+        let deaf = DEAF.load(core::sync::atomic::Ordering::Relaxed);
         for p in 1..=max_ports {
-            if hc.portsc(p) & PORT_CCS != 0 {
-                hc.port_changes.push(p);
+            let v = hc.portsc(p);
+            if v & PORT_CCS != 0 {
+                if !deaf {
+                    hc.port_changes.push(p);
+                }
+            } else if v & PORT_CHANGE_BITS != 0 {
+                // Changes left from before Theos (the firmware's, or the reset's) on a port
+                // with nothing on it yet, cleared: while one is set, the controller says
+                // nothing of a device that comes along later (a USB 3 stick whose link took
+                // longer than this to come up went unseen on a Latitude E6530, 19 December
+                // 2026). `Usb::sweep` looks for any that's missed all the same.
+                hc.clear_port_changes(p);
             }
         }
         kprintln!("xhci {}: {} ports, {} slots, {}-byte contexts (registers at {:#x})", hc.name, hc.max_ports, max_slots, csz, bar);
@@ -573,6 +589,7 @@ impl Xhci {
                     residual: status & 0xFF_FFFF,
                     trb: (hi as u64) << 32 | lo as u64,
                 }),
+                EVT_PORT_CHANGE if DEAF.load(core::sync::atomic::Ordering::Relaxed) => {}
                 EVT_PORT_CHANGE => self.port_changes.push((lo >> 24) as u8),
                 _ => {}
             }

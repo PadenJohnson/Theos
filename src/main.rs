@@ -699,6 +699,12 @@ extern "C" fn kernel_main() -> ! {
     if let Some(a) = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("").split_whitespace().find_map(|w| w.strip_prefix("testmmioxhci=")).and_then(|v| u64::from_str_radix(v.trim_start_matches("0x"), 16).ok()) {
         usb::TEST_MMIO_XHCI.store(a, core::sync::atomic::Ordering::Relaxed);
     }
+    // Boot option "testdeafusb": the USB 3 controller's word about its ports ignored, so
+    // only the once-a-second look (`Usb::sweep`) finds what's plugged in.
+    if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "testdeafusb")) {
+        xhci::DEAF.store(true, core::sync::atomic::Ordering::Relaxed);
+        kprintln!("usb: test: the USB 3 controller's word about its ports is ignored (testdeafusb)");
+    }
     let mut usb = Usb::init(boot_disk, boot_disk.is_some() && !boot_internal);
     // Boot option "testphone": a pretend phone (QEMU can't emulate one here).
     if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "testphone")) {
