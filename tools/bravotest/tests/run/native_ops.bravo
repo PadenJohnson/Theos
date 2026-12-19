@@ -1,0 +1,42 @@
+-- Sums and bits read straight from the registers values are kept in, and written straight
+-- into where the answer goes: dividing by a power of two (rounding down, below nothing
+-- too) and what's left over, moving bits by a count written out at every edge, the lowest
+-- bits at every edge, and, or and either with numbers too big to fit in an instruction,
+-- an answer going where one of its own parts is kept, and a product too big at the end.
+
+use machine
+
+function main()
+    let inputs = [0, 1, -1, 7, -7, 4096, -4097, 123456789, -987654321, 1152921504606846975, -1152921504606846975]
+    var total = 0
+    for each x in inputs
+        let a = x div 1 + x div 2 + x div 4096 + x div 1099511627776
+        let b = x mod 1 + x mod 2 + x mod 4096 + x mod 1099511627776
+        let c = shift_left(x, 0) + shift_left(low_bits(x, 8), 1) + shift_left(low_bits(x, 3), 58)
+        let d = shift_right(x, 0) + shift_right(x, 1) + shift_right(x, 63)
+        let e = low_bits(x, 0) + low_bits(x, 1) + low_bits(x, 31) + low_bits(x, 32) + low_bits(x, 62)
+        let f = bits_and(x, 255) + bits_and(x, 1099511627781) + bits_and(x, -4096)
+        let g = bits_or(low_bits(x, 20), -34359738368) + bits_xor(low_bits(x, 40), 3298534883327)
+        let h = bits_and(low_bits(x, 50), low_bits(x, 50)) + low_bits(x, 64) div 3
+        show "{x}: {a} {b} {c} {d} {e} {f} {g} {h}"
+        total = bits_xor(total, a + b + low_bits(c, 50) + d + e + f + g + low_bits(h, 40))
+    end
+    show total
+    -- An answer going where one of its parts is kept, round after round.
+    var p = 3
+    var q = 1000
+    for i from 1 to 40
+        q = p - q
+        p = q + p
+        p = p - i * 3
+    end
+    show "{p} {q}"
+    -- A product too big, with values kept: stopped, with what was shown before.
+    var m = 3
+    for i from 1 to 100
+        m = m * (i + 1)
+        if i mod 5 is 0 then
+            show "{i} {m}"
+        end
+    end
+end
