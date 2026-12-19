@@ -1,5 +1,9 @@
 use machine
 
 function main()
-    show unsigned([1, 2, 300], 1, 2)
+    var big = 299
+    big = big + 1
+    var row: list of byte = [1, 2]
+    add(change row, big)
+    show unsigned(row, 1, 2)
 end

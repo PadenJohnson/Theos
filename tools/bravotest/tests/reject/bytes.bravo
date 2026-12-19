@@ -1,0 +1,24 @@
+function main()
+    var b: byte = 3
+    show b
+end
+---
+function main()
+    let row: list of byte = [1, 2, 300, -1]
+    show row
+end
+---
+function keep(row: list of byte)
+    show count(row)
+end
+
+function main()
+    let numbers = [1, 2, 3]
+    keep(numbers)
+    var t: table of text to byte = [:]
+end
+---
+function main()
+    show bytes("text")
+    show bytes([1.5, 2.0])
+end

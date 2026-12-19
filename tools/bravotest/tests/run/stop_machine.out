@@ -1,1 +1,1 @@
-(stopped at line 4: a byte is a whole number from 0 to 255, and item 3 of these is 300)
+(stopped at line 7: a byte is a whole number from 0 to 255, and 300 was to be put in a list of bytes)

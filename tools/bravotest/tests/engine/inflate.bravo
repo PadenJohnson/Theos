@@ -8,7 +8,7 @@ use machine
 
 -- The packed bytes, read a few bits at a time, lowest first.
 record Bits
-    data: list of whole
+    data: list of byte
     pos: whole = 1  -- the next byte to take in (places count from 1)
     buf: whole = 0  -- the next `n` bits, lowest first
     n: whole = 0
@@ -171,7 +171,7 @@ function read(c: Codes, change b: Bits) returns whole can fail
 end
 
 -- A block's literals and matches, until its end mark.
-function block(change b: Bits, literal: Codes, distance: Codes, change out: list of whole) can fail
+function block(change b: Bits, literal: Codes, distance: Codes, change out: list of byte) can fail
     let len_base = [
         3,
         4,
@@ -388,9 +388,9 @@ function dynamic(change b: Bits, change literal: Codes, change distance: Codes) 
 end
 
 -- Plain deflate unpacked.
-function inflate(data: list of whole) returns list of whole can fail
+function inflate(data: list of byte) returns list of byte can fail
     var b = Bits(data: data)
-    var out: list of whole = []
+    var out: list of byte = []
     var last = false
     while not last
         fill(change b)
@@ -437,7 +437,7 @@ function inflate(data: list of whole) returns list of whole can fail
     return out
 end
 
-function unpack(packed: list of whole) can fail
+function unpack(packed: list of byte) can fail
     write_bytes("out.bin", try inflate(packed))
 end
 

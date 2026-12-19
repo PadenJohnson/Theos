@@ -1,0 +1,83 @@
+-- Lists of bytes, a byte each: everything a list can do, with machine code and without;
+-- handed where a list of whole numbers is wanted (as one), made from one with `bytes`; a
+-- record's list of bytes; one held twice changed; `machine`'s words on them; and a number
+-- put in that isn't a byte, which stops the program.
+
+use machine
+
+record Packet
+    data: list of byte = []
+    sum: whole = 0
+end
+
+function total(numbers: list of whole) returns whole
+    var t = 0
+    for each n in numbers
+        t = t + n
+    end
+    return t
+end
+
+function main()
+    var row: list of byte = [3, 1, 4, 1, 5, 9, 2, 6]
+    show row
+    show "{count(row)} {row[1]} {row[8]}"
+    add(change row, 255)
+    add(change row, 0)
+    insert(change row, 2, 128)
+    show row
+    row[1] = 200
+    show remove(change row, 3)
+    show "{contains(row, 9)} {contains(row, 7)} {find(row, 5) or else 0} {first(row) or else -1} {last(row) or else -1}"
+    sort(change row)
+    show row
+    reverse(change row)
+    show row
+    for each change b in row
+        b = 255 - b
+    end
+    show row
+    var sum = 0
+    for each b in row
+        sum = sum + b
+    end
+    show sum
+    show total(row)
+    let joined = row & bytes([7, 8, 9])
+    show joined
+    show "{joined is bytes([0, 55, 127, 246, 249, 250, 251, 253, 254, 255, 7, 8, 9])} {joined is row}"
+    var empty: list of byte = []
+    show "{count(empty)} {empty}"
+    -- Many added: room is made as they come, and machine code does most of them.
+    var many: list of byte = []
+    for i from 1 to 1000
+        add(change many, i mod 256)
+    end
+    var check = 0
+    for i from 1 to count(many)
+        check = check + many[i] * (i mod 7)
+    end
+    show "{count(many)} {check}"
+    -- A record's list of bytes: items and its count read through it, and items set.
+    var p = Packet(data: bytes([10, 20, 30, 40]))
+    for i from 1 to count(p.data)
+        p.sum = p.sum + p.data[i]
+        p.data[i] = p.data[i] div 2
+    end
+    show "{p.sum} {p.data}"
+    -- Held twice: the one changed gets its own copy.
+    let before = many
+    many[1] = 99
+    add(change many, 7)
+    show "{before[1]} {many[1]} {count(before)} {count(many)}"
+    -- `machine`'s words, on bytes and on whole numbers.
+    let le = bytes_of(258, 2) & bytes_of_text("Hi")
+    show "{unsigned(le, 1, 2)} {text_at(le, 3, 2)} {unsigned([2, 1], 1, 2)}"
+    -- One that isn't a byte.
+    var next = 250
+    while true
+        next = next + 1
+        add(change row, next)
+        show count(row)
+    end
+end
