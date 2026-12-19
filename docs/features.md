@@ -1411,7 +1411,10 @@ Kids mode.
   and VIA chipsets, OHCI on AMD, NVIDIA and others, also as the companions that take a USB 2
   port's slow devices). USB drives, card readers with one slot or several (FAT12/16/32, exFAT,
   NTFS, ext4, HFS+, BitLocker), hubs, printers,
-  phones, keyboards and mice on any port; USB sound devices on USB 3 ports.
+  phones, keyboards and mice on any port; USB sound devices on USB 3 ports. A drive the
+  USB 3 controller doesn't say was plugged in (a stick whose USB 3 link comes up slowly
+  when the computer starts, as the Latitude E6530's did with Theos installed) is found
+  all the same within a second (new).
 - **Bluetooth headphones and speakers** (new, not yet tried on real ones): pair them in
   Settings > Bluetooth like a keyboard or mouse (no number to type), and sound plays through
   them: they appear in Settings > Sound and are chosen by themselves when they connect, as a

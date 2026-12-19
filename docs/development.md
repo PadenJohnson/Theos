@@ -116,6 +116,7 @@ may point the other way now.)
 - [Theos's memory out of apps' reach, devices kept to it, sound by interrupt, waking by deadline, Secure Boot said (2026-12-17, night)](#theoss-memory-out-of-apps-reach-devices-kept-to-it-sound-by-interrupt-waking-by-deadline-secure-boot-said-2026-12-17-night)
 - [NVIDIA: the laptop's HDMI, the base channel's picture (2026-12-17, late)](#nvidia-the-laptops-hdmi-the-base-channels-picture-2026-12-17-late)
 - [The E6530's log of 19 December: 3D on its chip, and the graphics clock (2026-12-19)](#the-e6530s-log-of-19-december-3d-on-its-chip-and-the-graphics-clock-2026-12-19)
+- [Installed on the E6530, its stick unseen; the clock helps 3D (2026-12-19, night)](#installed-on-the-e6530-its-stick-unseen-the-clock-helps-3d-2026-12-19-night)
 
 # Building, trying and releasing
 
@@ -271,6 +272,7 @@ Boot options (`--cmdline`):
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
 | `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
 | `testphone` | A pretend phone with photos, a video and a document |
+| `testdeafusb` | The USB 3 controller's word about its ports ignored (the events, and the look at start), so only the once-a-second look (`Usb::sweep`) finds what's plugged in: `usb: USB 3 port N: a device the controller didn't say was there ...: setting it up` for each |
 | `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
 | `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
 | `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
@@ -4797,3 +4799,54 @@ laptop's own disk). Read against the list in STATUS.md:
 *What the next log must show:* `intelgt: the graphics clock runs at N MHz (it goes from N to
 N MHz, N for long)`, `intelgt: 3D jobs: the fastest graphics clock asked for: N MHz before,
 N MHz now`, and the jobs' times again; and, from Linux, NVREGS-LINUX.BIN.
+
+## Installed on the E6530, its stick unseen; the clock helps 3D (2026-12-19, night)
+
+The Memorex stick came back from the Latitude E6530 with four logs: its own two from
+starting off the stick (THEOSLOG.TXT, LASTLOG.TXT) and the installed Theos's two
+(DISK-THEOSLOG.TXT, DISK-LASTLOG.TXT, which the stick's Theos copies over from the disk). The
+report: after installing, the stick couldn't be seen in Files or anywhere else to save to.
+
+**Why.** Started off the stick, Theos finds it on the USB 3 controller's port 6
+(`0718:7722 Super "USB Flash Drive"`). Started off the disk, `usb: 6 device(s), 0 drive(s)`,
+and at the end of the start the port reads `0x000a1203`: a device connected (CCS), its port
+enabled (PED) at USB 3 speed, link up (U0), and two change bits still set, the connection's
+(CSC) and the warm reset's (WRC). Theos had never looked at it. A USB 3 controller is meant
+to say, as an event, whenever a port changes; Theos lists the ports that have a device 50 ms
+after powering them, and takes the rest from those events. This stick's link came up later
+than that, and no event came: while a port's change bits are left set from before (the
+firmware's, or the controller's reset), a new change isn't announced. Started off the stick,
+Theos waits up to three seconds for its own stick, polling, which is why it was found there.
+(The `port 2 ... device setup failed: Failed(4)` in both logs is something else, gone by the
+end of the start; it was the same before.) The installer's three big files left to copy
+later (`later: 3 big file(s) ... still to copy`) were waiting for the same stick.
+
+**Fixed, two ways** (`xhci.rs`, `usb.rs`):
+- At start, a port with nothing on it yet has any change bits left from before cleared, so
+  a device that comes along afterwards is announced.
+- `Usb::sweep`, once a second: any port of a USB 3 controller with a device connected but
+  not set up is set up then (logged: `usb: USB 3 port 6: a device the controller didn't say
+  was there (status ...): setting it up`); a device that can't be set up is tried three
+  times and then left until it's plugged in again, as behind a hub.
+
+*Checked* in the test machine with a new boot option, `testdeafusb`, which ignores the USB 3
+controller's word about its ports altogether: the drive, the keyboard and the mouse were all
+found by the sweep, and Files listed the drive. Without it, a drive plugged in after the start
+is set up once, by the event, and the sweep finds nothing to do.
+
+**The rest of the logs:**
+- **The graphics clock** works as meant: `the graphics clock runs at 350 MHz (it goes from
+  350 to 1300 MHz, 650 for long)`, then `3D jobs: the fastest graphics clock asked for: 350
+  MHz before, 1300 MHz now`. The Experiments' 3D jobs on the chip (1724x917): drawing 5.6 ms
+  a picture instead of 17.2, copying up 1.9 ms, copying the picture back 10.4 ms, which is now
+  the largest part (next: the picture shown straight from the chip's memory, not copied back).
+- **The grain filter** chose by itself: 629 ns a pixel with 16-bit numbers against 245 with
+  32-bit on this processor (no F16C), so 32-bit is kept here.
+- Started in 4.5 s from the disk and from the stick (20.9 and 24.6 s after power on).
+- Not tried this time: sleep, a reading aloud, the vault, Bravo's made-ready-once, and HDMI's
+  register dump from Linux.
+
+*What the next log must show:* the stick found after installing (a `usb: port 6 ...
+"USB Flash Drive"` line, or the sweep's line), `later: copying 3 file(s) ...`, and
+diagnostics saved on the stick from the installed Theos.
+
