@@ -11,9 +11,10 @@ its measurements, is in [docs/development.md](docs/development.md), by subject.
 - **What it does.** Everything in [docs/features.md](docs/features.md) works today in the
   test machine (QEMU), as a PC and as a 64-bit ARM computer. The README has the short
   version and the screenshots.
-- **How that's known.** Every push builds Theos for both kinds of computer, starts each in
-  the test machine (a PC from UEFI and from BIOS), and only then publishes the USB images
-  as the release `latest`. The host tools under [tools/](tools/README.md) check the parts
+- **How that's known.** Every push builds Theos for both kinds of computer. At each
+  checkpoint (a version: 0.9 is the first) the USB images are made, started in the test
+  machine (a PC from UEFI and from BIOS, and a Raspberry Pi), and only then published as
+  the release `latest`, named by the version (`tools/release.sh`). The host tools under [tools/](tools/README.md) check the parts
   that can be checked without a computer to run on (file systems, the maths, printing,
   the 3D core, the voice, the language).
 - **Real computers it has run on:** an AMD Ryzen 7 5800X on an ASUS ROG STRIX B550-F with a
@@ -79,10 +80,12 @@ Newest first; each has its account, with figures, in
   **Delete**, **Lock vault** in it. The repository's source and docs, 17.5 MB, kept in 9.1
   MB; nothing deleted from where it was until it's been read back the same; 54 checks in
   `tools/vaulttest` and `selftest=vault`.
-- **A quicker push** (19 December): the Family Pack is linked into the images' folders
-  instead of copied (194 s a copy on the Pi, twice a push). Measured where the rest goes:
-  compressing the images is the next largest part, and `zstd` does it in a fifth of
-  xz's time for the same size, but balenaEtcher may not take `.zst` files.
+- **Versions, and a quicker push** (19 December): an ordinary push now builds the kernels
+  and updates the stick (a few minutes); the USB images are made, tested and published only
+  at a checkpoint, a version (`tools/release.sh`; 0.9 the first), and Theos shows its
+  version and build number. The images themselves are quicker to make (the Family Pack
+  linked, not copied: 580 s instead of 786); compressing them with `zstd` would take a
+  fifth of xz's time, but balenaEtcher may not take `.zst` files.
 - **The E6530's log of 19 December**: the graphics chip draws 3D scenes there, interrupts
   by MSI, PTI and the IOMMU all work, Wi-Fi and videos too; HDMI was refused on all six
   ways, so a register dump from Linux on the laptop is next (`tools/nvdump.py`), and the 3D
@@ -174,6 +177,10 @@ Newest first; each has its account, with figures, in
   kept only where it gains, and only where nobody can see or hear the difference (held
   against the full way by the tests); Settings shows what was chosen, with On and Off for
   comparing.
+- **Versions and checkpoints** (19 December 2026): the images on GitHub are made, tested and
+  published only at a checkpoint, a version (0.9 the first; then 0.10, 0.11...); pushes in
+  between build the kernels and update the stick. Theos shows its version and build number
+  ("0.9, build 925").
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
