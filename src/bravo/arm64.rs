@@ -231,6 +231,93 @@ impl Asm for Arm64 {
         self.b_cond(NE, over);
     }
 
+    fn sum3(&mut self, s: Sum, d: u8, a: u8, b: u8, over: Label) {
+        let (d, a, b) = (x(d), x(a), x(b));
+        match s {
+            // adds / subs d, a, b; b.vs over
+            Sum::Add | Sum::Sub => {
+                self.put(if s == Sum::Add { 0xAB00_0000 } else { 0xEB00_0000 } | b << 16 | a << 5 | d);
+                self.b_cond(VS, over);
+            }
+            // The top half of the product, then the bottom: it fits if the top is nothing
+            // but the bottom's sign.
+            _ => {
+                self.put(0x9B40_7C00 | b << 16 | a << 5 | T);
+                self.put(0x9B00_7C00 | b << 16 | a << 5 | d);
+                self.put(0xEB80_001F | d << 16 | 63 << 10 | T << 5);
+                self.b_cond(NE, over);
+            }
+        }
+    }
+
+    fn sum_k(&mut self, sub: bool, d: u8, a: u8, k: i64, over: Label) {
+        let (d, a) = (x(d), x(a));
+        // (A small number in the instruction itself; a bigger one in x13 first.)
+        let (sub, k) = if k < 0 && k > -4096 { (!sub, -k) } else { (sub, k) };
+        if (0..4096).contains(&k) {
+            self.put(if sub { 0xF100_0000 } else { 0xB100_0000 } | (k as u32) << 10 | a << 5 | d);
+        } else {
+            self.wide(T, k as u64);
+            self.put(if sub { 0xEB00_0000 } else { 0xAB00_0000 } | T << 16 | a << 5 | d);
+        }
+        self.b_cond(VS, over);
+    }
+
+    fn if_cmp_k(&mut self, c: Cond, a: u8, k: i64, to: Label) {
+        let a = x(a);
+        if (0..4096).contains(&k) {
+            // cmp a, #k
+            self.put(0xF100_001F | (k as u32) << 10 | a << 5);
+        } else if k < 0 && k > -4096 {
+            // cmn a, #-k
+            self.put(0xB100_001F | ((-k) as u32) << 10 | a << 5);
+        } else {
+            self.wide(T, k as u64);
+            self.cmp(a, T);
+        }
+        self.b_cond(signed(c), to);
+    }
+
+    fn logic(&mut self, b: Bit, d: u8, a: u8, bb: u8) {
+        let op = match b {
+            Bit::And => 0x8A00_0000,
+            Bit::Or => 0xAA00_0000,
+            _ => 0xCA00_0000,
+        };
+        self.put(op | x(bb) << 16 | x(a) << 5 | x(d));
+    }
+
+    fn logic_k(&mut self, b: Bit, d: u8, a: u8, k: i64) {
+        self.wide(T, k as u64);
+        let op = match b {
+            Bit::And => 0x8A00_0000,
+            Bit::Or => 0xAA00_0000,
+            _ => 0xCA00_0000,
+        };
+        self.put(op | T << 16 | x(a) << 5 | x(d));
+    }
+
+    fn shift_k(&mut self, left: bool, d: u8, a: u8, k: u32) {
+        let k = k & 63;
+        if left {
+            // lsl d, a, #k (ubfm d, a, #(64 - k) mod 64, #(63 - k))
+            self.put(0xD340_0000 | ((64 - k) % 64) << 16 | (63 - k) << 10 | x(a) << 5 | x(d));
+        } else {
+            // asr d, a, #k (sbfm d, a, #k, #63)
+            self.put(0x9340_0000 | k << 16 | 63 << 10 | x(a) << 5 | x(d));
+        }
+    }
+
+    fn low_k(&mut self, d: u8, a: u8, k: u32) {
+        match k {
+            0 => self.wide(x(d), 0),
+            // mov d, a
+            64.. => self.put(0xAA00_03E0 | x(a) << 16 | x(d)),
+            // ubfx d, a, #0, #k (ubfm d, a, #0, #(k - 1))
+            _ => self.put(0xD340_0000 | (k - 1) << 10 | x(a) << 5 | x(d)),
+        }
+    }
+
     fn bits(&mut self, b: Bit, out: Label) {
         let (a, c, t) = (x(0), x(1), x(3));
         match b {

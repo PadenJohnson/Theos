@@ -254,6 +254,22 @@ pub trait Asm {
     fn add(&mut self, a: u8, b: u8, over: Label);
     fn sub(&mut self, a: u8, b: u8, over: Label);
     fn mul(&mut self, a: u8, b: u8, over: Label);
+    /// `d = a + b` (or less, or times) for any `a` and `b`, into `d`, one of 0 to 3 that
+    /// isn't `b`: to `over` if it's past what a whole number holds (with `a` and `b` as
+    /// they were).
+    fn sum3(&mut self, s: Sum, d: u8, a: u8, b: u8, over: Label);
+    /// `d = a + k` or `a - k`, for a whole number written out.
+    fn sum_k(&mut self, sub: bool, d: u8, a: u8, k: i64, over: Label);
+    /// Go to, if a register compares so with a whole number written out.
+    fn if_cmp_k(&mut self, c: Cond, a: u8, k: i64, to: Label);
+    /// `d = a` and, or, or either-but-not-both `b`, for any of them.
+    fn logic(&mut self, b: Bit, d: u8, a: u8, bb: u8);
+    /// The same with a whole number written out.
+    fn logic_k(&mut self, b: Bit, d: u8, a: u8, k: i64);
+    /// `d = a` moved left (bits off the top gone) or right (the sign kept) by `k`, 0 to 63;
+    /// and `d` = the lowest `k` bits of `a`, 0 to 64.
+    fn shift_k(&mut self, left: bool, d: u8, a: u8, k: u32);
+    fn low_k(&mut self, d: u8, a: u8, k: u32);
     /// Register 0's bits with register 1's into register 0: and, or, either but not both;
     /// moved left (bits off the top gone) or right (the sign kept) as many places as
     /// register 1 says, or kept to that many of the lowest. To `out` if register 1 isn't
@@ -1003,6 +1019,9 @@ struct Maker<'a, A: Asm> {
     tramps: Vec<(Label, [Option<(u32, bool)>; KEPT], u32)>,
     /// How many of the instructions after this one its machine code has done too.
     skip: usize,
+    /// Kept registers this instruction reads straight from (`src`): none of them may be
+    /// given to anything else until it's done.
+    busy: Vec<usize>,
 }
 
 impl<A: Asm> Maker<'_, A> {
@@ -1141,7 +1160,7 @@ impl<A: Asm> Maker<'_, A> {
     /// date, or (`spill`) one written back first. Never one this instruction's way back
     /// to the interpreter will write from.
     fn free_reg(&mut self, spill: bool) -> Option<usize> {
-        let mine = |m: &Self, k: usize| m.snap.iter().any(|(_, r)| *r == k);
+        let mine = |m: &Self, k: usize| m.snap.iter().any(|(_, r)| *r == k) || m.busy.contains(&k);
         // (A free one the loop doesn't keep its own values in, first.)
         let homes: Vec<usize> = self.home.get(self.pc).map_or(Vec::new(), |h| h.iter().map(|(_, k)| *k).collect());
         if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_none() && !mine(self, *k) && !homes.contains(k)) {
@@ -1210,12 +1229,27 @@ impl<A: Asm> Maker<'_, A> {
         }
         self.a.load(r, slot, at);
         if self.keeping && at == HELD && r < FIRST_KEPT && slot < self.chunk.locals && self.chunk.kinds.get(slot as usize) == Some(&Kind::Whole) && self.read_soon(slot) {
-            let home = self.home_of(slot).filter(|k| self.kept[*k].is_none() && !self.snap.iter().any(|(_, r)| r == k));
+            let home = self.home_of(slot).filter(|k| self.kept[*k].is_none() && !self.snap.iter().any(|(_, r)| r == k) && !self.busy.contains(k));
             if let Some(k) = home.or_else(|| self.free_reg(false)) {
                 self.a.mov(FIRST_KEPT + k as u8, r);
                 self.kept[k] = Some((slot, false));
             }
         }
+    }
+
+    /// The register a whole number is in, to read it from: the one it's kept in, or `r`
+    /// (one of 0 to 3) with it loaded there.
+    fn src(&mut self, slot: u32, r: u8) -> u8 {
+        if let Some(k) = self.kept_of(slot) {
+            self.busy.push(k);
+            return FIRST_KEPT + k as u8;
+        }
+        self.ld(r, slot, HELD);
+        // (Loading it may have kept it: that register's busy too, though `r` is read.)
+        if let Some(k) = self.kept_of(slot) {
+            self.busy.push(k);
+        }
+        r
     }
 
     fn ld_byte(&mut self, r: u8, slot: u32, at: u32) {
@@ -1327,6 +1361,36 @@ impl<A: Asm> Maker<'_, A> {
         }
     }
 
+    /// The kept register a whole number worked out for a place can be written straight
+    /// into, with what's kept updated (the place kept there, ahead of memory); `None`: into
+    /// a working register and `put_whole`. `early`: a way back to the interpreter may
+    /// still be taken after it's written, so not the register that way writes the place
+    /// from.
+    fn dest(&mut self, slot: u32, early: bool) -> Option<u8> {
+        if !self.keeping || !self.read_soon(slot) {
+            return None;
+        }
+        let own = self.kept_of(slot);
+        if early && own.is_some_and(|k| self.snap.iter().any(|(_, r)| *r == k)) {
+            return None;
+        }
+        self.release(slot);
+        let k = match own {
+            Some(k) => Some(k),
+            None => match self.home_of(slot).filter(|k| !self.snap.iter().any(|(_, r)| r == k) && !self.busy.contains(k)) {
+                Some(k) => {
+                    self.write_back(k);
+                    self.kept[k] = None;
+                    Some(k)
+                }
+                None => self.free_reg(true),
+            },
+        };
+        let k = k?;
+        self.kept[k] = Some((slot, true));
+        Some(FIRST_KEPT + k as u8)
+    }
+
     /// A whole number into a place: kept in a register where there's one (memory is
     /// written later, where something else may read it), or what it holds and that it's
     /// a whole number written to memory. Done last in an instruction, after anything that
@@ -1337,7 +1401,7 @@ impl<A: Asm> Maker<'_, A> {
         let own = self.kept_of(slot);
         self.release(slot);
         let k = if self.keeping && self.read_soon(slot) {
-            let home = self.home_of(slot).filter(|k| !self.snap.iter().any(|(_, r)| r == k));
+            let home = self.home_of(slot).filter(|k| !self.snap.iter().any(|(_, r)| r == k) && (!self.busy.contains(k) || self.kept[*k].is_some_and(|(s, _)| s == slot)));
             match (own, home) {
                 (Some(k), _) => Some(k),
                 (None, Some(k)) => {
@@ -1409,7 +1473,80 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         match op {
-            Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
+            Op::AddW | Op::SubW | Op::MulW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
+                let out = self.out(pc);
+                let a = self.src(x, 0);
+                let s = match op {
+                    Op::AddW => Sum::Add,
+                    Op::SubW => Sum::Sub,
+                    _ => Sum::Mul,
+                };
+                let b = match y {
+                    Some(y) => Some(self.src(y, 1)),
+                    None if s == Sum::Mul => {
+                        self.a.number(1, whole);
+                        Some(1)
+                    }
+                    None => None,
+                };
+                let to = self.dest(d, true);
+                let r = to.unwrap_or(0);
+                match b {
+                    Some(b) => self.a.sum3(s, r, a, b, out),
+                    None => self.a.sum_k(s == Sum::Sub, r, a, whole, out),
+                }
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            // Bits with how many written out, and dividing by a power of two (rounding down,
+            // as moving right does; what's left over is the lowest bits): one instruction,
+            // straight into where the answer goes, nothing to check.
+            Op::ShlW | Op::ShrW | Op::LowW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW
+                if y.is_none()
+                    && kd == Whole
+                    && kx == Whole
+                    && match op {
+                        Op::ShlW | Op::ShrW => (0..64).contains(&whole),
+                        Op::LowW => (0..=64).contains(&whole),
+                        Op::DivW | Op::ModW => whole > 0 && whole & (whole - 1) == 0,
+                        _ => true,
+                    } =>
+            {
+                let a = self.src(x, 0);
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                let log = whole.trailing_zeros();
+                match op {
+                    Op::ShlW => self.a.shift_k(true, t, a, whole as u32),
+                    Op::ShrW => self.a.shift_k(false, t, a, whole as u32),
+                    Op::LowW => self.a.low_k(t, a, whole as u32),
+                    Op::DivW => self.a.shift_k(false, t, a, log),
+                    Op::ModW => self.a.low_k(t, a, log),
+                    Op::AndW => self.a.logic_k(Bit::And, t, a, whole),
+                    Op::OrW => self.a.logic_k(Bit::Or, t, a, whole),
+                    _ => self.a.logic_k(Bit::Xor, t, a, whole),
+                }
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            Op::AndW | Op::OrW | Op::XorW if kd == Whole && kx == Whole && ky == Some(Whole) => {
+                let a = self.src(x, 0);
+                let b = self.src(y.unwrap_or(x), 1);
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                let bit = match op {
+                    Op::AndW => Bit::And,
+                    Op::OrW => Bit::Or,
+                    _ => Bit::Xor,
+                };
+                self.a.logic(bit, t, a, b);
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            Op::DivW | Op::ModW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
                 let out = self.out(pc);
                 self.ld(0, x, HELD);
                 match y {
@@ -1540,6 +1677,20 @@ impl<A: Asm> Maker<'_, A> {
             }
             let to = self.to(to);
             self.a.if_cmp_n(cond, 0, 1, so, to);
+        } else if kind == Kind::Whole {
+            let c = if so { cond } else { cond.not() };
+            let a = self.src(x, 0);
+            match y {
+                Some(y) => {
+                    let b = self.src(y, 1);
+                    let to = self.to(to);
+                    self.a.if_cmp(c, a, b, to);
+                }
+                None => {
+                    let to = self.to(to);
+                    self.a.if_cmp_k(c, a, whole, to);
+                }
+            }
         } else {
             self.both(kind, x, y, whole);
             let to = self.to(to);
@@ -1642,41 +1793,35 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::RepeatNext(left, to) if self.kind(left) == Whole => {
                 let out = self.out(pc);
-                self.ld(0, left, HELD);
-                self.a.number(1, 0);
+                let a = self.src(left, 0);
                 let to = self.to(to);
-                self.a.if_cmp(Cond::Le, 0, 1, to);
+                self.a.if_cmp_k(Cond::Le, a, 0, to);
                 self.a.round(out);
-                self.a.number(1, 1);
-                self.a.sub(0, 1, out);
+                self.a.sum_k(true, 0, a, 1, out);
                 self.put_whole(left, 0);
             }
             Ins::RangeNext(r, slot, to) if self.kind(r) == Whole && self.kind(r + 1) == Whole && self.kind(r + 2) == Whole && self.free(slot, Whole) => {
                 let out = self.out(pc);
                 let (down, on) = (self.a.label(), self.a.label());
-                self.ld(0, r, HELD);
-                self.ld(1, r + 1, HELD);
-                self.ld(2, r + 2, HELD);
-                self.a.number(3, 0);
+                let (now, end, step) = (self.src(r, 0), self.src(r + 1, 1), self.src(r + 2, 2));
                 let over = self.to(to);
                 // (Going up, past the end is over; going down, below it is.)
-                self.a.if_cmp(Cond::Lt, 2, 3, down);
-                self.a.if_cmp(Cond::Gt, 0, 1, over);
+                self.a.if_cmp_k(Cond::Lt, step, 0, down);
+                self.a.if_cmp(Cond::Gt, now, end, over);
                 self.a.jump(on);
                 self.a.bind(down);
-                self.a.if_cmp(Cond::Lt, 0, 1, over);
+                self.a.if_cmp(Cond::Lt, now, end, over);
                 self.a.bind(on);
                 self.a.round(out);
-                self.put_whole(slot, 0);
+                self.put_whole(slot, now);
             }
             Ins::RangeStep(r, top) if self.kind(r) == Whole && self.kind(r + 2) == Whole => {
                 // (Past what a whole number holds: the loop is over, as it is for the
                 // interpreter, with nothing changed: what's kept is as it was before the
                 // sum, on that way.)
                 let done = self.a.label();
-                self.ld(0, r, HELD);
-                self.ld(1, r + 2, HELD);
-                self.a.add(0, 1, done);
+                let (now, step) = (self.src(r, 0), self.src(r + 2, 1));
+                self.a.sum3(Sum::Add, 0, now, step, done);
                 let before = (self.kept, self.fields_of);
                 self.put_whole(r, 0);
                 self.go(top);
@@ -1702,15 +1847,19 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Item(d, list, index) if self.reads().plain() && self.free(d, self.reads()) && self.kind(index) == Whole => {
                 // (Item 1 is the first: one less, and it has to be below how many there are.)
                 let out = self.out(pc);
-                self.ld(1, index, HELD);
-                self.a.number(3, 1);
-                self.a.sub(1, 3, out);
+                let i = self.src(index, 1);
+                self.a.sum_k(true, 1, i, 1, out);
                 self.items(list, true, None);
                 self.a.if_below(1, 2, false, out);
                 self.a.step_on(0, 1);
                 if self.reads() == Whole {
-                    self.a.load_at(3, 0, HELD);
-                    self.put_whole(d, 3);
+                    match self.dest(d, false) {
+                        Some(r) => self.a.load_at(r, 0, HELD),
+                        None => {
+                            self.a.load_at(3, 0, HELD);
+                            self.put_whole(d, 3);
+                        }
+                    }
                 } else {
                     self.a.load_at(3, 0, 0);
                     self.st(d, 0, 3);
@@ -1768,13 +1917,18 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.step_on(0, 1);
                 self.ld(3, src, 0);
                 self.a.store_at(0, 0, 3);
-                self.ld(3, src, HELD);
-                self.a.store_at(0, HELD, 3);
+                let v = self.src(src, 3);
+                self.a.store_at(0, HELD, v);
             }
             Ins::Field(d, record, field) if self.reads() == Whole && self.free(d, Whole) && field < FIELDS => {
                 self.fields(record, None);
-                self.a.load_at(3, 0, field * VALUE + HELD);
-                self.put_whole(d, 3);
+                match self.dest(d, false) {
+                    Some(r) => self.a.load_at(r, 0, field * VALUE + HELD),
+                    None => {
+                        self.a.load_at(3, 0, field * VALUE + HELD);
+                        self.put_whole(d, 3);
+                    }
+                }
             }
             Ins::Field(d, record, field) if self.reads().plain() && self.free(d, self.reads()) && field < FIELDS => {
                 self.fields(record, None);
@@ -1788,8 +1942,8 @@ impl<A: Asm> Maker<'_, A> {
                 self.fields(record, Some(out));
                 self.ld(3, src, 0);
                 self.a.store_at(0, field * VALUE, 3);
-                self.ld(3, src, HELD);
-                self.a.store_at(0, field * VALUE + HELD, 3);
+                let v = self.src(src, 3);
+                self.a.store_at(0, field * VALUE + HELD, v);
             }
             // A changing loop over a list that's one of the function's own names: the
             // next item out of the list into its place (the list's own place holds
@@ -1883,10 +2037,9 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.step_on(2, 1);
                 self.ld(3, src, 0);
                 self.a.store_at(2, 0, 3);
-                self.ld(3, src, HELD);
-                self.a.store_at(2, HELD, 3);
-                self.a.number(3, 1);
-                self.a.add(1, 3, out);
+                let v = self.src(src, 3);
+                self.a.store_at(2, HELD, v);
+                self.a.sum_k(false, 1, 1, 1, out);
                 self.a.store_at(0, self.lay.len, 1);
             }
             Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
@@ -1938,8 +2091,8 @@ impl<A: Asm> Maker<'_, A> {
         self.a.if_cmp(Cond::Ne, 2, 3, out);
         self.ld(3, src, 0);
         self.a.store_at(0, 0, 3);
-        self.ld(3, src, HELD);
-        self.a.store_at(0, HELD, 3);
+        let v = self.src(src, 3);
+        self.a.store_at(0, HELD, v);
         true
     }
 
@@ -1974,16 +2127,23 @@ impl<A: Asm> Maker<'_, A> {
         self.a.load_at(0, 0, field * VALUE + HELD);
         match next {
             Ins::Item(d, _, i) => {
-                self.ld(1, i, HELD);
-                self.a.number(3, 1);
-                self.a.sub(1, 3, out);
+                let i = self.src(i, 1);
+                self.a.sum_k(true, 1, i, 1, out);
                 self.a.load_at(2, 0, self.lay.len);
                 self.a.if_below(1, 2, false, out);
                 self.a.load_at(0, 0, self.lay.items);
                 self.a.step_on(0, 1);
                 if reads == Kind::Whole {
-                    self.a.load_at(3, 0, HELD);
-                    self.put_whole(d, 3);
+                    self.pc = pc + 1;
+                    let to = self.dest(d, false);
+                    self.pc = pc;
+                    match to {
+                        Some(r) => self.a.load_at(r, 0, HELD),
+                        None => {
+                            self.a.load_at(3, 0, HELD);
+                            self.put_whole(d, 3);
+                        }
+                    }
                 } else {
                     self.a.load_at(3, 0, 0);
                     self.st(d, 0, 3);
@@ -2272,7 +2432,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new() };
+    let mut m = Maker { a, lay, code, chunk, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new() };
     let mut made = vec![false; n];
     // (Whether the code made last goes on into the next instruction's.)
     let mut falls = false;
@@ -2305,6 +2465,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
             m.forget();
         }
         m.snap = (0..KEPT).filter_map(|k| m.kept[k].filter(|(_, dirty)| *dirty).map(|(slot, _)| (slot, k))).collect();
+        m.busy.clear();
         made[pc] = m.one(pc, *ins);
         // (Instructions done with this one's machine code: made, with none of their own.)
         let first = pc;

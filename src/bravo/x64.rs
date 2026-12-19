@@ -214,6 +214,158 @@ impl Asm for X64 {
         self.far(&[0x0F, 0x80], over);
     }
 
+    fn sum3(&mut self, s: Sum, d: u8, a: u8, b: u8, over: Label) {
+        // (Where the answer goes is the second thing: the two the other way round for a sum
+        // or a product; for a difference, worked out in r8 and moved.)
+        let (a, b) = if d == b && d != a && s != Sum::Sub { (b, a) } else { (a, b) };
+        if d == b && d != a {
+            // mov r8, a; sub r8, b; jo over; mov d, r8
+            self.rex(true, r(a), R8);
+            self.code.push(0x89);
+            self.regs(r(a), R8);
+            self.rex(true, r(b), R8);
+            self.code.push(0x29);
+            self.regs(r(b), R8);
+            self.far(&[0x0F, 0x80], over);
+            self.rex(true, R8, r(d));
+            self.code.push(0x89);
+            self.regs(R8, r(d));
+            return;
+        }
+        if d != a {
+            self.mov(d, a);
+        }
+        match s {
+            Sum::Add => self.add(d, b, over),
+            Sum::Sub => self.sub(d, b, over),
+            _ => self.mul(d, b, over),
+        }
+    }
+
+    fn sum_k(&mut self, sub: bool, d: u8, a: u8, k: i64, over: Label) {
+        if d != a {
+            self.mov(d, a);
+        }
+        match i32::try_from(k) {
+            // add / sub d, imm32; jo over
+            Ok(k) => {
+                self.rex(true, 0, r(d));
+                self.code.push(0x81);
+                self.regs(if sub { 5 } else { 0 }, r(d));
+                self.put(&k.to_le_bytes());
+                self.far(&[0x0F, 0x80], over);
+            }
+            Err(_) => {
+                // mov r8, k; add / sub d, r8; jo over
+                self.put(&[0x49, 0xB8]);
+                self.put(&k.to_le_bytes());
+                self.rex(true, R8, r(d));
+                self.code.push(if sub { 0x29 } else { 0x01 });
+                self.regs(R8, r(d));
+                self.far(&[0x0F, 0x80], over);
+            }
+        }
+    }
+
+    fn if_cmp_k(&mut self, c: Cond, a: u8, k: i64, to: Label) {
+        match i32::try_from(k) {
+            // cmp a, imm32
+            Ok(k) => {
+                self.rex(true, 0, r(a));
+                self.code.push(0x81);
+                self.regs(7, r(a));
+                self.put(&k.to_le_bytes());
+            }
+            Err(_) => {
+                // mov r8, k; cmp a, r8
+                self.put(&[0x49, 0xB8]);
+                self.put(&k.to_le_bytes());
+                self.cmp(r(a), R8);
+            }
+        }
+        let op = match c {
+            Cond::Eq => 0x84,
+            Cond::Ne => 0x85,
+            Cond::Lt => 0x8C,
+            Cond::Le => 0x8E,
+            Cond::Gt => 0x8F,
+            Cond::Ge => 0x8D,
+        };
+        self.far(&[0x0F, op], to);
+    }
+
+    fn logic(&mut self, b: Bit, d: u8, a: u8, bb: u8) {
+        // (All three are the same either way round.)
+        let (a, bb) = if d == bb && d != a { (bb, a) } else { (a, bb) };
+        if d != a {
+            self.mov(d, a);
+        }
+        self.rex(true, r(bb), r(d));
+        self.code.push(match b {
+            Bit::And => 0x21,
+            Bit::Or => 0x09,
+            _ => 0x31,
+        });
+        self.regs(r(bb), r(d));
+    }
+
+    fn logic_k(&mut self, b: Bit, d: u8, a: u8, k: i64) {
+        if d != a {
+            self.mov(d, a);
+        }
+        match i32::try_from(k) {
+            // and / or / xor d, imm32 (made 64 bits wide by its sign)
+            Ok(k) => {
+                self.rex(true, 0, r(d));
+                self.code.push(0x81);
+                self.regs(
+                    match b {
+                        Bit::And => 4,
+                        Bit::Or => 1,
+                        _ => 6,
+                    },
+                    r(d),
+                );
+                self.put(&k.to_le_bytes());
+            }
+            // mov r8, k; and / or / xor d, r8
+            Err(_) => {
+                self.put(&[0x49, 0xB8]);
+                self.put(&k.to_le_bytes());
+                self.rex(true, R8, r(d));
+                self.code.push(match b {
+                    Bit::And => 0x21,
+                    Bit::Or => 0x09,
+                    _ => 0x31,
+                });
+                self.regs(R8, r(d));
+            }
+        }
+    }
+
+    fn shift_k(&mut self, left: bool, d: u8, a: u8, k: u32) {
+        if d != a {
+            self.mov(d, a);
+        }
+        // shl / sar d, k
+        self.rex(true, 0, r(d));
+        self.code.push(0xC1);
+        self.regs(if left { 4 } else { 7 }, r(d));
+        self.code.push((k & 63) as u8);
+    }
+
+    fn low_k(&mut self, d: u8, a: u8, k: u32) {
+        match k {
+            0 => self.number(d, 0),
+            64.. => {
+                if d != a {
+                    self.mov(d, a);
+                }
+            }
+            _ => self.logic_k(Bit::And, d, a, ((1u64 << k) - 1) as i64),
+        }
+    }
+
     fn bits(&mut self, b: Bit, out: Label) {
         match b {
             // and / or / xor rax, rcx
