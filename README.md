@@ -147,7 +147,8 @@ More: [every screenshot](docs/screenshots.md).
 ## Get started
 
 1. Download **`theos.img.xz`** (about 1.1 GB, with the Family Pack) from the [latest release](https://github.com/PadenJohnson/Theos/releases/tag/latest).
-   It's rebuilt and tested automatically every time the code changes. For a small stick (1 GB
+   It's the newest version (a checkpoint, built and started in the test machine before it's
+   published; Settings > About says which, e.g. "0.9, build 925"). For a small stick (1 GB
    or more), take **`theos-small.img.xz`** instead: the same Theos without the Family Pack.
 2. Write it to a USB stick with [Rufus](https://rufus.ie) (DD image mode) or
    [balenaEtcher](https://etcher.balena.io). This erases the stick; 4 GB or more, and 8 GB or
@@ -182,7 +183,7 @@ it's as quick as the Rust it replaces (the first, the deflate unpacker, runs byt
 already: [STATUS.md](STATUS.md), "The kernel in Bravo").
 [docs/under-the-hood.md](docs/under-the-hood.md) has the measured figures, every highlight in
 full, the hardware it runs on and how the code is laid out;
-[docs/development.md](docs/development.md) covers building, testing and the release hook.
+[docs/development.md](docs/development.md) covers building, testing, versions and releases.
 
 ```sh
 git clone https://github.com/PadenJohnson/Theos.git && cd Theos
