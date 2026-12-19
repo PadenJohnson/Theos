@@ -3,9 +3,9 @@
 //!
 //! The frame's address stays in x0 and the `Ctx`'s in x2, as they arrive. The four
 //! registers for whole numbers are x9 to x12, the two for numbers d16 and d17; x13 to x15
-//! are used inside a piece and never kept across one. The six that keep whole numbers from
-//! one instruction to the next are x3 to x8, and the one for a record's fields x16. None
-//! of these has to be put back before going back.
+//! are used inside a piece and never kept across one. The seven that keep whole numbers
+//! from one instruction to the next are x3 to x8 and x17, and the one for a record's fields
+//! x16. None of these has to be put back before going back.
 
 use alloc::vec::Vec;
 
@@ -30,6 +30,7 @@ fn x(r: u8) -> u32 {
     match r {
         0..=3 => 9 + r as u32,
         4..=9 => r as u32 - 1,
+        10 => 17,
         _ => 16,
     }
 }
@@ -131,6 +132,13 @@ impl Asm for Arm64 {
     fn way_in(&mut self) {
         // br x1
         self.put(0xD61F_0020);
+    }
+
+    fn align(&mut self, bytes: usize) {
+        // nop
+        while (self.code.len() * 4) % bytes != 0 {
+            self.put(0xD503_201F);
+        }
     }
 
     fn label(&mut self) -> Label {
