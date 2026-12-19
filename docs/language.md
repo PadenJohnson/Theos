@@ -1193,7 +1193,10 @@ expects in which register, and every way there (a jump, a branch, the instructio
 the interpreter coming back in) puts them so on its way: writing, moving and loading only
 what's needed, and a branch doing it on its own way so the way that doesn't branch keeps
 everything. Which places may be read again is followed for every place, a failure reading
-only the function's names and what its `try`s read.
+only the function's names and what its `try`s read. An instruction reads a whole number
+from the register it's kept in and writes its answer straight into the one it's to be
+kept in (19 December); bits moved or kept by a count written out, and dividing by a
+power of two and what's left over, are one instruction each.
 
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
 everything of Theos's own; so do tables, and lists that move to a bigger place.
@@ -1361,14 +1364,17 @@ What's left of the speed, in order:
 | With whole numbers kept in registers between instructions | 8.0 ms | | | 15 |
 | And a field's list read for an item or its count as one, values handed over read in place, lists of numbers let go of at once | 6.8 ms | 76 ms | 0.54 ms | 12 to 13 |
 | With a loop's own values kept from round to round (82 KB of text now) | 6.5 ms | 75 ms | 0.54 ms | 12 |
+| With instructions reading and writing the kept registers themselves, and bits and dividing by a power of two as one instruction (19 December) | 5.6 ms | 75 ms | 0.54 ms | 10 |
 
 (The second, third and fourth rows after the first two were single runs.) The rest, from
 the same tool: long runs in 1.9 to 2.0 ms (7 times Rust, from 29 that morning), the bytes
 that don't pack in 0.8 ms instead of 3.0. Making each instruction's checks once before a
-loop was measured first and not built: with the checks skipped altogether it was 6.4 ms.
-What's left is each instruction copying what it reads into the registers it works in, and
-a list's count and items' address going through memory at every item
-([development.md](development.md), "A loop's own values kept from round to round").
+loop was measured first and not built: with the checks skipped altogether it was 6.4 ms;
+so was keeping a list's count in a register through a loop (its loads were 3% of the
+time). What's left is nearly all loads, the largest reading items of lists whose items
+take sixteen bytes each and don't fit in the processor's cache: a list of bytes a byte
+each is the language's next step for it ([development.md](development.md), "Instructions
+on the kept registers themselves").
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1378,7 +1384,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (685 checks: 95 programs run and held against what they should show,
+   `tools/bravotest` (691 checks: 96 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
@@ -1423,9 +1429,10 @@ stops making things from taking the computer's memory.
    kernel needs and an optimiser, and Theos's kernel moves into it a part at a time; the
    first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), small
    functions are written into their callers, and whole numbers are kept in registers
-   between instructions and, a loop's own, from one round to the next. Next: instructions
-   that work on the kept registers themselves, and a list's count and items' address kept
-   through a loop.
+   between instructions and, a loop's own, from one round to the next, which instructions
+   read and write where they are. Next: a list of bytes a byte each (numbers of an exact
+   size as types of their own), which the kernel's parts need and the unpacker now waits
+   on most.
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the

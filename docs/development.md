@@ -87,6 +87,7 @@ may point the other way now.)
 - [Small functions written in, and lists in machine code (2026-12-18, last)](#small-functions-written-in-and-lists-in-machine-code-2026-12-18-last)
 - [Whole numbers kept in registers (2026-12-18, after that)](#whole-numbers-kept-in-registers-2026-12-18-after-that)
 - [A loop's own values kept from round to round (2026-12-18, then)](#a-loops-own-values-kept-from-round-to-round-2026-12-18-then)
+- [Instructions on the kept registers themselves (2026-12-19)](#instructions-on-the-kept-registers-themselves-2026-12-19)
 
 **Games and 3D**
 
@@ -3490,6 +3491,68 @@ and items' address kept in registers through a loop, as a record's fields' addre
 And outside the machine code, 9% of the time is turning the list of 82,000 numbers into
 bytes for the file, waiting on memory: a list of bytes takes sixteen bytes for each, more
 than the processor's cache holds.
+
+## Instructions on the kept registers themselves (2026-12-19)
+
+Asked: "Please work on your recommendation": instructions that work on the kept registers
+themselves, and a list's count and items' address kept in registers through a loop.
+
+**Measured first.** A profile of the unpacker's machine code, instruction by instruction
+(`BRAVO_DUMP` and the profiler's addresses), said where the time goes before anything was
+built: about 17% of all the time was waiting on items read from lists (each item takes
+sixteen bytes, and the unpacker's output list, 1.3 MB of them, is more than the Pi's
+cache); the register-to-register copies a few per cent; the loads of a list's count a few
+per cent. So both halves were to give a few per cent each, and the first, which every
+program has, was built first.
+
+**Instructions read where values are kept, and write where the answer goes** (`Maker::src`,
+`Maker::dest`). An instruction now reads a whole number from the register it's kept in,
+rather than copying it into one of the four it works in first; and writes its answer
+straight into the kept register for the place, rather than working it out in one and
+copying it over. Not when a way back to the interpreter may still be taken after the
+answer's written and that register is the one the way back writes the place from: then
+it's worked out aside and copied after, as before. While an instruction reads from kept
+registers, none of them may be given to anything else (`busy`). For that the assemblers
+grew a few forms (`sum3`: a sum of any two registers into a third; `sum_k` and `if_cmp_k`:
+with a whole number written into the instruction itself, which was a load of it into a
+register before; on a PC, where an instruction's answer has to go where its first part
+is, a sum or product with them the other way round when the answer goes where the second
+is, and a difference worked out aside).
+
+**Bits and dividing by a power of two, with how many written out** (`shift_k`, `low_k`,
+`logic`, `logic_k`). `q div 4096` and `q mod 4096` on every symbol went through the
+processor's division, the slowest of its sums, with the steps after it that round down.
+Dividing by a power of two is moving right (which rounds down, as Bravo's `div` does,
+below nothing too), and what's left over is the lowest bits. And `shift_right(x, 7)`,
+`low_bits(b.buf, 10)` and the like no longer check their count each time (it's written
+out), and are one instruction each, as are `bits_and` and the others, straight between
+any registers.
+
+**A list's count kept in a register through a loop: measured, and not built.** After the
+first half, the loads of lists' counts were about 3% of the samples, and the loads of
+items 17.5%: the count isn't what waits.
+
+**Results** (Pi 4, quickest of five, both tools on the same text, 82 KB):
+
+| | the last commit | operands where they're kept | and answers into place | and bits and division by a power of two |
+|---|---|---|---|---|
+| the text | 6.5 ms | 6.1 | 5.8 | 5.5 to 5.6 ms (10 times Rust) |
+| long runs | 2.0 ms | 1.8 to 1.9 | 1.8 | 1.7 to 1.8 ms |
+
+Bravo's other timed programs are the same within how much they move with where their
+code lands (`calls`, `primes`, `fib` and `balls` each within 5%).
+
+**Checked**: Bravo's checks (691 now) with machine code and without, and 100,000 damaged
+programs. A new test program, `tests/run/native_ops.bravo`, divides and takes what's left
+by powers of two below nothing and above, moves bits and takes the lowest at every count
+from 0 to 64, uses numbers too big to go in an instruction, puts an answer where one of
+its own parts is kept round after round, and ends with a product too big while values
+are kept. It's in the Terminal's `selftest`, which is how the PC's new forms are tried.
+
+**What's left.** The machine code's time is now nearly all loads (42% of every sample), the
+largest reading items of lists of sixteen-byte values that don't fit in the cache. That's
+not the compiler's to fix: it's the language's, a list of bytes a byte each (the kernel
+in Bravo, 2: numbers of an exact size as types of their own).
 
 # Games and 3D
 
