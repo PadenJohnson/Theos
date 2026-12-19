@@ -1068,6 +1068,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `run.rs` | carries the instructions out: a loop, a stack of frames for each task, and the tasks taking turns |
 | `native.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
 | `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
+| `image.rs` | a program made ready (instructions, what they name, machine code with the places of its parts) as bytes and back, so it can be kept and run again without being made again; its machine code put anywhere |
 | `cores.rs` | shares such work out: a machine without a host on each core, a round's worth of work at a time |
 | `share.rs` | the count every list, table, record and text has of how many hold it: a plain number until its value is shown to another core, kept the way that's safe for several cores from then on |
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
@@ -1374,12 +1375,16 @@ What's left of the speed, in order:
 | With instructions reading and writing the kept registers themselves, and bits and dividing by a power of two as one instruction (19 December) | 5.6 ms | 75 ms | 0.54 ms | 10 |
 | With its bytes in lists of bytes, a byte each (84 KB of text now) | 3.9 ms | 75 ms | 0.59 ms | 7 |
 
-A program is made ready each time it starts, on the computer it's starting on (read,
-checked, turned into instructions, then machine code for that processor), and `bravotest
-engine` says how long that takes now: the unpacker's 452 lines 3.6 ms and 4.6 ms (68 KB of
-machine code), the Calculator's 833 lines 8.5 ms and 7.9 ms (92 KB), best of five on the Pi
-4 (19 December). Too little to keep made machine code on the disk for: it would have to be
-sealed, so that a file changed there couldn't run as the program.
+A program is made ready on the computer it's starting on (read, checked, turned into
+instructions, then machine code for that processor), and `bravotest engine` says how long
+that takes: the unpacker's 452 lines 3.7 ms and 4.6 ms (68 KB of machine code), the
+Calculator's 833 lines 11.3 ms and 9.3 ms (92 KB), best of five on the Pi 4 (19 December).
+Kept as bytes (`image.rs`: 89 KB and 143 KB), they're read back, machine code put in place,
+in 0.5 ms and 1.5 ms. On Theos the Calculator takes 41 ms to make ready (in the test
+machine at a Pi 4's speed) and 2.7 ms when it's opened again, Theos having kept it
+(`call::KEEP`, until it restarts; in the PC test machine, emulated, 1.7 s and 0.19 s).
+Nothing made is kept on a drive: it would have to be sealed with a key the drive doesn't
+hold, so that a file changed there could never run as the program.
 
 (The second, third and fourth rows after the first two were single runs.) The rest, from
 the same tool: long runs in 1.9 to 2.0 ms (7 times Rust, from 29 that morning), the bytes
@@ -1400,9 +1405,10 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (698 checks: 97 programs run and held against what they should show,
+   `tools/bravotest` (796 checks: 97 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
-   alone, each leaving nothing held when it's over, each made to be stepped through and
+   alone, each kept as bytes and read back (its machine code put somewhere else) and held
+   against the same, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
    on one core; 9 programs stepped through, with
    what's seen at each stop; Theos's own apps written in Bravo run as their scripts say;
@@ -1454,5 +1460,20 @@ stops making things from taking the computer's memory.
    it's built", "A line at a time"). Still to come here: a written definition of the
    language with a version 1 that programs can rely on.
 11. The visual builder: screens first, then blocks for code.
+12. **Begun: made ready once, ahead of time** (asked for 19 December 2026: ahead-of-time
+   compilation and caching as a capability, where it helps). Done: a program made ready
+   (checked, as instructions, machine code and all) is kept as bytes (`image.rs`) and
+   read back, its machine code put anywhere; Theos keeps it for the app until it restarts,
+   so a program opened again starts without being made again (the Calculator 41 ms, then
+   2.7 ms, on a Pi 4's speed). Next, each when it measures as worth it: Theos's own
+   programs made ready when Theos is built, so their first opening is quick too (once
+   that costs more than about 50 ms on a Pi 4); **the kernel's parts in Bravo made into
+   machine code when the kernel is built** (the kernel has no compiler of its own while it
+   runs, so no part can move into Bravo without this: built with the first part that
+   moves); programs kept on the drive between restarts, once there's a key the drive
+   doesn't hold to seal them with (the security chip: a changed file must never run as a
+   program); and, what making it on the computer itself allows and building ahead can't,
+   machine code made for that very processor (wider instructions where it has them), made
+   while it's idle and kept.
 
 The project's whole status and to-do list: [STATUS.md](../STATUS.md).

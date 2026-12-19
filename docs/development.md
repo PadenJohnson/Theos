@@ -91,6 +91,7 @@ may point the other way now.)
 - [A loop's own values kept from round to round (2026-12-18, then)](#a-loops-own-values-kept-from-round-to-round-2026-12-18-then)
 - [Instructions on the kept registers themselves (2026-12-19)](#instructions-on-the-kept-registers-themselves-2026-12-19)
 - [Lists of bytes, a byte each (2026-12-19, later)](#lists-of-bytes-a-byte-each-2026-12-19-later)
+- [Made ready once: Bravo programs kept, machine code and all (2026-12-19, night)](#made-ready-once-bravo-programs-kept-machine-code-and-all-2026-12-19-night)
 
 **Games and 3D**
 
@@ -3763,6 +3764,58 @@ the Terminal's `selftest` too.
 **What's left.** The other numbers of an exact size (`int32` and the like, `array 16 of
 byte`), and, for the unpacker, the machine code itself again (78% of the time): the
 copying loop and the literals' path, each instruction by itself.
+
+## Made ready once: Bravo programs kept, machine code and all (2026-12-19, night)
+
+Asked for: ahead-of-time compilation and caching as a capability, and as future
+development in Bravo and Theos, where it helps. Measured first: a Bravo program is made
+ready every time it starts (read, checked, turned into instructions, machine code made),
+and on Theos, in the test machine at a Pi 4's speed (`test.sh --arm`, KVM), that's 41 ms for
+the Calculator, every time it's opened. Each opening of an app is a process of its own,
+ended when its window closes, so a list kept inside the app was lost with it; and each run
+of a program in the same window (Bravo's editor, the Terminal) took another 96 KB of the
+32 MiB of memory Theos lets an app run machine code from, never given back.
+
+- **A program made ready, as bytes** (`src/bravo/image.rs`): its records and choices, its
+  functions' names and types, its constants, what an app is, its instructions and what
+  they name, and its machine code with each part's place in it; not the statements only
+  checking and lowering use. Numbers take as few bytes as they need. Every kind of
+  instruction and of tree is listed (made from `code.rs`), so one added there and not
+  here stops the build. Bravo's machine code holds no address of its own (its jumps are
+  relative, and the addresses it needs it works out as it runs), so it's put anywhere and
+  only the places of its parts are set again; bytes for another processor are read
+  without their machine code. The Calculator is 143 KB, read back in 1.5 ms on the Pi
+  (`bravotest engine`) against 20.6 ms to make.
+- **Theos keeps things for an app** (`call::KEEP`, `call::KEPT`; `theos_app::keep`,
+  `kept`): bytes under a 32-byte key, for that program alone, until Theos restarts, in
+  memory and never on a drive; 16 MiB each at most, 48 MiB in all or a thirty-second of
+  the free memory if that's less, the longest not asked for let go of first. A general
+  capability: the first thing kept is a Bravo program made ready.
+- **Bravo uses it** (`bravorun::made_ready`): the key is the program's text's BLAKE2b hash
+  with its name and how it's made; each file it uses is noted with its text's hash and
+  read again before anything kept is used, so a changed file beside it means making it
+  again. First the app's own list of the last eight (a program run again in the same
+  window), then what Theos kept, then made and kept. Opening a program in the Bravo
+  player, running one from the Terminal and from Bravo's editor go this way; checking
+  doesn't (the editor checks as you type: nothing made for that).
+
+**Measured:** the Calculator opened, closed and opened again: 41 ms, then 2.7 ms (ARM test
+machine at the Pi 4's speed); 1,708 ms, then 189 ms in the PC test machine (emulated, about
+a hundred times slower than a PC). Both reopened Calculators did 7 + 8 = 15 with the machine
+code that was kept.
+
+**Checked:** in `tools/bravotest`, every test program is also kept as bytes, read back with
+its machine code put somewhere else, and run, and must show what it showed (97 more
+checks); and every program read back must write the same bytes again (796 checks now).
+`BRAVO_IMAGE=1` sends every program the tool makes through the bytes (all 796 pass so).
+`bravotest engine` prints the making and reading-back times.
+
+**Not done, and when it would be** (STATUS.md, Bravo): Theos's own programs made ready when
+Theos is built (their first opening too: worth it when that costs more than about 50 ms on a
+Pi 4, or there are several); the kernel's parts in Bravo made into machine code when the
+kernel is built (needed by the first part that moves); kept on the drive between restarts
+(only sealed, with a key the drive doesn't hold: the security chip); machine code made for
+the very processor it's on, while it's idle.
 
 # Games and 3D
 

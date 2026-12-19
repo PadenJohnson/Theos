@@ -1240,6 +1240,11 @@ Kids mode.
     to the next, and a loop's own count and busiest values through all its rounds, which
     made that unpacker more than a third quicker again and Bravo's other timed programs up
     to a quarter quicker.
+  - **Made ready once (new)**: a program opened again starts at once. The first time,
+    Theos reads, checks and makes machine code for it (the Calculator: 41 ms on a
+    Raspberry Pi 4's speed); then it keeps it made ready, machine code and all, until it
+    restarts, and the next opening takes 2.7 ms. A program changed, or a file it uses
+    changed, is made ready afresh. Nothing made is kept on a drive.
   - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
     where a list of whole numbers takes sixteen bytes an item: for files, pictures and
     anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,
