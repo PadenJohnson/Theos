@@ -1848,6 +1848,21 @@ fn main() {
 fn engine(only_native: bool) -> i32 {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
+    // How long a program takes to be made ready (as Theos does each time one starts: read
+    // and checked, turned into instructions, then machine code), best of five.
+    for (name, path) in [("the unpacker", here.join("tests/engine/inflate.bravo")), ("the Calculator", here.join("../../apps/bravo/calculator.bravo"))] {
+        let text = std::fs::read_to_string(&path).expect("a program");
+        let (mut checked, mut machine, mut bytes) = (Duration::MAX, Duration::MAX, 0);
+        for _ in 0..5 {
+            let t = Instant::now();
+            let Ok(mut code) = bravo::compile_for(&text, "", &mut |_| Err(String::from("none")), false) else { break };
+            checked = checked.min(t.elapsed());
+            let t = Instant::now();
+            bytes = bravo::native::make(&mut code, &mut runnable);
+            machine = machine.min(t.elapsed());
+        }
+        println!("{} ({} lines): read and checked in {:.2} ms, machine code ({} bytes) in {:.2} ms", name, text.lines().count(), checked.as_secs_f64() * 1e3, bytes, machine.as_secs_f64() * 1e3);
+    }
     let code = match compiled(&source, &here.join("tests/engine")) {
         Ok(c) => c,
         Err(problems) => {
