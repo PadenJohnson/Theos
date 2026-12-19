@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 18 December 2026.*
+*Kept up to date with the code. Last brought up to date: 19 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -72,6 +72,17 @@ on all six ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The vault** (19 December, evening): a place in Files where things are kept in less
+  room (every stretch that's the same as one already in kept once, what packs packed) and,
+  if wanted, under a passphrase (the vault's key a `.locked` file; pieces and names
+  sealed; closed when the computer sleeps). **To vault** in Theos storage, **Take out**,
+  **Delete**, **Lock vault** in it. The repository's source and docs, 17.5 MB, kept in 9.1
+  MB; nothing deleted from where it was until it's been read back the same; 54 checks in
+  `tools/vaulttest` and `selftest=vault`.
+- **A quicker push** (19 December): the Family Pack is linked into the images' folders
+  instead of copied (194 s a copy on the Pi, twice a push). Measured where the rest goes:
+  compressing the images is the next largest part, and `zstd` does it in a fifth of
+  xz's time for the same size, but balenaEtcher may not take `.zst` files.
 - **The E6530's log of 19 December**: the graphics chip draws 3D scenes there, interrupts
   by MSI, PTI and the IOMMU all work, Wi-Fi and videos too; HDMI was refused on all six
   ways, so a register dump from Linux on the laptop is next (`tools/nvdump.py`), and the 3D
@@ -348,7 +359,11 @@ remembered).
    be had back as it was on another day, beside the locking
    ([docs/storage-plans.md](docs/storage-plans.md), which also has writing to Windows
    drives, a mirror for Theos storage and more).
-2. **More devices with their own interrupts**: the Realtek network card, Intel Wi-Fi, SATA
+2. **The vault, next**: a file opened without being taken out (read from the vault as it's
+   shown, which is also what locked folders that open in place need); several things put
+   in or taken out at once; a vault on a USB drive; a check of the whole vault against its
+   hashes, now and then; quicker packing than deflate.
+3. **More devices with their own interrupts**: the Realtek network card, Intel Wi-Fi, SATA
    and NVMe; devices without MSI (USB 2's EHCI, older sound chips) through the firmware's
    interrupt routes; the Raspberry Pi's PCI Express interrupts.
 
