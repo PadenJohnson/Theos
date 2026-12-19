@@ -74,6 +74,12 @@ to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Instructions on the kept registers themselves** (19 December): Bravo's machine code
+  reads values from the registers they're kept in and writes answers straight into
+  theirs, and does bits by a count written out and dividing by a power of two as one
+  instruction each; the unpacker in Bravo 5.6 ms instead of 6.5 (10 times Rust). Keeping a
+  list's count in a register was measured first (3% of the time) and not built: the time
+  is now nearly all waiting on list items of sixteen bytes each.
 - **A loop's own values kept from round to round** (18 December, then): a loop keeps its
   count, end, step and busiest names in registers through all its rounds, every way into
   it putting them so; the unpacker in Bravo 6.5 ms instead of 6.8 (12 times Rust), long
@@ -157,10 +163,10 @@ Newest first; each has its account, with figures, in
 Across everything below, in this order:
 
 1. **The E6530's next log** (no code: it settles most of the list above).
-2. **The kernel into Bravo, the compiler's next lessons** (The kernel in Bravo, 1):
-   instructions that work on the kept registers themselves, and a list's count and items'
-   address kept through a loop. Until Bravo's machine code is close to Rust's, no part can
-   move without making Theos slower.
+2. **The kernel into Bravo: a list of bytes a byte each** (The kernel in Bravo, 2): what
+   the unpacker now waits on most (its lists' items take sixteen bytes each and don't fit
+   in the cache), and what every engine part moving into Bravo needs. Until Bravo is close
+   to Rust, no part can move without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -178,24 +184,24 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
 [docs/language.md](docs/language.md), "How fast".)
 
 1. **The compiler's next lessons**, in the order the unpacker's profile gives them. Done
-   (18 December): small functions written into their callers (which also took away the
-   calls that handed a record over); adding to a list, `count`, a record's lists read and
-   their items set, in machine code; whole numbers kept in registers between
-   instructions, and a record's fields' address; a record's list read for an item or its
-   count where it is; lists of numbers let go of at once; a loop's own values kept in
-   registers from round to round, every way into it putting them so, and which places
-   may be read again followed for every place. Measured and not built: a loop's checks
-   made once before it (at most 2%: this processor does them nearly for nothing). Next:
-   instructions that work on the kept registers themselves (each now copies what it reads
-   into the four it works in, and back); a list's count and items' address kept in
-   registers through a loop, as a record's fields' address is (adding to a list waits on
-   its count in memory at every item); then registers for a whole function. Measured each
-   time on the unpacker against Rust (`bravotest engine`: 12 times slower now); parts move
-   once it's within a little of Rust.
+   (18 and 19 December): small functions written into their callers; adding to a list,
+   `count`, a record's lists read and their items set, in machine code; whole numbers kept
+   in registers between instructions and a loop's own through its rounds, which
+   instructions read and write where they are; a record's fields' address kept; a record's
+   list read for an item or its count where it is; bits by a count written out and
+   dividing by a power of two as one instruction; lists of numbers let go of at once.
+   Measured and not built: a loop's checks made once before it (2%), a list's count kept
+   in a register through a loop (3%). Next for the compiler, once lists of bytes are done
+   (2): registers for a whole function, and numbers (not only whole numbers) kept.
+   Measured each time on the unpacker against Rust (`bravotest engine`: 10 times slower
+   now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
    (`byte`, `int32`, `array 16 of byte`) and a list of bytes a byte each (a byte takes
-   sixteen now); then, under the language's checks, a device's memory and its interrupts
-   handed to the code that drives it.
+   sixteen now). Next, first a list of bytes: the unpacker's machine code now spends most
+   of its time waiting on items of 16 bytes that don't fit in the cache (17% on four loads
+   alone), and turning its 82,000 numbers into a file's bytes is 9% more. Then, under the
+   language's checks, a device's memory and its interrupts handed to the code that drives
+   it.
 3. **The parts, easiest first**, each exact against the Rust and as quick: the engines that
    only work bytes and numbers out (deflate, PNG, zstd, JPEG, the check sums), then the
    file systems, then the drivers, and the core (memory, interrupts, the cores' work) last.
