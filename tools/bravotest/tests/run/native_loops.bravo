@@ -1,0 +1,121 @@
+-- A loop's own values kept in registers from one round to the next: every way into a
+-- loop's top and to the places inside it that are gone to (from above, from its way back,
+-- from `leave` and `skip`, from a `try`'s other way, and from the interpreter, which comes
+-- back in at the top after doing what machine code doesn't), loops in loops, a call in
+-- one, a `return` from inside one, a count that would go past what a whole number holds,
+-- and a stop in one, which has to find in memory what was only in registers.
+
+function count_to(n: whole) returns whole
+    var total = 0
+    for i from 1 to n
+        total = total + i
+    end
+    return total
+end
+
+function first_square_over(n: whole) returns whole
+    for i from 1 to 1000
+        if i * i > n then
+            return i
+        end
+    end
+    return -1
+end
+
+function picky(n: whole) returns whole can fail
+    if n mod 7 is 0 then
+        fail "{n} is a multiple of 7"
+    end
+    return n * 2
+end
+
+function main()
+    -- Loops in loops, with `leave` and `skip`.
+    var sum = 0
+    var rows = 0
+    for i from 1 to 30
+        if i mod 5 is 0 then
+            skip
+        end
+        if i > 25 then
+            leave
+        end
+        rows = rows + 1
+        var j = 0
+        while j < i
+            j = j + 1
+            if j mod 3 is 0 then
+                skip
+            end
+            sum = sum + i * j
+        end
+    end
+    show "{rows} {sum}"
+    -- Branches that meet inside a loop, and a call in it.
+    var odd = 0
+    var even = 0
+    for k from 1 to 200
+        if k mod 2 is 1 then
+            odd = odd + k
+        else
+            even = even + count_to(k mod 10)
+        end
+    end
+    show "{odd} {even}"
+    show first_square_over(5000)
+    -- A `try` inside a loop: its other way is inside the loop too.
+    var good = 0
+    var bad = 0
+    for k from 1 to 50
+        let v = try picky(k) else -1
+        if v < 0 then
+            bad = bad + 1
+        else
+            good = good + v
+        end
+    end
+    show "{good} {bad}"
+    -- A list held twice inside a loop: adding to it is the interpreter's, which comes
+    -- back into machine code at the loop's top.
+    var items: list of whole = []
+    var seen = 0
+    for k from 1 to 300
+        if k mod 50 is 0 then
+            let copy = items
+            seen = seen + count(copy)
+        end
+        add(change items, k * 3)
+        seen = seen + k
+    end
+    show "{count(items)} {seen} {items[300]}"
+    -- `repeat`, and `for each`.
+    var r = 0
+    repeat 17 times
+        r = r + 3
+    end
+    var evens = 0
+    for each x in items
+        if x mod 2 is 0 then
+            evens = evens + x
+        end
+    end
+    show "{r} {evens}"
+    -- Counting by a step that would go past what a whole number holds: the loop ends.
+    var steps = 0
+    var last = 0
+    for big from 9223372036854775000 to 9223372036854775807 step 300
+        steps = steps + 1
+        last = big
+    end
+    show "{steps} {last}"
+    -- A stop in a loop: what was shown before it is all there is.
+    var grow = 1
+    var n = 0
+    while true
+        n = n + 1
+        grow = grow * 7 + n
+        if n mod 5 is 0 then
+            show "{n} {grow}"
+        end
+    end
+end
