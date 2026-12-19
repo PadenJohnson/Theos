@@ -1,25 +1,38 @@
 #!/usr/bin/env bash
-# Pre-push hook: before main is pushed, rebuild the USB images (the PC's and the Raspberry Pi
-# 4's), boot-test them (UEFI and old BIOS; the Pi's in QEMU's ARM machine when
-# qemu-system-aarch64 is there, on PATH or as $QEMU_AARCH64) and publish them as the GitHub
-# release "latest", so the downloads always match the code; then
-# update a Theos USB stick if one is plugged in (tools/update-stick.sh: only its kernel, the
-# user's files untouched, unmounted afterwards). Turned on per clone with:  git config core.hooksPath .githooks
+# Pre-push hook. Two kinds of push:
+#
+# - **Ordinary** (main): the PC's and the Raspberry Pi 4's kernels are built (so nothing that
+#   doesn't build goes up), and a Theos USB stick that's plugged in is brought up to date
+#   (tools/update-stick.sh: only its kernel, the user's files untouched, unmounted afterwards).
+#   A few minutes. The release on GitHub isn't touched.
+# - **A release** (a version tag, v0.9, pushed by tools/release.sh): the USB images are made
+#   (the PC's and the Pi's), boot-tested (UEFI and old BIOS; the Pi's in QEMU's ARM machine
+#   when qemu-system-aarch64 is there, on PATH or as $QEMU_AARCH64) and published as the
+#   GitHub release "latest", named by the version; then the stick as above. About 40 minutes.
+#
+# Turned on per clone with:  git config core.hooksPath .githooks
 # Skip once with:  SKIP_USB_IMAGE=1 git push
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 zero=0000000000000000000000000000000000000000
-sha=""
+sha="" tag=""
 while read -r lref lsha rref rsha; do
-  if [ "$rref" = refs/heads/main ] && [ "$lsha" != "$zero" ] && [ "$lsha" != "$rsha" ]; then sha=$lsha; fi
+  case "$rref" in
+    refs/heads/main) if [ "$lsha" != "$zero" ] && [ "$lsha" != "$rsha" ]; then sha=$lsha; fi ;;
+    refs/tags/v*) if [ "$lsha" != "$zero" ]; then tag=${rref#refs/tags/}; tagsha=$(git rev-parse "$lsha^{commit}"); fi ;;
+  esac
 done
+[ -n "$tag" ] && sha=$tagsha
 [ -n "$sha" ] || exit 0
-if [ "${SKIP_USB_IMAGE:-}" = 1 ]; then echo "pre-push: SKIP_USB_IMAGE=1, USB image not updated"; exit 0; fi
+if [ "${SKIP_USB_IMAGE:-}" = 1 ]; then echo "pre-push: SKIP_USB_IMAGE=1, nothing built"; exit 0; fi
 
 fail() { echo "pre-push: $* (push stopped; SKIP_USB_IMAGE=1 git push to push anyway)" >&2; exit 1; }
-[ "$(git rev-parse HEAD)" = "$sha" ] || fail "the image is built from the checkout, so push from the commit being pushed (HEAD is not $sha)"
-git diff --quiet HEAD -- || fail "uncommitted changes would end up in the image; commit or stash them first"
+[ "$(git rev-parse HEAD)" = "$sha" ] || fail "Theos is built from the checkout, so push from the commit being pushed (HEAD is not $sha)"
+git diff --quiet HEAD -- || fail "uncommitted changes would end up in what's built; commit or stash them first"
+if [ -n "$tag" ]; then
+  [ "$tag" = "v$(tr -d '[:space:]' < VERSION)" ] || fail "the tag $tag isn't this commit's VERSION (v$(tr -d '[:space:]' < VERSION)); use tools/release.sh"
+fi
 
 mkdir -p test-out
 start=$SECONDS
@@ -35,7 +48,15 @@ echo "pre-push: building the PC's and the Raspberry Pi's kernels for ${sha:0:7}.
 cargo build --release > test-out/build-pc.log 2>&1 || fail "the PC's kernel didn't build; see test-out/build-pc.log"
 CARGO_TARGET_DIR=$PI_TARGET_DIR cargo build --release --target aarch64-unknown-none > test-out/build-pi.log 2>&1 || fail "the Raspberry Pi's kernel didn't build; see test-out/build-pi.log"
 took
-echo "pre-push: building the USB images..."
+if [ -z "$tag" ]; then
+  # An ordinary push: the sticks' kernels from the ones just built, and the stick.
+  tools/make-usb.sh --kernels > test-out/make-kernels.log 2>&1 || fail "the sticks' kernels couldn't be made; see test-out/make-kernels.log"
+  tools/update-stick.sh || echo "pre-push: the stick wasn't updated (see above); the push goes ahead" >&2
+  took
+  echo "pre-push: built (the USB images are made for a release: tools/release.sh)"
+  exit 0
+fi
+echo "pre-push: releasing Theos $tag: building the USB images..."
 tools/make-usb.sh > test-out/make-pc.log 2>&1 || fail "tools/make-usb.sh failed; see test-out/make-pc.log"
 tools/make-usb.sh --pi > test-out/make-pi.log 2>&1 || fail "tools/make-usb.sh --pi failed; see test-out/make-pi.log"
 took

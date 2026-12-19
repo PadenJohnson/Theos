@@ -10,6 +10,11 @@
 #       -> dist/theos-pi-usb/  the same for a Raspberry Pi 4 (or Pi 400): the 64-bit ARM build,
 #                              with the Pi's UEFI firmware (tools/get-pi-firmware.sh)
 #       -> dist/theos-pi.img   disk image for a USB stick (or an SD card)
+#   tools/make-usb.sh --kernels
+#       -> dist/theos-usb/boot/kernel and dist/theos-pi-usb/boot/kernel only, from the release
+#          kernels already built, for tools/update-stick.sh between releases (the pre-push
+#          hook; the images are made for a release, tools/release.sh). dist/BUILD isn't
+#          touched: it says which commit the images are from.
 #
 # Needs only Rust (the boot loader is Theos's own, in loader/).
 set -euo pipefail
@@ -115,6 +120,16 @@ bios_install() {
   (cd loader && quiet cargo build --release --target i686-theos-bios.json --features bios --bin theosboot-bios --bin theosboot-mbr)
   "$mkimg" bios-install "$1" loader/target/i686-theos-bios/release/theosboot-mbr loader/target/i686-theos-bios/release/theosboot-bios
 }
+
+if [ "${1:-}" = --kernels ]; then
+  (cd tools/mkimg && quiet cargo build --release --target "$host")
+  mkdir -p dist/theos-usb/boot dist/theos-pi-usb/boot
+  put_kernel target/x86_64-theos/release/theos dist/theos-usb/boot/kernel
+  pik=${PI_TARGET_DIR:-target}/aarch64-unknown-none/release/theos
+  [ -f "$pik" ] && put_kernel "$pik" dist/theos-pi-usb/boot/kernel
+  echo "Ready: the sticks' kernels in dist/theos-usb/boot and dist/theos-pi-usb/boot"
+  exit 0
+fi
 
 if [ $pi = 1 ]; then
   echo "1/4 Building the kernel for 64-bit ARM (release)..."

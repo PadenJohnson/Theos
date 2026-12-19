@@ -6,10 +6,11 @@ computer. The Rust tools are separate crates, built for the computer you work on
 
 | Tool | What it does |
 |---|---|
-| `make-usb.sh`, `make-usb.ps1` | Build the real-PC USB files (`dist/theos-usb/`) and disk image (`dist/theos.img`): loaders for 64-bit UEFI (behind shim, for Secure Boot), 32-bit UEFI and old BIOS PCs |
-| `publish-usb.sh` | Upload `dist/` to the GitHub release `latest` (run by the pre-push hook); the disk image goes up xz-compressed as `theos.img.xz` |
+| `make-usb.sh`, `make-usb.ps1` | Build the real-PC USB files (`dist/theos-usb/`) and disk image (`dist/theos.img`): loaders for 64-bit UEFI (behind shim, for Secure Boot), 32-bit UEFI and old BIOS PCs; `make-usb.sh --kernels` makes only the sticks' kernels, for `update-stick.sh` between releases |
+| `release.sh` | A checkpoint: `tools/release.sh 0.10` sets `VERSION`, tags the commit `v0.10` and pushes it with its tag, which makes the pre-push hook build, boot-test and publish the USB images; ordinary pushes only build the kernels and update the stick |
+| `publish-usb.sh` | Upload `dist/` to the GitHub release `latest`, titled by its version (run by the pre-push hook for a release); the disk image goes up xz-compressed as `theos.img.xz` |
 | `fakedrive.py` | A pretend fake USB stick for QEMU, to try Disks' "Check real size" on: serves a disk image as a network block device on this computer that says it's as big as the image but keeps only the first part (`--keeps 160M`), or wraps round and writes over its own beginning (`--wraps 128M`); `./test.sh --usb rwdisk:nbd://127.0.0.1:10809`. The image itself is never changed; at the end it says how much was written and thrown away, and whether the real part is as it was |
-| `update-stick.sh` | Put the new Theos on a plugged-in Theos stick: only its kernel, the user's files untouched, the stick's log kept, unmounted afterwards (run by the pre-push hook; Linux) |
+| `update-stick.sh` | Put the new Theos on a plugged-in Theos stick: only its kernel, the user's files untouched, the stick's log kept, unmounted afterwards (run by the pre-push hook at every push; says which version and build it put on; Linux) |
 | `make-esp.sh`, `make-esp.ps1` | Assemble the boot folder for QEMU (`esp/`) with the kernel, test photos and (optionally) songs |
 | `make-samples.ps1` | Generate the synthetic test photos in `samples/` |
 | `secureboot.ps1` | Give Theos's boot loader the ".sbat" section shim needs for Secure Boot (see `secureboot/`) |

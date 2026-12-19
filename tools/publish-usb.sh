@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Publish the USB images on GitHub, as the release "latest" (its files replaced each time): the
-# PC's and the Raspberry Pi 4's. Run by the pre-push hook (.githooks/pre-push) after
+# Publish the USB images on GitHub, as the release "latest" (its files replaced at each
+# checkpoint, and named by its version: "Theos 0.9"): the PC's and the Raspberry Pi 4's. Run by
+# the pre-push hook (.githooks/pre-push) when a version tag is pushed (tools/release.sh), after
 # tools/make-usb.sh and tools/make-usb.sh --pi; needs the gh CLI, logged in (gh auth login).
 #
 #   tools/publish-usb.sh pack <commit>     compress dist/'s images and folders (the hook does this
@@ -48,8 +49,11 @@ upload)
     pack
   fi
   short=${sha:0:7}
+  version=$(git show "$sha:VERSION" 2>/dev/null | tr -d '[:space:]')
+  number=$(git rev-list --count "$sha")
+  title="Theos ${version:-?} (build $number)"
   notes=$(cat <<EOF
-The newest Theos for a real PC, built from commit $short ($(git log -1 --format=%cs "$sha")): $(git log -1 --format=%s "$sha")
+**Theos ${version:-?}**: build $number, from commit $short ($(git log -1 --format=%cs "$sha")). A checkpoint: built, started in the test machine as a PC (UEFI and old BIOS) and as a Raspberry Pi, and published. What's in it: [docs/features.md](https://github.com/$repo/blob/$sha/docs/features.md); where it stands: [STATUS.md](https://github.com/$repo/blob/$sha/STATUS.md).
 
 - **theos.img.xz**: write it to a USB stick with balenaEtcher or Rufus (DD Image mode), which take the compressed file as it is, then boot the PC from the stick. Works on UEFI and old BIOS PCs, and keeps your photo library on the stick. The Family Pack comes with it: public-domain photos, cartoons and films, songs and picture books, in Photos, Videos, Music and Books from the first start (a stick of 4 GB or more).
 - **theos-small.img.xz**: the same without the Family Pack, for a USB stick of 1 GB or more (written the same way). The Family Pack is its own download, and an encyclopedia can be added later from a USB drive (in the Encyclopedia: Keep on this computer).
@@ -60,14 +64,14 @@ The newest Theos for a real PC, built from commit $short ($(git log -1 --format=
 
 Secure Boot can stay on: the first time, approve Theos once in the blue shim screen (see docs/real-pc-guide.md).
 
-This release is replaced automatically every time new work is pushed.
+This release is replaced at the next checkpoint (the next version); the work in between is on the main branch.
 EOF
 )
   if ! gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
     # The new commit isn't on GitHub yet; start the tag at main and move it with "retag".
-    gh release create "$tag" -R "$repo" --target main --title "Theos USB image (latest)" --notes "$notes" --latest
+    gh release create "$tag" -R "$repo" --target main --title "$title" --notes "$notes" --latest
   else
-    gh release edit "$tag" -R "$repo" --title "Theos USB image (latest)" --notes "$notes"
+    gh release edit "$tag" -R "$repo" --title "$title" --notes "$notes"
   fi
   gh release upload "$tag" -R "$repo" --clobber dist/theos.img.xz dist/theos-small.img.xz dist/theos-usb.zip dist/theos-pi.img.xz dist/theos-pi-usb.zip dist/SHA256SUMS.txt
   # The uncompressed image from before is no longer offered, nor the files named Solon before

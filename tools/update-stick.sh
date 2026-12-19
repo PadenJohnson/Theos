@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Update a plugged-in Theos USB stick to the newly built Theos, keeping everything else on it.
-# Run by the pre-push hook (.githooks/pre-push) after the image is built, boot-tested and
-# published; also by hand: tools/update-stick.sh   (Linux, needs udisksctl)
+# Run by the pre-push hook (.githooks/pre-push) at every push (after tools/make-usb.sh
+# --kernels, or a release's images); also by hand: tools/update-stick.sh   (Linux, needs udisksctl)
 #
 # A PC stick gets the PC's Theos (dist/theos-usb), a Raspberry Pi stick the 64-bit ARM one
 # (dist/theos-pi-usb, from tools/make-usb.sh --pi): which one the stick has now decides.
@@ -61,11 +61,19 @@ if [ ! -f "$mnt/boot/kernel" ] || { [ ! -f "$mnt/boot/theos.conf" ] && [ ! -f "$
   exit 1
 fi
 
+# Which Theos a kernel file is, from the marks inside it: "0.9, build 1342 (d7d038c)".
+theos_of() {
+  local v c
+  v=$(grep -a -o -m1 'THEOS-VERSION:[0-9.]*:[0-9]*;' "$1" 2>/dev/null | head -1 | sed -E 's/THEOS-VERSION:([0-9.]*):([0-9]*);/\1, build \2/')
+  c=$(grep -a -o -m1 'THEOS-KERNEL:[0-9a-f]*' "$1" 2>/dev/null | head -1 | cut -d: -f2)
+  if [ -n "$v" ]; then echo "$v ($c)"; else echo "$c"; fi
+}
+
 # A PC's stick or a Raspberry Pi's: the kernel's processor (ELF machine 0xB7: 64-bit ARM).
 if [ "$(od -An -tx1 -j18 -N1 "$mnt/boot/kernel" | tr -d ' ')" = b7 ]; then
-  kernel=dist/theos-pi-usb/boot/kernel build=dist/BUILD-pi kind="Raspberry Pi" make="tools/make-usb.sh --pi"
+  kernel=dist/theos-pi-usb/boot/kernel kind="Raspberry Pi" make="tools/make-usb.sh --kernels"
 else
-  kernel=dist/theos-usb/boot/kernel build=dist/BUILD kind=PC make=tools/make-usb.sh
+  kernel=dist/theos-usb/boot/kernel kind=PC make="tools/make-usb.sh --kernels"
 fi
 if [ ! -f "$kernel" ]; then
   say "this is a $kind stick, but there's no $kernel (run $make first)"
@@ -113,7 +121,7 @@ if [ "$free" -lt "$need" ]; then
   for try in 1 2; do
     cp "$kernel" "$mnt/boot/kernel" && sync
     if [ "$(sha256sum < "$kernel")" = "$(sha256sum < "$mnt/boot/kernel")" ]; then
-      say "the $kind stick ($disk) now has Theos $(cat "$build" 2>/dev/null | cut -c1-7)"
+      say "the $kind stick ($disk) now has Theos $(theos_of "$kernel")"
       unmount_all
       exit 0
     fi
@@ -131,6 +139,6 @@ if [ "$(sha256sum < "$kernel")" != "$(sha256sum < "$mnt/boot/kernel.new")" ]; th
   exit 1
 fi
 mv "$mnt/boot/kernel.new" "$mnt/boot/kernel" && sync
-say "the $kind stick ($disk) now has Theos $(cat "$build" 2>/dev/null | cut -c1-7)"
+say "the $kind stick ($disk) now has Theos $(theos_of "$kernel")"
 unmount_all
 exit 0
