@@ -88,7 +88,7 @@ pub fn without_forgotten(name: &str, bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// How Photos and Videos know `e` (a file, or every file in a folder), which lies in the
 /// folder named `folder`: the folder's name, the file's, its size and when it was changed.
-fn picture_keys(storage: &mut Storage, usb: &mut Usb, e: &DirEntry, folder: &str) -> Vec<String> {
+pub fn picture_keys(storage: &mut Storage, usb: &mut Usb, e: &DirEntry, folder: &str) -> Vec<String> {
     let mut keys = Vec::new();
     let mut todo = Vec::from([(e.clone(), String::from(folder))]);
     while let Some((x, f)) = todo.pop() {
@@ -104,7 +104,7 @@ fn picture_keys(storage: &mut Storage, usb: &mut Usb, e: &DirEntry, folder: &str
 }
 
 /// The small pictures of those files taken out of every thumbs file, now and from now on.
-fn forget_pictures(storage: &mut Storage, usb: &mut Usb, keys: Vec<String>) {
+pub fn forget_pictures(storage: &mut Storage, usb: &mut Usb, keys: Vec<String>) {
     if keys.is_empty() {
         return;
     }

@@ -2556,7 +2556,7 @@ impl Files {
             }
             op::OWN => {
                 let Some(name) = r.str() else { return bad() };
-                let own = crate::library::is_theos_file(&name) || [crate::library::BIN, "Originals"].iter().any(|h| h.eq_ignore_ascii_case(&name));
+                let own = crate::library::is_theos_file(&name) || crate::library::is_own_folder(&name);
                 w.u8(OK).u8(own as u8);
             }
             op::UNRECYCLE => {

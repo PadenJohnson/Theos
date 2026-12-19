@@ -4134,6 +4134,11 @@ impl Desktop {
         crate::lockjob::self_test(&mut self.storage, &mut self.usb);
     }
 
+    /// Boot option "selftest=vault".
+    pub fn self_test_vault(&mut self) {
+        crate::vaultjob::self_test(&mut self.storage, &mut self.usb);
+    }
+
     pub fn self_test_kids(&mut self) {
         let r = self.storage.self_test_kids(&mut self.usb);
         kprintln!("selftest: kids {}", if r.is_ok() { "PASSED" } else { "FAILED" });
@@ -4394,8 +4399,8 @@ impl Desktop {
         let Some(job) = &mut self.copy else { return false };
         job.step(&mut self.storage, &mut self.usb);
         if !job.finished() {
-            // (A lock or unlock says how far it's got.)
-            if job.lock_outcome().is_some() {
+            // (A lock or unlock, or a job on the vault, says how far it's got.)
+            if job.lock_outcome().is_some() || job.is_vault() {
                 let msg = job.summary();
                 if self.toast.as_ref().map(|t| &t.0) != Some(&msg) {
                     self.toast = Some((msg, now + 600 * HZ));
@@ -4408,9 +4413,20 @@ impl Desktop {
         let msg = job.summary();
         let to = job.to;
         let lock = job.lock_outcome().map(|(o, n)| (o.clone(), String::from(n)));
+        let vault_failed = job.vault_failed();
         kprintln!("files: {}", msg);
         self.copy = None;
         self.files.refresh(&mut self.storage, &mut self.usb);
+        // (A job on the vault that didn't go through says why in Files, in full.)
+        if let Some(why) = vault_failed {
+            self.files.say(&why);
+            self.toast = None;
+            if !self.is_open(App::Files) {
+                self.open(App::Files);
+            }
+            self.library_changed();
+            return true;
+        }
         // (A lock or unlock that didn't go through says why in Files itself, where it can
         // be read in full and a passphrase typed again; anything else is a notice.)
         match lock {
@@ -7641,6 +7657,10 @@ impl Desktop {
         self.dock_menu = None;
         self.desk_menu = None;
         self.slideshow = None;
+        // A locked vault is closed (its passphrase asked for again), unless it's at work.
+        if !self.copy.as_ref().is_some_and(|j| j.is_vault()) {
+            crate::vaultjob::close_locked();
+        }
         self.asleep = true;
         self.screen_off = true;
         crate::backlight::sleep();

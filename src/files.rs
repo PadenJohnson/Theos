@@ -3,7 +3,10 @@
 //! Theos storage. USB drives are only ever added to, never changed. ZIP archives are unpacked
 //! into a new folder of Theos storage (from there or from a USB drive), and a file or folder
 //! of Theos storage is packed into one. A file or folder of Theos storage is locked with a
-//! passphrase, and unlocked with it (`lockjob.rs`; docs/encryption.md).
+//! passphrase, and unlocked with it (`lockjob.rs`; docs/encryption.md). A file or folder
+//! of Theos storage is put in the vault, where what's the same is kept once and what packs
+//! is packed, and taken out again; the vault can be locked with a passphrase
+//! (`vault.rs`, `vaultjob.rs`).
 
 use alloc::format;
 use alloc::string::String;
@@ -22,6 +25,7 @@ use crate::math::argon2::Cost;
 use crate::photos::Source;
 use crate::textfield::{PassField, TextEvent, TextField};
 use crate::usb::Usb;
+use crate::vaultjob::{self, VaultWork};
 
 const SIDE_W: i32 = 210;
 const HEADER_H: i32 = 48;
@@ -36,11 +40,13 @@ const BTN: u32 = rgb(230, 233, 238);
 const SIDE_BG: u32 = rgb(240, 242, 246);
 
 /// Items at the top of Theos storage that Files doesn't show.
-const HIDDEN: [&str; 2] = [BIN, "Originals"];
+const HIDDEN: [&str; 3] = [BIN, "Originals", crate::vault::FOLDER];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Place {
     Library,
+    /// The vault (`vault.rs`): its files listed by their paths in it.
+    Vault,
     Bin,
     Usb { drive: u32, vol: usize },
 }
@@ -95,6 +101,10 @@ enum Confirm {
     DeleteForever,
     EmptyBin,
     Unpack,
+    /// In the vault: what's picked deleted for good, taken out, or the lock taken off.
+    VaultDelete,
+    TakeOut,
+    VaultUnlock,
 }
 
 struct Picker {
@@ -116,6 +126,9 @@ enum Dialog {
     /// Unlock the locked file that's picked: its passphrase, and whether the last one
     /// typed didn't open it.
     Unlock(PassField, bool),
+    /// Open the locked vault: its passphrase, whether the last one didn't open it, and
+    /// what's put in once it's open (if it was asked for to put something in).
+    VaultOpen(PassField, bool, Option<DirEntry>),
 }
 
 /// What the Lock dialog holds.
@@ -150,6 +163,9 @@ pub struct Files {
     unlock_asked: Option<Place>,
     /// The last try at unlocking didn't work.
     unlock_failed: bool,
+    /// The vault is locked, and its passphrase hasn't been typed (since Theos started or
+    /// last slept).
+    vault_closed: bool,
 }
 
 fn button(c: &mut Canvas, b: Rect, label: &str, primary: bool, enabled: bool) {
@@ -160,6 +176,15 @@ fn button(c: &mut Canvas, b: Rect, label: &str, primary: bool, enabled: bool) {
     };
     c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
     c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
+}
+
+/// The vault's sign: a safe, with its dial.
+fn vault_icon(c: &mut Canvas, gx: i32, gy: i32) {
+    c.round_rect(gx + 1, gy + 1, 20, 19, 4, rgb(70, 78, 94));
+    c.circle(gx + 11, gy + 10, 5, rgb(214, 220, 228));
+    c.circle(gx + 11, gy + 10, 2, rgb(70, 78, 94));
+    c.fill_rect(gx + 4, gy + 20, 3, 2, rgb(70, 78, 94));
+    c.fill_rect(gx + 15, gy + 20, 3, 2, rgb(70, 78, 94));
 }
 
 /// USB drives and phones Files can show (every drive except Theos's own stick).
@@ -198,20 +223,22 @@ fn list_place(storage: &mut Storage, usb: &mut Usb, place: Place, dir: &DirEntry
             Ok(v)
         }
         Place::Bin => Ok(storage.bin_items(usb).into_iter().map(|(e, _)| e).collect()),
+        // (Listed by `Files::refresh`, by its path in the vault.)
+        Place::Vault => Ok(Vec::new()),
         Place::Usb { drive, vol } => usb.list(drive, vol, dir).map_err(|e| e.message()),
     }
 }
 
 fn root_of(storage: &mut Storage, usb: &mut Usb, place: Place) -> Option<DirEntry> {
     match place {
-        Place::Library | Place::Bin => storage.root(usb).ok(),
+        Place::Library | Place::Bin | Place::Vault => storage.root(usb).ok(),
         Place::Usb { drive, vol } => usb.source_root(drive, vol),
     }
 }
 
 impl Files {
     pub fn new() -> Files {
-        Files { place: Place::Library, path: Vec::new(), entries: Vec::new(), origins: Vec::new(), selected: None, scroll: 0, last_click: None, dialog: Dialog::None, unlock_asked: None, unlock_failed: false }
+        Files { place: Place::Library, path: Vec::new(), entries: Vec::new(), origins: Vec::new(), selected: None, scroll: 0, last_click: None, dialog: Dialog::None, unlock_asked: None, unlock_failed: false, vault_closed: false }
     }
 
     fn top(&self) -> bool {
@@ -228,13 +255,14 @@ impl Files {
         match self.place {
             Place::Library => String::from("Theos storage"),
             Place::Bin => String::from("Recycle bin"),
+            Place::Vault => String::from("Vault"),
             Place::Usb { .. } => usb_places(usb).into_iter().find(|(p, _)| *p == self.place).map(|(_, n)| n).unwrap_or_else(|| String::from("USB drive")),
         }
     }
 
     /// Re-read the current folder (after changes, plug/unplug, opening the window).
     pub fn refresh(&mut self, storage: &mut Storage, usb: &mut Usb) {
-        if storage.library.is_none() && self.place == Place::Bin {
+        if storage.library.is_none() && matches!(self.place, Place::Bin | Place::Vault) {
             self.place = Place::Library;
             self.path.clear();
         }
@@ -271,6 +299,22 @@ impl Files {
         }
         let dir = self.path.last().unwrap().clone();
         let top = self.top();
+        if self.place == Place::Vault {
+            // The vault, opened if it isn't locked (made when something's first put in).
+            self.vault_closed = match vaultjob::state(storage, usb) {
+                Ok(state) => state == vaultjob::State::Closed,
+                Err(why) => {
+                    if matches!(self.dialog, Dialog::None) {
+                        self.dialog = Dialog::Message(why);
+                    }
+                    true
+                }
+            };
+            self.entries = vaultjob::entries(&self.path_text());
+            self.origins.clear();
+            self.selected = self.selected.filter(|&i| i < self.entries.len());
+            return;
+        }
         self.entries = list_place(storage, usb, self.place, &dir, top).unwrap_or_default();
         self.origins = if self.place == Place::Bin { storage.bin_items(usb).into_iter().map(|(_, f)| f).collect() } else { Vec::new() };
         self.selected = self.selected.filter(|&i| i < self.entries.len());
@@ -284,6 +328,10 @@ impl Files {
         self.dialog = Dialog::None;
         self.unlock_asked = None;
         self.refresh(storage, usb);
+        // (A locked vault asks for its passphrase as it's opened.)
+        if place == Place::Vault && self.vault_closed && matches!(self.dialog, Dialog::None) {
+            self.dialog = Dialog::VaultOpen(PassField::new(), false, None);
+        }
     }
 
     // ---- layout -----------------------------------------------------------------
@@ -294,7 +342,7 @@ impl Files {
         Rect::new(r.x + 10, r.y + r.h - 52, SIDE_W - 20, 40)
     }
     fn side_item(r: Rect, i: usize) -> Rect {
-        let extra = if i >= 2 { 30 } else { 0 }; // gap + "USB drives" heading
+        let extra = if i >= 3 { 30 } else { 0 }; // gap + "USB drives" heading
         Rect::new(r.x + 10, r.y + 16 + i as i32 * 44 + extra, SIDE_W - 20, 38)
     }
     fn main(r: Rect) -> Rect {
@@ -318,7 +366,8 @@ impl Files {
     /// The toolbar's height: a row, or as many as this place's tools take in this window.
     fn tool_h(&self, r: Rect) -> i32 {
         let n: usize = match self.place {
-            Place::Library => 6,
+            Place::Library => 8,
+            Place::Vault => 4,
             _ => 3,
         };
         TOOL_H + (n.div_ceil(Self::tool_cols(r, n)) as i32 - 1) * 40
@@ -357,7 +406,7 @@ impl Files {
                 let h = 452.min(r.h - 10);
                 Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
             }
-            Dialog::Unlock(..) => {
+            Dialog::Unlock(..) | Dialog::VaultOpen(..) => {
                 let w = 560.min(r.w - 40);
                 let h = 250.min(r.h - 20);
                 Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
@@ -393,6 +442,7 @@ impl Files {
                 ("New folder", true),
                 ("Rename", sel),
                 ("Move", sel),
+                ("To vault", sel),
                 ("Copy to USB", sel && !copy_targets(usb).is_empty()),
                 // (A ZIP is unpacked; anything else is packed into one.)
                 (if zip { "Unpack" } else { "Make ZIP" }, sel),
@@ -401,6 +451,16 @@ impl Files {
                 ("Delete", sel),
             ]),
             Place::Bin => Vec::from([("Restore", sel), ("Delete forever", sel), ("Empty bin", !self.entries.is_empty())]),
+            // (Kids mode keeps the family's files as they are: the vault's too.)
+            Place::Vault if self.vault_closed => Vec::from([("Open", true)]),
+            Place::Vault => {
+                let can = !crate::library::kids_lock();
+                if vaultjob::locked() {
+                    Vec::from([("Take out", sel && can), ("Delete", sel && can), ("Remove lock", can), ("Close", true)])
+                } else {
+                    Vec::from([("Take out", sel && can), ("Delete", sel && can), ("Lock vault", can && !self.entries.is_empty())])
+                }
+            }
             Place::Usb { drive, .. } if usb.is_disc(drive) => Vec::from([("Copy to Theos", sel), ("Unpack", zip), ("Eject", true)]),
             Place::Usb { .. } => Vec::from([("Copy to Theos", sel), ("Unpack", zip)]),
         }
@@ -418,6 +478,7 @@ impl Files {
         let mut items: Vec<(Place, String, bool)> = Vec::new();
         let has_lib = storage.library.is_some();
         items.push((Place::Library, String::from("Theos storage"), has_lib));
+        items.push((Place::Vault, String::from("Vault"), has_lib));
         items.push((Place::Bin, String::from("Recycle bin"), has_lib));
         for (p, n) in usb_places(usb) {
             items.push((p, n, true));
@@ -438,6 +499,7 @@ impl Files {
                     c.fill_rect(gx + 3, gy + 2, 14, 3, DIM);
                     c.round_rect(gx + 4, gy + 6, 12, 14, 2, DIM);
                 }
+                Place::Vault => vault_icon(c, gx, gy),
                 Place::Usb { drive, .. } if usb.is_phone(*drive) => {
                     c.round_rect(gx + 4, gy, 13, 21, 3, rgb(60, 64, 72));
                     c.fill_rect(gx + 6, gy + 3, 9, 13, rgb(150, 190, 240));
@@ -456,12 +518,12 @@ impl Files {
             }
             let label = crate::photos::ellipsize(name, b.w - 50, Size::Small, true);
             c.text(b.x + 40, b.y + 10, &label, Size::Small, true, if *enabled { INK } else { rgb(170, 174, 180) });
-            if i == 1 {
-                c.text(r.x + 20, Self::side_item(r, 2).y - 24, "Drives, discs and phones", Size::Small, false, DIM);
+            if i == 2 {
+                c.text(r.x + 20, Self::side_item(r, 3).y - 24, "Drives, discs and phones", Size::Small, false, DIM);
             }
         }
-        if items.len() == 2 {
-            c.text(r.x + 20, Self::side_item(r, 2).y + 4, "None plugged in", Size::Small, false, rgb(160, 164, 170));
+        if items.len() == 3 {
+            c.text(r.x + 20, Self::side_item(r, 3).y + 4, "None plugged in", Size::Small, false, rgb(160, 164, 170));
         }
         let d = Self::drives_btn(r);
         c.round_rect(d.x, d.y, d.w, d.h, 8, rgb(226, 230, 236));
@@ -482,7 +544,17 @@ impl Files {
             crumb = format!("{} / {}", crumb, p.replace('/', " / "));
         }
         let x = if self.top() { m.x + 16 } else { m.x + 90 };
-        let crumb = crate::photos::ellipsize_left(&crumb, m.w - (x - m.x) - 16, Size::Medium, true);
+        // (In the vault: what's in it, and what it takes on the disk, at the right.)
+        let mut room = m.w - (x - m.x) - 16;
+        if self.place == Place::Vault && !self.vault_closed {
+            if let Some(sizes) = vaultjob::sizes() {
+                let sizes = crate::photos::ellipsize(&sizes, (m.w / 2).max(80), Size::Small, false);
+                let w = text_width(&sizes, Size::Small, false);
+                c.text(m.x + m.w - 16 - w, m.y + 16, &sizes, Size::Small, false, DIM);
+                room -= w + 24;
+            }
+        }
+        let crumb = crate::photos::ellipsize_left(&crumb, room.max(40), Size::Medium, true);
         c.text(x, m.y + 13, &crumb, Size::Medium, true, INK);
         c.fill_rect(m.x, m.y + HEADER_H - 1, m.w, 1, rgb(228, 231, 236));
 
@@ -502,7 +574,26 @@ impl Files {
             self.draw_dialog(c, r, usb);
             return;
         }
-        if self.entries.is_empty() {
+        if self.place == Place::Vault && (self.vault_closed || self.entries.is_empty()) {
+            // What the vault is, while there's nothing to show in it.
+            let lines: &[&str] = if self.vault_closed {
+                &["The vault is locked.", "Click Open, and type its passphrase."]
+            } else if self.top() {
+                &[
+                    "Nothing in the vault yet.",
+                    "In Theos storage, pick a file or folder and click To vault.",
+                    "It's moved in here: whatever is the same as something already in",
+                    "is kept only once, and what can be packed smaller is.",
+                    "Lock the vault, and only its passphrase opens it.",
+                ]
+            } else {
+                &["This folder is empty."]
+            };
+            for (k, l) in lines.iter().enumerate() {
+                let y = a.y + 60 + if k == 0 { 0 } else { 18 + k as i32 * 24 };
+                c.text_centered(a.x + a.w / 2, y, l, if k == 0 { Size::Medium } else { Size::Small }, k == 0, if k == 0 { INK } else { DIM });
+            }
+        } else if self.entries.is_empty() {
             let msg = if self.place == Place::Bin { "The Recycle bin is empty." } else { "This folder is empty." };
             c.text_centered(a.x + a.w / 2, a.y + 60, msg, Size::Medium, true, DIM);
         }
@@ -624,7 +715,12 @@ impl Files {
             Dialog::Confirm(Confirm::DeleteForever) => (false, String::from("Delete forever?"), String::from("This can't be undone."), "Delete forever"),
             Dialog::Confirm(Confirm::EmptyBin) => (false, String::from("Empty the Recycle bin?"), String::from("Everything in it is deleted for good. This can't be undone."), "Empty bin"),
             Dialog::Confirm(Confirm::Unpack) => (false, String::from("Unpack this ZIP?"), String::from("Its files go into a new folder here, named after it."), "Unpack"),
+            Dialog::Confirm(Confirm::VaultDelete) => (false, String::from("Delete from the vault?"), String::from("It's deleted for good: the vault has no Recycle bin. This can't be undone."), "Delete"),
+            Dialog::Confirm(Confirm::TakeOut) => (false, format!("Take \"{}\" out of the vault?", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::from("To open it, take it out: it goes back where it was in Theos storage."), "Take out"),
+            Dialog::Confirm(Confirm::VaultUnlock) => (false, String::from("Take the vault's lock off?"), String::from("Everything in it stays, but then anyone using this computer can open the vault."), "Take it off"),
+            Dialog::VaultOpen(..) => (false, String::from("Open the vault"), String::from("Its passphrase:"), "Open"),
             Dialog::Message(m) => (false, String::from("Files"), m.clone(), "OK"),
+            Dialog::Lock(_) if self.place == Place::Vault => (false, String::from("Lock the vault"), String::new(), "Lock"),
             Dialog::Lock(_) => (false, format!("Lock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::new(), "Lock"),
             Dialog::Unlock(..) => (false, format!("Unlock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::from("Its passphrase:"), "Unlock"),
         };
@@ -657,7 +753,7 @@ impl Files {
         match &self.dialog {
             Dialog::Name(_, f) => f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38)),
             Dialog::Pick(p) => self.draw_picker(c, d, p, usb),
-            Dialog::Unlock(f, failed) => {
+            Dialog::Unlock(f, failed) | Dialog::VaultOpen(f, failed, _) => {
                 f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38), true);
                 button(c, Self::pass_show(d), if f.shown { "Hide" } else { "Show" }, false, true);
                 if *failed {
@@ -726,7 +822,7 @@ impl Files {
                 y += 22;
             }
         }
-        let danger = matches!(self.dialog, Dialog::Confirm(Confirm::DeleteForever | Confirm::EmptyBin));
+        let danger = matches!(self.dialog, Dialog::Confirm(Confirm::DeleteForever | Confirm::EmptyBin | Confirm::VaultDelete));
         if !matches!(self.dialog, Dialog::Message(_)) {
             button(c, Self::dlg_cancel(d), "Cancel", false, true);
         }
@@ -830,6 +926,7 @@ impl Files {
         String::from(match self.place {
             Place::Library => "Theos storage",
             Place::Bin => "Recycle bin",
+            Place::Vault => "Vault",
             Place::Usb { .. } => "USB drive",
         })
     }
@@ -844,6 +941,11 @@ impl Files {
             self.selected = None;
             self.scroll = 0;
             self.refresh(storage, usb);
+            FilesAction::Redraw
+        } else if self.place == Place::Vault {
+            // A file in the vault is opened by taking it out (after asking).
+            self.selected = Some(i);
+            self.dialog = Dialog::Confirm(Confirm::TakeOut);
             FilesAction::Redraw
         } else if crate::library::is_document(&e.name) || crate::docapps::opens_any(&e.name) {
             let dir = self.path.last().cloned().unwrap();
@@ -903,7 +1005,7 @@ impl Files {
                 Place::Library => self.dialog = Dialog::Confirm(Confirm::Unpack),
                 Place::Usb { .. } if storage.library.is_none() => self.dialog = Dialog::Message(String::from("Set up Theos storage first (Drives, at the bottom left).")),
                 Place::Usb { .. } => self.open_picker(PickFor::Unpack, Place::Library, storage, usb),
-                Place::Bin => {}
+                Place::Bin | Place::Vault => {}
             },
             ("Make ZIP", Some(e)) => {
                 let Some(dir) = self.path.last().cloned() else { return FilesAction::None };
@@ -930,6 +1032,34 @@ impl Files {
                 };
             }
             ("Unlock", Some(e)) if is_locked_name(&e.name) => self.dialog = Dialog::Unlock(PassField::new(), false),
+            ("To vault", Some(e)) => {
+                if e.name.starts_with('.') || HIDDEN.contains(&e.name.as_str()) {
+                    self.dialog = Dialog::Message(String::from("That's one of Theos's own, and can't go in the vault."));
+                } else if storage.kept_by_kids(&e) {
+                    self.dialog = Dialog::Message(String::from("Kids mode keeps this as it is, so it can't go in the vault."));
+                } else if matches!(vaultjob::state(storage, usb), Ok(vaultjob::State::Closed)) {
+                    // (A locked vault is opened first.)
+                    self.dialog = Dialog::VaultOpen(PassField::new(), false, Some(e));
+                } else {
+                    return self.put_in_vault(e, storage, usb);
+                }
+            }
+            ("Open", _) => self.dialog = Dialog::VaultOpen(PassField::new(), false, None),
+            ("Take out", Some(_)) => return self.vault_job(VaultWork::take_out(Vec::from([self.vault_path()])), "Taking out of the vault..."),
+            ("Delete", Some(_)) if self.place == Place::Vault => self.dialog = Dialog::Confirm(Confirm::VaultDelete),
+            ("Lock vault", _) => {
+                self.dialog = if !vaultjob::can_seal() {
+                    Dialog::Message(String::from("This computer has no way to make a key nobody could guess, so nothing can be locked on it."))
+                } else {
+                    Dialog::Lock(LockAsk { fields: [PassField::new(), PassField::new()], at: 0, hard: 1, problem: None })
+                };
+            }
+            ("Remove lock", _) => self.dialog = Dialog::Confirm(Confirm::VaultUnlock),
+            ("Close", _) => {
+                vaultjob::close_locked();
+                self.go(Place::Vault, storage, usb);
+                self.dialog = Dialog::None;
+            }
             ("Delete", Some(_)) => self.dialog = Dialog::Confirm(Confirm::Recycle),
             ("Delete forever", Some(_)) => self.dialog = Dialog::Confirm(Confirm::DeleteForever),
             ("Empty bin", _) => self.dialog = Dialog::Confirm(Confirm::EmptyBin),
@@ -951,6 +1081,40 @@ impl Files {
             _ => return FilesAction::None,
         }
         FilesAction::Redraw
+    }
+
+    /// The path in the vault of what's picked there ("Trip/Beach.jpg").
+    fn vault_path(&self) -> String {
+        let name = self.selected_entry().map(|e| e.name).unwrap_or_default();
+        let p = self.path_text();
+        if p.is_empty() { name } else { format!("{}/{}", p, name) }
+    }
+
+    /// A job on the vault started (a step a tick, as a copy is).
+    fn vault_job(&mut self, work: VaultWork, msg: &str) -> FilesAction {
+        self.selected = None;
+        FilesAction::Job(CopyJob::vault(work), String::from(msg))
+    }
+
+    /// `e` (in the folder shown, in Theos storage) put in the vault; or why it can't be.
+    fn put_in_vault(&mut self, e: DirEntry, storage: &mut Storage, usb: &mut Usb) -> FilesAction {
+        let Some(parent) = self.path.last().cloned() else { return FilesAction::None };
+        if vaultjob::locked() && !vaultjob::can_seal() {
+            self.dialog = Dialog::Message(String::from("This computer has no way to make a key nobody could guess, so nothing can be put in a locked vault on it."));
+            return FilesAction::Redraw;
+        }
+        match VaultWork::put(storage, usb, &e, &parent, &self.path_text()) {
+            Ok(work) => self.vault_job(work, &format!("Putting \"{}\" in the vault...", e.name)),
+            Err(why) => {
+                self.dialog = Dialog::Message(why);
+                FilesAction::Redraw
+            }
+        }
+    }
+
+    /// Something said in full in Files (why a vault job didn't go through).
+    pub fn say(&mut self, msg: &str) {
+        self.dialog = Dialog::Message(String::from(msg));
     }
 
     /// Start unpacking the ZIP `archive` (in the place shown) into a new folder of `dest` in
@@ -976,7 +1140,10 @@ impl Files {
         let result: Result<String, &'static str> = match dialog {
             Dialog::None | Dialog::Message(_) => return FilesAction::Redraw,
             Dialog::Lock(mut ask) => {
-                let (Some(e), Some(dir)) = (sel, parent) else { return FilesAction::Redraw };
+                // (The vault is locked whole: nothing in it need be picked.)
+                if self.place != Place::Vault && (sel.is_none() || parent.is_none()) {
+                    return FilesAction::Redraw;
+                }
                 let problem = if ask.fields[0].text.is_empty() {
                     Some("Type a passphrase.")
                 } else if ask.fields[0].text != ask.fields[1].text {
@@ -996,6 +1163,10 @@ impl Files {
                 let words = ask.fields[0].text.clone();
                 ask.fields.iter_mut().for_each(|f| f.forget());
                 let cost = HARD[ask.hard].1;
+                if self.place == Place::Vault {
+                    return self.vault_job(VaultWork::lock(words, cost), "Locking the vault...");
+                }
+                let (Some(e), Some(dir)) = (sel, parent) else { return FilesAction::Redraw };
                 let from = self.path_text();
                 self.selected = None;
                 let msg = format!("Locking \"{}\"...", e.name);
@@ -1007,6 +1178,34 @@ impl Files {
                     }
                 };
             }
+            Dialog::VaultOpen(mut field, _, then) => {
+                if field.text.is_empty() {
+                    self.dialog = Dialog::VaultOpen(field, false, then);
+                    return FilesAction::Redraw;
+                }
+                let words = field.text.clone();
+                field.forget();
+                return match vaultjob::open(storage, usb, &words) {
+                    Ok(()) => {
+                        self.refresh(storage, usb);
+                        match then {
+                            Some(e) => self.put_in_vault(e, storage, usb),
+                            None => FilesAction::Redraw,
+                        }
+                    }
+                    Err(crate::vault::Why::WrongPassphrase) => {
+                        self.dialog = Dialog::VaultOpen(PassField::new(), true, then);
+                        FilesAction::Redraw
+                    }
+                    Err(why) => {
+                        self.dialog = Dialog::Message(vaultjob::said(why));
+                        FilesAction::Redraw
+                    }
+                };
+            }
+            Dialog::Confirm(Confirm::VaultDelete) => return self.vault_job(VaultWork::delete(Vec::from([self.vault_path()])), "Deleting from the vault..."),
+            Dialog::Confirm(Confirm::TakeOut) => return self.vault_job(VaultWork::take_out(Vec::from([self.vault_path()])), "Taking out of the vault..."),
+            Dialog::Confirm(Confirm::VaultUnlock) => return self.vault_job(VaultWork::unlock(), "Taking the vault's lock off..."),
             Dialog::Unlock(mut field, _) => {
                 let (Some(e), Some(dir)) = (sel, parent) else { return FilesAction::Redraw };
                 if field.text.is_empty() {
@@ -1145,7 +1344,7 @@ impl Files {
                         }
                     }
                 }
-                Dialog::Unlock(f, _) if Self::pass_show(d).contains(x, y) => {
+                Dialog::Unlock(f, _) | Dialog::VaultOpen(f, _, _) if Self::pass_show(d).contains(x, y) => {
                     f.shown = !f.shown;
                     return FilesAction::Redraw;
                 }
@@ -1189,11 +1388,11 @@ impl Files {
             return FilesAction::OpenApp(App::Disks);
         }
         // Sidebar
-        let mut places = Vec::from([Place::Library, Place::Bin]);
+        let mut places = Vec::from([Place::Library, Place::Vault, Place::Bin]);
         places.extend(usb_places(usb).into_iter().map(|(p, _)| p));
         for (i, p) in places.iter().enumerate() {
             if Self::side_item(r, i).contains(x, y) {
-                if (*p == Place::Library || *p == Place::Bin) && storage.library.is_none() {
+                if matches!(p, Place::Library | Place::Vault | Place::Bin) && storage.library.is_none() {
                     return FilesAction::None;
                 }
                 self.go(*p, storage, usb);
@@ -1283,7 +1482,7 @@ impl Files {
                     e => Some(e),
                 }
             }
-            Dialog::Unlock(f, _) => Some(f.on_key(sc)),
+            Dialog::Unlock(f, _) | Dialog::VaultOpen(f, _, _) => Some(f.on_key(sc)),
             _ => None,
         };
         if let Some(event) = typed {
@@ -1349,6 +1548,10 @@ impl Files {
                 self.refresh(storage, usb);
                 Some(FilesAction::Redraw)
             }
+            0x53 if self.selected.is_some() && self.place == Place::Vault && !crate::library::kids_lock() => {
+                self.dialog = Dialog::Confirm(Confirm::VaultDelete); // Delete key
+                Some(FilesAction::Redraw)
+            }
             0x53 if self.selected.is_some() && self.place == Place::Library => {
                 self.dialog = Dialog::Confirm(Confirm::Recycle); // Delete key
                 Some(FilesAction::Redraw)
@@ -1368,7 +1571,7 @@ impl Files {
     fn close_dialog(&mut self) {
         match &mut self.dialog {
             Dialog::Lock(a) => a.fields.iter_mut().for_each(|f| f.forget()),
-            Dialog::Unlock(f, _) => f.forget(),
+            Dialog::Unlock(f, _) | Dialog::VaultOpen(f, _, _) => f.forget(),
             _ => {}
         }
         self.dialog = Dialog::None;
@@ -1415,21 +1618,21 @@ fn is_zip(e: &DirEntry) -> bool {
 /// Part of a file, wherever it is.
 fn read_span(storage: &mut Storage, usb: &mut Usb, place: Place, file: &DirEntry, offset: u64, len: usize) -> Result<Vec<u8>, FsError> {
     match place {
-        Place::Library | Place::Bin => storage.read_part(usb, file, offset, len),
+        Place::Library | Place::Bin | Place::Vault => storage.read_part(usb, file, offset, len),
         Place::Usb { drive, vol } => usb.read_span(drive, vol, file, offset, len),
     }
 }
 
 fn list_any(storage: &mut Storage, usb: &mut Usb, place: Place, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
     match place {
-        Place::Library | Place::Bin => storage.list(usb, dir),
+        Place::Library | Place::Bin | Place::Vault => storage.list(usb, dir),
         Place::Usb { drive, vol } => usb.list(drive, vol, dir),
     }
 }
 
 fn read_any(storage: &mut Storage, usb: &mut Usb, place: Place, file: &DirEntry) -> Result<Vec<u8>, FsError> {
     match place {
-        Place::Library | Place::Bin => storage.read_file(usb, file),
+        Place::Library | Place::Bin | Place::Vault => storage.read_file(usb, file),
         Place::Usb { drive, vol } => usb.read_file(drive, vol, file),
     }
 }
@@ -1437,8 +1640,8 @@ fn read_any(storage: &mut Storage, usb: &mut Usb, place: Place, file: &DirEntry)
 /// Add a file (`Some(data)`) or folder (`None`). USB drives are only ever added to.
 fn create_any(storage: &mut Storage, usb: &mut Usb, place: Place, dir: &DirEntry, name: &str, data: Option<&[u8]>) -> Result<DirEntry, FsError> {
     match (place, data) {
-        (Place::Library | Place::Bin, Some(d)) => storage.create_in(usb, dir, name, d),
-        (Place::Library | Place::Bin, None) => storage.mkdir_in(usb, dir, name),
+        (Place::Library | Place::Bin | Place::Vault, Some(d)) => storage.create_in(usb, dir, name, d),
+        (Place::Library | Place::Bin | Place::Vault, None) => storage.mkdir_in(usb, dir, name),
         (Place::Usb { drive, vol }, _) => usb.usb_create(drive, vol, dir, name, data),
     }
 }
@@ -1473,6 +1676,8 @@ pub struct CopyJob {
     lock_next: Option<LockNext>,
     /// A locked folder, unlocked, is a ZIP: unpacked next, and this (the ZIP) deleted after.
     unpacked_from: Option<DirEntry>,
+    /// Not a copy: a job on the vault.
+    vault: Option<VaultWork>,
 }
 
 /// What a folder is locked with, kept while it's being packed.
@@ -1520,16 +1725,32 @@ impl CopyJob {
         let top_name = spec.item.name.clone();
         let mut queue = alloc::collections::VecDeque::new();
         queue.push_back((spec.item, spec.dest));
-        CopyJob { from: spec.from, to: spec.to, queue, copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None }
+        CopyJob { from: spec.from, to: spec.to, queue, copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None, vault: None }
     }
 
     fn zip_job(from: Place, top_name: String, work: ZipWork) -> CopyJob {
-        CopyJob { from, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: Some(work), lock: None, lock_next: None, unpacked_from: None }
+        CopyJob { from, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: Some(work), lock: None, lock_next: None, unpacked_from: None, vault: None }
     }
 
     /// A job that's neither a copy nor a ZIP (yet).
     fn other(top_name: String) -> CopyJob {
-        CopyJob { from: Place::Library, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None }
+        CopyJob { from: Place::Library, to: Place::Library, queue: alloc::collections::VecDeque::new(), copied: 0, skipped: 0, failed: 0, top_name, stop: false, stream: None, zip: None, lock: None, lock_next: None, unpacked_from: None, vault: None }
+    }
+
+    /// A job on the vault.
+    pub fn vault(work: VaultWork) -> CopyJob {
+        let mut job = CopyJob::other(String::from("Vault"));
+        job.vault = Some(work);
+        job
+    }
+
+    pub fn is_vault(&self) -> bool {
+        self.vault.is_some()
+    }
+
+    /// Why a job on the vault didn't go through, if it didn't.
+    pub fn vault_failed(&self) -> Option<String> {
+        self.vault.as_ref().and_then(|w| w.failed()).map(String::from)
     }
 
     /// Lock `item` (a file or folder of Theos storage, in `dir`, which is at `from`) with a
@@ -1645,6 +1866,9 @@ impl CopyJob {
     }
 
     pub fn finished(&self) -> bool {
+        if let Some(w) = &self.vault {
+            return w.finished();
+        }
         if let Some(l) = &self.lock {
             return l.finished();
         }
@@ -1778,6 +2002,9 @@ impl CopyJob {
 
     /// Copy the next item. Folders are created (under a free name) and their contents queued.
     pub fn step(&mut self, storage: &mut Storage, usb: &mut Usb) {
+        if let Some(w) = self.vault.as_mut() {
+            return w.step(storage, usb);
+        }
         if self.lock.is_some() {
             return self.lock_step(storage, usb);
         }
@@ -1846,6 +2073,9 @@ impl CopyJob {
 
     pub fn summary(&self) -> String {
         let files = |n: usize| format!("{} file{}", n, if n == 1 { "" } else { "s" });
+        if let Some(w) = &self.vault {
+            return w.summary();
+        }
         if let Some(l) = &self.lock {
             return l.summary();
         }

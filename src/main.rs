@@ -167,6 +167,10 @@ mod library;
 #[allow(dead_code)]
 mod lock;
 mod lockjob;
+// The vault (kept free of the kernel: tools/vaulttest builds this file too).
+#[allow(dead_code)]
+mod vault;
+mod vaultjob;
 mod memory;
 // The media files' helpers, shared with the media apps (apps/media builds this file too).
 #[allow(dead_code)]
@@ -1174,6 +1178,11 @@ extern "C" fn kernel_main() -> ! {
     // setting (timed), a wrong passphrase refused, a changed byte found.
     if cmdline.split_whitespace().any(|w| w == "selftest=lock") {
         desktop.self_test_lock();
+    }
+    // Boot option "selftest=vault": files put in the vault (in a vault folder of the
+    // test's own), kept once and packed, locked, opened, taken out the same.
+    if cmdline.split_whitespace().any(|w| w == "selftest=vault") {
+        desktop.self_test_vault();
     }
     // Boot option "selftest=people": each person's own notes, a photo as a picture, the PIN
     // after sleep.

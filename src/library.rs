@@ -20,6 +20,11 @@ use crate::usb::Usb;
 static KIDS_LOCK: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static KIDS_MADE: crate::sync::Mutex<Vec<(u32, String)>> = crate::sync::Mutex::new(Vec::new());
 
+/// Is kids mode keeping the family's files as they are?
+pub fn kids_lock() -> bool {
+    KIDS_LOCK.load(core::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn set_kids_lock(on: bool) {
     KIDS_LOCK.store(on, Relaxed);
     if !on {
@@ -43,6 +48,12 @@ pub const THEOS_FILES: [&str; 24] = [
     // (The big files an install left to copy from the stick: `later.rs`.)
     "Later.txt",
 ];
+
+/// Folders at the top of Theos storage that are Theos's own: the Recycle bin, the hidden
+/// originals of edited photos, and the vault's.
+pub fn is_own_folder(name: &str) -> bool {
+    [BIN, "Originals", crate::vault::FOLDER].iter().any(|h| h.eq_ignore_ascii_case(name))
+}
 
 /// Whether a file at the top of Theos storage is one of Theos's own: those above, each
 /// person's copies of them ("Notes-2.txt", "Settings-3.txt"), People's files and the saved
@@ -683,13 +694,21 @@ impl Storage {
         self.with(usb, |vol, d| vol.delete(d, e))
     }
 
+    /// A file or folder deleted for good (not to the Recycle bin), with the hidden
+    /// originals of any edited photos in it (the vault, once it's in there, or its own).
+    pub fn delete_tree(&mut self, usb: &mut Usb, e: &DirEntry) -> Result<(), FsError> {
+        self.guard(e)?;
+        self.drop_backups(usb, e);
+        self.with(usb, |vol, d| vol.delete_tree(d, e))
+    }
+
     /// Every photo in Theos storage as (folder, file), except the Recycle bin and the
     /// hidden originals of edited photos. The Photos folder comes first, newest import first.
     pub fn all_photos(&mut self, usb: &mut Usb) -> Vec<(DirEntry, DirEntry)> {
         let mut out = Vec::new();
         let Ok(root) = self.root(usb) else { return out };
         let Ok(mut top) = self.list(usb, &root) else { return out };
-        top.retain(|e| e.is_dir && !e.name.eq_ignore_ascii_case(BIN) && !e.name.eq_ignore_ascii_case("Originals"));
+        top.retain(|e| e.is_dir && !is_own_folder(&e.name));
         top.sort_by_key(|e| !e.name.eq_ignore_ascii_case("Photos"));
         for d in top {
             self.collect_photos(usb, &d, 0, &mut out);
@@ -710,7 +729,7 @@ impl Storage {
         while let Some((dir, depth)) = stack.pop() {
             for e in self.list(usb, &dir).unwrap_or_default() {
                 if e.is_dir {
-                    let hidden = depth == 0 && (e.name.eq_ignore_ascii_case(BIN) || e.name.eq_ignore_ascii_case("Originals"));
+                    let hidden = depth == 0 && is_own_folder(&e.name);
                     if !hidden && depth < 8 {
                         stack.push((e, depth + 1));
                     }
