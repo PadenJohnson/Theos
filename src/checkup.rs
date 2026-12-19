@@ -254,7 +254,7 @@ impl Checkup {
         let nl = "\r\n";
         t += "Theos: a check of this computer";
         t += nl;
-        t += &format!("Theos {}, {}. Nothing in this report names you, the people who use this computer, its serial numbers or its network addresses.{}", crate::stamp::build(), when(), nl);
+        t += &format!("{}, {}. Nothing in this report names you, the people who use this computer, its serial numbers or its network addresses.{}", crate::stamp::named(), when(), nl);
         let n = self.counts();
         t += &format!("{}{}: {} good, {} worth knowing, {} problem{}{}.{}{}", nl, if under_way.is_some() { "So far" } else { "Found" }, n[0], n[1], n[2], if n[2] == 1 { "" } else { "s" }, if n[3] > 0 { format!(", {} that stopped Theos", n[3]) } else { String::new() }, nl, nl);
         let mut group = None;

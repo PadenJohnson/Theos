@@ -384,7 +384,7 @@ extern "C" fn kernel_main() -> ! {
     #[cfg(target_arch = "aarch64")]
     mmio::setup_core();
     serial::init();
-    kprintln!("theos: kernel entered (build {}, {})", crate::stamp::build(), if cfg!(target_arch = "aarch64") { "64-bit ARM" } else { "64-bit PC" });
+    kprintln!("theos: kernel entered (Theos {}, build {}, commit {}, {})", crate::stamp::version(), crate::stamp::build_number(), crate::stamp::build(), if cfg!(target_arch = "aarch64") { "64-bit ARM" } else { "64-bit PC" });
     kprintln!(
         "theos: started {}",
         match secure_boot() {

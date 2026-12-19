@@ -42,6 +42,15 @@ fn main() {
     println!("cargo:rustc-env=THEOS_BUILD={}{}", commit, if dirty { "+" } else { "" });
     let time = Command::new("git").args(["log", "-1", "--format=%ct"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| String::from("0"));
     println!("cargo:rustc-env=THEOS_BUILD_TIME={}", time);
+    // Theos's version (VERSION: the last checkpoint's, or the one being made) and the build's
+    // number (how many commits there are up to this one), shown in Settings > About, the log
+    // and the crash screen: "0.9, build 1342".
+    let version = std::fs::read_to_string("VERSION").map(|v| v.trim().to_string()).unwrap_or_default();
+    let version = if version.is_empty() || !version.chars().all(|c| c.is_ascii_digit() || c == '.') { String::from("0") } else { version };
+    println!("cargo:rustc-env=THEOS_VERSION={}", version);
+    let number = Command::new("git").args(["rev-list", "--count", "HEAD"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| s.parse::<u32>().is_ok()).unwrap_or_else(|| String::from("0"));
+    println!("cargo:rustc-env=THEOS_BUILD_NUMBER={}", number);
+    println!("cargo:rerun-if-changed=VERSION");
     // A new commit moves HEAD or the branch it's on. (Not .git/index: `git status` rewrites it
     // just to refresh its timestamps, which made every build after one start from scratch.)
     println!("cargo:rerun-if-changed=.git/HEAD");

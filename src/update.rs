@@ -16,25 +16,29 @@ use crate::fs::{self, part};
 use crate::library::Storage;
 use crate::usb::Usb;
 
-/// A kernel's build (commit) and commit time.
+/// A kernel's build (commit) and commit time, and its version and build number (empty and
+/// 0 for a kernel from before versions, 19 December 2026).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Build {
     pub id: String,
     pub time: u64,
+    pub version: String,
+    pub number: u32,
 }
 
 impl Build {
     pub fn current() -> Build {
-        Build { id: String::from(crate::stamp::build()), time: crate::stamp::build_time() }
+        Build { id: String::from(crate::stamp::build()), time: crate::stamp::build_time(), version: String::from(crate::stamp::version()), number: crate::stamp::build_number() }
     }
 
-    /// "a93a5c0 (2026-11-20)"
+    /// "0.9, build 1342 (2026-12-19)"; for an older kernel "a93a5c0 (2026-11-20)".
     pub fn label(&self) -> String {
+        let name = if self.version.is_empty() { self.id.clone() } else { format!("{}, build {}", self.version, self.number) };
         if self.time == 0 {
-            return self.id.clone();
+            return name;
         }
         let (y, m, d) = crate::doc::sheet::date_parts(self.time as f64 / 86400.0 + 25569.0);
-        format!("{} ({}-{:02}-{:02})", self.id, y, m, d)
+        format!("{} ({}-{:02}-{:02})", name, y, m, d)
     }
 }
 
@@ -56,7 +60,16 @@ pub fn kernel_build(data: &[u8]) -> Option<Build> {
     let end = data[at..].iter().take(80).position(|&b| b == b';')? + at;
     let text = core::str::from_utf8(&data[at..end]).ok()?;
     let (id, time) = text.rsplit_once(':')?;
-    Some(Build { id: String::from(id), time: time.parse().ok()? })
+    // (Its version and build number, where it's a kernel from 0.9 on.)
+    let (version, number) = (|| {
+        let tag = b"THEOS-VERSION:";
+        let at = data.windows(tag.len()).position(|w| w == tag)? + tag.len();
+        let end = data[at..].iter().take(40).position(|&b| b == b';')? + at;
+        let (v, n) = core::str::from_utf8(&data[at..end]).ok()?.split_once(':')?;
+        Some((String::from(v), n.parse().ok()?))
+    })()
+    .unwrap_or((String::new(), 0));
+    Some(Build { id: String::from(id), time: time.parse().ok()?, version, number })
 }
 
 /// Whether a kernel file runs on this kind of processor (its ELF header's machine: a PC's

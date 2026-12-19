@@ -3551,8 +3551,8 @@ impl Desktop {
         let end = lines.len() - self.log_scroll.min(lines.len().saturating_sub(max.min(lines.len())));
         let start = end.saturating_sub(max);
         let info = format!(
-            "Screen {}x{}   |   Build {}   |   Lines {}-{} of {}   |   Up/Down, Page Up/Down, Home/End to scroll   |   S: save to the stick{}   |   F12 or Esc to close",
-            w, h, crate::stamp::build(), start + 1, end, lines.len(),
+            "Screen {}x{}   |   Theos {} build {} ({})   |   Lines {}-{} of {}   |   Up/Down, Page Up/Down, Home/End to scroll   |   S: save to the stick{}   |   F12 or Esc to close",
+            w, h, crate::stamp::version(), crate::stamp::build_number(), crate::stamp::build(), start + 1, end, lines.len(),
             if crate::nvidia::present() { "   |   T: test the NVIDIA driver   |   L: light the second monitor" } else { "" }
         );
         c.text(24, 44, &info, Size::Small, false, rgb(160, 170, 180));

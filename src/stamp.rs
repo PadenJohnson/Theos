@@ -16,6 +16,28 @@ pub static KERNEL_MARK: &str = concat!("THEOS-KERNEL:", env!("THEOS_BUILD"), ":"
 #[used]
 pub static KERNEL_MARK_OLD: &str = concat!("SOLON-KERNEL:", env!("THEOS_BUILD"), ":", env!("THEOS_BUILD_TIME"), ";");
 
+/// The version and build number, for an update on a USB drive to say which it is
+/// (`update::kernel_build`; kernels before 0.9 have none).
+#[used]
+pub static VERSION_MARK: &str = concat!("THEOS-VERSION:", env!("THEOS_VERSION"), ":", env!("THEOS_BUILD_NUMBER"), ";");
+
+/// Theos's version: the last checkpoint's (VERSION), e.g. "0.9".
+#[inline(never)]
+pub fn version() -> &'static str {
+    env!("THEOS_VERSION")
+}
+
+/// The build's number: how many commits there are up to this one.
+#[inline(never)]
+pub fn build_number() -> u32 {
+    env!("THEOS_BUILD_NUMBER").parse().unwrap_or(0)
+}
+
+/// "Theos 0.9, build 1342 (d7d038c)".
+pub fn named() -> alloc::string::String {
+    alloc::format!("Theos {}, build {} ({})", version(), build_number(), build())
+}
+
 /// The commit, e.g. "a93a5c0" ("+" after it: built with changes not yet committed).
 #[inline(never)]
 pub fn build() -> &'static str {

@@ -183,7 +183,7 @@ pub fn show(info: &core::panic::PanicInfo) {
     y += 50;
     fb.text(40, y, b"Your photos and files are safe. Please take a picture of this screen, then restart the computer.", Tall::T16, false, dim, bg);
     let mut build = StackStr { buf: [0; 600], len: 0 };
-    let _ = write!(build, "Theos build {}", crate::stamp::build());
+    let _ = write!(build, "Theos {}, build {} ({})", crate::stamp::version(), crate::stamp::build_number(), crate::stamp::build());
     let bw = build.len * Tall::T16.wide();
     fb.text(fb.w.saturating_sub(40 + bw), 52, &build.buf[..build.len], Tall::T16, false, dim, bg);
     y += 36;
