@@ -86,6 +86,7 @@ may point the other way now.)
 - [The kernel into Bravo: the first part, and what the compiler learned (2026-12-18, night)](#the-kernel-into-bravo-the-first-part-and-what-the-compiler-learned-2026-12-18-night)
 - [Small functions written in, and lists in machine code (2026-12-18, last)](#small-functions-written-in-and-lists-in-machine-code-2026-12-18-last)
 - [Whole numbers kept in registers (2026-12-18, after that)](#whole-numbers-kept-in-registers-2026-12-18-after-that)
+- [A loop's own values kept from round to round (2026-12-18, then)](#a-loops-own-values-kept-from-round-to-round-2026-12-18-then)
 
 **Games and 3D**
 
@@ -3406,6 +3407,89 @@ values across a loop's way back needs each place jumped to to say what it expect
 which register, and every way there to put it so: the optimiser proper. And most of each
 instruction's code is still checks the interpreter would also make (is the list held only
 here, has it room, is the item there), each instruction by itself.
+
+## A loop's own values kept from round to round (2026-12-18, then)
+
+Asked: "Please work on your recommendation": the optimiser proper, beginning with values
+kept across a loop's way back, then a loop's checks made once before it.
+
+**What each place gone to expects** (`native.rs`: `loops`, `Maker::expect`). A loop is an
+instruction gone back to and the last instruction that goes back there. Each keeps up to
+five whole numbers in registers from one round to the next (`PINS`, of seven kept
+registers now: x17 on ARM and rbp on a PC were added, rbp kept for the caller with the
+others): those read and written most in it of the ones that may be read as a round begins
+and are whole numbers there, with its own going round (a `for`'s count, end and step,
+`repeat`'s count) weighing four times as much, since that's done every round. A loop
+inside another keeps a place in the register the outer one does where it can. Then every
+instruction gone to inside a loop says which of those it expects in which register, and
+whether memory may be behind (written somewhere in the loop).
+
+**Every way there puts it so** (`plan`, `carry_out`). A jump writes to memory what's only
+in a register and may be read there but isn't expected kept; moves registers into the
+ones expected, as if all at once (a register is read before it's written over, and a ring
+of them is broken through a working register); and loads what's expected but not kept. An
+unconditional jump does that on its way (`go`); a branch that needs any of it goes to a
+way made after the rest of the code (`to`, `tramps`), so the way that doesn't branch keeps
+everything as it is; one that needs none goes straight there. Coming down from the
+instruction above does the same. The interpreter comes into such an instruction by a way
+that loads what's expected first (everything is in memory when it's the interpreter's).
+`for`'s step, the one instruction that couldn't keep anything (its way out when the count
+would go past what a whole number holds missed writing the count), now keeps it: what's
+kept on that way is as it was before the sum. And a loop's top is lined up on 16 bytes,
+where the processor fetches from.
+
+**Which places may be read again, for every place** (`liveness`, `uses`). Working out
+which of the function's own names are read again, not only its working places, showed
+that almost everything looked live everywhere: a failure, and the worked-out text before
+it (`fail "the packed bytes are damaged"`), counted as reading every place, and there's a
+check that fails after nearly everything. Now a worked-out value reads exactly the names
+in it (`tree_reads`), a failure reads the function's names and whatever its `try`s' other
+ways read, a call or a sub-language's word reads what it's handed and may fail likewise,
+and giving back from one of the program's own functions reads its names (a `change`
+parameter's is put back where it came from) and the answer; giving back from a question's
+part still reads everything (its answer is left in the frame). So `from + i` in the
+unpacker's copying loop is no longer written to memory every round.
+
+**The loop's checks, made once: measured, and not built.** Before building it, the most it
+could give was measured, by machine code that skipped the checks altogether when adding
+to a list (whether it's a list and held only here; unsafe, built and timed only): 6.5 to
+6.4 ms on the text, 2.0 to 1.9 on long runs. This processor does those checks nearly for
+nothing (they're well predicted branches beside the work), so the machinery to make them
+once before a loop, and to check again on every way in, wasn't worth it.
+
+**Results** (Pi 4, quickest of five; both tools timed on the same text, 82 KB):
+
+| | the last commit | now |
+|---|---|---|
+| the text | 6.8 ms (12 to 13 times Rust) | 6.5 ms (12 times Rust) |
+| long runs | 2.2 ms | 1.9 to 2.0 ms (7 times Rust) |
+| bytes that don't pack | 0.9 ms | 0.8 ms |
+| `bench/calls` | 24.4 ms | 21.4 ms |
+
+`fib`, `primes` and `words` are the same. `balls` is 3 to 5% slower in `bench`, with its hot
+loop's code the same instruction for instruction (a `for each change` of numbers: neither
+is kept), and run by itself 26.6 against 27.5 ms: where its code lands in memory moved,
+as `fib`'s did (its code byte for byte the same, 18.3 against 19.9 ms in `bench` after the
+others' grew, the same by itself). Timings this small move 5 to 10% with where code lands;
+lining loops' tops up took back part of it.
+
+**Checked**: Bravo's checks (685 now) with machine code and without, and 100,000 damaged
+programs. A new test program, `tests/run/native_loops.bravo`, comes into loops and the
+places inside them every way there is (from above, from a loop's way back, `leave` and
+`skip`, a `try`'s other way, and the interpreter coming back in at a loop's top after
+adding to a list held twice), with loops in loops, a call in one, a `return` from inside
+one, a count that would go past what a whole number holds, and a stop in one. It's in the
+Terminal's `selftest`.
+
+**What's left, as the machine code shows it.** Each instruction still copies what it reads
+from a kept register into one of the four it works in, and back (`mov`s are a large part of
+a loop's code now); and adding to a list and reading its items go through memory for the
+list's count and its items' address every time, so each item added waits on the one
+before. So: instructions that work on the kept registers themselves, and a list's count
+and items' address kept in registers through a loop, as a record's fields' address is.
+And outside the machine code, 9% of the time is turning the list of 82,000 numbers into
+bytes for the file, waiting on memory: a list of bytes takes sixteen bytes for each, more
+than the processor's cache holds.
 
 # Games and 3D
 

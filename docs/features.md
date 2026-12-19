@@ -1237,8 +1237,9 @@ Kids mode.
     functions that call them, and lists are added to, counted and changed in records by
     machine code: a deflate unpacker written in Bravo became six times as quick for it.
     Machine code now also keeps whole numbers in the processor's registers from one step
-    to the next, which made that unpacker a third quicker again and Bravo's other timed
-    programs up to 12% quicker.
+    to the next, and a loop's own count and busiest values through all its rounds, which
+    made that unpacker more than a third quicker again and Bravo's other timed programs up
+    to a quarter quicker.
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots
