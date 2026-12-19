@@ -31,26 +31,24 @@ These work in the test machine and are written for real hardware, but nobody has
 on it yet. The feature list marks each *waiting for a try*. What a log should show, and how
 to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](docs/hardware.md).
 
-**The E6530's next log** would settle most of what's new. The lines to read:
+**The E6530's log of 19 December** (build 9994a7a) settled most of the last list: the
+graphics chip draws the Experiments' 3D scenes (shadows too); the USB 3 controller's and the
+sound chip's interrupts are proven; Theos's memory is kept out of apps' reach and 20 devices
+are kept to its own (kept after the trial minute), with USB, the disk, sound, Wi-Fi and the
+video engine all working; the firmware's processor, temperature and PCI lines are there;
+the voice keeps its big weights in 16 bits there. HDMI on its NVIDIA chip was refused again
+on all six ways. **Its next log**, the lines to read:
 
-- **HDMI on its NVIDIA chip**: `nvidia:   head 0's base channel given the picture`, then
-  whether `HDMI 1: lit` follows (or the refusal's code).
-- **The graphics chip drawing 3D**: `intelrender: scenes work`, an app's `its 3D scenes are
-  drawn by the graphics chip`, and the stage's `by the graphics chip (N ms in its calls)`
-  line.
-- **Devices that wake Theos themselves**: the `irq:` lines (proven, and the counts each
-  minute), the `timer: woke` counts, and the two `cpu: idle at MWAIT hint` lines three
-  minutes in.
-- **Theos's memory out of apps' reach, devices kept to it**: the `pti:` and `iommu:` lines,
-  `iommu=2` in Settings.txt a minute after start, and whether USB, the disk, Wi-Fi, sound
-  and the NVIDIA chip all still work.
-- **Interrupts on a PC, Theos's own since 16 December**: the first lines after "Getting the
-  keyboard and mouse ready", and whether sleep still comes back.
-- **What the firmware says** of the processor, the temperatures and the fans: the
-  `processor:`, `thermal:` and `pci:` lines.
-- **Smaller numbers and the voice**: `3d: the grain filter took ...`, `speech: a test layer
-  took ...`, and whether a reading's first sentence `starts playing while it's made`.
-- **Its CHECKUP.TXT** (Settings > This PC, "Check now").
+- **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
+  monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
+  Theos's and nouveau's are held register by register.
+- **The graphics clock**: `intelgt: the graphics clock runs at N MHz (...)` at start and
+  `intelgt: 3D jobs: the fastest graphics clock asked for: N MHz before, N MHz now` once a
+  3D app draws, then an app's `its first 20 jobs for the graphics chip ... took ...` line
+  (17.2 ms for the chip's drawing on 19 December).
+- Not tried on 19 December: **sleep** (with Theos's own interrupts), **a reading aloud**
+  (`starts playing while it's made`), **the ray-traced view's** `3d: the grain filter
+  took ...`, and **CHECKUP.TXT** (Settings > This PC, "Check now").
 
 **Other computers:**
 
@@ -74,6 +72,10 @@ to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The E6530's log of 19 December**: the graphics chip draws 3D scenes there, interrupts
+  by MSI, PTI and the IOMMU all work, Wi-Fi and videos too; HDMI was refused on all six
+  ways, so a register dump from Linux on the laptop is next (`tools/nvdump.py`), and the 3D
+  drawing (17 ms a picture on the chip) now asks the chip for its fastest clock.
 - **Lists of bytes, a byte each** (19 December, later): Bravo has `list of byte`, a list of
   whole numbers from 0 to 255 held a byte each, with every list word, machine code for its
   items, adding and counting, `bytes(...)`, and `machine`'s words and files taking and
@@ -167,7 +169,8 @@ Newest first; each has its account, with figures, in
 
 Across everything below, in this order:
 
-1. **The E6530's next log** (no code: it settles most of the list above).
+1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
+   HDMI waits on; the log says whether the faster graphics clock helps 3D).
 2. **The kernel into Bravo: the rest of the numbers of an exact size** (The kernel in Bravo,
    2): lists of 16- and 32-bit numbers first (the unpacker's code tables take sixteen bytes
    an entry, and are read for every symbol). Until Bravo is close to Rust, no part can move
@@ -222,8 +225,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    ([docs/graphics.md](docs/graphics.md), [docs/3d-graphics.md](docs/3d-graphics.md)).
    **Begun** (15 December): on Intel's Ivy Bridge the chip fills in the 3D stage's scenes
    (solid and see-through things, labels, shadows on a table), checked against a player of
-   the chip's commands; **untried on the chip itself**. Next, in order: the laptop's log of
-   it, and what it says about the copies; the picture and its depths kept in the chip's
+   the chip's commands; **works on the E6530** (19 December), but the chip took 17 ms a
+   picture to draw and 10 ms to copy back, so it now asks for its fastest clock while 3D
+   jobs come (waiting for the next log). Next, in order: the picture and its depths kept in the chip's
    memory instead of copied, with the chip's own four samples a pixel and smaller copies of
    pictures; the stage's shaders as the chip's own programs (an assembler checked by the
    same player), so chrome and water go to the chip too; the desktop's windows as layers
