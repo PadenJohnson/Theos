@@ -75,6 +75,10 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Lists of 16- and 32-bit numbers** (19 December, late night): Bravo has `list of int16`
+  and `list of int32` (two and four bytes an item), made by having the list of bytes' code
+  serve all three, with machine code for their items on both processors; the unpacker's code
+  tables in them: 3.8 ms instead of 4.1 (6.6 times Rust).
 - **The stick seen after installing** (19 December, night): the E6530's installed Theos
   didn't see the Memorex stick (its USB 3 link came up after Theos's first look, and the
   controller never said so). Now a port's old change bits are cleared at start and, once a
@@ -207,10 +211,10 @@ Across everything below, in this order:
 
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log says whether the faster graphics clock helps 3D).
-2. **The kernel into Bravo: the rest of the numbers of an exact size** (The kernel in Bravo,
-   2): lists of 16- and 32-bit numbers first (the unpacker's code tables take sixteen bytes
-   an entry, and are read for every symbol). Until Bravo is close to Rust, no part can move
-   without making Theos slower.
+2. **The kernel into Bravo: registers for a whole function** (The kernel in Bravo, 1): the
+   unpacker is 6.6 times Rust with its tables in 32-bit numbers, and what's left is loads of
+   places that live across its loops; then numbers kept in registers too. Until Bravo is
+   close to Rust, no part can move without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -235,16 +239,17 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    list read for an item or its count where it is; bits by a count written out and
    dividing by a power of two as one instruction; lists of numbers let go of at once.
    Measured and not built: a loop's checks made once before it (2%), a list's count kept
-   in a register through a loop (3%). Next for the compiler, once lists of bytes are done
-   (2): registers for a whole function, and numbers (not only whole numbers) kept.
-   Measured each time on the unpacker against Rust (`bravotest engine`: 7 times slower
+   in a register through a loop (3%). Next for the compiler, with lists of bytes and of
+   16- and 32-bit numbers done (2): registers for a whole function, and numbers (not only
+   whole numbers) kept.
+   Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
    (`byte`, `int32`, `array 16 of byte`) and a list of bytes a byte each. Done (19
    December): `list of byte`, a byte each (`byte` only as a list's items; read, a whole
-   number; put in, checked), which took the unpacker from 10 times Rust to 7. Next: lists of
-   16- and 32-bit numbers (the unpacker's code tables), then `array N of T` (a fixed size,
-   no count kept). Then, under the language's checks, a device's memory and its interrupts
+   number; put in, checked), which took the unpacker from 10 times Rust to 7; and lists of
+   16- and 32-bit numbers (`list of int16`, `list of int32`), the unpacker's code tables in
+   them 7% quicker. Next: `array N of T` (a fixed size, no count kept), `uint32`. Then, under the language's checks, a device's memory and its interrupts
    handed to the code that drives it.
 3. **The parts, easiest first**, each exact against the Rust and as quick: the engines that
    only work bytes and numbers out (deflate, PNG, zstd, JPEG, the check sums), then the
