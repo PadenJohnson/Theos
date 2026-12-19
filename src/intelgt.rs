@@ -796,6 +796,85 @@ pub fn idle_line() -> Option<String> {
     })
 }
 
+// ---- the graphics clock ---------------------------------------------------------------------
+
+/// The graphics clock's range on these chips, in steps of 50 MHz, as the chip says it (i915's
+/// RP0, the fastest; RP1, the fastest it can keep up for long; RPn, the slowest), and where
+/// the firmware left it; read at start (all 0: not known, and never asked for).
+static RP: Mutex<(u32, u32, u32, u32)> = Mutex::new((0, 0, 0, 0));
+/// When the render engine was last given a job, and whether the fastest clock is asked for.
+static LAST_JOB: AtomicU64 = AtomicU64::new(0);
+static QUICK: AtomicBool = AtomicBool::new(false);
+
+/// The clock the graphics runs at now, in steps of 50 MHz (RPSTAT1's actual frequency).
+fn clock_now() -> u32 {
+    (r(0xA01C) >> 8) & 0x7f
+}
+
+/// A clock asked for, in steps of 50 MHz: RPNSWREQ, as i915 asks on Sandy and Ivy Bridge (the
+/// step in bits 31 to 25, no offset). The chip's power unit takes it from there.
+fn ask_clock(step: u32) {
+    w(0xA008, step << 25);
+}
+
+/// At start: the clock's range (RP_STATE_CAP, in the memory controller's registers seen
+/// through the chip's), and where the firmware left it. Theos asked for no clock before 19
+/// December 2026, so the chip ran at whatever that was: on the Latitude E6530 its 3D drawing
+/// took 17 ms a picture, which looked like a slow clock.
+fn clock_init() {
+    if FAKE.load(Relaxed) {
+        return;
+    }
+    let cap = r(0x145998);
+    let (rp0, rp1, rpn) = (cap & 0xff, cap >> 8 & 0xff, cap >> 16 & 0xff);
+    if rp0 == 0 || rpn == 0 || rpn > rp0 || rp0 > 0x7f {
+        kprintln!("intelgt: the graphics clock's range isn't said ({:#x}): it's left as it is", cap);
+        return;
+    }
+    let now = clock_now();
+    *RP.lock() = (rp0, rp1, rpn, now.clamp(rpn, rp0));
+    kprintln!("intelgt: the graphics clock runs at {} MHz (it goes from {} to {} MHz, {} for long)", now * 50, rpn * 50, rp0 * 50, rp1 * 50);
+}
+
+/// A job for the render engine: the fastest clock asked for while jobs come. The first time,
+/// the log says what the clock was and what it became.
+pub fn clock_busy() {
+    LAST_JOB.store(crate::cpu::now_us(), Relaxed);
+    if QUICK.swap(true, Relaxed) {
+        return;
+    }
+    let (rp0, ..) = *RP.lock();
+    if rp0 == 0 {
+        return;
+    }
+    let _awake = Awake::new();
+    let was = clock_now();
+    ask_clock(rp0);
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if !TOLD.swap(true, Relaxed) {
+        // (A moment for the power unit to change it.)
+        let t = crate::cpu::now_us();
+        while crate::cpu::now_us() - t < 3000 && clock_now() != rp0 {
+            core::hint::spin_loop();
+        }
+        kprintln!("intelgt: 3D jobs: the fastest graphics clock asked for: {} MHz before, {} MHz now", was * 50, clock_now() * 50);
+    }
+}
+
+/// Once a second: two seconds after the last job, the clock the firmware left asked for again
+/// (never lower, so the blitter that puts the desktop on the screen is as quick as it was).
+pub fn clock_look() {
+    if !QUICK.load(Relaxed) || crate::cpu::now_us().saturating_sub(LAST_JOB.load(Relaxed)) < 2_000_000 {
+        return;
+    }
+    let (rp0, _, _, start) = *RP.lock();
+    if rp0 != 0 {
+        let _awake = Awake::new();
+        ask_clock(start);
+    }
+    QUICK.store(false, Relaxed);
+}
+
 /// Set up the engines, each tried on a job with a known answer (after `intel::init`).
 pub fn init(boot_words: &str) {
     if boot_words.split_whitespace().any(|w| w == "noengines") {
@@ -835,6 +914,7 @@ pub fn init(boot_words: &str) {
     );
     // Swizzling of tiled memory (bit 6 of addresses mixed with bit 9, if the chip was told to):
     // the video engine's pictures are tiled.
+    clock_init();
     let swz = r(0x4030) & if chip.ivb { 1 << 5 } else { 1 << 4 } != 0 && r(0x101000) & 1 != 0;
     crate::intelvd::set_swizzle(swz);
     Engine::Blit.try_out(chip.ivb, Can::Copy, "works", blit_test);
@@ -857,6 +937,8 @@ pub fn init(boot_words: &str) {
 /// After deep sleep (everything in the chip was reset): awake again, the engines' memory back
 /// in the table, the rings started again. An engine that doesn't start isn't used.
 pub fn after_sleep() {
+    // (The clock asked for is forgotten too: the next job asks again.)
+    QUICK.store(false, Relaxed);
     let Some((_, ack)) = *WAKE.lock() else { return };
     if TABLE.lock().is_none() {
         return;

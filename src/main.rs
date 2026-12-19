@@ -1327,6 +1327,7 @@ extern "C" fn kernel_main() -> ! {
         }
         if now >= next_deeper_look {
             next_deeper_look = now + HZ;
+            intelgt::clock_look();
             #[cfg(target_arch = "x86_64")]
             if let Some(m) = iommu::turn() {
                 iommu_confirm_at = None;

@@ -610,6 +610,7 @@ impl Stage3d {
         }
         self.state.words_mut()[..states.len()].copy_from_slice(&states);
         self.batch.words_mut()[..commands.len()].copy_from_slice(&commands);
+        intelgt::clock_busy();
         let done = RCS.run(self.batch.gtt()).is_some_and(|job| RCS.wait(job));
         if !done {
             *g = None;
