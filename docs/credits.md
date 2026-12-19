@@ -53,6 +53,10 @@ Theos is built on:
   transforms, its colour sums, its ways of bringing colour up and down to full and half
   detail, its recipe for shortening long codes), so as to give the same pixels and files.
   Its code isn't in Theos; the arithmetic is written anew from what it does.
+- The vault cuts files where their content says by Wen Xia and others' FastCDC ("FastCDC: a
+  Fast and Efficient Content-Defined Chunking Approach for Data Deduplication", USENIX ATC
+  2016): its gear hash and its two tests either side of the average. Its code isn't in
+  Theos; the method is written anew.
 - Keyboard layouts from [xkeyboard-config](https://www.freedesktop.org/wiki/Software/XKeyboardConfig/)
   (MIT-style licences), the layouts every Linux desktop uses.
 - Laptop ACPI tables shared through the [Linux hardware database](https://github.com/linuxhw/ACPI),

@@ -31,6 +31,7 @@ passphrase means the file stays locked for good.**
 | | |
 |---|---|
 | **Locked files** | Files, in Theos storage: *Lock* on a file or a folder asks for a passphrase (twice) and how hard it should be to try, writes `Name.locked` beside it, reads it back from the drive and opens it with the passphrase that was typed, and only then deletes what it was made from (for good: not to the Recycle bin, where it would lie unlocked), along with the small pictures Photos and Videos kept of it so as to open quickly. *Unlock* (or opening a locked file) asks for the passphrase and puts the file back under its own name, whatever the locked file has been renamed to; nothing appears under that name unless every piece opened, and a wrong passphrase is simply asked for again. The locked file then goes to the Recycle bin, still locked. A folder is locked as one file (packed in memory first, so it has to fit there) and comes back as the folder it was. A locked file on a USB drive is copied to Theos first. |
+| **The vault** | Files' vault keeps things in less room (each stretch that's the same kept once, what packs packed) and, once **Lock vault** is pressed, under a passphrase: the vault gets a key of its own, kept in `Vault/Key.locked` (a locked file like any other, so its passphrase works as a locked file's does and `tools/theoslock` opens it), and every piece is sealed with XChaCha20-Poly1305 under that key (its id, a BLAKE2b hash keyed with it, in what the seal covers), the catalog of names too. It's opened once with the passphrase and closed when the computer sleeps; things are taken out to be opened. [development.md](development.md#the-vault-kept-once-packed-locked-if-wanted-2026-12-19-evening) has the layout. |
 | **Off Theos** | `tools/theoslock` opens and makes the same files on any computer Rust builds on, with the same code. Nothing locked on Theos needs Theos to be read again. |
 | **Random numbers nobody can guess** | Keys, salts and nonces are drawn from a generator fed by the processor's own generator (where it has one), a Raspberry Pi's, and always the time work takes. Wi-Fi's and Bluetooth's random numbers come from it now as well (they used to come from the clock). |
 
@@ -237,7 +238,9 @@ Plainly, so nobody relies on what isn't there:
    folder's key, so the folder is opened once with its passphrase and then used like any
    other (files of any size, opened in place, nothing unlocked onto the drive), and
    closed again by a button, by sleep, or by turning the computer off. Names hidden if
-   wanted.
+   wanted. (Partly there in the locked vault, 2026-12-19: opened once, closed by a button
+   or by sleep, names hidden; what's still to come is opening a file in place, without
+   taking it out.)
 4. **A person's own things**, locked the same way under the passphrase they sign in with.
 5. **Theos's storage partition**, whole (a cipher made for drives: AES-256-XTS where the
    processor has AES, Adiantum where it hasn't).

@@ -1374,6 +1374,13 @@ What's left of the speed, in order:
 | With instructions reading and writing the kept registers themselves, and bits and dividing by a power of two as one instruction (19 December) | 5.6 ms | 75 ms | 0.54 ms | 10 |
 | With its bytes in lists of bytes, a byte each (84 KB of text now) | 3.9 ms | 75 ms | 0.59 ms | 7 |
 
+A program is made ready each time it starts, on the computer it's starting on (read,
+checked, turned into instructions, then machine code for that processor), and `bravotest
+engine` says how long that takes now: the unpacker's 452 lines 3.6 ms and 4.6 ms (68 KB of
+machine code), the Calculator's 833 lines 8.5 ms and 7.9 ms (92 KB), best of five on the Pi
+4 (19 December). Too little to keep made machine code on the disk for: it would have to be
+sealed, so that a file changed there couldn't run as the program.
+
 (The second, third and fourth rows after the first two were single runs.) The rest, from
 the same tool: long runs in 1.9 to 2.0 ms (7 times Rust, from 29 that morning), the bytes
 that don't pack in 0.8 ms instead of 3.0. Making each instruction's checks once before a

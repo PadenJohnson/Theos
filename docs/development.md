@@ -38,6 +38,7 @@ may point the other way now.)
 - [A small image; encyclopedias kept or updated over USB (2026-12-13)](#a-small-image-encyclopedias-kept-or-updated-over-usb-2026-12-13)
 - [Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)](#installed-on-the-disk-deleting-bigger-usb-transfers-hdmi-tries-2026-12-13)
 - [Big files after installing; HDMI read-back (2026-12-13, later)](#big-files-after-installing-hdmi-read-back-2026-12-13-later)
+- [Where a push's time goes (2026-12-19)](#where-a-pushs-time-goes-2026-12-19)
 
 **What everything is built on**
 
@@ -64,6 +65,7 @@ may point the other way now.)
 - [Writer and Spreadsheets (2026-12-08)](#writer-and-spreadsheets-2026-12-08)
 - [Discover: learning for children, and its own zstd (2026-12-16, night)](#discover-learning-for-children-and-its-own-zstd-2026-12-16-night)
 - [Zooming in on photos, and the volume on the taskbar (2026-12-17, late)](#zooming-in-on-photos-and-the-volume-on-the-taskbar-2026-12-17-late)
+- [The vault: kept once, packed, locked if wanted (2026-12-19, evening)](#the-vault-kept-once-packed-locked-if-wanted-2026-12-19-evening)
 
 **Bravo, in the order it was built**
 
@@ -319,6 +321,7 @@ Boot options (`--cmdline`):
 | `selftest=experiments` | The Experiments' mathematics with this processor's vector instructions: no ink made or lost, nothing squeezed, the waves' energy kept, a pebble's rings even, a rope's links their length, a jelly's volume kept, water unsqueezed, a leopard's spots growing, Mandelbrot four at once as one at a time, the Earth's energy kept (logs "selftest: experiments PASSED (...)") |
 | `selftest=random` | The random numbers keys are drawn from: two draws that differ, as many ones as noughts, a megabyte timed, and where this computer's come from (`random selftest: ok (from ...)`). The line `random: ready (...)` is in every boot's log |
 | `selftest=lock` | With a library: a 3 MiB file locked and unlocked in Theos storage at each of the three settings, timed; a wrong passphrase refused; a byte changed on the drive, found, and nothing written; an empty file; a locked file renamed and unlocked under its own name. Ends `lock selftest: ok` (wait for that line: each setting has a line of its own before it) |
+| `selftest=vault` | With a library: a folder of files put in a vault (in a vault folder of the test's own, never the real one), kept once and packed, locked (Quick), refused without its passphrase and with a wrong one, opened, taken out and held against what went in, the lock taken off. Ends `vault test: PASSED` (wait for the whole word: `vault test: P` matches the lines before it) |
 | `selftest=people` | With a library: two people, each with notes of their own in their own file, a photo kept as a person's picture and read back, the PIN asked for after sleep (logs "selftest: people PASSED"; leaves the two people, so a reboot shows "Who's using the computer?") |
 | `selftest=originals`, `selftest=kids` | With a library: edited photos' hidden originals survive renaming, moving and the bin; kids mode's lock stops family files being renamed, deleted or saved over (logs "selftest: ... PASSED") |
 
@@ -541,6 +544,28 @@ disk to a black screen, with no log (the stick's logs were from starting from th
   word bits (nouveau nv50_disp_super): 0x20<<head 1.0, 0x80<<head head modeset (2.0, 2.2,
   3.0), 0x200<<head 2.1 (pixel clock). The tries with timing gave 0x20 then 0x0: head 0 wasn't
   changing. Read next: which methods show "sent X, held Y/Z".
+
+## Where a push's time goes (2026-12-19)
+
+Measured on the push of a452cad (Raspberry Pi 4, 44.7 minutes in all): the two kernels
+7.6 minutes, the images 13.1, the boot tests 0.7, compressing 14.3, uploading and the stick
+9.2. Looked into:
+
+- **The images**: `tools/make-usb.sh` copied the Family Pack (950 MB) into each stick's
+  folder before making its image, and a copy took 194 s on the Pi's SD card, twice a push.
+  It's linked now (`cp -rl`, 0.2 s; copied where the two aren't on the same disk): the
+  images are the same byte for byte.
+- **Compressing**: on the 1.3 GB image `xz -T0 -0` takes 211 s, `zstd -T0 -3` 42 s for a file
+  0.06% bigger (1,113,993,321 bytes against 1,113,378,560); on the small image 33 s against 5 s.
+  Raspberry Pi Imager and Rufus (4.7 and later) take `.zst`; balenaEtcher, which the release
+  notes name, may not, so it's left as it is until that's decided.
+- **Uploading**: the two images with the Family Pack (1.1 GB each, compressed) are most of
+  it, and they change at every push only because their kernel does.
+- **Bravo programs** are made ready each time they start (read, checked, turned into
+  instructions, then machine code for the processor they're on): measured with `bravotest
+  engine`, the Calculator's 833 lines take 8.5 ms and 7.9 ms, the unpacker's 452 lines 3.6
+  ms and 4.6 ms. Too little to be worth keeping the machine code on the disk (which would
+  need it sealed, so a changed file couldn't run as the program).
 
 # What everything is built on
 
@@ -2288,6 +2313,92 @@ zoom already):
   write a file a pixel; mute keeps the volume before it (`volume_before_mute`).
 - Tried in QEMU: pointing, the panel, dragging to 80%, the wheel to 70%, mute; on ARM the
   panel's layout with no sound device.
+
+## The vault: kept once, packed, locked if wanted (2026-12-19, evening)
+
+Asked for: a vault in the OS that keeps things deduplicated and compressed, able to use
+the encryption for more, but simple and easy to reach. It's a place in Files (under Theos
+storage), with **To vault** in Theos storage and **Take out**, **Delete**, **Lock vault** /
+**Remove lock** and **Close** in the vault. What a person sees is folders and files where
+they came from; what's on the disk is a folder "Vault" at the top of Theos storage (kept out
+of Files' and the apps' listings, as the Recycle bin is: `library::is_own_folder`).
+
+**How it's kept** (`src/vault.rs`, the same file `tools/vaulttest` builds; the layout byte
+by byte is at its top):
+
+- A file is cut into pieces where its content says, not every so many bytes: a rolling hash
+  (FastCDC's "gear" hash, its 256 numbers from SplitMix64 so they're the same everywhere)
+  cuts where its top bits are all nought, at least 16 KiB, at most 256 KiB, 64 KiB on
+  average, with the harder test (18 bits) before the average and the easier (14) after, as
+  FastCDC does to keep the pieces near the average. So a few bytes put in at the front of a
+  file move only the first cut: measured, 8 MB of noise with 100 bytes put in front and a
+  byte changed in the middle added 126 KB to the vault, two pieces.
+- Each piece is known by its BLAKE2b hash (32 bytes) and kept once. A piece is kept packed
+  (deflate, `flate.rs`) when that saves at least a thirty-second of it; a file whose first
+  piece doesn't pack isn't tried further, and photos, songs, films, ZIPs, EPUBs and
+  locked files aren't tried at all (by their endings).
+- Pieces go into packs (`pack-000001`, at most 8 MiB), written whole and never changed. The
+  catalog (every piece: its id, pack, place, sizes; every file: its path, size, time, the
+  hash of the whole of it and its pieces; every folder put in, so empty ones come back) is
+  written whole in place of the old one (`Catalog.new`, then the old taken away and the new
+  named; reading takes the new one if Theos stopped between the two). So the vault on the
+  disk is always the old one or the new one.
+- What's put in is read back out of the vault, every piece, and the whole file's hash held
+  against the one taken as it went in, before the catalog is written and the originals
+  deleted (`Storage::delete_tree`, new: for good, with the hidden originals of edited
+  photos; and the small pictures Photos and Videos kept are forgotten, as locking does).
+  Taking out checks the hash again before the file is finished; a file whose name is
+  taken where it goes comes out as "Name (2).ext".
+- Deleting and taking out leave pieces nothing's kept in. When those come to a quarter of
+  the packs, the packs less than ten sixteenths used are tidied: what's still kept in them
+  is moved to new packs, the catalog written, then the old packs taken away (and any pack
+  no catalog knows of, left by a job that didn't finish).
+- Every job is a step machine (about 2 MiB a step: a desktop tick), run by Files' job
+  runner like a copy or a lock (`vaultjob::VaultWork` inside `CopyJob`). If a step fails,
+  the packs that job wrote are taken away and the catalog read again: the vault is as it
+  was, and nothing was deleted.
+
+**Locked** (the "encrypted folder for more possibilities"): **Lock vault** makes the vault a
+key of its own (32 random bytes) and keeps it in `Key.locked`, a locked file in exactly the
+`.locked` format (`lock.rs`: Argon2id from the passphrase at the chosen cost, XChaCha20-
+Poly1305; so `tools/theoslock` opens it too, and there's no other key). Then every piece is
+moved: opened, its id made again as a BLAKE2b hash *keyed* with the vault's key (so ids say
+nothing of what's in it, and the same file isn't recognisable across two vaults), and sealed
+with XChaCha20-Poly1305 under the vault's key, a random nonce each, the piece's id in what
+the seal covers (a piece can't be passed off as another); the catalog is sealed as a whole
+(names and all), its first twelve bytes covered too. Packed pieces are moved without being
+unpacked and packed again. **Remove lock** moves them back. A locked vault is open while
+Theos runs and closed when it sleeps (or with **Close**); nothing is put in a locked vault,
+or locked, on a computer with no random numbers (`vaultjob::can_seal`). Kids mode leaves the
+vault as it is (its tools are off).
+
+**Measured** (Raspberry Pi 4, `tools/vaulttest`): the repository's `src` and `docs`, 463
+files and 17.5 MB, kept in 9.1 MB; put in (and read back and checked) at 10.9 MB/s, which is
+deflate's speed, taken out at 66.7 MB/s. The Family Pack's photos, songs and books, 83 files
+and 241.6 MB, packed already: kept in the same, put in at 33.5 MB/s, taken out at 101 MB/s.
+2,000 notes, half of them the same as another: 9.0 MB kept in 1.2 MB (a 200 KB catalog), put
+in in 0.7 s. On Theos (`selftest=vault`, the test kernel with its checks left in, emulated
+on the Pi): 4.2 MB put in, kept in 1.1 MB, in 4.8 s; locked (Quick) in 2.9 s; opened in 1.6
+s; taken out in 1.3 s.
+
+**Checked:** `tools/vaulttest check` (54 checks: every kind of file out byte for byte, empty
+and one byte included; a file put in twice taking nothing more; names taken in the vault
+and outside; deleting and taking out giving the disk back; locking hiding names and pieces,
+a wrong passphrase refused, putting in and tidying while locked, the lock taken off; a byte
+changed in a pack found, plain and locked, with the file left in the vault; a lock and a
+put that couldn't write part way leaving everything as it was; the pieces' sizes).
+`selftest=vault` on Theos (in a vault folder of its own, "Vault self-test", so a real vault
+is never touched; ends `vault test: PASSED`). By hand in the test machine (1280x800, the test
+library, `open=files`; the pointer starts at (640, 400)): Photos at (414, 251), To vault at
+(742, 159), Vault on the left at (185, 167), Lock vault (678, 161), Close (816, 161), Open
+(402, 161). (`--wait-for "vault test: P"` also matches "vault test: Put...": wait for the
+whole word.)
+
+**Not done:** opening a file without taking it out (it's taken out to be opened, after
+asking); a file's own time put back when it comes out (it gets the time it came out, as an
+unlocked file does); more than one thing picked at a time (Files picks one; a folder holds
+many); a vault on a USB drive; a check of the whole vault against its hashes; packing
+quicker than deflate (Theos has zstd's unpacker only).
 
 # Bravo, in the order it was built
 

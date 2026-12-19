@@ -1344,6 +1344,27 @@ Kids mode.
   by `selftest=lock`, which locks and unlocks a 3 MiB file at each setting, tries a wrong
   passphrase and changes a byte. In the test machine on a Raspberry Pi 4 a try at a
   passphrase takes 0.17 s (Quick), 0.8 s (Standard) or 4.1 s (Strong).*
+- **The vault** (new): a place in Files, under Theos storage, where things are kept in less
+  room and, if you like, under a passphrase. Pick a file or folder in Theos storage and
+  press **To vault**: it's moved in. Whatever is the same as something already in the
+  vault (a photo copied twice, a folder put in again, a long file with a little added) is
+  kept only once, and what packs smaller (letters, notes, documents) is packed; photos,
+  songs and films, packed already, aren't tried. The vault's page lists what's in it, by
+  the folders it came from, and says what it all comes to and what it takes on the disk
+  ("463 files, 17.5 MB kept in 9.1 MB (48% less)"). **Take out** (a double-click asks first) puts
+  something back where it was in Theos storage; **Delete** deletes it from the vault for
+  good, and the room it took is given back. **Lock vault** asks for a passphrase as Lock
+  does, and from then on the vault's names and contents can only be read with it: it's
+  asked for when the vault is opened, and again after the computer has slept (**Close**
+  asks for it at once); **Remove lock** takes it off. Nothing is taken from where it was
+  until it's been read back out of the vault and found the same, and the vault is never
+  half changed: a job that can't finish (a full disk) leaves it as it was, and the files
+  where they were. Backup copies the vault with everything else (locked, it stays locked).
+  *Checked: by `tools/vaulttest` (54 checks on the vault's own code: every kind of file
+  out byte for byte, kept once, packed, deleting, locking, a wrong passphrase, a changed
+  byte found, a job that couldn't finish) and on Theos by `selftest=vault`; tried by hand
+  in the test machine.* Not yet: opening a file without taking it out, putting in several
+  things at once, a vault on a USB drive.
 - **Random numbers nobody can guess** (new): what keys are drawn from. Gathered from the
   processor's own generator where it has one (looked over first), a Raspberry Pi's (*waiting
   for a try*), and always from the time work takes, so no one source has to be trusted;
