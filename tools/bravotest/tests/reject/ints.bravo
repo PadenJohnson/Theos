@@ -1,0 +1,28 @@
+function main()
+    var x: int32 = 3
+    var y: int16 = 4
+    show x + y
+end
+---
+function main()
+    let small: list of int16 = [1, 32768, -32769]
+    let big: list of int32 = [2147483648, -2147483649, -2147483648]
+    show small
+    show big
+end
+---
+function keep(row: list of int32)
+    show count(row)
+end
+
+function main()
+    let numbers = [1, 2, 3]
+    keep(numbers)
+    let halves: list of int16 = [1]
+    keep(halves)
+end
+---
+function main()
+    show int16s("text")
+    show int32s([1.5, 2.0])
+end

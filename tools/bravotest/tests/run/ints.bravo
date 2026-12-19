@@ -1,0 +1,91 @@
+-- Lists of 16- and 32-bit numbers, two and four bytes each: everything a list can do, with
+-- machine code and without; held where a list of whole numbers is wanted (as one), made
+-- from one with `int16s` and `int32s`; a record's list; one held twice changed; and a
+-- number put in that doesn't fit, which stops the program.
+
+record Table
+    codes: list of int32 = []
+    lengths: list of int16 = []
+end
+
+function total(numbers: list of whole) returns whole
+    var t = 0
+    for each n in numbers
+        t = t + n
+    end
+    return t
+end
+
+function main()
+    var small: list of int16 = [-32768, -1, 0, 1, 32767]
+    var big: list of int32 = [-2147483648, -70000, 0, 70000, 2147483647]
+    show small
+    show big
+    show "{count(small)} {small[1]} {small[5]} {big[1]} {big[5]}"
+    add(change small, 1234)
+    insert(change big, 2, -5)
+    show "{small} {big}"
+    small[2] = -300
+    big[3] = 123456789
+    show remove(change big, 1)
+    show "{contains(small, -300)} {contains(big, 7)} {find(big, 123456789) or else 0} {first(small) or else 0} {last(big) or else 0}"
+    sort(change small)
+    sort(change big)
+    show "{small} {big}"
+    reverse(change big)
+    show big
+    for each change x in small
+        x = x div 2
+    end
+    show small
+    var sum = 0
+    for each x in big
+        sum = sum + x
+    end
+    show "{sum} {total(small)} {total(big)}"
+    let joined = big & int32s([1, 2])
+    show "{joined} {joined is big} {int16s([5, 6]) is int16s([5, 6])}"
+    var empty: list of int32 = []
+    show "{count(empty)} {empty}"
+    -- Many added: room made as they come, machine code doing most of them.
+    var many: list of int32 = []
+    for i from 1 to 1000
+        add(change many, i * 100000 - 50000000)
+    end
+    var check = 0
+    for i from 1 to count(many)
+        check = check + many[i] mod 1000 + many[i] div 1000000
+        many[i] = many[i] div 2
+    end
+    show "{count(many)} {check} {many[1]} {many[1000]}"
+    var halves: list of int16 = []
+    for i from 1 to 500
+        add(change halves, i * 60 - 15000)
+    end
+    var hcheck = 0
+    for each h in halves
+        hcheck = hcheck + h
+    end
+    show "{count(halves)} {hcheck} {halves[1]} {halves[500]}"
+    -- A record's lists: items and their counts read through it, and items set.
+    var t = Table(codes: int32s([100000, 200000, 300000]), lengths: int16s([3, -4, 5]))
+    var s = 0
+    for i from 1 to count(t.codes)
+        s = s + t.codes[i] + t.lengths[i]
+        t.codes[i] = t.codes[i] + 1
+        t.lengths[i] = t.lengths[i] * 2
+    end
+    show "{s} {t.codes} {t.lengths}"
+    -- Held twice: the one changed gets its own copy.
+    let before = many
+    many[1] = 99
+    add(change many, 7)
+    show "{before[1]} {many[1]} {count(before)} {count(many)}"
+    -- One that doesn't fit.
+    var next = 32760
+    while true
+        next = next + 1
+        add(change small, next)
+        show count(small)
+    end
+end

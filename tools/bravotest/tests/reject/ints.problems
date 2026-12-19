@@ -1,0 +1,24 @@
+# 1
+line 2: `int32` is for a list's items, `list of int32` (four bytes each); one by itself is a whole number, `whole`
+    | var x: int32 = 3
+line 3: `int16` is for a list's items, `list of int16` (two bytes each); one by itself is a whole number, `whole`
+    | var y: int16 = 4
+# 2
+line 2: an int16 is a whole number from -32768 to 32767, and this is 32768
+    | let small: list of int16 = [1, 32768, -32769]
+line 2: an int16 is a whole number from -32768 to 32767, and this is -32769
+    | let small: list of int16 = [1, 32768, -32769]
+line 3: an int32 is a whole number from -2147483648 to 2147483647, and this is 2147483648
+    | let big: list of int32 = [2147483648, -2147483649, -2147483648]
+line 3: an int32 is a whole number from -2147483648 to 2147483647, and this is -2147483649
+    | let big: list of int32 = [2147483648, -2147483649, -2147483648]
+# 3
+line 7: `row` needs `list of int32`, but this is `list of whole` (`int32s(...)` makes a list of whole numbers a list of int32s, each from -2147483648 to 2147483647)
+    | keep(numbers)
+line 9: `row` needs `list of int32`, but this is `list of int16`
+    | keep(halves)
+# 4
+line 2: `int16s` makes a list of whole numbers a list of int16s, and this is `text`
+    | show int16s("text")
+line 3: `int32s` makes a list of whole numbers a list of int32s, and this is `list of number`
+    | show int32s([1.5, 2.0])

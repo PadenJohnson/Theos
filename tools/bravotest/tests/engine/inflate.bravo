@@ -18,12 +18,12 @@ end
 -- plus its symbol (0 where the code is longer); for longer codes, for each length the first
 -- code, one past the last (moved up to 16 bits), and where its symbols start.
 record Codes
-    quick: list of whole
-    first: list of whole
-    past: list of whole
-    start: list of whole
-    symbols: list of whole
-    lengths: list of whole
+    quick: list of int32
+    first: list of int32
+    past: list of int32
+    start: list of int32
+    symbols: list of int32
+    lengths: list of int32
 end
 
 -- At least 48 bits in hand, unless the bytes run out.
@@ -76,15 +76,24 @@ function filled(how_many: whole, value: whole) returns list of whole
     return l
 end
 
+-- The same, four bytes each (the code tables: read for every symbol).
+function filled32(how_many: whole, value: whole) returns list of int32
+    var l: list of int32 = []
+    repeat how_many times
+        add(change l, value)
+    end
+    return l
+end
+
 -- A set of codes from each symbol's code length (0: no code).
 function codes_of(lens: list of whole) returns Codes can fail
     var c = Codes(
-        quick: filled(1024, 0),
-        first: filled(16, 0),
-        past: filled(17, 0),
-        start: filled(16, 0),
-        symbols: filled(320, 0),
-        lengths: filled(320, 0),
+        quick: filled32(1024, 0),
+        first: filled32(16, 0),
+        past: filled32(17, 0),
+        start: filled32(16, 0),
+        symbols: filled32(320, 0),
+        lengths: filled32(320, 0),
     )
     var counted = filled(16, 0)
     for each l in lens
