@@ -132,6 +132,12 @@ end
 Whatever changes a list or a table says `change` before it, so a line that changes
 something always shows that it does. `ages["Ann"]` is a maybe: there might be no Ann.
 
+A `list of byte` is a list of whole numbers from 0 to 255 kept a byte each, where a list
+of whole numbers takes sixteen bytes an item: for files, pictures and anything else that's
+bytes. Its items are whole numbers as they're read; one put in that isn't from 0 to 255
+stops the program. It goes where a list of whole numbers is wanted (as a copy), and
+`bytes(list)` makes a list of whole numbers one.
+
 ## Something that might be nothing
 
 ```bravo
@@ -693,16 +699,17 @@ each item is worked on by itself, say it as a question (`from ... select ...`).
 ## The computer itself
 
 `use machine` is for bits and bytes: what files of other makes are written in. A row of
-bytes is a list of whole numbers from 0 to 255, so everything a list can do, bytes can.
+bytes is a `list of byte` (a list of whole numbers will do where one is taken), so
+everything a list can do, bytes can.
 
 ```bravo
 use machine
 
 function main()
     -- Two bytes that mean 258 with the lowest first, as PCs keep numbers.
-    let bytes = [2, 1, 72, 105]
-    show unsigned(bytes, 1, 2)
-    show text_at(bytes, 3, 2)
+    let row: list of byte = [2, 1, 72, 105]
+    show unsigned(row, 1, 2)
+    show text_at(row, 3, 2)
     show bytes_of(258, 2) & bytes_of_text("Hi")
     show bits_and(12, 10)
     show low_bits(300, 8)
@@ -1033,6 +1040,7 @@ What every program has:
 - `show value`: shows a value on a line of its own
 - `ask(question)`: shows the question, waits, and gives what's typed as a text
 - `count(x)`: how many items a list has, entries a table has, or letters a text has
+- `bytes(list)`: a list of whole numbers as a `list of byte` (each has to be from 0 to 255)
 - `add(change list, item)`: puts an item at the end of a list
 - `insert(change list, place, item)`: puts an item in a list at a place
 - `remove(change list, place)`: takes an item out of a list; `remove(change table, key)` an entry out of a table

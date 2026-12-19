@@ -153,6 +153,7 @@ and `let`s, in any order. It starts at `function main()`; or it's an app, which 
 | `truth` | yes or no | `true`, `false` |
 | `text` | words | `"Hello, {name}!"` |
 | `list of T` | things in order, counted from 1 | `[1, 2, 3]`, `[]` |
+| `list of byte` | whole numbers from 0 to 255, kept a byte each (`byte` is only a list's items: a byte by itself is a `whole`) | `[255, 0, 7]` |
 | `table of K to V` | a value for each key (keys are `whole` or `text`) | `["Ann": 31]`, `[:]` |
 | `maybe T` | a `T`, or nothing | `nothing`, or any `T` |
 | a record | things with names | `Item(name: "Milk", price: 1.25)` |
@@ -412,7 +413,7 @@ where a program stopped. Two files of one program can't both have a function, a 
 
 | | |
 |---|---|
-| Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse` |
+| Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse`, `bytes(l)` (a list of whole numbers as a `list of byte`, each checked) |
 | Tables | `count`, `t[key]` (a maybe), `t[key] = value`, `has`, `remove(change t, key)`, `keys`, `values`, `clear` |
 | Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
 | Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
@@ -920,9 +921,15 @@ and finding the thing under the pointer.
 
 **`machine`** is for programs about the computer itself: a whole number's bits, bytes
 taken apart and put together (for files of other makes), a file read and written as
-bytes, and what the computer has to say for itself. A row of bytes is nothing new: a
-`list of whole`, each from 0 to 255, with places counted from 1 as in any list (and two
-rows are joined with `&`, as two lists are).
+bytes, and what the computer has to say for itself. A row of bytes is a `list of byte`
+(19 December 2026): whole numbers from 0 to 255 kept a byte each, with places counted from
+1 as in any list (and two rows are joined with `&`, as two lists are). Its items are whole
+numbers as they're read; one put in that isn't from 0 to 255 stops the program, and one
+written out in a list of bytes that isn't is said by the checker. A list of bytes goes
+where a list of whole numbers is wanted (copied, as a whole number goes where a number is
+wanted), and `bytes(list)` makes a list of whole numbers one; the words below that take
+bytes take either. Where a list of whole numbers took sixteen bytes an item, a list of
+bytes takes one, which is what files, pictures and the kernel's engines are made of.
 
 ```
 use machine
@@ -950,9 +957,9 @@ end
 A byte that isn't from 0 to 255, or bytes asked for past the end of the row, stop the
 program with a sentence, as an item that isn't there does. What `machine` isn't, and won't
 be for some time, is a way to reach hardware from a program: that needs a way for Theos to
-hand one device to one program as it hands apps their files. Numbers of an exact size as
-types of their own (`byte`, `int32`, `array 16 of byte`) are still only designed: until
-then `low_bits` does their work. The words for bits are worked out as sums are, by
+hand one device to one program as it hands apps their files. Of numbers of an exact size,
+the list of bytes is made; the rest (`int32` and the like, `array 16 of byte`) are still
+only designed: until then `low_bits` does their work. The words for bits are worked out as sums are, by
 instructions and machine code (since 18 December 2026): an engine's loops are full of them.
 
 ## Safe by design, and fast for the same reason
@@ -1365,16 +1372,18 @@ What's left of the speed, in order:
 | And a field's list read for an item or its count as one, values handed over read in place, lists of numbers let go of at once | 6.8 ms | 76 ms | 0.54 ms | 12 to 13 |
 | With a loop's own values kept from round to round (82 KB of text now) | 6.5 ms | 75 ms | 0.54 ms | 12 |
 | With instructions reading and writing the kept registers themselves, and bits and dividing by a power of two as one instruction (19 December) | 5.6 ms | 75 ms | 0.54 ms | 10 |
+| With its bytes in lists of bytes, a byte each (84 KB of text now) | 3.9 ms | 75 ms | 0.59 ms | 7 |
 
 (The second, third and fourth rows after the first two were single runs.) The rest, from
 the same tool: long runs in 1.9 to 2.0 ms (7 times Rust, from 29 that morning), the bytes
 that don't pack in 0.8 ms instead of 3.0. Making each instruction's checks once before a
 loop was measured first and not built: with the checks skipped altogether it was 6.4 ms;
 so was keeping a list's count in a register through a loop (its loads were 3% of the
-time). What's left is nearly all loads, the largest reading items of lists whose items
-take sixteen bytes each and don't fit in the processor's cache: a list of bytes a byte
-each is the language's next step for it ([development.md](development.md), "Instructions
-on the kept registers themselves").
+time). Then the unpacker's bytes went into lists of bytes, a byte each (long runs 1.1 ms,
+4 times Rust; the bytes that don't pack 0.3 ms). What's left is still mostly loads: a byte
+read back just after it's written (which Rust's waits on too), the code tables (whole
+numbers, sixteen bytes an entry), and places read again where loops meet
+([development.md](development.md), "Lists of bytes, a byte each").
 
 The interpreter's limits in Theos today: ten thousand calls inside each other, a thousand
 tasks at once, and 256 MB of things before a program is stopped. The first two catch a
@@ -1384,7 +1393,7 @@ stops making things from taking the computer's memory.
 ## Order of work
 
 1. **Done:** the language itself, off Theos: reader, formatter, checker, interpreter, and
-   `tools/bravotest` (691 checks: 96 programs run and held against what they should show,
+   `tools/bravotest` (698 checks: 97 programs run and held against what they should show,
    each also in the standard form, each with machine code held against the interpreter
    alone, each leaving nothing held when it's over, each made to be stepped through and
    looked at line by line, and those whose work goes to the cores held against the same
@@ -1430,9 +1439,9 @@ stops making things from taking the computer's memory.
    first part, the deflate unpacker, runs byte for byte as the Rust one ("How fast"), small
    functions are written into their callers, and whole numbers are kept in registers
    between instructions and, a loop's own, from one round to the next, which instructions
-   read and write where they are. Next: a list of bytes a byte each (numbers of an exact
-   size as types of their own), which the kernel's parts need and the unpacker now waits
-   on most.
+   read and write where they are, and lists of bytes are held a byte each. Next: the rest
+   of the numbers of an exact size (lists of 16- and 32-bit numbers first: the unpacker's
+   code tables).
 10. **Done, a first version:** tools for the writer: a program gone through a line at a
    time, with what its names hold and how it got there, and lines marked to stop at ("How
    it's built", "A line at a time"). Still to come here: a written definition of the

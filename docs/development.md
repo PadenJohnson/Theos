@@ -88,6 +88,7 @@ may point the other way now.)
 - [Whole numbers kept in registers (2026-12-18, after that)](#whole-numbers-kept-in-registers-2026-12-18-after-that)
 - [A loop's own values kept from round to round (2026-12-18, then)](#a-loops-own-values-kept-from-round-to-round-2026-12-18-then)
 - [Instructions on the kept registers themselves (2026-12-19)](#instructions-on-the-kept-registers-themselves-2026-12-19)
+- [Lists of bytes, a byte each (2026-12-19, later)](#lists-of-bytes-a-byte-each-2026-12-19-later)
 
 **Games and 3D**
 
@@ -3553,6 +3554,76 @@ are kept. It's in the Terminal's `selftest`, which is how the PC's new forms are
 largest reading items of lists of sixteen-byte values that don't fit in the cache. That's
 not the compiler's to fix: it's the language's, a list of bytes a byte each (the kernel
 in Bravo, 2: numbers of an exact size as types of their own).
+
+## Lists of bytes, a byte each (2026-12-19, later)
+
+Asked: "Please work on the next recommendation": a list of bytes held a byte each, which
+the unpacker waited on most (its lists' items took sixteen bytes each, and 1.3 MB of them
+didn't fit in the cache), and which every engine part moving into Bravo needs.
+
+**The language.** `list of byte` is a list of whole numbers from 0 to 255 held a byte each.
+`byte` is only a list's item type: a byte by itself is a `whole` (a scalar `byte` type would
+have meant a conversion wherever a whole number is wanted, which the checker does in
+particular places, not through one rule). So the list's items are whole numbers as they're
+read (`read_as` in the checker, at every place an item's type is taken); a whole number
+goes where a byte is wanted, and whether it is one is seen as it's put in a list of bytes
+(`byte_from`: "a byte is a whole number from 0 to 255, and 300 was to be put in a list of
+bytes"); one written out in a list of bytes that isn't is said by the checker before the
+program runs. `[]` and `[...]` where a list of bytes is wanted are made one; a list of
+bytes where a list of whole numbers is wanted becomes one, copied, as a whole number goes
+where a number is wanted; the other way is said with `bytes(list)`, a new word of Theos's
+own. `machine`'s words take either, and give lists of bytes: `read_bytes` among them.
+
+**The interpreter** (`run.rs`). A new value, `Value::Bytes` (a counted `Vec<u8>`, still
+sixteen bytes a value), with every list instruction and word for it: an item, setting one,
+adding, inserting, taking out, clearing, sorting, turning round, counting, going round
+(and `for each change`), looking in, first and last, joining with `&`, comparing,
+showing, keeping and reading back, and questions asked of it (whose items are made values
+for the purpose). An item of a list of bytes isn't a value of its own, so the places a
+program changes inside its variables go through two helpers (`take_from`, `put_in`) that
+read it as a whole number and put a byte back. A list of bytes shared over cores is marked
+as other counted things are.
+
+**Machine code** (`native.rs`). The lowering marks each instruction whose list is a list of
+bytes by its type (`Chunk::bytes`), and its item as a whole number. Then an item read, an
+item set, adding, counting, and an item or count of a record's list of bytes are machine
+code that reads and writes a byte (`step_bytes`, `store_byte_at`; a number put in is
+checked to be below 256 as a count without a sign is, which catches the ones below nothing
+too). `for each`'s list is in a working place, whose type isn't known: it looks at the
+list's kind as it goes, a list of values one way and of bytes the other, both meeting
+before what's read is kept. And every list instruction that took a list to be values
+without looking now looks, handing anything else to the interpreter. `Layout` finds where a
+list of bytes keeps its bytes, count and room as it found a list's.
+
+**The unpacker** takes and gives `list of byte` (`Bits.data`, `out`); its code tables stay
+whole numbers (an entry holds a length times 4096 and a symbol).
+
+**Results** (Pi 4, quickest of five, both tools on the same text, now 84 KB):
+
+| | the last commit (lists of whole numbers) | now (lists of bytes) |
+|---|---|---|
+| the text | 5.6 to 5.7 ms (10 times Rust) | 3.9 ms (7 times Rust) |
+| long runs | 1.8 to 1.9 ms | 1.1 ms (4 times Rust) |
+| bytes that don't pack | 0.8 ms | 0.3 ms |
+
+Turning the 84,000 numbers into a file's bytes (9% of the time) and letting go of the big
+lists are gone from the profile; machine code is 78% of it. Bravo's other timed programs
+are the same within how much they move.
+
+**Checked**: Bravo's checks (698 now) with machine code and without, and 100,000 damaged
+programs. A new test program, `tests/run/bytes.bravo`, does everything a list does with a
+list of bytes, hands one where a list of whole numbers is wanted, makes one with `bytes`,
+reads and sets a record's list of bytes, changes one held twice, uses `machine`'s words on
+bytes and on whole numbers, and ends with a number put in that isn't a byte; and
+`tests/reject/bytes.bravo` holds the checker's sentences for a byte by itself, bytes written
+out of range (300 and -1), a list of whole numbers where a list of bytes is wanted, and
+`bytes` of something that isn't a list of whole numbers. A test that had a 300 written out
+in a row of bytes is now turned down before it runs, and computes its 300 instead. It's in
+the Terminal's `selftest` too.
+
+**What's left.** The other numbers of an exact size (`int32` and the like, `array 16 of
+byte`), and, for the unpacker, the machine code itself again (78% of the time): the
+copying loop and the literals' path, each instruction by itself.
 
 # Games and 3D
 

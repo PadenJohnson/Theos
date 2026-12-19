@@ -1240,6 +1240,12 @@ Kids mode.
     to the next, and a loop's own count and busiest values through all its rounds, which
     made that unpacker more than a third quicker again and Bravo's other timed programs up
     to a quarter quicker.
+  - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
+    where a list of whole numbers takes sixteen bytes an item: for files, pictures and
+    anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,
+    `bytes(...)` makes one from a list of whole numbers, and a number put in that isn't a
+    byte stops the program with a sentence. The unpacker written in Bravo is 30% quicker
+    for it.
   - A program can't hurt the computer. One that calls itself for ever (ten thousand calls
     inside each other), starts a thousand things at once, or keeps making things until it
     has taken 256 MB, is stopped with a line and a sentence; a line drawn to a million dots
