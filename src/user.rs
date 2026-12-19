@@ -607,6 +607,40 @@ struct Chip3d {
     white: crate::intelgt::Mem,
 }
 
+/// What apps have asked Theos to keep for the next time they're opened (`call::KEEP`),
+/// until it restarts: by program and key, with when each was last asked for.
+struct Kept {
+    program: &'static str,
+    key: [u8; 32],
+    bytes: Vec<u8>,
+    asked: u64,
+}
+static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
+/// The most one thing kept may be, and all of them together (or a thirty-second of the
+/// memory that's free when something's kept, if that's less).
+const KEEP_ONE: usize = 16 << 20;
+const KEEP_ALL: usize = 48 << 20;
+
+/// `bytes` kept for `program` under `key`, in place of what was under it; what's been kept
+/// longest without being asked for let go of until there's room. False: there isn't.
+fn keep_for(program: &'static str, key: &[u8], bytes: Vec<u8>) -> bool {
+    let (heap, used) = crate::memory::heap_use();
+    let most = KEEP_ALL.min(heap.saturating_sub(used) / 32);
+    let mut kept = KEPT.lock();
+    kept.retain(|k| !(k.program == program && k.key[..] == key[..]));
+    if bytes.len() > most {
+        return false;
+    }
+    while kept.iter().map(|k| k.bytes.len()).sum::<usize>() + bytes.len() > most {
+        let Some(oldest) = (0..kept.len()).min_by_key(|&k| kept[k].asked) else { break };
+        kept.swap_remove(oldest);
+    }
+    let mut k = [0u8; 32];
+    k.copy_from_slice(&key[..32]);
+    kept.push(Kept { program, key: k, bytes, asked: ticks() });
+    true
+}
+
 /// A program running separately: what only the core running it touches.
 struct Process {
     name: &'static str,
@@ -1227,6 +1261,29 @@ impl Process {
             call::WINDOW_SIZE => {
                 *link.want_size.lock() = Some((a.min(8192) as u32, b.min(8192) as u32));
                 self.regs.answer(0);
+            }
+            call::KEEP => {
+                let key = self.mem.lock().read(a, 32);
+                let bytes = if c <= KEEP_ONE as u64 { self.mem.lock().read(b, c as usize) } else { None };
+                self.regs.answer(match (key, bytes) {
+                    (Some(key), Some(bytes)) => keep_for(self.program.name, &key, bytes) as u64,
+                    _ => 0,
+                });
+            }
+            call::KEPT => {
+                let key = self.mem.lock().read(a, 32);
+                let answer = key.and_then(|key| {
+                    let mut kept = KEPT.lock();
+                    let now = ticks();
+                    let k = kept.iter_mut().find(|k| k.program == self.program.name && k.key[..] == key[..])?;
+                    k.asked = now;
+                    let len = k.bytes.len();
+                    if len > 0 && len <= c as usize && !self.mem.lock().write(b, &k.bytes) {
+                        return None;
+                    }
+                    Some(len as u64)
+                });
+                self.regs.answer(answer.unwrap_or(call::NONE));
             }
             call::ABOUT => {
                 use crate::appabi::about;

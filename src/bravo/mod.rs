@@ -23,6 +23,7 @@ pub mod check;
 pub mod code;
 pub mod cores;
 pub mod fmt;
+pub mod image;
 pub mod keep;
 pub mod kit;
 pub mod lex;

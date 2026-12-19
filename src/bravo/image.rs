@@ -1,0 +1,727 @@
+//! A program made ready to run, as bytes, and back: so that it can be kept, and run again
+//! without being read, checked and turned into instructions and machine code again
+//! (ahead-of-time compilation and caching, `docs/language.md`).
+//!
+//! What's kept is everything running a program needs: its records and choices, its
+//! functions' names and types, its constants, what an app is, its instructions with what
+//! they name, and its machine code, if it has some. What only checking and lowering used
+//! (the functions' and an app's statements) is left out: they're empty when it comes back.
+//!
+//! Machine code goes into memory where it may be run wherever that is (it holds no
+//! addresses of its own: its jumps go so far from where they are, and where it finds itself
+//! it works out as it runs), so it's kept as bytes with each part's place in them, and the
+//! places are set again when it's put somewhere. It's for the processor it was made on and
+//! this build of Theos (`MADE_FOR`); bytes made for another are refused.
+//!
+//! ```text
+//! "BRAVO-MADE" (10), the format (2), the processor (1), whether it has machine code (1),
+//! then the program: numbers as few bytes as they take (seven bits a byte, the top bit
+//! saying another follows; whole numbers that may be below nought with their sign in the
+//! lowest bit), real numbers as their eight or four bytes, texts as their length and
+//! their UTF-8, lists as their length and their items, a choice of kind as its number.
+//! ```
+//!
+//! The bytes are trusted to be what this file wrote (a program's machine code runs as it
+//! is): they're kept where only Theos can put them (`vaultjob`'s rule: nothing kept on a
+//! drive can be run unless it's sealed with a key the drive doesn't hold).
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use super::code::*;
+use super::share::Counted;
+
+const MAGIC: &[u8; 10] = b"BRAVO-MADE";
+/// Changed whenever what's written here changes.
+const FORMAT: u16 = 1;
+/// The processor machine code is made for.
+const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
+
+/// Bytes being written.
+pub struct Out(Vec<u8>);
+
+impl Out {
+    fn byte(&mut self, b: u8) {
+        self.0.push(b);
+    }
+    fn number(&mut self, mut n: u64) {
+        while n >= 0x80 {
+            self.0.push(n as u8 | 0x80);
+            n >>= 7;
+        }
+        self.0.push(n as u8);
+    }
+}
+
+/// Bytes being read.
+pub struct In<'a> {
+    b: &'a [u8],
+    at: usize,
+}
+
+impl In<'_> {
+    fn byte(&mut self) -> Option<u8> {
+        let b = *self.b.get(self.at)?;
+        self.at += 1;
+        Some(b)
+    }
+    fn number(&mut self) -> Option<u64> {
+        let mut n = 0u64;
+        for k in 0..10 {
+            let b = self.byte()?;
+            n |= ((b & 0x7f) as u64) << (7 * k);
+            if b & 0x80 == 0 {
+                return Some(n);
+            }
+        }
+        None
+    }
+    fn take(&mut self, n: usize) -> Option<&[u8]> {
+        let s = self.b.get(self.at..self.at.checked_add(n)?)?;
+        self.at += n;
+        Some(s)
+    }
+    /// A length, no longer than what's left could hold (so damaged bytes can't ask for
+    /// all the memory there is).
+    fn length(&mut self) -> Option<usize> {
+        let n = self.number()? as usize;
+        (n <= self.b.len() - self.at).then_some(n)
+    }
+}
+
+/// Something that can be written as bytes and read back.
+pub trait Pack: Sized {
+    fn put(&self, w: &mut Out);
+    fn get(r: &mut In) -> Option<Self>;
+}
+
+macro_rules! unsigned {
+    ($($t:ty),*) => {$(
+        impl Pack for $t {
+            fn put(&self, w: &mut Out) {
+                w.number(*self as u64);
+            }
+            fn get(r: &mut In) -> Option<Self> {
+                <$t>::try_from(r.number()?).ok()
+            }
+        }
+    )*};
+}
+unsigned!(u8, u16, u32, u64, usize);
+
+macro_rules! signed {
+    ($($t:ty),*) => {$(
+        impl Pack for $t {
+            fn put(&self, w: &mut Out) {
+                let n = *self as i64;
+                w.number(((n << 1) ^ (n >> 63)) as u64);
+            }
+            fn get(r: &mut In) -> Option<Self> {
+                let z = r.number()?;
+                <$t>::try_from(((z >> 1) as i64) ^ -((z & 1) as i64)).ok()
+            }
+        }
+    )*};
+}
+signed!(i32, i64);
+
+impl Pack for bool {
+    fn put(&self, w: &mut Out) {
+        w.byte(*self as u8);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        match r.byte()? {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }
+    }
+}
+
+impl Pack for f64 {
+    fn put(&self, w: &mut Out) {
+        w.0.extend_from_slice(&self.to_bits().to_le_bytes());
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some(f64::from_bits(u64::from_le_bytes(r.take(8)?.try_into().ok()?)))
+    }
+}
+
+impl Pack for f32 {
+    fn put(&self, w: &mut Out) {
+        w.0.extend_from_slice(&self.to_bits().to_le_bytes());
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some(f32::from_bits(u32::from_le_bytes(r.take(4)?.try_into().ok()?)))
+    }
+}
+
+impl Pack for String {
+    fn put(&self, w: &mut Out) {
+        w.number(self.len() as u64);
+        w.0.extend_from_slice(self.as_bytes());
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let n = r.length()?;
+        Some(String::from(core::str::from_utf8(r.take(n)?).ok()?))
+    }
+}
+
+impl Pack for Box<str> {
+    fn put(&self, w: &mut Out) {
+        w.number(self.len() as u64);
+        w.0.extend_from_slice(self.as_bytes());
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        String::get(r).map(String::into_boxed_str)
+    }
+}
+
+impl<T: Pack> Pack for Vec<T> {
+    fn put(&self, w: &mut Out) {
+        w.number(self.len() as u64);
+        self.iter().for_each(|x| x.put(w));
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let n = r.length()?;
+        let mut v = Vec::with_capacity(n);
+        for _ in 0..n {
+            v.push(T::get(r)?);
+        }
+        Some(v)
+    }
+}
+
+impl<T: Pack> Pack for Option<T> {
+    fn put(&self, w: &mut Out) {
+        match self {
+            Some(x) => {
+                w.byte(1);
+                x.put(w);
+            }
+            None => w.byte(0),
+        }
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        match r.byte()? {
+            0 => Some(None),
+            1 => Some(Some(T::get(r)?)),
+            _ => None,
+        }
+    }
+}
+
+impl<T: Pack> Pack for Box<T> {
+    fn put(&self, w: &mut Out) {
+        (**self).put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        T::get(r).map(Box::new)
+    }
+}
+
+impl<T: Pack> Pack for Counted<T> {
+    fn put(&self, w: &mut Out) {
+        (**self).put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        T::get(r).map(Counted::new)
+    }
+}
+
+impl<A: Pack, B: Pack> Pack for (A, B) {
+    fn put(&self, w: &mut Out) {
+        self.0.put(w);
+        self.1.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some((A::get(r)?, B::get(r)?))
+    }
+}
+
+/// A choice of kind: its number, then what it holds. (Every kind is written here, so one
+/// that's added to `code.rs` and not here stops the build.)
+macro_rules! choice {
+    ($t:ident { $($n:literal => $v:ident $( ( $($f:ident),* ) )? ),* $(,)? }) => {
+        impl Pack for $t {
+            #[allow(unused_variables)]
+            fn put(&self, w: &mut Out) {
+                match self {
+                    $( $t::$v $( ( $($f),* ) )? => {
+                        w.byte($n);
+                        $( $( $f.put(w); )* )?
+                    } )*
+                }
+            }
+            fn get(r: &mut In) -> Option<Self> {
+                Some(match r.byte()? {
+                    $( $n => $t::$v $( ( $( { let _ = stringify!($f); Pack::get(r)? } ),* ) )?, )*
+                    _ => return None,
+                })
+            }
+        }
+    };
+}
+
+macro_rules! record {
+    ($t:ident { $($f:ident),* $(,)? }) => {
+        impl Pack for $t {
+            fn put(&self, w: &mut Out) {
+                $( self.$f.put(w); )*
+            }
+            fn get(r: &mut In) -> Option<Self> {
+                Some($t { $( $f: Pack::get(r)? ),* })
+            }
+        }
+    };
+}
+
+choice!(Type {
+    0 => Whole,
+    1 => Number,
+    2 => Truth,
+    3 => Text,
+    4 => List(a),
+    5 => Table(a, b),
+    6 => Maybe(a),
+    7 => Record(a),
+    8 => Choice(a),
+    9 => Colour,
+    10 => Byte,
+    11 => Thing,
+    12 => Var(a),
+    13 => Unit,
+    14 => NothingYet,
+    15 => EmptyList,
+    16 => EmptyTable,
+    17 => Wrong,
+});
+
+choice!(Op {
+    0 => AddW,
+    1 => SubW,
+    2 => MulW,
+    3 => DivW,
+    4 => ModW,
+    5 => DivWN,
+    6 => AddN,
+    7 => SubN,
+    8 => MulN,
+    9 => DivN,
+    10 => Join,
+    11 => Eq,
+    12 => Ne,
+    13 => LtW,
+    14 => LeW,
+    15 => GtW,
+    16 => GeW,
+    17 => LtN,
+    18 => LeN,
+    19 => GtN,
+    20 => GeN,
+    21 => LtT,
+    22 => LeT,
+    23 => GtT,
+    24 => GeT,
+    25 => AndW,
+    26 => OrW,
+    27 => XorW,
+    28 => ShlW,
+    29 => ShrW,
+    30 => LowW,
+});
+
+choice!(Builtin {
+    0 => Count,
+    1 => Add,
+    2 => Insert,
+    3 => RemoveItem,
+    4 => RemoveKey,
+    5 => Clear,
+    6 => Contains,
+    7 => Find,
+    8 => Sort,
+    9 => Reverse,
+    10 => First,
+    11 => Last,
+    12 => Keys,
+    13 => Values,
+    14 => Has,
+    15 => Join,
+    16 => Split,
+    17 => Upper,
+    18 => Lower,
+    19 => Trim,
+    20 => Part,
+    21 => StartsWith,
+    22 => EndsWith,
+    23 => Replace,
+    24 => WholeToNumber,
+    25 => ToBytes,
+    26 => FromBytes,
+    27 => TextToNumber,
+    28 => TextToWhole,
+    29 => ToText,
+    30 => Round,
+    31 => Floor,
+    32 => Ceiling,
+    33 => AbsW,
+    34 => AbsN,
+    35 => MinW,
+    36 => MinN,
+    37 => MaxW,
+    38 => MaxN,
+    39 => Random,
+    40 => Ask,
+    41 => Copy,
+    42 => Copied,
+    43 => Sqrt,
+    44 => Sin,
+    45 => Cos,
+    46 => Tan,
+    47 => Atan2,
+    48 => Power,
+});
+
+choice!(Kind {
+    0 => Other,
+    1 => Whole,
+    2 => Number,
+    3 => Truth,
+    4 => Counted,
+});
+
+choice!(TextPiece {
+    0 => Lit(a),
+    1 => Code(a),
+});
+
+choice!(Expr {
+    0 => Whole(a),
+    1 => Number(a),
+    2 => Truth(a),
+    3 => Text(a),
+    4 => Nothing,
+    5 => Local(a),
+    6 => Take(a),
+    7 => Constant(a),
+    8 => Field(a, b),
+    9 => Item(a, b, c),
+    10 => Entry(a, b),
+    11 => Call(a, b, c),
+    12 => Builtin(a, b, c),
+    13 => Kit(a, b, c, d),
+    14 => Kept(a, b, c),
+    15 => From(a),
+    16 => Colour(a),
+    17 => Record(a, b),
+    18 => Case(a, b, c),
+    19 => List(a),
+    20 => Table(a),
+    21 => Neg(a, b, c),
+    22 => Not(a),
+    23 => Binary(a, b, c, d),
+    24 => And(a, b),
+    25 => Or(a, b),
+    26 => Pieces(a),
+    27 => OrElse(a, b),
+    28 => Try(a, b, c),
+});
+
+choice!(Place {
+    0 => Local(a),
+    1 => Field(a, b),
+    2 => Item(a, b, c),
+    3 => Entry(a, b),
+});
+
+choice!(Arg {
+    0 => Value(a),
+    1 => Change(a),
+});
+
+choice!(Ins {
+    0 => Eval(a, b),
+    1 => Do(a),
+    2 => Move(a, b),
+    3 => Take(a, b),
+    4 => Clear(a),
+    5 => Small(a, b),
+    6 => Number(a, b),
+    7 => Truth(a, b),
+    8 => Binary(a, b, c, d),
+    9 => BinaryK(a, b, c, d),
+    10 => BinaryF(a, b, c, d),
+    11 => Not(a, b),
+    12 => Field(a, b, c),
+    13 => Item(a, b, c),
+    14 => Put(a, b),
+    15 => SetField(a, b, c),
+    16 => SetItem(a, b, c),
+    17 => Count(a, b),
+    18 => Push(a, b),
+    19 => Sorted(a, b, c),
+    20 => Shared(a, b, c),
+    21 => Jump(a),
+    22 => If(a, b),
+    23 => Unless(a, b),
+    24 => IfOp(a, b, c, d),
+    25 => UnlessOp(a, b, c, d),
+    26 => IfOpK(a, b, c, d),
+    27 => UnlessOpK(a, b, c, d),
+    28 => IfOpF(a, b, c, d),
+    29 => UnlessOpF(a, b, c, d),
+    30 => IfNothing(a, b),
+    31 => IfSome(a, b),
+    32 => Round,
+    33 => EachNext(a, b, c),
+    34 => EntryNext(a, b),
+    35 => RangeStart(a),
+    36 => RangeNext(a, b, c),
+    37 => RangeStep(a, b),
+    38 => RepeatNext(a, b),
+    39 => ChangeOpen(a, b, c),
+    40 => ChangeNext(a),
+    41 => ChangeBack,
+    42 => ChangeClose,
+    43 => ChangeNextIn(a, b, c),
+    44 => ChangeBackIn(a, b),
+    45 => UnlessCase(a, b, c),
+    46 => Held(a, b, c),
+    47 => Open(a),
+    48 => Call(a, b, c),
+    49 => Return(a),
+    50 => ReturnNothing,
+    51 => Fail(a),
+    52 => Try(a, b),
+    53 => Tried,
+    54 => Kit(a, b, c, d, e),
+    55 => Ask(a, b),
+    56 => Show(a),
+    57 => Start(a, b, c),
+    58 => Join,
+    59 => Native(a),
+    60 => Line,
+    61 => ColumnOpen,
+    62 => ColumnClose(a),
+    63 => Label(a),
+    64 => Button(a, b, c),
+    65 => TypeOn(a, b, c),
+    66 => Tick(a, b),
+    67 => Slider(a, b, c),
+    68 => Space,
+    69 => Every(a, b, c),
+    70 => Pick(a, b),
+    71 => CanvasOpen(a, b),
+    72 => CanvasClose(a, b, c),
+    73 => Typed(a, b, c),
+    74 => CanvasHeld(a, b, c),
+    75 => WindowClose(a, b, c),
+    76 => DialogClose(a),
+    77 => MenuClose(a),
+});
+
+record!(RecordInfo { name, fields, defaults });
+record!(CaseInfo { name, fields });
+record!(ChoiceInfo { name, cases });
+record!(Name { name, slot, from, to });
+record!(Query { slot, over, filter, sort, select, line });
+record!(Share { chunk, slot, reads, sorted, weight, to });
+
+/// (Without its statements: only checking and lowering use them.)
+impl Pack for Function {
+    fn put(&self, w: &mut Out) {
+        self.name.put(w);
+        self.params.put(w);
+        self.slots.put(w);
+        self.line.put(w);
+        self.types.put(w);
+        self.names.put(w);
+        self.returns.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some(Function { name: Pack::get(r)?, params: Pack::get(r)?, slots: Pack::get(r)?, line: Pack::get(r)?, types: Pack::get(r)?, names: Pack::get(r)?, returns: Pack::get(r)?, body: Vec::new() })
+    }
+}
+
+impl Pack for App {
+    fn put(&self, w: &mut Out) {
+        self.name.put(w);
+        self.state.put(w);
+        self.title.put(w);
+        self.size.put(w);
+        self.slots.put(w);
+        self.line.put(w);
+        self.start.put(w);
+        self.draw.put(w);
+        self.does_at.put(w);
+        self.frame.put(w);
+        self.remembers.put(w);
+        self.types.put(w);
+        self.names.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some(App {
+            name: Pack::get(r)?,
+            state: Pack::get(r)?,
+            title: Pack::get(r)?,
+            size: Pack::get(r)?,
+            slots: Pack::get(r)?,
+            line: Pack::get(r)?,
+            start: Pack::get(r)?,
+            draw: Pack::get(r)?,
+            does_at: Pack::get(r)?,
+            frame: Pack::get(r)?,
+            remembers: Pack::get(r)?,
+            types: Pack::get(r)?,
+            names: Pack::get(r)?,
+            body: Vec::new(),
+            does: Vec::new(),
+        })
+    }
+}
+
+/// A chunk, with where its machine code begins counted from the program's machine code's
+/// beginning (`enter`), plus one (nought: none).
+fn put_chunk(c: &Chunk, enter: usize, w: &mut Out) {
+    c.ops.put(w);
+    c.lines.put(w);
+    c.exprs.put(w);
+    c.places.put(w);
+    c.slots.put(w);
+    c.locals.put(w);
+    c.params.put(w);
+    c.changes.put(w);
+    c.part.put(w);
+    c.shares.put(w);
+    c.kinds.put(w);
+    c.reads.put(w);
+    c.bytes.put(w);
+    c.fast.put(w);
+    let at = if enter != 0 && c.native >= enter { c.native - enter + 1 } else { 0 };
+    at.put(w);
+    c.gives.put(w);
+    c.name.put(w);
+    c.names.put(w);
+}
+
+fn get_chunk(r: &mut In) -> Option<(Chunk, usize)> {
+    let mut c = Chunk {
+        ops: Pack::get(r)?,
+        lines: Pack::get(r)?,
+        exprs: Pack::get(r)?,
+        places: Pack::get(r)?,
+        slots: Pack::get(r)?,
+        locals: Pack::get(r)?,
+        params: Pack::get(r)?,
+        changes: Pack::get(r)?,
+        part: Pack::get(r)?,
+        shares: Pack::get(r)?,
+        kinds: Pack::get(r)?,
+        reads: Pack::get(r)?,
+        bytes: Pack::get(r)?,
+        fast: Pack::get(r)?,
+        ..Chunk::default()
+    };
+    let at: usize = Pack::get(r)?;
+    c.gives = Pack::get(r)?;
+    c.name = Pack::get(r)?;
+    c.names = Pack::get(r)?;
+    // (Every instruction has its line, and its kinds where they're kept.)
+    if c.lines.len() != c.ops.len() || (!c.fast.is_empty() && c.fast.len() != c.ops.len()) {
+        return None;
+    }
+    Some((c, at))
+}
+
+/// A program made ready, as bytes: `machine`, the bytes of its machine code (as
+/// `native::make` handed them to be placed, which begin where `code.enter` is), if it has
+/// any.
+pub fn to_bytes(code: &Code, machine: Option<&[u8]>) -> Vec<u8> {
+    let mut w = Out(Vec::new());
+    w.0.extend_from_slice(MAGIC);
+    w.0.extend_from_slice(&FORMAT.to_le_bytes());
+    let machine = machine.filter(|_| code.enter != 0);
+    w.byte(PROCESSOR);
+    w.byte(machine.is_some() as u8);
+    code.records.put(&mut w);
+    code.choices.put(&mut w);
+    code.functions.put(&mut w);
+    code.constants.put(&mut w);
+    code.main.put(&mut w);
+    code.app.put(&mut w);
+    code.files.put(&mut w);
+    let enter = if machine.is_some() { code.enter } else { 0 };
+    code.chunks.len().put(&mut w);
+    for c in &code.chunks {
+        put_chunk(c, enter, &mut w);
+    }
+    code.pure.put(&mut w);
+    code.stepping.put(&mut w);
+    match machine {
+        Some(m) => {
+            m.len().put(&mut w);
+            w.0.extend_from_slice(m);
+        }
+        None => 0usize.put(&mut w),
+    }
+    w.0
+}
+
+/// A program made ready, from its bytes: its machine code (if it has some, and it's for
+/// this processor) handed to `place`, which puts it where it may be run and says where;
+/// `None` there, and the program runs without it. `None`: these aren't such bytes, or not
+/// from this format, or damaged.
+pub fn from_bytes(b: &[u8], place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Option<Code> {
+    if b.len() < 14 || &b[..10] != MAGIC || u16::from_le_bytes([b[10], b[11]]) != FORMAT {
+        return None;
+    }
+    let mut r = In { b, at: 14 };
+    let ours = b[12] == PROCESSOR && b[13] == 1;
+    let mut code = Code {
+        records: Pack::get(&mut r)?,
+        choices: Pack::get(&mut r)?,
+        functions: Pack::get(&mut r)?,
+        constants: Pack::get(&mut r)?,
+        main: Pack::get(&mut r)?,
+        app: Pack::get(&mut r)?,
+        files: Pack::get(&mut r)?,
+        chunks: Vec::new(),
+        pure: Vec::new(),
+        enter: 0,
+        stepping: false,
+    };
+    let n = r.length()?;
+    let mut at = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (c, a) = get_chunk(&mut r)?;
+        code.chunks.push(c);
+        at.push(a);
+    }
+    code.pure = Pack::get(&mut r)?;
+    code.stepping = Pack::get(&mut r)?;
+    let len = r.length()?;
+    let from = r.at;
+    r.take(len)?;
+    let machine = &b[from..from + len];
+    if r.at != b.len() {
+        return None;
+    }
+    // Machine code put where it may be run, and every part's place in it set; or, without
+    // it, the instructions alone.
+    let placed = if ours && !machine.is_empty() { place(machine) } else { None };
+    match placed {
+        Some(base) => {
+            code.enter = base;
+            for (c, a) in code.chunks.iter_mut().zip(at) {
+                c.native = if a == 0 { 0 } else { base + a - 1 };
+            }
+        }
+        None => code.chunks.iter_mut().for_each(|c| {
+            c.fast.clear();
+            c.native = 0;
+        }),
+    }
+    Some(code)
+}

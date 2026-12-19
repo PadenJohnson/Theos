@@ -256,6 +256,17 @@ pub mod call {
     /// What the computer has to say for itself: a = which (`about`). Answers the figure,
     /// or `NONE` where there's none to give (a battery's, on a computer without one).
     pub const ABOUT: u64 = 71;
+    /// Something the app has made, kept by Theos for the next time the app is opened,
+    /// until Theos restarts (in memory, never on a drive: a = where its 32-byte key is,
+    /// b = where its bytes are, c = how many: 16 MiB at the most). Kept for this program
+    /// alone; what's been kept longest without being asked for is let go of first when
+    /// there's too much. Answers 1 (kept) or 0. (A Bravo program made ready, machine code
+    /// and all, is the first such thing: `bravo::image`.)
+    pub const KEEP: u64 = 72;
+    /// What was kept under a key (a = where the key is, b = where to put it, c = room for
+    /// how many bytes): answers how many bytes there are (put there if they fit), or
+    /// `NONE` if nothing is kept under it.
+    pub const KEPT: u64 = 73;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
