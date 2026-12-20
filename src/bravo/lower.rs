@@ -1884,7 +1884,15 @@ impl<'a> Lower<'a> {
         for (k, a) in args.into_iter().enumerate() {
             match a {
                 Arg::Value(Expr::Local(s)) if quiet && s < self.locals && !changed.contains(&s) && !callee.changed.contains(&(k as u32)) => map[k] = s,
-                Arg::Value(e) => self.value(e, base + k as u32),
+                // (The place has its type before the value goes in, so that what may be
+                // nothing, or else something, is worked out apart from a place that's a
+                // whole number, a number or a truth: see `OrElse`.)
+                Arg::Value(e) => {
+                    if let Some(t) = callee.types.get(k) {
+                        self.types[base as usize + k] = t.clone();
+                    }
+                    self.value(e, base + k as u32)
+                }
                 Arg::Change(Place::Local(s)) => map[k] = s,
                 Arg::Change(_) => {}
             }

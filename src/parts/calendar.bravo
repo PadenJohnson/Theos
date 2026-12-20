@@ -1,0 +1,439 @@
+-- The Calendar's events: "Calendar.txt" read and written, which days an event falls on
+-- (just once, every week, every month, every year), the reminders due, the lines under the
+-- desktop's clock, and whose birthday it is. One of the kernel's parts, which the desktop and
+-- the Calendar app ask (through `call::PART`). Step for step as Theos's Rust did it before
+-- (`tools/bravotest` holds it against that).
+--
+-- A line of the file: "2026-11-21|14:30|yearly|1;2|Tom's birthday" ("-" for no time). The
+-- colour can carry the reminder after a semicolon; without one, timed events remind at their
+-- time and all-day ones don't.
+
+record Event
+    year: whole
+    month: whole
+    day: whole
+    -- At a time of day (`hour`, `minute`), or all day.
+    timed: truth
+    hour: whole
+    minute: whole
+    -- 0 just once, 1 every week, 2 every month, 3 every year.
+    often: whole
+    colour: whole
+    title: text
+    -- 0 no reminder, 1 on time, 2 fifteen minutes before, 3 an hour before, 4 the day before.
+    remind: whole
+end
+
+-- A reminder that's due.
+record Due
+    -- One for each event, day and reminder (so each goes off once).
+    key: text
+    title: text
+    year: whole
+    month: whole
+    day: whole
+    timed: truth
+    hour: whole
+    minute: whole
+end
+
+-- A birthday from Contacts.
+record Birthday
+    month: whole
+    day: whole
+    name: text
+end
+
+function repeats() returns list of text
+    return ["once", "weekly", "monthly", "yearly"]
+end
+
+-- The reminders' names, as the Rust wrote them in a reminder's key.
+function reminders() returns list of text
+    return ["Off", "OnTime", "Min15", "Hour1", "DayBefore"]
+end
+
+-- How long before the event a reminder goes off, in minutes.
+function minutes_before(remind: whole) returns whole
+    return [0, 0, 15, 60, 1440][remind + 1]
+end
+
+-- The lines of a text, as Rust's `lines` gives them: each ended by a new line (and a carriage
+-- return before it, if there is one), the last one by the end.
+function lines(t: text) returns list of text
+    var out: list of text = []
+    let pieces = split(t, "\n")
+    for k from 1 to count(pieces)
+        var p = pieces[k]
+        if k < count(pieces) then
+            if ends_with(p, "\r") then
+                p = part(p, 1, count(p) - 1)
+            end
+            add(change out, p)
+        else if p is not "" then
+            add(change out, p)
+        end
+    end
+    return out
+end
+
+-- Whether a text is a number as Rust reads one into an unsigned number: figures only, a
+-- "+" before them allowed.
+function plain_figures(t: text) returns truth
+    var s = t
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    end
+    if s is "" then
+        return false
+    end
+    for each c in split(s, "")
+        if not contains("0123456789", c) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Such a number no bigger than `most` (less than a hundred thousand million million), or
+-- nothing.
+function figures(t: text, most: whole) returns maybe whole
+    if not plain_figures(t) then
+        return nothing
+    end
+    var n = 0
+    for each c in split(t, "")
+        if c is not "+" then
+            n = n * 10 + (find("0123456789", c) or else 1) - 1
+            if n > most then
+                return nothing
+            end
+        end
+    end
+    return n
+end
+
+-- Whether such a number fits in 64 bits, not below nought (as Rust's `usize` holds it).
+function fits_64(t: text) returns truth
+    if not plain_figures(t) then
+        return false
+    end
+    var s = t
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    end
+    while count(s) > 1 and starts_with(s, "0")
+        s = part(s, 2, count(s))
+    end
+    if count(s) is not 20 then
+        return count(s) < 20
+    end
+    -- (Twenty figures: no more than 18446744073709551615, a figure at a time.)
+    let top = split("18446744073709551615", "")
+    let f = split(s, "")
+    for k from 1 to 20
+        if f[k] is not top[k] then
+            return f[k] < top[k]
+        end
+    end
+    return true
+end
+
+-- A whole number divided, rounded towards nought (as Rust divides).
+function quot(a: whole, b: whole) returns whole
+    if a < 0 then
+        return -((-a) div b)
+    end
+    return a div b
+end
+
+-- A number with at least so many figures, 0s before it.
+function padded(n: whole, wide: whole) returns text
+    var t = text(n)
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- The events in the file.
+function read_events(file: text) returns list of Event
+    var out: list of Event = []
+    for each line in lines(file)
+        let pieces = split(line, "|")
+        if count(pieces) < 5 then
+            skip
+        end
+        -- The date's numbers (those that are numbers).
+        var d: list of whole = []
+        for each piece in split(pieces[1], "-")
+            if have n = figures(piece, 4294967295) then
+                add(change d, n)
+            end
+        end
+        if count(d) is not 3 or d[2] < 1 or d[2] > 12 or d[3] < 1 or d[3] > 31 then
+            skip
+        end
+        var timed = false
+        var hour = 0
+        var minute = 0
+        if have colon = find(pieces[2], ":") then
+            let h = figures(part(pieces[2], 1, colon - 1), 255)
+            let m = figures(part(pieces[2], colon + 1, count(pieces[2])), 255)
+            if have hh = h then
+                if have mm = m then
+                    timed = true
+                    hour = min(hh, 23)
+                    minute = min(mm, 59)
+                end
+            end
+        end
+        var often = 0
+        for k from 1 to 4
+            if repeats()[k] is pieces[3] then
+                often = k - 1
+            end
+        end
+        var colour_part = pieces[4]
+        var remind_part = ""
+        var set = false
+        if have semi = find(pieces[4], ";") then
+            colour_part = part(pieces[4], 1, semi - 1)
+            remind_part = part(pieces[4], semi + 1, count(pieces[4]))
+            set = fits_64(remind_part)
+        end
+        var remind = 0
+        if set then
+            remind = figures(remind_part, 4) or else 0
+        else if timed then
+            remind = 1
+        end
+        var title = pieces[5]
+        for k from 6 to count(pieces)
+            title = title & "|" & pieces[k]
+        end
+        add(
+            change out,
+            Event(
+                year: d[1] mod 65536,
+                month: d[2],
+                day: d[3],
+                timed: timed,
+                hour: hour,
+                minute: minute,
+                often: often,
+                colour: min(figures(colour_part, 255) or else 0, 5),
+                title: title,
+                remind: remind,
+            ),
+        )
+    end
+    return out
+end
+
+-- The events written as the file.
+function events_text(events: list of Event) returns text
+    var s = ""
+    for each e in events
+        var time = "-"
+        if e.timed then
+            time = "{padded(e.hour, 2)}:{padded(e.minute, 2)}"
+        end
+        let date = "{padded(e.year, 4)}-{padded(e.month, 2)}-{padded(e.day, 2)}"
+        let how = repeats()[e.often + 1]
+        let title = replace(e.title, "\n", " ")
+        s = s & "{date}|{time}|{how}|{e.colour};{e.remind}|{title}\n"
+    end
+    return s
+end
+
+-- Days since a fixed point (for comparing dates).
+function day_number(y: whole, m: whole, d: whole) returns whole
+    var yy = y
+    var mm = m
+    if m <= 2 then
+        yy = y - 1
+        mm = m + 12
+    end
+    return 365 * yy + quot(yy, 4) - quot(yy, 100) + quot(yy, 400) + quot(153 * (mm - 3) + 2, 5) + d
+end
+
+-- Minutes since a fixed day, for comparing moments.
+function abs_minutes(y: whole, m: whole, d: whole, hour: whole, minute: whole) returns whole
+    return day_number(y, m, d) * 1440 + hour * 60 + minute
+end
+
+function leap(y: whole) returns truth
+    return (y mod 4 is 0 and y mod 100 is not 0) or y mod 400 is 0
+end
+
+function days_in_month(y: whole, m: whole) returns whole
+    if m is 2 then
+        if leap(y) then
+            return 29
+        end
+        return 28
+    end
+    if m is 4 or m is 6 or m is 9 or m is 11 then
+        return 30
+    end
+    return 31
+end
+
+-- The day of the week, 0 for Sunday.
+function weekday(y: whole, m: whole, d: whole) returns whole
+    var yy = y
+    if m < 3 then
+        yy = y - 1
+    end
+    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][(m - 1) mod 12 + 1]
+    return (yy + quot(yy, 4) - quot(yy, 100) + quot(yy, 400) + t + d) mod 7
+end
+
+-- Whether an event falls on a day.
+function on(e: Event, y: whole, m: whole, d: whole) returns truth
+    if day_number(y, m, d) < day_number(e.year, e.month, e.day) then
+        return false
+    end
+    when e.often
+        is 0
+            return y is e.year and m is e.month and d is e.day
+        is 1
+            return weekday(y, m, d) is weekday(e.year, e.month, e.day)
+        is 2
+            -- (On the 31st every month: the last day of shorter months.)
+            return d is min(e.day, days_in_month(y, m))
+        else
+            return m is e.month and (d is e.day or (e.month is 2 and e.day is 29 and d is 28 and days_in_month(y, 2) is 28))
+    end
+end
+
+-- Years since the first one (for birthdays and anniversaries), or nothing.
+function years(e: Event, y: whole) returns maybe whole
+    if e.often is 3 and y > e.year then
+        return y - e.year
+    end
+    return nothing
+end
+
+-- The events on a day, earliest first (all-day ones first): their places, from 0.
+function on_day(events: list of Event, y: whole, m: whole, d: whole) returns list of whole
+    var found: list of whole = []
+    var keys: list of whole = []
+    for k from 1 to count(events)
+        if on(events[k], y, m, d) then
+            var key = 0
+            if events[k].timed then
+                key = events[k].hour * 60 + events[k].minute + 1
+            end
+            -- In after every one that doesn't come later.
+            var at = count(found) + 1
+            while at > 1 and keys[at - 1] > key
+                at = at - 1
+            end
+            insert(change found, at, k - 1)
+            insert(change keys, at, key)
+        end
+    end
+    return found
+end
+
+-- The day after.
+function next_day(y: whole, m: whole, d: whole) returns list of whole
+    if d < days_in_month(y, m) then
+        return [y, m, d + 1]
+    end
+    if m < 12 then
+        return [y, m + 1, 1]
+    end
+    return [y + 1, 1, 1]
+end
+
+-- The reminders due now: their moment has come within the last hour (so one missed while
+-- the computer was off still shows when it starts), and they haven't been shown (`shown`).
+function due(events: list of Event, y: whole, m: whole, d: whole, hour: whole, minute: whole, shown: list of text) returns list of Due
+    let now = abs_minutes(y, m, d, hour, minute)
+    var out: list of Due = []
+    for each e in events
+        if e.remind is 0 then
+            skip
+        end
+        -- Today, and tomorrow (a day-before reminder is for tomorrow's).
+        for each date in [[y, m, d], next_day(y, m, d)]
+            if not on(e, date[1], date[2], date[3]) then
+                skip
+            end
+            var eh = 9
+            var em = 0
+            if e.timed then
+                eh = e.hour
+                em = e.minute
+            end
+            let at = abs_minutes(date[1], date[2], date[3], eh, em) - minutes_before(e.remind)
+            if now >= at and now < at + 60 then
+                let key = "{e.title}|{padded(date[1], 4)}-{padded(date[2], 2)}-{padded(date[3], 2)}|{reminders()[e.remind + 1]}"
+                if not contains(shown, key) then
+                    add(
+                        change out,
+                        Due(
+                            key: key,
+                            title: e.title,
+                            year: date[1],
+                            month: date[2],
+                            day: date[3],
+                            timed: e.timed,
+                            hour: e.hour,
+                            minute: e.minute,
+                        ),
+                    )
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Whose birthday it is (February 29 birthdays on February 28 in other years).
+function birthdays_on(list: list of Birthday, y: whole, m: whole, d: whole) returns list of text
+    var out: list of text = []
+    for each b in list
+        if (b.month is m and b.day is d) or (not leap(y) and b.month is 2 and b.day is 29 and m is 2 and d is 28) then
+            add(change out, b.name)
+        end
+    end
+    return out
+end
+
+-- A time of day as the clock shows it: "14:30", or "2:30 PM".
+function clock_text(hour: whole, minute: whole, clock24: truth) returns text
+    if clock24 then
+        return "{padded(hour, 2)}:{padded(minute, 2)}"
+    end
+    var h12 = hour mod 12
+    if h12 is 0 then
+        h12 = 12
+    end
+    var half = "PM"
+    if hour < 12 then
+        half = "AM"
+    end
+    return "{h12}:{padded(minute, 2)} {half}"
+end
+
+-- What the desktop shows under the clock for a day's events (the holiday is the days').
+function day_lines(events: list of Event, y: whole, m: whole, d: whole, clock24: truth) returns list of text
+    var out: list of text = []
+    for each k in on_day(events, y, m, d)
+        let e = events[k + 1]
+        var time = ""
+        if e.timed then
+            time = clock_text(e.hour, e.minute, clock24) & "  "
+        end
+        var age = ""
+        if have n = years(e, y) then
+            age = " ({n})"
+        end
+        add(change out, "{time}{e.title}{age}")
+    end
+    return out
+end

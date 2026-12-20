@@ -95,14 +95,21 @@ pub fn parse_birthday(s: &str) -> Option<(u8, u8, u16)> {
     }
 }
 
-/// Read a vCard file (versions 2.1, 3.0 and 4.0, as phones write them).
-pub fn parse(text: &str) -> Vec<Contact> {
-    ask("read_vcard", alloc::vec![Val::Text(String::from(text))]).map_or_else(Vec::new, |v| v.items().iter().map(contact_of).collect())
+/// Read a vCard file (versions 2.1, 3.0 and 4.0, as phones write them; None: it couldn't be
+/// read, so it mustn't be written over).
+pub fn parse(text: &str) -> Option<Vec<Contact>> {
+    ask("read_vcard", alloc::vec![Val::Text(String::from(text))]).map(|v| v.items().iter().map(contact_of).collect())
 }
 
-pub fn to_vcard(list: &[Contact]) -> String {
-    ask("vcard", alloc::vec![Val::List(list.iter().map(contact_val).collect())]).map(|v| v.text()).unwrap_or_default()
+/// The contacts as a vCard file (None: it couldn't be made, so it mustn't be saved).
+pub fn to_vcard(list: &[Contact]) -> Option<String> {
+    let t = ask("vcard", alloc::vec![Val::List(list.iter().map(contact_val).collect())]);
+    if t.is_none() {
+        kprintln!("contacts: the vCard file couldn't be made, so it isn't saved");
+    }
+    t.map(|v| v.text())
 }
+
 
 // ---- the app ----------------------------------------------------------------------------
 
@@ -135,11 +142,13 @@ pub struct ContactsApp {
     scroll: usize,
     /// The person just deleted (the desktop offers to undo it).
     deleted: Option<Contact>,
+    /// Contacts.vcf couldn't be read: it isn't written over.
+    unread: bool,
 }
 
 impl ContactsApp {
     pub fn new() -> ContactsApp {
-        ContactsApp { list: Vec::new(), sel: 0, search: TextField::any("", 40, false), form: None, confirm_delete: false, loaded: false, scroll: 0, deleted: None }
+        ContactsApp { list: Vec::new(), sel: 0, search: TextField::any("", 40, false), form: None, confirm_delete: false, loaded: false, scroll: 0, deleted: None, unread: false }
     }
 
     /// The person just deleted, once (the desktop then offers Undo).
@@ -148,11 +157,22 @@ impl ContactsApp {
     }
 
     /// Undo: a deleted person comes back (and is the one shown). Returns what to save.
-    pub fn restore(&mut self, p: Contact) -> String {
+    pub fn restore(&mut self, p: Contact) -> Option<String> {
         self.list.push(p.clone());
         self.sort();
         self.sel = self.list.iter().position(|o| *o == p).unwrap_or(0);
+        if self.unread {
+            return None;
+        }
         to_vcard(&self.list)
+    }
+
+    /// The contacts changed: what to save (nothing, if the file couldn't be read or made).
+    fn saved(&self) -> ContactsAction {
+        if self.unread {
+            return ContactsAction::Redraw;
+        }
+        to_vcard(&self.list).map_or(ContactsAction::Redraw, ContactsAction::Save)
     }
 
     pub fn loaded(&self) -> bool {
@@ -160,7 +180,16 @@ impl ContactsApp {
     }
 
     pub fn load(&mut self, text: Option<&str>) {
-        self.list = text.map(parse).unwrap_or_default();
+        self.unread = false;
+        self.list = match text.map(parse) {
+            Some(Some(list)) => list,
+            Some(None) => {
+                kprintln!("contacts: Contacts.vcf couldn't be read, so it won't be written over");
+                self.unread = true;
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
         self.sort();
         self.loaded = true;
     }
@@ -188,22 +217,21 @@ impl ContactsApp {
     /// The people shown (those matching what's typed in the search box): indices into `list`.
     fn shown(&self) -> Vec<usize> {
         let q = self.search.text.trim().to_ascii_lowercase();
-        (0..self.list.len())
-            .filter(|&i| {
-                let c = &self.list[i];
-                q.is_empty() || c.name.to_ascii_lowercase().contains(&q) || c.mobile.contains(&q) || c.home.contains(&q) || c.email.to_ascii_lowercase().contains(&q)
-            })
-            .collect::<Vec<usize>>()
-            .into_iter()
-            .chain(
-                // Then the names a slip or two away ("Jonh", `math::fuzzy`).
-                (0..self.list.len()).filter(|&i| {
-                    let c = &self.list[i];
-                    let name = c.name.to_ascii_lowercase();
-                    !q.is_empty() && !name.contains(&q) && !c.mobile.contains(&q) && !c.home.contains(&q) && !c.email.to_ascii_lowercase().contains(&q) && crate::math::fuzzy::near_all(&name, &q.split_whitespace().collect::<Vec<_>>()).is_some()
-                }),
-            )
-            .collect()
+        let has = |c: &Contact| c.name.to_ascii_lowercase().contains(&q) || c.mobile.contains(&q) || c.home.contains(&q) || c.email.to_ascii_lowercase().contains(&q);
+        let mut out: Vec<usize> = (0..self.list.len()).filter(|&i| q.is_empty() || has(&self.list[i])).collect();
+        if q.is_empty() {
+            return out;
+        }
+        // Then the names a slip or two away ("Jonh", `parts/fuzzy.bravo`), asked all at once.
+        let rest: Vec<usize> = (0..self.list.len()).filter(|&i| !has(&self.list[i])).collect();
+        if !rest.is_empty() {
+            let names: Vec<String> = rest.iter().map(|&i| self.list[i].name.to_ascii_lowercase()).collect();
+            let words: Vec<&str> = q.split_whitespace().collect();
+            if let Some(near) = crate::parts::ask("fuzzy", "near_alls", alloc::vec![Val::of_texts(&names), Val::of_texts(&words)]) {
+                out.extend(rest.iter().zip(near.wholes()).filter(|&(_, s)| s >= 0).map(|(&i, _)| i));
+            }
+        }
+        out
     }
 
     // ---- layout ---------------------------------------------------------------------------
@@ -410,7 +438,7 @@ impl ContactsApp {
         self.sort();
         self.sel = self.list.iter().position(|c| *c == person).unwrap_or(0);
         self.search = TextField::any("", 40, false);
-        ContactsAction::Save(to_vcard(&self.list))
+        self.saved()
     }
 
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect) -> ContactsAction {
@@ -442,7 +470,7 @@ impl ContactsApp {
                 self.deleted = Some(self.list.remove(self.sel));
                 self.sel = self.sel.min(self.list.len().saturating_sub(1));
                 self.confirm_delete = false;
-                return ContactsAction::Save(to_vcard(&self.list));
+                return self.saved();
             }
             if no.contains(x, y) {
                 self.confirm_delete = false;

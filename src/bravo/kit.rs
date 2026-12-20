@@ -178,6 +178,7 @@ pub const DATA: Kit = Kit {
         v("sorted", &[("numbers", Numbers)], Numbers),
         v("running", &[("numbers", Numbers)], Numbers),
         v("tally", &[("things", Texts)], Tally),
+        v("words_in", &[("words", Text)], Texts),
     ],
     values: &[],
 };
@@ -648,6 +649,12 @@ fn list(of: Vec<f64>) -> Value {
 /// One of `data`'s functions, done.
 pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {
     let empty = |what: &str| Err(format!("the {} of an empty list was asked for", what));
+    // The words of a text: each run of letters and figures, in any alphabet.
+    if function == "words_in" {
+        let Some(Value::Text(t)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a text was expected)")) };
+        let words = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| Value::Text(Counted::new(String::from(w)))).collect();
+        return Ok(Value::List(Counted::new(Items(words))));
+    }
     if function == "tally" {
         let Some(Value::List(items)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
         let mut count: BTreeMap<Key, Value> = BTreeMap::new();

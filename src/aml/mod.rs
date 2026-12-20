@@ -285,15 +285,13 @@ struct Machine {
     lid_errors: u32,
     /// What the firmware says about the processor (PCs).
     procs: processor::Processors,
-    /// Thermal zones and fans; which of each zone's active-cooling levels Theos switched on;
-    /// readings in a row past a critical limit; whether past a hot one; how far the speed is
-    /// held down for heat; periods until the next look; failed readings.
+    /// Thermal zones and fans; what's kept between looks (which of each zone's
+    /// active-cooling levels Theos switched on, readings in a row past a critical limit,
+    /// whether past a hot one, how far the speed is held down for heat); periods until the
+    /// next look; failed readings.
     zones: Vec<thermal::Zone>,
     fans: Vec<Name>,
-    fans_on: Vec<Vec<bool>>,
-    over_critical: u32,
-    was_hot: bool,
-    passive: u32,
+    cooling: thermal::Cooling,
     thermal_due: u32,
     thermal_errors: u32,
     /// Readings in a row each zone failed (left alone after three: a `_TMP` that waits on
@@ -518,10 +516,7 @@ fn init(_rsdp: u64) -> Result<Option<Machine>, String> {
         procs,
         zones,
         fans,
-        fans_on,
-        over_critical: 0,
-        was_hot: false,
-        passive: 0,
+        cooling: thermal::Cooling { fans_on, ..thermal::Cooling::default() },
         thermal_due: 0,
         thermal_errors: 0,
         zone_fails: alloc::vec![0; zone_count],
@@ -536,20 +531,7 @@ fn init(_rsdp: u64) -> Result<Option<Machine>, String> {
 fn capabilities() -> u32 {
     use core::arch::x86_64::__cpuid;
     let (c1, c6) = (__cpuid(1), __cpuid(6));
-    let mut caps = processor::CAP_C_STATES | processor::CAP_T_SWCOORD;
-    if c1.ecx & (1 << 7) != 0 {
-        caps |= processor::CAP_EST;
-    }
-    if c1.edx & (1 << 22) != 0 {
-        caps |= processor::CAP_T_FFH;
-    }
-    if c6.eax & (1 << 7) != 0 {
-        caps |= processor::CAP_COLLAB;
-    }
-    if c1.ecx & (1 << 3) == 0 {
-        caps &= !processor::CAP_MWAIT;
-    }
-    caps
+    processor::capabilities(c1.ecx, c1.edx, c6.eax)
 }
 
 /// Tell the processor objects what Theos handles, read what the firmware then says, and
@@ -573,14 +555,9 @@ fn firmware_processors(_i: &Aml<Os>) -> processor::Processors {
 
 /// The fastest speed the firmware allows now, to the speed control.
 fn apply_allowed(p: &processor::Processors) {
-    if !p.own_register {
-        return;
+    if let Some(control) = processor::cap(p) {
+        crate::cpuspeed::set_firmware_cap(control);
     }
-    let control = match p.allowed {
-        Some(k) if k > 0 => p.speeds.get(k as usize).map(|s| s.control),
-        _ => None,
-    };
-    crate::cpuspeed::set_firmware_cap(control);
 }
 
 /// What Settings shows of the firmware's processor tables.
@@ -595,14 +572,7 @@ pub struct ProcessorNow {
 static PROCESSOR: Mutex<Option<ProcessorNow>> = Mutex::new(None);
 
 fn publish_processor(p: &processor::Processors) {
-    let speeds = match (p.speeds.last(), p.speeds.first()) {
-        (Some(lo), Some(hi)) => {
-            let allowed = p.allowed.and_then(|k| p.speeds.get(k as usize)).map_or(hi.mhz, |s| s.mhz);
-            Some((lo.mhz, hi.mhz, p.speeds.len(), allowed))
-        }
-        _ => None,
-    };
-    let idle = p.idle.iter().map(|c| format!("C{}", c.class)).collect::<Vec<_>>().join(", ");
+    let (speeds, idle) = processor::now(p);
     *PROCESSOR.lock() = Some(ProcessorNow { speeds, idle });
 }
 
@@ -666,17 +636,18 @@ fn short(p: &Name) -> String {
 }
 
 /// Look at every zone: what Settings shows, and what to do (ACPI 11: critical, hot, passive
-/// and active cooling, as Linux does it).
+/// and active cooling, as Linux does it), which the kernel's part `parts/thermal.bravo` says.
 fn thermal_work(m: &mut Machine) {
-    let (mut critical, mut hot, mut passive_over, mut passive_clear) = (false, false, false, true);
     let mut shown = Vec::new();
+    let mut temps = Vec::new();
     for k in 0..m.zones.len() {
-        let z = m.zones[k].clone();
+        let z = &m.zones[k];
         if m.zone_fails[k] >= 3 {
             shown.push((short(&z.path), None, z.critical));
+            temps.push(None);
             continue;
         }
-        let t = match thermal::temperature(&m.interp, &z) {
+        let t = match thermal::temperature(&m.interp, z) {
             Ok(t) => {
                 m.zone_fails[k] = 0;
                 t
@@ -691,50 +662,32 @@ fn thermal_work(m: &mut Machine) {
             }
         };
         shown.push((short(&z.path), t, z.critical));
-        let Some(t) = t else { continue };
-        critical |= z.critical.is_some_and(|c| t >= c);
-        hot |= z.hot.is_some_and(|h| t >= h);
-        if let Some(p) = z.passive {
-            passive_over |= t >= p;
-            // (Let go only once 2 °C below the limit.)
-            passive_clear &= t + 20 < p;
-        }
-        // Active cooling: each level's fans on past its temperature, off again 2 °C below.
-        for (lvl, (at, fans)) in z.active.iter().enumerate() {
-            let was = m.fans_on[k][lvl];
-            let want = if was { t + 20 >= *at } else { t >= *at };
-            if want != was {
-                for f in fans {
-                    if let Err(e) = thermal::switch(&m.interp, f, want) {
-                        kprintln!("thermal: {} {} failed: {:?}", f, if want { "on" } else { "off" }, e);
-                    }
+        temps.push(t);
+    }
+    if let Some(look) = thermal::look(&m.zones, &temps, &m.cooling, TOO_HOT.load(SeqCst)) {
+        // Fans: each level's on past its temperature, off again 2 °C below.
+        for &(k, level, on) in &look.switches {
+            let Some((_, fans)) = m.zones.get(k).and_then(|z| z.active.get(level)) else { continue };
+            for f in fans {
+                if let Err(e) = thermal::switch(&m.interp, f, on) {
+                    kprintln!("thermal: {} {} failed: {:?}", f, if on { "on" } else { "off" }, e);
                 }
-                m.fans_on[k][lvl] = want;
-                kprintln!("thermal: {} at {}: {} fan(s) {}", z.path, thermal::celsius_text(t), fans.len(), if want { "on" } else { "off" });
             }
         }
-    }
-    // Critical twice in a row (ten seconds apart): turn off now, before the hardware does.
-    m.over_critical = if critical { m.over_critical + 1 } else { 0 };
-    if m.over_critical == 2 {
-        kprintln!("thermal: past the critical temperature twice in a row: turning off");
-        TOO_HOT.store(2, SeqCst);
-    } else if hot && !m.was_hot && TOO_HOT.load(SeqCst) != 2 {
-        kprintln!("thermal: past the hot temperature: going to sleep");
-        TOO_HOT.store(1, SeqCst);
-    }
-    m.was_hot = hot;
-    // Passive: the speed held down a step further each look while past the limit, and let
-    // go a step at a time once below it.
-    let before = m.passive;
-    if passive_over {
-        m.passive = (m.passive + 1).min(3);
-    } else if passive_clear {
-        m.passive = m.passive.saturating_sub(1);
-    }
-    if m.passive != before {
-        kprintln!("thermal: {}", if m.passive > before { "past the passive limit: the processor held down further" } else { "below the passive limit: the processor let go a step" });
-        crate::cpuspeed::set_thermal_cap(m.passive);
+        for line in &look.lines {
+            kprintln!("{}", line);
+        }
+        // Past a hot limit: sleep; past a critical one twice in a row (ten seconds apart):
+        // turn off now, before the hardware does.
+        if look.too_hot != 0 {
+            TOO_HOT.store(look.too_hot, SeqCst);
+        }
+        // Past a passive limit: the speed held down a step further each look, and let go a
+        // step at a time once below it.
+        if look.passive_changed {
+            crate::cpuspeed::set_thermal_cap(look.cooling.passive);
+        }
+        m.cooling = look.cooling;
     }
     let fans = m.fans.iter().map(|f| (short(f), thermal::fan_speed(&m.interp, f))).collect();
     *THERMAL.lock() = Some(ThermalNow { zones: shown, fans });
@@ -929,7 +882,9 @@ fn laptop_work(m: &mut Machine) {
                 if v == 0x81 {
                     let p = m.zones[k].path.clone();
                     m.zones[k] = thermal::limits(&m.interp, &p);
-                    m.fans_on[k] = alloc::vec![false; m.zones[k].active.len()];
+                    if let Some(on) = m.cooling.fans_on.get_mut(k) {
+                        *on = alloc::vec![false; m.zones[k].active.len()];
+                    }
                 }
                 m.thermal_due = 0;
                 None

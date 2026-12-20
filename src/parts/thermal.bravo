@@ -1,0 +1,190 @@
+-- Temperatures as the firmware's code describes them, and what Theos does about them, in
+-- Bravo: thermal zones each with a temperature (`_TMP`) and the limits that go with it
+-- (critical `_CRT`, past which the computer must be turned off; hot `_HOT`, past which it
+-- should sleep; passive `_PSV`, past which the processor should slow down; active `_AC0` to
+-- `_AC9`, past which fans go on). One of the kernel's parts: src/thermal.rs and src/aml run
+-- the firmware's code (reading the temperatures, switching the fans) and ask this what the
+-- numbers mean and what to do, every ten seconds. As ACPI's chapter 11 says and Linux does
+-- it. Step for step as Theos's Rust did it before (`tools/bravotest` holds it against that).
+--
+-- Temperatures are in tenths of a kelvin, as ACPI gives them (2732 is 0 °C).
+
+-- Active cooling: past `at`, so many fans or power resources go on.
+record Active
+    at: whole
+    fans: whole
+end
+
+record Zone
+    -- Its name in the firmware's namespace ("\_TZ.THM").
+    path: text
+    critical: maybe whole
+    hot: maybe whole
+    passive: maybe whole
+    -- Hottest first (`_AC0` is the hottest).
+    active: list of Active
+end
+
+-- What's kept from one look to the next: which levels' fans are on, in each zone; how many
+-- looks in a row were past a critical limit; whether the last was past a hot one; and how
+-- far the processor is held down for the passive limits (0 to 3 steps).
+record Cooling
+    fans_on: list of list of truth
+    over_critical: whole
+    was_hot: truth
+    passive: whole
+end
+
+-- Fans to switch: a zone's (from 0) level's (from 0), on or off.
+record Switch
+    zone: whole
+    level: whole
+    on: truth
+end
+
+-- What a look decided: the fans to switch, what's kept now, whether the computer is too hot
+-- (1 sleep, 2 turn off; 0 neither, as far as this look goes), whether the processor's hold
+-- changed, and the lines for the log.
+record Look
+    switches: list of Switch
+    cooling: Cooling
+    too_hot: whole
+    passive_changed: truth
+    lines: list of text
+end
+
+-- A temperature that makes sense: between -73 °C and 177 °C (some firmware gives 0 or ones
+-- for "none").
+function sane(v: whole) returns maybe whole
+    if v >= 2000 and v < 4500 then
+        return v
+    end
+    return nothing
+end
+
+-- "52.3 °C".
+function celsius_text(dk: whole) returns text
+    let t = dk - 2732
+    var sign = ""
+    if t < 0 then
+        sign = "-"
+    end
+    return "{sign}{abs(t) div 10}.{abs(t) mod 10} °C"
+end
+
+-- One line for the log: each zone and its limits, and the fans.
+function describe(zones: list of Zone, fans: whole) returns text
+    var s = "{count(zones)} thermal zone(s)"
+    for each z in zones
+        s = s & "; {z.path}"
+        var limits: list of text = []
+        if have c = z.critical then
+            add(change limits, "critical {celsius_text(c)}")
+        end
+        if have h = z.hot then
+            add(change limits, "hot {celsius_text(h)}")
+        end
+        if have p = z.passive then
+            add(change limits, "passive {celsius_text(p)}")
+        end
+        for each a in z.active
+            add(change limits, "fans ({a.fans}) at {celsius_text(a.at)}")
+        end
+        if count(limits) > 0 then
+            s = s & " ({join(limits, ", ")})"
+        end
+    end
+    if fans > 0 then
+        s = s & "; {fans} fan(s)"
+    end
+    return s
+end
+
+-- A look at every zone, with its temperature now (nothing: none read, or none that makes
+-- sense), what's kept from the last look, and whether the computer was already found too hot
+-- (`too_hot_now`, 2 for turning off).
+function look(zones: list of Zone, temps: list of maybe whole, kept: Cooling, too_hot_now: whole) returns Look
+    var critical = false
+    var hot = false
+    var passive_over = false
+    var passive_clear = true
+    var c = kept
+    var switches: list of Switch = []
+    var lines: list of text = []
+    for k from 1 to count(zones)
+        let z = zones[k]
+        if k > count(temps) then
+            skip
+        end
+        if have t = temps[k] then
+            if have limit = z.critical then
+                critical = critical or t >= limit
+            end
+            if have limit = z.hot then
+                hot = hot or t >= limit
+            end
+            if have limit = z.passive then
+                passive_over = passive_over or t >= limit
+                -- (Let go only once 2 °C below the limit.)
+                passive_clear = passive_clear and t + 20 < limit
+            end
+            -- Active cooling: each level's fans on past its temperature, off again 2 °C
+            -- below.
+            for level from 1 to count(z.active)
+                let at = z.active[level].at
+                let was = c.fans_on[k][level]
+                var want = t >= at
+                if was then
+                    want = t + 20 >= at
+                end
+                if want is not was then
+                    add(change switches, Switch(zone: k - 1, level: level - 1, on: want))
+                    c.fans_on[k][level] = want
+                    var state = "off"
+                    if want then
+                        state = "on"
+                    end
+                    add(
+                        change lines,
+                        "thermal: {z.path} at {celsius_text(t)}: {z.active[level].fans} fan(s) {state}",
+                    )
+                end
+            end
+        end
+    end
+    -- Critical twice in a row (ten seconds apart): turn off now, before the hardware does.
+    var too_hot = 0
+    if critical then
+        c.over_critical = c.over_critical + 1
+    else
+        c.over_critical = 0
+    end
+    if c.over_critical is 2 then
+        add(change lines, "thermal: past the critical temperature twice in a row: turning off")
+        too_hot = 2
+    else if hot and not c.was_hot and too_hot_now is not 2 then
+        add(change lines, "thermal: past the hot temperature: going to sleep")
+        too_hot = 1
+    end
+    c.was_hot = hot
+    -- Passive: the speed held down a step further each look while past the limit, and let go
+    -- a step at a time once below it.
+    let before = c.passive
+    if passive_over then
+        c.passive = min(c.passive + 1, 3)
+    else if passive_clear then
+        c.passive = max(c.passive - 1, 0)
+    end
+    if c.passive > before then
+        add(change lines, "thermal: past the passive limit: the processor held down further")
+    else if c.passive < before then
+        add(change lines, "thermal: below the passive limit: the processor let go a step")
+    end
+    return Look(
+        switches: switches,
+        cooling: c,
+        too_hot: too_hot,
+        passive_changed: c.passive is not before,
+        lines: lines,
+    )
+end

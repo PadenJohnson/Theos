@@ -1,0 +1,230 @@
+-- Finding what was meant despite a slip of the fingers: "calender" finds the Calendar, "exel"
+-- Spreadsheets (known as Excel), "Jonh" John, "wrighter" Writer. One of the kernel's parts,
+-- which the search (`search.bravo`) and Notes (`notes.bravo`) use, and Photos and Music ask
+-- (through `call::PART`). Step for step as Theos's Rust did it before (`tools/bravotest`
+-- holds it against that).
+--
+-- The measure is the edit distance with swaps (Damerau-Levenshtein, in its "optimal string
+-- alignment" form): how many letters added, missing, changed, or two side by side swapped
+-- turn one word into the other. A typed word is near a word if that's small for its length
+-- (none for three letters or fewer, where one slip makes another word; one for four to
+-- seven; two for longer) against the word or any start of it, so a word still being typed
+-- counts ("calan" is near "calendar"), and "ph" is taken as "f" where nothing nearer is
+-- found ("fotos"). Each comparison stops as soon as every way through is already too far.
+-- Words are runs of letters and figures (`words_in`), counted a letter at a time, each
+-- letter compared as its number.
+
+use data
+use machine
+
+-- The slips allowed in a typed word of so many letters.
+function allowed(letters: whole) returns whole
+    if letters <= 3 then
+        return 0
+    end
+    if letters <= 7 then
+        return 1
+    end
+    return 2
+end
+
+-- A text's letters as numbers (each its Unicode code point, from the text's UTF-8 bytes).
+function letters(t: text) returns list of whole
+    let b = bytes_of_text(t)
+    let n = count(b)
+    var out: list of whole = []
+    var k = 1
+    while k <= n
+        let c = b[k]
+        if c < 128 then
+            add(change out, c)
+            k = k + 1
+        else if c < 224 then
+            add(change out, (c - 192) * 64 + b[k + 1] - 128)
+            k = k + 2
+        else if c < 240 then
+            add(change out, ((c - 224) * 64 + b[k + 1] - 128) * 64 + b[k + 2] - 128)
+            k = k + 3
+        else
+            add(
+                change out,
+                (((c - 240) * 64 + b[k + 1] - 128) * 64 + b[k + 2] - 128) * 64 + b[k + 3] - 128,
+            )
+            k = k + 4
+        end
+    end
+    return out
+end
+
+-- The edit distance (with swaps) from the letters `a` to `b`, or, with `prefix`, to the
+-- nearest start of `b`; nothing if it's over `most`.
+function distance(a: list of whole, b: list of whole, most: whole, prefix: truth) returns maybe whole
+    let n = count(a)
+    let m = count(b)
+    if not prefix and abs(n - m) > most then
+        return nothing
+    end
+    if n is 0 then
+        if prefix then
+            return 0
+        end
+        return m
+    end
+    -- Three rows of the table in one list, each `m + 1` long (item j + 1 of a row is the
+    -- distance to b's first j letters): where the row two above begins, the one above, and
+    -- this one.
+    let big = most + 1
+    let wide = m + 1
+    var rows: list of whole = []
+    while count(rows) < 3 * wide
+        add(change rows, 0)
+    end
+    for j from 0 to m
+        rows[j + 1] = big
+        rows[wide + j + 1] = min(j, big)
+        rows[2 * wide + j + 1] = big
+    end
+    var two_up = 0
+    var up = wide
+    var row = 2 * wide
+    for i from 1 to n
+        rows[row + 1] = min(i, big)
+        var least = rows[row + 1]
+        let ai = a[i]
+        for j from 1 to m
+            var cost = 1
+            if ai is b[j] then
+                cost = 0
+            end
+            var v = min(min(rows[up + j] + cost, rows[up + j + 1] + 1), rows[row + j] + 1)
+            if i > 1 and j > 1 then
+                if ai is b[j - 1] and a[i - 1] is b[j] then
+                    v = min(v, rows[two_up + j - 1] + 1)
+                end
+            end
+            let cell = min(v, big)
+            rows[row + j + 1] = cell
+            least = min(least, cell)
+        end
+        if least > most then
+            return nothing
+        end
+        let was_two_up = two_up
+        two_up = up
+        up = row
+        row = was_two_up
+    end
+    var d = rows[up + m + 1]
+    if prefix then
+        for j from 0 to m
+            d = min(d, rows[up + j + 1])
+        end
+    end
+    if d <= most then
+        return d
+    end
+    return nothing
+end
+
+-- The edit distance (with swaps) between two words, or nothing if it's over `most`.
+function distance_of(a: text, b: text, most: whole) returns maybe whole
+    return distance(letters(a), letters(b), most, false)
+end
+
+-- How many slips a typed word (small letters) is from the nearest word in `hay` (small
+-- letters) or a start of one; nothing if it's near none.
+function near_word(typed: text, hay: text) returns maybe whole
+    return near_letters(letters(typed), hay)
+end
+
+-- `near_word`, the typed word as its letters' numbers.
+function near_letters(t: list of whole, hay: text) returns maybe whole
+    let most = allowed(count(t))
+    if most is 0 then
+        return nothing
+    end
+    var best = -1
+    for each word in words_in(hay)
+        -- (A start shorter than the typed word by more than the slips allowed can't do.)
+        if count(word) + most < count(t) then
+            skip
+        end
+        let w = letters(word)
+        var limit = most
+        if best >= 0 then
+            limit = max(best - 1, 0)
+        end
+        if have d = distance(t, w, limit, true) then
+            -- Two slips with a different first letter make too many other words ("calender"
+            -- and "Blender"): a first letter is seldom the slip.
+            if d >= 2 and t[1] is not w[1] then
+                skip
+            end
+            best = d
+            if d is 0 then
+                leave
+            end
+        end
+    end
+    if best < 0 then
+        return nothing
+    end
+    return best
+end
+
+-- Spelled as it sounds where English spelling is no help: "ph" as "f" ("fotos" is then a
+-- slip from "photos", not two).
+function sounds(t: text) returns text
+    return replace(t, "ph", "f")
+end
+
+-- Every typed word near a word in `hay`: the slips in all; nothing if one isn't near any.
+function near_all(hay: text, words: list of text) returns maybe whole
+    let slips = near_alls([hay], words)[1]
+    if slips < 0 then
+        return nothing
+    end
+    return slips
+end
+
+-- `near_all` for each of many: the slips, or -1 for one the words aren't near.
+function near_alls(hays: list of text, words: list of text) returns list of whole
+    -- The typed words' letters, as they are and as they sound, worked out once.
+    var typed: list of list of whole = []
+    var heard: list of list of whole = []
+    for each w in words
+        add(change typed, letters(w))
+        add(change heard, letters(sounds(w)))
+    end
+    var out: list of whole = []
+    for each hay in hays
+        var total = 0
+        if count(words) is 0 then
+            total = -1
+        end
+        var sounded = ""
+        var sounded_yet = false
+        for k from 1 to count(words)
+            -- A word that's there as it is costs nothing.
+            if contains(hay, words[k]) then
+                skip
+            end
+            if have d = near_letters(typed[k], hay) then
+                total = total + d
+            else
+                if not sounded_yet then
+                    sounded = sounds(hay)
+                    sounded_yet = true
+                end
+                if have d = near_letters(heard[k], sounded) then
+                    total = total + d
+                else
+                    total = -1
+                    leave
+                end
+            end
+        end
+        add(change out, total)
+    end
+    return out
+end

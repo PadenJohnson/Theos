@@ -729,6 +729,14 @@ pub mod bravo_values {
         pub fn field(&self, n: usize) -> &Val {
             self.items().get(n).unwrap_or(&Val::Nothing)
         }
+        /// A list's whole numbers (0 for anything else).
+        pub fn wholes(&self) -> Vec<i64> {
+            self.items().iter().map(|v| v.whole()).collect()
+        }
+        /// Texts as a list.
+        pub fn of_texts<T: AsRef<str>>(texts: &[T]) -> Val {
+            Val::List(texts.iter().map(|t| Val::Text(String::from(t.as_ref()))).collect())
+        }
     }
 
     /// How deep values may be inside each other, and how many items a list may have.

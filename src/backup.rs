@@ -147,7 +147,7 @@ impl LastBackup {
     }
     /// Days from the backup to `today`.
     pub fn age(&self, today: (u16, u8, u8)) -> i64 {
-        crate::calendar::day_number(today.0, today.1, today.2) - crate::calendar::day_number(self.date.0, self.date.1, self.date.2)
+        crate::rtc::day_number(today.0, today.1, today.2) - crate::rtc::day_number(self.date.0, self.date.1, self.date.2)
     }
 }
 

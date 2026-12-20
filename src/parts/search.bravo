@@ -1,0 +1,78 @@
+-- How well what's typed in the Applications menu's search matches a name: the files in Theos
+-- storage, people in Contacts, notes. One of the kernel's parts (src/search.rs and the desktop
+-- ask it, a list at a time). Step for step as Theos's Rust did it before (`tools/bravotest`
+-- holds it against that).
+
+use data
+use "fuzzy"
+
+-- What was typed, as words in small letters (between white space of any kind).
+function words(typed: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for each c in split(lower(typed), "")
+        if trim(c) is "" then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end
+
+-- How well `hay` (small letters) matches: every word must be in it. 0: it starts with the
+-- first word; 1: one of its words starts with it; 2: it's somewhere inside.
+function rank(hay: text, words: list of text) returns maybe whole
+    if count(words) is 0 then
+        return nothing
+    end
+    for each w in words
+        if not contains(hay, w) then
+            return nothing
+        end
+    end
+    let first = words[1]
+    if starts_with(hay, first) then
+        return 0
+    end
+    for each w in words_in(hay)
+        if starts_with(w, first) then
+            return 1
+        end
+    end
+    return 2
+end
+
+-- `rank`, or else, when every word is near one in `hay` but for a slip or two (a name or
+-- title): 4 with one slip, 5 with more (after everything found as typed).
+function rank_near(hay: text, words: list of text) returns maybe whole
+    if have r = rank(hay, words) then
+        return r
+    end
+    if have slips = near_all(hay, words) then
+        if slips <= 1 then
+            return 4
+        end
+        return 5
+    end
+    return nothing
+end
+
+-- `rank` (or, `near`, `rank_near`) for each of many: -1 for one that doesn't match.
+function ranks(hays: list of text, words: list of text, near: truth) returns list of whole
+    var out: list of whole = []
+    for each hay in hays
+        if near then
+            add(change out, rank_near(hay, words) or else -1)
+        else
+            add(change out, rank(hay, words) or else -1)
+        end
+    end
+    return out
+end

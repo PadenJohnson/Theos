@@ -10,6 +10,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::gfx::{rgb, Canvas, Rect, Size};
+use crate::parts::Val;
 use crate::settings::Settings;
 use crate::textarea::TextArea;
 use crate::textfield::{TextEvent, TextField};
@@ -59,54 +60,47 @@ pub struct NotesApp {
     search_focus: bool,
     /// The note just deleted (the desktop offers to undo it).
     deleted: Option<Note>,
+    /// The notes file couldn't be read: it isn't written over.
+    unread: bool,
+}
+
+// The notes file, the notes' order and which of them the search box finds are the kernel's
+// part in Bravo `parts/notes.bravo`, which the Notes app asks too (`call::PART`).
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("notes", function, args)
+}
+
+fn note_val(n: &Note) -> Val {
+    let (y, mo, d, h, mi) = n.changed;
+    Val::Record(String::from("Note"), alloc::vec![Val::Text(n.text.clone()), Val::Whole(n.color as i64), Val::Whole(y as i64), Val::Whole(mo as i64), Val::Whole(d as i64), Val::Whole(h as i64), Val::Whole(mi as i64), Val::Truth(n.pinned)])
+}
+
+fn notes_val(notes: &[Note]) -> Val {
+    Val::List(notes.iter().map(note_val).collect())
 }
 
 /// The notes file: each note starts with a line "~~~ note <colour> <yyyy-mm-dd hh:mm>", then its
 /// lines (a line of the note that starts with "~~~" gets a backslash in front).
-pub fn parse(text: &str) -> Vec<Note> {
-    let mut out: Vec<Note> = Vec::new();
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("~~~ note") {
-            let mut parts = rest.split_whitespace();
-            let color = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0u8).min(COLORS.len() as u8 - 1);
-            let date = parts.next().unwrap_or("");
-            let time = parts.next().unwrap_or("");
-            let num = |s: &str| s.parse::<u16>().unwrap_or(0);
-            let d: Vec<u16> = date.split('-').map(num).collect();
-            let t: Vec<u16> = time.split(':').map(num).collect();
-            let changed = (*d.first().unwrap_or(&2026), *d.get(1).unwrap_or(&1) as u8, *d.get(2).unwrap_or(&1) as u8, *t.first().unwrap_or(&0) as u8, *t.get(1).unwrap_or(&0) as u8);
-            out.push(Note { text: String::new(), color, changed, pinned: parts.next() == Some("pin") });
-        } else if let Some(n) = out.last_mut() {
-            let line = line.strip_prefix('\\').filter(|l| l.starts_with("~~~")).unwrap_or(line);
-            if !n.text.is_empty() || !line.is_empty() {
-                if !n.text.is_empty() {
-                    n.text.push('\n');
-                }
-                n.text.push_str(line);
-            }
-        }
-    }
-    for n in &mut out {
-        let trimmed = n.text.trim_end_matches('\n').len();
-        n.text.truncate(trimmed);
-    }
-    out
+/// (None: it couldn't be read, so it mustn't be written over.)
+pub fn parse(text: &str) -> Option<Vec<Note>> {
+    let v = ask("read_notes", alloc::vec![Val::Text(String::from(text))])?;
+    Some(v.items()
+        .iter()
+        .map(|n| {
+            let w = |k: usize| n.field(k).whole();
+            Note { text: n.field(0).text(), color: w(1).clamp(0, COLORS.len() as i64 - 1) as u8, changed: (w(2) as u16, w(3) as u8, w(4) as u8, w(5) as u8, w(6) as u8), pinned: n.field(7).truth() }
+        })
+        .collect())
 }
 
-pub fn to_text(notes: &[Note]) -> String {
-    let mut s = String::new();
-    for n in notes {
-        let (y, mo, d, h, mi) = n.changed;
-        s += &format!("~~~ note {} {:04}-{:02}-{:02} {:02}:{:02}{}\n", n.color, y, mo, d, h, mi, if n.pinned { " pin" } else { "" });
-        for line in n.text.lines() {
-            if line.starts_with("~~~") {
-                s.push('\\');
-            }
-            s += line;
-            s.push('\n');
-        }
+/// The notes file's text (None: it couldn't be made, so it mustn't be saved).
+pub fn to_text(notes: &[Note]) -> Option<String> {
+    let t = ask("notes_text", alloc::vec![notes_val(notes)]);
+    if t.is_none() {
+        kprintln!("notes: the notes file couldn't be made, so it isn't saved");
     }
-    s
+    t.map(|v| v.text())
 }
 
 fn now() -> (u16, u8, u8, u8, u8) {
@@ -117,7 +111,7 @@ fn now() -> (u16, u8, u8, u8, u8) {
 
 impl NotesApp {
     pub fn new() -> NotesApp {
-        NotesApp { notes: Vec::new(), sel: 0, editor: None, dirty_at: None, confirm_delete: false, loaded: false, scroll: 0, search: TextField::any("", 40, false), search_focus: false, deleted: None }
+        NotesApp { notes: Vec::new(), sel: 0, editor: None, dirty_at: None, confirm_delete: false, loaded: false, scroll: 0, search: TextField::any("", 40, false), search_focus: false, deleted: None, unread: false }
     }
 
     pub fn loaded(&self) -> bool {
@@ -125,7 +119,16 @@ impl NotesApp {
     }
 
     pub fn load(&mut self, text: Option<&str>) {
-        self.notes = text.map(parse).unwrap_or_default();
+        self.unread = false;
+        self.notes = match text.map(parse) {
+            Some(Some(notes)) => notes,
+            Some(None) => {
+                kprintln!("notes: the notes file couldn't be read, so it won't be written over");
+                self.unread = true;
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
         self.sort();
         self.loaded = true;
         self.sel = 0;
@@ -134,7 +137,14 @@ impl NotesApp {
 
     /// Pinned notes first, then the most recently changed.
     fn sort(&mut self) {
-        self.notes.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.changed.cmp(&a.changed)));
+        let Some(order) = ask("in_order", alloc::vec![notes_val(&self.notes)]) else { return };
+        let order = order.wholes();
+        if order.len() == self.notes.len() && order.iter().all(|&k| k >= 0 && (k as usize) < self.notes.len()) {
+            let mut old: Vec<Option<Note>> = core::mem::take(&mut self.notes).into_iter().map(Some).collect();
+            self.notes = order.iter().filter_map(|&k| old[k as usize].take()).collect();
+            // (Should a note have been left out, it isn't lost.)
+            self.notes.extend(old.into_iter().flatten());
+        }
     }
 
     /// Show one note (from the Applications menu's search).
@@ -160,17 +170,12 @@ impl NotesApp {
     /// The notes listed (those with every word typed in the search box somewhere in them):
     /// their places in `notes`.
     fn shown(&self) -> Vec<usize> {
-        let words: Vec<String> = self.search.text.to_lowercase().split_whitespace().map(String::from).collect();
-        (0..self.notes.len())
-            .filter(|&i| {
-                if words.is_empty() {
-                    return true;
-                }
-                let t = self.notes[i].text.to_lowercase();
-                // Every word in it, or near a word of its title but for a slip (`math::fuzzy`).
-                words.iter().all(|w| t.contains(w.as_str())) || crate::math::fuzzy::near_all(&self.notes[i].title().to_lowercase(), &words).is_some()
-            })
-            .collect()
+        // (Nothing typed: all of them, without asking.)
+        if self.search.text.trim().is_empty() {
+            return (0..self.notes.len()).collect();
+        }
+        // Every word in it, or near a word of its title but for a slip.
+        ask("shown", alloc::vec![notes_val(&self.notes), Val::Text(self.search.text.clone())]).map_or_else(Vec::new, |v| v.wholes().into_iter().filter(|&k| k >= 0 && (k as usize) < self.notes.len()).map(|k| k as usize).collect())
     }
 
     /// The note just deleted, once (the desktop then offers Undo).
@@ -226,7 +231,10 @@ impl NotesApp {
         }
         self.dirty_at = None;
         self.take_editor();
-        Some(to_text(&self.notes))
+        if self.unread {
+            return None;
+        }
+        to_text(&self.notes)
     }
 
     // ---- layout ---------------------------------------------------------------------------

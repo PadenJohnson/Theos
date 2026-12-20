@@ -10,6 +10,13 @@ use crate::port::Port;
 #[cfg(target_arch = "aarch64")]
 static ARM_BASE: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
 
+/// Days since a fixed point, for counting days between dates (March-based, so a leap day
+/// is the last of its year).
+pub fn day_number(y: u16, m: u8, d: u8) -> i64 {
+    let (y, m) = if m <= 2 { (y as i64 - 1, m as i64 + 12) } else { (y as i64, m as i64) };
+    365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d as i64
+}
+
 /// 64-bit ARM: start the clock from the firmware's date (seconds since 1970).
 #[cfg(target_arch = "aarch64")]
 pub fn start(unix_seconds: u64) {
@@ -39,7 +46,7 @@ fn civil(days: i64) -> (u16, u8, u8) {
 
 #[cfg(target_arch = "aarch64")]
 fn set_seconds(y: u16, mo: u8, d: u8, h: u8, mi: u8, sec: u8) {
-    let days = crate::calendar::day_number(y, mo, d) - crate::calendar::day_number(1970, 1, 1);
+    let days = day_number(y, mo, d) - day_number(1970, 1, 1);
     let t = days * 86_400 + h as i64 * 3600 + mi as i64 * 60 + sec as i64;
     ARM_BASE.store(t - (crate::cpu::now_us() / 1_000_000) as i64, core::sync::atomic::Ordering::Relaxed);
     kprintln!("rtc: set to {:04}-{:02}-{:02} {:02}:{:02}", y, mo, d, h, mi);
@@ -90,7 +97,7 @@ pub fn set(y: u16, mo: u8, d: u8, h: u8, mi: u8) {
 pub fn shift_hours(delta: i32) {
     let (y, mo, d) = date();
     let (h, mi, s) = time();
-    let mut day = crate::calendar::day_number(y, mo, d);
+    let mut day = day_number(y, mo, d);
     let mut hour = h as i32 + delta;
     while hour < 0 {
         hour += 24;
@@ -101,9 +108,9 @@ pub fn shift_hours(delta: i32) {
         day += 1;
     }
     // Back from a day number to a date: step from the current date (a day either way).
-    let (ny, nm, nd) = if day < crate::calendar::day_number(y, mo, d) {
+    let (ny, nm, nd) = if day < day_number(y, mo, d) {
         if d > 1 { (y, mo, d - 1) } else if mo > 1 { (y, mo - 1, crate::settings::days_in_month(y, mo - 1)) } else { (y - 1, 12, 31) }
-    } else if day > crate::calendar::day_number(y, mo, d) {
+    } else if day > day_number(y, mo, d) {
         if d < crate::settings::days_in_month(y, mo) { (y, mo, d + 1) } else if mo < 12 { (y, mo + 1, 1) } else { (y + 1, 1, 1) }
     } else {
         (y, mo, d)
@@ -183,7 +190,7 @@ pub fn date() -> (u16, u8, u8) {
 pub fn unix_seconds() -> u32 {
     let (y, mo, d) = date();
     let (h, mi, s) = time();
-    let days = crate::calendar::day_number(y, mo, d) - crate::calendar::day_number(1970, 1, 1);
+    let days = day_number(y, mo, d) - day_number(1970, 1, 1);
     (days * 86_400 + h as i64 * 3600 + mi as i64 * 60 + s as i64).max(0) as u32
 }
 

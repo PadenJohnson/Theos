@@ -1,0 +1,40 @@
+-- The screen's brightness levels as a laptop's firmware lists them (`_BCL`), and the level
+-- nearest to what's asked for. One of the kernel's parts: src/laptop.rs runs the firmware's
+-- code and hands the list here. Step for step as Theos's Rust did it before
+-- (`tools/bravotest` holds it against that).
+
+-- The levels the screen supports, lowest first, each once: `_BCL`'s numbers (nothing for an
+-- element that isn't one), per cent, without its first two (the levels for "plugged in" and
+-- "on battery").
+function levels(bcl: list of maybe whole) returns list of whole
+    var out: list of whole = []
+    for k from 3 to count(bcl)
+        if have v = bcl[k] then
+            if v >= 0 and v <= 100 then
+                add(change out, v)
+            end
+        end
+    end
+    sort(change out)
+    var once: list of whole = []
+    for each v in out
+        if count(once) is 0 or once[count(once)] is not v then
+            add(change once, v)
+        end
+    end
+    return once
+end
+
+-- The level nearest to `percent` (the first of two as near), or nothing if there are none.
+function nearest(levels: list of whole, percent: whole) returns maybe whole
+    var best = -1
+    for each l in levels
+        if best < 0 or abs(l - percent) < abs(best - percent) then
+            best = l
+        end
+    end
+    if best < 0 then
+        return nothing
+    end
+    return best
+end

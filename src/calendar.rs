@@ -8,6 +8,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
+use crate::parts::Val;
 use crate::settings::{days_in_month, weekday, Settings, DAYS};
 use crate::textfield::{TextEvent, TextField};
 
@@ -33,14 +34,6 @@ impl Repeat {
             Repeat::Weekly => "Every week",
             Repeat::Monthly => "Every month",
             Repeat::Yearly => "Every year",
-        }
-    }
-    fn code(self) -> &'static str {
-        match self {
-            Repeat::Never => "once",
-            Repeat::Weekly => "weekly",
-            Repeat::Monthly => "monthly",
-            Repeat::Yearly => "yearly",
         }
     }
 }
@@ -99,126 +92,103 @@ pub struct Due {
     pub time: Option<(u8, u8)>,
 }
 
-/// Minutes since a fixed day, for comparing moments.
-pub fn abs_minutes(date: (u16, u8, u8), h: u8, m: u8) -> i64 {
-    day_number(date.0, date.1, date.2) * 1440 + h as i64 * 60 + m as i64
+// The events file, which days an event falls on, the reminders due, the lines under the
+// clock and whose birthday it is are the kernel's part in Bravo `parts/calendar.bravo`, which
+// the Calendar app asks too (`call::PART`).
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("calendar", function, args)
 }
 
-fn add_days(date: (u16, u8, u8), n: i64) -> (u16, u8, u8) {
-    let (mut y, mut m, mut d) = date;
-    for _ in 0..n {
-        if d < days_in_month(y, m) {
-            d += 1;
-        } else if m < 12 {
-            m += 1;
-            d = 1;
-        } else {
-            y += 1;
-            m = 1;
-            d = 1;
-        }
-    }
-    (y, m, d)
+fn w(n: impl Into<i64>) -> Val {
+    Val::Whole(n.into())
+}
+
+fn event_val(e: &Event) -> Val {
+    let (h, m) = e.time.unwrap_or((0, 0));
+    let often = Repeat::ALL.iter().position(|&r| r == e.repeat).unwrap_or(0);
+    let remind = Remind::ALL.iter().position(|&r| r == e.remind).unwrap_or(0);
+    Val::Record(
+        String::from("Event"),
+        alloc::vec![w(e.date.0), w(e.date.1), w(e.date.2), Val::Truth(e.time.is_some()), w(h), w(m), w(often as i64), w(e.color), Val::Text(e.title.clone()), w(remind as i64)],
+    )
+}
+
+fn events_val(events: &[Event]) -> Val {
+    Val::List(events.iter().map(event_val).collect())
+}
+
+fn day_args(events: &[Event], y: u16, m: u8, d: u8) -> Vec<Val> {
+    alloc::vec![events_val(events), w(y), w(m), w(d)]
+}
+
+/// Minutes since a fixed day, for comparing moments.
+pub fn abs_minutes(date: (u16, u8, u8), h: u8, m: u8) -> i64 {
+    ask("abs_minutes", alloc::vec![w(date.0), w(date.1), w(date.2), w(h), w(m)]).map_or(0, |v| v.whole())
 }
 
 /// Reminders that are due now: their moment has come within the last hour (so one missed
 /// while the computer was off still shows when it starts), and hasn't been shown (`shown`).
 pub fn due(events: &[Event], today: (u16, u8, u8), h: u8, m: u8, shown: &[String]) -> Vec<Due> {
-    let now = abs_minutes(today, h, m);
-    let mut out = Vec::new();
-    for e in events.iter().filter(|e| e.remind != Remind::Off) {
-        // Occurrences today and tomorrow (a day-before reminder is for tomorrow's).
-        for k in 0..2 {
-            let date = add_days(today, k);
-            if !e.on(date.0, date.1, date.2) {
-                continue;
-            }
-            let (eh, em) = e.time.unwrap_or((9, 0));
-            let at = abs_minutes(date, eh, em) - e.remind.minutes_before();
-            if now >= at && now < at + 60 {
-                let key = format!("{}|{:04}-{:02}-{:02}|{:?}", e.title, date.0, date.1, date.2, e.remind);
-                if !shown.contains(&key) {
-                    out.push(Due { key, title: e.title.clone(), date, time: e.time });
-                }
-            }
-        }
+    if !events.iter().any(|e| e.remind != Remind::Off) {
+        return Vec::new();
     }
-    out
+    let mut args = day_args(events, today.0, today.1, today.2);
+    args.extend([w(h), w(m), Val::of_texts(shown)]);
+    let Some(v) = ask("due", args) else { return Vec::new() };
+    v.items()
+        .iter()
+        .map(|x| {
+            let n = |k: usize| x.field(k).whole();
+            Due { key: x.field(0).text(), title: x.field(1).text(), date: (n(2) as u16, n(3) as u8, n(4) as u8), time: x.field(5).truth().then_some((n(6) as u8, n(7) as u8)) }
+        })
+        .collect()
 }
 
 /// "2026-11-21|14:30|yearly|1|Tom's birthday" per line ("-" for no time). The colour can
 /// carry the reminder after a semicolon ("1;2"); without one, timed events remind at their
 /// time and all-day ones don't.
-pub fn parse(text: &str) -> Vec<Event> {
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let f: Vec<&str> = line.splitn(5, '|').collect();
-        if f.len() < 5 {
-            continue;
-        }
-        let d: Vec<u32> = f[0].split('-').filter_map(|x| x.parse().ok()).collect();
-        if d.len() != 3 || !(1..=12).contains(&d[1]) || !(1..=31).contains(&d[2]) {
-            continue;
-        }
-        let time = f[1].split_once(':').and_then(|(h, m)| Some((h.parse::<u8>().ok()?.min(23), m.parse::<u8>().ok()?.min(59))));
-        let repeat = Repeat::ALL.iter().copied().find(|r| r.code() == f[2]).unwrap_or(Repeat::Never);
-        let (color, remind) = f[3].split_once(';').unwrap_or((f[3], ""));
-        let remind = match remind.parse::<usize>() {
-            Ok(k) => Remind::ALL.get(k).copied().unwrap_or(Remind::Off),
-            Err(_) if time.is_some() => Remind::OnTime,
-            Err(_) => Remind::Off,
-        };
-        out.push(Event { date: (d[0] as u16, d[1] as u8, d[2] as u8), time, repeat, color: color.parse().unwrap_or(0).min(5), title: String::from(f[4]), remind });
-    }
-    out
+/// (None: it couldn't be read, so it mustn't be written over.)
+pub fn parse(text: &str) -> Option<Vec<Event>> {
+    let v = ask("read_events", alloc::vec![Val::Text(String::from(text))])?;
+    Some(v.items()
+        .iter()
+        .map(|e| {
+            let n = |k: usize| e.field(k).whole();
+            Event {
+                date: (n(0) as u16, n(1) as u8, n(2) as u8),
+                time: e.field(3).truth().then_some((n(4) as u8, n(5) as u8)),
+                repeat: Repeat::ALL[n(6).clamp(0, 3) as usize],
+                color: n(7).clamp(0, 5) as u8,
+                title: e.field(8).text(),
+                remind: Remind::ALL[n(9).clamp(0, 4) as usize],
+            }
+        })
+        .collect())
 }
 
-pub fn to_text(events: &[Event]) -> String {
-    let mut s = String::new();
-    for e in events {
-        let t = e.time.map(|(h, m)| format!("{:02}:{:02}", h, m)).unwrap_or_else(|| String::from("-"));
-        let r = Remind::ALL.iter().position(|&x| x == e.remind).unwrap_or(0);
-        s += &format!("{:04}-{:02}-{:02}|{}|{}|{};{}|{}\n", e.date.0, e.date.1, e.date.2, t, e.repeat.code(), e.color, r, e.title.replace('\n', " "));
+/// The events file's text (None: it couldn't be made, so it mustn't be saved).
+pub fn to_text(events: &[Event]) -> Option<String> {
+    let t = ask("events_text", alloc::vec![events_val(events)]);
+    if t.is_none() {
+        kprintln!("calendar: the events file couldn't be made, so it isn't saved");
     }
-    s
-}
-
-pub fn day_number(y: u16, m: u8, d: u8) -> i64 {
-    // Days since a fixed point (for comparing dates).
-    let (y, m) = if m <= 2 { (y as i64 - 1, m as i64 + 12) } else { (y as i64, m as i64) };
-    365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d as i64
+    t.map(|v| v.text())
 }
 
 impl Event {
-    pub fn on(&self, y: u16, m: u8, d: u8) -> bool {
-        let (sy, sm, sd) = self.date;
-        if day_number(y, m, d) < day_number(sy, sm, sd) {
-            return false;
-        }
-        match self.repeat {
-            Repeat::Never => (sy, sm, sd) == (y, m, d),
-            Repeat::Weekly => weekday(y, m, d) == weekday(sy, sm, sd),
-            // On the 31st every month: the last day of shorter months.
-            Repeat::Monthly => d == sd.min(days_in_month(y, m)),
-            Repeat::Yearly => m == sm && (d == sd || (sm == 2 && sd == 29 && d == 28 && days_in_month(y, 2) == 28)),
-        }
-    }
-
     /// Years since the first one (for birthdays and anniversaries).
     fn years(&self, y: u16) -> Option<u16> {
-        if self.repeat == Repeat::Yearly && y > self.date.0 {
-            Some(y - self.date.0)
-        } else {
-            None
-        }
+        ask("years", alloc::vec![event_val(self), w(y)]).and_then(|v| v.maybe()).map(|n| n as u16)
     }
 }
 
 /// Events on a day, earliest first (all-day ones first).
 pub fn on_day(events: &[Event], y: u16, m: u8, d: u8) -> Vec<usize> {
-    let mut v: Vec<usize> = (0..events.len()).filter(|&i| events[i].on(y, m, d)).collect();
-    v.sort_by_key(|&i| events[i].time.map(|(h, mm)| h as u32 * 60 + mm as u32 + 1).unwrap_or(0));
-    v
+    if events.is_empty() {
+        return Vec::new();
+    }
+    ask("on_day", day_args(events, y, m, d)).map_or_else(Vec::new, |v| v.wholes().into_iter().filter(|&k| k >= 0 && (k as usize) < events.len()).map(|k| k as usize).collect())
 }
 
 /// Holidays and special days, in the country of the town chosen (Settings > Date & time;
@@ -229,21 +199,23 @@ pub fn holiday(y: u16, m: u8, d: u8) -> Option<String> {
 
 /// Whose birthday it is (February 29 birthdays on February 28 in other years).
 pub fn birthdays_on(list: &[(u8, u8, String)], y: u16, m: u8, d: u8) -> Vec<String> {
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    list.iter().filter(|(bm, bd, _)| (*bm, *bd) == (m, d) || (!leap && (*bm, *bd) == (2, 29) && (m, d) == (2, 28))).map(|(_, _, n)| n.clone()).collect()
+    if list.is_empty() {
+        return Vec::new();
+    }
+    let list = Val::List(list.iter().map(|(bm, bd, n)| Val::Record(String::from("Birthday"), alloc::vec![w(*bm), w(*bd), Val::Text(n.clone())])).collect());
+    ask("birthdays_on", alloc::vec![list, w(y), w(m), w(d)]).map_or_else(Vec::new, |v| v.texts())
 }
 
 /// What the desktop shows under the clock for today.
 pub fn today_lines(events: &[Event], y: u16, m: u8, d: u8, s: &Settings) -> Vec<String> {
     let mut v = Vec::new();
     if let Some(h) = holiday(y, m, d) {
-        v.push(String::from(h));
+        v.push(h);
     }
-    for i in on_day(events, y, m, d) {
-        let e = &events[i];
-        let t = e.time.map(|(h, mm)| format!("{}  ", s.clock_text(h, mm))).unwrap_or_default();
-        let years = e.years(y).map(|n| format!(" ({})", n)).unwrap_or_default();
-        v.push(format!("{}{}{}", t, e.title, years));
+    if !events.is_empty() {
+        let mut args = day_args(events, y, m, d);
+        args.push(Val::Truth(s.clock24));
+        v.extend(ask("day_lines", args).map_or_else(Vec::new, |l| l.texts()));
     }
     v
 }
@@ -280,6 +252,8 @@ pub struct CalendarApp {
     loaded: bool,
     /// The event just deleted (the desktop offers to undo it).
     deleted: Option<Event>,
+    /// The events file couldn't be read: it isn't written over.
+    unread: bool,
 }
 
 impl CalendarApp {
@@ -289,13 +263,24 @@ impl CalendarApp {
     }
 
     /// Undo: a deleted event comes back. Returns what to save.
-    pub fn restore(&mut self, e: Event) -> String {
+    pub fn restore(&mut self, e: Event) -> Option<String> {
         self.events.push(e);
+        if self.unread {
+            return None;
+        }
         to_text(&self.events)
     }
 
+    /// The events changed: what to save (nothing, if the file couldn't be read or made).
+    fn saved(&self) -> CalAction {
+        if self.unread {
+            return CalAction::Redraw;
+        }
+        to_text(&self.events).map_or(CalAction::Redraw, CalAction::Save)
+    }
+
     pub fn new() -> CalendarApp {
-        CalendarApp { events: Vec::new(), birthdays: Vec::new(), year: 2026, month: 1, sel: (2026, 1, 1), today: (2026, 1, 1), dialog: None, last_click: None, loaded: false, deleted: None }
+        CalendarApp { events: Vec::new(), birthdays: Vec::new(), year: 2026, month: 1, sel: (2026, 1, 1), today: (2026, 1, 1), dialog: None, last_click: None, loaded: false, deleted: None, unread: false }
     }
 
     pub fn loaded(&self) -> bool {
@@ -303,7 +288,16 @@ impl CalendarApp {
     }
 
     pub fn load(&mut self, text: Option<&str>) {
-        self.events = text.map(parse).unwrap_or_default();
+        self.unread = false;
+        self.events = match text.map(parse) {
+            Some(Some(events)) => events,
+            Some(None) => {
+                kprintln!("calendar: the events file couldn't be read, so it won't be written over");
+                self.unread = true;
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
         self.loaded = true;
     }
 
@@ -617,7 +611,7 @@ impl CalendarApp {
             Some(i) if i < self.events.len() => self.events[i] = ev,
             _ => self.events.push(ev),
         }
-        CalAction::Save(to_text(&self.events))
+        self.saved()
     }
 
     fn shift_month(&mut self, delta: i32) {
@@ -666,7 +660,7 @@ impl CalendarApp {
                 if i < self.events.len() {
                     self.deleted = Some(self.events.remove(i));
                 }
-                return CalAction::Save(to_text(&self.events));
+                return self.saved();
             } else if hit(18) {
                 self.dialog = None;
             }

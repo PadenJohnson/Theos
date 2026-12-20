@@ -58,6 +58,8 @@ pub struct Later {
     stream: Option<(u32, usize, DirEntry, Pending, u64, String)>,
     copied: usize,
     bytes: u64,
+    /// The list couldn't be read: it isn't written over.
+    unread: bool,
 }
 
 pub enum Event {
@@ -79,31 +81,48 @@ fn items_val(list: &[Item]) -> Val {
     Val::List(list.iter().map(item_val).collect())
 }
 
-/// The list's text for files copied to the same paths (the installer's).
-pub fn list_text(list: &[(String, u64)]) -> String {
+/// The list's text for files copied to the same paths (the installer's; None: it couldn't
+/// be made, so it mustn't be written).
+pub fn list_text(list: &[(String, u64)]) -> Option<String> {
     items_text(&list.iter().map(|(p, s)| Item { from: p.clone(), size: *s, to: p.clone(), replaces: String::new() }).collect::<Vec<_>>())
 }
 
-fn items_text(list: &[Item]) -> String {
-    crate::parts::ask("later", "list_text", alloc::vec![items_val(list)]).map(|v| v.text()).unwrap_or_default()
+fn items_text(list: &[Item]) -> Option<String> {
+    let t = crate::parts::ask("later", "list_text", alloc::vec![items_val(list)]);
+    if t.is_none() {
+        kprintln!("later: the list couldn't be made, so it isn't saved");
+    }
+    t.map(|v| v.text())
 }
 
 /// The list read from a text, as (from, size, to, what it replaces), for `selftest=parts`.
 pub fn read_list_for_test(text: &str) -> Vec<(String, u64, String, String)> {
-    parse(text).into_iter().map(|i| (i.from, i.size, i.to, i.replaces)).collect()
+    parse(text).unwrap_or_default().into_iter().map(|i| (i.from, i.size, i.to, i.replaces)).collect()
 }
 
-fn parse(text: &str) -> Vec<Item> {
-    let Some(v) = crate::parts::ask("later", "read_list", alloc::vec![Val::Text(String::from(text))]) else { return Vec::new() };
-    v.items()
-        .iter()
-        .map(|i| Item { from: i.field(0).text(), size: i.field(1).whole().max(0) as u64, to: i.field(2).text(), replaces: i.field(3).text() })
-        .collect()
+/// (None: it couldn't be read, so it mustn't be written over.)
+fn parse(text: &str) -> Option<Vec<Item>> {
+    let v = crate::parts::ask("later", "read_list", alloc::vec![Val::Text(String::from(text))])?;
+    Some(v.items().iter().map(|i| Item { from: i.field(0).text(), size: i.field(1).whole().max(0) as u64, to: i.field(2).text(), replaces: i.field(3).text() }).collect())
+}
+
+/// The list in Theos storage (empty if there's none; None if it couldn't be read).
+fn read_list(storage: &mut Storage, usb: &mut Usb) -> Option<Vec<Item>> {
+    match storage.read_root_file(usb, LIST) {
+        Some(b) => {
+            let list = parse(&String::from_utf8_lossy(&b));
+            if list.is_none() {
+                kprintln!("later: the list couldn't be read, so it won't be written over");
+            }
+            list
+        }
+        None => Some(Vec::new()),
+    }
 }
 
 impl Later {
     pub const fn new() -> Later {
-        Later { state: State::Unchecked, list: Vec::new(), stream: None, copied: 0, bytes: 0 }
+        Later { state: State::Unchecked, list: Vec::new(), stream: None, copied: 0, bytes: 0, unread: false }
     }
 
     pub fn busy(&self) -> bool {
@@ -117,14 +136,19 @@ impl Later {
             return Err("there's no Theos storage to keep it in");
         }
         if self.state == State::Unchecked {
-            self.list = storage.read_root_file(usb, LIST).map(|b| parse(&String::from_utf8_lossy(&b))).unwrap_or_default();
+            self.list = read_list(storage, usb).ok_or("the list of files still to copy couldn't be read")?;
+        }
+        if self.unread {
+            return Err("the list of files still to copy couldn't be read");
         }
         if crate::parts::ask("later", "listed", alloc::vec![items_val(&self.list), Val::Text(item.to.clone())]).is_some_and(|v| v.truth()) {
             return Ok(());
         }
         kprintln!("later: \"{}\" ({} MB) to copy into \"{}\"{}", item.from, item.size >> 20, item.to, if item.replaces.is_empty() { String::new() } else { format!(", replacing \"{}\"", item.replaces) });
         self.list.push(item);
-        let _ = storage.write_root_file(usb, LIST, items_text(&self.list).as_bytes());
+        if let Some(t) = items_text(&self.list) {
+            let _ = storage.write_root_file(usb, LIST, t.as_bytes());
+        }
         if self.state != State::Copying {
             self.state = State::Waiting(0);
         }
@@ -137,7 +161,10 @@ impl Later {
         match self.state {
             State::Done => None,
             State::Unchecked => {
-                self.list = storage.read_root_file(usb, LIST).map(|b| parse(&String::from_utf8_lossy(&b))).unwrap_or_default();
+                // (A list that can't be read is left alone: nothing copied, nothing written.)
+                let list = read_list(storage, usb);
+                self.unread = list.is_none();
+                self.list = list.unwrap_or_default();
                 self.state = if self.list.is_empty() { State::Done } else { State::Waiting(0) };
                 if !self.list.is_empty() {
                     kprintln!("later: {} big file(s) from the install still to copy from the stick", self.list.len());
@@ -214,7 +241,12 @@ impl Later {
     }
 
     fn save_list(&self, storage: &mut Storage, usb: &mut Usb) {
-        let _ = storage.write_root_file(usb, LIST, items_text(&self.list).as_bytes());
+        if self.unread {
+            return;
+        }
+        if let Some(t) = items_text(&self.list) {
+            let _ = storage.write_root_file(usb, LIST, t.as_bytes());
+        }
     }
 
     /// A file in Theos storage by its path.

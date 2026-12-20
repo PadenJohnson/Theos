@@ -8,11 +8,13 @@
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::desktop::App;
 use crate::fs::DirEntry;
 use crate::library::Storage;
+use crate::parts::Val;
 use crate::usb::Usb;
 
 /// What a result opens.
@@ -55,31 +57,26 @@ pub struct Index {
     pub has_encyclopedia: bool,
 }
 
+// What's typed and how well things match it are the kernel's part in Bravo
+// `parts/search.bravo` (with `parts/fuzzy.bravo` for slips of the fingers).
+
 /// What was typed, as words in small letters.
 pub fn words(q: &str) -> Vec<String> {
-    q.to_lowercase().split_whitespace().map(String::from).collect()
+    crate::parts::ask("search", "words", vec![Val::Text(String::from(q))]).map(|v| v.texts()).unwrap_or_default()
 }
 
-/// How well `hay` (small letters) matches: every word must be in it. 0: it starts with the
-/// first word; 1: one of its words starts with it; 2: it's somewhere inside.
-pub fn rank(hay: &str, words: &[String]) -> Option<u8> {
-    let first = words.first()?;
-    if !words.iter().all(|w| hay.contains(w.as_str())) {
-        return None;
+/// How well each of `hays` (small letters) matches the words typed: every word must be in
+/// it. 0: it starts with the first word; 1: one of its words starts with it; 2: it's
+/// somewhere inside. With `near`, also, when every word is near one in it but for a slip
+/// or two (a name or title): 4 with one slip, 5 with more. All asked at once.
+pub fn ranks<T: AsRef<str>>(hays: &[T], words: &[String], near: bool) -> Vec<Option<u8>> {
+    if hays.is_empty() {
+        return Vec::new();
     }
-    Some(if hay.starts_with(first.as_str()) {
-        0
-    } else if hay.split(|c: char| !c.is_alphanumeric()).any(|p| p.starts_with(first.as_str())) {
-        1
-    } else {
-        2
-    })
-}
-
-/// `rank`, or else, when every word is near one in `hay` but for a slip or two (a name or
-/// title, `math::fuzzy`): 4 with one slip, 5 with more (after everything found as typed).
-pub fn rank_near(hay: &str, words: &[String]) -> Option<u8> {
-    rank(hay, words).or_else(|| crate::math::fuzzy::near_all(hay, words).map(|slips| if slips <= 1 { 4 } else { 5 }))
+    match crate::parts::ask("search", "ranks", vec![Val::of_texts(hays), Val::of_texts(words), Val::Truth(near)]) {
+        Some(v) if v.items().len() == hays.len() => v.wholes().into_iter().map(|r| u8::try_from(r).ok()).collect(),
+        _ => vec![None; hays.len()],
+    }
 }
 
 /// The app a file opens in (None: nothing opens it, so it isn't offered).
@@ -170,12 +167,14 @@ impl Index {
 
     /// The files matching, best first (`allowed`: the apps that may be offered, for kids mode).
     pub fn find(&self, words: &[String], allowed: &dyn Fn(App) -> bool, max: usize) -> Vec<Hit> {
-        let mut out: Vec<Hit> = self
-            .files
-            .iter()
-            .filter(|f| allowed(f.app))
-            .filter_map(|f| {
-                let r = rank_near(&f.key, words)?;
+        let files: Vec<&File> = self.files.iter().filter(|f| allowed(f.app)).collect();
+        let keys: Vec<&str> = files.iter().map(|f| f.key.as_str()).collect();
+        let found = ranks(&keys, words, true);
+        let mut out: Vec<Hit> = files
+            .into_iter()
+            .zip(found)
+            .filter_map(|(f, r)| {
+                let r = r?;
                 let stem = f.entry.name.rfind('.').map_or(f.entry.name.as_str(), |k| &f.entry.name[..k]);
                 let place = if f.dir.name.is_empty() { String::from("Theos storage") } else { f.dir.name.clone() };
                 let (title, detail) = match &f.song {

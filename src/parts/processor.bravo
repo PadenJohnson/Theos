@@ -1,0 +1,326 @@
+-- What the firmware's code says about the processor, made sense of in Bravo: the speeds it
+-- lists (`_PSS`), how they're asked for (`_PCT`), the fastest it allows just now (`_PPC`),
+-- its idle states (`_CST`), what the system tells it it handles, and the line for the log.
+-- One of the kernel's parts: src/processor.rs runs the firmware's code and hands the
+-- packages here. Step for step as Theos's Rust did it before (`tools/bravotest` holds it
+-- against that).
+
+use machine
+
+-- An element of a package's package: a number (all 64 bits), or a buffer's bytes.
+record Item
+    number: maybe whole
+    buffer: maybe list of whole
+end
+
+-- An element of a package: whether it's a package itself, and if so its elements.
+record Entry
+    package: truth
+    items: list of Item
+end
+
+-- One of the speeds the firmware lists, fastest first; `control` is what's written to ask
+-- for it (on Intel and AMD: the processor's own register's value).
+record Speed
+    mhz: whole
+    mw: whole
+    latency: whole
+    control: whole
+end
+
+-- An idle state: its class (C1, C2 or C3), how long it takes to wake (µs), its power, and how
+-- it's gone into: 1 by MWAIT with `hint`, 2 by HLT, 3 by reading the I/O port `hint`, 0 some
+-- other way.
+record Idle
+    class: whole
+    latency: whole
+    mw: whole
+    how: whole
+    hint: whole
+end
+
+record Processors
+    -- How many processor objects, how the capabilities were told, and how many of the
+    -- firmware's tables that loaded.
+    objects: whole
+    told: text
+    tables_loaded: whole
+    speeds: list of Speed
+    -- The speeds are asked for through the processor's own register.
+    own_register: truth
+    allowed: maybe whole
+    idle: list of Idle
+end
+
+-- What Settings shows: the slowest and fastest speeds listed (MHz), how many, the fastest
+-- allowed now, and the idle states ("C1, C2, C3").
+record Now
+    listed: truth
+    slowest: whole
+    fastest: whole
+    steps: whole
+    allowed: whole
+    idle: text
+end
+
+-- What the speed control is told: whether to tell it (only for speeds asked for by the
+-- processor's own register), and the value of the fastest allowed (nothing: no limit).
+record Cap
+    tell: truth
+    control: maybe whole
+end
+
+-- The lowest 32 bits of a number.
+function low32(n: whole) returns whole
+    return bits_and(n, 0xFFFFFFFF)
+end
+
+-- The k-th (from 0) element's number, if it is one.
+function number_at(items: list of Item, k: whole) returns maybe whole
+    if k < count(items) then
+        return items[k + 1].number
+    end
+    return nothing
+end
+
+-- What the system handles, as Intel's processor interface (and AMD's, which follows it)
+-- numbers it, from what the processor says of itself (CPUID 1's ECX and EDX, CPUID 6's EAX):
+-- C1 and the deeper states on each core by MWAIT and throttling coordinated by software
+-- always; speeds by its own register (EST), throttling by its own register, and speeds by
+-- collaboration (HWP) where it has them; no MWAIT where it hasn't.
+function capabilities(ecx1: whole, edx1: whole, eax6: whole) returns whole
+    var caps = bits_or(0x0318, 0x0080)
+    if bits_and(ecx1, 128) is not 0 then
+        caps = bits_or(caps, 0x082B)
+    end
+    if bits_and(edx1, 4194304) is not 0 then
+        caps = bits_or(caps, 0x0004)
+    end
+    if bits_and(eax6, 128) is not 0 then
+        caps = bits_or(caps, 0x1000)
+    end
+    if bits_and(ecx1, 8) is 0 then
+        caps = bits_and(caps, bits_not(0x0300))
+    end
+    return caps
+end
+
+-- A Generic Register descriptor (ACPI 6.4.3.7) in a resource template: its space, bit
+-- width, bit offset and address; nothing if it isn't one.
+function register(b: list of whole) returns maybe list of whole
+    if count(b) < 15 or b[1] is not 0x82 then
+        return nothing
+    end
+    return [b[4], b[5], b[6], unsigned(bytes(part_of(b, 8, 15)), 1, 8)]
+end
+
+-- Items `from` to `to` of a list (from 1).
+function part_of(b: list of whole, from: whole, to: whole) returns list of whole
+    var out: list of whole = []
+    for k from from to to
+        add(change out, b[k] mod 256)
+    end
+    return out
+end
+
+-- The speeds `_PSS` lists, fastest first.
+function speeds(pss: list of Entry) returns list of Speed
+    var out: list of Speed = []
+    for each e in pss
+        if not e.package then
+            skip
+        end
+        if have mhz = number_at(e.items, 0) then
+            if have control = number_at(e.items, 4) then
+                add(
+                    change out,
+                    Speed(
+                        mhz: low32(mhz),
+                        mw: low32(number_at(e.items, 1) or else 0),
+                        latency: low32(number_at(e.items, 2) or else 0),
+                        control: control,
+                    ),
+                )
+            end
+        end
+    end
+    return out
+end
+
+-- Whether `_PCT` says the speeds are asked for through the processor's own register (its
+-- first element a register in the "fixed hardware" space).
+function own_register(pct: Entry) returns truth
+    if not pct.package or count(pct.items) is 0 then
+        return false
+    end
+    if have b = pct.items[1].buffer then
+        if have r = register(b) then
+            return r[1] is 0x7F
+        end
+    end
+    return false
+end
+
+-- The idle states `_CST` lists (after its count), lightest first.
+function idle(cst: list of Entry) returns list of Idle
+    var out: list of Idle = []
+    for k from 2 to count(cst)
+        let e = cst[k]
+        if not e.package or count(e.items) is 0 then
+            skip
+        end
+        if have reg = e.items[1].buffer then
+            if have class = number_at(e.items, 1) then
+                var how = 0
+                var hint = 0
+                if have r = register(reg) then
+                    if r[1] is 0x7F and r[2] is 1 and r[3] is 2 then
+                        how = 1
+                        hint = low32(r[4])
+                    else if r[1] is 0x7F and r[3] is 1 then
+                        how = 2
+                    else if r[1] is 0x01 then
+                        how = 3
+                        hint = bits_and(r[4], 0xFFFF)
+                    else if r[1] is 0x7F and class is 1 then
+                        how = 2
+                    end
+                end
+                add(
+                    change out,
+                    Idle(
+                        class: bits_and(class, 0xFF),
+                        latency: low32(number_at(e.items, 2) or else 0),
+                        mw: low32(number_at(e.items, 3) or else 0),
+                        how: how,
+                        hint: hint,
+                    ),
+                )
+            end
+        end
+    end
+    return out
+end
+
+-- The deepest MWAIT hint the firmware lists (nothing: it lists no MWAIT states).
+function deepest_mwait(p: Processors) returns maybe whole
+    var deepest = -1
+    for each c in p.idle
+        if c.how is 1 then
+            deepest = max(deepest, c.hint)
+        end
+    end
+    if deepest < 0 then
+        return nothing
+    end
+    return deepest
+end
+
+-- What the speed control is told of the fastest speed allowed.
+function cap(p: Processors) returns Cap
+    if not p.own_register then
+        return Cap(tell: false, control: nothing)
+    end
+    if have k = p.allowed then
+        if k > 0 and k < count(p.speeds) then
+            return Cap(tell: true, control: p.speeds[k + 1].control)
+        end
+    end
+    return Cap(tell: true, control: nothing)
+end
+
+-- A number in hexadecimal, small letters, with at least so many figures.
+function hex(n: whole, wide: whole) returns text
+    let figures = split("0123456789abcdef", "")
+    var t = ""
+    var v = n
+    while v > 0
+        t = figures[bits_and(v, 15) + 1] & t
+        v = shift_right(v, 4)
+    end
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- What Settings shows.
+function now(p: Processors) returns Now
+    var names: list of text = []
+    for each c in p.idle
+        add(change names, "C{c.class}")
+    end
+    let n = count(p.speeds)
+    if n is 0 then
+        return Now(
+            listed: false,
+            slowest: 0,
+            fastest: 0,
+            steps: 0,
+            allowed: 0,
+            idle: join(names, ", "),
+        )
+    end
+    var allowed = p.speeds[1].mhz
+    if have k = p.allowed then
+        if k < n then
+            allowed = p.speeds[k + 1].mhz
+        end
+    end
+    return Now(
+        listed: true,
+        slowest: p.speeds[n].mhz,
+        fastest: p.speeds[1].mhz,
+        steps: n,
+        allowed: allowed,
+        idle: join(names, ", "),
+    )
+end
+
+-- One line for the log.
+function describe(p: Processors) returns text
+    var s = "{p.objects} processor object(s), capabilities told by {p.told}"
+    if p.tables_loaded > 0 then
+        s = s & " (the firmware loaded {p.tables_loaded} more table(s))"
+    end
+    let n = count(p.speeds)
+    if n > 0 then
+        var own = ""
+        if p.own_register then
+            own = " (by the processor's own register)"
+        end
+        var allowed = "unknown"
+        if have k = p.allowed then
+            if k < n then
+                allowed = "{p.speeds[k + 1].mhz} MHz"
+            end
+        end
+        s = s & "; speeds {p.speeds[n].mhz} to {p.speeds[1].mhz} MHz in {n} steps{own}, the fastest allowed now {allowed}"
+    else
+        s = s & "; no speeds listed"
+    end
+    if count(p.idle) is 0 then
+        s = s & "; no idle states listed"
+    else
+        s = s & "; idle states"
+        for k from 1 to count(p.idle)
+            let c = p.idle[k]
+            var how = "?"
+            when c.how
+                is 1
+                    how = "MWAIT 0x{hex(c.hint, 2)}"
+                is 2
+                    how = "HLT"
+                is 3
+                    how = "port 0x{hex(c.hint, 1)}"
+                else
+            end
+            var comma = ","
+            if k is 1 then
+                comma = ""
+            end
+            s = s & "{comma} C{c.class} ({how}, {c.latency} µs)"
+        end
+    end
+    return s
+end

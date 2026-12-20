@@ -86,8 +86,6 @@
 //!   and a brake for energy the laws don't allow.
 //! - `rigid3`: the same in space: balls and convex solids (boxes, the hull of any points)
 //!   that fall, tumble, stack and come to rest; contacts by the separating axis test.
-//! - `fuzzy`: what was meant despite a typing slip (edit distance with swaps, against a
-//!   word or its start), for every search box.
 //! - `smooth`: what's measured as it comes, smoothed: the 1€ filter for fingers, a margin a
 //!   resting finger can wobble in, averages over time and a rate with the time left.
 //! - `scale`: round numbers for a chart's axis (steps of 1, 2 or 5 times a power of ten),
@@ -135,7 +133,6 @@ pub mod f4;
 pub mod fft;
 pub mod fluid;
 pub mod fractal;
-pub mod fuzzy;
 pub mod geom;
 pub mod grid;
 pub mod half;

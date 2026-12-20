@@ -11,6 +11,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::parts::Val;
 use crate::aml::interp::{text as aml_text, Aml, Error, Host, Name, Value};
 use crate::battery::{elements, eval};
 
@@ -253,13 +254,12 @@ pub fn lid_open<H: Host>(i: &Aml<H>, lid: &Name) -> Result<Option<bool>, Error> 
 
 /// The brightness levels the screen supports (`_BCL`, per cent, without its first two
 /// entries, which are the levels for "plugged in" and "on battery"), lowest first.
+/// (Which they are is the kernel's part in Bravo `parts/brightness.bravo`.)
 pub fn levels<H: Host>(i: &Aml<H>, dev: &Name) -> Result<Vec<u8>, Error> {
     let Some(o) = eval(i, dev, "_BCL", vec![])? else { return Ok(Vec::new()) };
     let Some(p) = elements(&o) else { return Ok(Vec::new()) };
-    let mut v: Vec<u8> = p.iter().skip(2).filter_map(int).filter(|&x| x <= 100).map(|x| x as u8).collect();
-    v.sort_unstable();
-    v.dedup();
-    Ok(v)
+    let bcl = Val::List(p.iter().map(|e| int(e).map_or(Val::Nothing, |x| Val::Whole(x as i64))).collect());
+    Ok(crate::parts::ask("brightness", "levels", vec![bcl]).map_or_else(Vec::new, |v| v.wholes().into_iter().map(|l| l.clamp(0, 100) as u8).collect()))
 }
 
 /// Set the brightness (`_BCM`, one of `levels`).
@@ -281,9 +281,10 @@ pub fn take_brightness<H: Host>(i: &Aml<H>, output: &Name) {
     }
 }
 
-/// The level of `levels` nearest to `percent`.
+/// The level of `levels` nearest to `percent` (`parts/brightness.bravo`).
 pub fn nearest(levels: &[u8], percent: u8) -> Option<u8> {
-    levels.iter().copied().min_by_key(|&l| (l as i32 - percent as i32).abs())
+    let levels = Val::List(levels.iter().map(|&l| Val::Whole(l as i64)).collect());
+    crate::parts::ask("brightness", "nearest", vec![levels, Val::Whole(percent as i64)]).and_then(|v| v.maybe()).map(|l| l.clamp(0, 100) as u8)
 }
 
 /// One line for the log.

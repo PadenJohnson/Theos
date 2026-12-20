@@ -279,29 +279,41 @@ struct Recent {
 /// A row of the menu's search results (your files, people, notes).
 const FIND_ROW: i32 = 46;
 
-/// How well an app is what's typed in the Applications menu (lower is better; None: not at
-/// all): its name begins with it, a word of its name does, or a word of what it's for or is
-/// known as does (any case).
-fn app_rank(a: App, find: &str) -> Option<u8> {
+/// How well each app is what's typed in the Applications menu (lower is better; None: not
+/// at all): its name begins with it, a word of its name does, or a word of what it's for or
+/// is known as does (any case).
+fn app_ranks(apps: &[App], find: &str) -> Vec<Option<u8>> {
     let f = find.trim().to_ascii_lowercase();
-    if f.is_empty() {
-        return Some(0);
+    let mut out = Vec::new();
+    let mut hays = Vec::new();
+    for &a in apps {
+        let name = a.name().to_ascii_lowercase();
+        out.push(if f.is_empty() || name.starts_with(&f) {
+            Some(0)
+        } else if name.split(' ').any(|w| w.starts_with(&f)) {
+            Some(1)
+        } else if app_matches(a, find) {
+            Some(2)
+        } else {
+            let (about, more) = a.about();
+            hays.push((out.len(), alloc::format!("{} {} {}", name, about.to_ascii_lowercase(), more)));
+            None
+        });
     }
-    let name = a.name().to_ascii_lowercase();
-    if name.starts_with(&f) {
-        Some(0)
-    } else if name.split(' ').any(|w| w.starts_with(&f)) {
-        Some(1)
-    } else if app_matches(a, find) {
-        Some(2)
-    } else {
-        // A slip or two: "calender", "exel", "wrighter" (`math::fuzzy`), its name or a word
-        // it's known by.
-        let (about, more) = a.about();
-        let hay = alloc::format!("{} {} {}", name, about.to_ascii_lowercase(), more);
+    // A slip or two: "calender", "exel", "wrighter" (`parts/fuzzy.bravo`), its name or a word
+    // it's known by: all asked at once.
+    if !hays.is_empty() {
         let words: Vec<&str> = f.split_whitespace().collect();
-        crate::math::fuzzy::near_all(&hay, &words).map(|_| 3)
+        let texts: Vec<&str> = hays.iter().map(|(_, h)| h.as_str()).collect();
+        if let Some(near) = crate::parts::ask("fuzzy", "near_alls", alloc::vec![crate::parts::Val::of_texts(&texts), crate::parts::Val::of_texts(&words)]) {
+            for ((k, _), slips) in hays.iter().zip(near.wholes()) {
+                if slips >= 0 {
+                    out[*k] = Some(3);
+                }
+            }
+        }
     }
+    out
 }
 
 /// Whether an app is what's typed in the Applications menu: its name, or a word of what it's
@@ -3666,7 +3678,10 @@ impl Desktop {
         if self.storage.library.is_none() {
             return;
         }
-        let text = self.people.to_text();
+        let Some(text) = self.people.to_text() else {
+            kprintln!("people: People.txt couldn't be made, so it isn't saved");
+            return;
+        };
         if let Err(e) = self.storage.write_root_file(&mut self.usb, "People.txt", text.as_bytes()) {
             kprintln!("people: couldn't save: {:?}", e);
         }
@@ -5768,7 +5783,9 @@ impl Desktop {
                         all.push(a);
                     }
                 }
-                let mut found: Vec<(u8, usize, App)> = all.into_iter().enumerate().filter(|&(_, a)| s.kids_allow(a)).filter_map(|(i, a)| app_rank(a, &self.menu_find).map(|r| (r, i, a))).collect();
+                let all: Vec<(usize, App)> = all.into_iter().enumerate().filter(|&(_, a)| s.kids_allow(a)).collect();
+                let apps: Vec<App> = all.iter().map(|&(_, a)| a).collect();
+                let mut found: Vec<(u8, usize, App)> = all.into_iter().zip(app_ranks(&apps, &self.menu_find)).filter_map(|((i, a), r)| r.map(|r| (r, i, a))).collect();
                 found.sort_by_key(|&(r, i, _)| (r, i));
                 let typed = self.menu_find.trim().to_lowercase();
                 let mine = (0..self.my_programs.len().min(200)).map(|k| MenuEntry::Program(k as u8)).filter(|&e| !s.kids && self.entry_name(e).to_lowercase().contains(&typed));
@@ -5881,7 +5898,7 @@ impl Desktop {
     /// What's typed in the Applications menu changed: find the things that match (files in
     /// Theos storage by name, people, notes, and an offer to look it up in Discover).
     fn update_find(&mut self) {
-        use crate::search::{rank, rank_near, Hit, Target};
+        use crate::search::{ranks, Hit, Target};
         self.find_hits.clear();
         if !self.searching() {
             self.find_index = None;
@@ -5912,11 +5929,15 @@ impl Desktop {
         let allowed = |a: App| s.kids_allow(a);
         let Some(idx) = self.find_index.as_ref() else { return };
         let mut hits = idx.find(&words, &allowed, 12);
+        // By the name, by anything else about them (3), or near the name but for a slip.
+        let best = |by_name: Vec<Option<u8>>, by_rest: Vec<Option<u8>>, near: Vec<Option<u8>>| -> Vec<Option<u8>> {
+            by_name.into_iter().zip(by_rest).zip(near).map(|((a, b), c)| a.or(b.map(|_| 3)).or(c)).collect()
+        };
         if allowed(App::Contacts) {
-            for (i, p) in self.contacts.list.iter().enumerate() {
-                let r = rank(&p.name.to_lowercase(), &words)
-                    .or_else(|| rank(&format!("{} {} {} {} {}", p.mobile, p.home, p.email, p.address, p.notes).to_lowercase(), &words).map(|_| 3))
-                    .or_else(|| rank_near(&p.name.to_lowercase(), &words));
+            let names: Vec<String> = self.contacts.list.iter().map(|p| p.name.to_lowercase()).collect();
+            let rest: Vec<String> = self.contacts.list.iter().map(|p| format!("{} {} {} {} {}", p.mobile, p.home, p.email, p.address, p.notes).to_lowercase()).collect();
+            let found = best(ranks(&names, &words, false), ranks(&rest, &words, false), ranks(&names, &words, true));
+            for ((i, p), r) in self.contacts.list.iter().enumerate().zip(found) {
                 if let Some(r) = r {
                     // Their phone number, or (found by something else) what has the words.
                     let phone = if p.mobile.is_empty() { &p.home } else { &p.mobile };
@@ -5928,8 +5949,10 @@ impl Desktop {
             }
         }
         if allowed(App::Notes) {
-            for (i, n) in self.notes.notes.iter().enumerate() {
-                let r = rank(&n.title().to_lowercase(), &words).or_else(|| rank(&n.text.to_lowercase(), &words).map(|_| 3)).or_else(|| rank_near(&n.title().to_lowercase(), &words));
+            let titles: Vec<String> = self.notes.notes.iter().map(|n| n.title().to_lowercase()).collect();
+            let texts: Vec<String> = self.notes.notes.iter().map(|n| n.text.to_lowercase()).collect();
+            let found = best(ranks(&titles, &words, false), ranks(&texts, &words, false), ranks(&titles, &words, true));
+            for ((i, n), r) in self.notes.notes.iter().enumerate().zip(found) {
                 if let Some(r) = r {
                     // The line that has the words, if it isn't the title.
                     let line = n.text.lines().map(|l| l.trim()).find(|l| !l.is_empty() && *l != n.title() && words.iter().any(|w| l.to_lowercase().contains(w.as_str()))).unwrap_or("");

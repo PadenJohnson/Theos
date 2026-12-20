@@ -1,0 +1,252 @@
+-- Notes: the notes file ("Notes.txt") read and written, the notes put in order, and which of
+-- them the search box finds. One of the kernel's parts, which the Notes app asks (through
+-- `call::PART`). Step for step as Theos's Rust did it before (`tools/bravotest` holds it
+-- against that).
+--
+-- Each note starts with a line "~~~ note <colour> <yyyy-mm-dd hh:mm>" (and " pin" for one
+-- kept at the top), then its lines (a line of the note that starts with "~~~" gets a
+-- backslash in front).
+
+use "fuzzy"
+
+record Note
+    text: text
+    colour: whole
+    -- When it was last changed.
+    year: whole
+    month: whole
+    day: whole
+    hour: whole
+    minute: whole
+    -- Kept at the top of the list.
+    pinned: truth
+end
+
+-- The lines of a text, as Rust's `lines` gives them: each ended by a new line (and a carriage
+-- return before it, if there is one), the last one by the end.
+function lines(t: text) returns list of text
+    var out: list of text = []
+    let pieces = split(t, "\n")
+    for k from 1 to count(pieces)
+        var p = pieces[k]
+        if k < count(pieces) then
+            if ends_with(p, "\r") then
+                p = part(p, 1, count(p) - 1)
+            end
+            add(change out, p)
+        else if p is not "" then
+            add(change out, p)
+        end
+    end
+    return out
+end
+
+-- A number of figures only (a "+" before them will do) no bigger than `most`, or nothing.
+function figures(t: text, most: whole) returns maybe whole
+    var s = t
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    end
+    if s is "" then
+        return nothing
+    end
+    var n = 0
+    for each c in split(s, "")
+        let at = find("0123456789", c) or else 0
+        if count(c) is not 1 or at is 0 then
+            return nothing
+        end
+        n = n * 10 + at - 1
+        if n > most then
+            return nothing
+        end
+    end
+    return n
+end
+
+-- The words of a text, between white space of any kind.
+function words_of(t: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for each c in split(t, "")
+        if trim(c) is "" then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end
+
+-- The numbers between a mark ("2026-11-21" by "-"), each 0 if it isn't one a 16-bit
+-- number holds.
+function numbers_in(t: text, by: text) returns list of whole
+    var out: list of whole = []
+    for each piece in split(t, by)
+        add(change out, figures(piece, 65535) or else 0)
+    end
+    return out
+end
+
+-- The k-th of some numbers (from 1), or so much if there aren't that many.
+function nth(n: list of whole, k: whole, otherwise: whole) returns whole
+    if k <= count(n) then
+        return n[k]
+    end
+    return otherwise
+end
+
+-- The notes file read.
+function read_notes(file: text) returns list of Note
+    var out: list of Note = []
+    for each line in lines(file)
+        if starts_with(line, "~~~ note") then
+            let fields = words_of(part(line, 9, count(line)))
+            var colour = 0
+            var date = ""
+            var time = ""
+            if count(fields) >= 1 then
+                colour = figures(fields[1], 255) or else 0
+            end
+            if count(fields) >= 2 then
+                date = fields[2]
+            end
+            if count(fields) >= 3 then
+                time = fields[3]
+            end
+            let d = numbers_in(date, "-")
+            let t = numbers_in(time, ":")
+            add(
+                change out,
+                Note(
+                    text: "",
+                    colour: min(colour, 5),
+                    year: nth(d, 1, 2026),
+                    month: nth(d, 2, 1) mod 256,
+                    day: nth(d, 3, 1) mod 256,
+                    hour: nth(t, 1, 0) mod 256,
+                    minute: nth(t, 2, 0) mod 256,
+                    pinned: count(fields) >= 4 and fields[4] is "pin",
+                ),
+            )
+        else if count(out) > 0 then
+            var kept = line
+            if starts_with(line, "\\~~~") then
+                kept = part(line, 2, count(line))
+            end
+            let last = count(out)
+            if out[last].text is not "" or kept is not "" then
+                if out[last].text is not "" then
+                    out[last].text = out[last].text & "\n"
+                end
+                out[last].text = out[last].text & kept
+            end
+        end
+    end
+    for k from 1 to count(out)
+        while ends_with(out[k].text, "\n")
+            out[k].text = part(out[k].text, 1, count(out[k].text) - 1)
+        end
+    end
+    return out
+end
+
+-- A number with at least so many figures, 0s before it.
+function padded(n: whole, wide: whole) returns text
+    var t = text(n)
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- The notes file written.
+function notes_text(notes: list of Note) returns text
+    var s = ""
+    for each n in notes
+        var pin = ""
+        if n.pinned then
+            pin = " pin"
+        end
+        s = s & "~~~ note {n.colour} {padded(n.year, 4)}-{padded(n.month, 2)}-{padded(n.day, 2)} {padded(n.hour, 2)}:{padded(n.minute, 2)}{pin}\n"
+        for each line in lines(n.text)
+            if starts_with(line, "~~~") then
+                s = s & "\\"
+            end
+            s = s & line & "\n"
+        end
+    end
+    return s
+end
+
+-- The first line that has something on it (the note's title in the list).
+function title(n: Note) returns text
+    for each line in lines(n.text)
+        let t = trim(line)
+        if t is not "" then
+            return t
+        end
+    end
+    return "New note"
+end
+
+-- Whether a note goes before another: pinned ones first, then the most recently changed.
+function before(a: Note, b: Note) returns truth
+    if a.pinned is not b.pinned then
+        return a.pinned
+    end
+    for each k in [1, 2, 3, 4, 5]
+        let x = [a.year, a.month, a.day, a.hour, a.minute][k]
+        let y = [b.year, b.month, b.day, b.hour, b.minute][k]
+        if x is not y then
+            return x > y
+        end
+    end
+    return false
+end
+
+-- The notes' places (from 0) in their order: pinned ones first, then the most recently
+-- changed (notes alike keep the order they had).
+function in_order(notes: list of Note) returns list of whole
+    var order: list of whole = []
+    for k from 1 to count(notes)
+        -- In after every one it doesn't go before.
+        var at = count(order) + 1
+        while at > 1 and before(notes[k], notes[order[at - 1] + 1])
+            at = at - 1
+        end
+        insert(change order, at, k - 1)
+    end
+    return order
+end
+
+-- The notes listed when `search` is typed in the search box (those with every word of it
+-- somewhere in them, or near a word of their title but for a slip): their places, from 0.
+function shown(notes: list of Note, search: text) returns list of whole
+    let words = words_of(lower(search))
+    var out: list of whole = []
+    for k from 1 to count(notes)
+        var found = true
+        if count(words) > 0 then
+            let t = lower(notes[k].text)
+            for each w in words
+                if not contains(t, w) then
+                    found = false
+                end
+            end
+            if not found then
+                found = near_all(lower(title(notes[k])), words) is not nothing
+            end
+        end
+        if found then
+            add(change out, k - 1)
+        end
+    end
+    return out
+end

@@ -87,6 +87,13 @@ part!(CONTACTS, "contacts", theos_part_contacts, theos_part_contacts_end);
 part!(HWMON, "hwmon", theos_part_hwmon, theos_part_hwmon_end);
 part!(BATTERY, "battery", theos_part_battery, theos_part_battery_end);
 part!(SPELL, "spell", theos_part_spell, theos_part_spell_end);
+part!(FUZZY, "fuzzy", theos_part_fuzzy, theos_part_fuzzy_end);
+part!(SEARCH, "search", theos_part_search, theos_part_search_end);
+part!(NOTES, "notes", theos_part_notes, theos_part_notes_end);
+part!(CALENDAR, "calendar", theos_part_calendar, theos_part_calendar_end);
+part!(PROCESSOR, "processor", theos_part_processor, theos_part_processor_end);
+part!(THERMAL, "thermal", theos_part_thermal, theos_part_thermal_end);
+part!(BRIGHTNESS, "brightness", theos_part_brightness, theos_part_brightness_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -116,7 +123,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;
@@ -552,7 +559,7 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     if people.list.len() != 2 || people.list[1].name != "Bob|by" || people.list[1].colour != 2 || crate::people::own_file("Notes.txt", 3) != "Notes-3.txt" || crate::people::base_name("calendar-3.txt") != "calendar.txt" {
         six.push("People.txt");
     }
-    let card = crate::contacts::parse("BEGIN:VCARD\r\nN:Smith;Ann;;;\r\nTEL;TYPE=HOME:555\r\nBDAY:1945-06-04\r\nEND:VCARD\r\n");
+    let card = crate::contacts::parse("BEGIN:VCARD\r\nN:Smith;Ann;;;\r\nTEL;TYPE=HOME:555\r\nBDAY:1945-06-04\r\nEND:VCARD\r\n").unwrap_or_default();
     if card.len() != 1 || card[0].name != "Ann Smith" || card[0].home != "555" || card[0].birthday != Some((6, 4, 1945)) || crate::contacts::birthday_text((6, 4, 1945), (2026, 6, 4)) != "June 4, 1945 (81 today)" {
         six.push("contacts");
     }
@@ -581,5 +588,39 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     }
     let six_ok = six.is_empty();
     let said = alloc::format!("{}; the six of 20 December {} ({} us)", said, if six_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", six.join(", ")) }, crate::cpu::now_us() - t0);
-    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok { Ok(said) } else { Err(said) }
+    // And the seven of later that day.
+    let t0 = crate::cpu::now_us();
+    let mut seven: Vec<&str> = Vec::new();
+    let words = [String::from("calendar")];
+    if crate::search::ranks(&["calendar", "a calendar", "xcalx", "calender"], &words, true) != [Some(0), Some(1), None, Some(4)] || crate::search::words(" Two  WORDS ") != ["two", "words"] {
+        seven.push("search and fuzzy");
+    }
+    let file = "~~~ note 2 2026-11-21 14:30 pin\nShopping\n\\~~~ Milk\n";
+    let notes = crate::notes::parse(file).unwrap_or_default();
+    if notes.len() != 1 || notes[0].text != "Shopping\n~~~ Milk" || !notes[0].pinned || notes[0].color != 2 || crate::notes::to_text(&notes).as_deref() != Some(file) {
+        seven.push("notes");
+    }
+    let events = crate::calendar::parse("2026-11-21|14:30|yearly|1|Tom's birthday\n2026-01-31|-|monthly|0;4|Rent\n").unwrap_or_default();
+    let due = crate::calendar::due(&events, (2027, 2, 27), 9, 30, &[]);
+    if events.len() != 2 || crate::calendar::on_day(&events, 2027, 11, 21) != [0] || crate::calendar::on_day(&events, 2027, 2, 28) != [1] || due.len() != 1 || due[0].key != "Rent|2027-02-28|DayBefore" {
+        seven.push("calendar");
+    }
+    let idle = |h: u32| crate::processor::CState { class: 2, latency_us: 59, mw: 500, how: crate::processor::Entry::Mwait(h) };
+    let procs = crate::processor::Processors { idle: alloc::vec![idle(0x10), idle(0x20), idle(0x00)], ..crate::processor::Processors::default() };
+    if crate::processor::capabilities(1 << 7 | 1 << 3, 1 << 22, 0) != 0x0BBF || crate::processor::deepest_mwait(&procs) != Some(0x20) {
+        seven.push("processor");
+    }
+    let zone = crate::thermal::Zone { critical: Some(3700), ..crate::thermal::Zone::default() };
+    let hot = |kept: &crate::thermal::Cooling| crate::thermal::look(core::slice::from_ref(&zone), &[Some(3750)], kept, 0);
+    let first = hot(&crate::thermal::Cooling { fans_on: alloc::vec![Vec::new()], ..crate::thermal::Cooling::default() });
+    let second = first.as_ref().and_then(|l| hot(&l.cooling));
+    if crate::thermal::celsius_text(3232) != "50.0 °C" || first.map(|l| l.too_hot) != Some(0) || second.map(|l| l.too_hot) != Some(2) {
+        seven.push("thermal");
+    }
+    if crate::laptop::nearest(&[10, 40, 70, 100], 55) != Some(40) {
+        seven.push("brightness");
+    }
+    let seven_ok = seven.is_empty();
+    let said = alloc::format!("{}; the seven of 20 December, later, {} ({} us)", said, if seven_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", seven.join(", ")) }, crate::cpu::now_us() - t0);
+    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok && seven_ok { Ok(said) } else { Err(said) }
 }

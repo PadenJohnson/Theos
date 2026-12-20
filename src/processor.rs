@@ -5,33 +5,36 @@
 //! laptops only load those tables when told (the Latitude E6530 its idle states and the
 //! other cores' speeds).
 //!
-//! Like `battery.rs` this uses only `alloc` and Theos's AML interpreter, so `tools/acpitest`
-//! runs it against other laptops' tables.
+//! This file runs the firmware's code; what its answers mean (the speeds, how they're asked
+//! for, the idle states, what the system tells it it handles, the log's line) is the kernel's
+//! part in Bravo `parts/processor.bravo`. Like `battery.rs` this uses only `alloc`, Theos's
+//! AML interpreter and `parts::ask`, so `tools/acpitest` runs it against other laptops'
+//! tables.
 
-use alloc::format;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::aml::interp::{Aml, Error, Host, Name, Value};
 use crate::battery::{elements, eval};
+use crate::parts::Val;
 
-/// What the system handles, as Intel's processor interface (and AMD's, which follows it)
-/// numbers it. Linux gives these: C1 and the deeper states on each core by MWAIT (bits 3, 4,
-/// 8, 9), throttling coordinated by software (7); and where the processor has them, speeds
-/// by its own register with their coordination by software or hardware (0, 1, 5, 11: EST),
-/// throttling by its own register (2) and speeds by collaboration (12: Intel's HWP).
-pub const CAP_C_STATES: u32 = 0x0318;
-pub const CAP_T_SWCOORD: u32 = 0x0080;
-pub const CAP_EST: u32 = 0x082B;
-pub const CAP_T_FFH: u32 = 0x0004;
-pub const CAP_COLLAB: u32 = 0x1000;
-pub const CAP_MWAIT: u32 = 0x0300;
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("processor", function, args)
+}
 
-/// The capabilities Linux gives a processor with EST, MWAIT and the thermal monitor (the
-/// Ivy Bridge in the E6530): for `tools/acpitest`.
+/// What the system tells the processor it handles, from what the processor says of itself
+/// (CPUID 1's ECX and EDX, CPUID 6's EAX), as Linux works it out (`parts/processor.bravo`).
+pub fn capabilities(ecx1: u32, edx1: u32, eax6: u32) -> u32 {
+    ask("capabilities", vec![Val::Whole(ecx1 as i64), Val::Whole(edx1 as i64), Val::Whole(eax6 as i64)]).map_or(0, |v| v.whole() as u32)
+}
+
+/// What an Intel processor with EST, MWAIT and the thermal monitor is told (the Ivy Bridge in
+/// the E6530): for `tools/acpitest`.
 #[allow(dead_code)] // (for tools/acpitest)
-pub const INTEL_TYPICAL: u32 = CAP_C_STATES | CAP_T_SWCOORD | CAP_EST | CAP_T_FFH;
+pub fn intel_typical() -> u32 {
+    capabilities(1 << 7 | 1 << 3, 1 << 22, 0)
+}
 
 /// `_OSC`'s identifier for processors (4077A616-290C-47BE-9EBD-D87058713953), as AML's
 /// ToUUID lays it out.
@@ -129,68 +132,91 @@ pub fn tell<H: Host>(i: &Aml<H>, paths: &[Name], caps: u32) -> &'static str {
     used
 }
 
-fn int(v: &Value) -> Option<u64> {
-    match v {
-        Value::Integer(x) => Some(*x),
-        _ => None,
-    }
+// What the firmware's code gave back, as the part takes it: a package's elements, each a
+// package of its own (or not) whose elements are numbers or buffers.
+
+fn item_val(v: &Value) -> Val {
+    let number = match v {
+        Value::Integer(x) => Val::Whole(*x as i64),
+        _ => Val::Nothing,
+    };
+    let buffer = match v {
+        Value::Buffer(b) => Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect()),
+        _ => Val::Nothing,
+    };
+    Val::Record(String::from("Item"), vec![number, buffer])
 }
 
-/// A Generic Register descriptor (ACPI 6.4.3.7) in a resource template: (space, bit width,
-/// bit offset, address).
-fn register(b: &[u8]) -> Option<(u8, u8, u8, u64)> {
-    if b.len() < 15 || b[0] != 0x82 {
-        return None;
-    }
-    Some((b[3], b[4], b[5], u64::from_le_bytes(b[7..15].try_into().ok()?)))
+fn entry_val(e: &Value) -> Val {
+    let items = elements(e).map(|v| v.iter().map(item_val).collect()).unwrap_or_default();
+    Val::Record(String::from("Entry"), vec![Val::Truth(matches!(e, Value::Package(_))), Val::List(items)])
+}
+
+fn entries_val(o: &Value) -> Val {
+    Val::List(elements(o).unwrap_or_default().iter().map(entry_val).collect())
+}
+
+fn speed_of(v: &Val) -> PState {
+    let n = |k: usize| v.field(k).whole();
+    PState { mhz: n(0) as u32, mw: n(1) as u32, latency_us: n(2) as u32, control: n(3) as u64 }
+}
+
+fn idle_of(v: &Val) -> CState {
+    let n = |k: usize| v.field(k).whole();
+    let how = match n(3) {
+        1 => Entry::Mwait(n(4) as u32),
+        2 => Entry::Halt,
+        3 => Entry::Port(n(4) as u16),
+        _ => Entry::Other,
+    };
+    CState { class: n(0) as u8, latency_us: n(1) as u32, mw: n(2) as u32, how }
+}
+
+fn processors_val(p: &Processors) -> Val {
+    let speeds = p.speeds.iter().map(|s| Val::Record(String::from("Speed"), vec![Val::Whole(s.mhz as i64), Val::Whole(s.mw as i64), Val::Whole(s.latency_us as i64), Val::Whole(s.control as i64)])).collect();
+    let idle = p
+        .idle
+        .iter()
+        .map(|c| {
+            let (how, hint) = match c.how {
+                Entry::Mwait(h) => (1, h as i64),
+                Entry::Halt => (2, 0),
+                Entry::Port(a) => (3, a as i64),
+                Entry::Other => (0, 0),
+            };
+            Val::Record(String::from("Idle"), vec![Val::Whole(c.class as i64), Val::Whole(c.latency_us as i64), Val::Whole(c.mw as i64), Val::Whole(how), Val::Whole(hint)])
+        })
+        .collect();
+    Val::Record(
+        String::from("Processors"),
+        vec![Val::Whole(p.paths.len() as i64), Val::Text(String::from(p.told)), Val::Whole(p.tables_loaded as i64), Val::List(speeds), Val::Truth(p.own_register), p.allowed.map_or(Val::Nothing, |a| Val::Whole(a as i64)), Val::List(idle)],
+    )
 }
 
 /// The speeds the firmware lists, fastest first.
 pub fn speeds<H: Host>(i: &Aml<H>, p: &Name) -> Result<Vec<PState>, Error> {
     let Some(o) = eval(i, p, "_PSS", vec![])? else { return Ok(Vec::new()) };
-    let mut out = Vec::new();
-    for e in elements(&o).unwrap_or_default() {
-        let Some(v) = elements(&e) else { continue };
-        let n = |k: usize| v.get(k).and_then(int);
-        if let (Some(mhz), Some(control)) = (n(0), n(4)) {
-            out.push(PState { mhz: mhz as u32, mw: n(1).unwrap_or(0) as u32, latency_us: n(2).unwrap_or(0) as u32, control });
-        }
-    }
-    Ok(out)
+    Ok(ask("speeds", vec![entries_val(&o)]).map_or_else(Vec::new, |v| v.items().iter().map(speed_of).collect()))
 }
 
 /// The fastest speed allowed now, as an index into the list (0: all of them).
 pub fn allowed<H: Host>(i: &Aml<H>, p: &Name) -> Result<Option<u32>, Error> {
-    Ok(eval(i, p, "_PPC", vec![])?.as_ref().and_then(int).map(|v| v as u32))
+    Ok(match eval(i, p, "_PPC", vec![])? {
+        Some(Value::Integer(v)) => Some(v as u32),
+        _ => None,
+    })
 }
 
 /// Whether speeds are asked for through the processor's own register (`_PCT` FixedHW).
 fn own_register<H: Host>(i: &Aml<H>, p: &Name) -> bool {
     let Ok(Some(o)) = eval(i, p, "_PCT", vec![]) else { return false };
-    let Some(v) = elements(&o) else { return false };
-    matches!(v.first(), Some(Value::Buffer(b)) if register(b).is_some_and(|r| r.0 == 0x7F))
+    ask("own_register", vec![entry_val(&o)]).is_some_and(|v| v.truth())
 }
 
 /// The idle states, lightest first.
 pub fn idle<H: Host>(i: &Aml<H>, p: &Name) -> Result<Vec<CState>, Error> {
     let Some(o) = eval(i, p, "_CST", vec![])? else { return Ok(Vec::new()) };
-    let mut out = Vec::new();
-    for e in elements(&o).unwrap_or_default().into_iter().skip(1) {
-        let Some(v) = elements(&e) else { continue };
-        let Some(Value::Buffer(reg)) = v.first() else { continue };
-        let (class, latency, mw) = (v.get(1).and_then(int), v.get(2).and_then(int), v.get(3).and_then(int));
-        let Some(class) = class else { continue };
-        let how = match register(reg) {
-            // Fixed hardware, Intel's (vendor 1), class 1 (C1 by HLT) or 2 (MWAIT).
-            Some((0x7F, 1, 2, a)) => Entry::Mwait(a as u32),
-            Some((0x7F, _, 1, _)) => Entry::Halt,
-            Some((0x01, _, _, a)) => Entry::Port(a as u16),
-            Some((0x7F, ..)) if class == 1 => Entry::Halt,
-            _ => Entry::Other,
-        };
-        out.push(CState { class: class as u8, latency_us: latency.unwrap_or(0) as u32, mw: mw.unwrap_or(0) as u32, how });
-    }
-    Ok(out)
+    Ok(ask("idle", vec![entries_val(&o)]).map_or_else(Vec::new, |v| v.items().iter().map(idle_of).collect()))
 }
 
 /// Everything at start: told, then read from the first processor (the others' are the
@@ -212,45 +238,25 @@ pub fn start<H: Host>(i: &Aml<H>, caps: u32) -> Processors {
 
 /// The deepest MWAIT hint the firmware lists (None: it lists no MWAIT states).
 pub fn deepest_mwait(p: &Processors) -> Option<u32> {
-    p.idle.iter().filter_map(|c| match c.how {
-        Entry::Mwait(h) => Some(h),
-        _ => None,
-    }).max_by_key(|h| (h >> 4, h & 0xF))
+    ask("deepest_mwait", vec![processors_val(p)]).and_then(|v| v.maybe()).map(|h| h as u32)
+}
+
+/// What the speed control is told of the fastest speed allowed: None, nothing (speeds aren't
+/// asked for by the processor's own register); else the cap's value (None: no cap).
+pub fn cap(p: &Processors) -> Option<Option<u64>> {
+    let c = ask("cap", vec![processors_val(p)])?;
+    c.field(0).truth().then(|| c.field(1).maybe().map(|v| v as u64))
+}
+
+/// What Settings shows: the slowest and fastest speeds (MHz), how many, the fastest allowed
+/// now; and the idle states ("C1, C2, C3").
+pub fn now(p: &Processors) -> (Option<(u32, u32, usize, u32)>, String) {
+    let Some(n) = ask("now", vec![processors_val(p)]) else { return (None, String::new()) };
+    let w = |k: usize| n.field(k).whole();
+    (n.field(0).truth().then(|| (w(1) as u32, w(2) as u32, w(3) as usize, w(4) as u32)), n.field(5).text())
 }
 
 /// One line for the log.
 pub fn describe(p: &Processors) -> String {
-    let mut s = format!("{} processor object(s), capabilities told by {}", p.paths.len(), p.told);
-    if p.tables_loaded > 0 {
-        s.push_str(&format!(" (the firmware loaded {} more table(s))", p.tables_loaded));
-    }
-    match (p.speeds.last(), p.speeds.first()) {
-        (Some(lo), Some(hi)) => s.push_str(&format!(
-            "; speeds {} to {} MHz in {} steps{}, the fastest allowed now {}",
-            lo.mhz,
-            hi.mhz,
-            p.speeds.len(),
-            if p.own_register { " (by the processor's own register)" } else { "" },
-            match p.allowed {
-                Some(k) if (k as usize) < p.speeds.len() => format!("{} MHz", p.speeds[k as usize].mhz),
-                _ => String::from("unknown"),
-            }
-        )),
-        _ => s.push_str("; no speeds listed"),
-    }
-    if p.idle.is_empty() {
-        s.push_str("; no idle states listed");
-    } else {
-        s.push_str("; idle states");
-        for (k, c) in p.idle.iter().enumerate() {
-            let how = match c.how {
-                Entry::Mwait(h) => format!("MWAIT {:#04x}", h),
-                Entry::Halt => String::from("HLT"),
-                Entry::Port(a) => format!("port {:#x}", a),
-                Entry::Other => String::from("?"),
-            };
-            s.push_str(&format!("{} C{} ({}, {} µs)", if k == 0 { "" } else { "," }, c.class, how, c.latency_us));
-        }
-    }
-    s
+    ask("describe", vec![processors_val(p)]).map_or_else(|| String::from("(the processor's part didn't answer)"), |v| v.text())
 }

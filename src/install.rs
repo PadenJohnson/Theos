@@ -253,7 +253,10 @@ impl Install {
                     let text = crate::later::list_text(&self.later);
                     let vol = self.vol.as_mut().unwrap();
                     let root = vol.root();
-                    let r = storage.with_disk(self.disk, |d| vol.create_file(d, &root, crate::later::LIST, text.as_bytes()));
+                    let r = match text {
+                        Some(text) => storage.with_disk(self.disk, |d| vol.create_file(d, &root, crate::later::LIST, text.as_bytes())),
+                        None => None,
+                    };
                     let total: u64 = self.later.iter().map(|l| l.1).sum();
                     kprintln!("install: {} big file(s), {} MB, left for later: {}", self.later.len(), total >> 20, if matches!(r, Some(Ok(_))) { "listed" } else { "couldn't list them" });
                 }

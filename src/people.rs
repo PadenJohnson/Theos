@@ -198,25 +198,30 @@ pub fn draw_photo_face(c: &mut Canvas, cx: i32, cy: i32, r: i32, img: &Image) {
 #[derive(Clone, Default)]
 pub struct People {
     pub list: Vec<Person>,
+    /// People.txt couldn't be read: it isn't written over.
+    unread: bool,
 }
 
 impl People {
     pub fn from_text(t: &str) -> People {
-        let list = ask("read_people", alloc::vec![name_val(t)]).map_or_else(Vec::new, |v| {
-            v.items()
-                .iter()
-                .map(|p| Person { id: p.field(0).whole() as u32, name: p.field(1).text(), colour: p.field(2).whole() as u8, pin: p.field(3).whole() as u32 })
-                .collect()
-        });
-        People { list }
+        let Some(v) = ask("read_people", alloc::vec![name_val(t)]) else {
+            kprintln!("people: People.txt couldn't be read, so it won't be written over");
+            return People { list: Vec::new(), unread: true };
+        };
+        let list = v.items().iter().map(|p| Person { id: p.field(0).whole() as u32, name: p.field(1).text(), colour: p.field(2).whole() as u8, pin: p.field(3).whole() as u32 }).collect();
+        People { list, unread: false }
     }
 
     fn val(&self) -> Val {
         Val::List(self.list.iter().map(|p| Val::Record(String::from("Person"), alloc::vec![Val::Whole(p.id as i64), name_val(&p.name), Val::Whole(p.colour as i64), Val::Whole(p.pin as i64)])).collect())
     }
 
-    pub fn to_text(&self) -> String {
-        ask("people_text", alloc::vec![self.val()]).map(|v| v.text()).unwrap_or_default()
+    /// People.txt's text (None: it couldn't be made, so it mustn't be saved).
+    pub fn to_text(&self) -> Option<String> {
+        if self.unread {
+            return None;
+        }
+        ask("people_text", alloc::vec![self.val()]).map(|v| v.text())
     }
 
     pub fn get(&self, id: u32) -> Option<&Person> {
