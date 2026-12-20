@@ -122,7 +122,7 @@ mod parts {
     }
 
     thread_local! {
-        static KEYS: RefCell<Option<(Code, Vec<Value>)>> = const { RefCell::new(None) };
+        static KEYS: RefCell<Option<(Code, run::Kept)>> = const { RefCell::new(None) };
     }
 
     fn call(function: &str, args: Vec<Value>) -> Option<Value> {
@@ -133,7 +133,7 @@ mod parts {
                 let source = std::fs::read_to_string(folder.join("keys.bravo")).expect("src/parts/keys.bravo");
                 let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
                 let code = bravotest::bravo::compile_for(&source, "keys", &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/keys.bravo doesn't pass the checker: {:?}", p));
-                *k = Some((code, Vec::new()));
+                *k = Some((code, run::Kept::default()));
             }
             let (code, kept) = k.as_mut()?;
             run::call_keeping(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()

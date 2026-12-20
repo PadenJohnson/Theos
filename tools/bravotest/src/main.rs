@@ -1802,6 +1802,23 @@ fn work(args: Vec<String>) -> i32 {
                 0
             }
         },
+        // The EDID reader in Bravo and nothing else, its functions called on each made EDID
+        // a hundred thousand times over: for a profiler.
+        Some("engine") if args.get(1).is_some_and(|a| a == "edid") => {
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let source = std::fs::read_to_string(folder.join("edid.bravo")).unwrap_or_default();
+            let Ok(code) = compiled(&source, &folder) else { return 1 };
+            let made = made_edids();
+            let mut kept = bravo::run::Kept::default();
+            let t = Instant::now();
+            for _ in 0..100_000 / made.len() {
+                for (_, e) in &made {
+                    let _ = std::hint::black_box(edid_keeping(&code, e, true, &mut kept));
+                }
+            }
+            println!("{:.1} us an EDID", t.elapsed().as_secs_f64() * 1e6 / 100_000.0);
+            0
+        }
         Some("engine") => engine(args.get(1).is_some_and(|a| a == "native")),
         // Every key of every layout in every state against the Rust (some minutes).
         Some("keys") => {
@@ -1846,6 +1863,45 @@ fn work(args: Vec<String>) -> i32 {
                 0
             }
         },
+        // How much machine code each function makes, for a processor (this one's unless
+        // named): to see where a program's machine code goes.
+        Some("sizes") => {
+            let source = file(&args);
+            let folder = used();
+            let processor = args.get(2).cloned().unwrap_or_else(|| String::from(if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" }));
+            let own = NAMED.get().cloned().unwrap_or_default();
+            match (bravo::compile_for(&source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string()), false), bravo::native::layout()) {
+                (Err(problems), _) => {
+                    problems.iter().for_each(|p| println!("{}", p));
+                    1
+                }
+                (_, None) => 1,
+                (Ok(mut code), Some(lay)) => {
+                    let mut total = 0;
+                    bravo::native::make_named(&processor, lay, &mut code, &mut |b| {
+                        total = b.len();
+                        Some(0x1000_0000)
+                    });
+                    let covered = bravo::native::covered(&code);
+                    let mut begins: Vec<(usize, usize)> = code.chunks.iter().enumerate().filter(|(_, c)| c.native != 0).map(|(k, c)| (c.native - 0x1000_0000, k)).collect();
+                    begins.sort();
+                    let mut rows = Vec::new();
+                    for (i, &(at, k)) in begins.iter().enumerate() {
+                        let size = begins.get(i + 1).map_or(total, |n| n.0) - at;
+                        let chunk = &code.chunks[k];
+                        let name = code.functions.get(k).map_or_else(|| format!("(the app's part {})", k - code.functions.len()), |f| f.name.clone());
+                        let made = covered.get(k).map_or(0, |c| c.iter().filter(|m| **m).count());
+                        rows.push((size, name, chunk.ops.len(), made));
+                    }
+                    rows.sort_by(|a, b| b.0.cmp(&a.0));
+                    println!("{} bytes of machine code for {}", total, processor);
+                    for (size, name, ops, made) in rows {
+                        println!("{:8} bytes  {:5} instructions, {:5} with machine code, {:5.1} bytes each  {}", size, ops, made, size as f64 / made.max(1) as f64, name);
+                    }
+                    0
+                }
+            }
+        }
         Some("fuzz") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             fuzz(&mut score, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(200_000));
@@ -1938,6 +1994,38 @@ fn engine(only_native: bool) -> i32 {
         }
         println!("{} ({} lines): read and checked in {:.2} ms, machine code ({} bytes) in {:.2} ms; kept as {} bytes, read back in {:.2} ms", name, text.lines().count(), checked.as_secs_f64() * 1e3, bytes, machine.as_secs_f64() * 1e3, kept, read_back.as_secs_f64() * 1e3);
     }
+    // A call from Rust, as the kernel calls its parts: of a function that only gives back a
+    // number, and of one that adds up a list of 48 it's handed (the quickest of ten thousand).
+    if !only_native {
+        let text = "function one() returns whole\n    return 1\nend\n\nfunction total(xs: list of whole) returns whole\n    var sum = 0\n    for each x in xs\n        sum = sum + x\n    end\n    return sum\nend\n";
+        if let Ok(code) = compiled(text, &here.join("tests/engine")) {
+            let mut kept = bravo::run::Kept::default();
+            let mut out = Out::new(1 << 20);
+            let xs = Value::List(bravo::share::Counted::new(bravo::run::Items((1..=48).map(Value::Whole).collect())));
+            for (name, args) in [("one", Vec::new()), ("total", vec![xs])] {
+                let mut best = Duration::MAX;
+                for _ in 0..10_000 {
+                    let t = Instant::now();
+                    let _ = bravo::run::call_keeping(&code, name, args.clone(), &mut out, Limits { share: false, ..Limits::default() }, &mut kept);
+                    best = best.min(t.elapsed());
+                }
+                println!("a call from Rust of `{}`: {:.2} us", name, best.as_secs_f64() * 1e6);
+            }
+        }
+        // A key pressed, as the kernel's keys in Bravo type it: é on a French keyboard.
+        let parts = here.join("../../src/parts");
+        if let Ok(code) = compiled(&std::fs::read_to_string(parts.join("keys.bravo")).unwrap_or_default(), &parts) {
+            let mut kept = bravo::run::Kept::default();
+            let mut best = Duration::MAX;
+            for _ in 0..10_000 {
+                let args = vec![Value::Whole(0), Value::Text(bravo::share::Counted::new(String::new())), Value::Whole(3), Value::Whole(10)];
+                let t = Instant::now();
+                let _ = std::hint::black_box(part_call(&code, "feed", args, &mut kept));
+                best = best.min(t.elapsed());
+            }
+            println!("a key typed by the keys in Bravo: {:.2} us", best.as_secs_f64() * 1e6);
+        }
+    }
     let code = match compiled(&source, &here.join("tests/engine")) {
         Ok(c) => c,
         Err(problems) => {
@@ -2021,7 +2109,7 @@ fn engine(only_native: bool) -> i32 {
                 }).min().unwrap_or_default();
                 let mut line = format!("the EDID reader on {} EDID: Rust {:.1} us", name, rust.as_secs_f64() * 1e6);
                 for native in [true, false] {
-                    let mut kept = Vec::new();
+                    let mut kept = bravo::run::Kept::default();
                     let _ = edid_keeping(&code, &e, native, &mut kept);
                     let took = (0..5).map(|_| {
                         let t = Instant::now();
@@ -2032,7 +2120,7 @@ fn engine(only_native: bool) -> i32 {
                 }
                 // (And each of its three functions by itself, with machine code.)
                 let mut each = Vec::new();
-                let mut kept = Vec::new();
+                let mut kept = bravo::run::Kept::default();
                 for function in ["timings", "is_hdmi", "range_selectable"] {
                     let took = (0..6).map(|_| {
                         let mut out = Out::new(64 << 20);
@@ -2105,12 +2193,12 @@ fn edid_in_rust(e: &[u8]) -> Said {
 }
 
 fn edid_in_bravo(code: &bravo::code::Code, e: &[u8], native: bool) -> Result<Said, String> {
-    edid_keeping(code, e, native, &mut Vec::new())
+    edid_keeping(code, e, native, &mut bravo::run::Kept::default())
 }
 
 /// The same with the program's constants kept from one call to the next, as the kernel
 /// keeps them (`src/parts.rs`).
-fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut Vec<Value>) -> Result<Said, String> {
+fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bravo::run::Kept) -> Result<Said, String> {
     let bytes = || Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.to_vec())));
     let mut out = Out::new(64 << 20);
     let limits = Limits { native, share: false, ..Limits::default() };
@@ -2144,10 +2232,11 @@ mod reference {
     pub mod keymaps;
     #[allow(dead_code)]
     pub mod keys;
+    pub mod smbios;
 }
 
 /// One of a part's functions called with these values.
-fn part_call(code: &bravo::code::Code, name: &str, args: Vec<Value>, kept: &mut Vec<Value>) -> Result<Value, String> {
+fn part_call(code: &bravo::code::Code, name: &str, args: Vec<Value>, kept: &mut bravo::run::Kept) -> Result<Value, String> {
     let mut out = Out::new(256 << 20);
     bravo::run::call_keeping(code, name, args, &mut out, Limits { share: false, ..Limits::default() }, kept).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message))
 }
@@ -2197,7 +2286,7 @@ fn days_exact(score: &mut Score, folder: &Path) {
         codes.push(code);
     }
     let (dates, sky) = (&codes[0], &codes[1]);
-    let (mut kd, mut ks) = (Vec::new(), Vec::new());
+    let (mut kd, mut ks) = (bravo::run::Kept::default(), bravo::run::Kept::default());
     let w = |n: i64| Value::Whole(n);
     // Every day's holiday, in every country.
     const COUNTRIES: [holidays::Country; 18] = {
@@ -2366,7 +2455,7 @@ fn days_exact(score: &mut Score, folder: &Path) {
         }
     }
     score.check(&format!("parts: sunrise and sunset in Bravo in Washington, London and Anchorage (midsummer, midwinter, equinox) within 2 minutes of PyEphem (worst {:.2} min)", worst), all && worst < 2.0, || String::new());
-    let lit = |y: i64, m: i64, d: i64, ks: &mut Vec<Value>| {
+    let lit = |y: i64, m: i64, d: i64, ks: &mut bravo::run::Kept| {
         let jd = part_call(sky, "julian_day", vec![w(y), w(m), w(d), Value::Number(0.0)], ks).ok().and_then(|v| number_of(&v)).unwrap_or(0.0);
         let e = part_call(sky, "elongation", vec![Value::Number(jd)], ks).ok().and_then(|v| number_of(&v)).unwrap_or(0.0);
         (1.0 - real::cos(e * core::f64::consts::PI / 180.0)) / 2.0 * 100.0
@@ -2399,7 +2488,7 @@ fn keys_exact(score: &mut Score, folder: &Path, every: u64) {
     let code = compiled(&source, folder);
     score.check("parts: the keys in Bravo pass the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
     let Ok(code) = code else { return };
-    let mut kept = Vec::new();
+    let mut kept = bravo::run::Kept::default();
     let said = |k: Option<Key>| -> (i64, String, i64) {
         match k {
             None => (0, String::new(), 0),
@@ -2467,6 +2556,298 @@ fn keys_exact(score: &mut Score, folder: &Path, every: u64) {
     score.check(&format!("parts: the keys in Bravo type what Rust's typed, in all 40 layouts, every key in {} of Shift, Ctrl, Alt, Caps Lock, AltGr and the two marks, with each accent waiting ({} keys pressed)", states, asked), wrong.is_empty(), || wrong.join("\n"));
 }
 
+/// SMBIOS tables made as firmware makes them: each structure its type, the length of its
+/// formatted part, a handle, the rest of the part, then its strings, each ended by a zero,
+/// and a zero after them (two where there are none).
+struct Smbios(Vec<u8>, u16);
+
+impl Smbios {
+    fn new() -> Smbios {
+        Smbios(Vec::new(), 0)
+    }
+
+    /// A structure: its type, the formatted part after the handle (the length is worked
+    /// out), and its strings (none of them empty: a string not there is numbered 0).
+    fn add(&mut self, kind: u8, part: &[u8], strings: &[&[u8]]) -> &mut Smbios {
+        self.0.push(kind);
+        self.0.push(4 + part.len() as u8);
+        self.0.extend(self.1.to_le_bytes());
+        self.1 += 1;
+        self.0.extend(part);
+        for s in strings {
+            self.0.extend(*s);
+            self.0.push(0);
+        }
+        if strings.is_empty() {
+            self.0.push(0);
+        }
+        self.0.push(0);
+        self
+    }
+
+    fn end(&mut self) -> Vec<u8> {
+        self.add(127, &[], &[]);
+        self.0.clone()
+    }
+}
+
+/// A formatted part laid out as the standard has it: so many bytes (counted from the
+/// structure's start, as the standard counts them), with these values put in.
+fn part(length: usize, put: &[(usize, &[u8])]) -> Vec<u8> {
+    let mut p = vec![0u8; length - 4];
+    for (at, bytes) in put {
+        for (k, b) in bytes.iter().enumerate() {
+            if at + k >= 4 && at + k < length {
+                p[at + k - 4] = *b;
+            }
+        }
+    }
+    p
+}
+
+fn le16(n: u16) -> [u8; 2] {
+    n.to_le_bytes()
+}
+
+fn le32(n: u32) -> [u8; 4] {
+    n.to_le_bytes()
+}
+
+/// A memory slot's structure (type 17) of a length, with its size word, kind, speeds and
+/// strings 1 (slot), 2 (bank), 3 (maker), 4 (part number); and the extended size.
+fn dimm_part(length: usize, size: u16, kind: u8, speed: u16, configured: u16, extended: u32) -> Vec<u8> {
+    dimm_named(length, size, kind, speed, configured, extended, [1, 2, 3, 4])
+}
+
+/// The same with the slot's, bank's, maker's and part number's strings named (0: none).
+fn dimm_named(length: usize, size: u16, kind: u8, speed: u16, configured: u16, extended: u32, names: [u8; 4]) -> Vec<u8> {
+    part(length, &[(0x0C, &le16(size)), (0x10, &[names[0], names[1], kind]), (0x15, &le16(speed)), (0x17, &[names[2], 0, 0, names[3]]), (0x1C, &le32(extended)), (0x20, &le16(configured))])
+}
+
+/// The tables of five kinds of computer, as their firmware lays them out.
+fn made_smbios() -> Vec<(&'static str, Vec<u8>)> {
+    let mut out = Vec::new();
+    // The test machine (QEMU with EDK II), SMBIOS 3.
+    let mut t = Smbios::new();
+    t.add(0, &part(0x1A, &[(4, &[1, 2]), (8, &[3])]), &[b"Debian distribution of EDK II", b"2025.02-8+deb13u1", b"11/08/2025"])
+        .add(1, &part(0x1B, &[(4, &[1, 2, 3])]), &[b"QEMU", b"Standard PC (Q35 + ICH9, 2009)", b"pc-q35-9.2"])
+        .add(3, &part(0x16, &[(4, &[1, 1])]), &[b"QEMU"])
+        .add(4, &part(0x30, &[(4, &[1, 3, 2]), (0x14, &le16(2000)), (0x16, &le16(2000))]), &[b"CPU 0", b"QEMU", b"pc-q35-9.2"])
+        .add(16, &part(0x17, &[(4, &[3, 3, 6])]), &[])
+        .add(17, &dimm_named(0x28, 1024, 0x07, 0, 0, 0, [1, 0, 2, 0]), &[b"DIMM 0", b"QEMU"])
+        .add(19, &part(0x1F, &[]), &[])
+        .add(32, &part(0x0B, &[]), &[]);
+    out.push(("the test machine's", t.end()));
+    // A Dell laptop, SMBIOS 2.7: DDR3 in two slots, a part number padded with spaces.
+    let mut t = Smbios::new();
+    t.add(0, &part(0x18, &[(4, &[1, 2]), (8, &[3])]), &[b"Dell Inc.", b"A22", b"11/30/2018"])
+        .add(1, &part(0x1B, &[(4, &[1, 2, 3, 4])]), &[b"Dell Inc.", b"Latitude E6530", b"01", b"XXXXXXX"])
+        .add(2, &part(0x11, &[(4, &[1, 2, 3, 4])]), &[b"Dell Inc.", b"058JJW", b"A00", b"/XXXXXXX/"])
+        .add(4, &part(0x2A, &[(4, &[1, 3, 2]), (0x14, &le16(3800)), (0x16, &le16(2700))]), &[b"SOCKET 0", b"Intel", b"Intel(R) Core(TM) i7-3740QM"])
+        .add(4, &part(0x2A, &[(4, &[1]), (0x14, &le16(1))]), &[b"SOCKET 1"])
+        .add(17, &dimm_named(0x28, 8192, 0x18, 1600, 1600, 0, [1, 0, 2, 3]), &[b"DIMM A", b"Hynix/Hyundai", b"HMT41GS6AFR8A-PB  "])
+        .add(17, &dimm_named(0x28, 8192, 0x18, 1600, 1600, 0, [1, 0, 2, 3]), &[b"DIMM B", b"Hynix/Hyundai", b"HMT41GS6AFR8A-PB  "]);
+    out.push(("a Dell laptop's", t.end()));
+    // An ASUS desktop, SMBIOS 3.3: the system left as placeholders, the first socket too,
+    // four slots with two empty, DDR4 in 84-byte structures.
+    let mut t = Smbios::new();
+    t.add(0, &part(0x1A, &[(4, &[1, 2]), (8, &[3])]), &[b"American Megatrends Inc.", b"2803", b"04/27/2022"])
+        .add(1, &part(0x1B, &[(4, &[1, 2, 3])]), &[b"System manufacturer", b"System Product Name", b"System Version"])
+        .add(2, &part(0x0F, &[(4, &[1, 2, 3])]), &[b"ASUSTeK COMPUTER INC.", b"ROG STRIX B550-F GAMING", b"Rev X.0x"])
+        .add(4, &part(0x30, &[(4, &[1]), (0x14, &le16(1))]), &[b"To Be Filled By O.E.M."])
+        .add(4, &part(0x30, &[(4, &[1, 3, 2]), (0x14, &le16(4650))]), &[b"AM4", b"Advanced Micro Devices, Inc.", b"AMD Ryzen 7 5800X"])
+        .add(17, &dimm_part(0x54, 0, 0x02, 0, 0, 0), &[b"DIMM 0", b"P0 CHANNEL A", b"Unknown", b"Unknown"])
+        .add(17, &dimm_part(0x54, 16384, 0x1A, 3200, 2133, 0), &[b"DIMM 1", b"P0 CHANNEL A", b"Corsair", b"CMK32GX4M2E3200C16"])
+        .add(17, &dimm_part(0x54, 0, 0x02, 0, 0, 0), &[b"DIMM 0", b"P0 CHANNEL B", b"Unknown", b"Unknown"])
+        .add(17, &dimm_part(0x54, 16384, 0x1A, 3200, 2133, 0), &[b"DIMM 1", b"P0 CHANNEL B", b"Corsair", b"CMK32GX4M2E3200C16"]);
+    out.push(("an ASUS desktop's", t.end()));
+    // A server and its oddities: a 64 GB stick (its size further on), one counted in KiB,
+    // one of unknown size, DDR5 and LPDDR5, a short structure of SMBIOS 2.3 (no running
+    // speed; 0x7FFF read as it is), names with letters beyond ASCII and a tab, a string
+    // asked for that isn't there, kinds of structure not read, one with no strings.
+    let mut t = Smbios::new();
+    t.add(0, &part(0x18, &[(4, &[1, 2]), (8, &[3])]), &[b"Default string", b"  1.2  ", b"not specified"])
+        .add(1, &part(0x1B, &[(4, &[1, 9])]), &[b"Caf\xC3\xA9 Systems\tLtd"])
+        .add(2, &part(0x11, &[(4, &[1, 2, 0])]), &[b"Supermicro", b"X13SAE"])
+        .add(7, &part(0x1B, &[(4, &[1])]), &[b"L1 Cache"])
+        .add(9, &part(0x11, &[(4, &[1])]), &[b"PCIE1"])
+        .add(0x88, &part(0x06, &[(4, &[0x5A, 0xA5])]), &[])
+        .add(17, &dimm_part(0x54, 0x7FFF, 0x22, 4800, 4400, 65536), &[b"DIMMA1", b"BANK 0", b"Samsung", b"M321R8GA0BB0-CQKZJ"])
+        .add(17, &dimm_part(0x54, 0x8000 | 2048, 0x23, 6400, 6400, 0), &[b"ONBOARD", b"BANK 1", b"Micron", b"MT62F1G32D4DR"])
+        .add(17, &dimm_part(0x28, 0xFFFF, 0x1E, 4266, 4266, 0), &[b"DIMMB1", b"BANK 2", b"undefined", b"NONE"])
+        .add(17, &dimm_part(0x1B, 0x7FFF, 0x1B, 1333, 0, 0), &[b"DIMMC1", b"BANK 3", b"Kingston", b"KVR13N9S8/4"])
+        .add(17, &dimm_part(0x22, 4096, 0x1D, 1866, 1600, 0), &[b"DIMMD1", b"BANK 4", b"Elpida", b"EDJ4208EFBG"]);
+    out.push(("a server's", t.end()));
+    // An old one, SMBIOS 2.0: short structures, and no end structure (the tables just stop).
+    let mut t = Smbios::new();
+    t.add(0, &part(0x12, &[(4, &[1, 2]), (8, &[3])]), &[b"Award Software International, Inc.", b"6.00 PG", b"12/31/2003"])
+        .add(1, &part(0x08, &[(4, &[1, 2])]), &[b"Gigabyte", b"GA-8IPE1000"])
+        .add(4, &part(0x1A, &[(4, &[1]), (0x14, &le16(3000))]), &[b"Socket 478"])
+        .add(17, &dimm_part(0x15, 512, 0x12, 400, 0, 0), &[b"A0", b"Bank0/1"]);
+    out.push(("an old desktop's", t.0.clone()));
+    out
+}
+
+/// An entry point's first 32 bytes: SMBIOS 3's or the older one's, for tables at a place.
+fn smbios_entry(three: bool, place: u64, size: u32) -> Vec<u8> {
+    let mut h = vec![0u8; 32];
+    if three {
+        h[..5].copy_from_slice(b"_SM3_");
+        h[12..16].copy_from_slice(&size.to_le_bytes());
+        h[16..24].copy_from_slice(&place.to_le_bytes());
+    } else {
+        h[..4].copy_from_slice(b"_SM_");
+        h[0x10..0x15].copy_from_slice(b"_DMI_");
+        h[0x16..0x18].copy_from_slice(&(size as u16).to_le_bytes());
+        h[0x18..0x1C].copy_from_slice(&(place as u32).to_le_bytes());
+    }
+    h
+}
+
+/// A board as one line, each value in its place: what Rust read...
+fn board_in_rust(b: &reference::smbios::Board) -> String {
+    let mut out = format!("{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{}", b.bios_vendor, b.bios_version, b.bios_date, b.system_maker, b.system_product, b.board_maker, b.board_product, b.board_version, b.socket, b.cpu_max_mhz);
+    for d in &b.dimms {
+        out += &format!("\n{:?}|{:?}|{}|{:?}|{}|{}|{:?}|{:?}", d.slot, d.bank, d.mib, d.kind, d.speed, d.configured, d.maker, d.part);
+    }
+    for line in reference::smbios::said(b) {
+        out += &format!("\n{}", line);
+    }
+    out
+}
+
+/// ...and what Bravo did, in the same form.
+fn board_in_bravo(code: &bravo::code::Code, t: &[u8], native: bool, kept: &mut bravo::run::Kept) -> Result<String, String> {
+    let mut out = Out::new(64 << 20);
+    let limits = Limits { native, share: false, ..Limits::default() };
+    let bytes = Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(t.to_vec())));
+    let board = bravo::run::call_keeping(code, "read_board", vec![bytes], &mut out, limits, kept).map_err(|s| format!("read_board stopped at line {}: {}", s.line, s.message))?;
+    let Value::Record(_, f) = &board else { return Err(String::from("read_board gave back something that isn't a record")) };
+    let txt = |v: Option<&Value>| match v {
+        Some(Value::Text(t)) => format!("{:?}", t.to_string()),
+        _ => String::from("?"),
+    };
+    let num = |v: Option<&Value>| match v {
+        Some(Value::Whole(w)) => w.to_string(),
+        _ => String::from("?"),
+    };
+    let mut s = (0..9).map(|k| txt(f.get(k))).collect::<Vec<_>>().join("|") + "|" + &num(f.get(9));
+    if let Some(Value::List(dimms)) = f.get(10) {
+        for d in dimms.iter() {
+            let Value::Record(_, g) = d else { return Err(String::from("a memory slot that isn't a record")) };
+            s += &format!("\n{}|{}|{}|{}|{}|{}|{}|{}", txt(g.first()), txt(g.get(1)), num(g.get(2)), txt(g.get(3)), num(g.get(4)), num(g.get(5)), txt(g.get(6)), txt(g.get(7)));
+        }
+    }
+    let Value::List(lines) = bravo::run::call_keeping(code, "said", vec![board.clone()], &mut out, limits, kept).map_err(|s| format!("said stopped at line {}: {}", s.line, s.message))? else {
+        return Err(String::from("said gave back something that isn't a list"));
+    };
+    for line in lines.iter() {
+        s += &format!("\n{}", text_of(line));
+    }
+    Ok(s)
+}
+
+/// The SMBIOS reader in Bravo (`src/parts/smbios.bravo`) against the Rust that read the
+/// tables until 20 December 2026 (`src/reference/smbios.rs`): tables made as five kinds of
+/// computer's firmware makes them, each damaged at random, and entry points.
+fn smbios_exact(score: &mut Score, folder: &Path) {
+    let Ok(source) = std::fs::read_to_string(folder.join("smbios.bravo")) else {
+        score.check("parts: src/parts/smbios.bravo is there", false, String::new);
+        return;
+    };
+    match bravo::format(&source) {
+        Err(p) => score.check("parts/smbios is in the standard form", false, || format!("{}", p)),
+        Ok(formatted) => score.check("parts/smbios is in the standard form", formatted == source, || differ(&source, &formatted)),
+    }
+    let code = compiled(&source, folder);
+    score.check("parts: the SMBIOS reader in Bravo passes the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
+    let Ok(code) = code else { return };
+    let made = made_smbios();
+    let mut x = 0x2545_F491u32;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    let mut damaged = Vec::new();
+    for (_, t) in &made {
+        for _ in 0..1000 {
+            let mut d = t.clone();
+            for _ in 0..1 + next() % 8 {
+                let at = next() as usize % d.len();
+                // (Often a zero, which ends strings early; else anything.)
+                d[at] = if next() % 4 == 0 { 0 } else { next() as u8 };
+            }
+            match next() % 8 {
+                0 => d.truncate(next() as usize % d.len()),
+                1 => d.extend((0..next() % 300).map(|_| next() as u8)),
+                _ => {}
+            }
+            damaged.push(d);
+        }
+    }
+    // (Two of them are laid out as real firmware gave them: the Rust read them as Theos's log
+    // said of the test machine as a PC, and of a Dell Latitude E6530.)
+    let logged = [
+        (0, ["system \"QEMU Standard PC (Q35 + ICH9, 2009)\", board \"\", BIOS \"Debian distribution of EDK II 2025.02-8+deb13u1\" (11/08/2025), socket \"CPU 0\"", "   DIMM 0: 1024 MiB  0 MT/s (running at 0), QEMU ", ""]),
+        (1, ["system \"Dell Inc. Latitude E6530\", board \"Dell Inc. 058JJW A00\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"SOCKET 0\"", "   DIMM A: 8192 MiB DDR3 1600 MT/s (running at 1600), Hynix/Hyundai HMT41GS6AFR8A-PB", "   DIMM B: 8192 MiB DDR3 1600 MT/s (running at 1600), Hynix/Hyundai HMT41GS6AFR8A-PB"]),
+    ];
+    for (k, lines) in logged {
+        let want: Vec<&str> = lines.iter().copied().filter(|l| !l.is_empty()).collect();
+        let got = reference::smbios::said(&reference::smbios::parse(&made[k].1));
+        score.check(&format!("parts: {} made tables read as the real ones were logged", made[k].0), got == want, || format!("{:#?}", got));
+    }
+    for native in [true, false] {
+        let how = if native { "with machine code" } else { "interpreted" };
+        let mut kept = bravo::run::Kept::default();
+        for (name, t) in &made {
+            let b = reference::smbios::parse(t);
+            let (want, got) = (board_in_rust(&b), board_in_bravo(&code, t, native, &mut kept));
+            score.check(&format!("parts: the SMBIOS reader in Bravo reads {} tables as Rust does ({}, {} memory slots)", name, how, b.dimms.len()), got.as_ref() == Ok(&want), || format!("Rust:\n{}\nBravo:\n{:?}", want, got));
+        }
+        let wrong: Vec<String> = damaged.iter().filter_map(|t| {
+            let (want, got) = (board_in_rust(&reference::smbios::parse(t)), board_in_bravo(&code, t, native, &mut kept));
+            (got.as_ref() != Ok(&want)).then(|| format!("{:02x?}\nRust:\n{}\nBravo:\n{:?}", t, want, got))
+        }).take(1).collect();
+        score.check(&format!("parts: the SMBIOS reader in Bravo reads {} damaged tables as Rust does ({})", damaged.len(), how), wrong.is_empty(), || wrong.join("\n"));
+    }
+    // Where the tables are: both kinds of entry point, their places and sizes worth reading
+    // or not, and damaged ones.
+    let mut heads = Vec::new();
+    for three in [true, false] {
+        for (place, size) in [(0x7F8E_1000u64, 0x2F6), (0xF0000, 0x1234), (0, 100), (0x1000, 0), (0x1000, 1 << 20), (0x1000, (1 << 20) + 1), (0x1_2345_6000, 4096), (0x8000_0000_0000_1000, 4096)] {
+            let h = smbios_entry(three, place, size);
+            for _ in 0..100 {
+                let mut d = h.clone();
+                for _ in 0..1 + next() % 3 {
+                    let at = next() as usize % 32;
+                    d[at] = next() as u8;
+                }
+                heads.push(d);
+            }
+            heads.push(h);
+        }
+    }
+    heads.push(vec![0u8; 32]);
+    let mut kept = bravo::run::Kept::default();
+    let mut out = Out::new(1 << 20);
+    let wrong: Vec<String> = heads.iter().filter_map(|h| {
+        // (A place with the top bit set the Rust would have tried; the Bravo calls it none.)
+        let want = reference::smbios::tables_at(h).map(|(k, place, size)| (k as i64, place as i64, size as i64, reference::smbios::usable(place, size) && place < 1 << 63)).unwrap_or((0, 0, 0, false));
+        let bytes = Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(h.clone())));
+        let got = bravo::run::call_keeping(&code, "tables_at", vec![bytes], &mut out, Limits { share: false, ..Limits::default() }, &mut kept).ok().and_then(|t| {
+            let Value::Record(_, f) = &t else { return None };
+            let n = |k: usize| if let Some(Value::Whole(w)) = f.get(k) { *w } else { -1 };
+            let usable = matches!(bravo::run::call_keeping(&code, "usable", vec![t.clone()], &mut out, Limits { share: false, ..Limits::default() }, &mut kept), Ok(Value::Truth(true)));
+            Some((n(0), n(1), n(2), usable))
+        });
+        let want_seen = if want.0 == 0 { (0, 0, 0, false) } else { want };
+        (got != Some(want_seen)).then(|| format!("{:02x?}: Rust {:?}, Bravo {:?}", h, want_seen, got))
+    }).take(3).collect();
+    score.check(&format!("parts: the SMBIOS reader in Bravo finds the tables from {} entry points as Rust did", heads.len()), wrong.is_empty(), || wrong.join("\n"));
+}
+
 /// Not scancodes: hold AltGr (the right Alt, 224 then 56), let it go (224 then 184).
 const ALTGR: u8 = 0xF8;
 const NO_ALTGR: u8 = 0xF9;
@@ -2475,7 +2856,7 @@ const NO_ALTGR: u8 = 0xF9;
 /// to key, in a layout (1 the first).
 struct Typist<'a> {
     code: &'a bravo::code::Code,
-    kept: Vec<Value>,
+    kept: bravo::run::Kept,
     state: i64,
     waiting: String,
 }
@@ -2522,14 +2903,14 @@ impl Typist<'_> {
 fn keys_typed(score: &mut Score, folder: &Path) {
     let source = std::fs::read_to_string(folder.join("keys.bravo")).unwrap_or_default();
     let Ok(code) = compiled(&source, folder) else { return };
-    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state: 0, waiting: String::new() };
     let names: Vec<String> = match part_call(&code, "layout_names", Vec::new(), &mut t.kept) {
         Ok(Value::List(l)) => l.iter().map(text_of).collect(),
         _ => Vec::new(),
     };
     let index = |name: &str| names.iter().position(|n| n == name).map_or(0, |i| i as i64 + 1);
     let on = |layout: &str, seq: &[u8]| -> String {
-        let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+        let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state: 0, waiting: String::new() };
         t.types(index(layout), seq)
     };
     let (shift, caps, space) = (0x2Au8, 0x3Au8, 0x39u8);
@@ -2564,10 +2945,10 @@ fn keys_typed(score: &mut Score, folder: &Path) {
     score.check("keys in Bravo: two layouts: q, then й on the same key, q from the on-screen keyboard, q again", both == "qйqq", || both.clone());
     // The right Alt stays an Alt on a US keyboard (its shortcuts), and is AltGr on a German.
     let (alt, altgr) = (4, 16);
-    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state: 0, waiting: String::new() };
     t.types(us, &[ALTGR]);
     score.check("keys in Bravo: US: the right Alt is an Alt", t.state & (alt | altgr) == alt, || format!("state {}", t.state));
-    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state: 0, waiting: String::new() };
     t.types(index("German"), &[ALTGR]);
     score.check("keys in Bravo: German: the right Alt is AltGr, not Alt", t.state & (alt | altgr) == altgr, || format!("state {}", t.state));
     // Every layout types the alphabet of its script and the digits somewhere.
@@ -2578,7 +2959,7 @@ fn keys_typed(score: &mut Score, folder: &Path) {
         for sc in 0x02..=0x56u8 {
             // (Lithuanian keeps its digits on AltGr: the top row is letters.)
             for state in [0, 1, altgr, 1 | altgr] {
-                let mut t = Typist { code: &code, kept: Vec::new(), state, waiting: String::new() };
+                let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state, waiting: String::new() };
                 let (kind, letter) = t.key(i as i64 + 1, sc);
                 if let (1, Some(c)) = (kind, letter.chars().next()) {
                     if c.is_alphabetic() {
@@ -2756,6 +3137,7 @@ fn parts_exact(score: &mut Score) {
     days_exact(score, &folder);
     keys_exact(score, &folder, 9);
     keys_typed(score, &folder);
+    smbios_exact(score, &folder);
     // Made ready as the kernel's build makes it (`bravoc`), its machine code kept apart: read
     // back with that machine code, it has it and reads as before; with a byte of it changed,
     // or made for values laid out otherwise, it runs as instructions, and still reads right.
