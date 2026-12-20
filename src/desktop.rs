@@ -3152,8 +3152,12 @@ impl Desktop {
             }
             self.notice_read = msg;
         }
+        let stuck = self.usb.stuck();
         if self.usb.poll() {
             let ids: Vec<u32> = self.usb.drives.iter().map(|d| d.id).chain(self.usb.phones.iter().map(|p| p.id)).collect();
+            if self.usb.stuck() > stuck {
+                self.toast = Some((String::from("A USB device that's plugged in isn't working - Files can try it again"), now + 10 * HZ));
+            }
             if let Some(p) = self.usb.phones.iter().find(|p| !self.drive_ids.contains(&p.id)) {
                 let msg = match p.problem {
                     Some(hint) => format!("{} connected. {}", p.name, hint),

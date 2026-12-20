@@ -705,6 +705,9 @@ extern "C" fn kernel_main() -> ! {
         xhci::DEAF.store(true, core::sync::atomic::Ordering::Relaxed);
         kprintln!("usb: test: the USB 3 controller's word about its ports is ignored (testdeafusb)");
     }
+    if let Some(n) = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("").split_whitespace().find_map(|w| w.strip_prefix("testfailusb=")).and_then(|v| v.parse::<u32>().ok()) {
+        usb::FAIL_TEST.store(n, core::sync::atomic::Ordering::Relaxed);
+    }
     let mut usb = Usb::init(boot_disk, boot_disk.is_some() && !boot_internal);
     // Boot option "testphone": a pretend phone (QEMU can't emulate one here).
     if EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).is_some_and(|c| c.split_whitespace().any(|w| w == "testphone")) {

@@ -341,6 +341,18 @@ impl Files {
     fn drives_btn(r: Rect) -> Rect {
         Rect::new(r.x + 10, r.y + r.h - 52, SIDE_W - 20, 40)
     }
+    /// "Try again", under the drives in the list on the left, when a device plugged in
+    /// couldn't be set up (`n`: how many places the list has); None when there's none, or
+    /// no room for it above Drives.
+    fn try_again(r: Rect, n: usize, usb: &Usb) -> Option<Rect> {
+        if usb.stuck() == 0 {
+            return None;
+        }
+        let top = Self::side_item(r, n.max(3)).y + if n <= 3 { 30 } else { 0 };
+        let b = Rect::new(r.x + 20, top + 50, SIDE_W - 40, 32);
+        (b.y + b.h + 8 < Self::drives_btn(r).y).then_some(b)
+    }
+
     fn side_item(r: Rect, i: usize) -> Rect {
         let extra = if i >= 3 { 30 } else { 0 }; // gap + "USB drives" heading
         Rect::new(r.x + 10, r.y + 16 + i as i32 * 44 + extra, SIDE_W - 20, 38)
@@ -524,6 +536,13 @@ impl Files {
         }
         if items.len() == 3 {
             c.text(r.x + 20, Self::side_item(r, 3).y + 4, "None plugged in", Size::Small, false, rgb(160, 164, 170));
+        }
+        // A device plugged in that couldn't be set up (three tries, then it's left alone):
+        // offered to be tried again, as unplugging it and plugging it in again would.
+        if let Some(b) = Self::try_again(r, items.len(), usb) {
+            c.text(r.x + 20, b.y - 46, "A plugged-in device", Size::Small, true, rgb(190, 60, 50));
+            c.text(r.x + 20, b.y - 24, "isn't working.", Size::Small, false, DIM);
+            button(c, b, "Try again", false, true);
         }
         let d = Self::drives_btn(r);
         c.round_rect(d.x, d.y, d.w, d.h, 8, rgb(226, 230, 236));
@@ -1386,6 +1405,15 @@ impl Files {
 
         if Self::drives_btn(r).contains(x, y) {
             return FilesAction::OpenApp(App::Disks);
+        }
+        if Self::try_again(r, 3 + usb_places(usb).len(), usb).is_some_and(|b| b.contains(x, y)) {
+            usb.look_again();
+            self.refresh(storage, usb);
+            return FilesAction::Changed(String::from(if usb.stuck() == 0 {
+                "Looked again: it's working now"
+            } else {
+                "It still isn't working: unplug it and plug it in again (or try another port)"
+            }));
         }
         // Sidebar
         let mut places = Vec::from([Place::Library, Place::Vault, Place::Bin]);

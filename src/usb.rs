@@ -197,6 +197,8 @@ pub struct Usb {
 /// started by its address rather than as a PCI device, as the Raspberry Pi 5's (in RP1) are,
 /// so that path is tried in a virtual machine.
 pub static TEST_MMIO_XHCI: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Boot option "testfailusb=N": how many devices' setting up is still to fail.
+pub static FAIL_TEST: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 pub static FILES_TEST_AT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static FILES_TEST_SECRET: crate::sync::Mutex<String> = crate::sync::Mutex::new(String::new());
 /// When (in ticks) "selftest=copyto" with "selftest-delay" runs: for cards put in later.
@@ -603,6 +605,8 @@ impl Usb {
                     }
                     if tries + 1 == 3 {
                         kprintln!("usb: {} port {}: the device there couldn't be set up; left alone until it's plugged in again", self.hcs[ci].kind(), port);
+                        // (Said as a change: Files offers to try it again.)
+                        changed = true;
                     }
                 }
             }
@@ -657,6 +661,7 @@ impl Usb {
                         }
                         if tries + 1 == 3 {
                             kprintln!("usb: hub {} port {}: the device there couldn't be set up; left alone until it's plugged in again", hslot, port);
+                            changed = true;
                         }
                     }
                 }
@@ -695,6 +700,13 @@ impl Usb {
     }
 
     fn attach(&mut self, ci: usize, place: Place, speed: Speed) -> bool {
+        // (Boot option "testfailusb=N": the first N devices set up fail, as one that won't
+        // answer does, to try what's done then.)
+        if FAIL_TEST.load(Relaxed) > 0 {
+            FAIL_TEST.fetch_sub(1, Relaxed);
+            kprintln!("usb: port {} route {:#x}: device setup failed: made to fail (testfailusb)", place.root_port, place.route);
+            return false;
+        }
         let slot = match self.hcs[ci].enable_slot() {
             Ok(s) => s,
             Err(e) => {
@@ -2321,6 +2333,25 @@ impl Usb {
             }
         }
         kprintln!("usb: Theos's stick wasn't found on any USB controller");
+    }
+
+    /// How many devices are plugged in that couldn't be set up, three tries each, and are
+    /// left alone until they're plugged in again (or `look_again`): what Files offers to try
+    /// again for.
+    pub fn stuck(&self) -> usize {
+        self.failed.iter().filter(|f| f.3 >= 3).count()
+    }
+
+    /// Asked for (Files' "Try again"): every device that couldn't be set up tried again
+    /// now, and every port looked at afresh. True if a drive came or went.
+    pub fn look_again(&mut self) -> bool {
+        let stuck = self.stuck();
+        self.failed.clear();
+        self.next_sweep = 0;
+        self.next_hub_poll = 0;
+        let changed = self.poll();
+        kprintln!("usb: looked again (asked for; {} device(s) that couldn't be set up): {} device(s), {} drive(s), {} still not set up", stuck, self.devs.len(), self.drives.len(), self.stuck());
+        changed
     }
 
     /// For the diagnostics screen: every controller and what's plugged into its ports.
