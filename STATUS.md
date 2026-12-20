@@ -78,6 +78,14 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Six more parts in Bravo** (20 December, last): Later.txt, People.txt, contacts' vCard
+  files and birthdays, which sensor chip a board has and what its registers mean, the
+  battery's charge, time left and health, and spelling's suggestions are worked out by
+  parts in Bravo, each the same as the Rust on thousands of made and damaged cases. The
+  kernel asks a part with values checked against what its function takes (`parts::ask`),
+  and apps ask the kernel's parts too (`call::PART`: the Contacts app, every app's
+  spelling). Holding them against the Rust found a fault of the Rust's (the number for
+  someone new) and one of machine code's.
 - **Fields held through loops** (20 December, after): a loop with one way out keeps a
   record's whole-number fields in places of its own (in registers), a `for`'s step written
   out is known, and every kind check and field read is an instruction shorter: the
@@ -350,9 +358,15 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    fields, each checked against a Rust table, until the settings themselves are Bravo's.
    Then (20 December) the holidays, daylight saving, the towns and the sun and the moon
    (`dates.bravo`, `sky.bravo`), and the keys with the 40 keyboard layouts (`keys.bravo`,
-   `layouts.bravo`), and the SMBIOS reader (`smbios.bravo`). Left in Rust for now: the EDID
-   reader's Rust, which answers if the part can't, until a real PC's log shows the part
-   reading its monitors.
+   `layouts.bravo`), and the SMBIOS reader (`smbios.bravo`). Then (20 December, last)
+   Later.txt, People.txt, contacts, the sensor chips, the battery's figures and spelling's
+   suggestions (`later.bravo`, `people.bravo`, `contacts.bravo`, `hwmon.bravo`,
+   `battery.bravo`, `spell.bravo`), with `parts::ask` for the kernel and `call::PART` for
+   apps. Next of the same kind: Calendar.txt and when repeating events fall, Notes.txt, what
+   the firmware's processor and thermal packages mean (`_PSS`, `_CST`, the thermal zones'
+   limits) and its brightness levels (`_BCL`), and Search's matching. Left in Rust for now:
+   the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
+   part reading its monitors.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
