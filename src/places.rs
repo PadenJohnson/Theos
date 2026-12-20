@@ -219,6 +219,20 @@ pub fn chosen(n: u16) -> Option<&'static Place> {
     PLACES.get((n as usize).checked_sub(1)?)
 }
 
+/// The town chosen in Settings now, as the desktop last said (for an app that asks about
+/// the sun and the moon: `appabi::about`).
+static CHOSEN: core::sync::atomic::AtomicU16 = core::sync::atomic::AtomicU16::new(0);
+
+#[allow(dead_code)] // (the kernel's: the separate apps read Settings themselves)
+pub fn set_chosen(n: u16) {
+    CHOSEN.store(n, core::sync::atomic::Ordering::Relaxed);
+}
+
+#[allow(dead_code)]
+pub fn chosen_now() -> Option<&'static Place> {
+    chosen(CHOSEN.load(core::sync::atomic::Ordering::Relaxed))
+}
+
 /// The country whose holidays a town keeps (`holidays.rs`; 0: no town, the United States).
 pub fn country(n: u16) -> crate::holidays::Country {
     use crate::holidays::Country::*;

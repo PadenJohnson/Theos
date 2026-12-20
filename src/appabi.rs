@@ -278,6 +278,15 @@ pub mod about {
     pub const MEMORY: u64 = 1;
     pub const MEMORY_FREE: u64 = 2;
     pub const BATTERY: u64 = 3;
+    /// Today where the computer is (Settings, Date & time: the town; `NONE` when none is
+    /// chosen): when the sun rises and sets, in minutes after midnight on the town's clock
+    /// (`NONE`: it doesn't today), and how many minutes it's up (1440: all day).
+    pub const SUNRISE: u64 = 4;
+    pub const SUNSET: u64 = 5;
+    pub const DAYLIGHT: u64 = 6;
+    /// The moon at the day's middle: the angle from the sun to it along the sky in tenths
+    /// of a degree (0 new, 1800 full), and how much of it is lit, in hundredths, << 16.
+    pub const MOON: u64 = 7;
 }
 
 /// What `call::LEAF` does (in a's lowest byte). `OPEN` (b, c = words; `wire`: the window's

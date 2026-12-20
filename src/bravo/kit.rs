@@ -214,6 +214,19 @@ pub const TIME: Kit = Kit {
         f("minute", &[], Whole),
         f("second", &[], Whole),
         w("wait", &[("seconds", Number)], Nothing, Waits::Always),
+        // (How the person's clock shows times, and the sun and the moon today where the
+        // computer is: Settings, Date & time. Minutes after midnight; daylight's nothing
+        // when no town is chosen there.)
+        f("hours24", &[], Truth),
+        f("sunrise", &[], MaybeWhole),
+        f("sunset", &[], MaybeWhole),
+        f("daylight", &[], MaybeWhole),
+        f("moon", &[], Text),
+        f("moon_lit", &[], Whole),
+        // (An alarm rung by Theos, heard with the app's window hidden; and an app at work,
+        // which closing its window only hides.)
+        f("sound_alarm", &[("words", Text)], Nothing),
+        f("busy", &[("on", Truth)], Nothing),
     ],
     values: &[],
 };

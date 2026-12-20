@@ -53,12 +53,12 @@ fn printer_number(id: print::PrinterId) -> (u8, u32) {
 
 fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     use crate::user::{programs as p, Hosted};
-    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
+    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Clock, Hosted::new("Clock", &p::CLOCK, 12)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
     for g in GAMES {
         v.push((g, Hosted::new(g.name(), &p::GAMES, g.game().unwrap() as u64)));
     }
     // The everyday tools: one program, started for one of them (`apps/tools`).
-    for (k, (app, prog)) in [(App::Lab, &p::LAB), (App::Guide, &p::GUIDE), (App::Mail, &p::MAIL), (App::Camera, &p::CAMERA), (App::Recorder, &p::RECORDER), (App::Clock, &p::CLOCK), (App::Calendar, &p::CALENDAR), (App::Notes, &p::NOTES), (App::Contacts, &p::CONTACTS), (App::PhotoFrame, &p::PHOTO_FRAME)].into_iter().enumerate() {
+    for (k, (app, prog)) in [(App::Lab, &p::LAB), (App::Guide, &p::GUIDE), (App::Mail, &p::MAIL), (App::Camera, &p::CAMERA), (App::Recorder, &p::RECORDER), (App::Calendar, &p::CALENDAR), (App::Notes, &p::NOTES), (App::Contacts, &p::CONTACTS), (App::PhotoFrame, &p::PHOTO_FRAME)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // Music and the media editors (`apps/media` numbers them in this order).
@@ -712,7 +712,7 @@ pub struct Desktop {
     last_input: u64,
     pointer: (i32, i32),
     calendar: crate::calendar::CalendarApp,
-    clock_app: crate::clock::ClockApp,
+    alarms: crate::clock::Alarms,
     /// The Recording Studio's red dot on the dock, as last drawn.
     studio_dot: bool,
     /// Something changed that no input or tick asked to draw (an app opened by a boot option).
@@ -968,7 +968,7 @@ impl Desktop {
             last_input: 0,
             pointer: (-1, -1),
             calendar: crate::calendar::CalendarApp::new(),
-            clock_app: crate::clock::ClockApp::new(),
+            alarms: crate::clock::Alarms::new(),
             studio_dot: false,
             draw_soon: false,
             osk: crate::osk::Osk::new(),
@@ -1163,6 +1163,8 @@ impl Desktop {
         crate::speech::vits::set_numbers(n.numbers);
         // The Calendar's holidays: the chosen town's country's.
         crate::holidays::set_country(crate::places::country(n.place));
+        // (And for the apps that ask about the sun and the moon there.)
+        crate::places::set_chosen(n.place);
         if n != old {
             self.settings_rev += 1;
         }
@@ -2492,7 +2494,7 @@ impl Desktop {
         match name {
             "Clock.txt" => {
                 let t = text(self, false);
-                self.clock_app.load(t.as_deref());
+                self.alarms.load(t.as_deref());
             }
             "Calendar.txt" => {
                 let t = text(self, true);
@@ -3285,9 +3287,9 @@ impl Desktop {
         }
         // The alarms (they ring with the Clock closed) and the birthdays (for the Calendar and
         // the desktop), likewise.
-        if !self.clock_app.loaded() && self.storage.library.is_some() {
+        if !self.alarms.loaded() && self.storage.library.is_some() {
             let t = self.storage.read_root_file(&mut self.usb, "Clock.txt");
-            self.clock_app.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
+            self.alarms.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
         }
         if !self.contacts.loaded() && self.storage.library.is_some() {
             let t = self.read_own("Contacts.vcf");
@@ -8068,8 +8070,8 @@ impl Desktop {
         if changed {
             self.check_dst();
             self.check_reminders();
-            if self.clock_app.loaded() {
-                let (rung, save) = self.clock_app.due(self.date, h, m);
+            if self.alarms.loaded() {
+                let (rung, save) = self.alarms.due(self.date, h, m);
                 for t in rung {
                     self.ring(t);
                 }

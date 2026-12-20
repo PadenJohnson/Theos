@@ -136,10 +136,8 @@ pub mod programs {
     pub static MAIL: Program = tool("Mail", super::right::FILES, rgb(246, 247, 250));
     pub static CAMERA: Program = tool("Camera", super::right::CAMERA | super::right::FILES, rgb(20, 22, 26));
     pub static RECORDER: Program = tool("Voice Recorder", super::right::SOUND_IN | super::right::FILES, rgb(246, 247, 250));
-    /// The Clock keeps the alarms in Clock.txt (the desktop rings them, the Clock closed or
-    /// not); the Calendar, Notes and Contacts keep each person's own (the Calendar reads
-    /// Contacts for the birthdays).
-    pub static CLOCK: Program = Program { name: "Clock", image: TOOLS, memory_mib: 256, files: &["Clock.txt"], own_files: &[], rights: 0, settings: &[], background: rgb(246, 247, 250) };
+    /// The Calendar, Notes and Contacts keep each person's own (the Calendar reads Contacts
+    /// for the birthdays).
     pub static CALENDAR: Program = Program { name: "Calendar", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Calendar.txt", "Contacts.vcf"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
     pub static NOTES: Program = Program { name: "Notes", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Notes.txt"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
     /// Photo Frame: the screensaver's and the photo frame's four choices, which it may change.
@@ -192,6 +190,11 @@ pub mod programs {
 
     /// The Game Studio: written in Bravo too (`apps/bravo/studio.bravo`).
     pub static GAME_STUDIO: Program = doc("Game Studio", &[], rgb(232, 238, 246));
+
+    /// The Clock: in Bravo as well (`apps/bravo/clock.bravo`). It keeps the alarms in
+    /// Clock.txt, which the desktop reads to ring them, the Clock closed or not; it needs
+    /// nothing else of Theos's.
+    pub static CLOCK: Program = Program { name: "Clock", image: DOCS, memory_mib: 512, files: &["Clock.txt"], own_files: &[], rights: 0, settings: &[], background: rgb(250, 250, 252) };
 
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.
@@ -1292,6 +1295,7 @@ impl Process {
                     about::MEMORY => heap as u64,
                     about::MEMORY_FREE => heap.saturating_sub(used) as u64,
                     about::BATTERY => battery_now().map_or(call::NONE, |p| p as u64),
+                    about::SUNRISE | about::SUNSET | about::DAYLIGHT | about::MOON => sky_now(a).unwrap_or(call::NONE),
                     _ => call::NONE,
                 });
             }
@@ -4355,6 +4359,34 @@ fn new_page() -> *mut u8 {
 
 fn free_page(p: *mut u8) {
     unsafe { alloc::alloc::dealloc(p, Layout::from_size_align(PAGE as usize, PAGE as usize).unwrap()) }
+}
+
+/// The sun and the moon today where the computer is, as an app asks (`appabi::about`'s
+/// SUNRISE, SUNSET, DAYLIGHT and MOON). None: no town is chosen in Settings, or the sun
+/// doesn't rise (or set) today. (The moon is the same wherever the town is: without one, at
+/// the middle of the day in UTC.)
+fn sky_now(what: u64) -> Option<u64> {
+    use crate::appabi::about;
+    let (y, m, d) = crate::rtc::date();
+    let minutes = |v: f64| (real::round(v) as i64).rem_euclid(1440) as u64;
+    if what == about::MOON {
+        let moon = match crate::places::chosen_now() {
+            Some(pl) => crate::places::today(pl, y, m, d).moon,
+            None => crate::math::sun::moon(crate::math::sun::julian_day(y as i32, m as u32, d as u32, 720.0)),
+        };
+        let lit = real::round(moon.lit.clamp(0.0, 1.0) * 100.0) as u64;
+        return Some((real::round(moon.elongation * 10.0) as u64 % 3600) | lit << 16);
+    }
+    let sun = crate::places::today(crate::places::chosen_now()?, y, m, d).sun;
+    match what {
+        about::SUNRISE => sun.rise.map(minutes),
+        about::SUNSET => sun.set.map(minutes),
+        _ => Some(match (sun.rise, sun.set) {
+            (Some(r), Some(s)) => real::round(s - r).clamp(0.0, 1440.0) as u64,
+            _ if sun.up_all_day => 1440,
+            _ => 0,
+        }),
+    }
 }
 
 /// How full the battery is (0 to 100), on a computer that has one and says.
