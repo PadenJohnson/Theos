@@ -250,7 +250,17 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    list read for an item or its count where it is; bits by a count written out and
    dividing by a power of two as one instruction; lists of numbers let go of at once.
    Measured and not built: a loop's checks made once before it (2%), a list's count kept
-   in a register through a loop (3%). Next for the compiler, with lists of bytes and of
+   in a register through a loop (3%); and (19 December) an outer loop's values left in
+   their registers through an inner loop (no change: the inner loop then runs short of
+   registers and reloads its own each round), and the "whole number" byte written only
+   where memory may not say so already (unsound as tried: a value kept in a register hasn't
+   reached memory; it needs every frame to start its whole-number names as 0, about 4%).
+   The unpacker's profile now (machine code only, Pi 4): 21% of samples on loads from the
+   frame (a record's and a list's address read again for each use, values reloaded at loop
+   edges), 4.6% stores, 4.3% "whole number" bytes, 3.4% the round counter, 3.6% kind checks.
+   What would help, in order: a record's fields and a list's address kept in registers
+   through a loop; on ARM, the ten registers kept for the caller (x19 to x28) used as well
+   (the PC has no more to give); the round counter in a register. Next for the compiler, with lists of bytes and of
    16- and 32-bit numbers done (2): registers for a whole function, and numbers (not only
    whole numbers) kept.
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
@@ -282,7 +292,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    (solid and see-through things, labels, shadows on a table), checked against a player of
    the chip's commands; **works on the E6530** (19 December): at the fastest clock, which
    it now asks for while 3D jobs come, the chip draws a picture in 5.6 ms (17.2 before),
-   and copying it back, 10.4 ms, is the largest part left. Next, in order: the picture and its depths kept in the chip's
+   and copying it back, 10.4 ms, is the largest part left: the colours (6.3 MB at that
+   size) and, with shadows or contact shading, the depths, which are un-tiled into a buffer
+   of Theos's own and then copied again into the app (the app's memory isn't in one piece).
+   The processor finishes each picture (the lamp's shadows, the samples made pixels, contact
+   shading), so it needs them back until those are the chip's own programs too. A first
+   step: the depths un-tiled straight into the app's memory, a piece at a time (one 6.3 MB
+   copy fewer; only the E6530 can say what that's worth). Next, in order: the picture and its depths kept in the chip's
    memory instead of copied, with the chip's own four samples a pixel and smaller copies of
    pictures; the stage's shaders as the chip's own programs (an assembler checked by the
    same player), so chrome and water go to the chip too; the desktop's windows as layers
