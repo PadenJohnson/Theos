@@ -168,8 +168,9 @@ Nothing turns into something else silently, with one exception: a whole number w
 number is wanted becomes one (`price * count`). The other way round is asked for by name:
 `round(x)`, `floor(x)`, `ceiling(x)`.
 
-Inside a text, `{...}` holds anything to be worked out and put there. `\n`, `\t`, `\"`,
-`\\` and `\{` are a new line, a tab, a quote, a backslash and a brace.
+Inside a text, `{...}` holds anything to be worked out and put there. `\n`, `\t`, `\r`,
+`\"`, `\\` and `\{` are a new line, a tab, a carriage return (which files from elsewhere
+end their lines with before the new line), a quote, a backslash and a brace.
 
 ### Signs
 
@@ -1477,8 +1478,10 @@ stops making things from taking the computer's memory.
    either processor on either (the PC's is made on the Pi), with the layout of values it
    was made for kept in the bytes: the kernel uses the machine code only where its own
    values are laid out the same. The kernel has no compiler: only what runs a program made
-   ready, and calls one of its functions as Rust calls a function (`run::call`). The first
-   part is the EDID reader (`src/parts/edid.bravo`). Next, each when it measures as worth it: Theos's own
+   ready, and calls one of its functions as Rust calls a function (`run::call`, or
+   `run::call_keeping`, which keeps the program's constants from one call to the next). The
+   parts are the EDID reader and the alarms (`src/parts/`), whose machine code the kernel
+   carries apart, once, among its own code. Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
    that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive
    doesn't hold to seal them with (the security chip: a changed file must never run as a

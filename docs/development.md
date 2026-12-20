@@ -95,6 +95,7 @@ may point the other way now.)
 - [Lists of 16- and 32-bit numbers (2026-12-19, late night)](#lists-of-16--and-32-bit-numbers-2026-12-19-late-night)
 - [The Clock in Bravo (2026-12-19, last)](#the-clock-in-bravo-2026-12-19-last)
 - [Bravo inside the kernel: the EDID reader first (2026-12-19, after the Clock)](#bravo-inside-the-kernel-the-edid-reader-first-2026-12-19-after-the-clock)
+- [What the EDID reader taught the compiler, and the alarms in Bravo (2026-12-19, last of the day)](#what-the-edid-reader-taught-the-compiler-and-the-alarms-in-bravo-2026-12-19-last-of-the-day)
 
 **Games and 3D**
 
@@ -3997,6 +3998,68 @@ so how quick it is doesn't matter yet; the Settings.txt reader is to come second
   kernel) 0.8 ms an EDID. The machine code is big for what it does: 113 KB on ARM and
   166 KB on the PC for 347 lines, and the bytes of the program carry a second copy of it.
   None of it matters for EDIDs; it does for the next parts, which wait for the compiler.
+
+## What the EDID reader taught the compiler, and the alarms in Bravo (2026-12-19, last of the day)
+
+The two things recommended after the EDID reader: what its profile said the compiler
+lacked, and the next of the kernel's parts in Bravo.
+
+**The compiler** (`lower.rs`; `bravotest ins` now marks each instruction that has machine code
+of its own with `*`, and says how many of a function's have):
+
+- **Comparisons of what instructions work out**: a comparison whose sides are a record's
+  field, a `machine` word for bits, `min`, `max` or `abs` of whole numbers, or an item of a
+  list of numbers (`bits_and(flags, 0x80) is not 0`, `o.hact is t.hact`) is worked out by
+  instructions now, where it was left whole to the interpreter.
+- **`min`, `max` and `abs` of whole numbers** are instructions (a move and a comparison);
+  `abs` of the most negative whole number stops the program as the subtraction it becomes
+  does, with the same sentence. Of numbers they stay as they were (a number that isn't one,
+  NaN, makes them other than a comparison).
+- **A record's fields** that instructions can work out are worked out into working places
+  first, in order; the interpreter then only makes the record of them.
+- **Lists written out in full** (every item a number, truth or text written out) are made
+  once, as the program starts, among its constants, and shared where they're used (a list
+  that's shared is copied before it's changed): the reader's tables built a list or two at
+  every call.
+- **A part's constants are kept between calls** (`run::call_keeping`): with the lists made
+  once, every call had been making all of them first.
+- **Copies of a function written in share their places**: each copy of a small function
+  written into its caller had places of its own, which every call filled and emptied (the
+  reader's `vic` had 108, for its 18 copies of `made`). The next copy of the same function
+  (the same types in the same places) now takes the places of one that's over, and how many
+  a function needs is found by turning it into instructions once to see: `vic` 23 places,
+  `timings` 61 instead of 100.
+
+Measured (`bravotest engine`, Pi 4): an EDID read in 41 to 67 us instead of 53 to 111 (38 to
+61 times Rust, from 67 to 95); the unpacker and the Calculator as before (3.8 ms; 6 times
+Rust). The machine code is a fifth smaller (89 KB on ARM, 126 KB on the PC, from 113 and
+166). And the kernel carries it once now (`image.rs`: a program may say its machine code is
+**kept apart**, giving only its length and a sum of its bytes; `from_bytes_apart` takes it
+from wherever it's kept, and uses it only if it's the same): 114 KB in the kernel for the
+EDID reader on ARM instead of 246. What's left is spread over the interpreter: records and
+lists made, calls, and a few microseconds of making a frame for each call from Rust.
+
+**The alarms, the second part** (`src/parts/alarms.bravo`, 160 lines), chosen before the
+Settings.txt reader: that one is mostly glue around the 75 fields of a Rust structure, each
+checked against a Rust table, so little of it would move; the alarms are all of
+`src/clock.rs`, which is deleted. Clock.txt is read, written, and asked every minute which
+alarms go off (`due`: the names to ring, and the file again if an alarm for just once
+switched itself off) by the same Bravo for the desktop (`parts::Alarms`) and for the Clock,
+which uses the file (`use "alarms"`; `player::BUILT` now carries the Bravo files a built-in
+app uses, `Beside::Carried`, and `tools/bravotest` finds them for the apps' scripts among
+`src/parts`). The Clock's own reading of Clock.txt is gone with it.
+
+- Read exactly as the Rust read it, which `tools/bravotest` holds it against (the Rust kept
+  there): on six Clock.txt files made the way the Clock writes them, with carriage returns,
+  lines of other kinds, names with spaces, and numbers missing, too big, below nought or
+  past a second colon, and on each damaged at random three hundred times; at each alarm's
+  minute, the minutes either side and 7:00, on every day of the week (109,179 times asked),
+  with machine code and without. The one difference the damaged files found was a carriage
+  return at the very end of a file with no new line after it, which Rust left in the name;
+  Bravo now has `\r` in texts (a carriage return, for files from elsewhere), and reads it
+  as Rust did.
+- `selftest=parts` rings two alarms at 7:30 on a Monday (one for just once, which switches
+  itself off) and nothing at 7:30 on the Saturday after (the other is for weekdays).
 
 # Games and 3D
 

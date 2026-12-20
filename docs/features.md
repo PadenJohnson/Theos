@@ -1263,7 +1263,8 @@ Kids mode.
     refresh rate it takes, whether it's HDMI). It's made ready when Theos is built,
     machine code and all, and carried inside Theos, which has no compiler of its own; it
     reads every monitor's EDID it's been tried on exactly as the Rust reader it replaces,
-    which stays only to check it against and in case it can't answer.
+    which stays only to check it against and in case it can't answer. The second rings the
+    alarms: Theos and the Clock read Clock.txt with the same Bravo file now.
   - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
     where a list of whole numbers takes sixteen bytes an item: for files, pictures and
     anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,
