@@ -75,6 +75,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The Clock in Bravo** (19 December, last): the third of Theos's own apps written in
+  Bravo, the Rust one gone (the alarms, the timer, the stopwatch, the box for an alarm, the
+  sun and the moon); Theos still rings the alarms every minute from Clock.txt, which the
+  Bravo Clock reads and writes. Bravo's `time` gained eight words for it, each usable by
+  any program: the person's 12- or 24-hour clock, today's sunrise, sunset, daylight and
+  moon, `sound_alarm` and `busy`.
 - **Theos 0.9, the first checkpoint** (19 December): the USB images on GitHub are 0.9
   (build 946), made, started in the test machine as a PC (UEFI and old BIOS) and as a
   Raspberry Pi, and published by `tools/release.sh`; they stay so until 0.10. The first try
@@ -444,8 +450,10 @@ Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
    about 50 ms on a Pi 4: the Calculator is 41); programs kept on the drive between
    restarts, sealed with a key the drive doesn't hold (after the security chip, Locking
    7); machine code made for the very processor it's on, while it's idle, and kept.
-3. **More of Theos's own apps in Bravo**: the Clock, then Notes; for them, an app closing
-   itself.
+3. **More of Theos's own apps in Bravo**: Notes, then Contacts (the Clock done 19
+   December); for them, an app closing itself, a box to type in on a canvas that fills the
+   window (the Clock types its alarm's name a letter at a time, with no place in the middle
+   of it), and Undo through Theos's notice (the Clock has its own Undo button meanwhile).
 4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
