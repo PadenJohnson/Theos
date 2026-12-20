@@ -198,6 +198,16 @@ impl Asm for X64 {
         self.code.push(0x58 | (r(reg) & 7));
     }
 
+    fn less_one(&mut self, d: u8, a: u8) {
+        // mov d, a; dec d
+        if d != a {
+            self.mov(d, a);
+        }
+        self.rex(true, 0, r(d));
+        self.code.push(0xFF);
+        self.code.push(0xC8 | (r(d) & 7));
+    }
+
     fn round(&mut self, out: Label) {
         // mov r8, [r9]; test r8, r8; jz out; dec r8; mov [r9], r8
         self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);

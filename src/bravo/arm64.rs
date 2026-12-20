@@ -227,6 +227,11 @@ impl Asm for Arm64 {
         self.put(0xF841_07E0 | x(r));
     }
 
+    fn less_one(&mut self, d: u8, a: u8) {
+        // sub d, a, #1
+        self.put(0xD100_0400 | x(a) << 5 | x(d));
+    }
+
     fn round(&mut self, out: Label) {
         self.ldr(T, CTX, 0);
         // cbz x13, out

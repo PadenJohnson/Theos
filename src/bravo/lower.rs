@@ -572,6 +572,286 @@ fn renamed(b: Block, map: &[u32]) -> Block {
     block(b, &m)
 }
 
+/// A record's whole-number fields a loop can keep in places of its own while it goes round
+/// (its condition and body): each the record's name, the field, and whether the loop
+/// writes it. Only for a loop with one way out, its condition (no call, `fail`, `return`,
+/// `leave` or `try` in it, nothing that waits, nothing of a window's), and only records the
+/// loop uses by those fields alone (read, or set), so each field's own place stands for it
+/// until the loop's done, when the fields set are written back. (A stop ends the program,
+/// so nothing sees the record in between.)
+fn loop_fields(cond: &Expr, body: &Block, own: Option<u32>, types: &[Type], fields: &[Vec<Type>], locals: u32) -> Vec<(u32, u32, bool)> {
+    struct Seen {
+        bad: bool,
+        whole: Vec<u32>,
+        used: Vec<(u32, u32, bool)>,
+    }
+    let record = |s: u32| -> Option<usize> {
+        match types.get(s as usize) {
+            Some(Type::Record(r)) if s < locals => Some(*r),
+            _ => None,
+        }
+    };
+    let whole_field = |s: u32, k: u32| record(s).and_then(|r| fields.get(r)).and_then(|f| f.get(k as usize)) == Some(&Type::Whole);
+    fn note(seen: &mut Seen, s: u32, k: u32, write: bool) {
+        match seen.used.iter_mut().find(|(r, f, _)| *r == s && *f == k) {
+            Some(u) => u.2 |= write,
+            None => seen.used.push((s, k, write)),
+        }
+    }
+    fn expr(x: &Expr, seen: &mut Seen, whole_field: &dyn Fn(u32, u32) -> bool) {
+        let e = |x: &Expr, seen: &mut Seen| expr(x, seen, whole_field);
+        match x {
+            Expr::Field(inner, k) => match &**inner {
+                Expr::Local(s) => {
+                    if whole_field(*s, *k) {
+                        note(seen, *s, *k, false);
+                    }
+                }
+                other => e(other, seen),
+            },
+            Expr::Local(s) => seen.whole.push(*s),
+            Expr::Take(_) | Expr::From(_) | Expr::Try(..) | Expr::Kept(..) => seen.bad = true,
+            Expr::Call(..) => seen.bad = true,
+            Expr::Kit(k, f, v, _) => {
+                if bit_op(*k, *f).is_none() {
+                    seen.bad = true;
+                }
+                v.iter().for_each(|x| e(x, seen));
+            }
+            Expr::Builtin(b, args, _) => {
+                if matches!(b, Builtin::Ask | Builtin::Copy | Builtin::Copied | Builtin::Random) {
+                    seen.bad = true;
+                }
+                for a in args {
+                    match a {
+                        Arg::Value(x) => e(x, seen),
+                        Arg::Change(p) => place(p, seen, whole_field, true),
+                    }
+                }
+            }
+            Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => v.iter().for_each(|x| e(x, seen)),
+            Expr::Table(pairs) => pairs.iter().for_each(|(k, v)| {
+                e(k, seen);
+                e(v, seen);
+            }),
+            Expr::Pieces(pieces) => pieces.iter().for_each(|p| {
+                if let TextPiece::Code(x) = p {
+                    e(x, seen);
+                }
+            }),
+            Expr::Neg(a, _, _) | Expr::Not(a) => e(a, seen),
+            Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::Binary(_, a, b, _) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) => {
+                e(a, seen);
+                e(b, seen);
+            }
+            _ => {}
+        }
+    }
+    // (A place set or handed over to be changed: a field of a record set is noted; anything
+    // else set inside a record uses the record as a whole.)
+    fn place(p: &Place, seen: &mut Seen, whole_field: &dyn Fn(u32, u32) -> bool, changed: bool) {
+        match p {
+            Place::Local(s) => seen.whole.push(*s),
+            Place::Field(inner, k) if matches!(**inner, Place::Local(_)) && !changed => {
+                let Place::Local(s) = **inner else { return };
+                if whole_field(s, *k) {
+                    note(seen, s, *k, true);
+                } else {
+                    seen.whole.push(s);
+                }
+            }
+            Place::Field(inner, _) => place(inner, seen, whole_field, changed),
+            Place::Item(inner, x, _) | Place::Entry(inner, x) => {
+                place(inner, seen, whole_field, changed);
+                expr(x, seen, whole_field);
+            }
+        }
+    }
+    fn block(b: &Block, seen: &mut Seen, whole_field: &dyn Fn(u32, u32) -> bool) {
+        for (_, s) in b {
+            let e = |x: &Expr, seen: &mut Seen| expr(x, seen, whole_field);
+            // (A name a statement sets, by `let`, `have`, a loop of its own or a case's
+            // parts, is used as a whole: its fields aren't the same from one round to the next.)
+            match s {
+                Stmt::Let(slot, x) => {
+                    seen.whole.push(*slot);
+                    e(x, seen);
+                }
+                Stmt::Show(x) | Stmt::Expr(x) => e(x, seen),
+                Stmt::Assign(p, x) => {
+                    place(p, seen, whole_field, false);
+                    e(x, seen);
+                }
+                Stmt::If(arms, otherwise) => {
+                    for (c, b) in arms {
+                        match c {
+                            Cond::Expr(x) => e(x, seen),
+                            Cond::Have(slot, x) => {
+                                seen.whole.push(*slot);
+                                e(x, seen);
+                            }
+                        }
+                        block(b, seen, whole_field);
+                    }
+                    if let Some(b) = otherwise {
+                        block(b, seen, whole_field);
+                    }
+                }
+                Stmt::While(x, b) | Stmt::Repeat(x, b, _) => {
+                    e(x, seen);
+                    block(b, seen, whole_field);
+                }
+                Stmt::ForEach(slot, x, b) => {
+                    seen.whole.push(*slot);
+                    e(x, seen);
+                    block(b, seen, whole_field);
+                }
+                Stmt::ForRange(slot, a, z, step, b, _) => {
+                    seen.whole.push(*slot);
+                    e(a, seen);
+                    e(z, seen);
+                    if let Some(x) = step {
+                        e(x, seen);
+                    }
+                    block(b, seen, whole_field);
+                }
+                Stmt::When(x, arms, otherwise) => {
+                    e(x, seen);
+                    for (patterns, b) in arms {
+                        for p in patterns {
+                            if let Pattern::Case(_, held) = p {
+                                seen.whole.extend(held.iter().copied());
+                            }
+                        }
+                        block(b, seen, whole_field);
+                    }
+                    if let Some(b) = otherwise {
+                        block(b, seen, whole_field);
+                    }
+                }
+                Stmt::Skip => {}
+                _ => seen.bad = true,
+            }
+        }
+    }
+    let mut seen = Seen { bad: false, whole: own.into_iter().collect(), used: Vec::new() };
+    expr(cond, &mut seen, &whole_field);
+    block(body, &mut seen, &whole_field);
+    if seen.bad {
+        return Vec::new();
+    }
+    let mut out: Vec<(u32, u32, bool)> = seen.used.into_iter().filter(|(s, _, _)| !seen.whole.contains(s)).collect();
+    out.truncate(6);
+    out
+}
+
+/// The name a `for` or a `for each` sets each round.
+fn own_name(s: &Stmt) -> Option<u32> {
+    match s {
+        Stmt::ForRange(slot, ..) | Stmt::ForEach(slot, ..) => Some(*slot),
+        _ => None,
+    }
+}
+
+/// A loop's condition and body with the fields `loop_fields` found read and set in the
+/// places that stand for them (`at` on, in the same order).
+fn fields_held(cond: Expr, body: Block, held: &[(u32, u32, bool)], at: u32) -> (Expr, Block) {
+    let find = |s: u32, k: u32| held.iter().position(|(r, f, _)| *r == s && *f == k).map(|i| at + i as u32);
+    fn expr(x: Expr, find: &dyn Fn(u32, u32) -> Option<u32>) -> Expr {
+        let bx = |a: Box<Expr>| Box::new(expr(*a, find));
+        let v = |v: Vec<Expr>| v.into_iter().map(|x| expr(x, find)).collect::<Vec<_>>();
+        match x {
+            Expr::Field(inner, k) => match *inner {
+                Expr::Local(s) => match find(s, k) {
+                    Some(t) => Expr::Local(t),
+                    None => Expr::Field(Box::new(Expr::Local(s)), k),
+                },
+                other => Expr::Field(Box::new(expr(other, find)), k),
+            },
+            Expr::Builtin(b, a, l) => Expr::Builtin(b, args(a, find), l),
+            Expr::Kit(k, f, a, l) => Expr::Kit(k, f, v(a), l),
+            Expr::Record(r, a) => Expr::Record(r, v(a)),
+            Expr::Case(c, k, a) => Expr::Case(c, k, v(a)),
+            Expr::List(a) => Expr::List(v(a)),
+            Expr::Table(pairs) => Expr::Table(pairs.into_iter().map(|(k, x)| (expr(k, find), expr(x, find))).collect()),
+            Expr::Pieces(pieces) => Expr::Pieces(
+                pieces
+                    .into_iter()
+                    .map(|p| match p {
+                        TextPiece::Code(x) => TextPiece::Code(expr(x, find)),
+                        lit => lit,
+                    })
+                    .collect(),
+            ),
+            Expr::Neg(a, n, l) => Expr::Neg(bx(a), n, l),
+            Expr::Not(a) => Expr::Not(bx(a)),
+            Expr::Item(a, b, l) => Expr::Item(bx(a), bx(b), l),
+            Expr::Entry(a, b) => Expr::Entry(bx(a), bx(b)),
+            Expr::Binary(op, a, b, l) => Expr::Binary(op, bx(a), bx(b), l),
+            Expr::And(a, b) => Expr::And(bx(a), bx(b)),
+            Expr::Or(a, b) => Expr::Or(bx(a), bx(b)),
+            Expr::OrElse(a, b) => Expr::OrElse(bx(a), bx(b)),
+            other => other,
+        }
+    }
+    fn args(a: Vec<Arg>, find: &dyn Fn(u32, u32) -> Option<u32>) -> Vec<Arg> {
+        a.into_iter()
+            .map(|a| match a {
+                Arg::Value(x) => Arg::Value(expr(x, find)),
+                Arg::Change(p) => Arg::Change(place(p, find)),
+            })
+            .collect()
+    }
+    fn place(p: Place, find: &dyn Fn(u32, u32) -> Option<u32>) -> Place {
+        match p {
+            Place::Field(inner, k) => match *inner {
+                Place::Local(s) => match find(s, k) {
+                    Some(t) => Place::Local(t),
+                    None => Place::Field(Box::new(Place::Local(s)), k),
+                },
+                other => Place::Field(Box::new(place(other, find)), k),
+            },
+            Place::Item(inner, x, l) => Place::Item(Box::new(place(*inner, find)), Box::new(expr(*x, find)), l),
+            Place::Entry(inner, x) => Place::Entry(Box::new(place(*inner, find)), Box::new(expr(*x, find))),
+            other => other,
+        }
+    }
+    fn block(b: Block, find: &dyn Fn(u32, u32) -> Option<u32>) -> Block {
+        b.into_iter()
+            .map(|(line, s)| {
+                let s = match s {
+                    Stmt::Let(s, x) => Stmt::Let(s, expr(x, find)),
+                    Stmt::Assign(p, x) => Stmt::Assign(place(p, find), expr(x, find)),
+                    Stmt::If(arms, otherwise) => Stmt::If(
+                        arms.into_iter()
+                            .map(|(c, b)| {
+                                (
+                                    match c {
+                                        Cond::Expr(x) => Cond::Expr(expr(x, find)),
+                                        Cond::Have(s, x) => Cond::Have(s, expr(x, find)),
+                                    },
+                                    block(b, find),
+                                )
+                            })
+                            .collect(),
+                        otherwise.map(|b| block(b, find)),
+                    ),
+                    Stmt::While(x, b) => Stmt::While(expr(x, find), block(b, find)),
+                    Stmt::Repeat(x, b, l) => Stmt::Repeat(expr(x, find), block(b, find), l),
+                    Stmt::ForEach(s, x, b) => Stmt::ForEach(s, expr(x, find), block(b, find)),
+                    Stmt::ForRange(s, a, z, step, b, l) => Stmt::ForRange(s, expr(a, find), expr(z, find), step.map(|x| expr(x, find)), block(b, find), l),
+                    Stmt::When(x, arms, otherwise) => Stmt::When(expr(x, find), arms.into_iter().map(|(ps, b)| (ps, block(b, find))).collect(), otherwise.map(|b| block(b, find))),
+                    Stmt::Show(x) => Stmt::Show(expr(x, find)),
+                    Stmt::Expr(x) => Stmt::Expr(expr(x, find)),
+                    other => other,
+                };
+                (line, s)
+            })
+            .collect()
+    }
+    (expr(cond, &find), block(body, &find))
+}
+
 /// The kind of value a type's values are, where machine code works on it directly.
 fn kind_of(t: &Type) -> Kind {
     match t {
@@ -1928,6 +2208,52 @@ impl<'a> Lower<'a> {
                 }
                 let here = self.here();
                 self.patch_all(ends, here);
+            }
+            // A loop that keeps some record's whole-number fields in places of its own while
+            // it goes round (`loop_fields`): those read first, and those set written back
+            // when it's done. (Not where the program's to be stepped through, where what's
+            // looked at has to be where it is.)
+            Stmt::While(cond, body) if !self.all.stepping && !self.window && !self.part && {
+                let held = loop_fields(&cond, &body, None, &self.types, &self.all.fields, self.locals);
+                !held.is_empty()
+            } =>
+            {
+                let held = loop_fields(&cond, &body, None, &self.types, &self.all.fields, self.locals);
+                let at = self.temps(held.len() as u32);
+                for (i, &(r, k, _)) in held.iter().enumerate() {
+                    self.value(Expr::Field(Box::new(Expr::Local(r)), k), at + i as u32);
+                }
+                let (cond, body) = fields_held(cond, body, &held, at);
+                self.stmt(Stmt::While(cond, body), line);
+                for (i, &(r, k, set)) in held.iter().enumerate() {
+                    if set {
+                        self.stmt(Stmt::Assign(Place::Field(Box::new(Place::Local(r)), k), Expr::Local(at + i as u32)), line);
+                    }
+                }
+            }
+            // The same for a `for`, a `repeat` and a `for each`, whose body alone goes round
+            // (what they count to, or go through, is worked out before the fields' places
+            // are read, and reads the record as it is).
+            Stmt::ForRange(_, _, _, _, ref body, _) | Stmt::Repeat(_, ref body, _) | Stmt::ForEach(_, _, ref body) if !self.all.stepping && !self.window && !self.part && !loop_fields(&Expr::Truth(true), body, own_name(&s), &self.types, &self.all.fields, self.locals).is_empty() => {
+                let own = own_name(&s);
+                let (body, rebuild): (Block, Box<dyn FnOnce(Block) -> Stmt>) = match s {
+                    Stmt::ForRange(slot, a, z, step, body, l) => (body, Box::new(move |b| Stmt::ForRange(slot, a, z, step, b, l))),
+                    Stmt::Repeat(count, body, l) => (body, Box::new(move |b| Stmt::Repeat(count, b, l))),
+                    Stmt::ForEach(slot, list, body) => (body, Box::new(move |b| Stmt::ForEach(slot, list, b))),
+                    _ => return,
+                };
+                let held = loop_fields(&Expr::Truth(true), &body, own, &self.types, &self.all.fields, self.locals);
+                let at = self.temps(held.len() as u32);
+                for (i, &(r, k, _)) in held.iter().enumerate() {
+                    self.value(Expr::Field(Box::new(Expr::Local(r)), k), at + i as u32);
+                }
+                let (_, body) = fields_held(Expr::Truth(true), body, &held, at);
+                self.stmt(rebuild(body), line);
+                for (i, &(r, k, set)) in held.iter().enumerate() {
+                    if set {
+                        self.stmt(Stmt::Assign(Place::Field(Box::new(Place::Local(r)), k), Expr::Local(at + i as u32)), line);
+                    }
+                }
             }
             Stmt::While(cond, body) => {
                 let top = self.here();
