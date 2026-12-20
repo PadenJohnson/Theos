@@ -636,6 +636,8 @@ const STACK_MOST: usize = 4_000_000;
 /// that), and the places kept spare at the end of the stack for the frames of such calls
 /// when machine code is gone into.
 const CALLS_MOST: usize = 256;
+/// The most places of a stack kept from one call to the next (`Kept`): a megabyte's.
+const KEEP_MOST: usize = 65_536;
 const SPARE: usize = 512;
 
 pub(super) struct Machine<'a> {
@@ -756,13 +758,25 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
 /// reader: `src/parts`). The `let`s outside the functions are worked out first. A function
 /// handed something to change can't be called so (there's nowhere to hand it back to).
 pub fn call(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits) -> Result<Value, Stopped> {
-    call_keeping(code, name, args, host, limits, &mut Vec::new())
+    call_keeping(code, name, args, host, limits, &mut Kept::default())
 }
 
-/// The same, with the `let`s outside the functions (and the lists the program has written
-/// out in full) worked out once and kept in `kept` for the calls after: for a part of Theos
-/// that's called again and again.
-pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Vec<Value>) -> Result<Value, Stopped> {
+/// What's kept from one call of a program's functions to the next (`call_keeping`): the
+/// `let`s outside the functions (and the lists the program has written out in full),
+/// worked out once; and the room its functions' places and machine code's calls took,
+/// to be used again rather than asked for each time.
+#[derive(Default)]
+pub struct Kept {
+    constants: Vec<Value>,
+    ready: bool,
+    stack: Vec<Value>,
+    calls: Vec<super::native::Called>,
+    frames: Vec<Frame>,
+}
+
+/// The same, with what `kept` keeps kept for the calls after: for a part of Theos that's
+/// called again and again.
+pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept) -> Result<Value, Stopped> {
     let stopped = |message: String| Err(Stopped { line: 0, message, file: None });
     let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
     let chunk = &code.chunks[k];
@@ -773,8 +787,12 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
     let mut m = Machine::new(code, host, limits);
     m.shares = limits.share;
     let mut done = Ok(Value::Nothing);
-    if kept.len() == code.constants.len() {
-        m.constants = kept.clone();
+    // (The stack and the calls' room as the last call left them, empty.)
+    m.stack = core::mem::take(&mut kept.stack);
+    m.calls = core::mem::take(&mut kept.calls);
+    m.now.frames = core::mem::take(&mut kept.frames);
+    if kept.ready {
+        m.constants = core::mem::take(&mut kept.constants);
     } else {
         for (line, c) in &code.constants {
             match m.eval(c, 0) {
@@ -785,10 +803,8 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
                 }
             }
         }
-        if done.is_ok() {
-            kept.clone_from(&m.constants);
-        }
     }
+    let constants = done.is_ok();
     if done.is_ok() {
         let base = m.stack.len();
         m.stack.resize(base + chunk.slots as usize, Value::Nothing);
@@ -798,6 +814,19 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
         m.now.frames.push(Frame { chunk: k as u32, pc: 0, base: base as u32, dst: NOWHERE });
         done = m.drive();
     }
+    // Kept for the next call: the constants, once they're all worked out, and the room
+    // (not a stack a deep call made big: that's let go of).
+    if constants {
+        kept.constants = core::mem::take(&mut m.constants);
+        kept.ready = true;
+    }
+    m.stack.clear();
+    if m.stack.capacity() <= KEEP_MOST {
+        kept.stack = core::mem::take(&mut m.stack);
+    }
+    kept.calls = core::mem::take(&mut m.calls);
+    m.now.frames.clear();
+    kept.frames = core::mem::take(&mut m.now.frames);
     let placed = |mut s: Stopped| {
         let file = super::file_of(s.line);
         if file > 0 {
@@ -1855,7 +1884,19 @@ impl<'a> Machine<'a> {
                         // SAFETY: one past the last place there's room for, in the stack's
                         // own memory (and no further than a stack may ever reach).
                         let limit = unsafe { self.stack.as_mut_ptr().add(self.stack.capacity().min(STACK_MOST)) };
-                        let mut ctx = super::native::Ctx { left: rounds, made: 0, room: room as u64, calls: self.calls.as_mut_ptr(), limit };
+                        let mut ctx = super::native::Ctx {
+                            left: rounds,
+                            made: 0,
+                            room: room as u64,
+                            calls: self.calls.as_mut_ptr(),
+                            limit,
+                            help: super::native::help as *const () as usize,
+                            code: code as *const Code,
+                            constants: self.constants.as_ptr(),
+                            constants_len: self.constants.len() as u64,
+                            bytes: 0,
+                            budget: ASK_ROOM.saturating_sub(self.room.made) as u64,
+                        };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
                         // machine code is, in memory that may be run, and `entry` is where
@@ -1868,6 +1909,10 @@ impl<'a> Machine<'a> {
                             enter(frame, chunk.native + entry as usize, &mut ctx)
                         };
                         self.steps += (rounds - ctx.left.min(rounds)) as u32;
+                        // (What Rust made for it is counted as the interpreter counts it.)
+                        if ctx.bytes > 0 {
+                            self.room.made += ctx.bytes as usize;
+                        }
                         pc = next as usize;
                         let made = ctx.made as usize;
                         if made > 0 {

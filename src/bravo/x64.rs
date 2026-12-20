@@ -141,6 +141,33 @@ impl Asm for X64 {
         }
     }
 
+    fn leave_to(&mut self, pc: u32, tail: Label) {
+        // mov eax, pc; jmp tail
+        self.code.push(0xB8);
+        self.put(&pc.to_le_bytes());
+        self.far(&[0xE9], tail);
+    }
+
+    fn leave_held(&mut self) {
+        // jmp out (eax holds the instruction)
+        match self.out {
+            Some(out) => self.far(&[0xE9], out),
+            None => self.unbound = true,
+        }
+    }
+
+    fn help(&mut self, which: u64) {
+        // push rdi; push r9; sub rsp, 8 (the stack is 8 past 16 in machine code: a call
+        // wants it on 16); mov rsi, which; mov rdx, r9; call [r9 + help]; add rsp, 8;
+        // pop r9; pop rdi (the answer stays in rax)
+        self.put(&[0x57, 0x41, 0x51, 0x48, 0x83, 0xEC, 0x08]);
+        self.put(&[0x48, 0xBE]);
+        self.put(&which.to_le_bytes());
+        self.put(&[0x4C, 0x89, 0xCA]);
+        self.put(&[0x41, 0xFF, 0x51, super::native::CTX_HELP as u8]);
+        self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x59, 0x5F]);
+    }
+
     fn round(&mut self, out: Label) {
         // mov r8, [r9]; test r8, r8; jz out; dec r8; mov [r9], r8
         self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);
@@ -184,6 +211,12 @@ impl Asm for X64 {
         self.code.push(0xC6);
         self.mem(0, RDI, slot * 16);
         self.code.push(kind);
+    }
+
+    fn store_kinds(&mut self, slots: &[u32], kind: u8) {
+        for &slot in slots {
+            self.store_kind(slot, kind);
+        }
     }
 
     fn number(&mut self, reg: u8, v: i64) {

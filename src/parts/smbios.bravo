@@ -1,0 +1,296 @@
+-- SMBIOS: what the firmware says the computer is made of (DMTF's DSP0134), read in Bravo:
+-- one of the kernel's parts (src/parts.rs; src/smbios.rs finds the tables in memory and
+-- hands their bytes here, once, as Theos starts). The BIOS (the tables' type 0), the
+-- system and the motherboard (types 1 and 2), the processor's socket (type 4) and each
+-- memory slot (type 17). Serial numbers are left alone. Step for step as Theos's Rust read
+-- them before (`tools/bravotest` holds it against that, on tables made as firmware makes
+-- them and damaged at random). Bytes are counted from 0 here, as the standard counts them:
+-- `at(t, 4)` is the fifth.
+
+use machine
+
+-- Where the tables are, as the entry point the firmware leaves says: its kind (3 for
+-- SMBIOS 3's "_SM3_", 2 for the older "_SM_", 0 for none there), and the tables' place in
+-- memory and how many bytes they take.
+record Tables
+    kind: whole
+    place: whole
+    size: whole
+end
+
+-- A memory slot.
+record Dimm
+    -- Where it is ("DIMM_A2"), and its bank ("BANK 1").
+    slot: text
+    bank: text
+    -- Its size in MiB (0: the slot is empty).
+    mib: whole
+    kind: text
+    -- Its rated and running speeds, in millions of transfers a second (0: not given).
+    speed: whole
+    configured: whole
+    maker: text
+    part_number: text
+end
+
+record Board
+    bios_vendor: text
+    bios_version: text
+    bios_date: text
+    system_maker: text
+    system_product: text
+    board_maker: text
+    board_product: text
+    board_version: text
+    socket: text
+    -- The processor's top speed as the firmware lists it, in MHz.
+    cpu_max_mhz: whole
+    dimms: list of Dimm
+end
+
+-- The entry point's first 32 bytes.
+function tables_at(head: list of byte) returns Tables
+    if count(head) >= 24 and text_at(head, 1, 5) is "_SM3_" then
+        return Tables(kind: 3, place: unsigned(head, 17, 8), size: unsigned(head, 13, 4))
+    end
+    if count(head) >= 28 and text_at(head, 1, 4) is "_SM_" then
+        return Tables(kind: 2, place: unsigned(head, 25, 4), size: unsigned(head, 23, 2))
+    end
+    return Tables(kind: 0, place: 0, size: 0)
+end
+
+-- Whether they're worth reading: somewhere (a place with the top bit set is none), some
+-- bytes, and no more than a megabyte of them.
+function usable(t: Tables) returns truth
+    return t.place > 0 and t.size > 0 and t.size <= 1048576
+end
+
+function at(t: list of byte, i: whole) returns whole
+    return t[i + 1]
+end
+
+-- A byte of a structure's formatted part, from the structure's start (0 past its end).
+function byte_in(t: list of byte, start: whole, length: whole, o: whole) returns whole
+    if o < length then
+        return at(t, start + o)
+    end
+    return 0
+end
+
+-- Two bytes, the lowest first (0 where the part is too short for both).
+function word_in(t: list of byte, start: whole, length: whole, o: whole) returns whole
+    if o + 1 < length then
+        return at(t, start + o) + at(t, start + o + 1) * 256
+    end
+    return 0
+end
+
+-- Bytes as a text: letters, figures, marks and spaces as they are, anything else "?".
+function printable(t: list of byte, from: whole, to: whole) returns text
+    var out = ""
+    var k = from
+    while k < to
+        let c = at(t, k)
+        if c >= 32 and c < 127 then
+            out = out & text_at(t, k + 1, 1)
+        else
+            out = out & "?"
+        end
+        k = k + 1
+    end
+    return out
+end
+
+-- What some firmware leaves in place of a name.
+function placeholders() returns list of text
+    return [
+        "to be filled by o.e.m.",
+        "default string",
+        "not specified",
+        "unknown",
+        "none",
+        "system product name",
+        "system manufacturer",
+        "undefined",
+    ]
+end
+
+-- The n-th (from 1) of the strings between two places, each ended by a zero byte (the last
+-- by the end): without the spaces round it, and "" for a placeholder or one not there.
+function nth_string(t: list of byte, from: whole, to: whole, n: whole) returns text
+    var piece = 1
+    var begins = from
+    var k = from
+    while k < to
+        if at(t, k) is 0 then
+            if piece is n then
+                return cleaned(printable(t, begins, k))
+            end
+            piece = piece + 1
+            begins = k + 1
+        end
+        k = k + 1
+    end
+    if piece is n then
+        return cleaned(printable(t, begins, to))
+    end
+    return ""
+end
+
+function cleaned(s: text) returns text
+    let t = trim(s)
+    if contains(placeholders(), lower(t)) then
+        return ""
+    end
+    return t
+end
+
+-- The string a byte of the formatted part names (0: none).
+function named(t: list of byte, start: whole, length: whole, strings_end: whole, o: whole) returns text
+    let n = byte_in(t, start, length, o)
+    if n is 0 then
+        return ""
+    end
+    return nth_string(t, start + length, strings_end, n)
+end
+
+function memory_kind(n: whole) returns text
+    when n
+        is 0x18
+            return "DDR3"
+        is 0x1A
+            return "DDR4"
+        is 0x1B
+            return "LPDDR"
+        is 0x1D
+            return "LPDDR3"
+        is 0x1E
+            return "LPDDR4"
+        is 0x22
+            return "DDR5"
+        is 0x23
+            return "LPDDR5"
+        else
+            return ""
+    end
+end
+
+-- A memory slot's structure (type 17).
+function dimm(t: list of byte, start: whole, length: whole, strings_end: whole) returns Dimm
+    let size = word_in(t, start, length, 0x0C)
+    var mib = size
+    if size is 0 or size is 0xFFFF then
+        mib = 0
+    else if size is 0x7FFF and length > 0x1F then
+        -- (Bigger than 32 GB: the size is in four bytes further on.)
+        mib = bits_and(unsigned(t, start + 0x1C + 1, 4), 0x7FFFFFFF)
+    else if size >= 0x8000 then
+        -- (In KiB.)
+        mib = (size - 0x8000) div 1024
+    end
+    var configured = 0
+    if length > 0x21 then
+        configured = word_in(t, start, length, 0x20)
+    end
+    return Dimm(
+        slot: named(t, start, length, strings_end, 0x10),
+        bank: named(t, start, length, strings_end, 0x11),
+        mib: mib,
+        kind: memory_kind(byte_in(t, start, length, 0x12)),
+        speed: word_in(t, start, length, 0x15),
+        configured: configured,
+        maker: named(t, start, length, strings_end, 0x17),
+        part_number: named(t, start, length, strings_end, 0x1A),
+    )
+end
+
+-- The tables: one structure after another, each its type, its formatted part's length, the
+-- part, then its strings, until a structure of type 127 (the end) or one that doesn't fit.
+function read_board(t: list of byte) returns Board
+    var b = Board(
+        bios_vendor: "",
+        bios_version: "",
+        bios_date: "",
+        system_maker: "",
+        system_product: "",
+        board_maker: "",
+        board_product: "",
+        board_version: "",
+        socket: "",
+        cpu_max_mhz: 0,
+        dimms: [],
+    )
+    let size = count(t)
+    var start = 0
+    while start + 4 <= size
+        let kind = at(t, start)
+        let length = at(t, start + 1)
+        if length < 4 or start + length > size then
+            leave
+        end
+        -- The strings come after the formatted part, and end with two zero bytes.
+        var finish = start + length
+        while finish + 1 < size and not (at(t, finish) is 0 and at(t, finish + 1) is 0)
+            finish = finish + 1
+        end
+        let strings_end = min(finish, size)
+        if kind is 127 then
+            leave
+        end
+        when kind
+            is 0
+                b.bios_vendor = named(t, start, length, strings_end, 4)
+                b.bios_version = named(t, start, length, strings_end, 5)
+                b.bios_date = named(t, start, length, strings_end, 8)
+            is 1
+                b.system_maker = named(t, start, length, strings_end, 4)
+                b.system_product = named(t, start, length, strings_end, 5)
+            is 2
+                b.board_maker = named(t, start, length, strings_end, 4)
+                b.board_product = named(t, start, length, strings_end, 5)
+                b.board_version = named(t, start, length, strings_end, 6)
+            is 4
+                -- (The first socket with a name.)
+                if b.socket is "" then
+                    b.socket = named(t, start, length, strings_end, 4)
+                    b.cpu_max_mhz = word_in(t, start, length, 0x14)
+                end
+            is 17
+                add(change b.dimms, dimm(t, start, length, strings_end))
+            else
+        end
+        start = finish + 2
+    end
+    return b
+end
+
+-- Names with a space between, those that are "" left out.
+function joined(names: list of text) returns text
+    var out: list of text = []
+    for each n in names
+        if n is not "" then
+            add(change out, n)
+        end
+    end
+    return join(out, " ")
+end
+
+-- What Theos's log says of it: the system, the board, the BIOS and the socket, then each
+-- memory slot that has memory in it.
+function said(b: Board) returns list of text
+    let system = joined([b.system_maker, b.system_product])
+    let board = joined([b.board_maker, b.board_product, b.board_version])
+    let bios = joined([b.bios_vendor, b.bios_version])
+    var lines = [
+        "system \"{system}\", board \"{board}\", BIOS \"{bios}\" ({b.bios_date}), socket \"{b.socket}\"",
+    ]
+    for each d in b.dimms
+        if d.mib > 0 then
+            add(
+                change lines,
+                "  {d.bank} {d.slot}: {d.mib} MiB {d.kind} {d.speed} MT/s (running at {d.configured}), {d.maker} {d.part_number}",
+            )
+        end
+    end
+    return lines
+end

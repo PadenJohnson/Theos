@@ -116,6 +116,8 @@ struct All {
 #[derive(Clone)]
 struct Callee {
     body: Block,
+    /// How many statements and values it has.
+    size: usize,
     params: Vec<bool>,
     slots: u32,
     types: Vec<Type>,
@@ -263,6 +265,12 @@ fn changed_names(b: &Block, out: &mut Vec<u32>) {
 const INLINE_SIZE: usize = 160;
 const INLINE_SLOTS: u32 = 40;
 const INLINE_DEEP: usize = 2;
+/// And written into one function at most this many times, outside its loops, unless it's
+/// no bigger than this: a long function calling the same small one again and again (the
+/// holidays' rules) would otherwise carry a copy for every call, and its machine code be
+/// many times as long, for calls made once each.
+const INLINE_COPIES: u32 = 3;
+const INLINE_TINY: usize = 12;
 
 /// Can this function be written into its callers? Small, and only of what can be: not a
 /// `for each change` (whose items, out of the list while it goes round, a failure would
@@ -275,7 +283,7 @@ fn inlinable(f: &Function, me: u32) -> Option<Callee> {
     }
     let mut changed = Vec::new();
     changed_names(&f.body, &mut changed);
-    Some(Callee { body: f.body.clone(), params: f.params.clone(), slots: f.slots, types: f.types.clone(), changed })
+    Some(Callee { body: f.body.clone(), size, params: f.params.clone(), slots: f.slots, types: f.types.clone(), changed })
 }
 
 fn plain_block(b: &Block, me: u32, size: &mut usize) -> bool {
@@ -817,6 +825,8 @@ struct Lower<'a> {
     /// goes, its `return`s (jumps to its end), and how many scopes were open before it.
     inline_stack: Vec<u32>,
     inlined: Vec<(u32, Vec<usize>, usize)>,
+    /// How many copies of each function have been written in outside loops (by function).
+    copies: Vec<(u32, u32)>,
 }
 
 /// Does working this out need instructions of its own: does it call one of the program's
@@ -961,7 +971,7 @@ fn of_numbers(op: Op) -> bool {
 
 impl<'a> Lower<'a> {
     fn new(locals: u32, part: bool, all: &'a mut All) -> Lower<'a> {
-        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new(), next_extra: locals, extra_end: locals, free_extra: Vec::new(), extra_most: locals, inline_stack: Vec::new(), inlined: Vec::new() }
+        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new(), next_extra: locals, extra_end: locals, free_extra: Vec::new(), extra_most: locals, inline_stack: Vec::new(), inlined: Vec::new(), copies: Vec::new() }
     }
 
     fn done(self) -> Chunk {
@@ -1483,12 +1493,20 @@ impl<'a> Lower<'a> {
         self.emit_at(Ins::Call(f, at, dst), line);
     }
 
+    /// Inside a loop (of this function's, or of one written into it).
+    fn in_loop(&self) -> bool {
+        self.scopes.iter().any(|s| matches!(s, Scope::Loop { .. }))
+    }
+
     /// Can this call have the function written in instead? Not in a window's description,
     /// not too deep, not inside itself, if there's room, and if what it's handed to change
     /// is each one of this function's own names, no two the same (anything else is handed
     /// over the ordinary way, which checks two aren't the same thing as it goes).
     fn can_inline(&self, f: u32, callee: &Callee, args: &[Arg]) -> bool {
         if self.window || self.part || self.inner || self.inline_stack.len() >= INLINE_DEEP || self.inline_stack.contains(&f) || (self.next_extra + callee.slots > self.extra_end && !self.free_extra.iter().any(|(g, _)| *g == f)) || args.len() != callee.params.len() {
+            return false;
+        }
+        if callee.size > INLINE_TINY && !self.in_loop() && self.copies.iter().any(|&(g, n)| g == f && n >= INLINE_COPIES) {
             return false;
         }
         let mut changed: Vec<u32> = Vec::new();
@@ -1509,6 +1527,12 @@ impl<'a> Lower<'a> {
     /// A `return` in it is a jump to its end, its answer put where the call's goes; a
     /// `fail` in it goes where the call's would, to the `try` around the call.
     fn inline(&mut self, f: u32, callee: Callee, args: Vec<Arg>, dst: u32) {
+        if !self.in_loop() {
+            match self.copies.iter_mut().find(|(g, _)| *g == f) {
+                Some((_, n)) => *n += 1,
+                None => self.copies.push((f, 1)),
+            }
+        }
         let base = match self.free_extra.iter().position(|(g, _)| *g == f) {
             Some(k) => self.free_extra.swap_remove(k).1,
             None => {

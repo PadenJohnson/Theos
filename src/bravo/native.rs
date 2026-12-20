@@ -47,12 +47,23 @@ pub struct Ctx {
     pub room: u64,
     pub calls: *mut Called,
     pub limit: *mut Value,
+    /// What machine code calls to have Rust make a value it can't make itself (`help`),
+    /// and what that needs: the program, its constants, how many bytes of memory such
+    /// values have taken so far, and how many they may take before whoever runs the
+    /// program is to be asked for more (then the interpreter makes it, and asks).
+    pub help: usize,
+    pub code: *const Code,
+    pub constants: *const Value,
+    pub constants_len: u64,
+    pub bytes: u64,
+    pub budget: u64,
 }
 
 const CTX_MADE: u32 = 8;
 const CTX_ROOM: u32 = 16;
 const CTX_CALLS: u32 = 24;
 const CTX_LIMIT: u32 = 32;
+pub(super) const CTX_HELP: u32 = 40;
 
 /// A call made in machine code: where machine code goes on in the caller when it's over,
 /// the caller's frame, the chunk called (the low half) with the caller's instruction to
@@ -65,6 +76,89 @@ pub struct Called {
     pub frame: u64,
     pub chunk_pc: u64,
     pub dst: u64,
+}
+
+/// Can `help` make this value? A record, a case that holds things or a list, each of whose
+/// parts is a value written out, a place's value (or taken from its place) or a constant;
+/// or one of those by itself. Nothing that can stop the program, nothing that waits.
+pub fn helps(e: &Expr) -> bool {
+    let part = |x: &Expr| matches!(x, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Take(_) | Expr::Constant(_));
+    match e {
+        Expr::Record(_, v) | Expr::List(v) => v.len() <= 4096 && v.iter().all(part),
+        Expr::Case(_, _, v) => !v.is_empty() && v.len() <= 4096 && v.iter().all(part),
+        Expr::Local(_) | Expr::Take(_) => false,
+        x => part(x),
+    }
+}
+
+/// What machine code calls for an instruction that makes a value `helps` says can be made
+/// (`Ins::Eval`): instruction `which & 0xFFFF_FFFF` of chunk `which >> 32`, in this frame.
+/// It makes the value, puts it in its place (letting go of what was there), and gives back
+/// 0; or, with nothing changed, 1, for the interpreter to do it (it's past what the
+/// program may take without asking, or isn't what it seemed).
+///
+/// # Safety
+/// `frame` is the frame of a call of that chunk (as many places as it has), and `ctx` the
+/// `Ctx` machine code was gone into with, filled in by `run.rs`.
+pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u64 {
+    // SAFETY: as the caller promises.
+    let ctx = unsafe { &mut *ctx };
+    let code = unsafe { &*ctx.code };
+    let constants = unsafe { core::slice::from_raw_parts(ctx.constants, ctx.constants_len as usize) };
+    let (k, pc) = ((which >> 32) as usize, (which & 0xFFFF_FFFF) as usize);
+    let Some(chunk) = code.chunks.get(k) else { return 1 };
+    let Some(Ins::Eval(tree, d)) = chunk.ops.get(pc).copied() else { return 1 };
+    let Some(e) = chunk.exprs.get(tree as usize).filter(|e| helps(e)) else { return 1 };
+    let slots = chunk.slots as usize;
+    // (Every place and constant it reads is there, before anything is done.)
+    let there = |x: &Expr| match x {
+        Expr::Local(s) | Expr::Take(s) => (*s as usize) < slots,
+        Expr::Constant(c) => (*c as usize) < constants.len(),
+        _ => true,
+    };
+    let one = |x: &Expr| -> Value {
+        match x {
+            Expr::Whole(w) => Value::Whole(*w),
+            Expr::Number(n) => Value::Number(*n),
+            Expr::Truth(t) => Value::Truth(*t),
+            Expr::Text(t) => Value::Text(t.clone()),
+            // SAFETY: the place is one of the frame's (`there`).
+            Expr::Local(s) => unsafe { (*frame.add(*s as usize)).clone() },
+            Expr::Take(s) => unsafe { core::mem::replace(&mut *frame.add(*s as usize), Value::Nothing) },
+            Expr::Constant(c) => constants[*c as usize].clone(),
+            _ => Value::Nothing,
+        }
+    };
+    let made = |of: &[Expr], ctx: &mut Ctx| -> Option<Counted<Items>> {
+        let bytes = (of.len() * super::run::VALUE + super::run::HEAD) as u64;
+        if !of.iter().all(there) || ctx.bytes + bytes > ctx.budget {
+            return None;
+        }
+        ctx.bytes += bytes;
+        Some(Counted::new(Items(of.iter().map(one).collect())))
+    };
+    let v = match e {
+        Expr::Record(r, fields) => match made(fields, ctx) {
+            Some(items) => Value::Record(*r, items),
+            None => return 1,
+        },
+        Expr::List(items) => match made(items, ctx) {
+            Some(items) => Value::List(items),
+            None => return 1,
+        },
+        Expr::Case(c, case, held) => match made(held, ctx) {
+            Some(items) => Value::Case(*c as u16, *case as u16, Some(items)),
+            None => return 1,
+        },
+        x if there(x) => one(x),
+        _ => return 1,
+    };
+    if d as usize >= slots {
+        return 1;
+    }
+    // SAFETY: a place of the frame; what was there is let go of as it's written over.
+    unsafe { *frame.add(d as usize) = v };
+    0
 }
 
 /// How big a `Called` is (machine code counts in sixteens: twice).
@@ -309,6 +403,12 @@ pub trait Asm {
     fn jump(&mut self, to: Label);
     /// Back to the interpreter, at an instruction.
     fn leave(&mut self, pc: u32);
+    /// The same by way of code shared with other ways back (which writes what was only in
+    /// registers to memory first): the instruction is put aside in working register 0,
+    /// and `tail` is gone to; it ends with `leave_held`, back with the instruction put
+    /// aside. (Neither touches a register values are kept in.)
+    fn leave_to(&mut self, pc: u32, tail: Label);
+    fn leave_held(&mut self);
     /// One more round of a loop: to `out` if no more may be done.
     fn round(&mut self, out: Label);
     /// One register's eight bytes into another (any of 0 to 11).
@@ -321,6 +421,12 @@ pub trait Asm {
     fn load_byte(&mut self, r: u8, slot: u32, at: u32);
     fn store_byte(&mut self, slot: u32, at: u32, r: u8);
     fn store_kind(&mut self, slot: u32, kind: u8);
+    /// The same for several places, all of one kind.
+    fn store_kinds(&mut self, slots: &[u32], kind: u8);
+    /// Rust's `help` called with the frame, `which` and the `Ctx` (from the `Ctx`'s
+    /// `help`): its answer in working register 0. Only the frame's and the `Ctx`'s
+    /// registers are as they were after it.
+    fn help(&mut self, which: u64);
     fn number(&mut self, r: u8, v: i64);
     /// `a = a + b` (or less, or times): to `over` if it's past what a whole number holds.
     fn add(&mut self, a: u8, b: u8, over: Label);
@@ -1060,6 +1166,8 @@ struct Maker<'a, A: Asm> {
     lay: Layout,
     code: &'a Code,
     chunk: &'a Chunk,
+    /// Which of the program's chunks it is.
+    index: usize,
     /// Where each chunk's machine code is gone into by a call, and which of them can be.
     entries: &'a [Label],
     callable: &'a [bool],
@@ -1841,6 +1949,13 @@ impl<A: Asm> Maker<'_, A> {
             }
         }
         match ins {
+            // A value Rust makes for machine code (`help`): a record, a list or a case of
+            // values in places, a constant. (Nothing is kept in registers across it: `keeps`.)
+            Ins::Eval(tree, _) if self.chunk.exprs.get(tree as usize).is_some_and(helps) => {
+                let out = self.out(pc);
+                self.a.help((self.index as u64) << 32 | pc as u64);
+                self.a.if_zero(0, false, out);
+            }
             // A list of bytes (by its type): a byte read as a whole number, or a whole number
             // from 0 to 255 put in or added as a byte. Anything out of the ordinary (not a
             // list of bytes after all, held elsewhere too, full, an item that isn't there,
@@ -2709,7 +2824,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new() };
+    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new() };
     let mut made = vec![false; n];
     // (Whether the code made last goes on into the next instruction's.)
     let mut falls = false;
@@ -2736,7 +2851,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
         }
         let here = m.at[pc];
         m.a.bind(here);
-        m.keeping = keeps(ins);
+        m.keeping = keeps(ins) && !matches!(ins, Ins::Eval(tree, _) if chunk.exprs.get(*tree as usize).is_some_and(helps));
         if !m.keeping {
             m.flush(live);
             m.forget();
@@ -2778,15 +2893,36 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
     let end = m.at[n];
     m.a.bind(end);
     m.a.leave(n as u32);
+    // The ways back to the interpreter: each writes what was only in registers to memory,
+    // so those that write the same share the code that does it.
+    let mut tails: Vec<(Vec<(u32, usize)>, Label)> = Vec::new();
     for pc in 0..n {
         if let Some(l) = m.out[pc] {
             m.a.bind(l);
-            for (slot, k) in core::mem::take(&mut m.stubs[pc]) {
-                m.a.store(slot, HELD, FIRST_KEPT + k as u8);
-                m.a.store_kind(slot, m.lay.whole);
+            let stores = core::mem::take(&mut m.stubs[pc]);
+            if stores.is_empty() {
+                m.a.leave(pc as u32);
+                continue;
             }
-            m.a.leave(pc as u32);
+            let tail = match tails.iter().find(|(s, _)| *s == stores) {
+                Some((_, t)) => *t,
+                None => {
+                    let t = m.a.label();
+                    tails.push((stores, t));
+                    t
+                }
+            };
+            m.a.leave_to(pc as u32, tail);
         }
+    }
+    for (stores, tail) in tails {
+        m.a.bind(tail);
+        for &(slot, k) in &stores {
+            m.a.store(slot, HELD, FIRST_KEPT + k as u8);
+        }
+        let slots: Vec<u32> = stores.iter().map(|&(slot, _)| slot).collect();
+        m.a.store_kinds(&slots, m.lay.whole);
+        m.a.leave_held();
     }
     // The ways to instructions that put registers right first.
     for (l, kept, target) in core::mem::take(&mut m.tramps) {

@@ -17,7 +17,8 @@
 //! saving begins and ends) and the towns with the sun and the moon over them (`sky.bravo`),
 //! which `holidays.rs` and `places.rs` ask, and the Calendar, running separately, through
 //! `call::DAYS`. And the keys (`keys.bravo`, with the 40 layouts in `layouts.bravo`), which
-//! `keys.rs` asks for every key pressed.
+//! `keys.rs` asks for every key pressed; and the SMBIOS reader (`smbios.bravo`), what the
+//! firmware says the computer is made of, which `smbios.rs` hands the tables to once.
 
 use alloc::string::String;
 use alloc::vec;
@@ -35,7 +36,7 @@ struct Part {
     name: &'static str,
     made: &'static [u8],
     code: fn() -> &'static [u8],
-    ready: Mutex<Option<Option<(Code, Vec<Value>)>>>,
+    ready: Mutex<Option<Option<(Code, run::Kept)>>>,
 }
 
 /// A part carried in the kernel: its program's bytes among the kernel's data, and its
@@ -78,6 +79,7 @@ part!(ALARMS, "alarms", theos_part_alarms, theos_part_alarms_end);
 part!(DATES, "dates", theos_part_dates, theos_part_dates_end);
 part!(SKY, "sky", theos_part_sky, theos_part_sky_end);
 part!(KEYS, "keys", theos_part_keys, theos_part_keys_end);
+part!(SMBIOS, "smbios", theos_part_smbios, theos_part_smbios_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -102,7 +104,7 @@ fn call(part: &Part, function: &str, args: Vec<Value>) -> Option<Value> {
             Some(_) => kprintln!("parts: {} ready in {} us, as instructions (its machine code was made for values laid out otherwise)", part.name, crate::cpu::now_us() - t),
             None => kprintln!("parts: {} couldn't be read back (its bytes aren't this kernel's Bravo's)", part.name),
         }
-        *ready = Some(code.map(|c| (c, Vec::new())));
+        *ready = Some(code.map(|c| (c, run::Kept::default())));
     }
     let (code, kept) = ready.as_mut()?.as_mut()?;
     match run::call_keeping(code, function, args, &mut Kernel, Limits { share: false, ..Limits::default() }, kept) {
@@ -324,6 +326,46 @@ pub fn key_fed(state: u64, waiting: char, sc: u8, layout: usize) -> Option<(u64,
     Some((n(0) as u64, first(1), key))
 }
 
+/// Where the SMBIOS tables are, from the entry point's first 32 bytes (`smbios.bravo`):
+/// its kind (3 or 2; 0, none there), the tables' address and length, and whether they're
+/// worth reading.
+pub fn smbios_tables(head: &[u8]) -> Option<(u8, u64, usize, bool)> {
+    let t = call(&SMBIOS, "tables_at", vec![bytes(head)])?;
+    let usable = matches!(call(&SMBIOS, "usable", vec![t.clone()])?, Value::Truth(true));
+    let Value::Record(_, f) = t else { return None };
+    let n = |k: usize| if let Some(Value::Whole(w)) = f.get(k) { *w } else { 0 };
+    Some((n(0) as u8, n(1) as u64, n(2) as usize, usable))
+}
+
+/// What the SMBIOS tables say (`smbios.bravo`), and the lines for the log.
+pub fn smbios_board(t: &[u8]) -> Option<(crate::smbios::Board, Vec<String>)> {
+    use crate::smbios::{Board, Dimm};
+    let board = call(&SMBIOS, "read_board", vec![bytes(t)])?;
+    let said = texts(call(&SMBIOS, "said", vec![board.clone()])?)?;
+    let Value::Record(_, f) = board else { return None };
+    let text = |f: &[Value], k: usize| if let Some(Value::Text(t)) = f.get(k) { String::from(t.as_str()) } else { String::new() };
+    let n = |f: &[Value], k: usize| if let Some(Value::Whole(w)) = f.get(k) { *w } else { 0 };
+    let mut dimms = Vec::new();
+    if let Some(Value::List(items)) = f.get(10) {
+        for d in items.iter() {
+            let Value::Record(_, g) = d else { return None };
+            dimms.push(Dimm { slot: text(g, 0), mib: n(g, 2) as u64, kind: text(g, 3), speed: n(g, 4) as u32, configured: n(g, 5) as u32, maker: text(g, 6), part: text(g, 7) });
+        }
+    }
+    let b = Board {
+        bios_vendor: text(&f, 0),
+        bios_version: text(&f, 1),
+        bios_date: text(&f, 2),
+        system_maker: text(&f, 3),
+        system_product: text(&f, 4),
+        board_maker: text(&f, 5),
+        board_product: text(&f, 6),
+        socket: text(&f, 8),
+        dimms,
+    };
+    Some((b, said))
+}
+
 /// Boot option "selftest=parts": each part held against the Rust it stands for, here, on
 /// this computer (the EDID reader on monitors' EDIDs made as `tools/bravotest` makes them,
 /// and on the monitors this computer has), and timed.
@@ -376,5 +418,37 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     let keys = names.len() == 40 && e == Some(Some(crate::keys::Key::Char('é'))) && a == Some(Some(crate::keys::Key::Char('à')));
     let keys_us = crate::cpu::now_us() - t;
     let said = alloc::format!("{}; the keys {} ({} us for three)", said, if keys { "typed as they should" } else { "DIDN'T type as they should" }, keys_us);
-    if same == made.len() && rang && days && sky_ok && keys { Ok(said) } else { Err(said) }
+    // And the SMBIOS reader, on tables made as a laptop's firmware makes them: the system,
+    // and a 64 GB memory stick, whose size is further on than a smaller one's.
+    let mut t: Vec<u8> = Vec::new();
+    let mut add = |kind: u8, part: &[(usize, &[u8])], length: usize, strings: &[&str]| {
+        let start = t.len();
+        t.extend([kind, length as u8, 0, 0]);
+        t.resize(start + length, 0);
+        for (o, b) in part {
+            t[start + o..start + o + b.len()].copy_from_slice(b);
+        }
+        for s in strings {
+            t.extend(s.as_bytes());
+            t.push(0);
+        }
+        if strings.is_empty() {
+            t.push(0);
+        }
+        t.push(0);
+    };
+    add(1, &[(4, &[1, 2])], 8, &["Dell Inc.", "Latitude E6530"]);
+    add(17, &[(0x0C, &[0xFF, 0x7F]), (0x10, &[1, 0, 0x1A]), (0x15, &3200u16.to_le_bytes()), (0x17, &[2, 0, 0, 3]), (0x1C, &65536u32.to_le_bytes()), (0x20, &2933u16.to_le_bytes())], 0x22, &["DIMM A", "Samsung", "M378A8K43CB2  "]);
+    add(127, &[], 4, &[]);
+    let t0 = crate::cpu::now_us();
+    let board = smbios_board(&t);
+    let smbios_us = crate::cpu::now_us() - t0;
+    let want = ["system \"Dell Inc. Latitude E6530\", board \"\", BIOS \"\" (), socket \"\"", "   DIMM A: 65536 MiB DDR4 3200 MT/s (running at 2933), Samsung M378A8K43CB2"];
+    let smbios_ok = board.as_ref().is_some_and(|(b, lines)| lines.iter().map(|l| l.as_str()).eq(want) && b.dimms.len() == 1 && b.dimms[0].mib == 65536);
+    let own = match crate::smbios::get() {
+        Some(b) => alloc::format!("this computer's said \"{} {}\" with {} memory slots", b.system_maker, b.system_product, b.dimms.len()),
+        None => String::from("this computer has none"),
+    };
+    let said = alloc::format!("{}; the SMBIOS tables {} ({} us; {})", said, if smbios_ok { "read as they should" } else { "DIDN'T read as they should" }, smbios_us, own);
+    if same == made.len() && rang && days && sky_ok && keys && smbios_ok { Ok(said) } else { Err(said) }
 }

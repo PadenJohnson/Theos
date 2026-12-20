@@ -168,6 +168,34 @@ impl Asm for Arm64 {
         self.put(0xD65F_03C0);
     }
 
+    fn leave_to(&mut self, pc: u32, tail: Label) {
+        // mov w9, pc; b tail
+        self.put(0x5280_0000 | (pc & 0xFFFF) << 5 | x(0));
+        if pc >> 16 != 0 {
+            self.put(0x72A0_0000 | (pc >> 16) << 5 | x(0));
+        }
+        self.jump(tail);
+    }
+
+    fn leave_held(&mut self) {
+        // mov w0, w9; ret
+        self.put(0x2A00_03E0 | x(0) << 16);
+        self.put(0xD65F_03C0);
+    }
+
+    fn help(&mut self, which: u64) {
+        // stp x0, x2, [sp, #-32]!; str x30, [sp, #16]; x1 = which; ldr x16, [x2, #help];
+        // blr x16; mov x9, x0; ldr x30, [sp, #16]; ldp x0, x2, [sp], #32
+        self.put(0xA9BE_0BE0);
+        self.put(0xF900_0BFE);
+        self.wide(1, which);
+        self.ldr(16, CTX, super::native::CTX_HELP);
+        self.put(0xD63F_0200);
+        self.put(0xAA00_03E0 | x(0));
+        self.put(0xF940_0BFE);
+        self.put(0xA8C2_0BE0);
+    }
+
     fn round(&mut self, out: Label) {
         self.ldr(T, CTX, 0);
         // cbz x13, out
@@ -204,6 +232,14 @@ impl Asm for Arm64 {
         // mov w13, #kind; strb w13, [x0, #slot]
         self.put(0x5280_0000 | (kind as u32) << 5 | T);
         self.put(0x3900_0000 | (slot * 16) << 10 | FRAME << 5 | T);
+    }
+
+    fn store_kinds(&mut self, slots: &[u32], kind: u8) {
+        // mov w13, #kind; strb w13, [x0, #slot] for each
+        self.put(0x5280_0000 | (kind as u32) << 5 | T);
+        for slot in slots {
+            self.put(0x3900_0000 | (slot * 16) << 10 | FRAME << 5 | T);
+        }
     }
 
     fn number(&mut self, r: u8, v: i64) {
