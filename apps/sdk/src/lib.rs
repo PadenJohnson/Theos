@@ -1461,6 +1461,40 @@ pub fn days(y: u16, m: u8) -> Option<alloc::vec::Vec<(alloc::string::String, i8,
     )
 }
 
+/// What an app has of the kernel's `parts` (its parts in Bravo): asking one of their functions,
+/// as the kernel's own code does (`parts::ask`), for the kernel's files apps carry.
+pub mod parts {
+    pub use crate::abi::bravo_values::Val;
+
+    pub fn ask(part: &str, function: &str, args: alloc::vec::Vec<Val>) -> Option<Val> {
+        crate::part(part, function, args)
+    }
+}
+
+/// One of the functions of Theos's parts in Bravo, asked for by name with what it's handed
+/// (`call::PART`): what it gives back, or None (not one an app may ask for, or it didn't take
+/// what it was handed).
+pub fn part(part: &str, function: &str, args: alloc::vec::Vec<abi::bravo_values::Val>) -> Option<abi::bravo_values::Val> {
+    let request = abi::bravo_values::request(part, function, args);
+    let mut room = 64 * 1024;
+    loop {
+        let mut out = alloc::vec![0u8; room];
+        let len = sys4(call::PART, request.as_ptr() as u64, request.len() as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
+        if len == call::NONE {
+            return None;
+        }
+        if len as usize > out.len() {
+            // (More than there was room for: again, with as much as it takes.)
+            if len as usize > 64 << 20 {
+                return None;
+            }
+            room = len as usize;
+            continue;
+        }
+        return abi::bravo_values::get(&out[..len as usize], &mut 0);
+    }
+}
+
 /// The window fills the main screen (a video full screen), or not.
 pub fn fullscreen(on: bool) {
     sys(call::FULLSCREEN, on as u64, 0, 0);

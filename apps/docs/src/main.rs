@@ -13,7 +13,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{apps, clicks, cpu, flate, font, fontfile, fs, gfx, image, imgfmt, interrupts, keys, library, math, media, raster, rtc, smp, sync, usb, video};
+pub use theos_app::{apps, clicks, cpu, flate, font, fontfile, fs, gfx, image, imgfmt, interrupts, keys, library, math, media, parts, raster, rtc, smp, sync, usb, video};
 
 #[allow(dead_code)]
 mod books;

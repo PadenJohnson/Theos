@@ -13,7 +13,7 @@ extern crate alloc;
 #[macro_use]
 extern crate theos_app;
 
-pub use theos_app::{camera, cpu, font, gfx, hda, image, interrupts, keys, math, raster, rtc, save, smp, sync};
+pub use theos_app::{camera, cpu, font, gfx, hda, image, interrupts, keys, math, parts, raster, rtc, save, smp, sync};
 
 #[allow(dead_code)]
 mod spell;
