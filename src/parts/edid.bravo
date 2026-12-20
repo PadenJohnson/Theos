@@ -1,0 +1,347 @@
+-- What a monitor says about itself (EDID, and its CTA-861 extension), read in Bravo: the
+-- first of the kernel's parts to be. Every picture timing it offers, the preferred first,
+-- each with its refresh rate; and whether it's an HDMI monitor, and whether it lets the
+-- sender say how its colours' range is. Step for step as the Rust reader (src/edid.rs)
+-- does it, which `tools/bravotest` holds it against on real monitors' EDIDs and on made
+-- and damaged ones.
+--
+-- The timings, in order: the detailed ones (the base block's, then the extension's), the
+-- CTA modes listed by number (exact, from CTA-861's table), and the standard timings
+-- (VESA's DMT where it has one, else worked out by CVT's reduced blanking, as digital
+-- monitors take them). Interlaced ones are left out. Bytes are counted from 0 here, as
+-- the standard counts them: `at(e, 54)` is the 55th.
+--
+-- Theos calls `timings`, `is_hdmi` and `range_selectable` (src/parts.rs).
+
+use machine
+
+-- A picture timing: the clock, and pixels and lines (active, where the sync starts and
+-- ends, and the total), and whether each sync pulse is positive.
+record Timing
+    clock_khz: whole
+    hact: whole
+    hss: whole
+    hse: whole
+    htot: whole
+    vact: whole
+    vss: whole
+    vse: whole
+    vtot: whole
+    hpos: truth
+    vpos: truth
+end
+
+-- The byte at a place, counted from 0.
+function at(e: list of byte, i: whole) returns whole
+    return e[i + 1]
+end
+
+-- The refresh rate in hundredths of a hertz.
+function hz100(t: Timing) returns whole
+    return t.clock_khz * 100000 div max(1, t.htot * t.vtot)
+end
+
+function sane(t: Timing) returns truth
+    return t.hact >= 320 and t.vact >= 200 and t.hss >= t.hact and t.hse >= t.hss and t.htot >= t.hse and t.vss >= t.vact and t.vse >= t.vss and t.vtot >= t.vse and t.clock_khz > 0
+end
+
+-- A detailed timing descriptor, its eighteen bytes from `o`; nothing for a descriptor of
+-- something else (the name, the ranges) or an interlaced timing.
+function detailed(e: list of byte, o: whole) returns maybe Timing
+    let clock = bits_or(at(e, o), shift_left(at(e, o + 1), 8)) * 10
+    let flags = at(e, o + 17)
+    if clock is 0 or bits_and(flags, 0x80) is not 0 then
+        return nothing
+    end
+    let hact = bits_or(at(e, o + 2), shift_left(bits_and(at(e, o + 4), 0xF0), 4))
+    let hbl = bits_or(at(e, o + 3), shift_left(bits_and(at(e, o + 4), 0x0F), 8))
+    let vact = bits_or(at(e, o + 5), shift_left(bits_and(at(e, o + 7), 0xF0), 4))
+    let vbl = bits_or(at(e, o + 6), shift_left(bits_and(at(e, o + 7), 0x0F), 8))
+    let hso = bits_or(at(e, o + 8), shift_left(bits_and(at(e, o + 11), 0xC0), 2))
+    let hsw = bits_or(at(e, o + 9), shift_left(bits_and(at(e, o + 11), 0x30), 4))
+    let vso = bits_or(shift_right(at(e, o + 10), 4), shift_left(bits_and(at(e, o + 11), 0x0C), 2))
+    let vsw = bits_or(bits_and(at(e, o + 10), 0x0F), shift_left(bits_and(at(e, o + 11), 0x03), 4))
+    let digital = bits_and(flags, 0x18) is 0x18
+    let t = Timing(
+        clock_khz: clock,
+        hact: hact,
+        hss: hact + hso,
+        hse: hact + hso + hsw,
+        htot: hact + hbl,
+        vact: vact,
+        vss: vact + vso,
+        vse: vact + vso + vsw,
+        vtot: vact + vbl,
+        hpos: digital and bits_and(flags, 2) is not 0,
+        vpos: digital and bits_and(flags, 4) is not 0,
+    )
+    if sane(t) then
+        return t
+    end
+    return nothing
+end
+
+function made(clock: whole, h: list of whole, v: list of whole, hpos: truth, vpos: truth) returns Timing
+    return Timing(
+        clock_khz: clock,
+        hact: h[1],
+        hss: h[2],
+        hse: h[3],
+        htot: h[4],
+        vact: v[1],
+        vss: v[2],
+        vse: v[3],
+        vtot: v[4],
+        hpos: hpos,
+        vpos: vpos,
+    )
+end
+
+-- A CTA-861 mode by its number (the progressive ones a monitor or TV commonly lists).
+function vic(n: whole) returns maybe Timing
+    when n
+        is 1
+            return made(25175, [640, 656, 752, 800], [480, 490, 492, 525], false, false)
+        is 2, 3
+            return made(27000, [720, 736, 798, 858], [480, 489, 495, 525], false, false)
+        is 4
+            return made(74250, [1280, 1390, 1430, 1650], [720, 725, 730, 750], true, true)
+        is 16
+            return made(148500, [1920, 2008, 2052, 2200], [1080, 1084, 1089, 1125], true, true)
+        is 17, 18
+            return made(27000, [720, 732, 796, 864], [576, 581, 586, 625], false, false)
+        is 19
+            return made(74250, [1280, 1720, 1760, 1980], [720, 725, 730, 750], true, true)
+        is 31
+            return made(148500, [1920, 2448, 2492, 2640], [1080, 1084, 1089, 1125], true, true)
+        is 32
+            return made(74250, [1920, 2558, 2602, 2750], [1080, 1084, 1089, 1125], true, true)
+        is 33
+            return made(74250, [1920, 2448, 2492, 2640], [1080, 1084, 1089, 1125], true, true)
+        is 34
+            return made(74250, [1920, 2008, 2052, 2200], [1080, 1084, 1089, 1125], true, true)
+        is 47
+            return made(148500, [1280, 1390, 1430, 1650], [720, 725, 730, 750], true, true)
+        is 63
+            return made(297000, [1920, 2008, 2052, 2200], [1080, 1084, 1089, 1125], true, true)
+        is 64
+            return made(297000, [1920, 2448, 2492, 2640], [1080, 1084, 1089, 1125], true, true)
+        is 93
+            return made(297000, [3840, 5116, 5204, 5500], [2160, 2168, 2178, 2250], true, true)
+        is 94
+            return made(297000, [3840, 4896, 4984, 5280], [2160, 2168, 2178, 2250], true, true)
+        is 95
+            return made(297000, [3840, 4016, 4104, 4400], [2160, 2168, 2178, 2250], true, true)
+        is 96
+            return made(594000, [3840, 4896, 4984, 5280], [2160, 2168, 2178, 2250], true, true)
+        is 97
+            return made(594000, [3840, 4016, 4104, 4400], [2160, 2168, 2178, 2250], true, true)
+        else
+            return nothing
+    end
+end
+
+-- VESA's DMT timing for the common standard ones (width, height, refresh), if it has one.
+function dmt(w: whole, h: whole, hz: whole) returns maybe Timing
+    if w is 640 and h is 480 and hz is 60 then
+        return made(25175, [640, 656, 752, 800], [480, 490, 492, 525], false, false)
+    else if w is 800 and h is 600 and hz is 60 then
+        return made(40000, [800, 840, 968, 1056], [600, 601, 605, 628], true, true)
+    else if w is 1024 and h is 768 and hz is 60 then
+        return made(65000, [1024, 1048, 1184, 1344], [768, 771, 777, 806], false, false)
+    else if w is 1024 and h is 768 and hz is 75 then
+        return made(78750, [1024, 1040, 1136, 1312], [768, 769, 772, 800], true, true)
+    else if w is 1152 and h is 864 and hz is 75 then
+        return made(108000, [1152, 1216, 1344, 1600], [864, 865, 868, 900], true, true)
+    else if w is 1280 and h is 720 and hz is 60 then
+        return vic(4)
+    else if w is 1280 and h is 800 and hz is 60 then
+        return made(71000, [1280, 1328, 1360, 1440], [800, 803, 809, 823], true, false)
+    else if w is 1280 and h is 1024 and hz is 60 then
+        return made(108000, [1280, 1328, 1440, 1688], [1024, 1025, 1028, 1066], true, true)
+    else if w is 1280 and h is 1024 and hz is 75 then
+        return made(135000, [1280, 1296, 1440, 1688], [1024, 1025, 1028, 1066], true, true)
+    else if w is 1440 and h is 900 and hz is 60 then
+        return made(88750, [1440, 1488, 1520, 1600], [900, 903, 909, 926], true, false)
+    else if w is 1600 and h is 900 and hz is 60 then
+        return made(108000, [1600, 1624, 1704, 1800], [900, 901, 904, 1000], true, true)
+    else if w is 1680 and h is 1050 and hz is 60 then
+        return made(119000, [1680, 1728, 1760, 1840], [1050, 1053, 1059, 1080], true, false)
+    else if w is 1920 and h is 1080 and hz is 60 then
+        return vic(16)
+    else if w is 1920 and h is 1200 and hz is 60 then
+        return made(154000, [1920, 1968, 2000, 2080], [1200, 1203, 1209, 1235], true, false)
+    end
+    return nothing
+end
+
+-- A standard timing: VESA's DMT for the common ones, else CVT's reduced blanking (version
+-- 1), which digital monitors take: 160 pixels of blanking (48 front porch, 32 sync), at
+-- least 460 microseconds of vertical blanking (3 lines front porch, the sync's length by
+-- the picture's shape, at least 6 behind), the clock in steps of 0.25 MHz.
+function standard(w: whole, h: whole, hz: whole) returns maybe Timing
+    if have t = dmt(w, h, hz) then
+        return t
+    end
+    if w < 320 or h < 200 or hz < 24 or hz > 360 then
+        return nothing
+    end
+    var vsync = 10
+    if w * 3 is h * 4 then
+        vsync = 4
+    else if w * 9 is h * 16 then
+        vsync = 5
+    else if w * 10 is h * 16 then
+        vsync = 6
+    else if w * 4 is h * 5 or w * 9 is h * 15 then
+        vsync = 7
+    end
+    -- (A line, in nanoseconds.)
+    let line_ns = max(0, 1000000000 div hz - 460000) div h
+    let vbi = 460000 div max(1, line_ns) + 1
+    let vblank = max(vbi, 3 + vsync + 6)
+    let htot = w + 160
+    let vtot = h + vblank
+    let clock = htot * vtot * hz div 1000 div 250 * 250
+    let t = Timing(
+        clock_khz: clock,
+        hact: w,
+        hss: w + 48,
+        hse: w + 80,
+        htot: htot,
+        vact: h,
+        vss: h + 3,
+        vse: h + 3 + vsync,
+        vtot: vtot,
+        hpos: true,
+        vpos: false,
+    )
+    if sane(t) then
+        return t
+    end
+    return nothing
+end
+
+-- A timing put in the list unless one of the same size and nearly the same rate is there.
+function add_new(change out: list of Timing, found: maybe Timing)
+    if have t = found then
+        for each o in out
+            if o.hact is t.hact and o.vact is t.vact and abs(hz100(o) - hz100(t)) < 20 then
+                return
+            end
+        end
+        add(change out, t)
+    end
+end
+
+-- Every progressive timing the monitor offers (the preferred first), each once.
+function timings(e: list of byte) returns list of Timing
+    var out: list of Timing = []
+    let header = [0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0]
+    if count(e) < 128 then
+        return out
+    end
+    for k from 0 to 7
+        if at(e, k) is not header[k + 1] then
+            return out
+        end
+    end
+    for k from 0 to 3
+        add_new(change out, detailed(e, 54 + k * 18))
+    end
+    -- CTA-861 extensions: their detailed timings, and the modes they list by number.
+    var vics: list of whole = []
+    for b from 1 to at(e, 126)
+        let x = b * 128
+        if x + 128 <= count(e) and at(e, x) is 2 then
+            let dto = min(127, max(4, at(e, x + 2)))
+            var i = 4
+            while i < dto
+                let tag = shift_right(at(e, x + i), 5)
+                let size = bits_and(at(e, x + i), 31)
+                if tag is 2 then
+                    for j from i + 1 to min(i + size, dto - 1)
+                        add(change vics, bits_and(at(e, x + j), 0x7F))
+                    end
+                end
+                i = i + 1 + size
+            end
+            var j = dto
+            while j + 18 <= 127
+                add_new(change out, detailed(e, x + j))
+                j = j + 18
+            end
+        end
+    end
+    for each v in vics
+        add_new(change out, vic(v))
+    end
+    -- Standard timings: (width / 8 - 31), the shape and (refresh - 60).
+    for k from 0 to 7
+        let a = at(e, 38 + 2 * k)
+        let b = at(e, 39 + 2 * k)
+        if a > 1 then
+            let w = (a + 31) * 8
+            var h = w * 9 div 16
+            when shift_right(b, 6)
+                is 0
+                    if at(e, 18) is 1 and at(e, 19) < 3 then
+                        h = w
+                    else
+                        h = w * 10 div 16
+                    end
+                is 1
+                    h = w * 3 div 4
+                is 2
+                    h = w * 4 div 5
+                else
+                    h = w * 9 div 16
+            end
+            add_new(change out, standard(w, h, bits_and(b, 0x3F) + 60))
+        end
+    end
+    return out
+end
+
+-- The data blocks of the monitor's first CTA-861 extension, each looked for by its kind
+-- (its tag): whether one of that kind begins with these bytes, or has this bit set in its
+-- byte at `place` (after the tag; -1: no such bit asked).
+function block_has(e: list of byte, want: whole, start: list of whole, place: whole, bit: whole) returns truth
+    if count(e) < 256 or at(e, 128) is not 2 then
+        return false
+    end
+    let dto = min(127, max(4, at(e, 130)))
+    var i = 4
+    while i < dto
+        let tag = shift_right(at(e, 128 + i), 5)
+        let size = bits_and(at(e, 128 + i), 31)
+        -- (Its bytes, cut short where the data blocks end.)
+        let first = min(i + 1, dto)
+        let last = min(i + 1 + size, dto)
+        if tag is want and last - first >= count(start) and last - first > place then
+            var same = true
+            for k from 1 to count(start)
+                if at(e, 128 + first + k - 1) is not start[k] then
+                    same = false
+                end
+            end
+            if same and (place < 0 or bits_and(at(e, 128 + first + place), bit) is not 0) then
+                return true
+            end
+        end
+        i = i + 1 + size
+    end
+    return false
+end
+
+-- An HDMI monitor (its extension has HDMI's vendor block, IEEE number 00-0C-03); a DVI one
+-- has none, and takes neither sound nor HDMI's other packets.
+function is_hdmi(e: list of byte) returns truth
+    return block_has(e, 3, [0x03, 0x0C, 0x00], -1, 0)
+end
+
+-- The monitor lets the sender say whether RGB is full range or limited (its video
+-- capability block's "QS" bit). Without that it decides by the mode.
+function range_selectable(e: list of byte) returns truth
+    return block_has(e, 7, [0], 1, 0x40)
+end

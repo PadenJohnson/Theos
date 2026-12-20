@@ -1,5 +1,5 @@
 //! Build script: links the kernel with `linker.ld`, builds the separate apps (`apps/`) that
-//! go inside it, and stamps it with the commit it was built from and that commit's time
+//! go inside it, makes its parts written in Bravo ready (`src/parts`), and stamps it with the commit it was built from and that commit's time
 //! (shown on the crash screen and used to tell which of two Theos versions is newer when
 //! updating from a USB drive).
 
@@ -29,6 +29,33 @@ fn main() {
     }
     println!("cargo:rustc-env=THEOS_APPS={out}/{built}/release");
     println!("cargo:rerun-if-changed=apps");
+    // The kernel's parts written in Bravo (src/parts): made ready here, ahead of time, by
+    // `bravoc` (tools/bravotest, built for this computer with the host tools' own stable
+    // toolchain), for this kernel's processor: read, checked, instructions and machine
+    // code. The kernel carries what it made (`parts.rs`) and has no compiler of its own.
+    let host = env::var("HOST").unwrap_or_default();
+    let tools = format!("{dir}/tools/bravotest");
+    let mut make = Command::new("cargo");
+    make.current_dir(&tools).env_clear().args(["build", "--release", "--bin", "bravoc", "--target", &host]);
+    for v in ["PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME"] {
+        if let Some(value) = env::var_os(v) {
+            make.env(v, value);
+        }
+    }
+    match make.status() {
+        Ok(s) if s.success() => {}
+        other => panic!("building bravoc (tools/bravotest) failed: {other:?}"),
+    }
+    let parts = format!("{dir}/target/parts/{}", if arm { "aarch64" } else { "x86_64" });
+    let mut sources: Vec<String> = std::fs::read_dir(format!("{dir}/src/parts")).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path().display().to_string()).filter(|p| p.ends_with(".bravo")).collect()).unwrap_or_default();
+    sources.sort();
+    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).status();
+    match made {
+        Ok(s) if s.success() => {}
+        other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),
+    }
+    println!("cargo:rustc-env=THEOS_PARTS={parts}");
+    println!("cargo:rerun-if-changed=tools/bravotest/src");
     // Which commit this kernel was built from (shown on the crash screen, so a photo of it
     // can be matched to the right kernel to look up addresses with `mkimg sym`).
     let commit = Command::new("git")

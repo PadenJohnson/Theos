@@ -750,6 +750,56 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
     }
 }
 
+/// One of a program's functions, called by its name with what it's given (as many values
+/// as it takes, of its types): what it gives back. For a part of Theos written in Bravo,
+/// which isn't run from a `main` but called as Rust calls a function (the kernel's EDID
+/// reader: `src/parts`). The `let`s outside the functions are worked out first. A function
+/// handed something to change can't be called so (there's nowhere to hand it back to).
+pub fn call(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits) -> Result<Value, Stopped> {
+    let stopped = |message: String| Err(Stopped { line: 0, message, file: None });
+    let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
+    let chunk = &code.chunks[k];
+    if chunk.params as usize != args.len() || !chunk.changes.is_empty() {
+        return stopped(format!("`{}` takes {} values, and nothing to change, to be called this way", name, chunk.params));
+    }
+    let limits = if code.stepping { Limits { native: false, share: false, ..limits } } else { limits };
+    let mut m = Machine::new(code, host, limits);
+    m.shares = limits.share;
+    let mut done = Ok(Value::Nothing);
+    for (line, c) in &code.constants {
+        match m.eval(c, 0) {
+            Ok(v) => m.constants.push(v),
+            Err(e) => {
+                done = Err(at_line(e, *line));
+                break;
+            }
+        }
+    }
+    if done.is_ok() {
+        let base = m.stack.len();
+        m.stack.resize(base + chunk.slots as usize, Value::Nothing);
+        for (place, v) in m.stack[base..].iter_mut().zip(args) {
+            *place = v;
+        }
+        m.now.frames.push(Frame { chunk: k as u32, pc: 0, base: base as u32, dst: NOWHERE });
+        done = m.drive();
+    }
+    let placed = |mut s: Stopped| {
+        let file = super::file_of(s.line);
+        if file > 0 {
+            s.file = code.files.get(file).map(|f| format!("{}.bravo", f));
+        }
+        s.line = super::line_of(s.line);
+        s
+    };
+    match done {
+        Ok(v) => Ok(v),
+        Err(Halt::Stop(s)) => Err(placed(*s)),
+        Err(Halt::Fail(why, line)) => Err(placed(Stopped { line, message: format!("the program failed: {}", why), file: None })),
+        Err(Halt::Pause) => stopped(String::from("Bravo itself went wrong here (a task was put down where none is)")),
+    }
+}
+
 /// Whatever stopped a program without knowing where: it was on this line.
 #[cold]
 fn at_line(e: Halt, line: u32) -> Halt {

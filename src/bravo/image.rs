@@ -10,12 +10,15 @@
 //! Machine code goes into memory where it may be run wherever that is (it holds no
 //! addresses of its own: its jumps go so far from where they are, and where it finds itself
 //! it works out as it runs), so it's kept as bytes with each part's place in them, and the
-//! places are set again when it's put somewhere. It's for the processor it was made on and
-//! this build of Theos (`MADE_FOR`); bytes made for another are refused.
+//! places are set again when it's put somewhere. It's for the processor it was made for,
+//! with values laid out as they were where it was made (`native::Layout`): where either
+//! isn't so, the program runs without it. (So machine code made ahead of time when Theos
+//! is built, for the kernel's parts written in Bravo, is used only by a kernel whose values
+//! are laid out the same.)
 //!
 //! ```text
 //! "BRAVO-MADE" (10), the format (2), the processor (1), whether it has machine code (1),
-//! then the program: numbers as few bytes as they take (seven bits a byte, the top bit
+//! the layout it was made for (32: noughts if it has none), then the program: numbers as few bytes as they take (seven bits a byte, the top bit
 //! saying another follows; whole numbers that may be below nought with their sign in the
 //! lowest bit), real numbers as their eight or four bytes, texts as their length and
 //! their UTF-8, lists as their length and their items, a choice of kind as its number.
@@ -34,9 +37,20 @@ use super::share::Counted;
 
 const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// Changed whenever what's written here changes.
-const FORMAT: u16 = 2;
+const FORMAT: u16 = 3;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
+/// Where the program begins, after the header.
+const HEADER: usize = 14 + 32;
+
+/// A processor's number here, by its name (`native::make_named`'s).
+fn processor_named(name: &str) -> u8 {
+    match name {
+        "aarch64" => 1,
+        "x86_64" => 2,
+        _ => 0,
+    }
+}
 
 /// Bytes being written.
 pub struct Out(Vec<u8>);
@@ -643,12 +657,24 @@ fn get_chunk(r: &mut In) -> Option<(Chunk, usize)> {
 /// `native::make` handed them to be placed, which begin where `code.enter` is), if it has
 /// any.
 pub fn to_bytes(code: &Code, machine: Option<&[u8]>) -> Vec<u8> {
+    let lay = super::native::layout();
+    with_header(code, machine.filter(|_| lay.is_some()), PROCESSOR, lay.map_or([0; 32], |l| l.to_bytes()))
+}
+
+/// The same for machine code made for another processor, or for values laid out as `lay`
+/// says (`native::make_named`: ahead of time, when Theos is built).
+pub fn to_bytes_for(code: &Code, machine: Option<&[u8]>, processor: &str, lay: super::native::Layout) -> Vec<u8> {
+    with_header(code, machine, processor_named(processor), lay.to_bytes())
+}
+
+fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32]) -> Vec<u8> {
     let mut w = Out(Vec::new());
     w.0.extend_from_slice(MAGIC);
     w.0.extend_from_slice(&FORMAT.to_le_bytes());
     let machine = machine.filter(|_| code.enter != 0);
-    w.byte(PROCESSOR);
+    w.byte(processor);
     w.byte(machine.is_some() as u8);
+    w.0.extend_from_slice(if machine.is_some() { &lay } else { &[0; 32] });
     code.records.put(&mut w);
     code.choices.put(&mut w);
     code.functions.put(&mut w);
@@ -674,15 +700,17 @@ pub fn to_bytes(code: &Code, machine: Option<&[u8]>) -> Vec<u8> {
 }
 
 /// A program made ready, from its bytes: its machine code (if it has some, and it's for
-/// this processor) handed to `place`, which puts it where it may be run and says where;
-/// `None` there, and the program runs without it. `None`: these aren't such bytes, or not
-/// from this format, or damaged.
+/// this processor and the way values are laid out here) handed to `place`, which puts it
+/// where it may be run and says where; `None` there, and the program runs without it.
+/// `None`: these aren't such bytes, or not from this format, or damaged.
 pub fn from_bytes(b: &[u8], place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Option<Code> {
-    if b.len() < 14 || &b[..10] != MAGIC || u16::from_le_bytes([b[10], b[11]]) != FORMAT {
+    if b.len() < HEADER || &b[..10] != MAGIC || u16::from_le_bytes([b[10], b[11]]) != FORMAT {
         return None;
     }
-    let mut r = In { b, at: 14 };
-    let ours = b[12] == PROCESSOR && b[13] == 1;
+    let mut r = In { b, at: HEADER };
+    let mut lay = [0u8; 32];
+    lay.copy_from_slice(&b[14..HEADER]);
+    let ours = b[12] == PROCESSOR && b[13] == 1 && super::native::layout().is_some_and(|l| l == super::native::Layout::from_bytes(&lay));
     let mut code = Code {
         records: Pack::get(&mut r)?,
         choices: Pack::get(&mut r)?,

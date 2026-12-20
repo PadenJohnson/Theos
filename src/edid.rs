@@ -7,8 +7,33 @@
 //! extension's), the CTA modes listed by number (exact, from CTA-861's table), and the
 //! standard timings (VESA's DMT where it has one, else worked out by CVT's reduced
 //! blanking, as digital monitors take them). Interlaced ones are left out.
+//!
+//! In the kernel, what a monitor says is read by the same reader written in Bravo
+//! (`src/parts/edid.bravo`, set as Theos starts: `set_reader`); the Rust one here is what
+//! that's held against in `tools/bravotest`, and what answers if the Bravo one can't.
 
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicPtr, Ordering};
+
+/// Another reader of what a monitor says (the kernel's in Bravo): each answer, or None if
+/// it couldn't give one (then the Rust reader here gives it).
+pub struct Reader {
+    pub timings: fn(&[u8]) -> Option<Vec<Timing>>,
+    pub is_hdmi: fn(&[u8]) -> Option<bool>,
+    pub range_selectable: fn(&[u8]) -> Option<bool>,
+}
+
+static READER: AtomicPtr<Reader> = AtomicPtr::new(core::ptr::null_mut());
+
+#[allow(dead_code)] // (the kernel's: the host tools read with the Rust)
+pub fn set_reader(r: &'static Reader) {
+    READER.store(r as *const Reader as *mut Reader, Ordering::Release);
+}
+
+fn reader() -> Option<&'static Reader> {
+    // SAFETY: only `set_reader` stores here, a reference that lives for ever.
+    unsafe { READER.load(Ordering::Acquire).as_ref() }
+}
 
 /// A picture timing (pixels and lines: active, sync start, sync end, total).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +180,11 @@ pub fn standard(w: u32, h: u32, hz: u32) -> Option<Timing> {
 
 /// Every progressive timing the monitor offers (the preferred first), each once.
 pub fn timings(e: &[u8]) -> Vec<Timing> {
+    reader().and_then(|r| (r.timings)(e)).unwrap_or_else(|| timings_in_rust(e))
+}
+
+/// The same, read by the Rust here.
+pub fn timings_in_rust(e: &[u8]) -> Vec<Timing> {
     let mut out: Vec<Timing> = Vec::new();
     let add = |tm: Option<Timing>, out: &mut Vec<Timing>| {
         if let Some(tm) = tm {
@@ -231,12 +261,20 @@ fn cta_blocks(e: &[u8]) -> Vec<(u8, &[u8])> {
 /// An HDMI monitor (its extension has HDMI's vendor block, IEEE number 00-0C-03); a DVI
 /// one has none, and takes neither sound nor HDMI's other packets.
 pub fn is_hdmi(e: &[u8]) -> bool {
+    reader().and_then(|r| (r.is_hdmi)(e)).unwrap_or_else(|| is_hdmi_in_rust(e))
+}
+
+pub fn is_hdmi_in_rust(e: &[u8]) -> bool {
     cta_blocks(e).iter().any(|(tag, b)| *tag == 3 && b.len() >= 3 && b[..3] == [0x03, 0x0c, 0x00])
 }
 
 /// The monitor lets the sender say whether RGB is full range or limited (its video
 /// capability block's "QS" bit). Without that it decides by the mode.
 pub fn range_selectable(e: &[u8]) -> bool {
+    reader().and_then(|r| (r.range_selectable)(e)).unwrap_or_else(|| range_selectable_in_rust(e))
+}
+
+pub fn range_selectable_in_rust(e: &[u8]) -> bool {
     cta_blocks(e).iter().any(|(tag, b)| *tag == 7 && b.len() >= 2 && b[0] == 0 && b[1] & 0x40 != 0)
 }
 
@@ -290,4 +328,69 @@ pub fn pick(e: &[u8], hz100: u32, size: Option<(u32, u32)>, fits: impl Fn(&Timin
     };
     let biggest = pool.iter().map(area).max()?;
     pool.into_iter().filter(|t| area(t) == biggest).min_by_key(|t| (t.hz100().abs_diff(hz100), u32::MAX - t.hz100()))
+}
+
+/// Monitors' EDIDs made as monitors have them, to hold readers against (`tools/bravotest`,
+/// and the kernel's "selftest=parts"): a TV-like one listing 1080p60 by number and as a
+/// detailed timing; a 1440p gaming one with refresh rates in its base block
+/// and its extension, CTA numbers and standard timings; an old one (EDID 1.1) with a
+/// descriptor that's the monitor's name, an interlaced timing and a square standard timing,
+/// and no extension; and an HDMI TV with HDMI's vendor block, the video capability block's
+/// range bit, numbers Theos has no table for, and a second extension that isn't CTA's.
+#[allow(dead_code)] // (only for checking a reader)
+pub fn examples() -> Vec<(&'static str, Vec<u8>)> {
+    let dtd = |khz: u32, ha: u32, hb: u32, va: u32, vb: u32, hso: u32, hsw: u32, vso: u32, vsw: u32, flags: u8| -> [u8; 18] {
+        let c = khz / 10;
+        [c as u8, (c >> 8) as u8, ha as u8, hb as u8, ((ha >> 8) << 4 | hb >> 8) as u8, va as u8, vb as u8, ((va >> 8) << 4 | vb >> 8) as u8, hso as u8, hsw as u8, ((vso & 15) << 4 | vsw & 15) as u8, ((hso >> 8) << 6 | (hsw >> 8) << 4 | (vso >> 4) << 2 | vsw >> 4) as u8, 0, 0, 0, 0, 0, flags]
+    };
+    let base = |blocks: usize| {
+        let mut e = alloc::vec![0u8; 128 * blocks];
+        e[..8].copy_from_slice(&[0, 255, 255, 255, 255, 255, 255, 0]);
+        e[18] = 1;
+        e[19] = 4;
+        e[126] = (blocks - 1) as u8;
+        for k in 0..8 {
+            e[38 + 2 * k] = 1;
+            e[39 + 2 * k] = 1;
+        }
+        e
+    };
+    let summed = |mut e: Vec<u8>| {
+        for b in 0..e.len() / 128 {
+            let s: u32 = e[b * 128..b * 128 + 127].iter().map(|&b| b as u32).sum();
+            e[b * 128 + 127] = (256 - s % 256) as u8;
+        }
+        e
+    };
+    let mut tv = base(2);
+    tv[54..72].copy_from_slice(&[0x02, 0x3a, 0x80, 0x18, 0x71, 0x38, 0x2d, 0x40, 0x58, 0x2c, 0x45, 0x00, 0, 0, 0, 0, 0, 0x1e]);
+    tv[128..135].copy_from_slice(&[2, 3, 7, 0, 2 << 5 | 2, 16, 4]);
+    let mut lg = base(2);
+    lg[54..72].copy_from_slice(&dtd(410_500, 2560, 160, 1440, 70, 48, 32, 3, 5, 0x1a));
+    for (k, (a, b)) in [((1920 / 8 - 31) as u8, 3u8 << 6), ((1920 / 8 - 31) as u8, 3 << 6 | 15), ((1280 / 8 - 31) as u8, 2 << 6)].into_iter().enumerate() {
+        lg[38 + 2 * k] = a;
+        lg[39 + 2 * k] = b;
+    }
+    lg[128..137].copy_from_slice(&[2, 3, 9, 0, 2 << 5 | 4, 16, 31, 63, 97]);
+    lg[137..155].copy_from_slice(&dtd(241_500, 2560, 160, 1440, 41, 48, 32, 3, 5, 0x1a));
+    lg[155..173].copy_from_slice(&dtd(592_360, 2560, 160, 1440, 72, 48, 32, 3, 5, 0x1a));
+    let mut old = base(1);
+    old[19] = 1;
+    old[54..72].copy_from_slice(&dtd(65_000, 1024, 320, 768, 38, 24, 136, 3, 6, 0x18));
+    old[72..90].copy_from_slice(&[0, 0, 0, 0xFC, 0, b'O', b'l', b'd', b' ', b'C', b'R', b'T', b'\n', 32, 32, 32, 32, 32]);
+    old[90..108].copy_from_slice(&dtd(74_250, 1920, 280, 540, 22, 88, 44, 2, 5, 0x9e));
+    for (k, (a, b)) in [((1024 / 8 - 31) as u8, 0u8), ((800 / 8 - 31) as u8, 1 << 6), ((1152 / 8 - 31) as u8, 1 << 6 | 15), ((1280 / 8 - 31) as u8, 15)].into_iter().enumerate() {
+        old[38 + 2 * k] = a;
+        old[39 + 2 * k] = b;
+    }
+    let mut hdmi = base(3);
+    hdmi[54..72].copy_from_slice(&dtd(148_500, 1920, 280, 1080, 45, 88, 44, 4, 5, 0x1e));
+    hdmi[72..90].copy_from_slice(&dtd(74_250, 1280, 370, 720, 30, 110, 40, 5, 5, 0x1e));
+    let blocks = [2 << 5 | 6, 0x90, 4, 5, 200, 95, 3, 3 << 5 | 5, 0x03, 0x0C, 0x00, 0x10, 0x00, 7 << 5 | 2, 0, 0x40];
+    hdmi[128..132].copy_from_slice(&[2, 3, 4 + blocks.len() as u8, 0]);
+    hdmi[132..132 + blocks.len()].copy_from_slice(&blocks);
+    let x = 132 + blocks.len();
+    hdmi[x..x + 18].copy_from_slice(&dtd(297_000, 3840, 560, 2160, 90, 176, 88, 8, 10, 0x1e));
+    hdmi[256] = 0xF0;
+    alloc::vec![("a TV's", summed(tv)), ("a 1440p gaming monitor's", summed(lg)), ("an old monitor's", summed(old)), ("an HDMI TV's", summed(hdmi))]
 }

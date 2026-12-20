@@ -34,6 +34,14 @@ mod calendar;
 #[allow(dead_code)]
 mod clock;
 mod edid;
+// Bravo, Theos's own language: what runs a program made ready (the kernel has no compiler of
+// its own: its parts in Bravo are made ready when it's built), and the game layer its
+// `game` words stand on. And the kernel's parts written in it.
+#[allow(dead_code)]
+mod bravo;
+#[allow(dead_code)]
+mod game;
+mod parts;
 mod places;
 mod holidays;
 #[allow(dead_code)]
@@ -401,6 +409,8 @@ extern "C" fn kernel_main() -> ! {
     let hhdm = HHDM_REQUEST.get_response().expect("no HHDM").offset();
     let (heap, total) = memory::init(mmap.entries(), hhdm);
     kprintln!("theos: heap {} MiB (of {} MiB usable RAM)", heap >> 20, total >> 20);
+    // What a monitor says about itself is read by the kernel's reader written in Bravo.
+    edid::set_reader(&parts::EDID_READER);
     // The firmware's ACPI tables: on PCs they say where the interrupt controllers and the
     // reference clocks are; on ARM also the serial port, whose log's start (so far only in
     // memory) goes out once it's found.
@@ -1153,6 +1163,15 @@ extern "C" fn kernel_main() -> ! {
         match lab::self_test() {
             Ok(what) => kprintln!("selftest: experiments PASSED ({})", what),
             Err(e) => kprintln!("selftest: experiments FAILED: {}", e),
+        }
+    }
+    // Boot option "selftest=parts": the kernel's parts in Bravo against the Rust they stand
+    // for, on this computer (the EDID reader: on made EDIDs, and this computer's monitor's).
+    if cmdline.split_whitespace().any(|w| w == "selftest=parts") {
+        let monitor: alloc::vec::Vec<alloc::vec::Vec<u8>> = display::INFO.lock().as_ref().map(|i| i.edid.clone()).filter(|e| !e.is_empty()).into_iter().collect();
+        match parts::self_test(&monitor) {
+            Ok(what) => kprintln!("selftest: parts PASSED ({})", what),
+            Err(what) => kprintln!("selftest: parts FAILED ({})", what),
         }
     }
     // Boot option "selftest=graphics": the graphics mathematics and where Theos uses it.

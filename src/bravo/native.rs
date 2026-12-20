@@ -81,7 +81,7 @@ pub type Enter = unsafe extern "C" fn(*mut Value, usize, *mut Ctx) -> u64;
 /// How values are laid out in memory: the byte that says a value is a whole number, a
 /// number or a truth; and, in what a list or record points at, which word is where its
 /// items are and which is how many there are (the count of holders is the first).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
     pub whole: u8,
     pub number: u8,
@@ -104,6 +104,23 @@ pub struct Layout {
     /// (laid out as a list of bytes is, two and four bytes an item).
     pub int16: u8,
     pub int32: u8,
+}
+
+impl Layout {
+    /// As bytes, to be kept with machine code made for it (`image.rs`), and back.
+    pub fn to_bytes(&self) -> [u8; 32] {
+        let mut b = [0u8; 32];
+        b[..7].copy_from_slice(&[self.whole, self.number, self.truth, self.nothing, self.list, self.bytes, self.int16]);
+        b[7] = self.int32;
+        for (k, w) in [self.items, self.len, self.room, self.b_items, self.b_len, self.b_room].into_iter().enumerate() {
+            b[8 + 4 * k..12 + 4 * k].copy_from_slice(&w.to_le_bytes());
+        }
+        b
+    }
+    pub fn from_bytes(b: &[u8; 32]) -> Layout {
+        let w = |k: usize| u32::from_le_bytes([b[8 + 4 * k], b[9 + 4 * k], b[10 + 4 * k], b[11 + 4 * k]]);
+        Layout { whole: b[0], number: b[1], truth: b[2], nothing: b[3], list: b[4], bytes: b[5], int16: b[6], int32: b[7], items: w(0), len: w(1), room: w(2), b_items: w(3), b_len: w(4), b_room: w(5) }
+    }
 }
 
 /// How big a value is, where what it holds is, and where a truth's is.
@@ -2814,21 +2831,35 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
 /// may be run; `None` if there's nowhere). How many bytes there are: 0 if the program has
 /// none (then it's as it was).
 pub fn make(code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
+    let Some(lay) = layout() else { return 0 };
+    #[cfg(target_arch = "aarch64")]
+    return make_for(&mut super::arm64::Arm64::default(), lay, code, place);
+    #[cfg(target_arch = "x86_64")]
+    return make_for(&mut super::x64::X64::default(), lay, code, place);
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    {
+        let _ = (lay, place, code);
+        0
+    }
+}
+
+/// The same for a processor named (`"aarch64"`, `"x86_64"`), whichever this is, with
+/// values laid out as `lay` says: machine code made ahead of time, when Theos is built, for
+/// the kernel to run (it can't be put where it's made, so `place` only keeps the bytes).
+/// The kernel uses it only if its own values are laid out the same (`image.rs`).
+pub fn make_named(processor: &str, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
+    match processor {
+        "aarch64" => make_for(&mut super::arm64::Arm64::default(), lay, code, place),
+        "x86_64" => make_for(&mut super::x64::X64::default(), lay, code, place),
+        _ => 0,
+    }
+}
+
+fn make_for<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
     // (One made to be stepped through stays as instructions: a line at a time.)
     if code.stepping {
         return 0;
     }
-    let Some(lay) = layout() else { return 0 };
-    #[cfg(target_arch = "aarch64")]
-    let mut a = super::arm64::Arm64::default();
-    #[cfg(target_arch = "x86_64")]
-    let mut a = super::x64::X64::default();
-    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
-    {
-        let _ = (lay, place, code);
-        return 0;
-    }
-    #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
     {
         a.way_in();
         // What's held where in each chunk that can have machine code, and which of them
@@ -2840,7 +2871,7 @@ pub fn make(code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> u
         let mut made = Vec::new();
         for k in 0..code.chunks.len() {
             let Some(holds) = held[k].take() else { continue };
-            if let Some((begins, fast)) = chunk_code(&mut a, lay, code, k, holds, &entries, &callable) {
+            if let Some((begins, fast)) = chunk_code(a, lay, code, k, holds, &entries, &callable) {
                 made.push((k, begins, fast));
             }
         }
