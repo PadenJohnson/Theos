@@ -98,6 +98,8 @@ may point the other way now.)
 - [What the EDID reader taught the compiler, and the alarms in Bravo (2026-12-19, last of the day)](#what-the-edid-reader-taught-the-compiler-and-the-alarms-in-bravo-2026-12-19-last-of-the-day)
 - [The days and the sky in Bravo: holidays, daylight saving, the towns, the sun and the moon (2026-12-20)](#the-days-and-the-sky-in-bravo-holidays-daylight-saving-the-towns-the-sun-and-the-moon-2026-12-20)
 - [The keys in Bravo: the 40 keyboard layouts and what each key types (2026-12-20)](#the-keys-in-bravo-the-40-keyboard-layouts-and-what-each-key-types-2026-12-20)
+- [The SMBIOS reader in Bravo (2026-12-20, after the keys)](#the-smbios-reader-in-bravo-2026-12-20-after-the-keys)
+- [Shorter machine code, cheaper calls, and values made by Rust for machine code (2026-12-20, later)](#shorter-machine-code-cheaper-calls-and-values-made-by-rust-for-machine-code-2026-12-20-later)
 
 **Games and 3D**
 
@@ -4158,6 +4160,93 @@ against the Rust it replaced. Their machine code is large for what they do (the 
 bytes and the sky 464,792 on ARM, against the keys' 32,588): long lists written out in
 full, and functions long and branching, make long machine code, which is the compiler's to
 make smaller.
+
+## The SMBIOS reader in Bravo (2026-12-20, after the keys)
+
+What the firmware says the computer is made of (the BIOS, the system and the motherboard,
+the processor's socket, each memory slot: Settings > This PC, and the sensors' wiring by
+the board's maker) is read by `src/parts/smbios.bravo`. `src/smbios.rs` keeps finding the
+tables in memory (where the firmware's entry point is, mapping them, reading their
+bytes) and the structure the rest of the kernel reads; where the entry point says the
+tables are, everything in them, and the lines for the log are the part's. The Rust's
+reading of them (`parse`, `string`, the entry point's two kinds) went to
+`tools/bravotest/src/reference/smbios.rs`.
+
+- **Step for step as the Rust**: each structure's type and length, its strings after it
+  (ended by two zero bytes), the n-th string (anything that isn't a letter, figure, mark
+  or space a "?", the spaces round it gone, the placeholders firmware leaves, "To Be
+  Filled By O.E.M." and seven more, as nothing), the first socket with a name, a memory
+  slot's size in MiB (or in KiB, or past 32 GB in four bytes further on), its kind (DDR3
+  to LPDDR5) and speeds, the end at type 127. One difference, on purpose: an entry point
+  saying the tables are at an address with its top bit set is taken as none (the Rust would
+  have tried to map it).
+- **Checked** in `tools/bravotest` against the Rust, on tables made as five kinds of
+  computer's firmware lays them out: the test machine's (QEMU with EDK II, SMBIOS 3), a Dell
+  laptop's (SMBIOS 2.7, two DDR3 sticks, a part number padded with spaces), an ASUS
+  desktop's (SMBIOS 3.3, the system's names left as placeholders, the first socket too,
+  two of four slots empty), a server's (a 64 GB stick by its extended size, one in KiB, one
+  of unknown size, DDR5 and LPDDR5, a short structure of SMBIOS 2.3, names with letters past
+  ASCII and a tab, a string asked for that isn't there, kinds of structure not read) and an
+  old desktop's (SMBIOS 2.0, short structures, no end). Two of them are laid out so the Rust
+  reads them into exactly what Theos's log said of the test machine as a PC and of a Dell
+  Latitude E6530. Each made one is damaged at random a thousand times (5,000 tables), with
+  machine code and without; and 1,617 entry points of both kinds, at places and sizes worth
+  reading and not, and damaged. 881 checks.
+- **In the test machine**: the part's log lines are the Rust's, letter for letter, as a PC
+  and as a Pi; `selftest=parts` adds tables made in the kernel (a 64 GB DDR4 stick), read in
+  202 µs as a Pi, and says what the computer's own said. Its machine code is 71,280 bytes on
+  ARM and 100,702 on the PC.
+
+## Shorter machine code, cheaper calls, and values made by Rust for machine code (2026-12-20, later)
+
+The compiler's lessons from the parts. Measured with two new ways of looking:
+`bravotest sizes FILE [aarch64|x86_64]` says how much machine code each function makes,
+and `bravotest engine edid` calls only the EDID reader, a hundred thousand times, for a
+profiler (`bravotest engine` also times a bare call from Rust and a key typed).
+
+- **Ways back to the interpreter shared.** Each instruction that may go back had its own:
+  for every register holding a value not yet in memory, the value and its kind written (three
+  instructions on ARM), then the instruction's number given back. Now ways back that write
+  the same registers share that code: each is two instructions (its number into a working
+  register, a jump), and the shared code writes the registers, puts the kinds down with one
+  load of the kind, and goes back with the number. The days' machine code 374,776 bytes on
+  ARM to 280,984, the sky's 464,792 to 368,632, the EDID reader's 89,192 to 76,256.
+- **Written in at most three times.** A small function was written into every call of it:
+  the holidays' rules (`holiday`) call `same`, `nth_weekday` and `shifted` over a hundred
+  times, and came to 9,144 instructions and 320 KB of machine code, for calls each made
+  once. A function is now written into another at most three times outside its loops,
+  unless it's no bigger than twelve statements and values; in a loop, as before. `holiday`
+  is 2,649 instructions and 73 KB; the days 116,196 bytes, the sky 197,684, the EDID reader
+  66,848. The bench programs and the unpacker take as long as before (the differences are
+  within what one run differs from the next).
+- **A call from Rust keeps its room.** Each call from Rust (as the kernel calls its parts)
+  made a machine afresh: the constants copied, and the stack, the room for machine code's
+  calls and the frames' list asked for and given back (16 KB grown and zeroed). Now they're
+  kept with the constants (`run::Kept`, which `call_keeping` takes) and used again; a stack
+  a deep call made bigger than a megabyte is let go of. A bare call: 1.74 µs to 0.39. The
+  EDID reader on a TV's EDID: 41.7 µs to 27.1 (`is_hdmi`, which does little, 5.8 to 1.9).
+- **Records, lists and constants made by Rust for machine code.** Machine code couldn't make
+  anything that takes memory, so making a record went back to the interpreter, and the
+  instructions after it (often giving it back) stayed the interpreter's. Now machine code
+  calls a function of Rust's for it (`native::help`, its address handed over in the `Ctx`,
+  so machine code made ahead of time for the kernel works too): a record, a list or a case
+  made of values written out, places' values and constants, or a constant by itself. It
+  checks everything it reads is there and that the memory is within what the program may
+  take before whoever runs it is asked; if not, the interpreter does it, as before, and
+  asks. What it takes is counted as the interpreter counts it. On ARM the frame's and the
+  `Ctx`'s registers and the return address are kept on the stack across the call; on a PC
+  the frame's and the `Ctx`'s, the stack put on sixteen. The EDID reader 3 to 11% quicker
+  (on a 1440p monitor's EDID 51.7 µs to 48.5), a key typed 6.3 µs to 5.9.
+- **All told**, the kernel's parts carry 546,072 bytes of machine code on ARM instead of
+  1,057,368, and 736,507 on the PC instead of 1,415,940. In the test machine as a Pi, the
+  days and sky checks of `selftest=parts` take 5.2 ms instead of 7.4. Everything in
+  `tools/bravotest` passes with machine code and without (881 checks, every program held
+  against the interpreter and checked to leave nothing held), the parts as a PC and as a
+  Pi, and the Terminal's own test of machine code in an app as a PC.
+- **What's left in the EDID reader's time** (by the profiler): calls whose answer is a
+  record (`detailed`, `vic`), which machine code doesn't make because the place for the
+  answer still holds the last one; adding a record to a list; and a value handed to a
+  function written in being copied rather than moved. Those are next.
 
 # Games and 3D
 

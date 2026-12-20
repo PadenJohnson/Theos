@@ -1212,6 +1212,18 @@ from the register it's kept in and writes its answer straight into the one it's 
 kept in (19 December); bits moved or kept by a count written out, and dividing by a
 power of two and what's left over, are one instruction each.
 
+**Shorter machine code, and values made for it** (20 December 2026). Ways back to the
+interpreter that write the same registers to memory share the code that does it, each
+way back two instructions of its own. A small function is written into another at most
+three times outside its loops (as often as it's called inside them), unless it's no bigger
+than twelve statements and values: a long function calling the same small one again and
+again no longer carries a copy for every call. Together they halved the machine code of
+the kernel's parts. And machine code has a function of Rust's make what takes memory
+(`native::help`, whose address it's handed): a record, a list or a case made of values
+written out, places' values and constants, or a constant by itself, without going back to
+the interpreter; the memory it takes is counted as the interpreter counts it, and past
+what may be taken without asking, the interpreter makes it and asks.
+
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
 everything of Theos's own; so do tables, and lists that move to a bigger place.
 That was a measured choice: in the program of words and a table under "How fast", about a
@@ -1481,7 +1493,8 @@ stops making things from taking the computer's memory.
    ready, and calls one of its functions as Rust calls a function (`run::call`, or
    `run::call_keeping`, which keeps the program's constants from one call to the next). The
    parts are the EDID reader, the alarms, the days, the towns with the sun and the moon,
-   and the keys with the 40 keyboard layouts (`src/parts/`), whose machine code the kernel
+   the keys with the 40 keyboard layouts, and the SMBIOS reader (`src/parts/`), whose
+   machine code the kernel
    carries apart, once, among its own code. Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
    that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive
