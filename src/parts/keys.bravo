@@ -1,0 +1,230 @@
+-- Keys turned into what they type, in Bravo: one of the kernel's parts (src/parts.rs, which
+-- src/keys.rs asks for every key pressed), step for step as Theos's Rust turned them before
+-- (`tools/bravotest` holds it against that, every key of every layout in every state).
+--
+-- A key comes as its set 1 scancode (its release with 128 added; 224 before an "extended"
+-- key, such as the right Alt). What it types comes from the layout in use (layouts.bravo):
+-- with Shift, Caps Lock (for a key with a letter and its capital) and AltGr (the right
+-- Alt, where the layout gives it characters). An accent key that waits for its letter (a
+-- dead key) is held until the next key, and the two put together. Ctrl with a key is a
+-- shortcut by the key's Latin letter, whatever the layout types (Ctrl+C on a Russian layout
+-- is the key that says C). And 241, put before a key by the on-screen keyboard, makes it
+-- type what the US layout has there (the on-screen keys are labelled so).
+
+use machine
+use "layouts"
+
+-- The state kept between keys, as one whole number: Shift 1, Ctrl 2, Alt 4, Caps Lock 8,
+-- AltGr held 16, the 224 before an extended key 32, "as labelled" 64. With the accent that
+-- waits ("" none).
+record Typed
+    state: whole
+    waiting: text
+    -- What the key made: 0 nothing; 1 a character (`letter`); 2 Enter; 3 Backspace; 4
+    -- Delete; 5 Tab; 6 Esc; 7 Left; 8 Right; 9 Up; 10 Down; 11 Home; 12 End; 13 Page Up;
+    -- 14 Page Down; 15 Ctrl with a letter or figure (`letter`); 16 a function key (`number`:
+    -- F1 to F12); 17 Menu.
+    kind: whole
+    letter: text
+    number: whole
+end
+
+let shift = 1
+let ctrl = 2
+let alt = 4
+let caps = 8
+let altgr = 16
+let extended = 32
+let labelled = 64
+
+function held(state: whole, bit: whole) returns truth
+    return bits_and(state, bit) is not 0
+end
+
+function with(state: whole, bit: whole, on: truth) returns whole
+    if on then
+        return bits_or(state, bit)
+    end
+    return bits_and(state, bits_not(bit))
+end
+
+-- A key's place among the keys that type (0: it isn't one).
+function key_place(scancode: whole) returns whole
+    return find(scancodes(), scancode) or else 0
+end
+
+-- What a key types in a layout at a level (1 plain, 2 Shift, 3 AltGr, 4 both).
+function level(layout: whole, place: whole, which: whole) returns text
+    return layout_keys(layout)[(place - 1) * 4 + which]
+end
+
+-- What an accent makes with a letter (nothing: Unicode has no such letter).
+function together(accent: text, letter: text) returns maybe text
+    let accents = compose_accents()
+    let letters = compose_letters()
+    for k from 1 to count(accents)
+        if accents[k] is accent and letters[k] is letter then
+            return compose_made()[k]
+        end
+    end
+    return nothing
+end
+
+function typed(state: whole, waiting: text, kind: whole, letter: text) returns Typed
+    return Typed(state: state, waiting: waiting, kind: kind, letter: letter, number: 0)
+end
+
+-- A character as typed: an accent that waits is kept for the next key; a letter after one
+-- is the two together (the letter alone where Unicode has no such letter; the accent itself
+-- with a space, or typed twice).
+function composed(state: whole, waiting: text, ch: text) returns Typed
+    if contains(accents(), ch) then
+        if waiting is ch then
+            if have both = together(ch, " ") then
+                return typed(state, "", 1, both)
+            end
+            return typed(state, "", 0, "")
+        end
+        return typed(state, ch, 0, "")
+    end
+    if waiting is "" then
+        return typed(state, "", 1, ch)
+    end
+    return typed(state, "", 1, together(waiting, ch) or else ch)
+end
+
+-- One key, in a layout (1 the first), with the state as it was: the state after, and what
+-- the key made.
+function feed(given: whole, waiting: text, scancode: whole, layout: whole) returns Typed
+    var state = given
+    if scancode is 224 then
+        return typed(with(state, extended, true), waiting, 0, "")
+    end
+    if scancode is 241 then
+        return typed(with(state, labelled, true), waiting, 0, "")
+    end
+    let ext = held(state, extended)
+    state = with(state, extended, false)
+    when scancode
+        is 42, 54
+            state = with(state, shift, true)
+        is 170, 182
+            state = with(state, shift, false)
+        is 29
+            state = with(state, ctrl, true)
+        is 157
+            state = with(state, ctrl, false)
+        is 56
+            if ext and altgr_layouts()[layout] then
+                state = with(state, altgr, true)
+            else
+                state = with(state, alt, true)
+            end
+        is 184
+            if ext and held(state, altgr) then
+                state = with(state, altgr, false)
+            else
+                state = with(state, alt, false)
+            end
+        is 58
+            state = with(state, caps, not held(state, caps))
+        else
+    end
+    if bits_and(scancode, 128) is not 0 then
+        return typed(state, waiting, 0, "")
+    end
+    let as_labelled = held(state, labelled)
+    state = with(state, labelled, false)
+    var kind = 0
+    var number = 0
+    when scancode
+        is 28
+            kind = 2
+        is 14
+            kind = 3
+        is 83
+            kind = 4
+        is 15
+            kind = 5
+        is 1
+            kind = 6
+        is 75
+            kind = 7
+        is 77
+            kind = 8
+        is 72
+            kind = 9
+        is 80
+            kind = 10
+        is 71
+            kind = 11
+        is 79
+            kind = 12
+        is 73
+            kind = 13
+        is 81
+            kind = 14
+        is 59, 60, 61, 62, 63, 64, 65, 66, 67, 68
+            kind = 16
+            number = scancode - 58
+        is 87
+            kind = 16
+            number = 11
+        is 88
+            kind = 16
+            number = 12
+        is 93
+            kind = 17
+        is 55
+            return typed(state, "", 1, "*")
+        is 74
+            return typed(state, "", 1, "-")
+        is 78
+            return typed(state, "", 1, "+")
+        else
+    end
+    if kind > 0 then
+        return Typed(state: state, waiting: "", kind: kind, letter: "", number: number)
+    end
+    if scancode is 57 and not held(state, ctrl) then
+        return composed(state, waiting, " ")
+    end
+    -- (The number pad's own slash, wherever the layout has its.)
+    if scancode is 53 and ext then
+        return typed(state, "", 1, "/")
+    end
+    let place = key_place(scancode)
+    if place is 0 then
+        return typed(state, waiting, 0, "")
+    end
+    var from = layout
+    if as_labelled then
+        from = 1
+    end
+    let plain = level(from, place, 1)
+    if held(state, ctrl) and not held(state, altgr) then
+        -- Shortcuts go by the key's Latin letter.
+        var letter = level(1, place, 1)
+        if plain is not "" and count(bytes_of_text(plain)) is 1 then
+            letter = plain
+        end
+        return typed(state, "", 15, letter)
+    end
+    -- Caps Lock is for letters: a key with a letter and its capital.
+    var upper = held(state, shift)
+    if letter_keys(from)[place] then
+        upper = held(state, shift) is not held(state, caps)
+    end
+    var which = 1
+    if upper then
+        which = 2
+    end
+    if held(state, altgr) and not as_labelled then
+        which = which + 2
+    end
+    let ch = level(from, place, which)
+    if ch is "" then
+        return typed(state, waiting, 0, "")
+    end
+    return composed(state, waiting, ch)
+end

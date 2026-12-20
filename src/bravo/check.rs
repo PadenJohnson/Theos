@@ -28,9 +28,9 @@ const MOST_TYPES: usize = 60_000;
 pub const MOST: usize = 25;
 
 /// Theos's own functions' names (a program can't have functions or cases of these names).
-pub const BUILTINS: [&str; 46] = [
+pub const BUILTINS: [&str; 48] = [
     "count", "bytes", "int16s", "int32s", "add", "insert", "remove", "clear", "contains", "find", "sort", "reverse", "first", "last", "keys", "values", "has", "join", "split", "upper", "lower", "trim", "part",
-    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "atan2", "power", "truth", "random", "ask",
+    "starts_with", "ends_with", "replace", "number", "whole", "text", "round", "floor", "ceiling", "abs", "min", "max", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "power", "truth", "random", "ask",
     "copy", "copied",
 ];
 
@@ -2811,6 +2811,8 @@ impl Checker {
             "sin" => number_fn(self, Builtin::Sin),
             "cos" => number_fn(self, Builtin::Cos),
             "tan" => number_fn(self, Builtin::Tan),
+            "asin" => number_fn(self, Builtin::Asin),
+            "acos" => number_fn(self, Builtin::Acos),
             "atan2" | "power" => {
                 if !takes(self, 2) {
                     return wrong;

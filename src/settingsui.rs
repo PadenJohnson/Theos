@@ -517,9 +517,10 @@ impl SettingsApp {
                 ui.speed_slider(row, s.pad_speed, true);
                 ui.end_card();
                 ui.card("Keyboard");
-                let names: Vec<&str> = crate::keys::layout_names().collect();
-                let second = if s.keyboard2 == 0 { "None" } else { names.get(s.keyboard2 as usize - 1).copied().unwrap_or("None") };
-                for (label, help, now, which) in [("Layout", "The country the keyboard is from", names.get(s.keyboard as usize).copied().unwrap_or(names[0]), false), ("Second layout", "Alt+Shift switches between the two", second, true)] {
+                let names = crate::keys::layout_names();
+                let name = |k: usize| names.get(k).map_or("", |n| n.as_str());
+                let second = if s.keyboard2 == 0 { "None" } else { names.get(s.keyboard2 as usize - 1).map_or("None", |n| n.as_str()) };
+                for (label, help, now, which) in [("Layout", "The country the keyboard is from", name(s.keyboard as usize), false), ("Second layout", "Alt+Shift switches between the two", second, true)] {
                     let row = ui.row(label, help, ROW + 8);
                     let w = text_width(now, Size::Small, true) + 36;
                     ui.button(Rect::new(row.x + row.w - w, row.y + (row.h - 36) / 2, w, 36), now, self.pick_layout == Some(which), Act::LayoutList(which));
@@ -529,7 +530,7 @@ impl SettingsApp {
                 // The layouts to choose from, in the page (it scrolls): as many side by side as fit.
                 if let Some(which) = self.pick_layout {
                     ui.card(if which { "Choose the second layout" } else { "Choose the layout" });
-                    let all: Vec<&str> = if which { core::iter::once("None").chain(names.iter().copied()).collect() } else { names.clone() };
+                    let all: Vec<&str> = if which { core::iter::once("None").chain(names.iter().map(|n| n.as_str())).collect() } else { names.iter().map(|n| n.as_str()).collect() };
                     let chosen = if which { s.keyboard2 as usize } else { s.keyboard as usize };
                     let mut k = 0;
                     while k < all.len() {
@@ -1134,18 +1135,16 @@ impl SettingsApp {
         ui.card("Where you are");
         let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
         let row = ui.row("Region", "For sunrise, sunset, the moon and holidays (nothing is looked up)", ROW + 8);
-        ui.drop_right(row, 260, crate::places::REGIONS[region], Act::Open(Drop::Region));
-        let town = crate::places::chosen(s.place).filter(|p| p.region as usize == region).map(|p| p.name).unwrap_or("Choose a town");
-        let help = match crate::places::chosen(s.place) {
-            Some(pl) => {
-                let (y, m, d) = crate::rtc::date();
-                let t = crate::places::today(pl, y, m, d);
-                format!("{}; {}", crate::places::sun_line(s, &t), crate::places::moon_line(&t))
-            }
+        let regions = crate::places::regions();
+        ui.drop_right(row, 260, regions.get(region).map_or("", |r| r.as_str()), Act::Open(Drop::Region));
+        let town = crate::places::chosen(s.place).filter(|p| p.region as usize == region).map_or(String::from("Choose a town"), |p| p.name);
+        let (y, m, d) = crate::rtc::date();
+        let help = match crate::places::sky_lines(s, s.place, y, m, d) {
+            Some((sun, moon)) => format!("{}; {}", sun, moon),
             None => String::from("The nearest town in your time zone"),
         };
         let row = ui.row("Town", &help, ROW + 8);
-        ui.drop_right(row, 260, town, Act::Open(Drop::Town));
+        ui.drop_right(row, 260, &town, Act::Open(Drop::Town));
         // Whose holidays the Calendar shows.
         let c = crate::places::country(s.place);
         let hol = if c == crate::holidays::Country::Other { String::from("New Year only: holidays for this country aren't known yet") } else { format!("Holidays of {}", c.name()) };
@@ -1299,7 +1298,7 @@ impl SettingsApp {
         ui.card("Night light");
         let sun = crate::places::chosen(s.place).map(|pl| {
             let (y, m, d) = crate::rtc::date();
-            crate::places::today(pl, y, m, d)
+            crate::places::today(&pl, y, m, d)
         });
         let help = match (s.night, &sun) {
             (1, _) => String::from("Warmer from 9 pm to 7 am"),
@@ -1478,12 +1477,12 @@ impl SettingsApp {
             Drop::SleepWait => (SLEEP_WAIT.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.sleep_wait)),
             Drop::Bedtime => (BEDTIMES.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.bedtime)),
             Drop::SlideTime => (SLIDE_TIME.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.slide_time)),
-            Drop::Region => (crate::places::REGIONS.iter().map(|r| String::from(*r)).collect(), 1, self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize))),
+            Drop::Region => (crate::places::regions(), 1, self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize))),
             Drop::Town => {
                 let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
-                let towns: Vec<(usize, &crate::places::Place)> = crate::places::PLACES.iter().enumerate().filter(|(_, p)| p.region as usize == region).collect();
+                let towns: Vec<crate::places::Place> = crate::places::places().into_iter().filter(|p| p.region as usize == region).collect();
                 let cols = if towns.len() > 22 { 3 } else if towns.len() > 10 { 2 } else { 1 };
-                (towns.iter().map(|(_, p)| String::from(p.name)).collect(), cols, towns.iter().position(|(i, _)| *i + 1 == s.place as usize))
+                (towns.iter().map(|p| p.name.clone()).collect(), cols, towns.iter().position(|p| p.number == s.place))
             }
             Drop::Refresh => {
                 let rates = crate::display::refresh_choices();
@@ -1507,6 +1506,13 @@ impl SettingsApp {
             cols = opts.len().div_ceil(fit).max(1);
             let widest = opts.iter().map(|o| text_width(o, Size::Small, false) + 40).max().unwrap_or(0);
             cw = if cols == 1 { anchor.w.max(widest) } else { widest };
+        } else {
+            // (Columns as wide as their widest words: the towns' names. Fewer of them, if
+            // that many wouldn't fit in the window.)
+            cw = cw.max(opts.iter().map(|o| text_width(o, Size::Small, false) + 24).max().unwrap_or(0));
+            while cols > 1 && cols as i32 * cw + 12 > r.w - 16 {
+                cols -= 1;
+            }
         }
         let rows = opts.len().div_ceil(cols) as i32;
         let (w, h) = (cols as i32 * cw + 12, rows * ch + 12);
@@ -1551,8 +1557,8 @@ impl SettingsApp {
             Drop::Region => self.region = Some(i),
             Drop::Town => {
                 let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
-                if let Some((k, _)) = crate::places::PLACES.iter().enumerate().filter(|(_, p)| p.region as usize == region).nth(i) {
-                    n.place = k as u16 + 1;
+                if let Some(p) = crate::places::places().into_iter().filter(|p| p.region as usize == region).nth(i) {
+                    n.place = p.number;
                 }
             }
         }

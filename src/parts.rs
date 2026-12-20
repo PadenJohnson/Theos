@@ -13,7 +13,11 @@
 //! The first is the EDID reader (`edid.bravo`): what a monitor says about itself, which
 //! `edid.rs` asks of it, keeping its Rust reader for when the part can't answer. The second
 //! is the alarms (`alarms.bravo`, which the Clock uses too): the desktop asks every minute
-//! which ring (`Alarms`).
+//! which ring (`Alarms`). Then the days (`dates.bravo`: the holidays, and when daylight
+//! saving begins and ends) and the towns with the sun and the moon over them (`sky.bravo`),
+//! which `holidays.rs` and `places.rs` ask, and the Calendar, running separately, through
+//! `call::DAYS`. And the keys (`keys.bravo`, with the 40 layouts in `layouts.bravo`), which
+//! `keys.rs` asks for every key pressed.
 
 use alloc::string::String;
 use alloc::vec;
@@ -71,6 +75,9 @@ macro_rules! part {
 
 part!(EDID, "edid", theos_part_edid, theos_part_edid_end);
 part!(ALARMS, "alarms", theos_part_alarms, theos_part_alarms_end);
+part!(DATES, "dates", theos_part_dates, theos_part_dates_end);
+part!(SKY, "sky", theos_part_sky, theos_part_sky_end);
+part!(KEYS, "keys", theos_part_keys, theos_part_keys_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -177,6 +184,146 @@ impl Alarms {
     }
 }
 
+fn whole(n: i64) -> Value {
+    Value::Whole(n)
+}
+
+fn texts(v: Value) -> Option<Vec<String>> {
+    let Value::List(items) = v else { return None };
+    items.iter().map(|t| if let Value::Text(t) = t { Some(String::from(t.as_str())) } else { None }).collect()
+}
+
+fn wholes(v: Value) -> Option<Vec<i64>> {
+    let Value::List(items) = v else { return None };
+    items.iter().map(|t| if let Value::Whole(w) = t { Some(*w) } else { None }).collect()
+}
+
+fn maybe_number(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => Some(*n),
+        Some(Value::Whole(w)) => Some(*w as f64),
+        _ => None,
+    }
+}
+
+/// A month's holidays in a country (`dates.bravo`): each day's ("" for none), the 1st first.
+pub fn month_holidays(country: u8, y: u16, m: u8) -> Option<Vec<String>> {
+    texts(call(&DATES, "month_holidays", vec![whole(country as i64), whole(y as i64), whole(m as i64)])?)
+}
+
+/// Whether the US's summer time is on at an hour (`dates.bravo`; `clock_in_dst`: the
+/// clock shows summer time now).
+pub fn us_dst(y: u16, m: u8, d: u8, h: u8, clock_in_dst: bool) -> Option<bool> {
+    match call(&DATES, "us_dst", vec![whole(y as i64), whole(m as i64), whole(d as i64), whole(h as i64), Value::Truth(clock_in_dst)])? {
+        Value::Truth(t) => Some(t),
+        _ => None,
+    }
+}
+
+/// The towns (`sky.bravo`): each one, the regions of their list, and each one's country.
+pub fn towns() -> Option<(Vec<crate::places::Place>, Vec<String>, Vec<u8>)> {
+    let names = texts(call(&SKY, "town_names", Vec::new())?)?;
+    let regions = wholes(call(&SKY, "town_regions", Vec::new())?)?;
+    let countries = wholes(call(&SKY, "countries", Vec::new())?)?;
+    let region_names = texts(call(&SKY, "region_names", Vec::new())?)?;
+    let places = names.into_iter().zip(regions).enumerate().map(|(k, (name, region))| crate::places::Place { name, region: region as u8, number: k as u16 + 1 }).collect();
+    Some((places, region_names, countries.into_iter().map(|c| c as u8).collect()))
+}
+
+/// The sun and the moon over a town on a date (`sky.bravo`).
+pub fn sky(place: u16, y: u16, m: u8, d: u8) -> Option<crate::places::SunToday> {
+    let Value::Record(_, f) = call(&SKY, "sky", vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)])? else { return None };
+    let sun = crate::places::SunDay { rise: maybe_number(f.get(0)), set: maybe_number(f.get(1)), noon: maybe_number(f.get(2))?, dawn: maybe_number(f.get(3)), dusk: maybe_number(f.get(4)), up_all_day: matches!(f.get(5), Some(Value::Truth(true))) };
+    let moon = crate::places::Moon { elongation: maybe_number(f.get(6))?, lit: maybe_number(f.get(7))? };
+    Some(crate::places::SunToday { sun, moon })
+}
+
+/// The moon's phase that falls on a date on a town's clock (`sky.bravo`).
+pub fn moon_event(place: u16, y: u16, m: u8, d: u8) -> Option<u8> {
+    match call(&SKY, "moon_event", vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)])? {
+        Value::Whole(k) if (0..4).contains(&k) => Some(k as u8),
+        _ => None,
+    }
+}
+
+/// The moon's phase by its angle from the sun, as a number: 0 new moon, 1 waxing crescent
+/// ... 7 waning crescent (`sky.bravo`'s names, in order).
+pub fn moon_phase(elongation: f64) -> u8 {
+    let names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+    match call(&SKY, "moon_name", vec![Value::Number(elongation)]) {
+        Some(Value::Text(t)) => names.iter().position(|n| *n == t.as_str()).unwrap_or(0) as u8,
+        _ => 0,
+    }
+}
+
+/// A day's sun and moon in words over a town (`sky.bravo`).
+pub fn sky_words(place: u16, y: u16, m: u8, d: u8, hours24: bool) -> Option<(String, String)> {
+    let at = || vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)];
+    let mut with_clock = at();
+    with_clock.push(Value::Truth(hours24));
+    let (Value::Text(sun), Value::Text(moon)) = (call(&SKY, "sun_words", with_clock)?, call(&SKY, "moon_words", at())?) else { return None };
+    Some((String::from(sun.as_str()), String::from(moon.as_str())))
+}
+
+/// A month's days over a town for the Calendar (`sky.bravo`, with `dates.bravo`'s
+/// holidays), as an app is given them (`call::DAYS`): a line a day, its holiday, the
+/// moon's phase on it (-1 none), and its sun's and moon's lines, a tab between each.
+pub fn month_days(place: u16, y: u16, m: u8, hours24: bool) -> Option<String> {
+    let Value::List(days) = call(&SKY, "month_days", vec![whole(place as i64), whole(y as i64), whole(m as i64), Value::Truth(hours24)])? else { return None };
+    let mut out = String::new();
+    for day in days.iter() {
+        let Value::Record(_, f) = day else { return None };
+        let text = |k: usize| match f.get(k) {
+            Some(Value::Text(t)) => String::from(t.as_str()),
+            _ => String::new(),
+        };
+        let moon = match f.get(1) {
+            Some(Value::Whole(k)) => *k,
+            _ => -1,
+        };
+        out += &alloc::format!("{}\t{}\t{}\t{}\n", text(0), moon, text(2), text(3));
+    }
+    Some(out)
+}
+
+/// The keyboard layouts' names (`layouts.bravo`, through `keys.bravo`), in Settings' order.
+pub fn layout_names() -> Option<Vec<String>> {
+    texts(call(&KEYS, "layout_names", Vec::new())?)
+}
+
+/// A key turned into what it types (`keys.bravo`): given the state kept between keys (Shift
+/// 1, Ctrl 2, Alt 4, Caps Lock 8, AltGr 16, the 0xE0 mark 32, "as labelled" 64), the accent
+/// that waits ('\0' none), the key's scancode and the layout in use (from 0): the state
+/// after, the accent that waits after, and what the key made.
+pub fn key_fed(state: u64, waiting: char, sc: u8, layout: usize) -> Option<(u64, char, Option<crate::keys::Key>)> {
+    use crate::keys::Key;
+    let dead = if waiting == '\0' { String::new() } else { String::from(waiting) };
+    let Value::Record(_, f) = call(&KEYS, "feed", vec![whole(state as i64), Value::Text(Counted::new(dead)), whole(sc as i64), whole(layout as i64 + 1)])? else { return None };
+    let n = |k: usize| if let Some(Value::Whole(w)) = f.get(k) { *w } else { 0 };
+    let first = |k: usize| if let Some(Value::Text(t)) = f.get(k) { t.chars().next().unwrap_or('\0') } else { '\0' };
+    let key = match n(2) {
+        1 => Some(Key::Char(first(3))),
+        2 => Some(Key::Enter),
+        3 => Some(Key::Backspace),
+        4 => Some(Key::Delete),
+        5 => Some(Key::Tab),
+        6 => Some(Key::Esc),
+        7 => Some(Key::Left),
+        8 => Some(Key::Right),
+        9 => Some(Key::Up),
+        10 => Some(Key::Down),
+        11 => Some(Key::Home),
+        12 => Some(Key::End),
+        13 => Some(Key::PageUp),
+        14 => Some(Key::PageDown),
+        15 => Some(Key::Ctrl(first(3))),
+        16 => Some(Key::F(n(4) as u8)),
+        17 => Some(Key::Menu),
+        _ => None,
+    };
+    Some((n(0) as u64, first(1), key))
+}
+
 /// Boot option "selftest=parts": each part held against the Rust it stands for, here, on
 /// this computer (the EDID reader on monitors' EDIDs made as `tools/bravotest` makes them,
 /// and on the monitors this computer has), and timed.
@@ -206,5 +353,28 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     let alarms_us = crate::cpu::now_us() - t;
     let rang = monday == (alloc::vec![String::from("Pills"), String::from("Work")], Some(String::from("alarm 07:30 0 off Pills\nalarm 07:30 2 on Work\n"))) && saturday == (Vec::new(), None);
     let said = alloc::format!("{}; the alarms {} ({} us for two minutes)", said, if rang { "rang as they should" } else { "DIDN'T ring as they should" }, alarms_us);
-    if same == made.len() && rang { Ok(said) } else { Err(said) }
+    // And the days: Thanksgiving 2026 in the US, the UK's Christmas day off in 2021,
+    // summer time's start in 2026, and the sun over Washington on midsummer's day.
+    let t = crate::cpu::now_us();
+    let days = month_holidays(0, 2026, 11).is_some_and(|h| h.get(25).is_some_and(|d| d == "Thanksgiving"))
+        && month_holidays(3, 2021, 12).is_some_and(|h| h.get(26).is_some_and(|d| d == "Christmas Day (day off)"))
+        && us_dst(2026, 3, 8, 2, false) == Some(true)
+        && us_dst(2026, 3, 8, 1, false) == Some(false);
+    let washington = towns().and_then(|(p, _, _)| p.iter().position(|t| t.name == "Washington, DC")).map(|k| k as u16 + 1);
+    let sky_ok = washington.and_then(|w| sky(w, 2026, 6, 21)).is_some_and(|s| s.sun.rise.is_some_and(|r| (r - 343.0).abs() < 3.0) && s.sun.set.is_some_and(|e| (e - 1237.0).abs() < 3.0));
+    let days_us = crate::cpu::now_us() - t;
+    let said = alloc::format!("{}; the days {} and the sun {} ({} us)", said, if days { "fell as they should" } else { "DIDN'T fall as they should" }, if sky_ok { "rose and set over Washington as it should" } else { "DIDN'T rise and set as it should" }, days_us);
+    // And the keys: "é" on a French keyboard (the key that says 2), then on the US
+    // international one an accent that waits (the key left of 1) and a letter after it.
+    let t = crate::cpu::now_us();
+    let names = layout_names().unwrap_or_default();
+    let french = names.iter().position(|n| n == "French");
+    let intl = names.iter().position(|n| n == "English (US intl.)");
+    let e = french.and_then(|f| key_fed(0, '\0', 0x03, f)).map(|r| r.2);
+    let grave = intl.and_then(|l| key_fed(0, '\0', 0x29, l));
+    let a = intl.zip(grave).and_then(|(l, g)| key_fed(g.0, g.1, 0x1E, l)).map(|r| r.2);
+    let keys = names.len() == 40 && e == Some(Some(crate::keys::Key::Char('é'))) && a == Some(Some(crate::keys::Key::Char('à')));
+    let keys_us = crate::cpu::now_us() - t;
+    let said = alloc::format!("{}; the keys {} ({} us for three)", said, if keys { "typed as they should" } else { "DIDN'T type as they should" }, keys_us);
+    if same == made.len() && rang && days && sky_ok && keys { Ok(said) } else { Err(said) }
 }

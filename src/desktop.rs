@@ -8098,7 +8098,7 @@ impl Desktop {
         let sun = (self.settings.night == 3).then(|| crate::places::chosen(self.settings.place)).flatten().map(|pl| {
             let (y, m, d) = self.date;
             if self.night_sun.0 != (y, m, d, self.settings.place) {
-                let t = crate::places::today(pl, y, m, d).sun;
+                let t = crate::places::today(&pl, y, m, d).sun;
                 self.night_sun = ((y, m, d, self.settings.place), t.rise, t.set, t.up_all_day);
             }
             (self.night_sun.1, self.night_sun.2, self.night_sun.3)
@@ -8162,13 +8162,14 @@ impl Desktop {
             None => {
                 // Not known yet: the clock is taken as right, showing the time of the season
                 // (between 1 and 2 on November's change day, still summer time).
-                let on = crate::calendar::us_dst(y, mo, d, h, mo == 11);
+                // (The kernel's part in Bravo, `dates.bravo`, knows when the clocks change.)
+                let Some(on) = crate::parts::us_dst(y, mo, d, h, mo == 11) else { return };
                 s.dst_on = Some(on);
                 self.apply_settings(s);
                 on
             }
         };
-        let want = crate::calendar::us_dst(y, mo, d, h, on);
+        let Some(want) = crate::parts::us_dst(y, mo, d, h, on) else { return };
         if want != on {
             crate::rtc::shift_hours(if want { 1 } else { -1 });
             s.dst_on = Some(want);

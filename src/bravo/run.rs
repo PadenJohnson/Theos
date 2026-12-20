@@ -3239,6 +3239,8 @@ impl<'a> Machine<'a> {
             Builtin::Sin => Value::Number(real::sin(number(&a)?)),
             Builtin::Cos => Value::Number(real::cos(number(&a)?)),
             Builtin::Tan => Value::Number(real::tan(number(&a)?)),
+            Builtin::Asin => Value::Number(real::asin(number(&a)?)),
+            Builtin::Acos => Value::Number(real::acos(number(&a)?)),
             Builtin::Atan2 => Value::Number(real::atan2(number(&a)?, number(&b2)?)),
             Builtin::Power => Value::Number(real::pow(number(&a)?, number(&b2)?)),
             Builtin::Add | Builtin::Insert | Builtin::RemoveItem | Builtin::RemoveKey | Builtin::Clear | Builtin::Sort | Builtin::Reverse => return broken(),

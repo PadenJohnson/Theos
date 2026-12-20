@@ -293,6 +293,9 @@ pub enum Builtin {
     Tan,
     Atan2,
     Power,
+    /// The angles whose sine and cosine are so much (radians).
+    Asin,
+    Acos,
 }
 
 #[derive(Clone, Debug)]

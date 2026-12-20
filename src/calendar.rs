@@ -146,25 +146,6 @@ pub fn due(events: &[Event], today: (u16, u8, u8), h: u8, m: u8, shown: &[String
     out
 }
 
-/// Daylight saving time as the US has it (since 2007): from 2 AM on the second Sunday of
-/// March to 2 AM on the first Sunday of November. `clock_in_dst` says which time the clock
-/// shows now, which settles the hour that happens twice in November.
-pub fn us_dst(y: u16, m: u8, d: u8, h: u8, clock_in_dst: bool) -> bool {
-    let first_sunday = |mo: u8| 1 + (7 - weekday(y, mo, 1) as u8) % 7;
-    match m {
-        4..=10 => true,
-        3 => {
-            let start = first_sunday(3) + 7;
-            d > start || (d == start && (clock_in_dst || h >= 2))
-        }
-        11 => {
-            let end = first_sunday(11);
-            d < end || (d == end && clock_in_dst && h < 2)
-        }
-        _ => false,
-    }
-}
-
 /// "2026-11-21|14:30|yearly|1|Tom's birthday" per line ("-" for no time). The colour can
 /// carry the reminder after a semicolon ("1;2"); without one, timed events remind at their
 /// time and all-day ones don't.
@@ -242,7 +223,7 @@ pub fn on_day(events: &[Event], y: u16, m: u8, d: u8) -> Vec<usize> {
 
 /// Holidays and special days, in the country of the town chosen (Settings > Date & time;
 /// the United States's when none is): `holidays.rs`.
-pub fn holiday(y: u16, m: u8, d: u8) -> Option<&'static str> {
+pub fn holiday(y: u16, m: u8, d: u8) -> Option<String> {
     crate::holidays::holiday(y, m, d)
 }
 
@@ -454,8 +435,7 @@ impl CalendarApp {
                 c.text(nx + 10 - text_width(&num, Size::Small, true) / 2, cr.y + 8, &num, Size::Small, true, if this_month { INK } else { rgb(170, 175, 185) });
             }
             // The moon's new, quarter and full on their days (on the town's clock, else UTC).
-            let off = crate::places::chosen(s.place).map_or(0, |pl| crate::places::offset(pl, date.0, date.1, date.2));
-            if let Some(q) = crate::places::moon_event(date.0, date.1, date.2, off) {
+            if let Some(q) = crate::places::moon_event_on(s.place, date.0, date.1, date.2) {
                 let (mx, my, rr) = (cr.x + cr.w - 16, cr.y + 16, 7);
                 let dark = rgb(70, 78, 96);
                 match q {
@@ -510,10 +490,9 @@ impl CalendarApp {
         let (y, m, d) = self.sel;
         c.text(sx + 18, r.y + 22, DAYS[weekday(y, m, d)], Size::Medium, true, INK);
         c.text(sx + 18, r.y + 52, &format!("{} {}, {}", LONG_MONTHS[m as usize - 1], d, y), Size::Small, false, DIM);
-        if let Some(pl) = crate::places::chosen(s.place) {
-            let t = crate::places::today(pl, y, m, d);
-            c.text(sx + 18, r.y + 74, &crate::photos::ellipsize(&crate::places::sun_line(s, &t), sw - 30, Size::Small, false), Size::Small, false, DIM);
-            c.text(sx + 18, r.y + 94, &crate::photos::ellipsize(&crate::places::moon_line(&t), sw - 30, Size::Small, false), Size::Small, false, DIM);
+        if let Some((sun, moon)) = crate::places::sky_lines(s, s.place, y, m, d) {
+            c.text(sx + 18, r.y + 74, &crate::photos::ellipsize(&sun, sw - 30, Size::Small, false), Size::Small, false, DIM);
+            c.text(sx + 18, r.y + 94, &crate::photos::ellipsize(&moon, sw - 30, Size::Small, false), Size::Small, false, DIM);
         }
         let mut k = 0;
         if let Some(h) = holiday(y, m, d) {
@@ -521,7 +500,7 @@ impl CalendarApp {
             c.round_rect(ar.x, ar.y, ar.w, ar.h, 8, rgb(255, 255, 255));
             c.fill_rect(ar.x, ar.y + 8, 4, ar.h - 16, rgb(200, 60, 60));
             c.text(ar.x + 14, ar.y + 8, "Holiday", Size::Small, false, DIM);
-            c.text(ar.x + 14, ar.y + 27, h, Size::Small, true, INK);
+            c.text(ar.x + 14, ar.y + 27, &h, Size::Small, true, INK);
             k += 1;
         }
         let list = on_day(&self.events, y, m, d);

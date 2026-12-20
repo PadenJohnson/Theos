@@ -1,0 +1,1204 @@
+-- The towns Theos knows (Settings, Date & time: "Where you are"), and the sun and the moon
+-- over them, worked out in Bravo: one of the kernel's parts (src/parts.rs), step for step as
+-- Theos's Rust worked them out before (`tools/bravotest` holds it against that). Offline:
+-- nothing is looked up.
+--
+-- The sun (NOAA's solar calculator: its apparent longitude, its declination and the
+-- equation of time; sunrise at its centre 0.833 degrees below the horizon, refined once at
+-- the event's own time) and the moon's phase (the angle between it and the sun from
+-- Meeus's main terms, and the part of it lit): within a minute or two of PyEphem for
+-- sunrise and sunset, a percent for the part lit. Times are minutes after midnight on the
+-- town's own clock.
+
+use "dates"
+
+let rad = pi / 180.0
+
+-- A day's sun and moon over a town: sunrise, sunset, the sun at its highest, and civil
+-- twilight (the sun 6 degrees below the horizon) around them, each in minutes after the
+-- town's midnight (nothing when the sun doesn't get that high or that low: the midnight sun,
+-- `up_all_day`, or the polar night); and the moon at the day's middle: the angle from the
+-- sun to it along the sky (0 new, 180 full) and how much of it is lit (0 to 1).
+record Sky
+    rise: maybe number
+    set: maybe number
+    noon: number
+    dawn: maybe number
+    dusk: maybe number
+    up_all_day: truth
+    elongation: number
+    lit: number
+end
+
+-- The sun's declination (degrees) and the equation of time (minutes).
+record SunPlace
+    decl: number
+    eot: number
+end
+
+-- `x` brought into 0 to 360.
+function wrap(x: number) returns number
+    return x - 360.0 * floor(x / 360.0)
+end
+
+-- The Julian day of a date (Gregorian) at so many minutes after midnight UTC.
+function julian_day(y: whole, m: whole, d: whole, minutes: number) returns number
+    var yy = y
+    var mm = m
+    if m <= 2 then
+        yy = y - 1
+        mm = m + 12
+    end
+    let a = yy div 100
+    let b = 2 - a + a div 4
+    return floor(365.25 * (yy + 4716)) + floor(30.6001 * (mm + 1)) + d + b - 1524.5 + minutes / 1440.0
+end
+
+-- Where the sun is at a Julian day.
+function sun_place(jd: number) returns SunPlace
+    let t = (jd - 2451545.0) / 36525.0
+    let l0 = wrap(280.46646 + t * (36000.76983 + t * 0.0003032))
+    let m = 357.52911 + t * (35999.05029 - 0.0001537 * t)
+    let e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
+    let c = sin(m * rad) * (1.914602 - t * (0.004817 + 0.000014 * t)) + sin(2.0 * m * rad) * (0.019993 - 0.000101 * t) + sin(3.0 * m * rad) * 0.000289
+    let omega = 125.04 - 1934.136 * t
+    let lambda = l0 + c - 0.00569 - 0.00478 * sin(omega * rad)
+    let eps0 = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
+    let eps = eps0 + 0.00256 * cos(omega * rad)
+    let decl = asin(sin(eps * rad) * sin(lambda * rad)) / rad
+    let y = tan(eps * rad / 2.0) * tan(eps * rad / 2.0)
+    let l0r = l0 * rad
+    let mr = m * rad
+    let eot = y * sin(2.0 * l0r) - 2.0 * e * sin(mr) + 4.0 * e * y * sin(mr) * cos(2.0 * l0r) - 0.5 * y * y * sin(4.0 * l0r) - 1.25 * e * e * sin(2.0 * mr)
+    return SunPlace(decl: decl, eot: 4.0 * eot / rad)
+end
+
+-- When the sun is so many degrees from overhead that day, in the morning (side -1) or the
+-- evening (1), in minutes after midnight UTC: refined once at the event's own time.
+function event(y: whole, m: whole, d: whole, lat: number, lon: number, zenith: number, side: number) returns maybe number
+    var at = 720.0 - 4.0 * lon
+    repeat 2 times
+        let p = sun_place(julian_day(y, m, d, at))
+        let c = (cos(zenith * rad) - sin(lat * rad) * sin(p.decl * rad)) / (cos(lat * rad) * cos(p.decl * rad))
+        if not (c >= -1.0 and c <= 1.0) then
+            return nothing
+        end
+        let ha = acos(c) / rad
+        at = 720.0 - 4.0 * lon - p.eot + side * 4.0 * ha
+    end
+    return at
+end
+
+-- The moon's mean elongation and anomalies (degrees) at a Julian day (Meeus, chapter 47),
+-- and from them its true elongation, with its biggest wobbles (Meeus, chapter 48).
+function elongation(jd: number) returns number
+    let t = (jd - 2451545.0) / 36525.0
+    let d = 297.8501921 + t * (445267.1114034 + t * (-0.0018819 + t / 545868.0))
+    let m = 357.5291092 + t * (35999.0502909 - t * 0.0001536)
+    let mp = 134.9633964 + t * (477198.8675055 + t * (0.0087414 + t / 69699.0))
+    return wrap(
+        d + 6.289 * sin(mp * rad) - 2.100 * sin(m * rad) + 1.274 * sin((2.0 * d - mp) * rad) + 0.658 * sin((2.0 * d) * rad) + 0.214 * sin((2.0 * mp) * rad) + 0.110 * sin(d * rad),
+    )
+end
+
+-- The moon's phase by its elongation: "New moon", "Waxing crescent" ... "Waning crescent".
+function moon_name(e: number) returns text
+    if not (e >= 10.0 and e < 350.0) then
+        return "New moon"
+    end
+    if e < 80.0 then
+        return "Waxing crescent"
+    end
+    if e < 100.0 then
+        return "First quarter"
+    end
+    if e < 170.0 then
+        return "Waxing gibbous"
+    end
+    if e < 190.0 then
+        return "Full moon"
+    end
+    if e < 260.0 then
+        return "Waning gibbous"
+    end
+    if e < 280.0 then
+        return "Last quarter"
+    end
+    return "Waning crescent"
+end
+
+-- A town's clock's minutes from UTC on a date (0 for no town).
+function offset(town: whole, y: whole, m: whole, d: whole) returns whole
+    if town < 1 or town > count(town_names()) then
+        return 0
+    end
+    if in_dst(dst_kinds()[town], y, m, d) then
+        return utc_minutes()[town] + 60
+    end
+    return utc_minutes()[town]
+end
+
+function shifted_by(v: maybe number, off: number) returns maybe number
+    if have t = v then
+        return t + off
+    end
+    return nothing
+end
+
+-- The sun and the moon over a town on a date, in the town's clock time; with no town, the
+-- moon alone is right (it's the same wherever one is: at the middle of the day in UTC).
+function sky(town: whole, y: whole, m: whole, d: whole) returns Sky
+    let off: number = offset(town, y, m, d)
+    var lat = 0.0
+    var lon = 0.0
+    if town >= 1 and town <= count(town_names()) then
+        lat = latitudes()[town]
+        lon = longitudes()[town]
+    end
+    let p = sun_place(julian_day(y, m, d, 720.0 - 4.0 * lon))
+    let rise = event(y, m, d, lat, lon, 90.833, -1.0)
+    -- (No sunrise: up all day if the sun at noon is above the horizon.)
+    var up = lat * p.decl > 0.0
+    if have r = rise then
+        up = false
+    end
+    let e = elongation(julian_day(y, m, d, 720.0 - off))
+    return Sky(
+        rise: shifted_by(rise, off),
+        set: shifted_by(event(y, m, d, lat, lon, 90.833, 1.0), off),
+        noon: 720.0 - 4.0 * lon - p.eot + off,
+        dawn: shifted_by(event(y, m, d, lat, lon, 96.0, -1.0), off),
+        dusk: shifted_by(event(y, m, d, lat, lon, 96.0, 1.0), off),
+        up_all_day: up,
+        elongation: e,
+        lit: (1.0 - cos(e * rad)) / 2.0,
+    )
+end
+
+-- Which of the moon's four phases (0 new, 1 first quarter, 2 full, 3 last quarter) falls
+-- on a date on a town's clock (-1: none).
+function moon_event(town: whole, y: whole, m: whole, d: whole) returns whole
+    let start = julian_day(y, m, d, -offset(town, y, m, d))
+    let a = elongation(start)
+    var b = elongation(start + 1.0)
+    if b < a then
+        b = b + 360.0
+    end
+    for k from 0 to 4
+        let q = k * 90.0
+        if a < q and q <= b then
+            return k mod 4
+        end
+    end
+    return -1
+end
+
+-- ---- in words ----------------------------------------------------------------------------
+
+-- A number with two figures: 07.
+function two_figures(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return text(n)
+end
+
+-- Minutes after midnight as the clock shows them: "7:04 AM", or "07:04" with the 24-hour
+-- clock.
+function clock(minutes: number, hours24: truth) returns text
+    let t = round(minutes) mod 1440
+    let h = t div 60
+    let m = t mod 60
+    if hours24 then
+        return "{two_figures(h)}:{two_figures(m)}"
+    end
+    var h12 = h mod 12
+    if h12 is 0 then
+        h12 = 12
+    end
+    if h < 12 then
+        return "{h12}:{two_figures(m)} AM"
+    end
+    return "{h12}:{two_figures(m)} PM"
+end
+
+-- "Sunrise 7:04 AM, sunset 4:32 PM" (or the midnight sun, or the polar night).
+function sun_line(s: Sky, hours24: truth) returns text
+    if have r = s.rise then
+        if have e = s.set then
+            return "Sunrise {clock(r, hours24)}, sunset {clock(e, hours24)}"
+        end
+    end
+    if s.up_all_day then
+        return "The sun stays up all day"
+    end
+    return "The sun doesn't rise today"
+end
+
+-- "Waxing crescent, 12% lit".
+function moon_line(s: Sky) returns text
+    return "{moon_name(s.elongation)}, {round(s.lit * 100.0)}% lit"
+end
+
+-- The sun's and the moon's lines for a day over a town ("" for no town).
+function sun_words(town: whole, y: whole, m: whole, d: whole, hours24: truth) returns text
+    if town < 1 or town > count(town_names()) then
+        return ""
+    end
+    return sun_line(sky(town, y, m, d), hours24)
+end
+
+function moon_words(town: whole, y: whole, m: whole, d: whole) returns text
+    if town < 1 or town > count(town_names()) then
+        return ""
+    end
+    return moon_line(sky(town, y, m, d))
+end
+
+-- A month's days over a town, for the Calendar: for each day, its holiday (in the town's
+-- country), the moon's phase that falls on it (-1 none), and the sun's and moon's lines
+-- ("" for no town).
+record Day
+    holiday: text
+    moon_event: whole
+    sun_line: text
+    moon_line: text
+end
+
+function country_of(town: whole) returns whole
+    if town < 1 or town > count(town_names()) then
+        return 0
+    end
+    return countries()[town]
+end
+
+function month_days(town: whole, y: whole, m: whole, hours24: truth) returns list of Day
+    var out: list of Day = []
+    let holidays = month_holidays(country_of(town), y, m)
+    for d from 1 to days_in(y, m)
+        var sun = ""
+        var moon = ""
+        if town >= 1 and town <= count(town_names()) then
+            let s = sky(town, y, m, d)
+            sun = sun_line(s, hours24)
+            moon = moon_line(s)
+        end
+        add(
+            change out,
+            Day(
+                holiday: holidays[d],
+                moon_event: moon_event(town, y, m, d),
+                sun_line: sun,
+                moon_line: moon,
+            ),
+        )
+    end
+    return out
+end
+
+-- ---- the towns -------------------------------------------------------------------------
+-- A town is chosen by its place in these lists (1 the first; 0: none chosen). Each has a
+-- region of the list it's shown in, its latitude and longitude (degrees, north and east
+-- above nought), its standard time's minutes from UTC, its kind of daylight saving, and the
+-- country whose holidays it keeps (dates.bravo's numbers).
+
+function region_names() returns list of text
+    return [
+        "US Eastern",
+        "US Central",
+        "US Mountain, Pacific, Alaska, Hawaii",
+        "Canada and Mexico",
+        "Europe and Africa",
+        "Asia and Oceania",
+        "South America",
+    ]
+end
+
+function town_names() returns list of text
+    return [
+        "Albany, NY",
+        "Annapolis, MD",
+        "Atlanta, GA",
+        "Augusta, ME",
+        "Boston, MA",
+        "Buffalo, NY",
+        "Charleston, WV",
+        "Charlotte, NC",
+        "Cleveland, OH",
+        "Columbia, SC",
+        "Columbus, OH",
+        "Concord, NH",
+        "Detroit, MI",
+        "Dover, DE",
+        "Frankfort, KY",
+        "Harrisburg, PA",
+        "Hartford, CT",
+        "Indianapolis, IN",
+        "Lansing, MI",
+        "Miami, FL",
+        "Montpelier, VT",
+        "New York, NY",
+        "Orlando, FL",
+        "Philadelphia, PA",
+        "Pittsburgh, PA",
+        "Providence, RI",
+        "Raleigh, NC",
+        "Richmond, VA",
+        "Tallahassee, FL",
+        "Tampa, FL",
+        "Trenton, NJ",
+        "Washington, DC",
+        "Austin, TX",
+        "Baton Rouge, LA",
+        "Bismarck, ND",
+        "Chicago, IL",
+        "Dallas, TX",
+        "Des Moines, IA",
+        "Houston, TX",
+        "Jackson, MS",
+        "Jefferson City, MO",
+        "Kansas City, MO",
+        "Lincoln, NE",
+        "Little Rock, AR",
+        "Madison, WI",
+        "Minneapolis, MN",
+        "Montgomery, AL",
+        "Nashville, TN",
+        "New Orleans, LA",
+        "Oklahoma City, OK",
+        "Pierre, SD",
+        "Saint Paul, MN",
+        "San Antonio, TX",
+        "Springfield, IL",
+        "St. Louis, MO",
+        "Topeka, KS",
+        "Anchorage, AK",
+        "Boise, ID",
+        "Carson City, NV",
+        "Cheyenne, WY",
+        "Denver, CO",
+        "Helena, MT",
+        "Honolulu, HI",
+        "Juneau, AK",
+        "Las Vegas, NV",
+        "Los Angeles, CA",
+        "Olympia, WA",
+        "Phoenix, AZ",
+        "Portland, OR",
+        "Sacramento, CA",
+        "Salem, OR",
+        "Salt Lake City, UT",
+        "San Diego, CA",
+        "San Francisco, CA",
+        "Santa Fe, NM",
+        "Seattle, WA",
+        "Calgary",
+        "Halifax",
+        "Mexico City",
+        "Montreal",
+        "Ottawa",
+        "Toronto",
+        "Vancouver",
+        "Winnipeg",
+        "Amsterdam",
+        "Athens",
+        "Berlin",
+        "Dublin",
+        "Helsinki",
+        "Istanbul",
+        "Johannesburg",
+        "Kyiv",
+        "Lagos",
+        "Lisbon",
+        "London",
+        "Madrid",
+        "Moscow",
+        "Nairobi",
+        "Paris",
+        "Reykjavik",
+        "Rome",
+        "Stockholm",
+        "Warsaw",
+        "Auckland",
+        "Beijing",
+        "Brisbane",
+        "Delhi",
+        "Dubai",
+        "Hong Kong",
+        "Manila",
+        "Melbourne",
+        "Mumbai",
+        "Perth",
+        "Seoul",
+        "Singapore",
+        "Sydney",
+        "Tokyo",
+        "Bogota",
+        "Buenos Aires",
+        "Lima",
+        "Santiago",
+        "Sao Paulo",
+    ]
+end
+
+function town_regions() returns list of whole
+    return [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+    ]
+end
+
+function latitudes() returns list of number
+    return [
+        42.653,
+        38.978,
+        33.749,
+        44.310,
+        42.360,
+        42.886,
+        38.350,
+        35.227,
+        41.499,
+        34.000,
+        39.961,
+        43.208,
+        42.331,
+        39.158,
+        38.200,
+        40.264,
+        41.764,
+        39.768,
+        42.733,
+        25.762,
+        44.260,
+        40.713,
+        28.538,
+        39.953,
+        40.441,
+        41.824,
+        35.780,
+        37.541,
+        30.438,
+        27.951,
+        40.221,
+        38.907,
+        30.267,
+        30.451,
+        46.808,
+        41.878,
+        32.777,
+        41.587,
+        29.760,
+        32.299,
+        38.577,
+        39.100,
+        40.814,
+        34.746,
+        43.073,
+        44.978,
+        32.377,
+        36.163,
+        29.951,
+        35.468,
+        44.368,
+        44.954,
+        29.424,
+        39.798,
+        38.627,
+        39.049,
+        61.218,
+        43.615,
+        39.164,
+        41.140,
+        39.739,
+        46.589,
+        21.307,
+        58.302,
+        36.170,
+        34.052,
+        47.038,
+        33.448,
+        45.515,
+        38.582,
+        44.943,
+        40.761,
+        32.716,
+        37.775,
+        35.687,
+        47.606,
+        51.045,
+        44.649,
+        19.433,
+        45.502,
+        45.421,
+        43.653,
+        49.283,
+        49.895,
+        52.368,
+        37.984,
+        52.520,
+        53.350,
+        60.170,
+        41.008,
+        -26.204,
+        50.450,
+        6.524,
+        38.722,
+        51.507,
+        40.417,
+        55.756,
+        -1.292,
+        48.857,
+        64.147,
+        41.903,
+        59.329,
+        52.230,
+        -36.849,
+        39.904,
+        -27.470,
+        28.614,
+        25.205,
+        22.320,
+        14.600,
+        -37.814,
+        19.076,
+        -31.950,
+        37.567,
+        1.352,
+        -33.869,
+        35.676,
+        4.711,
+        -34.604,
+        -12.046,
+        -33.449,
+        -23.551,
+    ]
+end
+
+function longitudes() returns list of number
+    return [
+        -73.757,
+        -76.492,
+        -84.388,
+        -69.780,
+        -71.059,
+        -78.878,
+        -81.633,
+        -80.843,
+        -81.694,
+        -81.035,
+        -82.999,
+        -71.538,
+        -83.046,
+        -75.524,
+        -84.873,
+        -76.884,
+        -72.682,
+        -86.158,
+        -84.555,
+        -80.192,
+        -72.575,
+        -74.006,
+        -81.379,
+        -75.165,
+        -79.996,
+        -71.413,
+        -78.639,
+        -77.436,
+        -84.281,
+        -82.457,
+        -74.756,
+        -77.037,
+        -97.743,
+        -91.187,
+        -100.784,
+        -87.630,
+        -96.797,
+        -93.625,
+        -95.370,
+        -90.185,
+        -92.173,
+        -94.579,
+        -96.703,
+        -92.290,
+        -89.401,
+        -93.265,
+        -86.300,
+        -86.781,
+        -90.072,
+        -97.516,
+        -100.351,
+        -93.090,
+        -98.494,
+        -89.644,
+        -90.199,
+        -95.678,
+        -149.900,
+        -116.202,
+        -119.767,
+        -104.820,
+        -104.990,
+        -112.039,
+        -157.858,
+        -134.420,
+        -115.140,
+        -118.244,
+        -122.900,
+        -112.074,
+        -122.679,
+        -121.494,
+        -123.035,
+        -111.891,
+        -117.161,
+        -122.419,
+        -105.938,
+        -122.332,
+        -114.057,
+        -63.575,
+        -99.133,
+        -73.567,
+        -75.697,
+        -79.383,
+        -123.121,
+        -97.138,
+        4.904,
+        23.728,
+        13.405,
+        -6.260,
+        24.938,
+        28.978,
+        28.047,
+        30.523,
+        3.379,
+        -9.139,
+        -0.128,
+        -3.704,
+        37.617,
+        36.822,
+        2.352,
+        -21.942,
+        12.496,
+        18.069,
+        21.012,
+        174.763,
+        116.407,
+        153.026,
+        77.209,
+        55.271,
+        114.169,
+        120.984,
+        144.963,
+        72.878,
+        115.860,
+        126.978,
+        103.820,
+        151.209,
+        139.650,
+        -74.072,
+        -58.382,
+        -77.043,
+        -70.669,
+        -46.633,
+    ]
+end
+
+function utc_minutes() returns list of whole
+    return [
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -300,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -360,
+        -540,
+        -420,
+        -480,
+        -420,
+        -420,
+        -420,
+        -600,
+        -540,
+        -480,
+        -480,
+        -480,
+        -420,
+        -480,
+        -480,
+        -480,
+        -420,
+        -480,
+        -480,
+        -420,
+        -480,
+        -420,
+        -240,
+        -360,
+        -300,
+        -300,
+        -300,
+        -480,
+        -360,
+        60,
+        120,
+        60,
+        0,
+        120,
+        180,
+        120,
+        120,
+        60,
+        0,
+        0,
+        60,
+        180,
+        180,
+        60,
+        0,
+        60,
+        60,
+        60,
+        720,
+        480,
+        600,
+        330,
+        240,
+        480,
+        480,
+        600,
+        330,
+        480,
+        540,
+        480,
+        600,
+        540,
+        -300,
+        -180,
+        -300,
+        -240,
+        -180,
+    ]
+end
+
+function dst_kinds() returns list of whole
+    return [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        0,
+        0,
+        2,
+        0,
+        2,
+        2,
+        2,
+        0,
+        0,
+        2,
+        0,
+        2,
+        2,
+        2,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ]
+end
+
+function countries() returns list of whole
+    return [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        7,
+        14,
+        6,
+        4,
+        12,
+        17,
+        17,
+        17,
+        17,
+        10,
+        3,
+        8,
+        17,
+        17,
+        5,
+        17,
+        9,
+        11,
+        13,
+        16,
+        17,
+        15,
+        17,
+        17,
+        17,
+        17,
+        15,
+        17,
+        15,
+        17,
+        17,
+        15,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+    ]
+end

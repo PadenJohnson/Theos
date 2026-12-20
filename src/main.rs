@@ -167,7 +167,6 @@ mod irq;
 #[cfg(target_arch = "aarch64")]
 #[path = "arch/aarch64/interrupts.rs"]
 mod interrupts;
-mod keymaps;
 mod keys;
 mod library;
 // The locked file (kept free of the kernel: tools/theoslock builds this file too).
@@ -789,7 +788,8 @@ extern "C" fn kernel_main() -> ! {
     // "keyboard=German" or "keyboard2=Russian"): those layouts, as if chosen in Settings.
     {
         let words = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("");
-        let named = |key: &str| words.split_whitespace().find_map(|w| w.strip_prefix(key)).map(|n| n.replace('_', " ")).and_then(|n| keys::layout_names().position(|l| l.eq_ignore_ascii_case(&n)));
+        let names = keys::layout_names();
+        let named = |key: &str| words.split_whitespace().find_map(|w| w.strip_prefix(key)).map(|n| n.replace('_', " ")).and_then(|n| names.iter().position(|l| l.eq_ignore_ascii_case(&n)));
         if let Some(i) = named("keyboard=") {
             settings.keyboard = i as u8;
         }

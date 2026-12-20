@@ -60,8 +60,6 @@
 //! - `motion`: easing curves and a critically damped spring, for things that move on screen.
 //! - `px`: pixels mixed exactly and quickly: three channels in two multiplies, rows four
 //!   pixels at a time in the vector registers.
-//! - `sun`: sunrise, sunset, solar noon and twilight for a date and place (NOAA), and the
-//!   moon's phase and the next new and full moon (Meeus).
 //! - `diff`: what changed between two pictures, in tiles of 16 by 16 (a map of them, read
 //!   back as rectangles), and 64-bit fingerprints of areas: worked out once a frame and
 //!   shared by the screen, the second monitor and the Recording Studio.
@@ -172,6 +170,5 @@ pub mod spectral;
 pub mod stats;
 pub mod stretch;
 pub mod strongrand;
-pub mod sun;
 pub mod trig;
 pub mod wave;

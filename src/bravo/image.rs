@@ -401,6 +401,8 @@ choice!(Builtin {
     48 => Tan,
     49 => Atan2,
     50 => Power,
+    51 => Asin,
+    52 => Acos,
 });
 
 choice!(Kind {

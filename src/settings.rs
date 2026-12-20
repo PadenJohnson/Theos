@@ -188,7 +188,7 @@ pub struct Settings {
     pub pointer_speed: u8,
     pub pad_speed: u8,
     pub pointer_accel: bool,
-    /// The keyboard's layout (its place in `keymaps::LAYOUTS`), and a second one switched to
+    /// The keyboard's layout (its place in `keys::layout_names()`), and a second one switched to
     /// with Alt+Shift (0: none; else its place plus one).
     pub keyboard: u8,
     pub keyboard2: u8,
@@ -196,7 +196,7 @@ pub struct Settings {
     /// The refresh rate wanted for monitors Theos switches on itself, in hundredths of a
     /// hertz (0: each monitor's own choice).
     pub refresh: u32,
-    /// Where the computer is: a town in `places::PLACES` (its number plus one; 0: not said),
+    /// Where the computer is: a town of `places::places()` (its number plus one; 0: not said),
     /// for sunrise, sunset and the moon.
     pub place: u16,
     /// Reading aloud: the voice (VOICES), how fast (SPEECH_SPEEDS), and notices read out.
@@ -515,7 +515,7 @@ impl Settings {
                 "keyboard2" if n < 250 => s.keyboard2 = n as u8,
                 "scroll" if n < SCROLL_SPEEDS.len() => s.scroll = n,
                 "refresh" if n <= 100_000 => s.refresh = n as u32,
-                "place" if n <= crate::places::PLACES.len() => s.place = n as u16,
+                "place" if n <= crate::places::count() => s.place = n as u16,
                 "voice" if n < VOICES.len() => s.voice = n,
                 "speech_speed" if n < SPEECH_SPEEDS.len() => s.speech_speed = n,
                 "read_notices" if n <= 1 => s.read_notices = n == 1,

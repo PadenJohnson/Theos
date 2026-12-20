@@ -267,6 +267,13 @@ pub mod call {
     /// how many bytes): answers how many bytes there are (put there if they fit), or
     /// `NONE` if nothing is kept under it.
     pub const KEPT: u64 = 73;
+    /// A month's days, as the Calendar shows them, worked out by Theos's part in Bravo for
+    /// the town chosen in Settings (a = the year << 8 | the month, b = where to put them, c
+    /// = room for how many bytes): a line a day, the 1st first, with its holiday ("" for
+    /// none), the moon's phase that falls on it (0 new, 1 first quarter, 2 full, 3 last
+    /// quarter, -1 none), and the sun's and the moon's lines in words ("" with no town), a
+    /// tab between each. Answers how many bytes (put there if they fit), or `NONE`.
+    pub const DAYS: u64 = 74;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
@@ -285,7 +292,8 @@ pub mod about {
     pub const SUNSET: u64 = 5;
     pub const DAYLIGHT: u64 = 6;
     /// The moon at the day's middle: the angle from the sun to it along the sky in tenths
-    /// of a degree (0 new, 1800 full), and how much of it is lit, in hundredths, << 16.
+    /// of a degree (0 new, 1800 full), how much of it is lit, in hundredths, << 16, and its
+    /// phase << 32 (0 new moon, 1 waxing crescent ... 7 waning crescent).
     pub const MOON: u64 = 7;
 }
 

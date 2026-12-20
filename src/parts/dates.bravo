@@ -1,0 +1,1124 @@
+-- Days of the year as Theos knows them, worked out in Bravo: the holidays and special days
+-- of each country Theos knows (the public holidays and the days most people mark, such as
+-- Mother's Day and Halloween), and when each kind of daylight saving time begins and ends.
+-- One of the kernel's parts (src/parts.rs), step for step as Theos's Rust worked them out
+-- before (`tools/bravotest` holds it against that, every day of three centuries).
+--
+-- Holidays come from their rules: fixed dates, the nth weekday of a month, days from Easter
+-- (the Meeus/Jones/Butcher computus, and the Orthodox Easter from the Julian calendar), and
+-- the weekday a holiday moves to when it falls on a weekend where the law says so (the
+-- UK's, Australia's and New Zealand's days off).
+--
+-- Countries are numbered: 0 the United States, 1 Canada, 2 Mexico, 3 the United Kingdom, 4
+-- Ireland, 5 France, 6 Germany, 7 the Netherlands, 8 Spain, 9 Italy, 10 Portugal, 11
+-- Sweden, 12 Finland, 13 Poland, 14 Greece, 15 Australia, 16 New Zealand, 17 anywhere else
+-- (only the new year). Kinds of daylight saving: 0 none, 1 the US's and Canada's, 2 the
+-- European Union's and the UK's, 3 south-east Australia's, 4 New Zealand's.
+
+-- A day of a year.
+record Date
+    month: whole
+    day: whole
+end
+
+-- The day of the week: 0 Sunday to 6 Saturday.
+function weekday(y: whole, m: whole, d: whole) returns whole
+    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    var yy = y
+    if m < 3 then
+        yy = y - 1
+    end
+    return (yy + yy div 4 - yy div 100 + yy div 400 + t[(m - 1) mod 12 + 1] + d) mod 7
+end
+
+function days_in(y: whole, m: whole) returns whole
+    if m is 2 then
+        if (y mod 4 is 0 and y mod 100 is not 0) or y mod 400 is 0 then
+            return 29
+        end
+        return 28
+    end
+    if m is 4 or m is 6 or m is 9 or m is 11 then
+        return 30
+    end
+    return 31
+end
+
+-- The day of the month of the nth weekday `wd` (0 Sunday) of a month; n = 5: the last.
+function nth_weekday(y: whole, m: whole, wd: whole, n: whole) returns whole
+    if n >= 5 then
+        let last = days_in(y, m)
+        return last - (weekday(y, m, last) + 7 - wd) mod 7
+    end
+    return 1 + (wd + 7 - weekday(y, m, 1)) mod 7 + 7 * (n - 1)
+end
+
+-- Easter Sunday (Gregorian: the Meeus/Jones/Butcher computus).
+function easter(y: whole) returns Date
+    let a = y mod 19
+    let b = y div 100
+    let c = y mod 100
+    let d = b div 4
+    let e = b mod 4
+    let f = (b + 8) div 25
+    let g = (b - f + 1) div 3
+    let h = (19 * a + b - d - g + 15) mod 30
+    let i = c div 4
+    let k = c mod 4
+    let l = (32 + 2 * e + 2 * i - h - k) mod 7
+    let m = (a + 11 * h + 22 * l) div 451
+    return Date(month: (h + l - 7 * m + 114) div 31, day: (h + l - 7 * m + 114) mod 31 + 1)
+end
+
+-- Orthodox Easter Sunday in the Gregorian calendar (the Julian computus, then the Julian
+-- calendar's lag: 13 days from 1900 to 2099).
+function orthodox_easter(y: whole) returns Date
+    let a = y mod 4
+    let b = y mod 7
+    let c = y mod 19
+    let d = (19 * c + 15) mod 30
+    let e = (2 * a + 4 * b - d + 34) mod 7
+    let julian = Date(month: (d + e + 114) div 31, day: (d + e + 114) mod 31 + 1)
+    return shifted(y, julian, y div 100 - y div 400 - 2)
+end
+
+-- Days since 1 March of year 0, for counting days across months.
+function serial(y: whole, m: whole, d: whole) returns whole
+    var yy = y
+    var mm = m
+    if m < 3 then
+        yy = y - 1
+        mm = m + 12
+    end
+    return 365 * yy + yy div 4 - yy div 100 + yy div 400 + (153 * (mm - 3) + 2) div 5 + d
+end
+
+-- A date so many days from another in the same year (staying near it: Easter's
+-- neighbours). (1 January where it would leave the year.)
+function shifted(y: whole, date: Date, n: whole) returns Date
+    let target = serial(y, date.month, date.day) + n
+    var found = Date(month: 1, day: 1)
+    for month from 1 to 12
+        let first = serial(y, month, 1)
+        if target >= first and target < first + days_in(y, month) then
+            found = Date(month: month, day: target - first + 1)
+        end
+    end
+    return found
+end
+
+function same(a: Date, m: whole, d: whole) returns truth
+    return a.month is m and a.day is d
+end
+
+-- The weekday a holiday on a weekend moves to (the next Monday), if it's on a weekend.
+function monday_after(y: whole, date: Date) returns maybe Date
+    let wd = weekday(y, date.month, date.day)
+    if wd is 6 then
+        return shifted(y, date, 2)
+    end
+    if wd is 0 then
+        return shifted(y, date, 1)
+    end
+    return nothing
+end
+
+function is_monday_after(y: whole, date: Date, m: whole, d: whole) returns truth
+    if have moved = monday_after(y, date) then
+        return same(moved, m, d)
+    end
+    return false
+end
+
+-- The holiday or special day on a date in a country ("" if it's none).
+function holiday(country: whole, y: whole, m: whole, d: whole) returns text
+    let wd = weekday(y, m, d)
+    let e = easter(y)
+    -- Christmas on a Saturday: Monday and Tuesday off; on a Sunday: Tuesday (Boxing Day is
+    -- the Monday); on a Friday: Boxing Day's Monday.
+    let christmas = weekday(y, 12, 25)
+    let christmas_off = (christmas is 6 or christmas is 0) and m is 12 and d is 27
+    let boxing_off = (christmas is 6 or christmas is 5) and m is 12 and d is 28
+    when country
+        is 0
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 3 and d is 17 then
+                return "St. Patrick's Day"
+            end
+            if m is 6 and d is 19 then
+                return "Juneteenth"
+            end
+            if m is 7 and d is 4 then
+                return "Independence Day"
+            end
+            if m is 10 and d is 31 then
+                return "Halloween"
+            end
+            if m is 11 and d is 11 then
+                return "Veterans Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 1 and nth_weekday(y, m, 1, 3) is d then
+                return "Martin Luther King Jr. Day"
+            end
+            if m is 2 and nth_weekday(y, m, 1, 3) is d then
+                return "Presidents' Day"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if m is 5 and nth_weekday(y, m, 1, 5) is d then
+                return "Memorial Day"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if m is 9 and nth_weekday(y, m, 1, 1) is d then
+                return "Labor Day"
+            end
+            if m is 10 and nth_weekday(y, m, 1, 2) is d then
+                return "Columbus Day"
+            end
+            if m is 11 and nth_weekday(y, m, 4, 4) is d then
+                return "Thanksgiving"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+        is 1
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 3 and d is 17 then
+                return "St. Patrick's Day"
+            end
+            if m is 7 and d is 1 then
+                return "Canada Day"
+            end
+            if m is 9 and d is 30 then
+                return "National Day for Truth and Reconciliation"
+            end
+            if m is 10 and d is 31 then
+                return "Halloween"
+            end
+            if m is 11 and d is 11 then
+                return "Remembrance Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Boxing Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 2 and nth_weekday(y, m, 1, 3) is d then
+                return "Family Day"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            -- (The Monday before 25 May.)
+            if m is 5 and d >= 18 and d <= 24 and wd is 1 then
+                return "Victoria Day"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if m is 8 and nth_weekday(y, m, 1, 1) is d then
+                return "Civic Holiday"
+            end
+            if m is 9 and nth_weekday(y, m, 1, 1) is d then
+                return "Labour Day"
+            end
+            if m is 10 and nth_weekday(y, m, 1, 2) is d then
+                return "Thanksgiving"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+        is 2
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 5 and d is 10 then
+                return "Mother's Day"
+            end
+            if m is 9 and d is 16 then
+                return "Independence Day"
+            end
+            if m is 11 and d is 2 then
+                return "Day of the Dead"
+            end
+            if m is 12 and d is 12 then
+                return "Our Lady of Guadalupe"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 2 and nth_weekday(y, m, 1, 1) is d then
+                return "Constitution Day"
+            end
+            if m is 3 and nth_weekday(y, m, 1, 3) is d then
+                return "Benito Juarez's birthday"
+            end
+            if m is 11 and nth_weekday(y, m, 1, 3) is d then
+                return "Revolution Day"
+            end
+            if same(shifted(y, e, -3), m, d) then
+                return "Holy Thursday"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+        is 3
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 10 and d is 31 then
+                return "Halloween"
+            end
+            if m is 11 and d is 5 then
+                return "Bonfire Night"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Boxing Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 1, 1) is d then
+                return "Early May bank holiday"
+            end
+            if m is 5 and nth_weekday(y, m, 1, 5) is d then
+                return "Spring bank holiday"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if m is 8 and nth_weekday(y, m, 1, 5) is d then
+                return "Summer bank holiday"
+            end
+            if m is 11 and nth_weekday(y, m, 0, 2) is d then
+                return "Remembrance Sunday"
+            end
+            if same(shifted(y, e, -21), m, d) then
+                return "Mothering Sunday"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if is_monday_after(y, Date(month: 1, day: 1), m, d) then
+                return "New Year's Day (day off)"
+            end
+            if christmas_off then
+                return "Christmas Day (day off)"
+            end
+            if boxing_off then
+                return "Boxing Day (day off)"
+            end
+        is 4
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 3 and d is 17 then
+                return "St. Patrick's Day"
+            end
+            if m is 10 and d is 31 then
+                return "Halloween"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "St. Stephen's Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            -- St. Brigid's Day: the first Monday of February, or 1 February when it's a Friday.
+            if m is 2 and d is 1 and wd is 5 then
+                return "St. Brigid's Day"
+            end
+            if m is 2 and nth_weekday(y, m, 1, 1) is d and weekday(y, 2, 1) is not 5 then
+                return "St. Brigid's Day"
+            end
+            if m is 5 and nth_weekday(y, m, 1, 1) is d then
+                return "May bank holiday"
+            end
+            if m is 6 and nth_weekday(y, m, 1, 1) is d then
+                return "June bank holiday"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if m is 8 and nth_weekday(y, m, 1, 1) is d then
+                return "August bank holiday"
+            end
+            if m is 10 and nth_weekday(y, m, 1, 5) is d then
+                return "October bank holiday"
+            end
+            if same(shifted(y, e, -21), m, d) then
+                return "Mother's Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+        is 5
+            -- Mother's Day: the last Sunday of May, a week later if that's Pentecost.
+            let last = nth_weekday(y, 5, 0, 5)
+            var mothers = Date(month: 5, day: last)
+            if same(shifted(y, e, 49), 5, last) then
+                mothers = shifted(y, mothers, 7)
+            end
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 5 and d is 8 then
+                return "Victory in Europe Day"
+            end
+            if m is 7 and d is 14 then
+                return "Bastille Day"
+            end
+            if m is 8 and d is 15 then
+                return "Assumption"
+            end
+            if m is 11 and d is 1 then
+                return "All Saints' Day"
+            end
+            if m is 11 and d is 11 then
+                return "Armistice Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if same(mothers, m, d) then
+                return "Mother's Day"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, e, 39), m, d) then
+                return "Ascension Day"
+            end
+            if same(shifted(y, e, 50), m, d) then
+                return "Whit Monday"
+            end
+        is 6
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 10 and d is 3 then
+                return "German Unity Day"
+            end
+            if m is 10 and d is 31 then
+                return "Halloween"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Second Day of Christmas"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, e, 39), m, d) then
+                return "Ascension Day and Father's Day"
+            end
+            if same(shifted(y, e, 49), m, d) then
+                return "Pentecost"
+            end
+            if same(shifted(y, e, 50), m, d) then
+                return "Whit Monday"
+            end
+        is 7
+            -- King's Day: 27 April, or the 26th when the 27th is a Sunday.
+            var kings = 27
+            if weekday(y, 4, 27) is 0 then
+                kings = 26
+            end
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 4 then
+                return "Remembrance of the Dead"
+            end
+            if m is 5 and d is 5 then
+                return "Liberation Day"
+            end
+            if m is 12 and d is 5 then
+                return "Sinterklaas"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Second Day of Christmas"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if m is 6 and nth_weekday(y, m, 0, 3) is d then
+                return "Father's Day"
+            end
+            if m is 4 and d is kings then
+                return "King's Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, e, 39), m, d) then
+                return "Ascension Day"
+            end
+            if same(shifted(y, e, 49), m, d) then
+                return "Pentecost"
+            end
+            if same(shifted(y, e, 50), m, d) then
+                return "Whit Monday"
+            end
+        is 8
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 6 then
+                return "Epiphany"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 8 and d is 15 then
+                return "Assumption"
+            end
+            if m is 10 and d is 12 then
+                return "National Day"
+            end
+            if m is 11 and d is 1 then
+                return "All Saints' Day"
+            end
+            if m is 12 and d is 6 then
+                return "Constitution Day"
+            end
+            if m is 12 and d is 8 then
+                return "Immaculate Conception"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 1) is d then
+                return "Mother's Day"
+            end
+            if m is 3 and d is 19 then
+                return "Father's Day"
+            end
+            if same(shifted(y, e, -3), m, d) then
+                return "Holy Thursday"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+        is 9
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 6 then
+                return "Epiphany"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 3 and d is 19 then
+                return "Father's Day"
+            end
+            if m is 4 and d is 25 then
+                return "Liberation Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 6 and d is 2 then
+                return "Republic Day"
+            end
+            if m is 8 and d is 15 then
+                return "Ferragosto"
+            end
+            if m is 11 and d is 1 then
+                return "All Saints' Day"
+            end
+            if m is 12 and d is 8 then
+                return "Immaculate Conception"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "St. Stephen's Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+        is 10
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 3 and d is 19 then
+                return "Father's Day"
+            end
+            if m is 4 and d is 25 then
+                return "Freedom Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 6 and d is 10 then
+                return "Portugal Day"
+            end
+            if m is 8 and d is 15 then
+                return "Assumption"
+            end
+            if m is 10 and d is 5 then
+                return "Republic Day"
+            end
+            if m is 11 and d is 1 then
+                return "All Saints' Day"
+            end
+            if m is 12 and d is 1 then
+                return "Restoration of Independence"
+            end
+            if m is 12 and d is 8 then
+                return "Immaculate Conception"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 1) is d then
+                return "Mother's Day"
+            end
+            if same(shifted(y, e, -47), m, d) then
+                return "Carnival"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 60), m, d) then
+                return "Corpus Christi"
+            end
+        is 11, 12
+            -- Midsummer Eve: the Friday from 19 to 25 June; All Saints' Day: the Saturday
+            -- from 31 October to 6 November.
+            let midsummer = m is 6 and d >= 19 and d <= 25 and wd is 5
+            let all_saints = ((m is 10 and d is 31) or (m is 11 and d <= 6)) and wd is 6
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 6 then
+                return "Epiphany"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 1 then
+                return "May Day"
+            end
+            if m is 6 and d is 6 and country is 11 then
+                return "National Day"
+            end
+            if m is 12 and d is 6 and country is 12 then
+                return "Independence Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Boxing Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and country is 11 and nth_weekday(y, m, 0, 5) is d then
+                return "Mother's Day"
+            end
+            if m is 5 and country is 12 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if m is 11 and nth_weekday(y, m, 0, 2) is d then
+                return "Father's Day"
+            end
+            if midsummer then
+                return "Midsummer Eve"
+            end
+            if all_saints then
+                return "All Saints' Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, e, 39), m, d) then
+                return "Ascension Day"
+            end
+        is 13
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 6 then
+                return "Epiphany"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 5 and d is 3 then
+                return "Constitution Day"
+            end
+            if m is 5 and d is 26 then
+                return "Mother's Day"
+            end
+            if m is 6 and d is 23 then
+                return "Father's Day"
+            end
+            if m is 8 and d is 15 then
+                return "Assumption"
+            end
+            if m is 11 and d is 1 then
+                return "All Saints' Day"
+            end
+            if m is 11 and d is 11 then
+                return "Independence Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Second Day of Christmas"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, e, 60), m, d) then
+                return "Corpus Christi"
+            end
+        is 14
+            let oe = orthodox_easter(y)
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 6 then
+                return "Epiphany"
+            end
+            if m is 3 and d is 25 then
+                return "Independence Day"
+            end
+            if m is 5 and d is 1 then
+                return "Labour Day"
+            end
+            if m is 8 and d is 15 then
+                return "Assumption"
+            end
+            if m is 10 and d is 28 then
+                return "Ohi Day"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Second Day of Christmas"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if same(shifted(y, oe, -48), m, d) then
+                return "Clean Monday"
+            end
+            if same(shifted(y, oe, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(oe, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, oe, 1), m, d) then
+                return "Easter Monday"
+            end
+            if same(shifted(y, oe, 50), m, d) then
+                return "Whit Monday"
+            end
+        is 15
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 26 then
+                return "Australia Day"
+            end
+            if m is 2 and d is 14 then
+                return "Valentine's Day"
+            end
+            if m is 4 and d is 25 then
+                return "Anzac Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Boxing Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if m is 6 and nth_weekday(y, m, 1, 2) is d then
+                return "King's Birthday"
+            end
+            if m is 9 and nth_weekday(y, m, 0, 1) is d then
+                return "Father's Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(shifted(y, e, -1), m, d) then
+                return "Easter Saturday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if is_monday_after(y, Date(month: 1, day: 1), m, d) then
+                return "New Year's Day (day off)"
+            end
+            if is_monday_after(y, Date(month: 1, day: 26), m, d) then
+                return "Australia Day (day off)"
+            end
+            if christmas_off then
+                return "Christmas Day (day off)"
+            end
+            if boxing_off then
+                return "Boxing Day (day off)"
+            end
+        is 16
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 1 and d is 2 then
+                return "Day after New Year's Day"
+            end
+            if m is 2 and d is 6 then
+                return "Waitangi Day"
+            end
+            if m is 4 and d is 25 then
+                return "Anzac Day"
+            end
+            if m is 12 and d is 24 then
+                return "Christmas Eve"
+            end
+            if m is 12 and d is 25 then
+                return "Christmas Day"
+            end
+            if m is 12 and d is 26 then
+                return "Boxing Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+            if m is 5 and nth_weekday(y, m, 0, 2) is d then
+                return "Mother's Day"
+            end
+            if m is 6 and nth_weekday(y, m, 1, 1) is d then
+                return "King's Birthday"
+            end
+            if m is 9 and nth_weekday(y, m, 0, 1) is d then
+                return "Father's Day"
+            end
+            if m is 10 and nth_weekday(y, m, 1, 4) is d then
+                return "Labour Day"
+            end
+            if same(shifted(y, e, -2), m, d) then
+                return "Good Friday"
+            end
+            if same(e, m, d) then
+                return "Easter"
+            end
+            if same(shifted(y, e, 1), m, d) then
+                return "Easter Monday"
+            end
+            if christmas_off then
+                return "Christmas Day (day off)"
+            end
+            if boxing_off then
+                return "Boxing Day (day off)"
+            end
+        else
+            if m is 1 and d is 1 then
+                return "New Year's Day"
+            end
+            if m is 12 and d is 31 then
+                return "New Year's Eve"
+            end
+    end
+    return ""
+end
+
+-- Every day of a month's holiday ("" where there's none), the 1st first.
+function month_holidays(country: whole, y: whole, m: whole) returns list of text
+    var out: list of text = []
+    for d from 1 to days_in(y, m)
+        add(change out, holiday(country, y, m, d))
+    end
+    return out
+end
+
+-- ---- daylight saving time ---------------------------------------------------------------
+
+-- The day of the month of the nth Sunday of a month (1 the first), or its last (n = 0).
+function sunday(y: whole, m: whole, n: whole) returns whole
+    let first = 1 + (7 - weekday(y, m, 1)) mod 7
+    if n > 0 then
+        return first + 7 * (n - 1)
+    end
+    var d = first
+    while d + 7 <= days_in(y, m)
+        d = d + 7
+    end
+    return d
+end
+
+-- The US's (and Canada's) summer time at an hour: from 2 in the morning on the second
+-- Sunday of March to 2 in the morning on the first Sunday of November (`clock_in_dst`: the
+-- clock shows summer time now, for the hour on November's change day that comes twice).
+function us_dst(y: whole, m: whole, d: whole, h: whole, clock_in_dst: truth) returns truth
+    if m >= 4 and m <= 10 then
+        return true
+    end
+    if m is 3 then
+        let start = sunday(y, 3, 2)
+        return d > start or (d is start and (clock_in_dst or h >= 2))
+    end
+    if m is 11 then
+        let finish = sunday(y, 11, 1)
+        return d < finish or (d is finish and clock_in_dst and h < 2)
+    end
+    return false
+end
+
+-- Whether a town's clocks are forward on a date (at the day's middle), by its kind of
+-- daylight saving.
+function in_dst(rule: whole, y: whole, m: whole, d: whole) returns truth
+    when rule
+        is 1
+            return us_dst(y, m, d, 12, false)
+        is 2
+            if m >= 4 and m <= 9 then
+                return true
+            end
+            if m is 3 then
+                return d >= sunday(y, 3, 0)
+            end
+            if m is 10 then
+                return d < sunday(y, 10, 0)
+            end
+            return false
+        is 3
+            if m >= 11 or m <= 3 then
+                return true
+            end
+            if m is 10 then
+                return d >= sunday(y, 10, 1)
+            end
+            if m is 4 then
+                return d < sunday(y, 4, 1)
+            end
+            return false
+        is 4
+            if m >= 10 or m <= 3 then
+                return true
+            end
+            if m is 9 then
+                return d >= sunday(y, 9, 0)
+            end
+            if m is 4 then
+                return d < sunday(y, 4, 1)
+            end
+            return false
+        else
+            return false
+    end
+end

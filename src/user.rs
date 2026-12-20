@@ -1288,6 +1288,17 @@ impl Process {
                 });
                 self.regs.answer(answer.unwrap_or(call::NONE));
             }
+            call::DAYS => {
+                let (y, m) = ((a >> 8) as u16, (a & 255) as u8);
+                let days = (1..=12).contains(&m).then(|| crate::parts::month_days(crate::places::chosen_now(), y, m, crate::settings::clock24())).flatten();
+                let answer = days.map(|t| {
+                    if t.len() <= c as usize && !self.mem.lock().write(b, t.as_bytes()) {
+                        return call::NONE;
+                    }
+                    t.len() as u64
+                });
+                self.regs.answer(answer.unwrap_or(call::NONE));
+            }
             call::ABOUT => {
                 use crate::appabi::about;
                 let (heap, used) = crate::memory::heap_use();
@@ -4369,15 +4380,18 @@ fn sky_now(what: u64) -> Option<u64> {
     use crate::appabi::about;
     let (y, m, d) = crate::rtc::date();
     let minutes = |v: f64| (real::round(v) as i64).rem_euclid(1440) as u64;
+    // (The kernel's part in Bravo, `sky.bravo`, works them out: with no town, the moon alone.)
+    let town = crate::places::chosen_now();
+    let sky = crate::parts::sky(town, y, m, d)?;
     if what == about::MOON {
-        let moon = match crate::places::chosen_now() {
-            Some(pl) => crate::places::today(pl, y, m, d).moon,
-            None => crate::math::sun::moon(crate::math::sun::julian_day(y as i32, m as u32, d as u32, 720.0)),
-        };
-        let lit = real::round(moon.lit.clamp(0.0, 1.0) * 100.0) as u64;
-        return Some((real::round(moon.elongation * 10.0) as u64 % 3600) | lit << 16);
+        let lit = real::round(sky.moon.lit.clamp(0.0, 1.0) * 100.0) as u64;
+        let phase = crate::parts::moon_phase(sky.moon.elongation) as u64;
+        return Some((real::round(sky.moon.elongation * 10.0) as u64 % 3600) | lit << 16 | phase << 32);
     }
-    let sun = crate::places::today(crate::places::chosen_now()?, y, m, d).sun;
+    if town == 0 {
+        return None;
+    }
+    let sun = sky.sun;
     match what {
         about::SUNRISE => sun.rise.map(minutes),
         about::SUNSET => sun.set.map(minutes),
