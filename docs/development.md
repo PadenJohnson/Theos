@@ -400,7 +400,11 @@ December 2026 there are two kinds of push:
   publishes them as the GitHub release
   [`latest`](https://github.com/PadenJohnson/Theos/releases/tag/latest), titled "Theos 0.9
   (build 925)"; then the stick. About 40 minutes. The release stays as it is until the next
-  checkpoint, whatever is pushed in between.
+  checkpoint, whatever is pushed in between. Each file goes up by itself, tried four times
+  (the first release's push, 0.9 on 19 December, stopped when GitHub timed out an upload,
+  HTTP 408, which had already taken the old files away); and a release push that stopped
+  after its images were made and boot-tested (`dist/TESTED` names the commit) publishes them
+  as they are when it's run again, instead of making them again.
 
 **Versions.** `VERSION` holds the last checkpoint's version (0.9 is the first). The kernel
 carries it and its build number, which counts the commits (`git rev-list --count HEAD`, so it
