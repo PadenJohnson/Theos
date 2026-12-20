@@ -78,6 +78,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The EDID reader twice as quick again** (20 December, last): calls whose answer is a
+  record, records added to lists, comparisons and `min`/`max`/`abs` of what functions give
+  back, room made in a place, and Rust letting go and growing lists, all without going
+  back to the interpreter: a TV's EDID 27.1 µs to 12.6 (19 times Rust, from 39), a key 5.9
+  µs to 5.2; a check that every part has machine code (a fault on the way had left the days
+  and the sky without any).
 - **Shorter machine code and cheaper calls** (20 December, later): ways back to the
   interpreter share their code, a small function is written into another at most three
   times outside its loops, a call from Rust keeps its room (1.74 µs to 0.39), and machine
@@ -265,13 +271,12 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): calls
-   whose answer is a record made by machine code (what's left of the EDID reader's time is
-   the interpreter making `detailed`'s and `vic`'s calls, the place for the answer still
-   holding the last one), a record added to a list, a value handed to a function written
-   in moved rather than copied; then registers for a whole function (the unpacker is 6
-   times Rust, its time in places that live across its loops). Until Bravo is close to
-   Rust, no part where speed matters can move without making Theos slower.
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1):
+   registers for a whole function (the unpacker is 6 times Rust, its time in places that
+   live across its loops), then which of a function's names are read again (so a value
+   handed to a function written in is moved, not copied). The EDID reader is 14 to 21 times
+   Rust now. Until Bravo is close to Rust, no part where speed matters can move without
+   making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -313,8 +318,12 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    sharing their code, small functions written in at most three times outside loops, a
    call from Rust keeping its room, and records, lists, cases and constants made by Rust
    for machine code (`native::help`): half the machine code, the EDID reader a third
-   quicker. Next from the parts: calls whose answer is a record, a record added to a list,
-   values handed to a function written in moved rather than copied.
+   quicker. Then (20 December, last) calls whose answer is a record, records added to
+   lists, comparisons and `min`/`max`/`abs` of functions' answers, room made in working
+   places, places nothing writes known to hold nothing, Rust letting go and growing lists
+   for machine code, identical give-backs shared, and a way in only for three or more: the
+   EDID reader twice as quick again. Left: a value handed to a function written in is still
+   copied (needs which names are read again).
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
