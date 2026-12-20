@@ -75,6 +75,11 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos 0.9, the first checkpoint** (19 December): the USB images on GitHub are 0.9
+  (build 946), made, started in the test machine as a PC (UEFI and old BIOS) and as a
+  Raspberry Pi, and published by `tools/release.sh`; they stay so until 0.10. The first try
+  stopped when GitHub timed out an upload, so a release's files now go up one at a time,
+  each tried four times, and a stopped release reuses images already made and tested.
 - **USB: found on the E6530, and Try again** (19 December, last): the laptop's log shows
   the once-a-second look finding the stick the controller never announced. A device that's
   plugged in but won't be set up (three tries) is now said, and Files offers Try again
@@ -214,7 +219,8 @@ Newest first; each has its account, with figures, in
 Across everything below, in this order:
 
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
-   HDMI waits on; the log says whether the faster graphics clock helps 3D).
+   HDMI waits on; the log should show the installed Theos seeing the stick, the vault, and a
+   Bravo program opened twice).
 2. **The kernel into Bravo: registers for a whole function** (The kernel in Bravo, 1): the
    unpacker is 6.6 times Rust with its tables in 32-bit numbers, and what's left is loads of
    places that live across its loops; then numbers kept in registers too. Until Bravo is
@@ -223,7 +229,8 @@ Across everything below, in this order:
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
 5. **The graphics chip doing the drawing** (Graphics, 1): the largest single gain, for games
-   and for the desktop.
+   and for the desktop; first, on the E6530, the 3D picture kept in the chip's memory instead
+   of copied back (10.4 ms of every picture there now).
 6. **Storage that checks itself and can go back in time** (Storage, 1).
 7. **Permissions for each app** (Safety, 1).
 
