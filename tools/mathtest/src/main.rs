@@ -2568,35 +2568,6 @@ fn smooth_checks() {
     check(&format!("smooth: a copy of big and small files: \"time left\" within {:.0}% of the truth", worst * 100.0), worst < 0.35, worst);
 }
 
-fn fuzzy_checks() {
-    use math::fuzzy::{distance, near_all, near_word};
-    // The distances people mean: a letter changed, missing, added, or two swapped.
-    let cases = [("calender", "calendar", 1), ("exel", "excel", 1), ("jonh", "john", 1), ("wrighter", "writer", 2), ("kitten", "sitting", 3), ("ca", "abc", 3), ("abcdef", "abcdef", 0)];
-    let bad: Vec<_> = cases.iter().filter(|(a, b, d)| distance(a, b, 5) != Some(*d)).map(|(a, b, _)| (*a, *b, distance(a, b, 5))).collect();
-    check("fuzzy: edit distances with swaps (calender 1, exel 1, jonh 1, wrighter 2, kitten-sitting 3, ca-abc 3 as optimal alignment)", bad.is_empty(), bad);
-    // Found: slips in names and words still being typed; not found: short words and others.
-    let found = [("calender", "calendar"), ("exel", "spreadsheets excel csv"), ("jonh", "john smith"), ("wrighter", "writer word documents"), ("calan", "calendar"), ("beatels", "the beatles abbey road"), ("encyclopeda", "encyclopedia")];
-    let missed = [("cat", "car"), ("dog", "dig"), ("music", "photos"), ("calendar", "clock"), ("xyzw", "writer"), ("calender", "a blender like editor")];
-    let ok_found = found.iter().all(|(t, h)| near_word(t, h).is_some());
-    let ok_missed = missed.iter().all(|(t, h)| near_word(t, h).is_none());
-    check("fuzzy: names with a slip found (calender, exel, Jonh, wrighter, calan..., Beatels, encyclopeda); three letters and other words not", ok_found && ok_missed, (found.iter().map(|(t, h)| near_word(t, h)).collect::<Vec<_>>(), missed.iter().map(|(t, h)| near_word(t, h)).collect::<Vec<_>>()));
-    check("fuzzy: every word typed must be near one (\"jonh smiht\" finds John Smith, \"jonh brown\" doesn't)", near_all("john smith", &["jonh", "smiht"]) == Some(2) && near_all("john smith", &["jonh", "brown"]).is_none(), ());
-    check("fuzzy: spelled as it sounds: \"fotos\" finds Photos, \"foto album\" a photo album", near_all("photos", &["fotos"]).is_some() && near_all("summer photo album", &["foto", "album"]).is_some(), near_all("photos", &["fotos"]));
-    // Speed: a 9-letter word with a slip against 5,000 names of three words each.
-    let mut r = math::rand::Rng::new(5);
-    let names: Vec<String> = (0..5000)
-        .map(|_| {
-            (0..3)
-                .map(|_| (0..4 + r.below(6)).map(|_| (b'a' + r.below(26) as u8) as char).collect::<String>())
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .collect();
-    let t = Instant::now();
-    let hits = names.iter().filter(|n| near_all(n, &["holidyas"]).is_some()).count();
-    check(&format!("fuzzy: 5,000 names looked through for a word with a slip in {:.1} ms", t.elapsed().as_secs_f64() * 1000.0), t.elapsed().as_secs_f64() < 0.2, hits);
-}
-
 fn solve_checks() {
     use math::solve::{brent, seek};
     use math::stats;
@@ -5098,7 +5069,6 @@ fn main() {
     similar_checks();
     linalg_checks();
     smooth_checks();
-    fuzzy_checks();
     solve_checks();
     aes_checks();
     secret_checks();

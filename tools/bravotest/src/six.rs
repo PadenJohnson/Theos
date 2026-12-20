@@ -14,26 +14,26 @@ use crate::reference::{battery as rb, contacts as rc, hwmon as rh, later as rl, 
 use crate::{compiled, differ, part_call, text_of, Score};
 
 /// A little random-number maker, the same every run.
-struct Dice(u64);
+pub(crate) struct Dice(pub(crate) u64);
 
 impl Dice {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    pub(crate) fn below(&mut self, n: u64) -> u64 {
         self.next() % n.max(1)
     }
-    fn pick<'a, T>(&mut self, of: &'a [T]) -> &'a T {
+    pub(crate) fn pick<'a, T>(&mut self, of: &'a [T]) -> &'a T {
         &of[self.below(of.len() as u64) as usize]
     }
 }
 
 /// A text damaged at random: characters changed, put in, taken out (whole characters, so it
 /// stays a text).
-fn damaged(t: &str, d: &mut Dice) -> String {
+pub(crate) fn damaged(t: &str, d: &mut Dice) -> String {
     let odd = ['\t', '\n', '\r', ' ', '|', ';', ':', ',', '\\', '-', '+', '0', '7', '9', 'a', 'Z', '.', 'é', '\u{2019}', '\u{a0}', 'ß'];
     let mut cs: Vec<char> = t.chars().collect();
     for _ in 0..1 + d.below(6) {
@@ -49,28 +49,28 @@ fn damaged(t: &str, d: &mut Dice) -> String {
     cs.into_iter().collect()
 }
 
-fn txt(s: &str) -> Value {
+pub(crate) fn txt(s: &str) -> Value {
     Value::Text(Counted::new(String::from(s)))
 }
 
-fn whole(n: i64) -> Value {
+pub(crate) fn whole(n: i64) -> Value {
     Value::Whole(n)
 }
 
-fn maybe(n: Option<i64>) -> Value {
+pub(crate) fn maybe(n: Option<i64>) -> Value {
     n.map_or(Value::Nothing, Value::Whole)
 }
 
-fn list(v: Vec<Value>) -> Value {
+pub(crate) fn list(v: Vec<Value>) -> Value {
     Value::List(Counted::new(Items(v)))
 }
 
-fn record(code: &bravo::code::Code, name: &str, fields: Vec<Value>) -> Value {
+pub(crate) fn record(code: &bravo::code::Code, name: &str, fields: Vec<Value>) -> Value {
     let k = code.records.iter().position(|r| r.name == name).unwrap_or(0) as u32;
     Value::Record(k, Counted::new(Items(fields)))
 }
 
-fn items(v: &Value) -> Vec<Value> {
+pub(crate) fn items(v: &Value) -> Vec<Value> {
     match v {
         Value::List(l) => l.0.clone(),
         Value::Record(_, f) => f.0.clone(),
@@ -78,16 +78,16 @@ fn items(v: &Value) -> Vec<Value> {
     }
 }
 
-fn int(v: &Value) -> Option<i64> {
+pub(crate) fn int(v: &Value) -> Option<i64> {
     if let Value::Whole(w) = v { Some(*w) } else { None }
 }
 
-fn truth(v: &Value) -> bool {
+pub(crate) fn truth(v: &Value) -> bool {
     matches!(v, Value::Truth(true))
 }
 
 /// A part's source checked and in the standard form, made ready.
-fn part(score: &mut Score, folder: &Path, name: &str) -> Option<bravo::code::Code> {
+pub(crate) fn part(score: &mut Score, folder: &Path, name: &str) -> Option<bravo::code::Code> {
     let source = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
     match bravo::format(&source) {
         Err(p) => score.check(&format!("parts/{} is in the standard form", name), false, || format!("{}", p)),
@@ -99,7 +99,7 @@ fn part(score: &mut Score, folder: &Path, name: &str) -> Option<bravo::code::Cod
 }
 
 /// Asked of a part, everything that differs noted (the first few).
-fn same(wrong: &mut Vec<String>, what: &str, rust: String, bravo: String) {
+pub(crate) fn same(wrong: &mut Vec<String>, what: &str, rust: String, bravo: String) {
     if rust != bravo && wrong.len() < 3 {
         wrong.push(format!("{}\nRust:  {}\nBravo: {}", what, rust, bravo));
     }

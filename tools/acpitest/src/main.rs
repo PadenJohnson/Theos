@@ -275,7 +275,7 @@ fn run(dir: &Path) -> Result<String, String> {
     }
     // What the firmware says about the processor, the temperatures and fans, and the
     // interrupts (src/processor.rs, thermal.rs, pciroutes.rs).
-    let cpu = processor::start(&interp, processor::INTEL_TYPICAL);
+    let cpu = processor::start(&interp, processor::intel_typical());
     println!("    processor: {}", processor::describe(&cpu));
     let zones = thermal::find(&interp);
     let fans = thermal::fans(&interp);

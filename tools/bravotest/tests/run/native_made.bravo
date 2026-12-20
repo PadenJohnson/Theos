@@ -32,6 +32,23 @@ function mode(k: whole) returns maybe Mode
     return Mode(wide: w, high: w * 9 div 16, rate: 50 + k mod 4 * 10)
 end
 
+-- A record with a field that may be nothing, read by a function written in, and handed to
+-- another written in that takes a whole number (`or else` into its place).
+record Slot
+    number: maybe whole
+end
+
+function number_at(slots: list of Slot, k: whole) returns maybe whole
+    if k < count(slots) then
+        return slots[k + 1].number
+    end
+    return nothing
+end
+
+function doubled(n: whole) returns whole
+    return n * 2
+end
+
 -- A number from words, or nothing.
 function small_number(words: text) returns maybe whole
     if starts_with(trim(words), "-") then
@@ -212,4 +229,10 @@ function main()
         ids = ids & " {id}"
     end
     show "ids{ids}"
+    let slots = [Slot(number: 5), Slot(number: nothing), Slot(number: 7)]
+    var got = ""
+    for at from 0 to 3
+        got = got & " {doubled(number_at(slots, at) or else 0)}"
+    end
+    show "slots{got}"
 end
