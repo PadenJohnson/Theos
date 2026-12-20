@@ -56,6 +56,16 @@ if [ -z "$tag" ]; then
   echo "pre-push: built (the USB images are made for a release: tools/release.sh)"
   exit 0
 fi
+# (Made and tested already for this very commit, by a release push that stopped after that,
+# an upload that failed: published as they are, not made again.)
+ready=0
+if [ "$(cat dist/TESTED 2>/dev/null)" = "$sha" ] && [ "$(cat dist/BUILD 2>/dev/null)" = "$sha" ] && [ "$(cat dist/BUILD-pi 2>/dev/null)" = "$sha" ] \
+   && [ dist/SHA256SUMS.txt -nt dist/theos.img ] && [ dist/SHA256SUMS.txt -nt dist/theos-pi.img ]; then
+  ready=1
+  echo "pre-push: releasing Theos $tag: its USB images are made and tested already (for ${sha:0:7}); publishing them"
+fi
+if [ $ready = 0 ]; then
+rm -f dist/TESTED
 echo "pre-push: releasing Theos $tag: building the USB images..."
 tools/make-usb.sh > test-out/make-pc.log 2>&1 || fail "tools/make-usb.sh failed; see test-out/make-pc.log"
 tools/make-usb.sh --pi > test-out/make-pi.log 2>&1 || fail "tools/make-usb.sh --pi failed; see test-out/make-pi.log"
@@ -90,6 +100,8 @@ took
 echo "pre-push: compressing the images for the release..."
 tools/publish-usb.sh pack "$sha" > test-out/pack.log 2>&1 || echo "pre-push: packing failed (see test-out/pack.log); upload packs again" >&2
 took
+echo "$sha" > dist/TESTED
+fi
 tools/publish-usb.sh upload "$sha" || fail "publishing the image failed"
 # The release's tag can only point at the commit once the push has landed: do that afterwards.
 setsid nohup tools/publish-usb.sh retag "$sha" > dist/retag.log 2>&1 < /dev/null &

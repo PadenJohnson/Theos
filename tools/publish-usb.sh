@@ -73,7 +73,16 @@ EOF
   else
     gh release edit "$tag" -R "$repo" --title "$title" --notes "$notes"
   fi
-  gh release upload "$tag" -R "$repo" --clobber dist/theos.img.xz dist/theos-small.img.xz dist/theos-usb.zip dist/theos-pi.img.xz dist/theos-pi-usb.zip dist/SHA256SUMS.txt
+  # A file at a time, each tried four times (an upload of a gigabyte can time out: HTTP 408
+  # on 19 December 2026, which left the release without its images until they went up again).
+  for f in theos-small.img.xz theos-usb.zip theos-pi-usb.zip theos.img.xz theos-pi.img.xz SHA256SUMS.txt; do
+    for try in 1 2 3 4; do
+      if gh release upload "$tag" -R "$repo" --clobber "dist/$f"; then break; fi
+      if [ $try = 4 ]; then echo "publish-usb.sh: $f couldn't be uploaded" >&2; exit 1; fi
+      echo "publish-usb.sh: uploading $f failed (try $try of 4); again in $((20 * try)) s" >&2
+      sleep $((20 * try))
+    done
+  done
   # The uncompressed image from before is no longer offered, nor the files named Solon before
   # Theos was renamed.
   for old in theos.img solon.img solon.img.xz solon-usb.zip solon-pi.img.xz solon-pi-usb.zip; do
