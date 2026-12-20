@@ -23,8 +23,6 @@ mod sim;
 mod g3d;
 #[path = "../../../src/retouch.rs"]
 mod retouch;
-#[path = "../../../src/holidays.rs"]
-mod holidays;
 
 use math::fft::{synth2, Cosines, Fft, Fft2};
 use math::fluid::Fluid;
@@ -3048,57 +3046,6 @@ fn typeset_checks() {
     );
 }
 
-fn holiday_checks() {
-    use holidays::{holiday_in, orthodox_easter, Country::*};
-    let cases: &[(holidays::Country, u16, u8, u8, &str)] = &[
-        (Us, 2026, 11, 26, "Thanksgiving"),
-        (Us, 2026, 5, 25, "Memorial Day"),
-        (Gb, 2026, 3, 15, "Mothering Sunday"),
-        (Gb, 2026, 4, 6, "Easter Monday"),
-        (Gb, 2026, 5, 4, "Early May bank holiday"),
-        (Gb, 2026, 5, 25, "Spring bank holiday"),
-        (Gb, 2026, 8, 31, "Summer bank holiday"),
-        (Gb, 2026, 12, 28, "Boxing Day (day off)"),
-        (Gb, 2021, 12, 27, "Christmas Day (day off)"),
-        (Gb, 2021, 12, 28, "Boxing Day (day off)"),
-        (Gb, 2022, 12, 27, "Christmas Day (day off)"),
-        (Gb, 2022, 1, 3, "New Year's Day (day off)"),
-        (Ca, 2026, 5, 18, "Victoria Day"),
-        (Ca, 2026, 10, 12, "Thanksgiving"),
-        (Ca, 2026, 2, 16, "Family Day"),
-        (Au, 2026, 1, 26, "Australia Day"),
-        (Au, 2026, 6, 8, "King's Birthday"),
-        (Au, 2026, 9, 6, "Father's Day"),
-        (Nz, 2026, 10, 26, "Labour Day"),
-        (Nz, 2026, 6, 1, "King's Birthday"),
-        (De, 2026, 5, 14, "Ascension Day and Father's Day"),
-        (De, 2026, 5, 25, "Whit Monday"),
-        (Fr, 2026, 5, 31, "Mother's Day"),
-        (Fr, 2023, 6, 4, "Mother's Day"),
-        (Nl, 2025, 4, 26, "King's Day"),
-        (Gr, 2026, 2, 23, "Clean Monday"),
-        (Gr, 2026, 4, 12, "Easter"),
-        (Se, 2026, 6, 19, "Midsummer Eve"),
-        (Se, 2026, 10, 31, "All Saints' Day"),
-        (Ie, 2026, 2, 2, "St. Brigid's Day"),
-        (Ie, 2030, 2, 1, "St. Brigid's Day"),
-        (Mx, 2026, 2, 2, "Constitution Day"),
-        (Mx, 2026, 11, 16, "Revolution Day"),
-    ];
-    let bad: Vec<_> = cases.iter().filter(|(c, y, m, d, want)| holiday_in(*c, *y, *m, *d) != Some(*want)).map(|(c, y, m, d, want)| (c, y, m, d, *want, holiday_in(*c, *y, *m, *d))).collect();
-    check(&format!("holidays: {} days in 13 countries on their dates (bank holidays, Victoria Day, King's Day, the UK's days off when Christmas falls at a weekend, Orthodox Easter)", cases.len()), bad.is_empty(), bad);
-    // Orthodox Easter against its published dates.
-    let oe = [(2024, (5, 5)), (2025, (4, 20)), (2026, (4, 12)), (2027, (5, 2)), (2030, (4, 28))];
-    check("holidays: Orthodox Easter 2024 to 2030 on its published dates", oe.iter().all(|&(y, d)| orthodox_easter(y) == d), oe.iter().map(|&(y, _)| orthodox_easter(y)).collect::<Vec<_>>());
-    // A whole year in each country: never two holidays fighting, no weekday that isn't one.
-    let mut per_year = Vec::new();
-    for c in [Us, Ca, Mx, Gb, Ie, Fr, De, Nl, Es, It, Pt, Se, Fi, Pl, Gr, Au, Nz] {
-        let n = (1..=12u8).map(|m| (1..=31u8).filter(|&d| holiday_in(c, 2026, m, d).is_some() && (m != 2 || d <= 28) && !(matches!(m, 4 | 6 | 9 | 11) && d == 31)).count()).sum::<usize>();
-        per_year.push(n);
-    }
-    check(&format!("holidays: 2026 has {} to {} days marked in each country", per_year.iter().min().unwrap(), per_year.iter().max().unwrap()), per_year.iter().all(|&n| (8..=30).contains(&n)), per_year);
-}
-
 fn rigid_checks() {
     use math::rigid::{Body, Joint, Link, World};
     let g = 9.81f64;
@@ -4214,49 +4161,6 @@ fn rand_checks() {
     check("rand: four threads drawing from the system's stream at once never get the same number", uniq.len() == all.len(), all.len() - uniq.len());
 }
 
-fn sun_checks() {
-    use math::sun::{calendar_date, julian_day, moon, next_phase, sun_day};
-    // PyEphem's sunrise and sunset (the upper edge, 34' of refraction, no pressure), in
-    // minutes after midnight UTC of the day.
-    let refs: [(&str, f64, f64, (i32, u32, u32), f64, f64); 7] = [
-        ("Washington, midsummer", 38.9072, -77.0369, (2026, 6, 21), 583.05, 1476.97),
-        ("Washington, midwinter", 38.9072, -77.0369, (2026, 12, 21), 743.17, 1309.47),
-        ("Washington, equinox", 38.9072, -77.0369, (2026, 3, 20), 671.50, 1400.18),
-        ("London, midsummer", 51.5074, -0.1278, (2026, 6, 21), 223.13, 1221.52),
-        ("London, midwinter", 51.5074, -0.1278, (2026, 12, 21), 483.72, 953.43),
-        ("Anchorage, midsummer", 61.2181, -149.9003, (2026, 6, 21), 740.35, 1902.62),
-        ("Anchorage, midwinter", 61.2181, -149.9003, (2026, 12, 21), 1154.32, 1481.42),
-    ];
-    let mut worst = 0.0f64;
-    let mut all = true;
-    for (_, lat, lon, (y, m, d), rise, set) in refs {
-        let s = sun_day(y, m, d, lat, lon);
-        match (s.rise, s.set) {
-            (Some(r), Some(t)) => worst = worst.max((r - rise).abs()).max((t - set).abs()),
-            _ => all = false,
-        }
-    }
-    check(&format!("sun: sunrise and sunset in Washington, London and Anchorage (midsummer, midwinter, equinox) within 2 minutes of PyEphem (worst {:.2} min)", worst), all && worst < 2.0, worst);
-    let summer = sun_day(2026, 6, 21, 69.65, 18.96);
-    let winter = sun_day(2026, 12, 21, 69.65, 18.96);
-    check("sun: Tromso has the midnight sun in June and the polar night in December", summer.rise.is_none() && summer.up_all_day && winter.rise.is_none() && !winter.up_all_day, (summer, winter));
-    let w = sun_day(2026, 6, 21, 38.9072, -77.0369);
-    check("sun: twilight before sunrise and after sunset, noon between", w.dawn.unwrap() < w.rise.unwrap() && w.dusk.unwrap() > w.set.unwrap() && w.rise.unwrap() < w.noon && w.noon < w.set.unwrap(), w);
-    // The moon: PyEphem's part lit at midnight UTC, and its next full and new moons.
-    let lit = |y, m, d| moon(julian_day(y, m, d, 0.0)).lit * 100.0;
-    let (a, b, c) = (lit(2026, 12, 7), lit(2026, 1, 3), lit(2026, 6, 15));
-    check(&format!("moon: part lit within 1.5% of PyEphem (4.0%, 99.6%, 0.2%: {:.1}%, {:.1}%, {:.1}%)", a, b, c), (a - 4.0).abs() < 1.5 && (b - 99.6).abs() < 1.5 && (c - 0.2).abs() < 1.5, (a, b, c));
-    let full = calendar_date(next_phase(julian_day(2026, 12, 7, 0.0), 180.0));
-    let new = calendar_date(next_phase(julian_day(2026, 5, 10, 0.0), 0.0));
-    let full_err = (julian_day(full.0, full.1, full.2, full.3) - julian_day(2026, 12, 24, 88.15)).abs() * 24.0;
-    let new_err = (julian_day(new.0, new.1, new.2, new.3) - julian_day(2026, 5, 16, 1200.98)).abs() * 24.0;
-    check(&format!("moon: the next full moon (24 Dec 2026 01:28 UTC) and new moon (16 May 2026 20:01) within 2 hours of PyEphem ({:.1} h, {:.1} h)", full_err, new_err), full_err < 2.0 && new_err < 2.0, (full, new));
-    let names: Vec<&str> = [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0].iter().map(|&e| math::sun::Moon { elongation: e, lit: 0.0, waxing: e < 180.0 }.name()).collect();
-    check("moon: the eight phases named in order", names == ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"], &names);
-    let back = calendar_date(julian_day(2026, 12, 7, 600.0));
-    check("sun: Julian days there and back", back.0 == 2026 && back.1 == 12 && back.2 == 7 && (back.3 - 600.0).abs() < 0.01, back);
-}
-
 fn diff_checks() {
     use math::diff::{changed_tiles, same, signature, tile_signatures, TileMap, TILE};
     // A pretend desktop (1366 x 770: neither a whole number of tiles), and changes to it.
@@ -5189,7 +5093,6 @@ fn main() {
     motion_checks();
     px_checks();
     diff_checks();
-    sun_checks();
     rand_checks();
     check_checks();
     similar_checks();
@@ -5201,7 +5104,6 @@ fn main() {
     secret_checks();
     hough_checks();
     typeset_checks();
-    holiday_checks();
     rigid_checks();
     rigid_more_checks();
     rigid3_checks();

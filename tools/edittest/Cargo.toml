@@ -6,6 +6,8 @@ description = "Host tests for Writer and Spreadsheets: the real editors driven b
 
 [dependencies]
 real = { path = "../../src/math/real" }
+# (Bravo, for the keys: the editors type through the kernel's part in Bravo, src/parts/keys.bravo.)
+bravotest = { path = "../bravotest" }
 
 [profile.release]
 debug = false

@@ -78,9 +78,6 @@ mod imgfmt;
 #[path = "../../../src/pdf/mod.rs"]
 #[allow(dead_code)]
 mod pdf;
-#[path = "../../../src/keymaps.rs"]
-#[allow(dead_code)]
-mod keymaps;
 #[path = "../../../src/keys.rs"]
 #[allow(dead_code)]
 mod keys;
@@ -104,6 +101,81 @@ mod sheetui;
 mod chartdraw;
 
 include!(concat!(env!("OUT_DIR"), "/lifted.rs"));
+
+/// The kernel's parts in Bravo, as far as the editors need them: the keys, typed through
+/// `src/parts/keys.bravo` itself (read and checked here once, and run as instructions), so
+/// the editors are driven through the keys Theos types with. (The keys in Bravo are held to
+/// the Rust they replaced, and to what keyboards type, by `tools/bravotest`.)
+#[allow(dead_code)]
+mod parts {
+    use crate::keys::Key;
+    use bravotest::bravo::code::Code;
+    use bravotest::bravo::run::{self, Host, Limits, Value};
+    use bravotest::bravo::share::Counted;
+    use std::cell::RefCell;
+    use std::path::Path;
+
+    struct Quiet;
+
+    impl Host for Quiet {
+        fn show(&mut self, _line: &str) {}
+    }
+
+    thread_local! {
+        static KEYS: RefCell<Option<(Code, Vec<Value>)>> = const { RefCell::new(None) };
+    }
+
+    fn call(function: &str, args: Vec<Value>) -> Option<Value> {
+        KEYS.with(|k| {
+            let mut k = k.borrow_mut();
+            if k.is_none() {
+                let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+                let source = std::fs::read_to_string(folder.join("keys.bravo")).expect("src/parts/keys.bravo");
+                let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+                let code = bravotest::bravo::compile_for(&source, "keys", &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/keys.bravo doesn't pass the checker: {:?}", p));
+                *k = Some((code, Vec::new()));
+            }
+            let (code, kept) = k.as_mut()?;
+            run::call_keeping(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()
+        })
+    }
+
+    pub fn layout_names() -> Option<Vec<String>> {
+        let Value::List(l) = call("layout_names", Vec::new())? else { return None };
+        Some(l.iter().map(|v| if let Value::Text(t) = v { t.to_string() } else { String::new() }).collect())
+    }
+
+    /// As the kernel's `parts::key_fed`: the state after, the accent that waits after, and
+    /// what the key made.
+    pub fn key_fed(state: u64, waiting: char, sc: u8, layout: usize) -> Option<(u64, char, Option<Key>)> {
+        let dead = if waiting == '\0' { String::new() } else { String::from(waiting) };
+        let args = vec![Value::Whole(state as i64), Value::Text(Counted::new(dead)), Value::Whole(sc as i64), Value::Whole(layout as i64 + 1)];
+        let Value::Record(_, f) = call("feed", args)? else { return None };
+        let n = |k: usize| if let Some(Value::Whole(w)) = f.get(k) { *w } else { 0 };
+        let first = |k: usize| if let Some(Value::Text(t)) = f.get(k) { t.chars().next().unwrap_or('\0') } else { '\0' };
+        let key = match n(2) {
+            1 => Some(Key::Char(first(3))),
+            2 => Some(Key::Enter),
+            3 => Some(Key::Backspace),
+            4 => Some(Key::Delete),
+            5 => Some(Key::Tab),
+            6 => Some(Key::Esc),
+            7 => Some(Key::Left),
+            8 => Some(Key::Right),
+            9 => Some(Key::Up),
+            10 => Some(Key::Down),
+            11 => Some(Key::Home),
+            12 => Some(Key::End),
+            13 => Some(Key::PageUp),
+            14 => Some(Key::PageDown),
+            15 => Some(Key::Ctrl(first(3))),
+            16 => Some(Key::F(n(4) as u8)),
+            17 => Some(Key::Menu),
+            _ => None,
+        };
+        Some((n(0) as u64, first(1), key))
+    }
+}
 
 /// Stand-ins for the kernel's clock, cores and clicks.
 #[allow(dead_code)]
@@ -146,7 +218,6 @@ mod clicks {
 #[allow(dead_code)]
 mod drive;
 mod writer_checks;
-mod key_checks;
 mod sheet_checks;
 mod zip_checks;
 
@@ -178,7 +249,6 @@ fn main() {
     let mut t = drive::Tally::new(&out);
     writer_checks::run(&mut t);
     sheet_checks::run(&mut t);
-    key_checks::run(&mut t);
     zip_checks::run(&mut t);
     t.finish();
 }

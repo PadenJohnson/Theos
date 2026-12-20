@@ -1803,6 +1803,14 @@ fn work(args: Vec<String>) -> i32 {
             }
         },
         Some("engine") => engine(args.get(1).is_some_and(|a| a == "native")),
+        // Every key of every layout in every state against the Rust (some minutes).
+        Some("keys") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            keys_exact(&mut score, &parts, 1);
+            keys_typed(&mut score, &parts);
+            score.bad as i32
+        }
         Some("bench") => {
             bench();
             0
@@ -2122,6 +2130,473 @@ fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut Vec
     Ok((ts, truth(call(&mut out, "is_hdmi")?), truth(call(&mut out, "range_selectable")?)))
 }
 
+/// What Theos's kernel worked out in Rust before its parts in Bravo did (kept here to hold
+/// them against): the holidays (`src/holidays.rs`), the sun and the moon (`src/math/sun.rs`),
+/// and the towns with their daylight saving (`src/places.rs`), until 19 December 2026.
+mod reference {
+    #[allow(dead_code)]
+    pub mod holidays;
+    #[allow(dead_code)]
+    pub mod places;
+    #[allow(dead_code)]
+    pub mod sun;
+    #[allow(dead_code)]
+    pub mod keymaps;
+    #[allow(dead_code)]
+    pub mod keys;
+}
+
+/// One of a part's functions called with these values.
+fn part_call(code: &bravo::code::Code, name: &str, args: Vec<Value>, kept: &mut Vec<Value>) -> Result<Value, String> {
+    let mut out = Out::new(256 << 20);
+    bravo::run::call_keeping(code, name, args, &mut out, Limits { share: false, ..Limits::default() }, kept).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message))
+}
+
+fn text_of(v: &Value) -> String {
+    if let Value::Text(t) = v { t.to_string() } else { String::from("?") }
+}
+
+/// A part's answer as a truth or a whole number (None: it isn't one, or it stopped).
+fn truth_got(v: &Result<Value, String>) -> Option<bool> {
+    if let Ok(Value::Truth(t)) = v { Some(*t) } else { None }
+}
+
+fn whole_got(v: &Result<Value, String>) -> Option<i64> {
+    if let Ok(Value::Whole(w)) = v { Some(*w) } else { None }
+}
+
+fn number_of(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => Some(*n),
+        Value::Whole(w) => Some(*w as f64),
+        _ => None,
+    }
+}
+
+/// The days of the year (`src/parts/dates.bravo`) and the towns, the sun and the moon
+/// (`sky.bravo`) against the Rust they replaced: every day's holiday in every country from
+/// 1950 to 2149, daylight saving on every day of those years and every hour of the days
+/// the clocks change, and the sun and moon over every town on two days of every month for
+/// eleven years, to the last bit; and the dates and PyEphem's times `tools/mathtest` held
+/// the Rust to.
+fn days_exact(score: &mut Score, folder: &Path) {
+    use reference::{holidays, places, sun};
+    let mut codes = Vec::new();
+    for name in ["dates", "sky"] {
+        let Ok(source) = std::fs::read_to_string(folder.join(format!("{}.bravo", name))) else {
+            score.check(&format!("parts: src/parts/{}.bravo is there", name), false, String::new);
+            return;
+        };
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("parts/{} is in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => score.check(&format!("parts/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+        }
+        let code = compiled(&source, folder);
+        score.check(&format!("parts: {} in Bravo passes the checker", name), code.is_ok(), || format!("{:?}", code.as_ref().err()));
+        let Ok(code) = code else { return };
+        codes.push(code);
+    }
+    let (dates, sky) = (&codes[0], &codes[1]);
+    let (mut kd, mut ks) = (Vec::new(), Vec::new());
+    let w = |n: i64| Value::Whole(n);
+    // Every day's holiday, in every country.
+    const COUNTRIES: [holidays::Country; 18] = {
+        use holidays::Country::*;
+        [Us, Ca, Mx, Gb, Ie, Fr, De, Nl, Es, It, Pt, Se, Fi, Pl, Gr, Au, Nz, Other]
+    };
+    let mut wrong = Vec::new();
+    let mut days = 0;
+    for (c, country) in COUNTRIES.iter().enumerate() {
+        for y in 1950..2150u16 {
+            for m in 1..=12u8 {
+                let got = part_call(dates, "month_holidays", vec![w(c as i64), w(y as i64), w(m as i64)], &mut kd);
+                let Ok(Value::List(items)) = got else {
+                    wrong.push(format!("{:?} {}-{}: {:?}", country, y, m, got.as_ref().err()));
+                    break;
+                };
+                for d in 1..=places::days_in_month(y, m) {
+                    days += 1;
+                    let want = holidays::holiday_in(*country, y, m, d).unwrap_or("");
+                    let have = items.get(d as usize - 1).map(text_of).unwrap_or_default();
+                    if have != want && wrong.len() < 3 {
+                        wrong.push(format!("{:?} {}-{:02}-{:02}: Rust {:?}, Bravo {:?}", country, y, m, d, want, have));
+                    }
+                }
+            }
+        }
+    }
+    score.check(&format!("parts: the holidays in Bravo are Rust's on every day from 1950 to 2149 in all 18 countries ({} days)", days), wrong.is_empty(), || wrong.join("\n"));
+    // Daylight saving: every kind, every day; and the US's change days hour by hour.
+    let mut wrong = Vec::new();
+    let mut asked = 0;
+    let rules = [places::Dst::None, places::Dst::Us, places::Dst::Eu, places::Dst::Au, places::Dst::Nz];
+    for (k, rule) in rules.iter().enumerate() {
+        for y in 1950..2150u16 {
+            for m in 1..=12u8 {
+                for d in 1..=places::days_in_month(y, m) {
+                    asked += 1;
+                    let want = places::in_dst(*rule, y, m, d);
+                    let have = part_call(dates, "in_dst", vec![w(k as i64), w(y as i64), w(m as i64), w(d as i64)], &mut kd);
+                    if truth_got(&have) != Some(want) && wrong.len() < 3 {
+                        wrong.push(format!("{:?} {}-{}-{}: Rust {}, Bravo {:?}", rule, y, m, d, want, truth_got(&have)));
+                    }
+                }
+            }
+        }
+    }
+    for y in 1950..2150u16 {
+        for (m, d) in [(3u8, 1 + (7 - places::weekday(y, 3, 1) as u8) % 7 + 7), (11, 1 + (7 - places::weekday(y, 11, 1) as u8) % 7)] {
+            for dd in [d - 1, d, d + 1] {
+                for h in 0..24u8 {
+                    for clock in [false, true] {
+                        asked += 1;
+                        let want = places::us_dst(y, m, dd, h, clock);
+                        let have = part_call(dates, "us_dst", vec![w(y as i64), w(m as i64), w(dd as i64), w(h as i64), Value::Truth(clock)], &mut kd);
+                        if truth_got(&have) != Some(want) && wrong.len() < 3 {
+                            wrong.push(format!("US {}-{}-{} {}h ({}): Rust {}, Bravo {:?}", y, m, dd, h, clock, want, truth_got(&have)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    score.check(&format!("parts: daylight saving in Bravo is Rust's for all five kinds on every day from 1950 to 2149, and every hour of the US's change days ({} times asked)", asked), wrong.is_empty(), || wrong.join("\n"));
+    // The sun and the moon over every town, to the last bit.
+    let mut wrong = Vec::new();
+    let mut asked = 0;
+    let bits = |v: Option<f64>| v.map(f64::to_bits);
+    for (t, pl) in places::PLACES.iter().enumerate() {
+        for y in 2020..2031u16 {
+            for m in 1..=12u8 {
+                for d in [1u8, 15] {
+                    asked += 1;
+                    let want = places::today(pl, y, m, d);
+                    let got = part_call(sky, "sky", vec![w(t as i64 + 1), w(y as i64), w(m as i64), w(d as i64)], &mut ks);
+                    let Ok(Value::Record(_, f)) = &got else {
+                        wrong.push(format!("{} {}-{}-{}: {:?}", pl.name, y, m, d, got.as_ref().err()));
+                        continue;
+                    };
+                    let maybe = |k: usize| match f.get(k) {
+                        Some(Value::Nothing) => None,
+                        Some(v) => number_of(v),
+                        None => Some(f64::NAN),
+                    };
+                    let have = (bits(maybe(0)), bits(maybe(1)), bits(maybe(2)), bits(maybe(3)), bits(maybe(4)), matches!(f.get(5), Some(Value::Truth(true))), bits(maybe(6)), bits(maybe(7)));
+                    let rust = (bits(want.sun.rise), bits(want.sun.set), bits(Some(want.sun.noon)), bits(want.sun.dawn), bits(want.sun.dusk), want.sun.up_all_day, bits(Some(want.moon.elongation)), bits(Some(want.moon.lit)));
+                    if have != rust && wrong.len() < 3 {
+                        wrong.push(format!("{} {}-{}-{}: Rust {:?} {:?}, Bravo {:?}", pl.name, y, m, d, want.sun, want.moon, f.iter().map(|v| format!("{:?}", number_of(v))).collect::<Vec<_>>()));
+                    }
+                    if d == 1 && m == 6 && t % 20 == 0 {
+                        for hours24 in [false, true] {
+                            let lines = part_call(sky, "month_days", vec![w(t as i64 + 1), w(y as i64), w(m as i64), Value::Truth(hours24)], &mut ks);
+                            let first = match &lines {
+                                Ok(Value::List(days)) => days.first().cloned(),
+                                _ => None,
+                            };
+                            let Some(Value::Record(_, day)) = first else { continue };
+                            let (sun_line, moon_line) = (day.get(2).map(text_of).unwrap_or_default(), day.get(3).map(text_of).unwrap_or_default());
+                            if (sun_line.as_str(), moon_line.as_str()) != (places::sun_line(hours24, &want).as_str(), places::moon_line(&want).as_str()) && wrong.len() < 3 {
+                                wrong.push(format!("{} lines: {:?} {:?}", pl.name, sun_line, moon_line));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    score.check(&format!("parts: the sun and the moon in Bravo are Rust's to the last bit over all {} towns on two days of every month from 2020 to 2030 ({} days), and their lines in words", places::PLACES.len(), asked), wrong.is_empty(), || wrong.join("\n"));
+    // The moon's phases on their days, and the towns' countries and clocks.
+    let mut wrong = Vec::new();
+    for t in [1usize, 57, 70, 90, 110] {
+        let pl = &places::PLACES[t - 1];
+        for m in 1..=12u8 {
+            for d in 1..=places::days_in_month(2026, m) {
+                let want = places::moon_event(2026, m, d, places::offset(pl, 2026, m, d)).map_or(-1, |k| k as i64);
+                let have = part_call(sky, "moon_event", vec![w(t as i64), w(2026), w(m as i64), w(d as i64)], &mut ks);
+                if whole_got(&have) != Some(want) && wrong.len() < 3 {
+                    wrong.push(format!("{} 2026-{}-{}: Rust {}, Bravo {:?}", pl.name, m, d, want, whole_got(&have)));
+                }
+            }
+        }
+    }
+    for t in 0..=places::PLACES.len() {
+        let want = places::country(t as u16) as i64;
+        let have = part_call(sky, "country_of", vec![w(t as i64)], &mut ks);
+        let want = if t == 0 { 0 } else { want };
+        if whole_got(&have) != Some(want) && wrong.len() < 3 {
+            wrong.push(format!("town {}: country Rust {}, Bravo {:?}", t, want, whole_got(&have)));
+        }
+    }
+    score.check("parts: the moon's phases on their days over five towns through 2026, and every town's country, as Rust had them", wrong.is_empty(), || wrong.join("\n"));
+    // What tools/mathtest held the Rust to: dates in thirteen countries, Orthodox Easter,
+    // and PyEphem's sunrises, sunsets, midnight sun and moon.
+    let cases: &[(i64, i64, i64, i64, &str)] = &[
+        (0, 2026, 11, 26, "Thanksgiving"), (0, 2026, 5, 25, "Memorial Day"), (3, 2026, 3, 15, "Mothering Sunday"), (3, 2026, 4, 6, "Easter Monday"),
+        (3, 2026, 5, 4, "Early May bank holiday"), (3, 2026, 5, 25, "Spring bank holiday"), (3, 2026, 8, 31, "Summer bank holiday"), (3, 2026, 12, 28, "Boxing Day (day off)"),
+        (3, 2021, 12, 27, "Christmas Day (day off)"), (3, 2021, 12, 28, "Boxing Day (day off)"), (3, 2022, 12, 27, "Christmas Day (day off)"), (3, 2022, 1, 3, "New Year's Day (day off)"),
+        (1, 2026, 5, 18, "Victoria Day"), (1, 2026, 10, 12, "Thanksgiving"), (1, 2026, 2, 16, "Family Day"), (15, 2026, 1, 26, "Australia Day"),
+        (15, 2026, 6, 8, "King's Birthday"), (15, 2026, 9, 6, "Father's Day"), (16, 2026, 10, 26, "Labour Day"), (16, 2026, 6, 1, "King's Birthday"),
+        (6, 2026, 5, 14, "Ascension Day and Father's Day"), (6, 2026, 5, 25, "Whit Monday"), (5, 2026, 5, 31, "Mother's Day"), (5, 2023, 6, 4, "Mother's Day"),
+        (7, 2025, 4, 26, "King's Day"), (14, 2026, 2, 23, "Clean Monday"), (14, 2026, 4, 12, "Easter"), (11, 2026, 6, 19, "Midsummer Eve"),
+        (11, 2026, 10, 31, "All Saints' Day"), (4, 2026, 2, 2, "St. Brigid's Day"), (4, 2030, 2, 1, "St. Brigid's Day"), (2, 2026, 2, 2, "Constitution Day"),
+        (2, 2026, 11, 16, "Revolution Day"),
+    ];
+    let bad: Vec<String> = cases.iter().filter_map(|&(c, y, m, d, want)| {
+        let have = part_call(dates, "holiday", vec![w(c), w(y), w(m), w(d)], &mut kd).map(|v| text_of(&v));
+        (have.as_deref() != Ok(want)).then(|| format!("{} {}-{}-{}: {:?}, wanted {:?}", c, y, m, d, have, want))
+    }).collect();
+    score.check(&format!("parts: the holidays in Bravo fall on their dates ({} days in 13 countries: bank holidays, Victoria Day, King's Day, the UK's days off when Christmas falls at a weekend, Orthodox Easter)", cases.len()), bad.is_empty(), || bad.join("\n"));
+    let refs: [(f64, f64, (i64, i64, i64), f64, f64); 7] = [
+        (38.9072, -77.0369, (2026, 6, 21), 583.05, 1476.97),
+        (38.9072, -77.0369, (2026, 12, 21), 743.17, 1309.47),
+        (38.9072, -77.0369, (2026, 3, 20), 671.50, 1400.18),
+        (51.5074, -0.1278, (2026, 6, 21), 223.13, 1221.52),
+        (51.5074, -0.1278, (2026, 12, 21), 483.72, 953.43),
+        (61.2181, -149.9003, (2026, 6, 21), 740.35, 1902.62),
+        (61.2181, -149.9003, (2026, 12, 21), 1154.32, 1481.42),
+    ];
+    let mut worst = 0.0f64;
+    let mut all = true;
+    for (lat, lon, (y, m, d), rise, set) in refs {
+        let mut at = |side: f64| part_call(sky, "event", vec![w(y), w(m), w(d), Value::Number(lat), Value::Number(lon), Value::Number(90.833), Value::Number(side)], &mut ks).ok().and_then(|v| number_of(&v));
+        let (r, t) = (at(-1.0), at(1.0));
+        match (r, t) {
+            (Some(r), Some(t)) => worst = worst.max((r - rise).abs()).max((t - set).abs()),
+            _ => all = false,
+        }
+    }
+    score.check(&format!("parts: sunrise and sunset in Bravo in Washington, London and Anchorage (midsummer, midwinter, equinox) within 2 minutes of PyEphem (worst {:.2} min)", worst), all && worst < 2.0, || String::new());
+    let lit = |y: i64, m: i64, d: i64, ks: &mut Vec<Value>| {
+        let jd = part_call(sky, "julian_day", vec![w(y), w(m), w(d), Value::Number(0.0)], ks).ok().and_then(|v| number_of(&v)).unwrap_or(0.0);
+        let e = part_call(sky, "elongation", vec![Value::Number(jd)], ks).ok().and_then(|v| number_of(&v)).unwrap_or(0.0);
+        (1.0 - real::cos(e * core::f64::consts::PI / 180.0)) / 2.0 * 100.0
+    };
+    let (a, b, c) = (lit(2026, 12, 7, &mut ks), lit(2026, 1, 3, &mut ks), lit(2026, 6, 15, &mut ks));
+    score.check(&format!("parts: the moon's part lit in Bravo within 1.5% of PyEphem (4.0%, 99.6%, 0.2%: {:.1}%, {:.1}%, {:.1}%)", a, b, c), (a - 4.0).abs() < 1.5 && (b - 99.6).abs() < 1.5 && (c - 0.2).abs() < 1.5, String::new);
+    let names: Vec<String> = [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0].iter().map(|&e| part_call(sky, "moon_name", vec![Value::Number(e)], &mut ks).map(|v| text_of(&v)).unwrap_or_default()).collect();
+    score.check("parts: the moon's eight phases named in order", names == ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"], || format!("{:?}", names));
+    let _ = sun::julian_day;
+}
+
+/// The keys in Bravo (`src/parts/keys.bravo`, with the layouts in `layouts.bravo`) against
+/// the Rust they replaced: in every one of the 40 layouts, every key (presses and the
+/// modifiers' releases, the extended and "as labelled" marks) in every state of Shift,
+/// Ctrl, Alt, Caps Lock, AltGr and the two marks, with nothing waiting and with each of the
+/// layout's accents waiting: the state after and what the key made, the same.
+fn keys_exact(score: &mut Score, folder: &Path, every: u64) {
+    use reference::keys::{self as rk, Key, Keys};
+    for name in ["layouts", "keys"] {
+        let Ok(source) = std::fs::read_to_string(folder.join(format!("{}.bravo", name))) else {
+            score.check(&format!("parts: src/parts/{}.bravo is there", name), false, String::new);
+            return;
+        };
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("parts/{} is in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => score.check(&format!("parts/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+        }
+    }
+    let source = std::fs::read_to_string(folder.join("keys.bravo")).unwrap_or_default();
+    let code = compiled(&source, folder);
+    score.check("parts: the keys in Bravo pass the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
+    let Ok(code) = code else { return };
+    let mut kept = Vec::new();
+    let said = |k: Option<Key>| -> (i64, String, i64) {
+        match k {
+            None => (0, String::new(), 0),
+            Some(Key::Char(c)) => (1, String::from(c), 0),
+            Some(Key::Enter) => (2, String::new(), 0),
+            Some(Key::Backspace) => (3, String::new(), 0),
+            Some(Key::Delete) => (4, String::new(), 0),
+            Some(Key::Tab) => (5, String::new(), 0),
+            Some(Key::Esc) => (6, String::new(), 0),
+            Some(Key::Left) => (7, String::new(), 0),
+            Some(Key::Right) => (8, String::new(), 0),
+            Some(Key::Up) => (9, String::new(), 0),
+            Some(Key::Down) => (10, String::new(), 0),
+            Some(Key::Home) => (11, String::new(), 0),
+            Some(Key::End) => (12, String::new(), 0),
+            Some(Key::PageUp) => (13, String::new(), 0),
+            Some(Key::PageDown) => (14, String::new(), 0),
+            Some(Key::Ctrl(c)) => (15, if c == '\0' { String::new() } else { String::from(c) }, 0),
+            Some(Key::F(n)) => (16, String::new(), n as i64),
+            Some(Key::Menu) => (17, String::new(), 0),
+        }
+    };
+    let mut codes: Vec<u8> = (0..0x80).collect();
+    codes.extend([0xAA, 0xB6, 0x9D, 0xB8, 0x9E, 0xBA, 0xB9, 0xE0, 0xF1]);
+    let mut wrong = Vec::new();
+    let mut asked = 0;
+    for layout in 0..reference::keymaps::LAYOUTS.len() {
+        rk::set_layouts(layout, None);
+        let mut waiting: Vec<char> = vec!['\0'];
+        for key in &reference::keymaps::LAYOUTS[layout].keys {
+            for &c in key {
+                if ('\u{300}'..'\u{370}').contains(&c) && !waiting.contains(&c) {
+                    waiting.push(c);
+                }
+            }
+        }
+        // (Every state for `bravotest keys`; one in so many in the usual run, which would
+        // otherwise take minutes.)
+        for state in (0..128u64).step_by(every as usize) {
+            for &dead in &waiting {
+                for &sc in &codes {
+                    asked += 1;
+                    let mut keys = Keys::from_bits(state | (dead as u64) << 8);
+                    let want = said(keys.feed(sc));
+                    let after = keys.bits();
+                    let dead_text = if dead == '\0' { String::new() } else { String::from(dead) };
+                    let got = part_call(&code, "feed", vec![Value::Whole(state as i64), Value::Text(bravo::share::Counted::new(dead_text)), Value::Whole(sc as i64), Value::Whole(layout as i64 + 1)], &mut kept);
+                    let have = match &got {
+                        Ok(Value::Record(_, f)) => {
+                            let w = |k: usize| if let Some(Value::Whole(n)) = f.get(k) { *n } else { -1 };
+                            let t = |k: usize| f.get(k).map(text_of).unwrap_or_default();
+                            let waits = t(1).chars().next().map_or(0, |c| c as u64);
+                            Some((w(0) as u64 | waits << 8, (w(2), t(3), w(4))))
+                        }
+                        _ => None,
+                    };
+                    if have.as_ref() != Some(&(after, want.clone())) && wrong.len() < 3 {
+                        wrong.push(format!("layout {} state {} waiting {:?} key {:#x}: Rust {:#x} {:?}, Bravo {:?}{}", layout, state, dead, sc, after, want, have, got.as_ref().err().map_or(String::new(), |e| format!(" ({})", e))));
+                    }
+                }
+            }
+        }
+    }
+    let states = if every == 1 { String::from("every state") } else { format!("one state in {}", every) };
+    score.check(&format!("parts: the keys in Bravo type what Rust's typed, in all 40 layouts, every key in {} of Shift, Ctrl, Alt, Caps Lock, AltGr and the two marks, with each accent waiting ({} keys pressed)", states, asked), wrong.is_empty(), || wrong.join("\n"));
+}
+
+/// Not scancodes: hold AltGr (the right Alt, 224 then 56), let it go (224 then 184).
+const ALTGR: u8 = 0xF8;
+const NO_ALTGR: u8 = 0xF9;
+
+/// The keys in Bravo as an editor gets them: the state and the accent waiting kept from key
+/// to key, in a layout (1 the first).
+struct Typist<'a> {
+    code: &'a bravo::code::Code,
+    kept: Vec<Value>,
+    state: i64,
+    waiting: String,
+}
+
+impl Typist<'_> {
+    /// One key: what it made (0 nothing, 1 a character, 15 Ctrl with a letter...) and its text.
+    fn key(&mut self, layout: i64, sc: u8) -> (i64, String) {
+        let args = vec![Value::Whole(self.state), Value::Text(bravo::share::Counted::new(self.waiting.clone())), Value::Whole(sc as i64), Value::Whole(layout)];
+        let Ok(Value::Record(_, f)) = part_call(self.code, "feed", args, &mut self.kept) else { return (-1, String::new()) };
+        self.state = if let Some(Value::Whole(n)) = f.first() { *n } else { -1 };
+        self.waiting = f.get(1).map(text_of).unwrap_or_default();
+        (if let Some(Value::Whole(n)) = f.get(2) { *n } else { -1 }, f.get(3).map(text_of).unwrap_or_default())
+    }
+
+    /// What a row of key presses types (a key is let go before the next, but Shift, Ctrl and
+    /// AltGr are held until released: give their release codes). Ctrl shortcuts come out as ^c.
+    fn types(&mut self, layout: i64, seq: &[u8]) -> String {
+        let mut out = String::new();
+        for &sc in seq {
+            let (kind, letter) = match sc {
+                ALTGR => {
+                    self.key(layout, 0xE0);
+                    self.key(layout, 0x38)
+                }
+                NO_ALTGR => {
+                    self.key(layout, 0xE0);
+                    self.key(layout, 0xB8)
+                }
+                _ => self.key(layout, sc),
+            };
+            match kind {
+                1 => out += &letter,
+                15 => out += &format!("^{}", letter),
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
+/// The keys in Bravo (`src/parts/keys.bravo`) typing what those keyboards type, under a
+/// dozen of the layouts (the checks `tools/edittest` made of the keys in Rust, until 20
+/// December 2026).
+fn keys_typed(score: &mut Score, folder: &Path) {
+    let source = std::fs::read_to_string(folder.join("keys.bravo")).unwrap_or_default();
+    let Ok(code) = compiled(&source, folder) else { return };
+    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    let names: Vec<String> = match part_call(&code, "layout_names", Vec::new(), &mut t.kept) {
+        Ok(Value::List(l)) => l.iter().map(text_of).collect(),
+        _ => Vec::new(),
+    };
+    let index = |name: &str| names.iter().position(|n| n == name).map_or(0, |i| i as i64 + 1);
+    let on = |layout: &str, seq: &[u8]| -> String {
+        let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+        t.types(index(layout), seq)
+    };
+    let (shift, caps, space) = (0x2Au8, 0x3Au8, 0x39u8);
+    let un = shift | 0x80;
+    let checks: [(&str, String, &str); 15] = [
+        ("US: letters, Shift, Caps Lock for letters only", on("English (US)", &[0x23, 0x12, 0x26, 0x26, 0x18, shift, 0x02, un, caps, 0x1E, 0x02, caps]), "hello!A1"),
+        ("German: z and y swapped, ü ö ä ß, ? on Shift", on("German", &[0x15, 0x2C, 0x1A, 0x27, 0x28, 0x0C, shift, 0x0C, un]), "zyüöäß?"),
+        ("German: AltGr types @ € {", on("German", &[ALTGR, 0x10, 0x12, 0x08, NO_ALTGR, 0x10]), "@€{q"),
+        ("German: an accent, then its letter (ê é à), with a space the accent", on("German", &[0x29, 0x12, 0x0D, 0x12, shift, 0x0D, un, 0x1E, 0x0D, space]), "êéà´"),
+        ("German: Caps Lock gives Ö but leaves ß", on("German", &[caps, 0x27, 0x0C, caps]), "Öß"),
+        ("German: the number pad's / is still /, the key by Shift is -", on("German", &[0xE0, 0x35, 0x35]), "/-"),
+        ("French: a and q swapped, digits on Shift, é on 2, m and , moved", on("French", &[0x10, 0x1E, 0x02, shift, 0x02, un, 0x03, 0x27, 0x32]), "aq&1ém,"),
+        ("French: AltGr 0 is @; circumflex and diaeresis wait for their letter", on("French", &[ALTGR, 0x0B, NO_ALTGR, 0x1A, 0x12, shift, 0x1A, un, 0x17]), "@êï"),
+        ("Spanish: ñ Ñ, á from the accent key, ¡ and AltGr 2 for @", on("Spanish", &[0x27, shift, 0x27, un, 0x28, 0x1E, 0x0D, ALTGR, 0x03, NO_ALTGR]), "ñÑá¡@"),
+        ("US international: ' then e is é, \" then u is ü, ~ then n is ñ, ' twice is the accent", on("English (US intl.)", &[0x28, 0x12, shift, 0x28, un, 0x16, shift, 0x29, un, 0x31, 0x28, 0x28]), "éüñ´"),
+        ("UK: £ on Shift 3, \" on Shift 2, @ by Enter, # and \\ on their own keys", on("English (UK)", &[shift, 0x04, 0x03, 0x28, un, 0x2B, 0x56]), "£\"@#\\"),
+        ("Polish: AltGr a, x and Shift l", on("Polish", &[ALTGR, 0x1E, 0x2D, shift, 0x26, un, NO_ALTGR]), "ąźŁ"),
+        ("Greek: letters, the final sigma, tonos and dialytika wait for their vowel", on("Greek", &[0x1E, 0x11, 0x27, 0x1E, shift, 0x27, un, 0x17]), "αςάϊ"),
+        ("Russian: letters, and Ctrl+C is still the key that says C", on("Russian", &[0x10, shift, 0x1E, un, 0x1D, 0x2E, 0x9D]), "йФ^c"),
+        ("French: Ctrl+A is the key that says A", on("French", &[0x1D, 0x10, 0x9D]), "^a"),
+    ];
+    for (what, got, want) in checks {
+        score.check(&format!("keys in Bravo: {}", what), got == want, || format!("typed {:?}, not {:?}", got, want));
+    }
+    // Two layouts, switched as Alt+Shift does (src/keys.rs keeps which is in use), and the
+    // on-screen keyboard's keys (241 first) typing what they're labelled with.
+    let (us, russian) = (index("English (US)"), index("Russian"));
+    let mut both = t.types(us, &[0x10]);
+    both += &t.types(russian, &[0x10]);
+    both += &t.types(russian, &[0xF1, 0x10]);
+    both += &t.types(us, &[0x10]);
+    score.check("keys in Bravo: two layouts: q, then й on the same key, q from the on-screen keyboard, q again", both == "qйqq", || both.clone());
+    // The right Alt stays an Alt on a US keyboard (its shortcuts), and is AltGr on a German.
+    let (alt, altgr) = (4, 16);
+    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    t.types(us, &[ALTGR]);
+    score.check("keys in Bravo: US: the right Alt is an Alt", t.state & (alt | altgr) == alt, || format!("state {}", t.state));
+    let mut t = Typist { code: &code, kept: Vec::new(), state: 0, waiting: String::new() };
+    t.types(index("German"), &[ALTGR]);
+    score.check("keys in Bravo: German: the right Alt is AltGr, not Alt", t.state & (alt | altgr) == altgr, || format!("state {}", t.state));
+    // Every layout types the alphabet of its script and the digits somewhere.
+    let mut poor = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        let mut letters = std::collections::BTreeSet::new();
+        let mut digits = std::collections::BTreeSet::new();
+        for sc in 0x02..=0x56u8 {
+            // (Lithuanian keeps its digits on AltGr: the top row is letters.)
+            for state in [0, 1, altgr, 1 | altgr] {
+                let mut t = Typist { code: &code, kept: Vec::new(), state, waiting: String::new() };
+                let (kind, letter) = t.key(i as i64 + 1, sc);
+                if let (1, Some(c)) = (kind, letter.chars().next()) {
+                    if c.is_alphabetic() {
+                        letters.insert(c.to_lowercase().next().unwrap());
+                    }
+                    if c.is_ascii_digit() {
+                        digits.insert(c);
+                    }
+                }
+            }
+        }
+        if letters.len() < 24 || digits.len() < 10 {
+            poor.push(format!("{} ({} letters, {} digits)", name, letters.len(), digits.len()));
+        }
+    }
+    score.check("keys in Bravo: all 40 layouts type at least 24 letters and the ten digits (with AltGr if need be)", poor.is_empty() && names.len() == 40, || format!("{} layouts; {}", names.len(), poor.join("; ")));
+}
+
 /// Theos's alarms as its kernel read and rang them in Rust (`src/clock.rs`, until 19
 /// December 2026), kept here to hold the alarms in Bravo (`src/parts/alarms.bravo`) against.
 mod alarms_in_rust {
@@ -2278,6 +2753,9 @@ fn parts_exact(score: &mut Score) {
         println!("      (no real monitors' EDIDs on this computer: ~/.cache/theos-stick-logs has none)");
     }
     alarms_exact(score, &folder);
+    days_exact(score, &folder);
+    keys_exact(score, &folder, 9);
+    keys_typed(score, &folder);
     // Made ready as the kernel's build makes it (`bravoc`), its machine code kept apart: read
     // back with that machine code, it has it and reads as before; with a byte of it changed,
     // or made for values laid out otherwise, it runs as instructions, and still reads right.

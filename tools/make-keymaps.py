@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Make src/keymaps.rs: Theos's keyboard layouts, from the layouts every Linux desktop uses.
+"""Make src/parts/layouts.bravo: Theos's keyboard layouts, from the layouts every Linux desktop
+uses, for the kernel's part in Bravo that turns keys into what they type (src/parts/keys.bravo).
 
 The layouts come from xkeyboard-config (the files under /usr/share/X11/xkb/symbols, MIT-style
 licences), resolved by xkbcomp; the names of their symbols are turned into characters with
 X11's keysymdef.h. Needs: xkb-data, x11-xkb-utils (xkbcomp), x11proto-dev (keysymdef.h).
 
-    python3 tools/make-keymaps.py > src/keymaps.rs
+    python3 tools/make-keymaps.py > src/parts/layouts.bravo
 
 For each layout, the 48 keys that carry characters (the PC keyboard's four rows, the key left of
 1 and the extra key beside the left Shift on European keyboards), four levels each: plain,
 Shift, AltGr, Shift+AltGr. A dead key (an accent that waits for its letter) is written as the
-accent's combining character; the table at the end says what each makes with each letter.
+accent's combining character; the compose lists at the end say what each makes with each letter.
 """
 import re, subprocess, sys, tempfile, os, unicodedata
 
@@ -129,12 +130,37 @@ def layout(xkb, variant):
     return rows
 
 
-def rust_char(c):
+def text(c):
+    """A character as a Bravo text ("" for nothing)."""
     if c == 0:
-        return "'\\0'"
-    if c in (0x27, 0x5C):
-        return "'\\%s'" % chr(c)
-    return "'%s'" % chr(c) if 0x20 < c < 0x7F else "'\\u{%x}'" % c
+        return '""'
+    return '"%s"' % {'"': '\\"', '\\': '\\\\', '{': '\\{'}.get(chr(c), chr(c))
+
+
+def items(values, indent):
+    """A list's items one to a line, as Bravo's formatter writes them."""
+    return "\n".join("%s%s," % (indent, v) for v in values)
+
+
+def truth(b):
+    return "true" if b else "false"
+
+
+def by_layout(name, kind, about, tables, each):
+    """A function that gives a list for each layout (1 the first; the first is the `else`)."""
+    out = [about, "function %s(layout: whole) returns list of %s" % (name, kind), "    when layout"]
+    for k, (_, rows) in list(enumerate(tables))[1:] + [(0, tables[0])]:
+        out.append("        is %d" % (k + 1) if k else "        else")
+        out.append("            return [")
+        out.append(items(each(rows), "                "))
+        out.append("            ]")
+    out.append("    end")
+    out.append("end")
+    return "\n".join(out)
+
+
+def letter(c):
+    return c != 0 and chr(c).isalpha()
 
 
 def main():
@@ -150,38 +176,65 @@ def main():
             if len(n) == 1:
                 compose.append((mk, b, ord(n)))
     compose.sort()
-    out = []
-    out.append("//! Keyboard layouts: what each key types, plain and with Shift, AltGr and both.")
-    out.append("//!")
-    out.append("//! Made by tools/make-keymaps.py from xkeyboard-config's layouts (the ones every Linux desktop")
-    out.append("//! uses; MIT-style licences): don't edit by hand. A dead key (an accent that waits for its")
-    out.append("//! letter) is the accent's combining character; `COMPOSE` says what it makes with a letter.")
-    out.append("")
-    out.append("/// The set 1 scancodes of the keys a layout gives characters to, in the tables' order.")
-    out.append("pub const SCANCODES: [u8; %d] = [%s];" % (len(KEYS), ", ".join("0x%02X" % sc for sc, _ in KEYS)))
-    out.append("")
-    out.append("pub struct Layout {")
-    out.append("    pub name: &'static str,")
-    out.append("    /// For each of `SCANCODES`: plain, Shift, AltGr, Shift+AltGr ('\\0': nothing).")
-    out.append("    pub keys: [[char; 4]; %d]," % len(KEYS))
-    out.append("}")
-    out.append("")
-    out.append("pub static LAYOUTS: [Layout; %d] = [" % len(tables))
-    for name, rows in tables:
-        out.append("    Layout {")
-        out.append('        name: "%s",' % name)
-        out.append("        keys: [")
-        for i in range(0, len(rows), 4):
-            out.append("            " + " ".join("[%s]," % ", ".join(rust_char(c) for c in lv) for lv in rows[i:i + 4]))
-        out.append("        ],")
-        out.append("    },")
-    out.append("];")
-    out.append("")
-    out.append("/// (accent, letter, what they make together), in order; with a space, the accent by itself.")
-    out.append("pub static COMPOSE: [(char, char, char); %d] = [" % len(compose))
-    for i in range(0, len(compose), 6):
-        out.append("    " + " ".join("(%s, %s, %s)," % tuple(rust_char(c) for c in t) for t in compose[i:i + 6]))
-    out.append("];")
+    out = ["""-- Keyboard layouts: what each key types, plain, with Shift, with AltGr and with both, in
+-- the %d layouts Theos has (Settings, Mouse & keyboard). Made by tools/make-keymaps.py from
+-- xkeyboard-config's layouts (the ones every Linux desktop uses; MIT-style licences): don't
+-- edit it by hand. A dead key (an accent that waits for its letter) is the accent's
+-- combining character; the compose lists say what it makes with a letter. Used by
+-- keys.bravo, the kernel's part that turns keys into what they type.
+""" % len(tables)]
+    out.append("""-- The set 1 scancodes of the keys a layout gives characters to, in the lists' order.
+function scancodes() returns list of whole
+    return [
+%s
+    ]
+end
+""" % items([str(sc) for sc, _ in KEYS], "        "))
+    out.append("""function layout_names() returns list of text
+    return [
+%s
+    ]
+end
+""" % items(['"%s"' % name for name, _ in tables], "        "))
+    out.append(by_layout("layout_keys", "text", """-- A layout's keys (1 the first layout): for each key, plain, Shift, AltGr and Shift with
+-- AltGr, one after another ("" where it types nothing).""", tables, lambda rows: [text(c) for lv in rows for c in lv]) + "\n")
+    # (Caps Lock works on a key whose plain and Shift characters are both letters.)
+    out.append(by_layout("letter_keys", "truth", """-- For each of a layout's keys: whether it types a letter and its capital (Caps Lock works
+-- on it).""", tables, lambda rows: [truth(letter(lv[0]) and letter(lv[1])) for lv in rows]) + "\n")
+    out.append("""-- Whether each layout gives the right Alt characters of its own (AltGr): it has some on a
+-- key (the extra key beside the left Shift doesn't count: US keyboards don't have it).
+function altgr_layouts() returns list of truth
+    return [
+%s
+    ]
+end
+""" % items([truth(any(lv[2] for lv in rows[:-1])) for _, rows in tables], "        "))
+    out.append("""-- Every accent the layouts' dead keys have.
+function accents() returns list of text
+    return [
+%s
+    ]
+end
+""" % items([text(m) for m in marks], "        "))
+    out.append("""-- What an accent makes with a letter after it (with a space, the accent by itself): the
+-- accents, the letters, and what they make, in order.
+function compose_accents() returns list of text
+    return [
+%s
+    ]
+end
+""" % items([text(t[0]) for t in compose], "        "))
+    out.append("""function compose_letters() returns list of text
+    return [
+%s
+    ]
+end
+""" % items([text(t[1]) for t in compose], "        "))
+    out.append("""function compose_made() returns list of text
+    return [
+%s
+    ]
+end""" % items([text(t[2]) for t in compose], "        "))
     print("\n".join(out))
 
 
