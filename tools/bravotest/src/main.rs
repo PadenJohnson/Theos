@@ -1820,6 +1820,12 @@ fn work(args: Vec<String>) -> i32 {
             0
         }
         Some("engine") => engine(args.get(1).is_some_and(|a| a == "native")),
+        // The days and the sky against the Rust by themselves (for a profiler).
+        Some("days") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            days_exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            score.bad as i32
+        }
         // Every key of every layout in every state against the Rust (some minutes).
         Some("keys") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -3138,6 +3144,29 @@ fn parts_exact(score: &mut Score) {
     keys_exact(score, &folder, 9);
     keys_typed(score, &folder);
     smbios_exact(score, &folder);
+    // Every part has machine code, for either processor, as the kernel's build makes it:
+    // a part that made none would run as instructions, right but slowly, and nothing else
+    // would say so.
+    if let Some(lay) = bravo::native::layout() {
+        let mut none = Vec::new();
+        let mut sizes = Vec::new();
+        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios"] {
+            let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
+            for processor in ["aarch64", "x86_64"] {
+                let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {
+                    none.push(format!("{} doesn't pass the checker", name));
+                    continue;
+                };
+                let bytes = bravo::native::make_named(processor, lay, &mut code, &mut |_| Some(0x1000_0000));
+                if bytes == 0 {
+                    none.push(format!("{} for {}", name, processor));
+                } else if processor == "aarch64" {
+                    sizes.push(format!("{} {}", name, bytes));
+                }
+            }
+        }
+        score.check(&format!("parts: every part has machine code for both processors ({} bytes on ARM)", sizes.join(", ")), none.is_empty(), || format!("none for: {}", none.join("; ")));
+    }
     // Made ready as the kernel's build makes it (`bravoc`), its machine code kept apart: read
     // back with that machine code, it has it and reads as before; with a byte of it changed,
     // or made for values laid out otherwise, it runs as instructions, and still reads right.

@@ -1,0 +1,133 @@
+-- Values made and given back in machine code (20 December 2026): records, lists and cases
+-- made of places' values and constants (by Rust, for machine code), a record given back
+-- into a name that may hold one already, records added to lists (moved in, held twice, a
+-- list shared elsewhere, a list added to itself), and `min`, `max` and `abs` of what
+-- functions give back.
+
+record Mode
+    wide: whole
+    high: whole
+    rate: whole
+end
+
+choice Shape
+    square(side: whole)
+    oblong(wide: whole, high: whole)
+end
+
+let sizes = [640, 800, 1024, 1280, 1920]
+
+function mode(k: whole) returns maybe Mode
+    if k mod 3 is 0 then
+        return nothing
+    end
+    let w = sizes[k mod 5 + 1]
+    return Mode(wide: w, high: w * 9 div 16, rate: 50 + k mod 4 * 10)
+end
+
+function rate_of(m: Mode) returns whole
+    return m.rate * 100
+end
+
+function add_new(change out: list of Mode, found: maybe Mode)
+    if have m = found then
+        for each o in out
+            if o.wide is m.wide and o.high is m.high and abs(rate_of(o) - rate_of(m)) < 20 then
+                return
+            end
+        end
+        add(change out, m)
+    end
+end
+
+function shape(k: whole) returns Shape
+    if k mod 2 is 0 then
+        return square(k)
+    end
+    return oblong(k, k + 1)
+end
+
+function area(s: Shape) returns whole
+    when s
+        is square(side)
+            return side * side
+        is oblong(w, h)
+            return w * h
+    end
+end
+
+function pair(a: whole, b: whole) returns list of whole
+    return [a, b, a + b]
+end
+
+function both(m: Mode) returns list of Mode
+    return [m, m]
+end
+
+function main()
+    -- Records given back into a name, again and again, and added to a list if new.
+    var modes: list of Mode = []
+    for k from 1 to 40
+        add_new(change modes, mode(k))
+    end
+    show "{count(modes)} modes"
+    for each m in modes
+        show "{m.wide} by {m.high} at {m.rate}"
+    end
+    -- A record held twice: added to a list, and kept.
+    let kept = modes[1]
+    var twice: list of Mode = []
+    add(change twice, kept)
+    add(change twice, kept)
+    show "{count(twice)} held, {twice[2].wide} and {kept.wide}"
+    -- A list shared with another name, added to: the other one stays as it was.
+    var shared = modes
+    add(change shared, Mode(wide: 1, high: 2, rate: 3))
+    show "{count(modes)} and {count(shared)}"
+    -- A list added to itself: what's added is the list as it was.
+    var lists: list of list of whole = [[1], [2, 3]]
+    var copy = lists
+    add(change lists, [4, 5, 6])
+    add(change copy, copy[1])
+    show "{count(lists)} {count(lists[3])} {count(copy)} {copy[3][1]}"
+    -- Cases made and looked at.
+    var total = 0
+    for k from 1 to 9
+        total = total + area(shape(k))
+    end
+    show "areas {total}"
+    -- Lists made of places and given back.
+    var sum = 0
+    for k from 1 to 30
+        let p = pair(k, k * 2)
+        sum = sum + p[3]
+        let b = both(modes[k mod count(modes) + 1])
+        sum = sum + b[2].rate
+    end
+    show "sum {sum}"
+    -- min, max and abs of what functions give back.
+    var low = 1000000
+    var high = 0
+    var gap = 0
+    for each m in modes
+        low = min(low, rate_of(m))
+        high = max(rate_of(m), high)
+        gap = gap + abs(rate_of(m) - rate_of(modes[1]))
+    end
+    show "{low} {high} {gap}"
+    -- A list grown a record at a time, past the room it has again and again; records whose
+    -- last holder lets go of them as another takes their place.
+    var many: list of Mode = []
+    for k from 1 to 1000
+        add(change many, Mode(wide: k, high: k + 1, rate: k mod 7))
+    end
+    var last = many[1]
+    for k from 1 to 1000
+        last = Mode(wide: k, high: last.high + 1, rate: 0)
+    end
+    var names: list of text = []
+    for k from 1 to 300
+        add(change names, "n{k}")
+    end
+    show "{count(many)} {many[1000].wide} {last.high} {count(names)} {names[300]}"
+end
