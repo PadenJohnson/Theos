@@ -78,6 +78,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The alarms in Bravo, and what the EDID reader taught the compiler** (19 December, last):
+  the kernel's second part in Bravo rings the alarms, from the same Bravo file the Clock reads
+  Clock.txt with (`src/clock.rs` deleted), ringing exactly what the Rust rang (109,179 times
+  asked); and comparisons, `min`, `max` and `abs`, records' fields and lists written out are
+  now instructions or made once, and copies of a small function share their places: the
+  EDID reader 38 to 61 times Rust (from 67 to 95), its machine code a fifth smaller and
+  carried once (114 KB instead of 246).
 - **Bravo inside the kernel** (19 December, after the Clock): the kernel's parts can be
   written in Bravo, made ready when the kernel is built (machine code and all, for either
   processor on either, by `bravoc`) and carried in it, used only where values are laid out
@@ -237,13 +244,12 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): the EDID
-   reader spends nearly all its time in the interpreter (its calls to `machine`'s bit words,
-   the records it makes and its long `when`s aren't machine code yet), and the unpacker is
-   6.6 times Rust with what's left being places that live across its loops (registers for a
-   whole function). Then the Settings.txt reader, the next part where speed doesn't matter
-   (The kernel in Bravo, 3). Until Bravo is close to Rust, no part where speed matters can
-   move without making Theos slower.
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): records
+   and lists made in machine code (what's left of the EDID reader's time is the interpreter
+   making them, and a frame for each call from Rust), and registers for a whole function
+   (the unpacker is 6 times Rust, its time in places that live across its loops). Then the
+   holidays, the next part where speed doesn't matter (The kernel in Bravo, 3). Until Bravo
+   is close to Rust, no part where speed matters can move without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -295,9 +301,12 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    doesn't matter, then the engines that only work bytes and numbers out (deflate, PNG,
    zstd, JPEG, the check sums) once Bravo is as quick, then the file systems, then the
    drivers, and the core (memory, interrupts, the cores' work) last. Done (19 December): the
-   way in (parts made ready when the kernel is built, `src/parts.rs`) and the EDID reader.
-   Next: the Settings.txt reader; and the part's machine code carried once (it's in the
-   kernel twice now, 113 KB on ARM), and made smaller.
+   way in (parts made ready when the kernel is built, `src/parts.rs`), the EDID reader, and
+   the alarms (with the Clock sharing their file; the machine code carried once). Looked at
+   and left for later: the Settings.txt reader, which is mostly glue round a Rust structure's 75
+   fields, each checked against a Rust table, until the settings themselves are Bravo's.
+   Next where speed doesn't matter: the holidays (`holidays.rs`, worked out once a day),
+   the sun and moon (`places.rs` with `math::sun`).
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
