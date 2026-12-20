@@ -1439,6 +1439,28 @@ pub fn kept(key: &[u8; 32]) -> Option<alloc::vec::Vec<u8>> {
     (again == len).then_some(out)
 }
 
+/// A month's days as the Calendar shows them (`call::DAYS`): for each day, the 1st first,
+/// its holiday, the moon's phase that falls on it, and its sun's and moon's lines in words.
+pub fn days(y: u16, m: u8) -> Option<alloc::vec::Vec<(alloc::string::String, i8, alloc::string::String, alloc::string::String)>> {
+    let mut out = alloc::vec![0u8; 16 * 1024];
+    let len = sys(call::DAYS, (y as u64) << 8 | m as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
+    if len == call::NONE || len as usize > out.len() {
+        return None;
+    }
+    let text = core::str::from_utf8(&out[..len as usize]).ok()?;
+    Some(
+        text.lines()
+            .map(|l| {
+                let mut f = l.split('\t');
+                let mut next = || alloc::string::String::from(f.next().unwrap_or(""));
+                let holiday = next();
+                let moon = next().parse().unwrap_or(-1);
+                (holiday, moon, next(), next())
+            })
+            .collect(),
+    )
+}
+
 /// The window fills the main screen (a video full screen), or not.
 pub fn fullscreen(on: bool) {
     sys(call::FULLSCREEN, on as u64, 0, 0);

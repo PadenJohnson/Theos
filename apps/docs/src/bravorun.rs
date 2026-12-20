@@ -942,8 +942,9 @@ impl Hand {
                 if function == "moon_lit" {
                     return Ok(Value::Whole((said >> 16 & 0xFFFF).min(100) as i64));
                 }
-                let moon = crate::math::sun::Moon { elongation: (said & 0xFFFF) as f64 / 10.0, lit: 0.0, waxing: false };
-                return Ok(Value::Text(Counted::new(String::from(moon.name()))));
+                // (Theos says which phase it is: its part in Bravo, `sky.bravo`, names them.)
+                let names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+                return Ok(Value::Text(Counted::new(String::from(names[((said >> 32) as usize).min(7)]))));
             }
             "sound_alarm" => {
                 let words = text_of(args.first()).trim();

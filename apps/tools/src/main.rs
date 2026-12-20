@@ -50,16 +50,10 @@ mod mail;
 #[allow(dead_code)]
 mod mailui;
 #[allow(dead_code)]
-#[path = "../../../src/holidays.rs"]
-mod holidays;
-#[allow(dead_code)]
 #[path = "../../../src/notes.rs"]
 mod notes;
 #[allow(dead_code)]
 mod photoframe;
-#[allow(dead_code)]
-#[path = "../../../src/places.rs"]
-mod places;
 #[allow(dead_code)]
 #[path = "../../../src/print.rs"]
 mod print;
@@ -90,6 +84,47 @@ pub mod desktop {
         theos_app::apps::ALL.iter().copied().find(|a| a.name().eq_ignore_ascii_case(name))
     }
 }
+/// The days of a month as Theos works them out (its parts in Bravo, `src/parts/dates.bravo`
+/// and `sky.bravo`, through `call::DAYS`): the holidays, the moon's phases, the sun and the
+/// moon in words, for the Calendar; the last month asked for kept.
+pub mod days {
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    type Days = Vec<(String, i8, String, String)>;
+    static MONTH: crate::sync::Mutex<Option<(u16, u8, Days)>> = crate::sync::Mutex::new(None);
+
+    pub fn day<R>(y: u16, m: u8, d: u8, look: impl FnOnce(&(String, i8, String, String)) -> R) -> Option<R> {
+        let mut month = MONTH.lock();
+        if !month.as_ref().is_some_and(|k| (k.0, k.1) == (y, m)) {
+            *month = Some((y, m, theos_app::days(y, m)?));
+        }
+        month.as_ref()?.2.get((d as usize).checked_sub(1)?).map(look)
+    }
+}
+
+/// The holidays, as the Calendar asks for them (`days`).
+pub mod holidays {
+    pub fn holiday(y: u16, m: u8, d: u8) -> Option<alloc::string::String> {
+        super::days::day(y, m, d, |day| day.0.clone()).filter(|h| !h.is_empty())
+    }
+}
+
+/// The sun and the moon over the town chosen in Settings, as the Calendar asks for them
+/// (`days`: Theos knows the town).
+pub mod places {
+    pub fn moon_event_on(_place: u16, y: u16, m: u8, d: u8) -> Option<u8> {
+        super::days::day(y, m, d, |day| day.1).filter(|k| (0..4).contains(k)).map(|k| k as u8)
+    }
+
+    pub fn sky_lines(_s: &crate::settings::Settings, place: u16, y: u16, m: u8, d: u8) -> Option<(alloc::string::String, alloc::string::String)> {
+        if place == 0 {
+            return None;
+        }
+        super::days::day(y, m, d, |day| (day.2.clone(), day.3.clone())).filter(|(sun, _)| !sun.is_empty())
+    }
+}
+
 pub mod disk {
     pub use theos_app::text::human;
 }
@@ -131,7 +166,6 @@ pub mod settings {
                 shuffle: theos_app::setting(&t, "shuffle").as_deref() != Some("0"),
             };
             theos_app::text::set_clock24(s.clock24);
-            crate::holidays::set_country(crate::places::country(s.place));
             s
         }
 
