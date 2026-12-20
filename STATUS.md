@@ -78,6 +78,10 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Fields held through loops** (20 December, after): a loop with one way out keeps a
+  record's whole-number fields in places of its own (in registers), a `for`'s step written
+  out is known, and every kind check and field read is an instruction shorter: the
+  deflate unpacker 4.1 ms to 3.5 on the language guide (6 times Rust, from 7).
 - **The EDID reader twice as quick again** (20 December, last): calls whose answer is a
   record, records added to lists, comparisons and `min`/`max`/`abs` of what functions give
   back, room made in a place, and Rust letting go and growing lists, all without going
@@ -271,12 +275,13 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1):
-   registers for a whole function (the unpacker is 6 times Rust, its time in places that
-   live across its loops), then which of a function's names are read again (so a value
-   handed to a function written in is moved, not copied). The EDID reader is 14 to 21 times
-   Rust now. Until Bravo is close to Rust, no part where speed matters can move without
-   making Theos slower.
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): small
+   functions written in on the program's tree, before loops are looked at, so the
+   unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
+   in registers too; the round counter and a record's fields' address in registers; then
+   which of a function's names are read again. The unpacker is 6 times Rust, the EDID
+   reader 14 to 21. Until Bravo is close to Rust, no part where speed matters can move
+   without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -323,7 +328,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    places, places nothing writes known to hold nothing, Rust letting go and growing lists
    for machine code, identical give-backs shared, and a way in only for three or more: the
    EDID reader twice as quick again. Left: a value handed to a function written in is still
-   copied (needs which names are read again).
+   copied (needs which names are read again). Then (20 December, after) a record's fields
+   held by a loop with one way out, steps written out known, kind checks and field reads an
+   instruction shorter: the unpacker 7 times Rust to 6.
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
