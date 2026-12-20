@@ -24,3 +24,9 @@ pub mod flate;
 #[allow(dead_code)]
 #[path = "../../../src/edid.rs"]
 pub mod edid;
+/// What Theos and its apps agree on (`src/appabi.rs`), for the values handed to the kernel's
+/// parts in Bravo (`appabi::bravo_values`), which the host tools' stand-in for the kernel's parts
+/// (`src/host_parts.rs`) takes as the kernel does.
+#[allow(dead_code)]
+#[path = "../../../src/appabi.rs"]
+pub mod appabi;

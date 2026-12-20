@@ -1,0 +1,77 @@
+//! The kernel's parts in Bravo (`src/parts/*.bravo`), on the host, for a tool that builds
+//! the kernel's own files which ask them (`crate::parts::ask`): each part read and checked
+//! from its source the first time it's asked, run as instructions, and asked as the kernel
+//! asks it (`src/parts.rs`), what it's handed held to the function's parameters' types.
+//! Included by `#[path]` (edittest, acpitest).
+
+use std::cell::RefCell;
+use std::path::Path;
+
+pub use bravotest::appabi::bravo_values::Val;
+use bravotest::bravo::code::{Code, Type};
+use bravotest::bravo::run::{self, Host, Items, Kept, Limits, Value};
+use bravotest::bravo::share::Counted;
+
+struct Quiet;
+
+impl Host for Quiet {
+    fn show(&mut self, _line: &str) {}
+}
+
+thread_local! {
+    static READY: RefCell<Vec<(String, Code, Kept)>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        if !r.iter().any(|(n, _, _)| n == part) {
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
+            let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+            let code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
+            r.push((String::from(part), code, Kept::default()));
+        }
+        let (_, code, kept) = r.iter_mut().find(|(n, _, _)| n == part)?;
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.types.len() {
+            return None;
+        }
+        let values: Option<Vec<Value>> = args.into_iter().zip(f.types.clone()).map(|(a, t)| from_val(code, a, &t)).collect();
+        let v = run::call_keeping(code, function, values?, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()?;
+        Some(to_val(code, &v))
+    })
+}
+
+fn from_val(code: &Code, v: Val, t: &Type) -> Option<Value> {
+    Some(match (t, v) {
+        (Type::Maybe(_), Val::Nothing) => Value::Nothing,
+        (Type::Maybe(inner), v) => from_val(code, v, inner)?,
+        (Type::Whole, Val::Whole(w)) => Value::Whole(w),
+        (Type::Number, Val::Number(n)) => Value::Number(n),
+        (Type::Truth, Val::Truth(b)) => Value::Truth(b),
+        (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
+        (Type::List(item), Val::List(items)) => Value::List(Counted::new(Items(items.into_iter().map(|i| from_val(code, i, item)).collect::<Option<Vec<_>>>()?))),
+        (Type::Record(r), Val::Record(name, fields)) => {
+            let info = code.records.get(*r)?;
+            if info.name != name || info.fields.len() != fields.len() {
+                return None;
+            }
+            let out: Option<Vec<Value>> = fields.into_iter().zip(info.fields.clone()).map(|(f, (_, ft))| from_val(code, f, &ft)).collect();
+            Value::Record(*r as u32, Counted::new(Items(out?)))
+        }
+        _ => return None,
+    })
+}
+
+fn to_val(code: &Code, v: &Value) -> Val {
+    match v {
+        Value::Whole(w) => Val::Whole(*w),
+        Value::Number(n) => Val::Number(*n),
+        Value::Truth(b) => Val::Truth(*b),
+        Value::Text(t) => Val::Text(t.to_string()),
+        Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
+        Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
+        _ => Val::Nothing,
+    }
+}

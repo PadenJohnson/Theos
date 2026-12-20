@@ -5,3 +5,17 @@ version = 4
 [[package]]
 name = "acpitest"
 version = "0.1.0"
+dependencies = [
+ "bravotest",
+]
+
+[[package]]
+name = "bravotest"
+version = "0.1.0"
+dependencies = [
+ "real",
+]
+
+[[package]]
+name = "real"
+version = "0.1.0"

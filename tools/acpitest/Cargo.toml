@@ -8,3 +8,7 @@ edition = "2021"
 [profile.release]
 debug = true
 overflow-checks = true
+
+[dependencies]
+# (Bravo, for the kernel's parts that battery.rs asks: src/parts/battery.bravo.)
+bravotest = { path = "../bravotest" }

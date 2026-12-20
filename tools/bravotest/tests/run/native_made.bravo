@@ -32,6 +32,17 @@ function mode(k: whole) returns maybe Mode
     return Mode(wide: w, high: w * 9 div 16, rate: 50 + k mod 4 * 10)
 end
 
+-- A number from words, or nothing.
+function small_number(words: text) returns maybe whole
+    if starts_with(trim(words), "-") then
+        return nothing
+    end
+    if have n = whole(words) then
+        return n
+    end
+    return nothing
+end
+
 function rate_of(m: Mode) returns whole
     return m.rate * 100
 end
@@ -194,4 +205,11 @@ function main()
         d.total = d.total + 1
     end
     show "{d.total} {d.count}"
+    -- A name that's a whole number given what may be nothing, or else a number, in a loop.
+    var ids = ""
+    for each w in ["4", ",2", "x", "-1", "9"]
+        let id = small_number(w) or else -1
+        ids = ids & " {id}"
+    end
+    show "ids{ids}"
 end

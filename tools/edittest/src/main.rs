@@ -107,7 +107,14 @@ include!(concat!(env!("OUT_DIR"), "/lifted.rs"));
 /// the editors are driven through the keys Theos types with. (The keys in Bravo are held to
 /// the Rust they replaced, and to what keyboards type, by `tools/bravotest`.)
 #[allow(dead_code)]
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod host_parts;
+
 mod parts {
+    // (And the other parts, as the kernel asks them: `ask`, for spelling.)
+    pub use crate::host_parts::{ask, Val};
+
     use crate::keys::Key;
     use bravotest::bravo::code::Code;
     use bravotest::bravo::run::{self, Host, Limits, Value};

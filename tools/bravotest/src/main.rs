@@ -1820,6 +1820,12 @@ fn work(args: Vec<String>) -> i32 {
             0
         }
         Some("engine") => engine(args.get(1).is_some_and(|a| a == "native")),
+        // The six parts of 20 December against the Rust by themselves.
+        Some("six") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            six::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            score.bad as i32
+        }
         // The days and the sky against the Rust by themselves (for a profiler).
         Some("days") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2227,6 +2233,8 @@ fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bra
 /// What Theos's kernel worked out in Rust before its parts in Bravo did (kept here to hold
 /// them against): the holidays (`src/holidays.rs`), the sun and the moon (`src/math/sun.rs`),
 /// and the towns with their daylight saving (`src/places.rs`), until 19 December 2026.
+mod six;
+
 mod reference {
     #[allow(dead_code)]
     pub mod holidays;
@@ -2239,6 +2247,18 @@ mod reference {
     #[allow(dead_code)]
     pub mod keys;
     pub mod smbios;
+    #[allow(dead_code)]
+    pub mod later;
+    #[allow(dead_code)]
+    pub mod people;
+    #[allow(dead_code)]
+    pub mod contacts;
+    #[allow(dead_code)]
+    pub mod hwmon;
+    #[allow(dead_code)]
+    pub mod battery;
+    #[allow(dead_code)]
+    pub mod spell;
 }
 
 /// One of a part's functions called with these values.
@@ -3144,13 +3164,14 @@ fn parts_exact(score: &mut Score) {
     keys_exact(score, &folder, 9);
     keys_typed(score, &folder);
     smbios_exact(score, &folder);
+    six::exact(score, &folder);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so.
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
-        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios"] {
+        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios", "later", "people", "contacts", "hwmon", "battery", "spell"] {
             let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
                 let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {

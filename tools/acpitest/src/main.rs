@@ -39,6 +39,11 @@ pub mod interp;
 mod aml {
     pub use super::interp;
 }
+/// The kernel's parts in Bravo, which battery.rs asks for its figures (`parts::ask`), run
+/// here as the kernel runs them.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod parts;
 #[path = "../../../src/battery.rs"]
 #[allow(dead_code)]
 mod battery;
