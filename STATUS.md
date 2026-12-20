@@ -78,6 +78,14 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Seven more parts in Bravo** (20 December, later still): what was meant despite a slip of
+  the fingers, the Applications menu's search, Notes' file and search, the Calendar's file,
+  repeats, reminders and lines under the clock, and what the firmware says of the processor,
+  the temperatures (with what Theos does about them every ten seconds) and the screen's
+  brightness: each the same as the Rust on thousands of made and damaged cases, and on 91
+  laptops' tables. A file that couldn't be read or made is never written over now (Contacts,
+  People, Later.txt, Notes, Calendar). The fuzzy matching is 5 times slower than the Rust
+  (5,000 names in 128 ms on a Pi 4), a lesson for the compiler.
 - **Six more parts in Bravo** (20 December, last): Later.txt, People.txt, contacts' vCard
   files and birthdays, which sensor chip a board has and what its registers mean, the
   battery's charge, time left and health, and spelling's suggestions are worked out by
@@ -287,8 +295,10 @@ Across everything below, in this order:
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
-   which of a function's names are read again. The unpacker is 6 times Rust, the EDID
-   reader 14 to 21. Until Bravo is close to Rust, no part where speed matters can move
+   which of a function's names are read again; and, from the fuzzy matching (5 times Rust),
+   calls that hand a list over to be changed, and the sub-languages' words, made from
+   machine code without going back to the interpreter. The unpacker is 6 times Rust, the
+   EDID reader 14 to 21. Until Bravo is close to Rust, no part where speed matters can move
    without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
@@ -362,9 +372,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    Later.txt, People.txt, contacts, the sensor chips, the battery's figures and spelling's
    suggestions (`later.bravo`, `people.bravo`, `contacts.bravo`, `hwmon.bravo`,
    `battery.bravo`, `spell.bravo`), with `parts::ask` for the kernel and `call::PART` for
-   apps. Next of the same kind: Calendar.txt and when repeating events fall, Notes.txt, what
-   the firmware's processor and thermal packages mean (`_PSS`, `_CST`, the thermal zones'
-   limits) and its brightness levels (`_BCL`), and Search's matching. Left in Rust for now:
+   apps. Then (20 December, later still) the fuzzy matching, the search's ranking, Notes,
+   the Calendar, the processor's and thermal packages with the cooling decisions, and the
+   brightness levels (`fuzzy.bravo`, `search.bravo`, `notes.bravo`, `calendar.bravo`,
+   `processor.bravo`, `thermal.bravo`, `brightness.bravo`). Left in Rust for now:
    the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
    part reading its monitors.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
