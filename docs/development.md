@@ -118,6 +118,7 @@ may point the other way now.)
 - [NVIDIA: the laptop's HDMI, the base channel's picture (2026-12-17, late)](#nvidia-the-laptops-hdmi-the-base-channels-picture-2026-12-17-late)
 - [The E6530's log of 19 December: 3D on its chip, and the graphics clock (2026-12-19)](#the-e6530s-log-of-19-december-3d-on-its-chip-and-the-graphics-clock-2026-12-19)
 - [Installed on the E6530, its stick unseen; the clock helps 3D (2026-12-19, night)](#installed-on-the-e6530-its-stick-unseen-the-clock-helps-3d-2026-12-19-night)
+- [The stick found on the E6530; Try again for a device that won't be set up (2026-12-19, last)](#the-stick-found-on-the-e6530-try-again-for-a-device-that-wont-be-set-up-2026-12-19-last)
 
 # Building, trying and releasing
 
@@ -273,6 +274,7 @@ Boot options (`--cmdline`):
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
 | `testscanner` | A pretend scanner with a glass and a two-sided document feeder holding two sheets; with `testprinter` too, the two are one printer-scanner (the Print and Scan tabs). The log shows what each scan asked for ("testscanner: scan from Feeder (both sides), ...") |
 | `testphone` | A pretend phone with photos, a video and a document |
+| `testfailusb=N` | The first N USB devices to be set up fail, as one that won't answer does: after three tries the device is left alone, the desktop says so and Files shows "A plugged-in device isn't working" with **Try again** under the drives |
 | `testdeafusb` | The USB 3 controller's word about its ports ignored (the events, and the look at start), so only the once-a-second look (`Usb::sweep`) finds what's plugged in: `usb: USB 3 port N: a device the controller didn't say was there ...: setting it up` for each |
 | `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
 | `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
@@ -4897,4 +4899,34 @@ is set up once, by the event, and the sweep finds nothing to do.
 *What the next log must show:* the stick found after installing (a `usb: port 6 ...
 "USB Flash Drive"` line, or the sweep's line), `later: copying 3 file(s) ...`, and
 diagnostics saved on the stick from the installed Theos.
+
+## The stick found on the E6530; Try again for a device that won't be set up (2026-12-19, last)
+
+The stick came back from the E6530 with build 941 on it: Theos started from it and
+installed itself on the disk again. Its log has the new look at work on real hardware:
+`usb: USB 3 port 6: a device the controller didn't say was there (status 0x00021203):
+setting it up`, then `0718:7722 Super "USB Flash Drive"` and Theos storage on it. So even
+started from the stick, the controller never announced it; the once-a-second look is what
+found it there, where before the three seconds Theos waits for its own stick happened to.
+(This time the voice's test layer measured 12.90 ms with 32-bit weights and 12.98 with
+16-bit, and kept 32-bit: the two within 1%, so either is right there.)
+
+Asked for: a button to look for USB devices by hand, but only if it can't be done reliably
+by itself. Finding a device is by itself now (the controller's word, and the look once a
+second for what it doesn't say). What can't be is a device that's plugged in and won't be
+set up: after three tries it's left alone until it's plugged in again, as a hub's is, so a
+broken device doesn't hold the computer up every second. That's when the button is offered,
+and only then:
+
+- `Usb::stuck`: how many devices are left alone so; a device becoming so is reported as a
+  change (`poll` true), so Files is drawn again, and the desktop says "A USB device that's
+  plugged in isn't working - Files can try it again".
+- Files, under the drives on the left: "A plugged-in device isn't working." and **Try
+  again** (`Usb::look_again`: what's been given up on forgotten, every port looked at
+  afresh at once; logged with what came of it), then "Looked again: it's working now" or
+  "It still isn't working: unplug it and plug it in again (or try another port)".
+
+*Checked* in the test machine with `testfailusb=4` (the first four set-ups fail): the event's
+try and three of the look's failed, the device was left alone, the notice and the button
+appeared, and Try again set the drive up ("0 still not set up").
 
