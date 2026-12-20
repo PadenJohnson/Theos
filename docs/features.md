@@ -334,7 +334,9 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   party, "fone" -> phone), Add to dictionary or Ignore. F7 also jumps to the next mistake.
   English (US) or English (UK) in Settings, or off. Added words are kept in Theos storage
   (Dictionary.txt) and backed up. The dictionary is SCOWL's (about 92,000 words, names and
-  abbreviations).
+  abbreviations). How far a typo is from a word, words' sounds, the spellings tried and
+  the suggestions' order are worked out by the kernel's part in Bravo
+  `src/parts/spell.bravo` (since 20 December 2026), which every app asks.
 
 ## Videos
 
@@ -508,6 +510,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   line in People.txt in Theos storage (the third number to 10000).
 - Kept in Theos storage beside the first person's files, under the same names with the
   person's number ("Notes-2.txt", "People-2.png"), hidden in Files like Theos's own.
+  People.txt and those names are read and written by the kernel's part in Bravo
+  `src/parts/people.bravo` (since 20 December 2026).
 
 ## Show me how
 
@@ -869,7 +873,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   find someone (by name, phone or email). Mobile and home phones, email, address, birthday
   (typed any common way, "June 4, 1945" or "6/4"; shown with the age they turn) and notes; add,
   change, delete (asked first). Birthdays show in the Calendar and under the desktop clock on
-  the day. Kept as "Contacts.vcf", a vCard file: the format phones and email programs use.
+  the day. Kept as "Contacts.vcf", a vCard file: the format phones and email programs use
+  (read and written, and birthdays put in words and read as typed, by the kernel's part in
+  Bravo `src/parts/contacts.bravo`, since 20 December 2026, which the app asks).
 - **Notes**: quick notes and lists, like sticky notes: the list on the left (pinned notes
   first, then the newest, with each note's first line and when it was changed) under a box
   that searches the notes by anything written in them; the note on the right in one of six
@@ -1765,7 +1771,8 @@ Kids mode.
   performance and efficiency cores (a playing video's pictures are decoded on a performance
   core when one is free), the motherboard, BIOS and each memory module (from the firmware's
   SMBIOS tables, read by the kernel's part in Bravo `src/parts/smbios.bravo`), and the
-  board's sensors (fans, temperatures, voltages) on Nuvoton
+  board's sensors (fans, temperatures, voltages: which chip, and what its readings mean,
+  known by the kernel's part in Bravo `src/parts/hwmon.bravo`) on Nuvoton
   NCT6779D-NCT6799D chips (most ASUS and MSI boards), ITE IT86xx/IT87xx (most Gigabyte, many
   ASRock) and Fintek F718xx. Intel's readings and the ITE and Fintek chips are *waiting for a
   try*. See [hardware.md](hardware.md).
@@ -1783,7 +1790,9 @@ Kids mode.
   lightning bolt while charging, and the charge in per cent. Click it for Settings > This PC,
   which shows the charge with the time left (or until full: from how fast it's been draining
   over the last couple of minutes, so a burst of work doesn't swing it by hours), the battery's health (what it
-  holds now against what it held new), its charge cycles and its model.
+  holds now against what it held new), its charge cycles and its model. What the
+  firmware's answers say, and the charge, time left and health from them, are worked out by
+  the kernel's part in Bravo `src/parts/battery.bravo` (since 20 December 2026).
 - Notices when the charger is plugged in or pulled out, and when the battery runs low (10%)
   and very low (5%). At 3% Theos turns the computer off safely a minute later, unless the
   charger comes.

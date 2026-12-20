@@ -1503,9 +1503,11 @@ stops making things from taking the computer's memory.
    ready, and calls one of its functions as Rust calls a function (`run::call`, or
    `run::call_keeping`, which keeps the program's constants from one call to the next). The
    parts are the EDID reader, the alarms, the days, the towns with the sun and the moon,
-   the keys with the 40 keyboard layouts, and the SMBIOS reader (`src/parts/`), whose
-   machine code the kernel
-   carries apart, once, among its own code. Next, each when it measures as worth it: Theos's own
+   the keys with the 40 keyboard layouts, the SMBIOS reader, Later.txt, People.txt,
+   contacts, the sensor chips, the battery's figures and spelling's suggestions
+   (`src/parts/`), whose machine code the kernel carries apart, once, among its own code.
+   The kernel asks one with values (`parts::ask`), checked against the types its function
+   takes; apps ask a few of them through the kernel (`call::PART`). Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
    that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive
    doesn't hold to seal them with (the security chip: a changed file must never run as a

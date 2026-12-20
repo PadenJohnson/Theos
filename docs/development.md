@@ -102,6 +102,7 @@ may point the other way now.)
 - [Shorter machine code, cheaper calls, and values made by Rust for machine code (2026-12-20, later)](#shorter-machine-code-cheaper-calls-and-values-made-by-rust-for-machine-code-2026-12-20-later)
 - [Records for answers, records added to lists, and Rust letting go for machine code (2026-12-20, last)](#records-for-answers-records-added-to-lists-and-rust-letting-go-for-machine-code-2026-12-20-last)
 - [Fields held through loops, steps written out, and shorter instructions (2026-12-20, after)](#fields-held-through-loops-steps-written-out-and-shorter-instructions-2026-12-20-after)
+- [Six more parts in Bravo: Later.txt, People.txt, contacts, the sensors, the battery and spelling (2026-12-20, last)](#six-more-parts-in-bravo-latertxt-peopletxt-contacts-the-sensors-the-battery-and-spelling-2026-12-20-last)
 
 **Games and 3D**
 
@@ -4354,6 +4355,64 @@ profiler's addresses to functions.
   nothing; its fields stay in memory. Next: functions written in on the program's tree,
   before loops are looked at, so a loop sees what it really does; then the round counter and
   a record's fields' address kept in registers too.
+
+## Six more parts in Bravo: Later.txt, People.txt, contacts, the sensors, the battery and spelling (2026-12-20, last)
+
+Six pieces of the kernel that read, write or work something out, each moved into Bravo
+whole and held step for step against the Rust it replaces (kept in
+`tools/bravotest/src/reference/`). What touches the machine or the screen stays Rust.
+
+| Part | In Bravo | Left in Rust |
+|---|---|---|
+| `later.bravo` | "Later.txt" (the big files an install left on the stick) read, written, and looked in for a file | copying them from the stick |
+| `people.bravo` | "People.txt" read and written, the number for someone new, each person's files' names ("Notes-3.txt", their picture) and which files are someone's | asking who's using the computer, the PIN |
+| `contacts.bravo` | vCard files read (versions 2.1, 3.0 and 4.0, as phones write them) and written; birthdays in words ("June 4, 1945 (81 today)") and read as typed | the Contacts window, the file |
+| `hwmon.bravo` | which sensor chip an ID is (six families), which registers to read, and what their values mean: each family's formulas and the boards' names for the sensors | finding the chip, reading the ports it's told |
+| `battery.bravo` | what the firmware's battery packages say (`_BIF`, `_BIX`, `_BST`), the charge, the time left, the health, and whether the computer is on its battery | running the firmware's code |
+| `spell.bravo` | how far a typo is from a word (as keys lie on the keyboard), words' sounds, the spellings one edit away, sounds that may be swapped, and the suggestions' order | the dictionary and looking words up in it, the personal word list |
+
+- **`parts::ask`**: the kernel asks a part by its name and a function's, with values (a
+  whole number, a text, a list, a record by its name...), and gets one back. What's handed
+  over is checked against the function's parameters' types before anything runs (the
+  lowering keeps them now), records made by name; anything else is turned down. Each part
+  is read and made ready the first time it's asked.
+- **Apps ask too** (`call::PART`, 75): the Contacts app and every app's spelling (Writer,
+  Text Editor, text boxes) compile the same `src/contacts.rs` and `src/spell.rs` as the
+  kernel, and their asking goes to the kernel's parts. Only the functions listed for apps
+  can be asked (four of the contacts', six of spelling's), with at most 8 MB; the answer
+  comes back in the app's memory, the app asking again with more room if it didn't fit.
+- **The host tools** that compile kernel files (`tools/edittest`, `tools/acpitest`, which
+  runs `src/battery.rs` against other laptops' ACPI tables) have a stand-in for `parts::ask`
+  (`tools/bravotest/src/host_parts.rs`): it compiles the part from `src/parts` and runs it.
+  `acpitest` over the 92 laptops' tables says exactly what it said before, but for the
+  firmware's own counters.
+- **Checked** in `tools/bravotest` (`bravotest six` runs just these), with machine code and
+  without: 2,207 Later lists, made and damaged at random; 1,657 People lists and 31 file
+  names; 616 vCard files (80 as Theos writes them, 8 as phones and other programs do, from
+  version 2.1 to 4.0, each damaged six times), 180 birthdays said and 38 read as typed;
+  2,386 chip IDs and 19,200 readings (pretend chips' registers made at random, on four
+  kinds of board); 51,240 battery questions; 364 words' suggestions and 2,912 other
+  questions of spelling's. 914 checks in all.
+- **What holding them against the Rust found.** The Rust's number for someone new went past
+  what a 32-bit number holds when the highest used was the greatest one; Bravo's doesn't
+  (the kernel keeps it within). A Later.txt size past the greatest whole number was kept by
+  the Rust (as a 64-bit unsigned one) and is passed over now. And a fault of machine code's:
+  `let id = f() or else -1`, for a name typed a whole number, left the name holding nothing
+  for an instruction, which machine code, sure of the name's kind, read as a number. The
+  lowering now puts what may be nothing in a working place first.
+- **Spelling's one difference**: the spellings one edit away are worked out on a word's
+  bytes, as the Rust did, and come back as texts. For a word with letters past ASCII (é,
+  ß), an edit that splits a letter's bytes comes back with "�" in its place: no word, as
+  before, but an edit of that edit (which the Rust might have made a word again) isn't the
+  Rust's.
+- **Figures** (QEMU as a Pi): each part made ready in 0.2 to 1.2 ms the first time it's
+  asked; machine code later 13,052 bytes, people 33,300, contacts 54,744, sensors 102,580,
+  battery 17,160, spelling 69,508 (on the PC 17,885, 45,730, 74,729, 141,022, 23,130 and
+  94,652). `selftest=parts`, as a Pi and as a PC, checks each on something it should know,
+  and that what an app hands over wrongly is turned down. In the Writer as a Pi, F7 on
+  "teh" offers "the" first, as before. The six Rust files are 691
+  lines shorter; asking (in `parts.rs`, `appabi.rs` and `user.rs`) took 338, which the next
+  parts share.
 
 # Games and 3D
 
