@@ -196,6 +196,37 @@ impl Asm for Arm64 {
         self.put(0xA8C2_0BE0);
     }
 
+    fn help_keeping(&mut self, which: u64) {
+        // Twelve registers' room on the stack: the frame's and the Ctx's, the six and the
+        // one kept registers, the fields' address and the return address; `help` called
+        // as above; all put back.
+        let pairs = [(3, 4, 16), (5, 6, 32), (7, 8, 48), (16, 17, 64)];
+        self.put(0xA980_0000 | (((-96i32 / 8) as u32) & 0x7F) << 15 | 2 << 10 | 31 << 5);
+        for (a, b, at) in pairs {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xF900_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        self.wide(1, which);
+        self.ldr(16, CTX, super::native::CTX_HELP);
+        self.put(0xD63F_0200);
+        self.put(0xAA00_03E0 | x(0));
+        self.put(0xF940_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        for (a, b, at) in pairs {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (96 / 8) << 15 | 2 << 10 | 31 << 5);
+    }
+
+    fn save(&mut self, r: u8) {
+        // str r, [sp, #-16]!
+        self.put(0xF81F_0FE0 | x(r));
+    }
+
+    fn restore(&mut self, r: u8) {
+        // ldr r, [sp], #16
+        self.put(0xF841_07E0 | x(r));
+    }
+
     fn round(&mut self, out: Label) {
         self.ldr(T, CTX, 0);
         // cbz x13, out

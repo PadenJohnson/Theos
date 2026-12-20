@@ -700,6 +700,9 @@ pub enum Kind {
     /// A text, a list, a table or a record: something counted, held the same way
     /// whichever it is. Or nothing, where there isn't one (yet).
     Counted,
+    /// Nothing, always: a place no instruction writes (one kept for a function written in
+    /// that its copy didn't need, its parameter read where it was).
+    Nothing,
 }
 
 impl Kind {

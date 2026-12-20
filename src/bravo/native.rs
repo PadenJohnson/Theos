@@ -105,8 +105,41 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     let ctx = unsafe { &mut *ctx };
     let code = unsafe { &*ctx.code };
     let constants = unsafe { core::slice::from_raw_parts(ctx.constants, ctx.constants_len as usize) };
-    let (k, pc) = ((which >> 32) as usize, (which & 0xFFFF_FFFF) as usize);
+    let (what, k, pc) = (which >> 56, (which >> 32 & 0xFF_FFFF) as usize, (which & 0xFFFF_FFFF) as usize);
     let Some(chunk) = code.chunks.get(k) else { return 1 };
+    match what {
+        // A list about to get an item, with no room for it, held only here: room for
+        // twice as many (counted as the interpreter counts it, `grows`).
+        HELP_GROW => {
+            let Some(Ins::Push(list, _)) = chunk.ops.get(pc).copied() else { return 1 };
+            if list >= chunk.slots {
+                return 1;
+            }
+            // SAFETY: a place of the frame.
+            let Value::List(items) = (unsafe { &mut *frame.add(list as usize) }) else { return 1 };
+            if !Counted::alone(items) || items.0.len() < items.0.capacity() {
+                return 1;
+            }
+            let more = items.0.len().max(4);
+            let bytes = (more * 2 * super::run::VALUE) as u64;
+            if ctx.bytes + bytes > ctx.budget {
+                return 1;
+            }
+            ctx.bytes += bytes;
+            Counted::make_mut(items).0.reserve(more);
+            return 0;
+        }
+        // A place's value whose last holder it is, let go of (it goes back to memory).
+        HELP_DROP => {
+            if pc >= chunk.slots as usize {
+                return 1;
+            }
+            // SAFETY: a place of the frame.
+            unsafe { *frame.add(pc) = Value::Nothing };
+            return 0;
+        }
+        _ => {}
+    }
     let Some(Ins::Eval(tree, d)) = chunk.ops.get(pc).copied() else { return 1 };
     let Some(e) = chunk.exprs.get(tree as usize).filter(|e| helps(e)) else { return 1 };
     let slots = chunk.slots as usize;
@@ -160,6 +193,12 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     unsafe { *frame.add(d as usize) = v };
     0
 }
+
+/// What machine code asks `help` for besides an instruction's value (the top byte of what
+/// it says): room for a list to grow, and a place's value let go of by its last holder (the
+/// place's number where the instruction's would be).
+const HELP_GROW: u64 = 1;
+const HELP_DROP: u64 = 2;
 
 /// How big a `Called` is (machine code counts in sixteens: twice).
 const CALLED_BACK: u32 = 0;
@@ -427,6 +466,14 @@ pub trait Asm {
     /// `help`): its answer in working register 0. Only the frame's and the `Ctx`'s
     /// registers are as they were after it.
     fn help(&mut self, which: u64);
+    /// The same with every register values are kept in as it was after it (and the
+    /// record's fields' address): for a way through an instruction that's seldom taken,
+    /// in the middle of it. Only the working registers may be anything after.
+    fn help_keeping(&mut self, which: u64);
+    /// A working register kept on the stack, and back (around a `help_keeping`, whose
+    /// working registers may be anything after).
+    fn save(&mut self, r: u8);
+    fn restore(&mut self, r: u8);
     fn number(&mut self, r: u8, v: i64);
     /// `a = a + b` (or less, or times): to `over` if it's past what a whole number holds.
     fn add(&mut self, a: u8, b: u8, over: Label);
@@ -576,6 +623,7 @@ impl Holds {
             Kind::Number => Holds::Number,
             Kind::Truth => Holds::Truth,
             Kind::Counted => Holds::Counted,
+            Kind::Nothing => Holds::Empty,
             Kind::Other => Holds::Other,
         }
     }
@@ -1207,6 +1255,13 @@ struct Maker<'a, A: Asm> {
     /// Jumps that have to put registers right on their way, made after the rest: where,
     /// what was kept as the jump was made, and the instruction it goes to.
     tramps: Vec<(Label, [Option<(u32, bool)>; KEPT], u32)>,
+    /// The ways of giving back made so far: what's given back, the places let go of, the
+    /// instruction (whose way back to the interpreter they share), and where the code is.
+    /// A `return` like one of them goes there.
+    gave: Vec<(Option<u32>, Vec<u32>, bool, Label)>,
+    /// For each place whose last holder may let go of it here, the code that has Rust do
+    /// it (`help`), gone to with the way back in working register 3, made after the rest.
+    drops: Vec<(u32, Label)>,
     /// How many of the instructions after this one its machine code has done too.
     skip: usize,
     /// Kept registers this instruction reads straight from (`src`): none of them may be
@@ -1943,6 +1998,7 @@ impl<A: Asm> Maker<'_, A> {
         if self.holds.get(pc).is_some_and(|row| row.first() == Some(&Holds::Unreached)) {
             return false;
         }
+        self.make_room(pc, ins);
         if let Ins::Field(t, record, field) = ins {
             if self.field_list(pc, t, record, field) {
                 return true;
@@ -2387,7 +2443,7 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.if_cmp(Cond::Ne, 2, 3, out);
                 self.a.load_at(1, 0, self.lay.len);
                 self.a.load_at(2, 0, self.lay.room);
-                self.a.if_below(1, 2, false, out);
+                self.room_for_one(list, out);
                 self.a.load_at(2, 0, self.lay.items);
                 self.a.step_on(2, 1);
                 self.ld(3, src, 0);
@@ -2396,6 +2452,47 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.store_at(2, HELD, v);
                 self.a.sum_k(false, 1, 1, 1, out);
                 self.a.store_at(0, self.lay.len, 1);
+            }
+            // Something counted (or nothing) added to the end of a list held only here
+            // that has room: moved in from a working place, or one more holder of it from
+            // one of the function's names.
+            Ins::Push(list, src) if self.held(src) == Holds::Counted && src != list => {
+                let out = self.out(pc);
+                self.ld_byte(0, list, 0);
+                self.a.number(1, self.lay.list as i64);
+                self.a.if_cmp(Cond::Ne, 0, 1, out);
+                self.ld(0, list, HELD);
+                self.a.load_at(2, 0, 0);
+                self.a.number(3, 1);
+                self.a.if_cmp(Cond::Ne, 2, 3, out);
+                self.a.load_at(1, 0, self.lay.len);
+                self.a.load_at(2, 0, self.lay.room);
+                self.room_for_one(list, out);
+                if src < self.chunk.locals {
+                    // (One more holder: what's counted, unless it's nothing.)
+                    let copy = self.a.label();
+                    self.ld_byte(2, src, 0);
+                    self.a.number(3, self.lay.nothing as i64);
+                    self.a.if_cmp(Cond::Eq, 2, 3, copy);
+                    self.ld(3, src, HELD);
+                    self.hold(3, 2, 1, out);
+                    // (`hold` used register 1: the count again.)
+                    self.ld(0, list, HELD);
+                    self.a.load_at(1, 0, self.lay.len);
+                    self.a.bind(copy);
+                }
+                self.a.load_at(2, 0, self.lay.items);
+                self.a.step_on(2, 1);
+                self.ld(3, src, 0);
+                self.a.store_at(2, 0, 3);
+                self.ld(3, src, HELD);
+                self.a.store_at(2, HELD, 3);
+                self.a.number(3, 1);
+                self.a.add(1, 3, out);
+                self.a.store_at(0, self.lay.len, 1);
+                if src >= self.chunk.locals {
+                    self.st_kind(src, self.lay.nothing);
+                }
             }
             Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
             Ins::Call(f, args, d) => return self.call(pc, f, args, d),
@@ -2577,16 +2674,25 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         // The answer is written into its place when the function is done, with nothing
-        // let go of first: it has to be a place where that's right.
-        let fits = d == NOWHERE
-            || match callee.gives {
-                Some(kind) if kind.plain() => self.free(d, kind),
-                _ => self.clear(d),
-            };
-        if !fits {
+        // let go of first: it has to be a place where that's right. One that may hold
+        // something counted is emptied first (one holder fewer); one that may hold
+        // anything, looked at: it holds nothing, or the call is the interpreter's.
+        let gives_plain = callee.gives.is_some_and(|k| k.plain());
+        let ready = d == NOWHERE || if gives_plain { self.free(d, callee.gives.unwrap_or_default()) } else { self.clear(d) };
+        let readied = !ready && !gives_plain && matches!(self.held(d), Holds::Counted | Holds::Other);
+        if !ready && !readied {
             return false;
         }
         let out = self.out(pc);
+        if readied {
+            if self.held(d) == Holds::Counted {
+                self.let_go(d, out);
+            } else {
+                self.ld_byte(0, d, 0);
+                self.a.number(1, self.lay.nothing as i64);
+                self.a.if_cmp(Cond::Ne, 0, 1, out);
+            }
+        }
         let back = self.a.label();
         // Room for one more note, and for the frame?
         self.a.ctx_load(0, CTX_MADE);
@@ -2666,6 +2772,71 @@ impl<A: Asm> Maker<'_, A> {
         self.clear(slot) || self.held(slot) == Holds::Counted
     }
 
+    /// A working place an instruction writes a value into (and doesn't read), that may
+    /// hold something on some way here (a list left in it by a `return` out of a loop, the
+    /// way being followed, say): room made in it first, so the instruction is made as if
+    /// it held nothing. Something counted in it is let go of; anything else is looked at,
+    /// and if it's something other than nothing, a whole number, a number or a truth, the
+    /// instruction is the interpreter's (to `out`, with nothing done). If the instruction
+    /// is the interpreter's after all, it finds the place emptied, which it would have
+    /// written over anyway.
+    fn make_room(&mut self, pc: usize, ins: Ins) {
+        let d = match ins {
+            Ins::Small(d, _) | Ins::Number(d, _) | Ins::Truth(d, _) | Ins::Move(d, _) | Ins::Not(d, _) | Ins::Count(d, _) | Ins::Field(d, _, _) | Ins::Item(d, _, _) | Ins::Binary(_, d, _, _) | Ins::BinaryK(_, d, _, _) | Ins::BinaryF(_, d, _, _) => d,
+            _ => return,
+        };
+        if d < self.chunk.locals || d == NOWHERE {
+            return;
+        }
+        let held = self.held(d);
+        if !matches!(held, Holds::Counted | Holds::Other) {
+            return;
+        }
+        let (mut r, mut w) = (Vec::new(), Vec::new());
+        if !uses(self.chunk, ins, &mut r, &mut w) || r.contains(&d) {
+            return;
+        }
+        let out = self.out(pc);
+        if held == Holds::Counted {
+            self.let_go(d, out);
+        } else {
+            let fine = self.a.label();
+            self.ld_byte(0, d, 0);
+            let mut plain = [self.lay.whole, self.lay.number, self.lay.truth];
+            plain.sort();
+            if plain == [0, 1, 2] {
+                // (As Rust lays them out: the three plain kinds are 0, 1 and 2.)
+                self.a.number(1, 3);
+                self.a.if_below(0, 1, true, fine);
+                self.a.number(1, self.lay.nothing as i64);
+                self.a.if_cmp(Cond::Ne, 0, 1, out);
+            } else {
+                for kind in [self.lay.nothing, self.lay.whole, self.lay.number, self.lay.truth] {
+                    self.a.number(1, kind as i64);
+                    self.a.if_cmp(Cond::Eq, 0, 1, fine);
+                }
+                self.a.jump(out);
+            }
+            self.a.bind(fine);
+        }
+        if let Some(h) = self.holds.get_mut(pc).and_then(|row| row.get_mut((d - self.chunk.locals) as usize)) {
+            *h = Holds::Empty;
+        }
+    }
+
+    /// With a list's address in register 0, how many items it has in 1 and how many it has
+    /// room for in 2: if it's full, room made for more (`help`; to `out` if that isn't
+    /// machine code's to do), and the list's address and count loaded again.
+    fn room_for_one(&mut self, list: u32, out: Label) {
+        let fits = self.a.label();
+        self.a.if_below(1, 2, true, fits);
+        self.a.help_keeping(HELP_GROW << 56 | (self.index as u64) << 32 | self.pc as u64);
+        self.a.if_zero(0, false, out);
+        self.ld(0, list, HELD);
+        self.a.load_at(1, 0, self.lay.len);
+        self.a.bind(fits);
+    }
+
     /// Before something counted is put in a place: what's there is let go of, if it's
     /// something counted (to `out` if that isn't machine code's to do).
     fn make_way(&mut self, slot: u32, out: Label) {
@@ -2679,18 +2850,42 @@ impl<A: Asm> Maker<'_, A> {
     /// goes, which is the interpreter's to do) or other cores may be counting it too.
     /// Registers 0, 1 and 3 are used.
     fn let_go(&mut self, slot: u32, out: Label) {
-        let done = self.a.label();
+        // (Whatever it is, the place holds nothing after: if it was the record whose fields'
+        // address is kept, that's forgotten.)
+        if self.fields_of.is_some_and(|(s, _)| s == slot) {
+            self.fields_of = None;
+        }
+        let (done, last) = (self.a.label(), self.a.label());
         self.ld_byte(0, slot, 0);
         self.a.number(1, self.lay.nothing as i64);
         self.a.if_cmp(Cond::Eq, 0, 1, done);
         self.ld(3, slot, HELD);
         self.a.load_at(0, 3, 0);
         self.a.number(1, 2);
-        self.a.if_cmp(Cond::Lt, 0, 1, out);
+        self.a.if_cmp(Cond::Lt, 0, 1, last);
         self.a.number(1, 1);
         self.a.sub(0, 1, out);
         self.a.store_at(3, 0, 0);
         self.st_kind(slot, self.lay.nothing);
+        self.a.jump(done);
+        // The last holder: the thing goes back to memory, which Rust does (`help`), as
+        // long as only this core counts it.
+        self.a.bind(last);
+        self.a.number(1, 1);
+        self.a.if_cmp(Cond::Ne, 0, 1, out);
+        let drop = match self.drops.iter().find(|(s, _)| *s == slot) {
+            Some(&(_, l)) => l,
+            None => {
+                let l = self.a.label();
+                self.drops.push((slot, l));
+                l
+            }
+        };
+        let back = self.a.label();
+        self.a.address(3, back);
+        self.a.jump(drop);
+        self.a.bind(back);
+        self.a.if_zero(0, false, out);
         self.a.bind(done);
     }
 
@@ -2718,6 +2913,16 @@ impl<A: Asm> Maker<'_, A> {
         // (What's given back: something plain, copied; or something that may be counted,
         // moved out of its place, which isn't let go of then.)
         let moved = src.is_some_and(|r| !matches!(self.held(r), Holds::Whole | Holds::Number | Holds::Truth));
+        // (The same as a way of giving back made already, from what's held the same way:
+        // that one. A long function's many `return`s of a text, say, are one piece of code.
+        // Its way back to the interpreter is that instruction's, which does the same.)
+        if let Some(&(_, _, _, there)) = self.gave.iter().find(|(s, c, m, _)| *s == src && *c == counted && *m == moved) {
+            self.a.jump(there);
+            return true;
+        }
+        let here = self.a.label();
+        self.a.bind(here);
+        self.gave.push((src, counted.clone(), moved, here));
         let out = self.out(pc);
         // The note of the call this is the end of, into register 1 (none: the
         // interpreter's own frame, and its to give back from).
@@ -2824,7 +3029,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new() };
+    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), drops: Vec::new() };
     let mut made = vec![false; n];
     // (Whether the code made last goes on into the next instruction's.)
     let mut falls = false;
@@ -2924,6 +3129,15 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
         m.a.store_kinds(&slots, m.lay.whole);
         m.a.leave_held();
     }
+    // Places' values let go of by their last holder, by Rust: back where they were gone
+    // to from, the answer in working register 0.
+    for (slot, l) in core::mem::take(&mut m.drops) {
+        m.a.bind(l);
+        m.a.save(3);
+        m.a.help_keeping(HELP_DROP << 56 | (k as u64) << 32 | slot as u64);
+        m.a.restore(3);
+        m.a.jump_to(3);
+    }
     // The ways to instructions that put registers right first.
     for (l, kept, target) in core::mem::take(&mut m.tramps) {
         m.a.bind(l);
@@ -2934,12 +3148,32 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
     covered.clone_from(&made);
     let mut fast = chunk.ops.clone();
     let mut any = false;
+    // How many instructions with machine code there are in a row from one (following
+    // jumps, and as many as could be wanted where a loop goes round among them).
+    let stretch = |mut at: usize| -> usize {
+        let mut count = 0;
+        while count < 8 && at < n && made[at] {
+            count += 1;
+            let ins = chunk.ops[at];
+            if matches!(ins, Ins::Return(_) | Ins::ReturnNothing) {
+                break;
+            }
+            match goes_to(&ins) {
+                Some(t) if (t as usize) <= at => return 8,
+                Some(t) if matches!(ins, Ins::Jump(_)) => at = t as usize,
+                _ => at += 1,
+            }
+        }
+        count
+    };
     for pc in 0..n {
         let arrives = pc == 0 || !made[pc - 1] || aimed[pc];
-        // (A call by itself is worth going in for; so is giving back, which only does
-        // anything in machine code when machine code made the call.)
+        // (Worth going in for: three or more in a row, or a loop going round in them, or a
+        // call by itself. Going in and out again costs more than an instruction or two
+        // saves. Giving back only does anything in machine code when machine code made
+        // the call.)
         let alone = matches!(chunk.ops[pc], Ins::Call(..));
-        let worth = made.get(pc + 1).copied().unwrap_or(false) || alone;
+        let worth = alone || stretch(pc) >= 3;
         if made[pc] && arrives && worth && !matches!(chunk.ops[pc], Ins::Return(_) | Ins::ReturnNothing) {
             // (Where it expects things kept, the interpreter comes in by a way that loads
             // them: everything's in memory when it's the interpreter's.)

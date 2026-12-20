@@ -37,7 +37,8 @@ pub fn lower(code: &mut Code) {
     // person looks at depends on there being a call: not when the program's to be stepped
     // through.)
     let inline: Vec<Option<Callee>> = if code.stepping { Vec::new() } else { code.functions.iter().enumerate().map(|(k, f)| inlinable(f, k as u32)).collect() };
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new() };
+    let returns = code.functions.iter().map(|f| kind_of(&f.returns)).collect();
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new(), returns };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
@@ -108,6 +109,8 @@ struct All {
     /// copied before it's changed, so sharing one can't be seen.)
     constants: u32,
     hoisted: Vec<Expr>,
+    /// What kind of value each function gives back, by its type.
+    returns: Vec<Kind>,
 }
 
 /// A function to be written into its callers: its body, which of its parameters are
@@ -637,7 +640,9 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         },
         _ => 0,
     };
-    let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, kind_of) } else { Kind::Other };
+    // (A place kept for a function written in that its copy didn't use, a parameter read
+    // where it was, has no type, and only ever holds nothing.)
+    let named = |s: u32| if s < locals { types.get(s as usize).map_or(Kind::Other, |t| if *t == Type::Unit { Kind::Nothing } else { kind_of(t) }) } else { Kind::Other };
     let field = |record: Option<&Type>, k: u32| -> Option<&Type> {
         match record {
             Some(Type::Record(r)) => fields.get(*r).and_then(|f| f.get(k as usize)),
@@ -964,6 +969,13 @@ fn short(e: &Expr) -> Option<f32> {
     }
 }
 
+/// Can a record, a list or a case be made with this as a part as it stands (what Rust makes
+/// for machine code, `native::helps`): a value written out, a name's or a working place's,
+/// or a constant.
+fn made_of(e: &Expr) -> bool {
+    matches!(e, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Take(_) | Expr::Constant(_))
+}
+
 /// Is it worked on numbers?
 fn of_numbers(op: Op) -> bool {
     matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN)
@@ -1183,7 +1195,7 @@ impl<'a> Lower<'a> {
             Expr::Number(n) => {
                 self.emit(Ins::Number(dst, n));
             }
-            Expr::Binary(op, l, r, line) if sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.comparable(&l) && self.comparable(&r)) => {
+            Expr::Binary(op, l, r, line) if sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) => {
                 if let (true, Some(k)) = (of_wholes(op), small(&r)) {
                     let a = self.operand(*l, false);
                     self.emit_at(Ins::BinaryK(op, dst, a, k), line);
@@ -1260,7 +1272,10 @@ impl<'a> Lower<'a> {
             // answer made in a working place first where it goes into one of the names it
             // may read. (`abs` of the most negative whole number stops the program as the
             // subtraction it becomes does, with the same words.)
-            Expr::Builtin(b @ (Builtin::MinW | Builtin::MaxW), args, line) if args.len() == 2 && args.iter().all(|a| matches!(a, Arg::Value(v) if !busy(v))) => {
+            // (What they're given may call functions: it's worked out into working places
+            // first, in order, the first copied if the second hands something over to be
+            // changed.)
+            Expr::Builtin(b @ (Builtin::MinW | Builtin::MaxW), args, line) if args.len() == 2 && args.iter().all(|a| matches!(a, Arg::Value(_))) => {
                 let mut given = args.into_iter().filter_map(|a| if let Arg::Value(v) = a { Some(v) } else { None });
                 let (a, b2) = (given.next().unwrap_or(Expr::Whole(0)), given.next().unwrap_or(Expr::Whole(0)));
                 let later = changes(&b2);
@@ -1277,7 +1292,7 @@ impl<'a> Lower<'a> {
                     self.emit(Ins::Take(dst, t));
                 }
             }
-            Expr::Builtin(Builtin::AbsW, args, line) if args.len() == 1 && matches!(args.first(), Some(Arg::Value(v)) if !busy(v)) => {
+            Expr::Builtin(Builtin::AbsW, args, line) if args.len() == 1 && matches!(args.first(), Some(Arg::Value(_))) => {
                 let Some(Arg::Value(v)) = args.into_iter().next() else { return };
                 let x = self.operand(v, false);
                 let t = if dst < self.locals || dst == x { self.temp() } else { dst };
@@ -1304,12 +1319,30 @@ impl<'a> Lower<'a> {
                 let tree = self.tree(Expr::Constant(self.all.constants + k as u32));
                 self.emit(Ins::Eval(tree, dst));
             }
-            // A record whose fields are worked out by instructions: each of them into a
-            // working place, in order, then the record made of those (by the interpreter,
-            // which makes things).
-            Expr::Record(r, fields) if fields.iter().any(|f| self.by_instructions(f)) && !fields.iter().any(busy) => {
-                let fields = fields.into_iter().map(|f| if simple(&f) || matches!(f, Expr::Local(_)) { f } else { Expr::Take(self.operand(f, false)) }).collect();
-                let tree = self.tree(Expr::Record(r, fields));
+            // A record, a list or a case made of what has to be worked out first: each such
+            // part into a working place, in order (a name read where it is, unless something
+            // after it hands it over to be changed), then the thing made of those, which
+            // machine code has Rust do (`native::help`).
+            Expr::Record(_, ref parts) | Expr::List(ref parts) | Expr::Case(_, _, ref parts) if !parts.is_empty() && parts.iter().any(|f| !made_of(f)) => {
+                let (make, parts): (Box<dyn Fn(Vec<Expr>) -> Expr>, Vec<Expr>) = match e {
+                    Expr::Record(r, parts) => (Box::new(move |v| Expr::Record(r, v)), parts),
+                    Expr::List(parts) => (Box::new(Expr::List), parts),
+                    Expr::Case(c, k, parts) => (Box::new(move |v| Expr::Case(c, k, v)), parts),
+                    _ => return,
+                };
+                let b: Vec<bool> = parts.iter().map(busy).collect();
+                let c: Vec<bool> = parts.iter().map(changes).collect();
+                let after = Self::after(&b, &c);
+                let mut made = Vec::with_capacity(parts.len());
+                for (f, (_, changed_later)) in parts.into_iter().zip(after) {
+                    if made_of(&f) && !(matches!(f, Expr::Local(_)) && changed_later) {
+                        made.push(f);
+                    } else {
+                        let t = self.operand(f, changed_later);
+                        made.push(if t >= self.locals { Expr::Take(t) } else { Expr::Local(t) });
+                    }
+                }
+                let tree = self.tree(make(made));
                 self.emit(Ins::Eval(tree, dst));
             }
             Expr::Call(f, args, line) => self.call(f, args, line, dst),
@@ -1415,12 +1448,20 @@ impl<'a> Lower<'a> {
     /// that takes no room of its own (worked out by instructions into a whole number or a
     /// number, if need be)?
     fn comparable(&self, e: &Expr) -> bool {
-        matches!(e, Expr::Local(_)) || plain(e) || self.whole_work(e)
+        matches!(e, Expr::Local(_) | Expr::Take(_)) || plain(e) || self.whole_work(e)
+    }
+
+    /// Worth working out into a place to compare by an instruction: what `comparable` says,
+    /// or anything whose type says it's a whole number, a number or a truth (a function's
+    /// answer, an item whose number is worked out).
+    fn worth(&self, e: &Expr) -> bool {
+        self.comparable(e) || matches!(self.kind(e), Kind::Whole | Kind::Number | Kind::Truth)
     }
 
     /// What kind of value it is, where its types say.
     fn kind(&self, e: &Expr) -> Kind {
         match e {
+            Expr::Call(f, _, _) => self.all.returns.get(*f as usize).copied().unwrap_or(Kind::Other),
             Expr::Item(list, _, _) => match &**list {
                 Expr::Local(s) if *s < self.locals => match self.types.get(*s as usize) {
                     Some(Type::List(item)) if matches!(**item, Type::Whole | Type::Byte | Type::Int16 | Type::Int32) => Kind::Whole,
@@ -1447,15 +1488,6 @@ impl<'a> Lower<'a> {
             Expr::Item(list, index, _) => matches!(**list, Expr::Local(_)) && plain_index(index),
             _ => false,
         }
-    }
-
-    /// Better worked out by instructions than by the interpreter's reading of a tree: a
-    /// sum, comparison or truth of what instructions do, or one of `whole_work`'s.
-    fn by_instructions(&self, e: &Expr) -> bool {
-        if simple(e) || matches!(e, Expr::Local(_)) || busy(e) {
-            return false;
-        }
-        self.whole_work(e) || (plain(e) && matches!(self.kind(e), Kind::Whole | Kind::Number | Kind::Truth))
     }
 
     /// A value worked out into one of the function's own names, which what's worked out
@@ -1730,7 +1762,7 @@ impl<'a> Lower<'a> {
                     no
                 }
             }
-            Expr::Binary(op, l, r, line) if compares(op) && (sums(op) || (self.comparable(&l) && self.comparable(&r))) => {
+            Expr::Binary(op, l, r, line) if compares(op) && (sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) || (self.comparable(&l) && self.comparable(&r))) => {
                 let mark = self.temp;
                 let at = if let (true, Some(k)) = (of_wholes(op), small(&r)) {
                     let a = self.operand(*l, false);

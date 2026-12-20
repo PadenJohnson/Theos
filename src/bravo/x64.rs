@@ -168,6 +168,36 @@ impl Asm for X64 {
         self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x59, 0x5F]);
     }
 
+    fn help_keeping(&mut self, which: u64) {
+        // push rdi; push r9; push r10; push r11 (the kept registers the callee may change:
+        // rbx, rbp and r12 to r15 it gives back as they were); sub rsp, 8; the call as
+        // `help` makes it; add rsp, 8; pop r11; pop r10; pop r9; pop rdi
+        self.put(&[0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x48, 0x83, 0xEC, 0x08]);
+        self.put(&[0x48, 0xBE]);
+        self.put(&which.to_le_bytes());
+        self.put(&[0x4C, 0x89, 0xCA]);
+        self.put(&[0x41, 0xFF, 0x51, super::native::CTX_HELP as u8]);
+        self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
+    }
+
+    fn save(&mut self, reg: u8) {
+        // push reg; sub rsp, 8 (the stack kept as it was against sixteen)
+        if r(reg) >= 8 {
+            self.code.push(0x41);
+        }
+        self.code.push(0x50 | (r(reg) & 7));
+        self.put(&[0x48, 0x83, 0xEC, 0x08]);
+    }
+
+    fn restore(&mut self, reg: u8) {
+        // add rsp, 8; pop reg
+        self.put(&[0x48, 0x83, 0xC4, 0x08]);
+        if r(reg) >= 8 {
+            self.code.push(0x41);
+        }
+        self.code.push(0x58 | (r(reg) & 7));
+    }
+
     fn round(&mut self, out: Label) {
         // mov r8, [r9]; test r8, r8; jz out; dec r8; mov [r9], r8
         self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);

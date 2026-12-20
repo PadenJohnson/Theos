@@ -411,6 +411,7 @@ choice!(Kind {
     2 => Number,
     3 => Truth,
     4 => Counted,
+    5 => Nothing,
 });
 
 choice!(TextPiece {
