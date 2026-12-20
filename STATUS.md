@@ -78,6 +78,16 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Shorter machine code and cheaper calls** (20 December, later): ways back to the
+  interpreter share their code, a small function is written into another at most three
+  times outside its loops, a call from Rust keeps its room (1.74 µs to 0.39), and machine
+  code has Rust make records, lists and constants without going back: the kernel's parts
+  carry half the machine code (546 KB instead of 1,057 on ARM), the EDID reader is a third
+  quicker (41.7 µs to 27.1 on a TV's EDID).
+- **The SMBIOS reader in Bravo** (20 December, after the keys): what the firmware says the
+  computer is made of is read by a part in Bravo (`smbios.bravo`), the same as the Rust on
+  tables made as five kinds of computer's firmware makes them and 5,000 damaged ones; its
+  log lines in the test machine are the Rust's, letter for letter.
 - **The keys in Bravo** (20 December): what every key types, in all 40 keyboard layouts, is
   the kernel's part in Bravo (`keys.bravo`, the layouts in `layouts.bravo`, which
   `tools/make-keymaps.py` now writes; `keymaps.rs` gone), typing the same as the Rust on all
@@ -255,13 +265,13 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): records
-   and lists made in machine code (what's left of the EDID reader's time is the interpreter
-   making them, and a frame for each call from Rust), and registers for a whole function
-   (the unpacker is 6 times Rust, its time in places that live across its loops), and
-   shorter machine code for long lists and long functions (the days and the sky carry
-   840 KB of it). Until Bravo is close to Rust, no part where speed matters can move
-   without making Theos slower.
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): calls
+   whose answer is a record made by machine code (what's left of the EDID reader's time is
+   the interpreter making `detailed`'s and `vic`'s calls, the place for the answer still
+   holding the last one), a record added to a list, a value handed to a function written
+   in moved rather than copied; then registers for a whole function (the unpacker is 6
+   times Rust, its time in places that live across its loops). Until Bravo is close to
+   Rust, no part where speed matters can move without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -299,7 +309,12 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    through a loop; on ARM, the ten registers kept for the caller (x19 to x28) used as well
    (the PC has no more to give); the round counter in a register. Next for the compiler, with lists of bytes and of
    16- and 32-bit numbers done (2): registers for a whole function, and numbers (not only
-   whole numbers) kept.
+   whole numbers) kept. Done (20 December, from the parts): ways back to the interpreter
+   sharing their code, small functions written in at most three times outside loops, a
+   call from Rust keeping its room, and records, lists, cases and constants made by Rust
+   for machine code (`native::help`): half the machine code, the EDID reader a third
+   quicker. Next from the parts: calls whose answer is a record, a record added to a list,
+   values handed to a function written in moved rather than copied.
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
@@ -319,8 +334,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    fields, each checked against a Rust table, until the settings themselves are Bravo's.
    Then (20 December) the holidays, daylight saving, the towns and the sun and the moon
    (`dates.bravo`, `sky.bravo`), and the keys with the 40 keyboard layouts (`keys.bravo`,
-   `layouts.bravo`). Left in Rust for now: the EDID reader's Rust, which answers if the
-   part can't, until a real PC's log shows the part reading its monitors.
+   `layouts.bravo`), and the SMBIOS reader (`smbios.bravo`). Left in Rust for now: the EDID
+   reader's Rust, which answers if the part can't, until a real PC's log shows the part
+   reading its monitors.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
