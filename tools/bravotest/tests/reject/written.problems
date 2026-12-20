@@ -59,7 +59,7 @@ line 2: `times` was expected here, not the end of the line
 line 2: `to` was expected here, not `10`
     | for i from 1 10
 # 21
-line 2: after `\` in a text comes one of: n, t, ", \, {, }
+line 2: after `\` in a text comes one of: n, t, r, ", \, {, }
     | show "a bad \q escape"
 # 22
 line 3: `)` was expected here, not `show`

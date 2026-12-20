@@ -765,7 +765,10 @@ fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::co
     // (The program's own name, when it's one named on the command line: a file it uses
     // may use it back.)
     let own = NAMED.get().cloned().unwrap_or_default();
-    let mut code = bravo::compile_for(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
+    // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
+    // carries for them as well: the Clock uses `alarms`.)
+    let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let mut code = bravo::compile_for(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).or_else(|e| if folder.ends_with("apps/bravo") { std::fs::read_to_string(parts.join(format!("{}.bravo", name))) } else { Err(e) }).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
@@ -1815,15 +1818,18 @@ fn work(args: Vec<String>) -> i32 {
                 1
             }
             Ok(code) => {
+                // (`*`: an instruction with machine code of its own.)
+                let covered = bravo::native::covered(&code);
                 for (k, chunk) in code.chunks.iter().enumerate() {
                     let name = code.functions.get(k).map_or_else(|| format!("(the app's part {})", k - code.functions.len()), |f| f.name.clone());
-                    println!("{}: {} places, {} of them its names", name, chunk.slots, chunk.locals);
+                    let mine = covered.get(k).cloned().unwrap_or_default();
+                    println!("{}: {} places, {} of them its names; {} of {} instructions with machine code", name, chunk.slots, chunk.locals, mine.iter().filter(|m| **m).count(), chunk.ops.len());
                     for (at, ins) in chunk.ops.iter().enumerate() {
                         // (`>`: where the interpreter goes into machine code.)
                         let way_in = matches!(chunk.fast.get(at), Some(bravo::code::Ins::Native(_)));
                         // (And the kind of what it reads or works out, where the types say.)
                         let reads = chunk.reads.get(at).filter(|k| !matches!(k, bravo::code::Kind::Other)).map_or(String::new(), |k| format!("  -> {:?}", k));
-                        println!("  {}{:4}  line {:<4} {:?}{}", if way_in { '>' } else { ' ' }, at, bravo::line_of(chunk.lines[at]), ins, reads);
+                        println!("  {}{}{:4}  line {:<4} {:?}{}", if way_in { '>' } else { ' ' }, if mine.get(at) == Some(&true) { '*' } else { ' ' }, at, bravo::line_of(chunk.lines[at]), ins, reads);
                     }
                     for (at, tree) in chunk.exprs.iter().enumerate() {
                         println!("  tree {}: {:?}", at, tree);
@@ -2007,13 +2013,29 @@ fn engine(only_native: bool) -> i32 {
                 }).min().unwrap_or_default();
                 let mut line = format!("the EDID reader on {} EDID: Rust {:.1} us", name, rust.as_secs_f64() * 1e6);
                 for native in [true, false] {
+                    let mut kept = Vec::new();
+                    let _ = edid_keeping(&code, &e, native, &mut kept);
                     let took = (0..5).map(|_| {
                         let t = Instant::now();
-                        let _ = std::hint::black_box(edid_in_bravo(&code, &e, native));
+                        let _ = std::hint::black_box(edid_keeping(&code, &e, native, &mut kept));
                         t.elapsed()
                     }).min().unwrap_or_default();
                     line += &format!("; Bravo {} {:.1} us ({:.0} times Rust)", if native { "with machine code" } else { "interpreted" }, took.as_secs_f64() * 1e6, took.as_secs_f64() / rust.as_secs_f64());
                 }
+                // (And each of its three functions by itself, with machine code.)
+                let mut each = Vec::new();
+                let mut kept = Vec::new();
+                for function in ["timings", "is_hdmi", "range_selectable"] {
+                    let took = (0..6).map(|_| {
+                        let mut out = Out::new(64 << 20);
+                        let given = vec![Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.clone())))];
+                        let t = Instant::now();
+                        let _ = std::hint::black_box(bravo::run::call_keeping(&code, function, given, &mut out, Limits { share: false, ..Limits::default() }, &mut kept));
+                        t.elapsed()
+                    }).skip(1).min().unwrap_or_default();
+                    each.push(format!("{} {:.1}", function, took.as_secs_f64() * 1e6));
+                }
+                line += &format!(" ({} us)", each.join(", "));
                 println!("{}", line);
             }
         }
@@ -2075,10 +2097,16 @@ fn edid_in_rust(e: &[u8]) -> Said {
 }
 
 fn edid_in_bravo(code: &bravo::code::Code, e: &[u8], native: bool) -> Result<Said, String> {
+    edid_keeping(code, e, native, &mut Vec::new())
+}
+
+/// The same with the program's constants kept from one call to the next, as the kernel
+/// keeps them (`src/parts.rs`).
+fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut Vec<Value>) -> Result<Said, String> {
     let bytes = || Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.to_vec())));
     let mut out = Out::new(64 << 20);
     let limits = Limits { native, share: false, ..Limits::default() };
-    let call = |out: &mut Out, name: &str| bravo::run::call(code, name, vec![bytes()], out, limits).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message));
+    let mut call = |out: &mut Out, name: &str| bravo::run::call_keeping(code, name, vec![bytes()], out, limits, kept).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message));
     let Value::List(items) = call(&mut out, "timings")? else { return Err(String::from("timings gave back something that isn't a list")) };
     let mut ts = Vec::new();
     for item in items.iter() {
@@ -2092,6 +2120,95 @@ fn edid_in_bravo(code: &bravo::code::Code, e: &[u8], native: bool) -> Result<Sai
     }
     let truth = |v: Value| matches!(v, Value::Truth(true));
     Ok((ts, truth(call(&mut out, "is_hdmi")?), truth(call(&mut out, "range_selectable")?)))
+}
+
+/// Theos's alarms as its kernel read and rang them in Rust (`src/clock.rs`, until 19
+/// December 2026), kept here to hold the alarms in Bravo (`src/parts/alarms.bravo`) against.
+mod alarms_in_rust {
+    pub struct Alarm {
+        pub h: u8,
+        pub m: u8,
+        pub label: String,
+        pub repeat: u8,
+        pub on: bool,
+    }
+
+    pub fn parse(text: &str) -> Vec<Alarm> {
+        let mut out = Vec::new();
+        for line in text.lines() {
+            let mut p = line.splitn(5, ' ');
+            if p.next() != Some("alarm") {
+                continue;
+            }
+            let time = p.next().unwrap_or("");
+            let (h, m) = time.split_once(':').map(|(h, m)| (h.parse().unwrap_or(7), m.parse().unwrap_or(0))).unwrap_or((7, 0));
+            let repeat = p.next().and_then(|s| s.parse().ok()).unwrap_or(0u8).min(3);
+            let on = p.next() == Some("on");
+            let label = String::from(p.next().unwrap_or(""));
+            out.push(Alarm { h: h % 24, m: m % 60, label, repeat, on });
+        }
+        out
+    }
+
+    pub fn to_text(alarms: &[Alarm]) -> String {
+        alarms.iter().map(|a| format!("alarm {:02}:{:02} {} {} {}\n", a.h, a.m, a.repeat, if a.on { "on" } else { "off" }, a.label)).collect()
+    }
+
+    /// What rings at this time on this day of the week (0 Sunday), and the text to save if an
+    /// alarm for once switched itself off.
+    pub fn due(text: &str, wd: usize, h: u8, m: u8) -> (Vec<String>, Option<String>) {
+        let mut alarms = parse(text);
+        let mut rung = Vec::new();
+        let mut save = false;
+        for a in alarms.iter_mut() {
+            let today = match a.repeat {
+                2 => (1..=5).contains(&wd),
+                3 => wd == 0 || wd == 6,
+                _ => true,
+            };
+            if a.on && a.h == h && a.m == m && today {
+                rung.push(String::from(if a.label.trim().is_empty() { "Alarm" } else { a.label.trim() }));
+                if a.repeat == 0 {
+                    a.on = false;
+                    save = true;
+                }
+            }
+        }
+        (rung, save.then(|| to_text(&alarms)))
+    }
+}
+
+/// What the alarms in Bravo say is due, as the Rust said it.
+fn due_in_bravo(code: &bravo::code::Code, text: &str, wd: i64, h: i64, m: i64, native: bool) -> Result<(Vec<String>, Option<String>), String> {
+    let mut out = Out::new(64 << 20);
+    let words = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
+    let limits = Limits { native, share: false, ..Limits::default() };
+    let v = bravo::run::call(code, "due", vec![words(text), Value::Whole(wd), Value::Whole(h), Value::Whole(m)], &mut out, limits).map_err(|s| format!("due stopped at line {}: {}", s.line, s.message))?;
+    let Value::Record(_, f) = v else { return Err(String::from("due gave back something that isn't a record")) };
+    let names = match f.first() {
+        Some(Value::List(items)) => items.iter().map(|n| if let Value::Text(t) = n { t.to_string() } else { String::from("?") }).collect(),
+        _ => return Err(String::from("no names")),
+    };
+    let file = match (f.get(1), f.get(2)) {
+        (Some(Value::Text(t)), Some(Value::Truth(true))) => Some(t.to_string()),
+        (_, Some(Value::Truth(false))) => None,
+        _ => return Err(String::from("no file")),
+    };
+    Ok((names, file))
+}
+
+/// Clock.txt files to try the alarms on: as the Clock writes them; with lines of other
+/// kinds, carriage returns, and names with spaces; and as a person might put them right by
+/// hand, numbers missing or too big.
+fn made_clock_files() -> Vec<String> {
+    vec![
+        String::new(),
+        String::from("alarm 07:00 1 on \n"),
+        String::from("alarm 06:30 2 on Work\nalarm 07:15 1 off Gym\nalarm 08:00 0 on Pills\nalarm 08:00 3 on Lie in\n"),
+        String::from("alarm 23:59 0 on Last thing\r\nalarm 00:00 1 on Midnight  \r\n"),
+        String::from("# my alarms\n\nalarm 7:5 1 on\nalarm 25:70 9 on Odd\nalarm x:y z on Bad\nalarm 300:-5 1 on Big\nalarm 12 1 on No minutes\nalarm\nalarm 07:30:00 1 on Seconds\n alarm 09:00 1 on Indented\nalarmed 09:00 1 on Not one\n"),
+        String::from("alarm 08:00 0 on One\nalarm 08:00 0 on Two\nalarm 08:00 0 off Three\nalarm 08:00 2 on Four"),
+    ]
 }
 
 /// The kernel's parts written in Bravo (`src/parts`), each held against the Rust it stands
@@ -2159,6 +2276,101 @@ fn parts_exact(score: &mut Score) {
     }
     if real.is_empty() {
         println!("      (no real monitors' EDIDs on this computer: ~/.cache/theos-stick-logs has none)");
+    }
+    alarms_exact(score, &folder);
+    // Made ready as the kernel's build makes it (`bravoc`), its machine code kept apart: read
+    // back with that machine code, it has it and reads as before; with a byte of it changed,
+    // or made for values laid out otherwise, it runs as instructions, and still reads right.
+    let processor = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" };
+    if let (Ok(mut fresh), Some(lay)) = (bravo::compile_for(&source, "edid", &mut |_| Err(String::from("none")), false), bravo::native::layout()) {
+        let mut machine = Vec::new();
+        bravo::native::make_named(processor, lay, &mut fresh, &mut |b| {
+            machine = b.to_vec();
+            Some(0x1000)
+        });
+        let image = bravo::image::to_bytes_for(&fresh, Some(&machine), processor, lay, true);
+        let e = &made[1].1;
+        let want = edid_in_rust(e);
+        let back = bravo::image::from_bytes_apart(&image, &machine, &mut runnable);
+        score.check(&format!("parts: the EDID reader made ready with its machine code kept apart ({} bytes, {} of machine code apart) reads back with it, and reads as before", image.len(), machine.len()), back.as_ref().is_some_and(|c| c.enter != 0 && edid_in_bravo(c, e, true).as_ref() == Ok(&want)), || format!("read back: {}, machine code: {}, reads: {:?}", back.is_some(), back.as_ref().map_or(0, |c| c.enter), back.as_ref().map(|c| edid_in_bravo(c, e, true))));
+        let mut changed = machine.clone();
+        if let Some(b) = changed.last_mut() {
+            *b ^= 1;
+        }
+        let back = bravo::image::from_bytes_apart(&image, &changed, &mut runnable);
+        score.check("parts: machine code kept apart that isn't the same isn't used (the part runs as instructions, and reads as before)", back.as_ref().is_some_and(|c| c.enter == 0 && edid_in_bravo(c, e, true).as_ref() == Ok(&want)), String::new);
+        let mut other = lay;
+        other.whole ^= 0x40;
+        let image = bravo::image::to_bytes_for(&fresh, Some(&machine), processor, other, true);
+        let back = bravo::image::from_bytes_apart(&image, &machine, &mut runnable);
+        score.check("parts: machine code made for values laid out otherwise isn't used", back.as_ref().is_some_and(|c| c.enter == 0 && edid_in_bravo(c, e, true).as_ref() == Ok(&want)), String::new);
+    }
+}
+
+/// The alarms in Bravo against the Rust they replaced: what's due at every hour and minute
+/// of the week of times that matter (each alarm's own, and the minute before and after) on
+/// the made Clock.txt files, and on each of them damaged at random, with machine code and
+/// without; and the file read and written back as Rust wrote it.
+fn alarms_exact(score: &mut Score, folder: &Path) {
+    let Ok(source) = std::fs::read_to_string(folder.join("alarms.bravo")) else {
+        score.check("parts: src/parts/alarms.bravo is there", false, String::new);
+        return;
+    };
+    match bravo::format(&source) {
+        Err(p) => score.check("parts/alarms is in the standard form", false, || format!("{}", p)),
+        Ok(formatted) => score.check("parts/alarms is in the standard form", formatted == source, || differ(&source, &formatted)),
+    }
+    let code = compiled(&source, folder);
+    score.check("parts: the alarms in Bravo pass the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
+    let Ok(code) = code else { return };
+    let mut files = made_clock_files();
+    let mut x = 0x2545_F491u32;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    let pieces = ["alarm", " ", "0", "7", ":", "3", "1", "on", "off", "\n", "\r\n", "Pills", "  ", "9", "12", "59", "x", "-", "+"];
+    for k in 0..made_clock_files().len() {
+        for _ in 0..300 {
+            let mut t: Vec<char> = files[k].chars().collect();
+            for _ in 0..1 + next() % 4 {
+                let piece: Vec<char> = pieces[next() as usize % pieces.len()].chars().collect();
+                let at = if t.is_empty() { 0 } else { next() as usize % (t.len() + 1) };
+                match next() % 3 {
+                    0 if at < t.len() => {
+                        t.remove(at);
+                    }
+                    _ => {
+                        t.splice(at..at, piece);
+                    }
+                }
+            }
+            files.push(t.into_iter().collect());
+        }
+    }
+    for native in [true, false] {
+        let mut wrong = Vec::new();
+        let mut asked = 0;
+        for text in &files {
+            let mut times: Vec<(u8, u8)> = alarms_in_rust::parse(text).iter().flat_map(|a| {
+                let t = a.h as i32 * 60 + a.m as i32;
+                [t - 1, t, t + 1].map(|t| (((t + 1440) % 1440 / 60) as u8, ((t + 1440) % 60) as u8))
+            }).collect();
+            times.push((7, 0));
+            for (h, m) in times {
+                for wd in 0..7 {
+                    asked += 1;
+                    let want = alarms_in_rust::due(text, wd, h, m);
+                    let got = due_in_bravo(&code, text, wd as i64, h as i64, m as i64, native);
+                    if got.as_ref() != Ok(&want) && wrong.len() < 1 {
+                        wrong.push(format!("{:?} at {}:{:02} on day {}\nRust: {:?}\nBravo: {:?}", text, h, m, wd, want, got));
+                    }
+                }
+            }
+        }
+        score.check(&format!("parts: the alarms in Bravo ring what Rust rang ({} Clock.txt files, {} times asked, {})", files.len(), asked, if native { "with machine code" } else { "interpreted" }), wrong.is_empty(), || wrong.join("\n"));
     }
 }
 

@@ -7,10 +7,11 @@
 //!
 //!   bravoc aarch64|x86_64 OUT_DIR FILE.bravo...
 //!
-//! For each FILE, NAME.bravo-made (the program) and NAME.code (its machine code; empty if
-//! it has none) in OUT_DIR, written only when they've changed. The machine code is made for
-//! values laid out as they are here; a kernel whose values aren't laid out the same runs
-//! the part without it (the bytes say which layout it was made for).
+//! For each FILE, NAME.bravo-made (the program, saying only how long its machine code is and
+//! a sum of its bytes) and NAME.code (the machine code; empty if it has none) in OUT_DIR,
+//! written only when they've changed. The machine code is made for values laid out as they
+//! are here; a kernel whose values aren't laid out the same runs the part without it (the
+//! bytes say which layout it was made for).
 
 use std::path::Path;
 
@@ -62,7 +63,9 @@ fn main() {
             machine = bytes.to_vec();
             Some(0x1000)
         });
-        let made = bravo::image::to_bytes_for(&code, (!machine.is_empty()).then_some(&machine[..]), processor, lay);
+        // (The machine code is carried once, among the kernel's code: the program says only
+        // how long it is and a sum of its bytes.)
+        let made = bravo::image::to_bytes_for(&code, (!machine.is_empty()).then_some(&machine[..]), processor, lay, true);
         for (ending, bytes) in [("bravo-made", &made), ("code", &machine)] {
             let target = out.join(format!("{}.{}", name, ending));
             if std::fs::read(&target).ok().as_ref() != Some(bytes) {
