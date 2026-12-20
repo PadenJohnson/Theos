@@ -37,11 +37,30 @@ pub fn lower(code: &mut Code) {
     // person looks at depends on there being a call: not when the program's to be stepped
     // through.)
     let inline: Vec<Option<Callee>> = if code.stepping { Vec::new() } else { code.functions.iter().enumerate().map(|(k, f)| inlinable(f, k as u32)).collect() };
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline };
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new() };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
         let room = inline_room(&f.body, &all.inline, 0);
+        // (The places what's written in takes, as few as there can be: copies of the same
+        // function one after another share them. How many that comes to is found by
+        // turning the function into instructions once to see, and what that made is put
+        // back; then again, with that many.)
+        let room = if room == 0 {
+            0
+        } else {
+            let (extra, hoisted) = (all.extra.len(), all.hoisted.len());
+            let mut l = Lower::new(f.slots + room, false, all);
+            l.types = f.types.clone();
+            l.types.resize((f.slots + room) as usize, Type::Unit);
+            (l.next_extra, l.extra_end, l.extra_most) = (f.slots, f.slots + room, f.slots);
+            l.line = f.line;
+            l.block(f.body.clone());
+            let used = l.extra_most.max(f.slots) - f.slots;
+            all.extra.truncate(extra);
+            all.hoisted.truncate(hoisted);
+            used.min(room)
+        };
         let mut l = Lower::new(f.slots + room, false, all);
         l.types = core::mem::take(&mut f.types);
         l.types.resize((f.slots + room) as usize, Type::Unit);
@@ -66,6 +85,8 @@ pub fn lower(code: &mut Code) {
     chunks.append(&mut all.extra);
     code.chunks = chunks;
     code.pure = core::mem::take(&mut all.pure);
+    // (Lists written out in full, made once as the program starts, after its own `let`s.)
+    code.constants.extend(core::mem::take(&mut all.hoisted).into_iter().map(|e| (0, e)));
 }
 
 /// What turning every function into instructions shares: which functions only work values
@@ -81,6 +102,12 @@ struct All {
     /// For each function, its body and what goes with it if it's small and plain enough to
     /// be written into the functions that call it (`Lower::inline`).
     inline: Vec<Option<Callee>>,
+    /// Lists written out in full (every item a number, a truth or a text written out),
+    /// made once as the program starts instead of each time they're come to: how many
+    /// constants the program had, and those added after them. (A list that's shared is
+    /// copied before it's changed, so sharing one can't be seen.)
+    constants: u32,
+    hoisted: Vec<Expr>,
 }
 
 /// A function to be written into its callers: its body, which of its parameters are
@@ -584,6 +611,9 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
             _ => Kind::Other,
         },
         Expr::Builtin(Builtin::WholeToNumber, ..) => Kind::Number,
+        Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, ..) => Kind::Whole,
+        Expr::Builtin(Builtin::MinN | Builtin::MaxN | Builtin::AbsN, ..) => Kind::Number,
+        Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => Kind::Whole,
         _ => Kind::Other,
     }
 }
@@ -778,6 +808,11 @@ struct Lower<'a> {
     /// free, and one past the last.
     next_extra: u32,
     extra_end: u32,
+    /// Places of copies written in that are over, to be used again by the next copy of the
+    /// same function (which holds the same types in them): the function, and where they
+    /// begin. And one past the last place used.
+    free_extra: Vec<(u32, u32)>,
+    extra_most: u32,
     /// The functions being written in now, innermost last; and for each, where its answer
     /// goes, its `return`s (jumps to its end), and how many scopes were open before it.
     inline_stack: Vec<u32>,
@@ -926,7 +961,7 @@ fn of_numbers(op: Op) -> bool {
 
 impl<'a> Lower<'a> {
     fn new(locals: u32, part: bool, all: &'a mut All) -> Lower<'a> {
-        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new(), next_extra: locals, extra_end: locals, inline_stack: Vec::new(), inlined: Vec::new() }
+        Lower { all, types: Vec::new(), inner: false, shares: Vec::new(), ops: Vec::new(), lines: Vec::new(), exprs: Vec::new(), places: Vec::new(), locals, temp: locals, most: locals, line: 0, scopes: Vec::new(), part, window: false, returns: Vec::new(), next_extra: locals, extra_end: locals, free_extra: Vec::new(), extra_most: locals, inline_stack: Vec::new(), inlined: Vec::new() }
     }
 
     fn done(self) -> Chunk {
@@ -1211,6 +1246,62 @@ impl<'a> Lower<'a> {
                 self.emit(Ins::Count(dst, s));
                 self.emit(Ins::Clear(s));
             }
+            // `min`, `max` and `abs` of whole numbers: by instructions (machine code), the
+            // answer made in a working place first where it goes into one of the names it
+            // may read. (`abs` of the most negative whole number stops the program as the
+            // subtraction it becomes does, with the same words.)
+            Expr::Builtin(b @ (Builtin::MinW | Builtin::MaxW), args, line) if args.len() == 2 && args.iter().all(|a| matches!(a, Arg::Value(v) if !busy(v))) => {
+                let mut given = args.into_iter().filter_map(|a| if let Arg::Value(v) = a { Some(v) } else { None });
+                let (a, b2) = (given.next().unwrap_or(Expr::Whole(0)), given.next().unwrap_or(Expr::Whole(0)));
+                let later = changes(&b2);
+                let x = self.operand(a, later);
+                let y = self.operand(b2, false);
+                let t = if dst < self.locals || dst == x || dst == y { self.temp() } else { dst };
+                self.emit(Ins::Move(t, x));
+                // (The other one where it's the bigger, for `max`; the smaller, for `min`.)
+                let keep = if b == Builtin::MaxW { self.emit_at(Ins::UnlessOp(Op::LtW, x, y, 0), line) } else { self.emit_at(Ins::UnlessOp(Op::LtW, y, x, 0), line) };
+                self.emit(Ins::Move(t, y));
+                let here = self.here();
+                self.patch(keep, here);
+                if t != dst {
+                    self.emit(Ins::Take(dst, t));
+                }
+            }
+            Expr::Builtin(Builtin::AbsW, args, line) if args.len() == 1 && matches!(args.first(), Some(Arg::Value(v)) if !busy(v)) => {
+                let Some(Arg::Value(v)) = args.into_iter().next() else { return };
+                let x = self.operand(v, false);
+                let t = if dst < self.locals || dst == x { self.temp() } else { dst };
+                self.emit(Ins::Move(t, x));
+                let keep = self.emit_at(Ins::UnlessOpK(Op::LtW, t, 0, 0), line);
+                let zero = self.temp();
+                self.emit(Ins::Small(zero, 0));
+                self.emit_at(Ins::Binary(Op::SubW, t, zero, t), line);
+                let here = self.here();
+                self.patch(keep, here);
+                if t != dst {
+                    self.emit(Ins::Take(dst, t));
+                }
+            }
+            // A list written out in full: made once (`All::hoisted`), and only shared here.
+            Expr::List(items) if !self.all.stepping && items.len() >= 2 && items.iter().all(|i| matches!(i, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_))) => {
+                let k = match self.all.hoisted.iter().position(|h| matches!(h, Expr::List(o) if same_literals(o, &items))) {
+                    Some(k) => k,
+                    None => {
+                        self.all.hoisted.push(Expr::List(items));
+                        self.all.hoisted.len() - 1
+                    }
+                };
+                let tree = self.tree(Expr::Constant(self.all.constants + k as u32));
+                self.emit(Ins::Eval(tree, dst));
+            }
+            // A record whose fields are worked out by instructions: each of them into a
+            // working place, in order, then the record made of those (by the interpreter,
+            // which makes things).
+            Expr::Record(r, fields) if fields.iter().any(|f| self.by_instructions(f)) && !fields.iter().any(busy) => {
+                let fields = fields.into_iter().map(|f| if simple(&f) || matches!(f, Expr::Local(_)) { f } else { Expr::Take(self.operand(f, false)) }).collect();
+                let tree = self.tree(Expr::Record(r, fields));
+                self.emit(Ins::Eval(tree, dst));
+            }
             Expr::Call(f, args, line) => self.call(f, args, line, dst),
             Expr::Builtin(Builtin::Ask, args, line) => {
                 let question = match args.into_iter().next() {
@@ -1311,9 +1402,50 @@ impl<'a> Lower<'a> {
     }
 
     /// Can it be compared by an instruction: one of the function's names, or something
-    /// that takes no room of its own?
+    /// that takes no room of its own (worked out by instructions into a whole number or a
+    /// number, if need be)?
     fn comparable(&self, e: &Expr) -> bool {
-        matches!(e, Expr::Local(_)) || plain(e)
+        matches!(e, Expr::Local(_)) || plain(e) || self.whole_work(e)
+    }
+
+    /// What kind of value it is, where its types say.
+    fn kind(&self, e: &Expr) -> Kind {
+        match e {
+            Expr::Item(list, _, _) => match &**list {
+                Expr::Local(s) if *s < self.locals => match self.types.get(*s as usize) {
+                    Some(Type::List(item)) if matches!(**item, Type::Whole | Type::Byte | Type::Int16 | Type::Int32) => Kind::Whole,
+                    Some(Type::List(item)) if **item == Type::Number => Kind::Number,
+                    _ => Kind::Other,
+                },
+                _ => Kind::Other,
+            },
+            e => tree_kind(e, self.locals, &self.types, &self.all.fields),
+        }
+    }
+
+    /// Worked out by instructions into a whole number or a number, with nothing made: a
+    /// field of one of the function's records, a `machine` word for bits, `min`, `max` or
+    /// `abs` of whole numbers, an item of one of its lists of numbers.
+    fn whole_work(&self, e: &Expr) -> bool {
+        if !matches!(self.kind(e), Kind::Whole | Kind::Number) {
+            return false;
+        }
+        match e {
+            Expr::Field(inner, _) => matches!(**inner, Expr::Local(_)),
+            Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(|a| self.comparable(a)),
+            Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, args, _) => args.iter().all(|a| matches!(a, Arg::Value(v) if self.comparable(v))),
+            Expr::Item(list, index, _) => matches!(**list, Expr::Local(_)) && plain_index(index),
+            _ => false,
+        }
+    }
+
+    /// Better worked out by instructions than by the interpreter's reading of a tree: a
+    /// sum, comparison or truth of what instructions do, or one of `whole_work`'s.
+    fn by_instructions(&self, e: &Expr) -> bool {
+        if simple(e) || matches!(e, Expr::Local(_)) || busy(e) {
+            return false;
+        }
+        self.whole_work(e) || (plain(e) && matches!(self.kind(e), Kind::Whole | Kind::Number | Kind::Truth))
     }
 
     /// A value worked out into one of the function's own names, which what's worked out
@@ -1356,7 +1488,7 @@ impl<'a> Lower<'a> {
     /// is each one of this function's own names, no two the same (anything else is handed
     /// over the ordinary way, which checks two aren't the same thing as it goes).
     fn can_inline(&self, f: u32, callee: &Callee, args: &[Arg]) -> bool {
-        if self.window || self.part || self.inner || self.inline_stack.len() >= INLINE_DEEP || self.inline_stack.contains(&f) || self.next_extra + callee.slots > self.extra_end || args.len() != callee.params.len() {
+        if self.window || self.part || self.inner || self.inline_stack.len() >= INLINE_DEEP || self.inline_stack.contains(&f) || (self.next_extra + callee.slots > self.extra_end && !self.free_extra.iter().any(|(g, _)| *g == f)) || args.len() != callee.params.len() {
             return false;
         }
         let mut changed: Vec<u32> = Vec::new();
@@ -1377,8 +1509,15 @@ impl<'a> Lower<'a> {
     /// A `return` in it is a jump to its end, its answer put where the call's goes; a
     /// `fail` in it goes where the call's would, to the `try` around the call.
     fn inline(&mut self, f: u32, callee: Callee, args: Vec<Arg>, dst: u32) {
-        let base = self.next_extra;
-        self.next_extra += callee.slots;
+        let base = match self.free_extra.iter().position(|(g, _)| *g == f) {
+            Some(k) => self.free_extra.swap_remove(k).1,
+            None => {
+                let b = self.next_extra;
+                self.next_extra += callee.slots;
+                self.extra_most = self.extra_most.max(self.next_extra);
+                b
+            }
+        };
         let mut map: Vec<u32> = (0..callee.slots).map(|k| base + k).collect();
         // (A value handed over that's one of this function's names, which the function
         // never changes, is read where it is, rather than copied, when nothing can change
@@ -1418,6 +1557,8 @@ impl<'a> Lower<'a> {
                 self.emit(Ins::Clear(base + k));
             }
         }
+        // (Its places are free for the next copy of it.)
+        self.free_extra.push((f, base));
     }
 
     /// A question whose parts only work values out: the cores may answer it between them.
@@ -2121,6 +2262,18 @@ impl<'a> Lower<'a> {
 }
 
 /// An item's number that an instruction can read where it is.
+/// Two lists written out in full, the same item for item.
+fn same_literals(a: &[Expr], b: &[Expr]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(x, y)| match (x, y) {
+            (Expr::Whole(x), Expr::Whole(y)) => x == y,
+            (Expr::Number(x), Expr::Number(y)) => x.to_bits() == y.to_bits(),
+            (Expr::Truth(x), Expr::Truth(y)) => x == y,
+            (Expr::Text(x), Expr::Text(y)) => x.as_str() == y.as_str(),
+            _ => false,
+        })
+}
+
 fn plain_index(e: &Expr) -> bool {
     matches!(e, Expr::Local(_)) || plain(e)
 }

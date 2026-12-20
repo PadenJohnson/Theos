@@ -712,7 +712,7 @@ pub struct Desktop {
     last_input: u64,
     pointer: (i32, i32),
     calendar: crate::calendar::CalendarApp,
-    alarms: crate::clock::Alarms,
+    alarms: crate::parts::Alarms,
     /// The Recording Studio's red dot on the dock, as last drawn.
     studio_dot: bool,
     /// Something changed that no input or tick asked to draw (an app opened by a boot option).
@@ -968,7 +968,7 @@ impl Desktop {
             last_input: 0,
             pointer: (-1, -1),
             calendar: crate::calendar::CalendarApp::new(),
-            alarms: crate::clock::Alarms::new(),
+            alarms: crate::parts::Alarms::new(),
             studio_dot: false,
             draw_soon: false,
             osk: crate::osk::Osk::new(),

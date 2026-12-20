@@ -756,6 +756,13 @@ pub fn run(code: &Code, host: &mut dyn Host, limits: Limits) -> Result<(), Stopp
 /// reader: `src/parts`). The `let`s outside the functions are worked out first. A function
 /// handed something to change can't be called so (there's nowhere to hand it back to).
 pub fn call(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits) -> Result<Value, Stopped> {
+    call_keeping(code, name, args, host, limits, &mut Vec::new())
+}
+
+/// The same, with the `let`s outside the functions (and the lists the program has written
+/// out in full) worked out once and kept in `kept` for the calls after: for a part of Theos
+/// that's called again and again.
+pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Vec<Value>) -> Result<Value, Stopped> {
     let stopped = |message: String| Err(Stopped { line: 0, message, file: None });
     let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
     let chunk = &code.chunks[k];
@@ -766,13 +773,20 @@ pub fn call(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limi
     let mut m = Machine::new(code, host, limits);
     m.shares = limits.share;
     let mut done = Ok(Value::Nothing);
-    for (line, c) in &code.constants {
-        match m.eval(c, 0) {
-            Ok(v) => m.constants.push(v),
-            Err(e) => {
-                done = Err(at_line(e, *line));
-                break;
+    if kept.len() == code.constants.len() {
+        m.constants = kept.clone();
+    } else {
+        for (line, c) in &code.constants {
+            match m.eval(c, 0) {
+                Ok(v) => m.constants.push(v),
+                Err(e) => {
+                    done = Err(at_line(e, *line));
+                    break;
+                }
             }
+        }
+        if done.is_ok() {
+            kept.clone_from(&m.constants);
         }
     }
     if done.is_ok() {
@@ -957,6 +971,7 @@ fn text_in(code: &Code, v: &Value, quoted: bool, depth: u32, limit: usize, out: 
                     '\\' => out.push_str("\\\\"),
                     '\n' => out.push_str("\\n"),
                     '\t' => out.push_str("\\t"),
+                    '\r' => out.push_str("\\r"),
                     c => out.push(c),
                 }
             }

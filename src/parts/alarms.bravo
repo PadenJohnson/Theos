@@ -1,0 +1,163 @@
+-- The alarms as Clock.txt keeps them, read and written in Bravo: the second of the kernel's
+-- parts to be, and the Clock's too (apps/bravo/clock.bravo uses this file). A line for each
+-- alarm, "alarm 07:30 1 on Pills": the time, how it repeats (0 just once, 1 every day, 2
+-- weekdays, 3 weekends), on or off, and its name, which may be nothing. Theos looks at them
+-- every minute and rings those that go off then, the Clock closed or not (`due`, which
+-- src/parts.rs calls); one set for just once switches itself off when it has rung.
+--
+-- Read as Theos read them in Rust before (`tools/bravotest` holds this against that):
+-- a line that doesn't begin "alarm " is passed over, and anything that isn't a number
+-- where one belongs is taken as 7 o'clock, no minutes, or just once.
+
+-- An alarm: when, its name, how it repeats, and whether it's on.
+record Alarm
+    hour: whole
+    minute: whole
+    name: text
+    repeats: whole
+    on: truth
+end
+
+-- What rings now: the names of the alarms that go off, and Clock.txt as it is after (and
+-- whether it changed: an alarm for just once that rang is off now).
+record Due
+    names: list of text
+    file: text
+    changed: truth
+end
+
+-- A number with two figures: 07.
+function two(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return text(n)
+end
+
+-- The word at a place in a list of words ("" past its end).
+function word(words: list of text, k: whole) returns text
+    if k <= count(words) then
+        return words[k]
+    end
+    return ""
+end
+
+-- A number from 0 to 255 written as a word, or the fallback (as a byte's number is read).
+function small_number(words: text, fallback: whole) returns whole
+    let n = whole(words) or else -1
+    if n < 0 or n > 255 then
+        return fallback
+    end
+    return n
+end
+
+function read_alarms(file: text) returns list of Alarm
+    var out: list of Alarm = []
+    let lines = split(file, "\n")
+    for k from 1 to count(lines)
+        var line = lines[k]
+        -- (A line may end with a carriage return before its new line, where the file was
+        -- written elsewhere.)
+        if k < count(lines) and ends_with(line, "\r") then
+            line = part(line, 1, count(line) - 1)
+        end
+        let words = split(line, " ")
+        if word(words, 1) is "alarm" then
+            -- The time: the hour before the first colon, the minutes after it.
+            var h = 7
+            var m = 0
+            let time = word(words, 2)
+            if have colon = find(time, ":") then
+                h = small_number(part(time, 1, colon - 1), 7)
+                m = small_number(part(time, colon + 1, count(time)), 0)
+            end
+            var name = ""
+            for w from 5 to count(words)
+                if w > 5 then
+                    name = name & " "
+                end
+                name = name & words[w]
+            end
+            add(
+                change out,
+                Alarm(
+                    hour: h mod 24,
+                    minute: m mod 60,
+                    name: name,
+                    repeats: min(3, small_number(word(words, 3), 0)),
+                    on: word(words, 4) is "on",
+                ),
+            )
+        end
+    end
+    return out
+end
+
+function alarms_file(alarms: list of Alarm) returns text
+    var out = ""
+    for each a in alarms
+        var on_off = "off"
+        if a.on then
+            on_off = "on"
+        end
+        out = out & "alarm {two(a.hour)}:{two(a.minute)} {a.repeats} {on_off} {a.name}\n"
+    end
+    return out
+end
+
+-- An alarm's name, or "Alarm" if it has none.
+function name_of(a: Alarm) returns text
+    if trim(a.name) is "" then
+        return "Alarm"
+    end
+    return trim(a.name)
+end
+
+function minutes_of(a: Alarm) returns whole
+    return a.hour * 60 + a.minute
+end
+
+-- The alarms in the order of their times (those at the same time as they were).
+function in_order(alarms: list of Alarm) returns list of Alarm
+    var out: list of Alarm = []
+    for each a in alarms
+        var place = count(out) + 1
+        while place > 1 and minutes_of(out[place - 1]) > minutes_of(a)
+            place = place - 1
+        end
+        insert(change out, place, a)
+    end
+    return out
+end
+
+-- Whether an alarm goes off on a day of the week (0 Sunday, 6 Saturday).
+function goes_off_on(a: Alarm, weekday: whole) returns truth
+    when a.repeats
+        is 2
+            return weekday >= 1 and weekday <= 5
+        is 3
+            return weekday is 0 or weekday is 6
+        else
+            return true
+    end
+end
+
+-- The minute has come round to this one, on this day of the week: what rings.
+function due(file: text, weekday: whole, hour: whole, minute: whole) returns Due
+    var alarms = read_alarms(file)
+    var names: list of text = []
+    var changed = false
+    for each change a in alarms
+        if a.on and a.hour is hour and a.minute is minute and goes_off_on(a, weekday) then
+            add(change names, name_of(a))
+            if a.repeats is 0 then
+                a.on = false
+                changed = true
+            end
+        end
+    end
+    if changed then
+        return Due(names: names, file: alarms_file(alarms), changed: true)
+    end
+    return Due(names: names, file: file, changed: false)
+end

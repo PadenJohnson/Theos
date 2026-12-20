@@ -27,12 +27,11 @@ mod math;
 mod sim;
 #[allow(dead_code)]
 mod lab;
-// The Clock, Calendar, Notes and Contacts run separately (apps/tools builds these files);
-// the desktop keeps reading their files with them (alarms, reminders, birthdays, search).
+// The Calendar, Notes and Contacts run separately (apps/tools builds these files); the
+// desktop keeps reading their files with them (reminders, birthdays, search). The alarms are
+// read and rung by one of the kernel's parts in Bravo (`parts.rs`).
 #[allow(dead_code)]
 mod calendar;
-#[allow(dead_code)]
-mod clock;
 mod edid;
 // Bravo, Theos's own language: what runs a program made ready (the kernel has no compiler of
 // its own: its parts in Bravo are made ready when it's built), and the game layer its

@@ -62,6 +62,7 @@ pub(crate) fn quoted(s: &str, out: &mut String) {
         match c {
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '{' => out.push_str("\\{"),

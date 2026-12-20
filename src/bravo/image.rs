@@ -17,8 +17,9 @@
 //! are laid out the same.)
 //!
 //! ```text
-//! "BRAVO-MADE" (10), the format (2), the processor (1), whether it has machine code (1),
-//! the layout it was made for (32: noughts if it has none), then the program: numbers as few bytes as they take (seven bits a byte, the top bit
+//! "BRAVO-MADE" (10), the format (2), the processor (1), whether it has machine code (1: 0
+//! none, 1 here at the end, 2 kept apart, with its length and a sum of its bytes at the end
+//! instead), the layout it was made for (32: noughts if it has none), then the program: numbers as few bytes as they take (seven bits a byte, the top bit
 //! saying another follows; whole numbers that may be below nought with their sign in the
 //! lowest bit), real numbers as their eight or four bytes, texts as their length and
 //! their UTF-8, lists as their length and their items, a choice of kind as its number.
@@ -658,22 +659,34 @@ fn get_chunk(r: &mut In) -> Option<(Chunk, usize)> {
 /// any.
 pub fn to_bytes(code: &Code, machine: Option<&[u8]>) -> Vec<u8> {
     let lay = super::native::layout();
-    with_header(code, machine.filter(|_| lay.is_some()), PROCESSOR, lay.map_or([0; 32], |l| l.to_bytes()))
+    with_header(code, machine.filter(|_| lay.is_some()), PROCESSOR, lay.map_or([0; 32], |l| l.to_bytes()), false)
 }
 
 /// The same for machine code made for another processor, or for values laid out as `lay`
-/// says (`native::make_named`: ahead of time, when Theos is built).
-pub fn to_bytes_for(code: &Code, machine: Option<&[u8]>, processor: &str, lay: super::native::Layout) -> Vec<u8> {
-    with_header(code, machine, processor_named(processor), lay.to_bytes())
+/// says (`native::make_named`: ahead of time, when Theos is built); `apart`: the machine
+/// code isn't written here, only its length and a sum of its bytes, for whoever keeps it
+/// elsewhere (the kernel, among its own code) and hands it to `from_bytes_apart`.
+pub fn to_bytes_for(code: &Code, machine: Option<&[u8]>, processor: &str, lay: super::native::Layout, apart: bool) -> Vec<u8> {
+    with_header(code, machine, processor_named(processor), lay.to_bytes(), apart)
 }
 
-fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32]) -> Vec<u8> {
+/// A sum of machine code's bytes (FNV-1a), to tell that what's handed over apart is what
+/// the program was made with.
+fn sum_of(b: &[u8]) -> u64 {
+    b.iter().fold(0xCBF2_9CE4_8422_2325, |h, x| (h ^ *x as u64).wrapping_mul(0x0000_0100_0000_01B3))
+}
+
+fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32], apart: bool) -> Vec<u8> {
     let mut w = Out(Vec::new());
     w.0.extend_from_slice(MAGIC);
     w.0.extend_from_slice(&FORMAT.to_le_bytes());
     let machine = machine.filter(|_| code.enter != 0);
     w.byte(processor);
-    w.byte(machine.is_some() as u8);
+    w.byte(match machine {
+        None => 0,
+        Some(_) if apart => 2,
+        Some(_) => 1,
+    });
     w.0.extend_from_slice(if machine.is_some() { &lay } else { &[0; 32] });
     code.records.put(&mut w);
     code.choices.put(&mut w);
@@ -690,6 +703,10 @@ fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32]
     code.pure.put(&mut w);
     code.stepping.put(&mut w);
     match machine {
+        Some(m) if apart => {
+            m.len().put(&mut w);
+            w.0.extend_from_slice(&sum_of(m).to_le_bytes());
+        }
         Some(m) => {
             m.len().put(&mut w);
             w.0.extend_from_slice(m);
@@ -704,13 +721,23 @@ fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32]
 /// where it may be run and says where; `None` there, and the program runs without it.
 /// `None`: these aren't such bytes, or not from this format, or damaged.
 pub fn from_bytes(b: &[u8], place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Option<Code> {
+    read_back(b, None, place)
+}
+
+/// The same for a program whose machine code was kept apart (`to_bytes_for`'s `apart`):
+/// `machine` is it, used only if it's the length and has the sum the program says.
+pub fn from_bytes_apart(b: &[u8], machine: &[u8], place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Option<Code> {
+    read_back(b, Some(machine), place)
+}
+
+fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Option<Code> {
     if b.len() < HEADER || &b[..10] != MAGIC || u16::from_le_bytes([b[10], b[11]]) != FORMAT {
         return None;
     }
     let mut r = In { b, at: HEADER };
     let mut lay = [0u8; 32];
     lay.copy_from_slice(&b[14..HEADER]);
-    let ours = b[12] == PROCESSOR && b[13] == 1 && super::native::layout().is_some_and(|l| l == super::native::Layout::from_bytes(&lay));
+    let ours = b[12] == PROCESSOR && matches!(b[13], 1 | 2) && super::native::layout().is_some_and(|l| l == super::native::Layout::from_bytes(&lay));
     let mut code = Code {
         records: Pack::get(&mut r)?,
         choices: Pack::get(&mut r)?,
@@ -733,10 +760,17 @@ pub fn from_bytes(b: &[u8], place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Op
     }
     code.pure = Pack::get(&mut r)?;
     code.stepping = Pack::get(&mut r)?;
-    let len = r.length()?;
-    let from = r.at;
-    r.take(len)?;
-    let machine = &b[from..from + len];
+    let machine = if b[13] == 2 {
+        // (Kept apart: what's handed over, if it's what the program was made with.)
+        let len = r.number()? as usize;
+        let sum = u64::from_le_bytes(r.take(8)?.try_into().ok()?);
+        apart.filter(|m| m.len() == len && sum_of(m) == sum).unwrap_or(&[])
+    } else {
+        let len = r.length()?;
+        let from = r.at;
+        r.take(len)?;
+        &b[from..from + len]
+    };
     if r.at != b.len() {
         return None;
     }

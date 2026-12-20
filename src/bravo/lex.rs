@@ -369,11 +369,12 @@ fn text(c: &[char], line: u32, col: u32) -> Result<(Vec<TextPart>, usize), Probl
                 lit.push(match e {
                     Some('n') => '\n',
                     Some('t') => '\t',
+                    Some('r') => '\r',
                     Some('"') => '"',
                     Some('\\') => '\\',
                     Some('{') => '{',
                     Some('}') => '}',
-                    _ => return Err(Problem::new(line, col + j as u32, "after `\\` in a text comes one of: n, t, \", \\, {, }")),
+                    _ => return Err(Problem::new(line, col + j as u32, "after `\\` in a text comes one of: n, t, r, \", \\, {, }")),
                 });
                 j += 2;
             }
