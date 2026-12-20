@@ -36,14 +36,14 @@ to send one: [docs/real-pc-guide.md](docs/real-pc-guide.md), [docs/hardware.md](
 the graphics chip draws the Experiments' 3D scenes (shadows too), now 5.6 ms a picture at
 its fastest clock (17.2 before); the USB 3 controller's and the sound chip's interrupts are
 proven; Theos's memory is kept out of apps' reach and 20 devices are kept to its own, with
-USB, the disk, sound, Wi-Fi and the video engine all working; the voice keeps its big weights
-in 16 bits there, and the 3D Viewer's grain filter rightly keeps 32-bit; Theos installs on
+USB, the disk, sound, Wi-Fi and the video engine all working; the voice chooses its weights'
+size by measuring there, and the 3D Viewer's grain filter rightly keeps 32-bit; Theos installs on
 its disk and starts from it in 4.5 s. HDMI on its NVIDIA chip was refused again on all six
 ways. **Its next log**, the lines to read:
 
-- **The stick, seen after installing**: a `usb: port 6 ... "USB Flash Drive"` line in the
-  installed Theos's log (or `usb: USB 3 port 6: a device the controller didn't say was
-  there ...: setting it up`), then `later: copying 3 file(s) ...` and diagnostics saved on
+- **The stick, seen from the installed Theos** (seen from the stick's own on 19 December):
+  the installed Theos's log (DISK-LASTLOG.TXT, started from the disk) with the stick's
+  `"USB Flash Drive"` line, then `later: copying 3 file(s) ...` and diagnostics saved on
   the stick.
 - **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
   monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
@@ -75,6 +75,10 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **USB: found on the E6530, and Try again** (19 December, last): the laptop's log shows
+  the once-a-second look finding the stick the controller never announced. A device that's
+  plugged in but won't be set up (three tries) is now said, and Files offers Try again
+  under the drives, only then.
 - **Lists of 16- and 32-bit numbers** (19 December, late night): Bravo has `list of int16`
   and `list of int32` (two and four bytes an item), made by having the list of bytes' code
   serve all three, with machine code for their items on both processors; the unpacker's code
