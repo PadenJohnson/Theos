@@ -1120,6 +1120,7 @@ What every program has:
 - `sqrt(n)`: the square root
 - `power(n, p)`: n to the power p
 - `sin(n)`, `cos(n)`, `tan(n)`, `atan2(y, x)`: angles, in radians; `pi`
+- `asin(n)`, `acos(n)`: the angle whose sine, or cosine, is n (in radians; not a number if n is past 1 or -1)
 - `random(low, high)`: a whole number from one to the other, at random
 - `copy(words)`: puts a text where Copy puts things, to be pasted anywhere
 - `copied()`: the text that Copy last kept

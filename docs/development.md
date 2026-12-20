@@ -96,6 +96,8 @@ may point the other way now.)
 - [The Clock in Bravo (2026-12-19, last)](#the-clock-in-bravo-2026-12-19-last)
 - [Bravo inside the kernel: the EDID reader first (2026-12-19, after the Clock)](#bravo-inside-the-kernel-the-edid-reader-first-2026-12-19-after-the-clock)
 - [What the EDID reader taught the compiler, and the alarms in Bravo (2026-12-19, last of the day)](#what-the-edid-reader-taught-the-compiler-and-the-alarms-in-bravo-2026-12-19-last-of-the-day)
+- [The days and the sky in Bravo: holidays, daylight saving, the towns, the sun and the moon (2026-12-20)](#the-days-and-the-sky-in-bravo-holidays-daylight-saving-the-towns-the-sun-and-the-moon-2026-12-20)
+- [The keys in Bravo: the 40 keyboard layouts and what each key types (2026-12-20)](#the-keys-in-bravo-the-40-keyboard-layouts-and-what-each-key-types-2026-12-20)
 
 **Games and 3D**
 
@@ -196,8 +198,8 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/videotest` | The H.264 encoder and decoder, AAC, FLAC, MP4 and AVI code against Windows' own codecs; `videotest accel <file.mp4>...` decodes through a stand-in for the graphics chip's video engine and compares |
 | `tools/cdtest` | Audio CDs (a pretend disc, sample by sample, CD-Text); `cdtest udf <image> [folder]` reads a UDF disc image (from `genisoimage -udf`, `mkudffs`) and compares every file with the folder it was made from; `cdtest ntfs <image> [folder]` does the same for an NTFS volume (from `mkntfs -F`, filled through a loop mount); `cdtest drivecheck` runs Disks' "Check real size" (`src/drivecheck.rs`) on thirty pretend drives (genuine, fakes that lose or wrap round, with a write cache, worn, write-protected) and checks each verdict and that every drive is left as it was |
 | `tools/pdftest`, `tools/doctest`, `tools/printtest` | PDF reading and writing, Word/Excel files (the spreadsheet engine: 367 checks, with the trend-line, matrix, loan and probability functions and Goal Seek against Excel's own examples, SciPy and numpy-financial; the functions added for everyday work against Excel's help; filling series; charts, sizes, borders and frozen panes kept in .xlsx files; the formula help covering exactly the functions the engine knows), printer languages |
-| `tools/make-keymaps.py` | Makes `src/keymaps.rs` (the 40 keyboard layouts and what each accent makes with each letter) from xkeyboard-config's layouts with `xkbcomp` and X11's `keysymdef.h`. New layouts go at the end of its list: Settings keeps the chosen one by its place |
-| `tools/edittest` | Keyboard layouts typed through (22 checks: a dozen layouts, AltGr, accents that wait, two layouts switched, Ctrl shortcuts by the Latin letter), ZIP archives (16 checks: made and unpacked again, old DOS names, locked and damaged members, names that climb out), and Writer and Spreadsheets themselves (235 checks): every control on screen, in every tab and with every menu and dialog open, at four window sizes (820x520 to 1920x1000), wholly inside the window, not on another, at least 24 pixels and with room for its words; then every tool used by clicking its own button (found by name) or pressing its keys, the result looked for in the document, Word and Excel files saved and read back, a PDF read by Theos's own PDF reader; pictures of each step go in the folder given. `edittest layout <folder>` draws one window at 1.5 and 2 times both ways (enlarged as the screen does it now, and drawn from its layout: `docs/drawing.md`'s pictures) |
+| `tools/make-keymaps.py` | Makes `src/parts/layouts.bravo` (the 40 keyboard layouts and what each accent makes with each letter, for the kernel's keys in Bravo, `src/parts/keys.bravo`) from xkeyboard-config's layouts with `xkbcomp` and X11's `keysymdef.h`. New layouts go at the end of its list: Settings keeps the chosen one by its place |
+| `tools/edittest` | ZIP archives (16 checks: made and unpacked again, old DOS names, locked and damaged members, names that climb out), and Writer and Spreadsheets themselves (235 checks, typed through the kernel's keys in Bravo, `src/parts/keys.bravo`, as Theos types; the keyboard layouts' own checks are `tools/bravotest`'s): every control on screen, in every tab and with every menu and dialog open, at four window sizes (820x520 to 1920x1000), wholly inside the window, not on another, at least 24 pixels and with room for its words; then every tool used by clicking its own button (found by name) or pressing its keys, the result looked for in the document, Word and Excel files saved and read back, a PDF read by Theos's own PDF reader; pictures of each step go in the folder given. `edittest layout <folder>` draws one window at 1.5 and 2 times both ways (enlarged as the screen does it now, and drawn from its layout: `docs/drawing.md`'s pictures) |
 | `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 45 programs run and held against what they should show, also in the standard form (those that draw with every drawing word written down as it reaches the host); 298 mistakes each turned down with its own sentence; every sub-language's every word found in `docs/language.md`; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
 | `tools/g3dtest` | The 3D graphics core against Vulkan's rasterization rules, pixel by pixel (triangles, lines, points), its ray tracing, materials, path tracer (lamps aimed at and the two ways to a light weighed, against sums worked out by hand) and picture developing against what can be worked out by hand, simplifying meshes, and the 3D Editor's mesh operations and files; with a file name, a picture and how long it takes; `traced out.ppm` path traces a scene and says how many rays a second |
 | `tools/nvtest` | A laptop's second NVIDIA chip: its VBIOS scripts walked and run, and an HDMI monitor lit, against a pretend chip and display engine (needs the chip's VBIOS, which Theos saves on its stick); the EDID reader's timings and refresh rates (24 checks with `light`; `nvtest edid <file>` lists a saved EDID's timings) |
@@ -4060,6 +4062,102 @@ app uses, `Beside::Carried`, and `tools/bravotest` finds them for the apps' scri
   as Rust did.
 - `selftest=parts` rings two alarms at 7:30 on a Monday (one for just once, which switches
   itself off) and nothing at 7:30 on the Saturday after (the other is for weekdays).
+
+## The days and the sky in Bravo: holidays, daylight saving, the towns, the sun and the moon (2026-12-20)
+
+Four of the five pieces of Rust taken next (asked for: "the next 5 things of rust you would
+recommend"), chosen because they're all logic behind a narrow way in, and none needs to be
+quick: two parts, `src/parts/dates.bravo` and `src/parts/sky.bravo` (which uses the first).
+
+- **The holidays** (`dates.bravo`, from `src/holidays.rs`'s 566 lines): every country's
+  rules, Easter (Meeus/Jones/Butcher) and the Orthodox Easter, the UK's, Australia's and New
+  Zealand's days off, each rule in the order the Rust matched them; `month_holidays` gives a
+  month's at once. `holidays.rs` keeps the eighteen countries (Settings names them) and the
+  last month asked for.
+- **Daylight saving** (`dates.bravo`, from `places.rs` and `calendar.rs`): the US's change at
+  2 in the morning (the hour that comes twice in November settled by which time the clock
+  shows), the EU's, south-east Australia's and New Zealand's by the day. The desktop's
+  clock moves by it (`check_dst`).
+- **The sun and the moon** (`sky.bravo`, from `math/sun.rs`, which is gone from the
+  mathematics core): NOAA's sunrise, sunset, noon and civil twilight, Meeus's moon, the
+  Julian day, the phase that falls on a day, and the lines in words ("Sunrise 7:04 AM,
+  sunset 4:32 PM", "Waxing crescent, 12% lit"). Bravo gained `asin` and `acos` for it (from
+  `real`, as its `sin` and `cos` are, 48 of Theos's own words now).
+- **The towns** (`sky.bravo`, from `places.rs`'s table): all 122, with their regions,
+  latitudes, longitudes, time zones, kinds of daylight saving and the country whose holidays
+  each keeps, as lists written out in full (made once: the compiler's lesson from the EDID
+  reader). The latitudes and longitudes are kept to the decimal they're written with (Rust
+  kept them in 32 bits), which moves a sunrise by well under a second. `places.rs` is now
+  what the kernel asks of them: the towns and regions (kept once read), a town's country,
+  its sun and moon on a day (`today`), the moon's phase on a day, the lines in words.
+- **The Calendar** (running separately, with its own copies of `holidays.rs` and
+  `places.rs` until now) asks Theos for a month's days (`call::DAYS`: for each day its
+  holiday, the moon's phase on it and the sun's and moon's lines, for the town chosen in
+  Settings, which Theos knows), and keeps the last month asked for. The Bravo `time` words
+  (`moon`) take the phase's name from Theos (`about::MOON` carries its number).
+- **Checked** against the Rust they replaced, kept in `tools/bravotest/src/reference`:
+  every day's holiday from 1950 to 2149 in all 18 countries (1,314,882 days); daylight
+  saving for all five kinds on every day of those years, and every hour of the three days
+  round each of the US's change days, with the clock either way (422,845 times asked); the
+  sun and the moon to the last bit over all 122 towns on the 1st and 15th of every month from
+  2020 to 2030 (32,208 days: Bravo's arithmetic is written in the Rust's order, and uses
+  the same functions of a real number), with their lines in words; the moon's phases over
+  five towns through 2026; each town's country. And what `tools/mathtest` held the Rust to,
+  now held against the Bravo (and taken out of `mathtest`): 33 holidays in 13 countries on
+  their dates, PyEphem's sunrises and sunsets in Washington, London and Anchorage (worst
+  0.11 minutes), the moon's part lit, its eight names. 841 checks. `selftest=parts` adds
+  Thanksgiving 2026, the UK's Christmas day off in 2021, summer time's start in 2026 at 1
+  and 2 in the morning, and the sun over Washington on midsummer's day.
+
+## The keys in Bravo: the 40 keyboard layouts and what each key types (2026-12-20)
+
+The fifth of the five (after the days and the sky): `src/parts/keys.bravo` turns every key
+pressed into what it types, with the 40 layouts in `src/parts/layouts.bravo`.
+`src/keymaps.rs` (782 lines of tables) is gone, and `src/keys.rs` is down from 224 lines to
+141: what's left is the kernel's side, which layout is in use and the second one on
+Alt+Shift, the state kept between keys (as a number for the apps too, through `call::KEY`),
+and the clipboard.
+
+- **What a key types** (`keys.bravo`, 230 lines, step for step as `Keys::feed` did): Shift,
+  Ctrl, Alt, Caps Lock (only for a key with a letter and its capital), AltGr (the right
+  Alt, where the layout gives it characters of its own; an Alt elsewhere), the 0xE0 mark
+  before an extended key, the on-screen keyboard's mark (its keys type what they're
+  labelled with, the US layout's), an accent that waits for its letter (with a space, or
+  twice, the accent itself; the letter alone where Unicode has no such letter), Ctrl
+  shortcuts by the key's Latin letter whatever the layout types, the number pad's own `/`,
+  `*`, `-` and `+`. The state goes in and comes out as one whole number (the bits the apps
+  already had), with the accent that waits as a text.
+- **The layouts** (`layouts.bravo`): the scancodes, the names in Settings' order, each
+  layout's 192 characters (48 keys at four levels), which keys take Caps Lock, which
+  layouts have AltGr, the accents, and what each makes with each letter (483 of them).
+  `tools/make-keymaps.py` now writes it, in the standard form, from xkeyboard-config by
+  `xkbcomp` as before: run again, it makes the file byte for byte, so a new layout can still
+  be added (at the end: Settings keeps the chosen one by its place). The lists are written
+  out in full, so the compiler makes each once and the part keeps it from call to call.
+- **Checked** in `tools/bravotest` against the Rust that typed them (kept in
+  `tools/bravotest/src/reference`): every key, its release, Shift's, Ctrl's, Alt's and
+  AltGr's, the 0xE0 and on-screen marks, in all 40 layouts, in every one of the 128 states,
+  with each of the layout's accents waiting: 8,732,928 keys, the state after and what was
+  typed the same for every one (`bravotest keys`, 4 minutes 41 seconds on the Pi; the usual
+  run takes one state in nine). And the 22 checks `tools/edittest` made of the Rust, now made
+  of the Bravo: a dozen layouts typed through, AltGr, accents that wait, two layouts, Ctrl
+  shortcuts, the right Alt staying an Alt on a US keyboard, every layout typing its
+  alphabet and the ten digits (864 checks). `edittest` still drives Writer and Spreadsheets
+  by scancodes, now through `keys.bravo` itself (read and checked there, run as
+  instructions): its 251 checks pass.
+- **In the test machine**: `selftest=parts` types é on a French keyboard and à on the US
+  international one (the accent first). As a Pi, the part read back in 3.6 ms with 32,588
+  bytes of machine code (49,512 for the PC), and the three keys with the layouts' names
+  took 144 µs. Writer, running separately, typed "aéê@1й" on a French keyboard with Russian
+  as the second layout (q, 2, the circumflex then e, AltGr+0, Shift+1, Alt+Shift, q), and
+  Ctrl+A on the Russian layout chose everything.
+
+What the five moved: about 1,700 lines of Rust (`holidays.rs`' rules, `math/sun.rs`,
+`places.rs`' table and sums, `keymaps.rs`, `keys.rs`' rules) are now Bravo, each part exact
+against the Rust it replaced. Their machine code is large for what they do (the days 374,776
+bytes and the sky 464,792 on ARM, against the keys' 32,588): long lists written out in
+full, and functions long and branching, make long machine code, which is the compiler's to
+make smaller.
 
 # Games and 3D
 

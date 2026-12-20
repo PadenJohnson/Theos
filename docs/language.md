@@ -418,7 +418,7 @@ where a program stopped. Two files of one program can't both have a function, a 
 | Lists | `count`, `add(change l, x)`, `insert(change l, place, x)`, `remove(change l, place)`, `clear`, `contains`, `find` (a maybe: where), `first`, `last` (maybes), `sort`, `reverse`, `bytes(l)` (a list of whole numbers as a `list of byte`, each checked), `int16s(l)` and `int32s(l)` (as a `list of int16` or `list of int32`) |
 | Tables | `count`, `t[key]` (a maybe), `t[key] = value`, `has`, `remove(change t, key)`, `keys`, `values`, `clear` |
 | Texts | `count`, `upper`, `lower`, `trim`, `part(t, from, to)`, `split(t, by)`, `join(list, between)`, `contains`, `find`, `starts_with`, `ends_with`, `replace` |
-| Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
+| Numbers | `round`, `floor`, `ceiling`, `abs`, `min`, `max`, `sqrt`, `power`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan2`, `pi`, `random(low, high)` (a whole number from one to the other) |
 | Turning one thing into another | `text(x)` from anything; `number(t)` and `whole(t)` from a text (maybes: not every text is a number); `number(w)` from a whole |
 | Asking | `ask(question)`: the question is shown, the program waits, and what's typed in answer comes back as a text |
 | What Copy keeps | `copy(words)` puts a text where Copy puts things, for Paste anywhere in Theos; `copied()` is the text that's there now (an empty one, if what's there isn't text) |
@@ -1480,7 +1480,8 @@ stops making things from taking the computer's memory.
    values are laid out the same. The kernel has no compiler: only what runs a program made
    ready, and calls one of its functions as Rust calls a function (`run::call`, or
    `run::call_keeping`, which keeps the program's constants from one call to the next). The
-   parts are the EDID reader and the alarms (`src/parts/`), whose machine code the kernel
+   parts are the EDID reader, the alarms, the days, the towns with the sun and the moon,
+   and the keys with the 40 keyboard layouts (`src/parts/`), whose machine code the kernel
    carries apart, once, among its own code. Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
    that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive

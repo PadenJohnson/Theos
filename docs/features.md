@@ -1264,7 +1264,11 @@ Kids mode.
     machine code and all, and carried inside Theos, which has no compiler of its own; it
     reads every monitor's EDID it's been tried on exactly as the Rust reader it replaces,
     which stays only to check it against and in case it can't answer. The second rings the
-    alarms: Theos and the Clock read Clock.txt with the same Bravo file now.
+    alarms: Theos and the Clock read Clock.txt with the same Bravo file now. Then (new) the
+    holidays of every country, when the clocks change for summer time, the 122 towns, and
+    the sun and the moon over them: Settings' town list, the Calendar's holidays and moon
+    phases, Night light's sunset and the Clock's sunrise all come from Bravo now, the same
+    to the last bit as before.
   - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
     where a list of whole numbers takes sixteen bytes an item: for files, pictures and
     anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,
@@ -1936,9 +1940,12 @@ In sections with a sidebar, saved in Theos storage:
   on. Settings lists the layouts in its page to pick from. Ctrl shortcuts go by the key's Latin letter whatever it types, so Ctrl+C is the same
   key on a Russian layout. On PS/2, USB and Bluetooth keyboards alike; the on-screen
   keyboard types what its own keys say. The layouts are the ones every Linux desktop uses
-  (xkeyboard-config), turned into Theos's tables by `tools/make-keymaps.py`. *Checked by
-  typing through a dozen of them (22 checks in `tools/edittest`) and in the emulator on a
-  USB and a PS/2 keyboard; not yet on a real keyboard of each country.* Not yet: layouts
+  (xkeyboard-config), turned by `tools/make-keymaps.py` into the lists of the kernel's part
+  in Bravo that turns keys into what they type (`src/parts/keys.bravo`, since 20 December
+  2026). *Checked by typing through a dozen of them (22 checks in `tools/bravotest`, which
+  also holds every key of every layout, in every state of Shift, Ctrl, Alt, Caps Lock and
+  AltGr and with each accent waiting, against the Rust that typed them before) and in the
+  emulator on a USB and a PS/2 keyboard; not yet on a real keyboard of each country.* Not yet: layouts
   for scripts Theos's font doesn't have (Hebrew, Arabic, Asian ones), and the desktop's own
   words are English only.
 - **Mouse**: the pointer's size (Normal, Large, Extra large: drawn smooth from an outline,
