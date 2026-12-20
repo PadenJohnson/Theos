@@ -19,3 +19,8 @@ pub mod bravo;
 #[allow(dead_code)]
 #[path = "../../../src/flate.rs"]
 pub mod flate;
+/// Theos's EDID reader in Rust: what the kernel's EDID reader written in Bravo
+/// (`src/parts/edid.bravo`) is held against.
+#[allow(dead_code)]
+#[path = "../../../src/edid.rs"]
+pub mod edid;

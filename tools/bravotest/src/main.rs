@@ -1849,6 +1849,7 @@ fn work(args: Vec<String>) -> i32 {
                 for_ever(&mut score, base);
                 no_room(&mut score);
                 engine_exact(&mut score);
+                parts_exact(&mut score);
                 fuzz(&mut score, 30_000);
                 println!();
                 println!("{} checks, {} failed", score.checks, score.bad);
@@ -1992,6 +1993,31 @@ fn engine(only_native: bool) -> i32 {
         }
         println!("{}", line);
     }
+    // The kernel's EDID reader in Bravo (`src/parts/edid.bravo`) against `src/edid.rs`: an
+    // EDID read (its timings, HDMI or not, the range), each the quickest of five, on the
+    // made ones.
+    if !only_native {
+        let folder = here.join("../../src/parts");
+        if let Ok(code) = std::fs::read_to_string(folder.join("edid.bravo")).map_err(|_| ()).and_then(|s| compiled(&s, &folder).map_err(|_| ())) {
+            for (name, e) in made_edids() {
+                let rust = (0..5).map(|_| {
+                    let t = Instant::now();
+                    std::hint::black_box(edid_in_rust(std::hint::black_box(&e)));
+                    t.elapsed()
+                }).min().unwrap_or_default();
+                let mut line = format!("the EDID reader on {} EDID: Rust {:.1} us", name, rust.as_secs_f64() * 1e6);
+                for native in [true, false] {
+                    let took = (0..5).map(|_| {
+                        let t = Instant::now();
+                        let _ = std::hint::black_box(edid_in_bravo(&code, &e, native));
+                        t.elapsed()
+                    }).min().unwrap_or_default();
+                    line += &format!("; Bravo {} {:.1} us ({:.0} times Rust)", if native { "with machine code" } else { "interpreted" }, took.as_secs_f64() * 1e6, took.as_secs_f64() / rust.as_secs_f64());
+                }
+                println!("{}", line);
+            }
+        }
+    }
     if bad == 0 {
         println!("ok    the Bravo unpacker gave back every byte, as the Rust one does");
         0
@@ -2003,6 +2029,139 @@ fn engine(only_native: bool) -> i32 {
 
 /// The kernel's parts written in Bravo give the very bytes their Rust ones give, with machine
 /// code and without (the times are `bravotest engine`'s).
+/// Monitors' EDIDs made as monitors have them (`edid::examples`).
+fn made_edids() -> Vec<(String, Vec<u8>)> {
+    bravotest::edid::examples().into_iter().map(|(name, e)| (String::from(name), e)).collect()
+}
+
+/// Real monitors' EDIDs, where this computer has some: those Theos saved in its logs on
+/// real PCs (copied into ~/.cache by whoever looks at them). They're the person's, and
+/// aren't kept in the repository.
+fn real_edids() -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    let Some(home) = std::env::var_os("HOME") else { return out };
+    let mut folders: Vec<PathBuf> = ["theos-stick-logs", "theos-nv", "solon-nv"].iter().map(|f| Path::new(&home).join(".cache").join(f)).collect();
+    while let Some(dir) = folders.pop() {
+        let Ok(list) = std::fs::read_dir(&dir) else { continue };
+        for entry in list.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.file_name().is_some_and(|n| n.to_string_lossy().to_uppercase().contains("EDID")) {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    if !bytes.is_empty() && bytes.len() <= 4096 {
+                        out.push((path.display().to_string(), bytes));
+                    }
+                }
+            }
+        }
+    }
+    // (Each monitor once: the same one is in many logs.)
+    out.sort();
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|(_, bytes)| seen.insert(bytes.clone()));
+    out
+}
+
+/// What the EDID reader in Bravo says of one EDID, as the Rust one says it: every timing
+/// (its clock, the nine numbers, the two truths), whether it's HDMI, whether the range can
+/// be chosen.
+type Said = (Vec<(u32, u32, u32, u32, u32, u32, u32, u32, u32, bool, bool)>, bool, bool);
+
+fn edid_in_rust(e: &[u8]) -> Said {
+    use bravotest::edid;
+    let ts = edid::timings(e).into_iter().map(|t| (t.clock_khz, t.hact, t.hss, t.hse, t.htot, t.vact, t.vss, t.vse, t.vtot, t.hpos, t.vpos)).collect();
+    (ts, edid::is_hdmi(e), edid::range_selectable(e))
+}
+
+fn edid_in_bravo(code: &bravo::code::Code, e: &[u8], native: bool) -> Result<Said, String> {
+    let bytes = || Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.to_vec())));
+    let mut out = Out::new(64 << 20);
+    let limits = Limits { native, share: false, ..Limits::default() };
+    let call = |out: &mut Out, name: &str| bravo::run::call(code, name, vec![bytes()], out, limits).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message));
+    let Value::List(items) = call(&mut out, "timings")? else { return Err(String::from("timings gave back something that isn't a list")) };
+    let mut ts = Vec::new();
+    for item in items.iter() {
+        let Value::Record(_, f) = item else { return Err(String::from("a timing that isn't a record")) };
+        let n = |k: usize| match f.get(k) {
+            Some(Value::Whole(w)) => *w as u32,
+            _ => u32::MAX,
+        };
+        let yes = |k: usize| matches!(f.get(k), Some(Value::Truth(true)));
+        ts.push((n(0), n(1), n(2), n(3), n(4), n(5), n(6), n(7), n(8), yes(9), yes(10)));
+    }
+    let truth = |v: Value| matches!(v, Value::Truth(true));
+    Ok((ts, truth(call(&mut out, "is_hdmi")?), truth(call(&mut out, "range_selectable")?)))
+}
+
+/// The kernel's parts written in Bravo (`src/parts`), each held against the Rust it stands
+/// for: the EDID reader against `src/edid.rs`, on monitors' EDIDs made here, on each of
+/// them damaged at random, and on real monitors' EDIDs where this computer has some; with
+/// machine code and without. And each part in the standard form.
+fn parts_exact(score: &mut Score) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let Ok(source) = std::fs::read_to_string(folder.join("edid.bravo")) else {
+        score.check("parts: src/parts/edid.bravo is there", false, String::new);
+        return;
+    };
+    match bravo::format(&source) {
+        Err(p) => score.check("parts/edid is in the standard form", false, || format!("{}", p)),
+        Ok(formatted) => score.check("parts/edid is in the standard form", formatted == source, || differ(&source, &formatted)),
+    }
+    let code = compiled(&source, &folder);
+    score.check("parts: the EDID reader in Bravo passes the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
+    let Ok(code) = code else { return };
+    let made = made_edids();
+    let real = real_edids();
+    // Each made one damaged at random a thousand times: bytes changed, cut short, made longer.
+    let mut damaged = Vec::new();
+    let mut x = 0x9E37_79B9u32;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    for (_, e) in &made {
+        for _ in 0..1000 {
+            let mut d = e.clone();
+            for _ in 0..1 + next() % 8 {
+                let at = next() as usize % d.len();
+                d[at] = next() as u8;
+            }
+            match next() % 8 {
+                0 => d.truncate(next() as usize % d.len()),
+                1 => d.extend((0..next() % 300).map(|_| next() as u8)),
+                _ => {}
+            }
+            damaged.push(d);
+        }
+    }
+    for native in [true, false] {
+        let how = if native { "with machine code" } else { "interpreted" };
+        for (name, e) in &made {
+            let (want, got) = (edid_in_rust(e), edid_in_bravo(&code, e, native));
+            score.check(&format!("parts: the EDID reader in Bravo reads {} EDID as Rust does ({}, {} timings)", name, how, want.0.len()), got.as_ref() == Ok(&want), || format!("Rust: {:?}\nBravo: {:?}", want, got));
+        }
+        if !real.is_empty() {
+            let timings: usize = real.iter().map(|(_, e)| edid_in_rust(e).0.len()).sum();
+            let wrong: Vec<String> = real.iter().filter_map(|(name, e)| {
+                let (want, got) = (edid_in_rust(e), edid_in_bravo(&code, e, native));
+                (got.as_ref() != Ok(&want)).then(|| format!("{}\nRust: {:?}\nBravo: {:?}", name, want, got))
+            }).collect();
+            score.check(&format!("parts: the EDID reader in Bravo reads the {} real monitors' EDIDs on this computer as Rust does ({}, {} timings)", real.len(), how, timings), wrong.is_empty(), || wrong.join("\n"));
+        }
+        let wrong: Vec<String> = damaged.iter().filter_map(|e| {
+            let (want, got) = (edid_in_rust(e), edid_in_bravo(&code, e, native));
+            (got.as_ref() != Ok(&want)).then(|| format!("{:02x?}\nRust: {:?}\nBravo: {:?}", e, want, got))
+        }).take(1).collect();
+        score.check(&format!("parts: the EDID reader in Bravo reads {} damaged EDIDs as Rust does ({})", damaged.len(), how), wrong.is_empty(), || wrong.join("\n"));
+    }
+    if real.is_empty() {
+        println!("      (no real monitors' EDIDs on this computer: ~/.cache/theos-stick-logs has none)");
+    }
+}
+
 fn engine_exact(score: &mut Score) {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let Ok(source) = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")) else {
