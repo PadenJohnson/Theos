@@ -1889,7 +1889,7 @@ fn engine(only_native: bool) -> i32 {
     let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
     // How long a program takes to be made ready (as Theos does each time one starts: read
     // and checked, turned into instructions, then machine code), best of five.
-    for (name, path) in [("the unpacker", here.join("tests/engine/inflate.bravo")), ("the Calculator", here.join("../../apps/bravo/calculator.bravo"))] {
+    for (name, path) in [("the unpacker", here.join("tests/engine/inflate.bravo")), ("the Calculator", here.join("../../apps/bravo/calculator.bravo"))].into_iter().filter(|_| !only_native) {
         let text = std::fs::read_to_string(&path).expect("a program");
         let (mut checked, mut machine, mut bytes, mut kept, mut read_back) = (Duration::MAX, Duration::MAX, 0, 0, Duration::MAX);
         for _ in 0..5 {
