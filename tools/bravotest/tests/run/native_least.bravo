@@ -1,0 +1,16 @@
+-- An item asked for by the least whole number, in a loop that's machine code: one less
+-- than it comes round to the greatest, which isn't there either.
+
+function main()
+    let numbers = [10, 20, 30]
+    var sum = 0
+    for i from 1 to 3
+        sum = sum + numbers[i]
+    end
+    show sum
+    let least = -9223372036854775807 - 1
+    for i from 1 to 2
+        sum = sum + numbers[least + i - 1]
+    end
+    show sum
+end

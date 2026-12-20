@@ -10,6 +10,13 @@ record Mode
     rate: whole
 end
 
+record Counter
+    total: whole
+    count: whole
+    name: text
+    steps: list of whole
+end
+
 choice Shape
     square(side: whole)
     oblong(wide: whole, high: whole)
@@ -130,4 +137,61 @@ function main()
         add(change names, "n{k}")
     end
     show "{count(many)} {many[1000].wide} {last.high} {count(names)} {names[300]}"
+    -- Counting up by one to the greatest whole number (the last step would go past it: the
+    -- loop ends), and down with no step (no rounds at all).
+    var rounds = 0
+    for big from 9223372036854775805 to 9223372036854775807
+        rounds = rounds + 1
+    end
+    for none from 5 to 1
+        rounds = rounds + 100
+    end
+    show "{rounds} rounds"
+    -- Bytes copied from earlier in the same list, as the unpacker does; and into lists of
+    -- bigger and smaller numbers.
+    var bytes_seen = bytes([1, 2, 3, 250])
+    for i from 1 to 8
+        add(change bytes_seen, bytes_seen[i])
+    end
+    var wider = int16s([7])
+    var smaller = bytes([0])
+    for i from 1 to 4
+        add(change wider, bytes_seen[i])
+        add(change smaller, wider[i])
+    end
+    show "{count(bytes_seen)} {bytes_seen[12]} {count(wider)} {wider[5]} {smaller[5]}"
+    -- A record's whole-number fields read and set in loops (held in places of the loop's
+    -- own, and written back after), its list read there; one used whole in its loop; a loop
+    -- that sets the record itself; one loop in another.
+    var c = Counter(total: 0, count: 0, name: "c", steps: [1, 2, 3])
+    var k = 0
+    while k < 10 and c.count < 100
+        c.total = c.total + c.steps[k mod 3 + 1]
+        c.count = c.count + 1
+        k = k + 1
+    end
+    show "{c.total} {c.count} {c.name}"
+    for i from 1 to 5
+        c.total = c.total * 2
+        if c.total > 100 then
+            c.count = c.count - i
+        end
+        repeat 2 times
+            c.count = c.count + 1
+        end
+    end
+    show "{c.total} {c.count}"
+    var counters: list of Counter = []
+    repeat 3 times
+        c.count = c.count + 1
+        add(change counters, c)
+    end
+    show "{counters[1].count} {counters[3].count} {c.count}"
+    var d = c
+    for each other in counters
+        d.total = d.total + other.count
+        d = other
+        d.total = d.total + 1
+    end
+    show "{d.total} {d.count}"
 end

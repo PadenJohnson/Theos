@@ -1897,7 +1897,7 @@ fn work(args: Vec<String>) -> i32 {
                         let chunk = &code.chunks[k];
                         let name = code.functions.get(k).map_or_else(|| format!("(the app's part {})", k - code.functions.len()), |f| f.name.clone());
                         let made = covered.get(k).map_or(0, |c| c.iter().filter(|m| **m).count());
-                        rows.push((size, name, chunk.ops.len(), made));
+                        rows.push((size, format!("{} (at {:#x})", name, at), chunk.ops.len(), made));
                     }
                     rows.sort_by(|a, b| b.0.cmp(&a.0));
                     println!("{} bytes of machine code for {}", total, processor);
