@@ -1258,6 +1258,12 @@ Kids mode.
     four bytes each, for sound's samples and tables of codes; everything a list can do they
     can, `int16s(...)` and `int32s(...)` make them, and a number that doesn't fit stops the
     program with a sentence. The unpacker written in Bravo is 7% quicker with its tables so.
+  - **Bravo inside Theos itself (new)**: the first of the kernel's own parts written in
+    Bravo reads what a monitor says about itself (its EDID: every picture size and
+    refresh rate it takes, whether it's HDMI). It's made ready when Theos is built,
+    machine code and all, and carried inside Theos, which has no compiler of its own; it
+    reads every monitor's EDID it's been tried on exactly as the Rust reader it replaces,
+    which stays only to check it against and in case it can't answer.
   - **A list of bytes (new)**: `list of byte` holds whole numbers from 0 to 255 a byte each,
     where a list of whole numbers takes sixteen bytes an item: for files, pictures and
     anything else made of bytes. Everything a list can do it can; `read_bytes` gives one,

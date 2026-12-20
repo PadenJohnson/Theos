@@ -94,6 +94,7 @@ may point the other way now.)
 - [Made ready once: Bravo programs kept, machine code and all (2026-12-19, night)](#made-ready-once-bravo-programs-kept-machine-code-and-all-2026-12-19-night)
 - [Lists of 16- and 32-bit numbers (2026-12-19, late night)](#lists-of-16--and-32-bit-numbers-2026-12-19-late-night)
 - [The Clock in Bravo (2026-12-19, last)](#the-clock-in-bravo-2026-12-19-last)
+- [Bravo inside the kernel: the EDID reader first (2026-12-19, after the Clock)](#bravo-inside-the-kernel-the-edid-reader-first-2026-12-19-after-the-clock)
 
 **Games and 3D**
 
@@ -3935,6 +3936,67 @@ and the first that Theos itself works with while it's closed: the desktop rings 
 - **Measured.** Made ready as it opens (read, checked, machine code): 37 to 40 ms in the
   test machine (ARM under KVM, the debug kernel), for 1,107 lines; `src/clock.rs` went from
   620 lines to 100.
+
+## Bravo inside the kernel: the EDID reader first (2026-12-19, after the Clock)
+
+The way for the kernel's own parts to be written in Bravo ("The kernel in Bravo", 3 in
+STATUS.md), and the first of them: what a monitor says about itself. Chosen first because it
+only works bytes out, it's small, and it's read a few times at start and when Settings opens,
+so how quick it is doesn't matter yet; the Settings.txt reader is to come second.
+
+- **Made ready when the kernel is built.** The kernel has no Bravo compiler. `build.rs`
+  builds `bravoc` (`tools/bravotest/src/bin/bravoc.rs`) for the computer building it, with
+  the host tools' stable toolchain (its environment cleared, so `tools/bravotest`'s
+  `rust-toolchain.toml` chooses), and runs it on every `src/parts/*.bravo` for the kernel's
+  processor: read, checked, made instructions and machine code, written to
+  `target/parts/<processor>/NAME.bravo-made` (the program as `image.rs` keeps one) and
+  `NAME.code` (its machine code alone). Machine code for either processor is made on either
+  (`native::make_named`; the PC's is made on the Pi it's built on).
+- **The layout of values goes with the machine code** (`image.rs`, format 3): the bytes say
+  how values were laid out where it was made (`native::Layout`, 32 bytes), and a program is
+  given its machine code only where the processor and the layout are the same; otherwise it
+  runs as instructions, with every answer the same. (So a Calculator kept by Theos, or a
+  part made on another computer, can never run with values read the wrong way.)
+- **Carried in the kernel** (`src/parts.rs`): the program's bytes among its data
+  (`include_bytes!`), its machine code among its code (`global_asm!` with `.incbin`, on a
+  sixteen-byte boundary in `.text`, where code may run); `image::from_bytes` is told to
+  put the machine code where that copy is, if it's the same bytes. A part is read back the
+  first time it's needed, under a lock (one call at a time). The kernel's host for it only
+  shows lines in the log: a part has no screen, files or sound.
+- **Called as Rust calls a function**: `bravo::run::call(code, name, values, host,
+  limits)` works out the `let`s outside the functions, then calls the function by its name
+  with the values it takes and gives back what it gives; one handed something to change
+  can't be called so.
+- **The EDID reader** (`src/parts/edid.bravo`, 347 lines): `timings`, `is_hdmi` and
+  `range_selectable`, step for step as `src/edid.rs`. `edid.rs` keeps its Rust reader (what
+  the Bravo one is held against, and the host tools' reader) and asks the kernel's when one
+  is set (`edid::set_reader`, as the kernel starts, after its memory): `timings`, `is_hdmi`
+  and `range_selectable` go to Bravo, and to the Rust only if the part couldn't answer (then
+  it says why in the log). Everything else in `edid.rs` (`pick`, `rates_at`, the AVI
+  infoframe, `hz_text`) stands on those three.
+- **In the kernel now**: `bravo/` and `game/` (which `bravo/play.rs` stands on) are built
+  in, `#[allow(dead_code)]`: only what runs a program made ready is used.
+- **Checked.** `tools/bravotest`: the part in the standard form and right; read as Rust
+  reads them, with machine code and without, on four EDIDs made as monitors have them
+  (`edid::examples`, which `nvtest`'s two became, now shared: a TV, a 1440p gaming monitor,
+  an old monitor with a name descriptor and an interlaced timing, an HDMI TV with HDMI's
+  vendor block, the range bit, numbers there's no table for and a second extension that
+  isn't CTA's), on each of them damaged at random a thousand times (bytes changed, cut
+  short, made longer), and on the six real monitors' EDIDs this computer has from Theos's
+  logs on real PCs (79 timings; in `~/.cache`, not in the repository).
+  822 checks. The boot option `selftest=parts` does the same in Theos on the made ones and
+  the computer's own monitor: in the test machine as a Raspberry Pi, "parts: edid ready in
+  997 us, with 113056 bytes of machine code" and "4 of 4 EDIDs read the same in Bravo as in
+  Rust"; as a PC, with the PC's machine code made on the Pi, "with 166044 bytes of machine
+  code" and 4 of 4 the same. (The test machine shows no monitor of its own; the E6530's
+  next log will have its panel's and a monitor's, `parts: edid ready`.)
+- **Measured.** `bravotest engine` (Pi 4): an EDID read in 53 to 111 us in Bravo, against
+  0.7 to 1.5 in Rust: 67 to 95 times as long. Machine code saves only a tenth: a profile has
+  nearly all the time in the interpreter (its calls to `machine`'s bit words, records made,
+  and the long `when`s aren't machine code yet). In Theos (the test machine, the debug
+  kernel) 0.8 ms an EDID. The machine code is big for what it does: 113 KB on ARM and
+  166 KB on the PC for 347 lines, and the bytes of the program carry a second copy of it.
+  None of it matters for EDIDs; it does for the next parts, which wait for the compiler.
 
 # Games and 3D
 

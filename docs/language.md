@@ -1472,12 +1472,15 @@ stops making things from taking the computer's memory.
    (checked, as instructions, machine code and all) is kept as bytes (`image.rs`) and
    read back, its machine code put anywhere; Theos keeps it for the app until it restarts,
    so a program opened again starts without being made again (the Calculator 41 ms, then
-   2.7 ms, on a Pi 4's speed). Next, each when it measures as worth it: Theos's own
+   2.7 ms, on a Pi 4's speed). And (19 December) **the kernel's parts in Bravo made ready
+   when the kernel is built**, machine code and all, by `bravoc` (`tools/bravotest`), for
+   either processor on either (the PC's is made on the Pi), with the layout of values it
+   was made for kept in the bytes: the kernel uses the machine code only where its own
+   values are laid out the same. The kernel has no compiler: only what runs a program made
+   ready, and calls one of its functions as Rust calls a function (`run::call`). The first
+   part is the EDID reader (`src/parts/edid.bravo`). Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
-   that costs more than about 50 ms on a Pi 4); **the kernel's parts in Bravo made into
-   machine code when the kernel is built** (the kernel has no compiler of its own while it
-   runs, so no part can move into Bravo without this: built with the first part that
-   moves); programs kept on the drive between restarts, once there's a key the drive
+   that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive
    doesn't hold to seal them with (the security chip: a changed file must never run as a
    program); and, what making it on the computer itself allows and building ahead can't,
    machine code made for that very processor (wider instructions where it has them), made
