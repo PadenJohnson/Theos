@@ -761,18 +761,31 @@ impl Photos {
                 dup_at.insert(o, (g, k));
             }
         }
-        let fits = |p: &Photo| {
-            let in_view = match shown {
-                Shown::All | Shown::Albums => true,
-                Shown::Duplicates => dup_at.contains_key(&p.id),
-                Shown::Favorites => favs.contains(&p.key),
-                Shown::OnThisDay => p.date.0 != 0 && p.date.0 < today.0 && (p.date.1, p.date.2) == (today.1, today.2),
-                Shown::Album(k) => albums.get(k).is_some_and(|a| a.1.contains(&p.key)),
-            };
-            // (A name or folder a slip or two from what's typed counts too: `math::fuzzy`.)
-            in_view && (q.is_empty() || p.name.to_lowercase().contains(&q) || p.key.to_lowercase().contains(&q) || crate::math::fuzzy::near_all(&p.key.to_lowercase(), &q.split_whitespace().collect::<Vec<_>>()).is_some())
+        let in_view = |p: &Photo| match shown {
+            Shown::All | Shown::Albums => true,
+            Shown::Duplicates => dup_at.contains_key(&p.id),
+            Shown::Favorites => favs.contains(&p.key),
+            Shown::OnThisDay => p.date.0 != 0 && p.date.0 < today.0 && (p.date.1, p.date.2) == (today.1, today.2),
+            Shown::Album(k) => albums.get(k).is_some_and(|a| a.1.contains(&p.key)),
         };
-        let (mut shown_photos, hidden): (Vec<Photo>, Vec<Photo>) = all.into_iter().partition(|p| fits(p));
+        let has = |p: &Photo| q.is_empty() || p.name.to_lowercase().contains(&q) || p.key.to_lowercase().contains(&q);
+        // (A name or folder a slip or two from what's typed counts too: the kernel's part
+        // `fuzzy.bravo`, asked for all of those at once.)
+        let mut fits: Vec<bool> = all.iter().map(|p| in_view(p) && has(p)).collect();
+        let maybe: Vec<usize> = (0..all.len()).filter(|&k| !fits[k] && in_view(&all[k])).collect();
+        if !maybe.is_empty() {
+            let keys: Vec<String> = maybe.iter().map(|&k| all[k].key.to_lowercase()).collect();
+            let words: Vec<&str> = q.split_whitespace().collect();
+            if let Some(slips) = crate::parts::ask("fuzzy", "near_alls", alloc::vec![crate::parts::Val::of_texts(&keys), crate::parts::Val::of_texts(&words)]) {
+                for (&k, s) in maybe.iter().zip(slips.wholes()) {
+                    fits[k] = s >= 0;
+                }
+            }
+        }
+        let (mut shown_photos, hidden): (Vec<Photo>, Vec<Photo>) = {
+            let (yes, no): (Vec<(bool, Photo)>, Vec<(bool, Photo)>) = fits.into_iter().zip(all).partition(|(f, _)| *f);
+            (yes.into_iter().map(|(_, p)| p).collect(), no.into_iter().map(|(_, p)| p).collect())
+        };
         // The library by date: the newest first. Duplicates in their groups, the one to keep
         // first.
         if shown == Shown::Duplicates {

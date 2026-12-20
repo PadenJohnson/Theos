@@ -679,11 +679,23 @@ impl MusicApp {
                 // The search: every word somewhere in the title, artist or album.
                 let words: Vec<String> = self.search.text.to_lowercase().split_whitespace().map(String::from).collect();
                 if !words.is_empty() {
-                    l.retain(|&i| {
-                        let t = &s[i];
-                        let hay = format!("{} {} {} {}", t.title, t.artist, t.album, t.name).to_lowercase();
-                        // (Or near them but for a slip or two: "Beatels", `math::fuzzy`.)
-                        words.iter().all(|w| hay.contains(w.as_str())) || crate::math::fuzzy::near_all(&hay, &words).is_some()
+                    let hays: Vec<String> = l.iter().map(|&i| format!("{} {} {} {}", s[i].title, s[i].artist, s[i].album, s[i].name).to_lowercase()).collect();
+                    let mut keep: Vec<bool> = hays.iter().map(|h| words.iter().all(|w| h.contains(w.as_str()))).collect();
+                    // (Or near them but for a slip or two: "Beatels", the kernel's part
+                    // `fuzzy.bravo`, asked for all the others at once.)
+                    let rest: Vec<usize> = (0..hays.len()).filter(|&k| !keep[k]).collect();
+                    if !rest.is_empty() {
+                        let texts: Vec<&str> = rest.iter().map(|&k| hays[k].as_str()).collect();
+                        if let Some(slips) = crate::parts::ask("fuzzy", "near_alls", alloc::vec![crate::parts::Val::of_texts(&texts), crate::parts::Val::of_texts(&words)]) {
+                            for (&k, slip) in rest.iter().zip(slips.wholes()) {
+                                keep[k] = slip >= 0;
+                            }
+                        }
+                    }
+                    let mut k = 0;
+                    l.retain(|_| {
+                        k += 1;
+                        keep[k - 1]
                     });
                 }
                 l

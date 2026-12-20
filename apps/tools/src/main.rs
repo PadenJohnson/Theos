@@ -667,7 +667,9 @@ impl theos_app::App for Window {
         let back = match (&mut self.tool, d) {
             (Tool::Calendar(cal), Deleted::Event(e)) => {
                 let m = alloc::format!("\"{}\" is back in the calendar", e.title);
-                Self::save_own("Calendar.txt", &cal.restore(e), "calendar");
+                if let Some(t) = cal.restore(e) {
+                    Self::save_own("Calendar.txt", &t, "calendar");
+                }
                 m
             }
             (Tool::Notes(n), Deleted::Note(x)) => {
@@ -679,7 +681,9 @@ impl theos_app::App for Window {
             }
             (Tool::Contacts(p), Deleted::Contact(c)) => {
                 let m = alloc::format!("{} is back in Contacts", c.name);
-                Self::save_own("Contacts.vcf", &p.restore(c), "contacts");
+                if let Some(t) = p.restore(c) {
+                    Self::save_own("Contacts.vcf", &t, "contacts");
+                }
                 m
             }
             _ => return false,
