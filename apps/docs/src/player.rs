@@ -49,14 +49,18 @@ pub fn shown_name(file: &str) -> &str {
 }
 
 /// The apps of Theos's own that are written in Bravo: each one's name, its text
-/// (`apps/bravo`), and the files it keeps where Theos keeps its own rather than in a
-/// folder of its own (the Clock's alarms, which Theos rings), in the order the desktop
-/// numbers them when it starts this program for one (`BUILT_FROM` and on).
-pub const BUILT: [(&str, &str, &[&str]); 3] = [
-    ("Calculator", include_str!("../../bravo/calculator.bravo"), &[]),
-    ("Game Studio", include_str!("../../bravo/studio.bravo"), &[]),
-    ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"]),
+/// (`apps/bravo`), the files it keeps where Theos keeps its own rather than in a folder of
+/// its own (the Clock's alarms, which Theos rings), and the Bravo files it uses (`use`),
+/// which Theos carries with it (the Clock's `alarms`, which is the kernel's too: one file
+/// reads Clock.txt for both), in the order the desktop numbers them when it starts this
+/// program for one (`BUILT_FROM` and on).
+pub const BUILT: [Built; 3] = [
+    ("Calculator", include_str!("../../bravo/calculator.bravo"), &[], &[]),
+    ("Game Studio", include_str!("../../bravo/studio.bravo"), &[], &[]),
+    ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"], &[("alarms", include_str!("../../../src/parts/alarms.bravo"))]),
 ];
+
+pub type Built = (&'static str, &'static str, &'static [&'static str], &'static [(&'static str, &'static str)]);
 pub const BUILT_FROM: u64 = 10;
 
 /// Where the program is kept, to read it again from (it may have been changed in Bravo
@@ -65,8 +69,9 @@ enum Kept {
     /// In Theos storage: the folder, and the file's name.
     Library(DirEntry, String),
     Usb(u32, usize, DirEntry),
-    /// One of Theos's own (`BUILT`): its text, and the files Theos keeps for it.
-    Built(&'static str, &'static [&'static str]),
+    /// One of Theos's own (`BUILT`): its text, the files Theos keeps for it, and the
+    /// Bravo files it uses.
+    Built(&'static str, &'static [&'static str], &'static [(&'static str, &'static str)]),
 }
 
 pub struct Player {
@@ -96,9 +101,9 @@ impl Player {
 
     /// One of Theos's own apps that's written in Bravo (which of `BUILT`): it runs at once.
     pub fn open_built(&mut self, which: usize, storage: &mut Storage, usb: &mut Usb) {
-        let Some((name, text, theirs)) = BUILT.get(which) else { return };
+        let Some((name, text, theirs, uses)) = BUILT.get(which) else { return };
         self.name = String::from(*name);
-        self.kept = Some(Kept::Built(text, theirs));
+        self.kept = Some(Kept::Built(text, theirs, uses));
         self.run(storage, usb);
     }
 
@@ -161,7 +166,7 @@ impl Player {
                 storage.read_file(usb, &entry).map_err(|e| String::from(e.message()))?
             }
             Some(Kept::Usb(drive, vol, entry)) => usb.read_file(*drive, *vol, entry).map_err(|e| String::from(e.message()))?,
-            Some(Kept::Built(text, _)) => return Ok(String::from(*text)),
+            Some(Kept::Built(text, ..)) => return Ok(String::from(*text)),
             None => return Err(String::from("There's no program here to run.")),
         };
         if bytes.len() > 2 * 1024 * 1024 {
@@ -181,12 +186,13 @@ impl Player {
         // (The program's other files are beside it.)
         let beside = match &self.kept {
             Some(Kept::Library(dir, _)) => crate::bravorun::Beside::Folder(dir.clone()),
+            Some(Kept::Built(_, _, uses)) => crate::bravorun::Beside::Carried(uses),
             _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
         };
         match crate::bravorun::made_ready(&source, &self.name, &beside, false) {
             Ok(code) => {
                 let theirs = match &self.kept {
-                    Some(Kept::Built(_, theirs)) => *theirs,
+                    Some(Kept::Built(_, theirs, _)) => *theirs,
                     _ => &[],
                 };
                 self.stage.start_keeping(code, &self.name, theirs);

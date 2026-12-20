@@ -374,6 +374,8 @@ pub enum Beside {
     Drive(u32, usize, DirEntry),
     /// By name, anywhere in Theos storage (a program that hasn't been saved has no folder).
     Anywhere,
+    /// Among the files Theos carries for one of its own apps (their names and texts).
+    Carried(&'static [(&'static str, &'static str)]),
     /// Nowhere, and why.
     Nowhere(&'static str),
 }
@@ -418,6 +420,7 @@ fn read_used(beside: &Beside, wanted: &str) -> Result<String, String> {
             let (_, entry) = storage.all_files(&mut usb, &|n| n.to_lowercase() == lower).into_iter().next().ok_or_else(|| format!("there's no `{}` in Theos storage", file))?;
             storage.read_file(&mut usb, &entry).map_err(said)?
         }
+        Beside::Carried(files) => return files.iter().find(|f| f.0 == wanted).map(|f| String::from(f.1)).ok_or_else(missing),
         Beside::Nowhere(why) => return Err(String::from(*why)),
     };
     if bytes.len() > 2 * 1024 * 1024 {

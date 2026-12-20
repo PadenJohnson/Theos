@@ -13,23 +13,15 @@
 -- This is Theos's own Clock, and it's written in Bravo. Everything it knows is in one
 -- record, which the functions take and give back as it is afterwards; the window at the
 -- bottom draws what they say, and tells them what was pressed and when the time comes
--- round.
+-- round. Clock.txt is read and written by alarms.bravo, the same file Theos rings the
+-- alarms with (src/parts).
 
 use graphics
 use time
 use store
+use "alarms"
 
 app "Clock"
-
--- An alarm: when, its name (it may have none), how it repeats (0: just once, 1: every
--- day, 2: weekdays, 3: weekends), and whether it's on.
-record Alarm
-    hour: whole
-    minute: whole
-    name: text
-    repeats: whole
-    on: truth
-end
 
 -- The alarm being set in the box over the window (`which`: its place in the list, or 0
 -- for a new one).
@@ -82,14 +74,6 @@ let pale = colour(236, 238, 243)
 let faint = colour(160, 165, 175)
 
 -- ---- times in words ---------------------------------------------------------------------
-
--- A number with two figures: 07.
-function two(n: whole) returns text
-    if n < 10 then
-        return "0{n}"
-    end
-    return text(n)
-end
 
 -- A time of day as the person's clock shows it: 7:05 AM, or 07:05 with the 24-hour clock
 -- (Settings, Date & time).
@@ -172,14 +156,6 @@ function month_name(m: whole) returns text
     return names[max(1, min(12, m))]
 end
 
--- An alarm's name, or "Alarm" if it has none.
-function name_of(a: Alarm) returns text
-    if trim(a.name) is "" then
-        return "Alarm"
-    end
-    return trim(a.name)
-end
-
 -- The sun and the moon today where the computer is, a line each ("Sunrise 7:59 AM",
 -- "Sunset 4:31 PM", "Waxing crescent, 24% lit"); none when no town is chosen in Settings.
 function sky_lines() returns list of text
@@ -206,86 +182,7 @@ function sky_lines() returns list of text
 end
 
 -- ---- the alarms, as Clock.txt keeps them ------------------------------------------------
--- A line for each: "alarm 07:30 1 on Pills": the time, how it repeats (0 to 3), on or off,
--- and the name. Theos itself reads them every minute, to ring them.
-
--- The word at a place in a list of words ("" past its end).
-function word(words: list of text, k: whole) returns text
-    if k <= count(words) then
-        return words[k]
-    end
-    return ""
-end
-
-function read_alarms(file: text) returns list of Alarm
-    var out: list of Alarm = []
-    for each line in split(file, "\n")
-        -- (Trimmed: a file written elsewhere may end its lines with a carriage return.)
-        let words = split(trim(line), " ")
-        if word(words, 1) is "alarm" then
-            let figures = split(word(words, 2), ":")
-            var h = 7
-            var m = 0
-            if count(figures) >= 2 then
-                h = whole(figures[1]) or else 7
-                m = whole(figures[2]) or else 0
-            end
-            if h < 0 then
-                h = 7
-            end
-            if m < 0 then
-                m = 0
-            end
-            var name = ""
-            for k from 5 to count(words)
-                if k > 5 then
-                    name = name & " "
-                end
-                name = name & words[k]
-            end
-            add(
-                change out,
-                Alarm(
-                    hour: h mod 24,
-                    minute: m mod 60,
-                    name: name,
-                    repeats: max(0, min(3, whole(word(words, 3)) or else 0)),
-                    on: word(words, 4) is "on",
-                ),
-            )
-        end
-    end
-    return out
-end
-
-function alarms_file(alarms: list of Alarm) returns text
-    var out = ""
-    for each a in alarms
-        var on_off = "off"
-        if a.on then
-            on_off = "on"
-        end
-        out = out & "alarm {two(a.hour)}:{two(a.minute)} {a.repeats} {on_off} {a.name}\n"
-    end
-    return out
-end
-
-function minutes_of(a: Alarm) returns whole
-    return a.hour * 60 + a.minute
-end
-
--- The alarms in the order of their times (those at the same time as they were).
-function in_order(alarms: list of Alarm) returns list of Alarm
-    var out: list of Alarm = []
-    for each a in alarms
-        var place = count(out) + 1
-        while place > 1 and minutes_of(out[place - 1]) > minutes_of(a)
-            place = place - 1
-        end
-        insert(change out, place, a)
-    end
-    return out
-end
+-- (Read and written by alarms.bravo, which Theos itself uses to ring them every minute.)
 
 -- The alarms put in order and written down.
 function saved(given: Clock) returns Clock
