@@ -854,6 +854,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   Spain, Italy, Portugal, Sweden, Finland, Poland, Greece, Australia and New Zealand): Victoria
   Day, the UK's bank holidays and the day off when Christmas falls at a weekend, King's Day,
   Midsummer Eve, Orthodox Easter in Greece, Mothering Sunday. With no town chosen, the US's.
+  Calendar.txt, which days each event falls on, the reminders and the lines under the clock
+  are worked out by the kernel's part in Bravo `src/parts/calendar.bravo` (since 20 December
+  2026).
 - **Clock**: the time in big numbers and three tabs. **Alarms**: a time (big hours and
   minutes with arrows above and below, minutes in fives, AM/PM), a name ("Pills"),
   just once, every day, weekdays or weekends, each with an on/off switch; an alarm rings with
@@ -882,7 +885,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   colours, word wrap, New note, Pin (keeps a note at the top), Checklist (the line gets a box
   to tick: click it and the line is ticked, greyed and struck through; Enter starts the next
   item), Delete (asked first, unless it's empty), Read aloud. Notes save themselves a moment
-  after you stop typing ("Notes.txt" in Theos storage).
+  after you stop typing ("Notes.txt" in Theos storage, read and written by the kernel's part
+  in Bravo `src/parts/notes.bravo`, since 20 December 2026; a file that couldn't be read is
+  never written over).
 - **Undo for what you delete**: a note, a person in Contacts, a calendar event or an alarm
   that's just been deleted can be brought back with the Undo button on the notice that says
   so, for ten seconds (as files sent to the Recycle bin can).
@@ -913,7 +918,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   Calendar, "exel" Spreadsheets, "wrighter" Writer, "fotos" Photos and "Jonh" John (a letter
   missing, added, changed, or two swapped; none in words of three letters or fewer, where a
   slip makes another word), after everything found as typed; the same in Contacts', Notes',
-  Music's and Photos' own search boxes. Five tiles to a row, three rows (six columns
+  Music's and Photos' own search boxes. (How well things match, and what was meant despite
+  a slip, are the kernel's parts in Bravo `src/parts/search.bravo` and `fuzzy.bravo`, since
+  20 December 2026.) Five tiles to a row, three rows (six columns
   when a short screen needs them), so everything shows at once.
 - **Reminders**: each event can remind you at its time (all-day events: that morning), 15
   minutes or an hour before, or the day before. A reminder chimes and stays on screen until
@@ -1810,6 +1817,9 @@ Kids mode.
   switched on and off at its temperatures. The processor's speeds follow the firmware's
   limit (lowered when the laptop is hot or on a weak charger), and its idle states the
   firmware's list, once told what Theos handles (the E6530 loads that list only then).
+  What the firmware's answers mean, and what to do at each look at the temperatures, are
+  the kernel's parts in Bravo `src/parts/processor.bravo`, `thermal.bravo` and
+  `brightness.bravo` (since 20 December 2026).
 - **Sleep**: closing the lid, the power button, Sleep in the power menu, a Sleep key, or no
   use for a while (Settings > Display: 30 minutes unless changed; Never is a choice). Opening
   the lid, the power button, a key or a click wakes it as it was. A desktop PC's power button

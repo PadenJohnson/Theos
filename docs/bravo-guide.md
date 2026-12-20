@@ -1220,6 +1220,7 @@ What every program has:
 - `sorted(numbers)`: in order, as a new list
 - `running(numbers)`: each added to all before it
 - `tally(texts)`: how many there are of each, as a table
+- `words_in(text)`: its words (runs of letters and figures, in any alphabet), as a list
 
 `use game` (things in a flat world; places are in dots, speeds in dots a second):
 

@@ -103,6 +103,7 @@ may point the other way now.)
 - [Records for answers, records added to lists, and Rust letting go for machine code (2026-12-20, last)](#records-for-answers-records-added-to-lists-and-rust-letting-go-for-machine-code-2026-12-20-last)
 - [Fields held through loops, steps written out, and shorter instructions (2026-12-20, after)](#fields-held-through-loops-steps-written-out-and-shorter-instructions-2026-12-20-after)
 - [Six more parts in Bravo: Later.txt, People.txt, contacts, the sensors, the battery and spelling (2026-12-20, last)](#six-more-parts-in-bravo-latertxt-peopletxt-contacts-the-sensors-the-battery-and-spelling-2026-12-20-last)
+- [Seven more parts in Bravo: slips of the fingers, the search, Notes, the Calendar, the processor, the temperatures and the screen's brightness (2026-12-20, later still)](#seven-more-parts-in-bravo-slips-of-the-fingers-the-search-notes-the-calendar-the-processor-the-temperatures-and-the-screens-brightness-2026-12-20-later-still)
 
 **Games and 3D**
 
@@ -4413,6 +4414,67 @@ whole and held step for step against the Rust it replaces (kept in
   "teh" offers "the" first, as before. The six Rust files are 691
   lines shorter; asking (in `parts.rs`, `appabi.rs` and `user.rs`) took 338, which the next
   parts share.
+
+## Seven more parts in Bravo: slips of the fingers, the search, Notes, the Calendar, the processor, the temperatures and the screen's brightness (2026-12-20, later still)
+
+The six recommended after the last six, as seven files (the fuzzy matching is a part of its
+own, which the search's and Notes' use). Each is held step for step against the Rust it
+replaces (kept in `tools/bravotest/src/reference/`; `bravotest seven` runs just these).
+
+| Part | In Bravo | Left in Rust |
+|---|---|---|
+| `fuzzy.bravo` | what was meant despite a slip of the fingers ("calender", "Jonh"): the edit distance with swaps, against a word or its start, "ph" heard as "f"; replaces `math::fuzzy` | nothing (Photos and Music ask it, a list at a time) |
+| `search.bravo` | the words typed, and how well each file, person and note matches them in the Applications menu | the index of files, what opens each |
+| `notes.bravo` | Notes.txt read and written, the notes' order (pinned, then newest), what the search box finds | the window, each note's title for its row |
+| `calendar.bravo` | Calendar.txt read and written, which days an event falls on (once, every week, month, year; the 31st on the last day of shorter months, February 29 on the 28th), reminders due, the lines under the clock, whose birthday it is | the window; the clock's own day count (moved to `rtc.rs`) |
+| `processor.bravo` | what the firmware's `_PSS`, `_PCT` and `_CST` mean (speeds, how they're asked for, idle states and how they're gone into), what the system tells the processor it handles, the cap for the speed control, what Settings shows, the log's line | running the firmware's code |
+| `thermal.bravo` | which temperatures make sense, the log's lines, and each look every ten seconds: fans on past a level and off 2 °C below, sleep past a hot limit, turning off after two looks past a critical one, the processor held down a step at a time past a passive limit | reading the temperatures, switching the fans |
+| `brightness.bravo` | the screen's brightness levels from `_BCL`, the one nearest to what's asked for | running the firmware's code |
+
+- **Asked a list at a time.** The search, Photos, Music, Contacts' search box and the
+  Applications menu hand every name over at once (`ranks`, `near_alls`) instead of one
+  request each. Apps reach `calendar`, `notes` and `fuzzy` through `call::PART` like
+  `contacts` and `spell`.
+- **One new word in Bravo**: `words_in(text)` in the `data` sub-language, a text's words
+  (runs of letters and figures in any alphabet), as Rust's `is_alphanumeric` splits them.
+  The fuzzy matching needed it to be exact on names like "Zoë" and "李 小龍".
+- **Checked**, with machine code and without: the fuzzy matching on the checks `mathtest` made
+  of the Rust and 9,000 more (distances within every limit, typed words against names with
+  slips and starts, letters past ASCII); the search's ranking 9,000 times; 635 Notes files
+  (made, as odd lines can be, and damaged) with 2,540 searches; 535 Calendar files, 3,000
+  dates' day numbers and weekdays from the year nought, 40 sets of events on every day of
+  five years (73,080 days), and reminders at 2,400 moments; 3,000 sets of processor tables
+  made and broken at random and 4,000 processors' capabilities; 18,000 looks at 300 sets of
+  thermal zones, temperatures wandering about the limits; 10,000 brightness questions. 914
+  checks in all. `acpitest` over the 91 laptops' tables says what it said before, but for
+  times and the firmware's own counters.
+- **A fault of machine code's, found by the checks.** When a function is written into
+  another, what's handed to it was worked out into its parameter's place before the place
+  had its type, so `low32(number_at(e.items, 1) or else 0)` let "nothing" into a place
+  machine code took for a whole number, and read a pointer's bits as the speed's power
+  (1,946,423,192 mW). The place has its type first now; `native_made.bravo` has the case.
+- **A file that couldn't be read or made is never written over.** Holding the parts' answers
+  up showed that if a part didn't answer (an app's request is at most 8 MB, and a fault
+  would do it too), Contacts.vcf, People.txt and Later.txt, and now Notes.txt and
+  Calendar.txt, would have been saved empty. Now each reader says when it couldn't read,
+  nothing is saved over such a file, and a text that couldn't be made isn't saved.
+- **Speed.** The edit distance was first written on one-letter texts: 5,000 names in 502 ms
+  on a Pi 4, 20 times the Rust's 25 ms. On the letters' numbers (decoded from the text's
+  bytes), its rows in one list: 128 ms, 5 times the Rust. What's left is calls (to `data`'s
+  and `machine`'s words, and between functions, those handing a list to change most of all)
+  going back to the interpreter: the compiler's next lessons. The search only looks for
+  slips among names that don't match as typed, and a library of 5,000 files is a lot.
+- **Figures** (QEMU as a Pi): each part ready in 0.04 to 1.2 ms the first time it's asked;
+  machine code fuzzy 75,948 bytes, search 96,716, notes 128,620 (each with fuzzy's), calendar
+  92,096, processor 26,324, thermal 10,376, brightness 3,140 (on the PC 102,661, 130,165,
+  172,645, 127,345, 35,364, 13,939 and 4,292). `selftest=parts`, as a Pi and as a PC, checks
+  each on something it should know (13.3 ms as a Pi). In the test machine
+  the Calendar draws December with Bins out every Sunday and Rent on November 30, Mum's
+  birthday says "46 years"; the desktop shows today's events under the clock; the menu finds
+  the Calendar from "calender" and a note by its text; Notes finds "Garden plans" from
+  "gardn" and saves through the part; Contacts finds Anna Forester from "forrester". The
+  Rust is about as long as before: handing values over and the new guards took the lines the
+  moved logic gave back (`math::fuzzy`'s 131 among them).
 
 # Games and 3D
 
