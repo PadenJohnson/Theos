@@ -100,6 +100,7 @@ may point the other way now.)
 - [The keys in Bravo: the 40 keyboard layouts and what each key types (2026-12-20)](#the-keys-in-bravo-the-40-keyboard-layouts-and-what-each-key-types-2026-12-20)
 - [The SMBIOS reader in Bravo (2026-12-20, after the keys)](#the-smbios-reader-in-bravo-2026-12-20-after-the-keys)
 - [Shorter machine code, cheaper calls, and values made by Rust for machine code (2026-12-20, later)](#shorter-machine-code-cheaper-calls-and-values-made-by-rust-for-machine-code-2026-12-20-later)
+- [Records for answers, records added to lists, and Rust letting go for machine code (2026-12-20, last)](#records-for-answers-records-added-to-lists-and-rust-letting-go-for-machine-code-2026-12-20-last)
 
 **Games and 3D**
 
@@ -4247,6 +4248,66 @@ profiler (`bravotest engine` also times a bare call from Rust and a key typed).
   record (`detailed`, `vic`), which machine code doesn't make because the place for the
   answer still holds the last one; adding a record to a list; and a value handed to a
   function written in being copied rather than moved. Those are next.
+
+## Records for answers, records added to lists, and Rust letting go for machine code (2026-12-20, last)
+
+The next lessons from the EDID reader, found by counting where machine code handed back
+to the interpreter (a counter per instruction for a while, then taken out again) and
+fixing the most frequent first. `bravotest engine edid`'s time an EDID, at each step:
+33.5 µs, 29.0, 24.3, 21.8, 18.0, 17.7.
+
+- **A call whose answer is a record.** Machine code called a function only when the place
+  for its answer was a working place known to be empty; a name's place (the answer of
+  `detailed` goes straight into `add_new`'s `found`, written in) is known only by its
+  type. Now such a place is emptied first (one holder fewer), or looked at: if it holds
+  anything but nothing, the call is the interpreter's.
+- **A record added to a list.** `add` of something counted is machine code's: moved in
+  from a working place, or one more holder of it from a name; a list adding itself is
+  left to the interpreter.
+- **`min`, `max` and `abs` of what functions give back**, and comparing (`is`, `is not`)
+  anything whose type says it's a whole number, a number or a truth, a function's answer
+  among them, are instructions now, not trees; the lowering knows the kind of each
+  function's answer. Records, lists and cases with a sum or a call among their parts have
+  those worked out into working places first, so Rust can make the rest for machine code.
+- **Room made in a working place.** An instruction writing a whole number into a working
+  place that held something counted on some way there (a loop's copy of a list, left by a
+  `return` out of the loop) went back to the interpreter; now machine code lets go of what's
+  there, or checks it holds nothing counted (two comparisons: the plain kinds are 0, 1 and
+  2), and carries on.
+- **Places nothing writes.** A place kept for a function written in that its copy didn't
+  need (its parameter read where it was) has no type, and was "anything", which stopped
+  machine code giving back from every function such a copy was in. It's `Kind::Nothing`
+  now: nothing to let go of.
+- **Rust letting go, and lists growing, for machine code.** The last holder letting go of
+  something, and a list with no room for one more, went back to the interpreter. Now
+  machine code has Rust do both (`help`, called keeping every register values are kept in,
+  on the stack across the call): letting go through a piece of code for each place, shared
+  by every instruction that lets go of it there, and gone to with the way back in a
+  register; a list given room for twice as many, counted as the interpreter counts it.
+- **Identical ways of giving back shared.** The holidays' rules give back a text from about
+  three hundred places; each did the same, and now they're one piece of code. Without it,
+  with the places above to let go of, `holiday` came to 1.3 MB of machine code, past what
+  a short jump on ARM reaches, so the days and the sky had none at all and ran as
+  instructions (the holidays check took 55 s instead of 7). `bravotest` now checks every
+  part has machine code for both processors.
+- **Going into machine code for at least three.** With more instructions having machine
+  code, the interpreter went into it for two and straight out again in the bench's word
+  counter, 9% slower; now a way in needs three in a row (following jumps), a loop going
+  round in them, or a call.
+- **Figures** (Pi, `bravotest engine`): the EDID reader on a TV's EDID 27.1 µs to 12.6 (39
+  to 19 times Rust), on a 1440p monitor's 48.5 to 25.6, on an old monitor's 24.1 to 15.3, on
+  an HDMI TV's 38.4 to 18.2; a key typed 5.9 µs to 5.2; the bench programs and the unpacker
+  as before. More of each function is machine code now (`holiday` 2,570 of its 2,601
+  instructions, from 1,941), so the parts carry more of it: 666,544 bytes on ARM, from
+  546,072 (still well under the 1,057,368 of before the last round). A new test program,
+  `tests/run/native_made.bravo`, goes through each of these (records given back into a name
+  again and again, records added to lists, one held twice, a list shared elsewhere, a list
+  of lists added to, cases, lists made of sums, `min`, `max` and `abs` of calls, a list
+  grown to a thousand records, records let go of by their last holder); 889 checks.
+- **Left:** a value handed to a function written in is still copied, not moved (moving
+  needs to know the name isn't read again, which machine code doesn't follow for names
+  yet); and the outermost call from Rust gives back through the interpreter, once a call.
+  Next for the compiler: registers for a whole function, for the unpacker.
 
 # Games and 3D
 

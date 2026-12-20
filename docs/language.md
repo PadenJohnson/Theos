@@ -1222,7 +1222,14 @@ the kernel's parts. And machine code has a function of Rust's make what takes me
 (`native::help`, whose address it's handed): a record, a list or a case made of values
 written out, places' values and constants, or a constant by itself, without going back to
 the interpreter; the memory it takes is counted as the interpreter counts it, and past
-what may be taken without asking, the interpreter makes it and asks.
+what may be taken without asking, the interpreter makes it and asks. Rust also lets go of
+what a place's last holder lets go of, and gives a full list room for more, without machine
+code going back: the helper is called keeping every register values are kept in. Machine
+code calls a function whose answer is a record into a name's place, adds a record to a
+list, and makes room in a working place that held something counted. The interpreter goes
+into machine code where three or more instructions in a row have it (following jumps), or
+a loop goes round in them, or for a call: in and out again for less costs more than it
+saves.
 
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
 everything of Theos's own; so do tables, and lists that move to a bigger place.
