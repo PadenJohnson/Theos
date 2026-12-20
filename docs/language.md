@@ -783,11 +783,14 @@ program forgets goes to the Recycle bin, like anything deleted on Theos. One fil
 | | |
 |---|---|
 | The date | `year()`, `month()`, `day()`, and `weekday()`, its name (`"Monday"`) |
-| The time of day | `hour()` (0 to 23), `minute()`, `second()` |
+| The time of day | `hour()` (0 to 23), `minute()`, `second()`; `hours24()`: whether the person's clock counts the hours to 24 (Settings, Date & time), for showing times their way |
 | Waiting | `wait(seconds)`: the program stands still that long (parts of a second too: `wait(0.5)`) |
+| The sun and the moon | `sunrise()` and `sunset()`: in minutes after midnight, where the computer is (the town chosen in Settings, Date & time), as maybes: nothing when no town is chosen, or the sun doesn't rise or set today; `daylight()`: how many minutes it's up today (1440 all day, 0 not at all; nothing without a town); `moon()`: what the moon is (`"Waxing crescent"`), and `moon_lit()`: how much of it is lit, from 0 to 100 |
+| Alarms | `sound_alarm(words)`: Theos rings, as it does for an alarm: a notice with the words and a chime until it's put away (or put off ten minutes), heard with the program's window hidden; `busy(true)`: an app is at work (a timer counting down), so closing its window only hides it, until `busy(false)` (or the program ends) |
 
 The clock is the one in the corner of the screen. (`seconds()`, in `graphics`, is how long
-the program has been running.)
+the program has been running.) Theos's own Clock is written with these words
+(`apps/bravo/clock.bravo`).
 
 ### sound
 

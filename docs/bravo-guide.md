@@ -970,6 +970,43 @@ window "Count keys" size 320 by 200
 end
 ```
 
+An app that counts down can **ring** when it's done, as Theos's own Clock does (it's
+written in Bravo too): `sound_alarm(words)`, from `use time`, shows Theos's alarm notice
+with a chime. While it counts, `busy(true)` says the app is at work, so closing its window
+only hides it and the alarm still comes; `busy(false)` when it's over.
+
+```bravo
+use time
+
+app "Tea timer"
+
+state
+    left: whole = 0
+end
+
+window "Tea: {left} s" size 320 by 120
+    row
+        button "Three minutes" does
+            left = 180
+            busy(true)
+        end
+        button "Stop" does
+            left = 0
+            busy(false)
+        end
+    end
+    if left > 0 then
+        every 1 seconds does
+            left = left - 1
+            if left is 0 then
+                busy(false)
+                sound_alarm("The tea is ready")
+            end
+        end
+    end
+end
+```
+
 Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
 or with `launch` in the Terminal. Several programs can be open at once, each in a window
 of its own (six windows between them, counting an app's other windows).
@@ -1137,6 +1174,12 @@ What every program has:
 - `weekday()`: the day's name
 - `hour()`, `minute()`, `second()`: the time of day
 - `wait(seconds)`: stands still that long
+- `hours24()`: does the person's clock count the hours to 24?
+- `sunrise()`, `sunset()`: when the sun rises and sets today, in minutes after midnight (maybes: nothing when no town is chosen in Settings, or it doesn't)
+- `daylight()`: how many minutes the sun is up today (a maybe)
+- `moon()`: what the moon is (`"Full moon"`); `moon_lit()`: how much of it is lit, from 0 to 100
+- `sound_alarm(words)`: Theos rings, as for an alarm, even with the window hidden
+- `busy(on)`: an app at work (`busy(true)`): closing its window only hides it
 
 `use machine`:
 

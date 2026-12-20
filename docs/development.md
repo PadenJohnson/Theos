@@ -93,6 +93,7 @@ may point the other way now.)
 - [Lists of bytes, a byte each (2026-12-19, later)](#lists-of-bytes-a-byte-each-2026-12-19-later)
 - [Made ready once: Bravo programs kept, machine code and all (2026-12-19, night)](#made-ready-once-bravo-programs-kept-machine-code-and-all-2026-12-19-night)
 - [Lists of 16- and 32-bit numbers (2026-12-19, late night)](#lists-of-16--and-32-bit-numbers-2026-12-19-late-night)
+- [The Clock in Bravo (2026-12-19, last)](#the-clock-in-bravo-2026-12-19-last)
 
 **Games and 3D**
 
@@ -3872,6 +3873,68 @@ numbers or of 16-bit numbers where 32-bit ones are wanted, the words given what 
 take); 804 checks. On Theos, the Terminal's `selftest` runs it with machine code and without
 in the PC test machine, which is what checks the PC's new instructions (the tool runs on the
 Pi's ARM processor).
+
+## The Clock in Bravo (2026-12-19, last)
+
+The third of Theos's own apps written in Bravo, after the Calculator and the Game Studio,
+and the first that Theos itself works with while it's closed: the desktop rings its alarms.
+
+- **What stays in Rust, and why.** Ringing the alarms is the desktop's, the Clock open or
+  not: `src/clock.rs` is now only the alarms read from Clock.txt and `due`, which the desktop
+  calls at every new minute (100 lines; 620 with the window). The window (the alarms, the
+  box for an alarm, the timer, the stopwatch, the sun and the moon) is
+  `apps/bravo/clock.bravo`, and the Rust one is gone from `apps/tools` (which numbers its
+  tools one fewer now: the Calendar is 5). The two share Clock.txt, a line an alarm, as the
+  Rust Clock wrote it, so alarms already on a stick keep working.
+- **Theos's own files for a built-in app.** `player::BUILT` gives each app the files it
+  keeps where Theos keeps its own (the Clock: Clock.txt; `user::programs::CLOCK` is the docs
+  program allowed that file and nothing else, no FILES right). `store`'s `read_file` and
+  `write_file` reach those names there (`bravorun.rs`, `Hand::theirs`) instead of the
+  program's folder: read once and kept, read afresh when Theos says it changed
+  (`App::changed`, to `Player::changed`, `Stage::files_changed`, `Runner::files_changed`),
+  written only when the words are new and no more than ten times a second. A write that
+  fails is a notice ("Couldn't save Clock.txt") and the app goes on. So the Clock reads
+  Clock.txt every second for nothing, and sees an alarm for once that the desktop switched
+  off after ringing it.
+- **Eight new words in `time`** (`kit.rs`), for any program: `hours24`, `sunrise`,
+  `sunset`, `daylight`, `moon`, `moon_lit`, `sound_alarm`, `busy`. The sun and the moon come
+  from the kernel, which knows the town (`appabi::about`'s SUNRISE, SUNSET, DAYLIGHT, MOON;
+  `user.rs`, `sky_now`; `places::set_chosen`, which the desktop's `apply_settings` calls).
+  `sound_alarm` is `call::RING`, as the Rust Clock's timer rang. `busy` is the app's status,
+  so the desktop's close only hides it ("The timer is still going"); it's told only when it
+  changes, and given up when the program ends however it ends (`Runner::turn`, and its
+  `Drop`), so a program stopped while busy can still be closed. In `tools/bravotest` they
+  answer for a town where the sun rose at 7:59 and sets at 4:31 under a waxing crescent,
+  and `sound_alarm` and `busy` are written down.
+- **How it's written.** As the Calculator: everything in one record (`Clock`), and functions
+  from a Clock to the Clock afterwards; the window's `does` (a press, a key, every second,
+  and every tenth of a second while the stopwatch is shown or every quarter while the timer
+  goes) only call them. Times are `seconds()`. Where each thing is on a window of a given
+  size is a function both the drawing and the press use, with the Rust Clock's sizes.
+- **Not as it was.** The box for an alarm has a border instead of the window dimmed behind
+  it (Bravo's colours have no transparency). An alarm deleted is brought back by the
+  Clock's own Undo, beside Add an alarm for ten seconds, or Ctrl+Z, not by Theos's notice.
+  The name is typed at its end only (letters, Backspace, Ctrl+V): there's no box to type in
+  on a canvas that fills the window yet.
+- **Tests.** `tools/bravotest/tests/apps/clock.in`, 45 things done: an alarm made with the
+  arrows and AM/PM, its name typed and put right, Weekdays, saved; another kept with Enter;
+  one switched off; one deleted and brought back with Ctrl+Z; the timer set by a quick
+  choice and a minute less, started, paused, carried on, and ringing ten seconds later; the
+  stopwatch started, a lap, stopped, carried on, reset; then the window made 1200 wide, where
+  the sun and the moon go beside the time. What's written to a file is now in
+  an app's told result a line at a time (the Game Studio's levels too), so Clock.txt is
+  held against what the desktop reads. 808 checks. In the test machine
+  (`termtest.sh TAG Clock ...`, ARM under KVM, 1024x768; the window's inside is at
+  192..832 by 110..630): an alarm made (Add an alarm at (302,593), the hour's up arrow at
+  (402,210), Save at (692,566)) and listed with its switch; the Timer tab (606,153), 1 min
+  (254,516) and -1 min (292,296) for ten seconds, Start (412,580): Theos's alarm notice
+  "Timer done (10 seconds)" on time; the Stopwatch tab (746,153) with a lap (Lap at
+  (612,580)); the Clock closed with its timer going (its close button at (812,90)) only
+  hidden, "The timer is still going - it rings when it's done", and ringing ten seconds
+  later. (A notice over the tabs takes a press meant for them: press OK first.)
+- **Measured.** Made ready as it opens (read, checked, machine code): 37 to 40 ms in the
+  test machine (ARM under KVM, the debug kernel), for 1,107 lines; `src/clock.rs` went from
+  620 lines to 100.
 
 # Games and 3D
 

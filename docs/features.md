@@ -859,7 +859,12 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   pause, reset; a ring empties as it counts down, and it rings the same way when it's done (its
   time shows on its tab while you look at the others). **Stopwatch**: start, stop, laps, reset.
   Space starts and stops. Alarms are kept in Theos storage ("Clock.txt"). With a town chosen,
-  today's sunrise, sunset and moon show beside the time.
+  today's sunrise, sunset and moon show beside the time (in a window wide enough). Since 19
+  December 2026 the Clock is **written in Bravo** (`apps/bravo/clock.bravo`), the third of
+  Theos's apps to be: the same Clock to use, with what Theos itself does for it (ringing the
+  alarms every minute, the Clock closed or not) left as it was. An alarm just deleted comes
+  back with the Undo beside the Add button, or Ctrl+Z, for ten seconds (it was Theos's
+  notice's Undo); the name is typed with the letters, Backspace and Ctrl+V.
 - **Contacts**: an address book. Everyone in alphabetical order with round initials; type to
   find someone (by name, phone or email). Mobile and home phones, email, address, birthday
   (typed any common way, "June 4, 1945" or "6/4"; shown with the age they turn) and notes; add,
@@ -1187,8 +1192,11 @@ Kids mode.
     next: `keep("scores", scores)` and `kept("scores")` for any value, `write_file` and
     `read_file` for words. They go in a folder of the program's own, `Documents/Bravo/` and
     its name, as text files that Files shows and the Text Editor opens; a program can reach
-    no other folder. `use time` gives the date, the time of day and `wait(seconds)`;
-    `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
+    no other folder. `use time` gives the date, the time of day and `wait(seconds)`, the
+    person's 12- or 24-hour clock (`hours24()`), today's sunrise, sunset, daylight and moon
+    where the computer is (new), and (new) `sound_alarm(words)`, which rings as an alarm
+    does, the window hidden or not, and `busy(true)`, which makes closing an app's window
+    only hide it while it's at work (a timer counting down); `use sound` plays notes by name (`note("C4", 0.25)`), tones and beeps, heard as a
     game's sounds are (while the window is in front and no music is playing).
   - **Things joined in a game (new).** A ball hung from a point swings; a door turns on its
     pin; a lamp hinges on a post; two crates stay a rod apart; a weight hangs on a rope
