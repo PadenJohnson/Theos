@@ -274,6 +274,12 @@ pub mod call {
     /// quarter, -1 none), and the sun's and the moon's lines in words ("" with no town), a
     /// tab between each. Answers how many bytes (put there if they fit), or `NONE`.
     pub const DAYS: u64 = 74;
+    /// One of the functions of Theos's parts in Bravo, asked for by an app (`bravo_values`): the
+    /// request's address and length, and where the answer goes and how much room there is.
+    /// Answers the answer's length (put there if it fit: an app with too little room asks
+    /// again with that much), or `NONE` (no such function an app may ask for, or what it was
+    /// handed isn't what it takes).
+    pub const PART: u64 = 75;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
@@ -671,4 +677,172 @@ pub mod layout {
     pub const FONT_COUNT: usize = 10;
     /// The end of what an app may use.
     pub const END: u64 = 0x42_0000_0000;
+}
+
+/// Values handed to one of Theos's parts in Bravo by an app, and given back (`call::PART`),
+/// as bytes: a kind's byte and then what it holds. A request is the part's name, the
+/// function's (a byte of length each) and its values as a list.
+pub mod bravo_values {
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    #[derive(Clone, Debug, PartialEq)]
+    pub enum Val {
+        Nothing,
+        Whole(i64),
+        Number(f64),
+        Truth(bool),
+        Text(String),
+        List(Vec<Val>),
+        /// A record: its name (as the part calls it) and its fields in order.
+        Record(String, Vec<Val>),
+    }
+
+    impl Val {
+        /// A whole number's value (0 for anything else).
+        pub fn whole(&self) -> i64 {
+            if let Val::Whole(w) = self { *w } else { 0 }
+        }
+        /// A whole number's, or nothing.
+        pub fn maybe(&self) -> Option<i64> {
+            if let Val::Whole(w) = self { Some(*w) } else { None }
+        }
+        pub fn truth(&self) -> bool {
+            matches!(self, Val::Truth(true))
+        }
+        /// A text's words ("" for anything else).
+        pub fn text(&self) -> String {
+            if let Val::Text(t) = self { t.clone() } else { String::new() }
+        }
+        /// A list's items, or a record's fields (none for anything else).
+        pub fn items(&self) -> &[Val] {
+            match self {
+                Val::List(v) | Val::Record(_, v) => v,
+                _ => &[],
+            }
+        }
+        /// A list's texts.
+        pub fn texts(&self) -> Vec<String> {
+            self.items().iter().map(|v| v.text()).collect()
+        }
+        /// The `n`th field of a record (counted from 0; nothing if there's none).
+        pub fn field(&self, n: usize) -> &Val {
+            self.items().get(n).unwrap_or(&Val::Nothing)
+        }
+    }
+
+    /// How deep values may be inside each other, and how many items a list may have.
+    const DEEPEST: u32 = 16;
+    const MOST: usize = 1 << 20;
+
+    pub fn put(v: &Val, out: &mut Vec<u8>) {
+        match v {
+            Val::Nothing => out.push(0),
+            Val::Whole(w) => {
+                out.push(1);
+                out.extend(w.to_le_bytes());
+            }
+            Val::Number(n) => {
+                out.push(2);
+                out.extend(n.to_bits().to_le_bytes());
+            }
+            Val::Truth(t) => out.extend([3, *t as u8]),
+            Val::Text(t) => {
+                out.push(4);
+                out.extend((t.len() as u32).to_le_bytes());
+                out.extend(t.as_bytes());
+            }
+            Val::List(items) => {
+                out.push(5);
+                out.extend((items.len() as u32).to_le_bytes());
+                items.iter().for_each(|i| put(i, out));
+            }
+            Val::Record(name, fields) => {
+                out.push(6);
+                out.push(name.len().min(255) as u8);
+                out.extend(&name.as_bytes()[..name.len().min(255)]);
+                out.extend((fields.len() as u32).to_le_bytes());
+                fields.iter().for_each(|f| put(f, out));
+            }
+        }
+    }
+
+    fn take<'a>(b: &'a [u8], at: &mut usize, n: usize) -> Option<&'a [u8]> {
+        let s = b.get(*at..at.checked_add(n)?)?;
+        *at += n;
+        Some(s)
+    }
+
+    fn word(b: &[u8], at: &mut usize) -> Option<usize> {
+        Some(u32::from_le_bytes(take(b, at, 4)?.try_into().ok()?) as usize)
+    }
+
+    /// A value from bytes (None: they aren't one, or it's too deep or too long).
+    pub fn get(b: &[u8], at: &mut usize) -> Option<Val> {
+        get_deep(b, at, 0)
+    }
+
+    fn get_deep(b: &[u8], at: &mut usize, deep: u32) -> Option<Val> {
+        if deep > DEEPEST {
+            return None;
+        }
+        Some(match take(b, at, 1)?[0] {
+            0 => Val::Nothing,
+            1 => Val::Whole(i64::from_le_bytes(take(b, at, 8)?.try_into().ok()?)),
+            2 => Val::Number(f64::from_bits(u64::from_le_bytes(take(b, at, 8)?.try_into().ok()?))),
+            3 => Val::Truth(take(b, at, 1)?[0] != 0),
+            4 => {
+                let n = word(b, at)?;
+                Val::Text(String::from(core::str::from_utf8(take(b, at, n)?).ok()?))
+            }
+            5 => {
+                let n = word(b, at)?;
+                if n > MOST {
+                    return None;
+                }
+                let mut items = Vec::new();
+                for _ in 0..n {
+                    items.push(get_deep(b, at, deep + 1)?);
+                }
+                Val::List(items)
+            }
+            6 => {
+                let len = take(b, at, 1)?[0] as usize;
+                let name = String::from(core::str::from_utf8(take(b, at, len)?).ok()?);
+                let n = word(b, at)?;
+                if n > 4096 {
+                    return None;
+                }
+                let mut fields = Vec::new();
+                for _ in 0..n {
+                    fields.push(get_deep(b, at, deep + 1)?);
+                }
+                Val::Record(name, fields)
+            }
+            _ => return None,
+        })
+    }
+
+    /// A request: the part, the function, and what it's handed.
+    pub fn request(part: &str, function: &str, args: Vec<Val>) -> Vec<u8> {
+        let mut out = Vec::new();
+        for name in [part, function] {
+            out.push(name.len().min(255) as u8);
+            out.extend(&name.as_bytes()[..name.len().min(255)]);
+        }
+        put(&Val::List(args), &mut out);
+        out
+    }
+
+    /// A request read back: the part, the function, and what it's handed.
+    pub fn read_request(b: &[u8]) -> Option<(String, String, Vec<Val>)> {
+        let mut at = 0;
+        let mut name = || -> Option<String> {
+            let len = take(b, &mut at, 1)?[0] as usize;
+            Some(String::from(core::str::from_utf8(take(b, &mut at, len)?).ok()?))
+        };
+        let (part, function) = (name()?, name()?);
+        let Val::List(args) = get(b, &mut at)? else { return None };
+        (at == b.len()).then_some((part, function, args))
+    }
 }

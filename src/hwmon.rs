@@ -31,6 +31,10 @@
 //! (0x0b, or 0x04) at 0x60/0x61, once at start. After that only the monitor's index and data
 //! ports (base + 5 and + 6) are used, and only read: fan control is left to the board.
 //!
+//! Which chip an ID is, which registers to read, and what their values mean (each family's
+//! formulas, and the boards' names for the sensors) are the kernel's part
+//! `src/parts/hwmon.bravo`; this file finds the chip and reads the registers it's told.
+//!
 //! The boot option "testsensors=nuvoton" (or "ite", "fintek", "msi", "nct6775", "nct6776",
 //! "winbond", "w83667") adds a pretend chip with made-up readings, for checking without one
 //! (QEMU has none).
@@ -41,6 +45,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU16, Ordering::Relaxed};
+use crate::parts::Val;
 use crate::sync::Mutex;
 use crate::port::Port;
 
@@ -64,7 +69,7 @@ enum Kind {
 
 /// The monitor's I/O base (0: none found), the chip and its name.
 static BASE: AtomicU16 = AtomicU16::new(0);
-static CHIP: Mutex<Option<(Kind, &'static str)>> = Mutex::new(None);
+static CHIP: Mutex<Option<(Kind, String)>> = Mutex::new(None);
 /// The pretend chip's registers (boot option "testsensors").
 static TEST: Mutex<Option<fn(u16) -> u8>> = Mutex::new(None);
 
@@ -76,101 +81,39 @@ fn inb(port: u16) -> u8 {
     unsafe { Port::<u8>::new(port).read() }
 }
 
-fn nuvoton(id: u16) -> Option<(&'static str, Kind)> {
-    let (name, nct6798, extra) = match id & 0xfff8 {
-        0xc560 => ("Nuvoton NCT6779D", false, false),
-        0xc800 => ("Nuvoton NCT6791D", false, true),
-        0xc910 => ("Nuvoton NCT6792D", false, true),
-        0xd120 => ("Nuvoton NCT6793D", false, true),
-        0xd350 => ("Nuvoton NCT6795D", false, true),
-        0xd420 => ("Nuvoton NCT6796D", false, true),
-        0xd450 => ("Nuvoton NCT6797D", false, true),
-        0xd428 => ("Nuvoton NCT6798D", true, true),
-        0xd800 => ("Nuvoton NCT6799D", true, true),
+/// What the chip at a Super I/O port is, by its ID and maker (after the 0x87 0x87 key), or by
+/// its ID after ITE's key: its name, its family's `Kind`, and the logical device its monitor
+/// is in. The IDs and what they are: the kernel's part in Bravo `parts/hwmon.bravo`.
+fn chip_of(id: u16, maker: u16, ite: bool) -> Option<(String, Kind, u8)> {
+    let c = crate::parts::ask("hwmon", "chip_of", alloc::vec![Val::Whole(id as i64), Val::Whole(maker as i64), Val::Truth(ite)])?;
+    let kind = match c.field(0).whole() {
+        1 => Kind::Nuvoton { nct6798: c.field(2).truth(), extra: c.field(3).truth() },
+        2 => Kind::Ite { step: c.field(4).whole() as u32 },
+        3 => Kind::Fintek,
+        4 => Kind::NuvotonEc,
+        5 => Kind::NuvotonOld { nct6776: c.field(5).truth() },
+        6 => Kind::Winbond { sources: c.field(6).truth() },
         _ => return None,
     };
-    Some((name, Kind::Nuvoton { nct6798, extra }))
+    Some((c.field(1).text(), kind, c.field(7).whole() as u8))
 }
 
-/// The older Nuvoton chips, the ones for MSI, and Winbond's (the same key and ID registers).
-fn nuvoton_other(id: u16) -> Option<(&'static str, Kind)> {
-    Some(match id & 0xfff0 {
-        0xc730 => ("Nuvoton NCT6683D", Kind::NuvotonEc),
-        0xd440 => ("Nuvoton NCT6686D", Kind::NuvotonEc),
-        0xd590 => ("Nuvoton NCT6687D", Kind::NuvotonEc),
-        0xb470 => ("Nuvoton NCT6775F", Kind::NuvotonOld { nct6776: false }),
-        0xc330 => ("Nuvoton NCT6776F", Kind::NuvotonOld { nct6776: true }),
-        0x8850 => ("Winbond W83627EHF", Kind::Winbond { sources: false }),
-        0x8860 => ("Winbond W83627EHG", Kind::Winbond { sources: false }),
-        0xa020 => ("Winbond W83627DHG", Kind::Winbond { sources: false }),
-        0xb070 => ("Winbond W83627DHG-P", Kind::Winbond { sources: false }),
-        0xa510 => ("Winbond W83667HG", Kind::Winbond { sources: false }),
-        0xb350 => ("Winbond W83667HG-B", Kind::Winbond { sources: true }),
-        _ => return None,
-    })
-}
-
-fn fintek(id: u16) -> Option<&'static str> {
-    Some(match id {
-        0x0541 => "Fintek F71882FG",
-        0x0723 => "Fintek F71889FG",
-        0x0909 => "Fintek F71889ED",
-        0x1005 => "Fintek F71889A",
-        0x0601 => "Fintek F71862FG",
-        0x1106 => "Fintek F71868A",
-        0x0814 => "Fintek F71869",
-        0x1007 => "Fintek F71869A",
-        0x0901 => "Fintek F71808E",
-        0x1001 => "Fintek F71808A",
-        _ => return None,
-    })
-}
-
-fn ite(id: u16) -> Option<(&'static str, Kind)> {
-    let name = match id {
-        0x8603 => "ITE IT8603E",
-        0x8607 => "ITE IT8607E",
-        0x8613 => "ITE IT8613E",
-        0x8620 => "ITE IT8620E",
-        0x8622 => "ITE IT8622E",
-        0x8625 => "ITE IT8625E",
-        0x8628 => "ITE IT8628E",
-        0x8655 => "ITE IT8655E",
-        0x8665 => "ITE IT8665E",
-        0x8686 => "ITE IT8686E",
-        0x8688 => "ITE IT8688E",
-        0x8689 => "ITE IT8689E",
-        0x8695 => "ITE IT8695E",
-        0x8705 => "ITE IT8705F",
-        0x8712 => "ITE IT8712F",
-        0x8716 => "ITE IT8716F",
-        0x8718 => "ITE IT8718F",
-        0x8720 => "ITE IT8720F",
-        0x8721 => "ITE IT8721F",
-        0x8726 => "ITE IT8726F",
-        0x8728 => "ITE IT8728F",
-        0x8732 => "ITE IT8732F",
-        0x8771 => "ITE IT8771E",
-        0x8772 => "ITE IT8772E",
-        0x8781 => "ITE IT8781F",
-        0x8782 => "ITE IT8782F",
-        0x8783 => "ITE IT8783E",
-        0x8786 => "ITE IT8786E",
-        0x8790 => "ITE IT8790E",
-        0x8792 => "ITE IT8792E",
-        _ => return None,
+/// A chip as the part takes it.
+fn chip_val(kind: Kind, name: &str) -> Val {
+    let (family, nct6798, extra, step, nct6776, sources) = match kind {
+        Kind::Nuvoton { nct6798, extra } => (1, nct6798, extra, 0, false, false),
+        Kind::Ite { step } => (2, false, false, step as i64, false, false),
+        Kind::Fintek => (3, false, false, 0, false, false),
+        Kind::NuvotonEc => (4, false, false, 0, false, false),
+        Kind::NuvotonOld { nct6776 } => (5, false, false, 0, nct6776, false),
+        Kind::Winbond { sources } => (6, false, false, 0, false, sources),
     };
-    let step = match id {
-        0x8705 | 0x8712 | 0x8716 | 0x8718 | 0x8720 | 0x8726 => 1600,
-        0x8732 | 0x8792 => 1090,
-        _ => 1200,
-    };
-    Some((name, Kind::Ite { step }))
+    Val::Record(String::from("Chip"), alloc::vec![Val::Whole(family), Val::Text(String::from(name)), Val::Truth(nct6798), Val::Truth(extra), Val::Whole(step), Val::Truth(nct6776), Val::Truth(sources), Val::Whole(0)])
 }
 
 /// Look for the chip (once, at start). Returns what was found, for the log.
 pub fn init() -> String {
-    if let Some((kind, name)) = *CHIP.lock() {
+    if let Some((kind, name)) = CHIP.lock().clone() {
         if TEST.lock().is_some() {
             BASE.store(0x290, Relaxed);
             return format!("{} (pretend, boot option \"testsensors\") {:?}", name, kind);
@@ -187,18 +130,12 @@ pub fn init() -> String {
         outb(sio, 0x87);
         let id = (reg(0x20) as u16) << 8 | reg(0x21) as u16;
         let maker = (reg(0x23) as u16) << 8 | reg(0x24) as u16;
-        let found = if let Some((name, kind)) = nuvoton(id) {
-            Some((name, kind, 0x0b))
-        } else if maker == 0x1934 {
-            fintek(id).map(|name| (name, Kind::Fintek, 0x04))
-        } else {
-            nuvoton_other(id).map(|(name, kind)| (name, kind, 0x0b))
-        };
+        let found = chip_of(id, maker, false);
         // Smaller relatives with layouts of their own (NCT6106D, NCT6116D, W83627UHG).
-        if found.is_none() && matches!(id & 0xfff0, 0xc450 | 0xd280 | 0xa230) {
+        if found.is_none() && crate::parts::ask("hwmon", "unread_nuvoton", alloc::vec![Val::Whole(id as i64)]).is_some_and(|v| v.truth()) {
             seen = format!("a Nuvoton chip Theos doesn't read (ID {:#06x}) at {:#x}", id, sio);
         }
-        let base = found.map_or(0, |(_, _, ldn)| monitor_base(sio, ldn));
+        let base = found.as_ref().map_or(0, |(_, _, ldn)| monitor_base(sio, *ldn));
         outb(sio, 0xaa);
         if let Some((name, kind, _)) = found {
             return found_chip(name, kind, id, sio, base);
@@ -208,11 +145,11 @@ pub fn init() -> String {
             outb(sio, b);
         }
         let id = (reg(0x20) as u16) << 8 | reg(0x21) as u16;
-        let found = ite(id);
-        let base = if found.is_some() { monitor_base(sio, 0x04) } else { 0 };
+        let found = chip_of(id, 0, true);
+        let base = found.as_ref().map_or(0, |(_, _, ldn)| monitor_base(sio, *ldn));
         outb(sio, 0x02);
         outb(sio + 1, 0x02);
-        if let Some((name, kind)) = found {
+        if let Some((name, kind, _)) = found {
             return found_chip(name, kind, id, sio, base);
         }
     }
@@ -232,13 +169,14 @@ fn monitor_base(sio: u16, ldn: u8) -> u16 {
     if reg(0x30) & 1 != 0 { base } else { 0 }
 }
 
-fn found_chip(name: &'static str, kind: Kind, id: u16, sio: u16, base: u16) -> String {
+fn found_chip(name: String, kind: Kind, id: u16, sio: u16, base: u16) -> String {
     if base == 0 {
         return format!("{} (ID {:#06x}) at {:#x}, monitor switched off", name, id, sio);
     }
     BASE.store(base, Relaxed);
+    let line = format!("{} (ID {:#06x}) at {:#x}, monitor at {:#x}", name, id, sio, base);
     *CHIP.lock() = Some((kind, name));
-    format!("{} (ID {:#06x}) at {:#x}, monitor at {:#x}", name, id, sio, base)
+    line
 }
 
 /// Boot option "testsensors=nuvoton|ite|fintek|msi|nct6775|nct6776|winbond|w83667": a pretend
@@ -254,7 +192,7 @@ pub fn set_test(which: &str) {
         "w83667" => (Kind::Winbond { sources: true }, "Winbond W83667HG-B", test_winbond),
         _ => (Kind::Nuvoton { nct6798: false, extra: true }, "Nuvoton NCT6796D", test_nuvoton),
     };
-    *CHIP.lock() = Some((kind, name));
+    *CHIP.lock() = Some((kind, String::from(name)));
     *TEST.lock() = Some(regs);
 }
 
@@ -278,341 +216,74 @@ fn rd(base: u16, kind: Kind, reg: u16) -> u8 {
     inb(base + 6)
 }
 
-fn rd16(base: u16, kind: Kind, reg: u16) -> u16 {
-    (rd(base, kind, reg) as u16) << 8 | rd(base, kind, reg + 1) as u16
-}
-
 /// What the chip reads now.
 #[derive(Clone, Default)]
 pub struct Readings {
-    pub chip: &'static str,
+    pub chip: String,
     /// Name and milli-degrees Celsius.
     pub temps: Vec<(String, i32)>,
     /// Header name and RPM.
     pub fans: Vec<(String, u32)>,
     /// Name and millivolts.
-    pub volts: Vec<(&'static str, u32)>,
-}
-
-/// What each Nuvoton temperature source is (nct6779_temp_label and later). The AUXTIN inputs
-/// are wired differently on every board, and unconnected ones read nonsense (96 and 83 degrees
-/// on an ASUS ROG STRIX B550-F), so they're left out.
-fn source_name(src: u8) -> &'static str {
-    match src {
-        1 => "Motherboard",
-        2 => "CPU socket",
-        16 => "CPU (as the board reads it)",
-        _ => "",
-    }
+    pub volts: Vec<(String, u32)>,
 }
 
 /// The board, for its wiring: ASUS boards put the CPU fan on header 2 and chassis fans
 /// around it; the ROG STRIX B550-F halves the core voltage before the chip and divides +5 V
-/// and +12 V (LibreHardwareMonitor's board table).
-fn board() -> (bool, bool) {
+/// and +12 V (LibreHardwareMonitor's board table); MSI wires the CPU fan to the NCT668x's
+/// first input and the pump to its second.
+fn board() -> (bool, bool, bool) {
     let b = crate::smbios::get();
-    let asus = b.is_some_and(|b| b.board_maker.to_ascii_uppercase().starts_with("ASUS"));
+    let maker = |m: &str| b.is_some_and(|b| b.board_maker.to_ascii_uppercase().starts_with(m));
     let b550f = b.is_some_and(|b| b.board_product.to_ascii_uppercase().starts_with("ROG STRIX B550-F"));
-    (asus, b550f)
+    (maker("ASUS"), b550f, maker("MICRO-STAR"))
 }
 
-fn fan_name(header: u32, asus: bool) -> String {
-    match (asus, header) {
-        (true, 1) => String::from("Chassis fan 1"),
-        (true, 2) => String::from("CPU fan"),
-        (true, 3) => String::from("Chassis fan 2"),
-        (true, 4) => String::from("Chassis fan 3"),
-        (true, 5) => String::from("AIO pump"),
-        _ => format!("Fan header {}", header),
-    }
+/// The readings of a Nuvoton NCT6796D whose registers say what `regs` says, for
+/// `selftest=parts` (an ordinary board).
+pub fn readings_for_test(regs: fn(u16) -> u8) -> Option<Readings> {
+    let kind = Kind::Nuvoton { nct6798: false, extra: true };
+    let c = chip_val(kind, "Nuvoton NCT6796D");
+    let order = crate::parts::ask("hwmon", "registers", alloc::vec![c.clone(), Val::Truth(false)])?;
+    let values: Vec<Val> = order.items().iter().map(|r| Val::Whole(regs(r.whole() as u16) as i64)).collect();
+    let r = crate::parts::ask("hwmon", "readings", alloc::vec![c, Val::Truth(false), Val::Truth(false), Val::Truth(false), order, Val::List(values)])?;
+    let each = |k: usize| r.field(k).items().iter().map(|g| (g.field(0).text(), g.field(1).whole())).collect::<Vec<_>>();
+    Some(Readings {
+        chip: String::from("Nuvoton NCT6796D"),
+        temps: each(0).into_iter().map(|(n, v)| (n, v as i32)).collect(),
+        fans: each(1).into_iter().map(|(n, v)| (n, v as u32)).collect(),
+        volts: each(2).into_iter().map(|(n, v)| (n, v as u32)).collect(),
+    })
 }
 
-/// Read everything (None: no chip).
+/// Read everything (None: no chip): the registers the chip's readings come from, each read
+/// (and only read), and what their values say: which registers, and what they say, are the
+/// kernel's part in Bravo `parts/hwmon.bravo`.
 pub fn read() -> Option<Readings> {
     let base = BASE.load(Relaxed);
-    let (kind, chip) = (*CHIP.lock())?;
+    let (kind, chip) = CHIP.lock().clone()?;
     if base == 0 {
         return None;
     }
-    let mut r = Readings { chip, ..Readings::default() };
-    match kind {
-        Kind::Nuvoton { nct6798, extra } => read_nuvoton(base, kind, nct6798, extra, &mut r),
-        Kind::Ite { step } => read_ite(base, kind, step, &mut r),
-        Kind::Fintek => read_fintek(base, kind, &mut r),
-        Kind::NuvotonEc => read_ec(base, kind, &mut r),
-        Kind::NuvotonOld { nct6776 } => read_old(base, kind, Some(nct6776), false, &mut r),
-        Kind::Winbond { sources } => read_old(base, kind, None, sources, &mut r),
-    }
-    Some(r)
-}
-
-/// The NCT6683D, NCT6686D and NCT6687D (nct6683.c): what each monitor channel measures is in
-/// its source register; thermistors are numbered as the chip numbers them (which one sits
-/// where differs by board).
-fn read_ec(base: u16, kind: Kind, r: &mut Readings) {
-    let rd = |reg: u16| rd(base, kind, reg);
-    let mut cpu = false;
-    for ch in 0..32u16 {
-        let src = rd(0x1a0 + ch) & 0x7f;
-        let raw = rd16(base, kind, 0x100 + ch * 2);
-        // Temperatures: whole degrees, and a half in the low byte's top bit.
-        let mc = (raw as i16 as i32) / 128 * 500;
-        let name = match src {
-            0x01 => String::from("Sensor chip"),
-            0x08..=0x0a => format!("Board sensor {}", src as u32 - 0x08 + 15),
-            0x0b..=0x18 => format!("Board sensor {}", src as u32 - 0x0b + 1),
-            // The processor, as the chip reads it over PECI (Intel) or TSI (AMD).
-            0x20..=0x23 | 0x42..=0x49 if !cpu => {
-                cpu = true;
-                String::from("CPU (as the board reads it)")
-            }
-            0x30 | 0x31 => String::from("Chipset"),
-            // The chip's own supplies: 16 mV a step in the high byte, doubled inside the chip.
-            0x60 | 0x61 | 0x64 => {
-                let mv = (raw >> 8) as u32 * 32;
-                let name = match src {
-                    0x60 => "3.3 V",
-                    0x61 => "3.3 V standby",
-                    _ => "Battery",
-                };
-                if mv > 0 && !r.volts.iter().any(|(n, _)| *n == name) {
-                    r.volts.push((name, mv));
-                }
-                continue;
-            }
-            _ => continue,
-        };
-        // Unconnected inputs read as nonsense; keep what a real sensor could say.
-        if (1000..=125_000).contains(&mc) && !r.temps.iter().any(|(n, _)| *n == name) {
-            r.temps.push((name, mc));
-        }
-    }
-    // Fans in RPM, the inputs in use marked in their configuration. MSI wires the CPU fan
-    // to the first, the pump header to the second, then the system fans.
-    let msi = crate::smbios::get().is_some_and(|b| b.board_maker.to_ascii_uppercase().starts_with("MICRO-STAR"));
-    for k in 0..16u16 {
-        if rd(0x1c0 + k) & 0x80 == 0 {
-            continue;
-        }
-        let rpm = rd16(base, kind, 0x140 + k * 2) as u32;
-        let name = match (msi, k) {
-            (true, 0) => String::from("CPU fan"),
-            (true, 1) => String::from("Pump fan"),
-            (true, _) => format!("System fan {}", k - 1),
-            _ => format!("Fan header {}", k + 1),
-        };
-        if k < 2 || rpm > 0 {
-            r.fans.push((name, if rpm == 0xffff { 0 } else { rpm }));
-        }
-    }
-}
-
-/// The NCT6775F and NCT6776F (`nct6776`: Some) and Winbond's W83627EHF, W83627DHG and
-/// W83667HG (None), which share most of a layout.
-fn read_old(base: u16, kind: Kind, nct6776: Option<bool>, sources: bool, r: &mut Readings) {
-    let rd = |reg: u16| rd(base, kind, reg);
-    let rd16 = |reg: u16| rd16(base, kind, reg);
-    // What a temperature source is: the motherboard's sensor, the CPU socket's, or the CPU
-    // itself over PECI or AMD's TSI (nct6775_temp_label, nct6776_temp_label,
-    // w83667hg_b_temp_label); the rest are wired differently on every board.
-    let name_of = |src: u8| match (nct6776, src) {
-        (None, 0) | (Some(_), 1) => "Motherboard",
-        (None, 1) | (Some(_), 2) => "CPU socket",
-        (None, 3..=7) | (Some(false), 4 | 5) | (Some(true), 12) => "CPU (as the board reads it)",
-        _ => "",
-    };
-    // Channels: the register, whether it's 9 bits wide (a half degree in the second byte's
-    // top bit), and its source.
-    let mut channels: Vec<(u16, bool, u8)> = Vec::new();
-    match nct6776 {
-        Some(_) => {
-            for (k, &tr) in [0x027u16, 0x150, 0x250, 0x62b, 0x62c, 0x62d].iter().enumerate() {
-                channels.push((tr, tr == 0x150 || tr == 0x250, rd(0x621 + k as u16) & 0x1f));
-            }
-        }
-        None if sources => {
-            let (a, b) = (rd(0x4a), rd(0x49));
-            channels.extend([(0x027, false, a >> 5), (0x150, true, b & 7), (0x250, true, (b >> 4) & 7)]);
-        }
-        None => channels.extend([(0x027, false, 0), (0x150, true, 1)]),
-    }
-    for (tr, wide, src) in channels {
-        let raw = if wide { rd16(tr) } else { (rd(tr) as u16) << 8 };
-        let mc = (raw as i16 as i32) / 128 * 500;
-        let name = name_of(src);
-        if !name.is_empty() && (1000..=125_000).contains(&mc) && !r.temps.iter().any(|(n, _)| n == name) {
-            r.temps.push((String::from(name), mc));
-        }
-    }
-    let (asus, _) = board();
-    match nct6776 {
-        // 13-bit counts: five bits in the second byte, eight above them in the first.
-        Some(true) => {
-            for (k, &fr) in [0x630u16, 0x632, 0x634, 0x636, 0x638].iter().enumerate() {
-                let v = rd16(fr) as u32;
-                let count = (v & 0x1f) | (v & 0xff00) >> 3;
-                let rpm = if v & 0xff1f == 0xff1f || count == 0 { 0 } else { 1_350_000 / count };
-                if k < 3 || rpm > 0 {
-                    r.fans.push((fan_name(k as u32 + 1, asus), rpm));
-                }
-            }
-        }
-        // 16-bit counts, each fan with a divider (three bits, in 0x506 and 0x507).
-        Some(false) => {
-            let (d1, d2) = (rd(0x506) as u32, rd(0x507) as u32);
-            let div = [d1 & 7, (d1 >> 4) & 7, d2 & 7, (d2 >> 4) & 7];
-            for (k, &fr) in [0x630u16, 0x632, 0x634, 0x636].iter().enumerate() {
-                let count = rd16(fr) as u32;
-                let rpm = if count == 0 || count == 0xffff { 0 } else { 1_350_000 / (count << div[k]) };
-                if k < 3 || rpm > 0 {
-                    r.fans.push((fan_name(k as u32 + 1, asus), rpm));
-                }
-            }
-        }
-        // Winbond: 8-bit counts; each divider's bits are in three places.
-        None => {
-            let (a, b, c) = (rd(0x47) as u32, rd(0x4b) as u32, rd(0x5d) as u32);
-            let div = [(a >> 4) & 3 | (c >> 3) & 4, (a >> 6) & 3 | (c >> 4) & 4, (b >> 6) & 3 | (c >> 5) & 4];
-            for (k, &fr) in [0x28u16, 0x29, 0x2a].iter().enumerate() {
-                let count = rd(fr) as u32;
-                let rpm = if count == 0 || count == 255 { 0 } else { 1_350_000 / (count << div[k]) };
-                r.fans.push((fan_name(k as u32 + 1, asus), rpm));
-            }
-        }
-    }
-    // Voltages: 8 mV a step for the core, 16 for the 3.3 V supplies (halved inside the chip).
-    for (name, reg, scale) in [("CPU core", 0x20u16, 8u32), ("3.3 V", 0x23, 16), ("3.3 V standby", 0x550, 16), ("Battery", 0x551, 16)] {
-        let v = rd(reg) as u32;
-        if v > 0 && v != 0xff {
-            r.volts.push((name, v * scale));
-        }
-    }
+    let (asus, b550f, msi) = board();
+    let c = chip_val(kind, &chip);
+    let regs = crate::parts::ask("hwmon", "registers", alloc::vec![c.clone(), Val::Truth(b550f)])?;
+    let values: Vec<Val> = regs.items().iter().map(|r| Val::Whole(rd(base, kind, r.whole() as u16) as i64)).collect();
     // Leave the chip on bank 0, as the firmware expects to find it.
-    if TEST.lock().is_none() {
+    if TEST.lock().is_none() && matches!(kind, Kind::Nuvoton { .. } | Kind::NuvotonOld { .. } | Kind::Winbond { .. }) {
         outb(base + 5, 0x4e);
         outb(base + 6, 0);
     }
+    let r = crate::parts::ask("hwmon", "readings", alloc::vec![c, Val::Truth(asus), Val::Truth(b550f), Val::Truth(msi), regs, Val::List(values)])?;
+    let each = |k: usize| r.field(k).items().iter().map(|g| (g.field(0).text(), g.field(1).whole())).collect::<Vec<_>>();
+    Some(Readings {
+        chip,
+        temps: each(0).into_iter().map(|(n, v)| (n, v as i32)).collect(),
+        fans: each(1).into_iter().map(|(n, v)| (n, v as u32)).collect(),
+        volts: each(2).into_iter().map(|(n, v)| (n, v as u32)).collect(),
+    })
 }
 
-fn read_nuvoton(base: u16, kind: Kind, nct6798: bool, extra: bool, r: &mut Readings) {
-    let rd = |reg: u16| rd(base, kind, reg);
-    let rd16 = |reg: u16| rd16(base, kind, reg);
-    // Temperatures: channels with a source each (NCT6779_REG_TEMP and _TEMP_SOURCE); the value
-    // is a byte in degrees, or for 0x150 a 9-bit value in half degrees.
-    let mut channels = Vec::from([(0x027u16, 0x621u16), (0x150, 0x622)]);
-    if extra {
-        channels.extend([(0x670, 0xc26), (0x672, 0xc27), (0x674, 0xc28), (0x676, 0xc29), (0x678, 0xc2a), (0x67a, 0xc2b)]);
-    }
-    let mut seen = Vec::new();
-    for (tr, sr) in channels {
-        let src = rd(sr) & 0x1f;
-        if src == 0 || seen.contains(&src) {
-            continue;
-        }
-        seen.push(src);
-        let raw = if tr == 0x150 { rd16(tr) } else { (rd(tr) as u16) << 8 };
-        let mc = (raw as i16 as i32) / 128 * 500;
-        let name = source_name(src);
-        // Unconnected inputs read as nonsense; keep what a real sensor could say.
-        if !name.is_empty() && (-40_000..=125_000).contains(&mc) && !r.temps.iter().any(|(n, _)| n == name) {
-            r.temps.push((String::from(name), mc));
-        }
-    }
-    // The processor's own temperature, as the newer chips read it over AMD SB-TSI (8.3 format).
-    if nct6798 {
-        for &tr in &[0x409u16, 0x40b] {
-            let raw = rd16(tr);
-            if raw != 0 && raw != 0xffff {
-                let mc = (raw >> 5) as i32 * 125;
-                if (0..=125_000).contains(&mc) && !r.temps.iter().any(|(n, _)| n == "CPU (as the board reads it)") {
-                    r.temps.push((String::from("CPU (as the board reads it)"), mc));
-                }
-            }
-        }
-    }
-    let (asus, b550f) = board();
-    // Fans: 16-bit RPM (NCT6779_REG_FAN).
-    for (k, &fr) in [0x4c0u16, 0x4c2, 0x4c4, 0x4c6, 0x4c8, 0x4ca, 0x4ce].iter().enumerate() {
-        let rpm = rd16(fr) as u32;
-        if rpm != 0xffff {
-            r.fans.push((fan_name(k as u32 + 1, asus), rpm));
-        }
-    }
-    // Voltages (hundredths of a millivolt a step; scale_in, scale_in_6798): the core's step
-    // differs; on boards whose resistors are known, the inputs behind them too.
-    let core = if b550f { 1600 } else if nct6798 { 800 } else { 888 };
-    let mut inputs: Vec<(&'static str, u16, u32)> = Vec::from([("CPU core", 0x480u16, core), ("3.3 V", 0x483, 1600), ("3.3 V standby", 0x487, 1600), ("Battery", 0x488, 1600)]);
-    if b550f {
-        inputs.push(("+5 V", 0x481, 4000));
-        inputs.push(("+12 V", 0x484, 9600));
-    }
-    for (name, reg, scale) in inputs {
-        let mv = (rd(reg) as u32 * scale + 50) / 100;
-        if mv > 0 {
-            r.volts.push((name, mv));
-        }
-    }
-    // Leave the chip on bank 0, as the firmware expects to find it.
-    if TEST.lock().is_none() {
-        outb(base + 5, 0x4e);
-        outb(base + 6, 0);
-    }
-}
-
-fn read_ite(base: u16, kind: Kind, step: u32, r: &mut Readings) {
-    let rd = |reg: u16| rd(base, kind, reg);
-    // Temperatures 1-3: signed whole degrees; -128 (and 127) mean nothing's connected.
-    for (k, reg) in [0x29u16, 0x2a, 0x2b].iter().enumerate() {
-        let t = rd(*reg) as i8 as i32;
-        if (-40..=125).contains(&t) && t != 0 {
-            r.temps.push((format!("Temperature {}", k + 1), t * 1000));
-        }
-    }
-    // Fans: 16-bit counts (low byte, then the high one elsewhere), when the chip is counting
-    // in 16 bits (register 0x0c's low bits; every chip of the last fifteen years does). Fans 1-3
-    // are listed even when stopped; 4-6 only when turning (not every chip has them).
-    let sixteen = rd(0x0c) & 7 == 7 || step != 1600;
-    if sixteen {
-        let lo = [0x0du16, 0x0e, 0x0f, 0x80, 0x82, 0x4c];
-        let hi = [0x18u16, 0x19, 0x1a, 0x81, 0x83, 0x4d];
-        for k in 0..6 {
-            let count = rd(hi[k]) as u32 * 256 + rd(lo[k]) as u32;
-            let rpm = if count == 0 || count == 0xffff { 0 } else { 1_350_000 / (2 * count) };
-            if k < 3 || rpm > 0 {
-                r.fans.push((format!("Fan header {}", k + 1), rpm));
-            }
-        }
-    }
-    let mv = (rd(0x20) as u32 * step + 50) / 100;
-    if mv > 0 {
-        r.volts.push(("CPU core", mv));
-    }
-}
-
-fn read_fintek(base: u16, kind: Kind, r: &mut Readings) {
-    let rd = |reg: u16| rd(base, kind, reg);
-    for (k, reg) in [0x72u16, 0x74, 0x76].iter().enumerate() {
-        let t = rd(*reg) as i32;
-        if (1..=125).contains(&t) {
-            r.temps.push((format!("Temperature {}", k + 1), t * 1000));
-        }
-    }
-    // Fans: 16-bit counts, high byte first; 0x0fff and up mean stopped.
-    for k in 0..4u16 {
-        let count = rd16(base, kind, 0xa0 + 16 * k) as u32;
-        let rpm = if count == 0 || count >= 0x0fff { 0 } else { 1_500_000 / count };
-        if k < 2 || rpm > 0 {
-            r.fans.push((format!("Fan header {}", k + 1), rpm));
-        }
-    }
-    // 3.3 V: 8 mV steps, halved inside the chip.
-    let mv = rd(0x20) as u32 * 16;
-    if mv > 0 {
-        r.volts.push(("3.3 V", mv));
-    }
-}
-
-/// The pretend chips' registers: a desktop at rest.
 fn test_nuvoton(reg: u16) -> u8 {
     match reg {
         0x621 => 1,     // channel 0: the motherboard sensor

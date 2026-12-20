@@ -1288,6 +1288,10 @@ impl Process {
                 });
                 self.regs.answer(answer.unwrap_or(call::NONE));
             }
+            call::PART => {
+                let answer = part_asked(&self.mem, a, b, c, d);
+                self.regs.answer(answer);
+            }
             call::DAYS => {
                 let (y, m) = ((a >> 8) as u16, (a & 255) as u8);
                 let days = (1..=12).contains(&m).then(|| crate::parts::month_days(crate::places::chosen_now(), y, m, crate::settings::clock24())).flatten();
@@ -2346,7 +2350,7 @@ enum Origin {
 }
 
 /// What an app has been shown of the files: each entry by the handle it was given
-/// (`wire`), kept here on the first core so an app can't ask for anything it wasn't shown;
+/// (`bravo_values`), kept here on the first core so an app can't ask for anything it wasn't shown;
 /// files it's writing a piece at a time; the last reply too big for its buffer.
 struct Files {
     entries: Vec<(Origin, crate::fs::DirEntry)>,
@@ -2385,7 +2389,7 @@ impl Files {
         w.entry(h, d, size, mtime, &name);
     }
 
-    /// One request (`wire`): its reply.
+    /// One request (`bravo_values`): its reply.
     fn serve(&mut self, storage: &mut crate::library::Storage, usb: &mut crate::usb::Usb, req: &[u8]) -> Vec<u8> {
         use crate::appabi::wire::{op, R, W, BAD, OK};
         use crate::fs::FsError;
@@ -2679,6 +2683,35 @@ fn player(v: u64) -> u32 {
     }
 }
 
+/// The functions of Theos's parts an app may ask for (`call::PART`): those that only work
+/// values out, for what apps carry of the kernel's own code (the contacts' file, spelling).
+const PARTS_FOR_APPS: [(&str, &[&str]); 2] = [
+    ("contacts", &["read_vcard", "vcard", "birthday_text", "read_birthday"]),
+    ("spell", &["distance", "sound_key", "sound_keys", "sound_swaps", "edits", "ranked"]),
+];
+
+/// An app's `call::PART`: the request read from its memory (at most 8 MB), the function asked
+/// for if it's one an app may, and the answer written where it said, if it fits. Answers the
+/// answer's length, or `NONE`.
+fn part_asked(mem: &Mutex<Memory>, at: u64, len: u64, out: u64, room: u64) -> u64 {
+    use crate::appabi::bravo_values as wire;
+    if len > 8 << 20 {
+        return call::NONE;
+    }
+    let Some(request) = mem.lock().read(at, len as usize) else { return call::NONE };
+    let Some((part, function, args)) = wire::read_request(&request) else { return call::NONE };
+    if !PARTS_FOR_APPS.iter().any(|(p, fs)| *p == part && fs.contains(&function.as_str())) {
+        return call::NONE;
+    }
+    let Some(answer) = crate::parts::ask(&part, &function, args) else { return call::NONE };
+    let mut bytes = Vec::new();
+    wire::put(&answer, &mut bytes);
+    if bytes.len() as u64 <= room && !mem.lock().write(out, &bytes) {
+        return call::NONE;
+    }
+    bytes.len() as u64
+}
+
 /// A key as `call::KEY` answers it.
 fn key_code(k: Option<crate::keys::Key>) -> u64 {
     use crate::keys::Key;
@@ -2919,7 +2952,7 @@ impl Hosted {
     }
 
     /// Open this in it (from Files, the search, a "carry on" card): the files it's given
-    /// are handles of its own (`wire`), and it's told with `event::OPEN`.
+    /// are handles of its own (`bravo_values`), and it's told with `event::OPEN`.
     pub fn open(&mut self, what: ToOpen) {
         let mut w = crate::appabi::wire::W::new();
         match what {

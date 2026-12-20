@@ -1,0 +1,241 @@
+-- A laptop's batteries in Bravo: what the firmware's battery packages say (`_BIX`, `_BIF` and
+-- `_BST`, each element as a number or words: src/battery.rs runs the firmware's own code for
+-- them and hands their elements here), and the charge, the time left and the health worked
+-- out from that. One of the kernel's parts. Step for step as Theos's Rust did it before
+-- (`tools/bravotest` holds it against that).
+
+use machine
+
+-- An element of a package: its number's low 32 bits (nothing: it isn't one), and its words.
+record Element
+    number: maybe whole
+    words: text
+end
+
+-- What a battery is: its capacities in mWh (otherwise mAh), as designed and full now, its
+-- design voltage (mV), cycles, and names.
+record Info
+    mwh: truth
+    design: maybe whole
+    full: maybe whole
+    voltage: maybe whole
+    cycles: maybe whole
+    model: text
+    serial: text
+    chemistry: text
+    maker: text
+end
+
+-- Its state now.
+record State
+    charging: truth
+    discharging: truth
+    critical: truth
+    remaining: maybe whole
+    rate: maybe whole
+    voltage: maybe whole
+end
+
+-- A battery, as the figures need it (`full` and `design` from its Info; `avg_rate` the rate
+-- smoothed over a couple of minutes).
+record Battery
+    present: truth
+    charging: truth
+    discharging: truth
+    remaining: maybe whole
+    rate: maybe whole
+    avg_rate: maybe whole
+    full: maybe whole
+    design: maybe whole
+end
+
+-- A 32-bit value from a package; all ones means "unknown".
+function value(p: list of Element, at: whole) returns maybe whole
+    if at < count(p) then
+        if have v = p[at + 1].number then
+            if v is not 0xFFFFFFFF then
+                return v
+            end
+        end
+    end
+    return nothing
+end
+
+-- What `_BIX` (`bix`: ACPI 4 and later) or `_BIF` says.
+function info(bix: truth, p: list of Element) returns Info
+    var at = [1, 2, 3, 5, 8, 16, 17, 18, 19]
+    if not bix then
+        at = [0, 1, 2, 4, -1, 9, 10, 11, 12]
+    end
+    var cycles: maybe whole = nothing
+    if bix then
+        if have c = value(p, 8) then
+            if c > 0 then
+                cycles = c
+            end
+        end
+    end
+    return Info(
+        mwh: (value(p, at[1]) or else -1) is 0,
+        design: value(p, at[2]),
+        full: value(p, at[3]),
+        voltage: value(p, at[4]),
+        cycles: cycles,
+        model: p[at[6] + 1].words,
+        serial: p[at[7] + 1].words,
+        chemistry: p[at[8] + 1].words,
+        maker: p[at[9] + 1].words,
+    )
+end
+
+-- What `_BST` says.
+function state(p: list of Element) returns State
+    let s = value(p, 0) or else 0
+    let discharging = bits_and(s, 1) is not 0
+    var rate: maybe whole = nothing
+    if have r = value(p, 1) then
+        -- (Some firmware says the rate as a number below nothing while discharging.)
+        var v = r
+        if bits_and(r, 0x80000000) is not 0 then
+            v = bits_and(0x100000000 - r, 0xFFFFFFFF)
+        end
+        if v < 0x80000000 then
+            rate = v
+        end
+    end
+    return State(
+        charging: bits_and(s, 2) is not 0 and not discharging,
+        discharging: discharging,
+        critical: bits_and(s, 4) is not 0,
+        remaining: value(p, 2),
+        rate: rate,
+        voltage: value(p, 3),
+    )
+end
+
+-- What it holds when full: now, or else as designed.
+function full(b: Battery) returns maybe whole
+    if have f = b.full then
+        if f > 0 then
+            return f
+        end
+    end
+    if have d = b.design then
+        if d > 0 then
+            return d
+        end
+    end
+    return nothing
+end
+
+-- Its charge, 0 to 100.
+function percent(b: Battery) returns maybe whole
+    if have r = b.remaining then
+        if have f = full(b) then
+            return min(100, (r * 100 + f div 2) div f)
+        end
+    end
+    return nothing
+end
+
+-- Minutes until it's empty (discharging) or full (charging), if it says how fast.
+function minutes(b: Battery) returns maybe whole
+    var rate = b.avg_rate or else (b.rate or else 0)
+    if b.avg_rate is nothing then
+        rate = b.rate or else 0
+    end
+    if rate <= 0 then
+        return nothing
+    end
+    if have r = b.remaining then
+        var left = 0
+        if b.discharging then
+            left = r
+        else if b.charging then
+            if have f = full(b) then
+                left = max(0, f - r)
+            else
+                return nothing
+            end
+        else
+            return nothing
+        end
+        let m = left * 60 div rate
+        if m < 100 * 60 then
+            return m
+        end
+    end
+    return nothing
+end
+
+-- What it holds now against what it held new, 0 to 100.
+function health(b: Battery) returns maybe whole
+    if have f = b.full then
+        if have d = b.design then
+            if f > 0 and d > 0 then
+                return min(100, f * 100 div d)
+            end
+        end
+    end
+    return nothing
+end
+
+-- The charge of all the batteries there together, 0 to 100.
+function all_percent(batteries: list of Battery) returns maybe whole
+    var r = 0
+    var f = 0
+    for each b in batteries
+        if b.present then
+            if have rb = b.remaining then
+                if have fb = full(b) then
+                    r = r + rb
+                    f = f + fb
+                else
+                    return nothing
+                end
+            else
+                return nothing
+            end
+        end
+    end
+    if f is 0 then
+        return nothing
+    end
+    return min(100, (r * 100 + f div 2) div f)
+end
+
+-- Minutes until empty or full, all the batteries charging or discharging together.
+function all_minutes(batteries: list of Battery) returns maybe whole
+    var total = 0
+    var any = false
+    for each b in batteries
+        if b.present and (b.charging or b.discharging) then
+            if have m = minutes(b) then
+                total = total + m
+                any = true
+            else
+                return nothing
+            end
+        end
+    end
+    if any then
+        return total
+    end
+    return nothing
+end
+
+-- Running on the batteries: unplugged (`on_ac`: 1 plugged in, 0 not, -1 the firmware doesn't
+-- say), or a battery says it's emptying.
+function on_battery(batteries: list of Battery, on_ac: whole) returns truth
+    var there = false
+    var emptying = false
+    for each b in batteries
+        if b.present then
+            there = true
+            if b.discharging then
+                emptying = true
+            end
+        end
+    end
+    return there and (on_ac is 0 or (on_ac is -1 and emptying))
+end

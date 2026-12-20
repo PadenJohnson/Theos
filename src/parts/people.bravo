@@ -1,0 +1,248 @@
+-- The people who use the computer, as "People.txt" keeps them, and the names of each
+-- person's own files: one of the kernel's parts (src/people.rs asks it). A line for each
+-- person: their number, their picture's colour, their PIN, and their name, with "|" between.
+-- The first person's settings are "Settings.txt", the others' "Settings-<number>.txt"; their
+-- own files likewise (`own_file`). Read as Theos's Rust read them before (`tools/bravotest`
+-- holds it against that): a line that isn't four such things is passed over, and so is a
+-- second person with the same number.
+
+use machine
+
+record Person
+    id: whole
+    name: text
+    colour: whole
+    -- Four figures; 10000: none.
+    pin: whole
+end
+
+let no_pin = 10000
+let colours = 10
+
+-- The files that are each person's own, by the first person's names.
+function own_files() returns list of text
+    return [
+        "Notes.txt",
+        "Contacts.vcf",
+        "Calendar.txt",
+        "Favorites.txt",
+        "Recent.txt",
+        "Books.txt",
+        "Videos.txt",
+        "Playlists.txt",
+        "Programs.txt",
+        "Desktop picture.jpg",
+        "Desktop picture.png",
+        "Discoveries.txt",
+    ]
+end
+
+-- A text with only A to Z made small (as Rust's `to_ascii_lowercase` does).
+function ascii_lower(t: text) returns text
+    var b = bytes_of_text(t)
+    for k from 1 to count(b)
+        if b[k] >= 65 and b[k] <= 90 then
+            b[k] = b[k] + 32
+        end
+    end
+    return as_text(b)
+end
+
+function same_name(a: text, b: text) returns truth
+    return a is b or ascii_lower(a) is ascii_lower(b)
+end
+
+-- A whole number from 0 to `most`, written with no sign but `+` (nothing: it isn't one).
+function read_number(words: text, most: whole) returns maybe whole
+    if starts_with(trim(words), "-") then
+        return nothing
+    end
+    if have n = whole(words) then
+        if n >= 0 and n <= most then
+            return n
+        end
+    end
+    return nothing
+end
+
+function read_people(file: text) returns list of Person
+    var out: list of Person = []
+    let lines = split(file, "\n")
+    for k from 1 to count(lines)
+        var line = lines[k]
+        if ends_with(line, "\r") then
+            line = part(line, 1, count(line) - 1)
+        end
+        let fields = split(line, "|")
+        if count(fields) >= 4 and (k < count(lines) or line is not "") then
+            -- (The name is everything after the third bar.)
+            var name = fields[4]
+            for f from 5 to count(fields)
+                name = name & "|" & fields[f]
+            end
+            name = trim(name)
+            if count(name) > 24 then
+                name = part(name, 1, 24)
+            end
+            let id = read_number(fields[1], 4294967295) or else -1
+            let colour = read_number(fields[2], 255) or else -1
+            let pin = read_number(fields[3], 4294967295) or else -1
+            if id > 0 and colour >= 0 and pin >= 0 and name is not "" and not known(out, id) then
+                var kept_pin = no_pin
+                if pin <= 9999 then
+                    kept_pin = pin
+                end
+                add(
+                    change out,
+                    Person(id: id, name: name, colour: colour mod colours, pin: kept_pin),
+                )
+            end
+        end
+    end
+    return out
+end
+
+function known(people: list of Person, id: whole) returns truth
+    for each p in people
+        if p.id is id then
+            return true
+        end
+    end
+    return false
+end
+
+function people_text(people: list of Person) returns text
+    var out = ""
+    for each p in people
+        out = out & "{p.id}|{p.colour}|{p.pin}|{replace(replace(p.name, "\n", " "), "|", " ")}\n"
+    end
+    return out
+end
+
+-- The number for someone new: never one that was used (their old settings file may still be
+-- there).
+function next_id(people: list of Person, highest_used: whole) returns whole
+    var most = 1
+    if count(people) > 0 then
+        most = people[1].id
+        for each p in people
+            most = max(most, p.id)
+        end
+    end
+    return max(most, highest_used) + 1
+end
+
+function settings_file(id: whole) returns text
+    if id <= 1 then
+        return "Settings.txt"
+    end
+    return "Settings-{id}.txt"
+end
+
+-- Where the last dot of a name is (0: none), counted in bytes from 1.
+function last_dot(b: list of byte) returns whole
+    var k = count(b)
+    while k >= 1
+        if b[k] is 46 then
+            return k
+        end
+        k = k - 1
+    end
+    return 0
+end
+
+-- Person `id`'s copy of one of `own_files` (anything else is everyone's, as it is).
+function own_file(name: text, id: whole) returns text
+    if id <= 1 or not one_of_own(name) then
+        return name
+    end
+    let b = bytes_of_text(name)
+    let dot = last_dot(b)
+    if dot is 0 then
+        return "{name}-{id}"
+    end
+    return bytes_part(b, 1, dot - 1) & "-{id}" & bytes_part(b, dot, count(b) - dot + 1)
+end
+
+function one_of_own(name: text) returns truth
+    for each f in own_files()
+        if same_name(f, name) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The first person's name for a person's copy ("Calendar-3.txt": "Calendar.txt"), for
+-- Settings and the files in `own_files`; other names as they are.
+function base_name(name: text) returns text
+    let b = bytes_of_text(name)
+    let dot = last_dot(b)
+    var stem_end = count(b)
+    if dot > 0 then
+        stem_end = dot - 1
+    end
+    -- The last dash in the stem.
+    var dash = stem_end
+    while dash >= 1 and b[dash] is not 45
+        dash = dash - 1
+    end
+    if dash is 0 then
+        return name
+    end
+    let digits = stem_end - dash
+    if digits < 1 or digits > 4 then
+        return name
+    end
+    for k from dash + 1 to stem_end
+        if b[k] < 48 or b[k] > 57 then
+            return name
+        end
+    end
+    var base = bytes_part(b, 1, dash - 1)
+    if dot > 0 then
+        base = base & bytes_part(b, dot, count(b) - dot + 1)
+    end
+    if same_name(base, "Settings.txt") or one_of_own(base) then
+        return base
+    end
+    return name
+end
+
+function picture_file(id: whole) returns text
+    return "People-{id}.png"
+end
+
+-- Whether a file at the top of the library is People's own (People.txt, the pictures).
+function is_people_file(name: text) returns truth
+    if same_name(name, "People.txt") then
+        return true
+    end
+    let b = bytes_of_text(ascii_lower(name))
+    let n = count(b)
+    if n < 12 or text_at(b, 1, 7) is not "people-" or text_at(b, n - 3, 4) is not ".png" then
+        return false
+    end
+    for k from 8 to n - 4
+        if b[k] < 48 or b[k] > 57 then
+            return false
+        end
+    end
+    return true
+end
+
+-- Bytes as a text (none: "").
+function as_text(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end
+
+-- So many bytes from a place as a text (none: "").
+function bytes_part(b: list of byte, from: whole, n: whole) returns text
+    if n <= 0 then
+        return ""
+    end
+    return text_at(b, from, n)
+end

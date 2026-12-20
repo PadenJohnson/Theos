@@ -13,6 +13,7 @@
 //! brought up to date later, over USB.
 
 use alloc::format;
+use crate::parts::Val;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -66,28 +67,37 @@ pub enum Event {
     Finished(usize),
 }
 
-/// The list's text: "path<TAB>size" lines (copied to the same path in Theos storage), or
-/// "path<TAB>size<TAB>destination<TAB>what it replaces".
+// The list's text, read and written by the kernel's part in Bravo `parts/later.bravo`: a
+// line for each file, "path<TAB>size" (copied to the same path in Theos storage), or
+// "path<TAB>size<TAB>destination<TAB>what it replaces".
+
+fn item_val(i: &Item) -> Val {
+    Val::Record(String::from("Item"), alloc::vec![Val::Text(i.from.clone()), Val::Whole(i.size.min(i64::MAX as u64) as i64), Val::Text(i.to.clone()), Val::Text(i.replaces.clone())])
+}
+
+fn items_val(list: &[Item]) -> Val {
+    Val::List(list.iter().map(item_val).collect())
+}
+
+/// The list's text for files copied to the same paths (the installer's).
 pub fn list_text(list: &[(String, u64)]) -> String {
-    list.iter().map(|(p, s)| format!("{}\t{}\r\n", p, s)).collect()
+    items_text(&list.iter().map(|(p, s)| Item { from: p.clone(), size: *s, to: p.clone(), replaces: String::new() }).collect::<Vec<_>>())
 }
 
 fn items_text(list: &[Item]) -> String {
-    list.iter()
-        .map(|i| if i.to == i.from && i.replaces.is_empty() { format!("{}\t{}\r\n", i.from, i.size) } else { format!("{}\t{}\t{}\t{}\r\n", i.from, i.size, i.to, i.replaces) })
-        .collect()
+    crate::parts::ask("later", "list_text", alloc::vec![items_val(list)]).map(|v| v.text()).unwrap_or_default()
+}
+
+/// The list read from a text, as (from, size, to, what it replaces), for `selftest=parts`.
+pub fn read_list_for_test(text: &str) -> Vec<(String, u64, String, String)> {
+    parse(text).into_iter().map(|i| (i.from, i.size, i.to, i.replaces)).collect()
 }
 
 fn parse(text: &str) -> Vec<Item> {
-    text.lines()
-        .filter_map(|l| {
-            let f: Vec<&str> = l.trim_end_matches(['\r', '\n']).split('\t').collect();
-            let from = String::from(*f.first()?);
-            let size = f.get(1)?.trim().parse().ok()?;
-            let to = f.get(2).filter(|t| !t.is_empty()).map(|t| String::from(*t)).unwrap_or_else(|| from.clone());
-            let replaces = f.get(3).map(|t| String::from(*t)).unwrap_or_default();
-            Some(Item { from, size, to, replaces })
-        })
+    let Some(v) = crate::parts::ask("later", "read_list", alloc::vec![Val::Text(String::from(text))]) else { return Vec::new() };
+    v.items()
+        .iter()
+        .map(|i| Item { from: i.field(0).text(), size: i.field(1).whole().max(0) as u64, to: i.field(2).text(), replaces: i.field(3).text() })
         .collect()
 }
 
@@ -109,7 +119,7 @@ impl Later {
         if self.state == State::Unchecked {
             self.list = storage.read_root_file(usb, LIST).map(|b| parse(&String::from_utf8_lossy(&b))).unwrap_or_default();
         }
-        if self.list.iter().any(|i| i.to.eq_ignore_ascii_case(&item.to)) {
+        if crate::parts::ask("later", "listed", alloc::vec![items_val(&self.list), Val::Text(item.to.clone())]).is_some_and(|v| v.truth()) {
             return Ok(());
         }
         kprintln!("later: \"{}\" ({} MB) to copy into \"{}\"{}", item.from, item.size >> 20, item.to, if item.replaces.is_empty() { String::new() } else { format!(", replacing \"{}\"", item.replaces) });

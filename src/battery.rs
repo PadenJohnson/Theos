@@ -3,10 +3,12 @@
 //! adapter (ACPI0003). That code mostly asks the laptop's embedded controller (EC), the small
 //! processor that looks after the battery, keyboard and fans.
 //!
-//! This file finds the devices and makes sense of their answers; `aml/` runs the code on the
-//! machine. It uses nothing from the kernel but `alloc` and Theos's AML interpreter
-//! (`aml::interp`), so the host tool `tools/acpitest` runs this same file against other
-//! laptops' ACPI tables.
+//! This file finds the devices and asks them; `aml/` runs the code on the machine. What their
+//! answers mean (the packages `_BIF`, `_BIX` and `_BST` give, the charge, the time left, the
+//! health) is worked out by the kernel's part `src/parts/battery.bravo`. It uses nothing from
+//! the kernel but `alloc`, Theos's AML interpreter (`aml::interp`) and `parts::ask`, so the
+//! host tool `tools/acpitest` runs this same file against other laptops' ACPI tables (with
+//! `tools/bravotest`'s stand-in for the parts).
 
 use alloc::format;
 use alloc::string::String;
@@ -14,6 +16,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::aml::interp::{text as aml_text, Aml, Error, Host, Name, Value};
+use crate::parts::Val;
 
 /// The devices the firmware describes.
 #[derive(Clone, Debug, Default)]
@@ -59,38 +62,43 @@ pub struct Battery {
     pub voltage: Option<u32>,
 }
 
+// What the firmware's battery packages say, and the charge, the time left and the health
+// worked out from that: the kernel's part in Bravo `parts/battery.bravo`.
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("battery", function, args)
+}
+
+fn num(v: Option<u32>) -> Val {
+    v.map_or(Val::Nothing, |v| Val::Whole(v as i64))
+}
+
+fn got(v: Option<Val>) -> Option<u32> {
+    v.and_then(|v| v.maybe()).map(|v| v as u32)
+}
+
 impl Battery {
+    fn val(&self) -> Val {
+        let i = self.info.as_ref();
+        Val::Record(
+            String::from("Battery"),
+            vec![Val::Truth(self.present), Val::Truth(self.charging), Val::Truth(self.discharging), num(self.remaining), num(self.rate), num(self.avg_rate), num(i.and_then(|i| i.full)), num(i.and_then(|i| i.design))],
+        )
+    }
+
+    /// What it holds when full: now, or else as designed.
     fn full(&self) -> Option<u32> {
-        let i = self.info.as_ref()?;
-        i.full.filter(|&f| f > 0).or(i.design.filter(|&d| d > 0))
+        got(ask("full", vec![self.val()]))
     }
 
     /// Charge, 0-100.
     pub fn percent(&self) -> Option<u8> {
-        let (r, f) = (self.remaining?, self.full()?);
-        Some(((r as u64 * 100 + f as u64 / 2) / f as u64).min(100) as u8)
-    }
-
-    /// Minutes until empty (discharging) or full (charging), if the battery says how fast.
-    pub fn minutes(&self) -> Option<u32> {
-        let rate = self.avg_rate.or(self.rate).filter(|&r| r > 0)?;
-        let r = self.remaining?;
-        let left = if self.discharging {
-            r
-        } else if self.charging {
-            self.full()?.saturating_sub(r)
-        } else {
-            return None;
-        };
-        let m = left as u64 * 60 / rate as u64;
-        (m < 100 * 60).then_some(m as u32)
+        got(ask("percent", vec![self.val()])).map(|v| v as u8)
     }
 
     /// What it holds now against what it held new, 0-100.
     pub fn health(&self) -> Option<u8> {
-        let i = self.info.as_ref()?;
-        let (f, d) = (i.full.filter(|&f| f > 0)?, i.design.filter(|&d| d > 0)?);
-        Some((f as u64 * 100 / d as u64).min(100) as u8)
+        got(ask("health", vec![self.val()])).map(|v| v as u8)
     }
 }
 
@@ -107,21 +115,17 @@ impl Power {
         self.batteries.iter().filter(|b| b.present)
     }
 
+    fn all(&self) -> Val {
+        Val::List(self.batteries.iter().map(|b| b.val()).collect())
+    }
+
     pub fn has_battery(&self) -> bool {
         self.present().next().is_some()
     }
 
     /// Charge of all batteries together, 0-100.
     pub fn percent(&self) -> Option<u8> {
-        let (mut r, mut f) = (0u64, 0u64);
-        for b in self.present() {
-            r += b.remaining? as u64;
-            f += b.full()? as u64;
-        }
-        if f == 0 {
-            return None;
-        }
-        Some(((r * 100 + f / 2) / f).min(100) as u8)
+        got(ask("all_percent", vec![self.all()])).map(|v| v as u8)
     }
 
     pub fn charging(&self) -> bool {
@@ -130,7 +134,12 @@ impl Power {
 
     /// Running on the battery: unplugged, or a battery says it's emptying.
     pub fn on_battery(&self) -> bool {
-        self.has_battery() && (self.on_ac == Some(false) || (self.on_ac.is_none() && self.present().any(|b| b.discharging)))
+        let ac = match self.on_ac {
+            Some(true) => 1,
+            Some(false) => 0,
+            None => -1,
+        };
+        ask("on_battery", vec![self.all(), Val::Whole(ac)]).is_some_and(|v| v.truth())
     }
 
     /// Smooth the batteries' rates, from the reading `dt` seconds before (`prev`): each rate
@@ -148,13 +157,7 @@ impl Power {
     }
 
     pub fn minutes(&self) -> Option<u32> {
-        let mut total = 0;
-        let mut any = false;
-        for b in self.present().filter(|b| b.charging || b.discharging) {
-            total += b.minutes()?;
-            any = true;
-        }
-        any.then_some(total)
+        got(ask("all_minutes", vec![self.all()]))
     }
 }
 
@@ -201,10 +204,10 @@ fn text(o: &Value) -> String {
     String::from(s.trim_matches(|c: char| c == '\0' || c.is_whitespace()))
 }
 
-/// A 32-bit value from a battery package; all ones means "unknown".
-fn value(p: &[Value], at: usize) -> Option<u32> {
-    let v = int(p.get(at)?)? as u32;
-    (v != 0xFFFF_FFFF).then_some(v)
+/// A package's elements as the part takes them: each its number's low 32 bits (if it's a
+/// number) and its words.
+fn elements_val(p: &[Value]) -> Val {
+    Val::List(p.iter().map(|e| Val::Record(String::from("Element"), vec![int(e).map_or(Val::Nothing, |v| Val::Whole(v as u32 as i64)), Val::Text(text(e))])).collect())
 }
 
 /// A compressed EISA ID ("PNP0C0A" packed into 32 bits) back as text.
@@ -293,33 +296,22 @@ fn package(o: Option<Value>) -> Option<Vec<Value>> {
 
 /// What a battery is: `_BIX` (ACPI 4 and later) or else `_BIF`.
 pub fn read_info<H: Host>(i: &Aml<H>, dev: &Name) -> Result<Option<Info>, Error> {
-    if let Some(p) = package(eval(i, dev, "_BIX", vec![])?).filter(|p| p.len() >= 20) {
-        return Ok(Some(Info {
-            mwh: value(&p, 1) == Some(0),
-            design: value(&p, 2),
-            full: value(&p, 3),
-            voltage: value(&p, 5),
-            cycles: value(&p, 8).filter(|&c| c > 0),
-            model: text(&p[16]),
-            serial: text(&p[17]),
-            chemistry: text(&p[18]),
-            maker: text(&p[19]),
-        }));
-    }
-    if let Some(p) = package(eval(i, dev, "_BIF", vec![])?).filter(|p| p.len() >= 13) {
-        return Ok(Some(Info {
-            mwh: value(&p, 0) == Some(0),
-            design: value(&p, 1),
-            full: value(&p, 2),
-            voltage: value(&p, 4),
-            cycles: None,
-            model: text(&p[9]),
-            serial: text(&p[10]),
-            chemistry: text(&p[11]),
-            maker: text(&p[12]),
-        }));
-    }
-    Ok(None)
+    let p = match package(eval(i, dev, "_BIX", vec![])?).filter(|p| p.len() >= 20) {
+        Some(p) => Some((true, p)),
+        None => package(eval(i, dev, "_BIF", vec![])?).filter(|p| p.len() >= 13).map(|p| (false, p)),
+    };
+    let Some((bix, p)) = p else { return Ok(None) };
+    Ok(ask("info", vec![Val::Truth(bix), elements_val(&p)]).map(|v| Info {
+        mwh: v.field(0).truth(),
+        design: v.field(1).maybe().map(|v| v as u32),
+        full: v.field(2).maybe().map(|v| v as u32),
+        voltage: v.field(3).maybe().map(|v| v as u32),
+        cycles: v.field(4).maybe().map(|v| v as u32),
+        model: v.field(5).text(),
+        serial: v.field(6).text(),
+        chemistry: v.field(7).text(),
+        maker: v.field(8).text(),
+    }))
 }
 
 /// A battery's state now (`_STA`, `_BST`). Keeps `info` as it was unless `refresh` asks for
@@ -336,14 +328,14 @@ pub fn read_battery<H: Host>(i: &Aml<H>, dev: &Name, old: Option<&Battery>, refr
         _ => read_info(i, dev)?,
     };
     if let Some(p) = package(eval(i, dev, "_BST", vec![])?).filter(|p| p.len() >= 4) {
-        let state = value(&p, 0).unwrap_or(0);
-        b.discharging = state & 1 != 0;
-        b.charging = state & 2 != 0 && !b.discharging;
-        b.critical = state & 4 != 0;
-        // Some firmware reports the rate as a negative number while discharging.
-        b.rate = value(&p, 1).map(|r| if r & 0x8000_0000 != 0 { r.wrapping_neg() } else { r }).filter(|&r| r < 0x8000_0000);
-        b.remaining = value(&p, 2);
-        b.voltage = value(&p, 3);
+        if let Some(v) = ask("state", vec![elements_val(&p)]) {
+            b.charging = v.field(0).truth();
+            b.discharging = v.field(1).truth();
+            b.critical = v.field(2).truth();
+            b.remaining = v.field(3).maybe().map(|v| v as u32);
+            b.rate = v.field(4).maybe().map(|v| v as u32);
+            b.voltage = v.field(5).maybe().map(|v| v as u32);
+        }
     }
     Ok(b)
 }

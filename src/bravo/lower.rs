@@ -64,6 +64,9 @@ pub fn lower(code: &mut Code) {
         };
         let mut l = Lower::new(f.slots + room, false, all);
         l.types = core::mem::take(&mut f.types);
+        // (The parameters' types are kept: what an app hands one of Theos's parts is held
+        // to them, `parts::ask`.)
+        f.types = l.types.iter().take(f.params.len()).cloned().collect();
         l.types.resize((f.slots + room) as usize, Type::Unit);
         (l.next_extra, l.extra_end) = (f.slots, f.slots + room);
         l.line = f.line;
@@ -1506,6 +1509,23 @@ impl<'a> Lower<'a> {
                 self.value(*r, dst);
                 let here = self.here();
                 self.patch(over, here);
+            }
+            // (Into a name that's a whole number, a number or a truth, the side that may be
+            // nothing is worked out in a working place first: such a name never holds
+            // nothing, even for a moment, which machine code counts on when it keeps it in a
+            // register as what its type says.)
+            Expr::OrElse(l, r) if dst < self.locals && self.types.get(dst as usize).is_some_and(|t| kind_of(t).plain()) => {
+                let t = self.temp();
+                self.value(*l, t);
+                let some = self.emit(Ins::IfSome(t, 0));
+                self.emit(Ins::Clear(t));
+                self.value(*r, dst);
+                let over = self.emit(Ins::Jump(0));
+                let here = self.here();
+                self.patch(some, here);
+                self.emit(Ins::Take(dst, t));
+                let end = self.here();
+                self.patch(over, end);
             }
             Expr::OrElse(l, r) => {
                 self.value(*l, dst);

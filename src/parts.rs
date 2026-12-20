@@ -28,6 +28,7 @@ use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits, Value};
 use crate::bravo::share::Counted;
 use crate::sync::Mutex;
+pub use crate::appabi::bravo_values::Val;
 
 /// A part: its name, the program made ready (as bytes), its machine code where it is in the
 /// kernel's code, and the program once it's been read back (None: not yet; then None if it
@@ -80,6 +81,12 @@ part!(DATES, "dates", theos_part_dates, theos_part_dates_end);
 part!(SKY, "sky", theos_part_sky, theos_part_sky_end);
 part!(KEYS, "keys", theos_part_keys, theos_part_keys_end);
 part!(SMBIOS, "smbios", theos_part_smbios, theos_part_smbios_end);
+part!(LATER, "later", theos_part_later, theos_part_later_end);
+part!(PEOPLE, "people", theos_part_people, theos_part_people_end);
+part!(CONTACTS, "contacts", theos_part_contacts, theos_part_contacts_end);
+part!(HWMON, "hwmon", theos_part_hwmon, theos_part_hwmon_end);
+part!(BATTERY, "battery", theos_part_battery, theos_part_battery_end);
+part!(SPELL, "spell", theos_part_spell, theos_part_spell_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -94,6 +101,96 @@ impl Host for Kernel {
 /// One of a part's functions called with what it's given: what it gives back, or why it
 /// couldn't (it's logged once). The program is read back the first time.
 fn call(part: &Part, function: &str, args: Vec<Value>) -> Option<Value> {
+    with(part, |code, kept| run_it(part, code, kept, function, args)).flatten()
+}
+
+fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: Vec<Value>) -> Option<Value> {
+    match run::call_keeping(code, function, args, &mut Kernel, Limits { share: false, ..Limits::default() }, kept) {
+        Ok(v) => Some(v),
+        Err(s) => {
+            kprintln!("parts: {}'s `{}` stopped at line {}: {}", part.name, function, s.line, s.message);
+            None
+        }
+    }
+}
+
+/// The parts that can be asked for by name (`ask`).
+fn named(name: &str) -> Option<&'static Part> {
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL].into_iter().find(|p| p.name == name)
+}
+
+/// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;
+/// `call::PART`), and what it gives back likewise. Everything it's handed is held to the
+/// function's parameters' types first, inside lists and records too (what machine code is
+/// made for counts on each value being what its type says): None if it isn't, or there's no
+/// such function, or it stopped.
+pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
+    let p = named(part)?;
+    with(p, |code, kept| {
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() {
+            return None;
+        }
+        let mut values = Vec::with_capacity(args.len());
+        for (a, t) in args.into_iter().zip(&f.types) {
+            values.push(from_val(code, a, t, 0)?);
+        }
+        Some(to_val(code, &run_it(p, code, kept, function, values)?))
+    })
+    .flatten()
+}
+
+/// A value handed over made a Bravo value, if it's of the type (None: it isn't).
+fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) -> Option<Value> {
+    use crate::bravo::code::Type;
+    use crate::bravo::run::Items;
+    if deep > 16 {
+        return None;
+    }
+    Some(match (t, v) {
+        (Type::Maybe(_), Val::Nothing) => Value::Nothing,
+        (Type::Maybe(inner), v) => from_val(code, v, inner, deep + 1)?,
+        (Type::Whole, Val::Whole(w)) => Value::Whole(w),
+        (Type::Number, Val::Number(n)) => Value::Number(n),
+        (Type::Truth, Val::Truth(b)) => Value::Truth(b),
+        (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
+        (Type::List(item), Val::List(items)) if matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for i in items {
+                out.push(from_val(code, i, item, deep + 1)?);
+            }
+            Value::List(Counted::new(Items(out)))
+        }
+        (Type::Record(r), Val::Record(name, fields)) => {
+            let info = code.records.get(*r)?;
+            if info.name != name || info.fields.len() != fields.len() {
+                return None;
+            }
+            let mut out = Vec::with_capacity(fields.len());
+            for (f, (_, ft)) in fields.into_iter().zip(&info.fields) {
+                out.push(from_val(code, f, ft, deep + 1)?);
+            }
+            Value::Record(*r as u32, Counted::new(Items(out)))
+        }
+        _ => return None,
+    })
+}
+
+/// A Bravo value as it's handed back.
+fn to_val(code: &Code, v: &Value) -> Val {
+    match v {
+        Value::Whole(w) => Val::Whole(*w),
+        Value::Number(n) => Val::Number(*n),
+        Value::Truth(b) => Val::Truth(*b),
+        Value::Text(t) => Val::Text(String::from(t.as_str())),
+        Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
+        Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
+        _ => Val::Nothing,
+    }
+}
+
+/// With a part's program (read back the first time) and what's kept between its calls.
+fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Option<R> {
     let mut ready = part.ready.lock();
     if ready.is_none() {
         let t = crate::cpu::now_us();
@@ -107,13 +204,7 @@ fn call(part: &Part, function: &str, args: Vec<Value>) -> Option<Value> {
         *ready = Some(code.map(|c| (c, run::Kept::default())));
     }
     let (code, kept) = ready.as_mut()?.as_mut()?;
-    match run::call_keeping(code, function, args, &mut Kernel, Limits { share: false, ..Limits::default() }, kept) {
-        Ok(v) => Some(v),
-        Err(s) => {
-            kprintln!("parts: {}'s `{}` stopped at line {}: {}", part.name, function, s.line, s.message);
-            None
-        }
-    }
+    Some(f(code, kept))
 }
 
 fn bytes(b: &[u8]) -> Value {
@@ -450,5 +541,45 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
         None => String::from("this computer has none"),
     };
     let said = alloc::format!("{}; the SMBIOS tables {} ({} us; {})", said, if smbios_ok { "read as they should" } else { "DIDN'T read as they should" }, smbios_us, own);
-    if same == made.len() && rang && days && sky_ok && keys && smbios_ok { Ok(said) } else { Err(said) }
+    // And the six of 20 December, each on something it should know.
+    let t0 = crate::cpu::now_us();
+    let mut six: Vec<&str> = Vec::new();
+    let later = crate::later::read_list_for_test("Encyclopedia/w.zim\t123\r\nMusic/a.flac\t5\tMusic/b.flac\tMusic/c.flac\r\nbad line\n");
+    if later != [("Encyclopedia/w.zim", 123, "Encyclopedia/w.zim", ""), ("Music/a.flac", 5, "Music/b.flac", "Music/c.flac")].map(|(a, b, c, d)| (String::from(a), b, String::from(c), String::from(d))) {
+        six.push("Later.txt");
+    }
+    let people = crate::people::People::from_text("1|0|10000|Ann\n3|12|42|Bob|by\n3|1|1|Twice\n");
+    if people.list.len() != 2 || people.list[1].name != "Bob|by" || people.list[1].colour != 2 || crate::people::own_file("Notes.txt", 3) != "Notes-3.txt" || crate::people::base_name("calendar-3.txt") != "calendar.txt" {
+        six.push("People.txt");
+    }
+    let card = crate::contacts::parse("BEGIN:VCARD\r\nN:Smith;Ann;;;\r\nTEL;TYPE=HOME:555\r\nBDAY:1945-06-04\r\nEND:VCARD\r\n");
+    if card.len() != 1 || card[0].name != "Ann Smith" || card[0].home != "555" || card[0].birthday != Some((6, 4, 1945)) || crate::contacts::birthday_text((6, 4, 1945), (2026, 6, 4)) != "June 4, 1945 (81 today)" {
+        six.push("contacts");
+    }
+    let regs = |r: u16| match r {
+        0x621 => 1,
+        0x027 => 34,
+        0x4c0 => 0x03,
+        0x4c1 => 0x90,
+        0x480 => 150,
+        _ => 0xff,
+    };
+    if !crate::hwmon::readings_for_test(regs).is_some_and(|r| r.temps.first() == Some(&(String::from("Motherboard"), 34000)) && r.fans.first() == Some(&(String::from("Fan header 1"), 912)) && r.volts.first() == Some(&(String::from("CPU core"), 1332))) {
+        six.push("sensor chips");
+    }
+    let bat = crate::battery::Battery { present: true, discharging: true, remaining: Some(30_000), rate: Some(10_000), info: Some(crate::battery::Info { full: Some(60_000), design: Some(80_000), ..Default::default() }), ..Default::default() };
+    let power = crate::battery::Power { batteries: alloc::vec![bat.clone()], on_ac: Some(false) };
+    if bat.percent() != Some(50) || bat.health() != Some(75) || power.minutes() != Some(180) || !power.on_battery() {
+        six.push("battery");
+    }
+    if !crate::spell::suggest("teh", 5).iter().any(|s| s == "the") || crate::spell::check("recieve") {
+        six.push("spelling");
+    }
+    // (What an app hands over that isn't what the function takes is turned down.)
+    if ask("contacts", "read_vcard", alloc::vec![Val::Whole(5)]).is_some() || ask("contacts", "vcard", alloc::vec![Val::List(alloc::vec![Val::Record(String::from("Nobody"), Vec::new())])]).is_some() || ask("people", "no_such", Vec::new()).is_some() {
+        six.push("asking");
+    }
+    let six_ok = six.is_empty();
+    let said = alloc::format!("{}; the six of 20 December {} ({} us)", said, if six_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", six.join(", ")) }, crate::cpu::now_us() - t0);
+    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok { Ok(said) } else { Err(said) }
 }

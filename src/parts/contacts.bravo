@@ -1,0 +1,431 @@
+-- Contacts as "Contacts.vcf" keeps them: a vCard file, the format phones and email programs
+-- use (versions 2.1, 3.0 and 4.0, as phones write them), read and written in Bravo; and
+-- birthdays in words and as they're typed in. One of the kernel's parts: src/contacts.rs
+-- asks it, the desktop's Contacts and the Contacts app (through `call::PART`). Step for step
+-- as Theos's Rust did it before (`tools/bravotest` holds it against that).
+
+use machine
+
+record Contact
+    name: text
+    mobile: text
+    home: text
+    email: text
+    address: text
+    -- Whether a birthday's known: its month and day, and its year (0: not given).
+    born: truth
+    month: whole
+    day: whole
+    year: whole
+    notes: text
+end
+
+record Birthday
+    month: whole
+    day: whole
+    year: whole
+end
+
+function months() returns list of text
+    return [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
+end
+
+-- A text with only A to Z made small, or big (as Rust's `to_ascii_lowercase` and
+-- `to_ascii_uppercase` do).
+function ascii_case(t: text, big: truth) returns text
+    var b = bytes_of_text(t)
+    var from = 65
+    var by = 32
+    if big then
+        from = 97
+        by = -32
+    end
+    for k from 1 to count(b)
+        if b[k] >= from and b[k] <= from + 25 then
+            b[k] = b[k] + by
+        end
+    end
+    return as_text(b)
+end
+
+-- A vCard's value as it's meant: "\n" a new line, "\" before anything else that thing.
+function unescape(t: text) returns text
+    let b = bytes_of_text(t)
+    var out: list of byte = []
+    var k = 1
+    while k <= count(b)
+        if b[k] is 92 then
+            if k < count(b) then
+                if b[k + 1] is 110 or b[k + 1] is 78 then
+                    add(change out, 10)
+                else
+                    add(change out, b[k + 1])
+                end
+            end
+            k = k + 2
+        else
+            add(change out, b[k])
+            k = k + 1
+        end
+    end
+    return as_text(out)
+end
+
+function escape(t: text) returns text
+    return replace(replace(replace(replace(t, "\\", "\\\\"), "\n", "\\n"), ",", "\\,"), ";", "\\;")
+end
+
+-- A text without the carriage returns at its end.
+function without_returns(t: text) returns text
+    var out = t
+    while ends_with(out, "\r")
+        out = part(out, 1, count(out) - 1)
+    end
+    return out
+end
+
+-- The figures in a text, in order, as a text.
+function digits(t: text) returns text
+    let b = bytes_of_text(t)
+    var out: list of byte = []
+    for each c in b
+        if c >= 48 and c <= 57 then
+            add(change out, c)
+        end
+    end
+    return as_text(out)
+end
+
+-- Whether a text is nothing but what Rust calls white space (a letter at a time: `trim`
+-- leaves nothing of one that is).
+function blank(t: text) returns truth
+    return trim(t) is ""
+end
+
+-- The words of a text, between white space.
+function words_of(t: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for k from 1 to count(t)
+        let c = part(t, k, k)
+        if blank(c) then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end
+
+function empty_contact() returns Contact
+    return Contact(
+        name: "",
+        mobile: "",
+        home: "",
+        email: "",
+        address: "",
+        born: false,
+        month: 0,
+        day: 0,
+        year: 0,
+        notes: "",
+    )
+end
+
+-- A vCard file read: the contacts in it with a name, a mobile phone or an email.
+function read_vcard(file: text) returns list of Contact
+    -- Unfolded: a line beginning with a space or a tab goes on from the one before.
+    var lines: list of text = []
+    for each raw_line in split(file, "\n")
+        let raw = without_returns(raw_line)
+        if (starts_with(raw, " ") or starts_with(raw, "\t")) and count(lines) > 0 then
+            let rest = part(raw, 2, count(raw))
+            lines[count(lines)] = lines[count(lines)] & rest
+        else
+            add(change lines, raw)
+        end
+    end
+    var out: list of Contact = []
+    var cur = empty_contact()
+    var open = false
+    var structured = ""
+    for each line in lines
+        if have colon = find(line, ":") then
+            let key = part(line, 1, colon - 1)
+            let value = part(line, colon + 1, count(line))
+            let params = ascii_case(key, true)
+            -- The name before the first ";", after the last "." ("item1.TEL" groups).
+            var name = ascii_case(split(key, ";")[1], true)
+            let dots = split(name, ".")
+            name = dots[count(dots)]
+            let vcard = ascii_case(value, false) is "vcard"
+            if name is "BEGIN" and vcard then
+                cur = empty_contact()
+                open = true
+                structured = ""
+            else if name is "END" and vcard then
+                if open then
+                    open = false
+                    if blank(cur.name) then
+                        -- N: family;given;middle;prefix;suffix
+                        let n = split(structured, ";")
+                        var named: list of text = []
+                        for each at in [4, 2, 3, 1]
+                            if at <= count(n) then
+                                let one = unescape(n[at])
+                                if one is not "" then
+                                    add(change named, one)
+                                end
+                            end
+                        end
+                        cur.name = join(named, " ")
+                    end
+                    if not blank(cur.name) or cur.mobile is not "" or cur.email is not "" then
+                        add(change out, cur)
+                    end
+                end
+            else if open then
+                when name
+                    is "FN"
+                        cur.name = unescape(value)
+                    is "N"
+                        structured = value
+                    is "TEL"
+                        var number = unescape(value)
+                        while starts_with(number, "tel:")
+                            number = part(number, 5, count(number))
+                        end
+                        number = trim(number)
+                        let home = contains(params, "HOME") and not contains(params, "CELL")
+                        if home and cur.home is "" then
+                            cur.home = number
+                        else if cur.mobile is "" then
+                            cur.mobile = number
+                        else if cur.home is "" then
+                            cur.home = number
+                        end
+                    is "EMAIL"
+                        if cur.email is "" then
+                            cur.email = unescape(value)
+                        end
+                    is "ADR"
+                        if cur.address is "" then
+                            -- post box;extended;street;city;region;postcode;country
+                            let a = split(value, ";")
+                            var kept: list of text = []
+                            for k from 3 to count(a)
+                                let one = unescape(a[k])
+                                if not blank(one) then
+                                    add(change kept, one)
+                                end
+                            end
+                            cur.address = join(kept, ", ")
+                        end
+                    is "BDAY"
+                        let v = trim(value)
+                        cur.born = false
+                        cur.month = 0
+                        cur.day = 0
+                        cur.year = 0
+                        if starts_with(v, "--") then
+                            let d = digits(part(v, 3, count(v)))
+                            if count(d) >= 4 then
+                                cur.born = true
+                                cur.month = whole(part(d, 1, 2)) or else 1
+                                cur.day = whole(part(d, 3, 4)) or else 1
+                            end
+                        else
+                            let d = digits(v)
+                            if count(d) >= 8 then
+                                cur.born = true
+                                cur.month = whole(part(d, 5, 6)) or else 1
+                                cur.day = whole(part(d, 7, 8)) or else 1
+                                cur.year = whole(part(d, 1, 4)) or else 0
+                            end
+                        end
+                    is "NOTE"
+                        cur.notes = unescape(value)
+                    else
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Contacts written as a vCard file (version 3.0).
+function vcard(contacts: list of Contact) returns text
+    var s = ""
+    for each c in contacts
+        s = s & "BEGIN:VCARD\r\nVERSION:3.0\r\n"
+        s = s & "FN:{escape(c.name)}\r\n"
+        -- N: the last word as the family name, the rest as given names.
+        let words = words_of(c.name)
+        var given = c.name
+        var family = ""
+        if count(words) >= 2 then
+            family = words[count(words)]
+            given = join(part_of(words, 1, count(words) - 1), " ")
+        end
+        s = s & "N:{escape(family)};{escape(given)};;;\r\n"
+        if c.mobile is not "" then
+            s = s & "TEL;TYPE=CELL:{escape(c.mobile)}\r\n"
+        end
+        if c.home is not "" then
+            s = s & "TEL;TYPE=HOME:{escape(c.home)}\r\n"
+        end
+        if c.email is not "" then
+            s = s & "EMAIL:{escape(c.email)}\r\n"
+        end
+        if c.address is not "" then
+            s = s & "ADR;TYPE=HOME:;;{escape(c.address)};;;;\r\n"
+        end
+        if c.born then
+            if c.year > 0 then
+                s = s & "BDAY:{figures(c.year, 4)}-{figures(c.month, 2)}-{figures(c.day, 2)}\r\n"
+            else
+                s = s & "BDAY:--{figures(c.month, 2)}{figures(c.day, 2)}\r\n"
+            end
+        end
+        if c.notes is not "" then
+            s = s & "NOTE:{escape(c.notes)}\r\n"
+        end
+        s = s & "END:VCARD\r\n"
+    end
+    return s
+end
+
+function part_of(words: list of text, from: whole, to: whole) returns list of text
+    var out: list of text = []
+    for k from from to to
+        add(change out, words[k])
+    end
+    return out
+end
+
+-- A number with at least so many figures, 0s before it.
+function figures(n: whole, wide: whole) returns text
+    var t = text(n)
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- A birthday in words: "June 4", or "June 4, 1945 (turns 81 this year)", on a day.
+function birthday_text(month: whole, day: whole, year: whole, this_year: whole, this_month: whole, today: whole) returns text
+    let base = "{months()[min(12, max(1, month))]} {day}"
+    if year is 0 or year > this_year then
+        return base
+    end
+    let had = this_month > month or (this_month is month and today >= day)
+    let age = this_year - year
+    if this_month is month and today is day then
+        return "{base}, {year} ({age} today)"
+    end
+    if had then
+        return "{base}, {year} ({age} this year)"
+    end
+    return "{base}, {year} (turns {age} this year)"
+end
+
+-- A birthday typed in: "June 4", "4 June 1945", "6/4/1945", "1945-06-04" (the month first with
+-- slashes, as in the US). A year of two figures is this century's, or the last's.
+function read_birthday(typed: text, this_year: whole) returns maybe Birthday
+    let s = trim(typed)
+    if s is "" then
+        return nothing
+    end
+    -- The runs of figures, those that a 32-bit number holds.
+    var nums: list of whole = []
+    let b = bytes_of_text(s)
+    var run: list of byte = []
+    for k from 1 to count(b) + 1
+        if k <= count(b) and b[k] >= 48 and b[k] <= 57 then
+            add(change run, b[k])
+        else if count(run) > 0 then
+            if have n = whole(as_text(run)) then
+                if n <= 4294967295 then
+                    add(change nums, n)
+                end
+            end
+            run = []
+        end
+    end
+    let lower = ascii_case(s, false)
+    var month_word = 0
+    for m from 1 to 12
+        if month_word is 0 and contains(lower, ascii_case(part(months()[m], 1, 3), false)) then
+            month_word = m
+        end
+    end
+    var m = 0
+    var d = 0
+    var y = 0
+    if month_word > 0 then
+        m = month_word
+        for each n in nums
+            if d is 0 and n >= 1 and n <= 31 then
+                d = n
+            end
+        end
+        if d is 0 then
+            return nothing
+        end
+        for each n in nums
+            if y is 0 and n > 31 then
+                y = n
+            end
+        end
+    else if contains(s, "-") and count(nums) is 3 and nums[1] > 31 then
+        m = nums[2]
+        d = nums[3]
+        y = nums[1]
+    else if count(nums) >= 2 then
+        m = nums[1]
+        d = nums[2]
+        if count(nums) >= 3 then
+            y = nums[3]
+        end
+    else
+        return nothing
+    end
+    if y >= 1 and y < 100 then
+        if y + 2000 > this_year then
+            y = y + 1900
+        else
+            y = y + 2000
+        end
+    end
+    if m >= 1 and m <= 12 and d >= 1 and d <= 31 and (y is 0 or (y >= 1850 and y <= 2200)) then
+        return Birthday(month: m, day: d, year: y)
+    end
+    return nothing
+end
+
+-- Bytes as a text (none: "").
+function as_text(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end

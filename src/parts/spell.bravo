@@ -1,0 +1,556 @@
+-- Spelling's suggestions, the parts that only work words out, in Bravo: how alike two
+-- spellings are as typos, a word's sound (a rough pronunciation key), the spellings one edit
+-- or one sound-alike swap away, and the found words put in order. One of the kernel's parts;
+-- src/spell.rs keeps the dictionary and looks words up in it (hundreds of thousands of times
+-- for a suggestion, which is Rust's to do quickly), and asks this for the rest, as the apps
+-- do through `call::PART`. Words are worked on as their bytes, as the Rust did (`tools/
+-- bravotest` holds it against that).
+
+use machine
+
+-- A word found in the dictionary for a suggestion, and how common it is (0 very, to 6).
+record Found
+    spelling: text
+    level: whole
+end
+
+-- Spellings that sound alike, swapped either way at the cost of one easy slip.
+function alike() returns list of text
+    return [
+        "ee",
+        "y",
+        "ie",
+        "y",
+        "ey",
+        "y",
+        "ea",
+        "ee",
+        "ei",
+        "ie",
+        "ai",
+        "ay",
+        "ph",
+        "f",
+        "gh",
+        "f",
+        "ough",
+        "uff",
+        "ough",
+        "ow",
+        "igh",
+        "i",
+        "ight",
+        "ite",
+        "c",
+        "k",
+        "ck",
+        "k",
+        "ch",
+        "k",
+        "ch",
+        "sh",
+        "qu",
+        "kw",
+        "x",
+        "ks",
+        "x",
+        "cks",
+        "s",
+        "c",
+        "s",
+        "z",
+        "ss",
+        "c",
+        "tion",
+        "shun",
+        "sion",
+        "shun",
+        "cian",
+        "shun",
+        "ti",
+        "sh",
+        "ci",
+        "sh",
+        "er",
+        "or",
+        "er",
+        "ar",
+        "or",
+        "ar",
+        "ent",
+        "ant",
+        "ence",
+        "ance",
+        "ible",
+        "able",
+        "oo",
+        "u",
+        "ew",
+        "oo",
+        "ou",
+        "ow",
+        "j",
+        "g",
+        "j",
+        "dg",
+        "wr",
+        "r",
+        "kn",
+        "n",
+        "mb",
+        "m",
+        "sc",
+        "s",
+        "le",
+        "el",
+        "ture",
+        "cher",
+        "oul",
+        "u",
+        "oul",
+        "oo",
+        "augh",
+        "aw",
+        "au",
+        "aw",
+        "ough",
+        "aw",
+        "ough",
+        "of",
+        "ai",
+        "e",
+        "dn",
+        "n",
+        "ate",
+        "ait",
+        "ane",
+        "ain",
+    ]
+end
+
+let far = 1073741823
+
+function vowel(c: whole) returns truth
+    return c is 97 or c is 101 or c is 105 or c is 111 or c is 117 or c is 121
+end
+
+-- Where a letter is on a QWERTY keyboard: its row times 16 and its place (-1: not there).
+function key_place(c: whole) returns whole
+    let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+    for r from 1 to 3
+        let b = bytes_of_text(rows[r])
+        for k from 1 to count(b)
+            if b[k] is c then
+                return r * 16 + k
+            end
+        end
+    end
+    return -1
+end
+
+-- Keys next to each other (typos usually hit a neighbour).
+function neighbours(a: whole, b: whole) returns truth
+    let pa = key_place(a)
+    let pb = key_place(b)
+    if pa < 0 or pb < 0 then
+        return false
+    end
+    return abs(pa div 16 - pb div 16) <= 1 and abs(pa mod 16 - pb mod 16) <= 1
+end
+
+-- Whether bytes from a place (counted from 0) begin with a spelling.
+function begins(s: list of byte, at: whole, with: list of byte) returns truth
+    if at + count(with) > count(s) then
+        return false
+    end
+    for k from 1 to count(with)
+        if s[at + k] is not with[k] then
+            return false
+        end
+    end
+    return true
+end
+
+function doubled(s: list of byte, i: whole) returns truth
+    return (i > 0 and s[i] is s[i + 1]) or (i + 1 < count(s) and s[i + 2] is s[i + 1])
+end
+
+-- What leaving out or adding letter `i` (from 0) costs.
+function gap(s: list of byte, i: whole) returns whole
+    let c = s[i + 1]
+    if doubled(s, i) or c is 32 or c is 45 or c is 39 then
+        return 2
+    end
+    if vowel(c) then
+        return 4
+    end
+    return 6
+end
+
+-- How alike two spellings are as typos (0 the same; one easy slip 2 to 4, a plain one 6 or
+-- 7): Damerau-Levenshtein with costs for doubled letters, vowels, keyboard neighbours,
+-- swapped letters and sound-alike spellings.
+function distance(first: text, second: text) returns whole
+    let a = bytes_of_text(first)
+    let b = bytes_of_text(second)
+    let n = count(a)
+    let m = count(b)
+    if n > 40 or m > 40 then
+        return far
+    end
+    let w = m + 1
+    var dp: list of whole = []
+    repeat (n + 1) * w times
+        add(change dp, far)
+    end
+    dp[1] = 0
+    let pairs = alike()
+    var sound: list of list of byte = []
+    for each p in pairs
+        add(change sound, bytes_of_text(p))
+    end
+    for i from 0 to n
+        -- The sound-alike spellings that a[i..] begins with: their lengths, and what they may
+        -- be instead (eight at most).
+        var fit_lengths: list of whole = []
+        var fit_instead: list of whole = []
+        for k from 1 to count(pairs) div 2
+            for side from 0 to 1
+                let x = 2 * k - 1 + side
+                let y = 2 * k - side
+                if count(fit_lengths) < 8 and begins(a, i, sound[x]) then
+                    add(change fit_lengths, count(sound[x]))
+                    add(change fit_instead, y)
+                end
+            end
+        end
+        for j from 0 to m
+            let d = dp[i * w + j + 1]
+            if d < far then
+                if i < n and j < m then
+                    let x = a[i + 1]
+                    let y = b[j + 1]
+                    var cost = 7
+                    if x is y then
+                        cost = 0
+                    else if neighbours(x, y) or (vowel(x) and vowel(y)) then
+                        cost = 4
+                    end
+                    relax(change dp, (i + 1) * w + j + 1, d + cost)
+                end
+                if i < n then
+                    relax(change dp, (i + 1) * w + j, d + gap(a, i))
+                end
+                if j < m then
+                    relax(change dp, i * w + j + 1, d + gap(b, j))
+                end
+                if i + 1 < n and j + 1 < m and a[i + 1] is b[j + 2] and a[i + 2] is b[j + 1] and a[i + 1] is not a[i + 2] then
+                    relax(change dp, (i + 2) * w + j + 2, d + 3)
+                end
+                for f from 1 to count(fit_lengths)
+                    let y = sound[fit_instead[f]]
+                    if begins(b, j, y) then
+                        relax(change dp, (i + fit_lengths[f]) * w + j + count(y), d + 3)
+                    end
+                end
+            end
+        end
+    end
+    return dp[n * w + m + 1]
+end
+
+-- A place (counted from 0) given a lower cost.
+function relax(change dp: list of whole, at: whole, cost: whole)
+    if cost < dp[at + 1] then
+        dp[at + 1] = cost
+    end
+end
+
+-- A rough pronunciation key (in the spirit of Metaphone): consonant sounds only, so "partee"
+-- and "party" are both "PRT", "fonetik" and "phonetic" both "FNTK".
+function sound_key(word: text) returns text
+    var s: list of byte = []
+    for each c in bytes_of_text(word)
+        var l = c
+        if l >= 65 and l <= 90 then
+            l = l + 32
+        end
+        if l >= 97 and l <= 122 then
+            add(change s, l)
+        end
+    end
+    let n = count(s)
+    var out: list of byte = []
+    var i = 0
+    -- Silent first letters: knee, gnome, pneumonia, write, psalm; "x" in xylophone.
+    if n >= 2 then
+        let two = text_at(s, 1, 2)
+        if two is "kn" or two is "gn" or two is "pn" or two is "wr" or two is "ps" then
+            i = 1
+        end
+    end
+    if at(s, i) is 120 then
+        add(change out, 83)
+        i = i + 1
+    end
+    if at(s, i) is not 0 and vowel(at(s, i)) and at(s, i) is not 121 then
+        add(change out, 65)
+    end
+    while i < n
+        let c = s[i + 1]
+        let nx = at(s, i + 1)
+        var step_over = 0
+        var code = ""
+        let soft_next = nx is 101 or nx is 105 or nx is 121
+        let vowel_next = vowel(nx) and nx is not 121
+        when c
+            is 97, 101, 105, 111, 117
+                code = ""
+            is 98
+                if not (i + 1 is n and i > 0 and s[i] is 109) then
+                    code = "B"
+                end
+            is 99
+                if nx is 104 then
+                    step_over = 1
+                    code = "X"
+                else if soft_next then
+                    code = "S"
+                else if nx is not 107 then
+                    code = "K"
+                end
+            is 100
+                if nx is 103 and soft(at(s, i + 2)) then
+                    step_over = 1
+                    code = "J"
+                else
+                    code = "T"
+                end
+            is 103
+                if nx is 104 then
+                    step_over = 1
+                    if i > 0 and s[i] is 117 and i + 2 is n then
+                        code = "F"
+                    else if vowel(at(s, i + 2)) and at(s, i + 2) is not 121 then
+                        code = "K"
+                    end
+                else if nx is 110 and i + 2 is n then
+                    code = ""
+                else if soft_next then
+                    code = "J"
+                else
+                    code = "K"
+                end
+            is 104
+                if vowel_next and not (i > 0 and contains([99, 103, 112, 115, 116], s[i])) then
+                    code = "H"
+                end
+            is 112
+                if nx is 104 then
+                    step_over = 1
+                    code = "F"
+                else
+                    code = "P"
+                end
+            is 113
+                code = "K"
+            is 115
+                if nx is 104 then
+                    step_over = 1
+                    code = "X"
+                else if nx is 105 and (at(s, i + 2) is 111 or at(s, i + 2) is 97) then
+                    code = "X"
+                else
+                    code = "S"
+                end
+            is 116
+                if nx is 105 and (at(s, i + 2) is 111 or at(s, i + 2) is 97) then
+                    code = "X"
+                else if nx is 104 then
+                    step_over = 1
+                    code = "0"
+                else if nx is 99 and at(s, i + 2) is 104 then
+                    code = ""
+                else
+                    code = "T"
+                end
+            is 118
+                code = "F"
+            is 119
+                if vowel_next then
+                    code = "W"
+                end
+            is 121
+                if vowel_next then
+                    code = "Y"
+                end
+            is 120
+                code = "KS"
+            is 122
+                code = "S"
+            is 107
+                code = "K"
+            is 102
+                code = "F"
+            is 106
+                code = "J"
+            is 108
+                code = "L"
+            is 109
+                code = "M"
+            is 110
+                code = "N"
+            is 114
+                code = "R"
+            else
+                code = ""
+        end
+        for each u in bytes_of_text(code)
+            if count(out) is 0 or out[count(out)] is not u then
+                add(change out, u)
+            end
+        end
+        i = i + 1 + step_over
+    end
+    return as_text(out)
+end
+
+-- A byte at a place counted from 0 (0 past the end).
+function at(s: list of byte, i: whole) returns whole
+    if i < count(s) then
+        return s[i + 1]
+    end
+    return 0
+end
+
+function soft(c: whole) returns truth
+    return c is 101 or c is 105 or c is 121
+end
+
+-- Many words' keys at once.
+function sound_keys(words: list of text) returns list of text
+    var out: list of text = []
+    for each w in words
+        add(change out, sound_key(w))
+    end
+    return out
+end
+
+-- A word with one sound-alike spelling swapped in ("nite": "night", "fone": "phone").
+function sound_swaps(word: text) returns list of text
+    let w = bytes_of_text(word)
+    let pairs = alike()
+    var out: list of text = []
+    for i from 0 to count(w) - 1
+        for k from 1 to count(pairs) div 2
+            for side from 0 to 1
+                let x = bytes_of_text(pairs[2 * k - 1 + side])
+                let y = bytes_of_text(pairs[2 * k - side])
+                if begins(w, i, x) then
+                    var buf: list of byte = []
+                    for p from 1 to i
+                        add(change buf, w[p])
+                    end
+                    for each c in y
+                        add(change buf, c)
+                    end
+                    for p from i + count(x) + 1 to count(w)
+                        add(change buf, w[p])
+                    end
+                    add(change out, as_text(buf))
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Every spelling one edit away: a letter left out, two swapped, one changed, one added, or a
+-- sound-alike spelling swapped in.
+function edits(word: text) returns list of text
+    let w = bytes_of_text(word)
+    let n = count(w)
+    let letters = bytes_of_text("abcdefghijklmnopqrstuvwxyz'")
+    var out: list of text = []
+    for i from 1 to n
+        var buf = w
+        remove(change buf, i)
+        add(change out, as_text(buf))
+    end
+    for i from 1 to n - 1
+        var buf = w
+        buf[i] = w[i + 1]
+        buf[i + 1] = w[i]
+        add(change out, as_text(buf))
+    end
+    for i from 1 to n
+        for each c in letters
+            if c is not w[i] then
+                var buf = w
+                buf[i] = c
+                add(change out, as_text(buf))
+            end
+        end
+    end
+    for i from 1 to n + 1
+        for each c in letters
+            var buf = w
+            insert(change buf, i, c)
+            add(change out, as_text(buf))
+        end
+    end
+    for each s in sound_swaps(word)
+        add(change out, s)
+    end
+    return out
+end
+
+-- The words found put in order, likeliest first: how likely a typo for `typed` (as small
+-- letters) each is, how common it is (10 a level), a different first letter (4), and
+-- sounding the same (18 off). Only the capitals differ: first of all. As found, with the
+-- ones that tie in the order of their bytes.
+function ranked(typed: text, found: list of Found) returns list of text
+    let key = sound_key(typed)
+    let first = at(bytes_of_text(typed), 0)
+    var keys: list of text = []
+    for each f in found
+        let l = lower(f.spelling)
+        let d = distance(typed, l)
+        var cost = 0
+        if d is not 0 then
+            cost = d * 10 + f.level * 10
+            if at(bytes_of_text(l), 0) is not first then
+                cost = cost + 4
+            end
+            if count(key) >= 2 and sound_key(l) is key then
+                cost = cost - 18
+            end
+            -- (Kept below anything a distance gives, past nothing.)
+            cost = cost + 1000000
+        end
+        add(change keys, "{padded(cost)}\t{f.spelling}")
+    end
+    sort(change keys)
+    var out: list of text = []
+    for each k in keys
+        add(change out, part(k, 14, count(k)))
+    end
+    return out
+end
+
+-- A number of twelve figures, 0s before it.
+function padded(n: whole) returns text
+    var t = text(n)
+    while count(t) < 12
+        t = "0" & t
+    end
+    return t
+end
+
+-- Bytes as a text (none: "").
+function as_text(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end

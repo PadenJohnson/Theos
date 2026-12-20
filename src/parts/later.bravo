@@ -1,0 +1,106 @@
+-- The big files an install left on the stick, still to copy into Theos storage: the list
+-- kept in "Later.txt", read and written in Bravo (one of the kernel's parts; src/later.rs
+-- does the copying, and asks this for the list). A line for each file: its path on the USB
+-- drive and its size, a tab between; or those, where it goes in Theos storage, and what it
+-- replaces there. Read as Theos's Rust read it before (`tools/bravotest` holds it against
+-- that): a line that doesn't have a size where one belongs is passed over.
+
+use machine
+
+record Item
+    from: text
+    size: whole
+    to: text
+    replaces: text
+end
+
+-- A line without the carriage returns and new lines at its end.
+function bare(line: text) returns text
+    var out = line
+    while ends_with(out, "\r") or ends_with(out, "\n")
+        out = part(out, 1, count(out) - 1)
+    end
+    return out
+end
+
+function read_list(file: text) returns list of Item
+    var out: list of Item = []
+    let lines = split(file, "\n")
+    for k from 1 to count(lines)
+        var line = lines[k]
+        -- (A line ends at its new line, and a carriage return before it goes with it.)
+        if ends_with(line, "\r") then
+            line = part(line, 1, count(line) - 1)
+        end
+        if k < count(lines) or line is not "" then
+            let fields = split(bare(line), "\t")
+            if count(fields) >= 2 then
+                -- (A size is a whole number of no sign but `+`.)
+                if have size = whole(fields[2]) then
+                    if size >= 0 and not starts_with(trim(fields[2]), "-") then
+                        var to = fields[1]
+                        if count(fields) >= 3 and fields[3] is not "" then
+                            to = fields[3]
+                        end
+                        var replaces = ""
+                        if count(fields) >= 4 then
+                            replaces = fields[4]
+                        end
+                        add(
+                            change out,
+                            Item(from: fields[1], size: size, to: to, replaces: replaces),
+                        )
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The list's text: "path<TAB>size" for a file copied to the same path, else the four.
+function list_text(items: list of Item) returns text
+    var out = ""
+    for each i in items
+        if i.to is i.from and i.replaces is "" then
+            out = out & "{i.from}\t{i.size}\r\n"
+        else
+            out = out & "{i.from}\t{i.size}\t{i.to}\t{i.replaces}\r\n"
+        end
+    end
+    return out
+end
+
+-- Whether a file's place in storage is on the list already (as names are compared there:
+-- letters the same whatever their case, A to Z).
+function listed(items: list of Item, to: text) returns truth
+    for each i in items
+        if same_name(i.to, to) then
+            return true
+        end
+    end
+    return false
+end
+
+function same_name(a: text, b: text) returns truth
+    return a is b or ascii_lower(a) is ascii_lower(b)
+end
+
+-- A text with only A to Z made small (as Rust's `to_ascii_lowercase` does).
+function ascii_lower(t: text) returns text
+    var b = bytes_of_text(t)
+    for k from 1 to count(b)
+        if b[k] >= 65 and b[k] <= 90 then
+            b[k] = b[k] + 32
+        end
+    end
+    return as_text(b)
+end
+
+-- Bytes as a text (none: "").
+function as_text(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end
