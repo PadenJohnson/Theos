@@ -905,12 +905,28 @@ impl Stage {
     /// A checked program started (`name`: what it's called, which names the folder it
     /// keeps things in).
     pub fn start(&mut self, code: Code, name: &str) {
+        self.start_keeping(code, name, &[]);
+    }
+
+    /// The same for one of Theos's own apps, which keeps these files where Theos keeps its
+    /// own (`Runner::keep_with_theos`).
+    pub fn start_keeping(&mut self, code: Code, name: &str, theirs: &'static [&'static str]) {
         self.forget();
         let mut run = Runner::new(code, name);
         run.allow_windows();
+        if !theirs.is_empty() {
+            run.keep_with_theos(theirs);
+        }
         self.run = Some(run);
         self.live = true;
         theos_app::frame_in(1);
+    }
+
+    /// Theos says the files it keeps for the program may have changed.
+    pub fn files_changed(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.files_changed();
+        }
     }
 
     /// Ask the program to stop (it does within a turn or two). An app waiting at its

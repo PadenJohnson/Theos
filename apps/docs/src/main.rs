@@ -570,6 +570,9 @@ impl theos_app::App for Window {
     }
 
     fn changed(&mut self) -> bool {
+        if let Doc::Program(p) = &mut self.doc {
+            p.changed();
+        }
         self.look_again();
         true
     }

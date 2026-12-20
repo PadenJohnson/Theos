@@ -6,7 +6,7 @@
 //! (`stage.rs`). Along the bottom: how it's getting on, a button to stop it or run it
 //! again, and one to open it in Bravo. The window's title is the program's name.
 //!
-//! Some of Theos's own apps are Bravo programs too (`BUILT`: the Calculator is the first).
+//! Some of Theos's own apps are Bravo programs too (`BUILT`: the Calculator was the first).
 //! Their text is part of this program, and each opens from the Applications menu like any
 //! other app, in a window that's all its own.
 
@@ -48,10 +48,15 @@ pub fn shown_name(file: &str) -> &str {
     }
 }
 
-/// The apps of Theos's own that are written in Bravo: each one's name and its text
-/// (`apps/bravo`), in the order the desktop numbers them when it starts this program for
-/// one (`BUILT_FROM` and on).
-pub const BUILT: [(&str, &str); 2] = [("Calculator", include_str!("../../bravo/calculator.bravo")), ("Game Studio", include_str!("../../bravo/studio.bravo"))];
+/// The apps of Theos's own that are written in Bravo: each one's name, its text
+/// (`apps/bravo`), and the files it keeps where Theos keeps its own rather than in a
+/// folder of its own (the Clock's alarms, which Theos rings), in the order the desktop
+/// numbers them when it starts this program for one (`BUILT_FROM` and on).
+pub const BUILT: [(&str, &str, &[&str]); 3] = [
+    ("Calculator", include_str!("../../bravo/calculator.bravo"), &[]),
+    ("Game Studio", include_str!("../../bravo/studio.bravo"), &[]),
+    ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"]),
+];
 pub const BUILT_FROM: u64 = 10;
 
 /// Where the program is kept, to read it again from (it may have been changed in Bravo
@@ -60,8 +65,8 @@ enum Kept {
     /// In Theos storage: the folder, and the file's name.
     Library(DirEntry, String),
     Usb(u32, usize, DirEntry),
-    /// One of Theos's own (`BUILT`): its text.
-    Built(&'static str),
+    /// One of Theos's own (`BUILT`): its text, and the files Theos keeps for it.
+    Built(&'static str, &'static [&'static str]),
 }
 
 pub struct Player {
@@ -91,15 +96,15 @@ impl Player {
 
     /// One of Theos's own apps that's written in Bravo (which of `BUILT`): it runs at once.
     pub fn open_built(&mut self, which: usize, storage: &mut Storage, usb: &mut Usb) {
-        let Some((name, text)) = BUILT.get(which) else { return };
+        let Some((name, text, theirs)) = BUILT.get(which) else { return };
         self.name = String::from(*name);
-        self.kept = Some(Kept::Built(text));
+        self.kept = Some(Kept::Built(text, theirs));
         self.run(storage, usb);
     }
 
     /// The program is one of Theos's own.
     fn built(&self) -> bool {
-        matches!(self.kept, Some(Kept::Built(_)))
+        matches!(self.kept, Some(Kept::Built(..)))
     }
 
     /// The window's title: an app's own, or the program's name.
@@ -156,7 +161,7 @@ impl Player {
                 storage.read_file(usb, &entry).map_err(|e| String::from(e.message()))?
             }
             Some(Kept::Usb(drive, vol, entry)) => usb.read_file(*drive, *vol, entry).map_err(|e| String::from(e.message()))?,
-            Some(Kept::Built(text)) => return Ok(String::from(*text)),
+            Some(Kept::Built(text, _)) => return Ok(String::from(*text)),
             None => return Err(String::from("There's no program here to run.")),
         };
         if bytes.len() > 2 * 1024 * 1024 {
@@ -180,7 +185,11 @@ impl Player {
         };
         match crate::bravorun::made_ready(&source, &self.name, &beside, false) {
             Ok(code) => {
-                self.stage.start(code, &self.name);
+                let theirs = match &self.kept {
+                    Some(Kept::Built(_, theirs)) => *theirs,
+                    _ => &[],
+                };
+                self.stage.start_keeping(code, &self.name, theirs);
                 // (How long making it ready took, for the log: a program is made ready the
                 // first time it's opened, and taken as it was after that.)
                 theos_app::log(&format!("bravo: {} {} ({} lines)", self.name, crate::bravorun::last_made(), source.lines().count()));
@@ -195,6 +204,12 @@ impl Player {
                 self.say("It can't run until it's put right (Open in Bravo shows where)", true);
             }
         }
+    }
+
+    /// Theos changed a file it keeps for the program (the Clock's alarms: one that rang
+    /// once is off now).
+    pub fn changed(&mut self) {
+        self.stage.files_changed();
     }
 
     /// The window is closing: the program is stopped and seen out.
@@ -309,7 +324,7 @@ impl Player {
                 }
             }
             Some(Kept::Usb(_, _, entry)) => theos_app::open_in("Bravo", entry.first_cluster, 0),
-            Some(Kept::Built(_)) => {}
+            Some(Kept::Built(..)) => {}
             None => theos_app::open_app("Bravo"),
         }
     }

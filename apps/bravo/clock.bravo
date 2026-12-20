@@ -1,0 +1,1107 @@
+-- Clock: the time in big figures, the sun and the moon today, and three tabs.
+-- - Alarms: a time, a name, once or every day (or weekdays, or weekends), each switched
+--   on or off. Theos rings an alarm with a notice and a chime until it's put away, or put
+--   off for ten minutes, even with the Clock closed: the alarms are kept in Clock.txt,
+--   which Theos looks at every minute.
+-- - Timer: 1, 3, 5, 10, 15, 30 or 60 minutes with one press, or any time with the minus
+--   and plus buttons; start, pause, carry on, reset. It rings the same way when it's
+--   done, and closing the Clock meanwhile only hides it.
+-- - Stopwatch: start, stop, laps, reset.
+-- Space starts and stops the timer or the stopwatch, and Ctrl+Z brings back an alarm just
+-- deleted.
+--
+-- This is Theos's own Clock, and it's written in Bravo. Everything it knows is in one
+-- record, which the functions take and give back as it is afterwards; the window at the
+-- bottom draws what they say, and tells them what was pressed and when the time comes
+-- round.
+
+use graphics
+use time
+use store
+
+app "Clock"
+
+-- An alarm: when, its name (it may have none), how it repeats (0: just once, 1: every
+-- day, 2: weekdays, 3: weekends), and whether it's on.
+record Alarm
+    hour: whole
+    minute: whole
+    name: text
+    repeats: whole
+    on: truth
+end
+
+-- The alarm being set in the box over the window (`which`: its place in the list, or 0
+-- for a new one).
+record Making
+    which: whole
+    hour: whole
+    minute: whole
+    name: text
+    repeats: whole
+end
+
+-- Everything the Clock knows. `file` is Clock.txt's words as last read or written; `tab`
+-- is 1 for the alarms, 2 the timer, 3 the stopwatch; `asking` says the box for an alarm
+-- is up. The alarm deleted last can be brought back until `gone_until`. The timer is set
+-- for `timer_set` seconds, and is going (to end at `timer_end`) or paused (with
+-- `timer_left`). The stopwatch is going (since `watch_start`) or not, with what it had
+-- counted before, and the time at each lap. Times are `seconds()`: how long the Clock has
+-- been open.
+record Clock
+    alarms: list of Alarm
+    file: text
+    tab: whole
+    making: Making
+    asking: truth
+    gone: maybe Alarm
+    gone_until: number
+    timer_set: whole
+    timing: truth
+    timer_end: number
+    paused: truth
+    timer_left: number
+    watching: truth
+    watch_start: number
+    watch_before: number
+    laps: list of number
+end
+
+-- Where something is in the window.
+record Place
+    x: number
+    y: number
+    wide: number
+    tall: number
+end
+
+let dark = colour(28, 32, 40)
+let dim = colour(110, 116, 126)
+let accent = colour(52, 120, 220)
+let pale = colour(236, 238, 243)
+let faint = colour(160, 165, 175)
+
+-- ---- times in words ---------------------------------------------------------------------
+
+-- A number with two figures: 07.
+function two(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return text(n)
+end
+
+-- A time of day as the person's clock shows it: 7:05 AM, or 07:05 with the 24-hour clock
+-- (Settings, Date & time).
+function clock_words(hour: whole, minute: whole) returns text
+    if hours24() then
+        return "{two(hour)}:{two(minute)}"
+    end
+    var h = hour mod 12
+    if h is 0 then
+        h = 12
+    end
+    if hour < 12 then
+        return "{h}:{two(minute)} AM"
+    end
+    return "{h}:{two(minute)} PM"
+end
+
+-- Seconds as the timer shows them: 04:59, or 1:04:59 from an hour on.
+function hms(secs: whole) returns text
+    if secs >= 3600 then
+        return "{secs div 3600}:{two((secs div 60) mod 60)}:{two(secs mod 60)}"
+    end
+    return "{two(secs div 60)}:{two(secs mod 60)}"
+end
+
+-- Seconds as the stopwatch shows them, to the hundredth: 01:02.35.
+function watch_words(t: number) returns text
+    -- (A hair over, so that a tenth that's 0.0999... as the computer has it shows as 0.10.)
+    let hundredths: whole = floor(t * 100.0 + 0.001)
+    return "{hms(hundredths div 100)}.{two(hundredths mod 100)}"
+end
+
+-- How long the timer is set for: "5 minutes".
+function set_words(s: whole) returns text
+    let minutes = s div 60
+    let secs = s mod 60
+    if minutes is 0 then
+        return "{secs} seconds"
+    end
+    if secs is not 0 then
+        return "{minutes} min {secs} s"
+    end
+    if minutes is 1 then
+        return "1 minute"
+    end
+    if minutes is 60 then
+        return "1 hour"
+    end
+    return "{minutes} minutes"
+end
+
+function repeat_words(k: whole) returns text
+    when k
+        is 1
+            return "Every day"
+        is 2
+            return "Weekdays"
+        is 3
+            return "Weekends"
+        else
+            return "Just once"
+    end
+end
+
+function month_name(m: whole) returns text
+    let names = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
+    return names[max(1, min(12, m))]
+end
+
+-- An alarm's name, or "Alarm" if it has none.
+function name_of(a: Alarm) returns text
+    if trim(a.name) is "" then
+        return "Alarm"
+    end
+    return trim(a.name)
+end
+
+-- The sun and the moon today where the computer is, a line each ("Sunrise 7:59 AM",
+-- "Sunset 4:31 PM", "Waxing crescent, 24% lit"); none when no town is chosen in Settings.
+function sky_lines() returns list of text
+    var lines: list of text = []
+    if have light = daylight() then
+        var rise_set = false
+        if have rise = sunrise() then
+            if have set = sunset() then
+                add(change lines, "Sunrise {clock_words(rise div 60, rise mod 60)}")
+                add(change lines, "Sunset {clock_words(set div 60, set mod 60)}")
+                rise_set = true
+            end
+        end
+        if not rise_set then
+            if light >= 1440 then
+                add(change lines, "The sun stays up all day")
+            else
+                add(change lines, "The sun doesn't rise today")
+            end
+        end
+        add(change lines, "{moon()}, {moon_lit()}% lit")
+    end
+    return lines
+end
+
+-- ---- the alarms, as Clock.txt keeps them ------------------------------------------------
+-- A line for each: "alarm 07:30 1 on Pills": the time, how it repeats (0 to 3), on or off,
+-- and the name. Theos itself reads them every minute, to ring them.
+
+-- The word at a place in a list of words ("" past its end).
+function word(words: list of text, k: whole) returns text
+    if k <= count(words) then
+        return words[k]
+    end
+    return ""
+end
+
+function read_alarms(file: text) returns list of Alarm
+    var out: list of Alarm = []
+    for each line in split(file, "\n")
+        -- (Trimmed: a file written elsewhere may end its lines with a carriage return.)
+        let words = split(trim(line), " ")
+        if word(words, 1) is "alarm" then
+            let figures = split(word(words, 2), ":")
+            var h = 7
+            var m = 0
+            if count(figures) >= 2 then
+                h = whole(figures[1]) or else 7
+                m = whole(figures[2]) or else 0
+            end
+            if h < 0 then
+                h = 7
+            end
+            if m < 0 then
+                m = 0
+            end
+            var name = ""
+            for k from 5 to count(words)
+                if k > 5 then
+                    name = name & " "
+                end
+                name = name & words[k]
+            end
+            add(
+                change out,
+                Alarm(
+                    hour: h mod 24,
+                    minute: m mod 60,
+                    name: name,
+                    repeats: max(0, min(3, whole(word(words, 3)) or else 0)),
+                    on: word(words, 4) is "on",
+                ),
+            )
+        end
+    end
+    return out
+end
+
+function alarms_file(alarms: list of Alarm) returns text
+    var out = ""
+    for each a in alarms
+        var on_off = "off"
+        if a.on then
+            on_off = "on"
+        end
+        out = out & "alarm {two(a.hour)}:{two(a.minute)} {a.repeats} {on_off} {a.name}\n"
+    end
+    return out
+end
+
+function minutes_of(a: Alarm) returns whole
+    return a.hour * 60 + a.minute
+end
+
+-- The alarms in the order of their times (those at the same time as they were).
+function in_order(alarms: list of Alarm) returns list of Alarm
+    var out: list of Alarm = []
+    for each a in alarms
+        var place = count(out) + 1
+        while place > 1 and minutes_of(out[place - 1]) > minutes_of(a)
+            place = place - 1
+        end
+        insert(change out, place, a)
+    end
+    return out
+end
+
+-- The alarms put in order and written down.
+function saved(given: Clock) returns Clock
+    var c = given
+    c.alarms = in_order(c.alarms)
+    c.file = alarms_file(c.alarms)
+    write_file("Clock.txt", c.file)
+    return c
+end
+
+-- The Clock as it is when it's opened.
+function opened() returns Clock
+    let file = read_file("Clock.txt") or else ""
+    return Clock(
+        alarms: read_alarms(file),
+        file: file,
+        tab: 1,
+        making: Making(which: 0, hour: 7, minute: 0, name: "", repeats: 1),
+        asking: false,
+        gone: nothing,
+        gone_until: 0.0,
+        timer_set: 300,
+        timing: false,
+        timer_end: 0.0,
+        paused: false,
+        timer_left: 0.0,
+        watching: false,
+        watch_start: 0.0,
+        watch_before: 0.0,
+        laps: [],
+    )
+end
+
+-- ---- the timer and the stopwatch --------------------------------------------------------
+
+-- Seconds left on the timer (the whole time, when it isn't going).
+function left_on_timer(c: Clock, now: number) returns number
+    if c.timing then
+        return max(0.0, c.timer_end - now)
+    end
+    if c.paused then
+        return c.timer_left
+    end
+    return number(c.timer_set)
+end
+
+function watch_time(c: Clock, now: number) returns number
+    if c.watching then
+        return c.watch_before + (now - c.watch_start)
+    end
+    return c.watch_before
+end
+
+-- The timer started, paused, or carried on with. (While it's going the Clock is at work:
+-- closing it only hides it, so that it still rings.)
+function timer_pressed(given: Clock, now: number) returns Clock
+    var c = given
+    if c.timing then
+        c.timer_left = max(0.0, c.timer_end - now)
+        c.timing = false
+        c.paused = true
+    else
+        var left = number(c.timer_set)
+        if c.paused then
+            left = c.timer_left
+        end
+        c.timer_end = now + left
+        c.timing = true
+        c.paused = false
+    end
+    busy(c.timing)
+    return c
+end
+
+function timer_reset(given: Clock) returns Clock
+    var c = given
+    c.timing = false
+    c.paused = false
+    busy(false)
+    return c
+end
+
+function watch_pressed(given: Clock, now: number) returns Clock
+    var c = given
+    if c.watching then
+        c.watch_before = c.watch_before + (now - c.watch_start)
+        c.watching = false
+    else
+        c.watch_start = now
+        c.watching = true
+    end
+    return c
+end
+
+-- The time came round: the timer rings if it's done.
+function ticked(given: Clock, now: number) returns Clock
+    var c = given
+    if c.timing and now >= c.timer_end then
+        c = timer_reset(c)
+        sound_alarm("Timer done ({set_words(c.timer_set)})")
+    end
+    return c
+end
+
+-- Every second: the timer, and the alarms read again if Theos changed Clock.txt (an alarm
+-- for once that rang is off now).
+function looked_again(given: Clock, now: number) returns Clock
+    var c = ticked(given, now)
+    if have file = read_file("Clock.txt") then
+        if file is not c.file then
+            c.alarms = read_alarms(file)
+            c.file = file
+        end
+    end
+    return c
+end
+
+-- ---- where things are -------------------------------------------------------------------
+-- On a window so wide and tall: the time and the date at the top left, the tabs at the top
+-- right, and under the line what the chosen tab has.
+
+function inside(p: Place, x: number, y: number) returns truth
+    return x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall
+end
+
+function tab_place(k: whole, wide: number) returns Place
+    return Place(x: wide - 12.0 - (4 - k) * 140.0, y: 22.0, wide: 132.0, tall: 42.0)
+end
+
+function alarm_place(k: whole, wide: number) returns Place
+    return Place(x: 20.0, y: 110.0 + (k - 1) * 74.0, wide: wide - 40.0, tall: 66.0)
+end
+
+function switch_place(k: whole, wide: number) returns Place
+    let row = alarm_place(k, wide)
+    return Place(x: row.x + row.wide - 80.0, y: row.y + 18.0, wide: 60.0, tall: 30.0)
+end
+
+-- How many alarms there's room to show.
+function rows_shown(tall: number) returns whole
+    return max(1, floor((tall - 180.0) / 74.0))
+end
+
+function add_place(tall: number) returns Place
+    return Place(x: 20.0, y: tall - 60.0, wide: 180.0, tall: 46.0)
+end
+
+function undo_place(wide: number, tall: number) returns Place
+    return Place(x: wide - 120.0, y: tall - 60.0, wide: 100.0, tall: 46.0)
+end
+
+-- The timer's seven quick choices, in minutes.
+function preset_minutes(k: whole) returns whole
+    let all = [1, 3, 5, 10, 15, 30, 60]
+    return all[k]
+end
+
+function preset_place(k: whole, wide: number, tall: number) returns Place
+    let across: number = min(110, floor((wide - 88.0) / 7.0))
+    let left = 20.0 + floor((wide - 40.0 - 7.0 * across - 48.0) / 2.0)
+    return Place(x: left + (k - 1) * (across + 8.0), y: tall - 134.0, wide: across, tall: 40.0)
+end
+
+-- A minute less (1) or more (2), beside the timer's time.
+function adjust_place(k: whole, wide: number) returns Place
+    let middle = 20.0 + floor((wide - 40.0) / 2.0)
+    var x = middle - 250.0
+    if k is 2 then
+        x = middle + 190.0
+    end
+    return Place(x: x, y: 156.0, wide: 60.0, tall: 60.0)
+end
+
+-- The two big buttons: Start (or Pause, or Stop), and Reset (or Lap).
+function big_place(k: whole, wide: number, tall: number) returns Place
+    return Place(
+        x: 20.0 + floor((wide - 40.0) / 2.0) - 190.0 + (k - 1) * 200.0,
+        y: tall - 78.0,
+        wide: 180.0,
+        tall: 56.0,
+    )
+end
+
+-- The box for an alarm, and what's in it.
+function box_place(wide: number, tall: number) returns Place
+    let across: number = min(520.0, wide - 30.0)
+    let down: number = min(470.0, tall - 10.0)
+    return Place(
+        x: floor((wide - across) / 2.0),
+        y: floor((tall - down) / 2.0),
+        wide: across,
+        tall: down,
+    )
+end
+
+-- The arrows over and under the hour and the minutes: 1 hour up, 2 hour down, 3 minutes
+-- up, 4 minutes down.
+function arrow_place(k: whole, wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    var x = b.x + floor(b.wide / 2.0) - 146.0
+    if k >= 3 then
+        x = x + 100.0
+    end
+    var y = b.y + 60.0
+    if k is 2 or k is 4 then
+        y = b.y + 148.0
+    end
+    return Place(x: x, y: y, wide: 72.0, tall: 30.0)
+end
+
+function noon_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + floor(b.wide / 2.0) + 60.0, y: b.y + 96.0, wide: 76.0, tall: 40.0)
+end
+
+function name_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + 24.0, y: b.y + 214.0, wide: b.wide - 48.0, tall: 40.0)
+end
+
+function repeat_place(k: whole, wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    let across: number = floor((b.wide - 56.0) / 2.0)
+    return Place(
+        x: b.x + 24.0 + ((k - 1) mod 2) * (across + 8.0),
+        y: b.y + 274.0 + ((k - 1) div 2) * 46.0,
+        wide: across,
+        tall: 38.0,
+    )
+end
+
+-- The box's buttons along its bottom: 1 Save, 2 Delete, 3 Cancel.
+function box_button(k: whole, wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    let y = b.y + b.tall - 60.0
+    when k
+        is 1
+            return Place(x: b.x + b.wide - 134.0, y: y, wide: 110.0, tall: 42.0)
+        is 2
+            return Place(x: b.x + 24.0, y: y, wide: 100.0, tall: 42.0)
+        else
+            return Place(x: b.x + b.wide - 244.0, y: y, wide: 100.0, tall: 42.0)
+    end
+end
+
+-- ---- what's pressed ---------------------------------------------------------------------
+
+-- The box for an alarm put up: for a new one (0), or the alarm at that place.
+function box_for(given: Clock, which: whole) returns Clock
+    var c = given
+    c.asking = true
+    if which > 0 then
+        let a = c.alarms[which]
+        c.making = Making(
+            which: which,
+            hour: a.hour,
+            minute: a.minute,
+            name: a.name,
+            repeats: a.repeats,
+        )
+    else
+        c.making = Making(which: 0, hour: 7, minute: 0, name: "", repeats: 1)
+    end
+    return c
+end
+
+-- The time in the box moved on (or back) so many minutes, round the clock.
+function moved(given: Making, minutes: whole) returns Making
+    var m = given
+    let t = ((m.hour * 60 + m.minute + minutes) mod 1440 + 1440) mod 1440
+    m.hour = t div 60
+    m.minute = t mod 60
+    return m
+end
+
+-- The alarm in the box kept (switched on).
+function made(given: Clock) returns Clock
+    var c = given
+    let m = c.making
+    let a = Alarm(hour: m.hour, minute: m.minute, name: trim(m.name), repeats: m.repeats, on: true)
+    if m.which > 0 and m.which <= count(c.alarms) then
+        c.alarms[m.which] = a
+    else
+        add(change c.alarms, a)
+    end
+    c.asking = false
+    return saved(c)
+end
+
+-- The alarm in the box deleted (Undo, or Ctrl+Z, brings it back for a little while).
+function deleted(given: Clock, now: number) returns Clock
+    var c = given
+    c.asking = false
+    let which = c.making.which
+    if which > 0 and which <= count(c.alarms) then
+        c.gone = c.alarms[which]
+        c.gone_until = now + 10.0
+        remove(change c.alarms, which)
+        return saved(c)
+    end
+    return c
+end
+
+function undone(given: Clock, now: number) returns Clock
+    var c = given
+    if have a = c.gone then
+        if now < c.gone_until then
+            add(change c.alarms, a)
+            c.gone = nothing
+            return saved(c)
+        end
+    end
+    return c
+end
+
+function box_pressed(given: Clock, x: number, y: number, wide: number, tall: number) returns Clock
+    var c = given
+    var m = c.making
+    if inside(arrow_place(1, wide, tall), x, y) then
+        m = moved(m, 60)
+    else if inside(arrow_place(2, wide, tall), x, y) then
+        m = moved(m, -60)
+    else if inside(arrow_place(3, wide, tall), x, y) then
+        -- (The minutes go in fives: from an odd time, to the five above or below.)
+        m = moved(m, 5 - (m.minute mod 5))
+    else if inside(arrow_place(4, wide, tall), x, y) then
+        var back = m.minute mod 5
+        if back is 0 then
+            back = 5
+        end
+        m = moved(m, -back)
+    else if inside(noon_place(wide, tall), x, y) and not hours24() then
+        if m.hour < 12 then
+            m = moved(m, 720)
+        else
+            m = moved(m, -720)
+        end
+    else if inside(box_button(1, wide, tall), x, y) then
+        return made(c)
+    else if inside(box_button(2, wide, tall), x, y) and m.which > 0 then
+        return deleted(c, seconds())
+    else if inside(box_button(3, wide, tall), x, y) then
+        c.asking = false
+        return c
+    else
+        for k from 1 to 4
+            if inside(repeat_place(k, wide, tall), x, y) then
+                m.repeats = k - 1
+            end
+        end
+    end
+    c.making = m
+    return c
+end
+
+function pressed_at(given: Clock, x: number, y: number, wide: number, tall: number, now: number) returns Clock
+    var c = given
+    if c.asking then
+        return box_pressed(c, x, y, wide, tall)
+    end
+    for k from 1 to 3
+        if inside(tab_place(k, wide), x, y) then
+            c.tab = k
+            return c
+        end
+    end
+    when c.tab
+        is 1
+            if inside(add_place(tall), x, y) then
+                return box_for(c, 0)
+            end
+            if inside(undo_place(wide, tall), x, y) then
+                return undone(c, now)
+            end
+            for k from 1 to min(count(c.alarms), rows_shown(tall))
+                if inside(switch_place(k, wide), x, y) then
+                    c.alarms[k].on = not c.alarms[k].on
+                    return saved(c)
+                end
+                if inside(alarm_place(k, wide), x, y) then
+                    return box_for(c, k)
+                end
+            end
+        is 2
+            if not c.timing and not c.paused then
+                for k from 1 to 7
+                    if inside(preset_place(k, wide, tall), x, y) then
+                        c.timer_set = preset_minutes(k) * 60
+                    end
+                end
+                if inside(adjust_place(1, wide), x, y) then
+                    c.timer_set = max(10, c.timer_set - 60)
+                end
+                if inside(adjust_place(2, wide), x, y) then
+                    c.timer_set = min(86400, c.timer_set + 60)
+                end
+            end
+            if inside(big_place(1, wide, tall), x, y) then
+                return timer_pressed(c, now)
+            end
+            if inside(big_place(2, wide, tall), x, y) then
+                return timer_reset(c)
+            end
+        else
+            if inside(big_place(1, wide, tall), x, y) then
+                return watch_pressed(c, now)
+            end
+            if inside(big_place(2, wide, tall), x, y) then
+                if c.watching then
+                    add(change c.laps, watch_time(c, now))
+                else
+                    c.watch_before = 0.0
+                    clear(change c.laps)
+                end
+            end
+    end
+    return c
+end
+
+-- A key: in the box, the alarm's name typed (Enter keeps it, Esc puts the box away);
+-- otherwise Space starts and stops the timer or the stopwatch, and Ctrl+Z undoes a delete.
+function key_pressed(given: Clock, pressed: text, now: number) returns Clock
+    var c = given
+    if c.asking then
+        when pressed
+            is "enter"
+                return made(c)
+            is "esc"
+                c.asking = false
+            is "backspace"
+                if count(c.making.name) > 0 then
+                    c.making.name = part(c.making.name, 1, count(c.making.name) - 1)
+                end
+            is "ctrl+v"
+                -- (The first line of what was copied, to forty letters at the most.)
+                var joined = c.making.name & trim(first(split(copied(), "\n")) or else "")
+                if count(joined) > 40 then
+                    joined = part(joined, 1, 40)
+                end
+                c.making.name = joined
+            else
+                if count(pressed) is 1 and count(c.making.name) < 40 then
+                    c.making.name = c.making.name & pressed
+                end
+        end
+        return c
+    end
+    if pressed is " " and c.tab is 2 then
+        return timer_pressed(c, now)
+    end
+    if pressed is " " and c.tab is 3 then
+        return watch_pressed(c, now)
+    end
+    if pressed is "ctrl+z" then
+        return undone(c, now)
+    end
+    return c
+end
+
+-- ---- drawing ----------------------------------------------------------------------------
+
+-- Words made to fit a width by leaving off their end.
+function fitted(words: text, wide: number) returns text
+    if written_wide(words) <= wide then
+        return words
+    end
+    var out = words
+    while count(out) > 0 and written_wide(out & "…") > wide
+        out = part(out, 1, count(out) - 1)
+    end
+    return out & "…"
+end
+
+-- Words with their middle at x.
+function centred(words: text, x: number, y: number)
+    write(words, x - written_wide(words) / 2.0, y)
+end
+
+function draw_button(p: Place, words: text, on: truth)
+    if on then
+        ink(accent)
+    else
+        ink(pale)
+    end
+    round_box(p.x, p.y, p.wide, p.tall, 10)
+    if on then
+        ink(white)
+    else
+        ink(dark)
+    end
+    bold(true)
+    letters(16)
+    centred(words, p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 7.0)
+    bold(false)
+end
+
+function draw_alarms(c: Clock, wide: number, tall: number, now: number)
+    if count(c.alarms) is 0 then
+        bold(true)
+        letters(20)
+        ink(dark)
+        centred("No alarms", wide / 2.0, 170)
+        bold(false)
+        letters(16)
+        ink(dim)
+        centred(
+            "An alarm rings with a notice and a chime, even when the Clock is closed.",
+            wide / 2.0,
+            206,
+        )
+    end
+    let rows = min(count(c.alarms), rows_shown(tall))
+    for k from 1 to rows
+        let a = c.alarms[k]
+        let p = alarm_place(k, wide)
+        ink(white)
+        round_box(p.x, p.y, p.wide, p.tall, 12)
+        if a.on then
+            ink(dark)
+        else
+            ink(faint)
+        end
+        bold(true)
+        letters(20)
+        write(clock_words(a.hour, a.minute), p.x + 20.0, p.y + 10.0)
+        letters(16)
+        write(fitted(name_of(a), p.wide - 320.0), p.x + 200.0, p.y + 12.0)
+        bold(false)
+        ink(dim)
+        write(repeat_words(a.repeats), p.x + 200.0, p.y + 36.0)
+        -- An on/off switch.
+        let s = switch_place(k, wide)
+        if a.on then
+            ink(colour(52, 180, 90))
+        else
+            ink(colour(200, 204, 212))
+        end
+        round_box(s.x, s.y, s.wide, s.tall, s.tall / 2.0)
+        var knob = s.x + 3.0
+        if a.on then
+            knob = s.x + s.wide - s.tall + 3.0
+        end
+        ink(white)
+        circle(knob + (s.tall - 6.0) / 2.0, s.y + s.tall / 2.0, (s.tall - 6.0) / 2.0)
+    end
+    let adding = add_place(tall)
+    if count(c.alarms) > rows then
+        letters(16)
+        ink(dim)
+        write("and {count(c.alarms) - rows} more", adding.x + adding.wide + 20.0, adding.y + 14.0)
+    end
+    draw_button(adding, "+  Add an alarm", true)
+    -- The alarm just deleted, to bring back.
+    if have a = c.gone then
+        if now < c.gone_until then
+            let undo = undo_place(wide, tall)
+            letters(16)
+            ink(dim)
+            let words = fitted("“{name_of(a)}” deleted", 220)
+            write(words, undo.x - 14.0 - written_wide(words), undo.y + 14.0)
+            draw_button(undo, "Undo", false)
+        end
+    end
+end
+
+function draw_timer(c: Clock, wide: number, tall: number, now: number)
+    let left = left_on_timer(c, now)
+    let total = max(1.0, number(c.timer_set))
+    let x = 20.0 + floor((wide - 40.0) / 2.0)
+    let y = 186.0
+    -- A ring of dots that empties as the time runs out.
+    let lit: whole = floor(120.0 * left / total)
+    for k from 0 to 119
+        let angle = 2.0 * pi * k / 120.0 - pi / 2.0
+        if k < lit then
+            ink(accent)
+        else
+            ink(colour(226, 230, 238))
+        end
+        circle(x + cos(angle) * 70.0, y + sin(angle) * 70.0, 5)
+    end
+    bold(true)
+    letters(32)
+    ink(dark)
+    centred(hms(ceiling(left)), x, y - 17.0)
+    bold(false)
+    letters(16)
+    ink(dim)
+    var saying = "Ready"
+    if c.timing then
+        saying = "Counting down"
+    else if c.paused then
+        saying = "Paused"
+    end
+    centred(saying, x, 272)
+    if not c.timing and not c.paused then
+        draw_button(adjust_place(1, wide), "-1 min", false)
+        draw_button(adjust_place(2, wide), "+1 min", false)
+        for k from 1 to 7
+            let minutes = preset_minutes(k)
+            var words = "{minutes} min"
+            if minutes is 60 then
+                words = "1 hour"
+            end
+            draw_button(preset_place(k, wide, tall), words, c.timer_set is minutes * 60)
+        end
+    end
+    var starting = "Start"
+    if c.timing then
+        starting = "Pause"
+    else if c.paused then
+        starting = "Carry on"
+    end
+    draw_button(big_place(1, wide, tall), starting, true)
+    draw_button(big_place(2, wide, tall), "Reset", false)
+end
+
+function draw_watch(c: Clock, wide: number, tall: number, now: number)
+    let t = watch_time(c, now)
+    let x = 20.0 + floor((wide - 40.0) / 2.0)
+    bold(true)
+    letters(32)
+    ink(dark)
+    centred(watch_words(t), x, 130)
+    -- The laps, the newest first.
+    let shown = min(count(c.laps), max(0, floor((tall - 284.0) / 26.0)))
+    letters(16)
+    for row from 1 to shown
+        let k = count(c.laps) + 1 - row
+        var before = 0.0
+        if k > 1 then
+            before = c.laps[k - 1]
+        end
+        bold(true)
+        ink(dim)
+        write("Lap {k}", x - 160.0, 160.0 + row * 26.0)
+        bold(false)
+        ink(dark)
+        write(watch_words(c.laps[k] - before), x + 20.0, 160.0 + row * 26.0)
+    end
+    var starting = "Start"
+    if c.watching then
+        starting = "Stop"
+    else if t > 0.0 then
+        starting = "Carry on"
+    end
+    var other = "Reset"
+    if c.watching then
+        other = "Lap"
+    end
+    draw_button(big_place(1, wide, tall), starting, true)
+    draw_button(big_place(2, wide, tall), other, false)
+end
+
+function draw_arrow(p: Place, up: truth)
+    ink(pale)
+    round_box(p.x, p.y, p.wide, p.tall, 10)
+    ink(dark)
+    let x = p.x + p.wide / 2.0
+    let y = p.y + p.tall / 2.0
+    if up then
+        triangle(x - 9.0, y + 5.0, x + 9.0, y + 5.0, x, y - 6.0)
+    else
+        triangle(x - 9.0, y - 5.0, x + 9.0, y - 5.0, x, y + 6.0)
+    end
+end
+
+-- The box for an alarm, over the window.
+function draw_box(m: Making, wide: number, tall: number)
+    let b = box_place(wide, tall)
+    ink(colour(214, 218, 226))
+    round_box(b.x - 1.0, b.y - 1.0, b.wide + 2.0, b.tall + 3.0, 17)
+    ink(white)
+    round_box(b.x, b.y, b.wide, b.tall, 16)
+    bold(true)
+    letters(20)
+    ink(dark)
+    if m.which > 0 then
+        write("Change the alarm", b.x + 24.0, b.y + 22.0)
+    else
+        write("New alarm", b.x + 24.0, b.y + 22.0)
+    end
+    -- The time, big, with an arrow over and under the hour and the minutes.
+    draw_arrow(arrow_place(1, wide, tall), true)
+    draw_arrow(arrow_place(2, wide, tall), false)
+    draw_arrow(arrow_place(3, wide, tall), true)
+    draw_arrow(arrow_place(4, wide, tall), false)
+    let hour_x = arrow_place(1, wide, tall).x + 36.0
+    let minute_x = arrow_place(3, wide, tall).x + 36.0
+    var hour_words = two(m.hour)
+    if not hours24() then
+        var h = m.hour mod 12
+        if h is 0 then
+            h = 12
+        end
+        hour_words = text(h)
+    end
+    letters(36)
+    centred(hour_words, hour_x, b.y + 98.0)
+    centred(":", (hour_x + minute_x) / 2.0, b.y + 96.0)
+    centred(two(m.minute), minute_x, b.y + 98.0)
+    if not hours24() then
+        if m.hour < 12 then
+            draw_button(noon_place(wide, tall), "AM", true)
+        else
+            draw_button(noon_place(wide, tall), "PM", true)
+        end
+    end
+    -- The name, typed.
+    letters(16)
+    ink(dim)
+    write("Name (optional), for example \"Pills\"", b.x + 24.0, b.y + 192.0)
+    let n = name_place(wide, tall)
+    ink(accent)
+    round_box(n.x, n.y, n.wide, n.tall, 8)
+    ink(white)
+    round_box(n.x + 2.0, n.y + 2.0, n.wide - 4.0, n.tall - 4.0, 7)
+    ink(dark)
+    let name_words = fitted(m.name, n.wide - 30.0)
+    write(name_words, n.x + 12.0, n.y + 11.0)
+    -- (Where the next letter goes.)
+    box(n.x + 13.0 + written_wide(name_words), n.y + 9.0, 2, n.tall - 18.0)
+    for k from 1 to 4
+        draw_button(repeat_place(k, wide, tall), repeat_words(k - 1), m.repeats is k - 1)
+    end
+    draw_button(box_button(1, wide, tall), "Save", true)
+    if m.which > 0 then
+        draw_button(box_button(2, wide, tall), "Delete", false)
+    end
+    draw_button(box_button(3, wide, tall), "Cancel", false)
+end
+
+-- The whole window.
+function draw(c: Clock)
+    let wide: number = paper_wide()
+    let tall: number = paper_tall()
+    let now = seconds()
+    background(colour(250, 250, 252))
+    -- The time, big, and the date under it.
+    let now_words = clock_words(hour(), minute())
+    bold(true)
+    letters(40)
+    ink(dark)
+    write(now_words, 22, 12)
+    let time_wide = written_wide(now_words)
+    bold(false)
+    letters(16)
+    ink(dim)
+    write("{weekday()}, {month_name(month())} {day()}", 24, 64)
+    -- The sun and the moon, between the time and the tabs when there's room.
+    let sky = sky_lines()
+    let right = tab_place(1, wide).x - 20.0
+    let left = 48.0 + max(time_wide, 160.0)
+    var widest = 0.0
+    for each line in sky
+        widest = max(widest, written_wide(line))
+    end
+    if right - widest >= left then
+        for k from 1 to count(sky)
+            write(sky[k], right - written_wide(sky[k]), (k - 1) * 24.0 + 12.0)
+        end
+    end
+    -- The tabs (the timer's says how long's left when another is showing).
+    for k from 1 to 3
+        var words = "Alarms"
+        if k is 2 then
+            words = "Timer"
+            if c.timing and c.tab is not 2 then
+                words = "Timer {hms(ceiling(left_on_timer(c, now)))}"
+            end
+        else if k is 3 then
+            words = "Stopwatch"
+        end
+        draw_button(tab_place(k, wide), words, c.tab is k)
+    end
+    ink(colour(226, 229, 235))
+    box(20, 92, wide - 40.0, 1)
+    when c.tab
+        is 1
+            draw_alarms(c, wide, tall, now)
+        is 2
+            draw_timer(c, wide, tall, now)
+        else
+            draw_watch(c, wide, tall, now)
+    end
+    if c.asking then
+        draw_box(c.making, wide, tall)
+    end
+end
+
+-- ---- the window -------------------------------------------------------------------------
+
+state
+    clock: Clock = opened()
+end
+
+window "Clock" size 640 by 520
+    canvas fills
+        draw(clock)
+    pressed x, y does
+        clock = pressed_at(clock, x, y, room_wide(), room_tall(), seconds())
+    end
+    typed key does
+        clock = key_pressed(clock, key, seconds())
+    end
+    every 1 seconds does
+        clock = looked_again(clock, seconds())
+    end
+    -- (The stopwatch shows tenths, and the timer rings on time.)
+    if clock.watching and clock.tab is 3 then
+        every 0.1 seconds does
+            clock = ticked(clock, seconds())
+        end
+    else if clock.timing then
+        every 0.25 seconds does
+            clock = ticked(clock, seconds())
+        end
+    end
+end

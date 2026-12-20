@@ -1,11 +1,11 @@
 //! Theos's everyday tools as a program of their own, started for one of them in each
 //! window (`theos_app::arg`): Experiments, the Guide, Mail, the Camera, the Voice Recorder,
-//! the Clock, the Calendar, Notes and Contacts. Each is its source as it was written inside
-//! the kernel (`lab.rs`, `guide.rs`, the Clock's, Calendar's, Notes' and Contacts' files and
-//! the icons from `src/`, which the desktop still reads their files with; Mail, the Camera
-//! and the Voice Recorder moved here), with what the desktop used to do for it (keeping a
-//! photo, saving a recording, pointing at something, keeping the notes and the alarms,
-//! ringing, Undo) done here through Theos's calls.
+//! the Calendar, Notes and Contacts. Each is its source as it was written inside the kernel
+//! (`lab.rs`, `guide.rs`, the Calendar's, Notes' and Contacts' files and the icons from
+//! `src/`, which the desktop still reads their files with; Mail, the Camera and the Voice
+//! Recorder moved here), with what the desktop used to do for it (keeping a photo, saving a
+//! recording, pointing at something, keeping the notes, Undo) done here through Theos's
+//! calls. (The Clock is written in Bravo now: `apps/bravo/clock.bravo`.)
 
 #![no_std]
 #![no_main]
@@ -21,9 +21,6 @@ mod camera;
 #[allow(dead_code)]
 #[path = "../../../src/calendar.rs"]
 mod calendar;
-#[allow(dead_code)]
-#[path = "../../../src/clock.rs"]
-mod clock;
 #[allow(dead_code)]
 #[path = "../../../src/contacts.rs"]
 mod contacts;
@@ -97,7 +94,7 @@ pub mod disk {
     pub use theos_app::text::human;
 }
 pub mod settings {
-    //! What the Clock, Calendar and Notes take from Settings: the 24-hour clock, the town
+    //! What the Calendar and Notes take from Settings: the 24-hour clock, the town
     //! (its time zone, holidays, sunrise and sunset), and the date words.
     use alloc::format;
     use alloc::string::String;
@@ -191,16 +188,14 @@ enum Tool {
     Mail(mailui::MailApp),
     Camera(camera::Camera),
     Recorder(recorder::Recorder),
-    Clock(clock::ClockApp),
     Calendar(calendar::CalendarApp),
     Notes(notes::NotesApp),
     Contacts(contacts::ContactsApp),
     Frame(photoframe::FrameApp),
 }
 
-/// Something just deleted in the Clock, Calendar, Notes or Contacts, until Undo or the next.
+/// Something just deleted in the Calendar, Notes or Contacts, until Undo or the next.
 enum Deleted {
-    Alarm(clock::Alarm),
     Event(calendar::Event),
     Note(notes::Note),
     Contact(contacts::Contact),
@@ -214,8 +209,6 @@ struct Window {
     deleted: Option<Deleted>,
     /// Notes: typing until then keeps the frames coming, to save once it stops.
     typing_until: u64,
-    /// The Clock: whether it last said it's busy (a timer running).
-    busy: bool,
 }
 
 /// One of the person's own files, as text.
@@ -270,12 +263,6 @@ impl Window {
                 Tool::Recorder(r)
             }
             5 => {
-                let mut c = clock::ClockApp::new();
-                c.load(theos_app::read_file("Clock.txt").and_then(|b| alloc::string::String::from_utf8(b).ok()).as_deref());
-                theos_app::frame_in(1);
-                Tool::Clock(c)
-            }
-            6 => {
                 let mut cal = calendar::CalendarApp::new();
                 cal.load(own_text("Calendar.txt").as_deref());
                 let mut people = contacts::ContactsApp::new();
@@ -284,12 +271,12 @@ impl Window {
                 cal.opened(rtc::date());
                 Tool::Calendar(cal)
             }
-            7 => {
+            6 => {
                 let mut n = notes::NotesApp::new();
                 n.load(own_text("Notes.txt").as_deref());
                 Tool::Notes(n)
             }
-            8 => {
+            7 => {
                 let mut p = contacts::ContactsApp::new();
                 p.load(own_text("Contacts.vcf").as_deref());
                 Tool::Contacts(p)
@@ -300,15 +287,13 @@ impl Window {
                 Tool::Frame(f)
             }
         };
-        Window { tool, storage, usb, settings: settings::Settings::now(), deleted: None, typing_until: 0, busy: false }
+        Window { tool, storage, usb, settings: settings::Settings::now(), deleted: None, typing_until: 0 }
     }
 
-    /// After anything in the Clock, Calendar, Notes or Contacts: what was deleted offered back
-    /// (the notice's Undo), and the Clock busy while its timer runs (closing it then only
-    /// hides it, and it rings when it's done).
+    /// After anything in the Calendar, Notes or Contacts: what was deleted offered back (the
+    /// notice's Undo).
     fn everyday_after(&mut self) {
         let deleted = match &mut self.tool {
-            Tool::Clock(c) => c.take_deleted().map(|a| (Deleted::Alarm(a), alloc::string::String::from("Alarm deleted"))),
             Tool::Calendar(c) => c.take_deleted().map(|e| {
                 let m = alloc::format!("\"{}\" deleted from the calendar", e.title);
                 (Deleted::Event(e), m)
@@ -324,34 +309,11 @@ impl Window {
             theos_app::offer_undo(&msg);
             self.deleted = Some(d);
         }
-        if let Tool::Clock(c) = &self.tool {
-            if c.timer_running() != self.busy {
-                self.busy = c.timer_running();
-                theos_app::status(self.busy, false);
-            }
-        }
-    }
-
-    fn save_alarms(t: &str) {
-        if !theos_app::write_file("Clock.txt", t.as_bytes()) {
-            theos_app::notice("Couldn't save the alarms", 5);
-        }
     }
 
     fn save_own(name: &str, t: &str, what: &str) {
         if !theos_app::write_own(name, t.as_bytes()) {
             theos_app::notice(&alloc::format!("Couldn't save your {}", what), 5);
-        }
-    }
-
-    fn clock(a: clock::ClockAction) -> bool {
-        match a {
-            clock::ClockAction::None => false,
-            clock::ClockAction::Redraw => true,
-            clock::ClockAction::Save(t) => {
-                Self::save_alarms(&t);
-                true
-            }
         }
     }
 
@@ -477,7 +439,6 @@ impl theos_app::App for Window {
             Tool::Mail(m) => m.draw(c, r),
             Tool::Camera(cam) => cam.draw(c, r),
             Tool::Recorder(rec) => rec.draw(c, r),
-            Tool::Clock(k) => k.draw(c, r, &self.settings, now()),
             Tool::Calendar(cal) => {
                 cal.set_today(rtc::date());
                 cal.draw(c, r, &self.settings)
@@ -506,12 +467,6 @@ impl theos_app::App for Window {
             Tool::Recorder(rec) => {
                 let a = rec.on_press(x, y, r, now());
                 self.recorder(a)
-            }
-            Tool::Clock(k) => {
-                let a = k.on_press(x, y, r, now());
-                let redraw = Self::clock(a);
-                self.everyday_after();
-                redraw
             }
             Tool::Calendar(cal) => {
                 let a = cal.on_press(x, y, r, theos_app::event_ticks());
@@ -579,7 +534,6 @@ impl theos_app::App for Window {
                 let a = rec.on_key(sc, now());
                 a.map(|a| self.recorder(a))
             }
-            Tool::Clock(k) => k.on_key(sc, now()).map(Self::clock),
             Tool::Calendar(cal) => cal.on_key(sc).map(Self::cal),
             Tool::Notes(n) => {
                 let k = n.on_key(sc, _r, now());
@@ -619,16 +573,6 @@ impl theos_app::App for Window {
                 None => false,
             },
             Tool::Recorder(rec) => rec.tick(now),
-            Tool::Clock(k) => {
-                let (redraw, done) = k.tick(now, true);
-                if let Some(t) = done {
-                    theos_app::ring(&t);
-                }
-                self.everyday_after();
-                // (Ten a second keeps the timer and the stopwatch moving.)
-                theos_app::frame_in(10);
-                return redraw;
-            }
             Tool::Notes(n) => {
                 if let Some(t) = n.tick(Some(now)) {
                     Self::save_own("Notes.txt", &t, "notes");
@@ -644,12 +588,7 @@ impl theos_app::App for Window {
     }
 
     fn changed(&mut self) -> bool {
-        // (The desktop wrote the alarms itself: a one-time alarm that rang is off now.)
         match &mut self.tool {
-            Tool::Clock(k) => {
-                k.load(theos_app::read_file("Clock.txt").and_then(|b| alloc::string::String::from_utf8(b).ok()).as_deref());
-                true
-            }
             Tool::Mail(m) => {
                 m.opened(&mut self.storage, &mut self.usb);
                 true
@@ -692,10 +631,6 @@ impl theos_app::App for Window {
     fn undo(&mut self) -> bool {
         let Some(d) = self.deleted.take() else { return false };
         let back = match (&mut self.tool, d) {
-            (Tool::Clock(k), Deleted::Alarm(a)) => {
-                Self::save_alarms(&k.restore(a));
-                alloc::string::String::from("The alarm is back")
-            }
             (Tool::Calendar(cal), Deleted::Event(e)) => {
                 let m = alloc::format!("\"{}\" is back in the calendar", e.title);
                 Self::save_own("Calendar.txt", &cal.restore(e), "calendar");

@@ -321,6 +321,12 @@ struct Link {
     go: Option<Go>,
     halts: u32,
     files: Vec<String>,
+    /// One of Theos's own apps keeps these files where Theos keeps its own (the Clock's
+    /// Clock.txt, which Theos reads too), not in a folder of the program's: each with its
+    /// words as last read or written (None: to be read afresh, as after `files_changed`).
+    theirs: Vec<(&'static str, Option<String>)>,
+    /// Whether the app last said it's at work (`busy`), so Theos is told only of a change.
+    busy: bool,
 }
 
 /// Where a program that's stepped through is stopped: the line it has come to and hasn't
@@ -668,9 +674,13 @@ impl Hand {
     /// The `store` sub-language: files of words in the program's folder. (`keep` and `kept`
     /// arrive as `write_file` and `read_file`: Bravo turns values into words and back.)
     fn store(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
+        let name = text_of(args.first());
+        let theirs = self.0.borrow().theirs.iter().position(|f| same_name(f.0, name));
+        if let Some(k) = theirs {
+            return self.theirs(k, function, args);
+        }
         let (mut storage, mut usb) = (Storage::new(), Usb::new());
         let said = |e: crate::fs::FsError| String::from(e.message());
-        let name = text_of(args.first());
         // A drive only takes so much writing in its life, and a program may keep its score
         // every frame without a thought. So the same words written to the same file again
         // aren't written, and no more than ten writes are made in a second (the program
@@ -734,6 +744,51 @@ impl Hand {
                 self.3.files.retain(|(n, _)| !same_name(n, name));
                 Value::Nothing
             }
+            _ => return Err(format!("Bravo itself went wrong here (`store` has no `{}`)", function)),
+        };
+        self.breathe()?;
+        Ok(done)
+    }
+
+    /// One of the files one of Theos's own apps keeps where Theos keeps its own (`theirs`,
+    /// the k-th): read once and kept until Theos says it changed; written when the words are
+    /// new, no more than ten times in a second, as any program's files are. (Writing it
+    /// can't stop the app: what's kept is said not to have been, and the app goes on.)
+    fn theirs(&mut self, k: usize, function: &str, args: &[Value]) -> Result<Value, String> {
+        let name = self.0.borrow().theirs[k].0;
+        let done = match function {
+            "read_file" => {
+                let known = self.0.borrow().theirs[k].1.clone();
+                let words = known.or_else(|| {
+                    let bytes = theos_app::read_file(name)?;
+                    let words = String::from_utf8_lossy(&bytes);
+                    Some(String::from(words.strip_prefix('\u{FEFF}').unwrap_or(&words)))
+                });
+                self.0.borrow_mut().theirs[k].1 = words.clone();
+                words.map_or(Value::Nothing, |w| Value::Text(Counted::new(w)))
+            }
+            "write_file" => {
+                let words = text_of(args.get(1));
+                if self.0.borrow().theirs[k].1.as_deref() == Some(words) {
+                    return Ok(Value::Nothing);
+                }
+                while theos_app::cpu::now_us() < self.3.at + WRITE_EVERY_US {
+                    side::pause();
+                    if self.0.borrow().stop {
+                        return Err(String::from("stopped"));
+                    }
+                }
+                self.3.at = theos_app::cpu::now_us();
+                if words.len() > FILE_MOST || !theos_app::write_file(name, words.as_bytes()) {
+                    theos_app::notice(&format!("Couldn't save {}", name), 5);
+                    self.0.borrow_mut().theirs[k].1 = None;
+                } else {
+                    self.0.borrow_mut().theirs[k].1 = Some(String::from(words));
+                }
+                Value::Nothing
+            }
+            // (Theos's own files aren't the program's to forget, nor listed with its own.)
+            "forget" => Value::Nothing,
             _ => return Err(format!("Bravo itself went wrong here (`store` has no `{}`)", function)),
         };
         self.breathe()?;
@@ -869,6 +924,37 @@ impl Hand {
             "minute" => minute as i64,
             "second" => second as i64,
             "weekday" => return Ok(Value::Text(Counted::new(String::from(crate::bravo::kit::weekday(year as i64, month as i64, day as i64))))),
+            "hours24" => return Ok(Value::Truth(theos_app::text::clock24())),
+            "sunrise" | "sunset" | "daylight" => {
+                use theos_app::abi::about;
+                let which = match function {
+                    "sunrise" => about::SUNRISE,
+                    "sunset" => about::SUNSET,
+                    _ => about::DAYLIGHT,
+                };
+                return Ok(theos_app::about(which).map_or(Value::Nothing, |m| Value::Whole(m.min(1440) as i64)));
+            }
+            "moon" | "moon_lit" => {
+                let said = theos_app::about(theos_app::abi::about::MOON).unwrap_or(0);
+                if function == "moon_lit" {
+                    return Ok(Value::Whole((said >> 16 & 0xFFFF).min(100) as i64));
+                }
+                let moon = crate::math::sun::Moon { elongation: (said & 0xFFFF) as f64 / 10.0, lit: 0.0, waxing: false };
+                return Ok(Value::Text(Counted::new(String::from(moon.name()))));
+            }
+            "sound_alarm" => {
+                let words = text_of(args.first()).trim();
+                let words: String = words.chars().filter(|c| !c.is_control()).take(120).collect();
+                theos_app::ring(if words.is_empty() { "Alarm" } else { &words });
+                return Ok(Value::Nothing);
+            }
+            "busy" => {
+                let on = matches!(args.first(), Some(Value::Truth(true)));
+                if core::mem::replace(&mut self.0.borrow_mut().busy, on) != on {
+                    theos_app::status(on, false);
+                }
+                return Ok(Value::Nothing);
+            }
             "wait" => {
                 // (A day at the most: long enough for anything, and no sum goes wrong.)
                 let seconds = match args.first() {
@@ -1426,6 +1512,8 @@ impl Runner {
             go: None,
             halts: 0,
             files: code.files.clone(),
+            theirs: Vec::new(),
+            busy: false,
         }));
         let theirs = link.clone();
         let work = Box::new(move || {
@@ -1449,6 +1537,10 @@ impl Runner {
         let running = self.side.resume();
         let mut l = self.link.borrow_mut();
         l.tune.pump();
+        // (An app that said it was at work and has ended isn't any more.)
+        if !running && core::mem::take(&mut l.busy) {
+            theos_app::status(false, false);
+        }
         running || l.tune.sounding()
     }
 
@@ -1478,6 +1570,20 @@ impl Runner {
     /// with words about where it can be run).
     pub fn allow_windows(&mut self) {
         self.link.borrow_mut().windows = true;
+    }
+
+    /// One of Theos's own apps: these files of its are where Theos keeps its own
+    /// (`store`'s `read_file` and `write_file` reach them there).
+    pub fn keep_with_theos(&mut self, names: &'static [&'static str]) {
+        self.link.borrow_mut().theirs = names.iter().map(|n| (*n, None)).collect();
+    }
+
+    /// Those files may have been changed by someone else (Theos told the app): read
+    /// afresh the next time they're asked for.
+    pub fn files_changed(&mut self) {
+        for f in self.link.borrow_mut().theirs.iter_mut() {
+            f.1 = None;
+        }
     }
 
     /// An app's window, as the app last described it.
@@ -1654,6 +1760,10 @@ impl Drop for Runner {
         if self.running() {
             self.finish();
         }
-        self.link.borrow_mut().tune.quiet();
+        let mut l = self.link.borrow_mut();
+        l.tune.quiet();
+        if core::mem::take(&mut l.busy) {
+            theos_app::status(false, false);
+        }
     }
 }
