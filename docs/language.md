@@ -1229,7 +1229,10 @@ code calls a function whose answer is a record into a name's place, adds a recor
 list, and makes room in a working place that held something counted. The interpreter goes
 into machine code where three or more instructions in a row have it (following jumps), or
 a loop goes round in them, or for a call: in and out again for less costs more than it
-saves.
+saves. A loop with one way out keeps the whole-number fields of a record it uses only by
+those fields in places of its own while it goes round (read before, written back after),
+which machine code keeps in registers; a `for`'s step written out (or none, which is 1) is
+known to its machine code.
 
 What a text *is* stays with the interpreter: joining, comparing, counting letters, and
 everything of Theos's own; so do tables, and lists that move to a bigger place.

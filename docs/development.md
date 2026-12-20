@@ -101,6 +101,7 @@ may point the other way now.)
 - [The SMBIOS reader in Bravo (2026-12-20, after the keys)](#the-smbios-reader-in-bravo-2026-12-20-after-the-keys)
 - [Shorter machine code, cheaper calls, and values made by Rust for machine code (2026-12-20, later)](#shorter-machine-code-cheaper-calls-and-values-made-by-rust-for-machine-code-2026-12-20-later)
 - [Records for answers, records added to lists, and Rust letting go for machine code (2026-12-20, last)](#records-for-answers-records-added-to-lists-and-rust-letting-go-for-machine-code-2026-12-20-last)
+- [Fields held through loops, steps written out, and shorter instructions (2026-12-20, after)](#fields-held-through-loops-steps-written-out-and-shorter-instructions-2026-12-20-after)
 
 **Games and 3D**
 
@@ -4308,6 +4309,51 @@ fixing the most frequent first. `bravotest engine edid`'s time an EDID, at each 
   needs to know the name isn't read again, which machine code doesn't follow for names
   yet); and the outermost call from Rust gives back through the interpreter, once a call.
   Next for the compiler: registers for a whole function, for the unpacker.
+
+## Fields held through loops, steps written out, and shorter instructions (2026-12-20, after)
+
+For the unpacker (`tests/engine/inflate.bravo`), whose time the profiler put three quarters
+in one function, `block`: a fifth in its copying loop (bytes copied from earlier in what's
+unpacked, about 55 of the processor's instructions a byte) and a fifth in reading a code.
+`bravotest sizes` now says where each function's machine code begins, to put the
+profiler's addresses to functions.
+
+- **Shorter instructions everywhere.** A value's kind and a count of holders compared with
+  a number written in the comparison, not loaded first; a record's field read and written
+  through the register its fields' address is kept in, not copied to another first; an
+  item's number less one with no check for going past the least whole number (the count
+  it's compared with as a count catches that).
+- **A step written out.** A `for` with no `step`, or one written out, has the instruction
+  before its top put the step in its place, which nothing else writes while it goes round:
+  machine code knows it, compares only against the end each round, and adds it as a number
+  written in.
+- **The copying loop.** A byte just read from a list of bytes by the instruction before
+  (which nothing else comes to) fits in a list of bytes or bigger numbers without a check,
+  and the list it was read from isn't checked again for being a list of bytes.
+- **A record's fields held by a loop.** A loop with one way out, its condition (no call,
+  `fail`, `return`, `leave` or `try` in it, nothing that waits), keeps each whole-number field
+  of a record it uses only by such fields (read and set: not handed over, not set as a
+  whole, not the loop's own name, not set by `let`, `have` or a case) in a working place of
+  its own: read before the loop, written back after it. A stop ends the program, so nothing
+  sees the record in between. Those places are whole numbers going round a loop, which
+  machine code already keeps in registers. For `while`, `for`, `repeat` and `for each`; not
+  in a program made to be stepped through, where what's looked at has to be where it is.
+  The unpacker's `fill` (`while b.n <= 48 and b.pos <= count(b.data)`) is such a loop.
+- **Figures** (Pi, best of five): the unpacker on the language guide 4.1 ms to 3.7 with the
+  first three, then 3.5 to 3.6 (7 times Rust to 6); long runs 1.0 ms to 0.8; the interpreter
+  alone 84 ms to 74 (it reads fewer fields too). The EDID reader and the bench programs as
+  before. New checks: a `for` counting by one up to the greatest whole number and down with
+  no step; bytes copied within a list and into lists of bigger and smaller numbers; a
+  record's fields held through `while`, `for` and `repeat`, one used whole, a loop setting
+  the record itself, one loop in another (`native_made.bravo`); and an item asked for by the
+  least whole number in machine code (`native_least.bravo`). Every test program is also run
+  made to be stepped through, where nothing is held apart, against the same expected
+  output. 896 checks.
+- **Left:** the decoding loop itself calls `read`, `take` and `fill`, which are written in
+  only as the lowering reaches them, so the loop's look at what it uses sees calls and holds
+  nothing; its fields stay in memory. Next: functions written in on the program's tree,
+  before loops are looked at, so a loop sees what it really does; then the round counter and
+  a record's fields' address kept in registers too.
 
 # Games and 3D
 
