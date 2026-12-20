@@ -532,8 +532,10 @@ impl Host for Out {
                 _ => Err(format!("Bravo itself went wrong here (`machine` has no `{}` for whoever runs the program)", function)),
             };
         }
-        // The clock: always the same moment here (a Monday afternoon).
-        if kit == "time" && function != "wait" {
+        // The clock: always the same moment here (a Monday afternoon), on a 12-hour clock,
+        // in a town where the sun rose at 7:59 and sets at 4:31 under a waxing moon. (An
+        // alarm rung and an app said to be busy are written down, below.)
+        if kit == "time" && !matches!(function, "wait" | "sound_alarm" | "busy") {
             return Ok(match function {
                 "year" => Value::Whole(2026),
                 "month" => Value::Whole(12),
@@ -541,6 +543,12 @@ impl Host for Out {
                 "hour" => Value::Whole(15),
                 "minute" => Value::Whole(4),
                 "second" => Value::Whole(5),
+                "hours24" => Value::Truth(false),
+                "sunrise" => Value::Whole(7 * 60 + 59),
+                "sunset" => Value::Whole(16 * 60 + 31),
+                "daylight" => Value::Whole(8 * 60 + 32),
+                "moon" => Value::Text(bravo::share::Counted::new(String::from("Waxing crescent"))),
+                "moon_lit" => Value::Whole(24),
                 _ => Value::Text(bravo::share::Counted::new(bravo::kit::weekday(2026, 12, 14).to_string())),
             });
         }
@@ -966,7 +974,8 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
                 }
             }
             before = core::mem::take(&mut now);
-        } else if line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") && !line.starts_with("[game ") {
+        } else if (line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") && !line.starts_with("[game ")) || line.starts_with("    | ") {
+            // (And what's written in a file, a line at a time.)
             let _ = writeln!(text, "{}", line);
         }
     }

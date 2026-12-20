@@ -52,6 +52,14 @@
 [type Level: Test level]
 [press Save]
 [store write_file "Test level.scene"]
+    | scene 1
+    | gravity 0 600
+    | look 200 150
+    | block "floor" 240 290 440 20 fixed colour 6b7280
+    | block "ramp" 330 230 160 12 turned -18 fixed colour 9a6b3f
+    | block "big crate" 200 240 80 40 fixed caption "Box"
+    | ball "ball" 380 120 16 colour e0352b bouncy 0.6
+    | ball "ball" 240 150 20 bouncy 0.9
 [press Block]
     block "block" at (440, 210) 60 by 40 turned 0 #8a8f98
 [press Delete]

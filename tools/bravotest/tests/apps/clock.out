@@ -1,0 +1,285 @@
+    "3:04 PM"
+    "Monday, December 14"
+    "Alarms"
+    "Timer"
+    "Stopwatch"
+    "No alarms"
+    "An alarm rings with a notice and a chime, even when the Clock is closed."
+    "+  Add an alarm"
+[size 640 520]
+[at 60 470]
+    "New alarm"
+    "7"
+    ":"
+    "00"
+    "AM"
+    "Name (optional), for example \"Pills\""
+    ""
+    "Just once"
+    "Every day"
+    "Weekdays"
+    "Weekends"
+    "Save"
+    "Cancel"
+[at 200 100]
+    "8"
+[at 300 100]
+    "05"
+[at 300 100]
+    "10"
+[at 400 140]
+    "PM"
+[key P]
+    "P"
+[key i]
+    "Pi"
+[key l]
+    "Pil"
+[key l]
+    "Pill"
+[key s]
+    "Pills"
+[key backspace]
+    "Pill"
+[key s]
+    "Pills"
+[at 100 360]
+[at 500 450]
+[store write_file "Clock.txt"]
+    | alarm 20:10 2 on Pills
+    "8:10 PM"
+[at 60 470]
+    "New alarm"
+    "7"
+    ":"
+    "00"
+    "AM"
+    "Name (optional), for example \"Pills\""
+    ""
+    "Just once"
+    "Every day"
+    "Weekdays"
+    "Weekends"
+    "Save"
+    "Cancel"
+[key enter]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 on 
+    | alarm 20:10 2 on Pills
+    "7:00 AM"
+    "Alarm"
+[at 560 140]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+[at 300 200]
+    "Change the alarm"
+    "8"
+    ":"
+    "10"
+    "PM"
+    "Name (optional), for example \"Pills\""
+    "Pills"
+    "Just once"
+    "Every day"
+    "Weekdays"
+    "Weekends"
+    "Save"
+    "Delete"
+    "Cancel"
+[at 120 450]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    "“Pills” deleted"
+    "Undo"
+[wait 1]
+[the clock comes round: every 1 seconds]
+[key ctrl+z]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    "8:10 PM"
+    "Pills"
+    "Weekdays"
+[at 60 470]
+    "New alarm"
+    "7"
+    ":"
+    "00"
+    "AM"
+    "Name (optional), for example \"Pills\""
+    ""
+    "Just once"
+    "Every day"
+    "Weekdays"
+    "Weekends"
+    "Save"
+    "Cancel"
+[key esc]
+[at 400 40]
+    "05:00"
+    "Ready"
+    "-1 min"
+    "+1 min"
+    "1 min"
+    "3 min"
+    "5 min"
+    "10 min"
+    "15 min"
+    "30 min"
+    "1 hour"
+    "Start"
+    "Reset"
+[at 40 400]
+    "01:00"
+[at 100 180]
+    "00:10"
+[at 530 180]
+    "01:10"
+[at 100 180]
+    "00:10"
+[at 200 460]
+[time busy(true)]
+    "Counting down"
+    "Pause"
+[at 200 460]
+[time busy(false)]
+    "Paused"
+    "Carry on"
+[key  ]
+[time busy(true)]
+    "Counting down"
+    "Pause"
+[wait 10.5]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:09"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:08"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:07"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:06"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:05"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:04"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:03"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:02"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "00:01"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+[time busy(false)]
+[time sound_alarm("Timer done (10 seconds)")]
+    "00:10"
+    "Ready"
+    "-1 min"
+    "+1 min"
+    "1 min"
+    "3 min"
+    "5 min"
+    "10 min"
+    "15 min"
+    "30 min"
+    "1 hour"
+    "Start"
+[at 540 40]
+    "00:00.00"
+[at 200 460]
+    "Stop"
+    "Lap"
+[wait 1.2]
+[the clock comes round: every 0.1 seconds]
+    "00:00.10"
+[the clock comes round: every 0.1 seconds]
+    "00:00.20"
+[the clock comes round: every 0.1 seconds]
+    "00:00.30"
+[the clock comes round: every 0.1 seconds]
+    "00:00.40"
+[the clock comes round: every 1 seconds]
+    "00:00.50"
+[the clock comes round: every 0.1 seconds]
+[the clock comes round: every 0.1 seconds]
+    "00:00.60"
+[the clock comes round: every 0.1 seconds]
+    "00:00.70"
+[the clock comes round: every 0.1 seconds]
+    "00:00.80"
+[the clock comes round: every 0.1 seconds]
+    "00:00.90"
+[the clock comes round: every 0.1 seconds]
+    "00:01.00"
+[the clock comes round: every 0.1 seconds]
+    "00:01.10"
+[the clock comes round: every 0.1 seconds]
+    "00:01.20"
+[at 400 460]
+    "Lap 1"
+    "00:01.20"
+[wait 0.3]
+[the clock comes round: every 0.1 seconds]
+    "00:01.30"
+[the clock comes round: every 0.1 seconds]
+    "00:01.40"
+[the clock comes round: every 1 seconds]
+    "00:01.50"
+[the clock comes round: every 0.1 seconds]
+[at 200 460]
+    "Carry on"
+    "Reset"
+[at 200 460]
+    "Stop"
+    "Lap"
+[at 200 460]
+    "Carry on"
+    "Reset"
+[at 400 460]
+    "00:00.00"
+    "Start"
+[at 60 40]
+[size 1200 600]
+    "Sunrise 7:59 AM"
+    "Sunset 4:31 PM"
+    "Waxing crescent, 24% lit"
+[close]

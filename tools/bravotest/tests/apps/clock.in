@@ -1,0 +1,45 @@
+size 640 520
+at 60 470
+at 200 100
+at 300 100
+at 300 100
+at 400 140
+key P
+key i
+key l
+key l
+key s
+key backspace
+key s
+at 100 360
+at 500 450
+at 60 470
+key enter
+at 560 140
+at 300 200
+at 120 450
+wait 1
+key ctrl+z
+at 60 470
+key esc
+at 400 40
+at 40 400
+at 100 180
+at 530 180
+at 100 180
+at 200 460
+at 200 460
+key  
+wait 10.5
+at 540 40
+at 200 460
+wait 1.2
+at 400 460
+wait 0.3
+at 200 460
+at 200 460
+at 200 460
+at 400 460
+at 60 40
+size 1200 600
+close
