@@ -1826,6 +1826,12 @@ fn work(args: Vec<String>) -> i32 {
             six::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
             score.bad as i32
         }
+        // The five of 20 December, last, by themselves.
+        Some("five") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            five::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            score.bad as i32
+        }
         // The seven of 20 December, later, by themselves.
         Some("seven") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2239,6 +2245,7 @@ fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bra
 /// What Theos's kernel worked out in Rust before its parts in Bravo did (kept here to hold
 /// them against): the holidays (`src/holidays.rs`), the sun and the moon (`src/math/sun.rs`),
 /// and the towns with their daylight saving (`src/places.rs`), until 19 December 2026.
+mod five;
 mod seven;
 mod six;
 
@@ -2276,6 +2283,13 @@ mod reference {
     pub mod processor;
     pub mod thermal;
     pub mod brightness;
+    pub mod devices;
+    #[allow(dead_code)]
+    pub mod tables;
+    pub mod network;
+    #[allow(dead_code)]
+    pub mod mail;
+    pub mod settings;
 }
 
 /// One of a part's functions called with these values.
@@ -3183,13 +3197,14 @@ fn parts_exact(score: &mut Score) {
     smbios_exact(score, &folder);
     six::exact(score, &folder);
     seven::exact(score, &folder);
+    five::exact(score, &folder);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so.
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
-        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios", "later", "people", "contacts", "hwmon", "battery", "spell", "fuzzy", "search", "notes", "calendar", "processor", "thermal", "brightness"] {
+        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios", "later", "people", "contacts", "hwmon", "battery", "spell", "fuzzy", "search", "notes", "calendar", "processor", "thermal", "brightness", "devices", "tables", "network", "mail", "settings"] {
             let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
                 let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {

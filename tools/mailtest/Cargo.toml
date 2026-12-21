@@ -2,6 +2,7 @@
 name = "mailtest"
 version = "0.1.0"
 edition = "2021"
-description = "Checks Theos's email reader (src/mail.rs) against real .eml and .mbox files, on the host PC"
+description = "Checks Theos's email reader (apps/tools/src/mail.rs, with the kernel's part in Bravo) against real .eml and .mbox files, on the host PC"
 
 [dependencies]
+bravotest = { path = "../bravotest" }
