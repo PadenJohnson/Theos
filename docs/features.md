@@ -318,7 +318,10 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   **Goal Seek**: click a cell with a formula, then Goal Seek, type what it should come
   to and which cell may change ("make the payment 200 by changing the rate"): Theos finds the
   number (a loan of 8,000 over 48 months at 200 a month: 9.24% a year) and puts it in; Undo
-  takes it back.
+  takes it back. **The formulas are worked out by Theos's own language** (new): the engine,
+  Goal Seek's search, the fill handle's patterns and the functions' help are written in
+  Bravo, every answer the same to the last bit as before; after an edit only the formulas
+  that changed are read again.
 - **PDF**: view any PDF, add text, draw, highlight, sign with the mouse, turn/move/delete
   pages, add pages from other PDFs or photos, save and print; "PDF from photos" makes new PDFs.
   Thick lines (new) have the corners the PDF asks for (mitred to a point, round or bevelled)

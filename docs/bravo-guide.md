@@ -1215,6 +1215,17 @@ What every program has:
 - `say(words)`: the words read aloud in Theos's voice
 - `saying()`: is it still reading aloud? `stop_saying()`: stops it
 
+`use maths`:
+
+- `exp(n)`, `ln(n)`, `log10(n)`: e to a power, and logarithms
+- `atan(n)`, `sinh(n)`, `cosh(n)`, `tanh(n)`, `asinh(n)`, `acosh(n)`, `atanh(n)`: more angles, and the hyperbolic functions
+- `erf(n)`, `erfc(n)`: the error function, and 1 less it
+- `log_gamma(n)`: the logarithm of the gamma function (the factorial, one along)
+- `rounded(n)`, `rounded_down(n)`, `rounded_up(n)`, `truncated(n)`: rounding that gives a number, however big
+- `finite(n)`: is it a number (not infinity, not "not a number")?
+- `divided(a, b)`: a divided by b, by nought too (infinity, where `/` stops the program)
+- `decimals(n, places)`: the number written with so many figures after the point
+
 `use data`:
 
 - `sum(numbers)`: a list of numbers added up
@@ -1227,6 +1238,7 @@ What every program has:
 - `running(numbers)`: each added to all before it
 - `tally(texts)`: how many there are of each, as a table
 - `words_in(text)`: its words (runs of letters and figures, in any alphabet), as a list
+- `alphabetic(text)`: is every letter of it a letter of some alphabet?
 
 `use game` (things in a flat world; places are in dots, speeds in dots a second):
 

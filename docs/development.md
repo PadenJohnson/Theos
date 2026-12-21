@@ -107,6 +107,7 @@ may point the other way now.)
 - [What slows Bravo, measured; and five more parts: the firmware's devices and tables, the network's words, email's headers and the settings (2026-12-20, last of all)](#what-slows-bravo-measured-and-five-more-parts-the-firmwares-devices-and-tables-the-networks-words-emails-headers-and-the-settings-2026-12-20-last-of-all)
 - [Values, measured as the kernel runs them; lists that start with room (2026-12-20, night)](#values-measured-as-the-kernel-runs-them-lists-that-start-with-room-2026-12-20-night)
 - [Notes, Contacts and the Calendar in Bravo (2026-12-20, night)](#notes-contacts-and-the-calendar-in-bravo-2026-12-20-night)
+- [The spreadsheet's formulas in Bravo (2026-12-21)](#the-spreadsheets-formulas-in-bravo-2026-12-21)
 
 **Games and 3D**
 
@@ -4715,6 +4716,113 @@ And 257 lines of `apps/tools`, which ran the three windows: 1,700 lines of Rust 
   from the disk with what was typed), an event made by a day pressed twice (Calendar.txt
   read back), the Applications menu's search opening Notes at "Garden plans" and Contacts at
   Ben Miller, and `selftest=people` (each person's own files). The PC's kernel likewise.
+
+## The spreadsheet's formulas in Bravo (2026-12-21)
+
+The third of six bigger pieces: the formula engine Spreadsheets works with, and Writer's
+table formulas too, is Bravo now. It was the biggest piece of Rust in the documents code:
+the reading of formulas and some 270 functions, from SUM to XIRR, NORM.INV, MINVERSE and
+SUBTOTAL (`formula.rs` and `formula_more.rs`), with Goal Seek's search, the fill handle's
+patterns and the functions' help beside it.
+
+| Piece | Bravo, lines | Rust taken out |
+|---|---|---|
+| Reading formulas, references, the first 33 functions (`formulas.bravo`) | 2,079 | 1,993 lines of `formula.rs` |
+| Lookups, dates, text, statistics, money (`formulas_more.bravo`) | 2,179 | 912 of `formula_more.rs` |
+| Maths, bases, Roman numerals, times, holidays (`formulas_extra.bravo`) | 1,735 | |
+| Matrices, fits, the distributions, where a sum comes to nought, Goal Seek (`formulas_maths.bravo`) | 990 | 388 of `math/stats.rs` and `math/solve.rs` |
+| The fill handle's patterns (`sheet_fill.bravo`) | 336 | 109 of `fill.rs` |
+| The functions' help, and what's being typed (`sheet_help.bravo`) | 393 | 298 of `fnhelp.rs` |
+
+3,700 lines of Rust out, and 393 in: `formula.rs` is now only the handing over (the
+workbook in, every formula's value back, made ready once, with machine code where the docs
+program can make some). `fill.rs`, `fnhelp.rs` and `goal.rs` keep the sheet's side: the
+cells taken and put back with their styles, formulas moved, the help handed to the window,
+the answer put in. The Bravo is twice as many lines as the Rust: the Rust was dense, a
+`match` arm to a line, where Bravo says each step on its own line.
+
+### Held to the bit
+
+`tools/doctest formulas` holds the Bravo engine against the Rust one, kept in
+`tools/doctest/src/reference/` (with the Rust Fill, help, statistics and root-finding):
+
+- 586 formulas, each as words and each in a cell of a workbook of numbers, words, truths,
+  dates, blanks and tables over three sheets: every value the same to the bit (599 formula
+  cells).
+- 592 fills: 72 blocks (numbers, dates by days and by months, numbered words, day and month
+  names in each way of writing them, words, formulas, gaps), each carried each of the four
+  ways, by one cell and by four, beside another block: the sheets after the same.
+- 3,103 help checks: the table, the kinds, the names found for every start of every name,
+  and what's being typed at every place in 24 formulas.
+
+All with the engine run as instructions, and again with machine code (`formulas native`).
+The rest of `doctest` (369 checks, Goal Seek's among them) and `edittest` (251) pass on it,
+and mathtest's checks of the bell curve's inverse moved to `doctest`, on the Bravo.
+
+### What Bravo gained for it
+
+- **`use maths`**, a sub-language of the functions numbers need beyond the built-in ones:
+  `exp`, `ln`, `log10`, `atan`, the hyperbolic functions and their inverses, `erf`,
+  `erfc`, `log_gamma`, rounding to a whole number each way (`rounded`, `rounded_down`,
+  `rounded_up`, `truncated`, giving numbers, so a number too big for a whole number stays
+  one), `finite`, `decimals(n, places)` (a number written with so many decimals, as Rust
+  writes it) and `divided(a, b)` (a division that may be by nought, giving infinity or "not
+  a number" as the sheet needs, where `/` stops the program). All from Theos's own `real`
+  maths, so the same bits on the PC and the Pi.
+- **`alphabetic(words)`** in `use data`: whether every letter is a letter in any alphabet,
+  as a cell's column letters must be.
+
+### What was found on the way
+
+- **The sum of nothing is −0** in the Rust the engine was held to (an empty sum starts at
+  −0.0 on this Rust), and answers built on an empty sum carry it. The Bravo starts its sums
+  at −0 too: held to the bit, a different nought is a different answer.
+- **Rust's `as i64` holds a number to what 64 bits hold**, where Bravo's whole numbers stop
+  a program when they'd go past; the dates' and the bases' functions say what Rust did
+  (`saturated`), and dates past any calendar are held to a thousand million million days.
+- **Every formula made the list of all 270 function names** to look its functions up in
+  (`known()`) and went through it name by name: 194 ms of the workbook's time became 110
+  ms without it. The names are three tables now, written out in full, made once.
+- **Formulas read again at every change**: working a workbook out reads every formula, and
+  reading was half the time. The engine now hands back what it read, the docs program
+  keeps it for the next working out, and only formulas that have changed are read again
+  (the ones no longer in the workbook are let go). Goal Seek reads the workbook's formulas
+  once for all its tries, where it read them at every try.
+
+### How fast
+
+On the Pi test machine, the A/B workbook (599 formula cells, many of them matrices,
+distributions and money's searches), each working out:
+
+| | Machine code | As instructions |
+|---|---|---|
+| Rust | 3.8 ms | |
+| Bravo at the start of this piece | 194 ms | 226 ms |
+| Bravo, every formula read | 115 ms | 119 ms |
+| Bravo after an edit (formulas read before kept) | 47 ms | 49 ms |
+
+Twelve times the Rust after an edit, about 80 µs a formula: a household budget of a hundred
+formulas is worked out in 8 ms here. Machine code covers 75% of the engine's instructions
+(`COVER=1 doctest formulas native` lists what it doesn't, function by function), but
+gains little: most of the time is in what both share, the comparing of texts (the function
+dispatch goes name by name through up to 270), tables and the making of records. The ways
+on: dispatching on a number given each function name as the formula is read, reading
+formulas by their bytes rather than a text per letter, and Bravo's machine code doing more
+of records and texts itself (`LOOP=1` works the workbook out 200 times, for a profiler).
+
+The engine is made ready (read, checked, made into instructions and machine code) the
+first time a docs window needs a formula worked out: 189 ms on the Pi test machine with
+machine code, 107 without. Theos's own programs made ready when Theos is built (on the
+to-do list for programs over 50 ms) would take that away.
+
+### Checked in Theos
+
+In the Pi test machine, on the editors' test library: the Excel household budget opened
+with its three sheets' formulas worked out (Left over by month, totals, averages and the
+best month by INDEX and MATCH; ages by YEAR and the days people were born on by TEXT's
+"dddd"; means by ROUND and AVERAGE, Pass or Try again by IF, and those passed by COUNTIF);
+`=SUM(` typed with the help showing SUM's arguments, the first in bold, and the sum shown
+when the bracket was closed; and Mon carried down four rows by the fill handle to Fri.
 
 # Games and 3D
 

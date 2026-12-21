@@ -645,6 +645,7 @@ another meaning. A program can use several.
 | `game` | games in a flat world: things that fall, roll, stack and bounce, and what touches what | made, a first version: blocks and balls; pictures for them to come |
 | `game3d` | the same in space | made, a first version |
 | `machine` | the computer itself: bits, bytes taken apart and put together, files as bytes, what the computer has | made (a first version) |
+| `maths` | more of numbers: logarithms, the hyperbolic functions, the error function, rounding that keeps a number a number, a number to so many decimals | made |
 
 ### graphics
 
@@ -726,7 +727,7 @@ end
 |---|---|
 | A list of numbers (whole ones too) | `sum`, `mean`, `median`, `smallest`, `largest`, `spread` (how far they lie from their mean as a rule: the standard deviation), `sorted` (in order, as a new list), `running` (each added to all before it) |
 | A list of texts | `tally`: how many there are of each, as a table |
-| A text | `words_in`: its words, each a run of letters and figures in any alphabet, as a list (`words_in("Rock-a-bye, baby!")` is `["Rock", "a", "bye", "baby"]`) |
+| A text | `words_in`: its words, each a run of letters and figures in any alphabet, as a list (`words_in("Rock-a-bye, baby!")` is `["Rock", "a", "bye", "baby"]`); `alphabetic`: whether every letter of it is a letter of some alphabet (`alphabetic("Élan")` is true, `alphabetic("R2")` false) |
 
 These are done by Bravo itself, so they answer the same in the editor, in the Terminal and
 in `tools/bravotest`. Still to come for it: questions asked of lists of records (below),
@@ -973,6 +974,31 @@ lists of bytes and of 16- and 32-bit numbers are made (`list of int16`, `list of
 the rest (`uint32`, `float32`, `array 16 of byte`) are still only designed: until then
 `low_bits` does their work. The words for bits are worked out as sums are, by
 instructions and machine code (since 18 December 2026): an engine's loops are full of them.
+
+### maths
+
+```
+use maths
+
+function main()
+    show ln(exp(2.0))
+    show decimals(2.0 / 3.0, 4)
+    show rounded_down(1e20 + 0.5)
+end
+```
+
+| | |
+|---|---|
+| Logarithms and their opposite | `exp(n)`: e to the power `n`; `ln(n)`: the natural logarithm; `log10(n)`: the logarithm to base 10 |
+| Angles and the hyperbolic functions | `atan(n)` (the angle whose tangent it is, in radians; every program has `atan2`); `sinh(n)`, `cosh(n)`, `tanh(n)` and `asinh(n)`, `acosh(n)`, `atanh(n)` |
+| The error function | `erf(n)` and `erfc(n)` (1 less it), which the normal distribution is made of; `log_gamma(n)`: the natural logarithm of the gamma function (which is the factorial one along: `exp(log_gamma(5.0))` is 24), which the others are made of |
+| Rounding, a number kept a number | `rounded(n)` (halves away from nought), `rounded_down(n)`, `rounded_up(n)`, `truncated(n)` (towards nought): unlike `round`, `floor` and `ceiling`, which give a whole number and stop the program past what 64 bits hold, these give a number of any size |
+| Is it a number? | `finite(n)`: false for infinity, and for "not a number" (what ln of a number below nought gives) |
+| Dividing, come what may | `divided(a, b)`: `a / b`, except that by nought it gives infinity (or "not a number", for nought by nought) where `/` stops the program: for sums that test what they got (a spreadsheet's formulas show #NUM! for it) |
+| Written to so many places | `decimals(n, places)`: the number with that many figures after the point (0 to 40), its exact value rounded half to even (`decimals(0.125, 2)` is `"0.12"`, `decimals(2.5, 0)` is `"2"`) |
+
+They're worked out by Theos's own maths, as `sqrt` and `sin` are: the same bits on every
+computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`).
 
 ## Safe by design, and fast for the same reason
 
