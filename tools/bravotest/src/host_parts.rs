@@ -61,6 +61,19 @@ pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
     })
 }
 
+/// The same for a function handed things to change: as the kernel's `parts::run_changing`
+/// (acpitest's).
+#[allow(dead_code)]
+pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Vec<Value>) {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
+        let (_, code, kept) = &mut r[k];
+        let (said, changed) = run::call_changing(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept);
+        (said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
+    })
+}
+
 /// Where a record is among a part's records (acpitest's).
 #[allow(dead_code)]
 pub fn record_of(part: &str, record: &str) -> Option<u32> {

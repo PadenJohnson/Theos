@@ -1,0 +1,119 @@
+-- Calls that hand places over to be changed, made by machine code itself: whole numbers,
+-- records, lists and choices handed over, nested and recursive calls, a value worked out
+-- between the places handed, failures caught several calls up (with what was handed
+-- changed before the failure), and callees that go back to the interpreter part way.
+
+record Tally
+    count: whole
+    seen: list of whole
+    name: text
+end
+
+choice Shape
+    dot
+    line(length: whole)
+    box(width: whole, height: whole)
+end
+
+function bump(change n: whole, by: whole)
+    n = n + by
+end
+
+function grow(change t: Tally, change n: whole, k: whole)
+    t.count = t.count + 1
+    add(change t.seen, k)
+    bump(change n, k)
+end
+
+function deeper(change t: Tally, change n: whole, depth: whole)
+    if depth is 0 then
+        return
+    end
+    grow(change t, change n, depth)
+    deeper(change t, change n, depth - 1)
+end
+
+function careful(change t: Tally, k: whole) can fail
+    t.count = t.count + 100
+    if k > 2 then
+        fail "too big: {k}"
+    end
+    add(change t.seen, k * 10)
+end
+
+function through(change t: Tally, k: whole) can fail
+    t.name = "{t.name}+"
+    try careful(change t, k)
+    t.name = "{t.name}ok"
+end
+
+function widen(change s: Shape, by: whole)
+    when s
+        is dot
+            s = line(by)
+        is line(length)
+            s = box(length, by)
+        is box(width, height)
+            s = box(width + by, height + by)
+    end
+end
+
+function said(s: Shape) returns text
+    when s
+        is dot
+            return "dot"
+        is line(length)
+            return "line {length}"
+        is box(width, height)
+            return "box {width} by {height}"
+    end
+    return "?"
+end
+
+function both(change a: list of whole, change b: list of whole, gap: whole)
+    add(change a, gap)
+    add(change b, gap * 2)
+    if count(a) < 4 then
+        both(change b, change a, gap + 1)
+    end
+end
+
+function main()
+    var n = 0
+    bump(change n, 5)
+    bump(change n, n)
+    show n
+
+    var t = Tally(count: 0, seen: [], name: "t")
+    grow(change t, change n, 3)
+    show "{t.count} {t.seen} {n}"
+    deeper(change t, change n, 4)
+    show "{t.count} {t.seen} {n}"
+
+    -- Failures: caught here, after the callee changed what it was handed.
+    for k from 1 to 4
+        try through(change t, k) else
+            show "caught: {problem}"
+        end
+        show "{k}: {t.count} {t.name} {count(t.seen)}"
+    end
+
+    var s = dot
+    repeat 4 times
+        widen(change s, 2)
+        show said(s)
+    end
+
+    var a: list of whole = []
+    var b: list of whole = [9]
+    both(change a, change b, 1)
+    show "{a} {b}"
+
+    -- A loop of calls handing the same names over again and again.
+    var total = 0
+    var u = Tally(count: 0, seen: [], name: "u")
+    for i from 1 to 2000
+        grow(change u, change total, i mod 7)
+    end
+    show "{u.count} {count(u.seen)} {total}"
+end
