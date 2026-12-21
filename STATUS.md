@@ -78,6 +78,14 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Songs' tags and photos' EXIF in Bravo** (21 December; the fourth of six bigger pieces):
+  a kernel part, `tags.bravo`, reads every kind of song tag Theos knows (ID3, Vorbis comments,
+  FLAC, Ogg, WAV, AIFF, CAF, MP4) and a photo's EXIF date and way up, handed the pieces of the
+  file it asks for; the menu's search, Music, the Sound Editor, Photos and picture reading
+  everywhere ask it. Every answer the same as the Rust's on 10,834 song readings and 8,512
+  JPEGs, but for 226 damaged Ogg files that made the Rust crash (in the kernel, the menu's
+  search indexing a cut-short song), which the part reads as untagged. Bytes now cross
+  `call::PART` as bytes; Bravo gained `bytes_at`. Half a millisecond a song (Rust 0.02).
 - **The spreadsheet's formulas in Bravo** (21 December; the third of six bigger pieces):
   the formula engine (some 270 functions), Goal Seek's search, the fill handle's patterns
   and the functions' help are 7,700 lines of Bravo where 3,700 of Rust were, every value
@@ -419,8 +427,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    settings (`devices.bravo`, `tables.bravo`, `network.bravo`, `mail.bravo`,
    `settings.bravo`). Next, the bigger pieces, in this order (taken on 20 December, night):
    values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
-   spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags, the FAT and
-   exFAT readers (reading first), and the ACPI interpreter. The formula engine, left: its
+   spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
+   December), the FAT and exFAT readers (reading first), and the ACPI interpreter. The tags
+   part, left: its machine code (763 KB on ARM, the most of any part: the compiler's work)
+   and its speed (23 times the Rust; a song's ID3 tag is read again at each of its three or
+   four askings). The formula engine, left: its
    speed (12 times Rust after an edit, 30 the first time): a number for each function name
    given as the formula is read, to dispatch on (it goes through up to 270 names now), and
    formulas read by their bytes rather than a text a letter; machine code covers 75% of it
