@@ -82,6 +82,14 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The rest of what kept the parts in the interpreter** (21 December, night): `machine`'s
+  64-bit words as instructions of their own on both processors, adding to a list that's a
+  record's field, the last item taken off, texts joined and `count` in machine code. The
+  ACPI interpreter about 11 times the Rust now (its 94 machines' methods 25% quicker
+  than the step before, its loading 20%); everything as before on every check, the PC's
+  machine code held to the interpreter in the test machine (the Terminal's `selftest`).
+  Also looked at: what PhysX 5 and Newton do that Theos's physics doesn't (To do,
+  "Physics and the mathematics core").
 - **Machine code for what the kernel's parts do most** (21 December, later): `when` on a
   choice that holds values, calls that hand something over to be changed (made by machine
   code itself), items of items, and functions too big for machine code's reach (names
@@ -359,8 +367,9 @@ Across everything below, in this order:
 2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): first
    what's left of what the ACPI interpreter showed (done 21 December: calls handed
    something to change, choices, big functions, items of items, Rust handing a part
-   something to change): `machine`'s 64-bit words as instructions of their own (checked
-   on the PC in the test machine), adding to a record's list, `try ... else`; then small
+   something to change, `machine`'s 64-bit words, records' lists, joins and last items):
+   words answered by whoever runs the program, called straight from machine code (what
+   holds hardware's loops back), `try ... else`, a table's entry read; then small
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
@@ -465,10 +474,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
    December), the FAT and exFAT readers (reading done, 21 December; the writing next: adding
    files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter
-   (done, 21 December). The ACPI part, left: its speed (13 times the Rust loading, 14 on
-   the methods since the compiler's work of 21 December, later; 20 and 55 before), for the
-   compiler: `machine`'s 64-bit words as instructions, adding to a record's list, `try ...
-   else`, removing a list's last item and joining texts in machine code.
+   (done, 21 December). The ACPI part, left: its speed (about 11 times the Rust since the
+   compiler's work of 21 December, later and night; 20 to 55 before), for the compiler:
+   the `firmware` words called from machine code (a hardware loop gets through 2% of the
+   Rust's rounds), `try ... else`, a table's entry read and a text compared in machine
+   code.
    The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
@@ -533,6 +543,73 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
 remembered).
+
+### Physics and the mathematics core: what PhysX 5 and Newton do
+
+Looked at 21 December 2026: NVIDIA's PhysX 5 (open source, its GPU code too since 5.6) and
+Newton (NVIDIA, Google DeepMind and Disney Research's open engine, 2025, on Warp and
+MuJoCo Warp). What Theos has already matches theirs in places: `rigid3` states touching
+as one problem (nearest free motion within Coulomb's cone, which is Gauss's principle,
+MuJoCo's way too), works in small steps from the last answer (as PhysX's TGS solver and
+Box2D's soft step do), keeps tumbling exact (gyroscopic motion, which PhysX lists as a
+feature), looks a little ahead for quick things (speculative contacts), and sleeps.
+What they have that Theos doesn't, in the order I'd build it, each held to `math::laws`
+and to `tools/mathtest` as the rest is:
+
+1. **Joints for doors, wheels and limbs**: a hinge, a slider, a fixed joint and a general
+   one (PhysX's D6), each with limits and a motor (a speed to reach with a most force),
+   and springs. `rigid3` has a ball joint, a rod and a rope. Each new one is rows in the
+   same problem `contact` solves: a limit a row that only pushes one way (as a touching
+   point is), a motor a row with a target speed and a bound. The 3D Editor and the games
+   want these first.
+2. **Ground that isn't a box: triangle meshes and height fields**, and asking the world
+   questions (a ray, a swept ball or capsule, what overlaps a shape) for games, the
+   Editor and a walking character. Static meshes under the 3D core's four-wide tree of
+   boxes (`selftest=rays` already has it); a height field as a grid, its triangles
+   made only where something is. Then a character that walks (a capsule swept, steps
+   climbed, slopes too steep slid down), which PhysX gives games.
+3. **Every core**: groups of bodies that touch each other solved on cores of their own
+   (`math::par`; `contact` already sorts bodies into such groups), and the pairs found by
+   sweeping and pruning kept from step to step rather than sorted afresh. Then a few
+   thousand bodies at 60 a second on a PC.
+4. **Chains of bodies in reduced coordinates** (Featherstone's way, PhysX's
+   articulations): a ragdoll, a robot arm or a car's suspension as joint angles, so no
+   joint ever comes apart, in time linear in the bodies. A loop closed by one ordinary
+   joint row, as PhysX does.
+5. **Vertex block descent** (Chen and others, 2024; Newton's VBD, and AVBD for rigid
+   bodies, 2025): each particle's own small problem solved in turn, colour by colour so
+   the cores share it; stiffer cloth and soft things than position-based dynamics at the
+   same cost, and stacks of very heavy and very light things that stay put. Tried first on
+   `pbd`'s cloth beside the way it is, then on rigid bodies against `rigid3`.
+6. **Soft solids from tetrahedra** (PhysX's FEM bodies): a jelly, a tyre, a ball that
+   squashes, by finite elements that turn with the material (co-rotational), solved by
+   vertex block descent above; the 3D Editor's meshes cut into tetrahedra for it.
+7. **Sand, snow and mud by the material point method** (Newton's implicit MPM; MLS-MPM
+   for speed): particles carrying the material, a grid to solve on each step. The
+   Experiments' sand first; then three dimensions.
+8. **Quick small things that mustn't pass through**: the time two shapes would first meet
+   found by stepping them together carefully (conservative advancement), for a few bodies
+   marked as bullets, beyond the looking ahead every body has now.
+9. **Things that break** (PhysX's Blast): a body cut ahead of time into convex pieces
+   (Voronoi cells inside its hull), held together by bonds that give under a stress the
+   solver already knows, the pieces becoming bodies of their own.
+10. **Liquids and smoke in three dimensions**: `pbf` in 3D (the grid of neighbours is
+    there) with rigid bodies floating in it both ways, and smoke and fire on a sparse grid
+    (PhysX's Flow), `fluid` taken to 3D, for the 3D stage.
+11. **Cars**: wheels as rays or swept cylinders with a tyre model (slip to grip), springs
+    and an engine, as PhysX's vehicles are, for the games.
+12. **Asking backwards** (Newton's differentiable simulation): how much a result changes
+    with each setting, worked out through the steps, so a throw can be aimed, a bounce
+    tuned to match a film, or a part shaped to land where it should: the 3D Editor's
+    "make it land here", as Goal Seek is the spreadsheet's. Forward-mode first (exact and
+    cheap for a few settings); then backward for many.
+13. **Many worlds at once** (Newton's batched simulation): the same scene with a thousand
+    different settings stepped side by side on all cores, to show what each would do
+    (the Game Studio testing a level, or the Editor's "what if").
+
+Both engines do their best on a graphics chip (PhysX's 500 kernels, Newton's Warp). Theos's
+first step there is the graphics chip doing the drawing (Graphics, 1); physics on it waits
+for that, and every item above is worth doing on the processor's cores first.
 
 ### The voice and the neural engine
 
