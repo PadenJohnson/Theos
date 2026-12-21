@@ -20,10 +20,10 @@ pub mod math_check;
 #[path = "../../../src/math/linalg.rs"]
 #[allow(dead_code)]
 pub mod math_linalg;
-#[path = "../../../src/math/solve.rs"]
+#[path = "reference/solve.rs"]
 #[allow(dead_code)]
 pub mod math_solve;
-#[path = "../../../src/math/stats.rs"]
+#[path = "reference/stats.rs"]
 #[allow(dead_code)]
 pub mod math_stats;
 /// (What the shared files reach as `crate::math::rand` and `crate::math::check`.)
@@ -40,6 +40,19 @@ mod flate;
 #[path = "../../../src/doc/mod.rs"]
 #[allow(dead_code)]
 mod doc;
+/// (What the formula engine in Bravo is run with: Bravo as Theos has it.)
+pub use bravotest::bravo;
+
+mod ab;
+/// The Rust the formula engine in Bravo replaced, for `ab` to hold it against.
+mod reference {
+    #[path = "formula.rs"]
+    pub mod formula;
+    #[path = "fill.rs"]
+    pub mod fill;
+    #[path = "fnhelp.rs"]
+    pub mod fnhelp;
+}
 
 use doc::formula::eval_text;
 use doc::sheet::{Content, NumFmt, Workbook};
@@ -377,6 +390,10 @@ fn check(what: &str, got: &str, want: &str) {
 }
 
 fn main() {
+    // The formula engine in Bravo held against the Rust one (`ab.rs`).
+    if std::env::args().nth(1).as_deref() == Some("formulas") {
+        std::process::exit(ab::formulas(std::env::args().nth(2).as_deref() == Some("native")));
+    }
     if std::env::args().nth(1).as_deref() == Some("pattern") {
         // FNV-1a of the test phone's pretend video (src/phone.rs), to check imports.
         let mut h: u32 = 0x811C_9DC5;
@@ -526,6 +543,7 @@ fn main() {
     goal_seek();
     rows_and_sorting();
     filling();
+    solving();
     styles_panes_charts(out.as_deref());
     everyday_functions();
     let fails = unsafe { FAILS };
@@ -597,12 +615,13 @@ fn everyday_functions() {
     }
     check("every known function answers", &format!("{:?}", unknown), "[]");
     // The help while typing covers exactly the functions the engine knows.
-    let known: std::collections::BTreeSet<&str> = doc::formula::known().collect();
+    let names = doc::formula::known();
+    let known: std::collections::BTreeSet<&str> = names.iter().map(|n| n.as_str()).collect();
     let helped: std::collections::BTreeSet<&str> = doc::fnhelp::all().map(|h| h.name).collect();
     check("functions with no help", &format!("{:?}", known.difference(&helped).collect::<Vec<_>>()), "[]");
     check("help for functions there aren't", &format!("{:?}", helped.difference(&known).collect::<Vec<_>>()), "[]");
     check("help lines all read", &format!("{}", doc::fnhelp::all().count()), &format!("{}", known.len()));
-    check("every kind has functions", &format!("{}", (0..doc::fnhelp::KINDS.len()).all(|k| doc::fnhelp::all().any(|h| h.kind == k))), "true");
+    check("every kind has functions", &format!("{}", (0..doc::fnhelp::kinds().len()).all(|k| doc::fnhelp::all().any(|h| h.kind == k))), "true");
     check("names starting VL", &format!("{:?}", doc::fnhelp::starting("vl").iter().map(|h| h.name).collect::<Vec<_>>()), "[\"VLOOKUP\"]");
     check("SUM before SUMIF", &format!("{:?}", doc::fnhelp::starting("sum").iter().map(|h| h.name).take(3).collect::<Vec<_>>()), "[\"SUM\", \"SUMIF\", \"SUMSQ\"]");
     let ctx = |f: &str| format!("{:?}", doc::fnhelp::context(f, f.chars().count()));
@@ -611,6 +630,27 @@ fn everyday_functions() {
     check("a cell isn't a name", &ctx("=SUM(A1"), "(None, Some((\"SUM\", 0)))");
     check("inner function wins", &ctx("=IF(SUM(A1:A3,"), "(None, Some((\"SUM\", 1)))");
     check("words in quotes aren't names", &ctx("=IF(A1=\"sum"), "(None, Some((\"IF\", 0)))");
+}
+
+/// The searches under the inverse distributions (in the Bravo engine since 21 December
+/// 2026; these were mathtest's checks of the Rust ones): the bell curve's inverse back where
+/// it started, from a billionth to near 1, and Student's t at 97.5% with 10 degrees.
+fn solving() {
+    let mut wb = Workbook::new();
+    let ps: Vec<f64> = (1..2000).map(|k| 10f64.powf(-9.0 + 9.0 * k as f64 / 2000.0) * 0.999_999).collect();
+    for (i, p) in ps.iter().enumerate() {
+        wb.sheets[0].cells.insert((i as u32, 0), doc::sheet::Cell { content: Content::Num(*p), style: Default::default() });
+        wb.set_input(0, i as u32, 1, &format!("=NORM.S.DIST(NORM.S.INV(A{}),TRUE)", i + 1));
+    }
+    wb.set_input(0, 0, 2, "=T.INV(0.975,10)");
+    let values = doc::formula::evaluate_all(&wb);
+    let num = |r: u32, c: u32| match values.get(&(0, r, c)) {
+        Some(doc::sheet::Value::Num(n)) => *n,
+        _ => f64::NAN,
+    };
+    let worst = ps.iter().enumerate().map(|(i, p)| (num(i as u32, 1) - p).abs() / p).fold(0.0, |w: f64, e| if e.is_nan() || e > w { e } else { w });
+    check("NORM.S.INV there and back within 1e-12 of the chance (1e-9 to 1)", &format!("{}", worst < 1e-12), "true");
+    check("t at 97.5% with 10 degrees", &format!("{:.9}", num(0, 2)), "2.228138852");
 }
 
 /// AutoFill (the fill handle): numbers on their best straight line, dates by days or

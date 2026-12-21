@@ -2568,24 +2568,6 @@ fn smooth_checks() {
     check(&format!("smooth: a copy of big and small files: \"time left\" within {:.0}% of the truth", worst * 100.0), worst < 0.35, worst);
 }
 
-fn solve_checks() {
-    use math::solve::{brent, seek};
-    use math::stats;
-    let mut evals = 0;
-    let r2 = brent(&mut |x| { evals += 1; x * x - 2.0 }, 0.0, 2.0, 1e-15, 100).unwrap_or(0.0);
-    let dottie = seek(&mut |x| x.cos() - x, 0.0, 0.1, 1e-15, 60).unwrap_or(0.0);
-    check(&format!("solve: the square root of 2 in {} tries, and where cos x = x (0.739085133215161)", evals), (r2 - 2f64.sqrt()).abs() < 1e-14 && (dottie - 0.739085133215161).abs() < 1e-13 && evals < 15, (r2, dottie, evals));
-    check("solve: no crossing between two points of the same sign, none found", brent(&mut |x| x * x + 1.0, -1.0, 1.0, 1e-12, 100).is_none() && seek(&mut |x| x * x + 1.0, 0.0, 0.1, 1e-12, 30).is_none(), ());
-    // The bell curve's inverse back where it started, from a billionth to near 1.
-    let mut worst: f64 = 0.0;
-    for k in 1..2000 {
-        let p = real::pow(10.0, -9.0 + 9.0 * k as f64 / 2000.0) * 0.999_999;
-        let z = stats::norm_inv(p).unwrap();
-        worst = worst.max((stats::norm_cdf(z) - p).abs() / p);
-    }
-    let t = stats::t_inv(0.975, 10.0).unwrap();
-    check(&format!("stats: NORM.S.INV there and back within {:.0e} of the chance (1e-9 to 1); t at 97.5% with 10 degrees 2.228139", worst), worst < 1e-12 && (t - 2.228_138_851_986_274).abs() < 1e-9, (worst, t));
-}
 /// The finest clock this computer has, as Theos reads it (`cpu::timestamp`).
 fn cycle_counter() -> u64 {
     #[cfg(target_arch = "aarch64")]
@@ -5069,7 +5051,6 @@ fn main() {
     similar_checks();
     linalg_checks();
     smooth_checks();
-    solve_checks();
     aes_checks();
     secret_checks();
     hough_checks();

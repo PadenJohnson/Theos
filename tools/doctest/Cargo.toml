@@ -6,3 +6,4 @@ description = "Host tests for the spreadsheet engine in src/doc (formulas, xlsx,
 
 [dependencies]
 real = { path = "../../src/math/real" }
+bravotest = { path = "../bravotest" }
