@@ -109,6 +109,7 @@ may point the other way now.)
 - [Notes, Contacts and the Calendar in Bravo (2026-12-20, night)](#notes-contacts-and-the-calendar-in-bravo-2026-12-20-night)
 - [The spreadsheet's formulas in Bravo (2026-12-21)](#the-spreadsheets-formulas-in-bravo-2026-12-21)
 - [Songs' tags and photos' EXIF in Bravo (2026-12-21)](#songs-tags-and-photos-exif-in-bravo-2026-12-21)
+- [The FAT family's reading in Bravo (2026-12-21)](#the-fat-familys-reading-in-bravo-2026-12-21)
 
 **Games and 3D**
 
@@ -4904,6 +4905,87 @@ album's cover on its Albums tab (through `call::PART`); Photos put the turned ph
 July 2019 and turned it; the Applications menu's search (the kernel's copy of the part)
 found "Canon in D, Song, Johann Pachelbel" for "pachelbel", a name only in the Ogg file's
 comments. The PC's kernel likewise.
+
+
+## The FAT family's reading in Bravo (2026-12-21)
+
+The fifth of six bigger pieces, reading first: what the bytes of a FAT12, FAT16, FAT32 or exFAT
+volume say is worked out by a kernel part in Bravo, `src/parts/fat.bravo` (564 lines): whether
+a boot sector is one, the volume's geometry and label, a folder's entries (FAT's long names
+with their checksum and short names with Windows' small-letter marks, exFAT's sets of File,
+Stream and Name records), and where a file's chain of clusters goes. Theos storage is exFAT,
+so every file anyone opens in Theos is now found through it, as are USB sticks, SD cards and
+the boot partition.
+
+The Rust keeps what moves bytes: reading sectors through the volume's cache, reading a
+file's clusters (runs of neighbouring ones in one command), the walk-on for a fragmented file
+read in parts, contiguous exFAT files (simple sums), and all the writing ("Copy to USB",
+Theos storage), which has its own copy of the long-name walk to find the records it changes.
+About 270 lines of reading Rust went out of `fs/fat.rs` and `fs/exfat.rs`, and 160 of asking
+came in.
+
+### A chain a sector at a time
+
+A file's clusters are a chain through the FAT, one entry each. The Rust read the entries one
+at a time through the sector cache. The part is handed the rest of the FAT sector the next
+entry is in, follows the chain as far as that sector goes (128 clusters of FAT32 in a 512-byte
+sector), and says where it got to and whether the chain ended; the Rust hands it the next
+sector. So the same sectors are read as before, in the same order, and a one-cluster file on a
+USB stick doesn't make it read more of the FAT than it did.
+
+### Held to the Rust
+
+`tools/bravotest fat` (also in the full run) compiles the readers as they were
+(`src/reference/fat.rs`, `exfat.rs`) and as they are now, side by side, over a stand-in for
+the rest of the file systems' code (`fsshim.rs`), and reads every volume both ways:
+
+- 36 volumes made: FAT12, FAT16 and FAT32 (formatted by the test as a PC formats them, FAT32
+  as Linux makes small ones, a label in the root folder now and then) and exFAT (formatted by
+  Theos's own formatter, with 512- and 4096-byte sectors), filled by Theos's own writers with
+  files and folders under every kind of name (long, short, small letters, accents, Japanese,
+  emoji, dots), files deleted and more added after so later ones are scattered;
+- each damaged six times (bytes changed in the boot sector, the FATs and the first folders
+  mostly, and anywhere, sectors cleared);
+- the disk images on this computer (the test libraries, the release image's partitions).
+
+For each: whether it's FAT or exFAT, what mounting it says (kind, label, size), every
+folder's entries four deep (names, sizes, first clusters, whether in a row, where their
+records are, times), and sixty files read whole and in three parts. 258 volumes, 4,017
+entries and 12,803 reads, every one the same. Changing two things in the part on purpose (a
+small letter in a short name, the length of an exFAT name) made it fail on both.
+
+### How fast
+
+On the Pi test machine, with the part's machine code as the kernel runs it (`bravotest fat`
+times it):
+
+| | Rust | With the part |
+|---|---|---|
+| A FAT32 folder of 1,000 long-named files listed | 1.44 ms | 13.1 ms |
+| An exFAT folder of 1,000 files listed | 1.40 ms | 9.3 ms |
+| A FAT32 file of 8,192 clusters read (its chain followed) | 4.19 ms | 4.00 ms |
+| Every test volume above, all read | 589 ms | 731 ms |
+
+Reading is as quick as it was: a sector of the FAT a call is little to ask. Listing is
+about 10 µs an entry, a millisecond for a folder of a hundred. The part's own work on that
+folder of 1,000 was 38.6 ms at first, 17.4 ms and then 11.0 ms after these changes: the
+2- and 4-byte numbers and the bit tests are now worked out from the bytes themselves rather
+than asked of `use machine`'s words (each a call out of machine code), a long name's letters
+are decoded where they are in the folder rather than copied into lists and sorted, and its
+pieces (nearly always last first) are read backwards rather than sorted. Handing a name in
+the making to a small function as one record with its bytes inside was tried and was slower
+(Bravo still copies a value handed to a function written into its caller); three plain
+values handed to it are what's kept.
+
+### Checked in Theos
+
+In the Pi test machine, with Theos storage (exFAT) holding the demo songs and photos and a
+disk made as a PC with Windows makes one (a FAT32 boot partition and a FAT32 data partition)
+plugged in by USB: Files listed Theos storage and found both FAT32 partitions with their
+labels ("ESP", "WINDOWS"), went into WINDOWS, Users and Someone, and the photo there
+(2400 by 1600) opened in Photos, read whole through its chain; Music listed the songs from
+Theos storage and played one, read a piece at a time. The part was ready in 1.1 ms, with 89
+KB of machine code (124 KB on the PC). The PC's kernel likewise.
 
 
 # Games and 3D
