@@ -1,0 +1,990 @@
+-- The mathematics a spreadsheet's formulas stand on: matrices (products, inverses,
+-- determinants, least-squares fits), finding where a sum comes to nought, and the
+-- probability distributions (`formulas.bravo` has the rest of the engine). Step for step as
+-- Theos's Rust works them out (`src/math/linalg.rs`, `solve.rs`, `stats.rs`), so the same
+-- bits.
+
+use maths
+use "formulas"
+
+-- ---- matrices ---------------------------------------------------------------------------
+
+-- A matrix: its numbers row by row.
+record Mat
+    rows: whole
+    cols: whole
+    a: list of number
+end
+
+-- The smallest difference a number can have from 1 (Rust's `f64::EPSILON`).
+let epsilon = 2.220446049250313e-16
+
+function zeros(rows: whole, cols: whole) returns Mat
+    var a: list of number = []
+    for k from 1 to rows * cols
+        add(change a, 0.0)
+    end
+    return Mat(rows: rows, cols: cols, a: a)
+end
+
+function at(m: Mat, i: whole, j: whole) returns number
+    return m.a[i * m.cols + j + 1]
+end
+
+function put_at(change m: Mat, i: whole, j: whole, v: number)
+    m.a[i * m.cols + j + 1] = v
+end
+
+function transpose(m: Mat) returns Mat
+    var t = zeros(m.cols, m.rows)
+    for i from 0 to m.rows - 1
+        for j from 0 to m.cols - 1
+            t.a[j * m.rows + i + 1] = at(m, i, j)
+        end
+    end
+    return t
+end
+
+-- The product of two (nothing if their sizes don't fit).
+function times(m: Mat, b: Mat) returns maybe Mat
+    if m.cols is not b.rows then
+        return nothing
+    end
+    var c = zeros(m.rows, b.cols)
+    for i from 0 to m.rows - 1
+        for k from 0 to m.cols - 1
+            let x = at(m, i, k)
+            if x is not 0.0 then
+                for j from 0 to b.cols - 1
+                    c.a[i * b.cols + j + 1] = c.a[i * b.cols + j + 1] + x * b.a[k * b.cols + j + 1]
+                end
+            end
+        end
+    end
+    return c
+end
+
+-- The matrix times a list.
+function apply(m: Mat, x: list of number) returns list of number
+    var out: list of number = []
+    for i from 0 to m.rows - 1
+        var t = -0.0
+        for j from 0 to m.cols - 1
+            t = t + at(m, i, j) * x[j + 1]
+        end
+        add(change out, t)
+    end
+    return out
+end
+
+-- The largest size of a number in it.
+function scale_of(m: Mat) returns number
+    var s = 0.0
+    for each v in m.a
+        s = max(s, abs(v))
+    end
+    return s
+end
+
+-- A square matrix taken apart as P A = L U, the rows swapped to put the largest number left
+-- in each column on the diagonal.
+record Lu
+    lu: Mat
+    perm: list of whole
+    sign: number
+    singular: truth
+end
+
+function lu_of(a: Mat) returns maybe Lu
+    if a.rows is not a.cols then
+        return nothing
+    end
+    let n = a.rows
+    var lu = a
+    var perm: list of whole = []
+    for k from 0 to n - 1
+        add(change perm, k)
+    end
+    var sign = 1.0
+    let tiny = scale_of(a) * n * epsilon
+    var singular = false
+    for c from 0 to n - 1
+        -- (The largest; of those alike, the last, as Rust's `max_by` takes.)
+        var p = c
+        for x from c + 1 to n - 1
+            if not (abs(at(lu, x, c)) < abs(at(lu, p, c))) then
+                p = x
+            end
+        end
+        if abs(at(lu, p, c)) <= tiny then
+            singular = true
+            skip
+        end
+        if p is not c then
+            for j from 0 to n - 1
+                let held = lu.a[p * n + j + 1]
+                lu.a[p * n + j + 1] = lu.a[c * n + j + 1]
+                lu.a[c * n + j + 1] = held
+            end
+            let held = perm[p + 1]
+            perm[p + 1] = perm[c + 1]
+            perm[c + 1] = held
+            sign = -sign
+        end
+        let d = at(lu, c, c)
+        for r from c + 1 to n - 1
+            let k = at(lu, r, c) / d
+            put_at(change lu, r, c, k)
+            if k is not 0.0 then
+                for j from c + 1 to n - 1
+                    put_at(change lu, r, j, at(lu, r, j) - k * at(lu, c, j))
+                end
+            end
+        end
+    end
+    return Lu(lu: lu, perm: perm, sign: sign, singular: singular)
+end
+
+function lu_det(l: Lu) returns number
+    if l.singular then
+        return 0.0
+    end
+    var d = l.sign
+    for i from 0 to l.lu.rows - 1
+        d = d * at(l.lu, i, i)
+    end
+    return d
+end
+
+function lu_solve(l: Lu, b: list of number) returns maybe list of number
+    let n = l.lu.rows
+    if l.singular or count(b) is not n then
+        return nothing
+    end
+    var x: list of number = []
+    for each p in l.perm
+        add(change x, b[p + 1])
+    end
+    for i from 0 to n - 1
+        for k from 0 to i - 1
+            x[i + 1] = x[i + 1] - at(l.lu, i, k) * x[k + 1]
+        end
+    end
+    var i = n - 1
+    while i >= 0
+        for k from i + 1 to n - 1
+            x[i + 1] = x[i + 1] - at(l.lu, i, k) * x[k + 1]
+        end
+        x[i + 1] = x[i + 1] / at(l.lu, i, i)
+        i = i - 1
+    end
+    return x
+end
+
+function inverse(a: Mat) returns maybe Mat
+    if have l = lu_of(a) then
+        let n = l.lu.rows
+        var inv = zeros(n, n)
+        for j from 0 to n - 1
+            var e: list of number = []
+            for k from 0 to n - 1
+                if k is j then
+                    add(change e, 1.0)
+                else
+                    add(change e, 0.0)
+                end
+            end
+            if have col = lu_solve(l, e) then
+                for i from 0 to n - 1
+                    put_at(change inv, i, j, col[i + 1])
+                end
+            else
+                return nothing
+            end
+        end
+        return inv
+    end
+    return nothing
+end
+
+function determinant(a: Mat) returns maybe number
+    if have l = lu_of(a) then
+        return lu_det(l)
+    end
+    return nothing
+end
+
+-- Solve A x = b in the least-squares sense (Householder reflections); nothing where a
+-- column is nought.
+function least_squares(a: Mat, b: list of number) returns maybe list of number
+    let m = a.rows
+    let n = a.cols
+    if m < n or count(b) is not m or n is 0 then
+        return nothing
+    end
+    var r = a
+    var y = b
+    let tiny = scale_of(a) * m * epsilon * 16.0
+    for k from 0 to n - 1
+        -- The reflection that zeroes column k below the diagonal.
+        var squares = -0.0
+        for i from k to m - 1
+            squares = squares + at(r, i, k) * at(r, i, k)
+        end
+        let norm = sqrt(squares)
+        if norm <= tiny then
+            return nothing
+        end
+        var alpha = norm
+        if at(r, k, k) > 0.0 then
+            alpha = -norm
+        end
+        var v: list of number = []
+        for i from k to m - 1
+            add(change v, at(r, i, k))
+        end
+        v[1] = v[1] - alpha
+        var vv = -0.0
+        for each x in v
+            vv = vv + x * x
+        end
+        if vv is 0.0 then
+            skip
+        end
+        for j from k to n - 1
+            var dot = -0.0
+            for i from k to m - 1
+                dot = dot + v[i - k + 1] * at(r, i, j)
+            end
+            let d = dot * 2.0 / vv
+            for i from k to m - 1
+                put_at(change r, i, j, at(r, i, j) - d * v[i - k + 1])
+            end
+        end
+        var dot = -0.0
+        for i from k to m - 1
+            dot = dot + v[i - k + 1] * y[i + 1]
+        end
+        let d = dot * 2.0 / vv
+        for i from k to m - 1
+            y[i + 1] = y[i + 1] - d * v[i - k + 1]
+        end
+    end
+    var x: list of number = []
+    for i from 1 to n
+        add(change x, 0.0)
+    end
+    var i = n - 1
+    while i >= 0
+        var s = y[i + 1]
+        for j from i + 1 to n - 1
+            s = s - at(r, i, j) * x[j + 1]
+        end
+        x[i + 1] = s / at(r, i, i)
+        i = i - 1
+    end
+    return x
+end
+
+-- A straight line or flat plane fitted to points, with how well it fits (LINEST).
+record Fit
+    coef: list of number
+    intercept: number
+    r2: number
+    se_y: number
+    se: list of number
+    se_intercept: number
+    f: number
+    df: number
+    ss_reg: number
+    ss_resid: number
+end
+
+function fit(x: Mat, y: list of number, intercept: truth) returns maybe Fit
+    let m = x.rows
+    let k = x.cols
+    var p = k
+    if intercept then
+        p = k + 1
+    end
+    if count(y) is not m or m < p or p is 0 then
+        return nothing
+    end
+    var a = zeros(m, p)
+    for i from 0 to m - 1
+        for j from 0 to k - 1
+            put_at(change a, i, j, at(x, i, j))
+        end
+        if intercept then
+            put_at(change a, i, k, 1.0)
+        end
+    end
+    if have c = least_squares(a, y) then
+        let pred = apply(a, c)
+        var ss_resid = -0.0
+        for i from 1 to m
+            ss_resid = ss_resid + (y[i] - pred[i]) * (y[i] - pred[i])
+        end
+        var mean = 0.0
+        if intercept then
+            mean = sum_of(y) / m
+        end
+        var ss_tot = -0.0
+        for each v in y
+            ss_tot = ss_tot + (v - mean) * (v - mean)
+        end
+        let ss_reg = ss_tot - ss_resid
+        let df = (m - p) * 1.0
+        var r2 = 1.0
+        if ss_tot > 0.0 then
+            r2 = 1.0 - ss_resid / ss_tot
+        end
+        var var_y = 0.0
+        if df > 0.0 then
+            var_y = ss_resid / df
+        end
+        -- The coefficients' spread: the variance times the diagonal of (AᵀA)⁻¹.
+        var diag: list of number = []
+        if have ata = times(transpose(a), a) then
+            if have inv = inverse(ata) then
+                for i from 0 to p - 1
+                    add(change diag, at(inv, i, i))
+                end
+            end
+        else
+            return nothing
+        end
+        if count(diag) is 0 then
+            for i from 1 to p
+                add(change diag, 0.0)
+            end
+        end
+        var se: list of number = []
+        for i from 0 to k - 1
+            add(change se, sqrt_any(var_y * diag[i + 1]))
+        end
+        var se_intercept = 0.0
+        if intercept then
+            se_intercept = sqrt_any(var_y * diag[k + 1])
+        end
+        var model_df = p * 1.0
+        if intercept then
+            model_df = (p - 1) * 1.0
+        end
+        var f = 1e308 * 10.0
+        if df > 0.0 and ss_resid > 0.0 and model_df > 0.0 then
+            f = (ss_reg / model_df) / (ss_resid / df)
+        end
+        var coef: list of number = []
+        for i from 1 to k
+            add(change coef, c[i])
+        end
+        var icept = 0.0
+        if intercept then
+            icept = c[k + 1]
+        end
+        return Fit(coef: coef, intercept: icept, r2: r2, se_y: sqrt_any(var_y), se: se, se_intercept: se_intercept, f: f, df: df, ss_reg: ss_reg, ss_resid: ss_resid)
+    end
+    return nothing
+end
+
+-- A square root as Rust's (below nought: "not a number"; Bravo's `sqrt` stops there).
+function sqrt_any(x: number) returns number
+    if x < 0.0 then
+        return nan_of()
+    end
+    return sqrt(x)
+end
+
+-- "Not a number".
+function nan_of() returns number
+    let inf = 1e308 * 10.0
+    return inf - inf
+end
+
+-- The line closest to the points: its slope, where it crosses, and the correlation of x and
+-- y; nothing for fewer than two points or when every x is the same.
+function line_fit(x: list of number, y: list of number) returns maybe list of number
+    let n = min(count(x), count(y))
+    if n < 2 then
+        return nothing
+    end
+    var sx = -0.0
+    var sy = -0.0
+    for i from 1 to n
+        sx = sx + x[i]
+        sy = sy + y[i]
+    end
+    let mx = sx / n
+    let my = sy / n
+    var sxx = 0.0
+    var syy = 0.0
+    var sxy = 0.0
+    for i from 1 to n
+        let dx = x[i] - mx
+        let dy = y[i] - my
+        sxx = sxx + dx * dx
+        syy = syy + dy * dy
+        sxy = sxy + dx * dy
+    end
+    if sxx is 0.0 then
+        return nothing
+    end
+    let slope = sxy / sxx
+    var r = 0.0
+    if syy > 0.0 then
+        r = divided(sxy, sqrt(sxx * syy))
+    end
+    return [slope, my - slope * mx, r]
+end
+
+-- ---- where a sum comes to nought -------------------------------------------------------
+
+-- What's worked out for a value of x (Bravo has no functions as values): which sum, and its
+-- figures.
+record Sum
+    kind: whole
+    values: list of number
+    dates: list of number
+    a: number
+    b: number
+    c: number
+    d: number
+    early: truth
+    -- (Goal Seek's: the workbook, and the sheet, the formula's cell and the number's cell
+    -- as [sheet, row, column, row, column]; its formulas, read once for all the tries.)
+    sheets: list of Sheet
+    at: list of whole
+    read: table of text to Read
+end
+
+let sum_irr = 1
+let sum_xnpv = 2
+let sum_rate = 3
+let sum_t = 4
+let sum_chi = 5
+let sum_goal = 6
+
+function sum_for(kind: whole) returns Sum
+    return Sum(kind: kind, values: [], dates: [], a: 0.0, b: 0.0, c: 0.0, d: 0.0, early: false, sheets: [], at: [], read: [:])
+end
+
+-- What the sum comes to at x ("not a number" where it can't be worked out).
+function sum_at(f: Sum, x: number) returns number
+    when f.kind
+        is 1
+            -- IRR: the money's value now at rate x.
+            if x <= -1.0 then
+                return nan_of()
+            end
+            var t = -0.0
+            for i from 1 to count(f.values)
+                t = t + divided(f.values[i], power(1.0 + x, (i - 1) * 1.0))
+            end
+            return t
+        is 2
+            -- XIRR and XNPV: the same with each payment's date.
+            if x <= -1.0 then
+                return nan_of()
+            end
+            var t = -0.0
+            for i from 1 to count(f.values)
+                t = t + divided(f.values[i], power(1.0 + x, (f.dates[i] - f.dates[1]) / 365.0))
+            end
+            return t
+        is 3
+            -- RATE: what's left at the end at rate x (a: periods, b: payment, c: borrowed,
+            -- d: left).
+            if x <= -1.0 then
+                return nan_of()
+            end
+            if abs(x) < 1e-12 then
+                return f.c + f.b * f.a + f.d
+            end
+            let g = power(1.0 + x, f.a)
+            var start = 0.0
+            if f.early then
+                start = x
+            end
+            return f.c * g + f.b * (1.0 + start) * (g - 1.0) / x + f.d
+        is 4
+            -- T.INV: t's chance less p (a: degrees of freedom, b: p).
+            return t_cdf(x, f.a) - f.b
+        is 6
+            -- Goal Seek: x put in the number's cell, the workbook worked out, and what the
+            -- formula comes to less what's wanted (a: what's wanted, c: today, d: the seed).
+            return goal_miss(f, x)
+        else
+            -- CHISQ.INV (below nought there's nothing).
+            if x < 0.0 then
+                return nan_of()
+            end
+            return chi2_cdf(x, f.a) - f.b
+    end
+end
+
+function nan(x: number) returns truth
+    return not (x is x)
+end
+
+function same_sign(a: number, b: number) returns truth
+    return (a > 0.0) is (b > 0.0)
+end
+
+-- A root between `a0` and `b0`, where the sum's values differ in sign, to within `tol`
+-- (Brent's method).
+function brent(f: Sum, a0: number, b0: number, tol: number, most: whole) returns maybe number
+    var a = a0
+    var b = b0
+    var fa = sum_at(f, a)
+    var fb = sum_at(f, b)
+    if nan(fa) or nan(fb) then
+        return nothing
+    end
+    if fa is 0.0 then
+        return a
+    end
+    if fb is 0.0 then
+        return b
+    end
+    if same_sign(fa, fb) then
+        return nothing
+    end
+    var c = a
+    var fc = fa
+    var d = b - a
+    var e = d
+    for round from 1 to most
+        if same_sign(fb, fc) then
+            c = a
+            fc = fa
+            d = b - a
+            e = d
+        end
+        if abs(fc) < abs(fb) then
+            a = b
+            b = c
+            c = a
+            fa = fb
+            fb = fc
+            fc = fa
+        end
+        let tol1 = 2.0 * epsilon * abs(b) + 0.5 * tol
+        let xm = 0.5 * (c - b)
+        if abs(xm) <= tol1 or fb is 0.0 then
+            return b
+        end
+        if abs(e) >= tol1 and abs(fa) > abs(fb) then
+            -- Interpolate: inverse quadratic through three points, or the secant through two.
+            let s = fb / fa
+            var p = 0.0
+            var q = 0.0
+            if a is c then
+                p = 2.0 * xm * s
+                q = 1.0 - s
+            else
+                let qa = fa / fc
+                let r = fb / fc
+                p = s * (2.0 * xm * qa * (qa - r) - (b - a) * (r - 1.0))
+                q = (qa - 1.0) * (r - 1.0) * (s - 1.0)
+            end
+            if p > 0.0 then
+                q = -q
+            end
+            p = abs(p)
+            let min1 = 3.0 * xm * q - abs(tol1 * q)
+            let min2 = abs(e * q)
+            if 2.0 * p < min(min1, min2) then
+                e = d
+                d = p / q
+            else
+                d = xm
+                e = d
+            end
+        else
+            d = xm
+            e = d
+        end
+        a = b
+        fa = fb
+        if abs(d) > tol1 then
+            b = b + d
+        else if xm < 0.0 then
+            b = b - tol1
+        else
+            b = b + tol1
+        end
+        fb = sum_at(f, b)
+        if nan(fb) then
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- A root near `x0`: steps of `step` out each way, doubling, until the sign changes (at most
+-- `tries` steps a side), then Brent to within `tol`.
+function seek(f: Sum, x0: number, step: number, tol: number, tries: whole) returns maybe number
+    let f0 = sum_at(f, x0)
+    if f0 is 0.0 then
+        return x0
+    end
+    if nan(f0) then
+        return nothing
+    end
+    var h = max(abs(step), 1e-12)
+    var lo = x0
+    var flo = f0
+    var lo_ok = true
+    var hi = x0
+    var fhi = f0
+    var hi_ok = true
+    for round from 1 to tries
+        if hi_ok then
+            let x = hi + h
+            let fx = sum_at(f, x)
+            if nan(fx) then
+                hi_ok = false
+            else
+                if not same_sign(fx, fhi) then
+                    return brent(f, hi, x, tol, 200)
+                end
+                hi = x
+                fhi = fx
+            end
+        end
+        if lo_ok then
+            let x = lo - h
+            let fx = sum_at(f, x)
+            if nan(fx) then
+                lo_ok = false
+            else
+                if not same_sign(fx, flo) then
+                    return brent(f, x, lo, tol, 200)
+                end
+                lo = x
+                flo = fx
+            end
+        end
+        if not lo_ok and not hi_ok then
+            return nothing
+        end
+        h = h * 2.0
+    end
+    return nothing
+end
+
+-- ---- probability --------------------------------------------------------------------------
+
+let root_two = 1.4142135623730951
+
+-- The standard bell curve's height at z.
+function norm_pdf(z: number) returns number
+    return exp(-0.5 * z * z) / sqrt(2.0 * pi)
+end
+
+-- The chance a standard normal value is below z.
+function norm_cdf(z: number) returns number
+    return 0.5 * erfc(-z / root_two)
+end
+
+-- The z below which the chance is p (0 < p < 1): Acklam's rational approximation, then one
+-- step of Halley's method.
+function norm_inv(p: number) returns maybe number
+    if not (p > 0.0 and p < 1.0) then
+        return nothing
+    end
+    let ca = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239]
+    let cb = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1]
+    let cc = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783]
+    let cd = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416]
+    let low = 0.02425
+    var x = 0.0
+    if p < low then
+        let q = sqrt(-2.0 * ln(p))
+        x = (((((cc[1] * q + cc[2]) * q + cc[3]) * q + cc[4]) * q + cc[5]) * q + cc[6]) / ((((cd[1] * q + cd[2]) * q + cd[3]) * q + cd[4]) * q + 1.0)
+    else if p <= 1.0 - low then
+        let q = p - 0.5
+        let r = q * q
+        x = (((((ca[1] * r + ca[2]) * r + ca[3]) * r + ca[4]) * r + ca[5]) * r + ca[6]) * q / (((((cb[1] * r + cb[2]) * r + cb[3]) * r + cb[4]) * r + cb[5]) * r + 1.0)
+    else
+        let q = sqrt(-2.0 * ln(1.0 - p))
+        x = -(((((cc[1] * q + cc[2]) * q + cc[3]) * q + cc[4]) * q + cc[5]) * q + cc[6]) / ((((cd[1] * q + cd[2]) * q + cd[3]) * q + cd[4]) * q + 1.0)
+    end
+    -- Halley.
+    let e = norm_cdf(x) - p
+    let u = e * sqrt(2.0 * pi) * exp(x * x / 2.0)
+    return x - u / (1.0 + x * u / 2.0)
+end
+
+-- The continued fraction of the incomplete beta function (modified Lentz).
+function beta_cf(a: number, b: number, x: number) returns number
+    let tiny = 1e-300
+    let qab = a + b
+    let qap = a + 1.0
+    let qam = a - 1.0
+    var c = 1.0
+    var d = 1.0 - qab * x / qap
+    if abs(d) < tiny then
+        d = tiny
+    end
+    d = 1.0 / d
+    var h = d
+    for mm from 1 to 399
+        let m = mm * 1.0
+        let m2 = 2.0 * m
+        var aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny then
+            d = tiny
+        end
+        c = 1.0 + aa / c
+        if abs(c) < tiny then
+            c = tiny
+        end
+        d = 1.0 / d
+        h = h * (d * c)
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny then
+            d = tiny
+        end
+        c = 1.0 + aa / c
+        if abs(c) < tiny then
+            c = tiny
+        end
+        d = 1.0 / d
+        let del = d * c
+        h = h * del
+        if abs(del - 1.0) < 1e-15 then
+            leave
+        end
+    end
+    return h
+end
+
+-- The regularized incomplete beta function, 0 <= x <= 1.
+function inc_beta(a: number, b: number, x: number) returns number
+    if x <= 0.0 then
+        return 0.0
+    end
+    if x >= 1.0 then
+        return 1.0
+    end
+    let front = exp(log_gamma(a + b) - log_gamma(a) - log_gamma(b) + a * ln(x) + b * ln(1.0 - x))
+    if x < (a + 1.0) / (a + b + 2.0) then
+        return front * beta_cf(a, b, x) / a
+    end
+    return 1.0 - front * beta_cf(b, a, 1.0 - x) / b
+end
+
+-- The regularized lower incomplete gamma function.
+function inc_gamma(a: number, x: number) returns number
+    if x <= 0.0 then
+        return 0.0
+    end
+    if x < a + 1.0 then
+        -- The series.
+        var ap = a
+        var total = 1.0 / a
+        var del = total
+        for round from 1 to 1000
+            ap = ap + 1.0
+            del = del * (x / ap)
+            total = total + del
+            if abs(del) < abs(total) * 1e-16 then
+                leave
+            end
+        end
+        return total * exp(-x + a * ln(x) - log_gamma(a))
+    end
+    -- The continued fraction for Q, then P = 1 - Q.
+    let tiny = 1e-300
+    var b = x + 1.0 - a
+    var c = 1.0 / tiny
+    var d = 1.0 / b
+    var h = d
+    for i from 1 to 999
+        let an = -(i * 1.0) * (i * 1.0 - a)
+        b = b + 2.0
+        d = an * d + b
+        if abs(d) < tiny then
+            d = tiny
+        end
+        c = b + an / c
+        if abs(c) < tiny then
+            c = tiny
+        end
+        d = 1.0 / d
+        let del = d * c
+        h = h * del
+        if abs(del - 1.0) < 1e-16 then
+            leave
+        end
+    end
+    return 1.0 - exp(-x + a * ln(x) - log_gamma(a)) * h
+end
+
+-- Student's t: the chance of a value below t.
+function t_cdf(t: number, df: number) returns number
+    let tail = 0.5 * inc_beta(df / 2.0, 0.5, df / (df + t * t))
+    if t > 0.0 then
+        return 1.0 - tail
+    end
+    return tail
+end
+
+function t_pdf(t: number, df: number) returns number
+    return exp(log_gamma((df + 1.0) / 2.0) - log_gamma(df / 2.0) - 0.5 * ln(df * pi) - (df + 1.0) / 2.0 * ln(1.0 + t * t / df))
+end
+
+function t_inv(p: number, df: number) returns maybe number
+    if not (p > 0.0 and p < 1.0) or df <= 0.0 then
+        return nothing
+    end
+    if have guess = norm_inv(p) then
+        var f = sum_for(sum_t)
+        f.a = df
+        f.b = p
+        return seek(f, guess, 0.5, 1e-13, 80)
+    end
+    return nothing
+end
+
+function chi2_cdf(x: number, df: number) returns number
+    return inc_gamma(df / 2.0, x / 2.0)
+end
+
+function chi2_pdf(x: number, df: number) returns number
+    if x <= 0.0 then
+        return 0.0
+    end
+    let k = df / 2.0
+    return exp((k - 1.0) * ln(x) - x / 2.0 - k * ln(2.0) - log_gamma(k))
+end
+
+function chi2_inv(p: number, df: number) returns maybe number
+    if not (p > 0.0 and p < 1.0) or df <= 0.0 then
+        return nothing
+    end
+    var f = sum_for(sum_chi)
+    f.a = df
+    f.b = p
+    return seek(f, df, max(df, 1.0) * 0.25, 1e-12, 80)
+end
+
+function binom_pmf(k: number, n: number, p: number) returns number
+    if k < 0.0 or k > n then
+        return 0.0
+    end
+    if p is 0.0 then
+        if k is 0.0 then
+            return 1.0
+        end
+        return 0.0
+    end
+    if p is 1.0 then
+        if k is n then
+            return 1.0
+        end
+        return 0.0
+    end
+    return exp(log_gamma(n + 1.0) - log_gamma(k + 1.0) - log_gamma(n - k + 1.0) + k * ln(p) + (n - k) * ln(1.0 - p))
+end
+
+function binom_cdf(k: number, n: number, p: number) returns number
+    if k < 0.0 then
+        return 0.0
+    end
+    if k >= n then
+        return 1.0
+    end
+    return inc_beta(n - k, k + 1.0, 1.0 - p)
+end
+
+function poisson_pmf(k: number, mean: number) returns number
+    if k < 0.0 then
+        return 0.0
+    end
+    if mean is 0.0 then
+        if k is 0.0 then
+            return 1.0
+        end
+        return 0.0
+    end
+    return exp(k * ln(mean) - mean - log_gamma(k + 1.0))
+end
+
+function poisson_cdf(k: number, mean: number) returns number
+    if k < 0.0 then
+        return 0.0
+    end
+    return 1.0 - inc_gamma(k + 1.0, mean)
+end
+
+-- ---- Goal Seek ----------------------------------------------------------------------------
+
+-- The workbook with x in a cell: the cell's number changed, or a cell made for it.
+function with_number(sheets: list of Sheet, s: whole, r: whole, c: whole, x: number) returns list of Sheet
+    var out = sheets
+    var cells = out[s + 1].cells
+    var at = count(cells) + 1
+    for k from 1 to count(cells)
+        if at > count(cells) and (cells[k].row > r or (cells[k].row is r and cells[k].col >= c)) then
+            at = k
+        end
+    end
+    let made = Cell(row: r, col: c, kind: 1, number: x, words: "", truth: false, saved: blank, has_saved: false)
+    if at <= count(cells) and cells[at].row is r and cells[at].col is c then
+        cells[at] = made
+    else
+        insert(change cells, at, made)
+    end
+    out[s + 1].cells = cells
+    return out
+end
+
+-- What the formula comes to with x in the number's cell, less what's wanted ("not a number"
+-- where it isn't a number).
+function goal_miss(f: Sum, x: number) returns number
+    let s = f.at[1]
+    let sheets = with_number(f.sheets, s, f.at[4], f.at[5], x)
+    var e = engine_for(sheets, f.c, saturated(f.d))
+    e.was_read = f.read
+    -- (Every formula worked out, as the sheet does, so a cycle answers as it would there.)
+    for t from 0 to count(sheets) - 1
+        for each cl in sheets[t + 1].cells
+            if cl.kind is 4 then
+                cell(change e, t, cl.row, cl.col)
+            end
+        end
+    end
+    let v = cell(change e, s, f.at[2], f.at[3])
+    when v
+        is num(n)
+            if finite(n) then
+                return n - f.a
+            end
+            return nan_of()
+        else
+            return nan_of()
+    end
+end
+
+-- The number a cell must hold for a formula to come to `want` (nothing if none is found):
+-- out from `start` until the answer is passed, then Brent's method.
+function goal_seek(sheets: list of Sheet, s: whole, target_row: whole, target_col: whole, row: whole, col: whole, want: number, start: number, today: number, seed: whole) returns maybe number
+    var f = sum_for(sum_goal)
+    f.sheets = sheets
+    f.at = [s, target_row, target_col, row, col]
+    f.read = read_all(sheets)
+    f.a = want
+    f.c = today
+    f.d = seed * 1.0
+    var step = abs(start) * 0.1
+    if start is 0.0 then
+        step = 0.1
+    end
+    let tol = 1e-12 * (1.0 + abs(start))
+    return seek(f, start, step, tol, 64)
+end

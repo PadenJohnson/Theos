@@ -68,11 +68,7 @@
 //!   CRC-16, FNV-1a, XXH64 (a file's bytes, quickly) and SHA-256.
 //! - `similar`: photos that look alike: a perceptual hash and groups of copies.
 //! - `linalg`: small dense matrices: LU (solving, inverses, determinants), Cholesky, least
-//!   squares by QR, and fits with their statistics (the spreadsheet's LINEST).
-//! - `solve`: where a function crosses zero (Brent's method, and stepping out from a guess
-//!   until the answer is passed): RATE, IRR, the inverse distributions, Goal Seek.
-//! - `stats`: the bell curve and its inverse, Student's t, chi-squared, binomial, Poisson,
-//!   and the incomplete beta and gamma functions under them.
+//!   squares by QR, and fits with their statistics.
 //! - `aes`: AES once for the whole system, by tables or by the processor's own AES
 //!   instructions (checked against FIPS-197 before they're used).
 //! - `hough`: how far a photo leans, from its strongest lines near level or upright.
@@ -162,9 +158,7 @@ pub mod sh;
 pub mod shallow;
 pub mod similar;
 pub mod smooth;
-pub mod solve;
 pub mod spectral;
-pub mod stats;
 pub mod stretch;
 pub mod strongrand;
 pub mod trig;

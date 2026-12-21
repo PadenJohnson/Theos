@@ -1,0 +1,1735 @@
+-- Still more of a spreadsheet's formulas: whole numbers and number bases, Roman numerals,
+-- more statistics (MODE, GEOMEAN, SKEW, KURT, COVARIANCE, PERCENTRANK, TRIMMEAN, exponential
+-- fits LOGEST and GROWTH), text (CHAR, CODE, CLEAN, FIXED, DOLLAR, TEXTBEFORE), dates and
+-- times (TIME, WEEKNUM, ISOWEEKNUM, YEARFRAC, working days), what's in a cell and where a
+-- formula is (ROW, COLUMN, ROWS, COLUMNS, ADDRESS), SUBTOTAL, and depreciation and loan
+-- sums (`formulas.bravo` has the rest of the engine). Step for step as Theos's Rust did it
+-- before (`tools/doctest` holds it against that).
+
+use maths
+use machine
+use "formulas"
+use "formulas_more"
+use "formulas_maths"
+
+-- The names this file answers for.
+let known_extra = [
+    "SUMSQ": true,
+    "GCD": true,
+    "LCM": true,
+    "FACT": true,
+    "COMBIN": true,
+    "PERMUT": true,
+    "QUOTIENT": true,
+    "EVEN": true,
+    "ODD": true,
+    "ISEVEN": true,
+    "ISODD": true,
+    "ASIN": true,
+    "ACOS": true,
+    "ATAN": true,
+    "ATAN2": true,
+    "SINH": true,
+    "COSH": true,
+    "TANH": true,
+    "ASINH": true,
+    "ACOSH": true,
+    "ATANH": true,
+    "SQRTPI": true,
+    "BASE": true,
+    "DECIMAL": true,
+    "DEC2BIN": true,
+    "BIN2DEC": true,
+    "DEC2HEX": true,
+    "HEX2DEC": true,
+    "DEC2OCT": true,
+    "OCT2DEC": true,
+    "ROMAN": true,
+    "ARABIC": true,
+    "MODE": true,
+    "MODE.SNGL": true,
+    "GEOMEAN": true,
+    "HARMEAN": true,
+    "AVEDEV": true,
+    "DEVSQ": true,
+    "SKEW": true,
+    "KURT": true,
+    "COVARIANCE.P": true,
+    "COVARIANCE.S": true,
+    "COVAR": true,
+    "AVERAGEA": true,
+    "MAXA": true,
+    "MINA": true,
+    "PERCENTRANK": true,
+    "PERCENTRANK.INC": true,
+    "RANK.AVG": true,
+    "TRIMMEAN": true,
+    "LOGEST": true,
+    "GROWTH": true,
+    "CHAR": true,
+    "CODE": true,
+    "UNICHAR": true,
+    "UNICODE": true,
+    "CLEAN": true,
+    "FIXED": true,
+    "DOLLAR": true,
+    "NUMBERVALUE": true,
+    "T": true,
+    "N": true,
+    "TEXTBEFORE": true,
+    "TEXTAFTER": true,
+    "TIME": true,
+    "TIMEVALUE": true,
+    "DATEVALUE": true,
+    "WEEKNUM": true,
+    "ISOWEEKNUM": true,
+    "YEARFRAC": true,
+    "DAYS360": true,
+    "NETWORKDAYS": true,
+    "WORKDAY": true,
+    "ISLOGICAL": true,
+    "ISNONTEXT": true,
+    "ISFORMULA": true,
+    "TYPE": true,
+    "ROW": true,
+    "COLUMN": true,
+    "ROWS": true,
+    "COLUMNS": true,
+    "ADDRESS": true,
+    "SUBTOTAL": true,
+    "CUMIPMT": true,
+    "CUMPRINC": true,
+    "EFFECT": true,
+    "NOMINAL": true,
+    "SLN": true,
+    "SYD": true,
+    "DDB": true,
+    "DB": true,
+    "PDURATION": true,
+    "RRI": true,
+]
+
+-- The functions here (failing `not_mine` for any other).
+function put_extra(change e: Engine, s: whole, nodes: list of Node, k: whole, change v: Value) can fail
+    v = try extra(change e, s, nodes, k)
+end
+
+-- ---- what the functions here share ---------------------------------------------------------
+
+-- A number as Rust's `as usize` turns one (below nought: nought).
+function as_usize(n: number) returns whole
+    return max(saturated(n), 0)
+end
+
+-- A number as Rust's `as i32` turns one.
+function as_i32(n: number) returns whole
+    return min(max(saturated(n), -2147483648), 2147483647)
+end
+
+function gcd(a: whole, b: whole) returns whole
+    var x = a
+    var y = b
+    while y is not 0
+        let r = x mod y
+        x = y
+        y = r
+    end
+    return x
+end
+
+-- A whole number in a base (2 to 36), with at least `least` figures.
+function to_base(n0: whole, base: whole, least: whole) returns text
+    let figures = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    var n = n0
+    var out = ""
+    var going = true
+    while going
+        let d = n mod base
+        out = part(figures, d + 1, d + 1) & out
+        n = n div base
+        going = n is not 0
+    end
+    while count(out) < least
+        out = "0" & out
+    end
+    return out
+end
+
+-- Words read as a whole number in a base, as Rust's `u64::from_str_radix` (a "+" before it
+-- will do): the number as a number, exactly as Rust's `as f64` makes it; nothing if it isn't
+-- one, or is past 64 bits.
+function from_base(t0: text, base: whole) returns maybe number
+    let t = trim(t0)
+    if t is "" or count(bytes_of_text(t)) > 64 then
+        return nothing
+    end
+    var cs = split(t, "")
+    var start = 1
+    if cs[1] is "+" then
+        start = 2
+        if count(cs) is 1 then
+            return nothing
+        end
+    end
+    -- (In two halves of 32 bits, so the 64 can be held.)
+    var high = 0
+    var low = 0
+    for k from start to count(cs)
+        let d = figure_of(cs[k])
+        if d < 0 or d >= base then
+            return nothing
+        end
+        let l = low * base + d
+        high = high * base + l div 4294967296
+        low = l mod 4294967296
+        if high >= 4294967296 then
+            return nothing
+        end
+    end
+    return high * 4294967296.0 + low * 1.0
+end
+
+-- A figure's value in any base to 36 (-1: not one).
+function figure_of(c: text) returns whole
+    if is_digit(c) then
+        return code_point(c) - 48
+    end
+    if c >= "A" and c <= "Z" and count(c) is 1 then
+        return code_point(c) - 55
+    end
+    if c >= "a" and c <= "z" and count(c) is 1 then
+        return code_point(c) - 87
+    end
+    return -1
+end
+
+-- Roman numerals, the usual way (MCMXCIX).
+function roman(n0: whole) returns text
+    let values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+    let marks = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+    var n = n0
+    var out = ""
+    for k from 1 to count(values)
+        while n >= values[k]
+            out = out & marks[k]
+            n = n - values[k]
+        end
+    end
+    return out
+end
+
+-- Roman numerals read (nothing if they aren't).
+function arabic(t0: text) returns maybe number
+    var t = ascii_upper(trim(t0))
+    var negative = false
+    if starts_with(t, "-") then
+        negative = true
+        t = part(t, 2, count(t))
+    end
+    var v: list of whole = []
+    for each c in split(t, "")
+        when c
+            is "I"
+                add(change v, 1)
+            is "V"
+                add(change v, 5)
+            is "X"
+                add(change v, 10)
+            is "L"
+                add(change v, 50)
+            is "C"
+                add(change v, 100)
+            is "D"
+                add(change v, 500)
+            is "M"
+                add(change v, 1000)
+            else
+                return nothing
+        end
+    end
+    var total = 0
+    for i from 1 to count(v)
+        if i < count(v) and v[i] < v[i + 1] then
+            total = total - v[i]
+        else
+            total = total + v[i]
+        end
+    end
+    if negative then
+        return -total * 1.0
+    end
+    return total * 1.0
+end
+
+-- 1,234.57: a number with thousands separators and a fixed number of decimals.
+function grouped(x: number, places: whole, commas: truth) returns text
+    let p = power(10.0, places * 1.0)
+    let r = rounded(abs(x) * p) / p
+    var shown = ""
+    if places > 0 then
+        shown = decimals(r, places)
+    else
+        let step = power(10.0, -places * 1.0)
+        shown = decimals(rounded(r / step) * step, 0)
+    end
+    var int_part = shown
+    var frac = ""
+    if have dot = find(shown, ".") then
+        int_part = part(shown, 1, dot - 1)
+        frac = part(shown, dot + 1, count(shown))
+    end
+    var g = ""
+    let digits = split(int_part, "")
+    for i from 1 to count(digits)
+        if commas and i > 1 and (count(digits) - i + 1) mod 3 is 0 then
+            g = g & ","
+        end
+        g = g & digits[i]
+    end
+    var body = g
+    if frac is not "" then
+        body = "{g}.{frac}"
+    end
+    if x < 0.0 and r is not 0.0 then
+        return "-" & body
+    end
+    return body
+end
+
+-- A time of day typed as words: "6:30 PM", "18:30", "18:30:15" as a fraction of a day.
+function time_of(t0: text) returns maybe number
+    let t = ascii_upper(trim(t0))
+    var body = t
+    var pm = false
+    var am = false
+    if ends_with(t, "PM") then
+        body = trim(part(t, 1, count(t) - 2))
+        pm = true
+    else if ends_with(t, "AM") then
+        body = trim(part(t, 1, count(t) - 2))
+        am = true
+    end
+    let parts = split(body, ":")
+    if count(parts) > 3 then
+        return nothing
+    end
+    var h = 0.0
+    if have x = number(trim(parts[1])) then
+        h = x
+    else
+        return nothing
+    end
+    var m = 0.0
+    if count(parts) >= 2 then
+        if have x = number(trim(parts[2])) then
+            m = x
+        else
+            return nothing
+        end
+    end
+    var sec = 0.0
+    if count(parts) >= 3 then
+        if have x = number(trim(parts[3])) then
+            sec = x
+        else
+            return nothing
+        end
+    end
+    if count(parts) is 1 and not (pm or am) then
+        return nothing
+    end
+    if (pm or am) and h is 12.0 then
+        h = 0.0
+    end
+    if pm then
+        h = h + 12.0
+    end
+    if not (h >= 0.0 and h < 24.0) or not (m >= 0.0 and m < 60.0) or not (sec >= 0.0 and sec < 60.0) then
+        return nothing
+    end
+    return (h * 3600.0 + m * 60.0 + sec) / 86400.0
+end
+
+-- Monday 0 ... Sunday 6.
+function dow(serial: number) returns whole
+    return (weekday_of(serial) + 6) mod 7
+end
+
+function is_leap(y: whole) returns truth
+    return (y mod 4 is 0 and y mod 100 is not 0) or y mod 400 is 0
+end
+
+-- ISO 8601 week number: weeks start on Monday, week 1 holds the year's first Thursday.
+function iso_week(d: number) returns whole
+    let thursday = d - dow(d) * 1.0 + 3.0
+    let y = date_parts(thursday)[1]
+    let jan1 = date_serial(y, 1, 1)
+    return saturated(rounded_down((thursday - jan1) / 7.0) + 1.0)
+end
+
+-- Days between two dates counting every month as 30 days (US/NASD rules, or European).
+function days360(a: number, b: number, european: truth) returns number
+    let p1 = date_parts(a)
+    let p2 = date_parts(b)
+    var d1 = p1[3]
+    var d2 = p2[3]
+    if european then
+        d1 = min(d1, 30)
+        d2 = min(d2, 30)
+    else
+        let first_feb = last_of_feb(p1[1], p1[2], d1)
+        if first_feb and last_of_feb(p2[1], p2[2], d2) then
+            d2 = 30
+        end
+        if first_feb then
+            d1 = 30
+        end
+        if d2 is 31 and d1 >= 30 then
+            d2 = 30
+        end
+        if d1 is 31 then
+            d1 = 30
+        end
+    end
+    return ((p2[1] - p1[1]) * 360 + (p2[2] - p1[2]) * 30 + (d2 - d1)) * 1.0
+end
+
+function last_of_feb(y: whole, m: whole, d: whole) returns truth
+    if m is not 2 then
+        return false
+    end
+    if is_leap(y) then
+        return d is 29
+    end
+    return d is 28
+end
+
+-- The values as AVERAGEA and friends take them: numbers, TRUE as 1, words and FALSE as 0
+-- (empty cells left out).
+function values_a(change e: Engine, s: whole, nodes: list of Node, args: list of whole) returns list of number can fail
+    var out: list of number = []
+    for each a in args
+        let got = arg(change e, s, nodes, a)
+        var vals = got.all
+        if not got.many then
+            vals = [got.one]
+        end
+        for each v in vals
+            when v
+                is num(x)
+                    add(change out, x)
+                is flag(b)
+                    if b then
+                        add(change out, 1.0)
+                    else
+                        add(change out, 0.0)
+                    end
+                is str(t)
+                    add(change out, 0.0)
+                is bad(code)
+                    fail code
+                else
+            end
+        end
+    end
+    return out
+end
+
+-- The dates in an optional holidays argument (rounded down).
+function holidays(change e: Engine, s: whole, nodes: list of Node, args: list of whole, i: whole) returns list of number can fail
+    var out: list of number = []
+    if i <= count(args) then
+        for each x in try nums(change e, s, nodes, [args[i]])
+            add(change out, rounded_down(x))
+        end
+    end
+    return out
+end
+
+-- A Unicode number as a letter (nothing for one that isn't: past the last, or a surrogate).
+function letter_for(c: whole) returns maybe text
+    if c < 0 or c > 1114111 or (c >= 55296 and c <= 57343) then
+        return nothing
+    end
+    var b: list of whole = []
+    if c < 128 then
+        b = [c]
+    else if c < 2048 then
+        b = [192 + c div 64, 128 + c mod 64]
+    else if c < 65536 then
+        b = [224 + c div 4096, 128 + (c div 64) mod 64, 128 + c mod 64]
+    else
+        b = [240 + c div 262144, 128 + (c div 4096) mod 64, 128 + (c div 64) mod 64, 128 + c mod 64]
+    end
+    return text_at(bytes(b), 1, count(b))
+end
+
+-- Words read as a number as Rust's `parse` reads them: what Bravo's `number` does, and the
+-- words for infinity and "not a number" too.
+function parsed_float(t: text) returns maybe number
+    if have n = as_float(t) then
+        return n
+    end
+    var body = ascii_lower(t)
+    var negative = false
+    if starts_with(body, "+") then
+        body = part(body, 2, count(body))
+    else if starts_with(body, "-") then
+        body = part(body, 2, count(body))
+        negative = true
+    end
+    if body is "inf" or body is "infinity" then
+        if negative then
+            return -1e308 * 10.0
+        end
+        return 1e308 * 10.0
+    end
+    if body is "nan" then
+        return nan_of()
+    end
+    return nothing
+end
+
+-- Whether a cell's formula is a SUBTOTAL (which SUBTOTAL leaves out).
+function is_subtotal(cl: Cell) returns truth
+    if cl.kind is not 4 then
+        return false
+    end
+    -- (White space at its start left off.)
+    var cs = split(cl.words, "")
+    var k = 1
+    while k <= count(cs) and trim(cs[k]) is ""
+        k = k + 1
+    end
+    if k > count(cs) then
+        return false
+    end
+    return starts_with(ascii_upper(part(cl.words, k, count(cl.words))), "SUBTOTAL(")
+end
+
+-- A column's letters (0: A).
+function col_name(c: whole) returns text
+    var n = c + 1
+    var out = ""
+    while n > 0
+        let r = (n - 1) mod 26
+        out = part("ABCDEFGHIJKLMNOPQRSTUVWXYZ", r + 1, r + 1) & out
+        n = (n - 1) div 26
+    end
+    return out
+end
+
+-- ---- the functions -----------------------------------------------------------------------
+
+function extra(change e: Engine, s: whole, nodes: list of Node, k: whole) returns Value can fail
+    let name = nodes[k].words
+    let args = nodes[k].kids
+    let n = count(args)
+    when name
+        -- ---- whole numbers and other sums ----
+        is "SUMSQ"
+            var total = -0.0
+            for each x in try nums(change e, s, nodes, args)
+                total = total + x * x
+            end
+            return num(total)
+        is "GCD", "LCM"
+            if n >= 1 then
+                let v = try nums(change e, s, nodes, args)
+                for each x in v
+                    if x < 0.0 or x >= 9.007e15 then
+                        fail err_num
+                    end
+                end
+                var w: list of whole = []
+                for each x in v
+                    add(change w, saturated(truncated(x)))
+                end
+                if name is "GCD" then
+                    var g = 0
+                    for each x in w
+                        g = gcd(g, x)
+                    end
+                    return num(g * 1.0)
+                end
+                if contains(w, 0) then
+                    return num(0.0)
+                end
+                var l = 1
+                for each x in w
+                    let q = l div gcd(l, x)
+                    -- (Past 2^53: Rust's sum is too big for a spreadsheet.)
+                    if q > 9007199254740992 div x then
+                        fail err_num
+                    end
+                    l = q * x
+                end
+                return num(l * 1.0)
+            end
+        is "FACT"
+            if n is 1 then
+                let x = truncated(try num_at(change e, s, nodes, args[1]))
+                if not (x >= 0.0 and x <= 170.0) then
+                    fail err_num
+                end
+                var p = 1.0
+                for i from 1 to saturated(x)
+                    p = p * i
+                end
+                return num(p)
+            end
+        is "COMBIN", "PERMUT"
+            if n is 2 then
+                let a = truncated(try num_at(change e, s, nodes, args[1]))
+                let kk = truncated(try num_at(change e, s, nodes, args[2]))
+                if a < 0.0 or kk < 0.0 or kk > a then
+                    fail err_num
+                end
+                -- Multiplied out (exact for the sizes that matter), the smaller side first.
+                var p = 1.0
+                if name is "PERMUT" then
+                    for i from 0 to as_usize(kk) - 1
+                        p = p * (a - i)
+                        if not finite(p) then
+                            leave
+                        end
+                    end
+                else
+                    let small = min(kk, a - kk)
+                    for i from 0 to as_usize(small) - 1
+                        p = p * (a - i) / (i * 1.0 + 1.0)
+                        if not finite(p) then
+                            leave
+                        end
+                    end
+                    p = rounded(p)
+                end
+                return try finite_value(p)
+            end
+        is "QUOTIENT"
+            if n is 2 then
+                let a = try num_at(change e, s, nodes, args[1])
+                let b = try num_at(change e, s, nodes, args[2])
+                if b is 0.0 then
+                    fail err_div
+                end
+                return num(truncated(a / b))
+            end
+        is "EVEN", "ODD"
+            if n is 1 then
+                let x = try num_at(change e, s, nodes, args[1])
+                var sign = 1.0
+                if x < 0.0 then
+                    sign = -1.0
+                end
+                var m = rounded_up(abs(x))
+                let odd = remainder(m, 2.0) is 1.0
+                if name is "EVEN" and odd then
+                    m = m + 1.0
+                else if name is "ODD" and not odd then
+                    m = m + 1.0
+                end
+                return num(sign * m)
+            end
+        is "ISEVEN", "ISODD"
+            if n is 1 then
+                let x = abs(truncated(try num_at(change e, s, nodes, args[1])))
+                return flag((remainder(x, 2.0) is 0.0) is (name is "ISEVEN"))
+            end
+        is "ASIN", "ACOS", "ATAN", "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH", "SQRTPI"
+            if n is 1 then
+                let x = try num_at(change e, s, nodes, args[1])
+                when name
+                    is "ASIN"
+                        if abs(x) <= 1.0 then
+                            return try finite_value(asin(x))
+                        end
+                    is "ACOS"
+                        if abs(x) <= 1.0 then
+                            return try finite_value(acos(x))
+                        end
+                    is "ATAN"
+                        return try finite_value(atan(x))
+                    is "SINH"
+                        return try finite_value(sinh(x))
+                    is "COSH"
+                        return try finite_value(cosh(x))
+                    is "TANH"
+                        return try finite_value(tanh(x))
+                    is "ASINH"
+                        return try finite_value(asinh(x))
+                    is "ACOSH"
+                        if x >= 1.0 then
+                            return try finite_value(acosh(x))
+                        end
+                    is "ATANH"
+                        if abs(x) < 1.0 then
+                            return try finite_value(atanh(x))
+                        end
+                    else
+                        if x >= 0.0 then
+                            return try finite_value(sqrt(x * pi))
+                        end
+                end
+                fail err_num
+            end
+        is "ATAN2"
+            if n is 2 then
+                -- (Excel's order: x first, then y.)
+                let x = try num_at(change e, s, nodes, args[1])
+                let y = try num_at(change e, s, nodes, args[2])
+                if x is 0.0 and y is 0.0 then
+                    fail err_div
+                end
+                return num(atan2(y, x))
+            end
+        is "BASE"
+            if n >= 2 and n <= 3 then
+                let x = truncated(try num_at(change e, s, nodes, args[1]))
+                let b = truncated(try num_at(change e, s, nodes, args[2]))
+                let least = as_usize(try opt(change e, s, nodes, args, 3, 0.0))
+                if x < 0.0 or x >= 9.007e15 or not (b >= 2.0 and b <= 36.0) or least > 255 then
+                    fail err_num
+                end
+                return str(to_base(saturated(x), saturated(b), least))
+            end
+        is "DECIMAL"
+            if n is 2 then
+                let t = try txt(change e, s, nodes, args[1])
+                let b = truncated(try num_at(change e, s, nodes, args[2]))
+                if not (b >= 2.0 and b <= 36.0) then
+                    fail err_num
+                end
+                if have v = from_base(t, saturated(b)) then
+                    return num(v)
+                end
+                fail err_num
+            end
+        is "DEC2BIN", "DEC2HEX", "DEC2OCT"
+            if n >= 1 and n <= 2 then
+                var base = 16
+                var bits = 40
+                if name is "DEC2BIN" then
+                    base = 2
+                    bits = 10
+                else if name is "DEC2OCT" then
+                    base = 8
+                    bits = 30
+                end
+                let x = truncated(try num_at(change e, s, nodes, args[1]))
+                let half = power(2.0, bits * 1.0 - 1.0)
+                if x < -half or x >= half then
+                    fail err_num
+                end
+                -- Below nought: the two's complement in the full width (ten figures), as Excel.
+                var v = saturated(x)
+                if x < 0.0 then
+                    v = saturated(x + 2.0 * half)
+                end
+                let width = 10
+                let t = to_base(v, base, 0)
+                if x < 0.0 then
+                    return str(to_base(v, base, width))
+                end
+                if n is 2 then
+                    let places = as_usize(truncated(try num_at(change e, s, nodes, args[2])))
+                    if places < count(t) or places > width then
+                        fail err_num
+                    end
+                    return str(to_base(v, base, places))
+                end
+                return str(t)
+            end
+        is "BIN2DEC", "HEX2DEC", "OCT2DEC"
+            if n is 1 then
+                var base = 16
+                var bits = 40
+                if name is "BIN2DEC" then
+                    base = 2
+                    bits = 10
+                else if name is "OCT2DEC" then
+                    base = 8
+                    bits = 30
+                end
+                let t = try txt(change e, s, nodes, args[1])
+                if count(bytes_of_text(trim(t))) > 10 then
+                    fail err_num
+                end
+                if have v = from_base(t, base) then
+                    let full = power(2.0, bits * 1.0)
+                    if v >= full / 2.0 then
+                        return num(v - full)
+                    end
+                    return num(v)
+                end
+                fail err_num
+            end
+        is "ROMAN"
+            if n >= 1 and n <= 2 then
+                let x = truncated(try num_at(change e, s, nodes, args[1]))
+                if not (x >= 0.0 and x <= 3999.0) then
+                    fail err_value
+                end
+                return str(roman(saturated(x)))
+            end
+        is "ARABIC"
+            if n is 1 then
+                if have v = arabic(try txt(change e, s, nodes, args[1])) then
+                    return num(v)
+                end
+                fail err_value
+            end
+        -- ---- statistics ----
+        is "MODE", "MODE.SNGL"
+            if n >= 1 then
+                let v = try nums(change e, s, nodes, args)
+                var best = 0.0
+                var best_count = 0
+                for i from 1 to count(v)
+                    let x = v[i]
+                    var c = 0
+                    for each y in v
+                        if y is x then
+                            c = c + 1
+                        end
+                    end
+                    var seen = false
+                    for j from 1 to i - 1
+                        if v[j] is x then
+                            seen = true
+                        end
+                    end
+                    if c > 1 and c > best_count and not seen then
+                        best = x
+                        best_count = c
+                    end
+                end
+                if best_count is 0 then
+                    fail err_na
+                end
+                return num(best)
+            end
+        is "GEOMEAN", "HARMEAN"
+            if n >= 1 then
+                let v = try nums(change e, s, nodes, args)
+                if count(v) is 0 then
+                    fail err_num
+                end
+                for each x in v
+                    if x <= 0.0 then
+                        fail err_num
+                    end
+                end
+                let kk = count(v) * 1.0
+                var total = -0.0
+                if name is "GEOMEAN" then
+                    for each x in v
+                        total = total + ln(x)
+                    end
+                    return try finite_value(exp(total / kk))
+                end
+                for each x in v
+                    total = total + 1.0 / x
+                end
+                return try finite_value(divided(kk, total))
+            end
+        is "AVEDEV", "DEVSQ", "SKEW", "KURT"
+            if n >= 1 then
+                let v = try nums(change e, s, nodes, args)
+                let kk = count(v) * 1.0
+                if count(v) is 0 then
+                    fail err_num
+                end
+                let m = sum_of(v) / kk
+                var ss = -0.0
+                for each x in v
+                    ss = ss + (x - m) * (x - m)
+                end
+                when name
+                    is "AVEDEV"
+                        var total = -0.0
+                        for each x in v
+                            total = total + abs(x - m)
+                        end
+                        return num(total / kk)
+                    is "DEVSQ"
+                        return num(ss)
+                    else
+                        -- Samples' skewness and excess kurtosis, as Excel works them out.
+                        var need = 4.0
+                        if name is "SKEW" then
+                            need = 3.0
+                        end
+                        if kk < need or ss is 0.0 then
+                            fail err_div
+                        end
+                        let sd = sqrt(ss / (kk - 1.0))
+                        var total = -0.0
+                        if name is "SKEW" then
+                            for each x in v
+                                total = total + power((x - m) / sd, 3.0)
+                            end
+                            return try finite_value(kk / ((kk - 1.0) * (kk - 2.0)) * total)
+                        end
+                        for each x in v
+                            total = total + power((x - m) / sd, 4.0)
+                        end
+                        return try finite_value(kk * (kk + 1.0) / ((kk - 1.0) * (kk - 2.0) * (kk - 3.0)) * total - 3.0 * (kk - 1.0) * (kk - 1.0) / ((kk - 2.0) * (kk - 3.0)))
+                end
+            end
+        is "COVARIANCE.P", "COVARIANCE.S", "COVAR"
+            if n is 2 then
+                let p = try pairs_of(change e, s, nodes, args[1], args[2])
+                let x = p[1]
+                let y = p[2]
+                let kk = count(x) * 1.0
+                let sample = name is "COVARIANCE.S"
+                if kk is 0.0 or (sample and kk < 2.0) then
+                    fail err_div
+                end
+                let mx = sum_of(x) / kk
+                let my = sum_of(y) / kk
+                var sxy = -0.0
+                for i from 1 to min(count(x), count(y))
+                    sxy = sxy + (x[i] - mx) * (y[i] - my)
+                end
+                if sample then
+                    return num(sxy / (kk - 1.0))
+                end
+                return num(sxy / kk)
+            end
+        is "AVERAGEA", "MAXA", "MINA"
+            if n >= 1 then
+                let v = try values_a(change e, s, nodes, args)
+                if name is "AVERAGEA" then
+                    if count(v) is 0 then
+                        fail err_div
+                    end
+                    return num(sum_of(v) / count(v))
+                end
+                if count(v) is 0 then
+                    return num(0.0)
+                end
+                var m = v[1]
+                for i from 2 to count(v)
+                    if name is "MAXA" then
+                        m = max(m, v[i])
+                    else
+                        m = min(m, v[i])
+                    end
+                end
+                return num(m)
+            end
+        is "PERCENTRANK", "PERCENTRANK.INC"
+            if n >= 2 and n <= 3 then
+                let v = in_order(try nums(change e, s, nodes, [args[1]]))
+                let x = try num_at(change e, s, nodes, args[2])
+                let sig = as_i32(try opt(change e, s, nodes, args, 3, 3.0))
+                if count(v) is 0 then
+                    fail err_na
+                end
+                if x < v[1] or x > v[count(v)] or sig < 1 then
+                    fail err_na
+                end
+                let kk = count(v)
+                -- Where x falls among the sorted numbers, between neighbours in a straight
+                -- line.
+                var below = 0
+                for each y in v
+                    if y < x then
+                        below = below + 1
+                    end
+                end
+                var rank = 0.0
+                if contains(v, x) or kk is 1 then
+                    rank = below * 1.0 / max(kk - 1, 1)
+                else
+                    let lo = v[below]
+                    let hi = v[below + 1]
+                    rank = ((below - 1) * 1.0 + (x - lo) / (hi - lo)) / (kk - 1)
+                end
+                let p = power(10.0, sig * 1.0)
+                return num(divided(rounded_down(rank * p + 1e-9), p))
+            end
+        is "RANK.AVG"
+            if n >= 2 and n <= 3 then
+                let x = try num_at(change e, s, nodes, args[1])
+                let v = try nums(change e, s, nodes, [args[2]])
+                let up = try opt(change e, s, nodes, args, 3, 0.0) is not 0.0
+                var ties = 0
+                var ahead = 0
+                for each y in v
+                    if y is x then
+                        ties = ties + 1
+                    end
+                    if (up and y < x) or (not up and y > x) then
+                        ahead = ahead + 1
+                    end
+                end
+                if ties is 0 then
+                    fail err_na
+                end
+                return num(ahead * 1.0 + (ties * 1.0 + 1.0) / 2.0)
+            end
+        is "TRIMMEAN"
+            if n is 2 then
+                let v = in_order(try nums(change e, s, nodes, [args[1]]))
+                let p = try num_at(change e, s, nodes, args[2])
+                if count(v) is 0 or not (p >= 0.0 and p < 1.0) then
+                    fail err_num
+                end
+                -- Leave out the same number at each end (rounded down to an even count).
+                let cut = as_usize(rounded_down(count(v) * p / 2.0))
+                var total = -0.0
+                for i from cut + 1 to count(v) - cut
+                    total = total + v[i]
+                end
+                return num(divided(total, (count(v) - 2 * cut) * 1.0))
+            end
+        is "LOGEST", "GROWTH"
+            if n >= 1 and n <= 3 then
+                -- y = b m^x: the straight line through (x, ln y), by least squares.
+                let y = try nums(change e, s, nodes, [args[1]])
+                var x: list of number = []
+                if n >= 2 then
+                    x = try nums(change e, s, nodes, [args[2]])
+                else
+                    for i from 1 to count(y)
+                        add(change x, i * 1.0)
+                    end
+                end
+                if count(x) is not count(y) then
+                    fail err_num
+                end
+                for each v in y
+                    if v <= 0.0 then
+                        fail err_num
+                    end
+                end
+                var ly: list of number = []
+                for each v in y
+                    add(change ly, ln(v))
+                end
+                if have l = line_fit(x, ly) then
+                    if name is "LOGEST" then
+                        return try finite_value(exp(l[1]))
+                    end
+                    var at_x = 0.0
+                    if n >= 3 then
+                        let given = try nums(change e, s, nodes, [args[3]])
+                        if count(given) is 0 then
+                            fail err_value
+                        end
+                        at_x = given[1]
+                    else
+                        at_x = x[1]
+                    end
+                    return try finite_value(exp(l[2] + l[1] * at_x))
+                end
+                fail err_num
+            end
+        -- ---- text ----
+        is "CHAR", "UNICHAR"
+            if n is 1 then
+                let c = truncated(try num_at(change e, s, nodes, args[1]))
+                var most = 1114111.0
+                if name is "CHAR" then
+                    most = 255.0
+                end
+                if not (c >= 1.0 and c <= most) then
+                    fail err_value
+                end
+                if have t = letter_for(saturated(c)) then
+                    return str(t)
+                end
+                fail err_value
+            end
+        is "CODE", "UNICODE"
+            if n is 1 then
+                let t = try txt(change e, s, nodes, args[1])
+                if t is "" then
+                    fail err_value
+                end
+                let c = code_point(part(t, 1, 1))
+                if name is "CODE" and c > 255 then
+                    return num(63.0)
+                end
+                return num(c * 1.0)
+            end
+        is "CLEAN"
+            if n is 1 then
+                var out = ""
+                for each c in split(try txt(change e, s, nodes, args[1]), "")
+                    if code_point(c) >= 32 then
+                        out = out & c
+                    end
+                end
+                return str(out)
+            end
+        is "FIXED"
+            if n >= 1 and n <= 3 then
+                let x = try num_at(change e, s, nodes, args[1])
+                let d = saturated(min(max(truncated(try opt(change e, s, nodes, args, 2, 2.0)), -15.0), 127.0))
+                let no_commas = try opt_truth(change e, s, nodes, args, 3, false)
+                return str(grouped(x, d, not no_commas))
+            end
+        is "DOLLAR"
+            if n >= 1 and n <= 2 then
+                let x = try num_at(change e, s, nodes, args[1])
+                let d = saturated(min(max(truncated(try opt(change e, s, nodes, args, 2, 2.0)), -15.0), 127.0))
+                let body = grouped(abs(x), d, true)
+                if x < 0.0 then
+                    return str("($" & body & ")")
+                end
+                return str("$" & body)
+            end
+        is "NUMBERVALUE"
+            if n >= 1 and n <= 3 then
+                let t = try txt(change e, s, nodes, args[1])
+                var dec = "."
+                if n >= 2 then
+                    let given = try txt(change e, s, nodes, args[2])
+                    if given is not "" then
+                        dec = part(given, 1, 1)
+                    end
+                end
+                var group = ","
+                if n >= 3 then
+                    let given = try txt(change e, s, nodes, args[3])
+                    if given is not "" then
+                        group = part(given, 1, 1)
+                    end
+                end
+                var clean = ""
+                for each c in split(t, "")
+                    if not (trim(c) is "") and c is not group then
+                        if c is dec then
+                            clean = clean & "."
+                        else
+                            clean = clean & c
+                        end
+                    end
+                end
+                let pct = ends_with(clean, "%")
+                if pct then
+                    clean = part(clean, 1, count(clean) - 1)
+                end
+                var v = 0.0
+                if clean is not "" then
+                    if have x = parsed_float(clean) then
+                        v = x
+                    else
+                        fail err_value
+                    end
+                end
+                if pct then
+                    return num(v / 100.0)
+                end
+                return num(v)
+            end
+        is "T"
+            if n is 1 then
+                let v = eval(change e, s, nodes, args[1])
+                when v
+                    is str(t)
+                        return v
+                    is bad(c)
+                        fail c
+                    else
+                        return str("")
+                end
+            end
+        is "N"
+            if n is 1 then
+                let v = eval(change e, s, nodes, args[1])
+                when v
+                    is num(x)
+                        return v
+                    is flag(b)
+                        if b then
+                            return num(1.0)
+                        end
+                        return num(0.0)
+                    is bad(c)
+                        fail c
+                    else
+                        return num(0.0)
+                end
+            end
+        is "TEXTBEFORE", "TEXTAFTER"
+            if n >= 2 and n <= 3 then
+                let t = try txt(change e, s, nodes, args[1])
+                let d = try txt(change e, s, nodes, args[2])
+                let kk = saturated(truncated(try opt(change e, s, nodes, args, 3, 1.0)))
+                if kk is 0 or d is "" then
+                    fail err_value
+                end
+                let pieces = split(t, d)
+                let hits = count(pieces) - 1
+                var i = -1
+                if kk > 0 then
+                    if kk <= hits then
+                        i = kk - 1
+                    end
+                else if kk >= -hits then
+                    i = hits + kk
+                end
+                if i < 0 then
+                    fail err_na
+                end
+                var before: list of text = []
+                var after: list of text = []
+                for j from 1 to count(pieces)
+                    if j <= i + 1 then
+                        add(change before, pieces[j])
+                    else
+                        add(change after, pieces[j])
+                    end
+                end
+                if name is "TEXTBEFORE" then
+                    return str(join(before, d))
+                end
+                return str(join(after, d))
+            end
+        -- ---- dates and times ----
+        is "TIME"
+            if n is 3 then
+                let h = truncated(try num_at(change e, s, nodes, args[1]))
+                let m = truncated(try num_at(change e, s, nodes, args[2]))
+                let sec = truncated(try num_at(change e, s, nodes, args[3]))
+                let total = h * 3600.0 + m * 60.0 + sec
+                if total < 0.0 then
+                    fail err_num
+                end
+                -- (Rust's `%` is exact: so is a whole number's remainder.)
+                var left = remainder(total, 86400.0)
+                if total < 9.0e15 and truncated(total) is total then
+                    left = (saturated(total) mod 86400) * 1.0
+                end
+                return num(left / 86400.0)
+            end
+        is "TIMEVALUE"
+            if n is 1 then
+                let t = trim(try txt(change e, s, nodes, args[1]))
+                -- "3/9/2026 6:30 PM": the time part.
+                var tail = t
+                if have space = find(t, " ") then
+                    let first_part = part(t, 1, space - 1)
+                    if contains(first_part, "/") or contains(first_part, "-") then
+                        tail = part(t, space + 1, count(t))
+                    end
+                end
+                if have v = time_of(tail) then
+                    return num(v)
+                end
+                fail err_value
+            end
+        is "DATEVALUE"
+            if n is 1 then
+                let t = trim(try txt(change e, s, nodes, args[1]))
+                let first_part = first(split(t, " ")) or else ""
+                if have d = parse_date(first_part) then
+                    return num(rounded_down(d))
+                end
+                fail err_value
+            end
+        is "WEEKNUM"
+            if n >= 1 and n <= 2 then
+                let d = rounded_down(try date_at(change e, s, nodes, args[1]))
+                let kind = saturated(try opt(change e, s, nodes, args, 2, 1.0))
+                if kind is 21 then
+                    return num(iso_week(d) * 1.0)
+                end
+                -- The day weeks start on: 1 Sunday, 2 Monday (and 11-17 Monday to Sunday).
+                var start = 0
+                if kind is 1 or kind is 17 then
+                    start = 6
+                else if kind is 2 or kind is 11 then
+                    start = 0
+                else if kind >= 12 and kind <= 16 then
+                    start = kind - 11
+                else
+                    fail err_num
+                end
+                let y = date_parts(d)[1]
+                let jan1 = date_serial(y, 1, 1)
+                let offset = (dow(jan1) + 7 - start) mod 7
+                return num(rounded_down((d - jan1 + offset * 1.0) / 7.0) + 1.0)
+            end
+        is "ISOWEEKNUM"
+            if n is 1 then
+                return num(iso_week(rounded_down(try date_at(change e, s, nodes, args[1]))) * 1.0)
+            end
+        is "YEARFRAC"
+            if n >= 2 and n <= 3 then
+                var a = rounded_down(try date_at(change e, s, nodes, args[1]))
+                var b = rounded_down(try date_at(change e, s, nodes, args[2]))
+                if a > b then
+                    let held = a
+                    a = b
+                    b = held
+                end
+                let basis = saturated(try opt(change e, s, nodes, args, 3, 0.0))
+                when basis
+                    is 0, 4
+                        return num(days360(a, b, basis is 4) / 360.0)
+                    is 1
+                        let pa = date_parts(a)
+                        let y1 = pa[1]
+                        let y2 = date_parts(b)[1]
+                        -- Within a year (or just to the same date next year): by that year's
+                        -- length; over more years, by their average length.
+                        let one_year = y1 is y2 or (y2 is y1 + 1 and b <= date_serial(y2, pa[2], pa[3]))
+                        var days_in = 0.0
+                        if one_year then
+                            if y1 is y2 then
+                                days_in = 365.0
+                                if is_leap(y1) then
+                                    days_in = 366.0
+                                end
+                            else
+                                var feb29 = false
+                                for y from y1 to y2
+                                    if is_leap(y) then
+                                        let f = date_serial(y, 2, 29)
+                                        if f >= a and f <= b then
+                                            feb29 = true
+                                        end
+                                    end
+                                end
+                                days_in = 365.0
+                                if feb29 then
+                                    days_in = 366.0
+                                end
+                            end
+                        else
+                            days_in = (date_serial(y2 + 1, 1, 1) - date_serial(y1, 1, 1)) / (y2 - y1 + 1)
+                        end
+                        return num((b - a) / days_in)
+                    is 2
+                        return num((b - a) / 360.0)
+                    is 3
+                        return num((b - a) / 365.0)
+                    else
+                        fail err_num
+                end
+            end
+        is "DAYS360"
+            if n >= 2 and n <= 3 then
+                let a = rounded_down(try date_at(change e, s, nodes, args[1]))
+                let b = rounded_down(try date_at(change e, s, nodes, args[2]))
+                let european = try opt_truth(change e, s, nodes, args, 3, false)
+                if a <= b then
+                    return num(days360(a, b, european))
+                end
+                return num(-1.0 * days360(b, a, european))
+            end
+        is "NETWORKDAYS"
+            if n >= 2 and n <= 3 then
+                let a = rounded_down(try date_at(change e, s, nodes, args[1]))
+                let b = rounded_down(try date_at(change e, s, nodes, args[2]))
+                let hol = try holidays(change e, s, nodes, args, 3)
+                var lo = a
+                var hi = b
+                var sign = 1.0
+                if a > b then
+                    lo = b
+                    hi = a
+                    sign = -1.0
+                end
+                if hi - lo > 400000.0 then
+                    fail err_num
+                end
+                var days = 0.0
+                var d = lo
+                while d <= hi
+                    if dow(d) < 5 and not contains(hol, d) then
+                        days = days + 1.0
+                    end
+                    d = d + 1.0
+                end
+                return num(sign * days)
+            end
+        is "WORKDAY"
+            if n >= 2 and n <= 3 then
+                let start = rounded_down(try date_at(change e, s, nodes, args[1]))
+                let days = truncated(try num_at(change e, s, nodes, args[2]))
+                let hol = try holidays(change e, s, nodes, args, 3)
+                if abs(days) > 100000.0 then
+                    fail err_num
+                end
+                var step = 1.0
+                if days < 0.0 then
+                    step = -1.0
+                end
+                var left = abs(days)
+                var d = start
+                while left > 0.0
+                    d = d + step
+                    if dow(d) < 5 and not contains(hol, d) then
+                        left = left - 1.0
+                    end
+                end
+                return num(d)
+            end
+        -- ---- what's in a cell, and where it is ----
+        is "ISLOGICAL"
+            if n is 1 then
+                when raw(change e, s, nodes, args[1])
+                    is flag(b)
+                        return flag(true)
+                    else
+                        return flag(false)
+                end
+            end
+        is "ISNONTEXT"
+            if n is 1 then
+                return flag(not is_str(raw(change e, s, nodes, args[1])))
+            end
+        is "ISFORMULA"
+            if n is 1 then
+                let a = nodes[args[1]]
+                if a.kind is not 4 then
+                    fail err_value
+                end
+                let si = sheet_index(e, s, a)
+                if si < 0 then
+                    fail err_ref
+                end
+                if have i = e.places[si + 1][a.r0 * 16384 + a.c0] then
+                    return flag(e.sheets[si + 1].cells[i].kind is 4)
+                end
+                return flag(false)
+            end
+        is "TYPE"
+            if n is 1 then
+                let got = arg(change e, s, nodes, args[1])
+                if got.many then
+                    return num(64.0)
+                end
+                when got.one
+                    is num(x)
+                        return num(1.0)
+                    is blank
+                        return num(1.0)
+                    is str(t)
+                        return num(2.0)
+                    is flag(b)
+                        return num(4.0)
+                    else
+                        return num(16.0)
+                end
+            end
+        is "ROW", "COLUMN"
+            if n <= 1 then
+                var r = 0
+                var c = 0
+                if n is 1 then
+                    let a = nodes[args[1]]
+                    if a.kind is not 4 and a.kind is not 5 then
+                        fail err_value
+                    end
+                    r = a.r0
+                    c = a.c0
+                else
+                    -- The cell the formula is in.
+                    if count(e.busy) is 0 then
+                        fail err_value
+                    end
+                    let key = e.busy[count(e.busy)] mod sheet_step
+                    r = key div 16384
+                    c = key mod 16384
+                end
+                if name is "ROW" then
+                    return num(r * 1.0 + 1.0)
+                end
+                return num(c * 1.0 + 1.0)
+            end
+        is "ROWS", "COLUMNS"
+            if n is 1 then
+                let a = nodes[args[1]]
+                if a.kind is 4 or a.kind is 5 then
+                    let size = raw_size(a)
+                    if name is "ROWS" then
+                        return num(size[1] * 1.0)
+                    end
+                    return num(size[2] * 1.0)
+                end
+                return num(1.0)
+            end
+        is "ADDRESS"
+            if n >= 2 and n <= 5 then
+                let r = truncated(try num_at(change e, s, nodes, args[1]))
+                let c = truncated(try num_at(change e, s, nodes, args[2]))
+                if r < 1.0 or c < 1.0 or r > max_rows * 1.0 or c > max_cols * 1.0 then
+                    fail err_value
+                end
+                let kind = saturated(try opt(change e, s, nodes, args, 3, 1.0))
+                var ac = true
+                var ar = true
+                when kind
+                    is 1
+                        ac = true
+                    is 2
+                        ac = false
+                    is 3
+                        ar = false
+                    is 4
+                        ac = false
+                        ar = false
+                    else
+                        fail err_value
+                end
+                var a = ""
+                if ac then
+                    a = "$"
+                end
+                a = a & col_name(saturated(c) - 1)
+                if ar then
+                    a = a & "$"
+                end
+                a = a & text(saturated(r))
+                if n >= 5 then
+                    let sheet = try txt(change e, s, nodes, args[5])
+                    if contains(sheet, " ") then
+                        a = "'{sheet}'!{a}"
+                    else
+                        a = "{sheet}!{a}"
+                    end
+                end
+                return str(a)
+            end
+        is "SUBTOTAL"
+            if n >= 2 then
+                let f = saturated(truncated(try num_at(change e, s, nodes, args[1])))
+                -- The numbers in the ranges, leaving out other SUBTOTALs (so a grand total
+                -- over subtotals doesn't count them twice).
+                var v: list of number = []
+                var count_a = 0
+                for i from 2 to n
+                    let r = try rect(change e, s, nodes[args[i]])
+                    for each place in cells_in(e, r[1], r[2], r[3], r[4], r[5])
+                        let cl = e.sheets[r[1] + 1].cells[place]
+                        if is_subtotal(cl) then
+                            skip
+                        end
+                        let got = cell(change e, r[1], cl.row, cl.col)
+                        when got
+                            is num(x)
+                                add(change v, x)
+                                count_a = count_a + 1
+                            is bad(code)
+                                fail code
+                            else
+                                if not is_blank(got) then
+                                    count_a = count_a + 1
+                                end
+                        end
+                    end
+                end
+                let kk = count(v) * 1.0
+                var mean = 0.0
+                if kk > 0.0 then
+                    mean = sum_of(v) / kk
+                end
+                var ss = -0.0
+                for each x in v
+                    ss = ss + (x - mean) * (x - mean)
+                end
+                let which = f - quot(f, 100) * 100
+                when which
+                    is 1
+                        if kk is 0.0 then
+                            fail err_div
+                        end
+                        return try finite_value(mean)
+                    is 2
+                        return try finite_value(kk)
+                    is 3
+                        return try finite_value(count_a * 1.0)
+                    is 4, 5
+                        if count(v) is 0 then
+                            return num(0.0)
+                        end
+                        var m = v[1]
+                        for i from 2 to count(v)
+                            if which is 4 then
+                                m = max(m, v[i])
+                            else
+                                m = min(m, v[i])
+                            end
+                        end
+                        return try finite_value(m)
+                    is 6
+                        var p = 1.0
+                        for each x in v
+                            p = p * x
+                        end
+                        return try finite_value(p)
+                    is 7
+                        if kk < 2.0 then
+                            fail err_div
+                        end
+                        return try finite_value(sqrt(ss / (kk - 1.0)))
+                    is 8
+                        if kk is 0.0 then
+                            fail err_div
+                        end
+                        return try finite_value(sqrt(ss / kk))
+                    is 9
+                        return try finite_value(sum_of(v))
+                    is 10
+                        if kk < 2.0 then
+                            fail err_div
+                        end
+                        return try finite_value(ss / (kk - 1.0))
+                    is 11
+                        if kk is 0.0 then
+                            fail err_div
+                        end
+                        return try finite_value(ss / kk)
+                    else
+                        fail err_value
+                end
+            end
+        -- ---- money ----
+        is "CUMIPMT", "CUMPRINC"
+            if n is 6 then
+                let rate = try num_at(change e, s, nodes, args[1])
+                let periods = truncated(try num_at(change e, s, nodes, args[2]))
+                let pv = try num_at(change e, s, nodes, args[3])
+                let first_p = truncated(try num_at(change e, s, nodes, args[4]))
+                let last_p = truncated(try num_at(change e, s, nodes, args[5]))
+                let at_start = try num_at(change e, s, nodes, args[6]) is not 0.0
+                if rate <= 0.0 or periods <= 0.0 or pv <= 0.0 or first_p < 1.0 or last_p < first_p or last_p > periods then
+                    fail err_num
+                end
+                -- The loan paid off period by period: each payment's interest and the rest.
+                let grow = power(1.0 + rate, periods)
+                var early = 1.0
+                if at_start then
+                    early = 1.0 + rate
+                end
+                let pay = divided(rate * pv * grow, early * (grow - 1.0))
+                var balance = pv
+                var interest = 0.0
+                var principal = 0.0
+                for kk from 1 to as_usize(last_p)
+                    var i = balance * rate
+                    if at_start and kk is 1 then
+                        i = 0.0
+                    end
+                    let p = pay - i
+                    if kk * 1.0 >= first_p then
+                        interest = interest + i
+                        principal = principal + p
+                    end
+                    balance = balance - p
+                end
+                if name is "CUMIPMT" then
+                    return try finite_value(-interest)
+                end
+                return try finite_value(-principal)
+            end
+        is "EFFECT", "NOMINAL"
+            if n is 2 then
+                let r = try num_at(change e, s, nodes, args[1])
+                let kk = truncated(try num_at(change e, s, nodes, args[2]))
+                if r <= 0.0 or kk < 1.0 then
+                    fail err_num
+                end
+                if name is "EFFECT" then
+                    return try finite_value(power(1.0 + r / kk, kk) - 1.0)
+                end
+                return try finite_value(kk * (power(1.0 + r, 1.0 / kk) - 1.0))
+            end
+        is "SLN"
+            if n is 3 then
+                let cost = try num_at(change e, s, nodes, args[1])
+                let salvage = try num_at(change e, s, nodes, args[2])
+                let life = try num_at(change e, s, nodes, args[3])
+                if life is 0.0 then
+                    fail err_div
+                end
+                return num((cost - salvage) / life)
+            end
+        is "SYD"
+            if n is 4 then
+                let cost = try num_at(change e, s, nodes, args[1])
+                let salvage = try num_at(change e, s, nodes, args[2])
+                let life = try num_at(change e, s, nodes, args[3])
+                let per = try num_at(change e, s, nodes, args[4])
+                if life <= 0.0 or per <= 0.0 or per > life then
+                    fail err_num
+                end
+                return num((cost - salvage) * (life - per + 1.0) * 2.0 / (life * (life + 1.0)))
+            end
+        is "DDB"
+            if n >= 4 and n <= 5 then
+                let cost = try num_at(change e, s, nodes, args[1])
+                let salvage = try num_at(change e, s, nodes, args[2])
+                let life = try num_at(change e, s, nodes, args[3])
+                let per = try num_at(change e, s, nodes, args[4])
+                let factor = try opt(change e, s, nodes, args, 5, 2.0)
+                if cost < 0.0 or salvage < 0.0 or life <= 0.0 or per <= 0.0 or per > life or factor <= 0.0 then
+                    fail err_num
+                end
+                -- Each year a share of what's left, never below the salvage value.
+                var value = cost
+                var dep = 0.0
+                for round from 1 to as_usize(rounded_up(per))
+                    dep = min(value * factor / life, max(value - salvage, 0.0))
+                    value = value - dep
+                end
+                return num(dep)
+            end
+        is "DB"
+            if n >= 4 and n <= 5 then
+                let cost = try num_at(change e, s, nodes, args[1])
+                let salvage = try num_at(change e, s, nodes, args[2])
+                let life = try num_at(change e, s, nodes, args[3])
+                let per = truncated(try num_at(change e, s, nodes, args[4]))
+                let months = truncated(try opt(change e, s, nodes, args, 5, 12.0))
+                if cost <= 0.0 or salvage < 0.0 or life <= 0.0 or per < 1.0 or per > life + 1.0 or not (months >= 1.0 and months <= 12.0) then
+                    fail err_num
+                end
+                -- Fixed-declining balance: the rate rounded to three places, as Excel.
+                let rate = rounded((1.0 - power(salvage / cost, 1.0 / life)) * 1000.0) / 1000.0
+                var total = 0.0
+                var dep = 0.0
+                for p from 1 to as_usize(per)
+                    if p is 1 then
+                        dep = cost * rate * months / 12.0
+                    else if p * 1.0 is life + 1.0 then
+                        dep = (cost - total) * rate * (12.0 - months) / 12.0
+                    else
+                        dep = (cost - total) * rate
+                    end
+                    total = total + dep
+                end
+                return num(dep)
+            end
+        is "PDURATION"
+            if n is 3 then
+                let r = try num_at(change e, s, nodes, args[1])
+                let pv = try num_at(change e, s, nodes, args[2])
+                let fv = try num_at(change e, s, nodes, args[3])
+                if r <= 0.0 or pv <= 0.0 or fv <= 0.0 then
+                    fail err_num
+                end
+                return try finite_value(divided(ln(fv) - ln(pv), ln(1.0 + r)))
+            end
+        is "RRI"
+            if n is 3 then
+                let kk = try num_at(change e, s, nodes, args[1])
+                let pv = try num_at(change e, s, nodes, args[2])
+                let fv = try num_at(change e, s, nodes, args[3])
+                if kk <= 0.0 or pv is 0.0 then
+                    fail err_num
+                end
+                return try finite_value(power(fv / pv, 1.0 / kk) - 1.0)
+            end
+        else
+    end
+    fail not_mine
+end

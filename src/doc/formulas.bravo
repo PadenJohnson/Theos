@@ -1,0 +1,2079 @@
+-- Formulas: a spreadsheet's, read and worked out, in Bravo. The common Excel subset:
+-- operators + - * / ^ & % = <> < > <= >=, references (A1, $A$1, Sheet2!A1, 'My sheet'!A1:B3,
+-- whole columns A:A), and some 280 functions: these here (SUM AVERAGE MIN MAX COUNT COUNTA IF
+-- IFERROR ROUND ROUNDUP ROUNDDOWN ABS AND OR NOT CONCATENATE CONCAT LEN UPPER LOWER TRIM LEFT
+-- RIGHT MID TODAY NOW SUMIF COUNTIF PRODUCT INT MOD SQRT POWER), and the rest in
+-- `formulas_more.bravo` (looking things up, dates, text, statistics, loans, probability,
+-- matrices) and `formulas_extra.bravo` (whole numbers, more statistics, text, dates and
+-- times, where a formula is, depreciation). Anything else shows the value the file last
+-- saved, or #NAME?.
+--
+-- The sheets (`src/doc/sheet.rs`) hand the workbook over as it is, and are given back the
+-- value of every formula (`evaluate_all`); a formula on its own is worked out with
+-- `formula_text` (Writer's fields, Goal Seek). Step for step as Theos's Rust did it before
+-- (`tools/doctest` holds it against that, value for value and bit for bit).
+
+use maths
+use machine
+use "formulas_more"
+use "formulas_extra"
+use "formulas_maths"
+use "sheet_fill"
+use "sheet_help"
+
+-- A value: what a cell holds, or what a formula gives.
+choice Value
+    blank
+    num(n: number)
+    str(s: text)
+    flag(b: truth)
+    bad(code: text)
+end
+
+-- A cell as the sheet keeps it: 1 a number, 2 words, 3 a truth, 4 a formula (its text,
+-- without the "=", in `words`), with the value the file last saved for a formula (shown
+-- when it can't be worked out).
+record Cell
+    row: whole
+    col: whole
+    kind: whole
+    number: number
+    words: text
+    truth: truth
+    saved: Value
+    has_saved: truth
+end
+
+-- A sheet: its name, and its cells in order of row, then column.
+record Sheet
+    name: text
+    cells: list of Cell
+end
+
+-- What's worked out so far: the workbook, each sheet's cells by place (row * 16384 +
+-- column, to their place in its list), the formulas' values already found (by sheet,
+-- row and column), the formulas being worked out now (to find one that needs itself), how
+-- far each sheet is in use (once asked), today, and where the next random number comes
+-- from.
+record Engine
+    sheets: list of Sheet
+    places: list of table of whole to whole
+    done: table of whole to Value
+    busy: list of whole
+    extents: table of whole to whole
+    today: number
+    seed: whole
+    -- Formulas as they were read the time before (kept by whoever asks, between one
+    -- working out and the next, since most formulas haven't changed), and as read this
+    -- time (what's to be kept for the next).
+    was_read: table of text to Read
+    read: table of text to Read
+end
+
+-- One piece of a formula as it's read: 1 a number, 2 a text, 3 a cell, 4 a whole column,
+-- 5 a name, 6 an operator, 7 "(", 8 ")", 9 a comma, 10 a colon.
+record Token
+    kind: whole
+    number: number
+    words: text
+    sheet: text
+    has_sheet: truth
+    row: whole
+    col: whole
+end
+
+-- A formula read, as a tree in one list (each node's parts before it): 1 a number, 2 a
+-- text, 3 TRUE or FALSE (`number` 1 or 0), 4 a cell, 5 a range (rows `r0` to `r1`,
+-- columns `c0` to `c1`), 6 minus, 7 a percent, 8 an operator on two (`words` says which),
+-- 9 a function (`words` its name); `kids` are the places of its parts.
+record Node
+    kind: whole
+    number: number
+    words: text
+    sheet: text
+    has_sheet: truth
+    r0: whole
+    c0: whole
+    r1: whole
+    c1: whole
+    kids: list of whole
+end
+
+-- A formula read, or why it couldn't be.
+record Read
+    nodes: list of Node
+    problem: text
+end
+
+-- One argument: one value, or every value of a range (empty cells left out).
+record Arg
+    many: truth
+    one: Value
+    all: list of Value
+end
+
+let err_value = "#VALUE!"
+let err_div = "#DIV/0!"
+let err_ref = "#REF!"
+let err_name = "#NAME?"
+let err_cycle = "#CYCLE!"
+let err_num = "#NUM!"
+let err_na = "#N/A"
+-- The last row a sheet can have (whole-column ranges end here), and the most columns.
+let last_row = 1048575
+let max_rows = 1048576
+let max_cols = 16384
+-- (A sheet's place in the found values' keys: beyond any row and column.)
+let sheet_step = 17179869184
+
+-- ---- the sheet's own words for numbers, texts and dates --------------------------------
+
+-- Is it a letter A to Z, or a figure? (One letter's text.)
+function is_letter(c: text) returns truth
+    return c >= "A" and c <= "Z" or c >= "a" and c <= "z"
+end
+
+function is_digit(c: text) returns truth
+    return c >= "0" and c <= "9" and count(c) is 1
+end
+
+-- A letter's Unicode number.
+function code_point(c: text) returns whole
+    let b = bytes_of_text(c)
+    if count(b) is 0 then
+        return 0
+    end
+    let x = b[1]
+    if x < 128 then
+        return x
+    end
+    if x < 224 then
+        return (x - 192) * 64 + b[2] - 128
+    end
+    if x < 240 then
+        return ((x - 224) * 64 + b[2] - 128) * 64 + b[3] - 128
+    end
+    return (((x - 240) * 64 + b[2] - 128) * 64 + b[3] - 128) * 64 + b[4] - 128
+end
+
+-- A to Z as small letters only (as Rust's `to_ascii_lowercase`).
+function ascii_lower(t: text) returns text
+    var out = ""
+    for each c in split(t, "")
+        if c >= "A" and c <= "Z" and count(c) is 1 then
+            out = out & lower(c)
+        else
+            out = out & c
+        end
+    end
+    return out
+end
+
+function ascii_upper(t: text) returns text
+    var out = ""
+    for each c in split(t, "")
+        if c >= "a" and c <= "z" and count(c) is 1 then
+            out = out & upper(c)
+        else
+            out = out & c
+        end
+    end
+    return out
+end
+
+-- Is it written as a number Rust would read (figures, a point, an exponent)? For one too
+-- big for a number, which Bravo reads as nothing and Rust as infinity.
+function float_shape(t: text) returns truth
+    let cs = split(t, "")
+    var k = 1
+    if k <= count(cs) and (cs[k] is "+" or cs[k] is "-") then
+        k = k + 1
+    end
+    var figures = 0
+    while k <= count(cs) and is_digit(cs[k])
+        k = k + 1
+        figures = figures + 1
+    end
+    if k <= count(cs) and cs[k] is "." then
+        k = k + 1
+        while k <= count(cs) and is_digit(cs[k])
+            k = k + 1
+            figures = figures + 1
+        end
+    end
+    if figures is 0 then
+        return false
+    end
+    if k <= count(cs) and (cs[k] is "e" or cs[k] is "E") then
+        k = k + 1
+        if k <= count(cs) and (cs[k] is "+" or cs[k] is "-") then
+            k = k + 1
+        end
+        var exponent = 0
+        while k <= count(cs) and is_digit(cs[k])
+            k = k + 1
+            exponent = exponent + 1
+        end
+        if exponent is 0 then
+            return false
+        end
+    end
+    return k > count(cs)
+end
+
+-- A text read as a number as Rust's `parse` reads one (an exponent too big: infinity).
+function as_float(t: text) returns maybe number
+    if have n = number(t) then
+        return n
+    end
+    if float_shape(t) then
+        -- (Too big to hold: Rust gives infinity, with the sign written.)
+        if starts_with(t, "-") then
+            return -1e308 * 10.0
+        end
+        return 1e308 * 10.0
+    end
+    return nothing
+end
+
+-- "1,234.5" "$12.50" "-3" "45%" "1e3" as a number (the sheet's `parse_number`).
+function parse_number(s: text) returns maybe number
+    var t = trim(s)
+    if t is "" then
+        return nothing
+    end
+    var negative = false
+    if starts_with(t, "-") then
+        negative = true
+        t = trim(part(t, 2, count(t)))
+    end
+    var body = t
+    let first = part(body, 1, 1)
+    if first is "$" or first is "€" or first is "£" or first is "¥" then
+        body = part(body, 2, count(body))
+    end
+    let percent = ends_with(body, "%")
+    if percent then
+        body = part(body, 1, count(body) - 1)
+    end
+    if contains(body, ",") then
+        -- Commas only as thousands separators.
+        let whole_part = first(split(body, ".")) or else ""
+        let groups = split(whole_part, ",")
+        if groups[1] is "" or count(groups[1]) > 3 then
+            return nothing
+        end
+        for k from 2 to count(groups)
+            if count(groups[k]) is not 3 then
+                return nothing
+            end
+        end
+        body = replace(body, ",", "")
+    end
+    if body is "" then
+        return nothing
+    end
+    for each c in split(body, "")
+        if not (is_digit(c) or c is "." or c is "e" or c is "E" or c is "+" or c is "-") then
+            return nothing
+        end
+    end
+    let lead = part(body, 1, 1)
+    if not (is_digit(lead) or lead is ".") then
+        return nothing
+    end
+    if have n0 = as_float(body) then
+        var n = n0
+        if negative then
+            n = -n
+        end
+        if percent then
+            n = n / 100.0
+        end
+        return n
+    end
+    return nothing
+end
+
+-- Words with the zeros after the point taken off ("2.50" is "2.5", "3.00" is "3").
+function trim_zeros(s: text) returns text
+    if not contains(s, ".") then
+        return s
+    end
+    var t = s
+    while ends_with(t, "0")
+        t = part(t, 1, count(t) - 1)
+    end
+    if ends_with(t, ".") then
+        t = part(t, 1, count(t) - 1)
+    end
+    if t is "-0" then
+        return "0"
+    end
+    return t
+end
+
+-- Excel's "General" display: up to about 11 significant digits.
+function general(n: number) returns text
+    if not finite(n) then
+        return "#NUM!"
+    end
+    if n is 0.0 then
+        return "0"
+    end
+    let a = abs(n)
+    if a >= 1e11 or a < 1e-9 then
+        -- Scientific: 1.23457E+12
+        let ex = floor(log10(a))
+        let mant = divided(n, power(10.0, ex * 1.0))
+        let m = trim_zeros(decimals(mant, 5))
+        var sign = "+"
+        if ex < 0 then
+            sign = "-"
+        end
+        var digits = text(abs(ex))
+        if count(digits) < 2 then
+            digits = "0" & digits
+        end
+        return "{m}E{sign}{digits}"
+    end
+    var int_digits = 1
+    if a >= 1.0 then
+        int_digits = floor(log10(a)) + 1
+    end
+    let places = min(max(10 - int_digits, 0), 10)
+    return trim_zeros(decimals(n, places))
+end
+
+-- A value as a number (a word that's a number is one; a truth is 1 or 0).
+function as_num(v: Value) returns number can fail
+    when v
+        is num(n)
+            return n
+        is flag(b)
+            if b then
+                return 1.0
+            end
+            return 0.0
+        is blank
+            return 0.0
+        is str(t)
+            if have n = parse_number(t) then
+                return n
+            end
+            fail err_value
+        is bad(code)
+            fail code
+    end
+end
+
+-- A value in words.
+function as_text(v: Value) returns text
+    when v
+        is num(n)
+            return general(n)
+        is str(t)
+            return t
+        is flag(b)
+            if b then
+                return "TRUE"
+            end
+            return "FALSE"
+        is blank
+            return ""
+        is bad(code)
+            return code
+    end
+end
+
+-- A value's words, or its error passed on.
+function text_of(v: Value) returns text can fail
+    if is_bad(v) then
+        fail code_of(v)
+    end
+    return as_text(v)
+end
+
+function is_bad(v: Value) returns truth
+    when v
+        is bad(code)
+            return true
+        else
+            return false
+    end
+end
+
+function is_num(v: Value) returns truth
+    when v
+        is num(n)
+            return true
+        else
+            return false
+    end
+end
+
+function is_blank(v: Value) returns truth
+    when v
+        is blank
+            return true
+        else
+            return false
+    end
+end
+
+function is_str(v: Value) returns truth
+    when v
+        is str(t)
+            return true
+        else
+            return false
+    end
+end
+
+function code_of(v: Value) returns text
+    when v
+        is bad(code)
+            return code
+        else
+            return ""
+    end
+end
+
+function number_in(v: Value) returns number
+    when v
+        is num(n)
+            return n
+        else
+            return 0.0
+    end
+end
+
+-- A value as true or false.
+function truthy(v: Value) returns truth can fail
+    when v
+        is flag(b)
+            return b
+        is num(n)
+            return n is not 0.0
+        is blank
+            return false
+        is str(t)
+            if ascii_lower(t) is "true" then
+                return true
+            end
+            if ascii_lower(t) is "false" then
+                return false
+            end
+            fail err_value
+        is bad(code)
+            fail code
+    end
+end
+
+-- ---- dates (Excel serial numbers, 1900 system) -------------------------------------------
+
+-- Days from 1970-01-01 to Excel's day 0 (1899-12-30, which makes serial 61 = 1900-03-01).
+let excel_epoch = -25569
+
+-- (Rounded towards nought, as Rust's `/` on whole numbers.)
+function quot(a: whole, b: whole) returns whole
+    let q = a div b
+    if q < 0 and q * b is not a then
+        return q + 1
+    end
+    return q
+end
+
+function days_from_civil(y0: whole, m: whole, d: whole) returns whole
+    var y = y0
+    if m <= 2 then
+        y = y0 - 1
+    end
+    var era_from = y
+    if y < 0 then
+        era_from = y - 399
+    end
+    let era = quot(era_from, 400)
+    let yoe = y - era * 400
+    let mp = (m + 9) mod 12
+    let doy = quot(153 * mp + 2, 5) + d - 1
+    let doe = yoe * 365 + quot(yoe, 4) - quot(yoe, 100) + doy
+    return era * 146097 + doe - 719468
+end
+
+-- A day's number (from 1970) as its year, month and day.
+function civil_from_days(z0: whole) returns list of whole
+    let z = z0 + 719468
+    var era_from = z
+    if z < 0 then
+        era_from = z - 146096
+    end
+    let era = quot(era_from, 146097)
+    let doe = z - era * 146097
+    let yoe = quot(doe - quot(doe, 1460) + quot(doe, 36524) - quot(doe, 146096), 365)
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + quot(yoe, 4) - quot(yoe, 100))
+    let mp = quot(5 * doy + 2, 153)
+    let d = doy - quot(153 * mp + 2, 5) + 1
+    var m = mp - 9
+    if mp < 10 then
+        m = mp + 3
+    end
+    if m <= 2 then
+        return [y + 1, m, d]
+    end
+    return [y, m, d]
+end
+
+function date_serial(y: whole, m: whole, d: whole) returns number
+    return (days_from_civil(y, m, d) - excel_epoch) * 1.0
+end
+
+-- A serial's year, month and day (a serial past what a whole number holds: as Rust's
+-- `as i64` holds it, the most there is).
+function date_parts(serial: number) returns list of whole
+    -- (A day past any calendar: Rust's sums go round, Bravo's would stop.)
+    let day = min(max(saturated(rounded_down(serial)), -1000000000000000), 1000000000000000)
+    return civil_from_days(day + excel_epoch)
+end
+
+-- A number as a whole number the way Rust's `as i64` turns one (towards nought, held to
+-- what 64 bits hold, and "not a number" as 0).
+function saturated(n: number) returns whole
+    if not (n is n) then
+        return 0
+    end
+    if n >= 9.2233720368547758e18 then
+        return 9223372036854775807
+    end
+    if n <= -9.2233720368547758e18 then
+        return -9223372036854775807 - 1
+    end
+    return round(truncated(n))
+end
+
+-- The day of the week of a serial: 0 Sunday to 6 Saturday.
+function weekday_of(serial: number) returns whole
+    return (saturated(rounded_down(serial)) + excel_epoch + 4) mod 7
+end
+
+-- "3/9/1984" or "1984-03-09" as a serial (nothing if it isn't a date).
+function parse_date(s: text) returns maybe number
+    let t = trim(s)
+    var parts: list of text = []
+    if contains(t, "/") then
+        parts = split(t, "/")
+    else if count(split(t, "-")) is 3 and not starts_with(t, "-") then
+        parts = split(t, "-")
+    else
+        return nothing
+    end
+    if count(parts) is not 3 then
+        return nothing
+    end
+    var n: list of whole = []
+    for each p in parts
+        if p is "" then
+            return nothing
+        end
+        for each c in split(p, "")
+            if not is_digit(c) then
+                return nothing
+            end
+        end
+        -- (Rust's `parse().unwrap_or(0)`: too many figures for 64 bits is 0.)
+        add(change n, whole(p) or else 0)
+    end
+    var y = n[1]
+    var m = n[2]
+    var d = n[3]
+    if count(parts[1]) is not 4 then
+        y = n[3]
+        if n[3] < 100 then
+            y = 2000 + n[3]
+        end
+        m = n[1]
+        d = n[2]
+    end
+    if m < 1 or m > 12 or d < 1 or d > 31 or y < 1900 or y > 9999 then
+        return nothing
+    end
+    let serial = date_serial(y, m, d)
+    -- (Not 2/30 and the like.)
+    if date_parts(serial) is not [y, m, d] then
+        return nothing
+    end
+    return serial
+end
+
+-- "B12", "$C$3" as its row and column from 0 (nothing if it isn't one).
+function parse_cell(s0: text) returns maybe list of whole
+    let s = replace(s0, "$", "")
+    let cs = split(s, "")
+    var split_at = 0
+    for k from 1 to count(cs)
+        if split_at is 0 and is_digit(cs[k]) then
+            split_at = k
+        end
+    end
+    if split_at is 0 then
+        return nothing
+    end
+    if split_at is 1 then
+        return nothing
+    end
+    -- (Letters A to Z only; as Rust works it out, in 32 bits: a multiply that won't fit
+    -- makes it no cell.)
+    var col = 0
+    for k from 1 to split_at - 1
+        if not is_letter(cs[k]) then
+            return nothing
+        end
+        col = col * 26
+        if col > 4294967295 then
+            return nothing
+        end
+        col = bits_and(col + code_point(ascii_upper(cs[k])) - 64, 4294967295)
+    end
+    for k from split_at to count(cs)
+        if not is_digit(cs[k]) then
+            return nothing
+        end
+    end
+    let digits = part(s, split_at, count(s))
+    -- (Past what 32 bits hold: Rust's `parse` gives nothing.)
+    if count(digits) > 10 then
+        return nothing
+    end
+    let row = whole(digits) or else 0
+    if row > 4294967295 then
+        return nothing
+    end
+    if row is 0 or col is 0 or row > max_rows or col > max_cols then
+        return nothing
+    end
+    return [row - 1, col - 1]
+end
+
+-- ---- reading a formula ------------------------------------------------------------------
+
+-- "A", "$BC": a column on its own (for A:A), from 0; -1 if it isn't one.
+function col_index(word: text) returns whole
+    var w = word
+    if starts_with(w, "$") then
+        w = part(w, 2, count(w))
+    end
+    if w is "" or count(w) > 3 then
+        return -1
+    end
+    var n = 0
+    for each c in split(w, "")
+        if not is_letter(c) then
+            return -1
+        end
+        n = n * 26 + (find("ABCDEFGHIJKLMNOPQRSTUVWXYZ", upper(c)) or else 1)
+    end
+    if n > 16384 then
+        return -1
+    end
+    return n - 1
+end
+
+function token(kind: whole) returns Token
+    return Token(kind: kind, number: 0.0, words: "", sheet: "", has_sheet: false, row: 0, col: 0)
+end
+
+function op_token(op: text) returns Token
+    var t = token(6)
+    t.words = op
+    return t
+end
+
+function is_alnum(c: text) returns truth
+    return is_letter(c) or is_digit(c)
+end
+
+-- A formula's pieces.
+function tokenize(s: text) returns list of Token can fail
+    let b = split(s, "")
+    let n = count(b)
+    var out: list of Token = []
+    var i = 1
+    while i <= n
+        let c = b[i]
+        if trim(c) is "" then
+            i = i + 1
+            skip
+        end
+        if c is "#" then
+            -- "#REF!" is what's left of a reference to cells that were taken out.
+            if i + 4 <= n and b[i + 1] is "R" and b[i + 2] is "E" and b[i + 3] is "F" and b[i + 4] is "!" then
+                fail err_ref
+            end
+            fail err_value
+        end
+        if is_digit(c) or (c is "." and i < n and is_digit(b[i + 1])) then
+            let st = i
+            while i <= n and (is_digit(b[i]) or b[i] is ".")
+                i = i + 1
+            end
+            if i <= n and (b[i] is "e" or b[i] is "E") and i < n and (is_digit(b[i + 1]) or b[i + 1] is "-" or b[i + 1] is "+") then
+                i = i + 2
+                while i <= n and is_digit(b[i])
+                    i = i + 1
+                end
+            end
+            let t = part(s, st, i - 1)
+            var tk = token(1)
+            tk.number = try number_token(t)
+            add(change out, tk)
+            skip
+        end
+        if c is "\"" then
+            var t = ""
+            i = i + 1
+            var closed = false
+            while not closed
+                if i > n then
+                    fail err_value
+                end
+                if b[i] is "\"" and i < n and b[i + 1] is "\"" then
+                    t = t & "\""
+                    i = i + 2
+                else if b[i] is "\"" then
+                    i = i + 1
+                    closed = true
+                else
+                    t = t & b[i]
+                    i = i + 1
+                end
+            end
+            var tk = token(2)
+            tk.words = t
+            add(change out, tk)
+            skip
+        end
+        if c is "'" then
+            -- 'Sheet name'!A1
+            var name = ""
+            i = i + 1
+            var closed = false
+            while not closed
+                if i > n then
+                    fail err_ref
+                end
+                if b[i] is "'" and i < n and b[i + 1] is "'" then
+                    name = name & "'"
+                    i = i + 2
+                else if b[i] is "'" then
+                    i = i + 1
+                    closed = true
+                else
+                    name = name & b[i]
+                    i = i + 1
+                end
+            end
+            if i > n or b[i] is not "!" then
+                fail err_ref
+            end
+            i = i + 1
+            let st = i
+            while i <= n and (is_alnum(b[i]) or b[i] is "$")
+                i = i + 1
+            end
+            if have rc = parse_cell(part(s, st, i - 1)) then
+                var tk = token(3)
+                tk.sheet = name
+                tk.has_sheet = true
+                tk.row = rc[1]
+                tk.col = rc[2]
+                add(change out, tk)
+                skip
+            end
+            fail err_ref
+        end
+        if is_letter(c) or c is "$" or c is "_" then
+            let st = i
+            while i <= n and (is_alnum(b[i]) or b[i] is "$" or b[i] is "_" or b[i] is ".")
+                i = i + 1
+            end
+            let word = part(s, st, i - 1)
+            if i <= n and b[i] is "!" then
+                -- Sheet1!A1
+                i = i + 1
+                let st2 = i
+                while i <= n and (is_alnum(b[i]) or b[i] is "$")
+                    i = i + 1
+                end
+                let r = part(s, st2, i - 1)
+                if have rc = parse_cell(r) then
+                    var tk = token(3)
+                    tk.sheet = word
+                    tk.has_sheet = true
+                    tk.row = rc[1]
+                    tk.col = rc[2]
+                    add(change out, tk)
+                    skip
+                end
+                let col = col_index(r)
+                if col >= 0 and i <= n and b[i] is ":" then
+                    var tk = token(4)
+                    tk.sheet = word
+                    tk.has_sheet = true
+                    tk.col = col
+                    add(change out, tk)
+                    skip
+                end
+                fail err_ref
+            end
+            let called = i <= n and b[i] is "("
+            if not called then
+                if have rc = parse_cell(word) then
+                    var tk = token(3)
+                    tk.row = rc[1]
+                    tk.col = rc[2]
+                    add(change out, tk)
+                    skip
+                end
+            end
+            let col = col_index(word)
+            var after_col = false
+            let m = count(out)
+            if m >= 2 then
+                after_col = out[m - 1].kind is 4 and out[m].kind is 10
+            end
+            if col >= 0 and ((i <= n and b[i] is ":") or after_col) then
+                var tk = token(4)
+                tk.col = col
+                add(change out, tk)
+                skip
+            end
+            var tk = token(5)
+            tk.words = ascii_upper(word)
+            add(change out, tk)
+            skip
+        end
+        if i < n then
+            let two = c & b[i + 1]
+            if two is "<=" or two is ">=" or two is "<>" then
+                add(change out, op_token(two))
+                i = i + 2
+                skip
+            end
+        end
+        when c
+            is "+", "-", "*", "/", "^", "&", "%", "=", "<", ">"
+                add(change out, op_token(c))
+            is "("
+                add(change out, token(7))
+            is ")"
+                add(change out, token(8))
+            is ",", ";"
+                add(change out, token(9))
+            is ":"
+                add(change out, token(10))
+            else
+                fail err_name
+        end
+        i = i + 1
+    end
+    return out
+end
+
+-- A number as a formula has it (one too big: infinity, as Rust reads it).
+function number_token(t: text) returns number can fail
+    if have n = as_float(t) then
+        return n
+    end
+    fail err_value
+end
+
+-- The tree's nodes as they're made.
+function node(kind: whole) returns Node
+    return Node(kind: kind, number: 0.0, words: "", sheet: "", has_sheet: false, r0: 0, c0: 0, r1: 0, c1: 0, kids: [])
+end
+
+-- Reading: the tokens, the place of the next, and the nodes made so far.
+record Reader
+    tokens: list of Token
+    at: whole
+    nodes: list of Node
+end
+
+-- The operator next, if the next piece is one ("" if not).
+function op_next(p: Reader) returns text
+    if p.at <= count(p.tokens) and p.tokens[p.at].kind is 6 then
+        return p.tokens[p.at].words
+    end
+    return ""
+end
+
+function kind_next(p: Reader) returns whole
+    if p.at <= count(p.tokens) then
+        return p.tokens[p.at].kind
+    end
+    return 0
+end
+
+-- A node added; its place.
+function made(change p: Reader, n: Node) returns whole
+    add(change p.nodes, n)
+    return count(p.nodes)
+end
+
+function joined(change p: Reader, op: text, a: whole, b: whole) returns whole
+    var n = node(8)
+    n.words = op
+    n.kids = [a, b]
+    return made(change p, n)
+end
+
+function compare_part(change p: Reader) returns whole can fail
+    var l = try concat_part(change p)
+    var o = op_next(p)
+    while o is "=" or o is "<>" or o is "<" or o is ">" or o is "<=" or o is ">="
+        p.at = p.at + 1
+        let r = try concat_part(change p)
+        l = joined(change p, o, l, r)
+        o = op_next(p)
+    end
+    return l
+end
+
+function concat_part(change p: Reader) returns whole can fail
+    var l = try add_part(change p)
+    while op_next(p) is "&"
+        p.at = p.at + 1
+        let r = try add_part(change p)
+        l = joined(change p, "&", l, r)
+    end
+    return l
+end
+
+function add_part(change p: Reader) returns whole can fail
+    var l = try mul_part(change p)
+    var o = op_next(p)
+    while o is "+" or o is "-"
+        p.at = p.at + 1
+        let r = try mul_part(change p)
+        l = joined(change p, o, l, r)
+        o = op_next(p)
+    end
+    return l
+end
+
+function mul_part(change p: Reader) returns whole can fail
+    var l = try pow_part(change p)
+    var o = op_next(p)
+    while o is "*" or o is "/"
+        p.at = p.at + 1
+        let r = try pow_part(change p)
+        l = joined(change p, o, l, r)
+        o = op_next(p)
+    end
+    return l
+end
+
+function pow_part(change p: Reader) returns whole can fail
+    var l = try unary_part(change p)
+    while op_next(p) is "^"
+        p.at = p.at + 1
+        let r = try unary_part(change p)
+        l = joined(change p, "^", l, r)
+    end
+    return l
+end
+
+function unary_part(change p: Reader) returns whole can fail
+    let o = op_next(p)
+    if o is "-" then
+        p.at = p.at + 1
+        let x = try unary_part(change p)
+        var n = node(6)
+        n.kids = [x]
+        return made(change p, n)
+    end
+    if o is "+" then
+        p.at = p.at + 1
+        return try unary_part(change p)
+    end
+    return try postfix_part(change p)
+end
+
+function postfix_part(change p: Reader) returns whole can fail
+    var e = try primary_part(change p)
+    while op_next(p) is "%"
+        p.at = p.at + 1
+        var n = node(7)
+        n.kids = [e]
+        e = made(change p, n)
+    end
+    return e
+end
+
+function primary_part(change p: Reader) returns whole can fail
+    if p.at > count(p.tokens) then
+        fail err_value
+    end
+    let t = p.tokens[p.at]
+    p.at = p.at + 1
+    when t.kind
+        is 1
+            var n = node(1)
+            n.number = t.number
+            return made(change p, n)
+        is 2
+            var n = node(2)
+            n.words = t.words
+            return made(change p, n)
+        is 3
+            var n = node(4)
+            n.sheet = t.sheet
+            n.has_sheet = t.has_sheet
+            n.r0 = t.row
+            n.c0 = t.col
+            n.r1 = t.row
+            n.c1 = t.col
+            if kind_next(p) is 10 then
+                p.at = p.at + 1
+                if p.at > count(p.tokens) or p.tokens[p.at].kind is not 3 then
+                    fail err_ref
+                end
+                let t2 = p.tokens[p.at]
+                p.at = p.at + 1
+                n.kind = 5
+                n.r0 = min(t.row, t2.row)
+                n.c0 = min(t.col, t2.col)
+                n.r1 = max(t.row, t2.row)
+                n.c1 = max(t.col, t2.col)
+            end
+            return made(change p, n)
+        is 4
+            if kind_next(p) is not 10 then
+                if p.at <= count(p.tokens) then
+                    p.at = p.at + 1
+                end
+                fail err_ref
+            end
+            p.at = p.at + 1
+            if p.at > count(p.tokens) or p.tokens[p.at].kind is not 4 then
+                fail err_ref
+            end
+            let t2 = p.tokens[p.at]
+            p.at = p.at + 1
+            var n = node(5)
+            n.sheet = t.sheet
+            n.has_sheet = t.has_sheet
+            n.r0 = 0
+            n.c0 = min(t.col, t2.col)
+            n.r1 = last_row
+            n.c1 = max(t.col, t2.col)
+            return made(change p, n)
+        is 5
+            if kind_next(p) is 7 then
+                p.at = p.at + 1
+                var args: list of whole = []
+                if kind_next(p) is 8 then
+                    p.at = p.at + 1
+                else
+                    var going = true
+                    while going
+                        add(change args, try compare_part(change p))
+                        let k = kind_next(p)
+                        p.at = p.at + 1
+                        if k is 8 then
+                            going = false
+                        else if k is not 9 then
+                            fail err_value
+                        end
+                    end
+                end
+                var n = node(9)
+                n.words = t.words
+                n.kids = args
+                return made(change p, n)
+            end
+            if t.words is "TRUE" or t.words is "FALSE" then
+                var n = node(3)
+                if t.words is "TRUE" then
+                    n.number = 1.0
+                end
+                return made(change p, n)
+            end
+            fail err_name
+        is 7
+            let e = try compare_part(change p)
+            let k = kind_next(p)
+            p.at = p.at + 1
+            if k is not 8 then
+                fail err_value
+            end
+            return e
+        else
+            fail err_value
+    end
+end
+
+-- A formula's tree (its last node the whole of it).
+function parse(f: text) returns list of Node can fail
+    var p = Reader(tokens: try tokenize(f), at: 1, nodes: [])
+    try compare_part(change p)
+    if p.at is not count(p.tokens) + 1 then
+        fail err_value
+    end
+    return p.nodes
+end
+
+function read_formula(f: text) returns Read
+    return try read_ok(f) else Read(nodes: [], problem: problem)
+end
+
+function read_ok(f: text) returns Read can fail
+    return Read(nodes: try parse(f), problem: "")
+end
+
+-- The names of functions Theos can work out.
+let known_first = [
+    "SUM": true,
+    "AVERAGE": true,
+    "MIN": true,
+    "MAX": true,
+    "COUNT": true,
+    "COUNTA": true,
+    "IF": true,
+    "IFERROR": true,
+    "ROUND": true,
+    "ROUNDUP": true,
+    "ROUNDDOWN": true,
+    "ABS": true,
+    "AND": true,
+    "OR": true,
+    "NOT": true,
+    "CONCATENATE": true,
+    "CONCAT": true,
+    "LEN": true,
+    "UPPER": true,
+    "LOWER": true,
+    "TRIM": true,
+    "LEFT": true,
+    "RIGHT": true,
+    "MID": true,
+    "TODAY": true,
+    "SUMIF": true,
+    "COUNTIF": true,
+    "PRODUCT": true,
+    "INT": true,
+    "MOD": true,
+    "SQRT": true,
+    "POWER": true,
+    "NOW": true,
+]
+
+-- Every function Theos can work out.
+function known() returns list of text
+    return keys(known_first) & keys(known_more) & keys(known_extra)
+end
+
+-- (Tables, to be asked of every function in every formula.)
+function is_known(name: text) returns truth
+    return has(known_first, name) or has(known_more, name) or has(known_extra, name)
+end
+
+-- Does it call a function Theos doesn't know?
+function uses_unknown(nodes: list of Node) returns truth
+    for each n in nodes
+        if n.kind is 9 and not is_known(n.words) then
+            return true
+        end
+    end
+    return false
+end
+
+-- ---- working a formula out ---------------------------------------------------------------
+
+-- The engine for a workbook.
+function engine_for(sheets: list of Sheet, today: number, seed: whole) returns Engine
+    var places: list of table of whole to whole = []
+    for each sh in sheets
+        var t: table of whole to whole = [:]
+        for k from 1 to count(sh.cells)
+            t[sh.cells[k].row * 16384 + sh.cells[k].col] = k
+        end
+        add(change places, t)
+    end
+    return Engine(sheets: sheets, places: places, done: [:], busy: [], extents: [:], today: today, seed: seed, was_read: [:], read: [:])
+end
+
+-- The sheet a reference names (`cur` for none), from 0; -1 if there's none of that name.
+function sheet_index(e: Engine, cur: whole, n: Node) returns whole
+    if not n.has_sheet then
+        return cur
+    end
+    for k from 1 to count(e.sheets)
+        if ascii_lower(e.sheets[k].name) is ascii_lower(n.sheet) then
+            return k - 1
+        end
+    end
+    return -1
+end
+
+-- What's in a cell (a formula worked out, once).
+function cell(change e: Engine, s: whole, r: whole, c: whole) returns Value
+    if s < 0 or s >= count(e.sheets) then
+        return blank
+    end
+    if have k = e.places[s + 1][r * 16384 + c] then
+        let cl = e.sheets[s + 1].cells[k]
+        when cl.kind
+            is 1
+                return num(cl.number)
+            is 2
+                return str(cl.words)
+            is 3
+                return flag(cl.truth)
+            else
+                return formula_cell(change e, s, r, c, cl)
+        end
+    end
+    return blank
+end
+
+function formula_cell(change e: Engine, s: whole, r: whole, c: whole, cl: Cell) returns Value
+    let key = s * sheet_step + r * 16384 + c
+    if have v = e.done[key] then
+        return v
+    end
+    if contains(e.busy, key) then
+        return bad(err_cycle)
+    end
+    add(change e.busy, key)
+    var read = Read(nodes: [], problem: "")
+    if have before = e.was_read[cl.words] then
+        read = before
+    else
+        read = read_formula(cl.words)
+    end
+    e.read[cl.words] = read
+    var v = blank
+    if read.problem is not "" then
+        v = bad(read.problem)
+        if cl.has_saved then
+            v = cl.saved
+        end
+    else if uses_unknown(read.nodes) then
+        v = bad(err_name)
+        if cl.has_saved then
+            v = cl.saved
+        end
+    else
+        v = eval(change e, s, read.nodes, count(read.nodes))
+    end
+    remove(change e.busy, count(e.busy))
+    -- A cell in a cycle isn't final; everything else is remembered.
+    if not (v is bad(err_cycle)) or count(e.busy) is 0 then
+        e.done[key] = v
+    end
+    return v
+end
+
+-- The cells of a sheet in use in rows `r0` to `r1`, columns `c0` to `c1`, in order: their
+-- places in its list.
+function cells_in(e: Engine, s: whole, r0: whole, c0: whole, r1: whole, c1: whole) returns list of whole
+    var out: list of whole = []
+    let cells = e.sheets[s + 1].cells
+    -- (The first in row `r0` or after: found by halves.)
+    var lo = 1
+    var hi = count(cells) + 1
+    while lo < hi
+        let mid = (lo + hi) div 2
+        if cells[mid].row < r0 then
+            lo = mid + 1
+        else
+            hi = mid
+        end
+    end
+    var k = lo
+    while k <= count(cells) and cells[k].row <= r1
+        if cells[k].col >= c0 and cells[k].col <= c1 then
+            add(change out, k)
+        end
+        k = k + 1
+    end
+    return out
+end
+
+-- One argument as it is: a range's every value (blanks left out), a matrix's every number,
+-- or one value.
+function arg(change e: Engine, s: whole, nodes: list of Node, k: whole) returns Arg
+    let n = nodes[k]
+    if n.kind is 5 then
+        let si = sheet_index(e, s, n)
+        if si < 0 then
+            return Arg(many: false, one: bad(err_ref), all: [])
+        end
+        var all: list of Value = []
+        for each i in cells_in(e, si, n.r0, n.c0, n.r1, n.c1)
+            let cl = e.sheets[si + 1].cells[i]
+            add(change all, cell(change e, si, cl.row, cl.col))
+        end
+        return Arg(many: true, one: blank, all: all)
+    end
+    if n.kind is 9 and is_matrix_fn(n.words) then
+        return matrix_arg(change e, s, nodes, k)
+    end
+    return Arg(many: false, one: eval(change e, s, nodes, k), all: [])
+end
+
+-- What one node of a formula comes to.
+function eval(change e: Engine, s: whole, nodes: list of Node, k: whole) returns Value
+    let n = nodes[k]
+    when n.kind
+        is 1
+            return num(n.number)
+        is 2
+            return str(n.words)
+        is 3
+            return flag(n.number is 1.0)
+        is 4
+            let si = sheet_index(e, s, n)
+            if si < 0 then
+                return bad(err_ref)
+            end
+            let v = cell(change e, si, n.r0, n.c0)
+            if is_blank(v) then
+                return num(0.0)
+            end
+            return v
+        is 5
+            return bad(err_value)
+        is 6
+            return negated(eval(change e, s, nodes, n.kids[1]))
+        is 7
+            return hundredth(eval(change e, s, nodes, n.kids[1]))
+        is 8
+            let a = eval(change e, s, nodes, n.kids[1])
+            let b = eval(change e, s, nodes, n.kids[2])
+            return binary(n.words, a, b)
+        else
+            return call(change e, s, nodes, k)
+    end
+end
+
+-- Compare two values like Excel: numbers < text < booleans; text ignores case. -1, 0, 1.
+function compare(a: Value, b: Value) returns whole
+    let ra = rank(a)
+    let rb = rank(b)
+    if is_str(a) and is_str(b) then
+        return order_of(lower(as_text(a)), lower(as_text(b)))
+    end
+    when a
+        is flag(x)
+            when b
+                is flag(y)
+                    if x is y then
+                        return 0
+                    end
+                    if y then
+                        return -1
+                    end
+                    return 1
+                else
+            end
+        else
+    end
+    if is_str(a) and is_blank(b) then
+        if as_text(a) is "" then
+            return 0
+        end
+        return 1
+    end
+    if is_blank(a) and is_str(b) then
+        if as_text(b) is "" then
+            return 0
+        end
+        return -1
+    end
+    if ra is 0 and rb is 0 then
+        let x = try as_num(a) else 0.0
+        let y = try as_num(b) else 0.0
+        if x < y then
+            return -1
+        end
+        if x > y then
+            return 1
+        end
+        return 0
+    end
+    return order_of_whole(ra, rb)
+end
+
+function rank(v: Value) returns whole
+    when v
+        is num(n)
+            return 0
+        is blank
+            return 0
+        is str(t)
+            return 1
+        is flag(b)
+            return 2
+        else
+            return 3
+    end
+end
+
+function order_of(x: text, y: text) returns whole
+    if x < y then
+        return -1
+    end
+    if x > y then
+        return 1
+    end
+    return 0
+end
+
+function order_of_whole(x: whole, y: whole) returns whole
+    if x < y then
+        return -1
+    end
+    if x > y then
+        return 1
+    end
+    return 0
+end
+
+-- Two values joined by an operator.
+function binary(op: text, a: Value, b: Value) returns Value
+    if is_bad(a) then
+        return a
+    end
+    if is_bad(b) then
+        return b
+    end
+    when op
+        is "&"
+            return str(as_text(a) & as_text(b))
+        is "=", "<>", "<", ">", "<=", ">="
+            let o = compare(a, b)
+            when op
+                is "="
+                    return flag(o is 0)
+                is "<>"
+                    return flag(o is not 0)
+                is "<"
+                    return flag(o is -1)
+                is ">"
+                    return flag(o is 1)
+                is "<="
+                    return flag(o is not 1)
+                else
+                    return flag(o is not -1)
+            end
+        else
+    end
+    return arithmetic(op, a, b)
+end
+
+function arithmetic(op: text, a: Value, b: Value) returns Value
+    if is_failed_num(a) then
+        return bad(failure_of(a))
+    end
+    if is_failed_num(b) then
+        return bad(failure_of(b))
+    end
+    let x = numeric(a)
+    let y = numeric(b)
+    var r = 0.0
+    when op
+        is "+"
+            r = x + y
+        is "-"
+            r = x - y
+        is "*"
+            r = x * y
+        is "/"
+            if y is 0.0 then
+                return bad(err_div)
+            end
+            r = x / y
+        else
+            r = power(x, y)
+    end
+    if not finite(r) then
+        return bad(err_num)
+    end
+    return num(r)
+end
+
+-- Can't it be had as a number? (A word that isn't one, or an error.)
+function is_failed_num(v: Value) returns truth
+    when v
+        is str(t)
+            return parse_number(t) is nothing
+        is bad(code)
+            return true
+        else
+            return false
+    end
+end
+
+-- A value as a number, where it's sure to be one (`is_failed_num` said so).
+function numeric(v: Value) returns number
+    return try as_num(v) else 0.0
+end
+
+-- A value made a number by `f` (Rust's `num1`): an error, or a word that isn't a number,
+-- passed on.
+function negated(v: Value) returns Value
+    if is_failed_num(v) then
+        return bad(failure_of(v))
+    end
+    return num(-numeric(v))
+end
+
+function hundredth(v: Value) returns Value
+    if is_failed_num(v) then
+        return bad(failure_of(v))
+    end
+    return num(numeric(v) / 100.0)
+end
+
+function failure_of(v: Value) returns text
+    when v
+        is bad(code)
+            return code
+        else
+            return err_value
+    end
+end
+
+-- SUMIF and COUNTIF's tests: 5, "apples", ">10", "<>0", "=x".
+function criterion(v: Value, crit: Value) returns truth
+    var op = "="
+    var rhs = crit
+    when crit
+        is str(t)
+            var rest = t
+            for each o in ["<=", ">=", "<>", "<", ">", "="]
+                if op is "=" and rest is t and starts_with(t, o) then
+                    op = o
+                    rest = part(t, count(o) + 1, count(t))
+                end
+            end
+            if have n = parse_number(rest) then
+                rhs = num(n)
+            else
+                rhs = str(rest)
+            end
+        else
+    end
+    -- Number criteria only match numbers (and text criteria only text), like Excel.
+    if is_num(rhs) is not is_num(v) then
+        return op is "<>"
+    end
+    return binary(op, v, rhs) is flag(true)
+end
+
+-- Every number the arguments have (a range's words and blanks left out, as Excel).
+function nums(change e: Engine, s: whole, nodes: list of Node, args: list of whole) returns list of number can fail
+    var out: list of number = []
+    for each k in args
+        let a = arg(change e, s, nodes, k)
+        if a.many then
+            for each v in a.all
+                when v
+                    is num(x)
+                        add(change out, x)
+                    is bad(code)
+                        fail code
+                    else
+                end
+            end
+        else
+            if is_bad(a.one) then
+                fail code_of(a.one)
+            end
+            add(change out, try as_num(a.one))
+        end
+    end
+    return out
+end
+
+-- Rust's `iter().sum()`: from minus nought, in order.
+function sum_of(xs: list of number) returns number
+    var t = -0.0
+    for each x in xs
+        t = t + x
+    end
+    return t
+end
+
+-- A range (or a cell) as a rectangle of its sheet: its sheet, first row, first column, last
+-- row and last column, cut down to the part of the sheet that's in use.
+function rect(change e: Engine, s: whole, n: Node) returns list of whole can fail
+    if n.kind is 5 then
+        let si = sheet_index(e, s, n)
+        if si < 0 then
+            fail err_ref
+        end
+        var ext = 0
+        if have x = e.extents[si] then
+            ext = x
+        else
+            ext = extent(e.sheets[si + 1])
+            e.extents[si] = ext
+        end
+        let er = ext div 16384
+        let ec = ext mod 16384
+        return [si, n.r0, n.c0, min(n.r1, max(er, n.r0)), min(n.c1, max(ec, n.c0))]
+    end
+    if n.kind is 4 then
+        let si = sheet_index(e, s, n)
+        if si < 0 then
+            fail err_ref
+        end
+        return [si, n.r0, n.c0, n.r0, n.c0]
+    end
+    fail err_value
+end
+
+-- How far a sheet is in use: its last row and last column (row * 16384 + column; nought
+-- for an empty sheet).
+function extent(sh: Sheet) returns whole
+    var mr = 0
+    var mc = 0
+    for each cl in sh.cells
+        mr = max(mr, cl.row)
+        mc = max(mc, cl.col)
+    end
+    return mr * 16384 + mc
+end
+
+-- A function's value.
+function call(change e: Engine, s: whole, nodes: list of Node, k: whole) returns Value
+    return try called(change e, s, nodes, k) else bad(problem)
+end
+
+function called(change e: Engine, s: whole, nodes: list of Node, k: whole) returns Value can fail
+    let name = nodes[k].words
+    let args = nodes[k].kids
+    let n = count(args)
+    when name
+        is "SUM"
+            return num(sum_of(try nums(change e, s, nodes, args)))
+        is "PRODUCT"
+            var p = 1.0
+            for each x in try nums(change e, s, nodes, args)
+                p = p * x
+            end
+            return num(p)
+        is "AVERAGE"
+            let v = try nums(change e, s, nodes, args)
+            if count(v) is 0 then
+                fail err_div
+            end
+            return num(sum_of(v) / count(v))
+        is "MIN", "MAX"
+            let v = try nums(change e, s, nodes, args)
+            if count(v) is 0 then
+                return num(0.0)
+            end
+            var m = v[1]
+            for i from 2 to count(v)
+                if name is "MIN" then
+                    m = min(m, v[i])
+                else
+                    m = max(m, v[i])
+                end
+            end
+            return num(m)
+        is "COUNT", "COUNTA"
+            var total = 0
+            for each a in args
+                let got = arg(change e, s, nodes, a)
+                var vals = got.all
+                if not got.many then
+                    vals = [got.one]
+                end
+                for each v in vals
+                    if name is "COUNT" and is_num(v) then
+                        total = total + 1
+                    else if name is "COUNTA" and not is_blank(v) then
+                        total = total + 1
+                    end
+                end
+            end
+            return num(total * 1.0)
+        is "IF"
+            if n is 2 or n is 3 then
+                let cond = try truthy(eval(change e, s, nodes, args[1]))
+                if cond then
+                    return eval(change e, s, nodes, args[2])
+                end
+                if n is 3 then
+                    return eval(change e, s, nodes, args[3])
+                end
+                return flag(false)
+            end
+        is "IFERROR"
+            if n is 2 then
+                let v = eval(change e, s, nodes, args[1])
+                if is_bad(v) then
+                    return eval(change e, s, nodes, args[2])
+                end
+                return v
+            end
+        is "ROUND", "ROUNDUP", "ROUNDDOWN"
+            if n is 2 then
+                let x = try as_num(eval(change e, s, nodes, args[1]))
+                let d = truncated(try as_num(eval(change e, s, nodes, args[2])))
+                let m = power(10.0, d)
+                var y = x * m
+                when name
+                    is "ROUND"
+                        y = rounded(y)
+                    is "ROUNDUP"
+                        if y >= 0.0 then
+                            y = rounded_up(y - 1e-9)
+                        else
+                            y = rounded_down(y + 1e-9)
+                        end
+                    else
+                        y = truncated(y)
+                end
+                return num(divided(y, m))
+            end
+        is "INT"
+            if n is 1 then
+                return num(rounded_down(try as_num(eval(change e, s, nodes, args[1]))))
+            end
+        is "ABS"
+            if n is 1 then
+                return num(abs(try as_num(eval(change e, s, nodes, args[1]))))
+            end
+        is "SQRT"
+            if n is 1 then
+                let x = try as_num(eval(change e, s, nodes, args[1]))
+                if x < 0.0 then
+                    fail err_num
+                end
+                return num(sqrt(x))
+            end
+        is "POWER"
+            if n is 2 then
+                return binary("^", eval(change e, s, nodes, args[1]), eval(change e, s, nodes, args[2]))
+            end
+        is "MOD"
+            if n is 2 then
+                let a = try as_num(eval(change e, s, nodes, args[1]))
+                let b = try as_num(eval(change e, s, nodes, args[2]))
+                if b is 0.0 then
+                    fail err_div
+                end
+                return num(a - b * rounded_down(a / b))
+            end
+        is "AND", "OR"
+            var acc = name is "AND"
+            for each a in args
+                let got = arg(change e, s, nodes, a)
+                var vals = got.all
+                if not got.many then
+                    vals = [got.one]
+                end
+                for each v in vals
+                    if not (is_blank(v) or is_str(v)) then
+                        let t = try truthy(v)
+                        if name is "AND" then
+                            acc = acc and t
+                        else
+                            acc = acc or t
+                        end
+                    end
+                end
+            end
+            return flag(acc)
+        is "NOT"
+            if n is 1 then
+                return flag(not try truthy(eval(change e, s, nodes, args[1])))
+            end
+        is "CONCATENATE", "CONCAT"
+            var out = ""
+            for each a in args
+                let got = arg(change e, s, nodes, a)
+                if got.many then
+                    for each v in got.all
+                        out = out & as_text(v)
+                    end
+                else
+                    if is_bad(got.one) then
+                        fail code_of(got.one)
+                    end
+                    out = out & as_text(got.one)
+                end
+            end
+            return str(out)
+        is "LEN"
+            if n is 1 then
+                return num(count(try text_of(eval(change e, s, nodes, args[1]))) * 1.0)
+            end
+        is "UPPER"
+            if n is 1 then
+                return str(upper(try text_of(eval(change e, s, nodes, args[1]))))
+            end
+        is "LOWER"
+            if n is 1 then
+                return str(lower(try text_of(eval(change e, s, nodes, args[1]))))
+            end
+        is "TRIM"
+            if n is 1 then
+                let t = try text_of(eval(change e, s, nodes, args[1]))
+                return str(join(white_words(t), " "))
+            end
+        is "LEFT", "RIGHT"
+            if n is 1 or n is 2 then
+                let t = try text_of(eval(change e, s, nodes, args[1]))
+                var kf = 1.0
+                if n is 2 then
+                    kf = try as_num(eval(change e, s, nodes, args[2]))
+                end
+                if kf < 0.0 then
+                    fail err_value
+                end
+                let size = count(t)
+                let want = min(saturated(kf), size)
+                if want is 0 then
+                    return str("")
+                end
+                if name is "LEFT" then
+                    return str(part(t, 1, want))
+                end
+                return str(part(t, size - want + 1, size))
+            end
+        is "MID"
+            if n is 3 then
+                let t = try text_of(eval(change e, s, nodes, args[1]))
+                let st = try as_num(eval(change e, s, nodes, args[2]))
+                let kf = try as_num(eval(change e, s, nodes, args[3]))
+                if st < 1.0 or kf < 0.0 then
+                    fail err_value
+                end
+                let size = count(t)
+                let from = saturated(st)
+                if from > size then
+                    return str("")
+                end
+                let to = min(size, from - 1 + min(saturated(kf), size))
+                return str(part(t, from, to))
+            end
+        is "TODAY", "NOW"
+            if n is 0 then
+                return num(e.today)
+            end
+        is "SUMIF", "COUNTIF"
+            if n is 2 or n is 3 then
+                return try sum_if(change e, s, nodes, name, args)
+            end
+        else
+    end
+    return try more_or_extra(change e, s, nodes, k)
+end
+
+-- The words of a text between white space of any kind.
+function white_words(t: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for each c in split(t, "")
+        if trim(c) is "" then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end
+
+function sum_if(change e: Engine, s: whole, nodes: list of Node, name: text, args: list of whole) returns Value can fail
+    let crit = eval(change e, s, nodes, args[2])
+    let first = nodes[args[1]]
+    if first.kind is not 5 then
+        fail err_value
+    end
+    let si = sheet_index(e, s, first)
+    if si < 0 then
+        fail err_ref
+    end
+    let rc = try rect(change e, s, first)
+    let r0 = first.r0
+    let c0 = first.c0
+    var total = 0.0
+    var hits = 0.0
+    var r = r0
+    var going = true
+    while going and r <= rc[4]
+        var c = c0
+        while c <= rc[5]
+            if r - r0 > 100000 then
+                -- (Rust stops each row there, and so every row after.)
+                c = rc[5] + 1
+                going = false
+                skip
+            end
+            let v = cell(change e, si, r, c)
+            if not is_blank(v) and criterion(v, crit) then
+                hits = hits + 1.0
+                if name is "SUMIF" then
+                    var target = v
+                    if count(args) is 3 then
+                        let third = nodes[args[3]]
+                        if third.kind is not 5 then
+                            fail err_value
+                        end
+                        let ssi = sheet_index(e, s, third)
+                        if ssi < 0 then
+                            fail err_ref
+                        end
+                        target = cell(change e, ssi, third.r0 + (r - r0), third.c0 + (c - c0))
+                    end
+                    when target
+                        is num(x)
+                            total = total + x
+                        else
+                    end
+                end
+            end
+            c = c + 1
+        end
+        r = r + 1
+    end
+    if name is "SUMIF" then
+        return num(total)
+    end
+    return num(hits)
+end
+
+-- ---- the workbook's every formula ---------------------------------------------------------
+
+-- A formula's value where it is.
+record Found
+    sheet: whole
+    row: whole
+    col: whole
+    value: Value
+end
+
+-- The value of every formula cell in the workbook (sheets counted from 0).
+function evaluate_all(sheets: list of Sheet, today: number, seed: whole) returns list of Found
+    return evaluate_keeping(sheets, today, seed, [:]).found
+end
+
+-- The same, the first time (no formulas read before), and what to keep for the next.
+function evaluate_all_first(sheets: list of Sheet, today: number, seed: whole) returns Worked
+    return evaluate_keeping(sheets, today, seed, [:])
+end
+
+-- The same, with the formulas as they were read the time before, and what to keep for
+-- the next time.
+record Worked
+    found: list of Found
+    read: table of text to Read
+end
+
+function evaluate_keeping(sheets: list of Sheet, today: number, seed: whole, was_read: table of text to Read) returns Worked
+    var e = engine_for(sheets, today, seed)
+    e.was_read = was_read
+    for s from 0 to count(sheets) - 1
+        for each cl in sheets[s + 1].cells
+            if cl.kind is 4 then
+                cell(change e, s, cl.row, cl.col)
+            end
+        end
+    end
+    var out: list of Found = []
+    for each key in keys(e.done)
+        let s = key div sheet_step
+        let rest = key mod sheet_step
+        add(change out, Found(sheet: s, row: rest div 16384, col: rest mod 16384, value: e.done[key] or else blank))
+    end
+    return Worked(found: out, read: e.read)
+end
+
+-- Every formula in the workbook, read.
+function read_all(sheets: list of Sheet) returns table of text to Read
+    var read: table of text to Read = [:]
+    for each sh in sheets
+        for each cl in sh.cells
+            if cl.kind is 4 and not has(read, cl.words) then
+                read[cl.words] = read_formula(cl.words)
+            end
+        end
+    end
+    return read
+end
+
+-- A formula on its own, on a sheet of the workbook, as words (for the log and the checks:
+-- a number as General shows it).
+function formula_text(sheets: list of Sheet, sheet: whole, f: text, today: number, seed: whole) returns text
+    var e = engine_for(sheets, today, seed)
+    let read = read_formula(f)
+    if read.problem is not "" then
+        return read.problem
+    end
+    let v = eval(change e, sheet, read.nodes, count(read.nodes))
+    return as_text(v)
+end
+
+-- A typed formula tidied the way Excel does: function names and cell references in
+-- capitals (text in quotes and sheet names are left alone).
+function normalized(f: text) returns text
+    let b = split(f, "")
+    let n = count(b)
+    var out = ""
+    var i = 1
+    while i <= n
+        let c = b[i]
+        if c is "\"" or c is "'" then
+            -- A quoted text or quoted sheet name as it is.
+            out = out & c
+            i = i + 1
+            var going = true
+            while going and i <= n
+                out = out & b[i]
+                if b[i] is c then
+                    if i < n and b[i + 1] is c then
+                        out = out & c
+                        i = i + 2
+                    else
+                        i = i + 1
+                        going = false
+                    end
+                else
+                    i = i + 1
+                end
+            end
+            skip
+        end
+        if is_letter(c) or c is "_" or c is "$" then
+            let st = i
+            while i <= n and (is_alnum(b[i]) or b[i] is "_" or b[i] is "$" or b[i] is ".")
+                i = i + 1
+            end
+            let word = part(f, st, i - 1)
+            if i <= n and b[i] is "!" then
+                -- A sheet's name.
+                out = out & word
+            else
+                out = out & ascii_upper(word)
+            end
+            skip
+        end
+        out = out & c
+        i = i + 1
+    end
+    return out
+end

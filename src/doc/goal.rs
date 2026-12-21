@@ -1,7 +1,9 @@
 //! Goal Seek: the number a cell must hold for a formula somewhere else to come out at a
 //! chosen value ("what interest rate makes this payment 200?"), found by trying values and
-//! closing in (`math::solve::seek`: out from the cell's own number until the answer is
-//! passed, then Brent's method), the workbook worked out again at each try.
+//! closing in (out from the cell's own number until the answer is passed, then Brent's
+//! method), the workbook worked out again at each try: all done by the formula engine in
+//! Bravo (`formulas_maths.bravo`, `goal_seek`). Here: what may be sought, and the answer
+//! put in.
 
 use alloc::format;
 use alloc::string::String;
@@ -47,10 +49,7 @@ pub fn seek(wb: &mut Workbook, s: usize, target: (u32, u32), changing: (u32, u32
             _ => f64::NAN,
         }
     };
-    let step = if start == 0.0 { 0.1 } else { start.abs() * 0.1 };
-    let tol = 1e-12 * (1.0 + start.abs());
-    let found = crate::math::solve::seek(&mut |x| put(wb, x), start, step, tol, 64);
-    match found {
+    match super::formula::goal_seek(wb, s, target, changing, want, start) {
         Some(x) => {
             let miss = put(wb, x);
             Ok(Found { value: x, result: miss + want })

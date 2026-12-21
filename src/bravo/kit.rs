@@ -179,6 +179,9 @@ pub const DATA: Kit = Kit {
         v("running", &[("numbers", Numbers)], Numbers),
         v("tally", &[("things", Texts)], Tally),
         v("words_in", &[("words", Text)], Texts),
+        // (Whether every letter of it is a letter of some alphabet: what a spreadsheet's
+        // PROPER makes capitals after.)
+        v("alphabetic", &[("words", Text)], Truth),
     ],
     values: &[],
 };
@@ -431,7 +434,41 @@ pub const MACHINE: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 8] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE];
+/// More of numbers than every program has: the exponential and logarithms, the hyperbolic
+/// functions, the error function, rounding that keeps a number a number (however big),
+/// whether a number is one at all, and a number written with so many decimals. What a
+/// spreadsheet's formulas want (`src/doc/formulas.bravo`). Worked out by Theos's own maths
+/// (`real`), so the same bits on every computer.
+pub const MATHS: Kit = Kit {
+    name: "maths",
+    about: "more of numbers",
+    native: true,
+    functions: &[
+        v("exp", &[("n", Number)], Number),
+        v("ln", &[("n", Number)], Number),
+        v("log10", &[("n", Number)], Number),
+        v("atan", &[("n", Number)], Number),
+        v("sinh", &[("n", Number)], Number),
+        v("cosh", &[("n", Number)], Number),
+        v("tanh", &[("n", Number)], Number),
+        v("asinh", &[("n", Number)], Number),
+        v("acosh", &[("n", Number)], Number),
+        v("atanh", &[("n", Number)], Number),
+        v("erf", &[("n", Number)], Number),
+        v("erfc", &[("n", Number)], Number),
+        v("log_gamma", &[("n", Number)], Number),
+        v("rounded", &[("n", Number)], Number),
+        v("rounded_down", &[("n", Number)], Number),
+        v("rounded_up", &[("n", Number)], Number),
+        v("truncated", &[("n", Number)], Number),
+        v("finite", &[("n", Number)], Truth),
+        v("decimals", &[("n", Number), ("places", Whole)], Text),
+        v("divided", &[("a", Number), ("b", Number)], Number),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 9] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];
@@ -513,6 +550,7 @@ pub fn owner(word: &str) -> Option<&'static Kit> {
 pub fn native(kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
     match kit {
         "data" => data(function, args),
+        "maths" => maths(function, args),
         "machine" => machine(function, args).unwrap_or_else(|| Err(format!("Bravo itself went wrong here (`{}` isn't done here)", function))),
         _ => Err(format!("Bravo itself went wrong here (`{}` isn't done here)", kit)),
     }
@@ -660,6 +698,54 @@ fn list(of: Vec<f64>) -> Value {
 }
 
 /// One of `data`'s functions, done.
+/// The `maths` sub-language's words.
+pub fn maths(function: &str, args: &[Value]) -> Result<Value, String> {
+    let n = match args.first() {
+        Some(Value::Number(n)) => *n,
+        Some(Value::Whole(w)) => *w as f64,
+        _ => return Err(String::from("Bravo itself went wrong here (a number was expected)")),
+    };
+    Ok(Value::Number(match function {
+        "exp" => real::exp(n),
+        "ln" => real::log(n),
+        "log10" => real::log10(n),
+        "atan" => real::atan(n),
+        "sinh" => real::sinh(n),
+        "cosh" => real::cosh(n),
+        "tanh" => real::tanh(n),
+        "asinh" => real::asinh(n),
+        "acosh" => real::acosh(n),
+        "atanh" => real::atanh(n),
+        "erf" => real::erf(n),
+        "erfc" => real::erfc(n),
+        "log_gamma" => real::lgamma(n),
+        "rounded" => real::round(n),
+        "rounded_down" => real::floor(n),
+        "rounded_up" => real::ceil(n),
+        "truncated" => real::trunc(n),
+        "finite" => return Ok(Value::Truth(n.is_finite())),
+        // (By nought too: infinity, or "not a number", where `/` would stop the program.)
+        "divided" => {
+            let b = match args.get(1) {
+                Some(Value::Number(b)) => *b,
+                Some(Value::Whole(w)) => *w as f64,
+                _ => 0.0,
+            };
+            n / b
+        }
+        // (As Rust writes it with `{:.N}`: the number's exact value rounded half to even,
+        // so "0.125" to two places is "0.12"; at most 40 places.)
+        "decimals" => {
+            let places = match args.get(1) {
+                Some(Value::Whole(p)) => (*p).clamp(0, 40) as usize,
+                _ => 0,
+            };
+            return Ok(Value::Text(Counted::new(alloc::format!("{:.*}", places, n))));
+        }
+        _ => return Err(format!("Bravo itself went wrong here (`maths` has no `{}`)", function)),
+    }))
+}
+
 pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {
     let empty = |what: &str| Err(format!("the {} of an empty list was asked for", what));
     // The words of a text: each run of letters and figures, in any alphabet.
@@ -667,6 +753,10 @@ pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {
         let Some(Value::Text(t)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a text was expected)")) };
         let words = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| Value::Text(Counted::new(String::from(w)))).collect();
         return Ok(Value::List(Counted::new(Items(words))));
+    }
+    if function == "alphabetic" {
+        let Some(Value::Text(t)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a text was expected)")) };
+        return Ok(Value::Truth(t.chars().all(char::is_alphabetic)));
     }
     if function == "tally" {
         let Some(Value::List(items)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
