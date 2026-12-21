@@ -35,10 +35,10 @@ struct Parser {
 }
 
 /// The words that are things on the screen, in a window's description.
-const WIDGETS: [&str; 15] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item", "slider", "typed"];
+const WIDGETS: [&str; 17] = ["column", "row", "label", "button", "field", "tick", "space", "every", "pick", "canvas", "dialog", "menu", "item", "slider", "typed", "opened", "closing"];
 /// What a canvas can be told of the pointer, in the order they're written after what draws
 /// it: each a word, two names for where, `does`, and its lines.
-const HELD: [&str; 3] = ["pressed", "dragged", "released"];
+const HELD: [&str; 4] = ["pressed", "dragged", "released", "scrolled"];
 
 type Res<T> = Result<T, Problem>;
 
@@ -513,6 +513,15 @@ impl Parser {
                 let does = self.does(word, trail)?;
                 StmtKind::Typed { key, does }
             }
+            "closing" => {
+                let does = self.does(word, trail)?;
+                StmtKind::Closing { does }
+            }
+            "opened" => {
+                let place = self.name("a name for which of its things the app is opened at (`opened place does`, the lines of it, `end`)")?;
+                let does = self.does(word, trail)?;
+                StmtKind::Opened { place, does }
+            }
             "canvas" => {
                 // (`canvas fills`: as big as the room there is. Or so many dots by so many.)
                 let fills = self.is_word("fills");
@@ -533,7 +542,7 @@ impl Parser {
                 self.in_canvas += 1;
                 let parsed = (|| {
                     let draws = self.block()?;
-                    let mut held: [Option<crate::bravo::ast::Pressed>; 3] = [None, None, None];
+                    let mut held: [Option<crate::bravo::ast::Pressed>; 4] = [None, None, None, None];
                     let mut from = 0;
                     while let Some(k) = HELD.iter().position(|w| self.is_word(w)) {
                         let (line, col) = self.here();
@@ -541,28 +550,38 @@ impl Parser {
                             return Err(Problem::new(line, col, format!("a canvas says what `{}` does once", HELD[k])));
                         }
                         if k < from {
-                            return Err(Problem::new(line, col, format!("`{}` goes before `{}`: after what draws a canvas come `pressed`, then `dragged`, then `released` (any of them)", HELD[k], HELD[from - 1])));
+                            return Err(Problem::new(line, col, format!("`{}` goes before `{}`: after what draws a canvas come `pressed`, then `dragged`, then `released`, then `scrolled` (any of them)", HELD[k], HELD[from - 1])));
                         }
                         self.next();
                         let x = self.name(&format!("a name for how far across the pointer is (`{} x, y does`)", HELD[k]))?;
                         self.sym(Sym::Comma)?;
                         let y = self.name("a name for how far down the pointer is")?;
+                        // (The wheel: a third name, for how many steps it turned.)
+                        let steps = if HELD[k] == "scrolled" {
+                            if !self.is_sym(Sym::Comma) {
+                                return Err(self.wanted("a third name, for how many steps the wheel turned (`scrolled x, y, steps does`)"));
+                            }
+                            self.next();
+                            Some(self.name("a name for how many steps the wheel turned (`scrolled x, y, steps does`)")?)
+                        } else {
+                            None
+                        };
                         if !self.is_word("does") {
-                            return Err(self.wanted(&format!("`does` (`{} x, y does`, the lines of it, `end`)", HELD[k])));
+                            return Err(self.wanted(&format!("`does` (`{} x, y{} does`, the lines of it, `end`)", HELD[k], if steps.is_some() { ", steps" } else { "" })));
                         }
                         self.next();
                         let trail = self.line_end()?;
                         let does = self.block()?;
-                        held[k] = Some(crate::bravo::ast::Pressed { x, y, does, line, trail });
+                        held[k] = Some(crate::bravo::ast::Pressed { x, y, steps, does, line, trail });
                         from = k + 1;
                     }
                     Ok((draws, held))
                 })();
                 self.in_canvas -= 1;
                 self.in_window = true;
-                let (draws, [pressed, dragged, released]) = parsed?;
+                let (draws, [pressed, dragged, released, scrolled]) = parsed?;
                 self.block_end(word)?;
-                StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released }
+                StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released, scrolled }
             }
             "dialog" | "menu" => {
                 let title = self.expr()?;

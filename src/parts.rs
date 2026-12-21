@@ -359,14 +359,6 @@ pub fn sky(place: u16, y: u16, m: u8, d: u8) -> Option<crate::places::SunToday> 
     Some(crate::places::SunToday { sun, moon })
 }
 
-/// The moon's phase that falls on a date on a town's clock (`sky.bravo`).
-pub fn moon_event(place: u16, y: u16, m: u8, d: u8) -> Option<u8> {
-    match call(&SKY, "moon_event", vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)])? {
-        Value::Whole(k) if (0..4).contains(&k) => Some(k as u8),
-        _ => None,
-    }
-}
-
 /// The moon's phase by its angle from the sun, as a number: 0 new moon, 1 waxing crescent
 /// ... 7 waning crescent (`sky.bravo`'s names, in order).
 pub fn moon_phase(elongation: f64) -> u8 {

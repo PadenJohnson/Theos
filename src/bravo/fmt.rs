@@ -484,13 +484,24 @@ impl Writer {
                 self.block(does, level + 1);
                 end(self);
             }
-            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released } => {
+            StmtKind::Closing { does } => {
+                self.line(level, "closing does", &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
+            StmtKind::Opened { place, does } => {
+                self.line(level, &format!("opened {} does", place), &s.trail);
+                self.block(does, level + 1);
+                end(self);
+            }
+            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released, scrolled } => {
                 let size = if *fills { String::from("canvas fills") } else { format!("canvas {} by {}", wide.1, tall.1) };
                 self.line(level, &size, &s.trail);
                 self.block(draws, level + 1);
-                for (word, p) in [("pressed", pressed), ("dragged", dragged), ("released", released)] {
+                for (word, p) in [("pressed", pressed), ("dragged", dragged), ("released", released), ("scrolled", scrolled)] {
                     if let Some(p) = p {
-                        self.line(level, &format!("{} {}, {} does", word, p.x, p.y), &p.trail);
+                        let steps = p.steps.as_ref().map_or(String::new(), |s| format!(", {}", s));
+                        self.line(level, &format!("{} {}, {}{} does", word, p.x, p.y, steps), &p.trail);
                         self.block(&p.does, level + 1);
                     }
                 }

@@ -701,7 +701,8 @@ enum Action {
     /// The state's place a slider's number goes into: whether it's a whole number's, and
     /// the least and the most it can be.
     Slide(u32, bool, f64, f64),
-    /// What a key does: as a button, and the place the key's name goes.
+    /// What a key does: as a button, and the place the key's name goes (or, for opening
+    /// the app at one of its things, the thing's place).
     Key(u32, Vec<Value>, u32),
 }
 
@@ -1475,7 +1476,7 @@ impl<'a> Machine<'a> {
                 Event::Closed => return Ok(()),
                 // (Nothing to do: the window is described again, for the room it has now.)
                 Event::Sized => continue,
-                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) | Event::Key(id, _) => {
+                Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Scrolled(id, ..) | Event::Opened(id, _) | Event::Closing(id) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) | Event::Key(id, _) => {
                     if *id as usize >= self.actions.len() {
                         continue;
                     }
@@ -1498,6 +1499,35 @@ impl<'a> Machine<'a> {
                     }
                     self.go(app.does_at + does)?;
                 }
+                (Event::Scrolled(_, x, y, steps), Action::PressAt(does, kept, at)) => {
+                    // As a press, with how far the wheel turned after where.
+                    for place in &mut self.stack[n..] {
+                        *place = Value::Nothing;
+                    }
+                    for (k, v) in kept.into_iter().enumerate() {
+                        self.stack[n + k] = v;
+                    }
+                    let finite = |v: f64| if v.is_finite() { v } else { 0.0 };
+                    if (at as usize) + 2 < self.stack.len() {
+                        self.stack[at as usize] = Value::Number(finite(x));
+                        self.stack[at as usize + 1] = Value::Number(finite(y));
+                        self.stack[at as usize + 2] = Value::Whole(steps.clamp(-1000, 1000));
+                    }
+                    self.go(app.does_at + does)?;
+                }
+                (Event::Opened(_, place), Action::Key(does, kept, at)) => {
+                    // As a key, with the thing's place where its name would go.
+                    for place in &mut self.stack[n..] {
+                        *place = Value::Nothing;
+                    }
+                    for (k, v) in kept.into_iter().enumerate() {
+                        self.stack[n + k] = v;
+                    }
+                    if (at as usize) < self.stack.len() {
+                        self.stack[at as usize] = Value::Whole(place);
+                    }
+                    self.go(app.does_at + does)?;
+                }
                 (Event::Key(_, key), Action::Key(does, kept, at)) => {
                     // As a button, with the key's name in the place for it.
                     for place in &mut self.stack[n..] {
@@ -1515,7 +1545,7 @@ impl<'a> Machine<'a> {
                     self.go(app.does_at + does)?;
                 }
                 (Event::Picked(_, which), Action::Set(slot)) => self.stack[slot as usize] = Value::Whole(which.max(0)),
-                (Event::Pressed(_) | Event::Tick(_), Action::Press(does, kept)) => {
+                (Event::Pressed(_) | Event::Tick(_) | Event::Closing(_), Action::Press(does, kept)) => {
                     // What the description had named when it came to this button is put
                     // back as it was; then what the button does is done.
                     for place in &mut self.stack[n..] {
@@ -2636,8 +2666,16 @@ impl<'a> Machine<'a> {
                         let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
                         let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
                         tri!(self.room.takes(kept.len() * VALUE + HEAD));
-                        self.actions.push(Action::Key(does, kept, at));
-                        tri!(self.thing(Widget::Keys(self.actions.len() as u32 - 1)));
+                        // (The top two bits: 2, what opening the app at one of its things
+                        // does; 1, what closing its window does.)
+                        let (which, at) = (at >> 30, at & 0x3FFF_FFFF);
+                        self.actions.push(if which == 1 { Action::Press(does, kept) } else { Action::Key(does, kept, at) });
+                        let id = self.actions.len() as u32 - 1;
+                        tri!(self.thing(match which {
+                            2 => Widget::Opened(id),
+                            1 => Widget::Closing(id),
+                            _ => Widget::Keys(id),
+                        }));
                     }
                     Ins::CanvasOpen(wide, tall) => {
                         let line = chunk.lines[pc - 1];
@@ -2659,13 +2697,17 @@ impl<'a> Machine<'a> {
                     }
                     Ins::CanvasHeld(does, floor, at) => {
                         // (As a press, kept until the canvas's end makes the canvas.)
-                        let (let_go, at) = (at >> 31 != 0, at & 0x7FFF_FFFF);
+                        let (which, at) = (at >> 30, at & 0x3FFF_FFFF);
                         let n = code.app.as_ref().map_or(0, |a| a.remembers as usize);
                         let kept: Vec<Value> = self.stack[base + n..base + (floor as usize).max(n)].to_vec();
                         tri!(self.room.takes(kept.len() * VALUE + HEAD));
                         self.actions.push(Action::PressAt(does, kept, at));
                         let id = Some(self.actions.len() as u32 - 1);
-                        if let_go { self.held.released = id } else { self.held.dragged = id }
+                        match which {
+                            2 => self.held.released = id,
+                            1 => self.held.scrolled = id,
+                            _ => self.held.dragged = id,
+                        }
                     }
                     Ins::CanvasClose(does, floor, at) => {
                         let Some((wide, tall, picture)) = self.canvases.pop() else { return broken() };

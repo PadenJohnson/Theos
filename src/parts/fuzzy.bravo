@@ -29,7 +29,8 @@ function allowed(letters: whole) returns whole
 end
 
 -- A text's letters as numbers (each its Unicode code point, from the text's UTF-8 bytes).
-function letters(t: text) returns list of whole
+-- (Not `letters`: that's the size of letters, in `graphics`, in an app that uses this.)
+function letter_codes(t: text) returns list of whole
     let b = bytes_of_text(t)
     let n = count(b)
     var out: list of whole = []
@@ -128,13 +129,13 @@ end
 
 -- The edit distance (with swaps) between two words, or nothing if it's over `most`.
 function distance_of(a: text, b: text, most: whole) returns maybe whole
-    return distance(letters(a), letters(b), most, false)
+    return distance(letter_codes(a), letter_codes(b), most, false)
 end
 
 -- How many slips a typed word (small letters) is from the nearest word in `hay` (small
 -- letters) or a start of one; nothing if it's near none.
 function near_word(typed: text, hay: text) returns maybe whole
-    return near_letters(letters(typed), hay)
+    return near_letters(letter_codes(typed), hay)
 end
 
 -- `near_word`, the typed word as its letters' numbers.
@@ -149,7 +150,7 @@ function near_letters(t: list of whole, hay: text) returns maybe whole
         if count(word) + most < count(t) then
             skip
         end
-        let w = letters(word)
+        let w = letter_codes(word)
         var limit = most
         if best >= 0 then
             limit = max(best - 1, 0)
@@ -193,8 +194,8 @@ function near_alls(hays: list of text, words: list of text) returns list of whol
     var typed: list of list of whole = []
     var heard: list of list of whole = []
     for each w in words
-        add(change typed, letters(w))
-        add(change heard, letters(sounds(w)))
+        add(change typed, letter_codes(w))
+        add(change heard, letter_codes(sounds(w)))
     end
     var out: list of whole = []
     for each hay in hays

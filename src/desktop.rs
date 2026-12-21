@@ -53,12 +53,12 @@ fn printer_number(id: print::PrinterId) -> (u8, u32) {
 
 fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     use crate::user::{programs as p, Hosted};
-    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Clock, Hosted::new("Clock", &p::CLOCK, 12)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
+    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Clock, Hosted::new("Clock", &p::CLOCK, 12)), (App::Notes, Hosted::new("Notes", &p::NOTES, 13)), (App::Contacts, Hosted::new("Contacts", &p::CONTACTS, 14)), (App::Calendar, Hosted::new("Calendar", &p::CALENDAR, 15)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
     for g in GAMES {
         v.push((g, Hosted::new(g.name(), &p::GAMES, g.game().unwrap() as u64)));
     }
     // The everyday tools: one program, started for one of them (`apps/tools`).
-    for (k, (app, prog)) in [(App::Lab, &p::LAB), (App::Guide, &p::GUIDE), (App::Mail, &p::MAIL), (App::Camera, &p::CAMERA), (App::Recorder, &p::RECORDER), (App::Calendar, &p::CALENDAR), (App::Notes, &p::NOTES), (App::Contacts, &p::CONTACTS), (App::PhotoFrame, &p::PHOTO_FRAME)].into_iter().enumerate() {
+    for (k, (app, prog)) in [(App::Lab, &p::LAB), (App::Guide, &p::GUIDE), (App::Mail, &p::MAIL), (App::Camera, &p::CAMERA), (App::Recorder, &p::RECORDER), (App::PhotoFrame, &p::PHOTO_FRAME)].into_iter().enumerate() {
         v.push((app, Hosted::new(app.name(), prog, k as u64)));
     }
     // Music and the media editors (`apps/media` numbers them in this order).

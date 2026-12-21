@@ -40,6 +40,12 @@ pub enum Widget {
     /// Nothing to see: the keys pressed in the window are the app's to hear of (its
     /// number says what's done), unless something to type on has them.
     Keys(u32),
+    /// Nothing to see: the app is to be told when Theos opens it at one of its things (a
+    /// note or a person the Applications menu's search found), with `Event::Opened`.
+    Opened(u32),
+    /// Nothing to see: the app is to be told when its window is being closed, with
+    /// `Event::Closing`, and given the turns to do what that does before it ends.
+    Closing(u32),
     /// A picture the program drew: how wide and tall, which of the pictures whoever runs
     /// the program was handed for this description (`Host::canvas`), and what the program
     /// wants to know of the pointer on it.
@@ -64,6 +70,8 @@ pub struct Held {
     pub pressed: Option<u32>,
     pub dragged: Option<u32>,
     pub released: Option<u32>,
+    /// (And the wheel turned over it.)
+    pub scrolled: Option<u32>,
     /// (And: it's a canvas that fills its window. It was drawn as big as the room
     /// whoever runs the program said there was; when there's more or less, that's said
     /// with `Event::Sized`, and the description draws it again.)
@@ -89,6 +97,14 @@ pub enum Event {
     Shut(u32),
     /// The time has come round for something done by the clock.
     Tick(u32),
+    /// The wheel turned over a canvas: where the pointer is, in its own dots, and how
+    /// many steps (more than none: down the page).
+    Scrolled(u32, f64, f64, i64),
+    /// Theos opened the app at one of its things: which (its place in the app's list,
+    /// from 1).
+    Opened(u32, i64),
+    /// The window is being closed: what that does is done (then it's closed, `Closed`).
+    Closing(u32),
     /// A key was pressed: the letter it types, or its name ("enter", "backspace",
     /// "delete", "esc", "tab", "left", "right", "up", "down", "home", "end").
     Key(u32, String),

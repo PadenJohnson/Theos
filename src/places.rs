@@ -107,12 +107,6 @@ pub fn today(pl: &Place, y: u16, m: u8, d: u8) -> SunToday {
     crate::parts::sky(pl.number, y, m, d).unwrap_or_default()
 }
 
-/// The moon's phase that falls on a date on a town's clock (UTC's, for none): 0 new, 1
-/// first quarter, 2 full, 3 last quarter.
-pub fn moon_event_on(place: u16, y: u16, m: u8, d: u8) -> Option<u8> {
-    crate::parts::moon_event(place, y, m, d)
-}
-
 /// "Sunrise 7:04 AM, sunset 4:32 PM" (or the midnight sun, or the polar night), and
 /// "Waxing crescent, 12% lit", for a day over a town (None: no town is chosen).
 pub fn sky_lines(s: &crate::settings::Settings, place: u16, y: u16, m: u8, d: u8) -> Option<(String, String)> {

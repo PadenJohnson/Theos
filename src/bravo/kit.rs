@@ -228,6 +228,14 @@ pub const TIME: Kit = Kit {
         // which closing its window only hides.)
         f("sound_alarm", &[("words", Text)], Nothing),
         f("busy", &[("on", Truth)], Nothing),
+        // (A day as Theos's calendar has it, where the computer is: the holiday or special
+        // day in the chosen town's country ("" for none), the moon's new, first quarter,
+        // full and last quarter on their days (0 to 3, -1 on other days), and the sun and
+        // the moon that day in words ("" when no town is chosen).)
+        f("holiday_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Text),
+        f("moon_change_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Whole),
+        f("sun_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Text),
+        f("moon_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Text),
     ],
     values: &[],
 };
@@ -243,6 +251,11 @@ pub const SOUND: Kit = Kit {
         f("beep", &[("hertz", Number), ("seconds", Number)], Nothing),
         f("quiet", &[], Nothing),
         f("sounding", &[], Truth),
+        // (Words read aloud in Theos's voice, as Read aloud reads a document: what's being
+        // read is stopped by the next, or by `stop_saying`.)
+        f("say", &[("words", Text)], Nothing),
+        f("stop_saying", &[], Nothing),
+        f("saying", &[], Truth),
     ],
     values: &[],
 };

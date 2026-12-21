@@ -409,13 +409,20 @@ pub enum Stmt {
     /// A list to pick from: its words, and the state's place that says which is picked.
     Pick(Expr, u32),
     /// A canvas: how wide and tall, what draws it, and what a press does, the pointer
-    /// moving on with the button down, and the button let go (each: which of `App::does`,
-    /// how many places were in use, and the first of the two places for where).
+    /// moving on with the button down, the button let go, and the wheel turned (each:
+    /// which of `App::does`, how many places were in use, and the first of the places for
+    /// where, two, and the wheel's steps after them).
     /// (Nothing wide and nothing tall: one that fills the room its window has.)
-    Canvas(u32, u32, Block, [Option<(u32, u32, u32)>; 3]),
+    Canvas(u32, u32, Block, [Option<(u32, u32, u32)>; 4]),
     /// What a key pressed in the window does: which of `App::does`, how many places were
     /// in use, and the place the key's name goes.
     Typed(u32, u32, u32),
+    /// What opening the app at one of its things does: the same, with the place its place
+    /// in the app's list goes.
+    Opened(u32, u32, u32),
+    /// What closing the app's window does: which of `App::does`, and how many places were
+    /// in use.
+    Closing(u32, u32),
     /// Another window of the app's: its title, how wide and tall, what's in it, the
     /// state's truth it's shown by (closing it makes that false), and which of the app's
     /// other windows it is (from 1).
@@ -623,12 +630,14 @@ pub enum Ins {
     CanvasOpen(u32, u32),
     CanvasClose(u32, u32, u32),
     /// What a key pressed in the window does: which of the app's `does`, how many places
-    /// were in use, and the place the key's name goes.
+    /// were in use, and the place the key's name goes. Its top two bits say what else it
+    /// may be: 2, what opening the app at one of its things does (the thing's place going
+    /// there); 1, what closing its window does (nothing going anywhere).
     Typed(u32, u32, u32),
-    /// Before a canvas's end: what the pointer moving on with the button down does, or
-    /// the button let go (as a press: which of the app's `does`, how many places were in
-    /// use, and the first of the two places for where, its top bit set for the button let
-    /// go).
+    /// Before a canvas's end: what the pointer moving on with the button down does, the
+    /// button let go, or the wheel turned (as a press: which of the app's `does`, how many
+    /// places were in use, and the first of the places for where, its top two bits 0 for
+    /// the pointer moving, 2 for the button let go, 1 for the wheel).
     CanvasHeld(u32, u32, u32),
     /// Another window's end (what's between `ColumnOpen` and here is what's in it): the
     /// place of its title; how wide (the top 12 bits) and tall (the next 12) it asks to

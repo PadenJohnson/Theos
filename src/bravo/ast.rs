@@ -205,12 +205,20 @@ pub enum StmtKind {
     /// `canvas 300 by 200 ... end`: a picture, drawn by what's under it with the `graphics`
     /// words. And what a press on it does, with names for where it was pressed; what the
     /// pointer moving on with the button down does (`dragged x, y does`); and the button
-    /// let go (`released x, y does`).
+    /// let go (`released x, y does`); and the wheel turned over it (`scrolled x, y, steps
+    /// does`, with a third name for how far).
     /// (`canvas fills`: as big as the room the window has, whatever that is: `fills`.)
-    Canvas { wide: (i64, String), tall: (i64, String), fills: bool, draws: Block, pressed: Option<Pressed>, dragged: Option<Pressed>, released: Option<Pressed> },
+    Canvas { wide: (i64, String), tall: (i64, String), fills: bool, draws: Block, pressed: Option<Pressed>, dragged: Option<Pressed>, released: Option<Pressed>, scrolled: Option<Pressed> },
     /// `typed key does ... end`: what a key pressed in the window does, with a name for
     /// which key it was (a text: the letter it types, or the key's own name).
     Typed { key: String, does: Block },
+    /// `opened place does ... end`: what's done when Theos opens the app at one of its
+    /// things (a note or a person found by the Applications menu's search), with a name
+    /// for which (a whole number: its place in the app's list, from 1).
+    Opened { place: String, does: Block },
+    /// `closing does ... end`: what's done as the app's window is closed, before the app
+    /// ends (what it has to save, saved).
+    Closing { does: Block },
     /// `dialog "Title" ... end`: a window over the window, for as long as the description
     /// comes to it.
     Dialog { title: Expr, body: Block },
@@ -224,6 +232,8 @@ pub enum StmtKind {
 pub struct Pressed {
     pub x: String,
     pub y: String,
+    /// (`scrolled`'s third name: how many steps the wheel turned.)
+    pub steps: Option<String>,
     pub does: Block,
     pub line: u32,
     pub trail: Option<String>,

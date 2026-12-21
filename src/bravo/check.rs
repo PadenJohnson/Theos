@@ -167,6 +167,10 @@ struct Checker {
     in_other: bool,
     fills_seen: bool,
     typed_seen: bool,
+    /// The first window says what opening the app at one of its things does (`opened`).
+    opened_seen: bool,
+    /// And what closing it does (`closing`).
+    closing_seen: bool,
     loops: u32,
     returns: Type,
     can_fail: bool,
@@ -222,6 +226,8 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         in_other: false,
         fills_seen: false,
         typed_seen: false,
+        opened_seen: false,
+        closing_seen: false,
         loops: 0,
         returns: Type::Unit,
         can_fail: false,
@@ -756,6 +762,8 @@ impl Checker {
             None => (480, 360),
         };
         (self.in_other, self.fills_seen, self.typed_seen) = (false, false, false);
+        self.opened_seen = false;
+        self.closing_seen = false;
         let mut body = self.block(body);
         // Its other windows: each described after the first, and only while the truth of
         // the state it names is true.
@@ -816,20 +824,20 @@ impl Checker {
     /// can look at what the description has named so far. Which of `App::does` it is, and
     /// how many of the frame's places were in use. `names`: a press's two names for where
     /// (their first place is left in `pressed_at`).
-    fn does(&mut self, does: &ast::Block, names: Option<(&str, &str, u32)>) -> (u32, u32) {
+    fn does(&mut self, does: &ast::Block, names: &[(&str, Type)], line: u32) -> (u32, u32) {
         let (was, floor, loops) = (self.within, self.floor, self.loops);
         self.within = In::Button;
         self.floor = self.slots;
         self.loops = 0;
         self.open();
-        match names {
-            // (One name, for a key: a text.)
-            Some((key, "", line)) => self.pressed_at = self.declare(key, Type::Text, Kind::Let, line),
-            Some((x, y, line)) => {
-                self.pressed_at = self.declare(x, Type::Number, Kind::Let, line);
-                self.declare(y, Type::Number, Kind::Let, line);
+        // (A key's name, a text; where a canvas was pressed, two numbers, and how far the
+        // wheel turned, a whole number; which thing an app is opened at, a whole number:
+        // in places one after another, from `pressed_at`.)
+        for (k, (name, kind)) in names.iter().enumerate() {
+            let at = self.declare(name, kind.clone(), Kind::Let, line);
+            if k == 0 {
+                self.pressed_at = at;
             }
-            None => {}
         }
         let body = self.stmts(does);
         self.close();
@@ -1374,7 +1382,7 @@ impl Checker {
                         e
                     }
                 };
-                let (does, floor) = self.does(does, None);
+                let (does, floor) = self.does(does, &[], line);
                 code::Stmt::Every(every, does, floor)
             }
             StmtKind::Pick { items, into } => {
@@ -1385,10 +1393,28 @@ impl Checker {
                 if core::mem::replace(&mut self.typed_seen, true) {
                     self.problem(line, 1, String::from("a window says what a key does once (`typed key does`, with a `when key` inside for the keys it listens for)"));
                 }
-                let (does, floor) = self.does(does, Some((key.as_str(), "", line)));
+                let (does, floor) = self.does(does, &[(key.as_str(), Type::Text)], line);
                 code::Stmt::Typed(does, floor, self.pressed_at)
             }
-            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released } => {
+            StmtKind::Closing { does } => {
+                if self.in_other || self.in_dialog {
+                    self.problem(line, 1, String::from("what closing the app's window does belongs in its first window, and not in a dialog"));
+                } else if core::mem::replace(&mut self.closing_seen, true) {
+                    self.problem(line, 1, String::from("a window says what closing it does once (`closing does`)"));
+                }
+                let (does, floor) = self.does(does, &[], line);
+                code::Stmt::Closing(does, floor)
+            }
+            StmtKind::Opened { place, does } => {
+                if self.in_other || self.in_dialog {
+                    self.problem(line, 1, String::from("what opening the app at one of its things does belongs in its first window, and not in a dialog"));
+                } else if core::mem::replace(&mut self.opened_seen, true) {
+                    self.problem(line, 1, String::from("a window says what opening the app at one of its things does once (`opened place does`)"));
+                }
+                let (does, floor) = self.does(does, &[(place.as_str(), Type::Whole)], line);
+                code::Stmt::Opened(does, floor, self.pressed_at)
+            }
+            StmtKind::Canvas { wide, tall, fills, draws, pressed, dragged, released, scrolled } => {
                 if *fills {
                     if self.in_other || self.in_dialog {
                         self.problem(line, 1, String::from("a canvas that fills its window belongs in an app's first window, and not in a dialog (elsewhere a canvas says how big it is: `canvas 300 by 200`)"));
@@ -1405,11 +1431,14 @@ impl Checker {
                 let loops = core::mem::replace(&mut self.loops, 0);
                 let drawn = self.block(draws);
                 self.loops = loops;
-                let mut held = [None, None, None];
-                for (k, p) in [pressed, dragged, released].into_iter().enumerate() {
+                let mut held = [None, None, None, None];
+                for (k, p) in [pressed, dragged, released, scrolled].into_iter().enumerate() {
                     held[k] = p.as_ref().map(|p| {
-                        let names = Some((p.x.as_str(), p.y.as_str(), p.line));
-                        let (does, floor) = self.does(&p.does, names);
+                        let mut names = alloc::vec![(p.x.as_str(), Type::Number), (p.y.as_str(), Type::Number)];
+                        if let Some(steps) = &p.steps {
+                            names.push((steps.as_str(), Type::Whole));
+                        }
+                        let (does, floor) = self.does(&p.does, &names, p.line);
                         (does, floor, self.pressed_at)
                     });
                 }
@@ -1433,7 +1462,7 @@ impl Checker {
                     match &s.kind {
                         StmtKind::Item { label, does } => {
                             let words = self.need(label, &Type::Text, "a menu's item");
-                            let (does, floor) = self.does(does, None);
+                            let (does, floor) = self.does(does, &[], line);
                             items.push((s.line, words, does, floor));
                         }
                         _ => self.problem(s.line, 1, String::from("a menu holds items and nothing else: `item \"Words\" does`, the lines of what it does, `end`")),

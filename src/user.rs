@@ -138,11 +138,8 @@ pub mod programs {
     pub static RECORDER: Program = tool("Voice Recorder", super::right::SOUND_IN | super::right::FILES, rgb(246, 247, 250));
     /// The Calendar, Notes and Contacts keep each person's own (the Calendar reads Contacts
     /// for the birthdays).
-    pub static CALENDAR: Program = Program { name: "Calendar", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Calendar.txt", "Contacts.vcf"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
-    pub static NOTES: Program = Program { name: "Notes", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Notes.txt"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
     /// Photo Frame: the screensaver's and the photo frame's four choices, which it may change.
     pub static PHOTO_FRAME: Program = Program { name: "Photo Frame", image: TOOLS, memory_mib: 256, files: &[], own_files: &[], rights: super::right::FILES, settings: &["saver", "saver_wait", "slide_time", "shuffle", "slide_clock", "slide_album", "slide_fill"], background: rgb(246, 247, 250) };
-    pub static CONTACTS: Program = Program { name: "Contacts", image: TOOLS, memory_mib: 256, files: &[], own_files: &["Contacts.vcf"], rights: 0, settings: &[], background: rgb(246, 247, 250) };
 
     /// Music and the media editors: one program, started for one of them in each window.
     static MEDIA: &[u8] = include_bytes!(concat!(env!("THEOS_APPS"), "/media"));
@@ -195,6 +192,13 @@ pub mod programs {
     /// Clock.txt, which the desktop reads to ring them, the Clock closed or not; it needs
     /// nothing else of Theos's.
     pub static CLOCK: Program = Program { name: "Clock", image: DOCS, memory_mib: 512, files: &["Clock.txt"], own_files: &[], rights: 0, settings: &[], background: rgb(250, 250, 252) };
+    /// Notes, written in Bravo (`apps/bravo/notes_app.bravo`): each person's own notes.
+    pub static NOTES: Program = Program { name: "Notes", image: DOCS, memory_mib: 512, files: &[], own_files: &["Notes.txt"], rights: 0, settings: &[], background: rgb(250, 250, 252) };
+    /// Contacts, written in Bravo (`apps/bravo/contacts_app.bravo`): each person's own.
+    pub static CONTACTS: Program = Program { name: "Contacts", image: DOCS, memory_mib: 512, files: &[], own_files: &["Contacts.vcf"], rights: 0, settings: &[], background: rgb(250, 250, 252) };
+    /// The Calendar, written in Bravo (`apps/bravo/calendar_app.bravo`): each person's own
+    /// events, and the birthdays in their Contacts.
+    pub static CALENDAR: Program = Program { name: "Calendar", image: DOCS, memory_mib: 512, files: &[], own_files: &["Calendar.txt", "Contacts.vcf"], rights: 0, settings: &[], background: rgb(250, 250, 252) };
 
     /// The Recording Studio: the only program that may see the screen, hear the computer
     /// and the microphones, see the camera, and save recordings.
@@ -2684,14 +2688,11 @@ fn player(v: u64) -> u32 {
 }
 
 /// The functions of Theos's parts an app may ask for (`call::PART`): those that only work
-/// values out, for what apps carry of the kernel's own code (the contacts', the Calendar's
-/// and Notes' files, spelling, what was meant despite a slip of the fingers, and what an
-/// email says about itself).
-const PARTS_FOR_APPS: [(&str, &[&str]); 6] = [
-    ("contacts", &["read_vcard", "vcard", "birthday_text", "read_birthday"]),
+/// values out, for what apps carry of the kernel's own code (spelling, what was meant
+/// despite a slip of the fingers, and what an email says about itself). (Notes, Contacts
+/// and the Calendar, in Bravo, work their files out with the parts themselves.)
+const PARTS_FOR_APPS: [(&str, &[&str]); 3] = [
     ("spell", &["distance", "sound_key", "sound_keys", "sound_swaps", "edits", "ranked"]),
-    ("calendar", &["read_events", "events_text", "on_day", "years", "birthdays_on", "day_lines", "due", "abs_minutes"]),
-    ("notes", &["read_notes", "notes_text", "in_order", "shown"]),
     ("fuzzy", &["near_all", "near_alls"]),
     ("mail", &["message", "part_head", "default_name", "safe_name"]),
 ];

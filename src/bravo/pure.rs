@@ -68,7 +68,7 @@ fn stmt(s: &Stmt, calls: &mut Vec<u32>) -> bool {
         Stmt::Try(call, _, b) => e(call, calls) && block(b, calls),
         // Showing, starting tasks, and what's on a screen are all about the world.
         Stmt::Show(_) | Stmt::Together(_) | Stmt::Column(_) | Stmt::Row(_) | Stmt::Label(_) | Stmt::Button(..) | Stmt::Field(..) | Stmt::Tick(..) | Stmt::Space => false,
-        Stmt::Every(..) | Stmt::Pick(..) | Stmt::Canvas(..) | Stmt::Dialog(..) | Stmt::Menu(..) | Stmt::Slider(..) | Stmt::Window(..) | Stmt::Typed(..) => false,
+        Stmt::Every(..) | Stmt::Pick(..) | Stmt::Canvas(..) | Stmt::Dialog(..) | Stmt::Menu(..) | Stmt::Slider(..) | Stmt::Window(..) | Stmt::Typed(..) | Stmt::Opened(..) | Stmt::Closing(..) => false,
     }
 }
 

@@ -2639,6 +2639,12 @@ impl<'a> Lower<'a> {
             Stmt::Typed(does, floor, at) => {
                 self.emit(Ins::Typed(does, floor, at));
             }
+            Stmt::Opened(does, floor, at) => {
+                self.emit(Ins::Typed(does, floor, at | 2 << 30));
+            }
+            Stmt::Closing(does, floor) => {
+                self.emit(Ins::Typed(does, floor, 1 << 30));
+            }
             Stmt::Canvas(wide, tall, draws, held) => {
                 self.emit(Ins::CanvasOpen(wide, tall));
                 let (does, floor, at) = held[0].unwrap_or((NOWHERE, 0, 0));
@@ -2649,7 +2655,7 @@ impl<'a> Lower<'a> {
                 self.line = line;
                 for (k, h) in held.iter().enumerate().skip(1) {
                     if let Some((does, floor, at)) = h {
-                        self.emit(Ins::CanvasHeld(*does, *floor, *at | if k == 2 { 1 << 31 } else { 0 }));
+                        self.emit(Ins::CanvasHeld(*does, *floor, *at | [0, 0, 2 << 30, 1 << 30][k]));
                     }
                 }
                 self.emit(Ins::CanvasClose(does, floor, at));
