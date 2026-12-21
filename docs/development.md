@@ -112,6 +112,7 @@ may point the other way now.)
 - [The FAT family's reading in Bravo (2026-12-21)](#the-fat-familys-reading-in-bravo-2026-12-21)
 - [The ACPI interpreter in Bravo (2026-12-21)](#the-acpi-interpreter-in-bravo-2026-12-21)
 - [Machine code for what the kernel's parts do most (2026-12-21, later)](#machine-code-for-what-the-kernels-parts-do-most-2026-12-21-later)
+- [The rest of what kept the parts in the interpreter (2026-12-21, night)](#the-rest-of-what-kept-the-parts-in-the-interpreter-2026-12-21-night)
 
 **Games and 3D**
 
@@ -5224,6 +5225,80 @@ levels, the lid closed, the firmware's `_PTS(3)`, deep sleep) as before; the Cal
 Bravo app full of choices, opened at start and drawn right (the month, today, the moon's
 phases, Christmas and New Year). In the ARM test machine (four cores): the desktop and the
 Calendar, made ready in 124 ms. Both kernels built without a warning.
+
+## The rest of what kept the parts in the interpreter (2026-12-21, night)
+
+The next step after machine code for choices and handed calls: what a count of the
+interpreter's work on the E6530's firmware still showed. Each is machine code now, and every
+check is as before: `acpitest ab` the same on all 94 machines (57,580 steps), the readings
+through the kernel's own battery, lid and thermal code the same as the Rust's, the formula
+engine, the FAT readers and the tags the same, and `bravotest` (1,010 checks).
+
+### What's machine code now
+
+- **`machine`'s 64-bit words** (`add64`, `sub64`, `mul64`, `below64`, `shift_down`), which
+  were calls out of machine code every time, are operations of their own, as `bits_and` and
+  the shifts already were: sums that wrap round as the hardware's do (an `add` with no
+  overflow check on either processor), a comparison with no sign (two conditions new to
+  both processors, below and not below), and a shift right with noughts coming in (`lsr` on
+  ARM, `shr` on the PC). Kept with a program, the format is now 5.
+- **Adding to a list that's a record's field** (`add(change st.objs, v)`, which made every
+  new object): the record and the list each held only here, the value worked out first,
+  added by machine code; a full list made room in by Rust for machine code, as a list of
+  the function's own is.
+- **The last item taken off** (`remove(change l, count(l))`, a stack popped), the item let go
+  of in machine code unless it's its last holder.
+- **Texts joined** (`join(parts, ".")`, every name's path in the namespace), made by Rust for
+  machine code (`native::help`) without going back to the interpreter.
+- **`count(x)`** is known to be a whole number, so `count(x) is 0` and `x[count(x)]` are
+  instructions rather than a tree for the interpreter.
+
+### How fast now
+
+`acpitest ab` on the Pi test machine, from where the last step ended:
+
+| | Rust | Before | Now |
+|---|---|---|---|
+| Loading and starting, the middle machine | 13.5 ms | 173 ms | 150 ms |
+| The methods, the middle machine | 11 ms | 152 ms | 128 ms |
+| All 94 machines' loading, together | 2.2 s | 36.2 s | 28.9 s |
+| All 94 machines' methods, together | 3.2 s | 62.3 s | 47.0 s |
+| The E6530: loading / the methods | 7.3 / 45 ms | 93 / 915 ms | 80 / 735 ms |
+
+So the firmware's code is about 11 times the Rust now on the middle machine (it was 55 on
+the methods before machine code was taught choices and handed calls). Elsewhere: a FAT32
+folder of 1,000 files listed in 11.2 ms (11.9), exFAT 9.1 (9.6), the spreadsheet after an edit
+45.4 ms, the songs' tags 57 ms; the rest as before.
+
+### Found on the way
+
+- A call from Rust had become 0.04 µs dearer (0.35 to 0.39) since Rust could hand a part
+  something to change: the function was looked up by name three times, and the room for
+  what's handed over made even when nothing was. Once each now (0.37).
+- The PC's machine code can't be run on the Pi, so it's checked in the PC test machine by the
+  Terminal's `selftest` (typed in the Terminal; hidden from `help`): each of its programs run
+  with machine code and by the interpreter alone, on the processor Theos is on, and held to
+  each other. It now has twenty, the handed calls, the 64-bit words, records' lists and the
+  lists and texts above among them, and in the PC test machine all twenty showed the same
+  both ways.
+
+### Checked in Theos
+
+In the PC test machine, the thermal table (the fan, the processor held down, off when too
+hot) and the laptop table (the lid, the brightness levels, deep sleep through the
+firmware's `_PTS`) as before, with the part's new machine code (2.9 MB on the PC); in the
+ARM test machine, the Calendar made ready in 127 ms and drawn right. Both kernels built
+without a warning.
+
+### Left
+
+What sends the firmware's code back to the interpreter now, on the E6530: words that whoever
+runs the program answers (`use firmware`'s memory, ports, regions, the clock, waiting),
+which machine code can't call yet; `try ... else` (32,000 times); a table's entry read
+(`st.names[k]`, 55,000); a text compared with nothing (`why is ""`, 31,000). The first is
+what holds hardware's loops back: an HP Pavilion's SMBus wait, every round a sleep and
+five of the embedded controller's registers, gets through 17,783 rounds in its two seconds
+(16,738 before) against the Rust's 901,413.
 
 
 # Games and 3D

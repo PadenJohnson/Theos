@@ -1439,11 +1439,14 @@ What's left of the speed, in order:
    functions written into a big one, so that no function's frame is too big for machine
    code to reach (250 places); and Rust handing a part something to change, rather than a
    copy (`run::call_changing`): the ACPI interpreter's methods 8 times quicker.
-   Left: `machine`'s 64-bit words (`add64`, `below64`, `shift_down`...) as instructions
-   of their own; adding to a list that's a record's field; `try ... else`; a table's
-   entry read; a record's field and a list's item *written* when what's written is
-   counted; texts compared and joined; the interpreter's own functions called from
-   machine code. Each widens what's covered; none needs anything of the language changed.
+   And (21 December, night): `machine`'s 64-bit words (`add64`, `sub64`, `mul64`, `below64`,
+   `shift_down`) as instructions of their own; adding to a list that's a record's field;
+   the last item taken off; texts joined (made by Rust for machine code); `count` known to
+   be a whole number.
+   Left: words that whoever runs the program answers (the kernel's `firmware`, an app's
+   window and files), which machine code can't call yet; `try ... else`; a table's entry
+   read; a record's field and a list's item *written* when what's written is counted;
+   texts compared. Each widens what's covered; none needs anything of the language changed.
 2. **Its own optimiser.** Closing the last of the gap on Theos itself is the long part:
    years of work for C's and Rust's compilers, and now the way: Theos's kernel is to move
    into Bravo (decided 18 December 2026), a part at a time, each only once it's as quick
