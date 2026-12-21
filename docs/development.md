@@ -105,6 +105,7 @@ may point the other way now.)
 - [Six more parts in Bravo: Later.txt, People.txt, contacts, the sensors, the battery and spelling (2026-12-20, last)](#six-more-parts-in-bravo-latertxt-peopletxt-contacts-the-sensors-the-battery-and-spelling-2026-12-20-last)
 - [Seven more parts in Bravo: slips of the fingers, the search, Notes, the Calendar, the processor, the temperatures and the screen's brightness (2026-12-20, later still)](#seven-more-parts-in-bravo-slips-of-the-fingers-the-search-notes-the-calendar-the-processor-the-temperatures-and-the-screens-brightness-2026-12-20-later-still)
 - [What slows Bravo, measured; and five more parts: the firmware's devices and tables, the network's words, email's headers and the settings (2026-12-20, last of all)](#what-slows-bravo-measured-and-five-more-parts-the-firmwares-devices-and-tables-the-networks-words-emails-headers-and-the-settings-2026-12-20-last-of-all)
+- [Values, measured as the kernel runs them; lists that start with room (2026-12-20, night)](#values-measured-as-the-kernel-runs-them-lists-that-start-with-room-2026-12-20-night)
 
 **Games and 3D**
 
@@ -4561,6 +4562,80 @@ times: 200,000 returns of a list, 300,000 counts of a text, 300,000 of Bravo's w
   as the search does.) Ready as a Pi in 0.4 to 1.6 ms; machine code devices 50,728 bytes,
   tables 49,528, network 26,732, mail 170,364, settings 38,012 (on the PC 67,346, 67,688,
   35,167, 227,476 and 52,160).
+
+## Values, measured as the kernel runs them; lists that start with room (2026-12-20, night)
+
+The first of six bigger pieces: what Bravo's values cost, since the last account found the
+time "in making and letting go of values". Measured again, that was only partly so.
+
+### Measured as the kernel runs
+
+`tools/bravotest` counts every piece of memory taken and given back (an atomic sum each
+time, to check programs let go of what they take); the kernel counts nothing of the kind.
+`bravotest engine` now counts nothing while it times, and times the fuzzy matching as well
+(5,000 names, as `bravotest seven` holds it against the Rust). The fuzzy matching went from
+128 to 134 ms to 122 ms; the key, the EDID reader and the unpacker moved less than their own
+noise (5.6 to 5.7 µs, 12.2 µs, 3.7 ms). Rust's fuzzy matching went from 24.5 ms to 19.4, so
+Bravo was 6.3 times Rust there.
+
+### What the four make, counted
+
+Counted for a while in `Counted::new` and the allocator, by kind and by length, then taken
+out again:
+
+| | Pieces of memory | Made bigger | Values made |
+|---|---|---|---|
+| A key typed | 4 | 0 | a text and a list of 4 to 7 |
+| A TV's EDID read | 22 | 1 | 6 lists or records (2 empty), 3 lists of bytes |
+| 5,000 names looked through | 209,989 (42 a name) | 85,142 (17 a name) | 35,001 texts (nearly all 4 to 23 letters), 49,995 lists (39,995 made empty), 19,997 lists of bytes |
+| docs/language.md unpacked | 171 | 202 | 62 lists, texts and lists of bytes, and 30 others |
+
+None was copied to be changed: a value about to change was always its holder's own.
+
+### Where the time goes, profiled
+
+`perf` at 4,000 samples a second on a Pi 4, nothing counted:
+
+| | Machine code | Memory taken, given back, made bigger | The interpreter, `help`, the call |
+|---|---|---|---|
+| 5,000 names looked through | 35% | about a quarter | about a fifth |
+| A TV's EDID read | 29% | about an eighth | about a quarter |
+| A key typed | 8% | about a sixteenth | about seven tenths |
+
+The last account's "machine code is under 3%" counted machine code an address at a time;
+taken together it's the biggest single share. The unpacker takes almost no memory at all, so
+its 6 times Rust is all machine code. A key is mostly the interpreter: the keys' part
+compares texts, which machine code leaves to it.
+
+### Changed, and kept
+
+- **An empty list starts with room for eight** with its first item (it was four, then
+  eight, sixteen...), in the interpreter (`run::push_own`) and for machine code
+  (`native::help`); the memory counted against a program for it is as before. Most lists
+  made empty get more than four items: the fuzzy matching's lists were made bigger 45,147
+  times instead of 85,142.
+- **A call's places are made in one sweep and let go of in one** (`run::places`,
+  `run::let_go_down_to`): a place holding a number, a truth or nothing owns no memory, so it
+  isn't let go of on its own.
+
+| | Before | After | Rust |
+|---|---|---|---|
+| 5,000 names looked through | 122 ms | 110 ms | 19.4 ms (5.7 times) |
+| A TV's EDID read | 12.2 µs | 10.7 µs | 0.6 µs |
+| An HDMI TV's EDID | 17.7 µs | 14.7 µs | 0.7 µs |
+| A key typed | 5.6 to 5.7 µs | 5.2 µs | |
+| docs/language.md unpacked | 3.7 ms | 3.7 ms | 0.62 ms |
+
+### Left, and why
+
+- **A list's count and items in one piece of memory** would halve the pieces (the fuzzy
+  matching's 42 a name to 21) and save at most half of its quarter, but every piece of
+  machine code that reads a list's items, and the way a list grows under it, would change.
+  The machine code itself is the bigger share.
+- **Short texts inside the value itself** (16 bytes hold 14 letters, enough for nearly every
+  word the fuzzy matching makes) would change every word of Bravo that reads a text.
+- So the next work for speed is the machine code itself (the unpacker, a third of the fuzzy
+  matching) and texts compared in machine code (most of a key).
 
 # Games and 3D
 
