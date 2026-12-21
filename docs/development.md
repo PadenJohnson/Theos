@@ -104,6 +104,7 @@ may point the other way now.)
 - [Fields held through loops, steps written out, and shorter instructions (2026-12-20, after)](#fields-held-through-loops-steps-written-out-and-shorter-instructions-2026-12-20-after)
 - [Six more parts in Bravo: Later.txt, People.txt, contacts, the sensors, the battery and spelling (2026-12-20, last)](#six-more-parts-in-bravo-latertxt-peopletxt-contacts-the-sensors-the-battery-and-spelling-2026-12-20-last)
 - [Seven more parts in Bravo: slips of the fingers, the search, Notes, the Calendar, the processor, the temperatures and the screen's brightness (2026-12-20, later still)](#seven-more-parts-in-bravo-slips-of-the-fingers-the-search-notes-the-calendar-the-processor-the-temperatures-and-the-screens-brightness-2026-12-20-later-still)
+- [What slows Bravo, measured; and five more parts: the firmware's devices and tables, the network's words, email's headers and the settings (2026-12-20, last of all)](#what-slows-bravo-measured-and-five-more-parts-the-firmwares-devices-and-tables-the-networks-words-emails-headers-and-the-settings-2026-12-20-last-of-all)
 
 **Games and 3D**
 
@@ -4475,6 +4476,91 @@ replaces (kept in `tools/bravotest/src/reference/`; `bravotest seven` runs just 
   "gardn" and saves through the part; Contacts finds Anna Forester from "forrester". The
   Rust is about as long as before: handing values over and the new guards took the lines the
   moved logic gave back (`math::fuzzy`'s 131 among them).
+
+## What slows Bravo, measured; and five more parts: the firmware's devices and tables, the network's words, email's headers and the settings (2026-12-20, last of all)
+
+### The compiler's next lessons, tried and measured
+
+The fuzzy matching was 5 times slower than its Rust, and the guess was that machine code
+going back to the interpreter was why: for Bravo's own words (`words_in`, `bytes_of_text`,
+`contains`, `count` of a text), for calls that hand a list over to be changed, and for a
+`return` of a list to a call the interpreter made. Counted (a counter for each instruction
+for a while, taken out again), 5,000 names looked through ten times went back about 900,000
+times: 200,000 returns of a list, 300,000 counts of a text, 300,000 of Bravo's words, and
+100,000 places let go of whose kind wasn't known.
+
+- **Tried:** `native::help` carrying out the words that only work a value out (`data`'s,
+  and `machine`'s but the files and the computer's) and the words on texts, counted as the
+  interpreter counts them; their parts worked out first; the kinds of their answers known.
+  Going back fell from 900,000 times to 320,000, and the time didn't change: 130 ms before
+  and after. Typing a key with the keys in Bravo was 5% slower (5.5 µs to 5.9), from the
+  words on texts done by `help` and from knowing their answers' kinds. Calls handing a list
+  over to be changed were no slower than calls handing values (1.45 s against 1.50 for the
+  bench).
+- **Kept** (each costs nothing measured): a whole number or number written with a minus
+  sign is a constant (`-1` was worked out each time), and the answers of the words Bravo
+  itself does (`data`'s, `machine`'s) have known kinds, so a place holding one is let go of
+  in machine code.
+- **Taken out again:** the rest. A profile of the bench found where the time is: making and
+  letting go of values. Machine code is under 3% of it. Asking for memory and giving it back
+  is a fifth, a tenth is `bravotest`'s own count of memory (an atomic sum each time, which
+  the kernel doesn't have), and every list and text is two pieces of memory, its count and
+  its items. So the next lesson for speed is values themselves: one piece of memory for a
+  short list or text, and fewer made at all. Compiler work on machine code alone won't close
+  this gap.
+
+### Five more parts in Bravo
+
+| Part | In Bravo | Left in Rust |
+|---|---|---|
+| `devices.bravo` | EISA IDs, what kind of device the IDs make one (lid, buttons, a HID-over-I2C touchpad or touch screen), the resources a device lists (`_CRS`: its I2C bus, the GPIO pin or interrupt it calls with, a range of memory, a PCI link's IRQ), the touch-screen guess, the built-in screen's brightness control first, where each PCI device's interrupt pins go (`_PRT`) and the log's line | running the firmware's code, looking its names up |
+| `tables.bravo` | the RSDP, the root table's pointers and each table's length; the MADT's I/O APICs, ISA overrides and routes, local APICs, the GIC and the cores; the HPET, the ACPI timer, ECAM, the serial port, PSCI, the DSDT's place, which Raspberry Pi, RP1's place | mapping the tables' memory (the list of tables now worked out once) |
+| `network.bravo` | what a network card is called (makers and models by PCI ID), "WiFi.txt" read and written | everything a card does |
+| `mail.bravo` | a message's headers (folded lines joined), words in them in any character set (`=?charset?B?..?=` and `?Q?`), who it's from as a name, its date as a moment (any time zone), each part's type, encoding, character set, boundary and file name (RFC 2231's too), names for attachments without one and made safe | the bytes: mailboxes, parts, base64 and quoted-printable bodies, attachments |
+| `settings.bravo` | Settings.txt read (every choice checked), written, and made for a new computer (bigger text on a very big screen) | the settings as the kernel reads them; the lists Settings shows, whose lengths it hands over (`Lists`) |
+
+- **`parts::ask` takes `list of byte`**, a byte each, from a list of whole numbers from 0
+  to 255, and gives one back the same way: the firmware's tables (a DSDT can be megabytes)
+  aren't sixteen bytes an item on their way in.
+- **The firmware's tables are read through Bravo at start**, before anything else runs: on
+  a PC the part finds the I/O APIC, the HPET and the ACPI timer the timer is measured
+  against; on ARM the serial port, the interrupt controller, the cores and PCI's
+  configuration space. A part made ready that early isn't timed (`cpu::us_known`): on a PC,
+  measuring the clock then would wait for timer ticks that hadn't started (the first test
+  boot stopped there).
+- **Mail asks the kernel's part** through `call::PART` for a message's headers, then each
+  part's (`message`, `part_head`, `default_name`, `safe_name`), and keeps who it's from as a
+  name (worked out once, not each time a row is drawn). `tools/mailtest`, which hadn't built
+  since Mail moved to `apps/tools`, builds again, with `tools/bravotest`'s stand-in for the
+  parts.
+- **Checked** in `tools/bravotest` (`bravotest five`), with machine code and without: 3,000
+  IDs, 2,000 lists of IDs and kinds, 3,000 resource templates (made as firmware writes them,
+  a third damaged), 2,000 touch-screen guesses and backlight orders, PCI routes and their
+  lines (24,113 asked); 3,000 MADTs (a third damaged) with every ISA route, and 3,000 each
+  of the other tables at lengths round where their fields are, RSDPs, root tables, Pi
+  headers, 300 DSDTs (102,300 asked); what 984 cards are called, and 1,050 WiFi.txt files;
+  2,400 header blocks as mail programs write them, damaged too; 1,200 settings files and
+  630 screens' sizes. 950 checks in all. Against the Rust it replaces, `acpitest` over the
+  91 laptops' tables says what it said before (but for times and the firmware's own
+  counters), and `mailtest` over real .eml and .mbox files gives the same names, subjects
+  (German, French, Japanese), dates and attachments, to the byte.
+- **What holding them against the Rust found.** The Rust read the DSDT's place from bytes 40
+  to 43 of the FADT however short it was: a FADT of fewer than 44 bytes would have stopped
+  the kernel at start; Bravo says there's no DSDT. Mail stopped on a time zone whose first
+  letters cut a letter in two ("+aé0"; 4 of the 2,400 blocks). Bravo calls a date with a
+  number of ten figures or more unreadable (0), where the Rust worked on and ran past what
+  its numbers hold.
+- **Nothing written over that couldn't be read**, as with the last parts: WiFi.txt, and the
+  settings (a settings file the part can't read keeps every settings file as it is, this
+  start).
+- **In the test machine**: both kernels start with their tables, devices and settings read
+  in Bravo, and `selftest=parts` checks each of the five on something it should know (6.0
+  ms as a Pi). Mail opens a message with its subject in German, French and Japanese read by
+  the part; `selftest=people` writes each person's settings through it. (That selftest had
+  failed since Notes became an app of its own; it reads the desktop's copy of the notes now,
+  as the search does.) Ready as a Pi in 0.4 to 1.6 ms; machine code devices 50,728 bytes,
+  tables 49,528, network 26,732, mail 170,364, settings 38,012 (on the PC 67,346, 67,688,
+  35,167, 227,476 and 52,160).
 
 # Games and 3D
 

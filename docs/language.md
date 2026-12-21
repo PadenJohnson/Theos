@@ -1506,10 +1506,12 @@ stops making things from taking the computer's memory.
    parts are the EDID reader, the alarms, the days, the towns with the sun and the moon,
    the keys with the 40 keyboard layouts, the SMBIOS reader, Later.txt, People.txt,
    contacts, the sensor chips, the battery's figures, spelling's suggestions, the fuzzy
-   matching, the search's ranking, Notes, the Calendar, the processor's and thermal packages
-   and the screen's brightness levels (`src/parts/`), whose machine code the kernel carries apart, once, among its own code.
+   matching, the search's ranking, Notes, the Calendar, the processor's and thermal packages,
+   the screen's brightness levels, the firmware's devices and ACPI tables, the network's
+   words, email's headers and the settings (`src/parts/`), whose machine code the kernel carries apart, once, among its own code.
    The kernel asks one with values (`parts::ask`), checked against the types its function
-   takes; apps ask a few of them through the kernel (`call::PART`). Next, each when it measures as worth it: Theos's own
+   takes (a `list of byte` from whole numbers from 0 to 255); apps ask a few of them through
+   the kernel (`call::PART`). Next, each when it measures as worth it: Theos's own
    programs made ready when Theos is built, so their first opening is quick too (once
    that costs more than about 50 ms on a Pi 4); programs kept on the drive between restarts, once there's a key the drive
    doesn't hold to seal them with (the security chip: a changed file must never run as a

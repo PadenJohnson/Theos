@@ -675,7 +675,9 @@ computer, without the internet.
   Latin-1, Windows-1252 and the "encoded-word" form, whether base64 or quoted-printable), as
   do messages made of several parts (a plain-text and an HTML version, plus attachments); an
   HTML-only message is shown as readable text. Nothing is ever sent — Mail only reads the
-  files. *Checked (tools/mailtest) against messages saved by Python's email library: plain
+  files. What a message says about itself (its headers in any language, who it's from, its
+  date, its parts' types and file names) is read by the kernel's part in Bravo
+  `src/parts/mail.bravo` (since 20 December 2026); the bytes are the app's. *Checked (tools/mailtest) against messages saved by Python's email library: plain
   and UTF-8 text, multipart with attachments (every attachment byte for byte), quoted-printable
   Latin-1, HTML-only, and an mbox of several messages; the app's list and reader were checked
   in QEMU.*
@@ -1668,7 +1670,9 @@ Kids mode.
   of it in Theos: the key from the password, the four-way and group key handshakes, AES
   (CCMP) encryption of every frame. The radio: Intel's Centrino Advanced-N 6205, 6200 and
   Ultimate-N 6300, with Intel's firmware from the stick's `firmware` folder; other Wi-Fi is
-  named, with the cable suggested. Same rules as the cable: nothing beyond the link, ever.
+  named, with the cable suggested (cards are named, and the networks joined kept in
+  WiFi.txt, by the kernel's part in Bravo `src/parts/network.bravo`). Same rules as the
+  cable: nothing beyond the link, ever.
   *The station checked against a real router (Linux's hostapd on a simulated radio, 26
   checks: wrong password refused, joined, an address, the printer found and printed to,
   the router's key change); on a real laptop (a Latitude E6530's 6205) it found 9 networks,
@@ -1752,7 +1756,10 @@ Kids mode.
   controllers, or switch them off: the timer is the processor's own (each core's local APIC),
   its speed measured at start against the HPET or the ACPI timer, and the keyboard and mouse
   come through the I/O APIC. Older PCs without those keep the old way, and so does any PC
-  whose new timer doesn't tick (it's checked at start).
+  whose new timer doesn't tick (it's checked at start). Where those are, as the firmware's
+  ACPI tables say, is read by the kernel's part in Bravo `src/parts/tables.bravo` (since 20
+  December 2026), and so are a laptop's devices (`devices.bravo`: touchpads, touch screens,
+  lid, buttons, brightness, PCI interrupt routes).
 
 - Every processor core is used: photo thumbnails are decoded together, the screen is scaled
   on all cores, and a playing video's pictures are decoded on a core of their own.
@@ -1909,7 +1916,9 @@ Kids mode.
 
 ## Settings
 
-In sections with a sidebar, saved in Theos storage:
+In sections with a sidebar, saved in Theos storage (Settings.txt, read and written by the
+kernel's part in Bravo `src/parts/settings.bravo` since 20 December 2026, every choice
+checked; a file that couldn't be read is never written over):
 
 - **Appearance**: background, the highlight colour (see above), and text and icon size (Normal / Large / Extra large, the whole
   desktop scaled, which also helps on 4K screens; **sharp at every size** (new): the
