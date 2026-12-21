@@ -121,6 +121,8 @@ struct Out {
     pictures: u32,
     clock_due: Vec<Option<u64>>,
     waiting: Option<u64>,
+    /// An app that says what closing its window does has been told it's closing.
+    closing_told: bool,
     /// The room an app's window has for a canvas that fills it (a test's `size W H` line
     /// changes it); how tall letters are just now, for saying how wide words are; and the
     /// program's own paper's size, while a canvas is what's drawn on.
@@ -144,7 +146,7 @@ struct Out {
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -231,8 +233,10 @@ impl Host for Out {
                     }
                     Widget::Every(seconds, _) => out.show(&format!("{}every {} seconds", pad, seconds)),
                     Widget::Keys(_) => out.show(&format!("{}keys are heard", pad)),
+                    Widget::Opened(_) => out.show(&format!("{}opening it at one of its things is heard", pad)),
+                    Widget::Closing(_) => out.show(&format!("{}its closing is heard", pad)),
                     Widget::Canvas(wide, tall, picture, held) => out.show(&format!(
-                        "{}canvas {} by {} (picture {}){}{}{}{}",
+                        "{}canvas {} by {} (picture {}){}{}{}{}{}",
                         pad,
                         wide,
                         tall,
@@ -240,7 +244,8 @@ impl Host for Out {
                         if held.fills { ", fills the window" } else { "" },
                         if held.pressed.is_some() { ", can be pressed" } else { "" },
                         if held.dragged.is_some() { ", follows the pointer held down" } else { "" },
-                        if held.released.is_some() { ", is told when it's let go" } else { "" }
+                        if held.released.is_some() { ", is told when it's let go" } else { "" },
+                        if held.scrolled.is_some() { ", is told of the wheel" } else { "" }
                     )),
                     Widget::Window(title, size, inside, ..) => {
                         out.show(&format!("{}window {:?} {} by {}", pad, title.as_str(), size.0, size.1));
@@ -270,7 +275,7 @@ impl Host for Out {
                         out.push(t);
                         usable(inside, out);
                     }
-                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) | Widget::Keys(..) => out.push(t),
+                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) | Widget::Keys(..) | Widget::Opened(..) | Widget::Closing(..) => out.push(t),
                     _ => {}
                 }
             }
@@ -317,6 +322,15 @@ impl Host for Out {
                     self.clock = self.clock.max(until);
                     self.waiting = None;
                 }
+            }
+        }
+        // (Closed, by the script or at its end: an app that says what closing does is
+        // told first, and closed the time after.)
+        if self.answers.front().is_none_or(|l| l == "close") && !self.closing_told {
+            if let Some(id) = everything.iter().find_map(|t| if let Widget::Closing(id) = t { Some(*id) } else { None }) {
+                self.closing_told = true;
+                self.show("[closing]");
+                return Ok(Event::Closing(id));
             }
         }
         let Some(line) = self.answers.pop_front() else {
@@ -388,6 +402,18 @@ impl Host for Out {
                     _ => None,
                 }
             }
+            // `wheel 10 20 3`: the wheel turned three steps down the page with the pointer
+            // there over a canvas (`-3`: up).
+            "wheel" => {
+                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<f64>().ok());
+                match (numbers.next(), numbers.next(), numbers.next()) {
+                    (Some(x), Some(y), Some(steps)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, held) = t { held.scrolled } else { None }).nth(nth - 1).map(|id| Event::Scrolled(id, x, y, steps as i64)),
+                    _ => None,
+                }
+            }
+            // `open 3`: Theos opens the app at the third of its things (as the Applications
+            // menu's search does).
+            "open" => rest.trim().parse::<i64>().ok().and_then(|place| everything.iter().find_map(|t| if let Widget::Opened(id) = t { Some(Event::Opened(*id, place)) } else { None })),
             // `key 7`, `key enter`: a key pressed in the window, heard if it says what keys do.
             "key" => all.iter().find_map(|t| if let Widget::Keys(id) = t { Some(Event::Key(*id, rest.to_string())) } else { None }),
             // `size 300 400`: the room a canvas that fills the window has from now on.
@@ -555,6 +581,29 @@ impl Host for Out {
                 "daylight" => Value::Whole(8 * 60 + 32),
                 "moon" => Value::Text(bravo::share::Counted::new(String::from("Waxing crescent"))),
                 "moon_lit" => Value::Whole(24),
+                // (A few days with a holiday, the moon's changes on four days of every
+                // month, and the same sun and moon in words every day.)
+                "holiday_on" | "moon_change_on" | "sun_on" | "moon_on" => {
+                    let w = |k: usize| if let Some(Value::Whole(w)) = args.get(k) { *w } else { 0 };
+                    let text = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
+                    match function {
+                        "holiday_on" => text(match (w(1), w(2)) {
+                            (1, 1) => "New Year's Day",
+                            (12, 24) => "Christmas Eve",
+                            (12, 25) => "Christmas Day",
+                            _ => "",
+                        }),
+                        "moon_change_on" => Value::Whole(match w(2) {
+                            9 => 0,
+                            17 => 1,
+                            24 => 2,
+                            1 => 3,
+                            _ => -1,
+                        }),
+                        "sun_on" => text("Sunrise 7:59 AM, sunset 4:31 PM"),
+                        _ => text("Waxing crescent moon, 24% lit"),
+                    }
+                }
                 _ => Value::Text(bravo::share::Counted::new(bravo::kit::weekday(2026, 12, 14).to_string())),
             });
         }
@@ -598,7 +647,7 @@ impl Host for Out {
             // (Every picture here is 64 by 48, but one whose name begins "missing".)
             ("picture_wide" | "picture_tall", [Value::Text(name)]) => Value::Whole(if name.starts_with("missing") { 0 } else if function == "picture_wide" { 64 } else { 48 }),
             ("picture" | "picture_sized", [Value::Text(name), ..]) if name.starts_with("missing") => return Err(format!("there's no picture called `{}` in the program's folder or beside the program", name)),
-            ("key" | "pointer_down" | "sounding", _) => Value::Truth(false),
+            ("key" | "pointer_down" | "sounding" | "saying", _) => Value::Truth(false),
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
             ("next_frame", _) => {
                 self.frames += 1;
@@ -1163,6 +1212,20 @@ fn from_files(score: &mut Score) {
         let stem = path.file_stem().unwrap().to_string_lossy().to_string();
         let name = format!("apps/{}", stem);
         let source = std::fs::read_to_string(&path).expect("reading an app");
+        // (A file the apps use, not an app of its own, as the box Notes writes in: it's
+        // right, and in the standard form.)
+        if !source.lines().any(|l| l.starts_with("app ")) {
+            if score.bless {
+                continue;
+            }
+            let wrapped = format!("use \"{}\"\n\nfunction main()\nend\n", stem);
+            score.check(&format!("{} is right", name), compiled(&wrapped, &shipped).is_ok(), || format!("{:?}", compiled(&wrapped, &shipped).err().map(|p| p.iter().map(|p| p.to_string()).collect::<Vec<_>>())));
+            match bravo::format(&source) {
+                Err(p) => score.check(&format!("{} is in the standard form", name), false, || format!("{}", p)),
+                Ok(formatted) => score.check(&format!("{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+            }
+            continue;
+        }
         let script = tests().join("apps").join(format!("{}.in", stem));
         let answers = std::fs::read_to_string(&script).unwrap_or_default();
         score.held(&name, &told_app(&source, &answers, &shipped), &script.with_extension("out"));

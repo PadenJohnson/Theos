@@ -1,0 +1,41 @@
+-- An app told of the wheel over its canvas and of being opened at one of its things, that
+-- reads aloud and asks Theos about days.
+
+use graphics
+use sound
+use time
+
+app "Wheel"
+
+state
+    top: whole = 0
+    shown: whole = 0
+    said: text = ""
+end
+
+window "Wheel: line {top + 1}, thing {shown}" size 300 by 200
+    label "{said}"
+    canvas fills
+        background(white)
+        ink(black)
+        for k from 1 to 4
+            write("Line {top + k}", 10, k * 20)
+        end
+    pressed x, y does
+        say("Line {top + 1}")
+        said = "reading: {saying()}"
+    scrolled x, y, steps does
+        top = max(top + steps, 0)
+        said = "wheel at {x}, {y}: {steps}"
+    end
+    opened place does
+        shown = place
+        stop_saying()
+        let christmas = holiday_on(2026, 12, 25)
+        let moon = moon_change_on(2026, 12, 24)
+        said = "{christmas}; moon {moon}; {holiday_on(2026, 12, 26)}|{sun_on(2026, 12, 26)}|{moon_on(2026, 12, 26)}"
+    end
+    closing does
+        said = "closing at line {top + 1}"
+    end
+end

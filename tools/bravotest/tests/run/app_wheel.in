@@ -1,0 +1,6 @@
+wheel 20 30 3
+wheel 20 30 -1
+wheel 20 30 -5
+open 4
+at 10 10
+close

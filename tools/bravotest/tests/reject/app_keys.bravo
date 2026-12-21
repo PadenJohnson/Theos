@@ -69,3 +69,105 @@ function main()
     round_box(1, 2, 3, 4)
     show written_wide(5)
 end
+---
+use graphics
+
+app "Wheel"
+
+state
+    n: whole = 0
+end
+
+window "Wheel"
+    canvas 100 by 100
+        background(white)
+    scrolled x, y does
+        n = 1
+    end
+end
+---
+use graphics
+
+app "Order"
+
+state
+    n: whole = 0
+end
+
+window "Order"
+    canvas 100 by 100
+        background(white)
+    scrolled x, y, steps does
+        n = steps
+    pressed x, y does
+        n = 2
+    end
+end
+---
+app "Opened"
+
+state
+    n: whole = 0
+    more: truth = false
+end
+
+window "Opened"
+    opened place does
+        n = place
+    end
+    opened again does
+        n = again
+    end
+    if more then
+        dialog "More"
+            opened inside does
+                n = inside
+            end
+        end
+    end
+end
+
+window "Other" when more
+    opened place does
+        n = place
+    end
+    closing does
+        n = 0
+    end
+end
+---
+app "Closing"
+
+state
+    n: whole = 0
+end
+
+window "Closing"
+    closing does
+        n = 1
+    end
+    closing does
+        n = 2
+    end
+end
+---
+use graphics
+
+app "Kinds"
+
+state
+    n: whole = 0
+    words: text = ""
+end
+
+window "Kinds"
+    opened place does
+        words = place
+    end
+    canvas 100 by 100
+        background(white)
+    scrolled x, y, steps does
+        words = steps
+        n = x
+    end
+end

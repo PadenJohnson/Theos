@@ -1,0 +1,101 @@
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 1", 10, 20)]
+[graphics write("Line 2", 10, 40)]
+[graphics write("Line 3", 10, 60)]
+[graphics write("Line 4", 10, 80)]
+[canvas done]
+[window "Wheel: line 1, thing 0" 300 by 200]
+    label ""
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[wheel 20 30 3]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 4", 10, 20)]
+[graphics write("Line 5", 10, 40)]
+[graphics write("Line 6", 10, 60)]
+[graphics write("Line 7", 10, 80)]
+[canvas done]
+[window "Wheel: line 4, thing 0" 300 by 200]
+    label "wheel at 20, 30: 3"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[wheel 20 30 -1]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 3", 10, 20)]
+[graphics write("Line 4", 10, 40)]
+[graphics write("Line 5", 10, 60)]
+[graphics write("Line 6", 10, 80)]
+[canvas done]
+[window "Wheel: line 3, thing 0" 300 by 200]
+    label "wheel at 20, 30: -1"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[wheel 20 30 -5]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 1", 10, 20)]
+[graphics write("Line 2", 10, 40)]
+[graphics write("Line 3", 10, 60)]
+[graphics write("Line 4", 10, 80)]
+[canvas done]
+[window "Wheel: line 1, thing 0" 300 by 200]
+    label "wheel at 20, 30: -5"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[open 4]
+[sound stop_saying()]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 1", 10, 20)]
+[graphics write("Line 2", 10, 40)]
+[graphics write("Line 3", 10, 60)]
+[graphics write("Line 4", 10, 80)]
+[canvas done]
+[window "Wheel: line 1, thing 4" 300 by 200]
+    label "Christmas Day; moon 2; |Sunrise 7:59 AM, sunset 4:31 PM|Waxing crescent moon, 24% lit"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[at 10 10]
+[sound say("Line 1")]
+[sound saying()]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 1", 10, 20)]
+[graphics write("Line 2", 10, 40)]
+[graphics write("Line 3", 10, 60)]
+[graphics write("Line 4", 10, 80)]
+[canvas done]
+[window "Wheel: line 1, thing 4" 300 by 200]
+    label "reading: false"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[closing]
+[canvas 1: 480 by 320]
+[graphics background(#ffffff)]
+[graphics ink(#000000)]
+[graphics write("Line 1", 10, 20)]
+[graphics write("Line 2", 10, 40)]
+[graphics write("Line 3", 10, 60)]
+[graphics write("Line 4", 10, 80)]
+[canvas done]
+[window "Wheel: line 1, thing 4" 300 by 200]
+    label "closing at line 1"
+    canvas 480 by 320 (picture 1), fills the window, can be pressed, is told of the wheel
+    opening it at one of its things is heard
+    its closing is heard
+[close]

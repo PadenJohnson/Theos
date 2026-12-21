@@ -1,0 +1,69 @@
+size 680 520
+at 100 485
+at 600 480
+key A
+key n
+key n
+key tab
+key 5
+key 5
+key 5
+key 1
+key 2
+key tab
+key tab
+key tab
+key tab
+key 6
+key /
+key 4
+key /
+key 1
+key 9
+key 4
+key 5
+key tab
+key L
+key o
+key v
+key e
+key s
+key enter
+key t
+key e
+key a
+at 600 480
+at 100 485
+key Z
+key o
+key e
+key enter
+key 9
+key enter
+key enter
+key enter
+key enter
+key 1
+key 3
+key /
+key 4
+at 600 480
+key J
+at 600 480
+key z
+key o
+key a
+key esc
+key down
+key up
+at 490 480
+at 500 130
+key backspace
+at 600 480
+at 600 480
+at 380 290
+at 470 480
+at 600 480
+at 380 290
+key ctrl+z
+open 2

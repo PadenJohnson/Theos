@@ -1,0 +1,29 @@
+size 640 540
+at 90 270
+at 90 270
+key T
+key e
+key a
+at 220 190
+at 410 190
+at 540 190
+at 400 290
+at 270 390
+at 360 345
+at 500 465
+at 500 130
+at 100 465
+at 570 445
+key right
+key down
+wheel 100 200 -1
+key T
+key down
+key right
+key right
+key right
+key right
+key enter
+key esc
+at 300 35
+at 250 35

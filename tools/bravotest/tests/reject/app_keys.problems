@@ -26,3 +26,28 @@ line 3: there's no function called `round_box` (it's one of the `graphics` sub-l
     | round_box(1, 2, 3, 4)
 line 4: there's no function called `written_wide` (it's one of the `graphics` sub-language's words: `use graphics` at the top of the program brings them in)
     | show written_wide(5)
+# 5
+line 12: a third name, for how many steps the wheel turned (`scrolled x, y, steps does`) was expected here, not `does`
+    | scrolled x, y does
+# 6
+line 14: `pressed` goes before `scrolled`: after what draws a canvas come `pressed`, then `dragged`, then `released`, then `scrolled` (any of them)
+    | pressed x, y does
+# 7
+line 12: a window says what opening the app at one of its things does once (`opened place does`)
+    | opened again does
+line 17: what opening the app at one of its things does belongs in its first window, and not in a dialog
+    | opened inside does
+line 25: what opening the app at one of its things does belongs in its first window, and not in a dialog
+    | opened place does
+line 28: what closing the app's window does belongs in its first window, and not in a dialog
+    | closing does
+# 8
+line 11: a window says what closing it does once (`closing does`)
+    | closing does
+# 9
+line 12: what's put here needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | words = place
+line 17: what's put here needs `text`, but this is `whole` (`text(...)` turns it into text, or put it in a text as `{...}`)
+    | words = steps
+line 18: what's put here needs `whole`, but this is `number` (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)
+    | n = x

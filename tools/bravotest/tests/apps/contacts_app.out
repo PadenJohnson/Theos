@@ -1,0 +1,286 @@
+    "Type to find someone"
+    "No one yet"
+    "+  Add someone"
+    "Your address book is empty"
+    "Click \"Add someone\" for family, friends, the doctor..."
+[size 680 520]
+[at 100 485]
+    "Someone new"
+    "Name"
+    ""
+    "Mobile phone"
+    ""
+    "Home phone"
+    ""
+    "Email"
+    ""
+    "Address"
+    ""
+    "Birthday"
+    ""
+    "For example \"June 4, 1945\" or \"June 4\""
+    "Notes"
+    ""
+    "Tab or Enter: the next box"
+    "Save"
+    "Cancel"
+[at 600 480]
+    "A name is "
+    "needed."
+[key A]
+    "A"
+    "Tab or Enter: the next box"
+[key n]
+    "An"
+[key n]
+    "Ann"
+[key tab]
+[key 5]
+    "5"
+[key 5]
+    "55"
+[key 5]
+    "555"
+[key 1]
+    "5551"
+[key 2]
+    "55512"
+[key tab]
+[key tab]
+[key tab]
+[key tab]
+[key 6]
+    "6"
+[key /]
+    "6/"
+[key 4]
+    "6/4"
+[key /]
+    "6/4/"
+[key 1]
+    "6/4/1"
+[key 9]
+    "6/4/19"
+[key 4]
+    "6/4/194"
+[key 5]
+    "6/4/1945"
+[key tab]
+[key L]
+    "L"
+[key o]
+    "Lo"
+[key v]
+    "Lov"
+[key e]
+    "Love"
+[key s]
+    "Loves"
+[key enter]
+    ""
+[key t]
+    "t"
+[key e]
+    "te"
+[key a]
+    "tea"
+[at 600 480]
+[store write_file "Contacts.vcf"]
+    | BEGIN:VCARD
+    | VERSION:3.0
+    | FN:Ann
+    | N:;Ann;;;
+    | TEL;TYPE=CELL:55512
+    | BDAY:1945-06-04
+    | NOTE:Loves\ntea
+    | END:VCARD
+    "Type to find someone"
+    "A"
+    "A"
+    "Ann"
+    "Mobile"
+    "55512"
+    "June 4, 1945 (81 this "
+    "year)"
+    "Change"
+    "Delete"
+[at 100 485]
+    "Someone new"
+    "Name"
+    ""
+    "Mobile phone"
+    ""
+    "Home phone"
+    ""
+    "Email"
+    ""
+    "Address"
+    ""
+    ""
+    "For example \"June 4, 1945\" or \"June 4\""
+    ""
+    "Tab or Enter: the next box"
+    "Save"
+    "Cancel"
+[key Z]
+    "Z"
+[key o]
+    "Zo"
+[key e]
+    "Zoe"
+[key enter]
+[key 9]
+    "9"
+[key enter]
+[key enter]
+[key enter]
+[key enter]
+[key 1]
+    "1"
+[key 3]
+    "13"
+[key /]
+    "13/"
+[key 4]
+    "13/4"
+[at 600 480]
+    "That birthday "
+    "isn't a date "
+[key J]
+    "13/4J"
+    "Tab or Enter: the next box"
+[at 600 480]
+    "That birthday "
+    "isn't a date "
+[key z]
+    "13/4Jz"
+    "Tab or Enter: the next box"
+[key o]
+    "13/4Jzo"
+[key a]
+    "13/4Jzoa"
+[key esc]
+    "Type to find someone"
+    "A"
+    "Ann"
+    "Mobile"
+    "55512"
+    "June 4, 1945 (81 this "
+    "year)"
+    "Loves"
+    "tea"
+    "Change"
+    "Delete"
+[key down]
+[key up]
+[at 490 480]
+    "Change the details"
+    "Name"
+    "Mobile phone"
+    "Home phone"
+    ""
+    "Email"
+    ""
+    "Address"
+    ""
+    "June 4, 1945"
+    "Tab or Enter: the next box"
+    "Save"
+    "Cancel"
+[at 500 130]
+[key backspace]
+    "5551"
+[at 600 480]
+[store write_file "Contacts.vcf"]
+    | BEGIN:VCARD
+    | VERSION:3.0
+    | FN:Ann
+    | N:;Ann;;;
+    | TEL;TYPE=CELL:5551
+    | BDAY:1945-06-04
+    | NOTE:Loves\ntea
+    | END:VCARD
+    "Type to find someone"
+    "A"
+    "Mobile"
+    "5551"
+    "June 4, 1945 (81 this "
+    "year)"
+    "Change"
+    "Delete"
+[at 600 480]
+    "Delete Ann?"
+    "You can undo it for a few seconds afterwards."
+    "Delete"
+    "Keep"
+[at 380 290]
+[store write_file "Contacts.vcf"]
+    "No one yet"
+    "Your address book is empty"
+    "Click \"Add someone\" for family, friends, the doctor..."
+    "Ann deleted"
+    "Undo"
+[at 470 480]
+[store write_file "Contacts.vcf"]
+    | BEGIN:VCARD
+    | VERSION:3.0
+    | FN:Ann
+    | N:;Ann;;;
+    | TEL;TYPE=CELL:5551
+    | BDAY:1945-06-04
+    | NOTE:Loves\ntea
+    | END:VCARD
+    "A"
+    "Ann"
+    "5551"
+    "A"
+    "Ann"
+    "Mobile"
+    "5551"
+    "Birthday"
+    "June 4, 1945 (81 this "
+    "year)"
+    "Notes"
+    "Loves"
+    "tea"
+    "Change"
+    "Delete"
+[at 600 480]
+    "Delete Ann?"
+    "You can undo it for a few seconds afterwards."
+    "Delete"
+    "Keep"
+[at 380 290]
+[store write_file "Contacts.vcf"]
+    "No one yet"
+    "Your address book is empty"
+    "Click \"Add someone\" for family, friends, the doctor..."
+    "Ann deleted"
+    "Undo"
+[key ctrl+z]
+[store write_file "Contacts.vcf"]
+    | BEGIN:VCARD
+    | VERSION:3.0
+    | FN:Ann
+    | N:;Ann;;;
+    | TEL;TYPE=CELL:5551
+    | BDAY:1945-06-04
+    | NOTE:Loves\ntea
+    | END:VCARD
+    "A"
+    "Ann"
+    "5551"
+    "A"
+    "Ann"
+    "Mobile"
+    "5551"
+    "Birthday"
+    "June 4, 1945 (81 this "
+    "year)"
+    "Notes"
+    "Loves"
+    "tea"
+    "Change"
+    "Delete"
+[open 2]
+[closed]

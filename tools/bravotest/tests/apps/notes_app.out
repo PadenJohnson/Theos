@@ -1,0 +1,203 @@
+    "+  New note"
+    "No notes yet"
+    "Click \"New note\" to write one: a shopping list, a phone message,"
+    "anything to remember. Notes save themselves."
+[size 640 440]
+[at 60 35]
+[sound saying()]
+    "Search your notes"
+    "New note"
+    "Today, 3:04 PM"
+    "Checklist"
+    "Pin"
+    "Read aloud"
+    "Delete"
+    ""
+[key M]
+[sound saying()]
+    "M"
+    "M"
+[key i]
+[sound saying()]
+    "Mi"
+    "Mi"
+[key l]
+[sound saying()]
+    "Mil"
+    "Mil"
+[key k]
+[sound saying()]
+    "Milk"
+    "Milk"
+[at 270 30]
+[sound saying()]
+    "[ ] Milk"
+[key enter]
+[sound saying()]
+    ""
+[key e]
+[sound saying()]
+    "e"
+[key g]
+[sound saying()]
+    "eg"
+[key g]
+[sound saying()]
+    "egg"
+[key s]
+[sound saying()]
+    "eggs"
+[wait 2]
+[the clock comes round: every 1 seconds]
+[sound saying()]
+[the clock comes round: every 1 seconds]
+[store write_file "Notes.txt"]
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [ ] eggs
+[sound saying()]
+[at 60 35]
+[sound saying()]
+    "New note"
+    "Today, 3:04 PM"
+    ""
+[key C]
+[sound saying()]
+    "C"
+    "C"
+[key a]
+[sound saying()]
+    "Ca"
+    "Ca"
+[key l]
+[sound saying()]
+    "Cal"
+    "Cal"
+[key l]
+[sound saying()]
+    "Call"
+    "Call"
+[at 360 30]
+[sound saying()]
+    "Unpin"
+[at 100 130]
+[sound saying()]
+[at 100 80]
+[sound saying()]
+    ""
+[key m]
+[sound saying()]
+    "m"
+    "Pin"
+    "Milk"
+    "eggs"
+[key i]
+[sound saying()]
+    "mi"
+[key esc]
+[sound saying()]
+    "Search your notes"
+    "Call"
+    "Today, 3:04 PM"
+    "Unpin"
+    "Call"
+[at 300 76]
+[sound saying()]
+[at 580 30]
+[sound saying()]
+    "Delete this note?"
+    "You can undo it for a few seconds afterwards."
+    "Delete it"
+    "Keep it"
+[at 300 290]
+[store write_file "Notes.txt"]
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [ ] eggs
+[sound saying()]
+    "Pin"
+    "Milk"
+    "eggs"
+    "Note deleted"
+    "Undo"
+[at 560 390]
+[store write_file "Notes.txt"]
+    | ~~~ note 2 2026-12-14 15:04 pin
+    | Call
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [ ] eggs
+[sound saying()]
+    "Call"
+    "Today, 3:04 PM"
+    "Unpin"
+    "Call"
+[at 580 30]
+[sound saying()]
+    "Delete this note?"
+    "You can undo it for a few seconds afterwards."
+    "Delete it"
+    "Keep it"
+[key esc]
+[sound saying()]
+[at 580 30]
+[sound saying()]
+    "Delete this note?"
+    "You can undo it for a few seconds afterwards."
+    "Delete it"
+    "Keep it"
+[at 300 290]
+[store write_file "Notes.txt"]
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [ ] eggs
+[sound saying()]
+    "Pin"
+    "Milk"
+    "eggs"
+    "Note deleted"
+    "Undo"
+[key ctrl+z]
+[store write_file "Notes.txt"]
+    | ~~~ note 2 2026-12-14 15:04 pin
+    | Call
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [ ] eggs
+[sound saying()]
+    "Call"
+    "Today, 3:04 PM"
+    "Unpin"
+    "Call"
+[wheel 100 200 1]
+[sound saying()]
+[open 2]
+[sound saying()]
+    "Pin"
+    "Milk"
+    "eggs"
+[at 600 30]
+[sound saying()]
+    "Delete this note?"
+    "You can undo it for a few seconds afterwards."
+    "Delete it"
+    "Keep it"
+[at 600 30]
+[sound saying()]
+[key enter]
+[sound saying()]
+[key enter]
+[sound saying()]
+    ""
+[at 230 160]
+[sound saying()]
+[closing]
+[store write_file "Notes.txt"]
+    | ~~~ note 2 2026-12-14 15:04 pin
+    | Call
+    | ~~~ note 0 2026-12-14 15:04
+    | [ ] Milk
+    | [x] eggs
+    | [ ] 
+[sound saying()]
+[closed]

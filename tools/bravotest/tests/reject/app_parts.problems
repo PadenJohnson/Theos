@@ -32,5 +32,5 @@ line 15: a canvas says what `released` does once
 line 9: `to` and the most it can be (`slider "Speed" from 0 to 10 into speed`) was expected here, not `into`
     | slider "G" from 0 into size
 # 6
-line 15: `pressed` goes before `dragged`: after what draws a canvas come `pressed`, then `dragged`, then `released` (any of them)
+line 15: `pressed` goes before `dragged`: after what draws a canvas come `pressed`, then `dragged`, then `released`, then `scrolled` (any of them)
     | pressed x, y does

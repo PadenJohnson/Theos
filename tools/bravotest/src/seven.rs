@@ -397,7 +397,7 @@ fn calendar(score: &mut Score, folder: &Path) {
     for _ in 0..3000 {
         let (y, m, dd) = (if d.below(10) == 0 { d.below(3) as u16 } else { d.below(65536) as u16 }, 1 + d.below(12) as u8, 1 + d.below(31) as u8);
         same(&mut wrong, &format!("day number of {}-{}-{}", y, m, dd), rc::day_number(y, m, dd).to_string(), ask(&code, &mut kept, "day_number", vec![whole(y as i64), whole(m as i64), whole(dd as i64)]));
-        same(&mut wrong, &format!("weekday of {}-{}-{}", y, m, dd), rc::weekday(y, m, dd).to_string(), ask(&code, &mut kept, "weekday", vec![whole(y as i64), whole(m as i64), whole(dd as i64)]));
+        same(&mut wrong, &format!("weekday of {}-{}-{}", y, m, dd), rc::weekday(y, m, dd).to_string(), ask(&code, &mut kept, "weekday_of", vec![whole(y as i64), whole(m as i64), whole(dd as i64)]));
         let (h, mi) = (d.below(24) as u8, d.below(60) as u8);
         same(&mut wrong, "abs_minutes", rc::abs_minutes((y, m, dd), h, mi).to_string(), ask(&code, &mut kept, "abs_minutes", vec![whole(y as i64), whole(m as i64), whole(dd as i64), whole(h as i64), whole(mi as i64)]));
         days += 1;
@@ -405,7 +405,7 @@ fn calendar(score: &mut Score, folder: &Path) {
     // Each set of events on every day of five years (two of them leap years), the lines under
     // the clock on some of them, and the reminders due at moments round the events.
     let birthdays: Vec<(u8, u8, String)> = vec![(2, 29, String::from("Leap")), (6, 4, String::from("Ann")), (6, 4, String::from("Bob")), (12, 31, String::from("Eve")), (1, 1, String::from(""))];
-    let bvals = list(birthdays.iter().map(|(m, dd, n)| record(&code, "Birthday", vec![whole(*m as i64), whole(*dd as i64), txt(n)])).collect());
+    let bvals = list(birthdays.iter().map(|(m, dd, n)| record(&code, "BornOn", vec![whole(*m as i64), whole(*dd as i64), txt(n)])).collect());
     let mut looked = 0;
     let mut reminders = 0;
     for (s, set) in sets.iter().enumerate() {

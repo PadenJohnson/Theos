@@ -1,0 +1,40 @@
+size 640 440
+at 60 35
+key M
+key i
+key l
+key k
+at 270 30
+key enter
+key e
+key g
+key g
+key s
+wait 2
+at 60 35
+key C
+key a
+key l
+key l
+at 360 30
+at 100 130
+at 100 80
+key m
+key i
+key esc
+at 300 76
+at 580 30
+at 300 290
+at 560 390
+at 580 30
+key esc
+at 580 30
+at 300 290
+key ctrl+z
+wheel 100 200 1
+open 2
+at 600 30
+at 600 30
+key enter
+key enter
+at 230 160
