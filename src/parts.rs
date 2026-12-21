@@ -100,6 +100,7 @@ part!(NETWORK, "network", theos_part_network, theos_part_network_end);
 part!(MAIL, "mail", theos_part_mail, theos_part_mail_end);
 part!(SETTINGS, "settings", theos_part_settings, theos_part_settings_end);
 part!(TAGS, "tags", theos_part_tags, theos_part_tags_end);
+part!(FAT, "fat", theos_part_fat, theos_part_fat_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -129,7 +130,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;

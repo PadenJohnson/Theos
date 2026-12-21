@@ -1,6 +1,11 @@
 //! exFAT: read support for any drive, write support for Theos's own library partition,
 //! and a formatter for setting that partition up.
 //!
+//! What the bytes say when reading (whether a boot sector is exFAT, the volume's geometry and
+//! label, a folder's entry sets, where a chain of clusters goes) is worked out by the kernel's
+//! part in Bravo, `parts/fat.bravo`; here the sectors are read and handed over. (Until 21
+//! December 2026 that was this file's Rust; `tools/bravotest fat` holds the Bravo against it.)
+//!
 //! Writes are ordered so a power cut can't corrupt existing files: new data goes to free
 //! clusters first, then the allocation bitmap / FAT are updated, and only then is the
 //! directory entry written. An interrupted write at worst leaves a few clusters marked
@@ -10,7 +15,9 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{le16, le32, le64, utf16_name, BlockDev, DirEntry, FsError, VolumeIo};
+use super::fat::{ask, entries, fat_window};
+use super::{le32, le64, BlockDev, DirEntry, FsError, VolumeIo};
+use crate::parts::Val;
 
 const ATTR_DIR: u16 = 0x10;
 const ATTR_ARCHIVE: u16 = 0x20;
@@ -41,7 +48,7 @@ pub struct ExFat {
 }
 
 pub fn is_exfat(b: &[u8]) -> bool {
-    b.len() >= 512 && &b[3..11] == b"EXFAT   " && b[510] == 0x55 && b[511] == 0xAA
+    ask("is_exfat", vec![Val::Bytes(b.to_vec())]).is_some_and(|v| v.truth())
 }
 
 // exFAT checksums: rotate right by one, then add (modulo 2^16 / 2^32).
@@ -80,42 +87,29 @@ fn upcase_sum(b: &[u8]) -> u32 {
 
 impl ExFat {
     pub fn mount(dev: &mut dyn BlockDev, start: u64, b: &[u8]) -> Option<(ExFat, VolumeIo, String, u64)> {
-        let sector_shift = b[108] as u32;
-        let cluster_shift = b[109] as u32;
-        if !(9..=12).contains(&sector_shift) || sector_shift + cluster_shift > 25 {
+        let g = ask("exfat_geometry", vec![Val::Bytes(b.to_vec()), Val::Whole(dev.block_size() as i64)])?;
+        if g == Val::Nothing {
             return None;
         }
-        if (1usize << sector_shift) < dev.block_size() {
-            return None;
-        }
+        let w = |k: usize| g.field(k).whole();
+        let sector_shift = w(0) as u32;
         let fs = ExFat {
             sector_shift,
-            cluster_shift,
-            fat_start: le32(b, 80) as u64,
-            heap_start: le32(b, 88) as u64,
-            clusters: le32(b, 92),
-            root_cluster: le32(b, 96),
+            cluster_shift: w(1) as u32,
+            fat_start: w(2) as u64,
+            heap_start: w(3) as u64,
+            clusters: w(4) as u32,
+            root_cluster: w(5) as u32,
             rw: None,
             walked: None,
         };
-        let size = le64(b, 72) << sector_shift;
+        let size = (w(6) as u64) << sector_shift;
         let mut io = VolumeIo::new(start, 1 << sector_shift);
         // Volume label lives in the root directory.
         let mut label = String::new();
         let root = DirEntry::dir(String::new(), fs.root_cluster);
         if let Ok((raw, _)) = fs.dir_bytes(&mut io, dev, &root) {
-            for e in raw.chunks_exact(32) {
-                match e[0] {
-                    0x00 => break,
-                    0x83 => {
-                        let n = (e[1] as usize).min(11);
-                        let units: Vec<u16> = (0..n).map(|i| le16(e, 2 + i * 2)).collect();
-                        label = utf16_name(&units);
-                        break;
-                    }
-                    _ => {}
-                }
-            }
+            label = ask("exfat_label", vec![Val::Bytes(raw)]).map_or(label, |l| l.text());
         }
         Some((fs, io, label, size))
     }
@@ -145,6 +139,19 @@ impl ExFat {
         (self.fat_start << self.sector_shift) + c as u64 * 4
     }
 
+    /// The clusters after `c` in a chain, at most `room`, and whether it ended: walked by the
+    /// part a sector of the FAT at a time.
+    fn walk(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, c: u32, room: usize) -> Result<(Vec<u32>, bool), FsError> {
+        let window = fat_window(io, dev, self.fat_start << self.sector_shift, c as u64 * 4, 4)?;
+        let walk = ask("exfat_walk", vec![Val::Bytes(window), Val::Whole(c as i64 * 4), Val::Whole(self.clusters as i64), Val::Whole(c as i64), Val::Whole(room as i64)]).ok_or(FsError::Corrupt)?;
+        let next: Vec<u32> = walk.field(0).wholes().into_iter().map(|n| n as u32).collect();
+        let ended = walk.field(1).truth();
+        if next.is_empty() && !ended {
+            return Err(FsError::Corrupt);
+        }
+        Ok((next, ended))
+    }
+
     fn chain(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, first: u32, contiguous: bool, count: usize) -> Result<Vec<u32>, FsError> {
         let mut v = Vec::new();
         if !self.valid(first) {
@@ -156,20 +163,17 @@ impl ExFat {
             }
             return Ok((0..count as u32).map(|i| first + i).collect());
         }
+        v.push(first);
         let mut c = first;
-        loop {
-            v.push(c);
-            if v.len() >= count {
-                return Ok(v);
+        while v.len() < count {
+            let (next, ended) = self.walk(io, dev, c, count - v.len())?;
+            v.extend_from_slice(&next);
+            if ended {
+                break;
             }
-            let mut b = [0u8; 4];
-            io.read_at(dev, self.fat_offset(c), &mut b)?;
-            let n = u32::from_le_bytes(b);
-            if !self.valid(n) {
-                return Ok(v); // end of chain (0xFFFFFFFF) or bad
-            }
-            c = n;
+            c = *v.last().unwrap_or(&c);
         }
+        Ok(v)
     }
 
     /// Clusters `from..to` of a fragmented file, walking on from the last walk when it was
@@ -183,24 +187,33 @@ impl ExFat {
             return Ok(Vec::new());
         }
         let mut v = Vec::with_capacity(to - from);
-        loop {
-            if k >= from {
-                if k == from {
-                    self.walked = Some((first, k, c));
-                }
-                v.push(c);
-                if k + 1 >= to {
-                    return Ok(v);
-                }
+        if k >= from {
+            if k == from {
+                self.walked = Some((first, k, c));
             }
-            let mut b = [0u8; 4];
-            io.read_at(dev, self.fat_offset(c), &mut b)?;
-            let n = u32::from_le_bytes(b);
-            if !self.valid(n) {
+            v.push(c);
+            if k + 1 >= to {
                 return Ok(v);
             }
-            c = n;
-            k += 1;
+        }
+        loop {
+            let (next, ended) = self.walk(io, dev, c, to - 1 - k)?;
+            for n in next {
+                c = n;
+                k += 1;
+                if k >= from {
+                    if k == from {
+                        self.walked = Some((first, k, c));
+                    }
+                    v.push(c);
+                    if k + 1 >= to {
+                        return Ok(v);
+                    }
+                }
+            }
+            if ended {
+                return Ok(v);
+            }
         }
     }
 
@@ -248,56 +261,8 @@ impl ExFat {
 
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let (raw, chain) = self.dir_bytes(io, dev, dir)?;
-        let ents: Vec<&[u8]> = raw.chunks_exact(32).collect();
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < ents.len() {
-            let e = ents[i];
-            match e[0] {
-                0x00 => break,
-                0x85 => {
-                    // File entry set: File, Stream Extension, then File Name entries.
-                    let secondary = e[1] as usize;
-                    let attrs = le16(e, 4);
-                    if secondary < 2 || i + secondary >= ents.len() + 1 || ents.get(i + 1).map(|s| s[0]) != Some(0xC0) {
-                        i += 1;
-                        continue;
-                    }
-                    let s = ents[i + 1];
-                    let name_len = s[3] as usize;
-                    let flags = s[1];
-                    let valid_len = le64(s, 8);
-                    let first_cluster = le32(s, 20);
-                    let data_len = le64(s, 24);
-                    let mut units = Vec::with_capacity(name_len);
-                    for k in 0..secondary - 1 {
-                        let Some(n) = ents.get(i + 2 + k) else { break };
-                        if n[0] != 0xC1 {
-                            break;
-                        }
-                        for c in 0..15 {
-                            if units.len() < name_len {
-                                units.push(le16(n, 2 + c * 2));
-                            }
-                        }
-                    }
-                    let is_dir = attrs & ATTR_DIR != 0;
-                    let loc = (i..=(i + secondary).min(ents.len() - 1)).map(|k| self.record_offset(&chain, k)).collect();
-                    out.push(DirEntry {
-                        name: utf16_name(&units),
-                        is_dir,
-                        size: if is_dir { data_len } else { valid_len },
-                        first_cluster,
-                        contiguous: flags & FLAG_NOFATCHAIN != 0,
-                        loc,
-                        mtime: le32(e, 12),
-                    });
-                    i += 1 + secondary;
-                }
-                _ => i += 1, // bitmap, up-case table, label, deleted entries...
-            }
-        }
-        Ok(out)
+        let found = ask("exfat_list", vec![Val::Bytes(raw)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(&found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, f: &DirEntry) -> Result<Vec<u8>, FsError> {

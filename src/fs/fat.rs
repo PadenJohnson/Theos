@@ -1,11 +1,54 @@
 //! FAT12 / FAT16 / FAT32 with long file names. Reading, plus adding new files and folders
 //! ("Copy to USB"); existing files are never changed or deleted.
+//!
+//! What the bytes say when reading (whether a boot sector is FAT, the volume's geometry and
+//! label, a folder's entries, where a chain of clusters goes) is worked out by the kernel's
+//! part in Bravo, `parts/fat.bravo`, which exFAT shares; here the sectors are read and handed
+//! over, and the writing is done. (Until 21 December 2026 the reading was this file's Rust;
+//! `tools/bravotest fat` holds the Bravo against that.)
 
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{le16, le32, utf16_name, BlockDev, DirEntry, FsError, FsKind, VolumeIo};
+use super::{le16, utf16_name, BlockDev, DirEntry, FsError, FsKind, VolumeIo};
+use crate::parts::Val;
+
+/// One of the FAT part's functions (None: it couldn't answer).
+pub(super) fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("fat", function, args)
+}
+
+/// A folder's entries as the part gives them (`loc`: where an entry's records are, by the
+/// first and last of them, for exFAT).
+pub(super) fn entries(v: &Val, loc: &dyn Fn(usize, usize) -> Vec<u64>) -> Vec<DirEntry> {
+    v.items()
+        .iter()
+        .map(|e| DirEntry {
+            name: e.field(0).text(),
+            is_dir: e.field(1).truth(),
+            size: e.field(2).whole() as u64,
+            first_cluster: e.field(3).whole() as u32,
+            contiguous: e.field(5).truth(),
+            loc: loc(e.field(6).whole() as usize, e.field(7).whole() as usize),
+            mtime: e.field(4).whole() as u32,
+        })
+        .collect()
+}
+
+/// Bytes of a volume's FAT from where cluster `c`'s entry is (`entry`: its place in the FAT,
+/// `width` its bytes) to the end of that sector: what the part walks a chain through.
+pub(super) fn fat_window(io: &mut VolumeIo, dev: &mut dyn BlockDev, base: u64, entry: u64, width: usize) -> Result<Vec<u8>, FsError> {
+    let ss = io.sector as u64;
+    let len = ((ss - (base + entry) % ss) as usize).max(width);
+    let mut w = vec![0u8; len];
+    if io.read_at(dev, base + entry, &mut w).is_err() {
+        // (Just the entry, as it was read before, where the rest of its sector can't be.)
+        w.truncate(width);
+        io.read_at(dev, base + entry, &mut w)?;
+    }
+    Ok(w)
+}
 
 pub struct Fat {
     kind: FsKind,
@@ -31,94 +74,46 @@ pub struct Fat {
 
 /// Does this boot sector look like FAT (any variant)?
 pub fn is_fat(b: &[u8]) -> bool {
-    if b.len() < 512 || b[510] != 0x55 || b[511] != 0xAA {
-        return false;
-    }
-    if !(b[0] == 0xEB || b[0] == 0xE9) {
-        return false;
-    }
-    let bps = le16(b, 11);
-    let spc = b[13];
-    let rsvd = le16(b, 14);
-    let fats = b[16];
-    matches!(bps, 512 | 1024 | 2048 | 4096) && spc != 0 && spc.is_power_of_two() && rsvd > 0 && (1..=2).contains(&fats)
-}
-
-fn label_from(raw: &[u8]) -> String {
-    let s: String = raw.iter().map(|&c| if (0x20..0x7F).contains(&c) { c as char } else { '?' }).collect();
-    let s = String::from(s.trim_end());
-    if s == "NO NAME" {
-        String::new()
-    } else {
-        s
-    }
+    ask("is_fat", vec![Val::Bytes(b.to_vec())]).is_some_and(|v| v.truth())
 }
 
 impl Fat {
     pub fn mount(dev: &mut dyn BlockDev, start: u64, b: &[u8]) -> Option<(Fat, VolumeIo, String, u64)> {
-        let bps = le16(b, 11) as u64;
-        if (bps as usize) < dev.block_size() || bps as usize % dev.block_size() != 0 {
+        let g = ask("fat_geometry", vec![Val::Bytes(b.to_vec()), Val::Whole(dev.block_size() as i64)])?;
+        if g == Val::Nothing {
             return None;
         }
-        let spc = b[13] as u64;
-        let rsvd = le16(b, 14) as u64;
-        let fats = b[16] as u64;
-        let root_entries = le16(b, 17) as u64;
-        let total = if le16(b, 19) != 0 { le16(b, 19) as u64 } else { le32(b, 32) as u64 };
-        let fat_size = if le16(b, 22) != 0 { le16(b, 22) as u64 } else { le32(b, 36) as u64 };
-        let root_sectors = (root_entries * 32 + bps - 1) / bps;
-        let data_start = rsvd + fats * fat_size + root_sectors;
-        if total <= data_start || fat_size == 0 {
-            return None;
-        }
-        let clusters = ((total - data_start) / spc) as u32;
-        // FAT32 says so by its 16-bit FAT size and root size being 0 (Linux makes small
-        // FAT32 volumes with fewer clusters than the rule by count expects).
-        let kind = if le16(b, 22) == 0 && root_entries == 0 {
-            FsKind::Fat32
-        } else if clusters < 4085 {
-            FsKind::Fat12
-        } else if clusters < 65525 {
-            FsKind::Fat16
-        } else {
-            FsKind::Fat32
+        let w = |k: usize| g.field(k).whole() as u64;
+        let kind = match w(0) {
+            12 => FsKind::Fat12,
+            16 => FsKind::Fat16,
+            _ => FsKind::Fat32,
         };
-        let (root_cluster, label_raw) =
-            if kind == FsKind::Fat32 { (le32(b, 44), &b[71..82]) } else { (0, &b[43..54]) };
-        let mut fs = Fat {
+        let fs = Fat {
             kind,
-            bps,
-            spc,
-            fat_start: rsvd,
-            root_start: rsvd + fats * fat_size,
-            root_sectors,
-            data_start,
-            clusters,
-            root_cluster,
-            num_fats: fats,
-            fat_size,
+            bps: w(1),
+            spc: w(2),
+            fat_start: w(3),
+            root_start: w(4),
+            root_sectors: w(5),
+            data_start: w(6),
+            clusters: w(7) as u32,
+            root_cluster: w(8) as u32,
+            num_fats: w(9),
+            fat_size: w(10),
             hint: 2,
             fsinfo_cleared: false,
-            fsinfo_sector: if kind == FsKind::Fat32 { le16(b, 48) as u64 } else { 0 },
+            fsinfo_sector: w(11),
             chain_cache: None,
         };
-        let mut io = VolumeIo::new(start, bps as usize);
+        let mut io = VolumeIo::new(start, fs.bps as usize);
         // The label in the root directory wins over the (often stale) boot sector copy.
-        let mut label = label_from(label_raw);
+        let mut label = g.field(13).text();
         let root = DirEntry::dir(String::new(), fs.root_cluster());
         if let Ok(raw) = fs.dir_bytes(&mut io, dev, &root) {
-            for e in raw.chunks_exact(32) {
-                if e[0] == 0 {
-                    break;
-                }
-                if e[0] != 0xE5 && e[11] & 0x08 != 0 && e[11] & 0x0F != 0x0F {
-                    label = label_from(&e[0..11]);
-                    break;
-                }
-            }
+            label = ask("fat_label", vec![Val::Text(label.clone()), Val::Bytes(raw)]).map_or(label, |l| l.text());
         }
-        let _ = &mut fs;
-        Some((fs, io, label, total * bps))
+        Some((fs, io, label, w(12)))
     }
 
     pub fn kind(&self) -> FsKind {
@@ -137,60 +132,43 @@ impl Fat {
         self.data_start + (c as u64 - 2) * self.spc
     }
 
-    /// Next cluster in a chain, or None at the end (or on a bad/invalid entry).
-    fn next(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, c: u32) -> Result<Option<u32>, FsError> {
-        let base = self.fat_start * self.bps;
-        let n = match self.kind {
-            FsKind::Fat32 => {
-                let mut b = [0u8; 4];
-                io.read_at(dev, base + c as u64 * 4, &mut b)?;
-                let v = u32::from_le_bytes(b) & 0x0FFF_FFFF;
-                if v >= 0x0FFF_FFF7 {
-                    return Ok(None);
-                }
-                v
-            }
-            FsKind::Fat16 => {
-                let mut b = [0u8; 2];
-                io.read_at(dev, base + c as u64 * 2, &mut b)?;
-                let v = u16::from_le_bytes(b) as u32;
-                if v >= 0xFFF7 {
-                    return Ok(None);
-                }
-                v
-            }
-            _ => {
-                let mut b = [0u8; 2];
-                io.read_at(dev, base + c as u64 + c as u64 / 2, &mut b)?;
-                let v = u16::from_le_bytes(b) as u32;
-                let v = if c & 1 == 1 { v >> 4 } else { v & 0xFFF };
-                if v >= 0xFF7 {
-                    return Ok(None);
-                }
-                v
-            }
-        };
-        if n < 2 || n >= self.clusters + 2 {
-            return Ok(None); // free or out of range: treat as end of chain
-        }
-        Ok(Some(n))
-    }
-
-    /// The clusters of a chain, capped so a corrupt (looping) FAT can't hang us.
+    /// The clusters of a chain, capped so a corrupt (looping) FAT can't hang us: walked by
+    /// the part a sector of the FAT at a time.
     fn chain(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, first: u32, max: usize) -> Result<Vec<u32>, FsError> {
         let mut v = Vec::new();
         if first < 2 || first >= self.clusters + 2 {
             return Ok(v);
         }
+        v.push(first);
+        if v.len() > max {
+            return Err(FsError::Corrupt);
+        }
+        let (kind, width) = match self.kind {
+            FsKind::Fat32 => (32, 4),
+            FsKind::Fat16 => (16, 2),
+            _ => (12, 2),
+        };
         let mut c = first;
         loop {
-            v.push(c);
+            let entry = match kind {
+                32 => c as u64 * 4,
+                16 => c as u64 * 2,
+                _ => c as u64 + c as u64 / 2,
+            };
+            let window = fat_window(io, dev, self.fat_start * self.bps, entry, width)?;
+            let room = max + 1 - v.len();
+            let walk = ask("fat_walk", vec![Val::Bytes(window), Val::Whole(entry as i64), Val::Whole(kind), Val::Whole(self.clusters as i64), Val::Whole(c as i64), Val::Whole(room as i64)]).ok_or(FsError::Corrupt)?;
+            let next = walk.field(0).wholes();
+            v.extend(next.iter().map(|&n| n as u32));
             if v.len() > max {
                 return Err(FsError::Corrupt);
             }
-            match self.next(io, dev, c)? {
-                Some(n) => c = n,
-                None => return Ok(v),
+            if walk.field(1).truth() {
+                return Ok(v);
+            }
+            match next.last() {
+                Some(&n) => c = n as u32,
+                None => return Err(FsError::Corrupt),
             }
         }
     }
@@ -229,56 +207,8 @@ impl Fat {
 
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let raw = self.dir_bytes(io, dev, dir)?;
-        let mut out = Vec::new();
-        let mut lfn: Vec<(u8, [u16; 13])> = Vec::new();
-        let mut lfn_sum = 0u8;
-        for e in raw.chunks_exact(32) {
-            if e[0] == 0x00 {
-                break;
-            }
-            if e[0] == 0xE5 {
-                lfn.clear();
-                continue;
-            }
-            let attr = e[11];
-            if attr & 0x3F == 0x0F {
-                // Long-name piece: 13 UTF-16 chars, stored last piece first.
-                let mut chars = [0u16; 13];
-                for (k, off) in [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30].iter().enumerate() {
-                    chars[k] = le16(e, *off);
-                }
-                if e[0] & 0x40 != 0 {
-                    lfn.clear();
-                }
-                lfn_sum = e[13];
-                lfn.push((e[0] & 0x1F, chars));
-                continue;
-            }
-            if attr & 0x08 != 0 {
-                lfn.clear();
-                continue; // volume label
-            }
-            let short = &e[0..11];
-            let mut sum: u8 = 0;
-            for &c in short {
-                sum = (sum >> 1 | sum << 7).wrapping_add(c);
-            }
-            let name = if !lfn.is_empty() && sum == lfn_sum {
-                lfn.sort_by_key(|(ord, _)| *ord);
-                let units: Vec<u16> = lfn.iter().flat_map(|(_, c)| c.iter().copied()).collect();
-                utf16_name(&units)
-            } else {
-                short_name(e)
-            };
-            lfn.clear();
-            if name == "." || name == ".." {
-                continue;
-            }
-            let first_cluster = (le16(e, 20) as u32) << 16 | le16(e, 26) as u32;
-            let is_dir = attr & 0x10 != 0;
-            out.push(DirEntry { name, is_dir, size: if is_dir { 0 } else { le32(e, 28) as u64 }, first_cluster, contiguous: false, loc: Vec::new(), mtime: (le16(e, 24) as u32) << 16 | le16(e, 22) as u32 });
-        }
-        Ok(out)
+        let found = ask("fat_list", vec![Val::Bytes(raw)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(&found, &|_, _| Vec::new()))
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, f: &DirEntry) -> Result<Vec<u8>, FsError> {
