@@ -78,6 +78,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Notes, Contacts and the Calendar in Bravo** (20 December, night; the second of six
+  bigger pieces): the three apps are Bravo programs, 2,645 lines with the box they write in,
+  where 1,700 lines of Rust were; Bravo gained reading aloud, a day's holiday, moon and sun,
+  the wheel on a canvas, an app opened at one of its things (the menu's search), and what's
+  done as a window closes. Notes' colours no longer run under its buttons; Undo is each
+  app's own, as the Clock's is.
 - **Values, measured as the kernel runs them** (20 December, night; the first of six bigger
   pieces): counted and profiled without `bravotest`'s own count of memory, making values is
   a quarter of the fuzzy matching's time at most, and machine code the biggest share. Lists
@@ -405,8 +411,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    the firmware's devices and ACPI tables, the network's words, email's headers and the
    settings (`devices.bravo`, `tables.bravo`, `network.bravo`, `mail.bravo`,
    `settings.bravo`). Next, the bigger pieces, in this order (taken on 20 December, night):
-   values (done), the Notes, Contacts and Calendar windows as Bravo apps, the spreadsheet's
-   formulas, songs', videos' and photos' tags, the FAT and exFAT readers (reading first),
+   values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
+   spreadsheet's formulas, songs', videos' and photos' tags, the FAT and exFAT readers (reading first),
    and the ACPI interpreter. Left in Rust for now:
    the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
    part reading its monitors.
