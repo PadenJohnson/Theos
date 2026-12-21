@@ -70,8 +70,8 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
   Applications menu beside the others; or a game, in a world of things that fall, roll
   and bump into each other, flat or in 3D, with several things going on at once (a guard
   on his rounds, a clock, a tune). A Game Studio lays a game's level out by hand and
-  plays it; it, the Calculator and the Clock are themselves written in Bravo. And a Terminal, for
-  those who like to type their commands.
+  plays it; it, the Calculator, the Clock, Notes, Contacts and the Calendar are themselves
+  written in Bravo. And a Terminal, for those who like to type their commands.
 
 Everything, app by app, is in [docs/features.md](docs/features.md). Where the project
 stands and what's next is in [STATUS.md](STATUS.md); writing programs for Theos, on Theos,

@@ -106,6 +106,7 @@ may point the other way now.)
 - [Seven more parts in Bravo: slips of the fingers, the search, Notes, the Calendar, the processor, the temperatures and the screen's brightness (2026-12-20, later still)](#seven-more-parts-in-bravo-slips-of-the-fingers-the-search-notes-the-calendar-the-processor-the-temperatures-and-the-screens-brightness-2026-12-20-later-still)
 - [What slows Bravo, measured; and five more parts: the firmware's devices and tables, the network's words, email's headers and the settings (2026-12-20, last of all)](#what-slows-bravo-measured-and-five-more-parts-the-firmwares-devices-and-tables-the-networks-words-emails-headers-and-the-settings-2026-12-20-last-of-all)
 - [Values, measured as the kernel runs them; lists that start with room (2026-12-20, night)](#values-measured-as-the-kernel-runs-them-lists-that-start-with-room-2026-12-20-night)
+- [Notes, Contacts and the Calendar in Bravo (2026-12-20, night)](#notes-contacts-and-the-calendar-in-bravo-2026-12-20-night)
 
 **Games and 3D**
 
@@ -4636,6 +4637,84 @@ compares texts, which machine code leaves to it.
   word the fuzzy matching makes) would change every word of Bravo that reads a text.
 - So the next work for speed is the machine code itself (the unpacker, a third of the fuzzy
   matching) and texts compared in machine code (most of a key).
+
+## Notes, Contacts and the Calendar in Bravo (2026-12-20, night)
+
+The second of six bigger pieces: three of Theos's everyday apps, 1,900 lines of Rust windows
+(`notes.rs`, `contacts.rs`, `calendar.rs`, run in `apps/tools`), are Bravo apps now, as the
+Calculator, the Game Studio and the Clock were before them. Their files were already read
+and written by the kernel's parts in Bravo; now the windows are Bravo too, and use those
+same parts directly.
+
+| App | Bravo, lines | Made ready (Pi test machine) | Rust taken out |
+|---|---|---|---|
+| Notes (`notes_app.bravo`) | 810 | 143 ms | 432 lines of `notes.rs` |
+| Contacts (`contacts_app.bravo`) | 859 | 182 ms | 476 of `contacts.rs` |
+| Calendar (`calendar_app.bravo`) | 976 | 165 ms | 535 of `calendar.rs` |
+| The box all three write in (`writing.bravo`) | 456 | | |
+
+And 257 lines of `apps/tools`, which ran the three windows: 1,700 lines of Rust in all.
+
+### What Bravo gained for them
+
+- **`writing.bravo`**, the box all three write in, in Bravo: lines broken to fit at spaces
+  (anywhere in a word too long for a line), the caret by the arrows, Home, End and a press,
+  Enter, Backspace, Delete, Ctrl+V and Ctrl+C, kept in sight as it goes; and Notes'
+  checklists (a line starting `[ ] ` or `[x] ` shows a box, pressed to tick it; Enter
+  starts the next item). The lines are worked out again only when the words or the width
+  change.
+- **Reading aloud** (`use sound`): `say(words)`, `saying()`, `stop_saying()`, in Theos's
+  voice as Read aloud reads a document.
+- **A day as the calendar has it** (`use time`): `holiday_on`, `moon_change_on`, `sun_on`,
+  `moon_on` (Theos knows the town: `call::DAYS`, one month at a time, kept).
+- **Three new things a window can say**: `scrolled x, y, steps does` on a canvas (the wheel,
+  where the pointer is and how far; turns before the app has heard of them are added up),
+  `opened place does` (Theos opening the app at one of its things: the Applications menu's
+  search finds a note or a person and opens it), and `closing does` (what's done as the
+  window is closed, before the app ends; two seconds at most). An opening asked for before
+  the app has described its window waits until it does. In `tools/bravotest`'s scripts:
+  `wheel X Y STEPS`, `open N`, and `[closing]` before the window closes.
+- **A person's own files**: a built-in app's files written with `~` before them in `BUILT`
+  are each person's own (Notes.txt, Contacts.vcf, Calendar.txt), read and written through
+  Theos's own-file calls; the Clock's Clock.txt stays the computer's.
+
+### What was found on the way
+
+- **A name taken for itself**: Theos ran a built-in app under its own name, so Notes'
+  `use "notes"` (the kernel's part) was taken to mean Notes itself, and nothing in the part
+  was found. Built-in apps run under no file name of their own now, and their files are
+  named `_app` so that `bravotest` (which finds what's used beside the program) can't
+  confuse them either.
+- **Names two files had both**: the fuzzy matching's `letters` (the graphics word for the
+  letters' size), the calendar part's `weekday` (`time`'s word), and its `Birthday` record
+  and `figures` (the contacts part's), each renamed in the part (`letter_codes`,
+  `weekday_of`, `BornOn`, `figures_upto`), with the kernel and `bravotest`'s checks.
+- **Notes' colours ran under its Checklist button** in its usual 640-dot window (the six
+  colours reached 364 dots across, the button began at 220). In Bravo the colours have a row
+  of their own when there isn't room beside the buttons.
+- **Undo** is the apps' own now, as the Clock's is: a bar with Undo, or Ctrl+Z, for ten
+  seconds after a note, a person or an event is deleted (it was Theos's notice's Undo).
+- **The kernel keeps only what the desktop reads**: `notes.rs`, `contacts.rs` and
+  `calendar.rs` are down to reading the files for the search, the birthdays and the
+  reminders; apps may no longer ask the notes, contacts and calendar parts through
+  `call::PART`, since no app needs to.
+
+### Checked
+
+- `tools/bravotest`: each app driven by a script (`tests/apps/notes_app.in`,
+  `contacts_app.in`, `calendar_app.in`): notes made, typed in, checked, pinned, searched,
+  coloured, deleted and brought back, saved after typing stops and as the window closes;
+  people added (a name needed, a birthday typed as 6/4/1945, one that isn't a date turned
+  down), changed, deleted and brought back; events made with a time, how often, a reminder
+  and a colour, changed, deleted and brought back, the days gone through by the arrows and
+  the wheel, the holidays on their days. Every file written is held against what it should
+  be, with machine code and without. A test app for the new words (`tests/run/app_wheel`)
+  and programs turned down for them (`tests/reject/app_keys`). 971 checks.
+- In the Pi test machine, on a library with real notes, people and events: each app
+  opened, a note typed and saved by itself, a search, the window closed (Notes.txt read back
+  from the disk with what was typed), an event made by a day pressed twice (Calendar.txt
+  read back), the Applications menu's search opening Notes at "Garden plans" and Contacts at
+  Ben Miller, and `selftest=people` (each person's own files). The PC's kernel likewise.
 
 # Games and 3D
 

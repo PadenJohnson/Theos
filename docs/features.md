@@ -858,7 +858,12 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   Midsummer Eve, Orthodox Easter in Greece, Mothering Sunday. With no town chosen, the US's.
   Calendar.txt, which days each event falls on, the reminders and the lines under the clock
   are worked out by the kernel's part in Bravo `src/parts/calendar.bravo` (since 20 December
-  2026).
+  2026). Since 20 December 2026 the Calendar itself is **written in Bravo**
+  (`apps/bravo/calendar_app.bravo`): a day pressed twice, Enter, or Add an event makes an
+  event (a name, all day or a time by the hour and the quarter, how often, a reminder and a
+  colour); an event pressed changes or deletes it, and one just deleted comes back with
+  Undo on the right, or Ctrl+Z, for ten seconds. The arrows go from day to day and week to
+  week, the wheel from month to month, T to today.
 - **Clock**: the time in big numbers and three tabs. **Alarms**: a time (big hours and
   minutes with arrows above and below, minutes in fives, AM/PM), a name ("Pills"),
   just once, every day, weekdays or weekends, each with an on/off switch; an alarm rings with
@@ -880,7 +885,11 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   change, delete (asked first). Birthdays show in the Calendar and under the desktop clock on
   the day. Kept as "Contacts.vcf", a vCard file: the format phones and email programs use
   (read and written, and birthdays put in words and read as typed, by the kernel's part in
-  Bravo `src/parts/contacts.bravo`, since 20 December 2026, which the app asks).
+  Bravo `src/parts/contacts.bravo`, since 20 December 2026). Since 20 December 2026 Contacts
+  is **written in Bravo** (`apps/bravo/contacts_app.bravo`): the same address book, a name a
+  slip or two away found too ("Jonh" finds John), the details typed in boxes with the caret
+  where it's put, and someone just deleted brought back with Undo, or Ctrl+Z, for ten
+  seconds.
 - **Notes**: quick notes and lists, like sticky notes: the list on the left (pinned notes
   first, then the newest, with each note's first line and when it was changed) under a box
   that searches the notes by anything written in them; the note on the right in one of six
@@ -889,10 +898,14 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   item), Delete (asked first, unless it's empty), Read aloud. Notes save themselves a moment
   after you stop typing ("Notes.txt" in Theos storage, read and written by the kernel's part
   in Bravo `src/parts/notes.bravo`, since 20 December 2026; a file that couldn't be read is
-  never written over).
+  never written over). Since 20 December 2026 Notes is **written in Bravo**
+  (`apps/bravo/notes_app.bravo`): the note's box is Bravo's too (`writing.bravo`), the wheel
+  scrolls the list and the note, what was typed last is saved as the window closes, a note
+  just deleted comes back with Undo at the note's foot, or Ctrl+Z, and in a narrow window the
+  colours have a row of their own (they used to run under the Checklist button).
 - **Undo for what you delete**: a note, a person in Contacts, a calendar event or an alarm
-  that's just been deleted can be brought back with the Undo button on the notice that says
-  so, for ten seconds (as files sent to the Recycle bin can).
+  that's just been deleted can be brought back for ten seconds, with the Undo the app shows
+  or Ctrl+Z (as files sent to the Recycle bin can).
 - **Camera** (new): the picture from a USB webcam or a laptop's built-in camera (USB Video
   Class: Motion-JPEG or uncompressed pictures, on USB 3 ports, and on USB 2 for high-speed
   cameras, as the ones built into laptops from about 2010 to 2014 are), like a mirror or not; Take

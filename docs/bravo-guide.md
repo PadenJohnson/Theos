@@ -880,8 +880,9 @@ line in it, and the arrows go up and down. A **slider** is a knob on a line, whi
 a number of the state between the two numbers it says (or a whole number, if that's what
 the state has). A canvas can follow the pointer after a press: `dragged` is what's done
 each time the pointer moves with the button still down, `released` when the button is let
-go. And an app can have **more windows**: each one after the first says `when` it's shown,
-by a truth of the state. It comes when that's made true, and closing it makes it false.
+go, and `scrolled` when the wheel turns over it. And an app can have **more windows**:
+each one after the first says `when` it's shown, by a truth of the state. It comes when
+that's made true, and closing it makes it false.
 
 ```bravo
 use graphics
@@ -1181,6 +1182,9 @@ What every program has:
 - `moon()`: what the moon is (`"Full moon"`); `moon_lit()`: how much of it is lit, from 0 to 100
 - `sound_alarm(words)`: Theos rings, as for an alarm, even with the window hidden
 - `busy(on)`: an app at work (`busy(true)`): closing its window only hides it
+- `holiday_on(year, month, day)`: the holiday that day where the computer is (`""` for none)
+- `moon_change_on(year, month, day)`: 0 a new moon, 1 a first quarter, 2 a full moon, 3 a last quarter, -1 none
+- `sun_on(year, month, day)`, `moon_on(year, month, day)`: the sun and the moon that day in words
 
 `use machine`:
 
@@ -1208,6 +1212,8 @@ What every program has:
 - `beep(hertz, seconds)`: a sound at once, over the tune
 - `quiet()`: stops all sound
 - `sounding()`: is anything still playing?
+- `say(words)`: the words read aloud in Theos's voice
+- `saying()`: is it still reading aloud? `stop_saying()`: stops it
 
 `use data`:
 
@@ -1312,6 +1318,9 @@ In an app's window:
 - `pressed x, y does`: before a canvas's `end`: what a press on it does, and where it was
 - `dragged x, y does`: after that: what's done as the pointer moves with the button still down
 - `released x, y does`: and when the button is let go
+- `scrolled x, y, steps does`: last: what turning the wheel over the canvas does; `steps` is how far, more than none down the page
+- `closing does`: what's done as the window is closed, before the app ends (what it has to keep, kept)
+- `opened place does`: what's done when Theos opens the app at one of its things (from the Applications menu's search); `place` is its place in the app's list, from 1
 - `window title when name`: another window of the app's (after its first), shown while `name`, a truth in the state, is true; closing it makes that false
 - `menu name`: a menu on the window's bar, down to its `end`, with an `item words does` ... `end` for each thing in it
 - `dialog title`: a window over the window, with what's in it, down to its `end`

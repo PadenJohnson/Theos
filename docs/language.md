@@ -485,8 +485,11 @@ nothing on the screen has a life of its own; it all follows from the state.
 | `canvas 300 by 200` ... `end` | a picture, drawn by the lines under it with the `graphics` words each time the window is described |
 | ... `pressed x, y does` ... `end` | (before a canvas's `end`) what a press on it does; `x` and `y` are where, in the canvas's own dots |
 | ... `dragged x, y does` ... | (after `pressed`, if there is one) what's done each time the pointer moves with the button still down, wherever it has got to (kept to the canvas's edge) |
-| ... `released x, y does` ... | (last) what's done when the button is let go |
+| ... `released x, y does` ... | (after those) what's done when the button is let go |
+| ... `scrolled x, y, steps does` ... | (last) what's done when the wheel turns with the pointer over the canvas: `x` and `y` are where, `steps` how many steps it turned, more than none down the page and fewer than none up it |
 | `canvas fills` ... `end` | a canvas as big as the room the window has: all of the window's inside if it's the only thing there, or else as wide as the window and as tall as the other things leave. When the person makes the window bigger or smaller it's drawn again; `paper_wide()` and `paper_tall()` say how big it is as it's drawn, `room_wide()` and `room_tall()` anywhere else in the app. One to a window, and only in an app's first window |
+| `closing does` ... `end` | what's done as the app's window is closed, before the app ends: what it has to keep, kept (Notes saves what was typed last). It has two seconds. Once, in an app's first window |
+| `opened place does` ... `end` | what's done when Theos opens the app at one of its things: a note or a person the Applications menu's search found. `place` is a whole number, the thing's place in the app's list from 1 (the app keeps its list in the order Theos's search has it). Once, in an app's first window |
 | `typed key does` ... `end` | what a key pressed in the window does. `key` is a text: the letter, figure or sign the key types (`"a"`, `"A"`, `"7"`, `"+"`), or the key's name: `"enter"`, `"backspace"`, `"delete"`, `"tab"`, `"esc"`, `"left"`, `"right"`, `"up"`, `"down"`, `"home"`, `"end"`; with Ctrl held, `"ctrl+c"` and the like. While a line to type on has the caret, the keys are that line's and not this. Once to a window |
 | `menu "Name"` ... `end` | a menu on the bar along the window's top, with `item "words" does` ... `end` for each thing in it |
 | `dialog "Title"` ... `end` | a window over the window, with what's between in it; while the description comes to it, only what's in it can be used |
@@ -789,10 +792,11 @@ program forgets goes to the Recycle bin, like anything deleted on Theos. One fil
 | Waiting | `wait(seconds)`: the program stands still that long (parts of a second too: `wait(0.5)`) |
 | The sun and the moon | `sunrise()` and `sunset()`: in minutes after midnight, where the computer is (the town chosen in Settings, Date & time), as maybes: nothing when no town is chosen, or the sun doesn't rise or set today; `daylight()`: how many minutes it's up today (1440 all day, 0 not at all; nothing without a town); `moon()`: what the moon is (`"Waxing crescent"`), and `moon_lit()`: how much of it is lit, from 0 to 100 |
 | Alarms | `sound_alarm(words)`: Theos rings, as it does for an alarm: a notice with the words and a chime until it's put away (or put off ten minutes), heard with the program's window hidden; `busy(true)`: an app is at work (a timer counting down), so closing its window only hides it, until `busy(false)` (or the program ends) |
+| A day on the calendar | `holiday_on(year, month, day)`: the holiday or special day it is in the country of the town chosen in Settings, Date & time (the United States's when none is), `""` for none; `moon_change_on(year, month, day)`: 0 on the day of a new moon, 1 a first quarter, 2 a full moon, 3 a last quarter, -1 any other day; `sun_on(...)` and `moon_on(...)`: the sun and the moon that day in words, as the Calendar shows them (`""` when no town is chosen) |
 
 The clock is the one in the corner of the screen. (`seconds()`, in `graphics`, is how long
 the program has been running.) Theos's own Clock is written with these words
-(`apps/bravo/clock.bravo`).
+(`apps/bravo/clock.bravo`), and its Calendar (`apps/bravo/calendar_app.bravo`).
 
 ### sound
 
@@ -813,6 +817,7 @@ end
 | A tune | `note(name, seconds)`: a note by its name, played after the notes before it; `tone(hertz, seconds)`: the same by how many times a second it sounds |
 | Sounds on top | `beep(hertz, seconds)`: heard at once, over the tune (a game's bumps and bleeps) |
 | | `sounding()`: is anything still playing? `quiet()`: stop it all |
+| Reading aloud | `say(words)`: the words read aloud in Theos's voice, as Read aloud reads a document (what's being read stops for them); `saying()`: is it still reading? `stop_saying()`: stop |
 
 A note's name is its letter (A to G), `#` or `b` after it for a sharp or a flat, and its
 octave: `"C4"` is middle C, `"A4"` the A that sounds 440 times a second, `"F#3"`, `"Bb5"`;
@@ -1473,7 +1478,9 @@ stops making things from taking the computer's memory.
    change each item of a list by itself, and a way for a program's writer to see what was
    shared out.
 8. **Done:** one of Theos's apps rewritten in Bravo (the Calculator, then the Game
-   Studio). The translator to Rust that stood here is dropped (16 December 2026).
+   Studio). The translator to Rust that stood here is dropped (16 December 2026). Then the
+   Clock (19 December), and Notes, Contacts and the Calendar (20 December), with the box
+   they write in (`apps/bravo/writing.bravo`).
 9. **Begun:** Bravo's own compiler in Theos. Machine code is made, for the PC and for ARM,
    from the instructions for sums, comparisons, bits, loops, plain values in lists and
    records, calls of the program's own functions, `for each change`, and texts, lists,
