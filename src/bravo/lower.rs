@@ -58,9 +58,18 @@ pub fn lower(code: &mut Code) {
             l.line = f.line;
             l.block(f.body.clone());
             let used = l.extra_most.max(f.slots) - f.slots;
+            let working = l.most.saturating_sub(f.slots + room);
             all.extra.truncate(extra);
             all.hoisted.truncate(hoisted);
-            used.min(room)
+            // (Copies that would make the frame too big for machine code (`native::PLACES`)
+            // are left as calls: machine code for the whole function is worth more. Room
+            // for fewer copies then, and a margin for the working places they'd have used.)
+            let fits = super::native::PLACES.saturating_sub(f.slots + working + 8);
+            if f.slots + used.min(room) + working > super::native::PLACES {
+                fits.min(used).min(room)
+            } else {
+                used.min(room)
+            }
         };
         let mut l = Lower::new(f.slots + room, false, all);
         l.types = core::mem::take(&mut f.types);
@@ -862,7 +871,8 @@ fn kind_of(t: &Type) -> Kind {
         Type::Whole | Type::Thing => Kind::Whole,
         Type::Number => Kind::Number,
         Type::Truth => Kind::Truth,
-        Type::Text | Type::List(_) | Type::Table(..) | Type::Record(_) => Kind::Counted,
+        // (A case of a choice is held as a record is, or holds nothing: `native::Layout::case`.)
+        Type::Text | Type::List(_) | Type::Table(..) | Type::Record(_) | Type::Choice(_) => Kind::Counted,
         // (One of those, or nothing.)
         Type::Maybe(of) if kind_of(of) == Kind::Counted => Kind::Counted,
         _ => Kind::Other,
@@ -905,6 +915,8 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
             _ => Kind::Other,
         },
         Expr::Builtin(Builtin::WholeToNumber, ..) => Kind::Number,
+        // (What's made: a text, a list, a record, a case.)
+        Expr::Text(_) | Expr::List(_) | Expr::Record(..) | Expr::Case(..) => Kind::Counted,
         Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, ..) => Kind::Whole,
         Expr::Builtin(Builtin::MinN | Builtin::MaxN | Builtin::AbsN, ..) => Kind::Number,
         Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => Kind::Whole,
@@ -1007,6 +1019,8 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
             // says what they are.)
             Ins::EachNext(_, slot, _) => named(slot),
             Ins::Binary(op, ..) | Ins::BinaryK(op, ..) | Ins::BinaryF(op, ..) => op_kind(op),
+            // (What a case holds goes into a name of its pattern's, of the type it's held as.)
+            Ins::Held(d, ..) => named(d),
             // (A tree worked out into a place: what kind of value that is, where the
             // tree's shape says.)
             Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields)),
@@ -1014,6 +1028,11 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         });
         just = match *ins {
             Ins::Field(d, record, k) if d >= locals => field(type_of(record), k).map(|t| (d, t)),
+            // (A list's item into a working place: what that is, for an item of it next.)
+            Ins::Item(d, list, _) if d >= locals => match type_of(list) {
+                Some(Type::List(of)) => Some((d, &**of)),
+                _ => None,
+            },
             _ => None,
         };
     }
@@ -1252,6 +1271,9 @@ fn reachable(e: &Expr) -> bool {
     match e {
         Expr::Local(_) => true,
         Expr::Field(inner, _) => reachable(inner),
+        // (And an item of one by a plain index, `a.lists[k][j]`: the outer list worked out into
+        // a working place by the instruction for an item.)
+        Expr::Item(list, index, _) => reachable(list) && (plain_index(index) || reachable(index)),
         _ => false,
     }
 }
@@ -1360,6 +1382,14 @@ impl<'a> Lower<'a> {
     /// A value where an instruction can use it: the place it's already in, if it's one of
     /// the function's names (unless something later could change it first), or a working
     /// place it's worked out into.
+    /// A working place emptied once what was worked out into it has been used (not one of
+    /// the function's names, which `operand` gives as it is).
+    fn clear_working(&mut self, s: u32) {
+        if s >= self.locals {
+            self.emit(Ins::Clear(s));
+        }
+    }
+
     fn operand(&mut self, e: Expr, changed_later: bool) -> u32 {
         match e {
             Expr::Local(s) if !changed_later => s,
@@ -1578,7 +1608,7 @@ impl<'a> Lower<'a> {
             Expr::Field(inner, k) if reachable(&inner) => {
                 let s = self.operand(*inner, false);
                 self.emit(Ins::Field(dst, s, k));
-                self.emit(Ins::Clear(s));
+                self.clear_working(s);
             }
             Expr::Item(list, index, line) if matches!(*list, Expr::Local(_)) && plain_index(&index) => {
                 let Expr::Local(s) = *list else { return };
@@ -1589,7 +1619,7 @@ impl<'a> Lower<'a> {
                 let i = self.operand(*index, false);
                 let s = self.operand(*list, false);
                 self.emit_at(Ins::Item(dst, s, i), line);
-                self.emit(Ins::Clear(s));
+                self.clear_working(s);
             }
             Expr::Builtin(Builtin::Count, args, _) if matches!(args.first(), Some(Arg::Value(Expr::Local(_)))) && args.len() == 1 => {
                 let Some(Arg::Value(Expr::Local(s))) = args.first() else { return };
@@ -1599,7 +1629,7 @@ impl<'a> Lower<'a> {
                 let Some(Arg::Value(e)) = args.into_iter().next() else { return };
                 let s = self.operand(e, false);
                 self.emit(Ins::Count(dst, s));
-                self.emit(Ins::Clear(s));
+                self.clear_working(s);
             }
             // `min`, `max` and `abs` of whole numbers: by instructions (machine code), the
             // answer made in a working place first where it goes into one of the names it
@@ -1846,12 +1876,34 @@ impl<'a> Lower<'a> {
             }
         }
         let at = self.temps(args.len() as u32);
-        for (k, a) in args.into_iter().enumerate() {
-            match a {
-                Arg::Value(e) => self.value(e, at + k as u32),
-                Arg::Change(p) => {
-                    let p = self.a_place(p);
-                    self.emit_at(Ins::Open(p), line);
+        // (What's handed over to be changed is opened last, just before the call, where
+        // nothing worked out after it could change it: then machine code makes the call
+        // itself, the places handed over in a row. That's when every value after the first
+        // such place only reads; otherwise each in the order written.)
+        let quiet_after = args.iter().skip_while(|a| !matches!(a, Arg::Change(_))).all(|a| match a {
+            Arg::Value(e) => !busy(e) && !changes(e),
+            Arg::Change(_) => true,
+        });
+        if quiet_after {
+            let mut handed = Vec::new();
+            for (k, a) in args.into_iter().enumerate() {
+                match a {
+                    Arg::Value(e) => self.value(e, at + k as u32),
+                    Arg::Change(p) => handed.push(p),
+                }
+            }
+            for p in handed {
+                let p = self.a_place(p);
+                self.emit_at(Ins::Open(p), line);
+            }
+        } else {
+            for (k, a) in args.into_iter().enumerate() {
+                match a {
+                    Arg::Value(e) => self.value(e, at + k as u32),
+                    Arg::Change(p) => {
+                        let p = self.a_place(p);
+                        self.emit_at(Ins::Open(p), line);
+                    }
                 }
             }
         }

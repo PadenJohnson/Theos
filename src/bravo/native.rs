@@ -238,22 +238,52 @@ pub struct Layout {
     /// (laid out as a list of bytes is, two and four bytes an item).
     pub int16: u8,
     pub int32: u8,
+    /// The byte that says a place holds a case of a choice, and where in the place the
+    /// case's number is (two bytes). What it holds, if anything, is held as a record's
+    /// fields are; a case that holds nothing has nought where they'd be.
+    pub case: u8,
+    pub case_at: u32,
+    /// And where its choice's number is (two bytes).
+    pub choice_at: u8,
 }
+
+/// How many bytes a layout takes, kept with machine code (`image.rs`).
+pub const LAYOUT_BYTES: usize = 40;
 
 impl Layout {
     /// As bytes, to be kept with machine code made for it (`image.rs`), and back.
-    pub fn to_bytes(&self) -> [u8; 32] {
-        let mut b = [0u8; 32];
+    pub fn to_bytes(&self) -> [u8; LAYOUT_BYTES] {
+        let mut b = [0u8; LAYOUT_BYTES];
         b[..7].copy_from_slice(&[self.whole, self.number, self.truth, self.nothing, self.list, self.bytes, self.int16]);
         b[7] = self.int32;
-        for (k, w) in [self.items, self.len, self.room, self.b_items, self.b_len, self.b_room].into_iter().enumerate() {
+        for (k, w) in [self.items, self.len, self.room, self.b_items, self.b_len, self.b_room, self.case_at].into_iter().enumerate() {
             b[8 + 4 * k..12 + 4 * k].copy_from_slice(&w.to_le_bytes());
         }
+        b[36] = self.case;
+        b[37] = self.choice_at;
         b
     }
-    pub fn from_bytes(b: &[u8; 32]) -> Layout {
+    pub fn from_bytes(b: &[u8; LAYOUT_BYTES]) -> Layout {
         let w = |k: usize| u32::from_le_bytes([b[8 + 4 * k], b[9 + 4 * k], b[10 + 4 * k], b[11 + 4 * k]]);
-        Layout { whole: b[0], number: b[1], truth: b[2], nothing: b[3], list: b[4], bytes: b[5], int16: b[6], int32: b[7], items: w(0), len: w(1), room: w(2), b_items: w(3), b_len: w(4), b_room: w(5) }
+        Layout {
+            whole: b[0],
+            number: b[1],
+            truth: b[2],
+            nothing: b[3],
+            list: b[4],
+            bytes: b[5],
+            int16: b[6],
+            int32: b[7],
+            items: w(0),
+            len: w(1),
+            room: w(2),
+            b_items: w(3),
+            b_len: w(4),
+            b_room: w(5),
+            case_at: w(6),
+            case: b[36],
+            choice_at: b[37],
+        }
     }
 }
 
@@ -370,7 +400,44 @@ pub fn layout() -> Option<Layout> {
         }
         more[k] = tag;
     }
-    Some(Layout { whole: tags.0, number: tags.1, truth: tags.2, nothing, list: kind, items: items as u32 * 8, len: len as u32 * 8, room: room as u32 * 8, bytes: b_kind, b_items: b_items as u32 * 8, b_len: b_len as u32 * 8, b_room: b_room as u32 * 8, int16: more[0], int32: more[1] })
+    // A case: what it holds where a record's fields are (or nought: nothing), and its
+    // number two bytes somewhere in its first eight, found by two cases told apart.
+    let holding = Value::Case(0x1234, 0x5678, Some(held.clone()));
+    let bare = Value::Case(0x0102, 0x0304, None);
+    let case = byte(&holding, 0);
+    if word(&holding) != place as u64 || word(&bare) != 0 || byte(&bare, 0) != case || [nothing, tags.0, tags.1, tags.2, kind, b_kind, more[0], more[1]].contains(&case) {
+        return None;
+    }
+    let pair = |v: &Value, at: usize| -> u16 {
+        // SAFETY: a case's first eight bytes: its kind, then its two numbers, written when it
+        // was made (and `at` is one of the even places among them, read only where both
+        // numbers are found in the same places of two cases).
+        unsafe { ((v as *const Value as *const u8).add(at) as *const u16).read_unaligned() }
+    };
+    let case_at = [2usize, 4, 6].into_iter().find(|at| pair(&holding, *at) == 0x5678 && pair(&bare, *at) == 0x0304)?;
+    let choice_at = [2usize, 4, 6].into_iter().find(|at| pair(&holding, *at) == 0x1234 && pair(&bare, *at) == 0x0102)?;
+    if [2usize, 4, 6].into_iter().filter(|at| pair(&holding, *at) == 0x5678).count() != 1 || choice_at == case_at {
+        return None;
+    }
+    Some(Layout {
+        whole: tags.0,
+        number: tags.1,
+        truth: tags.2,
+        nothing,
+        list: kind,
+        items: items as u32 * 8,
+        len: len as u32 * 8,
+        room: room as u32 * 8,
+        bytes: b_kind,
+        b_items: b_items as u32 * 8,
+        b_len: b_len as u32 * 8,
+        b_room: b_room as u32 * 8,
+        int16: more[0],
+        int32: more[1],
+        case,
+        case_at: case_at as u32,
+        choice_at: choice_at as u8,
+    })
 }
 
 // ---- what a processor is asked for ---------------------------------------------------------------
@@ -581,7 +648,7 @@ fn cond_of(op: Op) -> Option<(Cond, Kind)> {
 
 /// The most places a frame may have for its chunk to be given machine code (a processor
 /// reaches so far from the frame's beginning in one instruction).
-const PLACES: u32 = 250;
+pub const PLACES: u32 = 250;
 /// The registers that keep whole numbers from one instruction to the next (`Asm`: 4 to
 /// 9), and the one for where a record's fields are.
 const KEPT: usize = 7;
@@ -750,6 +817,11 @@ fn uses(chunk: &Chunk, ins: Ins, r: &mut Vec<u32>, w: &mut Vec<u32>) -> bool {
         Ins::EachNext(list, slot, _) => {
             r.extend([list, list + 1]);
             w.push(slot);
+        }
+        Ins::UnlessCase(x, _, _) => r.push(x),
+        Ins::Held(d, s, _) => {
+            r.push(s);
+            w.push(d);
         }
         _ => return false,
     }
@@ -1133,7 +1205,7 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
                 put!(state + 1, Holds::Truth);
                 put!(state + 2, Holds::Whole);
             }
-            Ins::Held(d, ..) => put!(d, Holds::Other),
+            Ins::Held(d, ..) => put!(d, reads),
             Ins::Open(p) => {
                 if let Some(p) = chunk.places.get(p as usize) {
                     taken_in_place(p, &mut emptied);
@@ -2018,6 +2090,18 @@ impl<A: Asm> Maker<'_, A> {
             }
         }
         match ins {
+            // A case that holds nothing (`dot`), written where it goes: its kind, its choice's
+            // number and its own (in its first eight bytes), and nought for what it holds.
+            Ins::Eval(tree, d) if matches!(self.chunk.exprs.get(tree as usize), Some(Expr::Case(c, k, held)) if held.is_empty() && *c <= 0xFFFF && *k <= 0xFFFF) && self.takes_counted(d) => {
+                let Some(&Expr::Case(c, k, _)) = self.chunk.exprs.get(tree as usize) else { return false };
+                let out = self.out(pc);
+                self.make_way(d, out);
+                let word = self.lay.case as i64 | (c as i64) << (self.lay.choice_at as u32 * 8) | (k as i64) << (self.lay.case_at * 8);
+                self.a.number(3, word);
+                self.st(d, 0, 3);
+                self.a.number(3, 0);
+                self.st(d, HELD, 3);
+            }
             // A value Rust makes for machine code (`help`): a record, a list or a case of
             // values in places, a constant. (Nothing is kept in registers across it: `keeps`.)
             Ins::Eval(tree, _) if self.chunk.exprs.get(tree as usize).is_some_and(helps) => {
@@ -2355,6 +2439,51 @@ impl<A: Asm> Maker<'_, A> {
                 let v = self.src(src, 3);
                 self.a.store_at(0, HELD, v);
             }
+            // `when`: on to `to` unless a place holds this case of its choice (its kind and its
+            // number, in its first eight bytes, as one comparison).
+            Ins::UnlessCase(subject, k, to) if k <= u16::MAX as u32 && self.lay.case_at <= 6 => {
+                let shift = self.lay.case_at * 8;
+                self.ld(0, subject, 0);
+                self.a.number(1, 0xFF | 0xFFFF << shift);
+                self.a.logic(Bit::And, 0, 0, 1);
+                self.a.number(1, self.lay.case as i64 | (k as i64) << shift);
+                let to = self.to(to);
+                self.a.if_cmp(Cond::Ne, 0, 1, to);
+            }
+            // What a case holds, into a name of its pattern's: something plain copied, something
+            // counted with one more holder. (Not a case, or one holding nothing there: the
+            // interpreter's.)
+            Ins::Held(d, subject, i) if i < FIELDS && (self.reads().plain() && self.free(d, self.reads()) || self.reads() == Kind::Counted && self.takes_counted(d)) => {
+                let out = self.out(pc);
+                let reads = self.reads();
+                if reads == Kind::Counted {
+                    self.make_way(d, out);
+                }
+                self.ld_byte(0, subject, 0);
+                self.a.if_cmp_k(Cond::Ne, 0, self.lay.case as i64, out);
+                self.ld(0, subject, HELD);
+                self.a.if_zero(0, true, out);
+                self.a.load_at(2, 0, self.lay.len);
+                self.a.number(1, i as i64);
+                self.a.if_below(1, 2, false, out);
+                self.a.load_at(0, 0, self.lay.items);
+                match reads {
+                    Whole => match self.dest(d, false) {
+                        Some(r) => self.a.load_at(r, 0, i * VALUE + HELD),
+                        None => {
+                            self.a.load_at(3, 0, i * VALUE + HELD);
+                            self.put_whole(d, 3);
+                        }
+                    },
+                    Kind::Counted => self.fetch(i * VALUE, d, out),
+                    _ => {
+                        self.a.load_at(3, 0, i * VALUE);
+                        self.st(d, 0, 3);
+                        self.a.load_at(3, 0, i * VALUE + HELD);
+                        self.st(d, HELD, 3);
+                    }
+                }
+            }
             Ins::Field(d, record, field) if self.reads() == Whole && self.free(d, Whole) && field < FIELDS => {
                 let base = self.fields_at(record, None);
                 match self.dest(d, false) {
@@ -2520,6 +2649,8 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
             Ins::Call(f, args, d) => return self.call(pc, f, args, d),
+            // (The first place a call's handed to change: the call, made from here.)
+            Ins::Open(_) => return self.handing(pc),
             Ins::Return(r) => return self.give_back(pc, Some(r)),
             Ins::ReturnNothing => return self.give_back(pc, None),
             _ => return false,
@@ -2687,6 +2818,58 @@ impl<A: Asm> Maker<'_, A> {
     /// call itself, or says why not) if there's no room for the note or the frame, or no
     /// rounds left.
     fn call(&mut self, pc: usize, f: u32, args: u32, d: u32) -> bool {
+        // (A function handed something to change: only with its places, `handing`.)
+        if self.code.chunks.get(f as usize).is_some_and(|c| c.changes.iter().any(|c| *c)) {
+            return false;
+        }
+        self.call_handing(pc, pc, f, args, d, &[])
+    }
+
+    /// A call handed places to change (`Open` for each, then `Call`), made here: where
+    /// each place is one of this function's names, opened one after another just before
+    /// the call, and nothing comes to the instructions between from elsewhere. What's
+    /// handed over is moved into the new frame and moved back when the function is done in
+    /// machine code; where it's done by the interpreter instead (a failure, or something
+    /// machine code doesn't do), the interpreter puts it back, from the call's note
+    /// (`run.rs`). Back to the interpreter at the first `Open` if anything's missing: it
+    /// opens them and makes the call itself.
+    fn handing(&mut self, first: usize) -> bool {
+        let ops = &self.chunk.ops;
+        let mut slots: Vec<u32> = Vec::new();
+        let mut at = first;
+        while let Some(Ins::Open(p)) = ops.get(at).copied() {
+            if at > first && self.aimed.get(at) != Some(&false) {
+                return false;
+            }
+            match self.chunk.places.get(p as usize) {
+                Some(Place::Local(s)) if *s < self.chunk.locals && !slots.contains(s) => slots.push(*s),
+                _ => return false,
+            }
+            at += 1;
+        }
+        let Some(Ins::Call(f, args, d)) = ops.get(at).copied() else { return false };
+        let Some(callee) = self.code.chunks.get(f as usize) else { return false };
+        let params: Vec<u32> = callee.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k as u32).collect();
+        if self.aimed.get(at) != Some(&false) || params.is_empty() || params.len() != slots.len() || slots.contains(&d) {
+            return false;
+        }
+        let handed: Vec<(u32, u32)> = slots.into_iter().zip(params).collect();
+        // (The call reads and writes the frame: nothing kept in registers across it.)
+        let live = self.live_in[first];
+        self.flush(live);
+        self.forget();
+        self.snap.clear();
+        self.keeping = false;
+        if !self.call_handing(first, at, f, args, d, &handed) {
+            return false;
+        }
+        self.skip = at - first;
+        true
+    }
+
+    /// A call made here (`call`, `handing`): back to the interpreter at `first` if it
+    /// can't be.
+    fn call_handing(&mut self, first: usize, pc: usize, f: u32, args: u32, d: u32, handed: &[(u32, u32)]) -> bool {
         let Some(callee) = self.code.chunks.get(f as usize) else { return false };
         if self.chunk.part || !self.callable.get(f as usize).copied().unwrap_or(false) || callee.params > callee.slots {
             return false;
@@ -2701,7 +2884,7 @@ impl<A: Asm> Maker<'_, A> {
         if !ready && !readied {
             return false;
         }
-        let out = self.out(pc);
+        let out = self.out(first);
         if readied {
             if self.held(d) == Holds::Counted {
                 self.let_go(d, out);
@@ -2735,13 +2918,15 @@ impl<A: Asm> Maker<'_, A> {
         self.a.add(0, 3, out);
         self.a.ctx_store(CTX_MADE, 0);
         // What it's handed is moved into the new frame's first places (and gone from
-        // here); its other places hold nothing.
+        // here): a value from where it was worked out, a place to change from the name it
+        // is. Its other places hold nothing.
         for k in 0..callee.params {
-            self.ld(3, args + k, 0);
+            let from = handed.iter().find(|(_, p)| *p == k).map_or(args + k, |(slot, _)| *slot);
+            self.ld(3, from, 0);
             self.a.store_at(2, k * VALUE, 3);
-            self.ld(3, args + k, HELD);
+            self.ld(3, from, HELD);
             self.a.store_at(2, k * VALUE + HELD, 3);
-            self.st_kind(args + k, self.lay.nothing);
+            self.st_kind(from, self.lay.nothing);
         }
         for k in callee.params..callee.slots {
             self.a.store_kind_at(2, k * VALUE, self.lay.nothing);
@@ -2749,21 +2934,36 @@ impl<A: Asm> Maker<'_, A> {
         self.a.set_frame(2);
         self.a.jump(self.entries[f as usize]);
         self.a.bind(back);
+        // Given back in machine code: what was handed over to change, back from the
+        // function's frame (just past this one, as it left it) to the names it came from.
+        if !handed.is_empty() {
+            self.a.frame_plus(2, self.chunk.slots * VALUE);
+            for &(slot, k) in handed {
+                self.a.load_at(3, 2, k * VALUE);
+                self.st(slot, 0, 3);
+                self.a.load_at(3, 2, k * VALUE + HELD);
+                self.st(slot, HELD, 3);
+            }
+        }
         true
     }
 
     /// One more holder of the counted thing a register points at. To `out`, with
     /// nothing done, if other cores may be counting it too (which is done the careful
-    /// way, by the interpreter). Two more registers are used (`a` and `b`).
+    /// way, by the interpreter). Two more registers are used (`a` and `b`). (Nought, a
+    /// case that holds nothing: nothing to count.)
     fn hold(&mut self, at: u8, a: u8, b: u8, out: Label) {
         // (Whatever it is, it may be the record whose fields' address is kept.)
         self.fields_of = self.fields_of.map(|(s, _)| (s, false));
+        let none = self.a.label();
+        self.a.if_zero(at, true, none);
         self.a.load_at(a, at, 0);
         self.a.number(b, 0);
         self.a.if_cmp(Cond::Lt, a, b, out);
         self.a.number(b, 1);
         self.a.add(a, b, out);
         self.a.store_at(at, 0, a);
+        self.a.bind(none);
     }
 
     /// The value at register 0's address (so many bytes on), which is something counted
@@ -2881,10 +3081,15 @@ impl<A: Asm> Maker<'_, A> {
         if self.fields_of.is_some_and(|(s, _)| s == slot) {
             self.fields_of = None;
         }
-        let (done, last) = (self.a.label(), self.a.label());
+        let (done, last, some) = (self.a.label(), self.a.label(), self.a.label());
         self.ld_byte(0, slot, 0);
         self.a.if_cmp_k(Cond::Eq, 0, self.lay.nothing as i64, done);
         self.ld(3, slot, HELD);
+        // (A case that holds nothing: nothing to let go of.)
+        self.a.if_zero(3, false, some);
+        self.st_kind(slot, self.lay.nothing);
+        self.a.jump(done);
+        self.a.bind(some);
         self.a.load_at(0, 3, 0);
         self.a.if_cmp_k(Cond::Lt, 0, 2, last);
         self.a.number(1, 1);
@@ -2923,11 +3128,17 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         // What each place holds here: every one has to be something that can be dealt
-        // with, and those that are counted are let go of.
+        // with, and those that are counted are let go of. (Not what it was handed to
+        // change: the caller takes that back from where it is, `call_handing`. Giving one of
+        // those back is the interpreter's to do.)
+        let handed = |slot: u32| self.chunk.changes.get(slot as usize) == Some(&true);
+        if src.is_some_and(handed) {
+            return false;
+        }
         let mut counted: Vec<u32> = Vec::new();
         for slot in 0..self.chunk.slots {
             match self.held(slot) {
-                _ if Some(slot) == src => {}
+                _ if Some(slot) == src || handed(slot) => {}
                 Holds::Counted => counted.push(slot),
                 Holds::Other => return false,
                 _ => {}
@@ -3279,7 +3490,9 @@ fn make_seeing<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn 
         // a call can go straight into: a function (not one of an app's parts, which share
         // a frame) that's handed nothing to change (which the interpreter has to put back).
         let mut held: Vec<Option<Vec<Vec<Holds>>>> = code.chunks.iter().map(|chunk| if fits(chunk) { follow(code, chunk) } else { None }).collect();
-        let callable: Vec<bool> = code.chunks.iter().zip(&held).map(|(chunk, held)| held.is_some() && !chunk.part && chunk.changes.is_empty()).collect();
+        // (One handed something to change is gone into only by a call that hands it over
+        // itself, `Maker::handing`.)
+        let callable: Vec<bool> = code.chunks.iter().zip(&held).map(|(chunk, held)| held.is_some() && !chunk.part).collect();
         let entries: Vec<Label> = code.chunks.iter().map(|_| a.label()).collect();
         let mut made = Vec::new();
         seen.resize(code.chunks.len(), Vec::new());

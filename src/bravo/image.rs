@@ -38,11 +38,11 @@ use super::share::Counted;
 
 const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// Changed whenever what's written here changes.
-const FORMAT: u16 = 3;
+const FORMAT: u16 = 4;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
-const HEADER: usize = 14 + 32;
+const HEADER: usize = 14 + super::native::LAYOUT_BYTES;
 
 /// A processor's number here, by its name (`native::make_named`'s).
 fn processor_named(name: &str) -> u8 {
@@ -662,7 +662,7 @@ fn get_chunk(r: &mut In) -> Option<(Chunk, usize)> {
 /// any.
 pub fn to_bytes(code: &Code, machine: Option<&[u8]>) -> Vec<u8> {
     let lay = super::native::layout();
-    with_header(code, machine.filter(|_| lay.is_some()), PROCESSOR, lay.map_or([0; 32], |l| l.to_bytes()), false)
+    with_header(code, machine.filter(|_| lay.is_some()), PROCESSOR, lay.map_or([0; super::native::LAYOUT_BYTES], |l| l.to_bytes()), false)
 }
 
 /// The same for machine code made for another processor, or for values laid out as `lay`
@@ -679,7 +679,7 @@ fn sum_of(b: &[u8]) -> u64 {
     b.iter().fold(0xCBF2_9CE4_8422_2325, |h, x| (h ^ *x as u64).wrapping_mul(0x0000_0100_0000_01B3))
 }
 
-fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32], apart: bool) -> Vec<u8> {
+fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; super::native::LAYOUT_BYTES], apart: bool) -> Vec<u8> {
     let mut w = Out(Vec::new());
     w.0.extend_from_slice(MAGIC);
     w.0.extend_from_slice(&FORMAT.to_le_bytes());
@@ -690,7 +690,7 @@ fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; 32]
         Some(_) if apart => 2,
         Some(_) => 1,
     });
-    w.0.extend_from_slice(if machine.is_some() { &lay } else { &[0; 32] });
+    w.0.extend_from_slice(if machine.is_some() { &lay } else { &[0; super::native::LAYOUT_BYTES] });
     code.records.put(&mut w);
     code.choices.put(&mut w);
     code.functions.put(&mut w);
@@ -738,7 +738,7 @@ fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Opt
         return None;
     }
     let mut r = In { b, at: HEADER };
-    let mut lay = [0u8; 32];
+    let mut lay = [0u8; super::native::LAYOUT_BYTES];
     lay.copy_from_slice(&b[14..HEADER]);
     let ours = b[12] == PROCESSOR && matches!(b[13], 1 | 2) && super::native::layout().is_some_and(|l| l == super::native::Layout::from_bytes(&lay));
     let mut code = Code {

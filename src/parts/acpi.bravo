@@ -1032,10 +1032,10 @@ record Out
     words: text
 end
 
--- What a call says back: the interpreter as it is now, whether it went well (and why not),
--- whether there was anything at the path, and the value (the first of `values`).
+-- What a call says back (the interpreter itself is handed to it to change): whether it went
+-- well (and why not), whether there was anything at the path, and the value (the first of
+-- `values`).
 record Answer
-    st: Interp
     ok: truth
     problem: text
     found: truth
@@ -1051,20 +1051,19 @@ function interp_new(dsdt_revision: whole) returns Interp
     return new_interp(dsdt_revision)
 end
 
-function answer(st: Interp, problem: text) returns Answer
-    return Answer(st: st, ok: problem is "", problem: problem, found: false, values: [])
+function answer(problem: text) returns Answer
+    return Answer(ok: problem is "", problem: problem, found: false, values: [])
 end
 
 -- Load a table's AML (the bytes after its 36-byte header): its definitions go into the
 -- namespace, and its top-level code runs.
-function load_table(st0: Interp, aml: list of byte) returns Answer
-    var st = st0
+function load_table(change st: Interp, aml: list of byte) returns Answer
     st.depth = 0
     var why = ""
     try load_code(change st, aml) else
         why = problem
     end
-    return answer(st, why)
+    return answer(why)
 end
 
 -- (A value handed over made a thing, its package's items made objects.)
@@ -1121,8 +1120,7 @@ end
 
 -- Run a method (or read a value) at a path (its segments joined by "."), with these
 -- arguments (`vals`, flattened; `args`: where each argument is in it).
-function eval_path(st0: Interp, path: text, vals: list of Out, args: list of whole) returns Answer
-    var st = st0
+function eval_path(change st: Interp, path: text, vals: list of Out, args: list of whole) returns Answer
     st.depth = 0
     var given: list of Thing = []
     for each k in args
@@ -1132,7 +1130,7 @@ function eval_path(st0: Interp, path: text, vals: list of Out, args: list of who
     if count(path) > 0 then
         segs = split(path, ".")
     end
-    var a = answer(st, "")
+    var a = answer("")
     var got: maybe Thing = nothing
     var why = ""
     try value_into(change st, segs, given, change got) else
@@ -1147,14 +1145,12 @@ function eval_path(st0: Interp, path: text, vals: list of Out, args: list of who
         a.values = out
     end
     tidy(change st)
-    a.st = st
     return a
 end
 
 -- Start the namespace as ACPICA does: `\_INI`, `\_SB._INI`, then each device's `_STA` and, if
 -- it's there and working, its `_INI` (and not those of what's inside one that isn't).
-function initialize(st0: Interp) returns Answer
-    var st = st0
+function initialize(change st: Interp) returns Answer
     for each p in ["\\_INI", "\\_SB._INI"]
         var segs: list of text = ["_INI"]
         if p is "\\_SB._INI" then
@@ -1219,7 +1215,7 @@ function initialize(st0: Interp) returns Answer
         end
     end
     tidy(change st)
-    return answer(st, "")
+    return answer("")
 end
 
 function starts_segs(segs: list of text, prefix: list of text) returns truth
@@ -1256,12 +1252,10 @@ function devices_of(st: Interp) returns list of Device
 end
 
 -- Tell the interpreter an address space has a handler now (the embedded controller's).
-function connect(st0: Interp, space: whole) returns Interp
-    var st = st0
+function connect(change st: Interp, space: whole)
     if space >= 0 and space < 32 then
         st.connected = bits_or(st.connected, shift_left(1, space))
     end
-    return st
 end
 
 function exists(st: Interp, path: text) returns truth

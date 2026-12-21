@@ -778,12 +778,27 @@ pub struct Kept {
 /// The same, with what `kept` keeps kept for the calls after: for a part of Theos that's
 /// called again and again.
 pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept) -> Result<Value, Stopped> {
-    let stopped = |message: String| Err(Stopped { line: 0, message, file: None });
+    if code.functions.iter().position(|f| f.name == name).is_some_and(|k| code.chunks[k].changes.iter().any(|c| *c)) {
+        let params = code.functions.iter().position(|f| f.name == name).map_or(0, |k| code.chunks[k].params);
+        return Err(Stopped { line: 0, message: format!("`{}` takes {} values, and nothing to change, to be called this way", name, params), file: None });
+    }
+    call_changing(code, name, args, host, limits, kept).0
+}
+
+/// The same for a function handed things to change (`change` parameters, by Rust's values
+/// in their places among `args`): what it gives back, and what each of those holds when it's
+/// done, in order. They're handed over as a call in Bravo hands them: held below the frame
+/// meanwhile, and put back there when it gives back; where it stops or fails instead, put back
+/// from where they'd got to (as a failure caught there would have them), and handed back
+/// with the reason it stopped. (Nothing called: none, with the reason.)
+pub fn call_changing(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept) -> (Result<Value, Stopped>, Vec<Value>) {
+    let stopped = |message: String| (Err(Stopped { line: 0, message, file: None }), Vec::new());
     let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
     let chunk = &code.chunks[k];
-    if chunk.params as usize != args.len() || !chunk.changes.is_empty() {
-        return stopped(format!("`{}` takes {} values, and nothing to change, to be called this way", name, chunk.params));
+    if chunk.params as usize != args.len() {
+        return stopped(format!("`{}` takes {} values, to be called this way", name, chunk.params));
     }
+    let handed: Vec<usize> = chunk.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k).collect();
     let limits = if code.stepping { Limits { native: false, share: false, ..limits } } else { limits };
     let mut m = Machine::new(code, host, limits);
     m.shares = limits.share;
@@ -806,14 +821,30 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
         }
     }
     let constants = done.is_ok();
+    let hold = m.stack.len();
+    let mut changed = Vec::new();
     if done.is_ok() {
+        places(&mut m.stack, hold + handed.len());
         let base = m.stack.len();
         places(&mut m.stack, base + chunk.slots as usize);
         for (place, v) in m.stack[base..].iter_mut().zip(args) {
             *place = v;
         }
+        let depth = m.now.frames.len() as u32 + 1;
+        for (j, &p) in handed.iter().enumerate() {
+            m.now.outs.push(Out { frames: depth, at: base + p, root: hold + j, steps: Vec::new(), out: true, looped: false, state: 0 });
+        }
         m.now.frames.push(Frame { chunk: k as u32, pc: 0, base: base as u32, dst: NOWHERE });
         done = m.drive();
+        // (Stopped or failed: whatever is still out goes back, innermost first.)
+        while let Some(o) = m.now.outs.pop() {
+            if o.at < m.stack.len() && o.root < m.stack.len() {
+                m.put_back(o);
+            }
+        }
+        for j in 0..handed.len() {
+            changed.push(m.stack.get_mut(hold + j).map_or(Value::Nothing, |v| core::mem::replace(v, Value::Nothing)));
+        }
     }
     // Kept for the next call: the constants, once they're all worked out, and the room
     // (not a stack a deep call made big: that's let go of).
@@ -836,12 +867,13 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
         s.line = super::line_of(s.line);
         s
     };
-    match done {
+    let said = match done {
         Ok(v) => Ok(v),
         Err(Halt::Stop(s)) => Err(placed(*s)),
         Err(Halt::Fail(why, line)) => Err(placed(Stopped { line, message: format!("the program failed: {}", why), file: None })),
-        Err(Halt::Pause) => stopped(String::from("Bravo itself went wrong here (a task was put down where none is)")),
-    }
+        Err(Halt::Pause) => Err(Stopped { line: 0, message: String::from("Bravo itself went wrong here (a task was put down where none is)"), file: None }),
+    };
+    (said, changed)
 }
 
 /// Whatever stopped a program without knowing where: it was on this line.
@@ -1990,14 +2022,32 @@ impl<'a> Machine<'a> {
                                 return broken();
                             }
                             let (mut from, mut slots) = (base, chunk.slots as usize);
+                            let mut caller = chunk;
                             for k in 0..made {
                                 let call = self.calls[k];
                                 let (f, back) = (call.chunk_pc as u32, (call.chunk_pc >> 32) as u32);
                                 let Some(callee) = code.chunks.get(f as usize) else { return broken() };
                                 keep_place!(back);
+                                let caller_base = from;
                                 from += slots;
                                 slots = callee.slots as usize;
                                 self.now.frames.push(Frame { chunk: f, pc: 0, base: from as u32, dst: call.dst as u32 });
+                                // (Its caller's names it was handed to change, moved into it by
+                                // machine code, `native::Maker::handing`: put back when it's done,
+                                // as `hand_over` has them put back. Each is opened just before the
+                                // call, in order.)
+                                let handed = callee.changes.iter().filter(|c| **c).count();
+                                if handed > 0 {
+                                    let depth = self.now.frames.len() as u32;
+                                    let Some(first) = (back as usize).checked_sub(1 + handed) else { return broken() };
+                                    let params = callee.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k);
+                                    for (j, param) in params.enumerate() {
+                                        let Some(Ins::Open(p)) = caller.ops.get(first + j) else { return broken() };
+                                        let Some(Place::Local(slot)) = caller.places.get(*p as usize) else { return broken() };
+                                        self.now.outs.push(Out { frames: depth, at: from + param, root: caller_base + *slot as usize, steps: Vec::new(), out: true, looped: false, state: 0 });
+                                    }
+                                }
+                                caller = callee;
                             }
                             if from + slots > self.stack.capacity() {
                                 return broken();

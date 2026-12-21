@@ -275,23 +275,25 @@ impl<H: Host> Aml<H> {
         crate::parts::run_with("acpi", function, args, &mut through)
     }
 
-    /// A call that's handed the state and gives it back in its answer (an `Answer` record:
-    /// the state, whether it went well, why not, whether anything was there, the values).
+    /// A call that's handed the state to change (not a copy: it's moved in and back) and
+    /// answers with an `Answer` record: whether it went well, why not, whether anything was
+    /// there, the values. (If the part stops, the state is taken back as far as it got.)
     fn answered(&self, function: &str, mut args: Vec<B>) -> Result<B, Error> {
         let taken = self.state.borrow_mut().take();
         let Some(st) = taken else { return Err(Error::Firmware(String::from("NotSupported(\"the interpreter couldn't be made\")"))) };
         args.insert(0, st);
-        match self.call(function, args) {
-            Ok(answer) => {
-                *self.state.borrow_mut() = Some(field(&answer, 0));
-                Ok(answer)
-            }
-            Err(why) => {
-                // (The part stopped: what it held is gone with it, as after a fault.)
-                self.host.say(format_args!("the firmware's interpreter stopped in `{}`: {}", function, why));
-                Err(Error::Firmware(format!("NotSupported({:?})", why)))
-            }
-        }
+        let (said, changed) = self.changing(function, args);
+        *self.state.borrow_mut() = changed.into_iter().next().filter(|st| !matches!(st, B::Nothing));
+        said.map_err(|why| {
+            self.host.say(format_args!("the firmware's interpreter stopped in `{}`: {}", function, why));
+            Error::Firmware(format!("NotSupported({:?})", why))
+        })
+    }
+
+    /// One of the part's functions that's handed the state to change.
+    fn changing(&self, function: &str, args: Vec<B>) -> (Result<B, String>, Vec<B>) {
+        let mut through = Through { host: &self.host, problem: String::new() };
+        crate::parts::run_changing("acpi", function, args, &mut through)
     }
 
     /// The state, lent to a call that only looks.
@@ -307,8 +309,8 @@ impl<H: Host> Aml<H> {
     pub fn connect(&self, space: u8) {
         let taken = self.state.borrow_mut().take();
         if let Some(st) = taken {
-            let after = self.call("connect", vec![st, B::Whole(space as i64)]).ok();
-            *self.state.borrow_mut() = after;
+            let (_, changed) = self.changing("connect", vec![st, B::Whole(space as i64)]);
+            *self.state.borrow_mut() = changed.into_iter().next().filter(|st| !matches!(st, B::Nothing));
         }
     }
 
@@ -349,9 +351,9 @@ impl<H: Host> Aml<H> {
     /// namespace, and its top-level code runs.
     pub fn load_table(&self, aml: &[u8]) -> Result<(), Error> {
         let a = self.answered("load_table", vec![b_bytes(aml.to_vec())])?;
-        match field(&a, 1) {
+        match field(&a, 0) {
             B::Truth(true) => Ok(()),
-            _ => Err(Error::Firmware(as_text(&field(&a, 2)))),
+            _ => Err(Error::Firmware(as_text(&field(&a, 1)))),
         }
     }
 
@@ -373,13 +375,13 @@ impl<H: Host> Aml<H> {
         }
         let key = path.segs.iter().map(|s| text(s)).collect::<Vec<_>>().join(".");
         let a = self.answered("eval_path", vec![b_text(&key), B::List(Counted::new(Items(vals))), B::List(Counted::new(Items(roots)))])?;
-        if !matches!(field(&a, 1), B::Truth(true)) {
-            return Err(Error::Firmware(as_text(&field(&a, 2))));
+        if !matches!(field(&a, 0), B::Truth(true)) {
+            return Err(Error::Firmware(as_text(&field(&a, 1))));
         }
-        if !matches!(field(&a, 3), B::Truth(true)) {
+        if !matches!(field(&a, 2), B::Truth(true)) {
             return Ok(None);
         }
-        let outs = match field(&a, 4) {
+        let outs = match field(&a, 3) {
             B::List(l) => l.0.clone(),
             _ => Vec::new(),
         };

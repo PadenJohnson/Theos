@@ -154,6 +154,12 @@ struct Checker {
     slots: u32,
     /// The type of each of the frame's places so far.
     slot_types: Vec<Type>,
+    /// In a function (not an app, whose parts share a frame): the places of names gone out of
+    /// sight, each with its type, for a later name of the same type to have. Names that are
+    /// never in sight together (in the branches of a long `if`, say) share places, so a big
+    /// function's frame stays small enough for machine code.
+    free_places: Vec<(Type, u32)>,
+    share_places: bool,
     /// The names that have gone out of sight in the function being checked, with the
     /// lines each was in sight for; and the furthest line checked so far.
     names: Vec<code::Name>,
@@ -219,6 +225,8 @@ pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> 
         scopes: Vec::new(),
         slots: 0,
         slot_types: Vec::new(),
+        free_places: Vec::new(),
+        share_places: false,
         names: Vec::new(),
         at_line: 0,
         pressed_at: 0,
@@ -940,12 +948,27 @@ impl Checker {
     // ---- functions and statements -----------------------------------------------------------
 
     fn function(&mut self, f: &ast::FunctionDecl, k: usize, line: u32) -> code::Function {
+        // (A function with more names than machine code can reach in its frame is checked
+        // again with names never in sight together sharing places (`place_for`); only then,
+        // as a shared place is one machine code keeps less well.)
+        let problems = self.problems.len();
+        let made = self.function_sharing(f, k, line, false);
+        if made.slots <= SHARE_ABOVE {
+            return made;
+        }
+        self.problems.truncate(problems);
+        self.function_sharing(f, k, line, true)
+    }
+
+    fn function_sharing(&mut self, f: &ast::FunctionDecl, k: usize, line: u32, share: bool) -> code::Function {
         self.locals.clear();
         self.names.clear();
         self.at_line = line;
         self.scopes.clear();
         self.slots = 0;
         self.slot_types.clear();
+        self.free_places.clear();
+        self.share_places = share;
         self.loops = 0;
         self.in_function = true;
         let (params, returns, can_fail) = {
@@ -969,6 +992,8 @@ impl Checker {
             self.problem(line, 1, format!("`{}` says it returns `{}`, but can reach its `end` without returning anything", f.name, self.say(&self.returns)));
         }
         self.in_function = false;
+        self.share_places = false;
+        self.free_places.clear();
         self.type_vars.clear();
         let names = self.take_names();
         code::Function { name: f.name.clone(), params: params.iter().map(|p| p.2).collect(), slots: self.slots, body, line, types: core::mem::take(&mut self.slot_types), names, returns: self.returns.clone() }
@@ -984,19 +1009,29 @@ impl Checker {
         } else if let Some(k) = self.kit_word(name, false, true) {
             self.problem(line, 1, format!("`{}` is one of the `{}` sub-language's words: choose another name", name, k.name));
         }
+        let slot = self.place_for(&ty);
+        self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false, line });
+        slot
+    }
+
+    /// A place for a new name of a type: one a name of the same type had until it went out of
+    /// sight, or a new one.
+    fn place_for(&mut self, ty: &Type) -> u32 {
+        if self.share_places && shareable(ty) {
+            if let Some(k) = self.free_places.iter().rposition(|(t, _)| t == ty) {
+                return self.free_places.remove(k).1;
+            }
+        }
         let slot = self.slots;
         self.slots += 1;
         self.slot_types.push(ty.clone());
-        self.locals.push(Local { name: String::from(name), slot, ty, kind, locked: false, line });
         slot
     }
 
     /// `problem`, for what answers a failure: the one name that may hide an earlier one of
     /// the same name (a failure answered inside the answer to another).
     fn declare_problem(&mut self) -> u32 {
-        let slot = self.slots;
-        self.slots += 1;
-        self.slot_types.push(Type::Text);
+        let slot = self.place_for(&Type::Text);
         self.locals.push(Local { name: String::from("problem"), slot, ty: Type::Text, kind: Kind::Held, locked: false, line: self.at_line });
         slot
     }
@@ -1009,6 +1044,9 @@ impl Checker {
         // (Each name going out of sight is noted with the lines it was in sight for.)
         let to = self.at_line;
         for l in self.locals.drain(n.min(self.locals.len())..) {
+            if self.share_places && shareable(&l.ty) {
+                self.free_places.push((l.ty.clone(), l.slot));
+            }
             self.names.push(code::Name { name: l.name, slot: l.slot, from: l.line, to: to.max(l.line) });
         }
     }
@@ -2861,4 +2899,14 @@ fn first_line(t: &ast::TypeExpr) -> u32 {
         ast::TypeExpr::Name(_, line) | ast::TypeExpr::Any(_, line) => *line,
         ast::TypeExpr::List(t) | ast::TypeExpr::Maybe(t) | ast::TypeExpr::Table(t, _) => first_line(t),
     }
+}
+
+/// More of a function's own names than this, and those never in sight together share places.
+const SHARE_ABOVE: u32 = 150;
+
+/// Can names of this type share a place (`Checker::place_for`)? Those held in memory
+/// whatever happens: texts, lists, tables, records and choices. Whole numbers, numbers and
+/// truths keep their own, which machine code keeps in registers by place.
+fn shareable(ty: &Type) -> bool {
+    matches!(ty, Type::Text | Type::List(_) | Type::Table(..) | Type::Record(_) | Type::Choice(_))
 }

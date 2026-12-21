@@ -145,6 +145,18 @@ pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
     .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
 }
 
+/// The same for a function handed things to change (the ACPI part's interpreter, handed to
+/// each call rather than copied in it): what it gives back or why it stopped, and what each of
+/// those holds after it (as far as it got, if it stopped).
+pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Vec<Value>) {
+    let Some(p) = named(part) else { return (Err(alloc::format!("there's no part called {}", part)), Vec::new()) };
+    with(p, |code, kept| {
+        let (said, changed) = run::call_changing(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept);
+        (said.map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
+    })
+    .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), Vec::new()))
+}
+
 /// Where a record is among a part's records (for values made to hand it).
 pub fn record_of(part: &str, record: &str) -> Option<u32> {
     let p = named(part)?;
