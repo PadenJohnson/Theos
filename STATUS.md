@@ -78,6 +78,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Five more parts in Bravo, and what slows Bravo measured** (20 December, last of all): the
+  firmware's devices (IDs, resources, PCI interrupt routes) and ACPI tables (read at start:
+  the interrupt controllers and timers on a PC, the serial port and cores on ARM), the
+  network cards' names and WiFi.txt, what an email says about itself, and Settings.txt are
+  parts in Bravo, each the same as the Rust (and acpitest and mailtest on real tables and
+  mail). The compiler's guessed lesson, fewer trips back to the interpreter, was tried: 65%
+  fewer trips, no faster. The time is in making and letting go of values; that's next.
 - **Seven more parts in Bravo** (20 December, later still): what was meant despite a slip of
   the fingers, the Applications menu's search, Notes' file and search, the Calendar's file,
   repeats, reminders and lines under the clock, and what the firmware says of the processor,
@@ -295,10 +302,11 @@ Across everything below, in this order:
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
-   which of a function's names are read again; and, from the fuzzy matching (5 times Rust),
-   calls that hand a list over to be changed, and the sub-languages' words, made from
-   machine code without going back to the interpreter. The unpacker is 6 times Rust, the
-   EDID reader 14 to 21. Until Bravo is close to Rust, no part where speed matters can move
+   which of a function's names are read again. Measured on the fuzzy matching (5 times
+   Rust): its time is in making and letting go of values (each list and text two pieces of
+   memory), not in machine code (3%) or trips back to the interpreter (65% fewer made no
+   difference); so first, values: one piece of memory for a short list or text, and fewer
+   made. The unpacker is 6 times Rust, the EDID reader 14 to 21. Until Bravo is close to Rust, no part where speed matters can move
    without making Theos slower.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
@@ -348,7 +356,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    EDID reader twice as quick again. Left: a value handed to a function written in is still
    copied (needs which names are read again). Then (20 December, after) a record's fields
    held by a loop with one way out, steps written out known, kind checks and field reads an
-   instruction shorter: the unpacker 7 times Rust to 6.
+   instruction shorter: the unpacker 7 times Rust to 6. Then (20 December, last of all)
+   measured, on the fuzzy matching: Bravo's words that only work a value out and the words
+   on texts done for machine code by `help`, their parts worked out first and their answers'
+   kinds known, took trips back to the interpreter from 900,000 to 320,000 and the time not
+   at all; typing a key got 5% slower, so they were taken out, but for the kinds of `data`'s
+   and `machine`'s answers and a minus sign's numbers as constants. Making and letting go of
+   values is where the time is: next.
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.
 2. **What a kernel needs of the language**: numbers of an exact size as types of their own
@@ -375,7 +389,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    apps. Then (20 December, later still) the fuzzy matching, the search's ranking, Notes,
    the Calendar, the processor's and thermal packages with the cooling decisions, and the
    brightness levels (`fuzzy.bravo`, `search.bravo`, `notes.bravo`, `calendar.bravo`,
-   `processor.bravo`, `thermal.bravo`, `brightness.bravo`). Left in Rust for now:
+   `processor.bravo`, `thermal.bravo`, `brightness.bravo`). Then (20 December, last of all)
+   the firmware's devices and ACPI tables, the network's words, email's headers and the
+   settings (`devices.bravo`, `tables.bravo`, `network.bravo`, `mail.bravo`,
+   `settings.bravo`). Left in Rust for now:
    the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
    part reading its monitors.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
