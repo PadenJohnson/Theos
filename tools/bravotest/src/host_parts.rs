@@ -52,6 +52,7 @@ fn from_val(code: &Code, v: Val, t: &Type) -> Option<Value> {
         (Type::Truth, Val::Truth(b)) => Value::Truth(b),
         (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
         // (A list of bytes: whole numbers from 0 to 255.)
+        (Type::List(item), Val::Bytes(b)) if matches!(**item, Type::Byte) => Value::Bytes(Counted::new(Packed(b))),
         (Type::List(item), Val::List(items)) if matches!(**item, Type::Byte) => {
             Value::Bytes(Counted::new(Packed(items.iter().map(|i| if let Val::Whole(w) = i { u8::try_from(*w).ok() } else { None }).collect::<Option<Vec<u8>>>()?)))
         }
@@ -75,7 +76,7 @@ fn to_val(code: &Code, v: &Value) -> Val {
         Value::Truth(b) => Val::Truth(*b),
         Value::Text(t) => Val::Text(t.to_string()),
         Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
-        Value::Bytes(b) => Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect()),
+        Value::Bytes(b) => Val::Bytes(b.0.clone()),
         Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
         _ => Val::Nothing,
     }

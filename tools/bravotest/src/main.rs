@@ -1896,6 +1896,12 @@ fn work(args: Vec<String>) -> i32 {
             six::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
             score.bad as i32
         }
+        // Songs' tags and photos' EXIF (21 December), by themselves.
+        Some("tags") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            tags::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            score.bad as i32
+        }
         // The five of 20 December, last, by themselves.
         Some("five") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2344,12 +2350,15 @@ fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bra
 /// them against): the holidays (`src/holidays.rs`), the sun and the moon (`src/math/sun.rs`),
 /// and the towns with their daylight saving (`src/places.rs`), until 19 December 2026.
 mod five;
+mod tags;
 mod seven;
 mod six;
 
 mod reference {
     #[allow(dead_code)]
     pub mod holidays;
+    #[allow(dead_code)]
+    pub mod tags;
     #[allow(dead_code)]
     pub mod places;
     #[allow(dead_code)]
@@ -3296,6 +3305,7 @@ fn parts_exact(score: &mut Score) {
     six::exact(score, &folder);
     seven::exact(score, &folder);
     five::exact(score, &folder);
+    tags::exact(score, &folder);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so.

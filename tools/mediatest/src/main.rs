@@ -57,6 +57,14 @@ pub mod image;
 #[path = "../../../src/media/mod.rs"]
 #[allow(dead_code)]
 mod media;
+/// The kernel's parts in Bravo, run here as the kernel runs them (`crate::parts::ask`): songs'
+/// tags and photos' EXIF are read by `src/parts/tags.bravo`.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod host_parts;
+mod parts {
+    pub use crate::host_parts::{ask, Val};
+}
 #[path = "../../../src/imgfmt/mod.rs"]
 #[allow(dead_code)]
 mod imgfmt;

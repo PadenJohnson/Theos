@@ -5,6 +5,8 @@ edition = "2021"
 description = "Host test for Theos printer languages (src/printlang.rs): encode, decode, compare"
 
 [dependencies]
+# (Bravo, for the kernel's parts the media code asks: songs' tags and photos' EXIF, src/parts/tags.bravo.)
+bravotest = { path = "../bravotest" }
 real = { path = "../../src/math/real" }
 
 [profile.release]

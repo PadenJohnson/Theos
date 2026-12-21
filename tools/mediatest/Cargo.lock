@@ -3,9 +3,17 @@
 version = 4
 
 [[package]]
+name = "bravotest"
+version = "0.1.0"
+dependencies = [
+ "real",
+]
+
+[[package]]
 name = "mediatest"
 version = "0.1.0"
 dependencies = [
+ "bravotest",
  "real",
 ]
 

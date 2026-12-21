@@ -5,6 +5,8 @@ edition = "2021"
 description = "Host tests for Theos's media engine (src/media): containers and decoders against FFmpeg"
 
 [dependencies]
+# (Bravo, for the kernel's parts the media code asks: songs' tags and photos' EXIF, src/parts/tags.bravo.)
+bravotest = { path = "../bravotest" }
 real = { path = "../../src/math/real" }
 
 [profile.release]

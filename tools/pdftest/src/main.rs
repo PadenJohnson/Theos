@@ -31,6 +31,14 @@ mod gfx;
 mod flate;
 // The picture readers (`src/image.rs`) bring every photo format, and HEIF and WebP bring the
 // video decoders with them: the same pieces mediatest has.
+/// The kernel's parts in Bravo, run here as the kernel runs them (`crate::parts::ask`): songs'
+/// tags and photos' EXIF are read by `src/parts/tags.bravo`.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod host_parts;
+mod parts {
+    pub use crate::host_parts::{ask, Val};
+}
 #[path = "../../../src/imgfmt/mod.rs"]
 #[allow(dead_code)]
 mod imgfmt;
