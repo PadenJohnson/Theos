@@ -1832,7 +1832,10 @@ Kids mode.
   Theos's own interpreter. Tried on 90 laptops' tables: every one the old reader managed,
   and the brightness of five more (and a lid), four to seven times as quickly. On the
   Latitude E6530 it reads the battery in about two-thirds of a second, against a second
-  and a half before.
+  and a half before. Since 21 December 2026 that interpreter is written in Bravo, Theos's
+  own language (`src/parts/acpi.bravo`), doing exactly what the Rust did on 94 machines'
+  tables, down to each thing it asks of the hardware; it's slower for now, on a core of its
+  own where nothing waits on it.
 - **New: temperatures and fans from the firmware** (*waiting for a try*): Settings > This
   PC shows the laptop's own temperatures and its fans' speeds ("Inside the computer").
   Past the firmware's critical temperature Theos turns the computer off safely, before the

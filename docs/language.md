@@ -960,6 +960,7 @@ end
 | | |
 |---|---|
 | Bits | `bits_and(a, b)`, `bits_or(a, b)`, `bits_xor(a, b)`, `bits_not(a)`: a whole number's 64 bits, bit by bit; `shift_left(a, places)` (bits pushed off the top are gone) and `shift_right(a, places)` (which keeps the sign, as halving does), from 0 to 63 places; `low_bits(a, count)`: its lowest so many bits and nothing else, which is how a sum is kept to what a byte, or 16 or 32 bits, can hold |
+| 64 bits without a sign | as hardware and firmware count: `add64(a, b)`, `sub64(a, b)`, `mul64(a, b)` go round past the top rather than stop the program; `div64(a, b)` and `mod64(a, b)` divide as unsigned (by nought stops the program); `below64(a, b)`: whether a is below b, unsigned; `shift_down(a, places)` moves bits down with noughts coming in at the top (0 to 63 places); `unsigned_text(a)` writes it in figures, `hex_text(a, digits)` in hex capitals with at least so many digits |
 | Bytes read as numbers | `unsigned(bytes, place, count)`: so many bytes (1 to 8) from a place as a whole number, the lowest first, as PCs keep them; `signed(...)` the same where the top bit means minus; `unsigned_big(...)` and `signed_big(...)` where the highest byte comes first (as networks and some files keep them); `float_at(bytes, place)` four bytes as a number, `double_at(bytes, place)` eight |
 | Bytes read as words | `text_at(bytes, place, count)`: so many bytes as a text (UTF-8; what isn't shows as the mark for that) |
 | Some of the bytes | `bytes_at(bytes, place, count)`: so many bytes from a place (none to all of them) as a list of bytes of its own |
@@ -970,11 +971,27 @@ end
 A byte that isn't from 0 to 255, or bytes asked for past the end of the row, stop the
 program with a sentence, as an item that isn't there does. What `machine` isn't, and won't
 be for some time, is a way to reach hardware from a program: that needs a way for Theos to
-hand one device to one program as it hands apps their files. Of numbers of an exact size,
+hand one device to one program as it hands apps their files (the one exception, `firmware`
+below, is the kernel's own, for one part). Of numbers of an exact size,
 lists of bytes and of 16- and 32-bit numbers are made (`list of int16`, `list of int32`);
 the rest (`uint32`, `float32`, `array 16 of byte`) are still only designed: until then
 `low_bits` does their work. The words for bits are worked out as sums are, by
 instructions and machine code (since 18 December 2026): an engine's loops are full of them.
+
+### firmware
+
+**`firmware`** is the machine's firmware's own code (ACPI's AML) reaching into the machine,
+for the one program that runs that code: the kernel's part `parts/acpi.bravo`. Only the
+kernel answers it, and only for that part; anything else asking is told what's running it
+has no firmware to reach.
+
+| | |
+|---|---|
+| Memory, ports and PCI | `read_memory(address, bytes)`, `write_memory(address, bytes, value)`; `read_port(port, bytes)`, `write_port(port, bytes, value)`; `read_pci(segment, bus, device, function, offset, bytes)` and `write_pci(..., value)` (1 to 8 bytes, lowest first) |
+| Other address spaces | `read_region(space, address, bytes)` (a maybe: nothing if it can't be read) and `write_region(space, address, bytes, value)` (whether it could be): the embedded controller's (3) once Theos reaches it; `region_problem()`: what went wrong the last time |
+| Time | `nanoseconds()` from any fixed time; `stall(microseconds)` and `sleep(milliseconds)` |
+| Telling | `notify(device, value)`: the firmware's code says something happened to a device (the lid, a button); `tell(words)`: its warnings and debug output, for the log |
+| Tables | `table_at(address, length)`: one of the firmware's tables kept in memory (a maybe); `find_table(signature, oem, oem_table)`: one by its names |
 
 ### maths
 
@@ -1029,6 +1046,14 @@ Two things handed over in one call to be changed can't be the same thing, or one
 other. Fields are told apart before the program runs (`swap(change p.x, change p.y)` is
 fine, `f(change p, change p.x)` is turned down); item numbers when it does
 (`swap(change a[i], change a[j])` stops the program if `i` is `j`).
+
+A value handed over to be looked at is held by that call until it's done. When the same line
+also hands it to another call to be changed, as in `f(st, try g(change st))` (a call's values
+are worked out in order, so `f`'s is taken before `g` runs), what `g` changes is copied first,
+whole, so that `f` sees it as it was. Nothing goes wrong, but a big value copied at every
+round of a loop is slow: put the changing call on a line of its own first (`let n = try
+g(change st)`, then `f(st, n)`). In the ACPI interpreter (21 December 2026) six such lines
+were most of a loop's time.
 
 **Nothing is ever "null".** Something that might not be there is a `maybe`, and the checker
 won't let it be used until it has been looked at (`if have`) or given a fallback (`or else`).

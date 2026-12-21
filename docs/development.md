@@ -110,6 +110,7 @@ may point the other way now.)
 - [The spreadsheet's formulas in Bravo (2026-12-21)](#the-spreadsheets-formulas-in-bravo-2026-12-21)
 - [Songs' tags and photos' EXIF in Bravo (2026-12-21)](#songs-tags-and-photos-exif-in-bravo-2026-12-21)
 - [The FAT family's reading in Bravo (2026-12-21)](#the-fat-familys-reading-in-bravo-2026-12-21)
+- [The ACPI interpreter in Bravo (2026-12-21)](#the-acpi-interpreter-in-bravo-2026-12-21)
 
 **Games and 3D**
 
@@ -4986,6 +4987,143 @@ labels ("ESP", "WINDOWS"), went into WINDOWS, Users and Someone, and the photo t
 (2400 by 1600) opened in Photos, read whole through its chain; Music listed the songs from
 Theos storage and played one, read a piece at a time. The part was ready in 1.1 ms, with 89
 KB of machine code (124 KB on the PC). The PC's kernel likewise.
+
+## The ACPI interpreter in Bravo (2026-12-21)
+
+The last of six bigger pieces: the firmware's own code, the AML in a computer's DSDT and
+SSDTs that Theos runs for the battery, the lid, the buttons, the screen's brightness, the
+processor's speeds and idle states, the temperatures and fans and the PCI interrupt routes,
+is run by a kernel part in Bravo: `src/parts/acpi.bravo` with `acpi_values.bravo` and
+`acpi_fields.bravo` (3,281 lines). They take the place of `src/aml/interp`'s `run.rs` and
+`field.rs` and most of the rest (2,431 lines of Rust, of which 565 are left).
+
+### How it's split
+
+The part holds the whole interpreter as one value, handed to it and given back by each
+call: the namespace (a table of each name's path to its object), the objects themselves in a
+list (where the Rust shared one object between places, the part keeps its number in the
+list), the tables' code, and what's been worked out once and kept (a device's PCI address,
+whether the embedded controller is connected). Objects nothing can reach any more are
+cleared away between calls once the list holds more than twice what was left the last time
+and 4,096 more (`tidy`), every number then renumbered. Everything AML does is in it: loading a table's definitions (and skipping one
+that fails to load, as before), methods with their arguments and locals, every operator,
+`If`, `While` (stopped at a million rounds or two seconds), calls 48 deep at most, packages
+and buffers handed to methods to be changed, fields in memory, I/O ports, PCI configuration
+space and the embedded controller, index and bank fields, buffer fields, mutexes and events,
+`Notify`, `Load` and `LoadTable`, `_OSI`, and starting the namespace (`_STA` and `_INI`).
+Each failure is said in the words the Rust said it in, so the rest of Theos, and its logs,
+read the same.
+
+The kernel's side (`src/aml/interp/mod.rs`, kept kernel-free so `tools/acpitest` runs it)
+keeps that value between calls and answers what the part asks of the computer: the
+firmware's own sub-language, `use firmware` (memory, I/O ports and PCI configuration space
+read and written; a region read or written through Theos, which is how the embedded
+controller is reached; the clock, waiting, a device told something, a line for the log, and
+a table found for `Load`). It turns what a method gives back into the values `battery.rs`,
+`laptop.rs`, `processor.rs`, `thermal.rs` and `pciroutes.rs` have always read, so none of
+them changed. Only the kernel answers `firmware`: apps can't ask this part.
+
+AML's numbers are 64 bits without a sign, Bravo's whole numbers have one, so `use machine`
+gained the words for numbers as the hardware has them: `add64`, `sub64`, `mul64`, `div64`,
+`mod64`, `below64`, `shift_down`, `unsigned_text` and `hex_text`.
+
+### Held to the Rust
+
+`acpitest ab` keeps the Rust interpreter as it was (`tools/acpitest/src/reference/interp`)
+and gives both the same pretend hardware, which writes down everything it's asked: memory
+keeps what's written to it, ports read 0, PCI space reads all ones, the embedded controller
+has 256 registers of made-up numbers, and the clock moves a tenth of a second each time
+it's read. On each machine's tables, both load every table, connect the embedded
+controller, list the devices and start the namespace, then run 44 of the methods the rest
+of Theos and the firmware itself use (`_STA`, `_HID`, `_CRS`, `_PRT`, `_BST`, `_BIX`,
+`_TMP`, `_PSS`, `_CST`, `_DSM` and the rest) on every device. After each step, what each
+gave back and everything each asked of the hardware, in order, must be the same. The part
+runs as machine code, as the kernel runs it.
+
+On the 90 laptops' tables of the corpus, the Dell Latitude E6530's (with the tables its
+firmware loads later) and acpitest's own machines: 94 the same, over 57,580 steps.
+
+Three mistakes were made in the part on purpose. A field's access width off by one was
+caught on every machine, at the first thing asked of the hardware. But `Match`'s "less or
+equal" wrong only for equal values, and a shift by 32 to 63 places giving nought, weren't:
+no laptop's firmware does either. So `tools/acpitest/tests/corners` holds a table written
+for what firmware seldom does (compiled by `iasl`; `corners32` is the same table as revision
+1, where AML's numbers are 32 bits): sums and products that wrap, shifts of 0 to 100
+places, every kind of `Match` with equal values, conversions between numbers, strings and
+buffers both ways, `Concatenate` of every pair, fields of every width and every way of
+updating in memory, ports and PCI space, an index field, a bank field, buffer fields that
+straddle bytes, `Switch` on numbers, packages and strings, recursion, mutexes and events,
+stores that convert, `CopyObject`, references through arguments, a package of names, and
+fourteen methods that each fail (dividing by nought, an index past the end, calls too deep,
+a loop that never ends, a region nobody handles, a name that isn't there...). Both mistakes
+are caught there. Some of what the Rust does there isn't what the specification asks
+(`DerefOf(5)` gives 5, `FromBCD(0xFA)` gives 0xA0, a local never set reads as nothing): the
+part does the same, so that nothing a laptop does changes with it.
+
+`acpitest`'s own readings (the battery, the lid, the brightness levels, the processor's
+speeds and idle states, the thermal zones and the PCI routes, through `battery.rs` and the
+rest, as the kernel reads them) were taken on the same 95 machines with the last commit's
+acpitest and with this one: the same on all but four, and those four only where the real
+clock is read. Three machines' firmware prints the timer, which differs. The fourth is the
+ASUS N53's lid: its `_LID` waits on a port, sleeping 5 ms between looks, up to 65,535 times.
+acpitest's sleep doesn't sleep, so the Rust got through all 65,535 rounds inside the
+interpreter's two seconds and the part didn't. In Theos the sleep is a real one, so both stop
+at the two seconds after about 400 rounds, and a working embedded controller answers at the
+first look.
+
+### How fast
+
+`acpitest ab` times each side, on the Pi test machine, with the part's machine code:
+
+| | Rust | Bravo |
+|---|---|---|
+| Loading the tables and starting the namespace (a machine's, the middle one of 94) | 11.9 ms | 256 ms |
+| The same, the slowest machine | 177 ms | 5.5 s |
+| The 44 methods on every device (a machine's, the middle one) | 21.3 ms | 1.19 s |
+| The E6530: loading and starting | 5.9 ms | 113 ms |
+| The E6530: the methods | 46 ms | 1.27 s |
+
+So the firmware's code runs about 20 times slower than it did when loading and 55 times
+slower on the methods. It's a slowdown nobody waits on: the firmware's code runs on a core of
+its own, the first reading in the background (the E6530's took 1.4 s with the Rust, most of
+it waiting on the embedded controller), and after that a reading every few seconds, a
+method or two each.
+
+Machine code makes the part only 8% quicker than its instructions, where it made other
+parts several times quicker. The part is 888 KB of machine code on ARM (1.17 MB on the PC,
+the most of any part) and three quarters of its instructions have some, but the time goes on
+three things machine code can't do yet, all of which this part does on nearly every line: a
+call to a function handed something to change (`change st`, the whole interpreter) goes back
+to the interpreter, which hands it over and puts it back; `when` on a choice that holds
+values (every object is a `Thing`) has no machine code; and a function holding such a choice
+can't give back in machine code. Those three are the compiler's next work.
+
+A profile found one slowdown that was the part's own. Where a line handed the interpreter
+over to one function and then, in the same line, to another to change (`logical(st, try
+compare(change st, ...))`), the first still held it as the second changed it, so Bravo
+copied the whole list of objects: once a round of a loop whose condition stores a value.
+Six such lines now work out the changing call first. An HP Pavilion's SMBus wait went from
+3,160 rounds in its two seconds to 15,694 (the Rust: 901,413). One copy is left at each call
+from the kernel (`var st = st0` keeps the one handed over); Rust handing over a value for a
+part to change would end it, which goes with the compiler's work above.
+
+### Checked in Theos
+
+In the PC test machine (an x86 emulated on the Pi), with acpitest's thermal table: the zone
+read 40 °C and a degree warmer each second, its fan went on at 50 °C, the processor was held
+down past 60 °C, and past 75 °C twice in a row Theos turned the computer off. With the
+laptop table: the lid, the ten brightness levels and the PCI routes read as before, and the
+lid closing at 70 s ran the firmware's `_PTS(3)` and put the computer into deep sleep. The
+part was ready in 194 ms there (1.17 MB of machine code), and the first reading took
+1,972 ms where it took 164 with the Rust; nothing waited on it. The ARM build starts on
+four cores as before; the virt machine's firmware describes no battery or lid, so Theos
+doesn't run its code there, but the part's ARM machine code is what `acpitest ab` ran on the
+Pi, through all 94 machines.
+
+What the E6530's next log should show: `parts: acpi ready in N us`, then the line `battery:
+3 bay(s), 1 charger(s), EC ... (N ms)` (1,402 ms with the Rust on 19 December, more now),
+and the battery, the lid, the brightness levels, the processor and the temperatures as in
+that log.
 
 
 # Games and 3D

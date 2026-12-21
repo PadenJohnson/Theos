@@ -233,6 +233,11 @@ A function looks at what it's given. To change the caller's variable, the parame
 `change`, and so does the call. A function that might not manage says `can fail` and
 stops with `fail "why"`; whoever calls it answers with `try ... else`.
 
+One thing for speed: in a line like `show_all(names, try add_one(change names))`, the first
+call is handed `names` before the second changes it, so Bravo copies the list for the
+second to change. Nothing goes wrong, but with a big list in a loop it's slow. Do the
+changing on a line of its own first.
+
 A function for lists of anything says `any` and a name where the type would be:
 
 ```bravo
@@ -1197,6 +1202,10 @@ What every program has:
 - `float_at(bytes, place)`, `double_at(bytes, place)`: four or eight bytes as a number
 - `text_at(bytes, place, count)`: bytes as a text
 - `bytes_at(bytes, place, count)`: some of the bytes, as a list of their own
+- `add64(a, b)`, `sub64(a, b)`, `mul64(a, b)`: sums of 64 bits without a sign, going round past the top
+- `div64(a, b)`, `mod64(a, b)`, `below64(a, b)`: dividing and comparing as unsigned
+- `shift_down(a, places)`: bits moved down, noughts coming in at the top
+- `unsigned_text(a)`, `hex_text(a, digits)`: a number of 64 unsigned bits in figures, or in hex
 - `bytes_of(n, count)`, `bytes_of_big(n, count)`: a whole number as bytes
 - `bytes_of_text(words)`: a text as bytes
 - `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes
@@ -1226,6 +1235,17 @@ What every program has:
 - `finite(n)`: is it a number (not infinity, not "not a number")?
 - `divided(a, b)`: a divided by b, by nought too (infinity, where `/` stops the program)
 - `decimals(n, places)`: the number written with so many figures after the point
+
+`use firmware` (the kernel's own, for its part that runs the firmware's ACPI code; nothing
+else is answered):
+
+- `read_memory(address, bytes)`, `write_memory(address, bytes, value)`: the machine's memory
+- `read_port(port, bytes)`, `write_port(port, bytes, value)`: I/O ports
+- `read_pci(segment, bus, device, function, offset, bytes)`, `write_pci(..., value)`: PCI configuration space
+- `read_region(space, address, bytes)`, `write_region(space, address, bytes, value)`, `region_problem()`: other address spaces (the embedded controller's)
+- `nanoseconds()`, `stall(microseconds)`, `sleep(milliseconds)`: time
+- `notify(device, value)`, `tell(words)`: a device's news, and words for the log
+- `table_at(address, length)`, `find_table(signature, oem, oem_table)`: the firmware's tables
 
 `use data`:
 
