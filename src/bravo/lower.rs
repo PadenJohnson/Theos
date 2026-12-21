@@ -882,10 +882,10 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
         Op::Join => Kind::Other,
-        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT => Kind::Truth,
+        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
     }
 }
 
@@ -915,11 +915,12 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
             _ => Kind::Other,
         },
         Expr::Builtin(Builtin::WholeToNumber, ..) => Kind::Number,
-        // (What's made: a text, a list, a record, a case.)
-        Expr::Text(_) | Expr::List(_) | Expr::Record(..) | Expr::Case(..) => Kind::Counted,
+        // (What's made: a text, a list, a record, a case; texts joined. And how many there are.)
+        Expr::Text(_) | Expr::List(_) | Expr::Record(..) | Expr::Case(..) | Expr::Builtin(Builtin::Join, ..) => Kind::Counted,
+        Expr::Builtin(Builtin::Count, ..) => Kind::Whole,
         Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, ..) => Kind::Whole,
         Expr::Builtin(Builtin::MinN | Builtin::MaxN | Builtin::AbsN, ..) => Kind::Number,
-        Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => Kind::Whole,
+        Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => bit_op(*k, *f).map_or(Kind::Other, |(op, _)| op_kind(op)),
         // (What the text words and the words worked out here always give.)
         Expr::Kit(k, f, ..) => kit_kind(*k, *f),
         _ => Kind::Other,
@@ -1021,6 +1022,14 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
             Ins::Binary(op, ..) | Ins::BinaryK(op, ..) | Ins::BinaryF(op, ..) => op_kind(op),
             // (What a case holds goes into a name of its pattern's, of the type it's held as.)
             Ins::Held(d, ..) => named(d),
+            // (The last item of a list taken off, `native::removed_last`: what its items are.)
+            Ins::Do(tree) => match exprs.get(tree as usize).and_then(super::native::removed_last) {
+                Some(l) => match type_of(l) {
+                    Some(Type::List(of)) => kind_of(of),
+                    _ => Kind::Other,
+                },
+                None => Kind::Other,
+            },
             // (A tree worked out into a place: what kind of value that is, where the
             // tree's shape says.)
             Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields)),
@@ -1237,13 +1246,13 @@ fn sums(op: Op) -> bool {
 
 /// A comparison (its answer is a truth).
 fn compares(op: Op) -> bool {
-    matches!(op, Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT)
+    matches!(op, Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU)
 }
 
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU)
 }
 
 /// A `machine` word that works bits out, as the operation it is (and whether it takes one
@@ -1261,6 +1270,11 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, bool)> {
         "shift_left" => (Op::ShlW, false),
         "shift_right" => (Op::ShrW, false),
         "low_bits" => (Op::LowW, false),
+        "add64" => (Op::AddU, false),
+        "sub64" => (Op::SubU, false),
+        "mul64" => (Op::MulU, false),
+        "below64" => (Op::LtU, false),
+        "shift_down" => (Op::ShrU, false),
         _ => return None,
     })
 }
@@ -1273,9 +1287,14 @@ fn reachable(e: &Expr) -> bool {
         Expr::Field(inner, _) => reachable(inner),
         // (And an item of one by a plain index, `a.lists[k][j]`: the outer list worked out into
         // a working place by the instruction for an item.)
-        Expr::Item(list, index, _) => reachable(list) && (plain_index(index) || reachable(index)),
+        Expr::Item(list, index, _) => reachable(list) && (plain_index(index) || reachable(index) || counted(index)),
         _ => false,
     }
+}
+
+/// How many there are in something reachable (`count(a.list)`): an instruction's work.
+fn counted(e: &Expr) -> bool {
+    matches!(e, Expr::Builtin(Builtin::Count, args, _) if args.len() == 1 && matches!(&args[0], Arg::Value(v) if reachable(v)))
 }
 
 fn small(e: &Expr) -> Option<i32> {
@@ -1615,7 +1634,7 @@ impl<'a> Lower<'a> {
                 let i = self.operand(*index, false);
                 self.emit_at(Ins::Item(dst, s, i), line);
             }
-            Expr::Item(list, index, line) if reachable(&list) && (plain_index(&index) || reachable(&index)) => {
+            Expr::Item(list, index, line) if reachable(&list) && (plain_index(&index) || reachable(&index) || counted(&index)) => {
                 let i = self.operand(*index, false);
                 let s = self.operand(*list, false);
                 self.emit_at(Ins::Item(dst, s, i), line);
@@ -2627,6 +2646,17 @@ impl<'a> Lower<'a> {
                     let (Some(Arg::Change(Place::Local(list))), Some(Arg::Value(x))) = (given.next(), given.next()) else { return };
                     let v = self.operand(x, false);
                     self.emit(Ins::Push(list, v));
+                }
+                // (And to the end of a list that's a field of one of them, `add(change r.f, v)`:
+                // the value worked out first likewise, then added by machine code,
+                // `native::add_to_field`.)
+                Expr::Builtin(Builtin::Add, args, line) if matches!(args.as_slice(), [Arg::Change(Place::Field(r, _)), Arg::Value(_)] if matches!(**r, Place::Local(_))) => {
+                    let mut given = args.into_iter();
+                    let (Some(Arg::Change(place)), Some(Arg::Value(x))) = (given.next(), given.next()) else { return };
+                    let v = self.operand(x, false);
+                    let added = if v >= self.locals { Expr::Take(v) } else { Expr::Local(v) };
+                    let tree = self.tree(Expr::Builtin(Builtin::Add, alloc::vec![Arg::Change(place), Arg::Value(added)], line));
+                    self.emit(Ins::Do(tree));
                 }
                 e if !busy(&e) => {
                     let tree = self.tree(e);

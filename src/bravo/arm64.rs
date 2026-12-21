@@ -62,6 +62,8 @@ fn signed(c: Cond) -> u32 {
         Cond::Le => LE,
         Cond::Gt => GT,
         Cond::Ge => GE,
+        Cond::Lo => LO,
+        Cond::Hs => HS,
     }
 }
 
@@ -450,6 +452,30 @@ impl Asm for Arm64 {
         self.b_cond(if below { LO } else { HS }, to);
     }
 
+    fn wrap3(&mut self, s: Sum, d: u8, a: u8, b: u8) {
+        let (d, a, b) = (x(d), x(a), x(b));
+        match s {
+            // add / sub d, a, b (no flags)
+            Sum::Add => self.put(0x8B00_0000 | b << 16 | a << 5 | d),
+            Sum::Sub => self.put(0xCB00_0000 | b << 16 | a << 5 | d),
+            // mul d, a, b (madd d, a, b, xzr)
+            _ => self.put(0x9B00_7C00 | b << 16 | a << 5 | d),
+        }
+    }
+
+    fn shift_k_u(&mut self, d: u8, a: u8, k: u32) {
+        // lsr d, a, #k (ubfm d, a, #k, #63)
+        self.put(0xD340_FC00 | (k & 63) << 16 | x(a) << 5 | x(d));
+    }
+
+    fn shift_u(&mut self, out: Label) {
+        let (a, c) = (x(0), x(1));
+        // cmp c, #63; b.hi out; lsrv a, a, c
+        self.put(0xF100_FC1F | c << 5);
+        self.b_cond(HI, out);
+        self.put(0x9AC0_2400 | c << 16 | a << 5 | a);
+    }
+
     fn set_cmp(&mut self, c: Cond, a: u8, b: u8) {
         self.cmp(x(a), x(b));
         // cset a, c (csinc a, xzr, xzr, not c)
@@ -540,7 +566,13 @@ impl Asm for Arm64 {
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // fcmp a, b
         self.put(0x1E60_2000 | d(b) << 16 | d(a) << 5);
-        // (Chosen so that "not a number" never compares so, and always doesn't.)
+        // (Chosen so that "not a number" never compares so, and always doesn't. No sign is for
+        // whole numbers only: never asked of numbers.)
+        let c = match c {
+            Cond::Lo => Cond::Lt,
+            Cond::Hs => Cond::Ge,
+            c => c,
+        };
         let cond = match (c, so) {
             (Cond::Eq, true) | (Cond::Ne, false) => EQ,
             (Cond::Ne, true) | (Cond::Eq, false) => NE,
@@ -552,6 +584,7 @@ impl Asm for Arm64 {
             (Cond::Gt, false) => LE,
             (Cond::Ge, true) => GE,
             (Cond::Ge, false) => LT,
+            (Cond::Lo | Cond::Hs, _) => NE,
         };
         self.b_cond(cond, to);
     }

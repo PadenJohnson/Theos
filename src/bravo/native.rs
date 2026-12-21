@@ -86,8 +86,31 @@ pub fn helps(e: &Expr) -> bool {
     match e {
         Expr::Record(_, v) | Expr::List(v) => v.len() <= 4096 && v.iter().all(part),
         Expr::Case(_, _, v) => !v.is_empty() && v.len() <= 4096 && v.iter().all(part),
+        Expr::Builtin(super::code::Builtin::Join, args, _) => args.len() == 2 && args.iter().all(|a| matches!(a, Arg::Value(x) if part(x))),
         Expr::Local(_) | Expr::Take(_) => false,
         x => part(x),
+    }
+}
+
+/// `remove(change l, count(l))` as `Ins::Do` has it: the last item of one of the function's
+/// lists taken off (`remove_last`). The list's place.
+pub fn removed_last(e: &Expr) -> Option<u32> {
+    let Expr::Builtin(super::code::Builtin::RemoveItem, args, _) = e else { return None };
+    let [Arg::Change(Place::Local(l)), Arg::Value(Expr::Builtin(super::code::Builtin::Count, of, _))] = args.as_slice() else { return None };
+    matches!(of.as_slice(), [Arg::Value(Expr::Local(m))] if m == l).then_some(*l)
+}
+
+/// `add(change r.f, v)` as `Ins::Do` has it, where machine code can do it (`add_to_field`): the
+/// record's place, the field, and the place of what's added and whether it's taken from it
+/// (a working place's) or held once more (one of the function's names').
+pub fn added_to_field(e: &Expr) -> Option<(u32, u32, u32, bool)> {
+    let Expr::Builtin(super::code::Builtin::Add, args, _) = e else { return None };
+    let [Arg::Change(Place::Field(record, k)), Arg::Value(v)] = args.as_slice() else { return None };
+    let Place::Local(r) = **record else { return None };
+    match *v {
+        Expr::Local(s) => Some((r, *k, s, false)),
+        Expr::Take(s) => Some((r, *k, s, true)),
+        _ => None,
     }
 }
 
@@ -111,12 +134,28 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
         // A list about to get an item, with no room for it, held only here: room for
         // twice as many (counted as the interpreter counts it, `grows`).
         HELP_GROW => {
-            let Some(Ins::Push(list, _)) = chunk.ops.get(pc).copied() else { return 1 };
-            if list >= chunk.slots {
-                return 1;
-            }
-            // SAFETY: a place of the frame.
-            let Value::List(items) = (unsafe { &mut *frame.add(list as usize) }) else { return 1 };
+            // (A list of the frame's own, or one that's a field of a record in it: `add_to_field`.)
+            let place: &mut Value = match chunk.ops.get(pc).copied() {
+                Some(Ins::Push(list, _)) if list < chunk.slots => {
+                    // SAFETY: a place of the frame.
+                    unsafe { &mut *frame.add(list as usize) }
+                }
+                Some(Ins::Do(tree)) => {
+                    let Some((r, k, _, _)) = chunk.exprs.get(tree as usize).and_then(added_to_field) else { return 1 };
+                    if r >= chunk.slots {
+                        return 1;
+                    }
+                    // SAFETY: a place of the frame.
+                    let Value::Record(_, fields) = (unsafe { &mut *frame.add(r as usize) }) else { return 1 };
+                    if !Counted::alone(fields) {
+                        return 1;
+                    }
+                    let Some(field) = Counted::make_mut(fields).0.get_mut(k as usize) else { return 1 };
+                    field
+                }
+                _ => return 1,
+            };
+            let Value::List(items) = place else { return 1 };
             if !Counted::alone(items) || items.0.len() < items.0.capacity() {
                 return 1;
             }
@@ -184,6 +223,49 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
             Some(items) => Value::Case(*c as u16, *case as u16, Some(items)),
             None => return 1,
         },
+        // `join(texts, between)`, as the interpreter joins them (each a text, or it's the
+        // interpreter's): looked at first, made, and only then a working place emptied.
+        Expr::Builtin(super::code::Builtin::Join, args, _) => {
+            let [Arg::Value(list), Arg::Value(between)] = args.as_slice() else { return 1 };
+            if !there(list) || !there(between) {
+                return 1;
+            }
+            let look = |x: &Expr| -> Value {
+                match x {
+                    // SAFETY: the place is one of the frame's (`there`).
+                    Expr::Local(s) | Expr::Take(s) => unsafe { (*frame.add(*s as usize)).clone() },
+                    x => one(x),
+                }
+            };
+            let (l, b) = (look(list), look(between));
+            let (Value::List(items), Value::Text(between_text)) = (&l, &b) else { return 1 };
+            let mut long = between_text.len().saturating_mul(items.len());
+            for i in items.iter() {
+                let Value::Text(t) = i else { return 1 };
+                long = long.saturating_add(t.len());
+            }
+            let bytes = long.saturating_add(super::run::HEAD) as u64;
+            if ctx.bytes + bytes > ctx.budget {
+                return 1;
+            }
+            ctx.bytes += bytes;
+            let mut out = alloc::string::String::with_capacity(long);
+            for (k, i) in items.iter().enumerate() {
+                if k > 0 {
+                    out.push_str(between_text);
+                }
+                if let Value::Text(t) = i {
+                    out.push_str(t);
+                }
+            }
+            for x in [list, between] {
+                if let Expr::Take(s) = x {
+                    // SAFETY: as above.
+                    unsafe { *frame.add(*s as usize) = Value::Nothing };
+                }
+            }
+            Value::Text(Counted::new(out))
+        }
         x if there(x) => one(x),
         _ => return 1,
     };
@@ -451,6 +533,9 @@ pub enum Cond {
     Le,
     Gt,
     Ge,
+    /// Below, and not below, with no sign (`below64`).
+    Lo,
+    Hs,
 }
 
 impl Cond {
@@ -462,6 +547,8 @@ impl Cond {
             Cond::Le => Cond::Gt,
             Cond::Gt => Cond::Le,
             Cond::Ge => Cond::Lt,
+            Cond::Lo => Cond::Hs,
+            Cond::Hs => Cond::Lo,
         }
     }
 }
@@ -582,6 +669,13 @@ pub trait Asm {
     fn if_below(&mut self, a: u8, b: u8, below: bool, to: Label);
     /// Register `a` made 1 or 0 by how it compares with `b`.
     fn set_cmp(&mut self, c: Cond, a: u8, b: u8);
+    /// d = a + b, a - b or a * b, wrapping round (`add64`, `sub64`, `mul64`): nothing to check.
+    fn wrap3(&mut self, s: Sum, d: u8, a: u8, b: u8);
+    /// d = a moved right k places (0 to 63), noughts coming in (`shift_down`).
+    fn shift_k_u(&mut self, d: u8, a: u8, k: u32);
+    /// Register 0 moved right by register 1's count, noughts coming in; to `out` if the count
+    /// isn't 0 to 63.
+    fn shift_u(&mut self, out: Label);
     /// Go to, if a register is nothing (or isn't).
     fn if_zero(&mut self, r: u8, zero: bool, to: Label);
     /// `r` flipped between 0 and 1.
@@ -642,6 +736,7 @@ fn cond_of(op: Op) -> Option<(Cond, Kind)> {
         Op::LeN => (Cond::Le, Kind::Number),
         Op::GtN => (Cond::Gt, Kind::Number),
         Op::GeN => (Cond::Ge, Kind::Number),
+        Op::LtU => (Cond::Lo, Kind::Whole),
         _ => return None,
     })
 }
@@ -1921,6 +2016,48 @@ impl<A: Asm> Maker<'_, A> {
                     self.put_whole(d, 0);
                 }
             }
+            // `machine`'s 64-bit words: sums that wrap round as the hardware's do (nothing to
+            // check), and bits moved down with noughts coming in.
+            Op::AddU | Op::SubU | Op::MulU if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
+                let a = self.src(x, 0);
+                let b = match y {
+                    Some(y) => self.src(y, 1),
+                    None => {
+                        self.a.number(1, whole);
+                        1
+                    }
+                };
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                let s = match op {
+                    Op::AddU => Sum::Add,
+                    Op::SubU => Sum::Sub,
+                    _ => Sum::Mul,
+                };
+                self.a.wrap3(s, t, a, b);
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            Op::ShrU if y.is_none() && kd == Whole && kx == Whole && (0..64).contains(&whole) => {
+                let a = self.src(x, 0);
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                self.a.shift_k_u(t, a, whole as u32);
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            Op::ShrU if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
+                let out = self.out(pc);
+                self.ld(0, x, HELD);
+                match y {
+                    Some(y) => self.ld(1, y, HELD),
+                    None => self.a.number(1, whole),
+                }
+                self.a.shift_u(out);
+                self.put_whole(d, 0);
+            }
             Op::DivW | Op::ModW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
                 let out = self.out(pc);
                 self.ld(0, x, HELD);
@@ -2648,6 +2785,14 @@ impl<A: Asm> Maker<'_, A> {
                 }
             }
             Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
+            Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(removed_last).is_some() => {
+                let Some(l) = self.chunk.exprs.get(tree as usize).and_then(removed_last) else { return false };
+                return self.remove_last(pc, l);
+            }
+            Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(added_to_field).is_some() => {
+                let Some((r, k, v, take)) = self.chunk.exprs.get(tree as usize).and_then(added_to_field) else { return false };
+                return self.add_to_field(pc, r, k, v, take);
+            }
             Ins::Call(f, args, d) => return self.call(pc, f, args, d),
             // (The first place a call's handed to change: the call, made from here.)
             Ins::Open(_) => return self.handing(pc),
@@ -3053,6 +3198,102 @@ impl<A: Asm> Maker<'_, A> {
     /// With a list's address in register 0, how many items it has in 1 and how many it has
     /// room for in 2: if it's full, room made for more (`help`; to `out` if that isn't
     /// machine code's to do), and the list's address and count loaded again.
+    /// `add(change r.f, v)`: something added to the end of a list that's a field of a record
+    /// in a place of this frame, the record and the list each held only here, as `Push` adds
+    /// to a list of the function's own. A full list is made room in by Rust (`help`); a list
+    /// of bytes, or one held elsewhere too, is the interpreter's, with nothing done.
+    fn add_to_field(&mut self, pc: usize, r: u32, k: u32, v: u32, take: bool) -> bool {
+        let plain = self.kind(v) != Kind::Other;
+        let counted = self.held(v) == Holds::Counted;
+        if k >= FIELDS || v == r || !(plain || counted) || take && v < self.chunk.locals {
+            return false;
+        }
+        let out = self.out(pc);
+        // The record (there, held only here), then its field's list (likewise), into
+        // register 0; its count into 1.
+        let list = |m: &mut Self, mine: Option<Label>| {
+            m.items(r, false, mine);
+            m.a.load_at(0, 0, k * VALUE + HELD);
+            m.a.load_at(1, 0, m.lay.len);
+        };
+        self.ld_byte(2, r, 0);
+        self.a.if_cmp_k(Cond::Eq, 2, self.lay.nothing as i64, out);
+        self.items(r, false, Some(out));
+        self.a.load_byte_at(2, 0, k * VALUE);
+        self.a.if_cmp_k(Cond::Ne, 2, self.lay.list as i64, out);
+        self.a.load_at(0, 0, k * VALUE + HELD);
+        self.a.load_at(2, 0, 0);
+        self.a.if_cmp_k(Cond::Ne, 2, 1, out);
+        self.a.load_at(1, 0, self.lay.len);
+        self.a.load_at(2, 0, self.lay.room);
+        let fits = self.a.label();
+        self.a.if_below(1, 2, true, fits);
+        self.a.help_keeping(HELP_GROW << 56 | (self.index as u64) << 32 | pc as u64);
+        self.a.if_zero(0, false, out);
+        self.fields_of = None;
+        list(self, None);
+        self.a.bind(fits);
+        if counted && !take {
+            // (One more holder: what's counted, unless it's nothing; then the list again.)
+            let copy = self.a.label();
+            self.ld_byte(2, v, 0);
+            self.a.if_cmp_k(Cond::Eq, 2, self.lay.nothing as i64, copy);
+            self.ld(3, v, HELD);
+            self.hold(3, 2, 1, out);
+            list(self, None);
+            self.a.bind(copy);
+        }
+        self.a.load_at(2, 0, self.lay.items);
+        self.a.step_on(2, 1);
+        self.ld(3, v, 0);
+        self.a.store_at(2, 0, 3);
+        let held = self.src(v, 3);
+        self.a.store_at(2, HELD, held);
+        self.a.number(3, 1);
+        self.a.add(1, 3, out);
+        self.a.store_at(0, self.lay.len, 1);
+        if take {
+            self.st_kind(v, self.lay.nothing);
+        }
+        true
+    }
+
+    /// `remove(change l, count(l))`: the last item of one of the function's lists taken off,
+    /// the list held only here, and the item let go of (one holder fewer). An empty list, one
+    /// held elsewhere too, or an item whose last holder this is (Rust lets it go): the
+    /// interpreter's, with nothing done.
+    fn remove_last(&mut self, pc: usize, l: u32) -> bool {
+        let item = self.reads();
+        if !(item.plain() || item == Kind::Counted) || l >= self.chunk.locals {
+            return false;
+        }
+        let out = self.out(pc);
+        self.ld_byte(0, l, 0);
+        self.a.if_cmp_k(Cond::Ne, 0, self.lay.list as i64, out);
+        self.ld(0, l, HELD);
+        self.a.load_at(2, 0, 0);
+        self.a.if_cmp_k(Cond::Ne, 2, 1, out);
+        self.a.load_at(1, 0, self.lay.len);
+        self.a.if_zero(1, true, out);
+        self.a.less_one(1, 1);
+        if item == Kind::Counted {
+            let done = self.a.label();
+            self.a.load_at(2, 0, self.lay.items);
+            self.a.step_on(2, 1);
+            self.a.load_byte_at(3, 2, 0);
+            self.a.if_cmp_k(Cond::Eq, 3, self.lay.nothing as i64, done);
+            self.a.load_at(3, 2, HELD);
+            self.a.if_zero(3, true, done);
+            self.a.load_at(2, 3, 0);
+            self.a.if_cmp_k(Cond::Lt, 2, 2, out);
+            self.a.sum_k(true, 2, 2, 1, out);
+            self.a.store_at(3, 0, 2);
+            self.a.bind(done);
+        }
+        self.a.store_at(0, self.lay.len, 1);
+        true
+    }
+
     fn room_for_one(&mut self, list: u32, out: Label) {
         let fits = self.a.label();
         self.a.if_below(1, 2, true, fits);
@@ -3081,20 +3322,20 @@ impl<A: Asm> Maker<'_, A> {
         if self.fields_of.is_some_and(|(s, _)| s == slot) {
             self.fields_of = None;
         }
-        let (done, last, some) = (self.a.label(), self.a.label(), self.a.label());
+        let (done, last, bare) = (self.a.label(), self.a.label(), self.a.label());
         self.ld_byte(0, slot, 0);
         self.a.if_cmp_k(Cond::Eq, 0, self.lay.nothing as i64, done);
         self.ld(3, slot, HELD);
-        // (A case that holds nothing: nothing to let go of.)
-        self.a.if_zero(3, false, some);
-        self.st_kind(slot, self.lay.nothing);
-        self.a.jump(done);
-        self.a.bind(some);
+        // (A case that holds nothing: nothing to let go of. Out of the way, below.)
+        self.a.if_zero(3, true, bare);
         self.a.load_at(0, 3, 0);
         self.a.if_cmp_k(Cond::Lt, 0, 2, last);
         self.a.number(1, 1);
         self.a.sub(0, 1, out);
         self.a.store_at(3, 0, 0);
+        self.st_kind(slot, self.lay.nothing);
+        self.a.jump(done);
+        self.a.bind(bare);
         self.st_kind(slot, self.lay.nothing);
         self.a.jump(done);
         // The last holder: the thing goes back to memory, which Rust does (`help`), as

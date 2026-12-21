@@ -38,7 +38,7 @@ use super::share::Counted;
 
 const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// Changed whenever what's written here changes.
-const FORMAT: u16 = 4;
+const FORMAT: u16 = 5;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -347,6 +347,11 @@ choice!(Op {
     28 => ShlW,
     29 => ShrW,
     30 => LowW,
+    31 => AddU,
+    32 => SubU,
+    33 => MulU,
+    34 => LtU,
+    35 => ShrU,
 });
 
 choice!(Builtin {

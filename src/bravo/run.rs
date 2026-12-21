@@ -778,11 +778,7 @@ pub struct Kept {
 /// The same, with what `kept` keeps kept for the calls after: for a part of Theos that's
 /// called again and again.
 pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept) -> Result<Value, Stopped> {
-    if code.functions.iter().position(|f| f.name == name).is_some_and(|k| code.chunks[k].changes.iter().any(|c| *c)) {
-        let params = code.functions.iter().position(|f| f.name == name).map_or(0, |k| code.chunks[k].params);
-        return Err(Stopped { line: 0, message: format!("`{}` takes {} values, and nothing to change, to be called this way", name, params), file: None });
-    }
-    call_changing(code, name, args, host, limits, kept).0
+    called(code, name, args, host, limits, kept, false).0
 }
 
 /// The same for a function handed things to change (`change` parameters, by Rust's values
@@ -792,13 +788,21 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
 /// from where they'd got to (as a failure caught there would have them), and handed back
 /// with the reason it stopped. (Nothing called: none, with the reason.)
 pub fn call_changing(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept) -> (Result<Value, Stopped>, Vec<Value>) {
+    called(code, name, args, host, limits, kept, true)
+}
+
+/// Both of those (`changing`: what's handed to change may be), the function found once.
+fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept, changing: bool) -> (Result<Value, Stopped>, Vec<Value>) {
     let stopped = |message: String| (Err(Stopped { line: 0, message, file: None }), Vec::new());
     let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
     let chunk = &code.chunks[k];
+    if !changing && (chunk.params as usize != args.len() || chunk.changes.iter().any(|c| *c)) {
+        return stopped(format!("`{}` takes {} values, and nothing to change, to be called this way", name, chunk.params));
+    }
     if chunk.params as usize != args.len() {
         return stopped(format!("`{}` takes {} values, to be called this way", name, chunk.params));
     }
-    let handed: Vec<usize> = chunk.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k).collect();
+    let handed: Vec<usize> = if changing { chunk.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k).collect() } else { Vec::new() };
     let limits = if code.stepping { Limits { native: false, share: false, ..limits } } else { limits };
     let mut m = Machine::new(code, host, limits);
     m.shares = limits.share;
@@ -824,7 +828,9 @@ pub fn call_changing(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn H
     let hold = m.stack.len();
     let mut changed = Vec::new();
     if done.is_ok() {
-        places(&mut m.stack, hold + handed.len());
+        if !handed.is_empty() {
+            places(&mut m.stack, hold + handed.len());
+        }
         let base = m.stack.len();
         places(&mut m.stack, base + chunk.slots as usize);
         for (place, v) in m.stack[base..].iter_mut().zip(args) {
@@ -836,14 +842,16 @@ pub fn call_changing(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn H
         }
         m.now.frames.push(Frame { chunk: k as u32, pc: 0, base: base as u32, dst: NOWHERE });
         done = m.drive();
-        // (Stopped or failed: whatever is still out goes back, innermost first.)
-        while let Some(o) = m.now.outs.pop() {
-            if o.at < m.stack.len() && o.root < m.stack.len() {
-                m.put_back(o);
+        if !handed.is_empty() {
+            // (Stopped or failed: whatever is still out goes back, innermost first.)
+            while let Some(o) = m.now.outs.pop() {
+                if o.at < m.stack.len() && o.root < m.stack.len() {
+                    m.put_back(o);
+                }
             }
-        }
-        for j in 0..handed.len() {
-            changed.push(m.stack.get_mut(hold + j).map_or(Value::Nothing, |v| core::mem::replace(v, Value::Nothing)));
+            for j in 0..handed.len() {
+                changed.push(m.stack.get_mut(hold + j).map_or(Value::Nothing, |v| core::mem::replace(v, Value::Nothing)));
+            }
         }
     }
     // Kept for the next call: the constants, once they're all worked out, and the room
@@ -2098,6 +2106,10 @@ impl<'a> Machine<'a> {
                             (Op::AndW, Value::Whole(x), Value::Whole(y)) => Some(Value::Whole(x & y)),
                             (Op::OrW, Value::Whole(x), Value::Whole(y)) => Some(Value::Whole(x | y)),
                             (Op::XorW, Value::Whole(x), Value::Whole(y)) => Some(Value::Whole(x ^ y)),
+                            (Op::AddU, Value::Whole(x), Value::Whole(y)) => Some(Value::Whole(x.wrapping_add(*y))),
+                            (Op::SubU, Value::Whole(x), Value::Whole(y)) => Some(Value::Whole(x.wrapping_sub(*y))),
+                            (Op::LtU, Value::Whole(x), Value::Whole(y)) => Some(Value::Truth((*x as u64) < (*y as u64))),
+                            (Op::ShrU, Value::Whole(x), Value::Whole(y)) if (0..=63).contains(y) => Some(Value::Whole(((*x as u64) >> y) as i64)),
                             (Op::AddN, Value::Number(x), Value::Number(y)) => Some(Value::Number(x + y)),
                             (Op::SubN, Value::Number(x), Value::Number(y)) => Some(Value::Number(x - y)),
                             (Op::MulN, Value::Number(x), Value::Number(y)) => Some(Value::Number(x * y)),
@@ -2130,6 +2142,10 @@ impl<'a> Machine<'a> {
                             (Op::AndW, Value::Whole(x)) => Some(Value::Whole(x & k)),
                             (Op::OrW, Value::Whole(x)) => Some(Value::Whole(x | k)),
                             (Op::XorW, Value::Whole(x)) => Some(Value::Whole(x ^ k)),
+                            (Op::AddU, Value::Whole(x)) => Some(Value::Whole(x.wrapping_add(k))),
+                            (Op::SubU, Value::Whole(x)) => Some(Value::Whole(x.wrapping_sub(k))),
+                            (Op::LtU, Value::Whole(x)) => Some(Value::Truth((*x as u64) < (k as u64))),
+                            (Op::ShrU, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole(((*x as u64) >> k) as i64)),
                             (Op::ShrW, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole(x >> k)),
                             (Op::LowW, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole((*x as u64 & ((1u64 << k) - 1)) as i64)),
                             (Op::LtW, Value::Whole(x)) => Some(Value::Truth(*x < k)),
@@ -3436,6 +3452,7 @@ pub(super) fn by_key(a: &Value, b: &Value) -> core::cmp::Ordering {
 #[inline]
 fn compare(op: Op, a: &Value, b: &Value) -> Res<bool> {
     Ok(match (op, a, b) {
+        (Op::LtU, Value::Whole(x), Value::Whole(y)) => (*x as u64) < (*y as u64),
         (Op::LtW, Value::Whole(x), Value::Whole(y)) => x < y,
         (Op::LeW, Value::Whole(x), Value::Whole(y)) => x <= y,
         (Op::GtW, Value::Whole(x), Value::Whole(y)) => x > y,
@@ -3459,6 +3476,7 @@ fn compare(op: Op, a: &Value, b: &Value) -> Res<bool> {
 fn compare_k(op: Op, a: &Value, k: i64) -> bool {
     let Value::Whole(x) = a else { return false };
     match op {
+        Op::LtU => (*x as u64) < (k as u64),
         Op::LtW => *x < k,
         Op::LeW => *x <= k,
         Op::GtW => *x > k,
@@ -3511,7 +3529,12 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::AndW, Value::Whole(x), Value::Whole(y)) => Value::Whole(x & y),
         (Op::OrW, Value::Whole(x), Value::Whole(y)) => Value::Whole(x | y),
         (Op::XorW, Value::Whole(x), Value::Whole(y)) => Value::Whole(x ^ y),
-        (Op::ShlW | Op::ShrW, Value::Whole(_), Value::Whole(p)) if !(0..=63).contains(&p) => return stop(line, format!("bits are moved from 0 to 63 places, and {} was asked for", p)),
+        (Op::ShlW | Op::ShrW | Op::ShrU, Value::Whole(_), Value::Whole(p)) if !(0..=63).contains(&p) => return stop(line, format!("bits are moved from 0 to 63 places, and {} was asked for", p)),
+        (Op::ShrU, Value::Whole(x), Value::Whole(p)) => Value::Whole(((x as u64) >> p) as i64),
+        (Op::AddU, Value::Whole(x), Value::Whole(y)) => Value::Whole(x.wrapping_add(y)),
+        (Op::SubU, Value::Whole(x), Value::Whole(y)) => Value::Whole(x.wrapping_sub(y)),
+        (Op::MulU, Value::Whole(x), Value::Whole(y)) => Value::Whole(x.wrapping_mul(y)),
+        (Op::LtU, Value::Whole(x), Value::Whole(y)) => Value::Truth((x as u64) < (y as u64)),
         (Op::ShlW, Value::Whole(x), Value::Whole(p)) => Value::Whole(((x as u64) << p) as i64),
         (Op::ShrW, Value::Whole(x), Value::Whole(p)) => Value::Whole(x >> p),
         (Op::LowW, Value::Whole(x), Value::Whole(64)) => Value::Whole(x),

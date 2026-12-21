@@ -315,6 +315,60 @@ impl Asm for X64 {
         }
     }
 
+    fn wrap3(&mut self, s: Sum, d: u8, a: u8, b: u8) {
+        // (As `sum3`, without looking at what went past: a difference into the second of
+        // the two worked out in r8 and moved.)
+        let (a, b) = if d == b && d != a && s != Sum::Sub { (b, a) } else { (a, b) };
+        if d == b && d != a {
+            // mov r8, a; sub r8, b; mov d, r8
+            self.rex(true, r(a), R8);
+            self.code.push(0x89);
+            self.regs(r(a), R8);
+            self.rex(true, r(b), R8);
+            self.code.push(0x29);
+            self.regs(r(b), R8);
+            self.rex(true, R8, r(d));
+            self.code.push(0x89);
+            self.regs(R8, r(d));
+            return;
+        }
+        if d != a {
+            self.mov(d, a);
+        }
+        match s {
+            // add / sub d, b
+            Sum::Add | Sum::Sub => {
+                self.rex(true, r(b), r(d));
+                self.code.push(if s == Sum::Add { 0x01 } else { 0x29 });
+                self.regs(r(b), r(d));
+            }
+            // imul d, b
+            _ => {
+                self.rex(true, r(d), r(b));
+                self.put(&[0x0F, 0xAF]);
+                self.regs(r(d), r(b));
+            }
+        }
+    }
+
+    fn shift_k_u(&mut self, d: u8, a: u8, k: u32) {
+        if d != a {
+            self.mov(d, a);
+        }
+        // shr d, k
+        self.rex(true, 0, r(d));
+        self.code.push(0xC1);
+        self.regs(5, r(d));
+        self.code.push((k & 63) as u8);
+    }
+
+    fn shift_u(&mut self, out: Label) {
+        // cmp rcx, 63; ja out; shr rax, cl
+        self.put(&[0x48, 0x83, 0xF9, 0x3F]);
+        self.far(&[0x0F, 0x87], out);
+        self.put(&[0x48, 0xD3, 0xE8]);
+    }
+
     fn sum_k(&mut self, sub: bool, d: u8, a: u8, k: i64, over: Label) {
         if d != a {
             self.mov(d, a);
@@ -363,6 +417,8 @@ impl Asm for X64 {
             Cond::Le => 0x8E,
             Cond::Gt => 0x8F,
             Cond::Ge => 0x8D,
+            Cond::Lo => 0x82,
+            Cond::Hs => 0x83,
         };
         self.far(&[0x0F, op], to);
     }
@@ -502,6 +558,8 @@ impl Asm for X64 {
             Cond::Le => 0x8E,
             Cond::Gt => 0x8F,
             Cond::Ge => 0x8D,
+            Cond::Lo => 0x82,
+            Cond::Hs => 0x83,
         };
         self.far(&[0x0F, op], to);
     }
@@ -520,6 +578,8 @@ impl Asm for X64 {
             Cond::Le => 0x9E,
             Cond::Gt => 0x9F,
             Cond::Ge => 0x9D,
+            Cond::Lo => 0x92,
+            Cond::Hs => 0x93,
         };
         // setcc r8b; movzx a, r8b
         self.put(&[0x41, 0x0F, op, 0xC0]);
@@ -666,7 +726,13 @@ impl Asm for X64 {
         // ("Not a number" leaves the flags a comparison "below or the same" leaves, with
         // one more set; so "more" is asked for, turned round for "less".)
         match c {
-            Cond::Gt | Cond::Ge | Cond::Lt | Cond::Le => {
+            // (No sign is for whole numbers only: never asked of numbers.)
+            Cond::Gt | Cond::Ge | Cond::Lt | Cond::Le | Cond::Lo | Cond::Hs => {
+                let c = match c {
+                    Cond::Lo => Cond::Lt,
+                    Cond::Hs => Cond::Ge,
+                    c => c,
+                };
                 if matches!(c, Cond::Gt | Cond::Ge) {
                     self.ucomisd(a, b);
                 } else {

@@ -230,6 +230,14 @@ pub enum Op {
     ShlW,
     ShrW,
     LowW,
+    /// `machine`'s words for numbers as the hardware has them (64 bits, no sign): `add64`,
+    /// `sub64` and `mul64`, which wrap round rather than stop; `below64`, a comparison with
+    /// no sign; and `shift_down`, which moves bits down with noughts coming in.
+    AddU,
+    SubU,
+    MulU,
+    LtU,
+    ShrU,
 }
 
 /// Theos's own functions, the ones every program has.
