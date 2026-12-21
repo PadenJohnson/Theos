@@ -118,7 +118,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 16] = [
+const MACHINE_CODE_TEST: [(&str, &str); 20] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
     ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
     ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
@@ -135,6 +135,10 @@ const MACHINE_CODE_TEST: [(&str, &str); 16] = [
     ("lists of bytes, a byte each", include_str!("../../../tools/bravotest/tests/run/bytes.bravo")),
     ("lists of 16- and 32-bit numbers", include_str!("../../../tools/bravotest/tests/run/ints.bravo")),
     ("records, lists and cases made, given back and added to lists", include_str!("../../../tools/bravotest/tests/run/native_made.bravo")),
+    ("calls handing names over to be changed, and choices", include_str!("../../../tools/bravotest/tests/run/native_handed.bravo")),
+    ("64-bit sums, comparisons and shifts", include_str!("../../../tools/bravotest/tests/run/native_machine64.bravo")),
+    ("lists in records added to", include_str!("../../../tools/bravotest/tests/run/native_field_lists.bravo")),
+    ("texts joined, last items taken off and read", include_str!("../../../tools/bravotest/tests/run/native_lists_more.bravo")),
 ];
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
