@@ -807,7 +807,7 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
     let constants = done.is_ok();
     if done.is_ok() {
         let base = m.stack.len();
-        m.stack.resize(base + chunk.slots as usize, Value::Nothing);
+        places(&mut m.stack, base + chunk.slots as usize);
         for (place, v) in m.stack[base..].iter_mut().zip(args) {
             *place = v;
         }
@@ -820,7 +820,7 @@ pub fn call_keeping(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Ho
         kept.constants = core::mem::take(&mut m.constants);
         kept.ready = true;
     }
-    m.stack.clear();
+    let_go_down_to(&mut m.stack, 0);
     if m.stack.capacity() <= KEEP_MOST {
         kept.stack = core::mem::take(&mut m.stack);
     }
@@ -1096,6 +1096,43 @@ fn grows(items: &Counted<Items>, room: &mut Room) -> Res<()> {
         room.takes(items.len().max(4) * 2 * VALUE)?;
     }
     Ok(())
+}
+
+/// An item put at the end of a list that's its holder's own. An empty list starts with
+/// room for eight (what `grows` counts for it): most lists made from nothing get more than
+/// four items, and each move to a bigger place is memory taken, copied and given back.
+#[inline]
+fn push_own(items: &mut Items, v: Value) {
+    if items.0.capacity() == 0 {
+        items.0.reserve_exact(FIRST_ROOM);
+    }
+    items.0.push(v);
+}
+
+/// The room an empty list gets with its first item.
+pub const FIRST_ROOM: usize = 8;
+
+/// A frame's places made, up to `to`, each holding nothing.
+#[inline]
+fn places(stack: &mut Vec<Value>, to: usize) {
+    stack.resize_with(to, || Value::Nothing);
+}
+
+/// Places let go of, down to `to`. Most hold a number, a truth or nothing, which own no
+/// memory: those are passed over at once, and only the others are let go of one by one.
+#[inline]
+fn let_go_down_to(stack: &mut Vec<Value>, to: usize) {
+    if to >= stack.len() {
+        return;
+    }
+    for v in &mut stack[to..] {
+        if !matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_)) {
+            *v = Value::Nothing;
+        }
+    }
+    // SAFETY: every place from `to` on now holds a value that owns nothing, so leaving
+    // them without letting go of them leaves nothing behind.
+    unsafe { stack.set_len(to) }
 }
 
 /// A list of numbers of a size to change, likewise (its room: so many bytes an item).
@@ -1532,7 +1569,7 @@ impl<'a> Machine<'a> {
         let c = &code.chunks[chunk as usize];
         let base = if c.part { 0 } else { self.stack.len() };
         if !c.part {
-            self.stack.resize(base + c.slots as usize, Value::Nothing);
+            places(&mut self.stack, base + c.slots as usize);
         }
         self.now.frames.push(Frame { chunk, pc: 0, base: base as u32, dst: NOWHERE });
         self.drive()
@@ -1704,7 +1741,7 @@ impl<'a> Machine<'a> {
         let Some(f) = self.now.frames.last_mut() else { return broken() };
         f.pc = h.to;
         let (base, slots) = (f.base as usize, self.code.chunks[f.chunk as usize].slots as usize);
-        self.stack.truncate(base + slots);
+        let_go_down_to(&mut self.stack, base + slots);
         self.stack[base + h.slot as usize] = Value::Text(why);
         Ok(())
     }
@@ -1831,7 +1868,7 @@ impl<'a> Machine<'a> {
                         }
                     }
                     if !chunk.part {
-                        self.stack.truncate(base);
+                        let_go_down_to(&mut self.stack, base);
                     }
                     self.now.frames.pop();
                     match self.now.frames.last() {
@@ -2108,7 +2145,7 @@ impl<'a> Machine<'a> {
                         match &mut self.stack[base + list as usize] {
                             Value::List(items) => {
                                 tri!(grows(items, &mut self.room));
-                                tri!(own(items, &mut self.room)).push(v);
+                                push_own(tri!(own(items, &mut self.room)), v);
                             }
                             Value::Bytes(b) => tri!(push_packed(b, &v, chunk.lines[pc - 1], &mut self.room)),
                             Value::Int16s(b) => tri!(push_packed(b, &v, chunk.lines[pc - 1], &mut self.room)),
@@ -2359,7 +2396,7 @@ impl<'a> Machine<'a> {
                         if self.now.frames.len() as u32 >= self.limits.depth || top > STACK_MOST {
                             return stop(line, format!("`{}` was called with {} calls already inside each other, and there's no room for more (does something keep calling itself?)", code.functions[f as usize].name, self.now.frames.len()));
                         }
-                        self.stack.resize(top + callee.slots as usize, Value::Nothing);
+                        places(&mut self.stack, top + callee.slots as usize);
                         for k in 0..callee.params as usize {
                             let v = core::mem::replace(&mut self.stack[base + args as usize + k], Value::Nothing);
                             self.stack[top + k] = v;
@@ -2473,7 +2510,7 @@ impl<'a> Machine<'a> {
                         for k in 0..callee.params {
                             stack.push(core::mem::replace(&mut at!(args + k), Value::Nothing));
                         }
-                        stack.resize(callee.slots as usize, Value::Nothing);
+                        places(&mut stack, callee.slots as usize);
                         let id = self.next_task_id();
                         let into = if dst == NOWHERE { usize::MAX } else { base + dst as usize };
                         let frames = alloc::vec![Frame { chunk: f, pc: 0, base: 0, dst: NOWHERE }];
@@ -2992,7 +3029,7 @@ impl<'a> Machine<'a> {
             return Ok(match (b, target) {
                 (Builtin::Add, Value::List(items)) => {
                     grows(items, room)?;
-                    own(items, room)?.push(b2);
+                    push_own(own(items, room)?, b2);
                     Value::Nothing
                 }
                 (Builtin::Insert, Value::List(items)) => {

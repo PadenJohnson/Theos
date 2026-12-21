@@ -120,12 +120,13 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
             if !Counted::alone(items) || items.0.len() < items.0.capacity() {
                 return 1;
             }
-            let more = items.0.len().max(4);
-            let bytes = (more * 2 * super::run::VALUE) as u64;
+            let bytes = (items.0.len().max(4) * 2 * super::run::VALUE) as u64;
             if ctx.bytes + bytes > ctx.budget {
                 return 1;
             }
             ctx.bytes += bytes;
+            // (Twice as many; an empty list's first room is `run::FIRST_ROOM`.)
+            let more = items.0.len().max(super::run::FIRST_ROOM);
             Counted::make_mut(items).0.reserve(more);
             return 0;
         }
