@@ -86,49 +86,15 @@ pub fn orient(img: Image, o: u8) -> Image {
     Image { w: nw, h: nh, px, opaque: img.opaque }
 }
 
-/// The EXIF orientation stored in a TIFF structure (an Exif block after "Exif\0\0", or a TIFF file).
+/// The EXIF orientation stored in a TIFF structure (an Exif block after "Exif\0\0", or a TIFF
+/// file), as the kernel's part in Bravo reads it (`media::tags::tiff_turn`).
 pub fn tiff_orientation(t: &[u8]) -> Option<u8> {
-    let le = match t.get(0..2)? {
-        b"II" => true,
-        b"MM" => false,
-        _ => return None,
-    };
-    let r = Rd { d: t, le };
-    let ifd = r.u32(4)? as usize;
-    let n = r.u16(ifd)? as usize;
-    for k in 0..n.min(500) {
-        let e = ifd + 2 + k * 12;
-        if r.u16(e)? == 0x0112 {
-            let v = r.u16(e + 8)?;
-            return (1..=8).contains(&v).then_some(v as u8);
-        }
-    }
-    None
+    crate::media::tags::tiff_turn(t)
 }
 
 /// The orientation from a JPEG's EXIF segment (1 when there is none).
 pub fn jpeg_orientation(b: &[u8]) -> u8 {
-    if !b.starts_with(&[0xFF, 0xD8]) {
-        return 1;
-    }
-    let mut i = 2;
-    while i + 4 <= b.len() && b[i] == 0xFF {
-        let marker = b[i + 1];
-        if marker == 0xFF {
-            i += 1;
-            continue;
-        }
-        let len = u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize;
-        if marker == 0xDA || len < 2 {
-            break;
-        }
-        let seg = &b[(i + 4).min(b.len())..(i + 2 + len).min(b.len())];
-        if marker == 0xE1 && seg.starts_with(b"Exif\0\0") {
-            return tiff_orientation(&seg[6..]).unwrap_or(1);
-        }
-        i += 2 + len;
-    }
-    1
+    crate::media::tags::jpeg_turn(b)
 }
 
 /// MSB-first / LSB-first bit readers for LZW and friends.

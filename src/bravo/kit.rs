@@ -419,6 +419,7 @@ pub const MACHINE: Kit = Kit {
         v("float_at", &[("bytes", Bytes), ("place", Whole)], Number),
         v("double_at", &[("bytes", Bytes), ("place", Whole)], Number),
         v("text_at", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Text),
+        v("bytes_at", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Bytes),
         v("bytes_of", &[("n", Whole), ("count", Whole)], Bytes),
         v("bytes_of_big", &[("n", Whole), ("count", Whole)], Bytes),
         v("bytes_of_text", &[("words", Text)], Bytes),
@@ -659,6 +660,15 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             Value::Number(f64::from_le_bytes(all))
         }),
         "text_at" => part(whole(2), 1 << 24).map(|b| Value::Text(Counted::new(String::from(String::from_utf8_lossy(&b))))),
+        // (So many bytes from a place, none to all of them: a row of its own.)
+        "bytes_at" => (|| {
+            let bytes = bytes_seen(args.first())?;
+            let (place, count) = (whole(1), whole(2));
+            if place < 1 || count < 0 || (place - 1) as u64 + count as u64 > bytes.len() as u64 {
+                return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
+            }
+            Ok(bytes_out(&bytes[place as usize - 1..(place - 1 + count) as usize]))
+        })(),
         "bytes_of" => split(whole(1)).map(|b| bytes_out(&b)),
         "bytes_of_big" => split(whole(1)).map(|mut b| {
             b.reverse();

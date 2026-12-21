@@ -696,6 +696,9 @@ pub mod bravo_values {
         List(Vec<Val>),
         /// A record: its name (as the part calls it) and its fields in order.
         Record(String, Vec<Val>),
+        /// A list of bytes, a byte each (a part's `list of byte`; handed over as a list of
+        /// whole numbers from 0 to 255 too).
+        Bytes(Vec<u8>),
     }
 
     impl Val {
@@ -733,6 +736,15 @@ pub mod bravo_values {
         pub fn wholes(&self) -> Vec<i64> {
             self.items().iter().map(|v| v.whole()).collect()
         }
+        /// A list of bytes' bytes, written either way (as bytes, or whole numbers; none for
+        /// anything else).
+        pub fn byte_list(&self) -> Vec<u8> {
+            match self {
+                Val::Bytes(b) => b.clone(),
+                Val::List(v) => v.iter().map(|x| x.whole() as u8).collect(),
+                _ => Vec::new(),
+            }
+        }
         /// Texts as a list.
         pub fn of_texts<T: AsRef<str>>(texts: &[T]) -> Val {
             Val::List(texts.iter().map(|t| Val::Text(String::from(t.as_ref()))).collect())
@@ -764,6 +776,11 @@ pub mod bravo_values {
                 out.push(5);
                 out.extend((items.len() as u32).to_le_bytes());
                 items.iter().for_each(|i| put(i, out));
+            }
+            Val::Bytes(b) => {
+                out.push(7);
+                out.extend((b.len() as u32).to_le_bytes());
+                out.extend(b);
             }
             Val::Record(name, fields) => {
                 out.push(6);
@@ -826,6 +843,10 @@ pub mod bravo_values {
                     fields.push(get_deep(b, at, deep + 1)?);
                 }
                 Val::Record(name, fields)
+            }
+            7 => {
+                let n = word(b, at)?;
+                Val::Bytes(take(b, at, n)?.to_vec())
             }
             _ => return None,
         })

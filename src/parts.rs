@@ -99,6 +99,7 @@ part!(TABLES, "tables", theos_part_tables, theos_part_tables_end);
 part!(NETWORK, "network", theos_part_network, theos_part_network_end);
 part!(MAIL, "mail", theos_part_mail, theos_part_mail_end);
 part!(SETTINGS, "settings", theos_part_settings, theos_part_settings_end);
+part!(TAGS, "tags", theos_part_tags, theos_part_tags_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -128,7 +129,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;
@@ -166,7 +167,8 @@ fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) -> Opt
         (Type::Number, Val::Number(n)) => Value::Number(n),
         (Type::Truth, Val::Truth(b)) => Value::Truth(b),
         (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
-        // (A list of bytes: whole numbers from 0 to 255, a byte each.)
+        // (A list of bytes: as bytes, or as whole numbers from 0 to 255.)
+        (Type::List(item), Val::Bytes(b)) if matches!(**item, Type::Byte) => Value::Bytes(Counted::new(crate::bravo::run::Packed(b))),
         (Type::List(item), Val::List(items)) if matches!(**item, Type::Byte) => {
             let mut out = Vec::with_capacity(items.len());
             for i in items {
@@ -207,7 +209,7 @@ fn to_val(code: &Code, v: &Value) -> Val {
         Value::Truth(b) => Val::Truth(*b),
         Value::Text(t) => Val::Text(String::from(t.as_str())),
         Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
-        Value::Bytes(b) => Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect()),
+        Value::Bytes(b) => Val::Bytes(b.0.clone()),
         Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
         _ => Val::Nothing,
     }

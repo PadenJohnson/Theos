@@ -1,0 +1,1585 @@
+-- What a song file says about itself: title, artist, album, year, track number, genre and the
+-- cover picture. Reads ID3v2 (2.2, 2.3, 2.4) and ID3v1 tags (MP3, AAC, WAV, AIFF), Vorbis
+-- comments (FLAC, Ogg Vorbis, Opus) with their pictures, MP4 metadata (M4A and MP4 videos,
+-- from iTunes and phones), WAV LIST/INFO and CAF's information chunk. And what a photo says:
+-- when it was taken, and which way up it goes (its EXIF).
+--
+-- One of the kernel's parts: the menu's search asks it of the songs in Theos storage, and
+-- Music, the Sound Editor and Photos ask it through `call::PART`. A part reads no files: it's
+-- handed the pieces of the file it has asked for, works from the start again each time, and
+-- says which piece it wants next until it has what it needs ("wanted"). Step for step as
+-- Theos's Rust did it before (`tools/bravotest` holds it against that).
+
+use machine
+
+-- ---- the file, a piece at a time -----------------------------------------------------------
+
+-- A piece of the file as it was read: where, how much was asked for, whether it could be read
+-- at all, and the bytes (fewer than asked for at the end of the file).
+record Piece
+    at: whole
+    length: whole
+    has: truth
+    content: list of byte
+end
+
+-- The bytes at a place, if they've been read (nothing: they couldn't be); when they haven't
+-- been asked for yet, the reading stops to ask for them.
+function got(pieces: list of Piece, at: whole, length: whole) returns maybe list of byte can fail
+    for each p in pieces
+        if p.at is at and p.length is length then
+            if p.has then
+                return p.content
+            end
+            return nothing
+        end
+    end
+    fail "wanted {at} {length}"
+end
+
+-- What a reading came to: the tags, or the piece wanted next.
+record Reading
+    tags: Tags
+    more: truth
+    at: whole
+    length: whole
+end
+
+-- ---- bytes -----------------------------------------------------------------------------------
+
+-- (Places counted from 0, as the file's are.)
+function be16(d: list of byte, o: whole) returns whole
+    return unsigned_big(d, o + 1, 2)
+end
+
+function be24(d: list of byte, o: whole) returns whole
+    return unsigned_big(d, o + 1, 3)
+end
+
+function be32(d: list of byte, o: whole) returns whole
+    return unsigned_big(d, o + 1, 4)
+end
+
+function le32(d: list of byte, o: whole) returns whole
+    return unsigned(d, o + 1, 4)
+end
+
+-- Bytes `lo` up to `hi` (not including it), counted from 0.
+function slice(d: list of byte, lo: whole, hi: whole) returns list of byte
+    return bytes_at(d, lo + 1, hi - lo)
+end
+
+-- Do the bytes at `o` spell `word` (ASCII)?
+function spells(d: list of byte, o: whole, word: text) returns truth
+    let w = bytes_of_text(word)
+    if o < 0 or o + count(w) > count(d) then
+        return false
+    end
+    for i from 1 to count(w)
+        if d[o + i] is not w[i] then
+            return false
+        end
+    end
+    return true
+end
+
+-- The first zero at or after `lo`, before `hi` (-1: none).
+function zero_in(d: list of byte, lo: whole, hi: whole) returns whole
+    for i from lo to hi - 1
+        if d[i + 1] is 0 then
+            return i
+        end
+    end
+    return -1
+end
+
+-- ---- texts -----------------------------------------------------------------------------------
+
+-- A letter's number written as UTF-8.
+function put_letter(change out: list of byte, c: whole)
+    if c < 128 then
+        add(change out, c)
+    else if c < 2048 then
+        add(change out, 192 + c div 64)
+        add(change out, 128 + c mod 64)
+    else if c < 65536 then
+        add(change out, 224 + c div 4096)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    else
+        add(change out, 240 + c div 262144)
+        add(change out, 128 + (c div 4096) mod 64)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    end
+end
+
+-- UTF-8 as a text (anything else as U+FFFD, as Rust's `from_utf8_lossy`).
+function utf8(d: list of byte) returns text
+    if count(d) is 0 then
+        return ""
+    end
+    return text_at(d, 1, count(d))
+end
+
+-- Bytes `lo` to `hi` as UTF-8, up to the first zero.
+function utf8_to_zero(d: list of byte, lo: whole, hi: whole) returns text
+    var end_at = zero_in(d, lo, hi)
+    if end_at < 0 then
+        end_at = hi
+    end
+    return utf8(slice(d, lo, end_at))
+end
+
+-- Bytes `lo` to `hi` as Latin-1, up to the first zero.
+function latin1(d: list of byte, lo: whole, hi: whole) returns text
+    var out: list of byte = []
+    for i from lo to hi - 1
+        let b = d[i + 1]
+        if b is 0 then
+            leave
+        end
+        put_letter(change out, b)
+    end
+    return utf8(out)
+end
+
+-- Bytes `lo` to `hi` as UTF-16 (two at a time, up to a nought; a half of a pair on its own
+-- as U+FFFD, as Rust's `decode_utf16`).
+function utf16(d: list of byte, lo: whole, hi: whole, big: truth) returns text
+    var out: list of byte = []
+    var waiting = -1
+    var i = lo
+    while i + 2 <= hi
+        var u = d[i + 2] * 256 + d[i + 1]
+        if big then
+            u = d[i + 1] * 256 + d[i + 2]
+        end
+        if u is 0 then
+            leave
+        end
+        i = i + 2
+        if waiting >= 0 then
+            if u >= 56320 and u <= 57343 then
+                put_letter(change out, 65536 + (waiting - 55296) * 1024 + (u - 56320))
+                waiting = -1
+                skip
+            end
+            put_letter(change out, 65533)
+            waiting = -1
+        end
+        if u >= 55296 and u <= 56319 then
+            waiting = u
+        else if u >= 56320 and u <= 57343 then
+            put_letter(change out, 65533)
+        else
+            put_letter(change out, u)
+        end
+    end
+    if waiting >= 0 then
+        put_letter(change out, 65533)
+    end
+    return utf8(out)
+end
+
+-- ID3 text with its encoding byte first (bytes `lo` to `hi`).
+function id3_text(d: list of byte, lo: whole, hi: whole) returns text
+    if hi <= lo then
+        return ""
+    end
+    let enc = d[lo + 1]
+    let rest = lo + 1
+    if enc is 1 and hi - rest >= 2 then
+        if d[rest + 1] is 254 and d[rest + 2] is 255 then
+            return utf16(d, rest + 2, hi, true)
+        end
+        if d[rest + 1] is 255 and d[rest + 2] is 254 then
+            return utf16(d, rest + 2, hi, false)
+        end
+        return utf16(d, rest, hi, false)
+    end
+    if enc is 2 then
+        return utf16(d, rest, hi, true)
+    end
+    if enc is 3 then
+        return utf8_to_zero(d, rest, hi)
+    end
+    return latin1(d, rest, hi)
+end
+
+-- Past a string ended by a nought (one byte, or two for UTF-16) in encoding `enc`: where what
+-- follows starts (`hi`: nothing follows).
+function past_string(d: list of byte, lo: whole, hi: whole, enc: whole) returns whole
+    if enc is 1 or enc is 2 then
+        var i = lo
+        while i + 1 < hi
+            if d[i + 1] is 0 and d[i + 2] is 0 then
+                return i + 2
+            end
+            i = i + 2
+        end
+        return hi
+    end
+    let z = zero_in(d, lo, hi)
+    if z < 0 then
+        return hi
+    end
+    return z + 1
+end
+
+-- A to Z as capitals (nothing else changed, as Rust's `to_ascii_uppercase`).
+function capitals(t: text) returns text
+    var out = ""
+    for each c in split(t, "")
+        if c >= "a" and c <= "z" and count(c) is 1 then
+            out = out & upper(c)
+        else
+            out = out & c
+        end
+    end
+    return out
+end
+
+-- A text without noughts and spaces at either end.
+function cleaned(v: text) returns text
+    let z = utf8(bytes([0]))
+    var s = v
+    var again = true
+    while again
+        again = false
+        let t = trim(s)
+        if t is not s then
+            s = t
+            again = true
+        end
+        if starts_with(s, z) then
+            s = part(s, 2, count(s))
+            again = true
+        end
+        if ends_with(s, z) then
+            s = part(s, 1, count(s) - 1)
+            again = true
+        end
+    end
+    return s
+end
+
+-- A whole number as Rust reads a u32 ("+" allowed before it; 0: it isn't one).
+function u32_of(s: text) returns whole
+    return unsigned_of(s, 4294967295) or else 0
+end
+
+-- The year: a date's first four letters (all of it when the fourth byte isn't a letter's end).
+function first_four(v: text) returns text
+    let b = bytes_of_text(v)
+    if count(b) < 4 then
+        return v
+    end
+    if count(b) > 4 and b[5] >= 128 and b[5] < 192 then
+        return v
+    end
+    return text_at(b, 1, 4)
+end
+
+-- ---- what's read ------------------------------------------------------------------------------
+
+-- A song's tags ("" and 0 for none; `has_cover`: whether there's a cover, which may be empty).
+record Tags
+    title: text
+    artist: text
+    album: text
+    album_artist: text
+    year: text
+    track: whole
+    disc: whole
+    genre: text
+    comment: text
+    has_cover: truth
+    cover: list of byte
+end
+
+function no_tags() returns Tags
+    return Tags(
+        title: "",
+        artist: "",
+        album: "",
+        album_artist: "",
+        year: "",
+        track: 0,
+        disc: 0,
+        genre: "",
+        comment: "",
+        has_cover: false,
+        cover: [],
+    )
+end
+
+-- A text tag, the first time it's found.
+function set(change t: Tags, which: text, v0: text)
+    let v = cleaned(v0)
+    if count(v) is 0 then
+        return
+    end
+    when which
+        is "title"
+            if count(t.title) is 0 then
+                t.title = v
+            end
+        is "artist"
+            if count(t.artist) is 0 then
+                t.artist = v
+            end
+        is "album"
+            if count(t.album) is 0 then
+                t.album = v
+            end
+        is "album_artist"
+            if count(t.album_artist) is 0 then
+                t.album_artist = v
+            end
+        is "year"
+            if count(t.year) is 0 then
+                t.year = v
+            end
+        is "genre"
+            if count(t.genre) is 0 then
+                t.genre = v
+            end
+        is "comment"
+            if count(t.comment) is 0 then
+                t.comment = v
+            end
+        else
+    end
+end
+
+-- A number written as "3", "3/12" or "03": what's before the "/" (0: none).
+function number_in(v: text) returns whole
+    let pieces = split(trim(v), "/")
+    if count(pieces) is 0 then
+        return 0
+    end
+    return u32_of(trim(pieces[1]))
+end
+
+function set_track(change t: Tags, v: text)
+    if t.track is 0 then
+        t.track = number_in(v)
+    end
+end
+
+function set_disc(change t: Tags, v: text)
+    if t.disc is 0 then
+        t.disc = number_in(v)
+    end
+end
+
+function set_cover(change t: Tags, picture: list of byte)
+    t.has_cover = true
+    t.cover = picture
+end
+
+-- A Vorbis comment ("TITLE=...") or the like.
+function comment(change t: Tags, key: text, v: text)
+    let k = capitals(key)
+    if k is "TITLE" then
+        set(change t, "title", v)
+    else if k is "ARTIST" then
+        set(change t, "artist", v)
+    else if k is "ALBUM" then
+        set(change t, "album", v)
+    else if k is "ALBUMARTIST" or k is "ALBUM ARTIST" then
+        set(change t, "album_artist", v)
+    else if k is "DATE" or k is "YEAR" then
+        set(change t, "year", first_four(v))
+    else if k is "TRACKNUMBER" then
+        set_track(change t, v)
+    else if k is "DISCNUMBER" then
+        set_disc(change t, v)
+    else if k is "GENRE" then
+        set(change t, "genre", v)
+    else if k is "COMMENT" or k is "DESCRIPTION" then
+        set(change t, "comment", v)
+    else if k is "METADATA_BLOCK_PICTURE" and not t.has_cover then
+        if have b = base64(v) then
+            if have picture = flac_picture(b) then
+                set_cover(change t, picture)
+            end
+        end
+    else if k is "COVERART" and not t.has_cover then
+        if have b = base64(v) then
+            set_cover(change t, b)
+        end
+    end
+end
+
+-- ---- genres ----------------------------------------------------------------------------------
+
+let genres = [
+    "Blues",
+    "Classic Rock",
+    "Country",
+    "Dance",
+    "Disco",
+    "Funk",
+    "Grunge",
+    "Hip-Hop",
+    "Jazz",
+    "Metal",
+    "New Age",
+    "Oldies",
+    "Other",
+    "Pop",
+    "R&B",
+    "Rap",
+    "Reggae",
+    "Rock",
+    "Techno",
+    "Industrial",
+    "Alternative",
+    "Ska",
+    "Death Metal",
+    "Pranks",
+    "Soundtrack",
+    "Euro-Techno",
+    "Ambient",
+    "Trip-Hop",
+    "Vocal",
+    "Jazz+Funk",
+    "Fusion",
+    "Trance",
+    "Classical",
+    "Instrumental",
+    "Acid",
+    "House",
+    "Game",
+    "Sound Clip",
+    "Gospel",
+    "Noise",
+    "Alternative Rock",
+    "Bass",
+    "Soul",
+    "Punk",
+    "Space",
+    "Meditative",
+    "Instrumental Pop",
+    "Instrumental Rock",
+    "Ethnic",
+    "Gothic",
+    "Darkwave",
+    "Techno-Industrial",
+    "Electronic",
+    "Pop-Folk",
+    "Eurodance",
+    "Dream",
+    "Southern Rock",
+    "Comedy",
+    "Cult",
+    "Gangsta",
+    "Top 40",
+    "Christian Rap",
+    "Pop/Funk",
+    "Jungle",
+    "Native American",
+    "Cabaret",
+    "New Wave",
+    "Psychedelic",
+    "Rave",
+    "Showtunes",
+    "Trailer",
+    "Lo-Fi",
+    "Tribal",
+    "Acid Punk",
+    "Acid Jazz",
+    "Polka",
+    "Retro",
+    "Musical",
+    "Rock & Roll",
+    "Hard Rock",
+]
+
+-- "(13)" or "13" (old numbered genres) as a name.
+function genre_name(g: text) returns text
+    var n = trim(g)
+    while starts_with(n, "(")
+        n = part(n, 2, count(n))
+    end
+    let pieces = split(n, ")")
+    if count(pieces) > 0 then
+        n = pieces[1]
+    end
+    if have i = unsigned_of(n, 4294967295) then
+        if i < count(genres) then
+            return genres[i + 1]
+        end
+    end
+    return g
+end
+
+-- ---- ID3 ---------------------------------------------------------------------------------------
+
+function syncsafe(d: list of byte, o: whole) returns whole
+    var a = 0
+    for i from 0 to 3
+        a = a * 128 + bits_and(d[o + i + 1], 127)
+    end
+    return a
+end
+
+-- FF 00 as FF (bytes `lo` to `hi`).
+function unsync(d: list of byte, lo: whole, hi: whole) returns list of byte
+    var out: list of byte = []
+    var i = lo
+    while i < hi
+        add(change out, d[i + 1])
+        if d[i + 1] is 255 and i + 1 < hi and d[i + 2] is 0 then
+            i = i + 1
+        end
+        i = i + 1
+    end
+    return out
+end
+
+function id3v2(d: list of byte, change t: Tags)
+    if count(d) < 10 then
+        return
+    end
+    let ver = d[4]
+    let flags = d[6]
+    var body = slice(d, 10, count(d))
+    -- Version 2.3 and earlier: unsynchronisation over the whole tag (FF 00 -> FF).
+    if bits_and(flags, 128) is not 0 and ver < 4 then
+        body = unsync(body, 0, count(body))
+    end
+    let size_of = count(body)
+    var p = 0
+    if bits_and(flags, 64) is not 0 and ver >= 3 and size_of >= 4 then
+        var n = be32(body, 0) + 4
+        if ver is 4 then
+            n = syncsafe(body, 0)
+        end
+        p = min(n, size_of)
+    end
+    var id_len = 4
+    var hdr = 10
+    if ver is 2 then
+        id_len = 3
+        hdr = 6
+    end
+    while p + hdr <= size_of
+        if body[p + 1] is 0 then
+            leave
+        end
+        var size = 0
+        if ver is 2 then
+            size = be24(body, p + 3)
+        else if ver is 3 then
+            size = be32(body, p + 4)
+        else
+            size = syncsafe(body, p + 4)
+        end
+        var fflags = 0
+        if ver >= 3 then
+            fflags = body[p + 10]
+        end
+        let id = utf8(slice(body, p, p + id_len))
+        let start = p + hdr
+        let stop = min(start + size, size_of)
+        var f = slice(body, start, stop)
+        p = start + size
+        if ver is 4 and bits_and(fflags, 2) is not 0 then
+            f = unsync(f, 0, count(f))
+        end
+        if ver is 4 and bits_and(fflags, 1) is not 0 and count(f) >= 4 then
+            -- (The data length indicator.)
+            f = slice(f, 4, count(f))
+        end
+        if (ver is 3 and bits_and(fflags, 192) is not 0) or (ver is 4 and bits_and(fflags, 12) is not 0) then
+            -- (Compressed or encrypted.)
+            skip
+        end
+        frame(change t, id, f)
+    end
+end
+
+-- One frame of an ID3v2 tag.
+function frame(change t: Tags, id: text, f: list of byte)
+    let n = count(f)
+    if id is "TIT2" or id is "TT2" then
+        set(change t, "title", id3_text(f, 0, n))
+    else if id is "TPE1" or id is "TP1" then
+        set(change t, "artist", id3_text(f, 0, n))
+    else if id is "TALB" or id is "TAL" then
+        set(change t, "album", id3_text(f, 0, n))
+    else if id is "TPE2" or id is "TP2" then
+        set(change t, "album_artist", id3_text(f, 0, n))
+    else if id is "TYER" or id is "TYE" or id is "TDRC" or id is "TDOR" then
+        set(change t, "year", first_four(id3_text(f, 0, n)))
+    else if id is "TRCK" or id is "TRK" then
+        set_track(change t, id3_text(f, 0, n))
+    else if id is "TPOS" or id is "TPA" then
+        set_disc(change t, id3_text(f, 0, n))
+    else if id is "TCON" or id is "TCO" then
+        set(change t, "genre", genre_name(id3_text(f, 0, n)))
+    else if (id is "COMM" or id is "COM") and n > 4 then
+        -- Encoding, language (3), short description, text.
+        let enc = f[1]
+        let rest = past_string(f, 4, n, enc)
+        var e: list of byte = [enc]
+        for i from rest to n - 1
+            add(change e, f[i + 1])
+        end
+        set(change t, "comment", id3_text(e, 0, count(e)))
+    else if id is "APIC" and not t.has_cover and n > 4 then
+        -- Encoding, MIME type, picture type, description, data.
+        let enc = f[1]
+        let z = zero_in(f, 1, n)
+        if z < 0 or z + 1 >= n then
+            return
+        end
+        let data = past_string(f, z + 2, n, enc)
+        if data < n then
+            set_cover(change t, slice(f, data, n))
+        end
+    else if id is "PIC" and not t.has_cover and n > 6 then
+        -- Encoding, format (3), picture type, description, data.
+        let data = past_string(f, 5, n, f[1])
+        if data < n then
+            set_cover(change t, slice(f, data, n))
+        end
+    end
+end
+
+function id3v1(d: list of byte, change t: Tags)
+    set(change t, "title", trim(latin1(d, 3, 33)))
+    set(change t, "artist", trim(latin1(d, 33, 63)))
+    set(change t, "album", trim(latin1(d, 63, 93)))
+    set(change t, "year", trim(latin1(d, 93, 97)))
+    if d[126] is 0 and d[127] is not 0 and t.track is 0 then
+        t.track = d[127]
+    end
+    if d[128] < count(genres) then
+        set(change t, "genre", genres[d[128] + 1])
+    end
+end
+
+-- How long an ID3v2 tag is, with its header (and footer).
+function id3_size(head: list of byte) returns whole
+    if count(head) < 10 then
+        return 0
+    end
+    var n = syncsafe(head, 6) + 10
+    if bits_and(head[6], 16) is not 0 then
+        n = n + 10
+    end
+    return n
+end
+
+-- ---- Vorbis comments and FLAC -------------------------------------------------------------------
+
+function vorbis_comments(d: list of byte, start: whole, change t: Tags)
+    let n_all = count(d)
+    if start + 4 > n_all then
+        return
+    end
+    let vlen = le32(d, start)
+    var p = start + 4 + vlen
+    if p + 4 > n_all then
+        return
+    end
+    let n = le32(d, p)
+    p = p + 4
+    for k from 1 to min(n, 10000)
+        if p + 4 > n_all then
+            return
+        end
+        let l = le32(d, p)
+        p = p + 4
+        if p + l > n_all then
+            return
+        end
+        let c = utf8(slice(d, p, p + l))
+        p = p + l
+        if have eq = find(c, "=") then
+            comment(change t, part(c, 1, eq - 1), part(c, eq + 1, count(c)))
+        end
+    end
+end
+
+-- A FLAC PICTURE block (also what METADATA_BLOCK_PICTURE holds): the picture's bytes.
+function flac_picture(d: list of byte) returns maybe list of byte
+    let n = count(d)
+    var p = 4
+    if p + 4 > n then
+        return nothing
+    end
+    let mime = be32(d, p)
+    p = p + 4 + mime
+    if p + 4 > n then
+        return nothing
+    end
+    let desc = be32(d, p)
+    p = p + 4 + desc + 16
+    if p + 4 > n then
+        return nothing
+    end
+    let len = be32(d, p)
+    p = p + 4
+    if p + len > n then
+        return nothing
+    end
+    return slice(d, p, p + len)
+end
+
+function flac_meta(pieces: list of Piece, at: whole, change t: Tags) can fail
+    var pos = at + 4
+    repeat 64 times
+        var head: list of byte = []
+        if have h = try got(pieces, pos, 4) then
+            head = h
+        else
+            return
+        end
+        if count(head) < 4 then
+            return
+        end
+        let final_block = bits_and(head[1], 128) is not 0
+        let kind = bits_and(head[1], 127)
+        let len = be24(head, 1)
+        if kind is 4 or (kind is 6 and not t.has_cover) then
+            if have d = try got(pieces, pos + 4, len) then
+                if kind is 4 then
+                    vorbis_comments(d, 0, change t)
+                else if have picture = flac_picture(d) then
+                    set_cover(change t, picture)
+                else
+                    t.has_cover = false
+                end
+            end
+        end
+        pos = pos + 4 + len
+        if final_block then
+            return
+        end
+    end
+end
+
+-- The comment packet of an Ogg file's first stream (Vorbis, Opus or FLAC).
+function ogg_comments(pieces: list of Piece, size: whole, change t: Tags) can fail
+    var pos = 0
+    var serial = -1
+    var packets: list of list of byte = []
+    var partial: list of byte = []
+    repeat 64 times
+        if pos >= size then
+            return
+        end
+        var h: list of byte = []
+        if have h0 = try got(pieces, pos, 27) then
+            h = h0
+        else
+            return
+        end
+        if count(h) < 27 or not spells(h, 0, "OggS") then
+            return
+        end
+        let s = le32(h, 14)
+        let n = h[27]
+        var lacing: list of byte = []
+        if have lacing0 = try got(pieces, pos + 27, n) then
+            lacing = lacing0
+        else
+            return
+        end
+        var body = 0
+        for each l in lacing
+            body = body + l
+        end
+        var data: list of byte = []
+        if have data0 = try got(pieces, pos + 27 + n, body) then
+            data = data0
+        else
+            return
+        end
+        pos = pos + 27 + n + body
+        if serial < 0 then
+            serial = s
+        end
+        if serial is not s then
+            skip
+        end
+        var off = 0
+        for each l in lacing
+            let stop = min(off + l, count(data))
+            if off > stop then
+                -- (Rust's slice would stop here too: the page has less than its laces say.)
+                fail "a page shorter than its laces"
+            end
+            for i from off to stop - 1
+                add(change partial, data[i + 1])
+            end
+            off = off + l
+            if l < 255 then
+                add(change packets, partial)
+                partial = []
+            end
+        end
+        if count(packets) >= 2 then
+            let c = packets[2]
+            if count(c) >= 7 and c[1] is 3 and spells(c, 1, "vorbis") then
+                vorbis_comments(c, 7, change t)
+            else if spells(c, 0, "OpusTags") then
+                vorbis_comments(c, 8, change t)
+            else if count(c) > 4 and bits_and(c[1], 127) is 4 then
+                -- (Ogg FLAC: a VORBIS_COMMENT block.)
+                vorbis_comments(c, 4, change t)
+            end
+            return
+        end
+    end
+end
+
+function base64(s: text) returns maybe list of byte
+    var out: list of byte = []
+    var acc = 0
+    var bits = 0
+    for each c in bytes_of_text(s)
+        var v = 0
+        if c >= 65 and c <= 90 then
+            v = c - 65
+        else if c >= 97 and c <= 122 then
+            v = c - 97 + 26
+        else if c >= 48 and c <= 57 then
+            v = c - 48 + 52
+        else if c is 43 or c is 45 then
+            v = 62
+        else if c is 47 or c is 95 then
+            v = 63
+        else if c is 61 or c is 13 or c is 10 or c is 32 then
+            skip
+        else
+            return nothing
+        end
+        acc = bits_and(acc * 64 + v, 4294967295)
+        bits = bits + 6
+        if bits >= 8 then
+            bits = bits - 8
+            add(change out, bits_and(shift_right(acc, bits), 255))
+        end
+    end
+    return out
+end
+
+-- ---- WAV, AIFF, CAF ------------------------------------------------------------------------------
+
+function riff_info(pieces: list of Piece, size: whole, change t: Tags) can fail
+    var pos = 12
+    repeat 64 times
+        if pos + 8 > size then
+            return
+        end
+        var head: list of byte = []
+        if have h = try got(pieces, pos, 8) then
+            head = h
+        else
+            return
+        end
+        let len = le32(head, 4)
+        if spells(head, 0, "LIST") then
+            if have d = try got(pieces, pos + 8, min(len, 1048576)) then
+                if spells(d, 0, "INFO") then
+                    var p = 4
+                    while p + 8 <= count(d)
+                        let n = le32(d, p + 4)
+                        let v = latin1(d, p + 8, min(p + 8 + n, count(d)))
+                        if spells(d, p, "INAM") then
+                            set(change t, "title", v)
+                        else if spells(d, p, "IART") then
+                            set(change t, "artist", v)
+                        else if spells(d, p, "IPRD") then
+                            set(change t, "album", v)
+                        else if spells(d, p, "ICRD") then
+                            set(change t, "year", first_four(v))
+                        else if spells(d, p, "IGNR") then
+                            set(change t, "genre", v)
+                        else if spells(d, p, "ICMT") then
+                            set(change t, "comment", v)
+                        else if spells(d, p, "ITRK") or spells(d, p, "IPRT") then
+                            set_track(change t, v)
+                        end
+                        p = p + 8 + n + bits_and(n, 1)
+                    end
+                end
+            end
+        else if spells(head, 0, "id3 ") or spells(head, 0, "ID3 ") then
+            if have d = try got(pieces, pos + 8, min(len, 16777216)) then
+                id3v2(d, change t)
+            end
+        end
+        pos = pos + 8 + len + bits_and(len, 1)
+    end
+end
+
+function aiff_chunks(pieces: list of Piece, size: whole, change t: Tags) can fail
+    var pos = 12
+    repeat 64 times
+        if pos + 8 > size then
+            return
+        end
+        var head: list of byte = []
+        if have h = try got(pieces, pos, 8) then
+            head = h
+        else
+            return
+        end
+        let len = be32(head, 4)
+        if spells(head, 0, "NAME") or spells(head, 0, "AUTH") or spells(head, 0, "ANNO") then
+            if have d = try got(pieces, pos + 8, min(len, 4096)) then
+                let v = latin1(d, 0, count(d))
+                if spells(head, 0, "NAME") then
+                    set(change t, "title", v)
+                else if spells(head, 0, "AUTH") then
+                    set(change t, "artist", v)
+                else
+                    set(change t, "comment", v)
+                end
+            end
+        else if spells(head, 0, "ID3 ") or spells(head, 0, "id3 ") then
+            if have d = try got(pieces, pos + 8, min(len, 16777216)) then
+                id3v2(d, change t)
+            end
+        end
+        pos = pos + 8 + len + bits_and(len, 1)
+    end
+end
+
+-- A .caf file's "info" chunk: a count, then key and value strings, each ending in a nought.
+function caf_info(pieces: list of Piece, size: whole, change t: Tags) can fail
+    var pos = 8
+    repeat 64 times
+        if pos + 12 > size then
+            return
+        end
+        var head: list of byte = []
+        if have h = try got(pieces, pos, 12) then
+            head = h
+        else
+            return
+        end
+        let len = signed_big(head, 5, 8)
+        if len < 0 then
+            return
+        end
+        if spells(head, 0, "info") then
+            var d: list of byte = []
+            if have d0 = try got(pieces, pos + 12, min(len, 65536)) then
+                d = d0
+            else
+                return
+            end
+            var strings: list of text = []
+            var i = min(4, count(d))
+            while i <= count(d)
+                var z = zero_in(d, i, count(d))
+                if z < 0 then
+                    z = count(d)
+                end
+                add(change strings, utf8(slice(d, i, z)))
+                i = z + 1
+            end
+            var k = 1
+            while k + 1 <= count(strings)
+                let key = strings[k]
+                let v = strings[k + 1]
+                if key is "title" or key is "artist" or key is "album" or key is "genre" then
+                    comment(change t, key, v)
+                else if key is "comments" then
+                    set(change t, "comment", v)
+                else if key is "track number" then
+                    set_track(change t, v)
+                else if key is "year" or key is "recorded date" then
+                    set(change t, "year", first_four(v))
+                end
+                k = k + 2
+            end
+        end
+        -- (A chunk past the file's end: the next turn would stop; sums that big would too.)
+        if len > size then
+            return
+        end
+        pos = pos + 12 + len
+    end
+end
+
+-- ---- MP4 (M4A) -----------------------------------------------------------------------------------
+
+-- A box inside a box's body: its kind (four bytes as a number), and where its body is.
+record Box
+    kind: whole
+    lo: whole
+    hi: whole
+end
+
+-- The child boxes of the body `lo` to `hi`.
+function boxes(d: list of byte, lo: whole, hi: whole) returns list of Box
+    var out: list of Box = []
+    var p = lo
+    while p + 8 <= hi
+        var size = be32(d, p)
+        let kind = be32(d, p + 4)
+        var hdr = 8
+        if size is 1 and p + 16 <= hi then
+            size = unsigned_big(d, p + 9, 8)
+            hdr = 16
+        else if size is 0 then
+            size = hi - p
+        end
+        -- (A size past what 63 bits hold is past the end.)
+        if size < hdr or size > hi - p then
+            leave
+        end
+        add(change out, Box(kind: kind, lo: p + hdr, hi: p + size))
+        p = p + size
+    end
+    return out
+end
+
+function first_box(found: list of Box, kind: whole) returns maybe Box
+    for each b in found
+        if b.kind is kind then
+            return b
+        end
+    end
+    return nothing
+end
+
+let moov = 1836019574
+let udta = 1969517665
+let meta = 1835365473
+let ilst = 1768715124
+let data_box = 1684108385
+
+function mp4_meta(pieces: list of Piece, size: whole, change t: Tags) can fail
+    -- Find "moov" at the top level (it may be after the sound).
+    var pos = 0
+    var found_moov: maybe list of byte = nothing
+    repeat 64 times
+        if pos + 8 > size then
+            leave
+        end
+        var h: list of byte = []
+        if have h0 = try got(pieces, pos, 16) then
+            h = h0
+        else
+            leave
+        end
+        var len = be32(h, 0)
+        if len is 1 and count(h) >= 16 then
+            len = unsigned_big(h, 9, 8)
+        else if len is 0 then
+            len = size - pos
+        end
+        -- (Past what 63 bits hold: far past the end.)
+        let huge = len < 0
+        if not huge and len < 8 then
+            leave
+        end
+        if be32(h, 4) is moov then
+            var want = 67108864
+            if not huge then
+                want = min(len - 8, 67108864)
+            end
+            found_moov = try got(pieces, pos + 8, want)
+            leave
+        end
+        if huge or len > size then
+            leave
+        end
+        pos = pos + len
+    end
+    var mv: list of byte = []
+    if have m0 = found_moov then
+        mv = m0
+    else
+        return
+    end
+    let u = first_box(boxes(mv, 0, count(mv)), udta) or else Box(kind: 0, lo: 0, hi: 0)
+    if u.kind is 0 then
+        return
+    end
+    let m = first_box(boxes(mv, u.lo, u.hi), meta) or else Box(kind: 0, lo: 0, hi: 0)
+    if m.kind is 0 or m.hi - m.lo < 4 then
+        return
+    end
+    let l = first_box(boxes(mv, m.lo + 4, m.hi), ilst) or else Box(kind: 0, lo: 0, hi: 0)
+    if l.kind is 0 then
+        return
+    end
+    for each item in boxes(mv, l.lo, l.hi)
+        let d = first_box(boxes(mv, item.lo, item.hi), data_box) or else Box(kind: 0, lo: 0, hi: 0)
+        if d.kind is 0 or d.hi - d.lo < 8 then
+            skip
+        end
+        let v = d.lo + 8
+        let vn = d.hi - v
+        let words = utf8(slice(mv, v, d.hi))
+        when item.kind
+            is 2842583405
+                set(change t, "title", words)
+            is 2839630420
+                set(change t, "artist", words)
+            is 2841734242
+                set(change t, "album", words)
+            is 1631670868
+                set(change t, "album_artist", words)
+            is 2841928057
+                set(change t, "year", first_four(words))
+            is 2842125678
+                set(change t, "genre", words)
+            is 1735291493
+                if vn >= 2 then
+                    let g = be16(mv, v)
+                    if g >= 1 and g <= count(genres) then
+                        set(change t, "genre", genres[g])
+                    end
+                end
+            is 2841865588
+                set(change t, "comment", words)
+            is 1953655662
+                if vn >= 4 then
+                    let n = be16(mv, v + 2)
+                    if n > 0 and t.track is 0 then
+                        t.track = n
+                    end
+                end
+            is 1684632427
+                if vn >= 4 then
+                    let n = be16(mv, v + 2)
+                    if n > 0 and t.disc is 0 then
+                        t.disc = n
+                    end
+                end
+            is 1668249202
+                if not t.has_cover and vn > 0 then
+                    set_cover(change t, slice(mv, v, d.hi))
+                end
+            else
+        end
+    end
+end
+
+-- ---- a song --------------------------------------------------------------------------------
+
+function read_all(pieces: list of Piece, size: whole, change t: Tags) can fail
+    var head: list of byte = []
+    if have h0 = try got(pieces, 0, 64) then
+        head = h0
+    else
+        return
+    end
+    if spells(head, 0, "ID3") then
+        let n = id3_size(head)
+        if have d = try got(pieces, 0, min(n, 16777216)) then
+            id3v2(d, change t)
+        end
+        -- FLAC behind an ID3 tag (it happens): its own comments too.
+        if have f = try got(pieces, n, 4) then
+            if count(f) is 4 and spells(f, 0, "fLaC") then
+                try flac_meta(pieces, n, change t)
+            end
+        end
+    else if spells(head, 0, "fLaC") then
+        try flac_meta(pieces, 0, change t)
+    else if spells(head, 0, "OggS") then
+        try ogg_comments(pieces, size, change t)
+    else if count(head) >= 12 and spells(head, 0, "RIFF") and spells(head, 8, "WAVE") then
+        try riff_info(pieces, size, change t)
+    else if count(head) >= 12 and spells(head, 0, "FORM") and (spells(head, 8, "AIFF") or spells(head, 8, "AIFC")) then
+        try aiff_chunks(pieces, size, change t)
+    else if count(head) >= 8 and spells(head, 4, "ftyp") then
+        try mp4_meta(pieces, size, change t)
+    else if spells(head, 0, "caff") then
+        try caf_info(pieces, size, change t)
+    end
+    -- ID3v1 at the end (old MP3s), for whatever is still missing.
+    if size >= 128 then
+        if have d = try got(pieces, size - 128, 128) then
+            if spells(d, 0, "TAG") then
+                id3v1(d, change t)
+            end
+        end
+    end
+end
+
+-- A song file's tags (`size`: the file's), from the pieces read so far; or the piece wanted
+-- next.
+function song_tags(size: whole, pieces: list of Piece) returns Reading can fail
+    var t = no_tags()
+    var reading = Reading(tags: no_tags(), more: false, at: 0, length: 0)
+    try read_all(pieces, size, change t) else
+        let words = split(problem, " ")
+        if count(words) is 3 and words[1] is "wanted" then
+            reading.more = true
+            reading.at = whole(words[2]) or else 0
+            reading.length = whole(words[3]) or else 0
+            return reading
+        end
+        fail problem
+    end
+    reading.tags = t
+    return reading
+end
+
+-- ---- a photo: when it was taken, and which way up it goes --------------------------------------
+
+-- What a photo's EXIF says (year 0: no date; turn 0: no way up said), or the piece wanted
+-- next. A photo is read in blocks of this many bytes.
+record Seen
+    more: truth
+    at: whole
+    length: whole
+    year: whole
+    month: whole
+    day: whole
+    turn: whole
+end
+
+let block = 16384
+
+-- The photo's bytes `at` to `at + n` (all inside it: the caller has looked), from the blocks
+-- read so far; a block not read yet is asked for.
+function photo_bytes(pieces: list of Piece, size: whole, at: whole, n: whole) returns list of byte can fail
+    var out: list of byte = []
+    var i = at
+    while i < at + n
+        let b = (i div block) * block
+        var piece: list of byte = []
+        if have p = try got(pieces, b, min(block, size - b)) then
+            piece = p
+        else
+            fail "a photo's bytes that couldn't be read"
+        end
+        let upto = min(at + n, b + count(piece))
+        if upto <= i then
+            fail "a photo's bytes that couldn't be read"
+        end
+        for k from i to upto - 1
+            add(change out, piece[k - b + 1])
+        end
+        i = upto
+    end
+    return out
+end
+
+-- A TIFF structure's 16- and 32-bit numbers (`le`: lowest byte first), from `o` inside it (it
+-- runs from `lo` up to `hi` in the photo); nothing past its end.
+function tiff16(pieces: list of Piece, size: whole, lo: whole, hi: whole, le: truth, o: whole) returns maybe whole can fail
+    if o < 0 or lo + o + 2 > hi then
+        return nothing
+    end
+    let b = try photo_bytes(pieces, size, lo + o, 2)
+    if le then
+        return unsigned(b, 1, 2)
+    end
+    return unsigned_big(b, 1, 2)
+end
+
+function tiff32(pieces: list of Piece, size: whole, lo: whole, hi: whole, le: truth, o: whole) returns maybe whole can fail
+    if o < 0 or lo + o + 4 > hi then
+        return nothing
+    end
+    let b = try photo_bytes(pieces, size, lo + o, 4)
+    if le then
+        return unsigned(b, 1, 4)
+    end
+    return unsigned_big(b, 1, 4)
+end
+
+-- Its byte order from its first two bytes ("II": lowest first, "MM": highest first): 1, 0, or
+-- -1 for neither.
+function tiff_order(pieces: list of Piece, size: whole, lo: whole, hi: whole) returns whole can fail
+    if lo + 2 > hi then
+        return -1
+    end
+    let h = try photo_bytes(pieces, size, lo, 2)
+    if h[1] is 73 and h[2] is 73 then
+        return 1
+    end
+    if h[1] is 77 and h[2] is 77 then
+        return 0
+    end
+    return -1
+end
+
+-- Where a tag's entry is in a directory (nothing: it isn't there, in its first 200).
+function tiff_find(pieces: list of Piece, size: whole, lo: whole, hi: whole, le: truth, ifd: whole, tag: whole) returns maybe whole can fail
+    var n = 0
+    if have m = try tiff16(pieces, size, lo, hi, le, ifd) then
+        n = m
+    else
+        return nothing
+    end
+    for k from 0 to min(n, 200) - 1
+        let e = ifd + 2 + k * 12
+        if have x = try tiff16(pieces, size, lo, hi, le, e) then
+            if x is tag then
+                return e
+            end
+        end
+    end
+    return nothing
+end
+
+-- The date an entry points to, "YYYY:MM:DD HH:MM:SS": [year, month, day], or none.
+function tiff_date_at(pieces: list of Piece, size: whole, lo: whole, hi: whole, le: truth, e: whole) returns list of whole can fail
+    var off = 0
+    if have o = try tiff32(pieces, size, lo, hi, le, e + 8) then
+        off = o
+    else
+        return []
+    end
+    if lo + off + 10 > hi then
+        return []
+    end
+    let b = try photo_bytes(pieces, size, lo + off, 10)
+    -- (Only if the ten bytes are UTF-8.)
+    let s = text_at(b, 1, 10)
+    let again = bytes_of_text(s)
+    if count(again) is not 10 then
+        return []
+    end
+    for i from 1 to 10
+        if again[i] is not b[i] then
+            return []
+        end
+    end
+    let parts = split(s, ":")
+    if count(parts) < 3 then
+        return []
+    end
+    let y = unsigned_of(parts[1], 65535) or else -1
+    let m = unsigned_of(parts[2], 255) or else -1
+    let d = unsigned_of(parts[3], 255) or else -1
+    if y >= 1970 and y < 2200 and m >= 1 and m <= 12 and d >= 1 and d <= 31 then
+        return [y, m, d]
+    end
+    return []
+end
+
+-- When it was taken, from the EXIF block (a small TIFF file: its first directory, then the
+-- EXIF one): "DateTimeOriginal", which cameras and phones write, else "DateTime".
+function tiff_date(pieces: list of Piece, size: whole, lo: whole, hi: whole) returns list of whole can fail
+    let order = try tiff_order(pieces, size, lo, hi)
+    if order < 0 then
+        return []
+    end
+    let le = order is 1
+    var ifd0 = 0
+    if have x = try tiff32(pieces, size, lo, hi, le, 4) then
+        ifd0 = x
+    else
+        return []
+    end
+    if have e = try tiff_find(pieces, size, lo, hi, le, ifd0, 34665) then
+        if have x = try tiff32(pieces, size, lo, hi, le, e + 8) then
+            if have e2 = try tiff_find(pieces, size, lo, hi, le, x, 36867) then
+                let found = try tiff_date_at(pieces, size, lo, hi, le, e2)
+                if count(found) > 0 then
+                    return found
+                end
+            end
+        end
+    end
+    if have e = try tiff_find(pieces, size, lo, hi, le, ifd0, 306) then
+        return try tiff_date_at(pieces, size, lo, hi, le, e)
+    end
+    return []
+end
+
+-- When a JPEG was taken ([year, month, day], or none).
+function jpeg_date(pieces: list of Piece, size: whole) returns list of whole can fail
+    if size < 4 then
+        return []
+    end
+    let h = try photo_bytes(pieces, size, 0, 2)
+    if h[1] is not 255 or h[2] is not 216 then
+        return []
+    end
+    var p = 2
+    while p + 4 <= size
+        let m = try photo_bytes(pieces, size, p, 4)
+        if m[1] is not 255 then
+            return []
+        end
+        let marker = m[2]
+        if marker is 218 or marker is 217 then
+            return []
+        end
+        let len = be16(m, 2)
+        if marker is 225 and p + 10 <= size then
+            let e = try photo_bytes(pieces, size, p + 4, 6)
+            if spells(e, 0, "Exif") and e[5] is 0 and e[6] is 0 then
+                let stop = min(p + 2 + len, size)
+                if p + 10 > stop then
+                    return []
+                end
+                return try tiff_date(pieces, size, p + 10, stop)
+            end
+        end
+        p = p + 2 + len
+    end
+    return []
+end
+
+-- Which way up a TIFF structure says the picture goes (1 to 8; nothing: it doesn't say).
+function tiff_turn_in(pieces: list of Piece, size: whole, lo: whole, hi: whole) returns maybe whole can fail
+    let order = try tiff_order(pieces, size, lo, hi)
+    if order < 0 then
+        return nothing
+    end
+    let le = order is 1
+    var ifd = 0
+    if have x = try tiff32(pieces, size, lo, hi, le, 4) then
+        ifd = x
+    else
+        return nothing
+    end
+    var n = 0
+    if have m = try tiff16(pieces, size, lo, hi, le, ifd) then
+        n = m
+    else
+        return nothing
+    end
+    for k from 0 to min(n, 500) - 1
+        let e = ifd + 2 + k * 12
+        var tag = 0
+        if have x = try tiff16(pieces, size, lo, hi, le, e) then
+            tag = x
+        else
+            return nothing
+        end
+        if tag is 274 then
+            if have v = try tiff16(pieces, size, lo, hi, le, e + 8) then
+                if v >= 1 and v <= 8 then
+                    return v
+                end
+            end
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- Which way up a JPEG goes, from its EXIF segment (1 when it doesn't say).
+function jpeg_turn(pieces: list of Piece, size: whole) returns whole can fail
+    if size < 2 then
+        return 1
+    end
+    let h = try photo_bytes(pieces, size, 0, 2)
+    if h[1] is not 255 or h[2] is not 216 then
+        return 1
+    end
+    var i = 2
+    while i + 4 <= size
+        let m = try photo_bytes(pieces, size, i, 4)
+        if m[1] is not 255 then
+            leave
+        end
+        let marker = m[2]
+        if marker is 255 then
+            i = i + 1
+            skip
+        end
+        let len = be16(m, 2)
+        if marker is 218 or len < 2 then
+            leave
+        end
+        let lo = i + 4
+        let hi = min(i + 2 + len, size)
+        if marker is 225 and hi - lo >= 6 then
+            let e = try photo_bytes(pieces, size, lo, 6)
+            if spells(e, 0, "Exif") and e[5] is 0 and e[6] is 0 then
+                return (try tiff_turn_in(pieces, size, lo + 6, hi)) or else 1
+            end
+        end
+        i = i + 2 + len
+    end
+    return 1
+end
+
+-- Figures (a "+" may come first) as a whole number, as Rust reads an unsigned one; nothing if
+-- they aren't one, or it's past `most`.
+function unsigned_of(s: text, most: whole) returns maybe whole
+    var figures = s
+    if starts_with(s, "+") then
+        figures = part(s, 2, count(s))
+    end
+    if count(figures) is 0 then
+        return nothing
+    end
+    var n = 0
+    for each c in split(figures, "")
+        if not (c >= "0" and c <= "9" and count(c) is 1) then
+            return nothing
+        end
+        n = n * 10 + (whole(c) or else 0)
+        if n > most then
+            return nothing
+        end
+    end
+    return n
+end
+
+function no_seen() returns Seen
+    return Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+end
+
+-- A reading that stopped to ask for a piece, as what's said back (a photo in memory always
+-- reads, so it stops for nothing else).
+function asked(problem: text) returns Seen
+    var seen = no_seen()
+    let words = split(problem, " ")
+    if count(words) is 3 and words[1] is "wanted" then
+        seen.more = true
+        seen.at = whole(words[2]) or else 0
+        seen.length = whole(words[3]) or else 0
+    end
+    return seen
+end
+
+function date_seen(size: whole, pieces: list of Piece) returns Seen can fail
+    var seen = no_seen()
+    let date = try jpeg_date(pieces, size)
+    if count(date) is 3 then
+        seen.year = date[1]
+        seen.month = date[2]
+        seen.day = date[3]
+    end
+    return seen
+end
+
+function turn_seen(size: whole, pieces: list of Piece, jpeg: truth) returns Seen can fail
+    var seen = no_seen()
+    if jpeg then
+        seen.turn = try jpeg_turn(pieces, size)
+    else
+        seen.turn = (try tiff_turn_in(pieces, size, 0, size)) or else 0
+    end
+    return seen
+end
+
+-- When a JPEG photo was taken, from the pieces of it read so far; or the piece wanted next.
+function photo_date(size: whole, pieces: list of Piece) returns Seen
+    return try date_seen(size, pieces) else asked(problem)
+end
+
+-- Which way up a JPEG goes (1 to 8).
+function photo_turn(size: whole, pieces: list of Piece) returns Seen
+    return try turn_seen(size, pieces, true) else asked(problem)
+end
+
+-- Which way up a TIFF structure (a TIFF or camera raw file, or a WebP's EXIF) says the picture
+-- goes (0: it doesn't say).
+function tiff_turn(size: whole, pieces: list of Piece) returns Seen
+    return try turn_seen(size, pieces, false) else asked(problem)
+end

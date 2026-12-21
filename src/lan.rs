@@ -258,7 +258,7 @@ fn card_name(d: &pci::Device) -> (String, bool) {
 
 /// A list of whole numbers from 0 to 255 as bytes.
 fn bytes_of(v: &Val) -> Vec<u8> {
-    v.items().iter().map(|x| x.whole() as u8).collect()
+    v.byte_list()
 }
 
 impl Net {
