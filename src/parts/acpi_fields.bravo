@@ -1,0 +1,683 @@
+-- The firmware's code's values converted one into another (ACPI 19.3.5.7), an object read, and
+-- fields: the named bits of an operation region (memory, I/O ports, PCI configuration space,
+-- the embedded controller), read and written a unit at a time; and bits of buffers. Part of
+-- `acpi`.
+
+use machine
+use firmware
+use "acpi"
+use "acpi_values"
+
+-- ---- kinds and conversions -------------------------------------------------------------------
+
+function kind_text(v: Thing) returns text
+    when v
+        is uninit
+            return "nothing"
+        is integer(n)
+            return "an integer"
+        is string(s)
+            return "a string"
+        is buffer(b)
+            return "a buffer"
+        is package(p)
+            return "a package"
+        is method(m)
+            return "a method"
+        is native(k)
+            return "a method"
+        is device
+            return "a device"
+        is scope
+            return "a scope"
+        is processor
+            return "a processor"
+        is power_resource
+            return "a power resource"
+        is thermal_zone
+            return "a thermal zone"
+        is mutex
+            return "a mutex"
+        is event(e)
+            return "an event"
+        is region(r)
+            return "an operation region"
+        is field(fl)
+            return "a field"
+        is buffer_field(b, bit, bits)
+            return "a buffer field"
+        is reference(r)
+            return "a reference"
+        is debug
+            return "the debug object"
+        is name(n)
+            return "a name"
+    end
+end
+
+-- ObjectType's numbers.
+function type_number(v: Thing) returns whole
+    when v
+        is integer(n)
+            return 1
+        is string(s)
+            return 2
+        is buffer(b)
+            return 3
+        is package(p)
+            return 4
+        is field(fl)
+            return 5
+        is device
+            return 6
+        is event(e)
+            return 7
+        is method(m)
+            return 8
+        is native(k)
+            return 8
+        is mutex
+            return 9
+        is region(r)
+            return 10
+        is power_resource
+            return 11
+        is processor
+            return 12
+        is thermal_zone
+            return 13
+        is buffer_field(b, bit, bits)
+            return 14
+        is debug
+            return 16
+        is reference(r)
+            return 20
+        else
+            return 0
+    end
+end
+
+-- A copy that shares nothing: a package's elements copied too.
+function deep(change st: Interp, v: Thing) returns Thing
+    when v
+        is package(items)
+            var out: list of whole = []
+            for each o in items
+                let inner = deep(change st, at(st, o))
+                add(change out, obj(change st, inner))
+            end
+            return package(out)
+        else
+            return v
+    end
+end
+
+-- A number's lowest `n` bytes, lowest first.
+function le_bytes(v: whole, n: whole) returns list of byte
+    var out: list of byte = []
+    var x = v
+    repeat n times
+        add(change out, bits_and(x, 255))
+        x = shift_down(x, 8)
+    end
+    return out
+end
+
+-- Up to the first eight bytes, lowest first, as a number.
+function number_of(b: list of byte, most: whole) returns whole
+    var v = 0
+    var k = min(most, count(b))
+    while k >= 1
+        v = bits_or(shift_left(v, 8), b[k])
+        k = k - 1
+    end
+    return v
+end
+
+-- Hex digits as an integer, as AML's implicit conversion reads a string (an optional 0x, then
+-- hex until the first other character).
+function hex_of(s: list of byte) returns whole
+    var from = 1
+    if count(s) >= 2 and s[1] is 48 and (s[2] is 120 or s[2] is 88) then
+        from = 3
+    end
+    var v = 0
+    var i = from
+    while i <= count(s)
+        let ch = s[i]
+        var d = -1
+        if ch >= 48 and ch <= 57 then
+            d = ch - 48
+        else if ch >= 97 and ch <= 102 then
+            d = ch - 87
+        else if ch >= 65 and ch <= 70 then
+            d = ch - 55
+        end
+        if d < 0 then
+            leave
+        end
+        v = bits_or(shift_left(v, 4), d)
+        i = i + 1
+    end
+    return v
+end
+
+-- An integer from a value, as AML converts implicitly.
+function to_int(st: Interp, v: Thing, wide: truth) returns whole can fail
+    when v
+        is integer(i)
+            return i
+        is buffer(b)
+            if wide then
+                return number_of(b, 8)
+            end
+            return number_of(b, 4)
+        is string(s)
+            let h = hex_of(s)
+            if wide then
+                return h
+            end
+            return bits_and(h, 4294967295)
+        else
+            fail "Type(\"an integer\", \"{kind_text(v)}\")"
+    end
+end
+
+-- A buffer from a value.
+function to_buf(st: Interp, v: Thing, wide: truth) returns list of byte can fail
+    when v
+        is integer(i)
+            if wide then
+                return le_bytes(i, 8)
+            end
+            return le_bytes(i, 4)
+        is buffer(b)
+            return b
+        is string(s)
+            var b = s
+            if count(b) > 0 then
+                add(change b, 0)
+            end
+            return b
+        else
+            fail "Type(\"a buffer\", \"{kind_text(v)}\")"
+    end
+end
+
+-- A string from a value: an integer in hex, a buffer's bytes in hex with spaces.
+function to_str(st: Interp, v: Thing, wide: truth) returns list of byte can fail
+    when v
+        is integer(i)
+            if wide then
+                return bytes_of_text(hex_text(i, 16))
+            end
+            return bytes_of_text(hex_text(i, 8))
+        is string(s)
+            return s
+        is buffer(b)
+            return bytes_of_text(join(from x in b select hex_text(x, 2), " "))
+        else
+            fail "Type(\"a string\", \"{kind_text(v)}\")"
+    end
+end
+
+-- An object's value: a field or buffer field read, a package copied.
+function read(change st: Interp, o: whole) returns Thing can fail
+    let v = at(st, o)
+    when v
+        is field(fl)
+            return try field_read(change st, fl)
+        is buffer_field(buf, bit, bits)
+            var b: list of byte = []
+            let held = at(st, buf)
+            when held
+                is buffer(x)
+                    b = x
+                else
+                    fail "Type(\"a buffer\", \"{kind_text(held)}\")"
+            end
+            let out = get_bits(b, bit, bits)
+            var most = 32
+            if st.wide then
+                most = 64
+            end
+            if not below64(most, bits) then
+                return int(number_of(out, 8))
+            end
+            return buffer(out)
+        is package(p)
+            return deep(change st, v)
+        else
+            return v
+    end
+end
+
+-- ---- bits of buffers ----------------------------------------------------------------------------
+
+-- `bits` bits of `b` from bit `bit`, as bytes (lowest first).
+function get_bits(b: list of byte, bit: whole, bits: whole) returns list of byte
+    var out: list of byte = []
+    repeat (bits + 7) div 8 times
+        add(change out, 0)
+    end
+    for k from 0 to bits - 1
+        let s = bit + k
+        if s div 8 < count(b) and bits_and(shift_down(b[s div 8 + 1], s mod 8), 1) is not 0 then
+            out[k div 8 + 1] = bits_or(out[k div 8 + 1], shift_left(1, k mod 8))
+        end
+    end
+    return out
+end
+
+-- `bits` bits of `src` put into `b` from bit `bit`.
+function put_bits(b: list of byte, bit: whole, bits: whole, src: list of byte) returns list of byte
+    var out = b
+    for k from 0 to bits - 1
+        let s = bit + k
+        if s div 8 >= count(out) then
+            leave
+        end
+        let on = k div 8 < count(src) and bits_and(shift_down(src[k div 8 + 1], k mod 8), 1) is not 0
+        if on then
+            out[s div 8 + 1] = bits_or(out[s div 8 + 1], shift_left(1, s mod 8))
+        else
+            out[s div 8 + 1] = bits_and(out[s div 8 + 1], 255 - shift_left(1, s mod 8))
+        end
+    end
+    return out
+end
+
+-- ---- fields ------------------------------------------------------------------------------------
+
+-- Bytes an access takes. "Any" picks the smallest unit that holds the whole field, as ACPICA
+-- does (within the region's length; -1: no length).
+function access_width(access: whole, bit: whole, bits: whole, region_len: whole) returns whole
+    if access is 1 or access is 5 then
+        return 1
+    else if access is 2 then
+        return 2
+    else if access is 3 then
+        return 4
+    else if access is 4 then
+        return 8
+    end
+    var best = 1
+    for each w in [1, 2, 4, 8]
+        var len1 = region_len
+        if len1 is 0 then
+            len1 = 1
+        end
+        if region_len is not -1 and below64(len1, w) then
+            leave
+        end
+        best = w
+        let ub = w * 8
+        if bits > 0 and bit div ub is (bit + bits - 1) div ub then
+            return w
+        end
+    end
+    return best
+end
+
+-- Field, IndexField, BankField and their lists of fields (ACPI 19.6.48).
+function fields(change st: Interp, change c: Cur, change f: Frame, op: whole) can fail
+    let stop = try pkg(st, change c)
+    var sub = Cur(code: c.code, at: c.at, stop: stop)
+    let first = try read_name(st, change sub)
+    var holder = 0
+    var one = -1
+    var two = -1
+    var bank_value = 0
+    var flags = 0
+    if op is 129 then
+        if have x = find_name(st, first, f.scope) then
+            one = x.o
+        else
+            fail "NotFound({debug_text(name_text(first))})"
+        end
+        flags = try u8(st, change sub)
+    else if op is 134 then
+        holder = 1
+        let data = try read_name(st, change sub)
+        if have x = find_name(st, first, f.scope) then
+            one = x.o
+        else
+            fail "NotFound({debug_text(name_text(first))})"
+        end
+        if have x = find_name(st, data, f.scope) then
+            two = x.o
+        else
+            fail "NotFound({debug_text(name_text(data))})"
+        end
+        flags = try u8(st, change sub)
+    else
+        holder = 2
+        let bank = try read_name(st, change sub)
+        bank_value = try int_arg(change st, change sub, change f)
+        if have x = find_name(st, first, f.scope) then
+            one = x.o
+        else
+            fail "NotFound({debug_text(name_text(first))})"
+        end
+        if have x = find_name(st, bank, f.scope) then
+            two = x.o
+        else
+            fail "NotFound({debug_text(name_text(bank))})"
+        end
+        flags = try u8(st, change sub)
+    end
+    var region_len = -1
+    if holder is 0 or holder is 2 then
+        when at(st, one)
+            is region(r)
+                region_len = r.len
+            else
+        end
+    end
+    var access = flags mod 16
+    let update = (flags div 32) mod 4
+    var bit = 0
+    while more(sub)
+        let next = peek(st, sub)
+        if next is 0 then
+            let z = try u8(st, change sub)
+            bit = bit + try pkg_value(st, change sub)
+        else if next is 1 then
+            let z = try u8(st, change sub)
+            access = (try u8(st, change sub)) mod 16
+            let attrib = try u8(st, change sub)
+        else if next is 3 then
+            let z = try u8(st, change sub)
+            access = (try u8(st, change sub)) mod 16
+            let attrib = try u8(st, change sub)
+            let len = try u8(st, change sub)
+        else if next is 2 then
+            -- Connection (GPIO, serial buses): not used.
+            let z = try u8(st, change sub)
+            if peek(st, sub) is 17 then
+                let y = try u8(st, change sub)
+                let e = try pkg(st, change sub)
+                sub.at = e
+            else
+                let n = try read_name(st, change sub)
+            end
+        else
+            if sub.at + 4 > count(st.codes[sub.code + 1]) then
+                fail "Truncated"
+            end
+            let s = bytes_at(st.codes[sub.code + 1], sub.at + 1, 4)
+            let n = AName(root: false, up: 0, segs: [text_at(s, 1, 4)])
+            sub.at = sub.at + 4
+            let bits = try pkg_value(st, change sub)
+            let width = access_width(access, bit, bits, region_len)
+            let fl = Field(
+                holder: holder,
+                first: one,
+                second: two,
+                bank_value: bank_value,
+                bit: bit,
+                bits: bits,
+                width: width,
+                update: update,
+            )
+            let o = try define(change st, change f, n, field(fl))
+            bit = bit + bits
+        end
+    end
+    c.at = stop
+end
+
+-- The PCI function a PCI_Config region belongs to (segment, bus, device, function): its
+-- device's `_ADR`, on the bus its host bridge's `_BBN` gives (and through each bridge between,
+-- by its secondary bus number). Worked out once for each region.
+function pci_of(change st: Interp, ro: whole, r: Region) returns list of whole can fail
+    if have p = st.pci[ro] then
+        return p
+    end
+    let path = r.scope
+    var root = -1
+    for k from 1 to count(path)
+        let up_to = take_segs(path, k)
+        if have b = number_at(change st, up_to, "_BBN") then
+            root = k
+            leave
+        end
+        if have h = number_at(change st, up_to, "_HID") then
+            if h is 50999361 or h is 134926401 then
+                root = k
+                leave
+            end
+        end
+    end
+    if root < 0 then
+        root = min(2, count(path))
+    end
+    let host_bridge = take_segs(path, root)
+    var bus = 0
+    if have b = number_at(change st, host_bridge, "_BBN") then
+        bus = bits_and(b, 255)
+    end
+    var seg = 0
+    if have s = number_at(change st, host_bridge, "_SEG") then
+        seg = bits_and(s, 65535)
+    end
+    -- Each bridge on the way: its secondary bus.
+    for k from root + 1 to count(path) - 1
+        if have adr = number_at(change st, take_segs(path, k), "_ADR") then
+            let d = bits_and(shift_down(adr, 16), 255)
+            let fn = bits_and(adr, 255)
+            let sec = bits_and(read_pci(seg, bus, d, fn, 25, 1), 255)
+            if sec is not 0 and sec is not 255 then
+                bus = sec
+            end
+        end
+    end
+    var adr = 0
+    if have a = number_at(change st, path, "_ADR") then
+        adr = a
+    end
+    let p = [seg, bus, bits_and(shift_down(adr, 16), 255), bits_and(adr, 255)]
+    st.pci[ro] = p
+    return p
+end
+
+function take_segs(path: list of text, k: whole) returns list of text
+    var out: list of text = []
+    for i from 1 to k
+        add(change out, path[i])
+    end
+    return out
+end
+
+-- An integer a name under a path gives (a method run): nothing if it isn't one, or fails.
+function number_at(change st: Interp, path: list of text, what: text) returns maybe whole
+    var p = path
+    add(change p, what)
+    let v = try value_at(change st, p, []) else nothing
+    if have x = v then
+        when x
+            is integer(n)
+                return n
+            else
+                return nothing
+        end
+    end
+    return nothing
+end
+
+function connected(st: Interp, space: whole) returns truth
+    return space < 32 and bits_and(st.connected, shift_left(1, space)) is not 0
+end
+
+function region_access(change st: Interp, ro: whole, r: Region, off: whole, bytes: whole, writing: truth, value: whole) returns whole can fail
+    let a = add64(r.base, off)
+    if r.space is 0 then
+        if writing then
+            write_memory(a, bytes, value)
+            return 0
+        end
+        return read_memory(a, bytes)
+    else if r.space is 1 then
+        if writing then
+            write_port(bits_and(a, 65535), bytes, value)
+            return 0
+        end
+        return read_port(bits_and(a, 65535), bytes)
+    else if r.space is 2 then
+        let p = try pci_of(change st, ro, r)
+        if writing then
+            write_pci(p[1], p[2], p[3], p[4], bits_and(a, 65535), bytes, value)
+            return 0
+        end
+        return read_pci(p[1], p[2], p[3], p[4], bits_and(a, 65535), bytes)
+    else if connected(st, r.space) then
+        if writing then
+            if write_region(r.space, a, bytes, value) then
+                return 0
+            end
+            fail region_problem()
+        end
+        if have v = read_region(r.space, a, bytes) then
+            return v
+        end
+        fail region_problem()
+    end
+    fail "NoHandler({r.space})"
+end
+
+function region_of(st: Interp, o: whole) returns Region can fail
+    let v = at(st, o)
+    when v
+        is region(r)
+            return r
+        else
+            fail "Type(\"an operation region\", \"{kind_text(v)}\")"
+    end
+end
+
+-- One unit of a field's holder: at byte `off` (aligned to the unit).
+function unit(change st: Interp, fl: Field, off: whole, writing: truth, value: whole) returns whole can fail
+    if fl.holder is 0 then
+        let r = try region_of(st, fl.first)
+        return try region_access(change st, fl.first, r, off, fl.width, writing, value)
+    else if fl.holder is 2 then
+        try store_named(change st, int(fl.bank_value), fl.second)
+        let r = try region_of(st, fl.first)
+        return try region_access(change st, fl.first, r, off, fl.width, writing, value)
+    end
+    try store_named(change st, int(off), fl.first)
+    if writing then
+        try store_named(change st, int(value), fl.second)
+        return 0
+    end
+    let got = try read(change st, fl.second)
+    return try to_int(st, got, true)
+end
+
+function field_read(change st: Interp, fl: Field) returns Thing can fail
+    let ub = fl.width * 8
+    var out: list of byte = []
+    repeat max((fl.bits + 7) div 8, 1) times
+        add(change out, 0)
+    end
+    if fl.bits > 0 then
+        for u from fl.bit div ub to (fl.bit + fl.bits - 1) div ub
+            let v = try unit(change st, fl, u * fl.width, false, 0)
+            let lo = max(u * ub, fl.bit)
+            let hi = min((u + 1) * ub, fl.bit + fl.bits)
+            for b from lo to hi - 1
+                if bits_and(shift_down(v, b - u * ub), 1) is not 0 then
+                    let k = b - fl.bit
+                    out[k div 8 + 1] = bits_or(out[k div 8 + 1], shift_left(1, k mod 8))
+                end
+            end
+        end
+    end
+    var most = 32
+    if st.wide then
+        most = 64
+    end
+    if fl.bits <= most then
+        return int(number_of(out, 8))
+    end
+    return buffer(out)
+end
+
+function field_write(change st: Interp, fl: Field, v: Thing) can fail
+    var src: list of byte = []
+    when v
+        is buffer(b)
+            src = try to_buf(st, v, st.wide)
+        is string(s)
+            src = try to_buf(st, v, st.wide)
+        else
+            src = le_bytes(try to_int(st, v, st.wide), 8)
+    end
+    let ub = fl.width * 8
+    if fl.bits is 0 then
+        return
+    end
+    for u from fl.bit div ub to (fl.bit + fl.bits - 1) div ub
+        let lo = max(u * ub, fl.bit)
+        let hi = min((u + 1) * ub, fl.bit + fl.bits)
+        let whole_unit = lo is u * ub and hi is (u + 1) * ub
+        var w = 0
+        if not whole_unit then
+            if fl.update is 1 then
+                w = -1
+            else if fl.update is 2 then
+                w = 0
+            else
+                w = try unit(change st, fl, u * fl.width, false, 0)
+            end
+        end
+        for b from lo to hi - 1
+            let k = b - fl.bit
+            let on = k div 8 < count(src) and bits_and(shift_down(src[k div 8 + 1], k mod 8), 1) is not 0
+            let s = b - u * ub
+            if on then
+                w = bits_or(w, shift_left(1, s))
+            else
+                w = bits_and(w, bits_not(shift_left(1, s)))
+            end
+        end
+        if ub < 64 then
+            w = low_bits(w, ub)
+        end
+        let done = try unit(change st, fl, u * fl.width, true, w)
+    end
+end
+
+-- ---- skipping a definition that failed while loading ------------------------------------------
+
+-- Where a definition whose length is written ends (-1: it can't be known).
+function skip_end_of(st: Interp, change c: Cur) returns whole
+    if not more(c) then
+        return -1
+    end
+    let op = st.codes[c.code + 1][c.at + 1]
+    c.at = c.at + 1
+    var with_len = op is 16 or op is 20 or op is 160 or op is 162 or op is 17 or op is 18 or op is 19
+    if op is 91 then
+        if not more(c) then
+            return -1
+        end
+        let op2 = st.codes[c.code + 1][c.at + 1]
+        c.at = c.at + 1
+        with_len = op2 >= 129 and op2 <= 135
+    end
+    if not with_len then
+        return -1
+    end
+    let stop = try pkg(st, change c) else -1
+    if stop < 0 then
+        return -1
+    end
+    -- (An If's Else goes with it.)
+    let code = st.codes[c.code + 1]
+    if op is 160 and stop < count(code) and code[stop + 1] is 161 then
+        var e = Cur(code: c.code, at: stop + 1, stop: c.stop)
+        return try pkg(st, change e) else -1
+    end
+    return stop
+end

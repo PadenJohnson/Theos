@@ -1,0 +1,1226 @@
+-- The firmware's code's values: what a term gives (ACPI 20.2.5.4, TermArg), and where a result
+-- goes (SuperName, Target) and how it's stored there (ACPI 19.3.5.8). Part of `acpi`.
+
+use machine
+use firmware
+use "acpi"
+use "acpi_fields"
+
+-- Where a result goes: 0 nowhere, 1 a local (`i`), 2 an argument (`i`), 3 a named object
+-- (`o`, at `path`), 4 what a reference refers to (`rf`), 5 the debug object, 6 an object an
+-- expression gave where a name could be (`o`).
+record Target
+    kind: whole
+    i: whole
+    o: whole
+    path: list of text
+    rf: Ref
+end
+
+function no_ref() returns Ref
+    return Ref(kind: 0, obj: -1, index: 0)
+end
+
+function target_of(kind: whole) returns Target
+    return Target(kind: kind, i: 0, o: -1, path: [], rf: no_ref())
+end
+
+function logical(st: Interp, b: truth) returns Thing
+    if b then
+        return int(ones(st))
+    end
+    return int(0)
+end
+
+-- A reference followed to what it refers to (for operands that want a value).
+function through(change st: Interp, v: Thing) returns Thing can fail
+    when v
+        is reference(r)
+            return try deref(change st, r)
+        else
+            return v
+    end
+end
+
+function deref(change st: Interp, r: Ref) returns Thing can fail
+    if r.kind is 2 then
+        when at(st, r.obj)
+            is buffer(b)
+                return try byte_of(b, r.index)
+            is string(b)
+                return try byte_of(b, r.index)
+            else
+                fail "Type(\"a buffer\", \"{kind_text(at(st, r.obj))}\")"
+        end
+    end
+    return try read(change st, r.obj)
+end
+
+function byte_of(b: list of byte, i: whole) returns Thing can fail
+    if i < 0 or i >= count(b) then
+        fail "Index"
+    end
+    return int(b[i + 1])
+end
+
+function int_arg(change st: Interp, change c: Cur, change f: Frame) returns whole can fail
+    let v = try arg(change st, change c, change f)
+    let t = try through(change st, v)
+    return try to_int(st, t, st.wide)
+end
+
+-- An unsigned number as a place or count (a number past what a list can hold is past any).
+function as_size(n: whole) returns whole
+    if n < 0 or n > 1099511627776 then
+        return 1099511627776
+    end
+    return n
+end
+
+-- The bytes `from` to `to` (not including it) of a table.
+function code_bytes(st: Interp, code: whole, from: whole, to: whole) returns list of byte
+    return bytes_at(st.codes[code + 1], from + 1, to - from)
+end
+
+-- A term's value.
+function arg(change st: Interp, change c: Cur, change f: Frame) returns Thing can fail
+    let start = c.at
+    let op = try u8(st, change c)
+    let w = st.wide
+    if op is 0 then
+        return int(0)
+    else if op is 1 then
+        return int(1)
+    else if op is 255 then
+        return int(ones(st))
+    else if op is 10 then
+        return int(try le(st, change c, 1))
+    else if op is 11 then
+        return int(try le(st, change c, 2))
+    else if op is 12 then
+        return int(try le(st, change c, 4))
+    else if op is 14 then
+        return int(cut(st, try le(st, change c, 8)))
+    else if op is 13 then
+        let s = c.at
+        while try u8(st, change c) is not 0
+        end
+        return string(code_bytes(st, c.code, s, c.at - 1))
+    else if op is 17 then
+        -- Buffer
+        let stop = try pkg(st, change c)
+        var sub = Cur(code: c.code, at: c.at, stop: stop)
+        let size = min(as_size(try int_arg(change st, change sub, change f)), 1048576)
+        let n = min(stop - sub.at, size)
+        var b = code_bytes(st, c.code, sub.at, sub.at + n)
+        repeat size - n times
+            add(change b, 0)
+        end
+        c.at = stop
+        return buffer(b)
+    else if op is 18 or op is 19 then
+        -- Package, VarPackage
+        let stop = try pkg(st, change c)
+        var sub = Cur(code: c.code, at: c.at, stop: stop)
+        var n = 0
+        if op is 18 then
+            n = try u8(st, change sub)
+        else
+            n = as_size(try int_arg(change st, change sub, change f))
+        end
+        var items: list of whole = []
+        while more(sub)
+            let e = try element(change st, change sub, change f)
+            add(change items, obj(change st, e))
+        end
+        -- (More given than declared is allowed; fewer are left uninitialized.)
+        while count(items) < min(n, 4096)
+            add(change items, obj(change st, uninit))
+        end
+        c.at = stop
+        return package(items)
+    else if op >= 96 and op <= 103 then
+        return deep(change st, at(st, f.locals[op - 95]))
+    else if op >= 104 and op <= 110 then
+        let v = at(st, f.args[op - 103])
+        when v
+            is reference(r)
+                -- (An argument that refers to an object is read through.)
+                return try deref(change st, r)
+            else
+                return deep(change st, v)
+        end
+    else if op is 91 then
+        return try ext_arg(change st, change c, change f, start)
+    else if op is 112 then
+        -- Store
+        let v = try through(change st, try arg(change st, change c, change f))
+        let t = try super_name(change st, change c, change f)
+        try store(change st, v, t, change f)
+        return v
+    else if op is 113 then
+        -- RefOf
+        let t = try super_name(change st, change c, change f)
+        return reference(try reference_to(st, t, f))
+    else if op is 114 or op is 116 or op is 119 or op is 121 or op is 122 or op is 123 or op is 124 or op is 125 or op is 126 or op is 127 or op is 133 then
+        let a = try int_arg(change st, change c, change f)
+        let b = try int_arg(change st, change c, change f)
+        var r = 0
+        if op is 114 then
+            r = add64(a, b)
+        else if op is 116 then
+            r = sub64(a, b)
+        else if op is 119 then
+            r = mul64(a, b)
+        else if op is 121 then
+            if not below64(b, 64) then
+                r = 0
+            else
+                r = shift_left(a, b)
+            end
+        else if op is 122 then
+            if not below64(b, 64) then
+                r = 0
+            else
+                r = shift_down(a, b)
+            end
+        else if op is 123 then
+            r = bits_and(a, b)
+        else if op is 124 then
+            r = bits_not(bits_and(a, b))
+        else if op is 125 then
+            r = bits_or(a, b)
+        else if op is 126 then
+            r = bits_not(bits_or(a, b))
+        else if op is 127 then
+            r = bits_xor(a, b)
+        else
+            if b is 0 then
+                fail "DivideByZero"
+            end
+            r = mod64(a, b)
+        end
+        let v = int(cut(st, r))
+        let t = try target(change st, change c, change f)
+        try store(change st, v, t, change f)
+        return v
+    else if op is 117 or op is 118 then
+        -- Increment, Decrement
+        let t = try super_name(change st, change c, change f)
+        let was = try target_read(change st, t, f)
+        let x = try to_int(st, was, w)
+        var r = sub64(x, 1)
+        if op is 117 then
+            r = add64(x, 1)
+        end
+        let v = int(cut(st, r))
+        try store(change st, v, t, change f)
+        return v
+    else if op is 120 then
+        -- Divide
+        let a = try int_arg(change st, change c, change f)
+        let b = try int_arg(change st, change c, change f)
+        if b is 0 then
+            fail "DivideByZero"
+        end
+        let rem = try target(change st, change c, change f)
+        let quo = try target(change st, change c, change f)
+        try store(change st, int(mod64(a, b)), rem, change f)
+        try store(change st, int(div64(a, b)), quo, change f)
+        return int(div64(a, b))
+    else if op is 128 or op is 129 or op is 130 then
+        -- Not, FindSetLeftBit, FindSetRightBit
+        let a = try int_arg(change st, change c, change f)
+        var r = 0
+        if op is 128 then
+            r = cut(st, bits_not(a))
+        else if op is 129 then
+            if a is not 0 then
+                r = 64 - leading_zeros(a)
+            end
+        else
+            if a is not 0 then
+                r = trailing_zeros(a) + 1
+            end
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, int(r), t, change f)
+        return int(r)
+    else if op is 131 then
+        -- DerefOf
+        let v = try arg(change st, change c, change f)
+        when v
+            is reference(r)
+                return try deref(change st, r)
+            is string(s)
+                -- A name as a string.
+                let n = try name_from(latin1_of(s))
+                if have found = find_name(st, n, f.scope) then
+                    return try read(change st, found.o)
+                end
+                fail "NotFound({debug_text(latin1_of(s))})"
+            else
+                return v
+        end
+    else if op is 135 then
+        -- SizeOf
+        let t = try super_name(change st, change c, change f)
+        let v = try through(change st, try target_read(change st, t, f))
+        when v
+            is string(s)
+                return int(count(s))
+            is buffer(s)
+                return int(count(s))
+            is package(p)
+                return int(count(p))
+            else
+                fail "Type(\"a string, buffer or package\", \"{kind_text(v)}\")"
+        end
+    else if op is 136 then
+        -- Index
+        let src = try obj_arg(change st, change c, change f)
+        let i = try int_arg(change st, change c, change f)
+        var r = no_ref()
+        let held = at(st, src)
+        when held
+            is package(p)
+                if i < 0 or i >= count(p) then
+                    fail "Index"
+                end
+                r = Ref(kind: 1, obj: p[i + 1], index: 0)
+            is buffer(b)
+                if i < 0 or i >= count(b) then
+                    fail "Index"
+                end
+                r = Ref(kind: 2, obj: src, index: i)
+            is string(b)
+                if i < 0 or i >= count(b) then
+                    fail "Index"
+                end
+                r = Ref(kind: 2, obj: src, index: i)
+            else
+                fail "Type(\"a package, buffer or string\", \"{kind_text(held)}\")"
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, reference(r), t, change f)
+        return reference(r)
+    else if op is 137 then
+        -- Match
+        let p = try through(change st, try arg(change st, change c, change f))
+        let op1 = try u8(st, change c)
+        let v1 = try int_arg(change st, change c, change f)
+        let op2 = try u8(st, change c)
+        let v2 = try int_arg(change st, change c, change f)
+        let from = try int_arg(change st, change c, change f)
+        var items: list of whole = []
+        when p
+            is package(x)
+                items = x
+            else
+                fail "Type(\"a package\", \"{kind_text(p)}\")"
+        end
+        var found = ones(st)
+        if from >= 0 and from < count(items) then
+            for k from from to count(items) - 1
+                let item = at(st, items[k + 1])
+                if is_int_like(item) then
+                    let x = try to_int(st, item, w) else 0
+                    if match_test(op1, x, v1) and match_test(op2, x, v2) then
+                        found = k
+                        leave
+                    end
+                end
+            end
+        end
+        return int(found)
+    else if op is 142 then
+        -- ObjectType
+        let t = try super_name(change st, change c, change f)
+        var v = uninit
+        if t.kind is 3 then
+            v = at(st, t.o)
+        else
+            v = try target_read(change st, t, f)
+        end
+        when v
+            is reference(r)
+                if r.kind is 0 or r.kind is 1 then
+                    v = at(st, r.obj)
+                end
+            else
+        end
+        return int(type_number(v))
+    else if op is 144 or op is 145 then
+        -- LAnd, LOr (both are worked out, as the Rust did)
+        let a = try int_arg(change st, change c, change f) is not 0
+        let b = try int_arg(change st, change c, change f) is not 0
+        if op is 144 then
+            return logical(st, a and b)
+        end
+        return logical(st, a or b)
+    else if op is 146 then
+        -- LNot (and LNotEqual, LLessEqual, LGreaterEqual)
+        let next = peek(st, c)
+        if next is 147 or next is 148 or next is 149 then
+            let o = try u8(st, change c)
+            let yes = try compare(change st, change c, change f, o)
+            return logical(st, not yes)
+        end
+        let n = try int_arg(change st, change c, change f)
+        return logical(st, n is 0)
+    else if op is 147 or op is 148 or op is 149 then
+        let yes = try compare(change st, change c, change f, op)
+        return logical(st, yes)
+    else if op is 115 or op is 132 then
+        -- Concatenate, ConcatenateResTemplate
+        let a = try through(change st, try arg(change st, change c, change f))
+        let b = try through(change st, try arg(change st, change c, change f))
+        var r = uninit
+        if op is 132 then
+            -- (The first's end tag dropped.)
+            var x = try to_buf(st, a, w)
+            if count(x) >= 2 and x[count(x) - 1] is 121 then
+                x = bytes_at(x, 1, count(x) - 2)
+            end
+            for each y in try to_buf(st, b, w)
+                add(change x, y)
+            end
+            r = buffer(x)
+        else
+            when a
+                is integer(n)
+                    var x = try to_buf(st, a, w)
+                    for each y in try to_buf(st, int(try to_int(st, b, w)), w)
+                        add(change x, y)
+                    end
+                    r = buffer(x)
+                is string(s)
+                    var x = s
+                    for each y in try to_str(st, b, w)
+                        add(change x, y)
+                    end
+                    r = string(x)
+                is buffer(s)
+                    var x = s
+                    for each y in try to_buf(st, b, w)
+                        add(change x, y)
+                    end
+                    r = buffer(x)
+                else
+                    -- (Other objects concatenate as their names, in ACPI 6.)
+                    var x = bytes_of_text("[{kind_text(a)}]")
+                    for each y in str_or_none_w(st, b, w)
+                        add(change x, y)
+                    end
+                    r = string(x)
+            end
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, r, t, change f)
+        return r
+    else if op is 150 or op is 151 or op is 152 or op is 153 then
+        -- ToBuffer, ToDecimalString, ToHexString, ToInteger
+        let a = try through(change st, try arg(change st, change c, change f))
+        var r = uninit
+        if op is 150 then
+            r = buffer(try to_buf(st, a, w))
+        else if op is 151 then
+            when a
+                is integer(n)
+                    r = string(bytes_of_text(unsigned_text(n)))
+                is buffer(b)
+                    r = string(bytes_of_text(join(from x in b select text(x), ",")))
+                else
+                    r = string(try to_str(st, a, w))
+            end
+        else if op is 152 then
+            when a
+                is integer(n)
+                    r = string(bytes_of_text("0x" & hex_text(n, 1)))
+                is buffer(b)
+                    r = string(bytes_of_text(join(from x in b select "0x" & hex_text(x, 2), ",")))
+                else
+                    r = string(try to_str(st, a, w))
+            end
+        else
+            when a
+                is string(s)
+                    let t = trim(latin1_of(s))
+                    if starts_with(t, "0x") or starts_with(t, "0X") then
+                        r = int(cut(st, try parse_u64(part(t, 3, count(t)), 16)))
+                    else
+                        r = int(cut(st, try parse_u64(t, 10)))
+                    end
+                else
+                    r = int(try to_int(st, a, w))
+            end
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, r, t, change f)
+        return r
+    else if op is 156 then
+        -- ToString: a buffer's bytes up to a nought (or the length given).
+        let a = try through(change st, try arg(change st, change c, change f))
+        let len = try int_arg(change st, change c, change f)
+        let b = try to_buf(st, a, w)
+        var s: list of byte = []
+        for each x in b
+            if x is 0 then
+                leave
+            end
+            add(change s, x)
+        end
+        if len is not ones(st) and len >= 0 and len < count(s) then
+            s = bytes_at(s, 1, len)
+        end
+        let r = string(s)
+        let t = try target(change st, change c, change f)
+        try store(change st, r, t, change f)
+        return r
+    else if op is 157 then
+        -- CopyObject: the target becomes a copy, whatever it was.
+        let v = try through(change st, try arg(change st, change c, change f))
+        let t = try super_name(change st, change c, change f)
+        if t.kind is 3 then
+            put(change st, t.o, deep(change st, v))
+        else if t.kind is 1 then
+            f.locals[t.i + 1] = obj(change st, deep(change st, v))
+        else if t.kind is 2 then
+            f.args[t.i + 1] = obj(change st, deep(change st, v))
+        else
+            try store(change st, v, t, change f)
+        end
+        return v
+    else if op is 158 then
+        -- Mid
+        let a = try through(change st, try arg(change st, change c, change f))
+        let i = as_size(try int_arg(change st, change c, change f))
+        let n = as_size(try int_arg(change st, change c, change f))
+        var r = uninit
+        when a
+            is string(s)
+                r = string(middle(s, i, n))
+            is buffer(s)
+                r = buffer(middle(s, i, n))
+            else
+                fail "Type(\"a string or buffer\", \"{kind_text(a)}\")"
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, r, t, change f)
+        return r
+    else if name_starts(op) then
+        c.at = start
+        let n = try read_name(st, change c)
+        return try name_value(change st, n, change c, change f)
+    end
+    fail "BadOpcode({op}, {start})"
+end
+
+-- The bytes from `i`, `n` of them, as far as there are.
+function middle(s: list of byte, i: whole, n: whole) returns list of byte
+    let from = min(i, count(s))
+    let to = min(i + n, count(s))
+    if to <= from then
+        return []
+    end
+    return bytes_at(s, from + 1, to - from)
+end
+
+-- (An element Match can read as an integer.)
+function is_int_like(v: Thing) returns truth
+    when v
+        is integer(n)
+            return true
+        is buffer(b)
+            return true
+        is string(s)
+            return true
+        else
+            return false
+    end
+end
+
+function match_test(op: whole, x: whole, v: whole) returns truth
+    if op is 0 then
+        return true
+    else if op is 1 then
+        return x is v
+    else if op is 2 then
+        return not below64(v, x)
+    else if op is 3 then
+        return below64(x, v)
+    else if op is 4 then
+        return not below64(x, v)
+    else if op is 5 then
+        return below64(v, x)
+    end
+    return false
+end
+
+function leading_zeros(a: whole) returns whole
+    var n = 0
+    var x = a
+    while n < 64 and bits_and(x, shift_left(1, 63)) is 0
+        x = shift_left(x, 1)
+        n = n + 1
+    end
+    return n
+end
+
+function trailing_zeros(a: whole) returns whole
+    var n = 0
+    var x = a
+    while n < 64 and bits_and(x, 1) is 0
+        x = shift_down(x, 1)
+        n = n + 1
+    end
+    return n
+end
+
+-- A number written in figures (base 10) or hex (16), as Rust reads a u64 (a "+" before it
+-- allowed); fails as "not a number" if it isn't one or is too big.
+function parse_u64(t: text, base: whole) returns whole can fail
+    var s = t
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    end
+    if count(s) is 0 then
+        fail "Type(\"a number\", \"a string\")"
+    end
+    var v = 0
+    for each ch in bytes_of_text(s)
+        var d = -1
+        if ch >= 48 and ch <= 57 then
+            d = ch - 48
+        else if base is 16 and ch >= 97 and ch <= 102 then
+            d = ch - 87
+        else if base is 16 and ch >= 65 and ch <= 70 then
+            d = ch - 55
+        end
+        if d < 0 then
+            fail "Type(\"a number\", \"a string\")"
+        end
+        -- (Past 64 bits: too big.)
+        if below64(div64(-1 - d, base), v) then
+            fail "Type(\"a number\", \"a string\")"
+        end
+        v = add64(mul64(v, base), d)
+    end
+    return v
+end
+
+-- LEqual, LGreater, LLess: as integers, strings or buffers, by the first's kind.
+function compare(change st: Interp, change c: Cur, change f: Frame, op: whole) returns truth can fail
+    let w = st.wide
+    let a = try through(change st, try arg(change st, change c, change f))
+    let b = try through(change st, try arg(change st, change c, change f))
+    var ord = 0
+    when a
+        is string(x)
+            ord = cmp_bytes(x, try to_str(st, b, w))
+        is buffer(x)
+            ord = cmp_bytes(x, try to_buf(st, b, w))
+        else
+            let p = try to_int(st, a, w)
+            let q = try to_int(st, b, w)
+            if below64(p, q) then
+                ord = -1
+            else if below64(q, p) then
+                ord = 1
+            end
+    end
+    if op is 147 then
+        return ord is 0
+    else if op is 148 then
+        return ord > 0
+    end
+    return ord < 0
+end
+
+function cmp_bytes(x: list of byte, y: list of byte) returns whole
+    for i from 1 to min(count(x), count(y))
+        if x[i] < y[i] then
+            return -1
+        end
+        if x[i] > y[i] then
+            return 1
+        end
+    end
+    if count(x) < count(y) then
+        return -1
+    end
+    if count(x) > count(y) then
+        return 1
+    end
+    return 0
+end
+
+function ext_arg(change st: Interp, change c: Cur, change f: Frame, start: whole) returns Thing can fail
+    let op = try u8(st, change c)
+    let w = st.wide
+    if op is 48 then
+        -- Revision (the interpreter's)
+        return int(1)
+    else if op is 49 then
+        return debug
+    else if op is 51 then
+        -- Timer
+        return int(cut(st, div64(nanoseconds(), 100)))
+    else if op is 18 then
+        -- CondRefOf: whether the object is there (and a reference to it if so).
+        var found = target_of(0)
+        var there = true
+        if name_starts(peek(st, c)) then
+            let n = try read_name(st, change c)
+            if have x = find_name(st, n, f.scope) then
+                found = target_of(3)
+                found.o = x.o
+                found.path = x.path
+            else
+                there = false
+            end
+        else
+            found = try super_name(change st, change c, change f)
+        end
+        let t = try target(change st, change c, change f)
+        if there then
+            let r = try reference_to(st, found, f)
+            try store(change st, reference(r), t, change f)
+            return logical(st, true)
+        end
+        return int(0)
+    else if op is 35 then
+        -- Acquire: always free (see Release).
+        let t = try super_name(change st, change c, change f)
+        let timeout = try le(st, change c, 2)
+        return int(0)
+    else if op is 37 then
+        -- Wait for an event: given if it was signalled, else timed out at once.
+        let t = try super_name(change st, change c, change f)
+        let timeout = try int_arg(change st, change c, change f)
+        let v = try target_read(change st, t, f)
+        when v
+            is event(e)
+                if st.events[e] > 0 then
+                    st.events[e] = st.events[e] - 1
+                    return int(0)
+                end
+            else
+        end
+        return int(ones(st))
+    else if op is 40 or op is 41 then
+        let a = try int_arg(change st, change c, change f)
+        var r = 0
+        if op is 40 then
+            -- FromBCD
+            var k = 15
+            while k >= 0
+                r = add64(mul64(r, 10), bits_and(shift_down(a, 4 * k), 15))
+                k = k - 1
+            end
+        else
+            var x = a
+            for k from 0 to 15
+                r = bits_or(r, shift_left(mod64(x, 10), 4 * k))
+                x = div64(x, 10)
+            end
+        end
+        let t = try target(change st, change c, change f)
+        try store(change st, int(cut(st, r)), t, change f)
+        return int(cut(st, r))
+    else if op is 31 then
+        -- LoadTable: one of the firmware's tables found by its signature and names; nought if
+        -- it isn't there.
+        var a: list of Thing = []
+        repeat 6 times
+            add(change a, try through(change st, try arg(change st, change c, change f)))
+        end
+        let sig = str_or_none(st, a[1])
+        let oem = str_or_none(st, a[2])
+        let oem_table = str_or_none(st, a[3])
+        if have t = find_table(sig, oem, oem_table) then
+            try load_bytes(change st, t)
+            -- (ParameterPath: where ParameterData goes, if it's there.)
+            let pp = str_or_none(st, a[5])
+            if count(pp) > 0 then
+                let n = try name_from(latin1_of(pp)) else AName(root: false, up: 99, segs: [])
+                if n.up is not 99 then
+                    if have x = find_name(st, n, f.scope) then
+                        try store_named(change st, a[6], x.o)
+                    end
+                end
+            end
+            return int(st.loaded)
+        end
+        return int(0)
+    end
+    fail "BadOpcode({23296 + op}, {start})"
+end
+
+function str_or_none(st: Interp, v: Thing) returns list of byte
+    return str_or_none_w(st, v, true)
+end
+
+function str_or_none_w(st: Interp, v: Thing, wide: truth) returns list of byte
+    let none: list of byte = []
+    return try to_str(st, v, wide) else none
+end
+
+-- A package's element: data, or a name: the object's value if it's there (a field is read, in
+-- a running method; while loading, the hardware isn't touched), else the name.
+function element(change st: Interp, change c: Cur, change f: Frame) returns Thing can fail
+    if name_starts(peek(st, c)) then
+        let n = try read_name(st, change c)
+        if have x = find_name(st, n, f.scope) then
+            let v = at(st, x.o)
+            when v
+                is field(fl)
+                    if f.method then
+                        return try read(change st, x.o)
+                    end
+                    return name(name_path(x.path))
+                is buffer_field(b, bit, bits)
+                    if f.method then
+                        return try read(change st, x.o)
+                    end
+                    return name(name_path(x.path))
+                is integer(i)
+                    return deep(change st, v)
+                is string(s)
+                    return deep(change st, v)
+                is buffer(b)
+                    return deep(change st, v)
+                is package(p)
+                    return deep(change st, v)
+                else
+                    -- (A device, a power resource, a method: kept as where it is, so what reads
+                    -- the package can find it.)
+                    return name(name_path(x.path))
+            end
+        end
+        return name(n)
+    end
+    return try arg(change st, change c, change f)
+end
+
+-- A name used as a value: a method called (its arguments follow), or the object read.
+function name_value(change st: Interp, n: AName, change c: Cur, change f: Frame) returns Thing can fail
+    if have x = find_name(st, n, f.scope) then
+        let v = at(st, x.o)
+        when v
+            is method(m)
+                var args: list of whole = []
+                repeat m.args times
+                    add(change args, try call_arg(change st, change c, change f))
+                end
+                return try call(change st, m, args)
+            is native(k)
+                let a = try through(change st, try arg(change st, change c, change f))
+                return try call_native(st, k, [a])
+            else
+                return try read(change st, x.o)
+        end
+    end
+    if not f.method then
+        return name(n)
+    end
+    fail "NotFound({debug_text(name_text(n))})"
+end
+
+-- Is it a package, buffer or string (an object passed by reference)?
+function shared(v: Thing) returns truth
+    when v
+        is package(p)
+            return true
+        is buffer(b)
+            return true
+        is string(s)
+            return true
+        else
+            return false
+    end
+end
+
+-- What a reference to a named object or an element refers to (-1: it isn't one).
+function referred(v: Thing) returns whole
+    when v
+        is reference(r)
+            if r.kind is 0 or r.kind is 1 then
+                return r.obj
+            end
+            return -1
+        else
+            return -1
+    end
+end
+
+-- A method's argument: the object itself when it's a package, buffer or string named or held
+-- in a local or argument (passed by reference); otherwise a new one.
+function call_arg(change st: Interp, change c: Cur, change f: Frame) returns whole can fail
+    let x = peek(st, c)
+    if x >= 96 and x <= 103 then
+        let o = f.locals[x - 95]
+        if shared(at(st, o)) then
+            let skip_it = try u8(st, change c)
+            return o
+        end
+    else if x >= 104 and x <= 110 then
+        let o = f.args[x - 103]
+        var t = referred(at(st, o))
+        if t < 0 then
+            t = o
+        end
+        if shared(at(st, t)) then
+            let skip_it = try u8(st, change c)
+            return t
+        end
+    else if name_starts(x) then
+        let start = c.at
+        let n = try read_name(st, change c)
+        if have found = find_name(st, n, f.scope) then
+            if shared(at(st, found.o)) then
+                return found.o
+            end
+        end
+        c.at = start
+    end
+    let v = try arg(change st, change c, change f)
+    return obj(change st, v)
+end
+
+-- An operand as the object itself, for what changes it in place (Index, Create*Field).
+function obj_arg(change st: Interp, change c: Cur, change f: Frame) returns whole can fail
+    let x = peek(st, c)
+    if x is 131 then
+        -- DerefOf: the object referred to itself (`DerefOf (P [0]) [2] = x` changes the
+        -- package inside P).
+        let skip_it = try u8(st, change c)
+        let v = try arg(change st, change c, change f)
+        when v
+            is reference(r)
+                if r.kind is 2 then
+                    return obj(change st, try deref(change st, r))
+                end
+                return r.obj
+            else
+                return obj(change st, v)
+        end
+    else if x >= 96 and x <= 103 then
+        let skip_it = try u8(st, change c)
+        return f.locals[x - 95]
+    else if x >= 104 and x <= 110 then
+        let skip_it = try u8(st, change c)
+        let o = f.args[x - 103]
+        let t = referred(at(st, o))
+        if t >= 0 then
+            return t
+        end
+        return o
+    else if name_starts(x) then
+        let start = c.at
+        let n = try read_name(st, change c)
+        if have found = find_name(st, n, f.scope) then
+            when at(st, found.o)
+                is method(m)
+                is native(k)
+                is field(fl)
+                is buffer_field(b, bit, bits)
+                else
+                    return found.o
+            end
+        end
+        c.at = start
+        let v = try arg(change st, change c, change f)
+        return obj(change st, v)
+    end
+    let v = try arg(change st, change c, change f)
+    let t = referred(v)
+    if t >= 0 then
+        return t
+    end
+    return obj(change st, v)
+end
+
+-- Where something is stored (SuperName).
+function super_name(change st: Interp, change c: Cur, change f: Frame) returns Target can fail
+    let start = c.at
+    let op = peek(st, c)
+    if op < 0 then
+        fail "Truncated"
+    end
+    if op >= 96 and op <= 103 then
+        let skip_it = try u8(st, change c)
+        var t = target_of(1)
+        t.i = op - 96
+        return t
+    else if op >= 104 and op <= 110 then
+        let skip_it = try u8(st, change c)
+        var t = target_of(2)
+        t.i = op - 104
+        return t
+    else if op is 0 then
+        let skip_it = try u8(st, change c)
+        return target_of(0)
+    else if op is 91 and c.at + 1 < count(st.codes[c.code + 1]) and st.codes[c.code + 1][c.at + 2] is 49 then
+        c.at = c.at + 2
+        return target_of(5)
+    else if name_starts(op) then
+        let n = try read_name(st, change c)
+        if have x = find_name(st, n, f.scope) then
+            -- A method here is called, and its result is where it goes.
+            when at(st, x.o)
+                is method(m)
+                    var args: list of whole = []
+                    repeat m.args times
+                        add(change args, try call_arg(change st, change c, change f))
+                    end
+                    let v = try call(change st, m, args)
+                    when v
+                        is reference(r)
+                            var t = target_of(4)
+                            t.rf = r
+                            return t
+                        else
+                            return target_of(0)
+                    end
+                else
+                    var t = target_of(3)
+                    t.o = x.o
+                    t.path = x.path
+                    return t
+            end
+        end
+        fail "NotFound({debug_text(name_text(n))})"
+    end
+    -- RefOf, DerefOf, Index (and anything else giving a reference).
+    let v = try arg(change st, change c, change f)
+    when v
+        is reference(r)
+            var t = target_of(4)
+            t.rf = r
+            return t
+        is string(s)
+            if st.codes[c.code + 1][start + 1] is 131 then
+                let n = try name_from(latin1_of(s))
+                if have x = find_name(st, n, f.scope) then
+                    var t = target_of(3)
+                    t.o = x.o
+                    t.path = x.path
+                    return t
+                end
+                fail "NotFound({debug_text(latin1_of(s))})"
+            end
+            var t = target_of(6)
+            t.o = obj(change st, v)
+            return t
+        else
+            var t = target_of(6)
+            t.o = obj(change st, v)
+            return t
+    end
+end
+
+-- A Target: a SuperName, or nothing (0).
+function target(change st: Interp, change c: Cur, change f: Frame) returns Target can fail
+    if not more(c) then
+        return target_of(0)
+    end
+    return try super_name(change st, change c, change f)
+end
+
+function target_value(change st: Interp, change c: Cur, change f: Frame) returns maybe Thing can fail
+    let t = try super_name(change st, change c, change f)
+    if t.kind is 3 then
+        return at(st, t.o)
+    end
+    return nothing
+end
+
+function target_read(change st: Interp, t: Target, f: Frame) returns Thing can fail
+    if t.kind is 0 or t.kind is 5 then
+        return int(0)
+    else if t.kind is 1 then
+        return at(st, f.locals[t.i + 1])
+    else if t.kind is 2 then
+        let v = at(st, f.args[t.i + 1])
+        when v
+            is reference(r)
+                return try deref(change st, r)
+            else
+                return v
+        end
+    else if t.kind is 3 or t.kind is 6 then
+        return try read(change st, t.o)
+    end
+    return try deref(change st, t.rf)
+end
+
+function reference_to(st: Interp, t: Target, f: Frame) returns Ref can fail
+    if t.kind is 3 or t.kind is 6 then
+        return Ref(kind: 0, obj: t.o, index: 0)
+    else if t.kind is 1 or t.kind is 2 then
+        var o = f.locals[t.i + 1]
+        if t.kind is 2 then
+            o = f.args[t.i + 1]
+        end
+        when at(st, o)
+            is reference(r)
+                return r
+            else
+                return Ref(kind: 0, obj: o, index: 0)
+        end
+    else if t.kind is 4 then
+        return t.rf
+    end
+    fail "Type(\"an object\", \"nothing\")"
+end
+
+-- A Store: to a local, as it is; to a named object, converted to its kind; to a field,
+-- written.
+function store(change st: Interp, v: Thing, t: Target, change f: Frame) can fail
+    if t.kind is 5 then
+        tell("debug: {debug_shown(st, v)}")
+    else if t.kind is 1 then
+        f.locals[t.i + 1] = obj(change st, deep(change st, v))
+    else if t.kind is 2 then
+        when at(st, f.args[t.i + 1])
+            is reference(r)
+                try store_ref(change st, v, r)
+            else
+                f.args[t.i + 1] = obj(change st, deep(change st, v))
+        end
+    else if t.kind is 3 then
+        try store_named(change st, v, t.o)
+    else if t.kind is 4 then
+        try store_ref(change st, v, t.rf)
+    end
+end
+
+function store_ref(change st: Interp, v: Thing, r: Ref) can fail
+    if r.kind is 0 then
+        try store_named(change st, v, r.obj)
+    else if r.kind is 1 then
+        -- (A package's element takes the value as it is, unless it's a field.)
+        when at(st, r.obj)
+            is field(fl)
+                try store_named(change st, v, r.obj)
+            is buffer_field(b, bit, bits)
+                try store_named(change st, v, r.obj)
+            else
+                put(change st, r.obj, deep(change st, v))
+        end
+    else
+        let x = bits_and(try to_int(st, v, st.wide), 255)
+        let held = at(st, r.obj)
+        when held
+            is buffer(b)
+                if r.index < 0 or r.index >= count(b) then
+                    fail "Index"
+                end
+                var nb = b
+                nb[r.index + 1] = x
+                put(change st, r.obj, buffer(nb))
+            is string(b)
+                if r.index < 0 or r.index >= count(b) then
+                    fail "Index"
+                end
+                var nb = b
+                nb[r.index + 1] = x
+                put(change st, r.obj, string(nb))
+            else
+                fail "Type(\"a buffer\", \"{kind_text(held)}\")"
+        end
+    end
+end
+
+function store_named(change st: Interp, v: Thing, o: whole) can fail
+    let w = st.wide
+    let cur = at(st, o)
+    var new = uninit
+    when cur
+        is integer(i)
+            new = int(try to_int(st, v, w))
+        is string(s)
+            new = string(try to_str(st, v, w))
+        is buffer(old)
+            -- ACPICA's way: the target keeps its length (cut, or filled with noughts).
+            let src = try to_buf(st, v, w)
+            if count(old) is 0 then
+                new = buffer(src)
+            else
+                var b = src
+                if count(b) > count(old) then
+                    b = bytes_at(b, 1, count(old))
+                end
+                while count(b) < count(old)
+                    add(change b, 0)
+                end
+                new = buffer(b)
+            end
+        is field(fl)
+            try field_write(change st, fl, v)
+            return
+        is buffer_field(buf, bit, bits)
+            var src: list of byte = []
+            when v
+                is buffer(b)
+                    src = try to_buf(st, v, w)
+                is string(b)
+                    src = try to_buf(st, v, w)
+                else
+                    src = le_bytes(try to_int(st, v, w), 8)
+            end
+            let held = at(st, buf)
+            when held
+                is buffer(b)
+                    put(change st, buf, buffer(put_bits(b, bit, bits, src)))
+                    return
+                else
+                    fail "Type(\"a buffer\", \"{kind_text(held)}\")"
+            end
+        is reference(r)
+            try store_ref(change st, v, r)
+            return
+        is method(m)
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is native(k)
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is device
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is processor
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is thermal_zone
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is power_resource
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is mutex
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is event(e)
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is region(r)
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        is scope
+            fail "Type(\"data\", \"{kind_text(cur)}\")"
+        else
+            new = deep(change st, v)
+    end
+    put(change st, o, new)
+end
+
+-- A value as text, for the debug object.
+function debug_shown(st: Interp, v: Thing) returns text
+    when v
+        is integer(i)
+            return hex_lower(i)
+        is string(s)
+            return "\"{latin1_of(s)}\""
+        is buffer(b)
+            return "[" & join(from x in b select lower(hex_text(x, 2)), ", ") & "]"
+        is package(p)
+            return "package of {count(p)}"
+        is name(n)
+            return name_text(n)
+        else
+            return kind_text(v)
+    end
+end

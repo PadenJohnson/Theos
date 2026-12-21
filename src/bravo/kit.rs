@@ -412,6 +412,17 @@ pub const MACHINE: Kit = Kit {
         v("shift_left", &[("a", Whole), ("places", Whole)], Whole),
         v("shift_right", &[("a", Whole), ("places", Whole)], Whole),
         v("low_bits", &[("a", Whole), ("count", Whole)], Whole),
+        // (A whole number as 64 bits without a sign, as hardware and firmware count: sums
+        // that go round, comparing and dividing as unsigned, moving down with noughts.)
+        v("add64", &[("a", Whole), ("b", Whole)], Whole),
+        v("sub64", &[("a", Whole), ("b", Whole)], Whole),
+        v("mul64", &[("a", Whole), ("b", Whole)], Whole),
+        v("div64", &[("a", Whole), ("b", Whole)], Whole),
+        v("mod64", &[("a", Whole), ("b", Whole)], Whole),
+        v("below64", &[("a", Whole), ("b", Whole)], Truth),
+        v("shift_down", &[("a", Whole), ("places", Whole)], Whole),
+        v("unsigned_text", &[("a", Whole)], Text),
+        v("hex_text", &[("a", Whole), ("digits", Whole)], Text),
         v("unsigned", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
         v("unsigned_big", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
         v("signed", &[("bytes", Bytes), ("place", Whole), ("count", Whole)], Whole),
@@ -469,7 +480,37 @@ pub const MATHS: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 9] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS];
+/// The firmware's own code (ACPI's AML) reaching into the machine: memory, I/O ports, PCI
+/// configuration space and the other address spaces (the embedded controller's), the clock,
+/// waiting, a device's news, and the firmware's tables. Answered only by what runs the
+/// kernel's part that runs that code (`parts/acpi.bravo`): anything else that asks is told
+/// what's running it has no firmware to reach.
+pub const FIRMWARE: Kit = Kit {
+    name: "firmware",
+    about: "the firmware's reach into the machine",
+    native: false,
+    functions: &[
+        f("read_memory", &[("address", Whole), ("bytes", Whole)], Whole),
+        f("write_memory", &[("address", Whole), ("bytes", Whole), ("value", Whole)], Nothing),
+        f("read_port", &[("port", Whole), ("bytes", Whole)], Whole),
+        f("write_port", &[("port", Whole), ("bytes", Whole), ("value", Whole)], Nothing),
+        f("read_pci", &[("segment", Whole), ("bus", Whole), ("device", Whole), ("function", Whole), ("offset", Whole), ("bytes", Whole)], Whole),
+        f("write_pci", &[("segment", Whole), ("bus", Whole), ("device", Whole), ("function", Whole), ("offset", Whole), ("bytes", Whole), ("value", Whole)], Nothing),
+        f("read_region", &[("space", Whole), ("address", Whole), ("bytes", Whole)], MaybeWhole),
+        f("write_region", &[("space", Whole), ("address", Whole), ("bytes", Whole), ("value", Whole)], Truth),
+        f("region_problem", &[], Text),
+        f("nanoseconds", &[], Whole),
+        f("stall", &[("microseconds", Whole)], Nothing),
+        f("sleep", &[("milliseconds", Whole)], Nothing),
+        f("notify", &[("device", Text), ("value", Whole)], Nothing),
+        f("tell", &[("words", Text)], Nothing),
+        f("table_at", &[("address", Whole), ("length", Whole)], MaybeBytes),
+        f("find_table", &[("signature", Bytes), ("oem", Bytes), ("oem_table", Bytes)], MaybeBytes),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 10] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];
@@ -637,6 +678,20 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
         // (Bits pushed off the top are gone; moving down keeps the sign, as halving does.)
         "shift_left" => places(1).map(|p| Value::Whole(((whole(0) as u64) << p) as i64)),
         "shift_right" => places(1).map(|p| Value::Whole(whole(0) >> p)),
+        "add64" => Ok(Value::Whole(whole(0).wrapping_add(whole(1)))),
+        "sub64" => Ok(Value::Whole(whole(0).wrapping_sub(whole(1)))),
+        "mul64" => Ok(Value::Whole(whole(0).wrapping_mul(whole(1)))),
+        "div64" | "mod64" => match whole(1) as u64 {
+            0 => Err(String::from("dividing by nought")),
+            b => {
+                let a = whole(0) as u64;
+                Ok(Value::Whole(if function == "div64" { a / b } else { a % b } as i64))
+            }
+        },
+        "below64" => Ok(Value::Truth((whole(0) as u64) < (whole(1) as u64))),
+        "shift_down" => places(1).map(|p| Value::Whole(((whole(0) as u64) >> p) as i64)),
+        "unsigned_text" => Ok(Value::Text(Counted::new(format!("{}", whole(0) as u64)))),
+        "hex_text" => Ok(Value::Text(Counted::new(format!("{:0w$X}", whole(0) as u64, w = whole(1).clamp(1, 16) as usize)))),
         "low_bits" => match whole(1) {
             64 => Ok(Value::Whole(whole(0))),
             count @ 0..=63 => Ok(Value::Whole((whole(0) as u64 & ((1u64 << count) - 1)) as i64)),

@@ -1,0 +1,1378 @@
+-- Theos's own reader of the firmware's ACPI code (AML), in Bravo: the small programs a PC's
+-- firmware supplies for its devices (how to ask the battery for its charge, whether the lid is
+-- shut, how to set the screen's brightness). It loads the firmware's tables into a namespace
+-- and runs their methods when asked, reaching the machine through `use firmware`, which only
+-- the kernel answers, and only for this part.
+--
+-- Written from the ACPI specification (6.5, chapters 5, 19 and 20), following ACPICA where the
+-- specification leaves a choice; step for step as Theos's Rust did it before
+-- (`tools/acpitest` holds it against that). The Rust's shared objects (a name, a package's
+-- element, a local and a reference can all be the same one) are kept in a table of objects
+-- here, `objs`, and where the Rust held an object this holds its number in that table.
+--
+-- This file: the state, names, reading the bytes, the namespace, loading, running methods and
+-- statements. `acpi_values`: terms' values (expressions), where results go (Store). And
+-- `acpi_fields`: converting values, fields of operation regions, bits of buffers.
+
+use machine
+use firmware
+use "acpi_values"
+use "acpi_fields"
+
+-- Methods calling methods, at most.
+let max_depth = 48
+-- A `While` gives up after this many rounds, or two seconds.
+let max_rounds = 1000000
+
+-- ---- what the firmware's code works with ------------------------------------------------------
+
+-- A name as written: from the root, or relative to a scope after `up` steps up (`^`); its
+-- segments, four letters each.
+record AName
+    root: truth
+    up: whole
+    segs: list of text
+end
+
+record Method
+    args: whole
+    code: whole
+    start: whole
+    stop: whole
+    -- The method's own place: its body's scope.
+    path: list of text
+end
+
+record Region
+    space: whole
+    base: whole
+    len: whole
+    -- Where it was declared: its device, for PCI configuration space.
+    scope: list of text
+end
+
+-- A field's holder: 0 a region (`first`), 1 an index field (`first` the index, `second` the
+-- data), 2 a bank field (`first` the region, `second` the bank, `bank_value`); its bits, the
+-- bytes an access takes, and what a part-unit write does with the rest (0 keep, 1 ones, 2
+-- noughts).
+record Field
+    holder: whole
+    first: whole
+    second: whole
+    bank_value: whole
+    bit: whole
+    bits: whole
+    width: whole
+    update: whole
+end
+
+-- What RefOf and Index make: 0 a named object, 1 a package's element (stores replace it), 2 a
+-- byte of a buffer or string (`index`).
+record Ref
+    kind: whole
+    obj: whole
+    index: whole
+end
+
+choice Thing
+    uninit
+    integer(n: whole)
+    string(sb: list of byte)
+    buffer(bb: list of byte)
+    package(items: list of whole)
+    method(m: Method)
+    native(k: whole)
+    device
+    scope
+    processor
+    power_resource
+    thermal_zone
+    mutex
+    event(e: whole)
+    region(r: Region)
+    field(fl: Field)
+    buffer_field(buf: whole, bit: whole, bits: whole)
+    reference(rf: Ref)
+    debug
+    name(an: AName)
+end
+
+-- The interpreter: its objects, the namespace (a path's segments joined by "." to the object's
+-- number), each table's bytes, events' counts, and its settings.
+record Interp
+    objs: list of Thing
+    names: table of text to whole
+    codes: list of list of byte
+    events: list of whole
+    -- PCI functions worked out for PCI_Config regions, by the region object's number.
+    pci: table of whole to list of whole
+    wide: truth
+    connected: whole
+    depth: whole
+    loaded: whole
+    -- How many objects there were when the ones nothing reaches were last let go of.
+    tidied: whole
+end
+
+-- Where a running method is: its scope, arguments and locals, and the names it made (gone
+-- when it returns).
+record Frame
+    scope: list of text
+    args: list of whole
+    locals: list of whole
+    made: list of text
+    method: truth
+    code: whole
+end
+
+-- A place in a table's bytes, and where the current block ends.
+record Cur
+    code: whole
+    at: whole
+    stop: whole
+end
+
+-- What a statement says happens next: 0 on, 1 break, 2 continue, 3 return (`value`).
+record Flow
+    kind: whole
+    value: Thing
+end
+
+function on() returns Flow
+    return Flow(kind: 0, value: uninit)
+end
+
+-- ---- objects ---------------------------------------------------------------------------------
+
+-- A new object holding a value: its number.
+function obj(change st: Interp, v: Thing) returns whole
+    add(change st.objs, v)
+    return count(st.objs) - 1
+end
+
+function at(st: Interp, o: whole) returns Thing
+    return st.objs[o + 1]
+end
+
+function put(change st: Interp, o: whole, v: Thing)
+    st.objs[o + 1] = v
+end
+
+function int(v: whole) returns Thing
+    return integer(v)
+end
+
+-- An integer cut to the tables' size (32 bits for revision 1 tables).
+function cut(st: Interp, v: whole) returns whole
+    if st.wide then
+        return v
+    end
+    return bits_and(v, 4294967295)
+end
+
+function ones(st: Interp) returns whole
+    return cut(st, -1)
+end
+
+-- ---- names ------------------------------------------------------------------------------------
+
+function key_of(segs: list of text) returns text
+    return join(segs, ".")
+end
+
+function name_path(segs: list of text) returns AName
+    return AName(root: true, up: 0, segs: segs)
+end
+
+-- As the firmware's tools write it: `\_SB_.PCI0.BAT0`.
+function name_text(n: AName) returns text
+    var s = ""
+    if n.root then
+        s = "\\"
+    end
+    repeat n.up times
+        s = s & "^"
+    end
+    return s & join(n.segs, ".")
+end
+
+-- Searched for up the scopes when used (one segment, no prefix).
+function searched(n: AName) returns truth
+    return not n.root and n.up is 0 and count(n.segs) is 1
+end
+
+-- Where it is from `scope` (no search): a path from the root.
+function resolve(n: AName, sc: list of text) returns list of text can fail
+    if n.root then
+        return n.segs
+    end
+    var p = sc
+    repeat n.up times
+        if count(p) is 0 then
+            fail "BadName"
+        end
+        remove(change p, count(p))
+    end
+    for each s in n.segs
+        add(change p, s)
+    end
+    return p
+end
+
+-- A segment's letters: capitals, figures and "_" (the first not a figure).
+function seg_ok(b: list of byte, first: truth) returns truth
+    for i from 1 to 4
+        let c = b[i]
+        let capital = c >= 65 and c <= 90
+        let figure = c >= 48 and c <= 57
+        if not (capital or c is 95 or (figure and not (first and i is 1))) then
+            return false
+        end
+    end
+    return true
+end
+
+-- A name from text: `\_SB.PCI0`, `^_DOS`, `_BCL`, `\` (segments of fewer than four letters are
+-- padded with "_").
+function name_from(s: text) returns AName can fail
+    var n = AName(root: false, up: 0, segs: [])
+    var rest = s
+    if starts_with(rest, "\\") then
+        n.root = true
+        rest = part(rest, 2, count(rest))
+    else
+        while starts_with(rest, "^")
+            n.up = n.up + 1
+            rest = part(rest, 2, count(rest))
+        end
+    end
+    if count(rest) > 0 then
+        for each p in split(rest, ".")
+            let b = bytes_of_text(p)
+            if count(b) is 0 or count(b) > 4 then
+                fail "BadName"
+            end
+            var padded = b
+            while count(padded) < 4
+                add(change padded, 95)
+            end
+            if not seg_ok(padded, false) then
+                fail "BadName"
+            end
+            add(change n.segs, text_at(padded, 1, 4))
+        end
+    end
+    return n
+end
+
+-- ---- the bytes ---------------------------------------------------------------------------------
+
+function more(c: Cur) returns truth
+    return c.at < c.stop
+end
+
+-- The byte at the place, if the block has one (-1: it hasn't).
+function peek(st: Interp, c: Cur) returns whole
+    if c.at < c.stop then
+        return st.codes[c.code + 1][c.at + 1]
+    end
+    return -1
+end
+
+function u8(st: Interp, change c: Cur) returns whole can fail
+    if c.at >= c.stop then
+        fail "Truncated"
+    end
+    c.at = c.at + 1
+    return st.codes[c.code + 1][c.at]
+end
+
+function le(st: Interp, change c: Cur, n: whole) returns whole can fail
+    var v = 0
+    for k from 0 to n - 1
+        v = bits_or(v, shift_left(try u8(st, change c), 8 * k))
+    end
+    return v
+end
+
+-- A PkgLength's value (ACPI 20.2.4).
+function pkg_value(st: Interp, change c: Cur) returns whole can fail
+    let lead = try u8(st, change c)
+    let n = lead div 64
+    if n is 0 then
+        return lead mod 64
+    end
+    var len = lead mod 16
+    for k from 0 to n - 1
+        len = bits_or(len, shift_left(try u8(st, change c), 4 + 8 * k))
+    end
+    return len
+end
+
+-- A PkgLength, as where its block ends (cut at the enclosing block's end: some tables'
+-- lengths run past it).
+function pkg(st: Interp, change c: Cur) returns whole can fail
+    let start = c.at
+    let len = try pkg_value(st, change c)
+    return max(min(start + len, c.stop), c.at)
+end
+
+-- Whether a byte begins a name string.
+function name_starts(c: whole) returns truth
+    return c is 92 or c is 94 or c is 46 or c is 47 or (c >= 65 and c <= 90) or c is 95
+end
+
+-- A name string as AML encodes it (ACPI 20.2.2): `\` or `^`s, then nothing (0x00), one
+-- segment, two (0x2E) or many (0x2F n).
+function read_name(st: Interp, change c: Cur) returns AName can fail
+    var n = AName(root: false, up: 0, segs: [])
+    let b = st.codes[c.code + 1]
+    let first = peek(st, c)
+    if first is 92 then
+        n.root = true
+        c.at = c.at + 1
+    else if first is 94 then
+        while peek(st, c) is 94
+            n.up = n.up + 1
+            c.at = c.at + 1
+        end
+    end
+    var segs = 1
+    let lead = try u8(st, change c)
+    if lead is 0 then
+        segs = 0
+    else if lead is 46 then
+        segs = 2
+    else if lead is 47 then
+        segs = try u8(st, change c)
+    else
+        c.at = c.at - 1
+    end
+    repeat segs times
+        if c.at + 4 > c.stop then
+            fail "Truncated"
+        end
+        let s = bytes_at(b, c.at + 1, 4)
+        if not seg_ok(s, true) then
+            fail "BadName"
+        end
+        add(change n.segs, text_at(s, 1, 4))
+        c.at = c.at + 4
+    end
+    return n
+end
+
+-- ---- the namespace ---------------------------------------------------------------------------
+
+-- The interpreter with what it provides itself: the root scopes, `\_GL`, `\_OS`, `\_OSI` and
+-- `\_REV` (as Windows answers, as Linux and ACPICA do).
+function new_interp(dsdt_revision: whole) returns Interp
+    var st = Interp(
+        objs: [],
+        names: [:],
+        codes: [],
+        events: [],
+        pci: [:],
+        wide: dsdt_revision >= 2,
+        connected: 0,
+        depth: 0,
+        loaded: 0,
+        tidied: 0,
+    )
+    st.names[""] = obj(change st, scope)
+    for each s in ["_GPE", "_PR_", "_SB_", "_SI_", "_TZ_"]
+        st.names[s] = obj(change st, scope)
+    end
+    st.names["_GL_"] = obj(change st, mutex)
+    st.names["_OS_"] = obj(change st, string(bytes_of_text("Microsoft Windows NT")))
+    st.names["_OSI"] = obj(change st, native(0))
+    st.names["_REV"] = obj(change st, int(2))
+    return st
+end
+
+-- Where a name is from a scope, and its object: a single segment is searched for in the scope
+-- and then each one around it (ACPI 5.3). Nothing: it isn't there.
+record Found
+    path: list of text
+    o: whole
+end
+
+function find_name(st: Interp, n: AName, sc: list of text) returns maybe Found
+    if searched(n) then
+        var s = sc
+        while true
+            add(change s, n.segs[1])
+            if have o = st.names[key_of(s)] then
+                return Found(path: s, o: o)
+            end
+            remove(change s, count(s))
+            if count(s) is 0 then
+                return nothing
+            end
+            remove(change s, count(s))
+        end
+    end
+    let p = try resolve(n, sc) else ["!"]
+    if count(p) is 1 and p[1] is "!" then
+        return nothing
+    end
+    if have o = st.names[key_of(p)] then
+        return Found(path: p, o: o)
+    end
+    return nothing
+end
+
+-- Is a value only a placeholder (nothing yet, or a name)?
+function placeholder(v: Thing) returns truth
+    when v
+        is uninit
+            return true
+        is name(x)
+            return true
+        else
+            return false
+    end
+end
+
+function define(change st: Interp, change f: Frame, n: AName, v: Thing) returns whole can fail
+    let p = try resolve(n, f.scope)
+    if count(p) is 0 then
+        fail "BadName"
+    end
+    let k = key_of(p)
+    if have o = st.names[k] then
+        -- Defined twice (two tables, or a name a table declared as External): the first stays,
+        -- unless it was only a placeholder.
+        if placeholder(at(st, o)) then
+            put(change st, o, v)
+        else
+            when v
+                is scope
+                else
+                    tell("{name_text(name_path(p))} is defined twice; the first is kept")
+            end
+        end
+        return o
+    end
+    let o = obj(change st, v)
+    st.names[k] = o
+    if f.method then
+        add(change f.made, k)
+    end
+    return o
+end
+
+-- ---- loading and running ---------------------------------------------------------------------
+
+function frame(sc: list of text, args: list of whole, in_method: truth, code: whole, change st: Interp) returns Frame
+    var locals: list of whole = []
+    repeat 8 times
+        add(change locals, obj(change st, uninit))
+    end
+    return Frame(scope: sc, args: args, locals: locals, made: [], method: in_method, code: code)
+end
+
+-- Load a table's AML (the bytes after its 36-byte header): its definitions go into the
+-- namespace, and its top-level code runs.
+function load_code(change st: Interp, aml: list of byte) can fail
+    add(change st.codes, aml)
+    let code = count(st.codes) - 1
+    var f = frame([], [], false, code, change st)
+    var c = Cur(code: code, at: 0, stop: count(aml))
+    let flow = try terms(change st, change c, change f)
+end
+
+-- A whole table (header and all) the firmware's code asked to load: checked (its kind, its
+-- length, its check sum), then loaded as the tables at start are.
+function load_bytes(change st: Interp, t: list of byte) can fail
+    var len = 0
+    if count(t) >= 8 then
+        len = unsigned(t, 5, 4)
+    end
+    let head = utf8_of(bytes_at(t, 1, min(4, count(t))))
+    if len < 36 or len > count(t) or not (starts_with(head, "SSDT") or starts_with(head, "PSDT") or starts_with(head, "OEM")) then
+        fail "Host(\"not a table of AML\")"
+    end
+    var sum = 0
+    for i from 1 to len
+        sum = (sum + t[i]) mod 256
+    end
+    if sum is not 0 then
+        fail "Host(\"a table whose check sum is wrong\")"
+    end
+    st.loaded = st.loaded + 1
+    var table_name: list of byte = []
+    for i from 17 to 24
+        if t[i] is 0 then
+            leave
+        end
+        add(change table_name, t[i])
+    end
+    tell("the firmware loaded its table {debug_text(trim_end(latin1_of(table_name)))}")
+    try load_code(change st, bytes_at(t, 37, len - 36))
+end
+
+-- (Bytes as text, a letter each, as the Rust's `text`.)
+function latin1_of(b: list of byte) returns text
+    var out: list of byte = []
+    for each c in b
+        if c < 128 then
+            add(change out, c)
+        else
+            add(change out, 192 + c div 64)
+            add(change out, 128 + c mod 64)
+        end
+    end
+    return utf8_of(out)
+end
+
+function utf8_of(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end
+
+function trim_end(t: text) returns text
+    let kept = trim("x" & t)
+    return part(kept, 2, count(kept))
+end
+
+-- Text as Rust's `{:?}` writes a string: in quotes, with `\` and `"` marked.
+function debug_text(t: text) returns text
+    return "\"" & replace(replace(t, "\\", "\\\\"), "\"", "\\\"") & "\""
+end
+
+-- A path's value: a method run, or an object read. Nothing: there's nothing there.
+function value_at(change st: Interp, path: list of text, args: list of Thing) returns maybe Thing can fail
+    if have o = st.names[key_of(path)] then
+        let v = at(st, o)
+        when v
+            is method(m)
+                var objs: list of whole = []
+                for each a in args
+                    add(change objs, obj(change st, a))
+                end
+                return try call(change st, m, objs)
+            is native(k)
+                return try call_native(st, k, args)
+            else
+                return try read(change st, o)
+        end
+    end
+    return nothing
+end
+
+-- Run a method. Its arguments are objects: a package, buffer or string passed by name is the
+-- caller's own (what the method changes in it, the caller sees), as in ACPICA.
+function call(change st: Interp, m: Method, given: list of whole) returns Thing can fail
+    if st.depth >= max_depth then
+        fail "TooDeep"
+    end
+    st.depth = st.depth + 1
+    var args = given
+    while count(args) < 7
+        add(change args, obj(change st, uninit))
+    end
+    var f = frame(m.path, args, true, m.code, change st)
+    var c = Cur(code: m.code, at: m.start, stop: m.stop)
+    var flow = on()
+    var failed = ""
+    try terms_into(change st, change c, change f, change flow) else
+        failed = problem
+    end
+    -- The names it made go with it.
+    for each k in f.made
+        remove(change st.names, k)
+    end
+    st.depth = st.depth - 1
+    if failed is not "" then
+        fail failed
+    end
+    if flow.kind is 3 then
+        return flow.value
+    end
+    -- (A method that ends without Return gives nothing: zero, as Windows does.)
+    return int(0)
+end
+
+-- \_OSI: what Windows says it is.
+function call_native(st: Interp, k: whole, args: list of Thing) returns Thing can fail
+    var s: list of byte = []
+    if count(args) > 0 then
+        when args[1]
+            is string(b)
+                s = b
+            else
+                fail "Type(\"a string\", \"something else\")"
+        end
+    else
+        fail "Type(\"a string\", \"something else\")"
+    end
+    let words = latin1_of(s)
+    var yes = false
+    if contains(["Windows 2000", "Windows 2001", "Windows 2001 SP1", "Windows 2001 SP2", "Windows 2001.1", "Windows 2001.1 SP1", "Windows 2006", "Windows 2006 SP1", "Windows 2006 SP2", "Windows 2006.1", "Windows 2009", "Windows 2012", "Windows 2013", "Windows 2015", "Windows 2016", "Windows 2017", "Windows 2017.2", "Windows 2018", "Windows 2018.2", "Windows 2019", "Windows 2020", "Windows 2021", "Windows 2022"], words) then
+        yes = true
+    else if contains(["Extended Address Space Descriptor", "Module Device", "3.0 Thermal Model", "3.0 _SCP Extensions", "Processor Aggregator Device"], words) then
+        yes = true
+    else if words is "Linux" then
+        tell("the firmware asked _OSI(\"Linux\"); answered no, as Windows does")
+    end
+    if yes then
+        return int(ones(st))
+    end
+    return int(0)
+end
+
+-- (The same, its flow put where it's asked: for a `try` that catches what goes wrong.)
+function terms_into(change st: Interp, change c: Cur, change f: Frame, change out: Flow) can fail
+    out = try terms(change st, change c, change f)
+end
+
+function term_into(change st: Interp, change c: Cur, change f: Frame, change out: Flow) can fail
+    out = try term(change st, change c, change f)
+end
+
+function value_into(change st: Interp, path: list of text, args: list of Thing, change out: maybe Thing) can fail
+    out = try value_at(change st, path, args)
+end
+
+-- The statements of a block. While loading, a definition that fails is skipped where its end
+-- is known, and loading goes on.
+function terms(change st: Interp, change c: Cur, change f: Frame) returns Flow can fail
+    while more(c)
+        let start = c.at
+        var flow = on()
+        var failed = ""
+        try term_into(change st, change c, change f, change flow) else
+            failed = problem
+        end
+        if failed is not "" then
+            if f.method then
+                fail failed
+            end
+            var k = Cur(code: c.code, at: start, stop: c.stop)
+            let stop = skip_end(st, change k)
+            if stop < 0 then
+                fail failed
+            end
+            tell("a definition at {hex_lower(start)} was skipped: {failed}")
+            c.at = stop
+            skip
+        end
+        if flow.kind is not 0 then
+            return flow
+        end
+    end
+    return on()
+end
+
+-- (A number as `{:#x}` writes it.)
+function hex_lower(n: whole) returns text
+    return "0x" & lower(hex_text(n, 1))
+end
+
+-- A block's body in its own scope.
+function body(change st: Interp, change c: Cur, change f: Frame, sc: list of text, stop: whole) can fail
+    let old = f.scope
+    f.scope = sc
+    var sub = Cur(code: c.code, at: c.at, stop: stop)
+    var failed = ""
+    var flow = on()
+    try terms_into(change st, change sub, change f, change flow) else
+        failed = problem
+    end
+    f.scope = old
+    c.at = stop
+    if failed is not "" then
+        if f.method then
+            fail failed
+        end
+        tell("the rest of a block was skipped: {failed}")
+    end
+end
+
+-- Where a definition whose length is written ends (to skip one that fails while loading); -1
+-- if it can't be known.
+function skip_end(st: Interp, change c: Cur) returns whole
+    return skip_end_of(st, change c)
+end
+
+-- ---- statements --------------------------------------------------------------------------------
+
+-- One statement (ACPI 20.2.5).
+function term(change st: Interp, change c: Cur, change f: Frame) returns Flow can fail
+    let start = c.at
+    let op = try u8(st, change c)
+    if op is 16 then
+        -- Scope
+        let stop = try pkg(st, change c)
+        let n = try read_name(st, change c)
+        let p = try resolve(n, f.scope)
+        if not has(st.names, key_of(p)) then
+            st.names[key_of(p)] = obj(change st, scope)
+        end
+        try body(change st, change c, change f, p, stop)
+    else if op is 8 then
+        -- Name
+        let n = try read_name(st, change c)
+        let v = try arg(change st, change c, change f)
+        let o = try define(change st, change f, n, v)
+    else if op is 6 then
+        -- Alias: the source may be in a scope around (searched), and may be missing.
+        let src = try read_name(st, change c)
+        let alias = try read_name(st, change c)
+        if have found = find_name(st, src, f.scope) then
+            let p = try resolve(alias, f.scope)
+            if not has(st.names, key_of(p)) then
+                st.names[key_of(p)] = found.o
+            end
+        else
+            tell("Alias of {name_text(src)} that isn't there: skipped")
+        end
+    else if op is 20 then
+        -- Method (serialized or not makes no difference: one core runs this code, a method at
+        -- a time)
+        let stop = try pkg(st, change c)
+        let n = try read_name(st, change c)
+        let flags = try u8(st, change c)
+        let path = try resolve(n, f.scope)
+        let m = Method(args: flags mod 8, code: f.code, start: c.at, stop: stop, path: path)
+        c.at = stop
+        let o = try define(change st, change f, n, method(m))
+    else if op is 21 then
+        -- External: only says what another table has.
+        let n = try read_name(st, change c)
+        let a = try u8(st, change c)
+        let b = try u8(st, change c)
+    else if op is 160 then
+        return try if_else(change st, change c, change f)
+    else if op is 162 then
+        return try while_loop(change st, change c, change f)
+    else if op is 163 or op is 204 then
+        -- Noop, BreakPoint
+    else if op is 164 then
+        var v = int(0)
+        if more(c) then
+            v = try arg(change st, change c, change f)
+        end
+        return Flow(kind: 3, value: v)
+    else if op is 165 then
+        return Flow(kind: 1, value: uninit)
+    else if op is 159 then
+        return Flow(kind: 2, value: uninit)
+    else if op is 134 then
+        -- Notify
+        let t = try super_name(change st, change c, change f)
+        let v = try int_arg(change st, change c, change f)
+        if t.kind is 3 then
+            notify(name_text(name_path(t.path)), v)
+        end
+    else if op is 138 or op is 139 or op is 140 or op is 141 or op is 143 then
+        -- CreateDWordField, CreateWordField, CreateByteField, CreateBitField, CreateQWordField
+        let src = try obj_arg(change st, change c, change f)
+        let place = try int_arg(change st, change c, change f)
+        let n = try read_name(st, change c)
+        var bit = mul64(place, 8)
+        var bits = 64
+        if op is 138 then
+            bits = 32
+        else if op is 139 then
+            bits = 16
+        else if op is 140 then
+            bits = 8
+        else if op is 141 then
+            bit = place
+            bits = 1
+        end
+        try make_buffer_field(change st, change f, src, bit, bits, n)
+    else if op is 91 then
+        return try ext_term(change st, change c, change f, start)
+    else
+        -- An expression for what it does (a method called, a Store).
+        c.at = start
+        let v = try arg(change st, change c, change f)
+    end
+    return on()
+end
+
+function make_buffer_field(change st: Interp, change f: Frame, src: whole, bit: whole, bits: whole, n: AName) can fail
+    var len = 0
+    when at(st, src)
+        is buffer(b)
+            len = count(b) * 8
+        else
+            fail "Type(\"a buffer\", \"{kind_text(at(st, src))}\")"
+    end
+    -- (As the Rust's sizes: a place past what a number holds is past the buffer too.)
+    if below64(len, bit) or below64(len - bit, bits) then
+        fail "Index"
+    end
+    let o = try define(change st, change f, n, buffer_field(src, bit, bits))
+end
+
+function ext_term(change st: Interp, change c: Cur, change f: Frame, start: whole) returns Flow can fail
+    let op = try u8(st, change c)
+    if op is 1 then
+        -- Mutex
+        let n = try read_name(st, change c)
+        let sync = try u8(st, change c)
+        let o = try define(change st, change f, n, mutex)
+    else if op is 2 then
+        -- Event
+        let n = try read_name(st, change c)
+        add(change st.events, 0)
+        let o = try define(change st, change f, n, event(count(st.events)))
+    else if op is 19 then
+        -- CreateField
+        let src = try obj_arg(change st, change c, change f)
+        let bit = try int_arg(change st, change c, change f)
+        let bits = try int_arg(change st, change c, change f)
+        let n = try read_name(st, change c)
+        try make_buffer_field(change st, change f, src, bit, bits, n)
+    else if op is 32 then
+        -- Load: a table the firmware keeps in memory for when it's wanted, from an operation
+        -- region or a buffer.
+        let n = try read_name(st, change c)
+        let t = try target(change st, change c, change f)
+        var o = -1
+        if have found = find_name(st, n, f.scope) then
+            o = found.o
+        else
+            fail "NotFound({debug_text(name_text(n))})"
+        end
+        var bytes: list of byte = []
+        let v = at(st, o)
+        when v
+            is region(r)
+                if r.space is not 0 then
+                    fail "Type(\"a region or buffer holding a table\", \"an operation region\")"
+                end
+                if have tb = table_at(r.base, r.len) then
+                    bytes = tb
+                else
+                    fail "Host(\"the table isn't in memory\")"
+                end
+            is buffer(b)
+                bytes = b
+            is field(x)
+                let got = try read(change st, o)
+                bytes = try to_buf(st, got, true)
+            is buffer_field(b, bit, bits)
+                let got = try read(change st, o)
+                bytes = try to_buf(st, got, true)
+            else
+                fail "Type(\"a region or buffer holding a table\", \"{kind_text(v)}\")"
+        end
+        try load_bytes(change st, bytes)
+        try store(change st, int(st.loaded), t, change f)
+    else if op is 42 then
+        -- Unload: what a table defined stays (nothing here frees it).
+        let t = try super_name(change st, change c, change f)
+    else if op is 33 then
+        let us = try int_arg(change st, change c, change f)
+        if below64(us, 1000) then
+            stall(us)
+        else
+            stall(1000)
+        end
+    else if op is 34 then
+        let ms = try int_arg(change st, change c, change f)
+        if below64(ms, 2000) then
+            sleep(ms)
+        else
+            sleep(2000)
+        end
+    else if op is 36 then
+        -- Signal
+        if have v = try target_value(change st, change c, change f) then
+            when v
+                is event(e)
+                    if st.events[e] < 4294967295 then
+                        st.events[e] = st.events[e] + 1
+                    end
+                else
+            end
+        end
+    else if op is 38 then
+        -- Reset
+        if have v = try target_value(change st, change c, change f) then
+            when v
+                is event(e)
+                    st.events[e] = 0
+                else
+            end
+        end
+    else if op is 39 then
+        -- Release: one core runs this code, one method at a time; mutexes are free.
+        let t = try super_name(change st, change c, change f)
+    else if op is 50 then
+        -- Fatal
+        let kind = try u8(st, change c)
+        let code = try le(st, change c, 4)
+        let a = try int_arg(change st, change c, change f)
+        fail "Fatal({kind}, {code}, {unsigned_text(a)})"
+    else if op is 128 then
+        -- OperationRegion
+        let n = try read_name(st, change c)
+        let space = try u8(st, change c)
+        let base = try int_arg(change st, change c, change f)
+        let len = try int_arg(change st, change c, change f)
+        let o = try define(
+            change st,
+            change f,
+            n,
+            region(Region(space: space, base: base, len: len, scope: f.scope)),
+        )
+    else if op is 129 or op is 134 or op is 135 then
+        try fields(change st, change c, change f, op)
+    else if op is 130 or op is 131 or op is 132 or op is 133 then
+        -- Device, Processor, PowerResource, ThermalZone
+        let stop = try pkg(st, change c)
+        let n = try read_name(st, change c)
+        var v = device
+        if op is 131 then
+            let a = try u8(st, change c)
+            let b = try le(st, change c, 4)
+            let d = try u8(st, change c)
+            v = processor
+        else if op is 132 then
+            let a = try u8(st, change c)
+            let b = try le(st, change c, 2)
+            v = power_resource
+        else if op is 133 then
+            v = thermal_zone
+        end
+        let o = try define(change st, change f, n, v)
+        let p = try resolve(n, f.scope)
+        try body(change st, change c, change f, p, stop)
+    else if op is 136 then
+        -- DataRegion: a table as a region; not read.
+        let n = try read_name(st, change c)
+        repeat 3 times
+            let v = try arg(change st, change c, change f)
+        end
+        let o = try define(
+            change st,
+            change f,
+            n,
+            region(Region(space: 254, base: 0, len: 0, scope: f.scope)),
+        )
+    else
+        c.at = start
+        let v = try arg(change st, change c, change f)
+    end
+    return on()
+end
+
+function if_else(change st: Interp, change c: Cur, change f: Frame) returns Flow can fail
+    let stop = try pkg(st, change c)
+    var sub = Cur(code: c.code, at: c.at, stop: stop)
+    let yes = try int_arg(change st, change sub, change f) is not 0
+    let body_at = sub.at
+    c.at = stop
+    var else_stop = -1
+    var else_at = -1
+    if peek(st, c) is 161 then
+        let e = try u8(st, change c)
+        else_at = c.at
+        else_stop = try pkg(st, change c)
+    end
+    var flow = on()
+    if yes then
+        var b = Cur(code: c.code, at: body_at, stop: stop)
+        flow = try terms(change st, change b, change f)
+    else if else_stop >= 0 then
+        var b = Cur(code: c.code, at: c.at, stop: else_stop)
+        flow = try terms(change st, change b, change f)
+    end
+    if else_stop >= 0 then
+        c.at = else_stop
+    end
+    return flow
+end
+
+function while_loop(change st: Interp, change c: Cur, change f: Frame) returns Flow can fail
+    let stop = try pkg(st, change c)
+    let top = c.at
+    let t0 = nanoseconds()
+    var rounds = 0
+    while true
+        var sub = Cur(code: c.code, at: top, stop: stop)
+        if try int_arg(change st, change sub, change f) is 0 then
+            leave
+        end
+        let flow = try terms(change st, change sub, change f)
+        if flow.kind is 1 then
+            leave
+        end
+        if flow.kind is 3 then
+            c.at = stop
+            return flow
+        end
+        rounds = rounds + 1
+        if rounds >= max_rounds or (rounds mod 1024 is 0 and below64(2000000000, sub64(nanoseconds(), t0))) then
+            fail "TooLong"
+        end
+    end
+    c.at = stop
+    return on()
+end
+
+-- ---- what the kernel asks ---------------------------------------------------------------------
+
+-- A value handed over, or handed back, flattened: 0 nothing, 1 an integer, 2 a string, 3 a
+-- buffer, 4 a package (its items: their places in the same list, from 0), 5 a name (`words`),
+-- 6 something else (`words`: what kind of thing).
+record Out
+    kind: whole
+    n: whole
+    b: list of byte
+    items: list of whole
+    words: text
+end
+
+-- What a call says back: the interpreter as it is now, whether it went well (and why not),
+-- whether there was anything at the path, and the value (the first of `values`).
+record Answer
+    st: Interp
+    ok: truth
+    problem: text
+    found: truth
+    values: list of Out
+end
+
+record Device
+    path: text
+    kind: text
+end
+
+function interp_new(dsdt_revision: whole) returns Interp
+    return new_interp(dsdt_revision)
+end
+
+function answer(st: Interp, problem: text) returns Answer
+    return Answer(st: st, ok: problem is "", problem: problem, found: false, values: [])
+end
+
+-- Load a table's AML (the bytes after its 36-byte header): its definitions go into the
+-- namespace, and its top-level code runs.
+function load_table(st0: Interp, aml: list of byte) returns Answer
+    var st = st0
+    st.depth = 0
+    var why = ""
+    try load_code(change st, aml) else
+        why = problem
+    end
+    return answer(st, why)
+end
+
+-- (A value handed over made a thing, its package's items made objects.)
+function thing_in(change st: Interp, vals: list of Out, k: whole) returns Thing
+    let v = vals[k + 1]
+    if v.kind is 1 then
+        return int(v.n)
+    else if v.kind is 2 then
+        return string(v.b)
+    else if v.kind is 3 then
+        return buffer(v.b)
+    else if v.kind is 4 then
+        var items: list of whole = []
+        for each i in v.items
+            let t = thing_in(change st, vals, i)
+            add(change items, obj(change st, t))
+        end
+        return package(items)
+    end
+    return uninit
+end
+
+-- (A value handed back, its package's items after it.)
+function thing_out(st: Interp, v: Thing, change out: list of Out)
+    let me = count(out)
+    add(change out, Out(kind: 0, n: 0, b: [], items: [], words: ""))
+    when v
+        is integer(n)
+            out[me + 1].kind = 1
+            out[me + 1].n = n
+        is string(s)
+            out[me + 1].kind = 2
+            out[me + 1].b = s
+        is buffer(b)
+            out[me + 1].kind = 3
+            out[me + 1].b = b
+        is package(items)
+            var places: list of whole = []
+            for each o in items
+                add(change places, count(out))
+                thing_out(st, at(st, o), change out)
+            end
+            out[me + 1].kind = 4
+            out[me + 1].items = places
+        is name(n)
+            out[me + 1].kind = 5
+            out[me + 1].words = name_text(n)
+        is uninit
+        else
+            out[me + 1].kind = 6
+            out[me + 1].words = kind_text(v)
+    end
+end
+
+-- Run a method (or read a value) at a path (its segments joined by "."), with these
+-- arguments (`vals`, flattened; `args`: where each argument is in it).
+function eval_path(st0: Interp, path: text, vals: list of Out, args: list of whole) returns Answer
+    var st = st0
+    st.depth = 0
+    var given: list of Thing = []
+    for each k in args
+        add(change given, thing_in(change st, vals, k))
+    end
+    var segs: list of text = []
+    if count(path) > 0 then
+        segs = split(path, ".")
+    end
+    var a = answer(st, "")
+    var got: maybe Thing = nothing
+    var why = ""
+    try value_into(change st, segs, given, change got) else
+        why = problem
+    end
+    a.problem = why
+    a.ok = why is ""
+    if have v = got then
+        a.found = true
+        var out: list of Out = []
+        thing_out(st, v, change out)
+        a.values = out
+    end
+    tidy(change st)
+    a.st = st
+    return a
+end
+
+-- Start the namespace as ACPICA does: `\_INI`, `\_SB._INI`, then each device's `_STA` and, if
+-- it's there and working, its `_INI` (and not those of what's inside one that isn't).
+function initialize(st0: Interp) returns Answer
+    var st = st0
+    for each p in ["\\_INI", "\\_SB._INI"]
+        var segs: list of text = ["_INI"]
+        if p is "\\_SB._INI" then
+            segs = ["_SB_", "_INI"]
+        end
+        st.depth = 0
+        var why = ""
+        var got: maybe Thing = nothing
+        try value_into(change st, segs, [], change got) else
+            why = problem
+        end
+        if why is not "" then
+            tell("{p} failed: {why}")
+        end
+    end
+    var skipped: list of list of text = []
+    for each d in devices_of(st)
+        let segs = split(d.path, ".")
+        var inside = false
+        for each s in skipped
+            if starts_segs(segs, s) then
+                inside = true
+            end
+        end
+        if inside then
+            skip
+        end
+        var sta = segs
+        add(change sta, "_STA")
+        st.depth = 0
+        var working = true
+        var got: maybe Thing = nothing
+        var why = ""
+        try value_into(change st, sta, [], change got) else
+            why = problem
+        end
+        let shown = name_text(name_path(segs))
+        if why is not "" then
+            tell("{shown}._STA failed: {why}")
+            working = false
+        else if have v = got then
+            when v
+                is integer(s)
+                    working = bits_and(s, 1) is not 0 and bits_and(s, 8) is not 0
+                else
+            end
+        end
+        if not working then
+            add(change skipped, segs)
+            skip
+        end
+        var ini = segs
+        add(change ini, "_INI")
+        st.depth = 0
+        var failed = ""
+        var ran: maybe Thing = nothing
+        try value_into(change st, ini, [], change ran) else
+            failed = problem
+        end
+        if failed is not "" then
+            tell("{shown}._INI failed: {failed}")
+        end
+    end
+    tidy(change st)
+    return answer(st, "")
+end
+
+function starts_segs(segs: list of text, prefix: list of text) returns truth
+    if count(prefix) > count(segs) then
+        return false
+    end
+    for i from 1 to count(prefix)
+        if segs[i] is not prefix[i] then
+            return false
+        end
+    end
+    return true
+end
+
+-- Every device, processor, thermal zone and power resource, in order (a parent before what's
+-- inside it).
+function devices_of(st: Interp) returns list of Device
+    var out: list of Device = []
+    for each k in keys(st.names)
+        let o = st.names[k] or else -1
+        when at(st, o)
+            is device
+                add(change out, Device(path: k, kind: "device"))
+            is processor
+                add(change out, Device(path: k, kind: "processor"))
+            is thermal_zone
+                add(change out, Device(path: k, kind: "thermal zone"))
+            is power_resource
+                add(change out, Device(path: k, kind: "power resource"))
+            else
+        end
+    end
+    return out
+end
+
+-- Tell the interpreter an address space has a handler now (the embedded controller's).
+function connect(st0: Interp, space: whole) returns Interp
+    var st = st0
+    if space >= 0 and space < 32 then
+        st.connected = bits_or(st.connected, shift_left(1, space))
+    end
+    return st
+end
+
+function exists(st: Interp, path: text) returns truth
+    return has(st.names, path)
+end
+
+-- Where a name written in a scope is, by the search rules: its path's segments joined by "."
+-- (nothing: it isn't there).
+function lookup_name(st: Interp, n: text, sc: text) returns maybe text
+    let nm = try name_from(n) else AName(root: false, up: 99, segs: [])
+    if nm.up is 99 then
+        return nothing
+    end
+    var segs: list of text = []
+    if count(sc) > 0 then
+        segs = split(sc, ".")
+    end
+    if have x = find_name(st, nm, segs) then
+        return key_of(x.path)
+    end
+    return nothing
+end
+
+-- ---- letting go of what nothing reaches --------------------------------------------------------
+
+-- Objects nothing in the namespace reaches any more (a finished method's locals, its
+-- arguments, what it worked out) let go of, and the rest numbered again in order: once there
+-- are twice as many as the last time (as the Rust's objects went when nothing held them).
+function tidy(change st: Interp)
+    if count(st.objs) < 2 * st.tidied + 4096 then
+        return
+    end
+    var marks: list of whole = []
+    repeat count(st.objs) times
+        add(change marks, 0)
+    end
+    var stack: list of whole = []
+    for each k in keys(st.names)
+        add(change stack, st.names[k] or else 0)
+    end
+    while count(stack) > 0
+        let o = stack[count(stack)]
+        remove(change stack, count(stack))
+        if o < 0 or marks[o + 1] is not 0 then
+            skip
+        end
+        marks[o + 1] = 1
+        when at(st, o)
+            is package(items)
+                for each i in items
+                    add(change stack, i)
+                end
+            is field(fl)
+                add(change stack, fl.first)
+                add(change stack, fl.second)
+            is buffer_field(buf, bit, bits)
+                add(change stack, buf)
+            is reference(r)
+                add(change stack, r.obj)
+            else
+        end
+    end
+    var new_of: list of whole = []
+    var kept: list of Thing = []
+    for o from 0 to count(st.objs) - 1
+        if marks[o + 1] is not 0 then
+            add(change new_of, count(kept))
+            add(change kept, st.objs[o + 1])
+        else
+            add(change new_of, -1)
+        end
+    end
+    var renumbered: list of Thing = []
+    for each t in kept
+        add(change renumbered, renumber(t, new_of))
+    end
+    st.objs = renumbered
+    for each k in keys(st.names)
+        let o = st.names[k] or else 0
+        st.names[k] = new_of[o + 1]
+    end
+    var pci: table of whole to list of whole = [:]
+    for each k in keys(st.pci)
+        if k >= 0 and k < count(new_of) and new_of[k + 1] >= 0 then
+            pci[new_of[k + 1]] = st.pci[k] or else []
+        end
+    end
+    st.pci = pci
+    st.tidied = count(st.objs)
+end
+
+function renumber(t: Thing, new_of: list of whole) returns Thing
+    when t
+        is package(items)
+            return package(from i in items select new_of[i + 1])
+        is field(fl)
+            var g = fl
+            if g.first >= 0 then
+                g.first = new_of[g.first + 1]
+            end
+            if g.second >= 0 then
+                g.second = new_of[g.second + 1]
+            end
+            return field(g)
+        is buffer_field(buf, bit, bits)
+            return buffer_field(new_of[buf + 1], bit, bits)
+        is reference(r)
+            var g = r
+            g.obj = new_of[r.obj + 1]
+            return reference(g)
+        else
+            return t
+    end
+end

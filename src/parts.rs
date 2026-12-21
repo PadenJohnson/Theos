@@ -101,6 +101,7 @@ part!(MAIL, "mail", theos_part_mail, theos_part_mail_end);
 part!(SETTINGS, "settings", theos_part_settings, theos_part_settings_end);
 part!(TAGS, "tags", theos_part_tags, theos_part_tags_end);
 part!(FAT, "fat", theos_part_fat, theos_part_fat_end);
+part!(ACPI, "acpi", theos_part_acpi, theos_part_acpi_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -130,7 +131,24 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &ACPI].into_iter().find(|p| p.name == name)
+}
+
+/// One of a part's functions called with Bravo's own values and a host that answers its
+/// sub-languages' words (the ACPI part's `firmware`, `aml::interp`): what it gives back, or
+/// why it stopped. (The firmware's code nests deeply: the calls may go far down.)
+pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
+    let p = named(part).ok_or_else(|| alloc::format!("there's no part called {}", part))?;
+    with(p, |code, kept| {
+        run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message))
+    })
+    .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
+}
+
+/// Where a record is among a part's records (for values made to hand it).
+pub fn record_of(part: &str, record: &str) -> Option<u32> {
+    let p = named(part)?;
+    with(p, |code, _| code.records.iter().position(|r| r.name == record).map(|k| k as u32)).flatten()
 }
 
 /// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;
