@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 19 December 2026.*
+*Kept up to date with the code. Last brought up to date: 21 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -48,6 +48,10 @@ ways. **Its next log**, the lines to read:
 - **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
   monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
   Theos's and nouveau's are held register by register.
+- **The firmware's code run by Bravo** (since 21 December): `parts: acpi ready in N us`, then
+  `battery: 3 bay(s), 1 charger(s), EC ... (N ms)` (1,402 ms with the Rust on 19 December;
+  expect more), with the battery, the lid, the brightness levels, the processor's speeds and
+  idle states, the temperatures and the PCI routes as in that log.
 - **The EDID reader in Bravo**: `parts: edid ready in N us, with N bytes of machine code`
   once a monitor is lit by Theos's own driver, with the same sizes and rates in Settings >
   Display as before.
@@ -78,6 +82,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The ACPI interpreter in Bravo** (21 December; the last of six bigger pieces): the
+  firmware's own code, which Theos runs for the battery, the lid, the brightness, the
+  processor, the temperatures and the PCI routes, is run by a kernel part, `acpi.bravo`
+  with `acpi_values.bravo` and `acpi_fields.bravo` (3,281 lines where 2,431 of Rust were).
+  The same as the Rust on 94 machines' tables, in everything given back and everything
+  asked of the hardware, in order (57,580 steps), and on a table written for what no
+  laptop's firmware does (`tests/corners`). Bravo gained `use firmware` and `machine`'s
+  64-bit words. It's 20 to 55 times slower than the Rust (the E6530's tables load in 113 ms
+  against 6), on a core of its own where nothing waits on it; machine code helps it little
+  until the compiler takes calls handed something to change and choices that hold values
+  (next).
 - **The FAT family's reading in Bravo** (21 December; the fifth of six bigger pieces,
   reading first): what a FAT12, FAT16, FAT32 or exFAT volume's bytes say (boot sector,
   geometry, label, folders' entries with their long names, cluster chains a FAT sector at a
@@ -332,7 +347,10 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): small
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): first
+   what the ACPI interpreter showed machine code can't do (calls handed something to change,
+   `when` on choices that hold values, giving back while holding one), which every part
+   shaped like an interpreter or a reader of records uses; then small
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
@@ -436,7 +454,12 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
    December), the FAT and exFAT readers (reading done, 21 December; the writing next: adding
-   files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter.
+   files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter
+   (done, 21 December). The ACPI part, left: its speed (20 times the Rust loading, 55 on
+   methods; machine code only 8% quicker than its instructions), for the compiler: calls
+   to a function handed something to change in machine code, `when` on a choice that holds
+   values, giving back while holding one, and Rust handing a part something to change
+   (the one copy of the interpreter left at each call).
    The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
