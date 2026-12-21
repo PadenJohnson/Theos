@@ -111,6 +111,7 @@ may point the other way now.)
 - [Songs' tags and photos' EXIF in Bravo (2026-12-21)](#songs-tags-and-photos-exif-in-bravo-2026-12-21)
 - [The FAT family's reading in Bravo (2026-12-21)](#the-fat-familys-reading-in-bravo-2026-12-21)
 - [The ACPI interpreter in Bravo (2026-12-21)](#the-acpi-interpreter-in-bravo-2026-12-21)
+- [Machine code for what the kernel's parts do most (2026-12-21, later)](#machine-code-for-what-the-kernels-parts-do-most-2026-12-21-later)
 
 **Games and 3D**
 
@@ -5124,6 +5125,105 @@ What the E6530's next log should show: `parts: acpi ready in N us`, then the lin
 3 bay(s), 1 charger(s), EC ... (N ms)` (1,402 ms with the Rust on 19 December, more now),
 and the battery, the lid, the brightness levels, the processor and the temperatures as in
 that log.
+
+## Machine code for what the kernel's parts do most (2026-12-21, later)
+
+The step recommended after the six bigger pieces: the ACPI interpreter in Bravo ran 20 to 55
+times slower than the Rust it replaced, and machine code made it only 8% quicker than its
+instructions. Profiled, the reasons were the compiler's, not the part's, and each is now
+done. Every check below holds the parts to the Rust they replaced, so none of this changed
+what anything does: `acpitest ab` the same on all 94 machines (57,580 steps), the formula
+engine on all 586 formulas, 592 fills and 3,103 help checks, the FAT readers on 258
+volumes, and `bravotest` (989 checks, each test program with machine code and without).
+
+### What machine code couldn't do, and does now
+
+- **`when` on a choice that holds values.** A case of a choice is held as a record is (its
+  values counted, at the same place), or holds nothing (nought there). Choices are now
+  counted values to machine code: holding one and letting it go check for nought first, the
+  layout found at start says which byte marks a case and where its number and its choice's
+  are, and `UnlessCase` and `Held` are an instruction or two each. A case that holds nothing
+  (`uninit`, `dot`) is written straight into its place. With that, a function holding a
+  choice can give back in machine code too. (Machine code kept with a program records the
+  layout it was made for: the format is now 4, and anything made before is made again.)
+- **Calls that hand something over to be changed.** These went back to the interpreter at
+  every call, which took each place out, made the frame, and put each back after. Now a call
+  whose places are the caller's own names is made by machine code itself: the places are
+  opened just before the call (the compiler works out the call's other values first when
+  they only read), moved into the new frame, and moved back when it gives back. If machine
+  code stops inside such a call (a failure, or an instruction it doesn't do), the
+  interpreter takes over the frames from the calls' notes, now with where each place goes
+  back to, so a failure caught further up puts everything back as before.
+- **Functions too big for machine code.** Machine code reaches 250 places of a frame (a
+  byte read on ARM reaches 4,095 bytes). The part's function that works out a term's value,
+  `arg`, had 484: about 90 names of its own, and copies of small functions written in. Copies are now left as calls
+  where they'd take a function past that, and a function with more than 150 names of its
+  own has names that are never in sight together share places (only there: sharing a place
+  made loops that keep a record's fields at hand 3% slower). The ACPI part's two biggest
+  functions, and the formula engine's `more`, have machine code now.
+- **An item of an item** (`st.codes[c.code + 1][c.at + 1]`, the next byte of the firmware's
+  code, the commonest thing the interpreter did): two instructions now, not a tree for the
+  interpreter.
+- **Rust handing a part something to change.** Each call from the kernel handed the part
+  its whole state, which the part copied before changing it (`var st = st0`): the list of
+  objects and the namespace, thousands of each, at every call. `run::call_changing`
+  (`parts::run_changing`) hands it over to be changed instead, as a call in Bravo does, and
+  gives it back after, even if the part stops.
+
+Coverage of the ACPI part by machine code went from 53% of its instructions to 87%.
+
+### How fast now
+
+`acpitest ab` on the Pi test machine (each side timed, the part as machine code):
+
+| | Rust | Bravo before | Bravo now |
+|---|---|---|---|
+| Loading and starting, the middle machine | 12 to 13 ms | 256 ms | 173 ms |
+| The 44 methods on every device, the middle machine | 11 to 21 ms | 1,193 ms | 152 ms |
+| The E6530: loading and starting | 6 to 7 ms | 113 ms | 93 ms |
+| The E6530: the methods | 45 to 47 ms | 1,270 ms | 915 ms |
+| The whole A/B, 94 machines | | 248 s | 113 s |
+
+(The Rust's own figures fell too when the copies went, run beside them.) So the methods are
+now about 14 times the Rust on the middle machine, from 55; loading 13 times, from 20.
+Most of that came from the last step: the copies were most of the time.
+
+Elsewhere: listing a folder of 1,000 FAT32 files 13.1 ms to 11.9; the spreadsheet's
+workbook after an edit 47.0 ms to 45.6 (113.8 to 111.9 the first time); the unpacker, the
+fuzzy matching, the EDID reader and a key the same as before. The ACPI part's machine code
+grew with what it covers: 2.1 MB on ARM (0.9 before) and 2.8 MB on the PC (1.2).
+
+### Found on the way
+
+- Making items of items reachable sent one more kind of index down a path that emptied the
+  working place a list was read from, and here the list was one of the function's own
+  names: the spelling part's distances came out -1. The part's check against the Rust found
+  it at once; a name is never emptied that way now (`Lower::clear_working`).
+- Counting what the interpreter still does on the E6530 (a temporary count, taken out):
+  891,000 trips into machine code and back, 232,000 `return`s, 205,000 items of items,
+  196,000 of Bravo's own words, 115,000 cases made, 103,000 `shift_down`s. Most of the
+  returns were the interpreter finishing a function it had come back into for one of the
+  others.
+
+### Left
+
+Measured on the E6530, what still sends the ACPI part back to the interpreter: `machine`'s
+64-bit words (`shift_down` 103,000 times, `below64` 14,000, `add64`), adding to a list
+that's a record's field (`add(change st.objs, ...)`, 102,000), removing a list's last item
+(42,000), joining texts (35,000) and `try ... else` (32,000). An HP Pavilion's SMBus wait
+(field writes and reads through the embedded controller in a loop) gets through 16,738
+rounds in its two seconds against the Rust's 901,413: the field code is mostly those words.
+The 64-bit words need instructions of their own on both processors, and the PC's can only
+be run here in the test machine: they're next.
+
+### Checked in Theos
+
+In the PC test machine (emulated): acpitest's thermal table (the fan on at 50 °C, the
+processor held down past 60, off past 75 twice) and laptop table (the lid, ten brightness
+levels, the lid closed, the firmware's `_PTS(3)`, deep sleep) as before; the Calendar, a
+Bravo app full of choices, opened at start and drawn right (the month, today, the moon's
+phases, Christmas and New Year). In the ARM test machine (four cores): the desktop and the
+Calendar, made ready in 124 ms. Both kernels built without a warning.
 
 
 # Games and 3D
