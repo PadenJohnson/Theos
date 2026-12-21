@@ -33,7 +33,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use bravotest::bravo::{
@@ -51,22 +51,28 @@ const APP_STACK: usize = 1024 * 1024;
 
 struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
+/// Whether memory is counted: off for `bravotest engine`, which times things as the kernel
+/// runs them, counting nothing of the kind (an atomic sum on every piece of memory cost the
+/// fuzzy matching a twentieth of its time).
+static COUNTED: AtomicBool = AtomicBool::new(true);
 
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(l) };
-        if !p.is_null() {
+        if !p.is_null() && COUNTED.load(Relaxed) {
             LIVE.fetch_add(l.size(), Relaxed);
         }
         p
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         unsafe { System.dealloc(p, l) };
-        LIVE.fetch_sub(l.size(), Relaxed);
+        if COUNTED.load(Relaxed) {
+            LIVE.fetch_sub(l.size(), Relaxed);
+        }
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
         let q = unsafe { System.realloc(p, l, new) };
-        if !q.is_null() {
+        if !q.is_null() && COUNTED.load(Relaxed) {
             LIVE.fetch_add(new, Relaxed);
             LIVE.fetch_sub(l.size(), Relaxed);
         }
@@ -1805,6 +1811,7 @@ fn work(args: Vec<String>) -> i32 {
         // The EDID reader in Bravo and nothing else, its functions called on each made EDID
         // a hundred thousand times over: for a profiler.
         Some("engine") if args.get(1).is_some_and(|a| a == "edid") => {
+            COUNTED.store(false, Relaxed);
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             let source = std::fs::read_to_string(folder.join("edid.bravo")).unwrap_or_default();
             let Ok(code) = compiled(&source, &folder) else { return 1 };
@@ -1989,6 +1996,8 @@ fn main() {
 /// quickest of five runs). `bravotest engine native`: only with machine code, the text
 /// fifty times over, for a profiler to look at.
 fn engine(only_native: bool) -> i32 {
+    // (Timed as the kernel runs: with no count of memory kept. Nothing here checks it.)
+    COUNTED.store(false, Relaxed);
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
     // How long a program takes to be made ready (as Theos does each time one starts: read
@@ -2048,6 +2057,32 @@ fn engine(only_native: bool) -> i32 {
                 best = best.min(t.elapsed());
             }
             println!("a key typed by the keys in Bravo: {:.2} us", best.as_secs_f64() * 1e6);
+        }
+        // What was meant despite a slip, looked for among 5,000 names (as `bravotest seven`
+        // holds it against the Rust), each the quickest of five.
+        if let Ok(code) = compiled(&std::fs::read_to_string(parts.join("fuzzy.bravo")).unwrap_or_default(), &parts) {
+            let mut r = 5u64;
+            let mut next = || {
+                r ^= r << 13;
+                r ^= r >> 7;
+                r ^= r << 17;
+                r
+            };
+            let names: Vec<String> = (0..5000).map(|_| (0..3).map(|_| (0..4 + next() % 6).map(|_| (b'a' + (next() % 26) as u8) as char).collect::<String>()).collect::<Vec<_>>().join(" ")).collect();
+            let typed = vec![String::from("holidyas")];
+            let (mut rust, mut bravo) = (Duration::MAX, Duration::MAX);
+            let mut kept = bravo::run::Kept::default();
+            for _ in 0..5 {
+                let t = Instant::now();
+                let _ = std::hint::black_box(names.iter().filter(|n| reference::fuzzy::near_all(n, &typed).is_some()).count());
+                rust = rust.min(t.elapsed());
+                let list = |v: &[String]| Value::List(bravo::share::Counted::new(bravo::run::Items(v.iter().map(|s| Value::Text(bravo::share::Counted::new(s.clone()))).collect())));
+                let args = vec![list(&names), list(&typed)];
+                let t = Instant::now();
+                let _ = std::hint::black_box(part_call(&code, "near_alls", args, &mut kept));
+                bravo = bravo.min(t.elapsed());
+            }
+            println!("5,000 names looked through for a slip: Rust {:.1} ms; Bravo with machine code {:.1} ms ({:.1} times Rust)", rust.as_secs_f64() * 1e3, bravo.as_secs_f64() * 1e3, bravo.as_secs_f64() / rust.as_secs_f64());
         }
     }
     let code = match compiled(&source, &here.join("tests/engine")) {
