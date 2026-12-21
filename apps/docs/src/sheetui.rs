@@ -592,7 +592,7 @@ impl SheetEditor {
         if self.fn_list.is_some() {
             let (_, kinds, _, ok, cancel) = self.fn_rects(r);
             let kh = Self::kind_h(kinds);
-            for (i, k) in fnhelp::KINDS.iter().enumerate() {
+            for (i, k) in fnhelp::kinds().iter().enumerate() {
                 v.push((String::from(*k), Rect::new(kinds.x, kinds.y + i as i32 * kh, kinds.w, kh - 2)));
             }
             v.push((String::from("Put it in"), ok));
@@ -1349,7 +1349,7 @@ impl SheetEditor {
 
     /// The height of a line in the list of kinds (all ten fit).
     fn kind_h(kinds: Rect) -> i32 {
-        (kinds.h / fnhelp::KINDS.len() as i32).clamp(24, 30)
+        (kinds.h / fnhelp::kinds().len() as i32).clamp(24, 30)
     }
 
     fn fn_names(kind: usize) -> Vec<fnhelp::Help> {
@@ -1363,7 +1363,7 @@ impl SheetEditor {
         c.round_rect(d.x, d.y, d.w, d.h, 12, rgb(255, 255, 255));
         c.text(d.x + 16, d.y + 14, "Put in a function", Size::Medium, true, INK);
         let kh = Self::kind_h(kinds);
-        for (i, k) in fnhelp::KINDS.iter().enumerate() {
+        for (i, k) in fnhelp::kinds().iter().enumerate() {
             let y = kinds.y + i as i32 * kh;
             if i == fl.kind {
                 c.round_rect(kinds.x, y, kinds.w, kh - 2, 5, rgb(222, 238, 228));
@@ -2381,7 +2381,7 @@ impl SheetEditor {
                 self.fn_list = None;
             } else if kinds.contains(x, y) {
                 let k = ((y - kinds.y) / Self::kind_h(kinds)) as usize;
-                if k < fnhelp::KINDS.len() {
+                if k < fnhelp::kinds().len() {
                     *fl = FnList { kind: k, pick: 0, scroll: 0 };
                 }
             } else if names.contains(x, y) {
@@ -2776,7 +2776,7 @@ impl SheetEditor {
                 0x48 => fl.pick = fl.pick.saturating_sub(1),
                 0x50 => fl.pick = (fl.pick + 1).min(n.saturating_sub(1)),
                 0x4B | 0x4D => {
-                    let k = if sc == 0x4B { fl.kind.saturating_sub(1) } else { (fl.kind + 1).min(fnhelp::KINDS.len() - 1) };
+                    let k = if sc == 0x4B { fl.kind.saturating_sub(1) } else { (fl.kind + 1).min(fnhelp::kinds().len() - 1) };
                     *fl = FnList { kind: k, pick: 0, scroll: 0 };
                 }
                 _ => return SheetAction::None,

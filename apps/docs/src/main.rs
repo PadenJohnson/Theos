@@ -185,6 +185,10 @@ impl Window {
     fn new() -> Window {
         // (The 3D stage, which draws a Bravo game's world in space, times its pictures.)
         g3d::stage::set_clock(crate::cpu::now_us);
+        // (The spreadsheet's formula engine, in Bravo, with machine code where it can.)
+        crate::doc::formula::set_machine(|code| {
+            crate::bravo::native::make(code, &mut |bytes| theos_app::code(bytes));
+        });
         // (And the graphics chip, where Theos draws with one: the stage's scenes go to it.)
         static CHIP: g3d::chip::Hooks = g3d::chip::Hooks { can: theos_app::render3d::scenes, picture: theos_app::render3d::picture, forget: theos_app::render3d::forget, scene: theos_app::render3d::scene };
         g3d::chip::set_hooks(&CHIP);
