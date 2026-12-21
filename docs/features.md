@@ -420,7 +420,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   covers; artists. Titles, artists, albums, years, track numbers and covers come from the
   files' own tags (ID3 in MP3s, MP4 tags in M4As from iTunes and phones, Vorbis comments in
   FLAC, Ogg and Opus, WAV, AIFF and CAF tags), or a folder.jpg beside the songs (as Windows Media
-  Player left them).
+  Player left them). The tags are read by Theos's own language (new): a song that's damaged
+  or cut short is shown without them, where it could have stopped Theos before.
 - A player bar: previous, play/pause, next, the position (drag to jump), shuffle, repeat (all
   or one song) and volume; double-click a song to play it and the ones after it. One song runs
   straight into the next, and it keeps playing with other windows in front. Space plays and

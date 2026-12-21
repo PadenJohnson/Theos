@@ -1196,6 +1196,7 @@ What every program has:
 - `unsigned_big(bytes, place, count)`, `signed_big(bytes, place, count)`: highest first
 - `float_at(bytes, place)`, `double_at(bytes, place)`: four or eight bytes as a number
 - `text_at(bytes, place, count)`: bytes as a text
+- `bytes_at(bytes, place, count)`: some of the bytes, as a list of their own
 - `bytes_of(n, count)`, `bytes_of_big(n, count)`: a whole number as bytes
 - `bytes_of_text(words)`: a text as bytes
 - `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes

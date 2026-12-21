@@ -108,6 +108,7 @@ may point the other way now.)
 - [Values, measured as the kernel runs them; lists that start with room (2026-12-20, night)](#values-measured-as-the-kernel-runs-them-lists-that-start-with-room-2026-12-20-night)
 - [Notes, Contacts and the Calendar in Bravo (2026-12-20, night)](#notes-contacts-and-the-calendar-in-bravo-2026-12-20-night)
 - [The spreadsheet's formulas in Bravo (2026-12-21)](#the-spreadsheets-formulas-in-bravo-2026-12-21)
+- [Songs' tags and photos' EXIF in Bravo (2026-12-21)](#songs-tags-and-photos-exif-in-bravo-2026-12-21)
 
 **Games and 3D**
 
@@ -4823,6 +4824,87 @@ best month by INDEX and MATCH; ages by YEAR and the days people were born on by 
 "dddd"; means by ROUND and AVERAGE, Pass or Try again by IF, and those passed by COUNTIF);
 `=SUM(` typed with the help showing SUM's arguments, the first in bold, and the sum shown
 when the bracket was closed; and Mon carried down four rows by the fill handle to Fri.
+
+## Songs' tags and photos' EXIF in Bravo (2026-12-21)
+
+The fourth of six bigger pieces: what a song file says about itself (title, artist, album,
+year, track, disc, genre, comment and its cover) and what a photo's EXIF says (when it was
+taken, which way up it goes) are read by a kernel part in Bravo, `src/parts/tags.bravo`:
+ID3v2 (2.2, 2.3 and 2.4, with unsynchronisation, extended headers and frame flags) and ID3v1,
+Vorbis comments with their pictures (FLAC, Ogg Vorbis, Opus and Ogg FLAC), WAV's LIST/INFO,
+AIFF's and CAF's information, MP4 metadata (M4A and videos), JPEG EXIF and TIFF orientation.
+
+| | Lines |
+|---|---|
+| `tags.bravo` (the genre list a line each, as the standard form writes it) | 1,585 |
+| Rust taken out: `media/tags.rs` (610 to 102), `image::exif_date` and `imgfmt`'s orientation readers | about 700 |
+| Rust put in: asking the part (`media::tags::asked`) | about 110 |
+
+The menu's search (in the kernel), Music, the Sound Editor, Photos, picture reading
+everywhere, and the docs program's PDFs and Writer ask it; `image::exif_date`,
+`imgfmt::jpeg_orientation` and `tiff_orientation` keep their names and ask it too.
+
+### A part that reads files without reading them
+
+A kernel part reads no files: it's handed what it works on. But a song's tags can be
+anywhere in it (a WAV's after its sound, an MP4's `moov` after its video, ID3v1 in the last
+128 bytes), and the Rust read pieces of the file as it went. So the part works from the start
+each time with the pieces it has been given, and when it needs bytes it hasn't, it stops and
+says which (`wanted` at, length); the asking side reads them and asks again. Each read is the
+one the Rust made, so a file that ends early or a read that fails is met at the same place.
+An MP3 takes three or four askings; the most any song took was 90 (a WAV of many chunks).
+A photo, in memory already, is handed in blocks of 16 KB as they're needed: one asking for
+nearly every JPEG.
+
+For apps, a list of bytes now crosses `call::PART` as bytes (`Val::Bytes`: a length, then
+the bytes), where it was a whole number of nine bytes each: a 500 KB tag would have been
+4.5 MB each way. Bravo's `use machine` gained `bytes_at(bytes, place, count)`, some of a list
+of bytes as a list of its own (none to all of them), as `text_at` makes a text of them.
+
+### Held to the Rust, and what the Rust crashed on
+
+`tools/bravotest tags` (also in the full run) holds the part against the Rust it replaced
+(`src/reference/tags.rs`):
+
+- 1,500 songs made of every kind (ID3 of each version with texts in each encoding, comments,
+  pictures, unsynchronised, compressed frames; FLAC blocks; Ogg pages across packets and
+  other streams' pages between; WAV, AIFF and CAF chunks; MP4 boxes with 64-bit sizes and
+  `moov` before or after the sound), and the songs in this computer's test libraries; each
+  damaged at random four times; a third read again with reads failing: 10,834 readings, every
+  one the same (3,758 of them with tags).
+- 2,000 JPEGs made by cameras' rules (EXIF in either byte order, dates in range and out,
+  every way up, fill bytes) and the test libraries' photos, each damaged three times, and
+  each one's TIFF structure on its own (as a WebP's or a raw file's): 8,512 JPEGs, every date
+  and way up the same.
+
+**The Rust crashed on 226 of the damaged songs**, every one in `ogg_comments`: an Ogg page
+whose laces promise more bytes than the file still has made it slice past the end. In the
+kernel that is a crash screen, from the menu's search indexing someone's cut-short `.ogg`.
+The part stops on the same files, and the song is just shown without tags. Making two
+deliberate mistakes in the part (where a date's fourth letter ends, and the orientation's
+tag number) made both checks fail.
+
+### How fast
+
+On the Pi test machine, the test libraries' 125 songs read from memory: Rust 2.6 ms, Bravo
+59 ms with machine code (about half a millisecond a song; a library of a thousand songs is
+read in about half a second, each time Music opens). Made ready in Theos in 8.2 ms.
+
+The part is big: 763 KB of machine code on ARM (1.05 MB on the PC), the most of any part (the mail part's is 170
+KB; all of them together 2.5 MB, in a 38 MB kernel), about 60 bytes an instruction, with its
+small functions written into their callers. Smaller machine code is the compiler's next
+work, not this piece's.
+
+### Checked in Theos
+
+In the Pi test machine, on a library of the seven demo songs (MP3, M4A, Ogg Vorbis, Opus,
+FLAC, each tagged and with its cover) and three photos, one given an EXIF turn of a quarter
+and a date of 4 July 2019: Music listed every song with its title, artist and album, and the
+album's cover on its Albums tab (through `call::PART`); Photos put the turned photo under
+July 2019 and turned it; the Applications menu's search (the kernel's copy of the part)
+found "Canon in D, Song, Johann Pachelbel" for "pachelbel", a name only in the Ogg file's
+comments. The PC's kernel likewise.
+
 
 # Games and 3D
 
