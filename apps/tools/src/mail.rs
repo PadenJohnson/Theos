@@ -8,6 +8,11 @@
 //! then a body; the body may be one piece of text, or many "MIME" parts (some text, some
 //! files) nested inside each other. `messages` splits an mbox into its messages first.
 //!
+//! What a message says about itself (its headers, the words in them in any language, names,
+//! dates, each part's type and file name) is the kernel's part in Bravo `parts/mail.bravo`,
+//! asked through `call::PART`; the bytes (mailboxes, parts, transfer encodings, attachments)
+//! are worked here.
+//!
 //! Nothing is ever sent — Theos only reads these files. The Mail app can save a message you
 //! write as a `.eml` file, to send from a computer that is online.
 
@@ -16,10 +21,14 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::parts::Val;
+
 /// One email message.
 #[derive(Clone, Default)]
 pub struct Message {
     pub from: String,
+    /// Who it's from, as a name (`display_name`).
+    pub name: String,
     pub to: String,
     pub cc: String,
     pub subject: String,
@@ -46,7 +55,7 @@ pub struct Attachment {
 impl Message {
     /// A one-line "who it's from" with no address angle-brackets, for a list.
     pub fn who(&self) -> String {
-        display_name(&self.from)
+        self.name.clone()
     }
 }
 
@@ -129,21 +138,23 @@ fn unescape_mbox(body: &[u8]) -> Vec<u8> {
 pub fn parse(raw: &[u8]) -> Message {
     let mut msg = Message::default();
     let (headers, body) = split(raw);
-    let hs = parse_headers(headers);
-    msg.from = decode_words(&header(&hs, "from"));
-    msg.to = decode_words(&header(&hs, "to"));
-    msg.cc = decode_words(&header(&hs, "cc"));
-    msg.subject = decode_words(&header(&hs, "subject"));
-    msg.message_id = header(&hs, "message-id");
-    msg.date = header(&hs, "date");
-    msg.epoch = parse_date(&msg.date);
-    parse_part(&hs, body, &mut msg, 0);
+    let block = String::from_utf8_lossy(headers).into_owned();
+    if let Some(h) = ask("message", vec![Val::Text(block.clone())]) {
+        let t = |k: usize| h.field(k).text();
+        (msg.from, msg.name, msg.to, msg.cc, msg.subject, msg.message_id, msg.date) = (t(0), t(1), t(2), t(3), t(4), t(5), t(6));
+        msg.epoch = h.field(7).whole();
+    }
+    parse_part(&block, body, &mut msg, 0);
     if msg.text.is_empty() {
         if let Some(h) = &msg.html {
             msg.text = strip_html(h);
         }
     }
     msg
+}
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("mail", function, args)
 }
 
 /// Split bytes into the header block and the body (at the first blank line).
@@ -164,51 +175,24 @@ fn split(raw: &[u8]) -> (&[u8], &[u8]) {
     (raw, &[])
 }
 
-/// Headers as (lower-case name, value), with folded lines joined.
-fn parse_headers(block: &[u8]) -> Vec<(String, String)> {
-    let text = String::from_utf8_lossy(block);
-    let mut out: Vec<(String, String)> = Vec::new();
-    for line in text.split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        if line.is_empty() {
-            continue;
-        }
-        if line.starts_with([' ', '\t']) {
-            // A continuation of the header before.
-            if let Some(last) = out.last_mut() {
-                last.1.push(' ');
-                last.1.push_str(line.trim_start());
-            }
-            continue;
-        }
-        if let Some((name, value)) = line.split_once(':') {
-            out.push((name.trim().to_ascii_lowercase(), value.trim().into()));
-        }
-    }
-    out
-}
-
-fn header(hs: &[(String, String)], name: &str) -> String {
-    hs.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone()).unwrap_or_default()
-}
-
-/// Parse a part: multipart (split and recurse), text (into the body), or an attachment.
-fn parse_part(hs: &[(String, String)], body: &[u8], msg: &mut Message, depth: u32) {
+/// Parse a part: multipart (split and recurse), text (into the body), or an attachment. Its
+/// headers (`block`) say which, as the part reads them (`part_head`).
+fn parse_part(block: &str, body: &[u8], msg: &mut Message, depth: u32) {
     if depth > 24 {
         return;
     }
-    let ct = header(hs, "content-type");
-    let (mime, params) = content_type(&ct);
-    let enc = header(hs, "content-transfer-encoding").to_ascii_lowercase();
-    let disp = header(hs, "content-disposition").to_ascii_lowercase();
-    let filename = param(&params, "name").or_else(|| disp_filename(&header(hs, "content-disposition")));
+    let Some(h) = ask("part_head", vec![Val::Text(String::from(block))]) else { return };
+    let text = |v: &Val| match v {
+        Val::Nothing => None,
+        v => Some(v.text()),
+    };
+    let (mime, enc, disp, filename, charset, boundary) = (h.field(0).text(), h.field(1).text(), h.field(2).text(), text(h.field(3)), h.field(4).text(), text(h.field(5)));
 
     if mime.starts_with("multipart/") {
-        let Some(boundary) = param(&params, "boundary") else { return };
+        let Some(boundary) = boundary else { return };
         for part in split_multipart(body, boundary.as_bytes()) {
             let (ph, pb) = split(part);
-            let phs = parse_headers(ph);
-            parse_part(&phs, pb, msg, depth + 1);
+            parse_part(&String::from_utf8_lossy(ph), pb, msg, depth + 1);
         }
         return;
     }
@@ -222,18 +206,18 @@ fn parse_part(hs: &[(String, String)], body: &[u8], msg: &mut Message, depth: u3
     let is_attachment = disp.starts_with("attachment") || (filename.is_some() && !mime.starts_with("text/"));
     let data = decode_body(body, &enc);
     if !is_attachment && mime == "text/plain" {
-        let text = decode_charset(&data, &param(&params, "charset").unwrap_or_default());
+        let text = decode_charset(&data, &charset);
         if !msg.text.is_empty() {
             msg.text.push_str("\n\n");
         }
         msg.text.push_str(text.trim_end_matches(['\r', '\n']));
     } else if !is_attachment && mime == "text/html" {
-        let html = decode_charset(&data, &param(&params, "charset").unwrap_or_default());
+        let html = decode_charset(&data, &charset);
         if msg.html.is_none() {
             msg.html = Some(html);
         }
     } else if !data.is_empty() {
-        let name = filename.unwrap_or_else(|| default_name(&mime, msg.attachments.len()));
+        let name = filename.unwrap_or_else(|| ask("default_name", vec![Val::Text(mime.clone()), Val::Whole(msg.attachments.len() as i64)]).map_or_else(|| String::from("attachment"), |v| v.text()));
         add_attachment(msg, name, &mime, data);
     }
 }
@@ -242,7 +226,8 @@ fn add_attachment(msg: &mut Message, name: String, mime: &str, data: Vec<u8>) {
     if data.len() > 256 << 20 || msg.attachments.len() >= 200 {
         return;
     }
-    msg.attachments.push(Attachment { name: safe_name(&name), mime: String::from(mime), data });
+    let name = ask("safe_name", vec![Val::Text(name)]).map_or_else(|| String::from("attachment"), |v| v.text());
+    msg.attachments.push(Attachment { name, mime: String::from(mime), data });
 }
 
 /// Split a multipart body on its boundary into the parts between `--boundary` lines.
@@ -287,62 +272,11 @@ fn split_multipart<'a>(body: &'a [u8], boundary: &[u8]) -> Vec<&'a [u8]> {
     parts
 }
 
-/// A content type split into the lower-case "type/subtype" and its parameters.
-fn content_type(ct: &str) -> (String, Vec<(String, String)>) {
-    let mut it = ct.split(';');
-    let mime = it.next().unwrap_or("").trim().to_ascii_lowercase();
-    let mime = if mime.is_empty() { String::from("text/plain") } else { mime };
-    let params = it.filter_map(parse_param).collect();
-    (mime, params)
-}
 
-fn parse_param(s: &str) -> Option<(String, String)> {
-    let (k, v) = s.split_once('=')?;
-    let v = v.trim();
-    let v = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v);
-    Some((k.trim().to_ascii_lowercase(), String::from(v)))
-}
 
-fn param(params: &[(String, String)], name: &str) -> Option<String> {
-    // RFC 2231 may split or encode a value (name*, name*0, name*0*); take name or name*0,
-    // and decode a leading "charset'lang'" if present.
-    if let Some((_, v)) = params.iter().find(|(k, _)| k == name) {
-        return Some(decode_words(v));
-    }
-    let star = format!("{name}*");
-    if let Some((_, v)) = params.iter().find(|(k, _)| *k == star || k.starts_with(&format!("{name}*0"))) {
-        let raw = v.splitn(3, '\'').last().unwrap_or(v);
-        return Some(pct_decode(raw));
-    }
-    None
-}
 
-fn disp_filename(disp: &str) -> Option<String> {
-    let (_, params) = content_type(disp);
-    param(&params, "filename")
-}
 
-fn default_name(mime: &str, n: usize) -> String {
-    let ext = match mime {
-        "image/jpeg" => "jpg",
-        "image/png" => "png",
-        "image/gif" => "gif",
-        "application/pdf" => "pdf",
-        _ => "dat",
-    };
-    format!("attachment {}.{}", n + 1, ext)
-}
 
-/// Keep an attachment's name safe to save (no path parts, not empty).
-fn safe_name(name: &str) -> String {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
-    let cleaned: String = base.chars().filter(|&c| c != '\0' && c != ':').collect();
-    if cleaned.is_empty() {
-        String::from("attachment")
-    } else {
-        cleaned
-    }
-}
 
 // ---- transfer encodings ------------------------------------------------------------------
 
@@ -412,23 +346,6 @@ fn hex(c: Option<u8>) -> Option<u8> {
     }
 }
 
-fn pct_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' {
-            if let (Some(h), Some(l)) = (hex(b.get(i + 1).copied()), hex(b.get(i + 2).copied())) {
-                out.push(h << 4 | l);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
 
 // ---- character sets ----------------------------------------------------------------------
 
@@ -458,87 +375,6 @@ fn cp1252(b: u8) -> char {
     }
 }
 
-// ---- RFC 2047 encoded words (any language in a header) ------------------------------------
-
-/// Decode a header value's "=?charset?B/Q?text?=" words into readable text. Plain stretches
-/// (which may themselves be raw UTF-8) are kept as they are.
-fn decode_words(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = String::new();
-    let mut i = 0;
-    let mut plain_start = 0;
-    let mut last_was_word = false;
-    while i < b.len() {
-        if b[i] == b'=' && b.get(i + 1) == Some(&b'?') {
-            if let Some((text, span)) = decode_word(&b[i..]) {
-                let plain = &s[plain_start..i];
-                // Whitespace between two encoded words is dropped; other text is kept.
-                if !(last_was_word && plain.trim().is_empty()) {
-                    out.push_str(plain);
-                }
-                out.push_str(&text);
-                i += span;
-                plain_start = i;
-                last_was_word = true;
-                continue;
-            }
-        }
-        i += 1;
-    }
-    out.push_str(&s[plain_start..]);
-    out
-}
-
-/// One "=?charset?enc?text?=" word: the decoded text and how many bytes it spanned.
-fn decode_word(b: &[u8]) -> Option<(String, usize)> {
-    // =?charset?E?encoded?=
-    let rest = &b[2..];
-    let q1 = rest.iter().position(|&c| c == b'?')?;
-    let charset = core::str::from_utf8(&rest[..q1]).ok()?;
-    let enc = *rest.get(q1 + 1)?;
-    if rest.get(q1 + 2) != Some(&b'?') {
-        return None;
-    }
-    let after = &rest[q1 + 3..];
-    let end = find(after, b"?=")?;
-    let text = &after[..end];
-    let bytes = match enc.to_ascii_uppercase() {
-        b'B' => b64_decode(text),
-        b'Q' => qp_word(text),
-        _ => return None,
-    };
-    let span = 2 + q1 + 3 + end + 2;
-    Some((decode_charset(&bytes, charset), span))
-}
-
-/// The "Q" encoding of an encoded word: like quoted-printable, but '_' is a space.
-fn qp_word(src: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(src.len());
-    let mut i = 0;
-    while i < src.len() {
-        match src[i] {
-            b'_' => {
-                out.push(b' ');
-                i += 1;
-            }
-            b'=' if i + 2 < src.len() => {
-                if let (Some(h), Some(l)) = (hex(Some(src[i + 1])), hex(Some(src[i + 2]))) {
-                    out.push(h << 4 | l);
-                    i += 3;
-                } else {
-                    out.push(b'=');
-                    i += 1;
-                }
-            }
-            c => {
-                out.push(c);
-                i += 1;
-            }
-        }
-    }
-    out
-}
-
 // ---- helpers -----------------------------------------------------------------------------
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
@@ -548,21 +384,6 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     (0..=haystack.len() - needle.len()).find(|&i| &haystack[i..i + needle.len()] == needle)
 }
 
-/// A From/To value's display part ("Ada Lovelace <ada@x>" -> "Ada Lovelace"; a bare address
-/// as itself).
-pub fn display_name(addr: &str) -> String {
-    let a = addr.trim();
-    if let Some(lt) = a.find('<') {
-        let name = a[..lt].trim().trim_matches('"').trim();
-        if !name.is_empty() {
-            return String::from(name);
-        }
-        if let Some(gt) = a.find('>') {
-            return a[lt + 1..gt].trim().into();
-        }
-    }
-    String::from(a)
-}
 
 /// A rough HTML-to-text for the message list and for reading when there is no plain part.
 /// (The Mail app lays out the real HTML itself for rich display.)
@@ -608,73 +429,4 @@ fn strip_html(html: &str) -> String {
         }
     }
     tidy.trim().into()
-}
-
-// ---- dates -------------------------------------------------------------------------------
-
-/// Seconds since 1970 from an RFC 5322 Date header (0 if it can't be read), for sorting.
-fn parse_date(s: &str) -> i64 {
-    parse_date_opt(s).unwrap_or(0)
-}
-
-fn parse_date_opt(s: &str) -> Option<i64> {
-    // [DOW,] DD Mon YYYY HH:MM[:SS] +ZZZZ
-    let s = s.split(',').last().unwrap_or(s).trim();
-    let mut it = s.split_whitespace();
-    let day: i64 = it.next()?.parse().ok()?;
-    let mon = month(it.next()?)?;
-    let y: i64 = it.next()?.parse().ok()?;
-    let year = if y < 70 {
-        2000 + y
-    } else if y < 100 {
-        1900 + y
-    } else {
-        y
-    };
-    let time = it.next().unwrap_or("00:00:00");
-    let mut tp = time.split(':');
-    let h: i64 = tp.next().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let mi: i64 = tp.next().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let sec: i64 = tp.next().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let zoff = zone_offset(it.next().unwrap_or("+0000"));
-    let days = days_from_civil(year, mon, day);
-    Some(days * 86400 + h * 3600 + mi * 60 + sec - zoff)
-}
-
-fn month(m: &str) -> Option<i64> {
-    let m = m.get(..3)?.to_ascii_lowercase();
-    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].iter().position(|&x| x == m).map(|i| i as i64 + 1)
-}
-
-fn zone_offset(z: &str) -> i64 {
-    let z = z.trim();
-    if let Some(sign) = z.strip_prefix('+').map(|r| (1i64, r)).or_else(|| z.strip_prefix('-').map(|r| (-1i64, r))) {
-        if sign.1.len() >= 4 {
-            let h: i64 = sign.1[..2].parse().unwrap_or(0);
-            let m: i64 = sign.1[2..4].parse().unwrap_or(0);
-            return sign.0 * (h * 3600 + m * 60);
-        }
-    }
-    match z {
-        "UT" | "GMT" | "Z" | "UTC" => 0,
-        "EST" => -5 * 3600,
-        "EDT" => -4 * 3600,
-        "CST" => -6 * 3600,
-        "CDT" => -5 * 3600,
-        "MST" => -7 * 3600,
-        "MDT" => -6 * 3600,
-        "PST" => -8 * 3600,
-        "PDT" => -7 * 3600,
-        _ => 0,
-    }
-}
-
-/// Days from 1970-01-01 to this date (Howard Hinnant's algorithm).
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
