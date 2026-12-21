@@ -20,6 +20,15 @@ impl Host for Quiet {
 
 thread_local! {
     static READY: RefCell<Vec<(String, Code, Kept)>> = const { RefCell::new(Vec::new()) };
+    /// What makes machine code for a part as it's made ready (none: run as instructions).
+    static MACHINE: std::cell::Cell<Option<fn(&mut Code)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Parts made ready from now on get machine code, as the kernel's have (for a tool that can
+/// run it: `bravotest`); those made ready before are let go of, to be made again.
+pub fn with_machine_code(make: fn(&mut Code)) {
+    MACHINE.with(|m| m.set(Some(make)));
+    READY.with(|r| r.borrow_mut().clear());
 }
 
 pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
@@ -29,7 +38,10 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
             let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
-            let code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
+            let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
+            if let Some(make) = MACHINE.with(|m| m.get()) {
+                make(&mut code);
+            }
             r.push((String::from(part), code, Kept::default()));
         }
         let (_, code, kept) = r.iter_mut().find(|(n, _, _)| n == part)?;

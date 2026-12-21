@@ -1896,6 +1896,14 @@ fn work(args: Vec<String>) -> i32 {
             six::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
             score.bad as i32
         }
+        // The FAT family's reading (21 December), by itself.
+        Some("fat") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "fat");
+            fatcheck::exact(&mut score);
+            score.bad as i32
+        }
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2351,6 +2359,32 @@ fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bra
 /// and the towns with their daylight saving (`src/places.rs`), until 19 December 2026.
 mod five;
 mod tags;
+
+// The FAT family's readers, old and new, side by side on the host (`fatcheck`).
+extern crate alloc;
+/// (The kernel's log, which the readers write to now and then: not wanted here.)
+macro_rules! kprintln {
+    ($($t:tt)*) => {};
+}
+mod fatcheck;
+mod fsshim;
+mod host_parts;
+/// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
+mod parts {
+    pub use crate::host_parts::{ask, Val};
+}
+mod rtc {
+    pub fn fat_timestamp() -> u32 {
+        0x5A8B_6000
+    }
+}
+mod msc {
+    pub const BIG_XFER: usize = 1 << 20;
+}
+#[allow(dead_code)]
+mod fs_new;
+#[allow(dead_code)]
+mod fs_old;
 mod seven;
 mod six;
 
@@ -3306,6 +3340,8 @@ fn parts_exact(score: &mut Score) {
     seven::exact(score, &folder);
     five::exact(score, &folder);
     tags::exact(score, &folder);
+    six::part(score, &folder, "fat");
+    fatcheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so.
