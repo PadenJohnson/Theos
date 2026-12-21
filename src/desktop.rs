@@ -1229,16 +1229,20 @@ impl Desktop {
         kprintln!("settings: {:?}", n);
         if self.storage.library.is_some() {
             let file = crate::people::settings_file(self.person);
-            if let Err(e) = self.storage.write_root_file(&mut self.usb, &file, n.to_text().as_bytes()) {
-                kprintln!("settings: couldn't save: {:?}", e);
+            if let Some(text) = n.to_text() {
+                if let Err(e) = self.storage.write_root_file(&mut self.usb, &file, text.as_bytes()) {
+                    kprintln!("settings: couldn't save: {:?}", e);
+                }
             }
             // The computer's own settings changed while someone else is using it: into
             // Settings.txt too, which the next start reads them from.
             if self.person > 1 && !n.same_computer(&old) {
                 if let Some(t) = self.storage.read_root_file(&mut self.usb, "Settings.txt") {
                     let first = Settings::from_text(core::str::from_utf8(&t).unwrap_or(""), self.screen.0, self.screen.1).with_computer(&n);
-                    if let Err(e) = self.storage.write_root_file(&mut self.usb, "Settings.txt", first.to_text().as_bytes()) {
-                        kprintln!("settings: couldn't save the computer's settings: {:?}", e);
+                    if let Some(text) = first.to_text() {
+                        if let Err(e) = self.storage.write_root_file(&mut self.usb, "Settings.txt", text.as_bytes()) {
+                            kprintln!("settings: couldn't save the computer's settings: {:?}", e);
+                        }
                     }
                 }
             }
@@ -2293,7 +2297,10 @@ impl Desktop {
                     }
                     crate::user::Request::ChangeSettings { changes } => {
                         // (Only keys its program may change: the kernel checked.)
-                        let mut text = self.settings.to_text();
+                        let Some(mut text) = self.settings.to_text() else {
+                            self.hosted[i].1.answer(crate::appabi::call::NONE);
+                            continue;
+                        };
                         for (k, v) in &changes {
                             text = text.lines().map(|l| if l.split_once('=').is_some_and(|(lk, _)| lk == k) { format!("{}={}", k, v) } else { String::from(l) }).collect::<Vec<String>>().join("\n");
                         }
@@ -3099,9 +3106,10 @@ impl Desktop {
             redraw |= self.net.tick() && self.is_open(App::Printers);
             if self.net.saved_changed && self.storage.library.is_some() {
                 self.net.saved_changed = false;
-                let text = self.net.saved_text();
-                if let Err(e) = self.storage.write_root_file(&mut self.usb, "WiFi.txt", text.as_bytes()) {
-                    kprintln!("net: the Wi-Fi networks couldn't be saved: {:?}", e);
+                if let Some(text) = self.net.saved_text() {
+                    if let Err(e) = self.storage.write_root_file(&mut self.usb, "WiFi.txt", text.as_bytes()) {
+                        kprintln!("net: the Wi-Fi networks couldn't be saved: {:?}", e);
+                    }
                 }
             }
         }
@@ -3902,7 +3910,9 @@ impl Desktop {
                     s.kids_pin = self.settings.kids_pin;
                 }
                 if self.storage.library.is_some() {
-                    let _ = self.storage.write_root_file(&mut self.usb, &crate::people::settings_file(id), s.to_text().as_bytes());
+                    if let Some(text) = s.to_text() {
+                        let _ = self.storage.write_root_file(&mut self.usb, &crate::people::settings_file(id), text.as_bytes());
+                    }
                 }
                 self.people.list.push(crate::people::Person { id, name, colour, pin: settings::NO_PIN });
                 kprintln!("people: person {} added{} ({} now)", id, if child { ", a child" } else { "" }, self.people.list.len());
@@ -4102,17 +4112,20 @@ impl Desktop {
         self.save_everyday("Notes.txt", "~~~ note 0 2026-12-06 10:00\nAnn's shopping\n", "notes");
         self.switch_person(2);
         check(self.person == 2 && !self.notes.loaded(), "notes put away on switching")?;
-        self.open(App::Notes);
+        // (Notes runs on its own; the desktop's copy is read as the search reads it.)
+        let own = |d: &mut Self| {
+            let t = d.read_own("Notes.txt");
+            d.notes.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
+        };
+        own(self);
         check(self.notes.loaded() && self.notes.notes.is_empty(), "Ben starts with no notes")?;
         self.save_everyday("Notes.txt", "~~~ note 1 2026-12-06 10:05\nBen's homework\n", "notes");
         let read = |d: &mut Self, f: &str| d.storage.read_root_file(&mut d.usb, f).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         check(read(self, "Notes.txt").contains("Ann's shopping") && !read(self, "Notes.txt").contains("Ben's"), "Notes.txt is Ann's")?;
         check(read(self, "Notes-2.txt").contains("Ben's homework"), "Notes-2.txt is Ben's")?;
-        self.close_app(App::Notes);
         self.switch_person(1);
-        self.open(App::Notes);
+        own(self);
         check(self.notes.notes.len() == 1 && self.notes.notes[0].text.contains("Ann's shopping"), "Ann's notes back")?;
-        self.close_app(App::Notes);
         // A photo for Ben's picture: kept as a 256-pixel square, read back at start.
         let photo = crate::image::Image { w: 400, h: 300, px: (0..400 * 300).map(|i| 0xFF00_0000 | ((i % 400) * 255 / 400) << 16 | ((i / 400) * 255 / 300) << 8 | 0x60).collect(), opaque: true };
         let pic = crate::people::picture_from(&photo);

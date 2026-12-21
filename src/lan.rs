@@ -22,6 +22,7 @@ use crate::wifi::{self, Wifi};
 use crate::rtl8169::{self, Rtl};
 use crate::net::mdns::Kind;
 use crate::net::{Ip, Lan, Nic};
+use crate::parts::Val;
 use crate::pci;
 use crate::print::{self, IppInfo, Lang, Paper};
 use crate::scan;
@@ -229,6 +230,8 @@ pub struct Net {
     /// has changed since it was last saved (`WiFi.txt`).
     pub saved: Vec<(Vec<u8>, [u8; 32])>,
     pub saved_changed: bool,
+    /// `WiFi.txt` couldn't be read: it isn't written over.
+    saved_unread: bool,
     /// A network being joined that isn't saved yet (it is once joined).
     joining: Option<(Vec<u8>, [u8; 32])>,
     /// Boot option "testwifi": the Printers app shows a Wi-Fi panel with made-up networks
@@ -244,53 +247,24 @@ pub struct Net {
     said: Ip,
 }
 
-/// What a network card is called, from its PCI numbers: (name, wireless).
+/// What a network card is called, from its PCI numbers: (name, wireless). (The kernel's part
+/// in Bravo `parts/network.bravo`, which knows the makers and models.)
 fn card_name(d: &pci::Device) -> (String, bool) {
-    let wifi = d.subclass == 0x80 || matches!(d.vendor, 0x168C | 0x14C3 | 0x1814);
-    let maker = match d.vendor {
-        0x8086 => "Intel",
-        0x10EC => "Realtek",
-        0x14E4 => "Broadcom",
-        0x168C | 0x1969 | 0x17CB => "Qualcomm Atheros",
-        0x14C3 => "MediaTek",
-        0x1814 => "Ralink",
-        0x11AB | 0x1B4B => "Marvell",
-        0x1AF4 => "QEMU",
-        _ => "",
-    };
-    let model = match (d.vendor, d.device, wifi) {
-        (0x8086, 0x0082 | 0x0085, true) => " Centrino Advanced-N 6205",
-        (0x8086, 0x422B | 0x4238, true) => " Centrino Ultimate-N 6300",
-        (0x8086, 0x0087 | 0x0089, true) => " Centrino Advanced-N 6250",
-        (0x8086, 0x008A | 0x008B, true) => " Centrino Wireless-N 1030",
-        (0x8086, 0x0090 | 0x0091, true) => " Centrino Advanced-N 6230",
-        (0x8086, 0x0887 | 0x0888, true) => " Centrino Wireless-N 2230",
-        (0x8086, 0x0890 | 0x0891, true) => " Centrino Wireless-N 2200",
-        (0x8086, 0x4232 | 0x4237, true) => " WiFi Link 5100",
-        (0x8086, 0x4235 | 0x4236, true) => " Ultimate N WiFi Link 5300",
-        (0x8086, 0x08B1 | 0x08B2, true) => " Wireless-AC 7260",
-        (0x8086, 0x08B3 | 0x08B4, true) => " Wireless-AC 3160",
-        (0x8086, 0x095A | 0x095B, true) => " Wireless-AC 7265",
-        (0x8086, 0x3165 | 0x3166, true) => " Wireless-AC 3165",
-        (0x8086, 0x24F3 | 0x24F4, true) => " Wireless-AC 8260",
-        (0x8086, 0x24FD, true) => " Wireless-AC 8265",
-        (0x8086, 0x2526, true) => " Wireless-AC 9260",
-        (0x8086, 0x2723, true) => " Wi-Fi 6 AX200",
-        (0x8086, 0x2725, true) => " Wi-Fi 6E AX210",
-        (0x10EC, 0x8168 | 0x8161, false) => " RTL8111/8168",
-        (0x10EC, 0x8169 | 0x8167, false) => " RTL8169",
-        (0x10EC, 0x8136, false) => " RTL810x",
-        (0x10EC, 0x8125 | 0x3000, false) => " RTL8125 (2.5 Gbit)",
-        _ => "",
-    };
-    let what = if wifi { "Wi-Fi" } else { "network card" };
-    (format!("{}{} {} ({:04x}:{:04x})", maker, model, what, d.vendor, d.device).trim().into(), wifi)
+    match crate::parts::ask("network", "card", alloc::vec![Val::Whole(d.vendor as i64), Val::Whole(d.device as i64), Val::Whole(d.subclass as i64)]) {
+        Some(c) => (c.field(0).text(), c.field(1).truth()),
+        None => (format!("network card ({:04x}:{:04x})", d.vendor, d.device), false),
+    }
+}
+
+/// A list of whole numbers from 0 to 255 as bytes.
+fn bytes_of(v: &Val) -> Vec<u8> {
+    v.items().iter().map(|x| x.whole() as u8).collect()
 }
 
 impl Net {
     /// Look at what network hardware there is (nothing is switched on).
     pub fn new() -> Net {
-        let mut n = Net { on: false, wired: None, wifi_chip: None, use_wifi: false, radio: Radio::Off, saved: Vec::new(), saved_changed: false, joining: None, pretend_wifi: false, card: None, lan: None, link: false, printers: Vec::new(), next_id: 1, seen: 0, hardware: Vec::new(), said: [0; 4] };
+        let mut n = Net { on: false, wired: None, wifi_chip: None, use_wifi: false, radio: Radio::Off, saved: Vec::new(), saved_changed: false, saved_unread: false, joining: None, pretend_wifi: false, card: None, lan: None, link: false, printers: Vec::new(), next_id: 1, seen: 0, hardware: Vec::new(), said: [0; 4] };
         for d in pci::scan().into_iter().filter(|d| d.class == 0x02 || (d.class == 0x0D && d.subclass == 0x80)) {
             let (name, wireless) = card_name(&d);
             let kind = if wireless { None } else { e1000::kind(d.vendor, d.device).map(Wired::Intel).or(rtl8169::kind(d.vendor, d.device).map(Wired::Realtek)) };
@@ -333,15 +307,24 @@ impl Net {
     /// in hex. (The key is worked out from the password and the name; the password itself
     /// isn't kept.)
     pub fn load_saved(&mut self, text: &str) {
-        let hex = |s: &str| -> Option<Vec<u8>> { (s.len() % 2 == 0).then(|| (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect::<Option<Vec<u8>>>()).flatten() };
+        // (Read by the kernel's part in Bravo `parts/network.bravo`. A file that couldn't be read
+        // isn't written over: `saved_text` gives nothing then.)
         self.saved.clear();
-        for line in text.lines() {
-            let mut it = line.split_whitespace();
-            let (Some(name), Some(key)) = (it.next().and_then(hex), it.next().and_then(hex)) else { continue };
-            if key.len() == 32 && !name.is_empty() && name.len() <= 32 {
-                let mut k = [0u8; 32];
-                k.copy_from_slice(&key);
-                self.saved.push((name, k));
+        self.saved_unread = false;
+        match crate::parts::ask("network", "read_saved", alloc::vec![Val::Text(String::from(text))]) {
+            Some(v) => {
+                for n in v.items() {
+                    let (name, key) = (bytes_of(n.field(0)), bytes_of(n.field(1)));
+                    if key.len() == 32 && !name.is_empty() && name.len() <= 32 {
+                        let mut k = [0u8; 32];
+                        k.copy_from_slice(&key);
+                        self.saved.push((name, k));
+                    }
+                }
+            }
+            None => {
+                kprintln!("net: WiFi.txt couldn't be read, so it won't be written over");
+                self.saved_unread = true;
             }
         }
         if !self.saved.is_empty() {
@@ -350,9 +333,14 @@ impl Net {
         kprintln!("net: {} Wi-Fi network(s) saved", self.saved.len());
     }
 
-    pub fn saved_text(&self) -> String {
-        let hex = |b: &[u8]| b.iter().map(|x| format!("{:02x}", x)).collect::<String>();
-        self.saved.iter().map(|(n, k)| format!("{} {}\n", hex(n), hex(k))).collect()
+    /// What `WiFi.txt` should hold now (None: it couldn't be read or made, so it isn't saved).
+    pub fn saved_text(&self) -> Option<String> {
+        if self.saved_unread {
+            return None;
+        }
+        let bytes = |b: &[u8]| Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect());
+        let list = Val::List(self.saved.iter().map(|(n, k)| Val::Record(String::from("Saved"), alloc::vec![bytes(n), bytes(k)])).collect());
+        crate::parts::ask("network", "saved_text", alloc::vec![list]).map(|v| v.text())
     }
 
     /// The Wi-Fi's firmware is wanted: the name of its file (in linux-firmware, under the

@@ -345,6 +345,12 @@ pub fn now_us() -> u64 {
     tsc() / tsc_per_us()
 }
 
+/// Whether `now_us` can answer at once: the processor's clock has been measured (before the
+/// timer runs, measuring it would wait for ticks that never come).
+pub fn us_known() -> bool {
+    PER_US.load(Relaxed) != 0
+}
+
 // ---- idle cores -----------------------------------------------------------------------------
 //
 // A core with nothing to do halts (HLT, or MWAIT asking for the lightest sleep): the

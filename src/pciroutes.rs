@@ -5,8 +5,10 @@
 //! Theos polls its devices today and leaves their legacy interrupts off; this table is what
 //! taking them would need. It's read at start and kept (`aml::pci_route`).
 //!
-//! Like `battery.rs` this uses only `alloc` and Theos's AML interpreter, so `tools/acpitest`
-//! runs it against other laptops' tables.
+//! This file runs the firmware's code; what each entry and each link device's resources say,
+//! and the log's line, are the kernel's part in Bravo `parts/devices.bravo`. Like `battery.rs`
+//! this uses only `alloc`, Theos's AML interpreter and `parts::ask`, so `tools/acpitest` runs it
+//! against other laptops' tables.
 
 use alloc::format;
 use alloc::string::String;
@@ -15,6 +17,7 @@ use alloc::vec::Vec;
 
 use crate::aml::interp::{Aml, Host, Name, Value};
 use crate::battery::{elements, eval};
+use crate::parts::Val;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
@@ -29,33 +32,21 @@ pub struct Route {
     pub link: Option<Name>,
 }
 
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("devices", function, args)
+}
+
 /// The IRQ a link device is set to (its `_CRS`: an IRQ or an extended interrupt descriptor).
 fn link_irq<H: Host>(i: &Aml<H>, link: &Name) -> Option<u32> {
     let Ok(Some(Value::Buffer(b))) = eval(i, link, "_CRS", vec![]) else { return None };
-    let mut at = 0;
-    while at < b.len() {
-        let tag = b[at];
-        if tag & 0x80 == 0 {
-            let len = (tag & 7) as usize;
-            if tag >> 3 == 0x04 && len >= 2 {
-                // IRQ descriptor: a mask of IRQs 0 to 15, the first set.
-                let mask = u16::from_le_bytes([*b.get(at + 1)?, *b.get(at + 2)?]);
-                return (mask != 0).then(|| mask.trailing_zeros());
-            }
-            if tag >> 3 == 0x0F {
-                break;
-            }
-            at += 1 + len;
-        } else {
-            let len = u16::from_le_bytes([*b.get(at + 1)?, *b.get(at + 2)?]) as usize;
-            if tag == 0x89 && len >= 6 && *b.get(at + 4)? >= 1 {
-                // Extended interrupt: the first of its interrupts.
-                return Some(u32::from_le_bytes([*b.get(at + 5)?, *b.get(at + 6)?, *b.get(at + 7)?, *b.get(at + 8)?]));
-            }
-            at += 3 + len;
-        }
+    ask("link_irq", vec![Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect())])?.maybe().map(|v| v as u32)
+}
+
+fn number(v: Option<&Value>) -> Val {
+    match v {
+        Some(Value::Integer(x)) => Val::Whole(*x as i64),
+        _ => Val::Nothing,
     }
-    None
 }
 
 /// Every `_PRT` entry of every bridge, in the namespace's order.
@@ -68,19 +59,20 @@ pub fn find<H: Host>(i: &Aml<H>) -> Vec<Route> {
         let Ok(Some(o)) = eval(i, &p, "_PRT", vec![]) else { continue };
         for e in elements(&o).unwrap_or_default() {
             let Some(v) = elements(&e) else { continue };
-            let (Some(Value::Integer(addr)), Some(Value::Integer(pin))) = (v.first(), v.get(1)) else { continue };
-            let index = match v.get(3) {
-                Some(Value::Integer(x)) => *x as u32,
-                _ => 0,
-            };
-            let (irq, link) = match v.get(2) {
-                Some(Value::Name(n)) => match i.lookup(n, &p) {
-                    Some(l) => (link_irq(i, &l).map(|x| x + index), Some(l)),
-                    None => (None, Some(n.clone())),
+            // A link device's name is looked up, and its IRQ read, only for an entry it could be.
+            let (named, found, irq, link) = match v.get(2) {
+                Some(Value::Name(n)) if matches!((v.first(), v.get(1)), (Some(Value::Integer(_)), Some(Value::Integer(_)))) => match i.lookup(n, &p) {
+                    Some(l) => (true, true, link_irq(i, &l), Some(l)),
+                    None => (true, false, None, Some(n.clone())),
                 },
-                _ => (Some(index), None),
+                _ => (false, false, None, None),
             };
-            out.push(Route { bridge: p.clone(), device: (addr >> 16) as u8, pin: *pin as u8, irq, link });
+            let args = vec![number(v.first()), number(v.get(1)), number(v.get(3)), Val::Truth(named), Val::Truth(found), irq.map_or(Val::Nothing, |x| Val::Whole(x as i64))];
+            let Some(r) = ask("route", args) else { continue };
+            if let Val::Nothing = r {
+                continue;
+            }
+            out.push(Route { bridge: p.clone(), device: r.field(0).whole() as u8, pin: r.field(1).whole() as u8, irq: r.field(2).maybe().map(|x| x as u32), link });
         }
     }
     out
@@ -88,26 +80,9 @@ pub fn find<H: Host>(i: &Aml<H>) -> Vec<Route> {
 
 /// One line for the log.
 pub fn describe(r: &[Route]) -> String {
-    if r.is_empty() {
-        return String::from("no interrupt routes from the firmware");
-    }
-    let mut bridges: Vec<&Name> = Vec::new();
-    for x in r {
-        if !bridges.contains(&&x.bridge) {
-            bridges.push(&x.bridge);
-        }
-    }
-    let direct = r.iter().filter(|x| x.link.is_none()).count();
-    format!(
-        "{} interrupt routes on {} bridge(s) ({} straight to the I/O APIC, {} through link devices); e.g. {}",
-        r.len(),
-        bridges.len(),
-        direct,
-        r.len() - direct,
-        r.iter()
-            .take(3)
-            .map(|x| format!("{} device {:#x} INT{} -> {}", x.bridge, x.device, (b'A' + x.pin) as char, x.irq.map_or(String::from("?"), |v| format!("{}", v))))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
+    let said = r
+        .iter()
+        .map(|x| Val::Record(String::from("Said"), vec![Val::Text(format!("{}", x.bridge)), Val::Whole(x.device as i64), Val::Whole(x.pin as i64), x.irq.map_or(Val::Nothing, |v| Val::Whole(v as i64)), Val::Truth(x.link.is_some())]))
+        .collect();
+    ask("describe_routes", vec![Val::List(said)]).map_or_else(|| String::from("(the devices' part didn't answer)"), |v| v.text())
 }

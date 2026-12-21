@@ -101,6 +101,11 @@ pub fn now_us() -> u64 {
     (timestamp() as u128 * 1_000_000 / freq() as u128) as u64
 }
 
+/// Whether `now_us` can answer at once (always, here: the counter's frequency is given).
+pub fn us_known() -> bool {
+    true
+}
+
 /// Make this core's writes go out now.
 pub fn write_fence() {
     unsafe { asm!("dsb st", options(nostack, preserves_flags)) };

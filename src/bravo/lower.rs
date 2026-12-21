@@ -908,6 +908,25 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
         Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, ..) => Kind::Whole,
         Expr::Builtin(Builtin::MinN | Builtin::MaxN | Builtin::AbsN, ..) => Kind::Number,
         Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => Kind::Whole,
+        // (What the text words and the words worked out here always give.)
+        Expr::Kit(k, f, ..) => kit_kind(*k, *f),
+        _ => Kind::Other,
+    }
+}
+
+/// What a sub-language's word always gives, where it's one worked out by Bravo itself
+/// (whoever runs the program does the others, and might give anything).
+pub fn kit_kind(k: u16, f: u16) -> Kind {
+    let Some(the) = kit::KITS.get(k as usize) else { return Kind::Other };
+    let Some(function) = the.functions.get(f as usize) else { return Kind::Other };
+    if !(the.native || kit::here(the.name, function.name)) {
+        return Kind::Other;
+    }
+    match function.gives {
+        kit::T::Whole => Kind::Whole,
+        kit::T::Number => Kind::Number,
+        kit::T::Truth => Kind::Truth,
+        kit::T::Text | kit::T::Texts | kit::T::Numbers | kit::T::Wholes | kit::T::Tally | kit::T::Bytes => Kind::Counted,
         _ => Kind::Other,
     }
 }
@@ -1240,6 +1259,11 @@ fn reachable(e: &Expr) -> bool {
 fn small(e: &Expr) -> Option<i32> {
     match e {
         Expr::Whole(w) => i32::try_from(*w).ok(),
+        // (A whole number written out with a minus sign: `-1`.)
+        Expr::Neg(inner, ..) => match **inner {
+            Expr::Whole(w) => i32::try_from(w.checked_neg()?).ok(),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -1471,6 +1495,15 @@ impl<'a> Lower<'a> {
             }
             Expr::Whole(w) if i32::try_from(w).is_ok() => {
                 self.emit(Ins::Small(dst, w as i32));
+            }
+            // (A whole number or a number written out with a minus sign, as a constant.)
+            Expr::Neg(inner, ..) if small(&Expr::Neg(inner.clone(), false, 0)).is_some() => {
+                let k = small(&Expr::Neg(inner, false, 0)).unwrap_or(0);
+                self.emit(Ins::Small(dst, k));
+            }
+            Expr::Neg(inner, ..) if matches!(*inner, Expr::Number(n) if n.is_finite()) => {
+                let Expr::Number(n) = *inner else { return };
+                self.emit(Ins::Number(dst, -n));
             }
             Expr::Truth(t) => {
                 self.emit(Ins::Truth(dst, t));

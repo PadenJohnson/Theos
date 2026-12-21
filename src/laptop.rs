@@ -73,34 +73,45 @@ fn int(o: &Value) -> Option<u64> {
     }
 }
 
-/// A compressed EISA ID back as text.
-fn eisa(id: u64) -> String {
-    let v = (id as u32).swap_bytes();
-    let c = |shift: u32| (((v >> shift) & 0x1F) as u8 + 0x40) as char;
-    format!("{}{}{}{:04X}", c(26), c(21), c(16), v & 0xFFFF)
+// What the IDs say, the resource templates, the touch-screen guess and the backlights' order
+// are the kernel's part in Bravo `parts/devices.bravo`.
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("devices", function, args)
 }
 
-fn id_text(o: &Value) -> Option<String> {
-    match o {
-        Value::Integer(v) => Some(eisa(*v)),
-        Value::String(s) => Some(aml_text(s)),
-        _ => None,
-    }
+fn bytes_val(b: &[u8]) -> Val {
+    Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect())
 }
 
-/// `_HID` and every `_CID`.
+/// `_HID` and every `_CID`, as texts (EISA IDs, packed into numbers, made texts).
 fn ids<H: Host>(i: &Aml<H>, dev: &Name) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut given = Vec::new();
+    let mut packed = Vec::new();
+    let mut one = |o: &Value| match o {
+        Value::Integer(v) => {
+            given.push(Val::Nothing);
+            packed.push(Val::Whole(*v as i64));
+        }
+        Value::String(s) => {
+            given.push(Val::Text(aml_text(s)));
+            packed.push(Val::Nothing);
+        }
+        _ => {}
+    };
     if let Ok(Some(o)) = eval(i, dev, "_HID", vec![]) {
-        out.extend(id_text(&o));
+        one(&o);
     }
     if let Ok(Some(o)) = eval(i, dev, "_CID", vec![]) {
         match elements(&o) {
-            Some(p) => out.extend(p.iter().filter_map(id_text)),
-            None => out.extend(id_text(&o)),
+            Some(p) => p.iter().for_each(&mut one),
+            None => one(&o),
         }
     }
-    out
+    if given.is_empty() {
+        return Vec::new();
+    }
+    ask("ids", vec![Val::List(given), Val::List(packed)]).map_or_else(Vec::new, |v| v.texts())
 }
 
 fn present<H: Host>(i: &Aml<H>, dev: &Name) -> bool {
@@ -122,54 +133,26 @@ fn buffer(o: Option<Value>) -> Option<Vec<u8>> {
     }
 }
 
-fn cstr(b: &[u8]) -> String {
-    b.iter().take_while(|&&c| c != 0).map(|&c| c as char).collect()
-}
-
 /// What a device's `_CRS` says about it as an I2C device: (controller, address, speed),
 /// its attention pin, and any fixed memory range.
 #[allow(clippy::type_complexity)]
 pub fn parse_crs(b: &[u8]) -> (Option<(String, u16, u32)>, Option<Attention>, Option<(u64, u32)>) {
-    let (mut bus, mut att, mut mem) = (None, None, None);
-    let mut at = 0;
-    while at < b.len() {
-        let tag = b[at];
-        if tag & 0x80 == 0 {
-            if tag >> 3 == 0x0F {
-                break; // end tag
-            }
-            at += 1 + (tag & 7) as usize;
-            continue;
-        }
-        let Some(len) = b.get(at + 1..at + 3).map(|l| u16::from_le_bytes([l[0], l[1]]) as usize) else { break };
-        let Some(d) = b.get(at..at + 3 + len) else { break };
-        match tag {
-            // I2C serial bus connection.
-            0x8E if d.len() >= 18 && d[5] == 1 && bus.is_none() => {
-                let tlen = u16::from_le_bytes([d[10], d[11]]) as usize;
-                let speed = u32::from_le_bytes([d[12], d[13], d[14], d[15]]);
-                let addr = u16::from_le_bytes([d[16], d[17]]);
-                let src = d.get(12 + tlen..).map(cstr).unwrap_or_default();
-                bus = Some((src, addr, speed));
-            }
-            // GPIO connection, interrupt kind.
-            0x8C if d.len() >= 23 && d[4] == 0 && att.is_none() => {
-                let flags = u16::from_le_bytes([d[7], d[8]]);
-                let pins = u16::from_le_bytes([d[14], d[15]]) as usize;
-                let name = u16::from_le_bytes([d[17], d[18]]) as usize;
-                if let Some(p) = d.get(pins..pins + 2) {
-                    att = Some(Attention::Gpio { controller: d.get(name..).map(cstr).unwrap_or_default(), pin: u16::from_le_bytes([p[0], p[1]]), active_low: (flags >> 1) & 3 == 1 });
-                }
-            }
-            // Extended interrupt.
-            0x89 if d.len() >= 9 && att.is_none() => att = Some(Attention::Irq(u32::from_le_bytes([d[5], d[6], d[7], d[8]]))),
-            // 32-bit fixed memory range.
-            0x86 if d.len() >= 12 && mem.is_none() => mem = Some((u32::from_le_bytes([d[4], d[5], d[6], d[7]]) as u64, u32::from_le_bytes([d[8], d[9], d[10], d[11]]))),
-            _ => {}
-        }
-        at += 3 + len;
-    }
-    (bus, att, mem)
+    let Some(r) = ask("resources", vec![bytes_val(b)]) else { return (None, None, None) };
+    let w = |v: &Val, k: usize| v.field(k).whole();
+    let bus = match r.field(0) {
+        Val::Nothing => None,
+        x => Some((x.field(0).text(), w(x, 1) as u16, w(x, 2) as u32)),
+    };
+    let attention = match r.field(1) {
+        Val::Nothing => None,
+        x if x.field(0).truth() => Some(Attention::Gpio { controller: x.field(1).text(), pin: w(x, 2) as u16, active_low: x.field(3).truth() }),
+        x => Some(Attention::Irq(w(x, 4) as u32)),
+    };
+    let memory = match r.field(2) {
+        Val::Nothing => None,
+        x => Some((w(x, 0) as u64, w(x, 1) as u32)),
+    };
+    (bus, attention, memory)
 }
 
 /// The register of a HID-over-I2C device's descriptor (`_DSM` function 1).
@@ -212,20 +195,20 @@ pub fn find<H: Host>(i: &Aml<H>) -> Laptop {
     let mut l = Laptop::default();
     for (p, _) in i.devices().into_iter().filter(|(_, k)| *k == "device") {
         let ids = ids(i, &p);
-        let is = |id: &str| ids.iter().any(|x| x == id);
-        if is("PNP0C0D") {
+        let kind = if ids.is_empty() { 0 } else { ask("kind", vec![Val::of_texts(&ids)]).map_or(0, |v| v.whole()) };
+        if kind == 1 {
             l.lids.push(p.clone());
-        } else if is("PNP0C0C") {
+        } else if kind == 2 {
             l.power_buttons.push(p.clone());
-        } else if is("PNP0C0E") {
+        } else if kind == 3 {
             l.sleep_buttons.push(p.clone());
-        } else if (is("PNP0C50") || is("ACPI0C50")) && present(i, &p) {
+        } else if kind == 4 && present(i, &p) {
             let Some(b) = buffer(eval(i, &p, "_CRS", vec![]).ok().flatten()) else { continue };
             let (bus, attention, _) = parse_crs(&b);
             let Some((ctrl, address, speed)) = bus else { continue };
             let name = p.as_string().to_ascii_uppercase();
             let hid = ids.first().cloned().unwrap_or_default();
-            let screen = name.contains("TCH") || name.contains("TSC") || name.contains("TOUC") || hid.starts_with("ELAN2") || hid.starts_with("WCOM");
+            let screen = ask("screen", vec![Val::Text(name), Val::Text(hid.clone())]).is_some_and(|v| v.truth());
             let c = controller(i, &p, &ctrl);
             if !l.controllers.iter().any(|x| x.path == c.path) {
                 l.controllers.push(c.clone());
@@ -238,12 +221,15 @@ pub fn find<H: Host>(i: &Aml<H>) -> Laptop {
     }
     // The built-in screen first: an output called LCD or on the processor's graphics
     // (00:02.0), not one of an extra graphics card.
-    l.backlights.sort_by_key(|p| {
-        let s = p.as_string();
-        let internal = s.contains("LCD") || s.contains("DD1F") || s.contains("DD02") || s.contains("GFX0");
-        let discrete = s.contains("PEG") || s.contains("RP0") || s.contains("PXSX");
-        (!internal, discrete)
-    });
+    if l.backlights.len() > 1 {
+        let paths: Vec<String> = l.backlights.iter().map(|p| p.as_string()).collect();
+        if let Some(order) = ask("backlight_order", vec![Val::of_texts(&paths)]) {
+            let order = order.wholes();
+            if order.len() == l.backlights.len() && order.iter().all(|&k| k >= 0 && (k as usize) < order.len()) {
+                l.backlights = order.iter().map(|&k| l.backlights[k as usize].clone()).collect();
+            }
+        }
+    }
     l
 }
 

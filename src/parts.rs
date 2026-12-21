@@ -94,6 +94,11 @@ part!(CALENDAR, "calendar", theos_part_calendar, theos_part_calendar_end);
 part!(PROCESSOR, "processor", theos_part_processor, theos_part_processor_end);
 part!(THERMAL, "thermal", theos_part_thermal, theos_part_thermal_end);
 part!(BRIGHTNESS, "brightness", theos_part_brightness, theos_part_brightness_end);
+part!(DEVICES, "devices", theos_part_devices, theos_part_devices_end);
+part!(TABLES, "tables", theos_part_tables, theos_part_tables_end);
+part!(NETWORK, "network", theos_part_network, theos_part_network_end);
+part!(MAIL, "mail", theos_part_mail, theos_part_mail_end);
+part!(SETTINGS, "settings", theos_part_settings, theos_part_settings_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -123,7 +128,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions asked for by name, with values as an app hands them (`bravo_values`;
@@ -161,6 +166,17 @@ fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) -> Opt
         (Type::Number, Val::Number(n)) => Value::Number(n),
         (Type::Truth, Val::Truth(b)) => Value::Truth(b),
         (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
+        // (A list of bytes: whole numbers from 0 to 255, a byte each.)
+        (Type::List(item), Val::List(items)) if matches!(**item, Type::Byte) => {
+            let mut out = Vec::with_capacity(items.len());
+            for i in items {
+                match i {
+                    Val::Whole(w) => out.push(u8::try_from(w).ok()?),
+                    _ => return None,
+                }
+            }
+            Value::Bytes(Counted::new(crate::bravo::run::Packed(out)))
+        }
         (Type::List(item), Val::List(items)) if matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) => {
             let mut out = Vec::with_capacity(items.len());
             for i in items {
@@ -191,6 +207,7 @@ fn to_val(code: &Code, v: &Value) -> Val {
         Value::Truth(b) => Val::Truth(*b),
         Value::Text(t) => Val::Text(String::from(t.as_str())),
         Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
+        Value::Bytes(b) => Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect()),
         Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
         _ => Val::Nothing,
     }
@@ -200,12 +217,16 @@ fn to_val(code: &Code, v: &Value) -> Val {
 fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Option<R> {
     let mut ready = part.ready.lock();
     if ready.is_none() {
-        let t = crate::cpu::now_us();
+        // (A part asked before the processor's clock is measured, as the firmware's tables
+        // are, isn't timed: measuring it then would wait for the timer.)
+        let clock = crate::cpu::us_known();
+        let t = if clock { crate::cpu::now_us() } else { 0 };
         let machine = (part.code)();
         let code = crate::bravo::image::from_bytes_apart(part.made, machine, &mut |m| Some(m.as_ptr() as usize));
+        let took = if clock { alloc::format!("in {} us", crate::cpu::now_us() - t) } else { String::from("before the clock") };
         match &code {
-            Some(c) if c.enter != 0 => kprintln!("parts: {} ready in {} us, with {} bytes of machine code", part.name, crate::cpu::now_us() - t, machine.len()),
-            Some(_) => kprintln!("parts: {} ready in {} us, as instructions (its machine code was made for values laid out otherwise)", part.name, crate::cpu::now_us() - t),
+            Some(c) if c.enter != 0 => kprintln!("parts: {} ready {}, with {} bytes of machine code", part.name, took, machine.len()),
+            Some(_) => kprintln!("parts: {} ready {}, as instructions (its machine code was made for values laid out otherwise)", part.name, took),
             None => kprintln!("parts: {} couldn't be read back (its bytes aren't this kernel's Bravo's)", part.name),
         }
         *ready = Some(code.map(|c| (c, run::Kept::default())));
@@ -622,5 +643,42 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     }
     let seven_ok = seven.is_empty();
     let said = alloc::format!("{}; the seven of 20 December, later, {} ({} us)", said, if seven_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", seven.join(", ")) }, crate::cpu::now_us() - t0);
-    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok && seven_ok { Ok(said) } else { Err(said) }
+    // And the five of last of all.
+    let t0 = crate::cpu::now_us();
+    let mut five: Vec<&str> = Vec::new();
+    // A touchpad's resources: on I2C bus "\_SB.I2C1" at 0x2C, 400 kHz, calling on interrupt 109.
+    let mut crs: Vec<u8> = alloc::vec![0x8E, 0x19, 0x00, 1, 0, 1, 0, 0, 0, 1, 6, 0];
+    crs.extend_from_slice(&400_000u32.to_le_bytes());
+    crs.extend_from_slice(&[0x2C, 0]);
+    crs.extend_from_slice(b"\\_SB.I2C1\0");
+    crs.extend_from_slice(&[0x89, 6, 0, 0x0D, 1, 109, 0, 0, 0, 0x79, 0]);
+    let (bus, attention, _) = crate::laptop::parse_crs(&crs);
+    let eisa = ask("devices", "eisa", alloc::vec![Val::Whole(0x0A0C_D041)]).map(|v| v.text());
+    if bus != Some((String::from("\\_SB.I2C1"), 0x2C, 400_000)) || attention != Some(crate::laptop::Attention::Irq(109)) || eisa.as_deref() != Some("PNP0C0A") {
+        five.push("devices");
+    }
+    let mut rsdp = alloc::vec![0u8; 36];
+    rsdp[..8].copy_from_slice(b"RSD PTR ");
+    rsdp[15] = 2;
+    rsdp[24..32].copy_from_slice(&0x7FE1_234Au64.to_le_bytes());
+    let bytes = |b: &[u8]| Val::List(b.iter().map(|&x| Val::Whole(x as i64)).collect());
+    let root = ask("tables", "root", alloc::vec![bytes(&rsdp)]);
+    if !root.as_ref().is_some_and(|r| r.field(0).whole() == 0x7FE1_234A && r.field(1).truth()) {
+        five.push("tables");
+    }
+    let card = ask("network", "card", alloc::vec![Val::Whole(0x8086), Val::Whole(0x0085), Val::Whole(0x80)]);
+    if !card.as_ref().is_some_and(|c| c.field(0).text() == "Intel Centrino Advanced-N 6205 Wi-Fi (8086:0085)" && c.field(1).truth()) {
+        five.push("network");
+    }
+    let head = ask("mail", "message", alloc::vec![Val::Text(String::from("From: =?UTF-8?Q?Ren=C3=A9e?= <r@x>\r\nSubject: Hi\r\nDate: Thu, 1 Jan 1970 00:01:00 +0000\r\n"))]);
+    if !head.as_ref().is_some_and(|h| h.field(1).text() == "Renée" && h.field(4).text() == "Hi" && h.field(7).whole() == 60) {
+        five.push("mail");
+    }
+    let s = crate::settings::Settings::from_text("volume=75\nsize=9\npointer_speed=12\n", 1920, 1080);
+    if s.volume != 75 || s.size != 0 || s.pointer_speed != 12 || !s.to_text().is_some_and(|t| t.contains("volume=75\n")) {
+        five.push("settings");
+    }
+    let five_ok = five.is_empty();
+    let said = alloc::format!("{}; the five of 20 December, last, {} ({} us)", said, if five_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", five.join(", ")) }, crate::cpu::now_us() - t0);
+    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok && seven_ok && five_ok { Ok(said) } else { Err(said) }
 }

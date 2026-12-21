@@ -1,0 +1,737 @@
+-- What an email message says about itself, read in Bravo: its headers (folded lines joined),
+-- the words in them written in any language and character set (RFC 2047's "=?charset?B?...?="
+-- and "?Q?"), who it's from as a name, its date as a moment, and for each MIME part its type,
+-- transfer encoding, character set, boundary and file name (RFC 2231's too). One of the
+-- kernel's parts, which the Mail app asks (through `call::PART`): a message's headers, then
+-- each part's. The bytes (splitting a mailbox and a message's parts, base64 and
+-- quoted-printable bodies, attachments) stay the app's. Step for step as Theos's Rust did it
+-- before (`tools/bravotest` holds it against that).
+
+use machine
+
+record Header
+    name: text
+    value: text
+end
+
+-- A message's own headers, as Mail shows them; `epoch`: seconds since 1970 by its Date (0 if
+-- that can't be read), for sorting.
+record Head
+    from: text
+    -- Who it's from, as a name (`display_name`).
+    name: text
+    to: text
+    cc: text
+    subject: text
+    message_id: text
+    date: text
+    epoch: whole
+end
+
+-- A MIME part's headers, as Mail takes it apart by them: its type (in small letters), its
+-- transfer encoding and disposition (in small letters), its file name, its character set,
+-- and (for one of several parts) its boundary.
+record Part
+    mime: text
+    encoding: text
+    disposition: text
+    filename: maybe text
+    charset: text
+    boundary: maybe text
+end
+
+-- Bytes as a text: UTF-8 where they are, anything else as U+FFFD (as Rust's
+-- `from_utf8_lossy`).
+function as_text(b: list of byte) returns text
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end
+
+-- Letters' code points (each below 256: Latin-1) as a text.
+function latin1(codes: list of whole) returns text
+    var out: list of byte = []
+    for each c in codes
+        if c < 128 then
+            add(change out, c)
+        else
+            add(change out, 192 + c div 64)
+            add(change out, 128 + c mod 64)
+        end
+    end
+    return as_text(out)
+end
+
+-- A text with A to Z made small (only those).
+function small(t: text) returns text
+    var b = bytes_of_text(t)
+    for k from 1 to count(b)
+        if b[k] >= 65 and b[k] <= 90 then
+            b[k] = b[k] + 32
+        end
+    end
+    return as_text(b)
+end
+
+-- Whether a text is nothing but white space of any kind.
+function blank(t: text) returns truth
+    return trim(t) is ""
+end
+
+-- The headers: (name in small letters, value), with folded lines joined.
+function headers(block: text) returns list of Header
+    var out: list of Header = []
+    for each piece in split(block, "\n")
+        var line = piece
+        if ends_with(line, "\r") then
+            line = part(line, 1, count(line) - 1)
+        end
+        if line is "" then
+            skip
+        end
+        if starts_with(line, " ") or starts_with(line, "\t") then
+            -- (A continuation of the header before.)
+            let n = count(out)
+            if n > 0 then
+                out[n].value = out[n].value & " " & trim_start(line)
+            end
+            skip
+        end
+        if have colon = find(line, ":") then
+            let name = small(trim(part(line, 1, colon - 1)))
+            let value = trim(part(line, colon + 1, count(line)))
+            add(change out, Header(name: name, value: value))
+        end
+    end
+    return out
+end
+
+-- A text without the white space at its start.
+function trim_start(t: text) returns text
+    let letters = split(t, "")
+    var k = 1
+    while k <= count(letters) and blank(letters[k])
+        k = k + 1
+    end
+    if k > count(letters) then
+        return ""
+    end
+    return part(t, k, count(t))
+end
+
+-- The first header of a name, or "".
+function header(hs: list of Header, name: text) returns text
+    for each h in hs
+        if h.name is name then
+            return h.value
+        end
+    end
+    return ""
+end
+
+-- A hexadecimal figure's value (-1: not one).
+function figure(c: whole) returns whole
+    if c >= 48 and c <= 57 then
+        return c - 48
+    end
+    if c >= 65 and c <= 70 then
+        return c - 55
+    end
+    if c >= 97 and c <= 102 then
+        return c - 87
+    end
+    return -1
+end
+
+-- Base64's letters as bytes (anything else, `=` and line breaks among them, passed over).
+function base64(src: list of byte) returns list of byte
+    var out: list of byte = []
+    var acc = 0
+    var bits = 0
+    for each c in src
+        var v = -1
+        if c >= 65 and c <= 90 then
+            v = c - 65
+        else if c >= 97 and c <= 122 then
+            v = c - 71
+        else if c >= 48 and c <= 57 then
+            v = c + 4
+        else if c is 43 then
+            v = 62
+        else if c is 47 then
+            v = 63
+        end
+        if v < 0 then
+            skip
+        end
+        acc = bits_and(acc * 64 + v, 0xFFFFFFFF)
+        bits = bits + 6
+        if bits >= 8 then
+            bits = bits - 8
+            add(change out, bits_and(shift_right(acc, bits), 255))
+        end
+    end
+    return out
+end
+
+-- An encoded word's "Q" letters as bytes: as quoted-printable, but "_" is a space.
+function q_word(src: list of byte) returns list of byte
+    var out: list of byte = []
+    let n = count(src)
+    var i = 1
+    while i <= n
+        let c = src[i]
+        if c is 95 then
+            add(change out, 32)
+            i = i + 1
+        else if c is 61 and i + 2 <= n then
+            let h = figure(src[i + 1])
+            let l = figure(src[i + 2])
+            if h >= 0 and l >= 0 then
+                add(change out, h * 16 + l)
+                i = i + 3
+            else
+                add(change out, 61)
+                i = i + 1
+            end
+        else
+            add(change out, c)
+            i = i + 1
+        end
+    end
+    return out
+end
+
+-- "%" and two hexadecimal figures as the byte they stand for, the rest as it is.
+function pct_decode(s: text) returns text
+    let b = bytes_of_text(s)
+    let n = count(b)
+    var out: list of byte = []
+    var i = 1
+    while i <= n
+        if b[i] is 37 and i + 2 <= n then
+            let h = figure(b[i + 1])
+            let l = figure(b[i + 2])
+            if h >= 0 and l >= 0 then
+                add(change out, h * 16 + l)
+                i = i + 3
+                skip
+            end
+        end
+        add(change out, b[i])
+        i = i + 1
+    end
+    return as_text(out)
+end
+
+-- Windows-1252's letters for bytes 0x80 to 0x9F (the rest are Latin-1's).
+function windows() returns list of whole
+    return [
+        0x20AC,
+        0x81,
+        0x201A,
+        0x192,
+        0x201E,
+        0x2026,
+        0x2020,
+        0x2021,
+        0x2C6,
+        0x2030,
+        0x160,
+        0x2039,
+        0x152,
+        0x8D,
+        0x17D,
+        0x8F,
+        0x90,
+        0x2018,
+        0x2019,
+        0x201C,
+        0x201D,
+        0x2022,
+        0x2013,
+        0x2014,
+        0x2DC,
+        0x2122,
+        0x161,
+        0x203A,
+        0x153,
+        0x9D,
+        0x17E,
+        0x178,
+    ]
+end
+
+-- A letter's code point in UTF-8.
+function utf8(c: whole, change out: list of byte)
+    if c < 128 then
+        add(change out, c)
+    else if c < 2048 then
+        add(change out, 192 + c div 64)
+        add(change out, 128 + c mod 64)
+    else
+        add(change out, 224 + c div 4096)
+        add(change out, 128 + c div 64 mod 64)
+        add(change out, 128 + c mod 64)
+    end
+end
+
+-- Bytes in a named character set as a text (UTF-8, Latin-1, Windows-1252, ASCII; anything
+-- else as UTF-8).
+function decode_charset(data: list of byte, charset: text) returns text
+    let cs = small(trim(charset))
+    if cs is "" or contains(cs, "utf-8") or contains(cs, "utf8") or cs is "us-ascii" or cs is "ascii" then
+        return as_text(data)
+    end
+    let latin = contains(cs, "8859-1") or cs is "latin1" or contains(cs, "8859_1")
+    if latin or contains(cs, "1252") then
+        var out: list of byte = []
+        for each b in data
+            if not latin and b >= 0x80 and b <= 0x9F then
+                utf8(windows()[b - 0x80 + 1], change out)
+            else
+                utf8(b, change out)
+            end
+        end
+        return as_text(out)
+    end
+    return as_text(data)
+end
+
+-- Where `needle` first is in `hay` from place `from` (counted from 1), or 0.
+function find_bytes(hay: list of byte, needle: list of byte, from: whole) returns whole
+    let n = count(needle)
+    if n is 0 or count(hay) - from + 1 < n then
+        return 0
+    end
+    for at from from to count(hay) - n + 1
+        var all = true
+        for k from 1 to n
+            if hay[at + k - 1] is not needle[k] then
+                all = false
+                leave
+            end
+        end
+        if all then
+            return at
+        end
+    end
+    return 0
+end
+
+-- A header's words decoded: "=?charset?B?...?=" and "?Q?" words into what they say, the
+-- rest as it is; white space between two such words left out.
+function decode_words(s: text) returns text
+    let b = bytes_of_text(s)
+    let n = count(b)
+    var out: list of byte = []
+    var i = 1
+    var plain = 1
+    var last_was_word = false
+    while i <= n
+        if b[i] is 61 and i < n and b[i + 1] is 63 then
+            -- =?charset?E?encoded?=
+            let start = i + 2
+            var q1 = 0
+            for k from start to n
+                if b[k] is 63 then
+                    q1 = k
+                    leave
+                end
+            end
+            if q1 > 0 and q1 + 2 <= n and b[q1 + 2] is 63 then
+                let e = b[q1 + 1]
+                let close = find_bytes(b, bytes_of_text("?="), q1 + 3)
+                var charset: list of byte = []
+                for k from start to q1 - 1
+                    add(change charset, b[k])
+                end
+                -- (A character set's name that isn't UTF-8 isn't a word's.)
+                let named = as_text(charset)
+                let fine = bytes_of_text(named) is charset
+                if close > 0 and fine and (e is 66 or e is 98 or e is 81 or e is 113) then
+                    var inside: list of byte = []
+                    for k from q1 + 3 to close - 1
+                        add(change inside, b[k])
+                    end
+                    var word: list of byte = []
+                    if e is 66 or e is 98 then
+                        word = base64(inside)
+                    else
+                        word = q_word(inside)
+                    end
+                    var between: list of byte = []
+                    for k from plain to i - 1
+                        add(change between, b[k])
+                    end
+                    if not (last_was_word and blank(as_text(between))) then
+                        for each x in between
+                            add(change out, x)
+                        end
+                    end
+                    for each x in bytes_of_text(decode_charset(word, named))
+                        add(change out, x)
+                    end
+                    i = close + 2
+                    plain = i
+                    last_was_word = true
+                    skip
+                end
+            end
+        end
+        i = i + 1
+    end
+    for k from plain to n
+        add(change out, b[k])
+    end
+    return as_text(out)
+end
+
+-- A From or To value's name ("Ada Lovelace <ada@x>" is "Ada Lovelace"; a bare address as
+-- itself).
+function display_name(address: text) returns text
+    let a = trim(address)
+    if have lt = find(a, "<") then
+        var name = ""
+        if lt > 1 then
+            name = trim(part(a, 1, lt - 1))
+        end
+        name = trim(without_quotes(name))
+        if name is not "" then
+            return name
+        end
+        if have gt = find(a, ">") then
+            if gt - 1 >= lt + 1 then
+                return trim(part(a, lt + 1, gt - 1))
+            end
+            return ""
+        end
+    end
+    return a
+end
+
+-- A text without the double quotes at either end (as many as there are).
+function without_quotes(t: text) returns text
+    var s = t
+    while starts_with(s, "\"")
+        s = part(s, 2, count(s))
+    end
+    while ends_with(s, "\"")
+        s = part(s, 1, count(s) - 1)
+    end
+    return s
+end
+
+-- A parameter ("charset=utf-8", "name=\"a.pdf\""): its name in small letters, and its value.
+function parameter(s: text) returns maybe Header
+    if have eq = find(s, "=") then
+        var v = trim(part(s, eq + 1, count(s)))
+        if count(v) >= 2 and starts_with(v, "\"") and ends_with(v, "\"") then
+            v = part(v, 2, count(v) - 1)
+        end
+        return Header(name: small(trim(part(s, 1, eq - 1))), value: v)
+    end
+    return nothing
+end
+
+-- A Content-Type's type (in small letters; "text/plain" if none) and its parameters.
+function content_type(ct: text) returns list of Header
+    let pieces = split(ct, ";")
+    var mime = small(trim(pieces[1]))
+    if mime is "" then
+        mime = "text/plain"
+    end
+    var out = [Header(name: "", value: mime)]
+    for k from 2 to count(pieces)
+        if have p = parameter(pieces[k]) then
+            add(change out, p)
+        end
+    end
+    return out
+end
+
+-- A parameter's value: as it is (its words decoded), or RFC 2231's `name*` or `name*0`
+-- (after "charset'language'", "%" figures decoded).
+function param(params: list of Header, name: text) returns maybe text
+    for k from 2 to count(params)
+        if params[k].name is name then
+            return decode_words(params[k].value)
+        end
+    end
+    for k from 2 to count(params)
+        let p = params[k]
+        if p.name is name & "*" or starts_with(p.name, name & "*0") then
+            let pieces = split(p.value, "'")
+            var raw = p.value
+            if count(pieces) is 2 then
+                raw = pieces[2]
+            else if count(pieces) >= 3 then
+                raw = join(rest_of(pieces, 3), "'")
+            end
+            return pct_decode(raw)
+        end
+    end
+    return nothing
+end
+
+function rest_of(pieces: list of text, from: whole) returns list of text
+    var out: list of text = []
+    for k from from to count(pieces)
+        add(change out, pieces[k])
+    end
+    return out
+end
+
+-- A MIME part's headers read for taking it apart.
+function part_head(block: text) returns Part
+    let hs = headers(block)
+    let params = content_type(header(hs, "content-type"))
+    var filename = param(params, "name")
+    var named = false
+    if have f = filename then
+        named = true
+    end
+    if not named then
+        filename = param(content_type(header(hs, "content-disposition")), "filename")
+    end
+    return Part(
+        mime: params[1].value,
+        encoding: small(header(hs, "content-transfer-encoding")),
+        disposition: small(header(hs, "content-disposition")),
+        filename: filename,
+        charset: param(params, "charset") or else "",
+        boundary: param(params, "boundary"),
+    )
+end
+
+-- A message's own headers, as Mail shows them.
+function message(block: text) returns Head
+    let hs = headers(block)
+    let date = header(hs, "date")
+    let from = decode_words(header(hs, "from"))
+    return Head(
+        from: from,
+        name: display_name(from),
+        to: decode_words(header(hs, "to")),
+        cc: decode_words(header(hs, "cc")),
+        subject: decode_words(header(hs, "subject")),
+        message_id: header(hs, "message-id"),
+        date: date,
+        epoch: parse_date(date),
+    )
+end
+
+-- What an attachment of a type is called when it has no name: "attachment 2.pdf".
+function default_name(mime: text, n: whole) returns text
+    var ext = "dat"
+    when mime
+        is "image/jpeg"
+            ext = "jpg"
+        is "image/png"
+            ext = "png"
+        is "image/gif"
+            ext = "gif"
+        is "application/pdf"
+            ext = "pdf"
+        else
+    end
+    return "attachment {n + 1}.{ext}"
+end
+
+-- An attachment's name safe to save: no folders before it, no zero or colon in it, not empty.
+function safe_name(name: text) returns text
+    let letters = split(name, "")
+    var from = 1
+    for k from 1 to count(letters)
+        if letters[k] is "/" or letters[k] is "\\" then
+            from = k + 1
+        end
+    end
+    var base = ""
+    if from <= count(letters) then
+        base = trim(part(name, from, count(name)))
+    end
+    var out: list of byte = []
+    for each c in bytes_of_text(base)
+        if c is not 0 and c is not 58 then
+            add(change out, c)
+        end
+    end
+    if count(out) is 0 then
+        return "attachment"
+    end
+    return as_text(out)
+end
+
+-- A whole number as Rust reads one (`i64`): a sign if wanted, then figures only; nothing
+-- if it isn't one, or is past a billion either way (too big to count dates with).
+function whole_of(t: text) returns maybe whole
+    var s = t
+    var sign = 1
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    else if starts_with(s, "-") then
+        s = part(s, 2, count(s))
+        sign = -1
+    end
+    if s is "" then
+        return nothing
+    end
+    var n = 0
+    for each c in bytes_of_text(s)
+        if c < 48 or c > 57 then
+            return nothing
+        end
+        n = n * 10 + c - 48
+        if n > 1000000000 then
+            return nothing
+        end
+    end
+    return sign * n
+end
+
+-- A month's number from its name's first three letters ("Mar", "march"), or nothing.
+function month(m: text) returns maybe whole
+    let b = bytes_of_text(m)
+    if count(b) < 3 then
+        return nothing
+    end
+    var first: list of byte = []
+    for k from 1 to 3
+        add(change first, b[k])
+    end
+    let name = small(as_text(first))
+    let all = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    for k from 1 to 12
+        if all[k] is name then
+            return k
+        end
+    end
+    return nothing
+end
+
+-- A time zone's offset from UTC in seconds ("+0100", "-0500", "GMT", "EST"; 0 if unknown).
+function zone_offset(zone: text) returns whole
+    let z = trim(zone)
+    var sign = 0
+    if starts_with(z, "+") then
+        sign = 1
+    else if starts_with(z, "-") then
+        sign = -1
+    end
+    if sign is not 0 then
+        let rest = bytes_of_text(part(z, 2, count(z)))
+        if count(rest) >= 4 then
+            let h = whole_of(as_text([rest[1], rest[2]])) or else 0
+            let m = whole_of(as_text([rest[3], rest[4]])) or else 0
+            return sign * (h * 3600 + m * 60)
+        end
+    end
+    when z
+        is "EST"
+            return -18000
+        is "EDT"
+            return -14400
+        is "CST"
+            return -21600
+        is "CDT"
+            return -18000
+        is "MST"
+            return -25200
+        is "MDT"
+            return -21600
+        is "PST"
+            return -28800
+        is "PDT"
+            return -25200
+        else
+            return 0
+    end
+end
+
+-- A whole number divided, rounded towards nought (as Rust divides).
+function quot(a: whole, b: whole) returns whole
+    if a < 0 then
+        return -((-a) div b)
+    end
+    return a div b
+end
+
+-- Days from 1970-01-01 to a date (Howard Hinnant's way).
+function days_from_civil(year: whole, m: whole, d: whole) returns whole
+    var y = year
+    if m <= 2 then
+        y = y - 1
+    end
+    var e = y
+    if y < 0 then
+        e = y - 399
+    end
+    let era = quot(e, 400)
+    let yoe = y - era * 400
+    var mp = m + 9
+    if m > 2 then
+        mp = m - 3
+    end
+    let doy = quot(153 * mp + 2, 5) + d - 1
+    let doe = yoe * 365 + quot(yoe, 4) - quot(yoe, 100) + doy
+    return era * 146097 + doe - 719468
+end
+
+-- Seconds since 1970 from a Date header ("Tue, 3 Dec 2024 14:05:09 +0100"; 0 if it can't be
+-- read).
+function parse_date(s: text) returns whole
+    let pieces = split(s, ",")
+    let w = words_of(pieces[count(pieces)])
+    if count(w) < 3 then
+        return 0
+    end
+    let day = whole_of(w[1]) or else -2000000000
+    let mon = month(w[2]) or else 0
+    let y = whole_of(w[3]) or else -2000000000
+    if day < -1000000000 or mon is 0 or y < -1000000000 then
+        return 0
+    end
+    var year = y
+    if y < 70 then
+        year = 2000 + y
+    else if y < 100 then
+        year = 1900 + y
+    end
+    var time = "00:00:00"
+    if count(w) >= 4 then
+        time = w[4]
+    end
+    let tp = split(time, ":")
+    var hms = [0, 0, 0]
+    for k from 1 to min(3, count(tp))
+        hms[k] = whole_of(tp[k]) or else 0
+    end
+    var zone = "+0000"
+    if count(w) >= 5 then
+        zone = w[5]
+    end
+    let days = days_from_civil(year, mon, day)
+    return days * 86400 + hms[1] * 3600 + hms[2] * 60 + hms[3] - zone_offset(zone)
+end
+
+-- The words of a text, between white space of any kind.
+function words_of(t: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for each c in split(t, "")
+        if blank(c) then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end

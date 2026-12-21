@@ -2685,13 +2685,15 @@ fn player(v: u64) -> u32 {
 
 /// The functions of Theos's parts an app may ask for (`call::PART`): those that only work
 /// values out, for what apps carry of the kernel's own code (the contacts', the Calendar's
-/// and Notes' files, spelling, and what was meant despite a slip of the fingers).
-const PARTS_FOR_APPS: [(&str, &[&str]); 5] = [
+/// and Notes' files, spelling, what was meant despite a slip of the fingers, and what an
+/// email says about itself).
+const PARTS_FOR_APPS: [(&str, &[&str]); 6] = [
     ("contacts", &["read_vcard", "vcard", "birthday_text", "read_birthday"]),
     ("spell", &["distance", "sound_key", "sound_keys", "sound_swaps", "edits", "ranked"]),
     ("calendar", &["read_events", "events_text", "on_day", "years", "birthdays_on", "day_lines", "due", "abs_minutes"]),
     ("notes", &["read_notes", "notes_text", "in_order", "shown"]),
     ("fuzzy", &["near_all", "near_alls"]),
+    ("mail", &["message", "part_head", "default_name", "safe_name"]),
 ];
 
 /// An app's `call::PART`: the request read from its memory (at most 8 MB), the function asked
@@ -3680,7 +3682,7 @@ impl Hosted {
                     p.regs.answer(if ok { 0 } else { call::NONE });
                 }
                 Some(DeskCall::Settings { buf, room }) => {
-                    let t = settings.to_text();
+                    let t = settings.to_text().unwrap_or_default();
                     let n = t.len().min(room as usize);
                     let _ = p.mem.lock().write(buf, &t.as_bytes()[..n]);
                     p.regs.answer(n as u64);

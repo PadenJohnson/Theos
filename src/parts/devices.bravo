@@ -1,0 +1,388 @@
+-- What the firmware's code says about a computer's devices, made sense of in Bravo: their IDs
+-- (EISA IDs packed into numbers), what kind of device those make one, the resources they
+-- list (`_CRS`: the I2C bus a touchpad or touch screen is on, the pin or interrupt it calls
+-- with, a range of memory, the IRQ a PCI link device is set to), which of several screens'
+-- brightness controls is the built-in screen's, and where each PCI device's interrupt pins
+-- go (`_PRT`). One of the kernel's parts: src/laptop.rs and src/pciroutes.rs run the
+-- firmware's code and look its names up, and hand the answers here. Step for step as
+-- Theos's Rust did it before (`tools/bravotest` holds it against that).
+
+use machine
+
+-- A device on an I2C bus: the bus's controller (its path), the device's address, the bus's
+-- speed (Hz).
+record Bus
+    controller: text
+    address: whole
+    speed: whole
+end
+
+-- How a device calls for attention: a GPIO controller's pin (`gpio`: `controller`, `pin`,
+-- whether it's active when low), or an interrupt line (`irq`).
+record Attention
+    gpio: truth
+    controller: text
+    pin: whole
+    active_low: truth
+    irq: whole
+end
+
+-- A fixed range of memory: where, and how many bytes.
+record Memory
+    base: whole
+    size: whole
+end
+
+record Resources
+    bus: maybe Bus
+    attention: maybe Attention
+    memory: maybe Memory
+end
+
+-- Where a PCI device's interrupt pin goes: its device number on its bridge, the pin (0 to
+-- 3, INTA to INTD), and the interrupt (nothing: a link device that couldn't say).
+record Route
+    device: whole
+    pin: whole
+    irq: maybe whole
+end
+
+-- A route as the log says it: its bridge's path, and whether it goes through a link device.
+record Said
+    bridge: text
+    device: whole
+    pin: whole
+    irq: maybe whole
+    linked: truth
+end
+
+-- Bytes from 0 to 255 as a text, each a letter of its own (as Rust's `b as char` makes
+-- them: those past 127 are the Latin-1 letters).
+function latin1(b: list of whole) returns text
+    var out: list of whole = []
+    for each c in b
+        if c < 128 then
+            add(change out, c)
+        else
+            add(change out, 192 + c div 64)
+            add(change out, 128 + c mod 64)
+        end
+    end
+    if count(out) is 0 then
+        return ""
+    end
+    return text_at(bytes(out), 1, count(out))
+end
+
+-- The bytes from `from` (counted from 0) to the first zero byte or the end, as a text
+-- (nothing if `from` is past the end).
+function cstr(b: list of byte, from: whole) returns maybe text
+    if from > count(b) then
+        return nothing
+    end
+    var out: list of whole = []
+    var k = from
+    while k < count(b) and b[k + 1] is not 0
+        add(change out, b[k + 1])
+        k = k + 1
+    end
+    return latin1(out)
+end
+
+-- Two and four bytes, the lowest first, from `at` (counted from 0).
+function u16(b: list of byte, at: whole) returns whole
+    return b[at + 1] + b[at + 2] * 256
+end
+
+function u32(b: list of byte, at: whole) returns whole
+    return u16(b, at) + u16(b, at + 2) * 65536
+end
+
+-- A number in hexadecimal, capital letters, at least so many figures.
+function hex(n: whole, wide: whole, capitals: truth) returns text
+    var figures = "0123456789abcdef"
+    if capitals then
+        figures = "0123456789ABCDEF"
+    end
+    var t = ""
+    var v = n
+    while v > 0
+        let f = bits_and(v, 15) + 1
+        t = part(figures, f, f) & t
+        v = shift_right(v, 4)
+    end
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- A compressed EISA ID ("PNP0C0A" packed into 32 bits) back as text.
+function eisa(id: whole) returns text
+    let b = [
+        bits_and(id, 255),
+        bits_and(shift_right(id, 8), 255),
+        bits_and(shift_right(id, 16), 255),
+        bits_and(shift_right(id, 24), 255),
+    ]
+    -- (Its bytes the other way round.)
+    let v = ((b[1] * 256 + b[2]) * 256 + b[3]) * 256 + b[4]
+    let letters = [
+        bits_and(shift_right(v, 26), 31) + 64,
+        bits_and(shift_right(v, 21), 31) + 64,
+        bits_and(shift_right(v, 16), 31) + 64,
+    ]
+    return latin1(letters) & hex(bits_and(v, 65535), 4, true)
+end
+
+-- A device's IDs (`_HID`, then every `_CID`): each a packed number or a text (anything
+-- else is left out).
+function ids(given: list of maybe text, packed: list of maybe whole) returns list of text
+    var out: list of text = []
+    for k from 1 to count(given)
+        if have t = given[k] then
+            add(change out, t)
+        else if k <= count(packed) then
+            if have n = packed[k] then
+                add(change out, eisa(n))
+            end
+        end
+    end
+    return out
+end
+
+-- What a device is by its IDs: 1 a lid, 2 a power button, 3 a sleep button, 4 a HID-over-I2C
+-- device (a touchpad or a touch screen), 0 none of those.
+function kind(ids: list of text) returns whole
+    if contains(ids, "PNP0C0D") then
+        return 1
+    end
+    if contains(ids, "PNP0C0C") then
+        return 2
+    end
+    if contains(ids, "PNP0C0E") then
+        return 3
+    end
+    if contains(ids, "PNP0C50") or contains(ids, "ACPI0C50") then
+        return 4
+    end
+    return 0
+end
+
+-- What a device's `_CRS` says about it: the I2C bus it's on, how it calls for attention, and
+-- a fixed range of memory (the first of each).
+function resources(b: list of byte) returns Resources
+    var bus: maybe Bus = nothing
+    var attention: maybe Attention = nothing
+    var memory: maybe Memory = nothing
+    var have_bus = false
+    var have_attention = false
+    var have_memory = false
+    let n = count(b)
+    var at = 0
+    while at < n
+        let tag = b[at + 1]
+        if bits_and(tag, 128) is 0 then
+            -- (A small item: its length in its tag; the end tag ends them.)
+            if shift_right(tag, 3) is 0x0F then
+                leave
+            end
+            at = at + 1 + bits_and(tag, 7)
+            skip
+        end
+        if at + 3 > n then
+            leave
+        end
+        let size = u16(b, at + 1)
+        if at + 3 + size > n then
+            leave
+        end
+        var d: list of byte = []
+        for k from at + 1 to at + 3 + size
+            add(change d, b[k])
+        end
+        let dn = count(d)
+        if tag is 0x8E and dn >= 18 and d[6] is 1 and not have_bus then
+            -- An I2C serial bus connection.
+            let names = u16(d, 10)
+            bus = Bus(
+                controller: cstr(d, 12 + names) or else "",
+                address: u16(d, 16),
+                speed: u32(d, 12),
+            )
+            have_bus = true
+        else if tag is 0x8C and dn >= 23 and d[5] is 0 and not have_attention then
+            -- A GPIO connection, of the interrupt kind.
+            let flags = u16(d, 7)
+            let pins = u16(d, 14)
+            let name = u16(d, 17)
+            if pins + 2 <= dn then
+                attention = Attention(
+                    gpio: true,
+                    controller: cstr(d, name) or else "",
+                    pin: u16(d, pins),
+                    active_low: bits_and(shift_right(flags, 1), 3) is 1,
+                    irq: 0,
+                )
+                have_attention = true
+            end
+        else if tag is 0x89 and dn >= 9 and not have_attention then
+            -- An extended interrupt.
+            attention = Attention(
+                gpio: false,
+                controller: "",
+                pin: 0,
+                active_low: false,
+                irq: u32(d, 5),
+            )
+            have_attention = true
+        else if tag is 0x86 and dn >= 12 and not have_memory then
+            -- A 32-bit fixed range of memory.
+            memory = Memory(base: u32(d, 4), size: u32(d, 8))
+            have_memory = true
+        end
+        at = at + 3 + size
+    end
+    return Resources(bus: bus, attention: attention, memory: memory)
+end
+
+-- The IRQ a PCI link device is set to, from its `_CRS` (an IRQ descriptor's lowest, or an
+-- extended interrupt descriptor's first), or nothing.
+function link_irq(b: list of byte) returns maybe whole
+    let n = count(b)
+    var at = 0
+    while at < n
+        let tag = b[at + 1]
+        if bits_and(tag, 128) is 0 then
+            let size = bits_and(tag, 7)
+            if shift_right(tag, 3) is 0x04 and size >= 2 then
+                -- An IRQ descriptor: a mask of IRQs 0 to 15, the lowest set.
+                if at + 3 > n then
+                    return nothing
+                end
+                let mask = u16(b, at + 1)
+                if mask is 0 then
+                    return nothing
+                end
+                var lowest = 0
+                while bits_and(shift_right(mask, lowest), 1) is 0
+                    lowest = lowest + 1
+                end
+                return lowest
+            end
+            if shift_right(tag, 3) is 0x0F then
+                leave
+            end
+            at = at + 1 + size
+        else
+            if at + 3 > n then
+                return nothing
+            end
+            let size = u16(b, at + 1)
+            if tag is 0x89 and size >= 6 then
+                if at + 5 > n then
+                    return nothing
+                end
+                if b[at + 5] >= 1 then
+                    if at + 9 > n then
+                        return nothing
+                    end
+                    return u32(b, at + 5)
+                end
+            end
+            at = at + 3 + size
+        end
+    end
+    return nothing
+end
+
+-- A HID-over-I2C device's a touch screen rather than a touchpad, as far as its name (its
+-- path, in capitals) and its ID tell.
+function screen(name: text, hid: text) returns truth
+    return contains(name, "TCH") or contains(name, "TSC") or contains(name, "TOUC") or starts_with(hid, "ELAN2") or starts_with(hid, "WCOM")
+end
+
+-- The screens' brightness controls in order, the built-in screen's first: an output called
+-- LCD or on the processor's graphics, not one of an extra graphics card (their places, from
+-- 0; those alike keep their order).
+function backlight_order(paths: list of text) returns list of whole
+    var order: list of whole = []
+    var keys: list of whole = []
+    for k from 1 to count(paths)
+        let p = paths[k]
+        let internal = contains(p, "LCD") or contains(p, "DD1F") or contains(p, "DD02") or contains(p, "GFX0")
+        let discrete = contains(p, "PEG") or contains(p, "RP0") or contains(p, "PXSX")
+        var key = 0
+        if not internal then
+            key = 2
+        end
+        if discrete then
+            key = key + 1
+        end
+        var at = count(order) + 1
+        while at > 1 and keys[at - 1] > key
+            at = at - 1
+        end
+        insert(change order, at, k - 1)
+        insert(change keys, at, key)
+    end
+    return order
+end
+
+-- An entry of a bridge's `_PRT`: its address and pin (nothing where they aren't numbers),
+-- the index of its source, and whether that source is a link device (`linked`), found
+-- (`found`), and the IRQ it's set to. Nothing if it isn't an entry.
+function route(address: maybe whole, pin: maybe whole, index: maybe whole, linked: truth, found: truth, irq: maybe whole) returns maybe Route
+    var a = 0
+    var p = 0
+    if have x = address then
+        a = x
+    else
+        return nothing
+    end
+    if have x = pin then
+        p = x
+    else
+        return nothing
+    end
+    let i = bits_and(index or else 0, 0xFFFFFFFF)
+    var to: maybe whole = i
+    if linked then
+        to = nothing
+        if found then
+            if have x = irq then
+                to = bits_and(x + i, 0xFFFFFFFF)
+            end
+        end
+    end
+    return Route(device: bits_and(shift_right(a, 16), 255), pin: bits_and(p, 255), irq: to)
+end
+
+-- One line for the log about the routes.
+function describe_routes(routes: list of Said) returns text
+    let n = count(routes)
+    if n is 0 then
+        return "no interrupt routes from the firmware"
+    end
+    var bridges: list of text = []
+    var direct = 0
+    for each r in routes
+        if not contains(bridges, r.bridge) then
+            add(change bridges, r.bridge)
+        end
+        if not r.linked then
+            direct = direct + 1
+        end
+    end
+    var examples: list of text = []
+    for k from 1 to min(3, n)
+        let r = routes[k]
+        var to = "?"
+        if have x = r.irq then
+            to = text(x)
+        end
+        let letter = latin1([(65 + r.pin) mod 256])
+        add(change examples, "{r.bridge} device 0x{hex(r.device, 1, false)} INT{letter} -> {to}")
+    end
+    return "{n} interrupt routes on {count(bridges)} bridge(s) ({direct} straight to the I/O APIC, {n - direct} through link devices); e.g. {join(examples, ", ")}"
+end

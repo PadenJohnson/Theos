@@ -1,0 +1,611 @@
+-- The settings ("Settings.txt", and each person's own file): read, each choice checked against
+-- what can be chosen; written; and what they are on a new computer (bigger text on a very
+-- big screen). One of the kernel's parts: src/settings.rs keeps them as the rest of the
+-- kernel reads them, and asks this. How many choices each list has is the kernel's to say
+-- (`Lists`), from the lists Settings shows. Step for step as Theos's Rust did it before
+-- (`tools/bravotest` holds it against that).
+--
+-- A line of the file: "volume=75". A choice is a number: a place in a list, or 0 and 1 for
+-- off and on.
+
+use machine
+
+-- How many choices each list has (and the few things that are the kernel's to say).
+record Lists
+    backgrounds: whole
+    default_background: whole
+    -- The text sizes' scales, in halves (2 is 1x), and the room a desktop needs at that.
+    scales: list of whole
+    min_wide: whole
+    min_tall: whole
+    mice: whole
+    savers: whole
+    saver_waits: whole
+    slide_times: whole
+    spellings: whole
+    screens: whole
+    sides: whole
+    aligns: whole
+    tones: whole
+    nights: whole
+    warmths: whole
+    sleep_waits: whole
+    pointers: whole
+    double_clicks: whole
+    scrolls: whole
+    places: whole
+    voices: whole
+    speech_speeds: whole
+    colours: whole
+    magnifiers: whole
+    kids_choices: whole
+    breaks: whole
+    bedtimes: whole
+    -- Where sound plays when nothing's chosen, a grown-up PIN not chosen yet, and the apps
+    -- children may use at first.
+    sound_auto: whole
+    no_pin: whole
+    kids_default: whole
+end
+
+-- The settings, as src/settings.rs has them (`res_wide` and `res_tall` its resolution, 0 and
+-- 0 the screen's own; `dst_on` 0 or 1, 2 not known yet).
+record Settings
+    background: whole
+    size: whole
+    clock24: truth
+    show_date: truth
+    mouse: whole
+    install_notice: truth
+    saver: whole
+    saver_wait: whole
+    slide_time: whole
+    shuffle: truth
+    slide_clock: truth
+    slide_album: truth
+    slide_fill: truth
+    spelling: whole
+    res_wide: whole
+    res_tall: whole
+    screens: whole
+    main_screen: whole
+    side: whole
+    align: whole
+    dock_all: truth
+    sound_out: whole
+    volume: whole
+    bass: whole
+    treble: whole
+    voices: truth
+    even: truth
+    night: whole
+    warmth: whole
+    accent: whole
+    dst_auto: truth
+    dst_on: whole
+    sleep_wait: whole
+    lid_sleep: truth
+    deep_sleep: truth
+    deep_chosen: truth
+    deep_pending: truth
+    pointer: whole
+    pointer_dark: truth
+    shake_find: truth
+    dbl_speed: whole
+    one_click: truth
+    steady: truth
+    pointer_speed: whole
+    pad_speed: whole
+    pointer_accel: truth
+    keyboard: whole
+    keyboard2: whole
+    scroll: whole
+    refresh: whole
+    place: whole
+    voice: whole
+    speech_speed: whole
+    read_notices: truth
+    natural_voice: truth
+    colours: whole
+    bold_text: truth
+    magnifier: whole
+    kids: truth
+    kids_pin: whole
+    kids_apps: whole
+    kids_break: whole
+    bedtime: whole
+    deep_idle: whole
+    deeper_idle: whole
+    iommu: whole
+    numbers: whole
+    engines: whole
+    local_network: truth
+end
+
+-- Whether text size `i` leaves the desktop enough room on a screen this big.
+function size_fits(lists: Lists, i: whole, wide: whole, tall: whole) returns truth
+    let s = lists.scales[i + 1]
+    return wide * 2 div s >= lists.min_wide and tall * 2 div s >= lists.min_tall
+end
+
+-- What they are on a new computer: bigger text on a very big screen.
+function defaults(lists: Lists, wide: whole, tall: whole) returns Settings
+    var s = Settings(
+        background: lists.default_background,
+        size: 0,
+        clock24: false,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 1,
+        slide_time: 1,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: false,
+        spelling: 0,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 1,
+        align: 1,
+        dock_all: true,
+        sound_out: lists.sound_auto,
+        volume: 100,
+        bass: 1,
+        treble: 1,
+        voices: false,
+        even: false,
+        night: 0,
+        warmth: 1,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 3,
+        lid_sleep: true,
+        deep_sleep: true,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 0,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: false,
+        steady: true,
+        pointer_speed: 10,
+        pad_speed: 10,
+        pointer_accel: false,
+        keyboard: 0,
+        keyboard2: 0,
+        scroll: 1,
+        refresh: 0,
+        place: 0,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: false,
+        natural_voice: true,
+        colours: 0,
+        bold_text: false,
+        magnifier: 0,
+        kids: false,
+        kids_pin: lists.no_pin,
+        kids_apps: lists.kids_default,
+        kids_break: 0,
+        bedtime: 0,
+        deep_idle: 0,
+        deeper_idle: 0,
+        iommu: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+    )
+    var i = count(lists.scales) - 1
+    while i >= 0
+        if wide >= 2400 and size_fits(lists, i, wide, tall) then
+            s.size = i
+            leave
+        end
+        i = i - 1
+    end
+    return s
+end
+
+-- The lines of a text, as Rust's `lines` gives them.
+function lines(t: text) returns list of text
+    var out: list of text = []
+    let pieces = split(t, "\n")
+    for k from 1 to count(pieces)
+        var p = pieces[k]
+        if k < count(pieces) then
+            if ends_with(p, "\r") then
+                p = part(p, 1, count(p) - 1)
+            end
+            add(change out, p)
+        else if p is not "" then
+            add(change out, p)
+        end
+    end
+    return out
+end
+
+-- A number as Rust reads one into an unsigned number (figures only, a "+" before them
+-- allowed); `big` for one that isn't, or is past what's worth counting (none of the choices
+-- takes one that big).
+let big = 4611686018427387904
+
+function unsigned_of(t: text, most: whole) returns whole
+    var s = t
+    if starts_with(s, "+") then
+        s = part(s, 2, count(s))
+    end
+    if s is "" then
+        return big
+    end
+    var n = 0
+    for each c in bytes_of_text(s)
+        if c < 48 or c > 57 then
+            return big
+        end
+        if n > (most - (c - 48)) div 10 then
+            return big
+        end
+        n = n * 10 + c - 48
+    end
+    return n
+end
+
+-- The settings in a file, on a screen this big (anything not in it, or not a choice there
+-- is, as on a new computer).
+function read_settings(file: text, lists: Lists, wide: whole, tall: whole) returns Settings
+    var s = defaults(lists, wide, tall)
+    -- (A file from before the finer pointer speeds: its Slow, Normal or Fast.)
+    var finer = false
+    for each line in lines(file)
+        let eq = find(line, "=") or else 0
+        if eq is 0 then
+            skip
+        end
+        let key = trim(part(line, 1, eq - 1))
+        let value = part(line, eq + 1, count(line))
+        if key is "resolution" then
+            let sides = split(trim(value), "x")
+            if count(sides) >= 2 then
+                var wh = [0, 0]
+                for k from 1 to 2
+                    let n = unsigned_of(trim(sides[k]), 4294967295)
+                    if n is not big then
+                        wh[k] = n
+                    end
+                end
+                s.res_wide = wh[1]
+                s.res_tall = wh[2]
+            end
+            skip
+        end
+        let n = unsigned_of(trim(value), big)
+        let on = n is 1
+        when key
+            is "background"
+                if n < lists.backgrounds then
+                    s.background = n
+                end
+            is "size"
+                if n < count(lists.scales) then
+                    s.size = n
+                end
+            is "clock24"
+                if n <= 1 then
+                    s.clock24 = on
+                end
+            is "show_date"
+                if n <= 1 then
+                    s.show_date = on
+                end
+            is "mouse"
+                if n < lists.mice then
+                    s.mouse = n
+                end
+            is "install_notice"
+                if n <= 1 then
+                    s.install_notice = on
+                end
+            is "saver"
+                if n < lists.savers then
+                    s.saver = n
+                end
+            is "saver_wait"
+                if n < lists.saver_waits then
+                    s.saver_wait = n
+                end
+            is "slide_time"
+                if n < lists.slide_times then
+                    s.slide_time = n
+                end
+            is "shuffle"
+                if n <= 1 then
+                    s.shuffle = on
+                end
+            is "slide_clock"
+                if n <= 1 then
+                    s.slide_clock = on
+                end
+            is "slide_album"
+                if n <= 1 then
+                    s.slide_album = on
+                end
+            is "slide_fill"
+                if n <= 1 then
+                    s.slide_fill = on
+                end
+            is "spelling"
+                if n < lists.spellings then
+                    s.spelling = n
+                end
+            is "screens"
+                if n < lists.screens then
+                    s.screens = n
+                end
+            is "main_screen"
+                if n <= 1 then
+                    s.main_screen = n
+                end
+            is "side"
+                if n < lists.sides then
+                    s.side = n
+                end
+            is "align"
+                if n < lists.aligns then
+                    s.align = n
+                end
+            is "dock_all"
+                if n <= 1 then
+                    s.dock_all = on
+                end
+            is "sound_out"
+                if n <= 4294967295 then
+                    s.sound_out = n
+                end
+            is "volume"
+                if n <= 100 then
+                    s.volume = n
+                end
+            is "bass"
+                if n < lists.tones then
+                    s.bass = n
+                end
+            is "treble"
+                if n < lists.tones then
+                    s.treble = n
+                end
+            is "voices"
+                if n <= 1 then
+                    s.voices = on
+                end
+            is "even"
+                if n <= 1 then
+                    s.even = on
+                end
+            is "night"
+                if n < lists.nights then
+                    s.night = n
+                end
+            is "warmth"
+                if n < lists.warmths then
+                    s.warmth = n
+                end
+            is "accent"
+                if n <= 1 then
+                    s.accent = n
+                end
+            is "dst"
+                if n <= 1 then
+                    s.dst_auto = on
+                end
+            is "dst_on"
+                if n <= 1 then
+                    s.dst_on = n
+                end
+            is "sleep_wait"
+                if n < lists.sleep_waits then
+                    s.sleep_wait = n
+                end
+            is "lid_sleep"
+                if n <= 1 then
+                    s.lid_sleep = on
+                end
+            is "deep_sleep"
+                if n <= 1 then
+                    s.deep_sleep = on
+                end
+            is "deep_chosen"
+                if n <= 1 then
+                    s.deep_chosen = on
+                end
+            is "deep_pending"
+                if n <= 1 then
+                    s.deep_pending = on
+                end
+            is "pointer"
+                if n < lists.pointers then
+                    s.pointer = n
+                end
+            is "pointer_dark"
+                if n <= 1 then
+                    s.pointer_dark = on
+                end
+            is "shake_find"
+                if n <= 1 then
+                    s.shake_find = on
+                end
+            is "dbl_speed"
+                if n < lists.double_clicks then
+                    s.dbl_speed = n
+                end
+            is "one_click"
+                if n <= 1 then
+                    s.one_click = on
+                end
+            is "steady"
+                if n <= 1 then
+                    s.steady = on
+                end
+            is "pointer_speed"
+                if n >= 1 and n <= 20 then
+                    s.pointer_speed = n
+                    finer = true
+                end
+            is "pad_speed"
+                if n >= 1 and n <= 20 then
+                    s.pad_speed = n
+                end
+            is "pointer_accel"
+                if n <= 1 then
+                    s.pointer_accel = on
+                end
+            is "keyboard"
+                if n < 250 then
+                    s.keyboard = n
+                end
+            is "keyboard2"
+                if n < 250 then
+                    s.keyboard2 = n
+                end
+            is "scroll"
+                if n < lists.scrolls then
+                    s.scroll = n
+                end
+            is "refresh"
+                if n <= 100000 then
+                    s.refresh = n
+                end
+            is "place"
+                if n <= lists.places then
+                    s.place = n
+                end
+            is "voice"
+                if n < lists.voices then
+                    s.voice = n
+                end
+            is "speech_speed"
+                if n < lists.speech_speeds then
+                    s.speech_speed = n
+                end
+            is "read_notices"
+                if n <= 1 then
+                    s.read_notices = on
+                end
+            is "natural_voice"
+                if n <= 1 then
+                    s.natural_voice = on
+                end
+            is "colours"
+                if n < lists.colours then
+                    s.colours = n
+                end
+            is "bold_text"
+                if n <= 1 then
+                    s.bold_text = on
+                end
+            is "magnifier"
+                if n < lists.magnifiers then
+                    s.magnifier = n
+                end
+            is "kids"
+                if n <= 1 then
+                    s.kids = on
+                end
+            is "kids_pin"
+                if n <= lists.no_pin then
+                    s.kids_pin = n
+                end
+            is "kids_apps"
+                if n < shifted(lists.kids_choices) then
+                    s.kids_apps = n
+                end
+            is "kids_break"
+                if n < lists.breaks then
+                    s.kids_break = n
+                end
+            is "bedtime"
+                if n < lists.bedtimes then
+                    s.bedtime = n
+                end
+            is "deep_idle"
+                if n <= 3 then
+                    s.deep_idle = n
+                end
+            is "deeper_idle"
+                if n <= 4 then
+                    s.deeper_idle = n
+                end
+            is "iommu"
+                if n <= 4 then
+                    s.iommu = n
+                end
+            is "numbers"
+                if n <= 2 then
+                    s.numbers = n
+                end
+            is "engines"
+                if n <= 255 then
+                    s.engines = n
+                end
+            is "local_network"
+                s.local_network = n is not 0
+            else
+        end
+    end
+    if not size_fits(lists, s.size, wide, tall) then
+        s.size = 0
+    end
+    if not finer then
+        s.pointer_speed = [6, 10, 14][min(s.mouse, 2) + 1]
+        s.pad_speed = s.pointer_speed
+    end
+    return s
+end
+
+-- Two to the power of a count.
+function shifted(n: whole) returns whole
+    var v = 1
+    repeat n times
+        v = v * 2
+    end
+    return v
+end
+
+function bit(t: truth) returns whole
+    if t then
+        return 1
+    end
+    return 0
+end
+
+-- The settings as their file has them.
+function settings_text(s: Settings) returns text
+    var t = "background={s.background}\nsize={s.size}\nclock24={bit(s.clock24)}\nshow_date={bit(s.show_date)}\nmouse={s.mouse}\n"
+    t = t & "install_notice={bit(s.install_notice)}\nsaver={s.saver}\nsaver_wait={s.saver_wait}\nslide_time={s.slide_time}\n"
+    t = t & "shuffle={bit(s.shuffle)}\nspelling={s.spelling}\nresolution={s.res_wide}x{s.res_tall}\nscreens={s.screens}\n"
+    t = t & "main_screen={s.main_screen}\nside={s.side}\nalign={s.align}\ndock_all={bit(s.dock_all)}\nsound_out={s.sound_out}\n"
+    t = t & "volume={s.volume}\ndst={bit(s.dst_auto)}\ndst_on={s.dst_on}\nsleep_wait={s.sleep_wait}\n"
+    t = t & "lid_sleep={bit(s.lid_sleep)}\ndeep_sleep={bit(s.deep_sleep)}\ndeep_chosen={bit(s.deep_chosen)}\n"
+    t = t & "deep_pending={bit(s.deep_pending)}\n"
+    t = t & "pointer={s.pointer}\npointer_dark={bit(s.pointer_dark)}\nshake_find={bit(s.shake_find)}\n"
+    t = t & "dbl_speed={s.dbl_speed}\none_click={bit(s.one_click)}\nsteady={bit(s.steady)}\n"
+    t = t & "pointer_speed={s.pointer_speed}\npad_speed={s.pad_speed}\npointer_accel={bit(s.pointer_accel)}\n"
+    t = t & "scroll={s.scroll}\nrefresh={s.refresh}\nplace={s.place}\n"
+    t = t & "voice={s.voice}\nspeech_speed={s.speech_speed}\nread_notices={bit(s.read_notices)}\n"
+    t = t & "natural_voice={bit(s.natural_voice)}\n"
+    t = t & "colours={s.colours}\nbold_text={bit(s.bold_text)}\nmagnifier={s.magnifier}\n"
+    t = t & "kids={bit(s.kids)}\nkids_pin={s.kids_pin}\nkids_apps={s.kids_apps}\n"
+    t = t & "kids_break={s.kids_break}\nbedtime={s.bedtime}\n"
+    t = t & "keyboard={s.keyboard}\nkeyboard2={s.keyboard2}\n"
+    t = t & "deep_idle={s.deep_idle}\ndeeper_idle={s.deeper_idle}\niommu={s.iommu}\nengines={s.engines}\nnumbers={s.numbers}\n"
+    t = t & "local_network={bit(s.local_network)}\n"
+    t = t & "slide_clock={bit(s.slide_clock)}\nslide_album={bit(s.slide_album)}\nslide_fill={bit(s.slide_fill)}\n"
+    t = t & "bass={s.bass}\ntreble={s.treble}\nvoices={bit(s.voices)}\neven={bit(s.even)}\n"
+    t = t & "night={s.night}\nwarmth={s.warmth}\naccent={s.accent}\n"
+    return t
+end

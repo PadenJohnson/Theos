@@ -1,0 +1,346 @@
+-- What the firmware's ACPI tables say about the computer, read in Bravo, early at start: where
+-- the tables are (the RSDP and the root table's pointers, each table's length); on PCs the
+-- interrupt controllers (the MADT's I/O APICs, the old ISA interrupts wired otherwise, the
+-- cores' local APICs) and the clocks to measure others against (the HPET, the ACPI timer);
+-- on 64-bit ARM the interrupt controller and the cores (MADT), PCI configuration space
+-- (MCFG), the serial port (SPCR), how to turn off (FADT), and which Raspberry Pi it is. One
+-- of the kernel's parts: src/firmware.rs finds the tables in memory and hands their bytes
+-- here. Step for step as Theos's Rust did it before (`tools/bravotest` holds it against
+-- that). Bytes are counted from 0, as the standard counts them.
+
+use machine
+
+record Root
+    -- The root table's place, and whether its pointers are 64-bit (the XSDT) or 32 (RSDT).
+    place: whole
+    wide: truth
+end
+
+record IoApic
+    id: whole
+    address: whole
+    gsi_base: whole
+end
+
+-- An old ISA interrupt that arrives as another (`gsi`), or another way (`flags`: polarity
+-- in bits 0 and 1, trigger mode in 2 and 3).
+record Override
+    irq: whole
+    gsi: whole
+    flags: whole
+end
+
+record Madt
+    apics: list of IoApic
+    overrides: list of Override
+    -- There are the old 8259 interrupt controllers too.
+    pcat: truth
+end
+
+-- The ACPI power-management timer: where it is, in memory or I/O space, and whether it's 32
+-- bits wide (else 24).
+record PmTimer
+    place: whole
+    mmio: truth
+    wide: truth
+end
+
+-- The generic interrupt controller: its distributor's and CPU interface's places, version.
+record Gic
+    distributor: whole
+    cpu: whole
+    version: whole
+end
+
+-- PCI configuration space in memory: where, its segment, its first and last bus.
+record Ecam
+    base: whole
+    segment: whole
+    first: whole
+    last: whole
+end
+
+record Uart
+    base: whole
+    kind: whole
+end
+
+function u16(b: list of byte, at: whole) returns whole
+    return b[at + 1] + b[at + 2] * 256
+end
+
+function u32(b: list of byte, at: whole) returns whole
+    return u16(b, at) + u16(b, at + 2) * 65536
+end
+
+-- Eight bytes, the lowest first (all 64 bits, as a whole number's bits).
+function u64(b: list of byte, at: whole) returns whole
+    return unsigned(b, at + 1, 8)
+end
+
+-- Whether the bytes from `at` are these letters.
+function says(b: list of byte, at: whole, letters: text) returns truth
+    let l = bytes_of_text(letters)
+    if at + count(l) > count(b) then
+        return false
+    end
+    for k from 1 to count(l)
+        if b[at + k] is not l[k] then
+            return false
+        end
+    end
+    return true
+end
+
+-- The RSDP's first 36 bytes: where the root table is (nothing if they aren't an RSDP).
+-- ACPI 2.0 and later: the XSDT, with 64-bit pointers; before, the RSDT, with 32.
+function root(rsdp: list of byte) returns maybe Root
+    if count(rsdp) < 36 or not says(rsdp, 0, "RSD PTR ") then
+        return nothing
+    end
+    if rsdp[16] >= 2 and u64(rsdp, 24) is not 0 then
+        return Root(place: u64(rsdp, 24), wide: true)
+    end
+    return Root(place: u32(rsdp, 16), wide: false)
+end
+
+-- A table's length from its header's first 36 bytes, if it's one worth reading (36 bytes to
+-- 16 MB).
+function length(head: list of byte) returns maybe whole
+    if count(head) < 8 then
+        return nothing
+    end
+    let n = u32(head, 4)
+    if n >= 36 and n < 16777216 then
+        return n
+    end
+    return nothing
+end
+
+-- The root table's pointers to the other tables.
+function pointers(table: list of byte, wide: truth) returns list of whole
+    var step = 4
+    if wide then
+        step = 8
+    end
+    var out: list of whole = []
+    var at = 36
+    while at + step <= count(table)
+        if wide then
+            add(change out, u64(table, at))
+        else
+            add(change out, u32(table, at))
+        end
+        at = at + step
+    end
+    return out
+end
+
+-- The MADT's entries from byte 44: each its kind and length (none past a broken one).
+-- (Each entry's place, from 0, in the list.)
+function entries(m: list of byte) returns list of whole
+    var out: list of whole = []
+    var at = 44
+    while at + 2 <= count(m)
+        let size = m[at + 2]
+        if size < 2 or at + size > count(m) then
+            leave
+        end
+        add(change out, at)
+        at = at + size
+    end
+    return out
+end
+
+-- What the MADT says on a PC: the I/O APICs, the overrides, the old controllers too.
+function ioapics(m: list of byte) returns Madt
+    var apics: list of IoApic = []
+    var overrides: list of Override = []
+    for each at in entries(m)
+        let kind = m[at + 1]
+        let size = m[at + 2]
+        if kind is 1 and size >= 12 then
+            add(
+                change apics,
+                IoApic(id: m[at + 3], address: u32(m, at + 4), gsi_base: u32(m, at + 8)),
+            )
+        else if kind is 2 and size >= 10 and m[at + 3] is 0 then
+            add(
+                change overrides,
+                Override(irq: m[at + 4], gsi: u32(m, at + 4), flags: u16(m, at + 8)),
+            )
+        end
+    end
+    return Madt(
+        apics: apics,
+        overrides: overrides,
+        pcat: count(m) >= 44 and bits_and(u32(m, 40), 1) is not 0,
+    )
+end
+
+-- The cores the MADT lists as enabled: their local APIC IDs (x2APIC ones too), each once.
+function local_apics(m: list of byte) returns list of whole
+    var ids: list of whole = []
+    for each at in entries(m)
+        let kind = m[at + 1]
+        let size = m[at + 2]
+        var id = -1
+        if kind is 0 and size >= 8 and bits_and(u32(m, at + 4), 1) is not 0 then
+            id = m[at + 4]
+        else if kind is 9 and size >= 16 and bits_and(u32(m, at + 8), 1) is not 0 then
+            id = u32(m, at + 4)
+        end
+        if id >= 0 and not contains(ids, id) then
+            add(change ids, id)
+        end
+    end
+    return ids
+end
+
+-- Where an ISA interrupt arrives, and how: [GSI, flags].
+function isa_route(overrides: list of Override, irq: whole) returns list of whole
+    for each o in overrides
+        if o.irq is irq then
+            return [o.gsi, o.flags]
+        end
+    end
+    return [irq, 0]
+end
+
+-- The HPET's registers' place (memory space only), if it lists one.
+function hpet(t: list of byte) returns maybe whole
+    if count(t) >= 56 and t[41] is 0 then
+        let place = u64(t, 44)
+        if place is not 0 then
+            return place
+        end
+    end
+    return nothing
+end
+
+-- The ACPI power-management timer, from the FADT (not on "hardware-reduced" computers).
+function pm_timer(f: list of byte) returns maybe PmTimer
+    let wide = count(f) > 116 and bits_and(u32(f, 112), 256) is not 0
+    if count(f) >= 220 and u64(f, 212) is not 0 then
+        -- (X_PM_TMR_BLK: 0 memory, 1 I/O.)
+        if f[209] is 0 then
+            return PmTimer(place: u64(f, 212), mmio: true, wide: wide)
+        end
+        if f[209] is 1 then
+            return PmTimer(place: u64(f, 212), mmio: false, wide: wide)
+        end
+    end
+    if count(f) >= 80 and u32(f, 76) is not 0 then
+        return PmTimer(place: u32(f, 76), mmio: false, wide: wide)
+    end
+    return nothing
+end
+
+-- The generic interrupt controller (64-bit ARM), from the MADT.
+function gic(m: list of byte) returns maybe Gic
+    var distributor = 0
+    var cpu = 0
+    var version = 2
+    for each at in entries(m)
+        let kind = m[at + 1]
+        let size = m[at + 2]
+        if kind is 0x0B and size >= 76 and cpu is 0 then
+            cpu = u64(m, at + 32)
+        else if kind is 0x0C and size >= 24 then
+            distributor = u64(m, at + 8)
+            if m[at + 21] is not 0 then
+                version = m[at + 21]
+            end
+        end
+    end
+    if distributor is 0 then
+        return nothing
+    end
+    return Gic(distributor: distributor, cpu: cpu, version: version)
+end
+
+-- How many cores the MADT lists as enabled (64-bit ARM), at least one.
+function cpu_count(m: list of byte) returns whole
+    var n = 0
+    for each at in entries(m)
+        if m[at + 1] is 0x0B and m[at + 2] >= 16 and bits_and(u32(m, at + 12), 1) is not 0 then
+            n = n + 1
+        end
+    end
+    return max(n, 1)
+end
+
+-- PCI configuration space in memory, each range the MCFG lists.
+function ecam(m: list of byte) returns list of Ecam
+    var out: list of Ecam = []
+    var at = 44
+    while at + 16 <= count(m)
+        add(
+            change out,
+            Ecam(base: u64(m, at), segment: u16(m, at + 8), first: m[at + 11], last: m[at + 12]),
+        )
+        at = at + 16
+    end
+    return out
+end
+
+-- The serial port the SPCR names (kind 3 an ARM PL011, 0x10 the Broadcom "mini UART").
+function uart(s: list of byte) returns maybe Uart
+    if count(s) < 52 then
+        return nothing
+    end
+    let base = u64(s, 44)
+    if base is 0 then
+        return nothing
+    end
+    return Uart(base: base, kind: s[37])
+end
+
+-- PSCI (turning off and restarting) through HVC, in a virtual machine, rather than SMC.
+function psci_hvc(f: list of byte) returns truth
+    return count(f) > 130 and bits_and(u16(f, 129), 2) is not 0
+end
+
+-- The DSDT's place, from the FADT (0: none; a FADT too short to say is none too, where the
+-- Rust read past its end).
+function dsdt_place(f: list of byte) returns whole
+    if count(f) < 44 then
+        return 0
+    end
+    var x = 0
+    if count(f) >= 148 then
+        x = u64(f, 140)
+    end
+    if x is not 0 then
+        return x
+    end
+    return u32(f, 40)
+end
+
+-- Which Raspberry Pi a table's header says it's from (4 or 5; 0: neither): the Pi 4's UEFI
+-- firmware names its USB controller's or PCI Express's table for it, the Pi 5's its own.
+function raspberry_pi(head: list of byte) returns whole
+    if count(head) < 24 or not says(head, 10, "RPIFDN") then
+        return 0
+    end
+    if says(head, 16, "RPI4XHCI") or says(head, 16, "RPI4PCIE") then
+        return 4
+    end
+    if says(head, 16, "RPI5") then
+        return 5
+    end
+    return 0
+end
+
+-- Where the Raspberry Pi 5's firmware wrote RP1's place into the DSDT (`Name (PBAR, ...)`),
+-- if it did.
+function rp1_place(d: list of byte) returns maybe whole
+    var at = 0
+    while at + 14 <= count(d)
+        if d[at + 1] is 0x08 and d[at + 6] is 0x0E and says(d, at + 1, "PBAR") then
+            return u64(d, at + 6)
+        end
+        at = at + 1
+    end
+    return nothing
+end

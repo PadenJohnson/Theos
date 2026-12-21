@@ -1,7 +1,15 @@
-//! User settings, saved as a small text file ("Settings.txt") in the Theos library.
+//! User settings, saved as a small text file ("Settings.txt") in the Theos library. The file is
+//! read and written, each choice checked, and the settings on a new computer made, by the
+//! kernel's part in Bravo `parts/settings.bravo`; the lists Settings shows are here, and say how
+//! many choices each has (`lists`).
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+use crate::parts::Val;
 
 use crate::gfx::rgb;
 
@@ -281,83 +289,14 @@ impl Settings {
 
     /// First-boot defaults: bigger text on very high-resolution screens.
     pub fn defaults(screen_w: usize, screen_h: usize) -> Settings {
-        let mut s = Settings {
-            background: crate::wallpaper::DEFAULT,
-            size: 0,
-            clock24: false,
-            show_date: true,
-            mouse: 1,
-            install_notice: false,
-            saver: 0,
-            saver_wait: 1,
-            slide_time: 1,
-            shuffle: true,
-            slide_clock: true,
-            slide_album: true,
-            slide_fill: false,
-            spelling: 0,
-            resolution: (0, 0),
-            screens: 0,
-            main_screen: 0,
-            side: 1,
-            align: 1,
-            dock_all: true,
-            sound_out: crate::hda::AUTO,
-            volume: 100,
-            bass: 1,
-            treble: 1,
-            voices: false,
-            even: false,
-            night: 0,
-            warmth: 1,
-            accent: 0,
-            dst_auto: true,
-            dst_on: None,
-            sleep_wait: 3,
-            lid_sleep: true,
-            deep_sleep: true,
-            deep_chosen: false,
-            deep_pending: false,
-            pointer: 0,
-            pointer_dark: false,
-            shake_find: true,
-            dbl_speed: 0,
-            one_click: false,
-            steady: true,
-            pointer_speed: 10,
-            pad_speed: 10,
-            pointer_accel: false,
-            keyboard: 0,
-            keyboard2: 0,
-            scroll: 1,
-            refresh: 0,
-            place: 0,
-            voice: 0,
-            speech_speed: 1,
-            read_notices: false,
-            natural_voice: true,
-            colours: 0,
-            bold_text: false,
-            magnifier: 0,
-            kids: false,
-            kids_pin: NO_PIN,
-            kids_apps: KIDS_DEFAULT,
-            kids_break: 0,
-            bedtime: 0,
-            deep_idle: 0,
-            deeper_idle: 0,
-            iommu: 0,
-            numbers: 0,
-            engines: 0,
-            local_network: false,
-        };
-        for i in (0..SIZES.len()).rev() {
-            if screen_w >= 2400 && s.size_fits(i, screen_w, screen_h) {
-                s.size = i;
-                break;
+        match ask("defaults", vec![lists(), Val::Whole(screen_w as i64), Val::Whole(screen_h as i64)]) {
+            Some(v) => Settings::of_val(&v),
+            None => {
+                kprintln!("settings: the settings' part didn't answer");
+                UNREAD.store(true, Relaxed);
+                Settings::of_val(&Val::Nothing)
             }
         }
-        s
     }
 
     /// The reading-aloud voice these settings choose.
@@ -386,8 +325,7 @@ impl Settings {
 
     /// Would size `i` leave enough room on this screen?
     pub fn size_fits(&self, i: usize, screen_w: usize, screen_h: usize) -> bool {
-        let s = SIZES[i].1 as usize;
-        screen_w * 2 / s >= MIN_W && screen_h * 2 / s >= MIN_H
+        i < SIZES.len() && ask("size_fits", vec![lists(), Val::Whole(i as i64), Val::Whole(screen_w as i64), Val::Whole(screen_h as i64)]).is_some_and(|v| v.truth())
     }
 
     /// An extended desktop: the second screen next to the first as `side` and `align` say.
@@ -411,22 +349,13 @@ impl Settings {
         (size, [((-x0) as usize, (-y0) as usize, one.0, one.1), ((x2 - x0) as usize, (y2 - y0) as usize, two.0, two.1)])
     }
 
-    pub fn to_text(&self) -> String {
-        let mut t = self.to_text_old();
-        t += &format!("pointer={}\npointer_dark={}\nshake_find={}\n", self.pointer, self.pointer_dark as u8, self.shake_find as u8);
-        t += &format!("dbl_speed={}\none_click={}\nsteady={}\n", self.dbl_speed, self.one_click as u8, self.steady as u8);
-        t += &format!("pointer_speed={}\npad_speed={}\npointer_accel={}\nscroll={}\nrefresh={}\nplace={}\n", self.pointer_speed, self.pad_speed, self.pointer_accel as u8, self.scroll, self.refresh, self.place);
-        t += &format!("voice={}\nspeech_speed={}\nread_notices={}\nnatural_voice={}\n", self.voice, self.speech_speed, self.read_notices as u8, self.natural_voice as u8);
-        t += &format!("colours={}\nbold_text={}\nmagnifier={}\n", self.colours, self.bold_text as u8, self.magnifier);
-        t += &format!("kids={}\nkids_pin={}\nkids_apps={}\n", self.kids as u8, self.kids_pin, self.kids_apps);
-        t += &format!("kids_break={}\nbedtime={}\n", self.kids_break, self.bedtime);
-        t += &format!("keyboard={}\nkeyboard2={}\n", self.keyboard, self.keyboard2);
-        t += &format!("deep_idle={}\ndeeper_idle={}\niommu={}\nengines={}\nnumbers={}\n", self.deep_idle, self.deeper_idle, self.iommu, self.engines, self.numbers);
-        t += &format!("local_network={}\n", self.local_network as u8);
-        t += &format!("slide_clock={}\nslide_album={}\nslide_fill={}\n", self.slide_clock as u8, self.slide_album as u8, self.slide_fill as u8);
-        t += &format!("bass={}\ntreble={}\nvoices={}\neven={}\n", self.bass, self.treble, self.voices as u8, self.even as u8);
-        t += &format!("night={}\nwarmth={}\naccent={}\n", self.night, self.warmth, self.accent);
-        t
+    /// The settings as their file has them (None: a settings file couldn't be read this time,
+    /// or this couldn't be made, so nothing is saved over what's there).
+    pub fn to_text(&self) -> Option<String> {
+        if UNREAD.load(Relaxed) {
+            return None;
+        }
+        ask("settings_text", vec![self.to_val()]).map(|v| v.text())
     }
 
     /// The sound choices as `soundfx` takes them.
@@ -434,117 +363,119 @@ impl Settings {
         crate::soundfx::Tone { bass: TONE_STEPS[self.bass.min(TONE_STEPS.len() - 1)].1, treble: TONE_STEPS[self.treble.min(TONE_STEPS.len() - 1)].1, voices: self.voices, even: self.even }
     }
 
-    fn to_text_old(&self) -> String {
-        format!(
-            "background={}\nsize={}\nclock24={}\nshow_date={}\nmouse={}\ninstall_notice={}\nsaver={}\nsaver_wait={}\nslide_time={}\nshuffle={}\nspelling={}\nresolution={}x{}\nscreens={}\nmain_screen={}\nside={}\nalign={}\ndock_all={}\nsound_out={}\nvolume={}\ndst={}\ndst_on={}\nsleep_wait={}\nlid_sleep={}\ndeep_sleep={}\ndeep_chosen={}\ndeep_pending={}\n",
-            self.background, self.size, self.clock24 as u8, self.show_date as u8, self.mouse, self.install_notice as u8, self.saver, self.saver_wait, self.slide_time, self.shuffle as u8, self.spelling, self.resolution.0, self.resolution.1,
-            self.screens, self.main_screen, self.side, self.align, self.dock_all as u8, self.sound_out, self.volume,
-            self.dst_auto as u8,
-            match self.dst_on { Some(true) => 1, Some(false) => 0, None => 2 },
-            self.sleep_wait,
-            self.lid_sleep as u8,
-            self.deep_sleep as u8,
-            self.deep_chosen as u8,
-            self.deep_pending as u8
+    pub fn from_text(text: &str, screen_w: usize, screen_h: usize) -> Settings {
+        match ask("read_settings", vec![Val::Text(String::from(text)), lists(), Val::Whole(screen_w as i64), Val::Whole(screen_h as i64)]) {
+            Some(v) => Settings::of_val(&v),
+            None => {
+                kprintln!("settings: a settings file couldn't be read, so none is written over");
+                UNREAD.store(true, Relaxed);
+                Settings::defaults(screen_w, screen_h)
+            }
+        }
+    }
+
+    /// As the part's record has them.
+    fn to_val(&self) -> Val {
+        let w = |n: u64| Val::Whole(n as i64);
+        let b = Val::Truth;
+        let s = self;
+        Val::Record(
+            String::from("Settings"),
+            vec![
+                w(s.background as u64), w(s.size as u64), b(s.clock24), b(s.show_date), w(s.mouse as u64), b(s.install_notice), w(s.saver as u64), w(s.saver_wait as u64), w(s.slide_time as u64), b(s.shuffle), b(s.slide_clock), b(s.slide_album),
+                b(s.slide_fill), w(s.spelling as u64), w(s.resolution.0 as u64), w(s.resolution.1 as u64), w(s.screens as u64), w(s.main_screen as u64), w(s.side as u64), w(s.align as u64), b(s.dock_all), w(s.sound_out as u64),
+                w(s.volume as u64), w(s.bass as u64), w(s.treble as u64), b(s.voices), b(s.even), w(s.night as u64), w(s.warmth as u64), w(s.accent as u64), b(s.dst_auto),
+                w(match s.dst_on {
+                    Some(true) => 1,
+                    Some(false) => 0,
+                    None => 2,
+                }),
+                w(s.sleep_wait as u64), b(s.lid_sleep), b(s.deep_sleep), b(s.deep_chosen), b(s.deep_pending), w(s.pointer as u64), b(s.pointer_dark), b(s.shake_find), w(s.dbl_speed as u64), b(s.one_click), b(s.steady),
+                w(s.pointer_speed as u64), w(s.pad_speed as u64), b(s.pointer_accel), w(s.keyboard as u64), w(s.keyboard2 as u64), w(s.scroll as u64), w(s.refresh as u64), w(s.place as u64), w(s.voice as u64), w(s.speech_speed as u64),
+                b(s.read_notices), b(s.natural_voice), w(s.colours as u64), b(s.bold_text), w(s.magnifier as u64), b(s.kids), w(s.kids_pin as u64), w(s.kids_apps as u64), w(s.kids_break as u64), w(s.bedtime as u64), w(s.deep_idle as u64),
+                w(s.deeper_idle as u64), w(s.iommu as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network),
+            ],
         )
     }
 
-    pub fn from_text(text: &str, screen_w: usize, screen_h: usize) -> Settings {
-        let mut s = Settings::defaults(screen_w, screen_h);
-        // (A Settings.txt from before the finer pointer speeds: its Slow, Normal or Fast.)
-        let mut finer = false;
-        for line in text.lines() {
-            let Some((k, v)) = line.split_once('=') else { continue };
-            let n: usize = v.trim().parse().unwrap_or(usize::MAX);
-            if k.trim() == "resolution" {
-                let mut it = v.trim().split('x').map(|p| p.trim().parse::<u32>().unwrap_or(0));
-                if let (Some(rw), Some(rh)) = (it.next(), it.next()) {
-                    s.resolution = (rw, rh);
-                }
-                continue;
-            }
-            match k.trim() {
-                "background" if n < crate::wallpaper::COUNT => s.background = n,
-                "size" if n < SIZES.len() => s.size = n,
-                "clock24" if n <= 1 => s.clock24 = n == 1,
-                "show_date" if n <= 1 => s.show_date = n == 1,
-                "mouse" if n < MOUSE.len() => s.mouse = n,
-                "install_notice" if n <= 1 => s.install_notice = n == 1,
-                "saver" if n < SAVERS.len() => s.saver = n,
-                "saver_wait" if n < SAVER_WAIT.len() => s.saver_wait = n,
-                "slide_time" if n < SLIDE_TIME.len() => s.slide_time = n,
-                "shuffle" if n <= 1 => s.shuffle = n == 1,
-                "slide_clock" if n <= 1 => s.slide_clock = n == 1,
-                "slide_album" if n <= 1 => s.slide_album = n == 1,
-                "slide_fill" if n <= 1 => s.slide_fill = n == 1,
-                "spelling" if n < crate::spell::CHOICES.len() => s.spelling = n,
-                "screens" if n < SCREENS.len() => s.screens = n,
-                "main_screen" if n <= 1 => s.main_screen = n,
-                "side" if n < SIDES.len() => s.side = n,
-                "align" if n < ALIGNS_SIDE.len() => s.align = n,
-                "dock_all" if n <= 1 => s.dock_all = n == 1,
-                "sound_out" if n <= u32::MAX as usize => s.sound_out = n as u32,
-                "volume" if n <= 100 => s.volume = n as u8,
-                "bass" if n < TONE_STEPS.len() => s.bass = n,
-                "treble" if n < TONE_STEPS.len() => s.treble = n,
-                "voices" if n <= 1 => s.voices = n == 1,
-                "even" if n <= 1 => s.even = n == 1,
-                "night" if n < NIGHT.len() => s.night = n,
-                "warmth" if n < WARMTH.len() => s.warmth = n,
-                "accent" if n <= 1 => s.accent = n,
-                "dst" if n <= 1 => s.dst_auto = n == 1,
-                "dst_on" if n <= 1 => s.dst_on = Some(n == 1),
-                "sleep_wait" if n < SLEEP_WAIT.len() => s.sleep_wait = n,
-                "lid_sleep" if n <= 1 => s.lid_sleep = n == 1,
-                "deep_sleep" if n <= 1 => s.deep_sleep = n == 1,
-                "deep_chosen" if n <= 1 => s.deep_chosen = n == 1,
-                "deep_pending" if n <= 1 => s.deep_pending = n == 1,
-                "pointer" if n < POINTER_SIZES.len() => s.pointer = n,
-                "pointer_dark" if n <= 1 => s.pointer_dark = n == 1,
-                "shake_find" if n <= 1 => s.shake_find = n == 1,
-                "dbl_speed" if n < DOUBLE_CLICK.len() => s.dbl_speed = n,
-                "one_click" if n <= 1 => s.one_click = n == 1,
-                "steady" if n <= 1 => s.steady = n == 1,
-                "pointer_speed" if (1..=20).contains(&n) => {
-                    s.pointer_speed = n as u8;
-                    finer = true;
-                }
-                "pad_speed" if (1..=20).contains(&n) => s.pad_speed = n as u8,
-                "pointer_accel" if n <= 1 => s.pointer_accel = n == 1,
-                "keyboard" if n < 250 => s.keyboard = n as u8,
-                "keyboard2" if n < 250 => s.keyboard2 = n as u8,
-                "scroll" if n < SCROLL_SPEEDS.len() => s.scroll = n,
-                "refresh" if n <= 100_000 => s.refresh = n as u32,
-                "place" if n <= crate::places::count() => s.place = n as u16,
-                "voice" if n < VOICES.len() => s.voice = n,
-                "speech_speed" if n < SPEECH_SPEEDS.len() => s.speech_speed = n,
-                "read_notices" if n <= 1 => s.read_notices = n == 1,
-                "natural_voice" if n <= 1 => s.natural_voice = n == 1,
-                "colours" if n < COLOURS.len() => s.colours = n,
-                "bold_text" if n <= 1 => s.bold_text = n == 1,
-                "magnifier" if n < MAGNIFIER.len() => s.magnifier = n,
-                "kids" if n <= 1 => s.kids = n == 1,
-                "kids_pin" if n <= NO_PIN as usize => s.kids_pin = n as u32,
-                "kids_apps" if n < 1 << KIDS_CHOICES.len() => s.kids_apps = n as u32,
-                "kids_break" if n < BREAKS.len() => s.kids_break = n,
-                "bedtime" if n < BEDTIMES.len() => s.bedtime = n,
-                "deep_idle" if n <= 3 => s.deep_idle = n as u8,
-                "deeper_idle" if n <= 4 => s.deeper_idle = n as u8,
-                "iommu" if n <= 4 => s.iommu = n as u8,
-                "numbers" if n <= 2 => s.numbers = n as u8,
-                "engines" if n <= 255 => s.engines = n as u8,
-                "local_network" => s.local_network = n != 0,
-                _ => {}
-            }
+    /// From the part's record (a field that isn't there: 0, or off).
+    fn of_val(v: &Val) -> Settings {
+        let f: Vec<u64> = (0..69).map(|k| v.field(k).whole().max(0) as u64).collect();
+        let t = |i: usize| v.field(i).truth();
+        Settings {
+            background: f[0] as usize,
+            size: f[1] as usize,
+            clock24: t(2),
+            show_date: t(3),
+            mouse: f[4] as usize,
+            install_notice: t(5),
+            saver: f[6] as usize,
+            saver_wait: f[7] as usize,
+            slide_time: f[8] as usize,
+            shuffle: t(9),
+            slide_clock: t(10),
+            slide_album: t(11),
+            slide_fill: t(12),
+            spelling: f[13] as usize,
+            resolution: (f[14] as u32, f[15] as u32),
+            screens: f[16] as usize,
+            main_screen: f[17] as usize,
+            side: f[18] as usize,
+            align: f[19] as usize,
+            dock_all: t(20),
+            sound_out: f[21] as u32,
+            volume: f[22] as u8,
+            bass: f[23] as usize,
+            treble: f[24] as usize,
+            voices: t(25),
+            even: t(26),
+            night: f[27] as usize,
+            warmth: f[28] as usize,
+            accent: f[29] as usize,
+            dst_auto: t(30),
+            dst_on: match f[31] {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            },
+            sleep_wait: f[32] as usize,
+            lid_sleep: t(33),
+            deep_sleep: t(34),
+            deep_chosen: t(35),
+            deep_pending: t(36),
+            pointer: f[37] as usize,
+            pointer_dark: t(38),
+            shake_find: t(39),
+            dbl_speed: f[40] as usize,
+            one_click: t(41),
+            steady: t(42),
+            pointer_speed: f[43] as u8,
+            pad_speed: f[44] as u8,
+            pointer_accel: t(45),
+            keyboard: f[46] as u8,
+            keyboard2: f[47] as u8,
+            scroll: f[48] as usize,
+            refresh: f[49] as u32,
+            place: f[50] as u16,
+            voice: f[51] as usize,
+            speech_speed: f[52] as usize,
+            read_notices: t(53),
+            natural_voice: t(54),
+            colours: f[55] as usize,
+            bold_text: t(56),
+            magnifier: f[57] as usize,
+            kids: t(58),
+            kids_pin: f[59] as u32,
+            kids_apps: f[60] as u32,
+            kids_break: f[61] as usize,
+            bedtime: f[62] as usize,
+            deep_idle: f[63] as u8,
+            deeper_idle: f[64] as u8,
+            iommu: f[65] as u8,
+            numbers: f[66] as u8,
+            engines: f[67] as u8,
+            local_network: t(68),
         }
-        if !s.size_fits(s.size, screen_w, screen_h) {
-            s.size = 0;
-        }
-        if !finer {
-            s.pointer_speed = [6, 10, 14][s.mouse.min(2)];
-            s.pad_speed = s.pointer_speed;
-        }
-        s
     }
 
     /// "3:07 PM" or "15:07".
@@ -559,6 +490,55 @@ impl Settings {
 }
 
 pub const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/// A settings file couldn't be read this time: none is written over (`to_text`).
+static UNREAD: AtomicBool = AtomicBool::new(false);
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("settings", function, args)
+}
+
+/// How many choices each of Settings' lists has (and the few things the part needs from the
+/// rest of the kernel), as the part takes them (`Lists`).
+fn lists() -> Val {
+    let w = |n: usize| Val::Whole(n as i64);
+    Val::Record(
+        String::from("Lists"),
+        vec![
+            w(crate::wallpaper::COUNT),
+            w(crate::wallpaper::DEFAULT),
+            Val::List(SIZES.iter().map(|z| Val::Whole(z.1 as i64)).collect()),
+            w(MIN_W),
+            w(MIN_H),
+            w(MOUSE.len()),
+            w(SAVERS.len()),
+            w(SAVER_WAIT.len()),
+            w(SLIDE_TIME.len()),
+            w(crate::spell::CHOICES.len()),
+            w(SCREENS.len()),
+            w(SIDES.len()),
+            w(ALIGNS_SIDE.len()),
+            w(TONE_STEPS.len()),
+            w(NIGHT.len()),
+            w(WARMTH.len()),
+            w(SLEEP_WAIT.len()),
+            w(POINTER_SIZES.len()),
+            w(DOUBLE_CLICK.len()),
+            w(SCROLL_SPEEDS.len()),
+            w(crate::places::count()),
+            w(VOICES.len()),
+            w(SPEECH_SPEEDS.len()),
+            w(COLOURS.len()),
+            w(MAGNIFIER.len()),
+            w(KIDS_CHOICES.len()),
+            w(BREAKS.len()),
+            w(BEDTIMES.len()),
+            Val::Whole(crate::hda::AUTO as i64),
+            Val::Whole(NO_PIN as i64),
+            Val::Whole(KIDS_DEFAULT as i64),
+        ],
+    )
+}
 
 /// The 24-hour clock setting, for text drawn away from the settings (file lists' times).
 static CLOCK24: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);

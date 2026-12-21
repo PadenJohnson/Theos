@@ -1,0 +1,236 @@
+-- The local network's words in Bravo: what a network card is called, from its PCI numbers
+-- (and whether it's a Wi-Fi one), and the Wi-Fi networks saved ("WiFi.txt": a line each,
+-- the network's name and its key in hexadecimal; the key is worked out from the password and
+-- the name, and the password itself isn't kept). One of the kernel's parts: src/lan.rs asks
+-- it. Step for step as Theos's Rust did it before (`tools/bravotest` holds it against that).
+
+use machine
+
+record Card
+    name: text
+    wireless: truth
+end
+
+-- A saved network: its name's bytes and its key's 32.
+record Saved
+    name: list of byte
+    key: list of byte
+end
+
+function hex(n: whole, wide: whole) returns text
+    let figures = "0123456789abcdef"
+    var t = ""
+    var v = n
+    while v > 0
+        let f = bits_and(v, 15) + 1
+        t = part(figures, f, f) & t
+        v = shift_right(v, 4)
+    end
+    while count(t) < wide
+        t = "0" & t
+    end
+    return t
+end
+
+-- What a network card is called, from its PCI vendor and device numbers and its subclass.
+function card(vendor: whole, device: whole, subclass: whole) returns Card
+    let wifi = subclass is 0x80 or vendor is 0x168C or vendor is 0x14C3 or vendor is 0x1814
+    var maker = ""
+    when vendor
+        is 0x8086
+            maker = "Intel"
+        is 0x10EC
+            maker = "Realtek"
+        is 0x14E4
+            maker = "Broadcom"
+        is 0x168C, 0x1969, 0x17CB
+            maker = "Qualcomm Atheros"
+        is 0x14C3
+            maker = "MediaTek"
+        is 0x1814
+            maker = "Ralink"
+        is 0x11AB, 0x1B4B
+            maker = "Marvell"
+        is 0x1AF4
+            maker = "QEMU"
+        else
+    end
+    var model = ""
+    if vendor is 0x8086 and wifi then
+        when device
+            is 0x0082, 0x0085
+                model = " Centrino Advanced-N 6205"
+            is 0x422B, 0x4238
+                model = " Centrino Ultimate-N 6300"
+            is 0x0087, 0x0089
+                model = " Centrino Advanced-N 6250"
+            is 0x008A, 0x008B
+                model = " Centrino Wireless-N 1030"
+            is 0x0090, 0x0091
+                model = " Centrino Advanced-N 6230"
+            is 0x0887, 0x0888
+                model = " Centrino Wireless-N 2230"
+            is 0x0890, 0x0891
+                model = " Centrino Wireless-N 2200"
+            is 0x4232, 0x4237
+                model = " WiFi Link 5100"
+            is 0x4235, 0x4236
+                model = " Ultimate N WiFi Link 5300"
+            is 0x08B1, 0x08B2
+                model = " Wireless-AC 7260"
+            is 0x08B3, 0x08B4
+                model = " Wireless-AC 3160"
+            is 0x095A, 0x095B
+                model = " Wireless-AC 7265"
+            is 0x3165, 0x3166
+                model = " Wireless-AC 3165"
+            is 0x24F3, 0x24F4
+                model = " Wireless-AC 8260"
+            is 0x24FD
+                model = " Wireless-AC 8265"
+            is 0x2526
+                model = " Wireless-AC 9260"
+            is 0x2723
+                model = " Wi-Fi 6 AX200"
+            is 0x2725
+                model = " Wi-Fi 6E AX210"
+            else
+        end
+    else if vendor is 0x10EC and not wifi then
+        when device
+            is 0x8168, 0x8161
+                model = " RTL8111/8168"
+            is 0x8169, 0x8167
+                model = " RTL8169"
+            is 0x8136
+                model = " RTL810x"
+            is 0x8125, 0x3000
+                model = " RTL8125 (2.5 Gbit)"
+            else
+        end
+    end
+    var what = "network card"
+    if wifi then
+        what = "Wi-Fi"
+    end
+    return Card(
+        name: trim("{maker}{model} {what} ({hex(vendor, 4)}:{hex(device, 4)})"),
+        wireless: wifi,
+    )
+end
+
+-- The lines of a text, as Rust's `lines` gives them.
+function lines(t: text) returns list of text
+    var out: list of text = []
+    let pieces = split(t, "\n")
+    for k from 1 to count(pieces)
+        var p = pieces[k]
+        if k < count(pieces) then
+            if ends_with(p, "\r") then
+                p = part(p, 1, count(p) - 1)
+            end
+            add(change out, p)
+        else if p is not "" then
+            add(change out, p)
+        end
+    end
+    return out
+end
+
+-- The words of a text, between white space of any kind.
+function words_of(t: text) returns list of text
+    var out: list of text = []
+    var word = ""
+    for each c in split(t, "")
+        if trim(c) is "" then
+            if word is not "" then
+                add(change out, word)
+                word = ""
+            end
+        else
+            word = word & c
+        end
+    end
+    if word is not "" then
+        add(change out, word)
+    end
+    return out
+end
+
+-- A hexadecimal figure's value (-1: not one).
+function figure(c: whole) returns whole
+    if c >= 48 and c <= 57 then
+        return c - 48
+    end
+    if c >= 65 and c <= 70 then
+        return c - 55
+    end
+    if c >= 97 and c <= 102 then
+        return c - 87
+    end
+    return -1
+end
+
+-- Bytes written in hexadecimal, two figures each (a "+" before one figure will do, as Rust
+-- reads them); nothing if they aren't.
+function unhex(t: text) returns maybe list of byte
+    let b = bytes_of_text(t)
+    if count(b) mod 2 is not 0 then
+        return nothing
+    end
+    var out: list of byte = []
+    var k = 1
+    while k < count(b)
+        let low = figure(b[k + 1])
+        if low < 0 then
+            return nothing
+        end
+        if b[k] is 43 then
+            add(change out, low)
+        else
+            let high = figure(b[k])
+            if high < 0 then
+                return nothing
+            end
+            add(change out, high * 16 + low)
+        end
+        k = k + 2
+    end
+    return out
+end
+
+-- The networks in "WiFi.txt" (a name of 1 to 32 bytes, a key of 32).
+function read_saved(file: text) returns list of Saved
+    var out: list of Saved = []
+    for each line in lines(file)
+        let w = words_of(line)
+        if count(w) < 2 then
+            skip
+        end
+        if have name = unhex(w[1]) then
+            if have key = unhex(w[2]) then
+                if count(key) is 32 and count(name) > 0 and count(name) <= 32 then
+                    add(change out, Saved(name: name, key: key))
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- "WiFi.txt" written.
+function saved_text(saved: list of Saved) returns text
+    var s = ""
+    for each n in saved
+        var name = ""
+        for each b in n.name
+            name = name & hex(b, 2)
+        end
+        var key = ""
+        for each b in n.key
+            key = key & hex(b, 2)
+        end
+        s = s & "{name} {key}\n"
+    end
+    return s
+end
