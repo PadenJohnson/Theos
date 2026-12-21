@@ -1,0 +1,83 @@
+-- `machine`'s words for numbers as the hardware has them, done as instructions and machine
+-- code: sums that wrap round, a comparison with no sign, bits moved down with noughts
+-- coming in. Written out and in names, in loops (kept in registers), as values and as
+-- what an `if` asks; and last a count past 63, which stops the program.
+use machine
+
+let most = 9223372036854775807
+
+function wrapped(a: whole, b: whole) returns text
+    return "{add64(a, b)} {sub64(a, b)} {mul64(a, b)}"
+end
+
+function order(a: whole, b: whole) returns text
+    var said = "same"
+    if below64(a, b) then
+        said = "below"
+    else if below64(b, a) then
+        said = "above"
+    end
+    return said
+end
+
+function main()
+    -- Sums past the top, both ways, written out and in names.
+    show add64(most, 1)
+    show sub64(0 - most - 1, 1)
+    show mul64(most, 2)
+    show mul64(4294967296, 4294967296)
+    show wrapped(most, most)
+    show wrapped(-1, -1)
+    show wrapped(123456789, 987654321)
+    let big = most
+    show add64(big, big)
+    show sub64(big, -1)
+    -- No sign: -1 is the biggest of all.
+    show order(-1, 1)
+    show order(1, -1)
+    show order(5, 5)
+    show order(0 - most - 1, most)
+    let lo = below64(3, -3)
+    let hi = below64(-3, 3)
+    show "{lo} {hi}"
+    show below64(7, 8)
+    -- Moving down: the top bit comes down as a bit, not a sign.
+    show shift_down(-1, 1)
+    show shift_down(-1, 63)
+    show shift_down(-1, 0)
+    show shift_down(0 - most - 1, 63)
+    for k from 0 to 63
+        if k mod 9 is 0 then
+            show "{k}: {shift_down(-8, k)} {shift_right(-8, k)}"
+        end
+    end
+    -- In a loop: a checksum the hardware's way (an FNV-1a sum over the numbers 1 to 1000).
+    var h = -3750763034362895579
+    for i from 1 to 1000
+        h = bits_xor(h, i)
+        h = mul64(h, 1099511628211)
+    end
+    show h
+    var count = 0
+    var x = -1
+    while x is not 0
+        x = shift_down(x, 7)
+        count = count + 1
+    end
+    show count
+    var u = 0
+    var steps = 0
+    repeat 300 times
+        u = add64(u, most)
+        if below64(u, most) then
+            steps = steps + 1
+        end
+    end
+    show "{u} {steps}"
+    -- A count past 63 stops the program, as it says.
+    var far = 60
+    repeat 5 times
+        far = far + 1
+        show shift_down(1024, far)
+    end
+end

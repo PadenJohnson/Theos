@@ -1,0 +1,97 @@
+-- `add(change r.f, v)`: a list that's a record's field added to by machine code: whole
+-- numbers, numbers, texts, records and choices added, from names and from what's worked
+-- out; lists that grow far past their first room; a record or a list held twice (each
+-- keeps what it had); a list of bytes in a field; a record handed to a function to change.
+
+record Point
+    x: whole
+    y: whole
+end
+
+choice Mark
+    none
+    at(spot: Point)
+end
+
+record Bag
+    wholes: list of whole
+    numbers: list of number
+    words: list of text
+    points: list of Point
+    marks: list of Mark
+    raw: list of byte
+    name: text
+end
+
+function empty(name: text) returns Bag
+    return Bag(wholes: [], numbers: [], words: [], points: [], marks: [], raw: [], name: name)
+end
+
+function fill(change b: Bag, n: whole)
+    for i from 1 to n
+        add(change b.wholes, i * i)
+        let half = i / 2
+        add(change b.numbers, half)
+        let p = Point(x: i, y: 0 - i)
+        add(change b.points, p)
+        if i mod 3 is 0 then
+            add(change b.marks, at(p))
+        else
+            add(change b.marks, none)
+        end
+        let w = "w{i}"
+        add(change b.words, w)
+        add(change b.raw, i mod 256)
+    end
+end
+
+function total(b: Bag) returns whole
+    var t = 0
+    for each w in b.wholes
+        t = t + w
+    end
+    for each p in b.points
+        t = t + p.x - p.y
+    end
+    for each m in b.marks
+        when m
+            is at(spot)
+                t = t + spot.x
+            else
+        end
+    end
+    for each r in b.raw
+        t = t + r
+    end
+    return t
+end
+
+function main()
+    var b = empty("first")
+    fill(change b, 5)
+    show "{b.wholes} {count(b.words)} {b.words[5]} {b.numbers[3]}"
+    show total(b)
+    -- Far past the first room.
+    var big = empty("big")
+    fill(change big, 3000)
+    show "{count(big.wholes)} {count(big.points)} {count(big.marks)} {count(big.raw)}"
+    show total(big)
+    -- A record held twice: the copy keeps what it had.
+    let kept = b
+    add(change b.wholes, 999)
+    show "{count(b.wholes)} {count(kept.wholes)}"
+    -- A list held twice: likewise.
+    let list = b.words
+    add(change b.words, "later")
+    show "{count(b.words)} {count(list)} {b.words[count(b.words)]}"
+    -- Added to in a loop, through a name and straight.
+    var c = empty("c")
+    var n = 0
+    while n < 100
+        n = n + 1
+        add(change c.wholes, n)
+        add(change c.words, c.name)
+    end
+    show "{count(c.wholes)} {c.wholes[100]} {count(c.words)}"
+    show total(c)
+end

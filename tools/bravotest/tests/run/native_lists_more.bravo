@@ -1,0 +1,82 @@
+-- Lists and texts machine code does now: `join` (made by Rust for machine code), the last
+-- item taken off (`remove(change l, count(l))`, let go of or not), the last item read
+-- (`l[count(l)]`) and `count(l) is 0`. Last, an empty list's last item taken off, which
+-- stops the program.
+
+record Item
+    name: text
+    size: whole
+end
+
+choice Slot
+    empty
+    full(what: Item)
+end
+
+function path(parts: list of text) returns text
+    return join(parts, ".")
+end
+
+function main()
+    var parts: list of text = []
+    show "[{path(parts)}]"
+    add(change parts, "_SB_")
+    show path(parts)
+    for i from 1 to 5
+        add(change parts, "P{i}")
+        show path(parts)
+    end
+    show join(["a", "b", "c"], "")
+    show join(split("x y z", " "), ", ")
+
+    -- The last item taken off: whole numbers, texts, records and choices.
+    var n: list of whole = [1, 2, 3, 4, 5]
+    while count(n) > 0
+        show "{n[count(n)]} of {count(n)}"
+        remove(change n, count(n))
+    end
+    show count(n) is 0
+    var words = ["one", "two", "three"]
+    let kept = words[2]
+    remove(change words, count(words))
+    remove(change words, count(words))
+    show "{words} {kept}"
+    var items: list of Item = []
+    for i from 1 to 50
+        add(change items, Item(name: "i{i}", size: i * 3))
+    end
+    let held = items[count(items)]
+    var total = 0
+    while count(items) is not 0
+        total = total + items[count(items)].size
+        remove(change items, count(items))
+    end
+    show "{total} {held.name} {count(items)}"
+    var slots: list of Slot = [empty, full(Item(name: "x", size: 1)), empty, full(held)]
+    while count(slots) > 0
+        when slots[count(slots)]
+            is full(what)
+                show "full {what.name}"
+            is empty
+                show "empty"
+        end
+        remove(change slots, count(slots))
+    end
+    -- A stack used as the ACPI interpreter uses one.
+    var stack: list of whole = []
+    var deepest = 0
+    for i from 1 to 1000
+        if i mod 3 is 0 and count(stack) is not 0 then
+            remove(change stack, count(stack))
+        else
+            add(change stack, i)
+        end
+        deepest = max(deepest, count(stack))
+    end
+    show "{count(stack)} {deepest} {stack[count(stack)]}"
+    -- Nothing left to take off.
+    var none: list of whole = [7]
+    remove(change none, count(none))
+    remove(change none, count(none))
+    show "not reached"
+end
