@@ -82,6 +82,15 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Machine code for what the kernel's parts do most** (21 December, later): `when` on a
+  choice that holds values, calls that hand something over to be changed (made by machine
+  code itself), items of items, and functions too big for machine code's reach (names
+  never in sight together sharing places, fewer copies written in) are machine code now;
+  and Rust hands a part something to change rather than a copy. The ACPI interpreter's
+  methods are 8 times quicker (about 14 times the Rust, from 55) and its loading 13 times
+  the Rust (from 20); folders on FAT32 and the spreadsheet a little quicker; everything the
+  same as before on every check (94 machines' firmware, 586 formulas, 258 volumes, 989 of
+  `bravotest`'s).
 - **The ACPI interpreter in Bravo** (21 December; the last of six bigger pieces): the
   firmware's own code, which Theos runs for the battery, the lid, the brightness, the
   processor, the temperatures and the PCI routes, is run by a kernel part, `acpi.bravo`
@@ -348,9 +357,10 @@ Across everything below, in this order:
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
 2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): first
-   what the ACPI interpreter showed machine code can't do (calls handed something to change,
-   `when` on choices that hold values, giving back while holding one), which every part
-   shaped like an interpreter or a reader of records uses; then small
+   what's left of what the ACPI interpreter showed (done 21 December: calls handed
+   something to change, choices, big functions, items of items, Rust handing a part
+   something to change): `machine`'s 64-bit words as instructions of their own (checked
+   on the PC in the test machine), adding to a record's list, `try ... else`; then small
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
@@ -455,11 +465,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
    December), the FAT and exFAT readers (reading done, 21 December; the writing next: adding
    files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter
-   (done, 21 December). The ACPI part, left: its speed (20 times the Rust loading, 55 on
-   methods; machine code only 8% quicker than its instructions), for the compiler: calls
-   to a function handed something to change in machine code, `when` on a choice that holds
-   values, giving back while holding one, and Rust handing a part something to change
-   (the one copy of the interpreter left at each call).
+   (done, 21 December). The ACPI part, left: its speed (13 times the Rust loading, 14 on
+   the methods since the compiler's work of 21 December, later; 20 and 55 before), for the
+   compiler: `machine`'s 64-bit words as instructions, adding to a record's list, `try ...
+   else`, removing a list's last item and joining texts in machine code.
    The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
