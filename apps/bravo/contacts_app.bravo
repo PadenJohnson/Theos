@@ -1,0 +1,859 @@
+-- Contacts: an address book. The people in alphabetical order on the left (type to find
+-- one, even with a slip: "Jonh" finds John), the chosen one's details on the right: phones,
+-- email, address, birthday (with the age they turn) and notes. Add, change, delete (asked
+-- first, and it can be brought back for a few seconds: Undo, or Ctrl+Z). Birthdays show in
+-- the Calendar and on the desktop on the day. Kept in Theos storage as "Contacts.vcf", a
+-- vCard file: the format phones and email programs use, so contacts can move between them.
+--
+-- This is Theos's own Contacts, and it's written in Bravo. Everything it knows is in one
+-- record, which the functions take and give back as it is afterwards; the window at the
+-- bottom draws what they say, and tells them what was pressed. Contacts.vcf is read and
+-- written by contacts.bravo, the kernel's part that the desktop reads it with too
+-- (src/parts); the boxes the details are typed in are writing.bravo.
+
+use graphics
+use time
+use store
+use machine
+use "contacts"
+use "fuzzy"
+use "writing"
+
+app "Contacts"
+
+-- Where something is in the window.
+record Place
+    x: number
+    y: number
+    wide: number
+    tall: number
+end
+
+-- The details being typed, in a box each (the name, the phones, email, address, birthday,
+-- and the notes), whose box has the keys (from 1; 7 the notes), which person it's about
+-- (their place in the list; 0 for someone new), and what's wrong with it, if anything.
+record Form
+    boxes: list of Writing
+    notes: Writing
+    focus: whole
+    editing: whole
+    problem: text
+end
+
+-- Everything Contacts knows. `sel` is the person shown (their place in `people`, 0 for
+-- none); `search` what's typed to find someone; `scroll` the list's first row shown.
+-- `form` is up while `forming`; `asking` says "Delete ...?" is up. The person deleted last
+-- can be brought back until `gone_until`.
+record Book
+    people: list of Contact
+    sel: whole
+    search: text
+    scroll: whole
+    forming: truth
+    form: Form
+    asking: truth
+    gone: list of Contact
+    gone_until: number
+end
+
+let ink_dark = colour(28, 32, 40)
+let dim = colour(110, 116, 126)
+let accent = colour(0, 140, 120)
+let pale = colour(234, 237, 242)
+let line_grey = colour(214, 218, 226)
+-- Colours for the round initials, picked by the name.
+let avatars = [
+    colour(46, 134, 222),
+    colour(214, 64, 64),
+    colour(30, 150, 80),
+    colour(150, 70, 200),
+    colour(230, 130, 20),
+    colour(0, 140, 140),
+    colour(200, 80, 140),
+    colour(90, 100, 116),
+]
+let labels = ["Name", "Mobile phone", "Home phone", "Email", "Address", "Birthday"]
+
+-- ---- the people ---------------------------------------------------------------------------
+
+function empty_form() returns Form
+    return Form(boxes: [], notes: writing("", 4000, false, 15), focus: 1, editing: 0, problem: "")
+end
+
+-- Contacts as they are when the window is opened.
+function opened() returns Book
+    let file = read_file("Contacts.vcf") or else ""
+    var b = Book(
+        people: sorted_people(read_vcard(file)),
+        sel: 1,
+        search: "",
+        scroll: 0,
+        forming: false,
+        form: empty_form(),
+        asking: false,
+        gone: [],
+        gone_until: 0.0,
+    )
+    if count(b.people) is 0 then
+        b.sel = 0
+    end
+    return b
+end
+
+-- In order of their names, A to Z (small and capital letters alike; people with the same
+-- name keep the order they had), as the Applications menu's search has them.
+function sorted_people(people: list of Contact) returns list of Contact
+    var out: list of Contact = []
+    var keys: list of text = []
+    for each p in people
+        let key = ascii_case(p.name, false)
+        var at = count(out) + 1
+        while at > 1 and key < keys[at - 1]
+            at = at - 1
+        end
+        insert(change out, at, p)
+        insert(change keys, at, key)
+    end
+    return out
+end
+
+-- Contacts.vcf written.
+function saved(given: Book) returns Book
+    write_file("Contacts.vcf", vcard(given.people))
+    return given
+end
+
+-- The people listed: those with what's typed in a name, a phone number or an email, then
+-- those whose name is a slip or two away (their places, from 1).
+function listed(b: Book) returns list of whole
+    let q = ascii_case(trim(b.search), false)
+    var out: list of whole = []
+    var rest: list of whole = []
+    for k from 1 to count(b.people)
+        let p = b.people[k]
+        if q is "" or contains(ascii_case(p.name, false), q) or contains(p.mobile, q) or contains(p.home, q) or contains(ascii_case(p.email, false), q) then
+            add(change out, k)
+        else
+            add(change rest, k)
+        end
+    end
+    if q is "" or count(rest) is 0 then
+        return out
+    end
+    var names: list of text = []
+    for each k in rest
+        add(change names, ascii_case(b.people[k].name, false))
+    end
+    let near = near_alls(names, words_of(q))
+    for i from 1 to count(rest)
+        if near[i] >= 0 then
+            add(change out, rest[i])
+        end
+    end
+    return out
+end
+
+-- A birthday as it's typed in the form: "June 4, 1945", or "June 4".
+function birthday_typed(p: Contact) returns text
+    if not p.born then
+        return ""
+    end
+    let name = months()[min(max(p.month, 1), 12)]
+    if p.year > 0 then
+        return "{name} {p.day}, {p.year}"
+    end
+    return "{name} {p.day}"
+end
+
+-- The form for someone new (`k` 0), or to change person `k`'s details.
+function form_for(given: Book, k: whole) returns Book
+    var b = given
+    var p = empty_contact()
+    if k >= 1 and k <= count(b.people) then
+        p = b.people[k]
+    end
+    var boxes: list of Writing = []
+    for each value in [p.name, p.mobile, p.home, p.email, p.address, birthday_typed(p)]
+        add(change boxes, writing(value, 120, false, 15))
+    end
+    b.form = Form(
+        boxes: boxes,
+        notes: writing(p.notes, 4000, false, 15),
+        focus: 1,
+        editing: k,
+        problem: "",
+    )
+    b.forming = true
+    b.asking = false
+    return b
+end
+
+-- What's in the form saved as the person's details (if it's all right).
+function form_saved(given: Book) returns Book
+    var b = given
+    var t: list of text = []
+    for each w in b.form.boxes
+        add(change t, trim(w.words))
+    end
+    if t[1] is "" then
+        b.form.problem = "A name is needed."
+        b.form.focus = 1
+        return b
+    end
+    var p = empty_contact()
+    p.name = t[1]
+    p.mobile = t[2]
+    p.home = t[3]
+    p.email = t[4]
+    p.address = t[5]
+    if t[6] is not "" then
+        if have born = read_birthday(t[6], year()) then
+            p.born = true
+            p.month = born.month
+            p.day = born.day
+            p.year = born.year
+        else
+            b.form.problem = "That birthday isn't a date Theos understands: try \"June 4, 1945\"."
+            b.form.focus = 6
+            return b
+        end
+    end
+    var notes = b.form.notes.words
+    while ends_with(notes, " ") or ends_with(notes, "\n")
+        notes = part(notes, 1, count(notes) - 1)
+    end
+    p.notes = notes
+    if b.form.editing >= 1 and b.form.editing <= count(b.people) then
+        b.people[b.form.editing] = p
+    else
+        add(change b.people, p)
+    end
+    b.people = sorted_people(b.people)
+    b.sel = place_of(b.people, p)
+    b.forming = false
+    b.search = ""
+    return saved(b)
+end
+
+-- Where a person is in the list (1 if they aren't).
+function place_of(people: list of Contact, p: Contact) returns whole
+    for k from 1 to count(people)
+        if people[k] is p then
+            return k
+        end
+    end
+    return 1
+end
+
+-- The person shown deleted (kept a few seconds, to bring back).
+function deleted(given: Book, now: number) returns Book
+    var b = given
+    b.asking = false
+    if b.sel < 1 or b.sel > count(b.people) then
+        return b
+    end
+    b.gone = [b.people[b.sel]]
+    b.gone_until = now + 10.0
+    remove(change b.people, b.sel)
+    b.sel = min(b.sel, count(b.people))
+    return saved(b)
+end
+
+-- The person deleted last brought back (and shown).
+function undone(given: Book, now: number) returns Book
+    var b = given
+    if count(b.gone) is 0 or now > b.gone_until then
+        return b
+    end
+    let p = b.gone[1]
+    b.gone = []
+    add(change b.people, p)
+    b.people = sorted_people(b.people)
+    b.sel = place_of(b.people, p)
+    return saved(b)
+end
+
+-- Opened at one of its people (from the Applications menu's search).
+function opened_at(given: Book, place: whole) returns Book
+    var b = given
+    if place >= 1 and place <= count(b.people) then
+        b.search = ""
+        b.forming = false
+        b.asking = false
+        b.sel = place
+        b.scroll = max(place - 6, 0)
+    end
+    return b
+end
+
+-- The people read again, if Theos says Contacts.vcf changed (a person restored from a
+-- backup) and the form isn't up.
+function looked_again(given: Book) returns Book
+    var b = given
+    if b.forming then
+        return b
+    end
+    let file = read_file("Contacts.vcf") or else ""
+    let people = sorted_people(read_vcard(file))
+    if people is not b.people then
+        b.people = people
+        b.sel = min(max(b.sel, 1), count(people))
+    end
+    return b
+end
+
+-- ---- where things are ----------------------------------------------------------------------
+-- The list on the left, two fifths of the window (220 to 320 dots); the person, or the form,
+-- on the right.
+
+function inside(p: Place, x: number, y: number) returns truth
+    return x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall
+end
+
+function list_wide(wide: number) returns number
+    return min(max(wide * 0.4, 220.0), 320.0)
+end
+
+function search_place(wide: number) returns Place
+    return Place(x: 14, y: 14, wide: list_wide(wide) - 28.0, tall: 40)
+end
+
+function add_place(wide: number, tall: number) returns Place
+    return Place(x: 14, y: tall - 56.0, wide: list_wide(wide) - 28.0, tall: 44)
+end
+
+function row_place(wide: number, k: whole) returns Place
+    return Place(x: 8, y: 64.0 + k * 56.0, wide: list_wide(wide) - 16.0, tall: 52)
+end
+
+function rows_shown(tall: number) returns whole
+    return max(floor((tall - 128.0) / 56.0), 1)
+end
+
+function panel(wide: number, tall: number) returns Place
+    let x = list_wide(wide) + 20.0
+    return Place(x: x, y: 16, wide: wide - 20.0 - x, tall: tall - 32.0)
+end
+
+-- Change and Delete under a person; Save and Cancel under the form.
+function right_button(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + p.wide - 110.0, y: p.y + p.tall - 46.0, wide: 110, tall: 44)
+end
+
+function left_button(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + p.wide - 230.0, y: p.y + p.tall - 46.0, wide: 110, tall: 44)
+end
+
+-- The form's boxes, each a line (`k` from 1), and the notes' box under them.
+function field_place(wide: number, tall: number, k: whole) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + 130.0, y: p.y + 50.0 + (k - 1) * 48.0, wide: p.wide - 130.0, tall: 38)
+end
+
+function notes_place(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    let top = p.y + 50.0 + 6.0 * 48.0
+    return Place(
+        x: p.x + 130.0,
+        y: top,
+        wide: p.wide - 130.0,
+        tall: max(p.y + p.tall - 60.0 - top, 44.0),
+    )
+end
+
+-- "Delete" and "Keep", while asking.
+function yes_place(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + p.wide / 2.0 - 170.0, y: p.y + p.tall / 2.0 + 10.0, wide: 160, tall: 44)
+end
+
+function no_place(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + p.wide / 2.0 + 10.0, y: p.y + p.tall / 2.0 + 10.0, wide: 160, tall: 44)
+end
+
+-- The bar that offers a deleted person back, along the panel's foot.
+function undo_place(wide: number, tall: number) returns Place
+    let p = panel(wide, tall)
+    return Place(x: p.x + 130.0, y: p.y + p.tall - 46.0, wide: 96, tall: 44)
+end
+
+-- ---- what's done --------------------------------------------------------------------------
+
+function pressed_at(given: Book, x: number, y: number, wide: number, tall: number, now: number) returns Book
+    var b = given
+    if b.forming then
+        if inside(right_button(wide, tall), x, y) then
+            return form_saved(b)
+        end
+        if inside(left_button(wide, tall), x, y) then
+            b.forming = false
+            return b
+        end
+        for k from 1 to 6
+            let f = field_place(wide, tall, k)
+            if inside(f, x, y) then
+                b.form.focus = k
+                b.form.boxes[k] = pressed_in(b.form.boxes[k], x - f.x, y - f.y, f.wide, f.tall)
+                return b
+            end
+        end
+        let n = notes_place(wide, tall)
+        if inside(n, x, y) then
+            b.form.focus = 7
+            b.form.notes = pressed_in(b.form.notes, x - n.x, y - n.y, n.wide, n.tall)
+        end
+        return b
+    end
+    if b.asking then
+        if inside(yes_place(wide, tall), x, y) then
+            return deleted(b, now)
+        end
+        if inside(no_place(wide, tall), x, y) then
+            b.asking = false
+        end
+        return b
+    end
+    if inside(add_place(wide, tall), x, y) then
+        return form_for(b, 0)
+    end
+    let rows = listed(b)
+    let last = min(count(rows), b.scroll + rows_shown(tall))
+    for row from b.scroll + 1 to last
+        if inside(row_place(wide, row - b.scroll - 1), x, y) then
+            b.sel = rows[row]
+            return b
+        end
+    end
+    if count(b.gone) > 0 and now <= b.gone_until and inside(undo_place(wide, tall), x, y) then
+        return undone(b, now)
+    end
+    if b.sel >= 1 and b.sel <= count(b.people) and contains(rows, b.sel) then
+        if inside(left_button(wide, tall), x, y) then
+            return form_for(b, b.sel)
+        end
+        if inside(right_button(wide, tall), x, y) then
+            b.asking = true
+        end
+    end
+    return b
+end
+
+function key_pressed(given: Book, pressed: text, wide: number, tall: number, now: number) returns Book
+    var b = given
+    if b.forming then
+        if pressed is "tab" then
+            b.form.focus = b.form.focus mod 7 + 1
+            return b
+        end
+        if pressed is "esc" then
+            b.forming = false
+            return b
+        end
+        if b.form.focus is 7 then
+            let n = notes_place(wide, tall)
+            b.form.notes = typed_in(b.form.notes, pressed, n.wide, n.tall)
+            return b
+        end
+        if pressed is "enter" then
+            b.form.focus = b.form.focus + 1
+            return b
+        end
+        if pressed is "up" or pressed is "down" then
+            return b
+        end
+        let k = b.form.focus
+        let f = field_place(wide, tall, k)
+        let before = b.form.boxes[k].words
+        b.form.boxes[k] = typed_in(b.form.boxes[k], pressed, f.wide, f.tall)
+        if b.form.boxes[k].words is not before then
+            b.form.problem = ""
+        end
+        return b
+    end
+    if b.asking then
+        if pressed is "esc" then
+            b.asking = false
+        end
+        return b
+    end
+    if pressed is "ctrl+z" then
+        return undone(b, now)
+    end
+    -- Arrows move through the list; anything typed goes to the search box.
+    let rows = listed(b)
+    when pressed
+        is "esc"
+            b.search = ""
+        is "up", "down"
+            if count(rows) > 0 then
+                var k = 1
+                if have at = find(rows, b.sel) then
+                    if pressed is "up" then
+                        k = max(at - 1, 1)
+                    else
+                        k = min(at + 1, count(rows))
+                    end
+                end
+                b.sel = rows[k]
+                if k - 1 < b.scroll then
+                    b.scroll = k - 1
+                else if k > b.scroll + rows_shown(tall) then
+                    b.scroll = k - rows_shown(tall)
+                end
+            end
+            return b
+        is "backspace"
+            if count(b.search) > 0 then
+                b.search = part(b.search, 1, count(b.search) - 1)
+            end
+        is "ctrl+v"
+            b.search = b.search & trim(first(split(copied(), "\n")) or else "")
+        else
+            if count(pressed) is 1 and count(b.search) < 40 then
+                b.search = b.search & pressed
+            else
+                return b
+            end
+    end
+    b.scroll = 0
+    let found = listed(b)
+    if count(found) > 0 then
+        b.sel = found[1]
+    end
+    return b
+end
+
+function wheel_turned(given: Book, x: number, y: number, steps: whole, wide: number, tall: number) returns Book
+    var b = given
+    if b.forming then
+        let n = notes_place(wide, tall)
+        b.form.notes = scrolled_by(b.form.notes, steps * 3, n.wide, n.tall)
+        return b
+    end
+    if x < list_wide(wide) then
+        let most = max(count(listed(b)) - rows_shown(tall), 0)
+        b.scroll = min(max(b.scroll + steps, 0), most)
+    end
+    return b
+end
+
+-- ---- drawing ------------------------------------------------------------------------------
+
+function fitted(words: text, wide: number) returns text
+    if written_wide(words) <= wide then
+        return words
+    end
+    var out = words
+    while count(out) > 0 and written_wide(out & "…") > wide
+        out = part(out, 1, count(out) - 1)
+    end
+    return out & "…"
+end
+
+function centred(words: text, x: number, y: number)
+    write(words, x - written_wide(words) / 2.0, y)
+end
+
+function draw_button(p: Place, words: text, on: truth, shade: Colour)
+    if on then
+        ink(shade)
+    else
+        ink(pale)
+    end
+    round_box(p.x, p.y, p.wide, p.tall, 9)
+    if on then
+        ink(white)
+    else
+        ink(ink_dark)
+    end
+    bold(true)
+    letters(15)
+    centred(words, p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 9.0)
+    bold(false)
+end
+
+-- A name's initials (its first two words'), and its colour.
+function initials(name: text) returns text
+    var s = ""
+    var n = 0
+    for each w in words_of(name)
+        if n < 2 then
+            s = s & upper(part(w, 1, 1))
+            n = n + 1
+        end
+    end
+    if s is "" then
+        return "?"
+    end
+    return s
+end
+
+function avatar_colour(name: text) returns Colour
+    var h = 7
+    for each byte in bytes_of_text(name)
+        h = bits_and(h * 31 + byte, 4294967295)
+    end
+    return avatars[h mod 8 + 1]
+end
+
+function draw_avatar(name: text, x: number, y: number, radius: number, tall: whole)
+    ink(avatar_colour(name))
+    circle(x, y, radius)
+    ink(white)
+    bold(true)
+    letters(tall)
+    centred(initials(name), x, y - tall / 2.0 - 2.0)
+    bold(false)
+end
+
+-- Words broken into lines `wide` across, six at the most.
+function lines_for(words: text, wide: number, tall: whole) returns list of text
+    var out: list of text = []
+    for each l in lines_of(words, wide, tall)
+        if count(out) < 6 then
+            add(change out, cut(words, l.start, l.finish))
+        end
+    end
+    return out
+end
+
+function draw(b: Book, wide: number, tall: number, now: number)
+    background(colour(250, 250, 252))
+    let lw = list_wide(wide)
+    ink(colour(243, 244, 247))
+    box(0, 0, lw, tall)
+    let rows = listed(b)
+    if not b.forming then
+        -- The search box (a hint until something's typed).
+        let s = search_place(wide)
+        ink(colour(200, 205, 214))
+        round_box(s.x, s.y, s.wide, s.tall, 8)
+        ink(white)
+        round_box(s.x + 1.0, s.y + 1.0, s.wide - 2.0, s.tall - 2.0, 7)
+        letters(15)
+        if b.search is "" then
+            ink(colour(150, 155, 165))
+            write("Type to find someone", s.x + 14.0, s.y + 10.0)
+        else
+            ink(ink_dark)
+            let shown_words = fitted(b.search, s.wide - 30.0)
+            write(shown_words, s.x + 14.0, s.y + 10.0)
+            ink(colour(46, 134, 222))
+            box(s.x + 15.0 + written_wide(shown_words), s.y + 9.0, 2, 22)
+        end
+    end
+    let last = min(count(rows), b.scroll + rows_shown(tall))
+    for row from b.scroll + 1 to last
+        let k = rows[row]
+        let p = b.people[k]
+        let r = row_place(wide, row - b.scroll - 1)
+        if k is b.sel then
+            ink(colour(214, 238, 232))
+            round_box(r.x, r.y, r.wide, r.tall, 10)
+        end
+        draw_avatar(p.name, r.x + 26.0, r.y + r.tall / 2.0, 18, 15)
+        bold(true)
+        letters(15)
+        ink(ink_dark)
+        write(fitted(p.name, r.wide - 64.0), r.x + 54.0, r.y + 6.0)
+        bold(false)
+        var sub = p.email
+        if p.mobile is not "" then
+            sub = p.mobile
+        else if p.home is not "" then
+            sub = p.home
+        end
+        ink(dim)
+        write(fitted(sub, r.wide - 64.0), r.x + 54.0, r.y + 28.0)
+    end
+    bold(true)
+    letters(15)
+    ink(dim)
+    if count(b.people) is 0 then
+        write("No one yet", 22, 80)
+    else if count(rows) is 0 then
+        write("No one matches", 22, 80)
+    end
+    bold(false)
+    draw_button(add_place(wide, tall), "+  Add someone", true, accent)
+    if b.forming then
+        draw_form(b.form, wide, tall)
+        return
+    end
+    let p = panel(wide, tall)
+    if b.sel < 1 or b.sel > count(b.people) or not contains(rows, b.sel) then
+        bold(true)
+        letters(18)
+        ink(ink_dark)
+        if count(b.people) is 0 then
+            centred("Your address book is empty", p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 30.0)
+            bold(false)
+            letters(15)
+            ink(dim)
+            centred(
+                "Click \"Add someone\" for family, friends, the doctor...",
+                p.x + p.wide / 2.0,
+                p.y + p.tall / 2.0 + 4.0,
+            )
+        else
+            centred("Choose someone on the left", p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 40.0)
+        end
+        bold(false)
+        draw_undo(b, wide, tall, now)
+        return
+    end
+    let person = b.people[b.sel]
+    draw_avatar(person.name, p.x + 44.0, p.y + 44.0, 40, 29)
+    bold(true)
+    letters(29)
+    ink(ink_dark)
+    write(fitted(person.name, p.wide - 110.0), p.x + 104.0, p.y + 20.0)
+    bold(false)
+    var y = p.y + 112.0
+    var details: list of text = [person.mobile, person.home, person.email, person.address]
+    var names = ["Mobile", "Home", "Email", "Address"]
+    if person.born then
+        add(
+            change details,
+            birthday_text(person.month, person.day, person.year, year(), month(), day()),
+        )
+        add(change names, "Birthday")
+    end
+    add(change details, person.notes)
+    add(change names, "Notes")
+    for k from 1 to count(details)
+        if trim(details[k]) is not "" then
+            bold(true)
+            letters(15)
+            ink(dim)
+            write(names[k], p.x, y)
+            bold(false)
+            letters(18)
+            ink(ink_dark)
+            let lines = lines_for(details[k], p.wide - 140.0, 18)
+            for i from 1 to count(lines)
+                write(lines[i], p.x + 130.0, y + (i - 1) * 24.0)
+            end
+            y = y + 24.0 * max(count(lines), 1) + 16.0
+        end
+    end
+    draw_button(left_button(wide, tall), "Change", false, accent)
+    draw_button(right_button(wide, tall), "Delete", false, accent)
+    draw_undo(b, wide, tall, now)
+    if b.asking then
+        ink(white)
+        round_box(p.x + 10.0, p.y + p.tall / 2.0 - 70.0, p.wide - 20.0, 150, 14)
+        bold(true)
+        letters(18)
+        ink(ink_dark)
+        centred(
+            fitted("Delete {person.name}?", p.wide - 40.0),
+            p.x + p.wide / 2.0,
+            p.y + p.tall / 2.0 - 50.0,
+        )
+        bold(false)
+        letters(15)
+        ink(dim)
+        centred(
+            "You can undo it for a few seconds afterwards.",
+            p.x + p.wide / 2.0,
+            p.y + p.tall / 2.0 - 18.0,
+        )
+        draw_button(yes_place(wide, tall), "Delete", true, colour(214, 64, 52))
+        draw_button(no_place(wide, tall), "Keep", false, accent)
+    end
+end
+
+-- "Deleted", with Undo, for a few seconds after someone is.
+function draw_undo(b: Book, wide: number, tall: number, now: number)
+    if count(b.gone) is 0 or now > b.gone_until then
+        return
+    end
+    let p = panel(wide, tall)
+    let u = undo_place(wide, tall)
+    letters(15)
+    ink(dim)
+    write(fitted("{b.gone[1].name} deleted", 124), p.x, u.y + 12.0)
+    draw_button(u, "Undo", true, accent)
+end
+
+function draw_form(f: Form, wide: number, tall: number)
+    let p = panel(wide, tall)
+    bold(true)
+    letters(18)
+    ink(ink_dark)
+    if f.editing > 0 then
+        write("Change the details", p.x, p.y + 6.0)
+    else
+        write("Someone new", p.x, p.y + 6.0)
+    end
+    for k from 1 to 6
+        let b = field_place(wide, tall, k)
+        bold(true)
+        letters(15)
+        ink(dim)
+        write(labels[k], p.x, b.y + 10.0)
+        bold(false)
+        ink(line_grey)
+        round_box(b.x - 1.0, b.y - 1.0, b.wide + 2.0, b.tall + 2.0, 10)
+        draw_writing(f.boxes[k], b.x, b.y, b.wide, b.tall, white, f.focus is k)
+        if k is 6 and f.boxes[6].words is "" and f.focus is not 6 then
+            letters(15)
+            ink(colour(160, 165, 175))
+            write("For example \"June 4, 1945\" or \"June 4\"", b.x + 12.0, b.y + 11.0)
+        end
+    end
+    let n = notes_place(wide, tall)
+    bold(true)
+    letters(15)
+    ink(dim)
+    write("Notes", p.x, n.y + 10.0)
+    bold(false)
+    ink(line_grey)
+    round_box(n.x - 1.0, n.y - 1.0, n.wide + 2.0, n.tall + 2.0, 10)
+    draw_writing(f.notes, n.x, n.y, n.wide, n.tall, white, f.focus is 7)
+    letters(15)
+    if f.problem is not "" then
+        -- (Beside the buttons, on two lines if it needs them.)
+        bold(true)
+        ink(colour(200, 60, 50))
+        let said = lines_for(f.problem, p.wide - 244.0, 15)
+        for i from 1 to min(count(said), 2)
+            write(said[i], p.x, p.y + p.tall - 46.0 + (i - 1) * 20.0)
+        end
+        bold(false)
+    else
+        ink(dim)
+        write("Tab or Enter: the next box", p.x, p.y + p.tall - 34.0)
+    end
+    draw_button(right_button(wide, tall), "Save", true, accent)
+    draw_button(left_button(wide, tall), "Cancel", false, accent)
+end
+
+-- ---- the window ---------------------------------------------------------------------------
+
+state
+    book: Book = opened()
+end
+
+window "Contacts" size 680 by 520
+    canvas fills
+        draw(book, paper_wide(), paper_tall(), seconds())
+    pressed x, y does
+        book = pressed_at(book, x, y, room_wide(), room_tall(), seconds())
+    scrolled x, y, steps does
+        book = wheel_turned(book, x, y, steps, room_wide(), room_tall())
+    end
+    typed key does
+        book = key_pressed(book, key, room_wide(), room_tall(), seconds())
+    end
+    opened place does
+        book = opened_at(book, place)
+    end
+    every 5 seconds does
+        book = looked_again(book)
+    end
+end

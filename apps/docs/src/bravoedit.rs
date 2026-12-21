@@ -799,7 +799,13 @@ impl DocEditor for BravoEd {
                         let seen = &mut self.seen;
                         self.stage.with_halt(|h| seen.on_wheel(delta, at, h));
                     }
-                    (None, None) => self.stage.on_wheel(delta),
+                    (None, None) => {
+                        // (A canvas of the app's that listens for the wheel hears of it.)
+                        let place = self.places(pr).0;
+                        if !self.stage.wheel_on_canvas(delta, place) {
+                            self.stage.on_wheel(delta);
+                        }
+                    }
                 }
                 true
             }

@@ -1,0 +1,456 @@
+-- A box to write in, drawn on an app's canvas and typed in through its `typed key`: what
+-- Notes, Contacts and the Calendar write with. Typing, lines broken to fit at spaces (and
+-- anywhere in a word too long for a line), the caret moved with the arrows, Home, End and
+-- a press, Enter for a new line, Backspace and Delete, Ctrl+V to paste and Ctrl+C to copy
+-- all of it; what doesn't fit is scrolled to as the caret goes.
+--
+-- A checklist, where `checks` is on (Notes): a line that starts "[ ] " or "[x] " shows a
+-- box to tick in place of the brackets; a press on the box ticks or unticks it (a ticked
+-- line is greyed and struck through), and Enter on such a line starts the next item.
+--
+-- Places in the words are counted in letters from 0 (before the first); a line is from its
+-- `start` to just before its `finish`.
+
+use graphics
+use machine
+
+record Line
+    start: whole
+    finish: whole
+end
+
+-- What the box holds, where the caret is (letters before it), the first line shown,
+-- where up and down aim across (-1: nowhere yet), how many letters it may hold, and how
+-- tall they are. `lines` are the words broken to fit `wide`, worked out again when either
+-- changes (`fresh` false). `ticked` says a press just ticked or unticked a box.
+record Writing
+    words: text
+    caret: whole
+    top: whole
+    aim: number
+    checks: truth
+    most: whole
+    tall: whole
+    ticked: truth
+    lines: list of Line
+    wide: number
+    fresh: truth
+end
+
+let writing_caret = colour(46, 134, 222)
+let writing_ink = colour(30, 32, 38)
+let writing_done = colour(140, 144, 152)
+let tick_green = colour(46, 150, 90)
+let tick_grey = colour(120, 126, 138)
+let scroll_grey = colour(170, 175, 186)
+
+-- A box holding `words`, the caret at their end.
+function writing(words: text, most: whole, checks: truth, tall: whole) returns Writing
+    let w = replace(words, "\r", "")
+    return Writing(
+        words: w,
+        caret: count(w),
+        top: 0,
+        aim: -1.0,
+        checks: checks,
+        most: most,
+        tall: tall,
+        ticked: false,
+        lines: [],
+        wide: 0.0,
+        fresh: false,
+    )
+end
+
+-- Letters `from` up to `to` (0-counted, `to` not among them).
+function cut(t: text, from: whole, to: whole) returns text
+    if to <= from then
+        return ""
+    end
+    return part(t, from + 1, to)
+end
+
+-- Is it empty, or nothing but spaces and lines?
+function blank_writing(w: Writing) returns truth
+    return trim(w.words) is ""
+end
+
+function line_tall(w: Writing) returns number
+    return w.tall + 10.0
+end
+
+-- How many lines a box this tall shows.
+function shows(w: Writing, tall: number) returns whole
+    return max(floor((tall - 16.0) / line_tall(w)), 1)
+end
+
+-- The words broken into lines `wide` across: at spaces where they can be, anywhere in a
+-- word too long for a line. (Each paragraph at least one line, an empty one too.)
+function lines_of(words: text, wide: number, tall: whole) returns list of Line
+    letters(tall)
+    let cs = split(words, "")
+    let n = count(cs)
+    var out: list of Line = []
+    var start = 0
+    while true
+        -- Where the paragraph ends.
+        var ends = start
+        while ends < n and cs[ends + 1] is not "\n"
+            ends = ends + 1
+        end
+        var s = start
+        while true
+            if s >= ends then
+                add(change out, Line(start: s, finish: s))
+                leave
+            end
+            -- The line grows a letter at a time; the last space is remembered.
+            var e = s
+            var space = -1
+            var used = 0.0
+            while e < ends
+                let across = written_wide(cs[e + 1])
+                if used + across > wide and e > s then
+                    leave
+                end
+                used = used + across
+                if cs[e + 1] is " " then
+                    space = e
+                end
+                e = e + 1
+            end
+            if e >= ends then
+                add(change out, Line(start: s, finish: ends))
+                leave
+            end
+            var at = e
+            if space > s then
+                at = space + 1
+            end
+            add(change out, Line(start: s, finish: at))
+            s = at
+        end
+        if ends >= n then
+            leave
+        end
+        start = ends + 1
+    end
+    return out
+end
+
+-- The box with its lines worked out for this width.
+function laid(given: Writing, wide: number) returns Writing
+    var w = given
+    if not w.fresh or w.wide is not wide then
+        w.lines = lines_of(w.words, wide, w.tall)
+        w.wide = wide
+        w.fresh = true
+    end
+    return w
+end
+
+-- The line the caret is on (counted from 1).
+function caret_line(w: Writing) returns whole
+    var k = 1
+    for i from 1 to count(w.lines)
+        if w.caret >= w.lines[i].start then
+            k = i
+        end
+    end
+    return k
+end
+
+-- Where the line holding letter `i` starts after a line break.
+function para_start(w: Writing, i: whole) returns whole
+    var k = min(i, count(w.words))
+    while k > 0
+        if part(w.words, k, k) is "\n" then
+            return k
+        end
+        k = k - 1
+    end
+    return 0
+end
+
+-- A checklist item starting at `start`: 1 not ticked, 2 ticked, 0 not an item.
+function check_at(w: Writing, start: whole) returns whole
+    if not w.checks or start + 4 > count(w.words) then
+        return 0
+    end
+    let head = cut(w.words, start, start + 4)
+    if head is "[ ] " then
+        return 1
+    end
+    if head is "[x] " or head is "[X] " then
+        return 2
+    end
+    return 0
+end
+
+-- How far across letter `i` of a line is.
+function x_of(w: Writing, l: Line, i: whole) returns number
+    letters(w.tall)
+    return written_wide(cut(w.words, l.start, max(min(i, l.finish), l.start)))
+end
+
+-- The place in a line nearest `x` across.
+function place_at(w: Writing, l: Line, x: number) returns whole
+    letters(w.tall)
+    var best = l.start
+    var across = 0.0
+    var i = l.start
+    while i <= l.finish
+        if across <= x + 3.0 then
+            best = i
+        else
+            leave
+        end
+        if i < l.finish then
+            across = across + written_wide(cut(w.words, i, i + 1))
+        end
+        i = i + 1
+    end
+    -- A line broken at a space ends with it: the caret stays before it.
+    let n = count(w.words)
+    if best is l.finish and l.finish > l.start and l.finish < n then
+        if cut(w.words, l.finish - 1, l.finish) is " " and cut(w.words, l.finish, l.finish + 1) is not "\n" then
+            best = l.finish - 1
+        end
+    end
+    return best
+end
+
+-- The caret's line kept in sight.
+function followed(given: Writing, tall: number) returns Writing
+    var w = given
+    let k = caret_line(w) - 1
+    let seen = shows(w, tall)
+    if k < w.top then
+        w.top = k
+    else if k >= w.top + seen then
+        w.top = k + 1 - seen
+    end
+    return w
+end
+
+-- Letters put in at the caret (as many as there's room for).
+function put(given: Writing, words: text) returns Writing
+    var w = given
+    let room = w.most - count(w.words)
+    if room <= 0 then
+        return w
+    end
+    var adding = words
+    if count(adding) > room then
+        adding = part(adding, 1, room)
+    end
+    w.words = cut(w.words, 0, w.caret) & adding & cut(w.words, w.caret, count(w.words))
+    w.caret = w.caret + count(adding)
+    w.fresh = false
+    return w
+end
+
+-- Letters `from` to `to` taken out.
+function taken_out(given: Writing, from: whole, to: whole) returns Writing
+    var w = given
+    w.words = cut(w.words, 0, from) & cut(w.words, to, count(w.words))
+    w.fresh = false
+    return w
+end
+
+-- The line the caret is on made a checklist item, or an ordinary line again.
+function checklist_toggled(given: Writing, wide: number, tall: number) returns Writing
+    var w = given
+    let s = para_start(w, w.caret)
+    if check_at(w, s) > 0 then
+        w = taken_out(w, s, s + 4)
+        w.caret = max(w.caret - 4, s)
+    else if count(w.words) + 4 <= w.most then
+        let at = w.caret
+        w.caret = s
+        w = put(w, "[ ] ")
+        w.caret = at + 4
+    end
+    w.aim = -1.0
+    return followed(laid(w, wide - 24.0), tall)
+end
+
+-- A key typed in the box `wide` by `tall`.
+function typed_in(given: Writing, key: text, wide: number, tall: number) returns Writing
+    var w = laid(given, wide - 24.0)
+    let k = caret_line(w)
+    let l = w.lines[k]
+    var upright = false
+    when key
+        is "enter"
+            -- In a checklist: the next item; on an empty item, the list ends.
+            let s = para_start(w, w.caret)
+            if check_at(w, s) > 0 and w.caret >= s + 4 then
+                var ends = s
+                let n = count(w.words)
+                while ends < n and cut(w.words, ends, ends + 1) is not "\n"
+                    ends = ends + 1
+                end
+                if trim(cut(w.words, s + 4, ends)) is "" then
+                    w = taken_out(w, s, ends)
+                    w.caret = s
+                else
+                    w = put(w, "\n[ ] ")
+                end
+            else
+                w = put(w, "\n")
+            end
+        is "tab"
+            w = put(w, "    ")
+        is "backspace"
+            if w.caret > 0 then
+                w = taken_out(w, w.caret - 1, w.caret)
+                w.caret = w.caret - 1
+            end
+        is "delete"
+            if w.caret < count(w.words) then
+                w = taken_out(w, w.caret, w.caret + 1)
+            end
+        is "left"
+            w.caret = max(w.caret - 1, 0)
+        is "right"
+            w.caret = min(w.caret + 1, count(w.words))
+        is "home"
+            w.caret = l.start
+        is "end"
+            w.caret = l.finish
+            if l.finish > l.start and k < count(w.lines) then
+                if w.lines[k + 1].start is l.finish and cut(w.words, l.finish - 1, l.finish) is " " then
+                    w.caret = l.finish - 1
+                end
+            end
+        is "up", "down"
+            upright = true
+            var to = k
+            if key is "up" then
+                to = max(k - 1, 1)
+            else
+                to = min(k + 1, count(w.lines))
+            end
+            if w.aim < 0.0 then
+                w.aim = x_of(w, l, w.caret)
+            end
+            w.caret = place_at(w, w.lines[to], w.aim)
+        is "ctrl+v"
+            w = put(w, replace(copied(), "\r", ""))
+        is "ctrl+c"
+            copy(w.words)
+        else
+            if count(key) is 1 then
+                w = put(w, key)
+            end
+    end
+    if not upright then
+        w.aim = -1.0
+    end
+    return followed(laid(w, wide - 24.0), tall)
+end
+
+-- A press at `x`, `y` (inside the box, from its corner): the caret goes there, or a
+-- checklist item's box is ticked or unticked.
+function pressed_in(given: Writing, x: number, y: number, wide: number, tall: number) returns Writing
+    var w = laid(given, wide - 24.0)
+    var row = w.top + floor(max(y - 8.0, 0.0) / line_tall(w)) + 1
+    row = min(row, count(w.lines))
+    let l = w.lines[row]
+    if check_at(w, l.start) > 0 and para_start(w, l.start) is l.start then
+        letters(w.tall)
+        if x - 12.0 < written_wide(cut(w.words, l.start, l.start + 4)) then
+            var mark = "x"
+            if check_at(w, l.start) is 2 then
+                mark = " "
+            end
+            w.words = cut(w.words, 0, l.start + 1) & mark & cut(w.words, l.start + 2, count(w.words))
+            w.fresh = false
+            w.ticked = true
+            return laid(w, wide - 24.0)
+        end
+    end
+    w.caret = place_at(w, l, x - 12.0)
+    w.aim = -1.0
+    return w
+end
+
+-- The box scrolled by `lines` (up for fewer than none).
+function scrolled_by(given: Writing, lines: whole, wide: number, tall: number) returns Writing
+    var w = laid(given, wide - 24.0)
+    let most_top = max(count(w.lines) - shows(w, tall), 0)
+    w.top = min(max(w.top + lines, 0), most_top)
+    return w
+end
+
+-- The box drawn at `x`, `y`, `wide` by `tall`, on `back`; with the caret if it's `live`.
+function draw_writing(given: Writing, x: number, y: number, wide: number, tall: number, back: Colour, live: truth)
+    let w = laid(given, wide - 24.0)
+    ink(back)
+    round_box(x, y, wide, tall, 10.0)
+    letters(w.tall)
+    bold(false)
+    let lt = line_tall(w)
+    let k = caret_line(w)
+    let seen = shows(w, tall)
+    let last = min(count(w.lines), w.top + seen)
+    for i from w.top + 1 to last
+        let l = w.lines[i]
+        let ly = y + 8.0 + (i - 1 - w.top) * lt
+        let para = para_start(w, l.start)
+        let item = check_at(w, para)
+        var shown = cut(w.words, l.start, l.finish)
+        var from = 0.0
+        if item > 0 and para is l.start then
+            from = written_wide(cut(w.words, para, para + 4))
+            shown = cut(w.words, para + 4, l.finish)
+        end
+        if item is 2 then
+            ink(writing_done)
+        else
+            ink(writing_ink)
+        end
+        write(shown, x + 12.0 + from, ly + 4.0)
+        if item > 0 then
+            if para is l.start then
+                let b = max(min(lt - 12.0, from - 6.0), 12.0)
+                let bx = x + 12.0
+                let by = ly + (lt - b) / 2.0
+                if item is 2 then
+                    ink(tick_green)
+                    round_box(bx, by, b, b, 4.0)
+                    ink(white)
+                    pen(2.0)
+                    line(bx + b / 4.0, by + b / 2.0, bx + b * 0.4, by + b * 0.7)
+                    line(bx + b * 0.4, by + b * 0.7, bx + b * 0.75, by + b * 0.3)
+                    pen(1.0)
+                else
+                    ink(tick_grey)
+                    round_box(bx, by, b, b, 4.0)
+                    ink(back)
+                    round_box(bx + 2.0, by + 2.0, b - 4.0, b - 4.0, 3.0)
+                end
+            end
+            if item is 2 then
+                let across = written_wide(shown)
+                if across > 0.0 then
+                    ink(writing_done)
+                    box(x + 12.0 + from, ly + lt / 2.0, across, 1.0)
+                end
+            end
+        end
+        if live and i is k then
+            ink(writing_caret)
+            box(x + 12.0 + x_of(w, l, w.caret), ly + 2.0, 2.0, lt - 4.0)
+        end
+    end
+    -- A scroll mark when there's more than fits.
+    if count(w.lines) > seen then
+        let track = tall - 16.0
+        let mark = max(track * seen / count(w.lines), 24.0)
+        let my = y + 8.0 + (track - mark) * w.top / max(count(w.lines) - seen, 1)
+        ink(scroll_grey)
+        round_box(x + wide - 7.0, my, 4.0, mark, 2.0)
+    end
+end

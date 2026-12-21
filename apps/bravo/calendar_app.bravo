@@ -1,0 +1,976 @@
+-- Calendar: a month at a time with today marked, holidays, the moon's new, quarters and full,
+-- and the person's own events: birthdays (every year), appointments with times, things that
+-- happen every week or month, each with a colour and a reminder if they like. The day chosen
+-- is on the right: its sun and moon, its holiday, its events and the birthdays from Contacts.
+-- A day pressed twice, Enter, or "Add an event" adds one; an event pressed changes it. The
+-- arrows go from day to day and week to week, the wheel from month to month, T to today.
+-- Events are kept in Theos storage ("Calendar.txt"), and the desktop shows today's under the
+-- clock and rings their reminders.
+--
+-- This is Theos's own Calendar, and it's written in Bravo. Everything it knows is in one
+-- record, which the functions take and give back as it is afterwards; the window at the
+-- bottom draws what they say, and tells them what was pressed. Calendar.txt is read and
+-- written by calendar.bravo, the kernel's part the desktop uses for it too; the birthdays
+-- come from Contacts.vcf through contacts.bravo (src/parts); the event's name is typed in
+-- writing.bravo's box.
+
+use graphics
+use time
+use store
+use "calendar"
+use "contacts"
+use "writing"
+
+app "Calendar"
+
+-- Where something is in the window.
+record Place
+    x: number
+    y: number
+    wide: number
+    tall: number
+end
+
+-- A day.
+record Date
+    year: whole
+    month: whole
+    day: whole
+end
+
+-- The event being made or changed in the box over the window (`editing`: its place in
+-- the list, 0 for a new one).
+record Making
+    editing: whole
+    date: Date
+    title: Writing
+    all_day: truth
+    hour: whole
+    minute: whole
+    often: whole
+    colour: whole
+    remind: whole
+end
+
+-- Everything the Calendar knows: the events and the birthdays from Contacts, the month shown,
+-- the day chosen, and today; `asking` says the box for an event is up. The day pressed last,
+-- and when (two presses close together on a day add an event). The event deleted last can
+-- be brought back until `gone_until`.
+record Diary
+    events: list of Event
+    birthdays: list of BornOn
+    year: whole
+    month: whole
+    sel: Date
+    today: Date
+    asking: truth
+    making: Making
+    last_day: Date
+    last_at: number
+    gone: list of Event
+    gone_until: number
+end
+
+let ink_dark = colour(28, 32, 40)
+let dim = colour(110, 116, 126)
+let accent = colour(214, 64, 64)
+let pale = colour(236, 238, 243)
+let faint = colour(170, 175, 185)
+let grid_line = colour(226, 229, 235)
+let holiday_red = colour(200, 60, 60)
+let birthday_pink = colour(220, 80, 150)
+let shades = [
+    colour(46, 124, 232),
+    colour(214, 64, 64),
+    colour(30, 150, 80),
+    colour(150, 70, 200),
+    colour(230, 130, 20),
+    colour(90, 100, 116),
+]
+-- (Each of those, the holiday's and the birthday's, mixed with white: a chip's colour.)
+let tints = [
+    colour(209, 226, 250),
+    colour(246, 213, 213),
+    colour(206, 232, 217),
+    colour(232, 215, 243),
+    colour(249, 228, 204),
+    colour(219, 221, 225),
+]
+let holiday_tint = colour(243, 212, 212)
+let birthday_tint = colour(247, 217, 232)
+let day_names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+let often_names = ["Just once", "Every week", "Every month", "Every year"]
+let remind_names = ["No", "On time", "15 min", "1 hour", "1 day"]
+
+-- ---- the diary ----------------------------------------------------------------------------
+
+function today_date() returns Date
+    return Date(year: year(), month: month(), day: day())
+end
+
+-- The birthdays in Contacts.vcf.
+function birthdays_from(file: text) returns list of BornOn
+    var out: list of BornOn = []
+    for each p in read_vcard(file)
+        if p.born then
+            add(change out, BornOn(month: p.month, day: p.day, name: p.name))
+        end
+    end
+    return out
+end
+
+function new_making(date: Date) returns Making
+    return Making(
+        editing: 0,
+        date: date,
+        title: writing("", 80, false, 15),
+        all_day: true,
+        hour: 9,
+        minute: 0,
+        often: 0,
+        colour: 0,
+        remind: 1,
+    )
+end
+
+-- The Calendar as it is when it's opened: this month, today chosen.
+function opened() returns Diary
+    let t = today_date()
+    return Diary(
+        events: read_events(read_file("Calendar.txt") or else ""),
+        birthdays: birthdays_from(read_file("Contacts.vcf") or else ""),
+        year: t.year,
+        month: t.month,
+        sel: t,
+        today: t,
+        asking: false,
+        making: new_making(t),
+        last_day: Date(year: 0, month: 0, day: 0),
+        last_at: -10.0,
+        gone: [],
+        gone_until: 0.0,
+    )
+end
+
+-- Calendar.txt written.
+function saved(given: Diary) returns Diary
+    write_file("Calendar.txt", events_text(given.events))
+    return given
+end
+
+-- Every few seconds: today moves on at midnight; the birthdays, and the events, read again
+-- if Theos says Contacts.vcf or Calendar.txt changed (a restore from a backup).
+function looked_again(given: Diary) returns Diary
+    var d = given
+    d.today = today_date()
+    d.birthdays = birthdays_from(read_file("Contacts.vcf") or else "")
+    if not d.asking then
+        let events = read_events(read_file("Calendar.txt") or else "")
+        if events is not d.events then
+            d.events = events
+        end
+    end
+    return d
+end
+
+-- A day chosen (and its month shown).
+function chosen(given: Diary, date: Date) returns Diary
+    var d = given
+    d.sel = date
+    d.year = date.year
+    d.month = date.month
+    return d
+end
+
+-- A month on or back (the day chosen kept, as near as the month has it).
+function month_moved(given: Diary, by: whole) returns Diary
+    var d = given
+    let m = d.year * 12 + d.month - 1 + by
+    d.year = min(max(m div 12, 1900), 2200)
+    d.month = m mod 12 + 1
+    d.sel = Date(year: d.year, month: d.month, day: min(d.sel.day, days_in_month(d.year, d.month)))
+    return d
+end
+
+-- A day so many days on (or back, below none).
+function days_on(date: Date, by: whole) returns Date
+    var y = date.year
+    var m = date.month
+    var dd = date.day + by
+    while dd < 1
+        if m is 1 then
+            y = y - 1
+            m = 12
+        else
+            m = m - 1
+        end
+        dd = dd + days_in_month(y, m)
+    end
+    while dd > days_in_month(y, m)
+        dd = dd - days_in_month(y, m)
+        if m is 12 then
+            y = y + 1
+            m = 1
+        else
+            m = m + 1
+        end
+    end
+    return Date(year: y, month: m, day: dd)
+end
+
+-- The box for an event: a new one on `date`, or event `k` to change.
+function asked(given: Diary, k: whole, date: Date) returns Diary
+    var d = given
+    var mk = new_making(date)
+    if k >= 1 and k <= count(d.events) then
+        let e = d.events[k]
+        mk.editing = k
+        mk.date = Date(year: e.year, month: e.month, day: e.day)
+        mk.title = writing(e.title, 80, false, 15)
+        mk.all_day = not e.timed
+        if e.timed then
+            mk.hour = e.hour
+            mk.minute = e.minute
+        end
+        mk.often = e.often
+        mk.colour = e.colour
+        mk.remind = e.remind
+    end
+    d.making = mk
+    d.asking = true
+    return d
+end
+
+-- What's in the box kept as the event (if it has a name).
+function made(given: Diary) returns Diary
+    var d = given
+    let title = trim(d.making.title.words)
+    if title is "" then
+        return d
+    end
+    let mk = d.making
+    var hour = 0
+    var minute = 0
+    if not mk.all_day then
+        hour = mk.hour
+        minute = mk.minute
+    end
+    let e = Event(
+        year: mk.date.year,
+        month: mk.date.month,
+        day: mk.date.day,
+        timed: not mk.all_day,
+        hour: hour,
+        minute: minute,
+        often: mk.often,
+        colour: mk.colour,
+        title: title,
+        remind: mk.remind,
+    )
+    if mk.editing >= 1 and mk.editing <= count(d.events) then
+        d.events[mk.editing] = e
+    else
+        add(change d.events, e)
+    end
+    d.asking = false
+    return saved(d)
+end
+
+-- The event in the box deleted (kept a few seconds, to bring back).
+function deleted(given: Diary, now: number) returns Diary
+    var d = given
+    let k = d.making.editing
+    d.asking = false
+    if k >= 1 and k <= count(d.events) then
+        d.gone = [d.events[k]]
+        d.gone_until = now + 10.0
+        remove(change d.events, k)
+        return saved(d)
+    end
+    return d
+end
+
+function undone(given: Diary, now: number) returns Diary
+    var d = given
+    if count(d.gone) is 0 or now > d.gone_until then
+        return d
+    end
+    add(change d.events, d.gone[1])
+    d.gone = []
+    return saved(d)
+end
+
+-- The events on a day, earliest first (all-day ones first): their places, from 1.
+function on_date(d: Diary, date: Date) returns list of whole
+    var out: list of whole = []
+    if count(d.events) is 0 then
+        return out
+    end
+    for each k in on_day(d.events, date.year, date.month, date.day)
+        add(change out, k + 1)
+    end
+    return out
+end
+
+-- ---- where things are ----------------------------------------------------------------------
+-- The month on the left, the day chosen on the right (a third of the window, 240 to 340
+-- dots across).
+
+function inside(p: Place, x: number, y: number) returns truth
+    return x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall
+end
+
+function side_wide(wide: number) returns number
+    return min(max(floor(wide / 3.0) * 1.0, 240.0), 340.0)
+end
+
+function grid(wide: number, tall: number) returns Place
+    return Place(x: 12, y: 98, wide: wide - side_wide(wide) - 24.0, tall: tall - 110.0)
+end
+
+-- Back a month, on a month, and today.
+function nav_place(wide: number, k: whole) returns Place
+    let x = wide - side_wide(wide) - 12.0
+    when k
+        is 1
+            return Place(x: x - 186.0, y: 16, wide: 40, tall: 38)
+        is 2
+            return Place(x: x - 140.0, y: 16, wide: 40, tall: 38)
+        else
+            return Place(x: x - 90.0, y: 16, wide: 90, tall: 38)
+    end
+end
+
+-- Cell `i` of the month (0 to 41: six weeks of seven days).
+function cell(wide: number, tall: number, i: whole) returns Place
+    let g = grid(wide, tall)
+    let cw = floor(g.wide / 7.0) * 1.0
+    let ch = floor(g.tall / 6.0) * 1.0
+    return Place(x: g.x + (i mod 7) * cw, y: g.y + (i div 7) * ch, wide: cw, tall: ch)
+end
+
+-- The day in cell `i` (cells before the 1st show the month before, after its end the next).
+function date_at(d: Diary, i: whole) returns Date
+    let first = weekday_of(d.year, d.month, 1)
+    return days_on(Date(year: d.year, month: d.month, day: 1), i - first)
+end
+
+function add_place(wide: number, tall: number) returns Place
+    let x = wide - side_wide(wide)
+    return Place(x: x + 16.0, y: tall - 56.0, wide: side_wide(wide) - 32.0, tall: 42)
+end
+
+function agenda_place(wide: number, k: whole) returns Place
+    let x = wide - side_wide(wide)
+    return Place(x: x + 12.0, y: 110.0 + k * 58.0, wide: side_wide(wide) - 24.0, tall: 52)
+end
+
+-- The bar that offers a deleted event back, over the side's foot.
+function undo_place(wide: number, tall: number) returns Place
+    let x = wide - side_wide(wide)
+    return Place(x: x + side_wide(wide) - 112.0, y: tall - 112.0, wide: 96, tall: 40)
+end
+
+-- The box for an event, and its parts.
+function box_place(wide: number, tall: number) returns Place
+    let w = min(560.0, wide - 40.0)
+    let h = min(470.0, tall - 8.0)
+    return Place(x: (wide - w) / 2.0, y: (tall - h) / 2.0, wide: w, tall: h)
+end
+
+function title_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + 24.0, y: b.y + 84.0, wide: b.wide - 48.0, tall: 38)
+end
+
+-- All day; the hour less and more; the time a quarter less and more (`k` 1 to 5).
+function time_place(wide: number, tall: number, k: whole) returns Place
+    let b = box_place(wide, tall)
+    let x = b.x + 130.0
+    when k
+        is 1
+            return Place(x: x, y: b.y + 140.0, wide: 110, tall: 36)
+        is 2
+            return Place(x: x + 124.0, y: b.y + 140.0, wide: 36, tall: 36)
+        is 3
+            return Place(x: x + 224.0, y: b.y + 140.0, wide: 36, tall: 36)
+        is 4
+            return Place(x: x + 276.0, y: b.y + 140.0, wide: 36, tall: 36)
+        else
+            return Place(x: x + 356.0, y: b.y + 140.0, wide: 36, tall: 36)
+    end
+end
+
+-- How often (`k` 1 to 4), two to a row.
+function often_place(wide: number, tall: number, k: whole) returns Place
+    let b = box_place(wide, tall)
+    return Place(
+        x: b.x + 130.0 + ((k - 1) mod 2) * 186.0,
+        y: b.y + 196.0 + ((k - 1) div 2) * 44.0,
+        wide: 176,
+        tall: 36,
+    )
+end
+
+function remind_place(wide: number, tall: number, k: whole) returns Place
+    let b = box_place(wide, tall)
+    let x = b.x + 130.0
+    let w = (b.x + b.wide - 24.0 - x - 24.0) / 5.0
+    return Place(x: x + (k - 1) * (w + 6.0), y: b.y + 294.0, wide: w, tall: 36)
+end
+
+function colour_place(wide: number, tall: number, k: whole) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + 130.0 + (k - 1) * 44.0, y: b.y + 344.0, wide: 34, tall: 34)
+end
+
+-- Save, Delete and Cancel along the foot.
+function save_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + b.wide - 134.0, y: b.y + b.tall - 58.0, wide: 110, tall: 40)
+end
+
+function delete_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + 24.0, y: b.y + b.tall - 58.0, wide: 100, tall: 40)
+end
+
+function cancel_place(wide: number, tall: number) returns Place
+    let b = box_place(wide, tall)
+    return Place(x: b.x + b.wide - 244.0, y: b.y + b.tall - 58.0, wide: 100, tall: 40)
+end
+
+-- ---- what's done --------------------------------------------------------------------------
+
+function pressed_at(given: Diary, x: number, y: number, wide: number, tall: number, now: number) returns Diary
+    var d = given
+    if d.asking then
+        return pressed_in_box(d, x, y, wide, tall, now)
+    end
+    if inside(nav_place(wide, 1), x, y) then
+        return month_moved(d, -1)
+    end
+    if inside(nav_place(wide, 2), x, y) then
+        return month_moved(d, 1)
+    end
+    if inside(nav_place(wide, 3), x, y) then
+        return chosen(d, d.today)
+    end
+    if inside(add_place(wide, tall), x, y) then
+        return asked(d, 0, d.sel)
+    end
+    if count(d.gone) > 0 and now <= d.gone_until and inside(undo_place(wide, tall), x, y) then
+        return undone(d, now)
+    end
+    for i from 0 to 41
+        if inside(cell(wide, tall, i), x, y) then
+            let date = date_at(d, i)
+            let twice = date is d.last_day and now - d.last_at < 0.5
+            d.last_day = date
+            d.last_at = now
+            d = chosen(d, date)
+            if twice then
+                d = asked(d, 0, date)
+            end
+            return d
+        end
+    end
+    -- An event in the day's list (after the holiday, if there's one).
+    var first = 0
+    if holiday_on(d.sel.year, d.sel.month, d.sel.day) is not "" then
+        first = 1
+    end
+    let list = on_date(d, d.sel)
+    for k from 1 to count(list)
+        if inside(agenda_place(wide, k - 1 + first), x, y) then
+            return asked(d, list[k], d.sel)
+        end
+    end
+    return d
+end
+
+function pressed_in_box(given: Diary, x: number, y: number, wide: number, tall: number, now: number) returns Diary
+    var d = given
+    if inside(time_place(wide, tall, 1), x, y) then
+        d.making.all_day = not d.making.all_day
+        return d
+    end
+    if not d.making.all_day then
+        for k from 2 to 5
+            if inside(time_place(wide, tall, k), x, y) then
+                var t = d.making.hour * 60 + d.making.minute
+                when k
+                    is 2
+                        t = t - 60
+                    is 3
+                        t = t + 60
+                    is 4
+                        t = t - 15
+                    else
+                        t = t + 15
+                end
+                t = (t + 1440) mod 1440
+                d.making.hour = t div 60
+                d.making.minute = t mod 60
+                return d
+            end
+        end
+    end
+    for k from 1 to 4
+        if inside(often_place(wide, tall, k), x, y) then
+            d.making.often = k - 1
+            return d
+        end
+    end
+    for k from 1 to 6
+        if inside(colour_place(wide, tall, k), x, y) then
+            d.making.colour = k - 1
+            return d
+        end
+    end
+    for k from 1 to 5
+        if inside(remind_place(wide, tall, k), x, y) then
+            d.making.remind = k - 1
+            return d
+        end
+    end
+    if inside(save_place(wide, tall), x, y) then
+        return made(d)
+    end
+    if d.making.editing > 0 and inside(delete_place(wide, tall), x, y) then
+        return deleted(d, now)
+    end
+    if inside(cancel_place(wide, tall), x, y) then
+        d.asking = false
+        return d
+    end
+    let t = title_place(wide, tall)
+    if inside(t, x, y) then
+        d.making.title = pressed_in(d.making.title, x - t.x, y - t.y, t.wide, t.tall)
+    end
+    return d
+end
+
+function key_pressed(given: Diary, pressed: text, wide: number, tall: number, now: number) returns Diary
+    var d = given
+    if d.asking then
+        when pressed
+            is "enter"
+                return made(d)
+            is "esc"
+                d.asking = false
+            is "up", "down", "tab"
+            else
+                let t = title_place(wide, tall)
+                d.making.title = typed_in(d.making.title, pressed, t.wide, t.tall)
+        end
+        return d
+    end
+    when pressed
+        is "left"
+            return chosen(d, days_on(d.sel, -1))
+        is "right"
+            return chosen(d, days_on(d.sel, 1))
+        is "up"
+            return chosen(d, days_on(d.sel, -7))
+        is "down"
+            return chosen(d, days_on(d.sel, 7))
+        is "t", "T"
+            return chosen(d, d.today)
+        is "enter"
+            return asked(d, 0, d.sel)
+        is "ctrl+z"
+            return undone(d, now)
+        else
+    end
+    return d
+end
+
+-- The wheel goes from month to month.
+function wheel_turned(given: Diary, steps: whole) returns Diary
+    if given.asking or steps is 0 then
+        return given
+    end
+    if steps < 0 then
+        return month_moved(given, 1)
+    end
+    return month_moved(given, -1)
+end
+
+-- ---- drawing ------------------------------------------------------------------------------
+
+function fitted(words: text, wide: number) returns text
+    if written_wide(words) <= wide then
+        return words
+    end
+    var out = words
+    while count(out) > 0 and written_wide(out & "…") > wide
+        out = part(out, 1, count(out) - 1)
+    end
+    return out & "…"
+end
+
+function centred(words: text, x: number, y: number)
+    write(words, x - written_wide(words) / 2.0, y)
+end
+
+function draw_button(p: Place, words: text, on: truth)
+    if on then
+        ink(accent)
+    else
+        ink(pale)
+    end
+    round_box(p.x, p.y, p.wide, p.tall, 8)
+    if on then
+        ink(white)
+    else
+        ink(ink_dark)
+    end
+    bold(true)
+    letters(15)
+    centred(words, p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 9.0)
+    bold(false)
+end
+
+-- A time of day as the person's clock shows it.
+function time_words(hour: whole, minute: whole) returns text
+    return clock_text(hour, minute, hours24())
+end
+
+function date_words(date: Date) returns text
+    return "{months()[date.month]} {date.day}, {date.year}"
+end
+
+-- The moon's new, quarters and full on their days, in a cell's corner.
+function draw_moon(phase: whole, x: number, y: number, back: Colour)
+    let dark_moon = colour(70, 78, 96)
+    let lit = colour(255, 236, 160)
+    ink(dark_moon)
+    circle(x, y, 7)
+    if phase is 0 then
+        return
+    end
+    ink(lit)
+    circle(x, y, 6)
+    if phase is 1 or phase is 3 then
+        -- A half: the lit half right for the first quarter, left for the last.
+        ink(back)
+        if phase is 1 then
+            box(x - 7.0, y - 7.0, 7, 15)
+        else
+            box(x, y - 7.0, 7, 15)
+        end
+        ink(dark_moon)
+        circle(x, y, 1)
+    end
+end
+
+function draw(d: Diary, wide: number, tall: number, now: number)
+    background(colour(250, 250, 252))
+    -- The month and the buttons to go through them.
+    bold(true)
+    letters(29)
+    ink(ink_dark)
+    write("{months()[d.month]} {d.year}", 22, 20)
+    draw_button(nav_place(wide, 1), "<", false)
+    draw_button(nav_place(wide, 2), ">", false)
+    draw_button(nav_place(wide, 3), "Today", false)
+    let g = grid(wide, tall)
+    let cw = floor(g.wide / 7.0) * 1.0
+    bold(true)
+    letters(15)
+    for k from 1 to 7
+        if k is 1 or k is 7 then
+            ink(accent)
+        else
+            ink(dim)
+        end
+        centred(part(day_names[k], 1, 3), g.x + (k - 1) * cw + cw / 2.0, 72)
+    end
+    bold(false)
+    for i from 0 to 41
+        draw_cell(d, i, wide, tall)
+    end
+    draw_side(d, wide, tall, now)
+    if d.asking then
+        draw_box(d.making, wide, tall)
+    end
+end
+
+function draw_cell(d: Diary, i: whole, wide: number, tall: number)
+    let c = cell(wide, tall, i)
+    let date = date_at(d, i)
+    let this_month = date.month is d.month
+    var back = colour(246, 247, 249)
+    if date is d.sel then
+        back = colour(228, 236, 250)
+    else if this_month then
+        back = white
+    end
+    ink(back)
+    box(c.x, c.y, c.wide, c.tall)
+    ink(grid_line)
+    box(c.x, c.y, c.wide, 1)
+    box(c.x, c.y, 1, c.tall)
+    bold(true)
+    letters(15)
+    let figure = text(date.day)
+    let nx = c.x + 20.0
+    if date is d.today then
+        ink(accent)
+        circle(nx, c.y + 16.0, 13)
+        ink(white)
+        centred(figure, nx, c.y + 8.0)
+    else
+        if this_month then
+            ink(ink_dark)
+        else
+            ink(faint)
+        end
+        centred(figure, nx, c.y + 8.0)
+    end
+    bold(false)
+    let phase = moon_change_on(date.year, date.month, date.day)
+    if phase >= 0 then
+        draw_moon(phase, c.x + c.wide - 16.0, c.y + 16.0, back)
+    end
+    -- Chips: the holiday, the birthdays, then events, as many as fit.
+    var words: list of text = []
+    var strips: list of Colour = []
+    var fills: list of Colour = []
+    let holiday = holiday_on(date.year, date.month, date.day)
+    if holiday is not "" then
+        add(change words, holiday)
+        add(change strips, holiday_red)
+        add(change fills, holiday_tint)
+    end
+    for each name in birthdays_on(d.birthdays, date.year, date.month, date.day)
+        add(change words, "{name}'s birthday")
+        add(change strips, birthday_pink)
+        add(change fills, birthday_tint)
+    end
+    for each k in on_date(d, date)
+        let e = d.events[k]
+        add(change words, e.title)
+        add(change strips, shades[e.colour mod 6 + 1])
+        add(change fills, tints[e.colour mod 6 + 1])
+    end
+    let y0 = c.y + 34.0
+    var fit = 0
+    while fit < count(words) and y0 + fit * 20.0 + 18.0 <= c.y + c.tall - 2.0
+        fit = fit + 1
+    end
+    for k from 1 to fit
+        let y = y0 + (k - 1) * 20.0
+        if k is fit and count(words) > fit then
+            ink(dim)
+            write("+{count(words) - fit + 1} more", c.x + 8.0, y)
+        else
+            ink(fills[k])
+            round_box(c.x + 4.0, y, c.wide - 8.0, 18, 4)
+            ink(strips[k])
+            box(c.x + 4.0, y, 3, 18)
+            ink(ink_dark)
+            write(fitted(words[k], c.wide - 18.0), c.x + 10.0, y + 1.0)
+        end
+    end
+end
+
+-- The day chosen, on the right: what day it is, its sun and moon, its holiday, its events
+-- and the birthdays from Contacts.
+function draw_side(d: Diary, wide: number, tall: number, now: number)
+    let sw = side_wide(wide)
+    let sx = wide - sw
+    ink(colour(242, 244, 248))
+    box(sx, 0, sw, tall)
+    ink(colour(220, 224, 232))
+    box(sx, 0, 1, tall)
+    let s = d.sel
+    bold(true)
+    letters(18)
+    ink(ink_dark)
+    write(day_names[weekday_of(s.year, s.month, s.day) + 1], sx + 18.0, 22)
+    bold(false)
+    letters(15)
+    ink(dim)
+    write(date_words(s), sx + 18.0, 52)
+    let sun = sun_on(s.year, s.month, s.day)
+    if sun is not "" then
+        write(fitted(sun, sw - 30.0), sx + 18.0, 74)
+        write(fitted(moon_on(s.year, s.month, s.day), sw - 30.0), sx + 18.0, 94)
+    end
+    var k = 0
+    let bottom = add_place(wide, tall).y - 6.0
+    let holiday = holiday_on(s.year, s.month, s.day)
+    if holiday is not "" then
+        draw_row(agenda_place(wide, k), holiday_red, "Holiday", holiday)
+        k = k + 1
+    end
+    for each i in on_date(d, s)
+        let p = agenda_place(wide, k)
+        if p.y + p.tall <= bottom then
+            let e = d.events[i]
+            var when_words = "All day"
+            if e.timed then
+                when_words = time_words(e.hour, e.minute)
+            end
+            var extra = ""
+            if e.often is 3 then
+                if have n = years(e, s.year) then
+                    if n is 1 then
+                        extra = "  -  1 year"
+                    else
+                        extra = "  -  {n} years"
+                    end
+                end
+            else if e.often > 0 then
+                extra = "  -  " & lower(often_names[e.often + 1])
+            end
+            draw_row(p, shades[e.colour mod 6 + 1], when_words & extra, e.title)
+            k = k + 1
+        end
+    end
+    -- Birthdays from Contacts (after the events, which can be pressed).
+    for each name in birthdays_on(d.birthdays, s.year, s.month, s.day)
+        let p = agenda_place(wide, k)
+        if p.y + p.tall <= bottom then
+            draw_row(p, birthday_pink, "Birthday (from Contacts)", name)
+            k = k + 1
+        end
+    end
+    if k is 0 then
+        letters(15)
+        ink(dim)
+        write("Nothing on this day.", sx + 18.0, 116)
+    end
+    if count(d.gone) > 0 and now <= d.gone_until then
+        let u = undo_place(wide, tall)
+        letters(15)
+        ink(dim)
+        write(fitted("\"{d.gone[1].title}\" deleted", sw - 140.0), sx + 18.0, u.y + 10.0)
+        draw_button(u, "Undo", true)
+    end
+    draw_button(add_place(wide, tall), "Add an event", true)
+end
+
+function draw_row(p: Place, strip: Colour, over: text, words: text)
+    ink(white)
+    round_box(p.x, p.y, p.wide, p.tall, 8)
+    ink(strip)
+    box(p.x, p.y + 8.0, 4, p.tall - 16.0)
+    letters(15)
+    ink(dim)
+    write(fitted(over, p.wide - 24.0), p.x + 14.0, p.y + 8.0)
+    bold(true)
+    ink(ink_dark)
+    write(fitted(words, p.wide - 24.0), p.x + 14.0, p.y + 27.0)
+    bold(false)
+end
+
+-- The box for an event.
+function draw_box(mk: Making, wide: number, tall: number)
+    let b = box_place(wide, tall)
+    -- (A shadow under it.)
+    ink(colour(200, 204, 212))
+    round_box(b.x - 2.0, b.y + 4.0, b.wide + 4.0, b.tall, 16)
+    ink(white)
+    round_box(b.x, b.y, b.wide, b.tall, 14)
+    bold(true)
+    letters(18)
+    ink(ink_dark)
+    if mk.editing > 0 then
+        write("Change event", b.x + 24.0, b.y + 20.0)
+    else
+        write("New event", b.x + 24.0, b.y + 20.0)
+    end
+    bold(false)
+    letters(15)
+    ink(dim)
+    let w = weekday_of(mk.date.year, mk.date.month, mk.date.day)
+    write("{day_names[w + 1]}, {date_words(mk.date)}", b.x + 24.0, b.y + 52.0)
+    let t = title_place(wide, tall)
+    ink(colour(214, 218, 226))
+    round_box(t.x - 1.0, t.y - 1.0, t.wide + 2.0, t.tall + 2.0, 10)
+    draw_writing(mk.title, t.x, t.y, t.wide, t.tall, white, true)
+    if mk.title.words is "" then
+        letters(15)
+        ink(colour(160, 166, 176))
+        write("What is it? (for example: Tom's birthday)", t.x + 12.0, t.y + 11.0)
+    end
+    let first = time_place(wide, tall, 1)
+    bold(true)
+    letters(15)
+    ink(ink_dark)
+    write("Time", b.x + 24.0, first.y + 9.0)
+    bold(false)
+    draw_button(first, "All day", mk.all_day)
+    if not mk.all_day then
+        let less = time_place(wide, tall, 2)
+        draw_button(less, "-", false)
+        bold(true)
+        letters(15)
+        ink(ink_dark)
+        centred(time_words(mk.hour, mk.minute), less.x + 82.0, less.y + 9.0)
+        bold(false)
+        draw_button(time_place(wide, tall, 3), "+", false)
+        draw_button(time_place(wide, tall, 4), "-15", false)
+        draw_button(time_place(wide, tall, 5), "+15", false)
+    else
+        letters(15)
+        ink(dim)
+        write("(no set time)", time_place(wide, tall, 2).x, first.y + 9.0)
+    end
+    bold(true)
+    letters(15)
+    ink(ink_dark)
+    write("Happens", b.x + 24.0, often_place(wide, tall, 1).y + 9.0)
+    write("Remind me", b.x + 24.0, remind_place(wide, tall, 1).y + 9.0)
+    write("Colour", b.x + 24.0, colour_place(wide, tall, 1).y + 8.0)
+    bold(false)
+    for k from 1 to 4
+        draw_button(often_place(wide, tall, k), often_names[k], mk.often is k - 1)
+    end
+    for k from 1 to 5
+        var words = remind_names[k]
+        if k is 2 and mk.all_day then
+            words = "Morning"
+        end
+        draw_button(remind_place(wide, tall, k), words, mk.remind is k - 1)
+    end
+    for k from 1 to 6
+        let p = colour_place(wide, tall, k)
+        if mk.colour is k - 1 then
+            ink(ink_dark)
+            round_box(p.x - 3.0, p.y - 3.0, p.wide + 6.0, p.tall + 6.0, 9)
+        end
+        ink(shades[k])
+        round_box(p.x, p.y, p.wide, p.tall, 7)
+    end
+    draw_button(save_place(wide, tall), "Save", true)
+    if mk.editing > 0 then
+        draw_button(delete_place(wide, tall), "Delete", false)
+    end
+    draw_button(cancel_place(wide, tall), "Cancel", false)
+end
+
+-- ---- the window ---------------------------------------------------------------------------
+
+state
+    diary: Diary = opened()
+end
+
+window "Calendar" size 640 by 540
+    canvas fills
+        draw(diary, paper_wide(), paper_tall(), seconds())
+    pressed x, y does
+        diary = pressed_at(diary, x, y, room_wide(), room_tall(), seconds())
+    scrolled x, y, steps does
+        diary = wheel_turned(diary, steps)
+    end
+    typed key does
+        diary = key_pressed(diary, key, room_wide(), room_tall(), seconds())
+    end
+    every 5 seconds does
+        diary = looked_again(diary)
+    end
+end

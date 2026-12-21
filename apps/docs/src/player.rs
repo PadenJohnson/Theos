@@ -54,10 +54,33 @@ pub fn shown_name(file: &str) -> &str {
 /// which Theos carries with it (the Clock's `alarms`, which is the kernel's too: one file
 /// reads Clock.txt for both), in the order the desktop numbers them when it starts this
 /// program for one (`BUILT_FROM` and on).
-pub const BUILT: [Built; 3] = [
+pub const BUILT: [Built; 6] = [
     ("Calculator", include_str!("../../bravo/calculator.bravo"), &[], &[]),
     ("Game Studio", include_str!("../../bravo/studio.bravo"), &[], &[]),
     ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"], &[("alarms", include_str!("../../../src/parts/alarms.bravo"))]),
+    // (Notes.txt is each person's own: `~`. The notes file is read with the kernel's part,
+    // which the search uses too; the box a note is written in is the apps' own.)
+    (
+        "Notes",
+        include_str!("../../bravo/notes_app.bravo"),
+        &["~Notes.txt"],
+        &[("notes", include_str!("../../../src/parts/notes.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
+    ),
+    // (Contacts.vcf, each person's own, read and written with the kernel's part.)
+    (
+        "Contacts",
+        include_str!("../../bravo/contacts_app.bravo"),
+        &["~Contacts.vcf"],
+        &[("contacts", include_str!("../../../src/parts/contacts.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
+    ),
+    // (Calendar.txt with the kernel's part, which rings the reminders and says what's on
+    // under the clock; the birthdays from Contacts.vcf.)
+    (
+        "Calendar",
+        include_str!("../../bravo/calendar_app.bravo"),
+        &["~Calendar.txt", "~Contacts.vcf"],
+        &[("calendar", include_str!("../../../src/parts/calendar.bravo")), ("contacts", include_str!("../../../src/parts/contacts.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
+    ),
 ];
 
 pub type Built = (&'static str, &'static str, &'static [&'static str], &'static [(&'static str, &'static str)]);
@@ -134,6 +157,12 @@ impl Player {
     /// One of the menu's programs, by its place in the list: found by its name, wherever
     /// in Theos storage it is now.
     pub fn open_menu(&mut self, place: usize, storage: &mut Storage, usb: &mut Usb) {
+        // (One of Theos's own apps is opened at one of its things instead: a note or a
+        // person the Applications menu's search found, its place in the app's list. The
+        // app hears of it once its window says what that does.)
+        if self.built() {
+            return self.stage.open_at(place as i64 + 1);
+        }
         let Some(file) = menu_programs().into_iter().nth(place) else {
             return self.say("That program isn't in the menu any more.", true);
         };
@@ -189,7 +218,10 @@ impl Player {
             Some(Kept::Built(_, _, uses)) => crate::bravorun::Beside::Carried(uses),
             _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
         };
-        match crate::bravorun::made_ready(&source, &self.name, &beside, false) {
+        // (One of Theos's own goes by no file name of its own: Notes uses the kernel's
+        // `notes`, which its name would otherwise be taken for.)
+        let own = if self.built() { "" } else { self.name.as_str() };
+        match crate::bravorun::made_ready(&source, own, &beside, false) {
             Ok(code) => {
                 let theirs = match &self.kept {
                     Some(Kept::Built(_, theirs, _)) => *theirs,
@@ -220,6 +252,8 @@ impl Player {
 
     /// The window is closing: the program is stopped and seen out.
     pub fn closing(&mut self) {
+        // (An app that says what closing its window does does it first.)
+        self.stage.closing();
         self.stage.forget();
     }
 
@@ -350,8 +384,11 @@ impl Player {
         false
     }
 
-    pub fn on_wheel(&mut self, delta: i8) -> bool {
-        self.stage.on_wheel(delta);
+    pub fn on_wheel(&mut self, delta: i8, r: Rect) -> bool {
+        let place = if self.app_open() { r } else { self.stage_place(r) };
+        if !self.stage.wheel_on_canvas(delta, place) {
+            self.stage.on_wheel(delta);
+        }
         true
     }
 

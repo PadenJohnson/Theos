@@ -323,10 +323,15 @@ struct Link {
     files: Vec<String>,
     /// One of Theos's own apps keeps these files where Theos keeps its own (the Clock's
     /// Clock.txt, which Theos reads too), not in a folder of the program's: each with its
-    /// words as last read or written (None: to be read afresh, as after `files_changed`).
-    theirs: Vec<(&'static str, Option<String>)>,
+    /// words as last read or written (None: to be read afresh, as after `files_changed`),
+    /// and whether it's one each person has their own of (Notes.txt), not one for everyone
+    /// (Clock.txt).
+    theirs: Vec<(&'static str, Option<String>, bool)>,
     /// Whether the app last said it's at work (`busy`), so Theos is told only of a change.
     busy: bool,
+    /// The month Theos last said the days of (`holiday_on` and the like): its year, month,
+    /// and each day's holiday, moon's change, sun and moon (`theos_app::days`).
+    days: Option<(u16, u8, Vec<(String, i8, String, String)>)>,
 }
 
 /// Where a program that's stepped through is stopped: the line it has come to and hasn't
@@ -762,8 +767,9 @@ impl Hand {
         let done = match function {
             "read_file" => {
                 let known = self.0.borrow().theirs[k].1.clone();
+                let own = self.0.borrow().theirs[k].2;
                 let words = known.or_else(|| {
-                    let bytes = theos_app::read_file(name)?;
+                    let bytes = if own { theos_app::read_own(name)? } else { theos_app::read_file(name)? };
                     let words = String::from_utf8_lossy(&bytes);
                     Some(String::from(words.strip_prefix('\u{FEFF}').unwrap_or(&words)))
                 });
@@ -782,7 +788,9 @@ impl Hand {
                     }
                 }
                 self.3.at = theos_app::cpu::now_us();
-                if words.len() > FILE_MOST || !theos_app::write_file(name, words.as_bytes()) {
+                let own = self.0.borrow().theirs[k].2;
+                let written = if own { theos_app::write_own(name, words.as_bytes()) } else { theos_app::write_file(name, words.as_bytes()) };
+                if words.len() > FILE_MOST || !written {
                     theos_app::notice(&format!("Couldn't save {}", name), 5);
                     self.0.borrow_mut().theirs[k].1 = None;
                 } else {
@@ -952,6 +960,29 @@ impl Hand {
                 theos_app::ring(if words.is_empty() { "Alarm" } else { &words });
                 return Ok(Value::Nothing);
             }
+            "holiday_on" | "moon_change_on" | "sun_on" | "moon_on" => {
+                let whole = |k: usize| match args.get(k) {
+                    Some(Value::Whole(w)) => *w,
+                    _ => 0,
+                };
+                let (y, m, d) = (whole(0), whole(1), whole(2));
+                let none = if function == "moon_change_on" { Value::Whole(-1) } else { Value::Text(Counted::new(String::new())) };
+                if !(1..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+                    return Ok(none);
+                }
+                let (y, m) = (y as u16, m as u8);
+                let mut l = self.0.borrow_mut();
+                if !l.days.as_ref().is_some_and(|k| (k.0, k.1) == (y, m)) {
+                    l.days = theos_app::days(y, m).map(|days| (y, m, days));
+                }
+                let Some(day) = l.days.as_ref().and_then(|k| k.2.get(d as usize - 1)) else { return Ok(none) };
+                return Ok(match function {
+                    "moon_change_on" => Value::Whole(if (0..4).contains(&day.1) { day.1 as i64 } else { -1 }),
+                    "holiday_on" => Value::Text(Counted::new(day.0.clone())),
+                    "sun_on" => Value::Text(Counted::new(day.2.clone())),
+                    _ => Value::Text(Counted::new(day.3.clone())),
+                });
+            }
             "busy" => {
                 let on = matches!(args.first(), Some(Value::Truth(true)));
                 if core::mem::replace(&mut self.0.borrow_mut().busy, on) != on {
@@ -1019,6 +1050,19 @@ impl Hand {
             }
             "quiet" => self.0.borrow_mut().tune.quiet(),
             "sounding" => return Ok(Value::Truth(self.0.borrow().tune.sounding())),
+            // (Read aloud as a document is, so Read aloud elsewhere and this stop each other.)
+            "say" => {
+                let words = text_of(args.first());
+                if !words.trim().is_empty() {
+                    theos_app::speak::say(theos_app::speak::DOCUMENTS, words);
+                }
+            }
+            "stop_saying" => {
+                if theos_app::speak::reading_for(theos_app::speak::DOCUMENTS) {
+                    theos_app::speak::stop();
+                }
+            }
+            "saying" => return Ok(Value::Truth(theos_app::speak::reading_for(theos_app::speak::DOCUMENTS) && theos_app::speak::active())),
             _ => return Err(format!("Bravo itself went wrong here (`sound` has no `{}`)", function)),
         }
         Ok(Value::Nothing)
@@ -1518,6 +1562,7 @@ impl Runner {
             files: code.files.clone(),
             theirs: Vec::new(),
             busy: false,
+            days: None,
         }));
         let theirs = link.clone();
         let work = Box::new(move || {
@@ -1577,9 +1622,13 @@ impl Runner {
     }
 
     /// One of Theos's own apps: these files of its are where Theos keeps its own
-    /// (`store`'s `read_file` and `write_file` reach them there).
+    /// (`store`'s `read_file` and `write_file` reach them there). A name written with `~`
+    /// before it is one each person has their own of (`people::own_file`).
     pub fn keep_with_theos(&mut self, names: &'static [&'static str]) {
-        self.link.borrow_mut().theirs = names.iter().map(|n| (*n, None)).collect();
+        self.link.borrow_mut().theirs = names.iter().map(|n| match n.strip_prefix('~') {
+            Some(own) => (own, None, true),
+            None => (*n, None, false),
+        }).collect();
     }
 
     /// Those files may have been changed by someone else (Theos told the app): read

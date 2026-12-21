@@ -1,11 +1,10 @@
 //! Theos's everyday tools as a program of their own, started for one of them in each
 //! window (`theos_app::arg`): Experiments, the Guide, Mail, the Camera, the Voice Recorder,
-//! the Calendar, Notes and Contacts. Each is its source as it was written inside the kernel
-//! (`lab.rs`, `guide.rs`, the Calendar's, Notes' and Contacts' files and the icons from
-//! `src/`, which the desktop still reads their files with; Mail, the Camera and the Voice
-//! Recorder moved here), with what the desktop used to do for it (keeping a photo, saving a
-//! recording, pointing at something, keeping the notes, Undo) done here through Theos's
-//! calls. (The Clock is written in Bravo now: `apps/bravo/clock.bravo`.)
+//! and the Photo Frame. Each is its source as it was written inside the kernel (`lab.rs`,
+//! `guide.rs` and the icons from `src/`; Mail, the Camera and the Voice Recorder moved
+//! here), with what the desktop used to do for it (keeping a photo, saving a recording,
+//! pointing at something) done here through Theos's calls. (The Clock, Notes, Contacts and
+//! the Calendar are written in Bravo now: `apps/bravo`.)
 
 #![no_std]
 #![no_main]
@@ -18,12 +17,6 @@ pub use theos_app::{apps, clicks, cpu, flate, font, fs, gfx, hda, image, imgfmt,
 
 #[allow(dead_code)]
 mod camera;
-#[allow(dead_code)]
-#[path = "../../../src/calendar.rs"]
-mod calendar;
-#[allow(dead_code)]
-#[path = "../../../src/contacts.rs"]
-mod contacts;
 #[allow(dead_code)]
 #[path = "../../../src/docshell.rs"]
 mod docshell;
@@ -49,9 +42,6 @@ mod lab;
 mod mail;
 #[allow(dead_code)]
 mod mailui;
-#[allow(dead_code)]
-#[path = "../../../src/notes.rs"]
-mod notes;
 #[allow(dead_code)]
 mod photoframe;
 #[allow(dead_code)]
@@ -84,53 +74,12 @@ pub mod desktop {
         theos_app::apps::ALL.iter().copied().find(|a| a.name().eq_ignore_ascii_case(name))
     }
 }
-/// The days of a month as Theos works them out (its parts in Bravo, `src/parts/dates.bravo`
-/// and `sky.bravo`, through `call::DAYS`): the holidays, the moon's phases, the sun and the
-/// moon in words, for the Calendar; the last month asked for kept.
-pub mod days {
-    use alloc::string::String;
-    use alloc::vec::Vec;
-
-    type Days = Vec<(String, i8, String, String)>;
-    static MONTH: crate::sync::Mutex<Option<(u16, u8, Days)>> = crate::sync::Mutex::new(None);
-
-    pub fn day<R>(y: u16, m: u8, d: u8, look: impl FnOnce(&(String, i8, String, String)) -> R) -> Option<R> {
-        let mut month = MONTH.lock();
-        if !month.as_ref().is_some_and(|k| (k.0, k.1) == (y, m)) {
-            *month = Some((y, m, theos_app::days(y, m)?));
-        }
-        month.as_ref()?.2.get((d as usize).checked_sub(1)?).map(look)
-    }
-}
-
-/// The holidays, as the Calendar asks for them (`days`).
-pub mod holidays {
-    pub fn holiday(y: u16, m: u8, d: u8) -> Option<alloc::string::String> {
-        super::days::day(y, m, d, |day| day.0.clone()).filter(|h| !h.is_empty())
-    }
-}
-
-/// The sun and the moon over the town chosen in Settings, as the Calendar asks for them
-/// (`days`: Theos knows the town).
-pub mod places {
-    pub fn moon_event_on(_place: u16, y: u16, m: u8, d: u8) -> Option<u8> {
-        super::days::day(y, m, d, |day| day.1).filter(|k| (0..4).contains(k)).map(|k| k as u8)
-    }
-
-    pub fn sky_lines(_s: &crate::settings::Settings, place: u16, y: u16, m: u8, d: u8) -> Option<(alloc::string::String, alloc::string::String)> {
-        if place == 0 {
-            return None;
-        }
-        super::days::day(y, m, d, |day| (day.2.clone(), day.3.clone())).filter(|(sun, _)| !sun.is_empty())
-    }
-}
-
 pub mod disk {
     pub use theos_app::text::human;
 }
 pub mod settings {
-    //! What the Calendar and Notes take from Settings: the 24-hour clock, the town
-    //! (its time zone, holidays, sunrise and sunset), and the date words.
+    //! What the tools take from Settings: the 24-hour clock, the town, and the Photo
+    //! Frame's own four; and the date words.
     use alloc::format;
     use alloc::string::String;
 
@@ -222,17 +171,7 @@ enum Tool {
     Mail(mailui::MailApp),
     Camera(camera::Camera),
     Recorder(recorder::Recorder),
-    Calendar(calendar::CalendarApp),
-    Notes(notes::NotesApp),
-    Contacts(contacts::ContactsApp),
     Frame(photoframe::FrameApp),
-}
-
-/// Something just deleted in the Calendar, Notes or Contacts, until Undo or the next.
-enum Deleted {
-    Event(calendar::Event),
-    Note(notes::Note),
-    Contact(contacts::Contact),
 }
 
 struct Window {
@@ -240,14 +179,6 @@ struct Window {
     storage: Storage,
     usb: Usb,
     settings: settings::Settings,
-    deleted: Option<Deleted>,
-    /// Notes: typing until then keeps the frames coming, to save once it stops.
-    typing_until: u64,
-}
-
-/// One of the person's own files, as text.
-fn own_text(name: &str) -> Option<alloc::string::String> {
-    theos_app::read_own(name).and_then(|b| alloc::string::String::from_utf8(b).ok())
 }
 
 fn now() -> u64 {
@@ -296,94 +227,13 @@ impl Window {
                 theos_app::frame_in(1);
                 Tool::Recorder(r)
             }
-            5 => {
-                let mut cal = calendar::CalendarApp::new();
-                cal.load(own_text("Calendar.txt").as_deref());
-                let mut people = contacts::ContactsApp::new();
-                people.load(own_text("Contacts.vcf").as_deref());
-                cal.birthdays = people.birthdays();
-                cal.opened(rtc::date());
-                Tool::Calendar(cal)
-            }
-            6 => {
-                let mut n = notes::NotesApp::new();
-                n.load(own_text("Notes.txt").as_deref());
-                Tool::Notes(n)
-            }
-            7 => {
-                let mut p = contacts::ContactsApp::new();
-                p.load(own_text("Contacts.vcf").as_deref());
-                Tool::Contacts(p)
-            }
             _ => {
                 let mut f = photoframe::FrameApp::new();
                 f.photos = storage.all_photos(&mut usb).len();
                 Tool::Frame(f)
             }
         };
-        Window { tool, storage, usb, settings: settings::Settings::now(), deleted: None, typing_until: 0 }
-    }
-
-    /// After anything in the Calendar, Notes or Contacts: what was deleted offered back (the
-    /// notice's Undo).
-    fn everyday_after(&mut self) {
-        let deleted = match &mut self.tool {
-            Tool::Calendar(c) => c.take_deleted().map(|e| {
-                let m = alloc::format!("\"{}\" deleted from the calendar", e.title);
-                (Deleted::Event(e), m)
-            }),
-            Tool::Notes(n) => n.take_deleted().map(|n| (Deleted::Note(n), alloc::string::String::from("Note deleted"))),
-            Tool::Contacts(p) => p.take_deleted().map(|c| {
-                let m = alloc::format!("{} deleted from Contacts", c.name);
-                (Deleted::Contact(c), m)
-            }),
-            _ => None,
-        };
-        if let Some((d, msg)) = deleted {
-            theos_app::offer_undo(&msg);
-            self.deleted = Some(d);
-        }
-    }
-
-    fn save_own(name: &str, t: &str, what: &str) {
-        if !theos_app::write_own(name, t.as_bytes()) {
-            theos_app::notice(&alloc::format!("Couldn't save your {}", what), 5);
-        }
-    }
-
-    fn cal(a: calendar::CalAction) -> bool {
-        match a {
-            calendar::CalAction::None => false,
-            calendar::CalAction::Redraw => true,
-            calendar::CalAction::Save(t) => {
-                Self::save_own("Calendar.txt", &t, "calendar");
-                true
-            }
-        }
-    }
-
-    fn people(a: contacts::ContactsAction) -> bool {
-        match a {
-            contacts::ContactsAction::None => false,
-            contacts::ContactsAction::Redraw => true,
-            contacts::ContactsAction::Save(t) => {
-                Self::save_own("Contacts.vcf", &t, "contacts");
-                true
-            }
-        }
-    }
-
-    fn notes(&mut self, a: notes::NotesAction) -> bool {
-        self.typing_until = now() + 3 * interrupts::HZ;
-        theos_app::frame_in(50);
-        match a {
-            notes::NotesAction::None => false,
-            notes::NotesAction::Redraw => true,
-            notes::NotesAction::Toast(m) => {
-                theos_app::notice(&m, 4);
-                true
-            }
-        }
+        Window { tool, storage, usb, settings: settings::Settings::now() }
     }
 
     /// What the Guide asks for: read aloud, or something on the desktop pointed at.
@@ -473,12 +323,6 @@ impl theos_app::App for Window {
             Tool::Mail(m) => m.draw(c, r),
             Tool::Camera(cam) => cam.draw(c, r),
             Tool::Recorder(rec) => rec.draw(c, r),
-            Tool::Calendar(cal) => {
-                cal.set_today(rtc::date());
-                cal.draw(c, r, &self.settings)
-            }
-            Tool::Notes(n) => n.draw(c, r, &self.settings),
-            Tool::Contacts(p) => p.draw(c, r),
             Tool::Frame(f) => f.draw(c, r, &self.settings),
         }
     }
@@ -501,24 +345,6 @@ impl theos_app::App for Window {
             Tool::Recorder(rec) => {
                 let a = rec.on_press(x, y, r, now());
                 self.recorder(a)
-            }
-            Tool::Calendar(cal) => {
-                let a = cal.on_press(x, y, r, theos_app::event_ticks());
-                let redraw = Self::cal(a);
-                self.everyday_after();
-                redraw
-            }
-            Tool::Notes(n) => {
-                let a = n.on_press(x, y, r, theos_app::event_ticks());
-                let redraw = self.notes(a);
-                self.everyday_after();
-                redraw
-            }
-            Tool::Contacts(p) => {
-                let a = p.on_press(x, y, r);
-                let redraw = Self::people(a);
-                self.everyday_after();
-                redraw
             }
             Tool::Frame(f) => match f.on_press(x, y, r, &self.settings) {
                 photoframe::FrameAction::None => false,
@@ -568,19 +394,8 @@ impl theos_app::App for Window {
                 let a = rec.on_key(sc, now());
                 a.map(|a| self.recorder(a))
             }
-            Tool::Calendar(cal) => cal.on_key(sc).map(Self::cal),
-            Tool::Notes(n) => {
-                let k = n.on_key(sc, _r, now());
-                if k.is_some() {
-                    self.typing_until = now() + 3 * interrupts::HZ;
-                    theos_app::frame_in(50);
-                }
-                k
-            }
-            Tool::Contacts(p) => p.on_key(sc, _r).map(Self::people),
             Tool::Frame(_) => None,
         };
-        self.everyday_after();
         // (A key coming up isn't one the desktop wants passed on.)
         if k.is_none() && (sc & 0x80 != 0 || sc == 0xE0) {
             return Some(false);
@@ -588,13 +403,10 @@ impl theos_app::App for Window {
         k
     }
 
-    fn wheel_at(&mut self, steps: i32, x: i32, _y: i32, r: Rect) -> bool {
+    fn wheel_at(&mut self, steps: i32, _x: i32, _y: i32, r: Rect) -> bool {
         let delta = (-steps).clamp(-127, 127) as i8;
         match &mut self.tool {
             Tool::Mail(m) => m.on_wheel(delta, r),
-            Tool::Calendar(cal) => cal.on_wheel(delta),
-            Tool::Notes(n) => n.on_wheel(delta, x, r),
-            Tool::Contacts(p) => p.on_wheel(delta, x, r),
             _ => false,
         }
     }
@@ -607,14 +419,6 @@ impl theos_app::App for Window {
                 None => false,
             },
             Tool::Recorder(rec) => rec.tick(now),
-            Tool::Notes(n) => {
-                if let Some(t) = n.tick(Some(now)) {
-                    Self::save_own("Notes.txt", &t, "notes");
-                } else if now < self.typing_until {
-                    theos_app::frame_in(50);
-                }
-                return false;
-            }
             _ => return false,
         };
         theos_app::frame_in(1);
@@ -627,69 +431,8 @@ impl theos_app::App for Window {
                 m.opened(&mut self.storage, &mut self.usb);
                 true
             }
-            // (Contacts changed: the birthdays; a restore from a backup: the events too.)
-            Tool::Calendar(cal) => {
-                cal.load(own_text("Calendar.txt").as_deref());
-                let mut people = contacts::ContactsApp::new();
-                people.load(own_text("Contacts.vcf").as_deref());
-                cal.birthdays = people.birthdays();
-                true
-            }
             _ => false,
         }
-    }
-
-    fn open(&mut self, what: theos_app::Open) -> bool {
-        match (&mut self.tool, what) {
-            (Tool::Notes(n), theos_app::Open::Item(i)) => {
-                n.show(i);
-                true
-            }
-            (Tool::Contacts(p), theos_app::Open::Item(i)) => {
-                p.show(i);
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn closing(&mut self) {
-        // Notes typed a moment ago: kept before the program ends.
-        if let Tool::Notes(n) = &mut self.tool {
-            if let Some(t) = n.tick(None) {
-                Self::save_own("Notes.txt", &t, "notes");
-            }
-        }
-    }
-
-    fn undo(&mut self) -> bool {
-        let Some(d) = self.deleted.take() else { return false };
-        let back = match (&mut self.tool, d) {
-            (Tool::Calendar(cal), Deleted::Event(e)) => {
-                let m = alloc::format!("\"{}\" is back in the calendar", e.title);
-                if let Some(t) = cal.restore(e) {
-                    Self::save_own("Calendar.txt", &t, "calendar");
-                }
-                m
-            }
-            (Tool::Notes(n), Deleted::Note(x)) => {
-                n.restore(x, now());
-                if let Some(t) = n.tick(None) {
-                    Self::save_own("Notes.txt", &t, "notes");
-                }
-                alloc::string::String::from("The note is back")
-            }
-            (Tool::Contacts(p), Deleted::Contact(c)) => {
-                let m = alloc::format!("{} is back in Contacts", c.name);
-                if let Some(t) = p.restore(c) {
-                    Self::save_own("Contacts.vcf", &t, "contacts");
-                }
-                m
-            }
-            _ => return false,
-        };
-        theos_app::notice(&back, 4);
-        true
     }
 
     fn scroll_info(&self, r: Rect) -> Option<(Rect, i32, i32)> {

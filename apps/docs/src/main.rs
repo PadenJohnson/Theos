@@ -498,7 +498,7 @@ impl theos_app::App for Window {
             }
             Doc::Wiki(w) => w.on_wheel(delta, r),
             Doc::Terminal(t) => t.on_wheel(delta),
-            Doc::Program(p) => p.on_wheel(delta),
+            Doc::Program(p) => p.on_wheel(delta, r),
         }
     }
 

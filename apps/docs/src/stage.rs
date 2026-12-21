@@ -182,14 +182,14 @@ fn wide(w: &Widget) -> (i32, i32) {
             ((widest + 28).clamp(120, 420), 100)
         }
         Widget::Canvas(w, _, _, _) => (*w as i32, (*w as i32).min(60)),
-        Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => (0, 0),
+        Widget::Every(..) | Widget::Keys(..) | Widget::Opened(..) | Widget::Closing(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => (0, 0),
     }
 }
 
 /// Does a thing take room where it's written? (A clock has nothing to see; a menu is on
 /// the window's bar; a dialog is over the window.)
 fn placed(w: &Widget) -> bool {
-    !matches!(w, Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..))
+    !matches!(w, Widget::Every(..) | Widget::Keys(..) | Widget::Opened(..) | Widget::Closing(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..))
 }
 
 /// A window's menus, wherever in it they're written, in that order.
@@ -310,7 +310,7 @@ fn lay<'a>(w: &'a Widget, x: i32, y: i32, room: i32, out: &mut Vec<(Rect, &'a Wi
             out.push((Rect::new(x, y, wide, tall), w));
             tall
         }
-        Widget::Every(..) | Widget::Keys(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => 0,
+        Widget::Every(..) | Widget::Keys(..) | Widget::Opened(..) | Widget::Closing(..) | Widget::Dialog(..) | Widget::Menu(..) | Widget::Window(..) => 0,
     }
 }
 
@@ -324,6 +324,25 @@ fn keys_heard(things: &[Widget]) -> Option<u32> {
     things.iter().find_map(|t| match t {
         Widget::Keys(id) => Some(*id),
         Widget::Column(inside) | Widget::Row(inside) => keys_heard(inside),
+        _ => None,
+    })
+}
+
+/// The number to answer with when Theos opens the app at one of its things, if its
+/// window says what that does.
+fn opened_heard(things: &[Widget]) -> Option<u32> {
+    things.iter().find_map(|t| match t {
+        Widget::Opened(id) => Some(*id),
+        Widget::Column(inside) | Widget::Row(inside) => opened_heard(inside),
+        _ => None,
+    })
+}
+
+/// The number to answer with when the app's window is closed, if it says what that does.
+fn closing_heard(things: &[Widget]) -> Option<u32> {
+    things.iter().find_map(|t| match t {
+        Widget::Closing(id) => Some(*id),
+        Widget::Column(inside) | Widget::Row(inside) => closing_heard(inside),
         _ => None,
     })
 }
@@ -501,6 +520,9 @@ pub struct Stage {
     /// What's been done to the window that the app hasn't been told yet (it takes one
     /// thing at a time): told in this order, as it comes back to its window.
     todo: alloc::collections::VecDeque<Event>,
+    /// Theos asked for the app to be opened at one of its things (its place in the app's
+    /// list): told the app once its window says what that does (`opened place does`).
+    opened: Option<i64>,
     /// Which of the app's windows the things above are about just now (0: its first; the
     /// others' are put by in `others` meanwhile, and the first's while another is seen to).
     which: u32,
@@ -542,7 +564,7 @@ struct Leaf {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0, room: core::cell::Cell::new((0, 0)), own_window: false, scale: theos_app::scale() }
+        Stage { run: None, live: false, lines: Vec::new(), back: 0, held: Vec::new(), extended: false, asking: None, typed: Vec::new(), cur: 0, sent: false, field: None, field_text: Vec::new(), field_cur: 0, scrolled: 0, menu_open: None, pointer_at: (0, 0), pick_first: Vec::new(), picks: core::cell::RefCell::new(Vec::new()), seen_window: false, late_end: None, field_lines: 0, page_top: core::cell::Cell::new(0), page_wide: core::cell::Cell::new(200), letter_wide: Default::default(), sliding: None, holding: None, todo: Default::default(), opened: None, which: 0, others: Vec::new(), leaves: Vec::new(), shut: Vec::new(), halts: 0, room: core::cell::Cell::new((0, 0)), own_window: false, scale: theos_app::scale() }
     }
 
     /// What's kept about the window being seen to, changed places with what's put by for
@@ -762,6 +784,14 @@ impl Stage {
         if again {
             self.todo.pop_back();
         }
+        // (The wheel turned again before the app heard of it: the steps added up.)
+        let event = match (self.todo.back(), event) {
+            (Some(&Event::Scrolled(a, _, _, before)), Event::Scrolled(b, x, y, steps)) if a == b => {
+                self.todo.pop_back();
+                Event::Scrolled(b, x, y, (before + steps).clamp(-1000, 1000))
+            }
+            (_, event) => event,
+        };
         self.todo.push_back(event);
         if self.todo.len() > 64 {
             self.todo.pop_front();
@@ -772,6 +802,13 @@ impl Stage {
 
     /// The next thing done to the window handed to the app, if it's waiting for one.
     fn pass(&mut self) {
+        // (Opened at one of its things: told once the window says what that does.)
+        if let (true, Some(place)) = (self.live, self.opened) {
+            if let Some(id) = self.run.as_ref().and_then(|run| run.with_window(|w| opened_heard(&w.inside))).flatten() {
+                self.opened = None;
+                self.todo.push_back(Event::Opened(id, place));
+            }
+        }
         if let (true, Some(run)) = (self.live, &mut self.run) {
             if run.at_window() {
                 if let Some(event) = self.todo.pop_front() {
@@ -1956,6 +1993,79 @@ impl Stage {
             return;
         }
         self.scrolled = (self.scrolled - delta as i32 * 40).clamp(0, 4000);
+    }
+
+    /// The wheel turned over an app's window, in `r` (as for a press): told to a canvas
+    /// under the pointer that listens for it (`scrolled x, y, steps does`). False: there's
+    /// none, and the wheel does what it does otherwise (`on_wheel`).
+    pub fn wheel_on_canvas(&mut self, delta: i8, r: Rect) -> bool {
+        if !self.live || !self.has_window() || delta == 0 {
+            return false;
+        }
+        let (x, y) = self.pointer_at;
+        let Some(place) = self.parts(r).1 else { return false };
+        let Some(at) = self.window_place(place) else { return false };
+        if !at.contains(x, y) {
+            return false;
+        }
+        let event = self.run.as_ref().and_then(|run| {
+            run.with_window(|w| {
+                let things = match self.laid_dialog(inside_of(w, self.which), at) {
+                    Some((_, _, things)) => things,
+                    None => self.laid(inside_of(w, self.which), at),
+                };
+                things.into_iter().find_map(|(r, thing)| match thing {
+                    Widget::Canvas(cw, ch, _, held) if r.contains(x, y) => held.scrolled.map(|id| {
+                        let shown = if held.fills { Rect::new(r.x, r.y, *cw as i32, *ch as i32) } else { r };
+                        let (px, py) = Holding { held: *held, shown, dots: (*cw, *ch) }.at(x, y);
+                        // (A step up the page is more than none from the wheel.)
+                        Event::Scrolled(id, px, py, -(delta as i64))
+                    }),
+                    _ => None,
+                })
+            })
+        });
+        match event.flatten() {
+            Some(e) => {
+                self.send(e);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The app's window is being closed: an app that says what that does is told, and
+    /// given the turns to do it (what it keeps, saved) before it's ended; two seconds at
+    /// the most.
+    pub fn closing(&mut self) {
+        if !self.live {
+            return;
+        }
+        let Some(id) = self.run.as_ref().and_then(|run| run.with_window(|w| closing_heard(&w.inside))).flatten() else { return };
+        self.todo.clear();
+        self.todo.push_back(Event::Closing(id));
+        let until = theos_app::cpu::now_us() + 2_000_000;
+        loop {
+            self.pass();
+            let turn = self.turn();
+            if turn.ended.is_some() || !self.live {
+                return;
+            }
+            if self.todo.is_empty() && self.run.as_ref().is_some_and(|run| run.at_window()) {
+                return;
+            }
+            if theos_app::cpu::now_us() > until {
+                return;
+            }
+        }
+    }
+
+    /// Theos opens the app at one of its things (a note or a person the Applications
+    /// menu's search found): its place in the app's list, from 1.
+    pub fn open_at(&mut self, place: i64) {
+        self.opened = Some(place);
+        self.pass();
+        theos_app::frame_in(1);
     }
 
     pub fn on_wheel(&mut self, delta: i8) {
