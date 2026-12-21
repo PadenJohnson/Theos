@@ -78,6 +78,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The spreadsheet's formulas in Bravo** (21 December; the third of six bigger pieces):
+  the formula engine (some 270 functions), Goal Seek's search, the fill handle's patterns
+  and the functions' help are 7,700 lines of Bravo where 3,700 of Rust were, every value
+  the same to the bit (586 formulas, 592 fills, 3,103 help checks against the Rust, kept in
+  `tools/doctest`). Bravo gained `use maths` and `alphabetic`. A workbook of 599 formula
+  cells takes 47 ms after an edit (Rust 3.8): the engine keeps the formulas it read and
+  the list of function names is made once, which made it four times quicker than at first.
 - **Notes, Contacts and the Calendar in Bravo** (20 December, night; the second of six
   bigger pieces): the three apps are Bravo programs, 2,645 lines with the box they write in,
   where 1,700 lines of Rust were; Bravo gained reading aloud, a day's holiday, moon and sun,
@@ -412,8 +419,12 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    settings (`devices.bravo`, `tables.bravo`, `network.bravo`, `mail.bravo`,
    `settings.bravo`). Next, the bigger pieces, in this order (taken on 20 December, night):
    values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
-   spreadsheet's formulas, songs', videos' and photos' tags, the FAT and exFAT readers (reading first),
-   and the ACPI interpreter. Left in Rust for now:
+   spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags, the FAT and
+   exFAT readers (reading first), and the ACPI interpreter. The formula engine, left: its
+   speed (12 times Rust after an edit, 30 the first time): a number for each function name
+   given as the formula is read, to dispatch on (it goes through up to 270 names now), and
+   formulas read by their bytes rather than a text a letter; machine code covers 75% of it
+   but gains little, the time being in texts, tables and records. Left in Rust for now:
    the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
    part reading its monitors.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
@@ -572,20 +583,23 @@ Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
 ([docs/language.md](docs/language.md), [docs/games.md](docs/games.md).)
 
 1. **More of a program as machine code**, beyond what the kernel's parts need ("The kernel in
-   Bravo", 1): counted values written into lists and records; texts compared; tables;
+   Bravo", 1): counted values written into lists and records; texts compared; tables (the
+   spreadsheet's formula engine gains 4% from machine code over 75% of its instructions:
+   `COVER=1 doctest formulas native` shows what's left);
    loops that change each item of a list on every core, and a way to see what was shared
    out.
 2. **Ahead of time, the next steps** (each when it measures as worth it; [docs/language.md](docs/language.md),
    "Order of work", 12): the kernel's parts in Bravo made into machine code when the
    kernel is built (needed by the first part that moves into Bravo); Theos's own programs
    made ready when Theos is built, so their first opening is quick too (when that's over
-   about 50 ms on a Pi 4: the Calculator is 41); programs kept on the drive between
+   about 50 ms on a Pi 4: the Calculator is 41; the spreadsheet's formula engine is 189, the
+   first time a docs window works a formula out); programs kept on the drive between
    restarts, sealed with a key the drive doesn't hold (after the security chip, Locking
    7); machine code made for the very processor it's on, while it's idle, and kept.
-3. **More of Theos's own apps in Bravo**: Notes, then Contacts (the Clock done 19
-   December); for them, an app closing itself, a box to type in on a canvas that fills the
-   window (the Clock types its alarm's name a letter at a time, with no place in the middle
-   of it), and Undo through Theos's notice (the Clock has its own Undo button meanwhile).
+3. **More of Theos's own apps in Bravo**: the Clock (19 December), Notes, Contacts and the
+   Calendar (20 December) done, with a box to type in on a canvas (`writing.bravo`) and
+   Undo of their own; left, an app closing itself, and the box shared by apps beyond the
+   docs program's.
 4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
