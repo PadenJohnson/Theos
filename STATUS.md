@@ -78,6 +78,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The FAT family's reading in Bravo** (21 December; the fifth of six bigger pieces,
+  reading first): what a FAT12, FAT16, FAT32 or exFAT volume's bytes say (boot sector,
+  geometry, label, folders' entries with their long names, cluster chains a FAT sector at a
+  time) is a kernel part, `fat.bravo`; Theos storage is exFAT, so every file opened goes
+  through it. The same as the Rust on 258 volumes (made by Theos's writers, damaged, and this
+  computer's images); reading a file as quick as before, listing a folder about 10 µs an
+  entry (Rust 1.4).
 - **Songs' tags and photos' EXIF in Bravo** (21 December; the fourth of six bigger pieces):
   a kernel part, `tags.bravo`, reads every kind of song tag Theos knows (ID3, Vorbis comments,
   FLAC, Ogg, WAV, AIFF, CAF, MP4) and a photo's EXIF date and way up, handed the pieces of the
@@ -428,11 +435,14 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    `settings.bravo`). Next, the bigger pieces, in this order (taken on 20 December, night):
    values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
-   December), the FAT and exFAT readers (reading first), and the ACPI interpreter. The tags
-   part, left: its machine code (763 KB on ARM, the most of any part: the compiler's work)
-   and its speed (23 times the Rust; a song's ID3 tag is read again at each of its three or
-   four askings). The formula engine, left: its
-   speed (12 times Rust after an edit, 30 the first time): a number for each function name
+   December), the FAT and exFAT readers (reading done, 21 December; the writing next: adding
+   files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter.
+   The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
+   making each entry's record and name; a value handed to a function written in is still
+   copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
+   compiler's work) and its speed (23 times the Rust; a song's ID3 tag is read again at each
+   of its three or four askings). The formula engine, left: its speed (12 times Rust after
+   an edit, 30 the first time): a number for each function name
    given as the formula is read, to dispatch on (it goes through up to 270 names now), and
    formulas read by their bytes rather than a text a letter; machine code covers 75% of it
    but gains little, the time being in texts, tables and records. Left in Rust for now:
