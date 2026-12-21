@@ -822,16 +822,12 @@ pub fn exact(score: &mut Score, folder: &Path) {
         }
     }
     let real = songs.len() - 1500;
-    let made = songs.clone();
-    for (name, b) in &made {
-        for k in 0..4 {
-            songs.push((format!("{} damaged ({})", name, k), damaged(b, &mut d)));
-        }
-    }
     let mut wrong = Vec::new();
     let mut why: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let (mut tried, mut rust_panics, mut both_stopped, mut rounds_most, mut with_tags) = (0, 0, 0, 0, 0);
-    for (k, (name, b)) in songs.iter().enumerate() {
+    // (Each read as the k-th of all of them: the songs, then each one's four damaged copies,
+    // made only as they're read, so that only one is held at a time.)
+    let mut one = |k: usize, name: &str, b: &[u8]| {
         for failing in [false, true] {
             if failing && k % 3 != 0 {
                 continue;
@@ -867,11 +863,22 @@ pub fn exact(score: &mut Score, folder: &Path) {
                 }
             }
         }
+    };
+    for (k, (name, b)) in songs.iter().enumerate() {
+        one(k, name, b);
+    }
+    let mut k = songs.len();
+    for (name, b) in &songs {
+        for j in 0..4 {
+            let v = damaged(b, &mut d);
+            one(k, &format!("{} damaged ({})", name, j), &v);
+            k += 1;
+        }
     }
     // How long the test libraries' songs take to read, each way (from memory; the quickest of
     // three).
     if real > 0 {
-        let real_songs = &made[1500..];
+        let real_songs = &songs[1500..];
         let best = |f: &mut dyn FnMut()| {
             (0..3)
                 .map(|_| {
@@ -909,17 +916,10 @@ pub fn exact(score: &mut Score, folder: &Path) {
         }
     }
     let real_photos = photos.len() - 2000;
-    let made = photos.clone();
-    for (name, b) in &made {
-        for k in 0..3 {
-            let mut v = damaged(&b[..b.len().min(4096)], &mut d);
-            v.extend_from_slice(&b[b.len().min(4096)..]);
-            photos.push((format!("{} damaged ({})", name, k), v));
-        }
-    }
     let mut wrong = Vec::new();
     let (mut dated, mut turned, mut tiffs, mut panics) = (0, 0, 0, 0);
-    for (name, b) in &photos {
+    // (Likewise each damaged copy made only as it's read.)
+    let mut one = |name: &str, b: &[u8]| {
         let size = b.len() as u64;
         let seen = |v: &Value, what: &str| whole_of(get(v, field(&code, "Seen", what)));
         // When it was taken.
@@ -955,12 +955,23 @@ pub fn exact(score: &mut Score, folder: &Path) {
                 (Err(_), _) => panics += 1,
             }
         }
+    };
+    for (name, b) in &photos {
+        one(name, b);
     }
+    for (name, b) in &photos {
+        for k in 0..3 {
+            let mut v = damaged(&b[..b.len().min(4096)], &mut d);
+            v.extend_from_slice(&b[b.len().min(4096)..]);
+            one(&format!("{} damaged ({})", name, k), &v);
+        }
+    }
+    let all_photos = photos.len() * 4;
     std::panic::set_hook(quiet);
     score.check(
         &format!(
             "parts: photos' EXIF in Bravo is read as Rust read it ({} JPEGs: 2,000 made and {} from the test libraries, each damaged 3 times; {} with a date, {} turned, {} TIFF structures on their own; the Rust stopped {} times)",
-            photos.len(),
+            all_photos,
             real_photos,
             dated,
             turned,

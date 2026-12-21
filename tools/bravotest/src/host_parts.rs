@@ -31,20 +31,51 @@ pub fn with_machine_code(make: fn(&mut Code)) {
     READY.with(|r| r.borrow_mut().clear());
 }
 
+/// A part made ready (read and checked from its source the first time): where it is among
+/// those made (none if there's no such part).
+fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
+    if let Some(k) = r.iter().position(|(n, _, _)| n == part) {
+        return Some(k);
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
+    let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+    let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
+    if let Some(make) = MACHINE.with(|m| m.get()) {
+        make(&mut code);
+    }
+    r.push((String::from(part), code, Kept::default()));
+    Some(r.len() - 1)
+}
+
+/// One of a part's functions called with Bravo's own values and a host that answers its
+/// sub-languages' words (the ACPI part's `firmware`): as the kernel's `parts::run_with`
+/// (acpitest's).
+#[allow(dead_code)]
+pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let k = ready(&mut r, part).ok_or_else(|| format!("there's no part called {}", part))?;
+        let (_, code, kept) = &mut r[k];
+        run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message))
+    })
+}
+
+/// Where a record is among a part's records (acpitest's).
+#[allow(dead_code)]
+pub fn record_of(part: &str, record: &str) -> Option<u32> {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let k = ready(&mut r, part)?;
+        r[k].1.records.iter().position(|x| x.name == record).map(|x| x as u32)
+    })
+}
+
 pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
     READY.with(|r| {
         let mut r = r.borrow_mut();
-        if !r.iter().any(|(n, _, _)| n == part) {
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
-            let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
-            let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
-            let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
-            if let Some(make) = MACHINE.with(|m| m.get()) {
-                make(&mut code);
-            }
-            r.push((String::from(part), code, Kept::default()));
-        }
-        let (_, code, kept) = r.iter_mut().find(|(n, _, _)| n == part)?;
+        let k = ready(&mut r, part)?;
+        let (_, code, kept) = &mut r[k];
         let f = code.functions.iter().find(|f| f.name == function)?;
         if args.len() != f.types.len() {
             return None;

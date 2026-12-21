@@ -862,69 +862,9 @@ static THROUGH_IMAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// How many programs' bytes didn't read back, or read back to other bytes.
 static IMAGE_UNSTABLE: AtomicUsize = AtomicUsize::new(0);
 
-/// Memory that may be run, for programs' machine code: one long stretch asked of Linux
-/// the first time, handed out a piece after another and never taken back (the tool makes
-/// machine code for tens of thousands of little programs, and ends).
-static RUNNABLE: std::sync::Mutex<(usize, usize)> = std::sync::Mutex::new((0, 0));
-const RUNNABLE_ALL: usize = 512 << 20;
-
-#[cfg(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")))]
-fn runnable(bytes: &[u8]) -> Option<usize> {
-    let mut all = RUNNABLE.lock().ok()?;
-    if all.0 == 0 {
-        // mmap(nowhere in particular, so long, to read, write and run, its own and of no file)
-        let at: isize;
-        #[cfg(target_arch = "aarch64")]
-        unsafe {
-            std::arch::asm!("svc 0", in("x8") 222usize, inlateout("x0") 0usize => at, in("x1") RUNNABLE_ALL, in("x2") 7usize, in("x3") 0x4022usize, in("x4") -1isize, in("x5") 0usize);
-        }
-        #[cfg(target_arch = "x86_64")]
-        unsafe {
-            std::arch::asm!("syscall", inlateout("rax") 9isize => at, in("rdi") 0usize, in("rsi") RUNNABLE_ALL, in("rdx") 7usize, in("r10") 0x4022usize, in("r8") -1isize, in("r9") 0usize, out("rcx") _, out("r11") _);
-        }
-        if at <= 0 {
-            return None;
-        }
-        *all = (at as usize, at as usize + RUNNABLE_ALL);
-    }
-    let at = (all.0 + 15) & !15;
-    if at + bytes.len() > all.1 {
-        return None;
-    }
-    all.0 = at + bytes.len();
-    // (`BRAVO_DUMP=FOLDER`: each program's machine code also written there, named by where
-    // it's put in memory, for a disassembler and a profiler's addresses.)
-    if let Ok(folder) = std::env::var("BRAVO_DUMP") {
-        let _ = std::fs::write(Path::new(&folder).join(format!("code-{:x}.bin", at)), bytes);
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
-        // (An ARM processor keeps what it's about to run apart from what's been written:
-        // it's told the two are to be made the same there.)
-        #[cfg(target_arch = "aarch64")]
-        {
-            let (from, to) = (at & !15, at + bytes.len());
-            let mut p = from;
-            while p < to {
-                std::arch::asm!("dc cvau, {0}", in(reg) p);
-                p += 16;
-            }
-            std::arch::asm!("dsb ish");
-            p = from;
-            while p < to {
-                std::arch::asm!("ic ivau, {0}", in(reg) p);
-                p += 16;
-            }
-            std::arch::asm!("dsb ish", "isb");
-        }
-    }
-    Some(at)
-}
-
-#[cfg(not(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-fn runnable(_bytes: &[u8]) -> Option<usize> {
-    None
-}
+/// Memory that may be run, for machine code (shared with acpitest).
+mod runnable;
+use runnable::runnable;
 
 /// Where something is, as it's said: a line, with its file if that's not the program itself.
 fn place(file: &Option<String>, line: u32) -> String {
@@ -3344,11 +3284,16 @@ fn parts_exact(score: &mut Score) {
     fatcheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
-    // would say so.
+    // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
-        for name in ["edid", "alarms", "dates", "sky", "keys", "smbios", "later", "people", "contacts", "hwmon", "battery", "spell", "fuzzy", "search", "notes", "calendar", "processor", "thermal", "brightness", "devices", "tables", "network", "mail", "settings"] {
+        let listed = std::fs::read_to_string(folder.join("../parts.rs")).unwrap_or_default();
+        let names: Vec<&str> = listed.lines().filter(|l| l.starts_with("part!(")).filter_map(|l| l.split('"').nth(1)).collect();
+        if names.len() < 27 {
+            none.push(format!("src/parts.rs names only {} parts", names.len()));
+        }
+        for name in names {
             let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
                 let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {

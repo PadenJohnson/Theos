@@ -25,6 +25,10 @@
 //! also handed over when asked for.
 extern crate alloc;
 
+/// Bravo itself, as `crate::bravo` (the firmware's interpreter is the kernel's part in Bravo,
+/// `src/parts/acpi.bravo`).
+pub use bravotest::bravo;
+
 #[path = "../../../src/math/smooth.rs"]
 #[allow(dead_code)]
 pub mod math_smooth;
@@ -35,6 +39,12 @@ mod math {
 #[path = "../../../src/aml/interp/mod.rs"]
 #[allow(dead_code)]
 pub mod interp;
+/// The interpreter in Rust as it was until 21 December 2026, to hold the Bravo against
+/// (`acpitest ab`).
+#[path = "reference/interp/mod.rs"]
+#[allow(dead_code)]
+pub mod old_interp;
+mod ab;
 /// (What battery.rs and laptop.rs reach as `crate::aml::interp`.)
 mod aml {
     pub use super::interp;
@@ -44,6 +54,9 @@ mod aml {
 #[allow(dead_code)]
 #[path = "../../bravotest/src/host_parts.rs"]
 mod parts;
+/// Memory that may be run, for the ACPI part's machine code in `acpitest ab`.
+#[path = "../../bravotest/src/runnable.rs"]
+mod runnable;
 #[path = "../../../src/battery.rs"]
 #[allow(dead_code)]
 mod battery;
@@ -312,6 +325,10 @@ fn run(dir: &Path) -> Result<String, String> {
 
 fn main() {
     let dirs: Vec<String> = std::env::args().skip(1).collect();
+    if dirs.first().is_some_and(|d| d == "ab") {
+        ab::main(&dirs[1..]);
+        return;
+    }
     if dirs.is_empty() {
         eprintln!("usage: acpitest <folder>...");
         std::process::exit(2);
