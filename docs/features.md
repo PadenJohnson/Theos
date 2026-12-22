@@ -1582,7 +1582,11 @@ Kids mode.
   show, such as a link (since 22 December 2026; before, a file of a link's name was added
   beside it, which Linux's checker calls damage), and adding to a big folder no longer
   reads every file in it first (300 files into a folder of 3,000: 69 ms where it took
-  1,252). Theos writes only to a drive
+  1,252). What's written to a Linux drive is worked out by the kernel's part in Bravo
+  `src/parts/extwrite.bravo` (since 22 December 2026), held to the Rust that did it
+  before on 37 volumes of every kind, every byte of each disk the same after every step,
+  also when the power goes part way; and a folder's entry that says it's shorter than its
+  own name is passed by, where it could have stopped Theos. Theos writes only to a drive
   that was put away properly (Linux's "clean", a Mac's journal empty) and marks it "in use"
   while it writes, so if the power goes out part way, Linux or the Mac checks it before using
   it. Not written to: a drive left in use or locked, Linux drives using quotas and alike, and

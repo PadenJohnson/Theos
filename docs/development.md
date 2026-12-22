@@ -120,6 +120,7 @@ may point the other way now.)
 - [ext2/3/4's reading in Bravo (2026-12-22, night)](#ext234s-reading-in-bravo-2026-12-22-night)
 - [The songs' tags, looked at for speed (2026-12-22, night)](#the-songs-tags-looked-at-for-speed-2026-12-22-night)
 - [A part's answer handed to Rust as it is (2026-12-22, late night)](#a-parts-answer-handed-to-rust-as-it-is-2026-12-22-late-night)
+- [ext2/3/4's writing in Bravo (2026-12-22, last)](#ext234s-writing-in-bravo-2026-12-22-last)
 
 **Games and 3D**
 
@@ -6228,6 +6229,180 @@ the compiler's list.
 apps too, where a part is asked across the app's boundary with values made for that, so
 it can't keep its pieces as Bravo's values. Their time is in how the part is asked (the
 section above), and that's a change to the part.
+
+## ext2/3/4's writing in Bravo (2026-12-22, last)
+
+The hardest file-system piece that was still Rust: what Theos writes to a Linux volume
+when it adds a file or a folder. It's worked out now by a kernel part,
+`src/parts/extwrite.bravo` (1,762 lines, 87 functions; it uses the reader's part,
+`ext.bravo`, for the volume's sizes and where a group's descriptor lies, and a file of
+its own, `ext_sums.bravo`, for the two checksums):
+
+- **the superblock**: the number every checksum starts from (the one the volume keeps, or
+  its UUID's), the counts of free blocks and inodes, the marks "in use" and "clean" with
+  the time, whether Theos may write to the volume at all and why not, whether there's
+  room, and the superblock's own checksum;
+- **a group's descriptor**: its counts, its marks for inodes and blocks never used yet,
+  the bitmaps' checksums and its own (CRC-32C with "metadata_csum", CRC-16 on volumes
+  with only "uninit_bg");
+- **the bitmaps**: a free inode found and marked, free blocks found and marked in as few
+  runs as there are (a run grown when the next group's blocks follow on), blocks given
+  back, and a never-used group's block bitmap made as Linux makes it (the superblock's
+  and descriptors' copies, the group's own bitmaps and table of inodes, the bits past the
+  volume's end);
+- **a new inode**, with its blocks as extents (up to four in the inode, more in a leaf
+  block with its checksum) or as block maps (the first twelve pointers in the inode, then
+  blocks of pointers one, two and three levels deep), its owner taken from the folder's,
+  and its checksum; and the folder's own inode after (its times, a link more for a new
+  folder inside it);
+- **a folder's blocks**: a new folder's first block ("." and ".."), whether a name is
+  there already, the first gap a name fits and the block with the name put there, a block
+  of names packed, and every block's checksum;
+- **a folder's index** (Linux's "htree"): what its first block says, the way down through
+  it by a name's hash, a full block of names split in two by hash as Linux's `do_split`
+  splits it, the index given the new block, and, when the index's own block is full, the
+  index given a level (the root's entries moved to a block below it) or its block split
+  in two; each index block's checksum;
+- **the three hashes** an index may go by (the old one, half MD4 and TEA, each with a
+  name's bytes taken as they are or with the top bit meaning minus);
+- **a folder given a block more**: the last extent grown, a new extent, four extents moved
+  out of the inode into a leaf, a leaf grown, another leaf, or (ext2 and ext3) a pointer
+  in the inode or in its block of pointers.
+
+The Rust (`fs/ext4w.rs`, 1,535 lines before, 833 now) keeps the reading and writing
+of blocks, in the order it did them, and what's asked of the part between: for each group
+looked in, where its bitmap is; then the bitmap handed over and the bitmap, descriptor
+and superblock taken back as they're to be written.
+
+### Held to the Rust
+
+`bravotest ext writes` (also in the full run), the writer as it was (`reference/ext4w.rs`,
+on the reader it stood on) beside the part's:
+
+- **The part's own functions asked one at a time**, each held to the Rust's own for the
+  same or, where the Rust did it in the middle of a longer routine, to those lines copied
+  out: 4,000 stretches of bytes summed both ways (CRC-32C and CRC-16, any stretch, any
+  sum to carry on from); 30,000 names hashed, all six ways, names of every length from
+  none to 255 bytes, with and without the volume's own numbers to start from; 20,000
+  names put into folders' blocks made every way (gaps, names taken out, lengths that don't
+  add up); 6,000 blocks of names packed; 20,000 extents added to nodes; 20,000 inodes,
+  descriptors, folders' blocks and index blocks given their checksums, with each kind of
+  checksum and with none; 20,000 superblocks made up from a real one (whether the volume
+  may be written to and why not, the room, the number checksums start from, the marks "in
+  use" and "clean", whether a file fits to the block); the block maps of files of up to
+  131,000 blocks, which need pointers three levels deep and which no test volume has room
+  for; 6,000 full blocks of an indexed folder split, with names given twice so that
+  hashes meet where the split falls, and 6,000 index blocks gone down by a hash some
+  entry has; 6,000 each of four smaller sayings (runs cut into extents, a folder's links,
+  a name's fitness, whether a folder can grow); a never-used group's bitmap for every
+  group of every volume here (444 groups); and free blocks taken from 6,000 bitmaps made
+  up, after runs they follow on from and runs they don't.
+- **37 volumes written both ways, step by step from the same dice**: this computer's ext
+  volumes and twenty-two made for this with `mke2fs` (no checksums, so CRC-16 and groups
+  made lazily; a tiny one that fills up; each of the three hashes, with the bytes' sign
+  both ways; ext2 and ext3 with 1 KB blocks, whose folders grow through a block of
+  pointers; 2 KB blocks with 512-byte inodes; one with hardly any inodes left; two whose
+  big folder's index is nearly full at its root and one whose index has a level below it
+  already; one that keeps the number its checksums start from though its UUID has changed
+  since, and one that keeps none; five of many small groups whose first ones are full, so
+  that what's added lands in groups never used, with descriptors kept apart, with CRC-16,
+  with a short last group; one that asks for no extra fields in its inodes), most with a
+  folder of a thousand names and more given an index by `e2fsck -D`. Sixteen steps a
+  round, two rounds each: files of every size that matters (none, one byte, a block less
+  one, a block, twelve blocks and one more, a megabyte and more), folders, files added a
+  piece at a time and given up part way, names of every kind (255 bytes, every alphabet,
+  there already, impossible), over a hundred small files at once, then hundreds more into
+  the big folder, twice. After every step the two answers and **every byte of the two
+  disks** must be the same, and what's left at the end goes to Linux's own checker.
+- **The power going part way**: three more things begun on each disk with a drive that
+  takes no more writes after the first few. Both writers must have written the same
+  things in the same order up to there: the bytes on the drive at that moment are held
+  the same.
+
+All of it agrees: 1,184 steps on the 37 volumes, 82,069 files and folders added (2,148
+blocks of indexed folders split, an index given a block or a level 24 times), 32,164
+things turned down alike (names there already or impossible, volumes Theos doesn't write
+to, no room), every answer and every byte the same after each; all 74 disks clean by
+`e2fsck -fn`; and 222 things begun with the power going, the same bytes both ways.
+
+**Mistakes made on purpose**: 60, one at a time, in the part and its checksums
+(`mutate_w.py`, kept with the work files). The first pass caught 39. Every one of the
+other 21 was something the check couldn't see yet, and each showed what to add:
+
+- the number checksums start from, taken the wrong way: every checksummed volume here
+  kept it ready-made and matching its UUID, so both ways gave the same (two volumes
+  made: one that kept it through a change of UUID, one that keeps none);
+- a volume with errors noted, written to; the room asked for a file, three blocks out;
+  the marks "in use" and "clean again": no volume here had the state, the tightness, or
+  showed a mark that's gone again by the time a step is over (the direct askings of the
+  superblock, and the power going);
+- a never-used group's bitmap made wrongly, three ways: what was added never reached
+  such groups (volumes of many small groups whose first are full; then every group's
+  bitmap asked for directly, since Linux itself never leaves a short last group unused);
+- blocks that follow on from one group into the next not joined; extents cut a block
+  short; pointers three levels deep; a folder's 64,999th link; a name of exactly 255
+  bytes; an index entry of the very hash looked for; a split between two names of one
+  hash: each a boundary that dice on real volumes don't land on (the direct askings with
+  the Rust's lines copied out).
+
+59 are caught now. The sixtieth (the free count's upper half written whether or not the
+volume counts in 64 bits) can't show on a volume under 16 TB.
+
+### What it found
+
+- **A mistake of mine**: the two numbers the oldest of the three hashes starts from,
+  mistyped when written out in decimal. The first round of dice passed (no folder with
+  that hash was added to); the second didn't. Every other constant in the part was then
+  worked out by machine from the Rust's and looked for in the part: all there. And the
+  direct asking of the hashes, written after, would have shown it at once: the order NTFS
+  taught wasn't followed here, the whole-disk check having come first.
+- **One more place the Rust could have stopped Theos**: a folder's entry that says it's
+  shorter than its own name (`rec - used` going below nought where a name is put in).
+  1,799 of 20,000 made-up blocks. The part passes such an entry by. And the room for
+  files on a superblock whose counts make no sense (a sum past 64 bits: 1,849 of 20,000
+  made up).
+- **A table written outside the functions is slow to look in.** The checksums' tables
+  are 256 numbers written out in full (a `let` outside the functions can't call a
+  function to make them). Looked up there for every byte, each look went through the
+  interpreter: a volume with checksums took 47 times the Rust's time. Each checksum now
+  takes its table into a name once, and looks there: seven times. (Machine code reading
+  such a table where it lies is on the compiler's list.)
+
+### How long it takes
+
+In the check, where the drive is memory, the steps take the Rust 8.2 s and the part's
+writer 52 s: a file added costs 0.63 thousandths of a second of working out where the
+Rust took 0.10. By the profiler, most of it is the part's own machine code going through
+bytes one at a time: looking through a folder's blocks for the name (28% of its machine
+code), a folder's block summed after the name's put in (20%), a bitmap searched and
+summed (17% and 7%), the superblock summed twice (9%). The checksums run at about 60 MB a
+second in Bravo on this computer; the Rust's ran at several hundred.
+
+The copying alone, as `cdtest ext4write` times it (the quickest of three):
+
+| | writer and reader before 22 December | the Rust writer after its name check was put right | the part's writer |
+|---|---|---|---|
+| 300 files into an indexed folder of 3,000 | 1,252 ms | 69 ms | 263 ms |
+| 1,514 files onto an empty ext2 volume | 1,282 ms | 229 ms | 651 ms |
+| the same onto ext3 | 1,289 ms | 238 ms | 645 ms |
+| the same onto ext4 | 1,317 ms | 259 ms | 761 ms |
+| 300 files onto ext4 | 69 ms | 51 ms | 179 ms |
+
+On a real drive each file added is half a dozen blocks written, which takes far longer
+than either. But it's six times the working out, and it's the same thing the listings
+showed: loops over bytes in machine code (each byte looked at with its checks) are where
+the compiler has most to give.
+
+### In the test machine
+
+The kernel's own copy test (`selftest=copyto`: a folder, four files and a 3.2 MB file in
+pieces added to every drive it may write to, and read back) with the part's writer: as a
+PC, on ext2, ext3, ext4 and an ext4 volume without checksums; as an ARM computer, on ext4,
+ext2 and the one without checksums. All written and read back right, each drive clean by
+`e2fsck -fn` after. The part is 652,652 bytes of machine code on ARM (889,477 on a PC),
+made ready in 6 thousandths of a second the first time a Linux drive is written to. And
+an ext4 volume's 2,521 files are read by the PC kernel as before (the reader lost the two
+fields and the function only the old writer used).
 
 # Games and 3D
 
