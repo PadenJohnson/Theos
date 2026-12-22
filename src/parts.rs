@@ -25,7 +25,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::bravo::code::Code;
-use crate::bravo::run::{self, Host, Limits, Value};
+use crate::bravo::run::{self, Host, Limits};
+pub use crate::bravo::run::Value;
 use crate::bravo::share::Counted;
 use crate::sync::Mutex;
 pub use crate::appabi::bravo_values::Val;
@@ -185,6 +186,44 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
         Some(to_val(code, &run_it(p, code, kept, function, values)?))
     })
     .flatten()
+}
+
+/// The same with Bravo's own values, and what the function gives back as it is: nothing
+/// made again on the way in or out (a name stays the text the part made, a list of bytes
+/// the bytes handed over), for the kernel's own Rust that asks often or is given much (a
+/// folder's names). What's handed over is held to the function's types as `ask`'s is,
+/// looked at where it lies. What's given back is its holder's alone when it leaves the
+/// part's lock (`Value::own`): anything in it that the part keeps for itself too, or that
+/// was handed in and is still held by whoever asked, is a copy.
+pub fn ask_values(part: &str, function: &str, args: Vec<Value>) -> Option<Value> {
+    let p = named(part)?;
+    with(p, |code, kept| {
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() || !args.iter().zip(&f.types).all(|(a, t)| fits(code, a, t, 0)) {
+            return None;
+        }
+        let mut answer = run_it(p, code, kept, function, args)?;
+        answer.own(0).then_some(answer)
+    })
+    .flatten()
+}
+
+/// Whether a Bravo value is of a type, inside lists and records too: what `from_val` would
+/// make, looked at instead of made.
+fn fits(code: &Code, v: &Value, t: &crate::bravo::code::Type, deep: u32) -> bool {
+    use crate::bravo::code::Type;
+    if deep > 16 {
+        return false;
+    }
+    match (t, v) {
+        (Type::Maybe(_), Value::Nothing) => true,
+        (Type::Maybe(inner), v) => fits(code, v, inner, deep + 1),
+        (Type::Whole, Value::Whole(_)) | (Type::Number, Value::Number(_)) | (Type::Truth, Value::Truth(_)) | (Type::Text, Value::Text(_)) => true,
+        (Type::List(item), Value::Bytes(_)) => matches!(**item, Type::Byte),
+        (Type::List(item), Value::List(items)) => matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) && items.iter().all(|i| fits(code, i, item, deep + 1)),
+        (Type::Record(r), Value::Record(k, fields)) => *k as usize == *r && code.records.get(*r).is_some_and(|info| info.fields.len() == fields.len() && fields.iter().zip(&info.fields).all(|(f, (_, ft))| fits(code, f, ft, deep + 1))),
+        _ => false,
+    }
 }
 
 /// A value handed over made a Bravo value, if it's of the type (None: it isn't).
@@ -708,5 +747,53 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     }
     let five_ok = five.is_empty();
     let said = alloc::format!("{}; the five of 20 December, last, {} ({} us)", said, if five_ok { String::from("answered as they should") } else { alloc::format!("DIDN'T answer as they should: {}", five.join(", ")) }, crate::cpu::now_us() - t0);
-    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok && seven_ok && five_ok { Ok(said) } else { Err(said) }
+    // And what taking memory costs here: a part's work is full of it (each text, list and
+    // record it makes), so this is the figure its speed stands on. A piece of 32 bytes
+    // taken and given back a million times, and a thousand taken before any is given back,
+    // a thousand times.
+    let t = crate::cpu::now_us();
+    for k in 0..1_000_000u64 {
+        core::hint::black_box(alloc::boxed::Box::new([k; 4]));
+    }
+    let single = crate::cpu::now_us() - t;
+    let t = crate::cpu::now_us();
+    for k in 0..1_000u64 {
+        let held: Vec<alloc::boxed::Box<[u64; 4]>> = (0..1_000).map(|i| alloc::boxed::Box::new([k + i; 4])).collect();
+        core::hint::black_box(&held);
+    }
+    let many = crate::cpu::now_us() - t;
+    // And a folder's names asked of a part both ways: made again as Rust's own values, and
+    // handed over as they are (a block of twenty names of an ext volume, a thousand times).
+    let mut block = alloc::vec![0u8; 1024];
+    for k in 0..20usize {
+        let p = k * 48;
+        block[p..p + 4].copy_from_slice(&(12 + k as u32).to_le_bytes());
+        block[p + 4..p + 6].copy_from_slice(&(if k == 19 { 1024 - 19 * 48 } else { 48 } as u16).to_le_bytes());
+        let name = alloc::format!("a file with quite a long name {:05}", k);
+        block[p + 6] = name.len() as u8;
+        block[p + 7] = 1;
+        block[p + 8..p + 8 + name.len()].copy_from_slice(name.as_bytes());
+    }
+    let t = crate::cpu::now_us();
+    let mut names = 0;
+    for _ in 0..1_000 {
+        names += ask("ext", "dir_names", alloc::vec![Val::Bytes(block.clone()), Val::Whole(1024), Val::Truth(true)]).map_or(0, |v| v.items().len());
+    }
+    let again = crate::cpu::now_us() - t;
+    let t = crate::cpu::now_us();
+    for _ in 0..1_000 {
+        names += ask_values("ext", "dir_names", alloc::vec![Value::of_bytes(block.clone()), Value::Whole(1024), Value::Truth(true)]).map_or(0, |v| v.items().len());
+    }
+    let as_is = crate::cpu::now_us() - t;
+    let named = names == 40_000;
+    let said = alloc::format!(
+        "{}; memory: 32 bytes taken and given back in {} ns, {} ns each with a thousand held; twenty names of an ext folder {} in {} us made again as Rust's values, {} us handed over as they are",
+        said,
+        single / 1_000,
+        many / 1_000,
+        if named { "read" } else { "NOT read" },
+        again / 1_000,
+        as_is / 1_000
+    );
+    if same == made.len() && rang && days && sky_ok && keys && smbios_ok && six_ok && seven_ok && five_ok && named { Ok(said) } else { Err(said) }
 }

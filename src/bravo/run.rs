@@ -441,6 +441,148 @@ impl Value {
     }
 }
 
+/// For Rust that asks one of the kernel's parts and takes its answer as it is
+/// (`parts::ask_values`): what a value holds, read where it lies or taken out of it, with
+/// nothing made again on the way. (The kernel's file systems use these; the apps and the
+/// tools that also build this file needn't.)
+#[allow(dead_code)]
+impl Value {
+    /// A list of bytes made of these (handed over, not copied).
+    pub fn of_bytes(b: Vec<u8>) -> Value {
+        Value::Bytes(Counted::new(Packed(b)))
+    }
+
+    /// A list made of these values.
+    pub fn of_items(items: Vec<Value>) -> Value {
+        Value::List(Counted::new(Items(items)))
+    }
+
+    /// Everything this value holds made its alone: whatever something else holds too is
+    /// copied (a text or a list the program keeps for itself, as one written out in full
+    /// is, or something it was handed). For a value about to leave the lock its program
+    /// runs under: what Rust holds afterwards shares no count with the program, so nothing
+    /// done with it later can meet the program at work on another core. A value made new
+    /// by the call, as nearly all of an answer is, is only looked at. False: it holds
+    /// values deeper inside each other than any answer should (nothing more is said of it).
+    pub fn own(&mut self, deep: u32) -> bool {
+        if deep > 200 {
+            return false;
+        }
+        match self {
+            Value::Text(t) => {
+                if !Counted::alone(t) {
+                    *t = Counted::new((**t).clone());
+                }
+            }
+            Value::Bytes(b) => {
+                if !Counted::alone(b) {
+                    *b = Counted::new((**b).clone());
+                }
+            }
+            Value::Int16s(b) => {
+                if !Counted::alone(b) {
+                    *b = Counted::new((**b).clone());
+                }
+            }
+            Value::Int32s(b) => {
+                if !Counted::alone(b) {
+                    *b = Counted::new((**b).clone());
+                }
+            }
+            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
+                // (A copy of its own first, if it's held elsewhere too; then what it holds:
+                // whole numbers and the like hold nothing, and aren't gone into.)
+                for v in Counted::make_mut(items).iter_mut() {
+                    if !matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_)) && !v.own(deep + 1) {
+                        return false;
+                    }
+                }
+            }
+            Value::Table(entries) => {
+                return Counted::make_mut(entries).values_mut().all(|v| v.own(deep + 1));
+            }
+            Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_) | Value::Case(_, _, None) => {}
+        }
+        true
+    }
+
+    /// A whole number's value (0 for anything else).
+    pub fn whole(&self) -> i64 {
+        if let Value::Whole(w) = self { *w } else { 0 }
+    }
+
+    /// Whether it's true (false for anything else).
+    pub fn truth(&self) -> bool {
+        matches!(self, Value::Truth(true))
+    }
+
+    /// A list's items, a record's fields or what a case holds (none for anything else).
+    pub fn items(&self) -> &[Value] {
+        match self {
+            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => items.as_slice(),
+            _ => &[],
+        }
+    }
+
+    /// The `n`th of them, counted from 0.
+    pub fn field(&self, n: usize) -> Option<&Value> {
+        self.items().get(n)
+    }
+
+    /// A text's words ("" for anything else).
+    pub fn text(&self) -> &str {
+        if let Value::Text(t) = self { t.as_str() } else { "" }
+    }
+
+    /// A list of bytes' bytes (none for anything else).
+    pub fn bytes(&self) -> &[u8] {
+        if let Value::Bytes(b) = self { b.as_slice() } else { &[] }
+    }
+
+    /// A list's items or a record's fields, taken out of it: not copied if nothing else
+    /// holds them (none for anything else).
+    pub fn into_items(self) -> Vec<Value> {
+        match self {
+            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
+                if Counted::alone(&items) {
+                    Counted::into_inner(items).map_or(Vec::new(), |mut i| core::mem::take(&mut i.0))
+                } else {
+                    items.0.clone()
+                }
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// A text's words, taken out of it: not copied if nothing else holds the text.
+    pub fn into_text(self) -> String {
+        match self {
+            Value::Text(t) => {
+                if Counted::alone(&t) {
+                    Counted::into_inner(t).unwrap_or_default()
+                } else {
+                    String::from(t.as_str())
+                }
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// A list of bytes' bytes, taken out of it likewise.
+    pub fn into_bytes(self) -> Vec<u8> {
+        match self {
+            Value::Bytes(b) => {
+                if Counted::alone(&b) {
+                    Counted::into_inner(b).map_or(Vec::new(), |p| p.0)
+                } else {
+                    b.0.clone()
+                }
+            }
+            _ => Vec::new(),
+        }
+    }
+}
+
 /// Values can be inside each other as deeply as a program likes (a tree's branches hold
 /// branches): throwing one away mustn't go as deep as it does, or a deep enough one would
 /// run the interpreter out of stack. What's inside goes on a pile and is thrown away from

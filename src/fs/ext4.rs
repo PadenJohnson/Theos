@@ -27,7 +27,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use super::{BlockDev, DirEntry, FsError, VolumeIo};
-use crate::parts::Val;
+use crate::parts::Value;
 
 const ROOT: u32 = 2;
 // Features (incompatible ones: a reader must know them).
@@ -37,26 +37,41 @@ const FILETYPE: u32 = 0x2;
 /// are on the volume (None: not written yet, or a hole: reads as zeros).
 type Run = (u64, u64, Option<u64>);
 
-/// The kernel's part that says what an ext2/3/4 volume's bytes mean (`src/parts/ext.bravo`).
-fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
-    crate::parts::ask("ext", function, args)
+/// The kernel's part that says what an ext2/3/4 volume's bytes mean (`src/parts/ext.bravo`),
+/// asked with Bravo's own values and answering with them: what it's handed and what it
+/// gives back aren't made again on the way (a folder's names stay the texts it made).
+fn ask(function: &str, args: Vec<Value>) -> Option<Value> {
+    crate::parts::ask_values("ext", function, args)
+}
+
+/// These bytes, for the part.
+fn bytes(b: &[u8]) -> Value {
+    Value::of_bytes(b.to_vec())
+}
+
+/// The `n`th field of a record the part gave, as a whole number or as a truth.
+fn number(v: &Value, n: usize) -> i64 {
+    v.field(n).map_or(0, Value::whole)
+}
+fn truth(v: &Value, n: usize) -> bool {
+    v.field(n).is_some_and(Value::truth)
 }
 
 /// Runs as the part gives them: three numbers each (a hole's place is -1).
-fn runs_of(v: &Val) -> Vec<Run> {
-    v.wholes().chunks_exact(3).map(|r| (r[0] as u64, r[1] as u64, (r[2] >= 0).then_some(r[2] as u64))).collect()
+fn runs_of(v: &Value) -> impl Iterator<Item = Run> + '_ {
+    v.items().chunks_exact(3).map(|r| (r[0].whole() as u64, r[1].whole() as u64, (r[2].whole() >= 0).then_some(r[2].whole() as u64)))
 }
 
 /// What an inode says of its file (the part's `Inode`): its kind (4: a folder, 8: a file),
 /// its length, and whether its data is inside the inode.
 fn facts(ino: &[u8]) -> Option<(i64, u64, bool)> {
-    let f = ask("inode_facts", vec![Val::Bytes(ino.to_vec())])?;
-    Some((f.field(0).whole(), f.field(1).whole() as u64, f.field(4).truth()))
+    let f = ask("inode_facts", vec![bytes(ino)])?;
+    Some((number(&f, 0), number(&f, 1) as u64, truth(&f, 4)))
 }
 
 /// Whether these bytes (the volume's bytes 1024 to 2047) are an ext2/3/4 superblock.
 pub fn is_ext(sb: &[u8]) -> bool {
-    ask("is_ext", vec![Val::Bytes(sb.to_vec())]).is_some_and(|v| v.truth())
+    ask("is_ext", vec![bytes(sb)]).is_some_and(|v| v.truth())
 }
 
 pub struct Ext {
@@ -77,9 +92,9 @@ pub struct Ext {
     pub(super) refusal: Option<&'static str>,
     /// Files being added a piece at a time (the volume stays marked "not clean" meanwhile).
     pub(super) staging: u32,
-    /// The volume's sizes and features as the part gave them (handed back to it for where
-    /// a group's descriptor is), and which of the three it is (2, 3 or 4).
-    geo: Val,
+    /// The volume's sizes and features as the part gave them (handed back to it as they
+    /// are for where a group's descriptor is), and which of the three it is (2, 3 or 4).
+    geo: Value,
     version: u8,
     /// Where the groups' tables of inodes are, as they're found (a group, its table's
     /// first block): they never move.
@@ -116,10 +131,10 @@ impl Ext {
         io.read_at(dev, 1024, &mut sb).ok()?;
         // (Nothing: it isn't one, or it has what can't be read: compression, an old ext2
         // patch, or a journal device.)
-        let geo = ask("ext_geometry", vec![Val::Bytes(sb)]).filter(|g| !matches!(g, Val::Nothing))?;
-        let n = |k: usize| geo.field(k).whole();
-        let label = geo.field(12).text();
-        if geo.field(13).truth() {
+        let geo = ask("ext_geometry", vec![Value::of_bytes(sb)]).filter(|g| !matches!(g, Value::Nothing))?;
+        let n = |k: usize| number(&geo, k);
+        let label = String::from(geo.field(12).map_or("", Value::text));
+        if truth(&geo, 13) {
             kprintln!("ext4: \"{}\" wasn't put away properly; its newest changes may still be in its journal", label);
         }
         let size = n(11) as u64;
@@ -179,7 +194,7 @@ impl Ext {
 
     /// Whether group `g` keeps a copy of the superblock (and so of the descriptors).
     pub(super) fn has_super(&self, g: u64) -> bool {
-        ask("has_super", vec![Val::Whole(g as i64), Val::Whole(self.ro_compat as i64)]).is_some_and(|v| v.truth())
+        ask("has_super", vec![Value::Whole(g as i64), Value::Whole(self.ro_compat as i64)]).is_some_and(|v| v.truth())
     }
 
     /// The first block of group `g`'s inode table.
@@ -191,10 +206,10 @@ impl Ext {
             return Ok(table);
         }
         // Where the group's descriptor is, and what it says.
-        let at = ask("descriptor_place", vec![self.geo.clone(), Val::Whole(g as i64)]).ok_or(FsError::Corrupt)?.whole() as u64;
+        let at = ask("descriptor_place", vec![self.geo.clone(), Value::Whole(g as i64)]).ok_or(FsError::Corrupt)?.whole() as u64;
         let mut d = vec![0u8; self.desc_size];
         io.read_at(dev, at, &mut d)?;
-        let table = ask("inode_table", vec![Val::Bytes(d)]).ok_or(FsError::Corrupt)?.whole() as u64;
+        let table = ask("inode_table", vec![Value::of_bytes(d)]).ok_or(FsError::Corrupt)?.whole() as u64;
         let mut tables = self.tables.borrow_mut();
         if tables.len() == TABLES {
             tables.remove(0);
@@ -221,30 +236,30 @@ impl Ext {
     }
 
     pub(super) fn size_of(ino: &[u8]) -> u64 {
-        ask("size_of", vec![Val::Bytes(ino.to_vec())]).map_or(0, |v| v.whole() as u64)
+        ask("size_of", vec![bytes(ino)]).map_or(0, |v| v.whole() as u64)
     }
 
     /// The file's blocks, as runs.
     pub(super) fn runs(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, ino: &[u8]) -> Result<Vec<Run>, FsError> {
-        let map = ask("file_map", vec![Val::Bytes(ino.to_vec()), Val::Whole(self.block as i64)]).ok_or(FsError::Corrupt)?;
+        let map = ask("file_map", vec![bytes(ino), Value::Whole(self.block as i64)]).ok_or(FsError::Corrupt)?;
+        let node = map.field(1).map_or(Vec::new(), |n| n.bytes().to_vec());
         let mut out = Vec::new();
-        if map.field(0).truth() {
+        if truth(&map, 0) {
             // ext4: an extent tree, its first node in the inode.
-            self.extents(io, dev, map.field(1).byte_list(), &mut out, 0)?;
+            self.extents(io, dev, node, &mut out, 0)?;
         } else {
             // ext2/ext3: block maps. The first twelve blocks' numbers are in the inode,
             // the rest in lists, and lists of lists; the part joins each lot of numbers
             // onto the runs so far, as they're read.
-            let blocks = map.field(3).whole() as u64;
-            let first = map.field(1).byte_list();
-            let mut next = (first.len() / 4) as u64;
-            Self::joined(&mut out, first, 0)?;
-            let lists = map.field(2).wholes();
+            let blocks = number(&map, 3) as u64;
+            let mut next = (node.len() / 4) as u64;
+            Self::joined(&mut out, node, 0)?;
             for (k, depth) in [(0usize, 1u32), (1, 2), (2, 3)] {
                 if next >= blocks {
                     break;
                 }
-                self.mapped(io, dev, lists.get(k).copied().unwrap_or(0) as u64, depth, &mut next, blocks, &mut out)?;
+                let list = map.field(2).map_or(0, |lists| number(lists, k)) as u64;
+                self.mapped(io, dev, list, depth, &mut next, blocks, &mut out)?;
             }
         }
         out.sort_by_key(|r| r.0);
@@ -259,10 +274,10 @@ impl Ext {
             return Ok(());
         }
         let before = match out.pop() {
-            Some((start, many, place)) => vec![Val::Whole(start as i64), Val::Whole(many as i64), Val::Whole(place.map_or(-1, |p| p as i64))],
+            Some((start, many, place)) => vec![Value::Whole(start as i64), Value::Whole(many as i64), Value::Whole(place.map_or(-1, |p| p as i64))],
             None => Vec::new(),
         };
-        out.extend(runs_of(&ask("join_blocks", vec![Val::Bytes(numbers), Val::Whole(first as i64), Val::List(before)]).ok_or(FsError::Corrupt)?));
+        out.extend(runs_of(&ask("join_blocks", vec![Value::of_bytes(numbers), Value::Whole(first as i64), Value::of_items(before)]).ok_or(FsError::Corrupt)?));
         Ok(())
     }
 
@@ -283,12 +298,12 @@ impl Ext {
             Self::joined(out, list, *next)?;
             *next += n;
         } else {
-            let below = ask("block_numbers", vec![Val::Bytes(list)]).ok_or(FsError::Corrupt)?.wholes();
-            for b in below {
+            let below = ask("block_numbers", vec![Value::of_bytes(list)]).ok_or(FsError::Corrupt)?;
+            for b in below.items() {
                 if *next >= blocks {
                     break;
                 }
-                self.mapped(io, dev, b as u64, depth - 1, next, blocks, out)?;
+                self.mapped(io, dev, b.whole() as u64, depth - 1, next, blocks, out)?;
             }
         }
         Ok(())
@@ -299,21 +314,21 @@ impl Ext {
         if level > 8 {
             return Err(FsError::Corrupt);
         }
-        let said = ask("extent_node", vec![Val::Bytes(node)]).ok_or(FsError::Corrupt)?;
-        if !said.field(0).truth() {
+        let said = ask("extent_node", vec![Value::of_bytes(node)]).ok_or(FsError::Corrupt)?;
+        if !truth(&said, 0) {
             return Err(FsError::Corrupt);
         }
-        if said.field(1).truth() {
-            out.extend(runs_of(said.field(2)));
+        if truth(&said, 1) {
+            out.extend(said.field(2).into_iter().flat_map(runs_of));
         } else {
-            for child in said.field(3).wholes() {
-                let node = self.block_at(io, dev, child as u64)?;
+            for child in said.field(3).map_or(&[][..], Value::items) {
+                let node = self.block_at(io, dev, child.whole() as u64)?;
                 self.extents(io, dev, node, out, level + 1)?;
             }
         }
         // (It said it had more entries than there's room for: damaged, once those before
         // have been gone through.)
-        if said.field(4).truth() {
+        if truth(&said, 4) {
             return Err(FsError::Corrupt);
         }
         Ok(())
@@ -322,7 +337,7 @@ impl Ext {
     /// Data kept inside the inode: its first 60 bytes, and the rest in its "system.data"
     /// extended attribute (also inside the inode).
     fn inline(&self, ino: &[u8]) -> Vec<u8> {
-        ask("inline_data", vec![Val::Bytes(ino.to_vec())]).map_or(Vec::new(), |v| v.byte_list())
+        ask("inline_data", vec![bytes(ino)]).map_or(Vec::new(), Value::into_bytes)
     }
 
     /// `len` bytes from `at` of a file (or folder); `inline`: its data is inside the inode.
@@ -372,13 +387,14 @@ impl Ext {
         // Inline folders start with the parent's number; then names, as in a block.
         let (data, step) = if inline { (data.get(4..).unwrap_or(&[]).to_vec(), data.len().max(1)) } else { (data, self.block) };
         // The names in it, and each one's inode's number.
-        let Some(Val::List(named)) = ask("dir_names", vec![Val::Bytes(data), Val::Whole(step as i64), Val::Truth(self.incompat & FILETYPE != 0)]) else { return Err(FsError::Corrupt) };
+        let named = ask("dir_names", vec![Value::of_bytes(data), Value::Whole(step as i64), Value::Truth(self.incompat & FILETYPE != 0)]).ok_or(FsError::Corrupt)?.into_items();
         // Their inodes, one after another (those that can be read), for the part to say
         // what each is.
         let mut names: Vec<(u32, String)> = Vec::with_capacity(named.len());
         let mut inodes: Vec<u8> = Vec::with_capacity(named.len() * self.inode_size);
         for entry in named {
-            let Val::Record(_, mut fields) = entry else { continue };
+            // (A name and its inode's number: the text is taken as the part made it.)
+            let mut fields = entry.into_items();
             if fields.len() < 2 {
                 continue;
             }
@@ -390,20 +406,17 @@ impl Ext {
                 inodes.truncate(had);
                 continue;
             }
-            let name = match core::mem::replace(&mut fields[1], Val::Nothing) {
-                Val::Text(name) => name,
-                _ => String::new(),
-            };
-            names.push((child, name));
+            names.push((child, core::mem::replace(&mut fields[1], Value::Nothing).into_text()));
         }
-        let said = ask("listed", vec![Val::Bytes(inodes), Val::Whole(self.inode_size as i64)]).ok_or(FsError::Corrupt)?.wholes();
+        let said = ask("listed", vec![Value::of_bytes(inodes), Value::Whole(self.inode_size as i64)]).ok_or(FsError::Corrupt)?;
         let mut out = Vec::with_capacity(names.len());
-        for ((child, name), what) in names.into_iter().zip(said.chunks_exact(3)) {
+        for ((child, name), what) in names.into_iter().zip(said.items().chunks_exact(3)) {
             // (Shown: files and folders; not links, devices, or what's encrypted.)
-            if what[0] == 0 {
+            let shown = what[0].whole();
+            if shown == 0 {
                 continue;
             }
-            out.push(DirEntry { name, is_dir: what[0] == 2, size: what[1] as u64, first_cluster: child, contiguous: false, loc: vec![child as u64], mtime: what[2] as u32 });
+            out.push(DirEntry { name, is_dir: shown == 2, size: what[1].whole() as u64, first_cluster: child, contiguous: false, loc: vec![child as u64], mtime: what[2].whole() as u32 });
         }
         Ok(out)
     }

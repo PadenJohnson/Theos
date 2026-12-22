@@ -15,9 +15,9 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::fat::{ask, entries, fat_window};
+use super::fat::{ask, ask_values, entries, fat_window};
 use super::{le32, le64, BlockDev, DirEntry, FsError, VolumeIo};
-use crate::parts::Val;
+use crate::parts::{Val, Value};
 
 const FLAG_ALLOC: u8 = 0x01;
 const FLAG_NOFATCHAIN: u8 = 0x02;
@@ -271,8 +271,8 @@ impl ExFat {
 
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let (raw, chain) = self.dir_bytes(io, dev, dir)?;
-        let found = ask("exfat_list", vec![Val::Bytes(raw)]).ok_or(FsError::Corrupt)?;
-        Ok(entries(&found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
+        let found = ask_values("exfat_list", vec![Value::of_bytes(raw)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
     }
 
     /// The folder's entries whose names might be the one with these up-cased letters: the
@@ -289,11 +289,11 @@ impl ExFat {
                 Some(&(x, y, 2)) => (x as i64, y as i64),
                 _ => (-1, -1),
             };
-            a.push(Val::Whole(x));
-            b.push(Val::Whole(y));
+            a.push(Value::Whole(x));
+            b.push(Value::Whole(y));
         }
-        let found = ask("exfat_like", vec![Val::Bytes(raw), Val::List(a), Val::List(b)]).ok_or(FsError::Corrupt)?;
-        Ok(entries(&found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
+        let found = ask_values("exfat_like", vec![Value::of_bytes(raw), Value::of_items(a), Value::of_items(b)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, f: &DirEntry) -> Result<Vec<u8>, FsError> {

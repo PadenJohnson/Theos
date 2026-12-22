@@ -12,11 +12,18 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use super::{le16, BlockDev, DirEntry, FsError, FsKind, VolumeIo};
-use crate::parts::Val;
+use crate::parts::{Val, Value};
 
 /// One of the FAT part's functions (None: it couldn't answer).
 pub(super) fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
     crate::parts::ask("fat", function, args)
+}
+
+/// The same asked with Bravo's own values and answering with them, for a folder's entries:
+/// what's handed over and what comes back aren't made again on the way (the names stay
+/// the texts the part made).
+pub(super) fn ask_values(function: &str, args: Vec<Value>) -> Option<Value> {
+    crate::parts::ask_values("fat", function, args)
 }
 
 /// The kernel's part that works out what's written (`src/parts/fatwrite.bravo`): records,
@@ -27,17 +34,23 @@ pub(super) fn write_ask(function: &str, args: Vec<Val>) -> Option<Val> {
 
 /// A folder's entries as the part gives them (`loc`: where an entry's records are, by the
 /// first and last of them, for exFAT).
-pub(super) fn entries(v: &Val, loc: &dyn Fn(usize, usize) -> Vec<u64>) -> Vec<DirEntry> {
-    v.items()
-        .iter()
-        .map(|e| DirEntry {
-            name: e.field(0).text(),
-            is_dir: e.field(1).truth(),
-            size: e.field(2).whole() as u64,
-            first_cluster: e.field(3).whole() as u32,
-            contiguous: e.field(5).truth(),
-            loc: loc(e.field(6).whole() as usize, e.field(7).whole() as usize),
-            mtime: e.field(4).whole() as u32,
+pub(super) fn entries(v: Value, loc: &dyn Fn(usize, usize) -> Vec<u64>) -> Vec<DirEntry> {
+    v.into_items()
+        .into_iter()
+        .filter_map(|e| {
+            let mut f = e.into_items();
+            if f.len() < 8 {
+                return None;
+            }
+            Some(DirEntry {
+                name: core::mem::replace(&mut f[0], Value::Nothing).into_text(),
+                is_dir: f[1].truth(),
+                size: f[2].whole() as u64,
+                first_cluster: f[3].whole() as u32,
+                contiguous: f[5].truth(),
+                loc: loc(f[6].whole() as usize, f[7].whole() as usize),
+                mtime: f[4].whole() as u32,
+            })
         })
         .collect()
 }
@@ -213,8 +226,8 @@ impl Fat {
 
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let raw = self.dir_bytes(io, dev, dir)?;
-        let found = ask("fat_list", vec![Val::Bytes(raw)]).ok_or(FsError::Corrupt)?;
-        Ok(entries(&found, &|_, _| Vec::new()))
+        let found = ask_values("fat_list", vec![Value::of_bytes(raw)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(found, &|_, _| Vec::new()))
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, f: &DirEntry) -> Result<Vec<u8>, FsError> {

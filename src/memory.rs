@@ -43,8 +43,12 @@ struct FreeList {
 struct Heap {
     big: Mutex<Tlsf>,
     small: [Mutex<FreeList>; CLASSES.len()],
-    /// Bytes handed out (small blocks count their whole size), for Settings > This PC.
+    /// Bytes handed out, for Settings > This PC: big blocks', and each small size's (its
+    /// blocks count their whole size). A small size's is only ever changed by whoever
+    /// holds that size's lock, so it's read and written back plainly there: a sum made
+    /// safe for several cores at once was a fifth of what taking a small block cost.
     used: AtomicUsize,
+    used_small: [AtomicUsize; CLASSES.len()],
     size: AtomicUsize,
 }
 
@@ -54,8 +58,18 @@ impl Heap {
             big: Mutex::new(Tlsf::new()),
             small: [const { Mutex::new(FreeList { head: 0, bump: 0, end: 0 }) }; CLASSES.len()],
             used: AtomicUsize::new(0),
+            used_small: [const { AtomicUsize::new(0) }; CLASSES.len()],
             size: AtomicUsize::new(0),
         }
+    }
+
+    /// One more small block of size `c` handed out, or one fewer (by whoever holds that
+    /// size's lock).
+    #[inline]
+    fn count_small(&self, c: usize, more: bool) {
+        let used = &self.used_small[c];
+        let now = used.load(Relaxed);
+        used.store(if more { now.wrapping_add(CLASSES[c]) } else { now.wrapping_sub(CLASSES[c]) }, Relaxed);
     }
 }
 
@@ -93,7 +107,7 @@ unsafe impl GlobalAlloc for Heap {
         if fl.head != 0 {
             let p = fl.head;
             fl.head = unsafe { *(p as *const usize) };
-            self.used.fetch_add(size, Relaxed);
+            self.count_small(c, true);
             return p as *mut u8;
         }
         if fl.bump + size > fl.end {
@@ -106,7 +120,7 @@ unsafe impl GlobalAlloc for Heap {
         }
         let p = fl.bump;
         fl.bump += size;
-        self.used.fetch_add(size, Relaxed);
+        self.count_small(c, true);
         p as *mut u8
     }
 
@@ -120,7 +134,7 @@ unsafe impl GlobalAlloc for Heap {
                 let mut fl = self.small[c].lock();
                 unsafe { *(ptr as *mut usize) = fl.head };
                 fl.head = ptr as usize;
-                self.used.fetch_sub(CLASSES[c], Relaxed);
+                self.count_small(c, false);
             }
         }
     }
@@ -158,7 +172,7 @@ pub fn heap_locked() -> bool {
 
 /// The heap's size and how much of it is in use (bytes).
 pub fn heap_use() -> (usize, usize) {
-    (ALLOCATOR.size.load(Relaxed), ALLOCATOR.used.load(Relaxed))
+    (ALLOCATOR.size.load(Relaxed), ALLOCATOR.used_small.iter().fold(ALLOCATOR.used.load(Relaxed), |sum, used| sum.wrapping_add(used.load(Relaxed))))
 }
 
 static HHDM: AtomicU64 = AtomicU64::new(0);
