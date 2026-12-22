@@ -29,6 +29,15 @@ thread_local! {
 pub fn with_machine_code(make: fn(&mut Code)) {
     MACHINE.with(|m| m.set(Some(make)));
     READY.with(|r| r.borrow_mut().clear());
+    sure();
+}
+
+/// `BRAVO_SURE=1`: every Bravo program the tool runs from now on is made sure of, each time
+/// its machine code comes back: nothing left in the room past its frames (`run::SURE`).
+pub fn sure() {
+    if std::env::var_os("BRAVO_SURE").is_some_and(|v| v == "1") {
+        run::SURE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// A part made ready (read and checked from its source the first time): where it is among

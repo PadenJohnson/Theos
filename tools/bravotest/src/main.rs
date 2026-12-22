@@ -2020,6 +2020,8 @@ fn main() {
         bravotest::math::par::set_runner(on_cores, cores.min(16));
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // (`BRAVO_SURE=1`: every program made sure of each time its machine code comes back.)
+    host_parts::sure();
     // Everything on a thread with the stack a Theos app has.
     let worker = std::thread::Builder::new().stack_size(APP_STACK).spawn(move || work(args)).expect("starting a thread");
     std::process::exit(worker.join().unwrap_or(101));

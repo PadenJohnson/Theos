@@ -1,0 +1,202 @@
+-- A frame costs what's put in it: machine code makes a call's frame by saying where it is
+-- (the room past the last frame is kept holding nothing) and a function giving back leaves
+-- its places holding nothing, looking only at those some way through it may have put
+-- something in. Here: a function of many names giving back on its first lines and on its
+-- last; a loop's whole numbers kept in registers and written back as the loop is left,
+-- though that time round never gave the name a value; calls deeper than the room machine
+-- code is handed at once; names handed over to be changed by functions that give back
+-- early and late; a failure caught with frames above it, and calls after; and all of it
+-- over and over, frames made where others were.
+
+record Pair
+    name: text
+    n: whole
+end
+
+-- (Many names: which are reached depends on `how`.)
+function many(how: whole, seed: whole) returns whole
+    if how is 0 then
+        return seed
+    end
+    let a = seed + 1
+    let b = a * 2
+    let t = "t{a}"
+    if how is 1 then
+        return a + b + count(t)
+    end
+    let l = [a, b, seed]
+    let p = Pair(name: t, n: b)
+    var total = 0
+    for each x in l
+        total = total + x
+    end
+    if how is 2 then
+        return total + p.n
+    end
+    let c = total * 3
+    let d = c - a
+    let e = d mod 7
+    let u = "{t}{e}"
+    let q = Pair(name: u, n: e)
+    let m = [q, p]
+    var most = 0
+    for each r in m
+        if r.n > most then
+            most = r.n
+        end
+    end
+    return most + c + d + e + count(u) + count(m)
+end
+
+-- (`square` is first given a value inside the loop, which may be left before that.)
+function sum_to(n: whole, stop_at: whole) returns whole
+    var total = 0
+    for i from 1 to n
+        if i > stop_at then
+            leave
+        end
+        let square = i * i
+        let cube = square * i
+        total = total + square + cube mod 5
+    end
+    return total
+end
+
+-- (The same in a loop with few names, so each of its whole numbers is kept in a register
+-- and written back as the loop is left: `square` too, though it may never have been given
+-- a value.)
+function sum_while(n: whole, stop_at: whole) returns whole
+    var total = 0
+    var i = 1
+    while i <= n
+        if i > stop_at then
+            leave
+        end
+        let square = i * i
+        total = total + square + square mod 3
+        i = i + 1
+    end
+    return total
+end
+
+-- (Names given a value in a loop only on a way that then gives back: left through its end,
+-- the loop writes back what it kept of them all the same, and nothing ever gave them a
+-- value on the way to the last `return`.)
+function find_at(l: list of whole, wanted: whole) returns whole
+    var i = 1
+    while i <= count(l)
+        if l[i] is wanted then
+            let twice = l[i] * 2
+            let more = twice + i
+            return more
+        end
+        i = i + 1
+    end
+    return 0 - 1
+end
+
+-- (After it, a function whose first names are texts and lists it doesn't always reach:
+-- its frame is where `find_at`'s was.)
+function after_it(n: whole) returns whole
+    if n < 0 then
+        return n
+    end
+    let t = "n is {n}"
+    let l = [t, t]
+    return count(t) + count(l)
+end
+
+-- (The same with a text and a list given their first values in the loop.)
+function words_to(n: whole, stop_at: whole) returns text
+    var said = ""
+    for i from 1 to n
+        if i > stop_at then
+            leave
+        end
+        let word = "w{i}"
+        let both = [word, said]
+        said = "{both[2]}{both[1]}"
+    end
+    return said
+end
+
+function deep(n: whole, pad: text) returns whole
+    if n is 0 then
+        return count(pad)
+    end
+    let a = n * 2
+    let b = "{pad}."
+    let c = [a, n]
+    return deep(n - 1, b) + count(c) - 2 + a - a
+end
+
+function put_in(change l: list of whole, v: whole, early: truth)
+    if early then
+        return
+    end
+    let doubled = v * 2
+    let label = "v{v}"
+    add(change l, doubled + count(label))
+end
+
+function risky(n: whole) returns whole can fail
+    let a = n + 1
+    let t = "risky {n}"
+    if n mod 3 is 0 then
+        fail "no {t}"
+    end
+    return a + count(t)
+end
+
+function through(n: whole) returns whole can fail
+    let before = [n, n + 1]
+    let r = try risky(n)
+    return r + count(before)
+end
+
+function caught(n: whole) returns whole
+    let got = try through(n) else 0 - n
+    let after = many(3, got)
+    return got + after
+end
+
+function main()
+    var out: list of whole = []
+    for how from 0 to 3
+        for seed from 1 to 5
+            add(change out, many(how, seed))
+        end
+    end
+    show out
+    show "{sum_to(10, 99)} {sum_to(10, 0)} {sum_to(0, 5)} {sum_to(7, 3)}"
+    show "{sum_while(10, 99)} {sum_while(10, 0)} {sum_while(0, 5)} {sum_while(7, 3)}"
+    show "{words_to(6, 99)} / {words_to(6, 0)} / {words_to(0, 4)} / {words_to(9, 2)}"
+    let some = [5, 8, 13, 21]
+    show "{find_at(some, 13)} {find_at(some, 4)} {after_it(0 - 3)} {find_at([], 1)} {after_it(7)} {find_at(some, 21)}"
+    -- (Looked for and not found, with nothing called after: what the loop wrote back as it
+    -- was left is still where the frame was when the interpreter is next asked.)
+    show find_at(some, 4)
+    show after_it(0 - 9)
+    show find_at(some, 6) + after_it(2)
+    show deep(1500, "")
+    var l: list of whole = []
+    for i from 1 to 12
+        put_in(change l, i, i mod 3 is 0)
+    end
+    show l
+    var total = 0
+    for n from 1 to 30
+        total = total + caught(n)
+    end
+    show total
+    var again = 0
+    var long = 0
+    for round from 1 to 2000
+        again = again + many(round mod 4, round) + sum_to(round mod 9, round mod 5) + caught(round mod 7) + sum_while(round mod 8, round mod 3)
+        long = long + count(words_to(round mod 6, round mod 4))
+        put_in(change l, round, round mod 2 is 0)
+        again = again + find_at(some, round mod 25) + after_it(round mod 5 - 2)
+    end
+    show "{again} {long} {count(l)}"
+    show deep(300, "x") + deep(40, "yy")
+end
