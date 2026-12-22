@@ -114,6 +114,7 @@ may point the other way now.)
 - [Machine code for what the kernel's parts do most (2026-12-21, later)](#machine-code-for-what-the-kernels-parts-do-most-2026-12-21-later)
 - [The rest of what kept the parts in the interpreter (2026-12-21, night)](#the-rest-of-what-kept-the-parts-in-the-interpreter-2026-12-21-night)
 - [The FAT family's writing in Bravo (2026-12-21, night)](#the-fat-familys-writing-in-bravo-2026-12-21-night)
+- [Machine code that needn't be left (2026-12-21, late)](#machine-code-that-neednt-be-left-2026-12-21-late)
 
 **Games and 3D**
 
@@ -5414,6 +5415,156 @@ by the part; the writing itself, on a real drive, takes thousands of times that.
 Left of the file systems: partition tables (with the GPT that installing Theos writes),
 ext2/3/4, HFS+, NTFS and UDF; and exFAT's health check.
 
+
+## Machine code that needn't be left (2026-12-21, late)
+
+The compiler's next piece, taken first of the next ones because the devices' protocols were
+to wait on it: a program's machine code calling the words whoever runs the program answers
+(the kernel's `firmware` words, an app's drawing) without going back to the interpreter.
+Counting first showed that was a small part of something larger, so the piece became: machine
+code that isn't left for anything the interpreter's own code can do from where it is.
+
+### What was counted
+
+On the E6530's own firmware (the ACPI part, `acpitest ab`), machine code went back to the
+interpreter 606,751 times. By what it had come to:
+
+| What | Times |
+|---|---|
+| An item of a list of lists (`codes[k][i]`: every byte of the firmware's code read) | 203,874 |
+| A function done whose frame the interpreter knew of (what follows from the others) | 104,005 |
+| A table's entry read | 39,041 |
+| Something added to a list held twice, or a full list of bytes | 32,585 |
+| A case made with what it holds worked out | 32,408 |
+| A `try` begun | 31,957 |
+| `bytes_at` and `text_at` | 46,006 |
+| A value moved into a place whose old value had to be let go of | 15,836 |
+| A call handing over a name with a call among its other values | 22,123 |
+| A table's entry and an item of a record's list put | 11,321 |
+| A `repeat` round, a field set, a key removed, a text compared, the `firmware` words, the rest | about 67,600 |
+
+The `firmware` words, which the piece set out for, were about 4,000 of them.
+
+### What's done from machine code now
+
+- **The first line cost one line.** What a working place holds is known from the instruction
+  that filled it, and was forgotten at the next instruction whatever that was: between
+  `codes[k]` and its `[i]` another working place is emptied, so the byte's read was always
+  the interpreter's. The knowledge is kept across an emptying of another place
+  (`lower.rs`).
+- **Any tree is worked out by the interpreter's own code, called from machine code**
+  (`native::help` to `run::helped`, which calls the same `eval` the interpreter calls, on
+  the frame machine code is in). No tree calls one of the program's functions, tries, asks
+  or waits (those are instructions), so working one out reads and writes the frame's places
+  and nothing else: a table's entry, texts compared and made of parts, every word for texts,
+  lists and tables, a question asked of a list, and every sub-language's word that doesn't
+  wait, whoever answers it. So the kernel's `firmware` words, and an app's `graphics` words,
+  are called without machine code being left. A tree that stops the program part way isn't
+  worked out twice: what stopped it is kept, machine code hands the instruction back, and
+  the interpreter stops with it there, on the same line with the same sentence.
+- **`try` is begun and ended in machine code**: the note the interpreter keeps of how things
+  stood is made by its own code, with the calls machine code has made and not come back
+  from counted as the frames they'll be when it's told of them. A failure itself is still
+  the interpreter's (it has to find who catches it).
+- **The plain instructions that had no machine code as things stood** (a place whose
+  contents aren't known to be something machine code deals with: put, set, moved, counted,
+  emptied) are done by the interpreter's own code from machine code (`Machine::plain`, the
+  same lines as the interpreter's). And where an instruction's machine code comes at run
+  time to what it doesn't do (a field set in a record held twice, an item set in a list of
+  bytes held twice, a text's letters counted), that instruction alone is done the same way
+  and machine code goes on at the next, what it keeps in registers read back from memory.
+- **A list that's held twice, or full, is made the frame's own with room by Rust for
+  machine code** (as a full list of values already was), lists of bytes too, counted as the
+  interpreter counts memory and given the room the interpreter's way would have given.
+- **More is known of what places hold**: what a sub-language's word gives, for the words
+  the host answers too (the interpreter now makes sure the answer is of the kind the word
+  gives before anything goes by it); `x or else y`; the program's own values made as it
+  starts (`max_depth` in `if depth >= max_depth`); `has`, `contains`, `starts_with`,
+  `ends_with`; a text with worked-out parts; and a `maybe`'s value taken into a name of its
+  type.
+- **A call handing over names with a call among its other values**
+  (`deep(change st, at(st, k))`) has the values worked out first and the names opened last,
+  so machine code makes the call: finding a name by itself works nothing out, so it's the
+  same found after as before.
+- **A function with a `maybe` among its places gives back in machine code**: such a place is
+  looked at as the frame goes and let go of by Rust if it holds something. (Two functions
+  the firmware's loops go through at every round never gave back in machine code for this.)
+
+### What it found wrong
+
+Making the knowledge of working places exact where a failure is caught (it was "nothing is
+known there"; it's now what the `fail`s and the calls inside the `try` can leave) made the
+ACPI part crash. The debugger showed machine code letting go of a place that held the number
+94: a whole number used from a working place is left where it was (machine code doesn't wipe
+what's plain), the place is said to hold nothing, and where that met "something counted" on
+another way in, the two together were taken as "nothing, or something counted" and let go
+of. That was there before this piece; nothing had reached it. Letting go now passes over a
+plain value left in a working place.
+
+To hold the maker's knowledge to the truth from now on there's **a build that watches**
+(`--features watched`, which only `tools/bravotest` turns on): the interpreter, running the
+program by itself, looks at every instruction at what each working place really holds
+against what machine code would be made to go by there, and stops the program if they
+differ. The whole of `bravotest` passes under it (1,036 checks: every test program, the
+parts' checks, 30,000 damaged programs), and a rule broken on purpose (a count said to be a
+truth) is caught at once.
+
+### How much it changed
+
+| | Before | Now |
+|---|---|---|
+| Machine code left, the E6530's firmware | 606,751 times | 27,020 |
+| Machine code left, an HP Pavilion's two seconds in a hardware loop | 190,670 | 1,439 |
+| The methods, the middle machine of 94 | 128 ms | 117.6 ms |
+| Loading and starting, the middle machine | 150 ms | 140.9 ms |
+| The E6530: loading / the methods | 80 / 735 ms | 73.8 / 727.7 ms |
+| The HP's loop, rounds in two seconds (the Rust: 901,413) | 30,316 to 31,361 | 34,494 |
+| The spreadsheet's workbook, first time / after an edit | 111 / 45.4 ms | 106.0 / 44.4 ms |
+| The part's machine code on ARM: ACPI / tags / mail | 2.18 MB / 966 KB / 185 KB | 2.62 MB / 1.42 MB / 256 KB |
+
+So machine code is left a twentieth as often and a hundredth as often in the loop, and the
+time is 5 to 12% less: **leaving machine code wasn't where the time went.** The other parts'
+times are as they were (a FAT32 folder of 1,000 listed in 11.2 ms, the tags 55 ms). The
+machine code is a fifth to a half bigger: each tree and each plain instruction done this way
+is a call written out (about ten instructions on ARM).
+
+Two things said before were wrong, and are put right here and in STATUS.md:
+
+- "A hardware loop gets through 2% of the Rust's rounds" (17,783 against 901,413) was the
+  interpreter alone: `acpitest`'s ordinary mode made no machine code for the part, as only
+  its `ab` mode did. It does now, as the kernel does. With machine code the loop got through
+  3.4% before this piece and 3.8% after.
+- "Words answered by whoever runs the program are what holds hardware's loops back": they
+  were 4,000 of 606,751.
+
+### Where the time is
+
+The HP's loop, by the profiler, with machine code no longer left: 54% in machine code, 32% in
+Rust called from it (the trees worked out, values made, tables looked in), 14% taking and
+giving back memory. A round of the firmware's loop is 55 calls of Bravo functions whose
+frames have 82 places on average (`term` 223, `arg` 231, `ext_term` 242: small functions
+written into them brought their names along), each place emptied as the frame is made and
+looked at as it goes; a new value for most things a round works out; and a table looked in
+by a text made for the purpose. The Rust does the round in 2.2 µs and Bravo in 58. What
+would close that is the compiler's ordinary work, not one thing: frames that cost what
+they use, values that needn't be made, the call to Rust shorter (STATUS.md, "What I'd do
+next").
+
+### Checked
+
+`bravotest`: 1,036 checks (three new programs, `native_try`, `native_trees` and
+`native_plain`, each the same with machine code as without: failures caught from calls down
+with names handed over, a changing loop left by a failure, a tree that stops the program,
+lists and records held twice changed), and the same under the build that watches.
+`acpitest ab`: the 94 machines the same (57,580 steps). The readings through the kernel's own
+battery, lid and thermal code as the Rust's on 95 machines, with machine code now. The
+spreadsheet's formulas: 0 different.
+
+In the PC test machine: the Terminal's `selftest`, now 23 programs with the three new ones,
+each the same with the PC's machine code as by the interpreter alone; the thermal table and
+the laptop table as before (the ACPI part's machine code is 3.4 MB on the PC);
+`selftest=copyto` on a FAT32, a FAT16 and an exFAT card. In the ARM test machine, the
+Calendar, a Bravo app, made ready in 126 ms and drawn as before.
 
 # Games and 3D
 

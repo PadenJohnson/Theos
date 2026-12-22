@@ -1292,21 +1292,37 @@ those fields in places of its own while it goes round (read before, written back
 which machine code keeps in registers; a `for`'s step written out (or none, which is 1) is
 known to its machine code.
 
-What a text *is* stays with the interpreter: joining, comparing, counting letters, and
-everything of Theos's own; so do tables, and lists that move to a bigger place.
+What a text *is* stays with the interpreter's own code: joining, comparing, counting
+letters, and everything of Theos's own; so do tables, and lists that move to a bigger place.
 That was a measured choice: in the program of words and a table under "How fast", about a
 fifth of the time is the interpreter finding out what to do, and the rest is the work
 itself (the table's keys looked up and compared, memory got and given back, the texts
 made), which machine code would do no quicker.
 
+**That code called from machine code** (21 December 2026, late). Machine code used to go
+back to the interpreter for each of those; it now calls the interpreter's own code for it
+and goes on. Any tree is worked out so (none calls a function of the program's, tries, asks
+or waits): a table's entry, texts compared and made, the words for texts, lists and tables,
+a question asked of a list, and every sub-language's word that doesn't wait, whoever
+answers it (so an app's drawing and the kernel's `firmware` words don't leave machine
+code). `try` is begun and ended so; so is a plain instruction that has no machine code as
+things stand, and one whose machine code comes to something it doesn't do (a field set in
+a record that's held twice): that one instruction is done by the interpreter's code and
+machine code goes on at the next. A list held twice, or full, is made the frame's own with
+room by Rust. If a tree stops the program part way, what stopped it is kept, and the
+interpreter stops with it at that instruction: the same line, the same sentence, and
+nothing worked out twice. On the firmware of the test laptop this took the times machine
+code is left from 606,751 to 27,020, and the time down by 5 to 12%: being left wasn't
+where the time went (`docs/development.md`, "Machine code that needn't be left").
+
 The two hand over to each other. The interpreter goes
 into machine code where two or more instructions in a row have some (`Ins::Native`), and
-machine code comes back when it reaches one that hasn't, giving the number of that
-instruction. It also comes back, at the instruction it couldn't do, whenever something
-can't simply be done: a sum past what a whole number holds, dividing by nothing, an item
-that isn't there, a list that's held twice and has to be copied before it's changed, a
-loop that has gone round often enough that whoever runs the program is to be asked whether
-to carry on. The interpreter then carries that instruction out as it always has, with
+machine code comes back when it reaches one that neither it nor the interpreter's code
+called from it can do (a `fail`, a word that waits, a call handing over part of something),
+giving the number of that instruction. It also comes back, at the instruction it couldn't
+do, whenever something can't simply be done: a sum past what a whole number holds,
+dividing by nothing, an item that isn't there, a loop that has gone round often enough
+that whoever runs the program is to be asked whether to carry on. The interpreter then carries that instruction out as it always has, with
 every check and every sentence it has. So machine code decides nothing a program can
 see: it's only the quick way through what goes right, and a program that goes wrong goes
 wrong in the same words on the same line.
