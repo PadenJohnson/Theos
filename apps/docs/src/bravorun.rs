@@ -46,7 +46,7 @@ use theos_app::side::{self, Side};
 /// value being worked out, as deep as it's written, and whatever of Theos does the work
 /// under a word. The Terminal's `selftest` measures how much the deepest takes.
 const STACK: usize = 2 * 1024 * 1024;
-pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true, native: true };
+pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true, native: true, sure: false };
 /// Lines shown and not yet taken by the app: past this the oldest go (a program can show
 /// faster than anybody can read).
 const WAITING: usize = 4000;
