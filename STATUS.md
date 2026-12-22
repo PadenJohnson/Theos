@@ -82,6 +82,30 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **ext2/3/4's writing in Bravo** (22 December, last; the hardest file-system piece that
+  was still Rust): what Theos writes to a Linux volume when it adds a file or a folder is
+  worked out by a kernel part, `extwrite.bravo` (87 functions: the superblock's counts,
+  marks and checksum; the groups' descriptors; the bitmaps searched and marked, and a
+  never-used group's made as Linux makes it; a new inode with its extents or block maps; a
+  folder's blocks with a name put in; a block of an indexed folder split by hash as Linux
+  splits it, and the index given a block or a level; the index's three hashes; both
+  checksums, in `ext_sums.bravo`). The Rust keeps the reading and writing of blocks, in
+  the order it did them: 833 lines where there were 1,535. Held to the Rust that did it
+  before two ways: its functions asked one at a time (checksums, hashes, superblocks,
+  block maps three levels deep, splits where hashes meet, every group's bitmap), and 37
+  volumes written both ways step by step from the same dice, 22 of them made for it:
+  every answer and every byte of the disk the same after each of 1,184 steps (82,069
+  files and folders added, 2,148 blocks of indexed folders split, an index grown 24
+  times), every disk clean by Linux's checker after, and the same bytes on the drive both
+  ways when the power goes after a few writes. Of 60 mistakes made on purpose, 59 are
+  caught (the last can't show on a volume under 16 TB); the first pass caught 39, and
+  each of the others showed a kind of volume or a direct asking the check lacked. It
+  found a mistake of mine (two numbers of the oldest hash mistyped) and one more place the
+  old Rust could have stopped Theos (a folder's entry that says it's shorter than its own
+  name). It costs: adding 1,514 files to an empty volume takes 0.7 s of working out where
+  the Rust writer took 0.25 after its name check was put right (and 1.3 before that): the
+  checksums and the search for a name go a byte at a time in Bravo. On a real drive the
+  writing itself is far longer; the loops over bytes are the compiler's to make quicker.
 - **A part's answer handed to Rust as it is, and the kernel's small blocks cheaper** (22
   December, late night; the second piece of going over what's been moved for speed): a
   folder's listing through a part took memory two to five times as often as the old
@@ -633,9 +657,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    part reading its monitors.
    Then the next five, by size (taken on 21 December, night), each held to the Rust it
    replaces: (a) the file systems (9,400 lines of Rust): FAT's and exFAT's writing (done
-   that night), NTFS's reading (22 December, taken first as the hardest) and ext2/3/4's
-   reading (that night; its writing, 1,500 lines of Rust, is next), then partition tables,
-   HFS+ and UDF, the copying of bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
+   that night), NTFS's reading (22 December, taken first as the hardest), ext2/3/4's
+   reading and then its writing (both that day), then partition tables, HFS+ (its reading
+   and its writing) and UDF, the copying of bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
@@ -649,7 +673,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    unpacker (LZNT1) is still Rust. The ext part, left: listing a folder takes two and a
    half times the Rust's time, for the same reason as NTFS's, and a very long ext3 file's
    block maps two and a half times (38 ms for a file of 4 GB); a volume's journal still
-   isn't read, as before. The FAT family's writing, left: a thousand files made in one
+   isn't read, as before. The ext writing part, left: its speed (three times the Rust
+   writer's working out: checksums at 60 MB a second, a folder's blocks searched a byte at
+   a time; a table written outside the functions is fetched through the interpreter
+   unless a function takes it into a name first), and its machine code (650 KB on ARM). The FAT family's writing, left: a thousand files made in one
    exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
    the folder's bytes for each).
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
