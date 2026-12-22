@@ -9,7 +9,8 @@ use std::path::Path;
 
 pub use bravotest::appabi::bravo_values::Val;
 use bravotest::bravo::code::{Code, Type};
-use bravotest::bravo::run::{self, Host, Items, Kept, Limits, Packed, Value};
+use bravotest::bravo::run::{self, Host, Items, Kept, Limits, Packed};
+pub use bravotest::bravo::run::Value;
 use bravotest::bravo::share::Counted;
 
 struct Quiet;
@@ -130,10 +131,43 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
         if args.len() != f.types.len() {
             return None;
         }
-        let values: Option<Vec<Value>> = args.into_iter().zip(f.types.clone()).map(|(a, t)| from_val(code, a, &t)).collect();
+        let values: Option<Vec<Value>> = args.into_iter().zip(&f.types).map(|(a, t)| from_val(code, a, t)).collect();
         let v = run::call_keeping(code, function, values?, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()?;
         Some(to_val(code, &v))
     })
+}
+
+/// The same with Bravo's own values, and what the function gives back as it is: as the
+/// kernel's `parts::ask_values`.
+#[allow(dead_code)]
+pub fn ask_values(part: &str, function: &str, args: Vec<Value>) -> Option<Value> {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let k = ready(&mut r, part)?;
+        let (_, code, kept) = &mut r[k];
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.types.len() || f.params.iter().any(|c| *c) || !args.iter().zip(&f.types).all(|(a, t)| fits(code, a, t, 0)) {
+            return None;
+        }
+        let mut answer = run::call_keeping(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()?;
+        answer.own(0).then_some(answer)
+    })
+}
+
+/// Whether a Bravo value is of a type, inside lists and records too (the kernel's `fits`).
+fn fits(code: &Code, v: &Value, t: &Type, deep: u32) -> bool {
+    if deep > 16 {
+        return false;
+    }
+    match (t, v) {
+        (Type::Maybe(_), Value::Nothing) => true,
+        (Type::Maybe(inner), v) => fits(code, v, inner, deep + 1),
+        (Type::Whole, Value::Whole(_)) | (Type::Number, Value::Number(_)) | (Type::Truth, Value::Truth(_)) | (Type::Text, Value::Text(_)) => true,
+        (Type::List(item), Value::Bytes(_)) => matches!(**item, Type::Byte),
+        (Type::List(item), Value::List(items)) => matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) && items.iter().all(|i| fits(code, i, item, deep + 1)),
+        (Type::Record(r), Value::Record(k, fields)) => *k as usize == *r && code.records.get(*r).is_some_and(|info| info.fields.len() == fields.len() && fields.iter().zip(&info.fields).all(|(f, (_, ft))| fits(code, f, ft, deep + 1))),
+        _ => false,
+    }
 }
 
 fn from_val(code: &Code, v: Val, t: &Type) -> Option<Value> {
@@ -155,7 +189,7 @@ fn from_val(code: &Code, v: Val, t: &Type) -> Option<Value> {
             if info.name != name || info.fields.len() != fields.len() {
                 return None;
             }
-            let out: Option<Vec<Value>> = fields.into_iter().zip(info.fields.clone()).map(|(f, (_, ft))| from_val(code, f, &ft)).collect();
+            let out: Option<Vec<Value>> = fields.into_iter().zip(&info.fields).map(|(f, (_, ft))| from_val(code, f, ft)).collect();
             Value::Record(*r as u32, Counted::new(Items(out?)))
         }
         _ => return None,

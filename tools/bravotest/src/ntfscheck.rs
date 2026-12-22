@@ -792,12 +792,12 @@ pub fn exact(score: &mut Score) {
 /// its root, and reading a file of its root whole (seconds; how many entries and bytes).
 macro_rules! timed {
     ($name:ident, $m:ident) => {
-        fn $name(dev: &mut Mem, folder: &str, file: &str, goes: usize) -> Option<(f64, f64, f64, usize, usize)> {
+        fn $name(dev: &mut Mem, folder: &str, file: &str, goes: usize) -> Option<(f64, f64, f64, usize, usize, usize)> {
             use crate::$m::ntfs;
             let mut boot = vec![0u8; 512];
             dev.read_blocks(0, &mut boot).ok()?;
             let (mut mount, mut list, mut read) = (f64::MAX, f64::MAX, f64::MAX);
-            let (mut entries, mut bytes) = (0, 0);
+            let (mut entries, mut bytes, mut took) = (0, 0, 0);
             for _ in 0..goes {
                 let t = std::time::Instant::now();
                 let (mut fs, mut io, _, _) = ntfs::Ntfs::mount(dev, 0, &boot)?;
@@ -808,6 +808,8 @@ macro_rules! timed {
                     let t = std::time::Instant::now();
                     entries = fs.list(&mut io, dev, d).ok()?.len();
                     list = list.min(t.elapsed().as_secs_f64());
+                    // (And once more, counting how many times it takes memory.)
+                    took = crate::taken(|| fs.list(&mut io, dev, d).map(|l| l.len())).1;
                 }
                 if let Some(f) = root.iter().find(|e| e.name == file) {
                     let t = std::time::Instant::now();
@@ -815,7 +817,7 @@ macro_rules! timed {
                     read = read.min(t.elapsed().as_secs_f64());
                 }
             }
-            Some((mount, list, read, entries, bytes))
+            Some((mount, list, read, entries, bytes, took))
         }
     };
 }
@@ -847,13 +849,15 @@ pub fn speed() {
             continue;
         }
         println!(
-            "      {}: mounted, Rust {:.2} ms, with the part {:.2} ms; a folder of {} listed, Rust {:.2} ms, with the part {:.2} ms; {} ({} bytes) read, Rust {:.2} ms, with the part {:.2} ms",
+            "      {}: mounted, Rust {:.2} ms, with the part {:.2} ms; a folder of {} listed, Rust {:.2} ms (memory taken {} times), with the part {:.2} ms ({} times); {} ({} bytes) read, Rust {:.2} ms, with the part {:.2} ms",
             image,
             old.0 * 1000.0,
             new.0 * 1000.0,
             old.3,
             old.1 * 1000.0,
+            old.5,
             new.1 * 1000.0,
+            new.5,
             what,
             old.4,
             old.2 * 1000.0,
@@ -1597,7 +1601,7 @@ pub fn profile() {
     let t = std::time::Instant::now();
     let mut listed = 0;
     for _ in 0..20 {
-        if let Some((_, _, _, entries, _)) = timed_new(&mut m, "Pieces", "", 5) {
+        if let Some((_, _, _, entries, _, _)) = timed_new(&mut m, "Pieces", "", 5) {
             listed += entries;
         }
     }

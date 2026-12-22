@@ -431,6 +431,78 @@ pub fn exact(score: &mut Score) {
     );
 }
 
+/// Every file of a FAT12, FAT16, FAT32 or exFAT volume (at an image's start) as the Rust
+/// that was replaced reads it: a line for each, its path, length and CRC-32, as the
+/// kernel's `selftest=files` logs them after "selftest: raid file <drive>|". For holding
+/// the kernel in the test machine to (`bravotest fat files IMAGE`).
+pub fn files(image: &std::path::Path) -> i32 {
+    use crate::fs_old::exfat::ExFat;
+    use crate::fs_old::fat::Fat;
+    let Ok(data) = std::fs::read(image) else {
+        println!("can't read {}", image.display());
+        return 2;
+    };
+    let mut m = Mem { data, bs: 512 };
+    let mut boot = vec![0u8; 512];
+    if m.read_blocks(0, &mut boot).is_err() {
+        return 2;
+    }
+    let mut lines = Vec::new();
+    // (One walk for either kind: its folders listed and its files read by what's handed in.)
+    let mut walk = |root: DirEntry, list: &mut dyn FnMut(&mut Mem, &DirEntry) -> Result<Vec<DirEntry>, FsError>, read: &mut dyn FnMut(&mut Mem, &DirEntry) -> Result<Vec<u8>, FsError>, m: &mut Mem| {
+        let mut todo = vec![(String::new(), root)];
+        while let Some((path, dir)) = todo.pop() {
+            let Ok(found) = list(m, &dir) else {
+                lines.push(format!("can't list {}", path));
+                continue;
+            };
+            for e in found {
+                let p = format!("{}/{}", path, e.name);
+                if e.is_dir {
+                    todo.push((p, e));
+                } else if e.size <= crate::fsshim::MAX_FILE {
+                    match read(m, &e) {
+                        Ok(data) => lines.push(format!("{}|{}|{:08x}", p, data.len(), bravotest::math::check::crc32(&data))),
+                        Err(err) => lines.push(format!("{}|error {:?}", p, err)),
+                    }
+                }
+            }
+        }
+    };
+    if let Some((fs, io, _, _)) = ExFat::mount(&mut m, 0, &boot) {
+        let (fs, io) = (std::cell::RefCell::new(fs), std::cell::RefCell::new(io));
+        let root = DirEntry::dir(String::new(), fs.borrow().root_cluster());
+        walk(root, &mut |m, d| fs.borrow_mut().list(&mut io.borrow_mut(), m, d), &mut |m, f| fs.borrow_mut().read_file(&mut io.borrow_mut(), m, f), &mut m);
+    } else if let Some((fs, io, _, _)) = Fat::mount(&mut m, 0, &boot) {
+        let (fs, io) = (std::cell::RefCell::new(fs), std::cell::RefCell::new(io));
+        let root = DirEntry::dir(String::new(), fs.borrow().root_cluster());
+        walk(root, &mut |m, d| fs.borrow_mut().list(&mut io.borrow_mut(), m, d), &mut |m, f| fs.borrow_mut().read_file(&mut io.borrow_mut(), m, f), &mut m);
+    } else {
+        println!("{} doesn't begin with a FAT or exFAT volume that mounts", image.display());
+        return 2;
+    }
+    lines.sort();
+    for l in lines {
+        println!("{}", l);
+    }
+    0
+}
+
+/// Only how long the FAT family's reading and writing take each way (`bravotest fat
+/// speed`), timed as the kernel runs them, which counts no memory.
+pub fn speed_only() {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let counted = crate::COUNTED.swap(false, std::sync::atomic::Ordering::Relaxed);
+    speed();
+    // (`FAT_PROFILE=1`: only the part's reader listing a folder over and over, for a profiler.)
+    if std::env::var_os("FAT_PROFILE").is_none() {
+        write_speed();
+    }
+    crate::COUNTED.store(counted, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// How long a folder of a thousand long-named files takes to list, and a file of 8,192
 /// clusters to read (its chain followed through the FAT), each way: the quickest of five.
 fn speed() {
@@ -448,18 +520,37 @@ fn speed() {
     }
     let big: Vec<u8> = (0..8192 * 512).map(|i| (i / 512) as u8).collect();
     let Ok(file) = fs.create(&mut io, &mut dev, &root, "big.bin", Some(&big)) else { return };
+    // (`FAT_KEEP=PATH`: the two volumes written out as PATH-fat32.img and PATH-exfat.img,
+    // for the kernel in the test machine to read, held to `bravotest fat files`.)
+    let keep = std::env::var("FAT_KEEP").ok();
+    if let Some(keep) = &keep {
+        let _ = std::fs::write(format!("{}-fat32.img", keep), &dev.data);
+    }
     let best = |f: &mut dyn FnMut()| (0..5).map(|_| {
         let t = std::time::Instant::now();
         f();
         t.elapsed().as_secs_f64() * 1000.0
     }).fold(f64::MAX, f64::min);
     let (Some((mut o, mut oi, _, _)), Some((mut n, mut ni, _, _))) = (Old::mount(&mut dev, 0, &boot), New::mount(&mut dev, 0, &boot)) else { return };
+    // (`bravotest fat profile`: only the part's reader listing the folder, three hundred
+    // times, for a profiler.)
+    if std::env::var_os("FAT_PROFILE").is_some() {
+        let t = std::time::Instant::now();
+        for _ in 0..2000 {
+            drop(n.list(&mut ni, &mut dev, &folder));
+        }
+        println!("      a FAT32 folder of a thousand listed two thousand times in {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
+        return;
+    }
     let list_old = best(&mut || drop(o.list(&mut oi, &mut dev, &folder)));
     let list_new = best(&mut || drop(n.list(&mut ni, &mut dev, &folder)));
     let read_old = best(&mut || drop(o.read_file(&mut oi, &mut dev, &file)));
     let read_new = best(&mut || drop(n.read_file(&mut ni, &mut dev, &file)));
     let count = n.list(&mut ni, &mut dev, &folder).map_or(0, |l| l.len());
-    println!("      FAT32: a folder of {} files listed: Rust {:.2} ms, with the part {:.2} ms; a file of 8,192 clusters read: Rust {:.2} ms, with the part {:.2} ms", count, list_old, list_new, read_old, read_new);
+    // (And how many times each takes memory for it: a count doesn't wobble as a timing does.)
+    let took_old = crate::taken(|| drop(o.list(&mut oi, &mut dev, &folder))).1;
+    let took_new = crate::taken(|| drop(n.list(&mut ni, &mut dev, &folder))).1;
+    println!("      FAT32: a folder of {} files listed: Rust {:.2} ms (memory taken {} times), with the part {:.2} ms ({} times); a file of 8,192 clusters read: Rust {:.2} ms, with the part {:.2} ms", count, list_old, took_old, list_new, took_new, read_old, read_new);
     // exFAT, as Theos storage is.
     use crate::fs_new::exfat::ExFat as NewEx;
     use crate::fs_old::exfat::{format, ExFat as OldEx};
@@ -478,13 +569,18 @@ fn speed() {
     for k in 0..1000 {
         let _ = fs.create(&mut io, &mut dev, &folder, &format!("A song with a long name number {}.mp3", k), Some(&[1, 2, 3]));
     }
+    if let Some(keep) = &keep {
+        let _ = std::fs::write(format!("{}-exfat.img", keep), &dev.data);
+    }
     let (Some((mut o, mut oi, _, _)), Some((mut n, mut ni, _, _))) = (OldEx::mount(&mut dev, 0, &boot), NewEx::mount(&mut dev, 0, &boot)) else { return };
     let Ok(folder) = o.list(&mut oi, &mut dev, &root).map(|l| l.into_iter().find(|e| e.name == "A folder")) else { return };
     let Some(folder) = folder else { return };
     let list_old = best(&mut || drop(o.list(&mut oi, &mut dev, &folder)));
     let list_new = best(&mut || drop(n.list(&mut ni, &mut dev, &folder)));
     let count = n.list(&mut ni, &mut dev, &folder).map_or(0, |l| l.len());
-    println!("      exFAT: a folder of {} files listed: Rust {:.2} ms, with the part {:.2} ms", count, list_old, list_new);
+    let took_old = crate::taken(|| drop(o.list(&mut oi, &mut dev, &folder))).1;
+    let took_new = crate::taken(|| drop(n.list(&mut ni, &mut dev, &folder))).1;
+    println!("      exFAT: a folder of {} files listed: Rust {:.2} ms (memory taken {} times), with the part {:.2} ms ({} times)", count, list_old, took_old, list_new, took_new);
 }
 
 // ---- writing (21 December 2026, the part `fatwrite`) ------------------------------------------

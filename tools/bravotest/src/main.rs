@@ -47,6 +47,132 @@ use bravotest::bravo::ui::{Event, Widget};
 /// The stack a Theos app has (src/appabi.rs, `layout::STACK`).
 const APP_STACK: usize = 1024 * 1024;
 
+/// A part's answer handed to Rust as it is must be its holder's alone when it leaves the
+/// part's lock (`Value::own`, `parts::ask_values`): made up values with pieces held
+/// elsewhere too, each of which must come out a copy with the other holder's left as it
+/// was; pieces held nowhere else, which must be left where they lie; one nested too deep,
+/// which must be refused; and answers of the ext part asked that way.
+fn owned(score: &mut Score) {
+    use bravotest::bravo::run::Packed;
+    use bravotest::bravo::share::Counted;
+    let mut wrong: Vec<String> = Vec::new();
+    // (Everything a value holds, by where each counted piece lies, and whether all of it
+    // is held by nothing else.)
+    fn pieces(v: &Value, at: &mut Vec<usize>, alone: &mut bool) {
+        match v {
+            Value::Text(t) => {
+                at.push(Counted::address(t));
+                *alone &= Counted::alone(t);
+            }
+            Value::Bytes(b) => {
+                at.push(Counted::address(b));
+                *alone &= Counted::alone(b);
+            }
+            Value::List(items) | Value::Record(_, items) => {
+                at.push(Counted::address(items));
+                *alone &= Counted::alone(items);
+                items.iter().for_each(|i| pieces(i, at, alone));
+            }
+            _ => {}
+        }
+    }
+    // (What a value says, written out.)
+    fn said(v: &Value) -> String {
+        match v {
+            Value::Whole(w) => w.to_string(),
+            Value::Text(t) => format!("{:?}", t.as_str()),
+            Value::Bytes(b) => format!("{:?}", b.as_slice()),
+            Value::List(items) | Value::Record(_, items) => format!("[{}]", items.iter().map(said).collect::<Vec<_>>().join(", ")),
+            _ => String::from("?"),
+        }
+    }
+    let text = Value::Text(Counted::new(String::from("kept by the program")));
+    let bytes = Value::Bytes(Counted::new(Packed(vec![1u8, 2, 3])));
+    let inner = Value::List(Counted::new(Items(vec![text.clone(), Value::Whole(7), bytes.clone()])));
+    let fresh = Value::List(Counted::new(Items(vec![Value::Text(Counted::new(String::from("new"))), Value::Record(0, Counted::new(Items(vec![Value::Whole(1), Value::Bytes(Counted::new(Packed(vec![9u8])))])))])));
+    // A value with a list held elsewhere too, which holds a text and bytes held elsewhere.
+    let mut answer = Value::List(Counted::new(Items(vec![inner.clone(), fresh.clone(), text.clone()])));
+    drop(fresh);
+    let before = said(&answer);
+    let (mut was, mut is, mut alone) = (Vec::new(), Vec::new(), true);
+    pieces(&answer, &mut was, &mut alone);
+    if alone {
+        wrong.push(String::from("the made-up value wasn't held elsewhere to begin with"));
+    }
+    let fine = answer.own(0);
+    alone = true;
+    pieces(&answer, &mut is, &mut alone);
+    if !fine || !alone {
+        wrong.push(format!("after `own`, something in the value is still held elsewhere (it said {})", fine));
+    }
+    if said(&answer) != before {
+        wrong.push(format!("`own` changed what the value says: {} became {}", before, said(&answer)));
+    }
+    // (The outer list was the answer's alone: left where it lay. The pieces held elsewhere:
+    // copies, elsewhere in memory. The fresh ones inside: where they lay.)
+    if was.len() != is.len() || was[0] != is[0] {
+        wrong.push(String::from("`own` moved a piece nothing else held"));
+    }
+    let moved = was.iter().zip(&is).filter(|(a, b)| a != b).count();
+    if moved != 4 {
+        wrong.push(format!("`own` copied {} pieces, where four were held elsewhere (a list, its text and bytes, the same text again)", moved));
+    }
+    // (The other holders have theirs as they were, and are their only holders again.)
+    let (mut at, mut theirs) = (Vec::new(), true);
+    pieces(&inner, &mut at, &mut theirs);
+    let (Value::Text(t), Value::Bytes(b)) = (&text, &bytes) else { return };
+    if at[0] != was[1] || t.as_str() != "kept by the program" || b.as_slice() != [1, 2, 3] || !Counted::alone(match &inner { Value::List(i) => i, _ => return }) {
+        wrong.push(String::from("`own` disturbed what the other holders hold"));
+    }
+    drop(answer);
+    drop(inner);
+    if !Counted::alone(t) || !Counted::alone(b) {
+        wrong.push(String::from("after the answer was let go, the other holders aren't their values' only holders"));
+    }
+    // Deeper than any answer should be: refused.
+    let mut deep = Value::Whole(1);
+    for _ in 0..300 {
+        deep = Value::List(Counted::new(Items(vec![deep])));
+    }
+    if deep.own(0) {
+        wrong.push(String::from("a value nested 300 deep was taken"));
+    }
+    // And the ext part asked that way: a volume's sizes (whose name, when it has none, is
+    // a text the program keeps) and a group's place asked with them handed back twice.
+    let mut sb = vec![0u8; 1024];
+    sb[56..58].copy_from_slice(&0xEF53u16.to_le_bytes());
+    sb[4..8].copy_from_slice(&8192u32.to_le_bytes());
+    sb[32..36].copy_from_slice(&8192u32.to_le_bytes());
+    sb[40..44].copy_from_slice(&2048u32.to_le_bytes());
+    sb[20..24].copy_from_slice(&1u32.to_le_bytes());
+    match crate::host_parts::ask_values("ext", "ext_geometry", vec![Value::Bytes(Counted::new(Packed(sb)))]) {
+        Some(geo) => {
+            let (mut at, mut alone) = (Vec::new(), true);
+            pieces(&geo, &mut at, &mut alone);
+            if !alone || !matches!(geo, Value::Record(..)) {
+                wrong.push(String::from("a volume's sizes asked of the ext part aren't their holder's alone"));
+            }
+            for _ in 0..2 {
+                let place = crate::host_parts::ask_values("ext", "descriptor_place", vec![geo.clone(), Value::Whole(0)]);
+                if !matches!(place, Some(Value::Whole(2048))) {
+                    wrong.push(format!("where group 0's descriptor is, asked with the sizes handed back: {:?}", place.as_ref().map(said)));
+                }
+            }
+            alone = true;
+            pieces(&geo, &mut at, &mut alone);
+            if !alone {
+                wrong.push(String::from("after the sizes were handed back to the part, something else holds them still"));
+            }
+        }
+        None => wrong.push(String::from("the ext part didn't give a made-up volume's sizes")),
+    }
+    score.check(
+        "parts: an answer handed to Rust as it is is its holder's alone (pieces held elsewhere copied and their holders left as they were, the rest left where it lay, one nested too deep refused; the ext part's answers, and the sizes it's handed back)",
+        wrong.is_empty(),
+        || wrong.join("\n"),
+    );
+}
+
 // ---- memory, counted ------------------------------------------------------------------------
 
 struct Counting;
@@ -55,12 +181,30 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 /// runs them, counting nothing of the kind (an atomic sum on every piece of memory cost the
 /// fuzzy matching a twentieth of its time).
 static COUNTED: AtomicBool = AtomicBool::new(true);
+/// How many times memory has been taken (a piece asked for, or one made bigger) while
+/// `TALLY` was on: `taken` says it of a piece of work. A count doesn't wobble as a timing
+/// does, and taking memory and giving it back is most of what a part's listing of a
+/// folder costs.
+static TIMES: AtomicUsize = AtomicUsize::new(0);
+static TALLY: AtomicBool = AtomicBool::new(false);
+
+/// What `work` gives, and how many times it took memory.
+pub(crate) fn taken<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let before = TIMES.load(Relaxed);
+    TALLY.store(true, Relaxed);
+    let out = work();
+    TALLY.store(false, Relaxed);
+    (out, TIMES.load(Relaxed) - before)
+}
 
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(l) };
         if !p.is_null() && COUNTED.load(Relaxed) {
             LIVE.fetch_add(l.size(), Relaxed);
+        }
+        if TALLY.load(Relaxed) {
+            TIMES.fetch_add(1, Relaxed);
         }
         p
     }
@@ -75,6 +219,9 @@ unsafe impl GlobalAlloc for Counting {
         if !q.is_null() && COUNTED.load(Relaxed) {
             LIVE.fetch_add(new, Relaxed);
             LIVE.fetch_sub(l.size(), Relaxed);
+        }
+        if TALLY.load(Relaxed) {
+            TIMES.fetch_add(1, Relaxed);
         }
         q
     }
@@ -1843,6 +1990,17 @@ fn work(args: Vec<String>) -> i32 {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             six::part(&mut score, &folder, "fat");
+            // (`bravotest fat files IMAGE`: every file's length and CRC-32 as the Rust that
+            // was replaced reads them, for the kernel's `selftest=files` to be held to.)
+            if let (Some("files"), Some(image)) = (args.get(1).map(|s| s.as_str()), args.get(2)) {
+                return fatcheck::files(Path::new(image));
+            }
+            // (`bravotest fat speed`: only how long the reading and the writing take.)
+            if args.get(1).map(|s| s.as_str()) == Some("speed") {
+                six::part(&mut score, &folder, "fatwrite");
+                fatcheck::speed_only();
+                return score.bad as i32;
+            }
             fatcheck::exact(&mut score);
             six::part(&mut score, &folder, "fatwrite");
             fatcheck::writes(&mut score);
@@ -1878,7 +2036,13 @@ fn work(args: Vec<String>) -> i32 {
                 (Some("speed"), _) => extcheck::speed(),
                 (Some("profile"), _) => extcheck::profile(),
                 (Some("files"), Some(image)) => return extcheck::files(Path::new(image)),
-                _ => extcheck::exact(&mut score),
+                // (`bravotest ext owned`: only that an answer handed over as it is is its
+                // holder's alone.)
+                (Some("owned"), _) => owned(&mut score),
+                _ => {
+                    extcheck::exact(&mut score);
+                    owned(&mut score);
+                }
             }
             score.bad as i32
         }
@@ -2353,7 +2517,7 @@ mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
-    pub use crate::host_parts::{ask, Val};
+    pub use crate::host_parts::{ask, ask_values, Val, Value};
 }
 mod rtc {
     pub fn fat_timestamp() -> u32 {
@@ -3330,6 +3494,7 @@ fn parts_exact(score: &mut Score) {
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");
     extcheck::exact(score);
+    owned(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)
