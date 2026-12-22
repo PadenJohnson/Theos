@@ -11,6 +11,13 @@
 //! there's room and nothing in the finished frame needs letting go of. The interpreter is
 //! told of the calls still open only when machine code goes back to it (`Called`).
 //!
+//! A frame costs what's put in it, not what it has room for. The room past the last frame
+//! is kept with nothing in any place (by the interpreter: `run.rs`, `Stack`), so a call
+//! writes only what it hands over; and a function giving back leaves its frame so again,
+//! looking only at the places some way through it may have put something in (`assigned`,
+//! worked out for every instruction as the machine code is made). A function of two
+//! hundred names that gives back on its fifth line pays for five.
+//!
 //! The rest stays with the interpreter, and the two hand over to each other. Machine code
 //! runs until it comes to an instruction it has no code for (a call, a text, anything of
 //! Theos's own) or to something that can't simply be done (a sum past what a whole number
@@ -42,7 +49,8 @@ pub struct Ctx {
     pub left: u64,
     /// The calls machine code has made and not come back from, which the interpreter
     /// doesn't know of yet (their records are at `calls`, the outermost first); how many
-    /// it may make at the most; and where the frames it makes may not reach past.
+    /// it may make at the most; and where the frames it makes may not reach past (the
+    /// end of the room the interpreter keeps holding nothing: `run.rs`, `Stack::spare`).
     pub made: u64,
     pub room: u64,
     pub calls: *mut Called,
@@ -1090,6 +1098,168 @@ fn read_in_place(p: &Place, out: &mut Vec<u32>) -> bool {
     }
 }
 
+/// The name a place to put something is in (`a.b[3].c`: `a`).
+fn root_of(p: &Place) -> u32 {
+    match p {
+        Place::Local(s) => *s,
+        Place::Field(inner, _) | Place::Item(inner, _, _) | Place::Entry(inner, _) => root_of(inner),
+    }
+}
+
+/// The places a tree may put something in besides its answer's: the names it hands over to
+/// be changed. False for a question (which has places of its own) or a `try` (not a tree's
+/// to do).
+fn tree_puts(e: &Expr, out: &mut Vec<u32>) -> bool {
+    match e {
+        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Take(_) | Expr::Constant(_) | Expr::Colour(_) => true,
+        Expr::Call(_, a, _) | Expr::Builtin(_, a, _) => a.iter().all(|a| match a {
+            Arg::Value(e) => tree_puts(e, out),
+            Arg::Change(p) => {
+                out.push(root_of(p));
+                place_puts(p, out)
+            }
+        }),
+        Expr::Kit(_, _, a, _) | Expr::Record(_, a) | Expr::Case(_, _, a) | Expr::List(a) => a.iter().all(|e| tree_puts(e, out)),
+        Expr::Table(pairs) => pairs.iter().all(|(k, v)| tree_puts(k, out) && tree_puts(v, out)),
+        Expr::Pieces(pieces) => pieces.iter().all(|p| match p {
+            TextPiece::Code(e) => tree_puts(e, out),
+            TextPiece::Lit(_) => true,
+        }),
+        Expr::Field(a, _) | Expr::Not(a) | Expr::Neg(a, ..) | Expr::Kept(a, ..) => tree_puts(a, out),
+        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Binary(_, a, b, _) => tree_puts(a, out) && tree_puts(b, out),
+        Expr::From(_) | Expr::Try(..) => false,
+    }
+}
+
+/// The same for the trees in a place's way there (an item's number, an entry's key).
+fn place_puts(p: &Place, out: &mut Vec<u32>) -> bool {
+    match p {
+        Place::Local(_) => true,
+        Place::Field(inner, _) => place_puts(inner, out),
+        Place::Item(inner, e, _) | Place::Entry(inner, e) => tree_puts(e, out) && place_puts(inner, out),
+    }
+}
+
+/// The places an instruction may leave something in (what it writes, the name a place it
+/// puts something in belongs to, the names a tree in it hands over to be changed); false
+/// for one that may write any of them. A place it takes something out of isn't counted
+/// empty after: machine code leaves a plain value's bytes where they were.
+fn puts(chunk: &Chunk, ins: Ins, w: &mut Vec<u32>) -> bool {
+    w.clear();
+    match ins {
+        Ins::Small(d, _) | Ins::Number(d, _) | Ins::Truth(d, _) => w.push(d),
+        Ins::Move(d, _) | Ins::Take(d, _) | Ins::Not(d, _) | Ins::Count(d, _) | Ins::Field(d, _, _) | Ins::BinaryK(_, d, _, _) | Ins::BinaryF(_, d, _, _) | Ins::Binary(_, d, _, _) | Ins::Item(d, _, _) | Ins::Held(d, _, _) | Ins::Sorted(d, _, _) => w.push(d),
+        // (Changed where they are: they held something already, or the instruction stops.)
+        Ins::SetField(x, _, _) | Ins::Push(x, _) | Ins::SetItem(x, _, _) => w.push(x),
+        Ins::Put(p, _) | Ins::Open(p) => match chunk.places.get(p as usize) {
+            Some(p) if place_puts(p, w) => w.push(root_of(p)),
+            _ => return false,
+        },
+        Ins::Eval(tree, d) => {
+            match chunk.exprs.get(tree as usize) {
+                Some(e) if tree_puts(e, w) => {}
+                _ => return false,
+            }
+            w.push(d);
+        }
+        Ins::Do(tree) => match chunk.exprs.get(tree as usize) {
+            Some(e) if tree_puts(e, w) => {}
+            _ => return false,
+        },
+        Ins::Clear(_) | Ins::Jump(_) | Ins::Round | Ins::Tried | Ins::Line | Ins::Show(_) | Ins::Join | Ins::RangeStart(_) | Ins::UnlessCase(..) => {}
+        Ins::If(..) | Ins::Unless(..) | Ins::IfNothing(..) | Ins::IfSome(..) | Ins::IfOp(..) | Ins::UnlessOp(..) | Ins::IfOpK(..) | Ins::UnlessOpK(..) | Ins::IfOpF(..) | Ins::UnlessOpF(..) => {}
+        Ins::Return(_) | Ins::ReturnNothing | Ins::Fail(_) => {}
+        // (What a failure said, as it's caught.)
+        Ins::Try(_, d) => w.push(d),
+        Ins::RangeNext(_, slot, _) => w.push(slot),
+        Ins::RangeStep(x, _) | Ins::RepeatNext(x, _) => w.push(x),
+        Ins::EachNext(list, slot, _) => w.extend([slot, list + 1]),
+        Ins::EntryNext(table, _) => w.extend([table + 1, table + 2, table + 3]),
+        // (A loop that changes a list's items: the item out, and how the loop stands. The
+        // instructions that go round it write the same places.)
+        Ins::ChangeOpen(_, slot, state) => w.extend([slot, state, state + 1, state + 2]),
+        Ins::ChangeNext(_) | Ins::ChangeNextIn(..) | Ins::ChangeBack | Ins::ChangeBackIn(..) | Ins::ChangeClose => {}
+        Ins::Call(_, _, d) | Ins::Kit(_, _, _, _, d) | Ins::Ask(d, _) | Ins::Start(_, _, d) | Ins::Shared(_, _, d) => w.push(d),
+        _ => return false,
+    }
+    true
+}
+
+/// Which of a frame's places may hold something as each instruction is come to: those some
+/// way there has put something in since the function was called (its parameters from the
+/// start). Every other place holds nothing then, as each place past the parameters does
+/// when the frame is made; so a function giving back has only these to leave empty. It
+/// has to be right in one direction: a place that holds something must be among them. An
+/// instruction `puts` can't say of may have written any place; a place is never taken out
+/// again, whatever empties it.
+///
+/// `also`: places machine code itself writes from an instruction on though no instruction
+/// puts anything there on that way: a loop's whole numbers kept in registers (`loops`) are
+/// written back as the loop is left, with "a whole number" said of each, whether or not
+/// this time round got as far as giving one of the function's names its first value.
+fn assigned(chunk: &Chunk, also: &[(usize, Vec<u32>)]) -> Vec<Live> {
+    let n = chunk.ops.len();
+    let bit = |set: &mut Live, slot: u32| {
+        if slot < 256 {
+            set[slot as usize / 64] |= 1 << (slot % 64);
+        }
+    };
+    let mut at: Vec<Live> = vec![[0u64; 4]; n + 1];
+    for p in 0..chunk.params {
+        bit(&mut at[0], p);
+    }
+    // (Where a failure caught in this frame goes on: each `try`'s other way, with the
+    // instructions it may come from, those between the `try` and there.)
+    let tries: Vec<(usize, usize)> = chunk.ops.iter().enumerate().filter_map(|(pc, ins)| if let Ins::Try(t, _) = ins { Some((pc, *t as usize)) } else { None }).collect();
+    let mut w = Vec::new();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for pc in 0..n {
+            let ins = chunk.ops[pc];
+            let mut out = at[pc];
+            if puts(chunk, ins, &mut w) {
+                w.iter().for_each(|s| bit(&mut out, *s));
+            } else {
+                out = ALL_LIVE;
+            }
+            for (_, slots) in also.iter().filter(|(top, _)| *top == pc) {
+                slots.iter().for_each(|s| bit(&mut out, *s));
+            }
+            let mut flow = |to: usize, from: &Live, at: &mut Vec<Live>| {
+                if let Some(there) = at.get_mut(to) {
+                    for k in 0..4 {
+                        if there[k] | from[k] != there[k] {
+                            there[k] |= from[k];
+                            changed = true;
+                        }
+                    }
+                }
+            };
+            if !matches!(ins, Ins::Jump(_) | Ins::Return(_) | Ins::ReturnNothing | Ins::Fail(_)) {
+                flow(pc + 1, &out, &mut at);
+            }
+            if let Some(t) = goes_to(&ins) {
+                flow(t as usize, &out, &mut at);
+            }
+            if let Ins::Shared(which, _, _) = ins {
+                match chunk.shares.get(which as usize) {
+                    Some(share) => flow(share.to as usize, &out, &mut at),
+                    None => flow(pc + 1, &ALL_LIVE, &mut at),
+                }
+            }
+            for &(from, to) in &tries {
+                // (A `try` whose other way isn't after it: any instruction may come there.)
+                if (from < pc && pc < to) || to <= from {
+                    flow(to, &out, &mut at);
+                }
+            }
+        }
+    }
+    at.truncate(n);
+    at
+}
+
 /// Which of a frame's places may be read again after each instruction, and as each
 /// begins: followed back from every instruction's reads along every way there is to go.
 /// An instruction `uses` can't say of reads every place; so does the end, and giving back
@@ -1280,19 +1450,33 @@ fn keeps(ins: &Ins) -> bool {
 /// really holds as each instruction is come to, against what machine code would be made to
 /// go by there. `tools/bravotest` runs its programs so, which holds `follow` to the
 /// interpreter whatever the programs do.
+/// With it, which places may hold something as each instruction is come to (`assigned`):
+/// a place of a function's frame that holds anything must be among them, or a function
+/// giving back in machine code would leave it behind.
 #[cfg(feature = "watched")]
-pub struct Believed(Option<Vec<Vec<Holds>>>);
+pub struct Believed(Option<Vec<Vec<Holds>>>, Vec<Live>);
 
 #[cfg(feature = "watched")]
 impl Believed {
     pub fn of(code: &Code, k: usize) -> Believed {
-        Believed(code.chunks.get(k).and_then(|chunk| follow(code, chunk)))
+        Believed(code.chunks.get(k).and_then(|chunk| follow(code, chunk)), code.chunks.get(k).map_or(Vec::new(), |chunk| assigned(chunk, &[])))
     }
 
     /// What's wrong at an instruction, if anything, in words. (A place said to hold nothing
     /// may hold something plain: machine code leaves a number where it was when it's used.)
     pub fn wrong(&self, code: &Code, k: usize, pc: usize, frame: &[Value]) -> Option<alloc::string::String> {
         let chunk = code.chunks.get(k)?;
+        // (A function's own frame, made holding nothing; not an app's part's or a
+        // question's, which work in a frame that was there before them.)
+        if !chunk.part {
+            if let Some(may) = self.1.get(pc) {
+                for slot in 0..chunk.slots {
+                    if !has(may, slot) && !matches!(frame.get(slot as usize), Some(Value::Nothing) | None) {
+                        return Some(alloc::format!("Bravo itself went wrong here (instruction {} of chunk {}, {:?}: place {} holds something, and no way here is known to have put anything in it)", pc, k, chunk.ops.get(pc), slot));
+                    }
+                }
+            }
+        }
         let row = self.0.as_ref()?.get(pc)?;
         for (j, h) in row.iter().enumerate() {
             let slot = chunk.locals as usize + j;
@@ -1630,6 +1814,8 @@ struct Maker<'a, A: Asm> {
     /// Which working places may be read again after each instruction, and as it begins.
     live_out: Vec<Live>,
     live_in: Vec<Live>,
+    /// Which places may hold something as each instruction is come to (`assigned`).
+    assigned: Vec<Live>,
     /// Where an instruction may be come to other than from the one before it.
     aimed: Vec<bool>,
     /// For each instruction that's gone to: the places it expects kept, in which register,
@@ -1644,7 +1830,7 @@ struct Maker<'a, A: Asm> {
     /// The ways of giving back made so far: what's given back, the places let go of, the
     /// instruction (whose way back to the interpreter they share), and where the code is.
     /// A `return` like one of them goes there.
-    gave: Vec<(Option<u32>, Vec<u32>, bool, Label)>,
+    gave: Vec<(Option<u32>, Vec<u32>, Vec<u32>, bool, Label)>,
     /// For each place whose last holder may let go of it here, the code that has Rust do
     /// it (`help`), gone to with the way back in working register 3, made after the rest.
     drops: Vec<(u32, Label)>,
@@ -2634,7 +2820,17 @@ impl<A: Asm> Maker<'_, A> {
             Ins::BinaryK(op, d, x, v) => return self.binary(pc, op, d, x, None, v as i64, 0.0),
             Ins::BinaryF(op, d, x, v) => return self.binary(pc, op, d, x, None, 0, v as f64),
             Ins::Jump(to) => {
-                self.go(to);
+                // (To where the function gives back: given back from here instead, where
+                // only what this way through the function has put in its places is looked
+                // at. Where every way comes together, all of it would be.)
+                let given = match self.chunk.ops.get(to as usize) {
+                    Some(Ins::Return(r)) => self.give_back(pc, Some(*r)),
+                    Some(Ins::ReturnNothing) => self.give_back(pc, None),
+                    _ => false,
+                };
+                if !given {
+                    self.go(to);
+                }
             }
             Ins::If(r, to) | Ins::Unless(r, to) if self.kind(r) == Truth => {
                 self.ld_byte(0, r, TRUTH);
@@ -3276,7 +3472,9 @@ impl<A: Asm> Maker<'_, A> {
         self.a.ctx_store(CTX_MADE, 0);
         // What it's handed is moved into the new frame's first places (and gone from
         // here): a value from where it was worked out, a place to change from the name it
-        // is. Its other places hold nothing.
+        // is. Its other places hold nothing already: the room past a frame is kept so
+        // (`run.rs`: `Stack`), by the interpreter and by every function that gives back
+        // here (`give_back`), so a frame is made by saying where it is.
         for k in 0..callee.params {
             let from = handed.iter().find(|(_, p)| *p == k).map_or(args + k, |(slot, _)| *slot);
             self.ld(3, from, 0);
@@ -3285,14 +3483,12 @@ impl<A: Asm> Maker<'_, A> {
             self.a.store_at(2, k * VALUE + HELD, 3);
             self.st_kind(from, self.lay.nothing);
         }
-        for k in callee.params..callee.slots {
-            self.a.store_kind_at(2, k * VALUE, self.lay.nothing);
-        }
         self.a.set_frame(2);
         self.a.jump(self.entries[f as usize]);
         self.a.bind(back);
         // Given back in machine code: what was handed over to change, back from the
-        // function's frame (just past this one, as it left it) to the names it came from.
+        // function's frame (just past this one, as it left it) to the names it came from,
+        // and its places there left holding nothing, as the function left the rest.
         if !handed.is_empty() {
             self.a.frame_plus(2, self.chunk.slots * VALUE);
             for &(slot, k) in handed {
@@ -3300,6 +3496,7 @@ impl<A: Asm> Maker<'_, A> {
                 self.st(slot, 0, 3);
                 self.a.load_at(3, 2, k * VALUE + HELD);
                 self.st(slot, HELD, 3);
+                self.a.store_kind_at(2, k * VALUE, self.lay.nothing);
             }
         }
         true
@@ -3623,47 +3820,62 @@ impl<A: Asm> Maker<'_, A> {
     /// A function done, in machine code: its answer into the place its caller named, and
     /// back into the caller's machine code. Only for a call machine code made itself (the
     /// interpreter gives back from the frames it knows of), and only where the frame can
-    /// be left as it stands: what's in it is plain, or counted things with other holders
-    /// (each has one fewer), or the answer itself, which is moved out. (Such a frame has
-    /// only ever been in machine code, so nothing of the interpreter's is waiting on it.)
+    /// be left behind: what's in it is plain, or counted things with other holders (each
+    /// has one fewer), or the answer itself, which is moved out. (Such a frame has only
+    /// ever been in machine code, so nothing of the interpreter's is waiting on it.)
+    ///
+    /// The frame is left with nothing in any place: the room past a frame is kept so, and
+    /// the next frame made there is made by saying where it is (`call_handing`). Only the
+    /// places some way here may have put something in are looked at (`assigned`); the
+    /// rest hold nothing as they did when the frame was made.
     fn give_back(&mut self, pc: usize, src: Option<u32>) -> bool {
         if self.chunk.part {
             return false;
         }
-        // What each place holds here: every one has to be something that can be dealt
-        // with, and those that are counted are let go of. (Not what it was handed to
-        // change: the caller takes that back from where it is, `call_handing`. Giving one of
-        // those back is the interpreter's to do.)
+        // (Not what it was handed to change: the caller takes that back from where it is
+        // and empties the place, `call_handing`. Giving one of those back is the
+        // interpreter's to do.)
         let handed = |slot: u32| self.chunk.changes.get(slot as usize) == Some(&true);
         if src.is_some_and(handed) {
             return false;
         }
-        // (A place that may hold anything, a `maybe`'s say: looked at as the frame goes, and
-        // let go of by Rust if it's neither nothing nor plain. Marked among the others by
-        // its top bit.)
+        // What each place that may hold something holds here: what's counted is let go
+        // of (and holds nothing after); what's plain, or was and has been used, is said to
+        // hold nothing. (A place that may hold anything, a `maybe`'s say, is looked at as
+        // the frame goes, let go of by Rust if it's neither nothing nor plain, and then
+        // said to hold nothing too. Marked among the counted by its top bit.)
         const ANY: u32 = 1 << 31;
-        let mut counted: Vec<u32> = Vec::new();
+        let may = self.assigned.get(pc).copied().unwrap_or(ALL_LIVE);
+        let (mut counted, mut plain): (Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new());
         for slot in 0..self.chunk.slots {
+            if Some(slot) == src || handed(slot) || !has(&may, slot) {
+                continue;
+            }
             match self.held(slot) {
-                _ if Some(slot) == src || handed(slot) => {}
                 Holds::Counted => counted.push(slot),
-                Holds::Other => counted.push(slot | ANY),
-                _ => {}
+                Holds::Other => {
+                    counted.push(slot | ANY);
+                    plain.push(slot);
+                }
+                Holds::Unreached => {}
+                _ => plain.push(slot),
             }
         }
+        // (The answer's own place, once the answer is out of it.)
+        plain.extend(src);
         // (What's given back: something plain, copied; or something that may be counted,
         // moved out of its place, which isn't let go of then.)
         let moved = src.is_some_and(|r| !matches!(self.held(r), Holds::Whole | Holds::Number | Holds::Truth));
         // (The same as a way of giving back made already, from what's held the same way:
         // that one. A long function's many `return`s of a text, say, are one piece of code.
         // Its way back to the interpreter is that instruction's, which does the same.)
-        if let Some(&(_, _, _, there)) = self.gave.iter().find(|(s, c, m, _)| *s == src && *c == counted && *m == moved) {
+        if let Some(&(_, _, _, _, there)) = self.gave.iter().find(|(s, c, p, m, _)| *s == src && *c == counted && *p == plain && *m == moved) {
             self.a.jump(there);
             return true;
         }
         let here = self.a.label();
         self.a.bind(here);
-        self.gave.push((src, counted.clone(), moved, here));
+        self.gave.push((src, counted.clone(), plain.clone(), moved, here));
         let out = self.out(pc);
         // The note of the call this is the end of, into register 1 (none: the
         // interpreter's own frame, and its to give back from).
@@ -3706,6 +3918,11 @@ impl<A: Asm> Maker<'_, A> {
             None => self.a.store_kind_at(3, 0, self.lay.nothing),
         }
         self.a.bind(done);
+        // (From here on the frame is behind: nothing in it is read again. Its places that
+        // held something plain, and the answer's, hold nothing.)
+        if !plain.is_empty() {
+            self.a.store_kinds(&plain, self.lay.nothing);
+        }
         self.a.ctx_store(CTX_MADE, 0);
         self.a.load_at(2, 1, CALLED_BACK);
         self.a.load_at(3, 1, CALLED_FRAME);
@@ -3759,6 +3976,8 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
     // gone to inside one expects kept (what may be read there, and is a whole number
     // there), with whether memory may be behind (written somewhere in the loop).
     let (found, inner) = loops(chunk, &holds, &live_in);
+    // (What each loop keeps in registers is written back as it's left: `assigned`.)
+    let kept_by_loops: Vec<(usize, Vec<u32>)> = found.iter().map(|(top, _, pins)| (*top, pins.iter().map(|&(slot, _)| slot).collect())).collect();
     let home: Vec<Vec<(u32, usize)>> = inner.iter().map(|l| l.map_or(Vec::new(), |i| found[i].2.clone())).collect();
     let mut expect: Vec<Vec<(u32, usize, bool)>> = vec![Vec::new(); n + 1];
     let (mut r, mut w) = (Vec::new(), Vec::new());
@@ -3774,7 +3993,7 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), drops: Vec::new() };
+    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, assigned: assigned(chunk, &kept_by_loops), aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), drops: Vec::new() };
     let mut made = vec![false; n];
     // What's kept in registers as each instruction's code is come to (and the fields'
     // address), for a way back in after the interpreter's own code has done the

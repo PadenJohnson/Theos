@@ -224,7 +224,7 @@ impl Machine<'_> {
         let tasks: Vec<Task> = self.queue.drain(first..).collect();
         // What each was handed is marked for the cores, and kept: if anything goes wrong
         // they start again here, from the beginning.
-        let begun: Vec<(Frame, Vec<Value>, u32, usize)> = tasks.iter().map(|t| (t.frames[0], t.stack.clone(), t.parent, t.into)).collect();
+        let begun: Vec<(Frame, Vec<Value>, u32, usize)> = tasks.iter().map(|t| (t.frames[0], t.stack.to_vec(), t.parent, t.into)).collect();
         tasks.iter().for_each(|t| t.stack.iter().for_each(show));
         let constants = &self.constants;
         // (A core's machine looks up from its work more often than this one does, so it
@@ -290,7 +290,7 @@ impl Machine<'_> {
             for (frame, stack, parent, into) in begun {
                 let id = self.next_task_id();
                 let mut task = Task::default();
-                task.stack = stack;
+                task.stack = stack.into();
                 task.frames = alloc::vec![frame];
                 task.parent = parent;
                 task.into = into;
@@ -372,8 +372,8 @@ impl Machine<'_> {
                     let to = n.min(from.saturating_add(take));
                     let before = m.worked();
                     // A frame as the function's is, with what the question reads of it.
-                    m.stack.clear();
-                    m.stack.resize(slots, Value::Nothing);
+                    m.stack.let_go_down_to(0);
+                    m.stack.places(slots);
                     for (slot, v) in &reads {
                         m.stack[*slot] = v.clone();
                     }

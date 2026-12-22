@@ -194,13 +194,21 @@ pub struct Limits {
     pub share: bool,
     /// Machine code made for the program (`native.rs`) is used where there is some.
     pub native: bool,
+    /// Each time machine code comes back, the room past its frames is looked at: every
+    /// place there has to hold nothing (`Stack`), and the program stops if one doesn't. For
+    /// tests (the Terminal's `selftest`; `SURE` for a tool's every program).
+    pub sure: bool,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { depth: 10_000, ask_every: 20_000, share: true, native: true }
+        Limits { depth: 10_000, ask_every: 20_000, share: true, native: true, sure: false }
     }
 }
+
+/// The same as `Limits::sure` for every program run from now on, whatever its limits: a
+/// test tool sets it (`BRAVO_SURE=1`) to have all it runs made sure of.
+pub static SURE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
 /// Why and where a program stopped before its end.
 #[derive(Clone, Debug, PartialEq)]
@@ -595,7 +603,7 @@ pub(super) struct Task {
     pub(super) id: u32,
     /// Every running function's places, one frame after another. (The running task's are
     /// in `Machine::stack` meanwhile.)
-    pub(super) stack: Vec<Value>,
+    pub(super) stack: Stack,
     pub(super) frames: Vec<Frame>,
     handlers: Vec<Handler>,
     outs: Vec<Out>,
@@ -644,7 +652,7 @@ pub(super) struct Machine<'a> {
     pub(super) code: &'a Code,
     pub(super) room: Room<'a>,
     /// The running task's stack: every running function's places, a frame after another.
-    pub(super) stack: Vec<Value>,
+    pub(super) stack: Stack,
     /// The running task (its stack apart, above), and the others in the order they'll have
     /// their turns.
     pub(super) now: Task,
@@ -777,7 +785,7 @@ pub fn call(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limi
 pub struct Kept {
     constants: Vec<Value>,
     ready: bool,
-    stack: Vec<Value>,
+    stack: Stack,
     calls: Vec<super::native::Called>,
     frames: Vec<Frame>,
 }
@@ -836,10 +844,10 @@ fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits
     let mut changed = Vec::new();
     if done.is_ok() {
         if !handed.is_empty() {
-            places(&mut m.stack, hold + handed.len());
+            m.stack.places(hold + handed.len());
         }
         let base = m.stack.len();
-        places(&mut m.stack, base + chunk.slots as usize);
+        m.stack.places(base + chunk.slots as usize);
         for (place, v) in m.stack[base..].iter_mut().zip(args) {
             *place = v;
         }
@@ -867,7 +875,7 @@ fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits
         kept.constants = core::mem::take(&mut m.constants);
         kept.ready = true;
     }
-    let_go_down_to(&mut m.stack, 0);
+    m.stack.let_go_down_to(0);
     if m.stack.capacity() <= KEEP_MOST {
         kept.stack = core::mem::take(&mut m.stack);
     }
@@ -979,9 +987,10 @@ pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usi
             m.room.made = m.room.made.saturating_add(ctx.bytes as usize);
             ctx.bytes = 0;
             if end > len {
-                // SAFETY: within the stack's memory, and every place up to there written
-                // (the frames machine code made, one after another from the stack's end).
-                unsafe { m.stack.set_len(end) };
+                // SAFETY: within the stack's memory, and every place up to there holds a
+                // value (the frames machine code made, one after another from the stack's
+                // end: what was put in them, and nothing in the rest).
+                unsafe { m.stack.reach(end) };
             }
             let worked = match e {
                 Some(e) => m.eval(e, base).map(|v| {
@@ -999,9 +1008,9 @@ pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usi
                 }
             };
             if end > len {
-                // SAFETY: as it was; the places past it stay written (they're machine
+                // SAFETY: as it was; the places past it stay as they are (they're machine
                 // code's frames still).
-                unsafe { m.stack.set_len(len) };
+                unsafe { m.stack.reach(len) };
             }
             ctx.budget = ASK_ROOM.saturating_sub(m.room.made) as u64;
             done
@@ -1293,27 +1302,148 @@ fn push_own(items: &mut Items, v: Value) {
 /// The room an empty list gets with its first item.
 pub const FIRST_ROOM: usize = 8;
 
-/// A frame's places made, up to `to`, each holding nothing.
-#[inline]
-fn places(stack: &mut Vec<Value>, to: usize) {
-    stack.resize_with(to, || Value::Nothing);
+/// A task's places: every running function's, a frame after another. And the room past
+/// the last frame, which is kept holding nothing in every place as far as `clean`: a frame
+/// machine code makes there (`native.rs`) is made by saying so, with nothing written but
+/// what the function is handed, and a function that gives back leaves its places holding
+/// nothing again. So a frame costs what's put in it, not what it has room for. Everything
+/// that makes the stack shorter goes through here, and leaves what it gives up empty.
+#[derive(Default)]
+pub(super) struct Stack {
+    places: Vec<Value>,
+    /// Every place from the stack's end up to this one (counted from its beginning) holds
+    /// nothing. Never past the room there is.
+    clean: usize,
 }
 
-/// Places let go of, down to `to`. Most hold a number, a truth or nothing, which own no
-/// memory: those are passed over at once, and only the others are let go of one by one.
-#[inline]
-fn let_go_down_to(stack: &mut Vec<Value>, to: usize) {
-    if to >= stack.len() {
-        return;
+impl core::ops::Deref for Stack {
+    type Target = [Value];
+    #[inline]
+    fn deref(&self) -> &[Value] {
+        &self.places
     }
-    for v in &mut stack[to..] {
-        if !matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_)) {
-            *v = Value::Nothing;
+}
+
+impl core::ops::DerefMut for Stack {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut [Value] {
+        &mut self.places
+    }
+}
+
+impl From<Vec<Value>> for Stack {
+    fn from(places: Vec<Value>) -> Stack {
+        let clean = places.len();
+        Stack { places, clean }
+    }
+}
+
+impl Stack {
+    /// How many places there's room for without asking for memory.
+    #[inline]
+    pub(super) fn capacity(&self) -> usize {
+        self.places.capacity()
+    }
+
+    /// A frame's places made, up to `to`, each holding nothing.
+    #[inline]
+    pub(super) fn places(&mut self, to: usize) {
+        if to <= self.places.len() {
+            return;
+        }
+        if to <= self.clean {
+            // SAFETY: within the room there is (`clean` is never past it), and every place
+            // from the end to `clean` was written as `Value::Nothing` (`let_go_down_to`,
+            // `spare`, and machine code's giving back).
+            unsafe { self.places.set_len(to) }
+        } else {
+            self.places.resize_with(to, || Value::Nothing);
+            // (Past the new end nothing is known: the room may be somewhere else now.)
+            self.clean = to;
         }
     }
-    // SAFETY: every place from `to` on now holds a value that owns nothing, so leaving
-    // them without letting go of them leaves nothing behind.
-    unsafe { stack.set_len(to) }
+
+    /// Places let go of, down to `to`, each left holding nothing.
+    #[inline]
+    pub(super) fn let_go_down_to(&mut self, to: usize) {
+        let len = self.places.len();
+        if to >= len {
+            return;
+        }
+        // (Most places hold a number, a truth or nothing, which own no memory: only the
+        // others are let go of; every one is written over.)
+        for v in &mut self.places[to..] {
+            if !matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_)) {
+                // SAFETY: let go of once, here, and written over just below.
+                unsafe { core::ptr::drop_in_place(v) };
+            }
+            // SAFETY: what was there owned nothing, or has just been let go of.
+            unsafe { core::ptr::write(v, Value::Nothing) };
+        }
+        // SAFETY: every place from `to` on now holds nothing, which owns nothing, so
+        // leaving them without letting go of them leaves nothing behind.
+        unsafe { self.places.set_len(to) }
+        self.clean = self.clean.max(len);
+    }
+
+    /// Room past the end for the frames of calls machine code makes by itself: at least
+    /// `want` places (more memory asked for if there isn't), every place of the room
+    /// holding nothing. Where the room ends: no further than `most` places from the
+    /// stack's beginning (nor before its end).
+    pub(super) fn spare(&mut self, want: usize, most: usize) -> *mut Value {
+        let len = self.places.len();
+        if self.places.capacity() - len < want {
+            self.places.reserve(want);
+            self.clean = len;
+        }
+        let end = self.places.capacity().min(most).max(len);
+        let from = self.clean.max(len);
+        if from < end {
+            // SAFETY: places of the stack's own memory past its end: nothing is in them
+            // to let go of, and they're written whole.
+            unsafe {
+                let base = self.places.as_mut_ptr();
+                for k in from..end {
+                    base.add(k).write(Value::Nothing);
+                }
+            }
+            self.clean = end;
+        }
+        // SAFETY: at most one past the last place there's room for.
+        unsafe { self.places.as_mut_ptr().add(end) }
+    }
+
+    /// The stack ends at `to` from now on, with nothing written or let go of: for the
+    /// frames machine code made past the end, which become the stack's (and for the while
+    /// that Rust works in one of them and back).
+    ///
+    /// # Safety
+    /// `to` is within the room there is, and every place up to it holds a value.
+    #[inline]
+    pub(super) unsafe fn reach(&mut self, to: usize) {
+        unsafe { self.places.set_len(to) }
+    }
+
+    /// Nothing is known of the room past the end any more (machine code came back in a
+    /// way that leaves its frames there unaccounted for).
+    #[inline]
+    pub(super) fn unsure(&mut self) -> usize {
+        core::mem::replace(&mut self.clean, self.places.len())
+    }
+
+    /// The room past the end is known empty as far as `clean` again (what `unsure` gave).
+    #[inline]
+    pub(super) fn sure(&mut self, clean: usize) {
+        self.clean = clean.max(self.places.len()).min(self.places.capacity());
+    }
+
+    /// The first place of the room past `from` (how far past) that's said to hold nothing
+    /// and doesn't. (For runs that make sure: `Limits::sure`.)
+    pub(super) fn empty_past(&self, from: usize) -> Option<usize> {
+        let from = from.max(self.places.len());
+        // SAFETY: places of the stack's own memory, each written at least once (`spare`).
+        (from..self.clean).find(|&k| unsafe { !matches!(&*self.places.as_ptr().add(k), Value::Nothing) }).map(|k| k - from)
+    }
 }
 
 /// A list of numbers of a size to change, likewise (its room: so many bytes an item).
@@ -1497,7 +1627,7 @@ impl<'a> Machine<'a> {
         Machine {
             code,
             room: Room { host, made: 0 },
-            stack: Vec::new(),
+            stack: Stack::default(),
             now: Task { id: 1, ..Task::default() },
             queue: VecDeque::new(),
             awake: 1,
@@ -1624,12 +1754,12 @@ impl<'a> Machine<'a> {
     #[inline(never)]
     fn app(&mut self, app: &super::code::App) -> Res<()> {
         // The app's frame: the first task's whole stack, which stays while its parts run.
-        self.stack.clear();
-        self.stack.resize(app.frame as usize, Value::Nothing);
+        self.stack.let_go_down_to(0);
+        self.stack.places(app.frame as usize);
         let done = self.app_loop(app);
         self.building.clear();
         self.actions.clear();
-        self.stack.clear();
+        self.stack.let_go_down_to(0);
         done
     }
 
@@ -1782,7 +1912,7 @@ impl<'a> Machine<'a> {
         let c = &code.chunks[chunk as usize];
         let base = if c.part { 0 } else { self.stack.len() };
         if !c.part {
-            places(&mut self.stack, base + c.slots as usize);
+            self.stack.places(base + c.slots as usize);
         }
         self.now.frames.push(Frame { chunk, pc: 0, base: base as u32, dst: NOWHERE });
         self.drive()
@@ -2066,7 +2196,7 @@ impl<'a> Machine<'a> {
         let (base, slots) = (f.base as usize, self.code.chunks[f.chunk as usize].slots as usize);
         #[cfg(feature = "watched")]
         let k = f.chunk as usize;
-        let_go_down_to(&mut self.stack, base + slots);
+        self.stack.let_go_down_to(base + slots);
         self.stack[base + h.slot as usize] = Value::Text(why);
         // (A build that watches: and where the failure is caught.)
         #[cfg(feature = "watched")]
@@ -2200,7 +2330,7 @@ impl<'a> Machine<'a> {
                         }
                     }
                     if !chunk.part {
-                        let_go_down_to(&mut self.stack, base);
+                        self.stack.let_go_down_to(base);
                     }
                     self.now.frames.pop();
                     match self.now.frames.last() {
@@ -2252,20 +2382,21 @@ impl<'a> Machine<'a> {
                         // The calls it may make by itself: none from one of an app's
                         // parts (whose frame isn't the stack's last), and no more than
                         // may be inside each other. Their frames go in the stack's spare
-                        // room, which there's some of first.
+                        // room, which there's some of first, every place of it holding
+                        // nothing (machine code makes a frame there by saying so, and
+                        // gives back leaving it so: `Stack`).
                         let own = !chunk.part && base + chunk.slots as usize == self.stack.len();
                         let room = if own { (self.limits.depth as usize).saturating_sub(self.now.frames.len()).min(CALLS_MOST) } else { 0 };
-                        if room > 0 {
+                        let limit = if room > 0 {
                             if self.calls.len() < CALLS_MOST {
                                 self.calls.resize(CALLS_MOST, Default::default());
                             }
-                            if self.stack.capacity() - self.stack.len() < SPARE {
-                                self.stack.reserve(SPARE);
-                            }
-                        }
-                        // SAFETY: one past the last place there's room for, in the stack's
-                        // own memory (and no further than a stack may ever reach).
-                        let limit = unsafe { self.stack.as_mut_ptr().add(self.stack.capacity().min(STACK_MOST)) };
+                            // (Where the room ends: no further than a stack may ever reach.)
+                            self.stack.spare(SPARE, STACK_MOST)
+                        } else {
+                            // (No call is made, so no frame: where it would end is never asked.)
+                            self.stack.as_mut_ptr()
+                        };
                         let mut ctx = super::native::Ctx {
                             left: rounds,
                             made: 0,
@@ -2298,10 +2429,23 @@ impl<'a> Machine<'a> {
                         }
                         pc = next as usize;
                         let made = ctx.made as usize;
+                        // (A run that makes sure: past the frames machine code has left,
+                        // every place of the room holds nothing, as it was handed over.)
+                        if self.limits.sure || SURE.load(core::sync::atomic::Ordering::Relaxed) {
+                            let mut top = self.stack.len();
+                            for k in 0..made.min(room) {
+                                top += code.chunks.get(self.calls[k].chunk_pc as u32 as usize).map_or(0, |c| c.slots as usize);
+                            }
+                            if let Some(place) = self.stack.empty_past(top) {
+                                return stop(chunk.lines.get(pc.min(ops.len().saturating_sub(1))).copied().unwrap_or(0), alloc::format!("Bravo itself went wrong here (machine code left something in the room past its frames, {} places past them: chunk {}, back at instruction {}, {} calls made)", place, self.now.frames.last().map_or(0, |f| f.chunk), pc, made));
+                            }
+                        }
                         if made > 0 {
                             // It made calls and came back inside them: each is a frame
                             // now, after the last, and the instruction it handed back is
-                            // the innermost one's.
+                            // the innermost one's. (Until they're the stack's, nothing is
+                            // known of the room past its end: they're in it.)
+                            let clean = self.stack.unsure();
                             if made > room {
                                 return broken();
                             }
@@ -2337,10 +2481,11 @@ impl<'a> Machine<'a> {
                                 return broken();
                             }
                             // SAFETY: machine code checked there was room for each of
-                            // those frames before making it (`Ctx::limit`), and wrote
-                            // every place of each: what was handed over, and nothing in
-                            // the rest.
-                            unsafe { self.stack.set_len(from + slots) };
+                            // those frames before making it (`Ctx::limit`), in room whose
+                            // every place held nothing; it wrote what was handed over and
+                            // what the functions put in their places since.
+                            unsafe { self.stack.reach(from + slots) };
+                            self.stack.sure(clean);
                             keep_place!(pc);
                             self.plain = true;
                             continue 'frame;
@@ -2771,14 +2916,14 @@ impl<'a> Machine<'a> {
                         if self.now.frames.len() as u32 >= self.limits.depth || top > STACK_MOST {
                             return stop(line, format!("`{}` was called with {} calls already inside each other, and there's no room for more (does something keep calling itself?)", code.functions[f as usize].name, self.now.frames.len()));
                         }
-                        places(&mut self.stack, top + callee.slots as usize);
+                        self.stack.places(top + callee.slots as usize);
                         for k in 0..callee.params as usize {
                             let v = core::mem::replace(&mut self.stack[base + args as usize + k], Value::Nothing);
                             self.stack[top + k] = v;
                         }
                         if !callee.changes.is_empty() {
                             if let Err(e) = self.hand_over(callee, &code.functions[f as usize].name, top, line) {
-                                self.stack.truncate(top);
+                                self.stack.let_go_down_to(top);
                                 return Err(at_line(e, line));
                             }
                         }
@@ -2881,11 +3026,11 @@ impl<'a> Machine<'a> {
                         }
                         let callee = &code.chunks[f as usize];
                         tri!(self.room.takes(callee.slots as usize * VALUE + 4 * HEAD));
-                        let mut stack = Vec::with_capacity(callee.slots as usize);
+                        let mut stack = Stack::default();
+                        stack.places(callee.slots as usize);
                         for k in 0..callee.params {
-                            stack.push(core::mem::replace(&mut at!(args + k), Value::Nothing));
+                            stack[k as usize] = core::mem::replace(&mut at!(args + k), Value::Nothing);
                         }
-                        places(&mut stack, callee.slots as usize);
                         let id = self.next_task_id();
                         let into = if dst == NOWHERE { usize::MAX } else { base + dst as usize };
                         let frames = alloc::vec![Frame { chunk: f, pc: 0, base: 0, dst: NOWHERE }];
