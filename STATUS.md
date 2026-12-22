@@ -82,6 +82,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The FAT family's writing in Bravo** (21 December, night; the first of the next five
+  pieces): what writing FAT12, FAT16, FAT32 and exFAT puts on the disk (whether a new name
+  is there, short names, records and their checksums, exFAT's entry sets and hashes, the
+  FAT's entries packed, a fresh exFAT volume) is a kernel part, `fatwrite.bravo`; every file
+  saved to Theos storage or copied to a USB drive goes through it. The disks the same as the
+  Rust left them, byte for byte, after every writing step (14,000 of them, on volumes
+  made and damaged), and 18 mistakes made on purpose each caught. Timing it found a
+  thousand files in one FAT32 folder taking 17.5 s where the Rust took 1.4: the short
+  name's number and whether the name is there are now each found in one walk of the folder,
+  1.06 s, quicker than the Rust was. Also looked at: UnhobbleX (To do, "Physics and the
+  mathematics core: what UnhobbleX shows").
 - **The rest of what kept the parts in the interpreter** (21 December, night): `machine`'s
   64-bit words as instructions of their own on both processors, adding to a list that's a
   record's field, the last item taken off, texts joined and `count` in machine code. The
@@ -472,8 +483,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    `settings.bravo`). Next, the bigger pieces, in this order (taken on 20 December, night):
    values (done), the Notes, Contacts and Calendar windows as Bravo apps (done), the
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
-   December), the FAT and exFAT readers (reading done, 21 December; the writing next: adding
-   files to a USB drive, Theos storage's writes and its check), and the ACPI interpreter
+   December), the FAT and exFAT readers (reading done, 21 December; the writing too, that
+   night; left: exFAT's health check), and the ACPI interpreter
    (done, 21 December). The ACPI part, left: its speed (about 11 times the Rust since the
    compiler's work of 21 December, later and night; 20 to 55 before), for the compiler:
    the `firmware` words called from machine code (a hardware loop gets through 2% of the
@@ -490,6 +501,19 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    but gains little, the time being in texts, tables and records. Left in Rust for now:
    the EDID reader's Rust, which answers if the part can't, until a real PC's log shows the
    part reading its monitors.
+   Then the next five, by size (taken on 21 December, night), each held to the Rust it
+   replaces: (a) the file systems (9,400 lines of Rust): FAT's and exFAT's writing (done
+   that night), then partition tables, ext2/3/4, HFS+, NTFS and UDF, the copying of bytes
+   staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
+   streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
+   then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
+   (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
+   handshake), once machine code can call the words the kernel answers; (e) what's inside
+   films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
+   unpacking, not decoding. Not yet: the decoders (40,000 lines), the 3D core, the desktop,
+   memory and interrupts. The FAT family's writing, left: a thousand files made in one
+   exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
+   the folder's bytes for each).
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
@@ -610,6 +634,79 @@ and to `tools/mathtest` as the rest is:
 Both engines do their best on a graphics chip (PhysX's 500 kernels, Newton's Warp). Theos's
 first step there is the graphics chip doing the drawing (Graphics, 1); physics on it waits
 for that, and every item above is worth doing on the processor's cores first.
+
+### Physics and the mathematics core: what UnhobbleX shows
+
+Looked at 21 December 2026 (github.com/villevu/UnhobbleX, MIT licence): not an engine but a
+tool that makes the one-core PhysX of games from 2008 to 2012 (Metro, Borderlands 2, Mafia
+II, Batman: Arkham, Cryostasis, Mirror's Edge) run on every core, by changing the game's own
+PhysX in memory. Its README gives one scene of Metro: Last Light going from 16 frames a
+second to 245, and Cryostasis from 11 to 125 (the computer isn't named). Its plain mode keeps
+the physics' results what one core gives; its "+" modes do less where nothing shows. It has
+no bodies' engine of its own (its small game uses Jolt), no joints, nothing on a graphics
+chip. What it shows is *how* to do item 3 above (every core) and what to leave undone, taken
+here from its README and the notes in its source, not its code, in the order I'd build them:
+
+1. **Every core, and the answer one core gives, bit for bit.** Its rules: a piece of work
+   writes only to its own things (a particle's own place, a chunk's own buffer, the buffers
+   put together in the chunks' order); a pass reads the pass before, never what a neighbour
+   has just written (Jacobi); and a sum is gathered in the order one core would add it,
+   never scattered (for each particle, a list of the pairs it's second in, so its pairs are
+   added first to last with nothing atomic and no order changed). For Theos: `math::par`
+   under `pbf`, `pbd`, the sand and `contact`'s groups by those three rules, and
+   `tools/mathtest` stepping each scene on one core and on two, three and four, the states
+   the same byte for byte, with a mistake made on purpose to show the check sees one (it
+   has such a switch). Theos's games being the same on a PC and a Pi already rests on the
+   real maths' same bits; this keeps it so with cores.
+2. **When the cores aren't worth waking.** Its measures: waking its workers costs 50 to 100
+   millionths of a second, so work it expects to take under 150 stays on one core, as do
+   fewer than 256 particles; the work is handed out by a counter each thread takes the next
+   piece from (about 256 particles a piece), heaviest first; a worker spins a third of a
+   millisecond, then sleeps, and doesn't spin where there are more threads than cores. For
+   Theos: `math::par` measuring its own waking cost when Theos starts (cores in deep idle
+   wake more slowly: to be measured on the E6530 and the Pi) and keeping a job smaller than
+   that on the core that asked.
+3. **Small things at rest cost nothing.** Bodies sleep in Theos; particles, sand and bits
+   don't. Its rule for debris and shards: asleep once touching, held up and still for a
+   quarter of a second (a step's move under 0.08 of its radius), awake again past a
+   slightly larger move (0.10), a knock or a changed pull, and what holds it up looked at
+   again every half second to two seconds, each piece at its own moment so they don't all
+   ask at once. Its lesson: compare with what was expected before the contact, or gravity
+   looks like a knock. And liquid that has lain still (two seconds old, half a second
+   still) kept as a surface and stepped no more. For Theos: a sleeping mark per particle in
+   `pbf`, the sand and `pbd`, the two bounds apart, a waker waking its neighbours; the pool
+   and the beach at rest drawn and not stepped.
+4. **Effort that follows the time a frame takes**, where exactness isn't promised (the
+   Experiments, a game's dust and cloth; never a game's own bodies, which must be the same
+   on every computer). Its cloth does between 0.4 and 0.85 of the passes it was given (never
+   under 4): fewer after half a second of late frames, more only after two seconds of early
+   ones, and more slowly, so it doesn't flutter. Its own liquid steps 30 times a second, or
+   15, within 6 ms, and never steps further than a thirtieth of a second: "below 30 fps the
+   fluid runs slower instead of costing more". For Theos: the 3D stage's automatic quality
+   (14 December) choosing the passes of cloth and liquid as it chooses the drawing's, by
+   the same down-quickly, up-slowly rule, and a longest step.
+5. **Tests left out that can't change the answer, and shown so.** A triangle isn't tried if
+   its box is more than three radii from the box of the particle's whole move; a shape's
+   reach has to count how far the shape itself moves in the step (left out, contacts came
+   up 5 to 20 radii away). It ran 929 million tests both ways to the same state. For Theos,
+   with item 2 above (meshes and height fields): the same early way out, both movers'
+   motion in the bound, and a mode of `mathtest` that does every left-out test anyway and
+   compares.
+6. **Answers kept from step to step.** In one game nine tenths of the time asking the
+   world went on the same box against the same mesh, asked again two or three steps later.
+   It keeps exact answers for 64 to 128 steps and works every 64th out again to compare (one
+   that differs turns the keeping off). For Theos: what a cell of particles finds in a
+   still mesh's tree, kept while the mesh is as it was, with the same now-and-then check.
+7. **A liquid's neighbours, the same every run.** Its position-based liquid sorts particles
+   into the grid by counting, which keeps each cell in order, so a limit on neighbours (32)
+   picks the same ones each time; a particle whose neighbourhood didn't move in the last
+   pass isn't worked out again, and one with nothing to put right adds nothing; pushes on a
+   floating body are added up body by body after the cores have finished. For `pbf`: the
+   limit taken in order, the two ways out, and the ordered sums for item 10 above (bodies
+   floating both ways).
+8. **A meter.** It shows the frame's time and the physics' share as the game runs. For
+   Theos: the Experiments and the Game Studio showing the physics' share of a frame, and
+   how much is asleep.
 
 ### The voice and the neural engine
 
