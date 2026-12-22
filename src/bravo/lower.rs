@@ -38,7 +38,13 @@ pub fn lower(code: &mut Code) {
     // through.)
     let inline: Vec<Option<Callee>> = if code.stepping { Vec::new() } else { code.functions.iter().enumerate().map(|(k, f)| inlinable(f, k as u32)).collect() };
     let returns = code.functions.iter().map(|f| kind_of(&f.returns)).collect();
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new(), returns };
+    // (Each made from those before it, in the order written.)
+    let mut constant_kinds: Vec<Kind> = Vec::with_capacity(code.constants.len());
+    for (_, e) in &code.constants {
+        let kind = tree_kind(e, 0, &[], &[], &constant_kinds);
+        constant_kinds.push(kind);
+    }
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new(), constant_kinds, returns };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
@@ -121,6 +127,9 @@ struct All {
     /// copied before it's changed, so sharing one can't be seen.)
     constants: u32,
     hoisted: Vec<Expr>,
+    /// What kind of value each of the program's own values is (those made as it starts),
+    /// where its tree says.
+    constant_kinds: Vec<Kind>,
     /// What kind of value each function gives back, by its type.
     returns: Vec<Kind>,
 }
@@ -895,9 +904,12 @@ fn op_kind(op: Op) -> Kind {
 /// The kind of value a tree works out, where its shape says (a number written out, a
 /// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
 /// wherever it isn't plain: that's always safe to say.
-fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kind {
+fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Kind]) -> Kind {
     match e {
         Expr::Whole(_) => Kind::Whole,
+        // (One of the program's own values, made as it starts: what its own tree says it
+        // is.)
+        Expr::Constant(k) => constants.get(*k as usize).copied().unwrap_or(Kind::Other),
         Expr::Number(_) => Kind::Number,
         Expr::Truth(_) | Expr::Not(_) | Expr::And(..) | Expr::Or(..) => Kind::Truth,
         Expr::Binary(op, ..) => op_kind(*op),
@@ -910,7 +922,7 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
             _ => Kind::Other,
         },
         // (A minus sign gives what it was given: a whole number or a number.)
-        Expr::Neg(inner, ..) => match tree_kind(inner, locals, types, fields) {
+        Expr::Neg(inner, ..) => match tree_kind(inner, locals, types, fields, constants) {
             kind @ (Kind::Whole | Kind::Number) => kind,
             _ => Kind::Other,
         },
@@ -923,18 +935,21 @@ fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>]) -> Kin
         Expr::Kit(k, f, ..) if bit_op(*k, *f).is_some() => bit_op(*k, *f).map_or(Kind::Other, |(op, _)| op_kind(op)),
         // (What the text words and the words worked out here always give.)
         Expr::Kit(k, f, ..) => kit_kind(*k, *f),
+        // (`x or else y`: one or the other, and they're of one type.)
+        Expr::OrElse(_, otherwise) => tree_kind(otherwise, locals, types, fields, constants),
+        // (Words that say yes or no; a text with worked-out parts in it; a table written out.)
+        Expr::Builtin(Builtin::Has | Builtin::Contains | Builtin::StartsWith | Builtin::EndsWith, ..) => Kind::Truth,
+        Expr::Pieces(_) | Expr::Table(_) => Kind::Counted,
         _ => Kind::Other,
     }
 }
 
-/// What a sub-language's word always gives, where it's one worked out by Bravo itself
-/// (whoever runs the program does the others, and might give anything).
+/// What a sub-language's word always gives: one worked out by Bravo itself, and one whoever
+/// runs the program answers, whose answer the interpreter makes sure is of the kind the word
+/// gives before anything goes by it (`run.rs`: `kit_given`).
 pub fn kit_kind(k: u16, f: u16) -> Kind {
     let Some(the) = kit::KITS.get(k as usize) else { return Kind::Other };
     let Some(function) = the.functions.get(f as usize) else { return Kind::Other };
-    if !(the.native || kit::here(the.name, function.name)) {
-        return Kind::Other;
-    }
     match function.gives {
         kit::T::Whole => Kind::Whole,
         kit::T::Number => Kind::Number,
@@ -944,7 +959,7 @@ pub fn kit_kind(k: u16, f: u16) -> Kind {
     }
 }
 
-fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>]) -> (Vec<Kind>, Vec<Kind>, Vec<u8>) {
+fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Kind]) -> (Vec<Kind>, Vec<Kind>, Vec<u8>) {
     // (How many bytes a list's items take, where it's a list of numbers of a size.)
     let of_bytes = |t: Option<&Type>| match t {
         Some(Type::List(i)) => match **i {
@@ -1032,7 +1047,7 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
             },
             // (A tree worked out into a place: what kind of value that is, where the
             // tree's shape says.)
-            Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields)),
+            Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields, constants)),
             _ => Kind::Other,
         });
         just = match *ins {
@@ -1042,6 +1057,10 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
                 Some(Type::List(of)) => Some((d, &**of)),
                 _ => None,
             },
+            // (Another working place emptied in between, as the place a list's list was
+            // read from is before an item of it is read: `codes[k][i]`. What the first
+            // holds is still known.)
+            Ins::Clear(r) if just.is_some_and(|(t, _)| t != r) => just,
             _ => None,
         };
     }
@@ -1335,7 +1354,7 @@ impl<'a> Lower<'a> {
     }
 
     fn done(self) -> Chunk {
-        let (kinds, reads, bytes) = kinds(&self.ops, &self.exprs, &self.places, self.locals, self.most, &self.types, &self.all.fields);
+        let (kinds, reads, bytes) = kinds(&self.ops, &self.exprs, &self.places, self.locals, self.most, &self.types, &self.all.fields, &self.all.constant_kinds);
         Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, bytes, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new() }
     }
 
@@ -1852,7 +1871,7 @@ impl<'a> Lower<'a> {
                 },
                 _ => Kind::Other,
             },
-            e => tree_kind(e, self.locals, &self.types, &self.all.fields),
+            e => tree_kind(e, self.locals, &self.types, &self.all.fields, &self.all.constant_kinds),
         }
     }
 
@@ -1903,7 +1922,11 @@ impl<'a> Lower<'a> {
             Arg::Value(e) => !busy(e) && !changes(e),
             Arg::Change(_) => true,
         });
-        if quiet_after {
+        // (And when everything handed over is one of the function's names by itself: finding
+        // such a place works nothing out and takes nothing, so it's the same found after
+        // the values as before them, whatever they do.)
+        let names_only = args.iter().all(|a| !matches!(a, Arg::Change(p) if !matches!(p, Place::Local(_))));
+        if quiet_after || names_only {
             let mut handed = Vec::new();
             for (k, a) in args.into_iter().enumerate() {
                 match a {

@@ -661,6 +661,13 @@ pub(super) struct Machine<'a> {
     /// a way back into machine code).
     calls: Vec<super::native::Called>,
     plain: bool,
+    /// What stopped a tree that machine code had this machine work out (`helped`): machine
+    /// code hands the instruction back, and the interpreter stops with this there, the
+    /// tree not worked out a second time.
+    handed: Option<Halt>,
+    /// (A build that watches: what the maker of machine code goes by, for each chunk.)
+    #[cfg(feature = "watched")]
+    believed: BTreeMap<usize, super::native::Believed>,
     /// How many steps it has done in all (how a core's share of work is measured), and
     /// the count at which it puts its task down for now (0: never).
     pub(super) worked: u64,
@@ -886,6 +893,139 @@ fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits
 
 /// Whatever stopped a program without knowing where: it was on this line.
 #[cold]
+/// What machine code has the interpreter's own code do without being left for it
+/// (`native::help`): `what` of instruction `pc` of chunk `k`, in the frame at `frame`. 0:
+/// done, and machine code goes on. 1: the interpreter is to carry the instruction out, as
+/// it always has (nothing was done; or a tree stopped the program part way, and what
+/// stopped it is kept for the interpreter to stop with at that instruction: `handed`).
+///
+/// # Safety
+/// `machine` is the `Machine` whose `run_task` went into this machine code, which touches
+/// nothing of it until machine code is back; `frame` is a frame of chunk `k` in its stack's
+/// memory (the frame gone in with, or one machine code made after it, every place written),
+/// and `ctx` the `Ctx` it went in with.
+pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usize, pc: usize, ctx: &mut super::native::Ctx) -> u64 {
+    // SAFETY: as the caller promises.
+    let m = unsafe { &mut *(machine as *mut Machine<'_>) };
+    let code = m.code;
+    let Some(chunk) = code.chunks.get(k) else { return 1 };
+    match (what, chunk.ops.get(pc).copied()) {
+        // A `try` begun: how things stand is noted, as the interpreter notes it. The calls
+        // machine code has made and not come back from are frames the interpreter hasn't
+        // been told of yet, and what each was handed to change is out of its place: both
+        // are counted as they will be once it has (`Ins::Native`, where they're told).
+        (super::native::HELP_TRY, Some(Ins::Try(to, slot))) => {
+            let made = ctx.made as usize;
+            if made > m.calls.len() {
+                return 1;
+            }
+            let mut outs = m.now.outs.len();
+            for call in &m.calls[..made] {
+                let Some(callee) = code.chunks.get(call.chunk_pc as u32 as usize) else { return 1 };
+                outs += callee.changes.iter().filter(|c| **c).count();
+            }
+            m.now.handlers.push(Handler { frames: (m.now.frames.len() + made) as u32, to, slot, outs: outs as u32, found: m.now.found.len() as u32 });
+            0
+        }
+        (super::native::HELP_TRIED, Some(Ins::Tried)) => {
+            m.now.handlers.pop();
+            0
+        }
+        // A tree worked out by `eval`, with this frame as its frame. The frame is in the
+        // stack's memory: past its end if machine code made it, so the stack is as long as
+        // to hold it while the tree is worked out (nothing in a tree makes the stack longer).
+        (super::native::HELP_TREE, Some(ins @ (Ins::Eval(..) | Ins::Do(_)))) | (super::native::HELP_INS, Some(ins)) => {
+            // (A question that might be shared out over the cores: the interpreter's if it
+            // is; nothing to do if it isn't, as the interpreter finds.)
+            if let (super::native::HELP_INS, Ins::Shared(_, list, _)) = (what, ins) {
+                let start = m.stack.as_ptr() as usize;
+                let Some(offset) = (frame as usize).checked_sub(start) else { return 1 };
+                let base = offset / core::mem::size_of::<Value>();
+                if list >= chunk.slots || base + chunk.slots as usize > m.stack.capacity() {
+                    return 1;
+                }
+                // SAFETY: a place of the frame, in the stack's memory (written, as below).
+                let shared = match unsafe { &*frame.add(list as usize) } {
+                    Value::List(items) => m.shares && items.len() >= super::cores::LEAST,
+                    _ => false,
+                };
+                return shared as u64;
+            }
+            let (tree, dst) = match ins {
+                Ins::Eval(tree, dst) if what == super::native::HELP_TREE => (Some(tree), dst),
+                Ins::Do(tree) if what == super::native::HELP_TREE => (Some(tree), NOWHERE),
+                ref plain if what == super::native::HELP_INS && super::native::plain_one(plain) => (None, NOWHERE),
+                _ => return 1,
+            };
+            let e = match tree {
+                Some(tree) => match chunk.exprs.get(tree as usize) {
+                    Some(e) => Some(e),
+                    None => return 1,
+                },
+                None => None,
+            };
+            let start = m.stack.as_ptr() as usize;
+            let Some(offset) = (frame as usize).checked_sub(start) else { return 1 };
+            if offset % core::mem::size_of::<Value>() != 0 {
+                return 1;
+            }
+            let base = offset / core::mem::size_of::<Value>();
+            let (len, end) = (m.stack.len(), base + chunk.slots as usize);
+            if end > m.stack.capacity() || (dst != NOWHERE && dst >= chunk.slots) {
+                return 1;
+            }
+            // (What Rust has made for machine code since it was gone into is counted
+            // first, as the interpreter would have counted it by now.)
+            m.room.made = m.room.made.saturating_add(ctx.bytes as usize);
+            ctx.bytes = 0;
+            if end > len {
+                // SAFETY: within the stack's memory, and every place up to there written
+                // (the frames machine code made, one after another from the stack's end).
+                unsafe { m.stack.set_len(end) };
+            }
+            let worked = match e {
+                Some(e) => m.eval(e, base).map(|v| {
+                    if dst != NOWHERE {
+                        m.stack[base + dst as usize] = v;
+                    }
+                }),
+                None => m.plain(chunk, base, ins, chunk.lines.get(pc).copied().unwrap_or(0)),
+            };
+            let done = match worked {
+                Ok(()) => 0,
+                Err(why) => {
+                    m.handed = Some(why);
+                    1
+                }
+            };
+            if end > len {
+                // SAFETY: as it was; the places past it stay written (they're machine
+                // code's frames still).
+                unsafe { m.stack.set_len(len) };
+            }
+            ctx.budget = ASK_ROOM.saturating_sub(m.room.made) as u64;
+            done
+        }
+        _ => 1,
+    }
+}
+
+/// Is a value of the kind one of a sub-language's words gives, as far as machine code goes
+/// by it (a whole number, a number, a truth; a text, a list or a table, each held the way
+/// lists are)? Anything else the word may give isn't gone by.
+fn answers(gives: super::kit::T, v: &Value) -> bool {
+    use super::kit::T;
+    match gives {
+        T::Whole => matches!(v, Value::Whole(_)),
+        T::Number => matches!(v, Value::Number(_)),
+        T::Truth => matches!(v, Value::Truth(_)),
+        T::Text => matches!(v, Value::Text(_)),
+        T::Texts | T::Numbers | T::Wholes | T::Bytes => matches!(v, Value::List(_) | Value::Bytes(_) | Value::Int16s(_) | Value::Int32s(_)),
+        T::Tally => matches!(v, Value::Table(_)),
+        _ => true,
+    }
+}
+
 fn at_line(e: Halt, line: u32) -> Halt {
     match e {
         Halt::Stop(mut s) => {
@@ -1367,6 +1507,9 @@ impl<'a> Machine<'a> {
             steps: 0,
             calls: Vec::new(),
             plain: false,
+            handed: None,
+            #[cfg(feature = "watched")]
+            believed: BTreeMap::new(),
             worked: 0,
             pause_at: 0,
             shares: false,
@@ -1797,6 +1940,116 @@ impl<'a> Machine<'a> {
         }
     }
 
+    /// What's wrong, if anything, between what a frame's working places hold as an
+    /// instruction is come to and what the maker of machine code goes by there
+    /// (`native::Believed`, worked out for each chunk the first time it's asked).
+    #[cfg(feature = "watched")]
+    fn watched(&mut self, k: usize, pc: usize, base: usize) -> Option<String> {
+        let code = self.code;
+        let believed = self.believed.entry(k).or_insert_with(|| super::native::Believed::of(code, k));
+        believed.wrong(code, k, pc, self.stack.get(base..)?)
+    }
+
+    /// One of the plain instructions (`native::plain_one`) carried out for machine code, as
+    /// `run_task` carries it out (the same lines, for a frame at `base`): what machine code
+    /// has no code for as things stand, without its being left.
+    fn plain(&mut self, chunk: &Chunk, base: usize, ins: Ins, line: u32) -> Res<()> {
+        let locals = chunk.locals;
+        macro_rules! at {
+            ($r:expr) => {
+                self.stack[base + $r as usize]
+            };
+        }
+        macro_rules! grab {
+            ($r:expr) => {
+                if $r >= locals {
+                    core::mem::replace(&mut at!($r), Value::Nothing)
+                } else {
+                    at!($r).clone()
+                }
+            };
+        }
+        match ins {
+            Ins::Clear(r) => at!(r) = Value::Nothing,
+            Ins::Move(dst, src) => {
+                let v = at!(src).clone();
+                at!(dst) = v;
+            }
+            Ins::Take(dst, src) => {
+                let v = core::mem::replace(&mut at!(src), Value::Nothing);
+                at!(dst) = v;
+            }
+            Ins::Field(dst, record, k) => {
+                let Value::Record(_, fields) = &at!(record) else { return broken() };
+                let v = fields[k as usize].clone();
+                at!(dst) = v;
+            }
+            Ins::Item(dst, list, index) => {
+                let Value::Whole(i) = at!(index) else { return broken() };
+                let v = match &at!(list) {
+                    Value::List(items) => item(items, i, line)?,
+                    Value::Bytes(b) => byte_item(b, i, line)?,
+                    Value::Int16s(b) => byte_item(b, i, line)?,
+                    Value::Int32s(b) => byte_item(b, i, line)?,
+                    _ => return broken(),
+                };
+                at!(dst) = v;
+            }
+            Ins::Put(p, src) => {
+                let v = grab!(src);
+                self.put(&chunk.places[p as usize], base, v)?;
+            }
+            Ins::SetField(record, k, src) => {
+                let v = grab!(src);
+                let Value::Record(_, fields) = &mut self.stack[base + record as usize] else { return broken() };
+                own(fields, &mut self.room)?[k as usize] = v;
+            }
+            Ins::SetItem(list, index, src) => {
+                let v = grab!(src);
+                let Value::Whole(i) = at!(index) else { return broken() };
+                match &mut self.stack[base + list as usize] {
+                    Value::List(items) => {
+                        if i < 1 || i as u64 > items.len() as u64 {
+                            return stop(line, no_item(i, items.len()));
+                        }
+                        own(items, &mut self.room)?[(i - 1) as usize] = v;
+                    }
+                    Value::Bytes(b) => put_packed(b, i, &v, line, &mut self.room)?,
+                    Value::Int16s(b) => put_packed(b, i, &v, line, &mut self.room)?,
+                    Value::Int32s(b) => put_packed(b, i, &v, line, &mut self.room)?,
+                    _ => return broken(),
+                }
+            }
+            Ins::Count(dst, of) => {
+                let n = match &at!(of) {
+                    Value::List(items) => items.len() as i64,
+                    Value::Table(t) => t.len() as i64,
+                    Value::Text(t) => t.chars().count() as i64,
+                    v => match packed_len(v) {
+                        Some(n) => n as i64,
+                        None => return broken(),
+                    },
+                };
+                at!(dst) = Value::Whole(n);
+            }
+            Ins::Push(list, src) => {
+                let v = grab!(src);
+                match &mut self.stack[base + list as usize] {
+                    Value::List(items) => {
+                        grows(items, &mut self.room)?;
+                        push_own(own(items, &mut self.room)?, v);
+                    }
+                    Value::Bytes(b) => push_packed(b, &v, line, &mut self.room)?,
+                    Value::Int16s(b) => push_packed(b, &v, line, &mut self.room)?,
+                    Value::Int32s(b) => push_packed(b, &v, line, &mut self.room)?,
+                    _ => return broken(),
+                }
+            }
+            _ => return broken(),
+        }
+        Ok(())
+    }
+
     /// A `fail` caught: everything back as it stood when the `try` began, what the failure
     /// said in its place, and on from where the `try` says.
     #[cold]
@@ -1811,8 +2064,15 @@ impl<'a> Machine<'a> {
         let Some(f) = self.now.frames.last_mut() else { return broken() };
         f.pc = h.to;
         let (base, slots) = (f.base as usize, self.code.chunks[f.chunk as usize].slots as usize);
+        #[cfg(feature = "watched")]
+        let k = f.chunk as usize;
         let_go_down_to(&mut self.stack, base + slots);
         self.stack[base + h.slot as usize] = Value::Text(why);
+        // (A build that watches: and where the failure is caught.)
+        #[cfg(feature = "watched")]
+        if let Some(wrong) = self.watched(k, h.to as usize, base) {
+            return stop(0, wrong);
+        }
         Ok(())
     }
 
@@ -1875,7 +2135,9 @@ impl<'a> Machine<'a> {
             let ops = &chunk.ops[..];
             // (The same instructions with the ways into machine code in them, where the
             // program has some.)
-            let quick = if self.limits.native && !chunk.fast.is_empty() && code.enter != 0 { &chunk.fast[..] } else { ops };
+            // (A build that watches never goes into machine code: it's the interpreter's
+            // own frames that are looked at.)
+            let quick = if cfg!(not(feature = "watched")) && self.limits.native && !chunk.fast.is_empty() && code.enter != 0 { &chunk.fast[..] } else { ops };
             let base = frame.base as usize;
             let locals = chunk.locals;
             let mut pc = frame.pc as usize;
@@ -1955,6 +2217,11 @@ impl<'a> Machine<'a> {
             // (An instruction machine code handed back is taken from the instructions
             // themselves, where no way into machine code stands in its place.)
             let mut ins = if core::mem::take(&mut self.plain) {
+                // (Handed back because a tree machine code had worked out stopped the
+                // program: it stops here, as it would have.)
+                if let Some(why) = self.handed.take() {
+                    return Err(at_line(why, chunk.lines.get(pc).copied().unwrap_or(0)));
+                }
                 match ops.get(pc) {
                     Some(ins) => *ins,
                     None => return broken(),
@@ -1964,6 +2231,14 @@ impl<'a> Machine<'a> {
             };
             loop {
                 pc += 1;
+                // (A build that watches, `tools/bravotest`'s: what the frame's working places
+                // hold is what the maker of machine code would go by here, or the program stops.)
+                #[cfg(feature = "watched")]
+                if !matches!(ins, Ins::Native(_)) {
+                    if let Some(wrong) = self.watched(frame.chunk as usize, pc - 1, base) {
+                        return stop(chunk.lines[pc - 1], wrong);
+                    }
+                }
                 match ins {
                     // ---- machine code ----
                     Ins::Native(entry) => {
@@ -2003,6 +2278,7 @@ impl<'a> Machine<'a> {
                             constants_len: self.constants.len() as u64,
                             bytes: 0,
                             budget: ASK_ROOM.saturating_sub(self.room.made) as u64,
+                            machine: self as *mut Self as usize,
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -2071,6 +2347,9 @@ impl<'a> Machine<'a> {
                         }
                         if pc >= ops.len() {
                             return broken();
+                        }
+                        if let Some(why) = self.handed.take() {
+                            return Err(at_line(why, chunk.lines[pc]));
                         }
                         // (The instruction it handed back is carried out here whatever:
                         // taken from the instructions themselves, where no way into
@@ -3048,6 +3327,9 @@ impl<'a> Machine<'a> {
             }
         };
         match done {
+            // (Whoever runs the program answered: with the kind of value the word gives,
+            // which machine code goes by, `lower.rs`: `kit_kind`.)
+            Ok(Some(v)) if !answers(the.functions[f as usize].gives, &v) => stop(line, format!("`{}` was answered with something that isn't what it gives (what's running this program went wrong)", function)),
             Ok(v) => Ok(v),
             Err(why) => stop(line, why),
         }
