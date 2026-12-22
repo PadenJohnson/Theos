@@ -82,6 +82,24 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A part's answer handed to Rust as it is, and the kernel's small blocks cheaper** (22
+  December, late night; the second piece of going over what's been moved for speed): a
+  folder's listing through a part took memory two to five times as often as the old
+  Rust's did, and the largest single piece of that was the part's answer being made again
+  as Rust's own values on its way out. `parts::ask_values` hands Bravo's own values in and
+  takes the answer as it is (held to the function's types where they lie, and made its
+  holder's alone before the part's lock is let go), and the ext, NTFS, FAT and exFAT
+  readers ask their listings that way: ext 8.9 ms where it took 11.8 for 2,500
+  names, NTFS 29.7 where it took 33.0 for 5,932, FAT32 9.2 and exFAT
+  7.3 where they took 10.7 and 9.1 for a thousand (the old Rust: 3.4, 8.2, 1.4
+  and 1.4). How many times a listing takes memory is counted now and said beside its time
+  (a count doesn't wobble as a timing does), and `takers.py` says who takes it, from a
+  profiler's record of who called whom. In the kernel itself, taking a small block and
+  giving it back went from 132 billionths of a second to 101 on this computer's
+  processor: a count of the bytes in use was kept with a sum made safe for every core on
+  each, and is now kept plainly under each size's own lock. That's every small block in
+  Theos. What's left of a listing's time is the part's own making of texts and records
+  and its calls back into Rust for them: the compiler's next piece.
 - **ext2/3/4's reading in Bravo** (22 December, night; the second file system taken
   hardest first): what a Linux volume's bytes say (the superblock and the volume's sizes,
   which groups keep a copy of it, where each group's descriptor and table of inodes lie,
@@ -470,15 +488,18 @@ Across everything below, in this order:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
    frames that cost what they use (22 December: the firmware interpreter a fifth to a half
-   quicker). In the order I'd take what's left:
+   quicker), and a part's answer handed to Rust as it is (that night: a folder's listing
+   a tenth to a quarter quicker). In the order I'd take what's left:
    - **what Rust makes for machine code**: each record, text and list a part makes is
      made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
      the values it makes and lets go of and their memory another 30%; a folder's names in
      NTFS are 84% Rust called from machine code): the call shorter, records and lists made
      by machine code where their parts are plain, and `machine`'s words that only read
-     bytes (`signed`, `bytes_at`, `text_at`) done without the interpreter between;
-   - **a part's answer handed to Rust as it is**, not made again as the Rust's own values
-     (a name is a list of bytes, then a text, then a record, then three of Rust's);
+     bytes (`signed`, `bytes_at`, `text_at`) done without the interpreter between (after
+     the answers were handed over as they are, an ext folder's listing is 11% machine
+     code, 38% memory, of which the part's texts and records are 15, and about 15% the
+     Rust it calls for each value and each of `machine`'s words; FAT's and NTFS's have 18
+     to 23% in machine code, their names being put together a letter at a time);
    - **a name's last use handed over, not shared** (a block of 4 KB is copied to have two
      bytes of each sector put right; needs which names are read again);
    - **frames smaller**: the names of functions written into a function sharing places
@@ -489,7 +510,7 @@ Across everything below, in this order:
      holds its record's fields in registers; the round counter and a record's fields'
      address in registers.
    Where things stand against Rust: files read and written at its speed; a folder listed
-   in 3.5 to 7 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
+   in 2.5 to 6.5 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
    to 17; the EDID reader 20; the songs' tags and a workbook's first working out 27.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
@@ -590,7 +611,7 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    loop gets through 3.8% of the Rust's rounds, which was written here as 2%, the
    interpreter alone's figure, measured by mistake without machine code): the compiler's
    work ("What I'd do next", 2).
-   The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
+   The FAT part, left: listing is 5 to 6.6 times the Rust (7 to 9 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
    compiler's work) and its speed (27 times the Rust, 0.44 ms a song; profiled on 22
@@ -622,11 +643,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
    unpacking, not decoding. After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
-   part, left: listing a folder takes four times the Rust's time (5.6 millionths of a
-   second a name: a list of bytes, a text and a record made by Rust for each, then made
-   again as the Rust's own values), a block of the index is copied once to have its
+   part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
+   second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its
    fix-ups undone (a name's last use handed over, not shared, would save it), and its
-   unpacker (LZNT1) is still Rust. The ext part, left: listing a folder takes three and a
+   unpacker (LZNT1) is still Rust. The ext part, left: listing a folder takes two and a
    half times the Rust's time, for the same reason as NTFS's, and a very long ext3 file's
    block maps two and a half times (38 ms for a file of 4 GB); a volume's journal still
    isn't read, as before. The FAT family's writing, left: a thousand files made in one
