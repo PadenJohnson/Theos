@@ -113,6 +113,7 @@ may point the other way now.)
 - [The ACPI interpreter in Bravo (2026-12-21)](#the-acpi-interpreter-in-bravo-2026-12-21)
 - [Machine code for what the kernel's parts do most (2026-12-21, later)](#machine-code-for-what-the-kernels-parts-do-most-2026-12-21-later)
 - [The rest of what kept the parts in the interpreter (2026-12-21, night)](#the-rest-of-what-kept-the-parts-in-the-interpreter-2026-12-21-night)
+- [The FAT family's writing in Bravo (2026-12-21, night)](#the-fat-familys-writing-in-bravo-2026-12-21-night)
 
 **Games and 3D**
 
@@ -5299,6 +5300,119 @@ which machine code can't call yet; `try ... else` (32,000 times); a table's entr
 what holds hardware's loops back: an HP Pavilion's SMBus wait, every round a sleep and
 five of the embedded controller's registers, gets through 17,783 rounds in its two seconds
 (16,738 before) against the Rust's 901,413.
+
+
+## The FAT family's writing in Bravo (2026-12-21, night)
+
+The first of the next five pieces: what writing FAT12, FAT16, FAT32 and exFAT volumes puts
+on the disk is worked out by a kernel part, `src/parts/fatwrite.bravo` (1,017 lines):
+whether a new name is in a folder already, the short name a long name gets (in capitals
+where it fits, with Windows' marks for small letters, or its first letters and `~1`,
+`~2`...), a new name's records (FAT's long-name pieces with the short name's checksum, then
+the short record; exFAT's File, Stream and Name records with the name's hash and the set's
+checksum), where a name's records are in a folder and where a folder has room for new ones,
+the FAT's entries packed as each kind packs them (a FAT12 entry sharing bytes with its
+neighbour, a FAT32 entry keeping its top four bits), exFAT's up-case table both ways, and a
+fresh exFAT volume's layout and the bytes of its first sectors. Every file Theos saves to
+its own storage (exFAT) and every file copied to a USB drive or card goes through it.
+
+The Rust keeps what moves bytes and what it holds in memory: reading and writing the sectors,
+in the order they were (data first, then the FAT, then the folder's records, so a power cut
+leaves the old or the new), exFAT's allocation bitmap with its search for free clusters
+(handing a drive's whole bitmap over for every new file would copy megabytes each time), the
+up-case table a volume's names are compared by, and the health check. 455 lines of Rust
+went out of `fs/fat.rs` and `fs/exfat.rs`, and 214 of asking came in.
+
+### Held to the Rust
+
+`bravotest fat` (also in the full run) does every write both ways, with the writers as they
+were (`src/reference`) and as they are, from the same dice, and compares the disks byte for
+byte:
+
+- 48 exFAT volumes formatted, from too small to hold one (refused alike) to 300 MiB, with
+  512- and 4096-byte sectors, and labels empty, accented, Japanese and too long;
+- 36 FAT12, FAT16, FAT32 and exFAT volumes, first filled by the old writers, then written
+  step by step: files and folders made under every kind of name (long, short, mixed case,
+  accents, Japanese, emoji, a tab, names with `~1` already in them, names that may not be
+  made), folders filled until they need another cluster, files deleted, a file's data swapped
+  into another's as Theos updates its boot files, and on exFAT files written in parts and then
+  finished or let go of, renamed (in another case, too) and moved, and folders deleted whole:
+  1,867 steps;
+- new names in 160 FAT folders of records no writer leaves all at once (short names like
+  the numbered ones and nearly: a nought before the number, a small letter, a tab, a first
+  byte of 5; long names whole and damaged: a wrong sum, pieces changed over or first piece
+  first, a mark missing or one too many, half a pair of UTF-16; records deleted, labels, the
+  dot names, the folder's end with records after it), the names aimed at each folder's own
+  (each as its bytes say and a little changed), and in 11 crowds of names of one kind, files
+  taken out in between, so the numbers pass `~9` and `~99`, and in one crowd of 1,100
+  `~999`: 8,138 steps;
+- new names on 48 exFAT volumes, 90 of their names damaged where they lie (a
+  letter made half a pair, a nought or another letter, the name's length or its count of
+  records wrong), among them crowds of 300 names of one kind: files made, begun and let go
+  of, and renamed to names aimed at the folder's own (capitals and small letters of any
+  alphabet): 3,995 steps.
+
+Each step's answer the same and the disk the same after it. Eighteen mistakes made on
+purpose were each caught: a wrong byte left out of exFAT's set checksum; short names
+numbered from `~2`; eleven in a new FAT name (numbers of three figures not seen, a nought in
+front counted, one number too few looked at, endings not compared, letters' case, a tab, a
+first byte of 5, the dot, the pieces' sum, names past the folder's end, a name that has to
+be listed never listed); five in exFAT's (only one of a place's two letters allowed, the
+name's length not kept to, a name as long as the wanted one turned down, a name with no
+nought after it never taken, records that aren't name records read on). Three of the
+sixteen weren't caught at first (the first byte of 5, the dot, the records read on): the
+names tried came nowhere near them, which is why names are aimed at each folder's own
+records now, and at every damaged name.
+
+In the PC test machine, `selftest=copyto` wrote to a FAT32, a FAT16 and an exFAT card plugged
+in by USB (a file, an empty one, 300 KB, an accented name, 3.2 MB in pieces) and read each
+back right.
+
+### A thousand files in one folder
+
+The disks being the same said nothing of the time, and timing it (the check's last lines)
+found a thousand long-named files made in one FAT32 folder taking 17.5 s with the part
+where the Rust took 1.4 s. Two things, both the Rust's own ways carried over word for word,
+which machine code that isn't a C compiler's paid ten times over for:
+
+- the short name's number was found by trying `~1`, `~2`... each against every short name
+  in the folder, so the thousandth file of a kind walked the folder a thousand times (11 s
+  of the 17). Now the numbers taken are marked in one walk: each short name in the folder is
+  asked which number's name it is, if any (`number_of`), and the first number not marked is
+  the one. The answer is the same (the eleven crowds), and no longer grows with the square
+  of the files;
+- whether the name was there already was found by listing the whole folder, a thousand
+  names made as text to compare one (5 s). Now one asking (`fat_new_name`) says whether the
+  name is there, from the records where they lie (a long name's letters against the name's
+  as UTF-16, a short name's against it as the list would show it), and gives the short name
+  with it. Only a long name whose pieces aren't in order, or with half a pair of UTF-16
+  where it differs, is listed to see, by `fat_list` itself on its own records, so what's
+  the same is what the list says is.
+
+exFAT's names are the same or not by the volume's up-case table, which the Rust holds. For
+each letter of a new name the Rust now says which letters the table turns into it (worked
+out once for the volume), and the part gives back only the folder's names that might be it
+(`exfat_like` in `fat.bravo`: as long, every letter one of those its place allows); the
+Rust says which is, as it did of the whole list.
+
+On the Pi 4, the quickest of three, each on a fresh volume:
+
+| | The Rust as it was | With the part |
+|---|---|---|
+| FAT32, a thousand long-named files made in one folder | 1,450 ms | 1,057 ms (17,507 before) |
+| exFAT, the same | 103 ms | 181 ms (386 before) |
+| FAT32, a file of 8,192 clusters written | 3.41 ms | 6.50 ms |
+| exFAT, the same | 1.91 ms | 1.99 ms |
+
+FAT32's is quicker than the Rust was because the Rust tried each number in turn. exFAT's
+is slower by 0.08 ms a file, the part asked three more things for each: where the folder has
+room for the new records (48 ms of the thousand files' time), the records themselves (27 ms)
+and the folder's clusters followed (18 ms; the three timed before the names' change, which
+didn't touch them). The FAT32 file's 8,192 entries are packed a sector of the FAT at a time
+by the part; the writing itself, on a real drive, takes thousands of times that.
+
+Left of the file systems: partition tables (with the GPT that installing Theos writes),
+ext2/3/4, HFS+, NTFS and UDF; and exFAT's health check.
 
 
 # Games and 3D
