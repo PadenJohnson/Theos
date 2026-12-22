@@ -116,6 +116,7 @@ may point the other way now.)
 - [The FAT family's writing in Bravo (2026-12-21, night)](#the-fat-familys-writing-in-bravo-2026-12-21-night)
 - [Machine code that needn't be left (2026-12-21, late)](#machine-code-that-neednt-be-left-2026-12-21-late)
 - [NTFS's reading in Bravo (2026-12-22)](#ntfss-reading-in-bravo-2026-12-22)
+- [Frames that cost what they use (2026-12-22, later)](#frames-that-cost-what-they-use-2026-12-22-later)
 
 **Games and 3D**
 
@@ -5726,6 +5727,157 @@ through the same fix-ups, finds what it found on the test drives (`cdtest recove
 Left: listing's speed (above); the unpacker of compressed files, with the decoders; and
 the other file systems, ext2/3/4 next, where the one-at-a-time askings come first this
 time: they found in seconds what reading whole volumes found by luck or not at all.
+
+## Frames that cost what they use (2026-12-22, later)
+
+The first piece of going over what's been moved for speed, and the one the measurements
+put first. The profiler's new map (above) showed that in a firmware's loop 42% of machine
+code's time went on giving back from functions and 20% on making calls with names handed
+over: a third of all the time there, in the two places where a function's frame is made
+and unmade.
+
+What they did: a call wrote "nothing" into every place of the new frame past what it
+handed over, two instructions a place on ARM, at every call written out; and a function
+giving back looked at every place of its frame that might hold something counted, by its
+type, to let it go. The ACPI part's `arg` has 231 places (small functions written into it
+brought their names along): every call of it wrote 231 places, and every way out of it
+looked at about 150, whether it had got as far as its fifth line or its five hundredth.
+
+Now a frame costs what's put in it:
+
+- **The room past the last frame is kept empty.** The interpreter's stack is a type of its
+  own (`run.rs`: `Stack`) that knows how far past its end every place holds nothing.
+  Everything that shortens the stack leaves what it gives up holding nothing (it let go
+  only of what was counted before, and left numbers where they lay); machine code is
+  handed room that's empty to its end, emptied once as the stack grows; and a frame the
+  interpreter makes there is made by saying where it ends.
+- **A call writes only what it hands over.** The frame is where the last one ended.
+- **A function giving back leaves its frame empty again, looking only at what was put in
+  it.** For every instruction, which places some way there may have put something in is
+  worked out as the machine code is made (`native.rs`: `assigned`, from what each
+  instruction writes, along every way through the function, a `try`'s other way and a
+  shared question's among them). Giving back lets go of those that are counted and says
+  "nothing" of the rest, one instruction each; a place no way has reached is as it was
+  when the frame was made. Names handed over to be changed are emptied by the caller as it
+  takes them back.
+- **A jump to the function's `return` gives back from where it is**, where only that way's
+  places are looked at; at a `return` that every way comes to, all of them would be.
+
+Programs kept made ready have a new format number (6): machine code made before would
+neither leave its frames empty nor find them so.
+
+### What it found
+
+Holding it to the interpreter needed something new. The whole of `bravotest` passed with
+the change as first written, and it was wrong. A loop keeps its whole numbers in registers
+and writes them back as it's left, with "a whole number" said of each place. Where a loop
+gives one of the function's names a value only on a way that then gives back (`if found
+then ... return it end`), and is left through its end instead, that name's place was
+written back all the same, with whatever the register held: a place no instruction had
+put anything in, saying it held a number, left behind past the frames, where the next
+function to have its frame there would take it for one of its own names. If that name
+were a text or a list, letting it go would have followed a number as an address. Nothing
+in the tests went on to do that.
+
+What found it is a new way to run a program, **made sure of** (`Limits::sure`; the tools
+turn it on for everything with `BRAVO_SURE=1`, and the Terminal's `selftest` always runs
+that way): each time machine code comes back to the interpreter, every place of the room
+past its frames is looked at, and the program stops if one holds anything. Five checks
+failed under it (the Calendar, the SMBIOS reader, email's headers, the songs' tags, the
+photos' EXIF), all for that reason. What a loop keeps is now counted, from the loop's top
+on, among what may have been put in a place. And **the build that watches** has one thing
+more to watch: at every instruction the interpreter carries out, a place of the function's
+frame that holds something has to be one that `assigned` says may.
+
+`tests/run/native_frames.bravo` is aimed at all of it: a function of many names giving
+back on its first lines and on its last, loops left before their names were given values
+(the shape above among them: without the loop's kept names counted, the run made sure of
+stops at it), calls 1,500 deep (past the room machine code is handed at once), names
+handed over to functions that give back early and late, failures caught with frames above
+them, and all of it two thousand times over with frames made where others were.
+
+### How much it changed
+
+On the Pi 4, every timing line the tools have, taken before and after with nothing else
+running:
+
+| | Before | Now |
+|---|---|---|
+| A firmware's hardware loop (an HP Pavilion's), rounds in its two seconds (the Rust: 901,413) | 34,494 | 52,251 to 53,295 |
+| The firmware's methods, the middle machine of 94 (the Rust: 10.6 ms) | 116.4 ms | 92.2 ms |
+| The same, all 94 machines together | 43.5 s | 32.8 s |
+| Loading and starting, the middle machine (the Rust: 13.5 ms) | 139.1 ms | 128.5 ms |
+| The test laptop (E6530): loading / the methods | 73 / 724 ms | 65 / 543 ms |
+| The table of what firmware seldom does (`tests/corners`), its methods | 344 ms | 183 ms |
+| The spreadsheet's workbook, first time / after an edit | 107.9 / 44.4 ms | 102.4 / 43.1 ms |
+| The songs' tags, 125 songs | 55.7 ms | 54.6 ms |
+| A FAT32 folder of 1,000 listed; an NTFS folder of 5,932 | 10.6; 33.3 ms | 10.9; 32.6 ms |
+| The unpacker, the fuzzy matching, the EDID reader, a key typed | 4.0 ms, 106 ms, 11.1 µs, 5.5 µs | 4.0 ms, 108 ms, 10.8 µs, 5.4 µs |
+
+The firmware interpreter, which is all calls, is a fifth to a half quicker; the formulas a
+little; the rest are as they were, their time being elsewhere (below). The interpreter by
+itself is as it was, within 2% (a call writes nothing now, and giving back writes
+"nothing" over every place, where it wrote only over what was counted). The unpacker's
+machine code is 5% smaller (no emptying written out at each call); the Calculator's 5%
+bigger (a way of giving back for each jump to a `return`).
+
+### Every part against the Rust it replaced
+
+Taken the same day, after this piece, for where things stand:
+
+| | The Rust | Bravo | Times the Rust |
+|---|---|---|---|
+| A file read: FAT32 (8,192 clusters), NTFS (8.4 MB in 5,341 pieces) | 4.1; 11.1 ms | 4.0; 12.2 ms | 1; 1.1 |
+| A file written, 8,192 clusters: exFAT; FAT32 | 1.9; 3.4 ms | 2.1; 6.5 ms | 1.1; 1.9 |
+| A thousand files made in one folder: FAT32; exFAT | 1,405; 106 ms | 1,062; 179 ms | 0.8; 1.7 |
+| A folder listed: NTFS, 5,932 names | 8.3 ms | 32.6 ms | 3.9 |
+| A folder listed: exFAT; FAT32, 1,000 names | 1.4; 1.5 ms | 8.7; 10.9 ms | 6.4; 7.2 |
+| The fuzzy matching, 5,000 names | 19.3 ms | 107.6 ms | 5.6 |
+| The unpacker (deflate), 100 KB of text | 0.67 ms | 4.0 ms | 6 |
+| The firmware's methods, the middle machine | 10.6 ms | 92.2 ms | 8.7 |
+| The firmware loaded and started, the middle machine | 13.5 ms | 128.5 ms | 9.5 |
+| The spreadsheet's workbook after an edit | 3.8 ms | 43.1 ms | 11 |
+| The test laptop's firmware methods | 45.6 ms | 543 ms | 12 |
+| A firmware's hardware loop (rounds in two seconds) | 901,413 | 52,251 | 17 |
+| The EDID reader | 0.5 µs | 10.8 µs | 20 |
+| The songs' tags, 125 songs | 2.0 ms | 54.6 ms | 27 |
+| The spreadsheet's workbook, first time | 3.8 ms | 102.4 ms | 27 |
+
+Where bytes are moved and the part is only asked where they are, Bravo costs nothing a
+person would see. Where the part makes something for every item (a folder's names, a
+song's tags, a formula's values), it's four to thirty times the Rust, and the profiles say
+why: the things are made by Rust called from machine code, one at a time, and made again
+as the Rust's own values.
+
+### Where the time is now
+
+The firmware's loop again, by the profiler's map: machine code is 38% of the time (it was
+52%), the Rust it calls and the system 52%, memory taken and given back 10%. Of machine
+code's share, giving back is 24% (it was 42%), half of that at the one `return` every way
+through each of the two biggest functions comes to, where all their places may have been
+written (what would shrink it: the names of functions written into a function sharing
+places with each other, so a frame of 230 places becomes one of 40); calls with names
+handed over 9% (it was 20%); reading records' fields 14%. Outside machine code the largest
+single thing is `native::help` itself, 7.5% of all the time, with the values it makes and
+lets go of and the memory they take around it: the call to Rust for a tree, and the making
+of values, are what's first now, as they are for a folder's names in the file systems
+(NTFS's listing: machine code 16% of the time, everything else Rust called from it).
+
+### Checked
+
+`bravotest`: 1,047 checks (seven from the new program), the same made sure of
+(`BRAVO_SURE=1`), and under the build that watches (with its new look at every
+instruction) as far as that run got in an hour and a half: every test program, every app
+and every part's check through NTFS's functions asked one at a time, 1,034 checks, none
+failing. `acpitest ab`: the 94 machines the same (57,580 steps), and the same made sure
+of. The formulas: 586 formulas, 592 fills and 3,103 help checks the same. In the PC test
+machine the Terminal's `selftest`: 24 programs, each the same with machine code as with
+the interpreter alone, and made sure of, on x86-64; the firmware interpreter as the kernel
+carries it (machine code made when the kernel is built) reading a thermal zone and
+working its fan, and a laptop's lid and brightness; `selftest=copyto` on a FAT32, a FAT16
+and an exFAT card; and the NTFS volume of holes' 5,934 files read as the old Rust reads
+them. In the ARM test machine: the other NTFS volume's 4,520 files the same, and the
+Calendar (a Bravo app) made ready in 127 ms and drawn as it should be.
 
 # Games and 3D
 

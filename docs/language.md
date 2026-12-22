@@ -1129,7 +1129,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `fmt.rs` | writes that tree out in the standard form |
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `lower.rs` | turns that into instructions: each function a list of simple steps (go to, call, add, compare...), with only the values that are merely worked out left as trees |
-| `run.rs` | carries the instructions out: a loop, a stack of frames for each task, and the tasks taking turns |
+| `run.rs` | carries the instructions out: a loop, a stack of frames for each task (`Stack`: the room past the last frame kept holding nothing, so machine code's frames cost what's put in them), and the tasks taking turns |
 | `native.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
 | `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
 | `image.rs` | a program made ready (instructions, what they name, machine code with the places of its parts) as bytes and back, so it can be kept and run again without being made again; its machine code put anywhere |
@@ -1192,10 +1192,15 @@ instructions finding out what to do for each one it does.
 **Calls** (15 December 2026, late). A function that calls another of the program's functions
 goes straight into the other's machine code, and comes straight back with the answer. The
 called function's frame is made in the stack's spare room, straight after the caller's:
-what it's handed is moved in (sixteen bytes each, whatever it is), its other places are
-marked as holding nothing, and a note of the call (`native::Called`: where to come back
-to, the caller's frame, which function, where the answer goes) is written in a row of
-notes the interpreter lent. The interpreter knows nothing of such a call while it lasts.
+what it's handed is moved in (sixteen bytes each, whatever it is), and a note of the call
+(`native::Called`: where to come back to, the caller's frame, which function, where the
+answer goes) is written in a row of notes the interpreter lent. Its other places hold
+nothing already (since 22 December 2026): the room past the last frame is kept so, by the
+interpreter and by every function that gives back in machine code, which leaves its frame
+holding nothing again and looks, to do it, only at the places some way through the
+function may have put something in (worked out for every instruction as the machine code
+is made). So a frame costs what's put in it, not what it has room for: a function of two
+hundred names that gives back on its fifth line pays for five. The interpreter knows nothing of such a call while it lasts.
 If machine code has to go back to the interpreter inside one (an instruction it has no
 code for, something that can't simply be done, no rounds left), the interpreter reads the
 notes and makes each noted call a frame of its own, exactly as if it had made the calls
