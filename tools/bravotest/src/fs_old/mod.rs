@@ -6,3 +6,6 @@ pub use crate::fsshim::*;
 pub mod fat;
 #[path = "../reference/exfat.rs"]
 pub mod exfat;
+/// (And the NTFS reader in Rust as it was until 22 December 2026, `src/reference/ntfs.rs`.)
+#[path = "../reference/ntfs.rs"]
+pub mod ntfs;

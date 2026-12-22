@@ -6,3 +6,6 @@ pub use crate::fsshim::*;
 pub mod fat;
 #[path = "../../../../src/fs/exfat.rs"]
 pub mod exfat;
+/// (And the NTFS reader as it is now, asking `parts/ntfs.bravo`.)
+#[path = "../../../../src/fs/ntfs.rs"]
+pub mod ntfs;

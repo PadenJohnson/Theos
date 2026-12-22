@@ -5,3 +5,5 @@ edition = "2021"
 description = "Checks Theos's audio CD reader (src/fs/audiocd.rs) with a pretend disc, on the host PC"
 
 [dependencies]
+# (Bravo, for the kernel's parts that the file systems ask: src/parts/ntfs.bravo.)
+bravotest = { path = "../bravotest" }

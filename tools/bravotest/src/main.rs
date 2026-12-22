@@ -831,6 +831,8 @@ fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::co
             machine = Some(bytes.to_vec());
             runnable(bytes)
         });
+        // (`BRAVO_MAP=FILE`: where each instruction's machine code is, for a profiler.)
+        host_parts::map(&code, if own.is_empty() { "program" } else { &own });
     }
     // Kept as bytes and read back, as Theos keeps a program made ready for the next time
     // (`THROUGH_IMAGE`; `BRAVO_IMAGE=1`: every program so); the bytes the read-back program
@@ -1846,6 +1848,23 @@ fn work(args: Vec<String>) -> i32 {
             fatcheck::writes(&mut score);
             score.bad as i32
         }
+        // NTFS's reading (22 December), by itself.
+        Some("ntfs") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "ntfs");
+            // (`bravotest ntfs speed`: only how long it takes.)
+            // (`bravotest ntfs speed`: only how long it takes. `bravotest ntfs files IMAGE`:
+            // every file's length and CRC-32 as the Rust that was replaced reads them, for
+            // the kernel's `selftest=files` in the test machine to be held to.)
+            match (args.get(1).map(|s| s.as_str()), args.get(2)) {
+                (Some("speed"), _) => ntfscheck::speed(),
+                (Some("profile"), _) => ntfscheck::profile(),
+                (Some("files"), Some(image)) => return ntfscheck::files(Path::new(image)),
+                _ => ntfscheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2309,6 +2328,7 @@ macro_rules! kprintln {
     ($($t:tt)*) => {};
 }
 mod fatcheck;
+mod ntfscheck;
 mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
@@ -3286,6 +3306,8 @@ fn parts_exact(score: &mut Score) {
     fatcheck::exact(score);
     six::part(score, &folder, "fatwrite");
     fatcheck::writes(score);
+    six::part(score, &folder, "ntfs");
+    ntfscheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)

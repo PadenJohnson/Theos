@@ -8,6 +8,9 @@
 
 use std::collections::VecDeque;
 
+/// (The most of a file read whole, as `src/fs/mod.rs` has it.)
+pub const MAX_FILE: u64 = 128 * 1024 * 1024;
+
 pub trait BlockDev {
     fn block_size(&self) -> usize;
     /// Read `buf.len() / block_size` blocks starting at `lba`.

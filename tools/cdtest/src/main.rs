@@ -102,6 +102,13 @@ mod audiocd;
 #[path = "../../../src/fs/udf.rs"]
 #[allow(dead_code)]
 mod udf;
+/// The kernel's parts in Bravo, which ntfs.rs asks what a volume's bytes say (`parts::ask`),
+/// run here as the kernel runs them (with machine code: `runnable`).
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod parts;
+#[path = "../../bravotest/src/runnable.rs"]
+mod runnable;
 #[path = "../../../src/fs/ntfs.rs"]
 #[allow(dead_code)]
 mod ntfs;
@@ -1069,6 +1076,9 @@ fn cd_text() -> Vec<u8> {
 }
 
 fn main() {
+    parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| runnable::runnable(b));
+    });
     let args: Vec<String> = std::env::args().collect();
     if let Some(kind @ ("ext4write" | "hfswrite")) = args.get(1).map(|s| s.as_str()) {
         return write_test(kind, &args[2], &args[3], &args[4]);

@@ -43,9 +43,37 @@ fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
     let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);
+        map(&code, part);
     }
     r.push((String::from(part), code, Kept::default()));
     Some(r.len() - 1)
+}
+
+/// `BRAVO_MAP=FILE`: where a program's machine code is, added to the file as lines of text:
+/// for each function with machine code its name, and for each of its instructions with
+/// code of its own the address that begins at, which instruction it is and the instruction
+/// itself; then where the function's code ends. `tools/bravotest/perfmap.py` counts a
+/// profiler's samples by them (which functions, and which kinds of instruction, machine
+/// code's time goes in). Called after the code is made (its address is known then).
+#[allow(dead_code)]
+pub fn map(code: &Code, program: &str) {
+    use std::io::Write;
+    let Ok(file) = std::env::var("BRAVO_MAP") else { return };
+    let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(file) else { return };
+    let laid = bravotest::bravo::native::laid(code);
+    let mut text = format!("program {} enter {:x}\n", program, code.enter);
+    for (k, chunk) in code.chunks.iter().enumerate() {
+        let Some(at) = laid.get(k).filter(|l| !l.is_empty() && chunk.native != 0) else { continue };
+        let name = code.functions.get(k).map_or(format!("chunk{}", k), |f| f.name.clone());
+        text += &format!("function {:x} {} {} places {} named {}\n", chunk.native, program, name, chunk.slots, chunk.locals);
+        for (pc, ins) in chunk.ops.iter().enumerate() {
+            if at[pc] != u32::MAX {
+                text += &format!("ins {:x} {} {:?}\n", chunk.native + at[pc] as usize, pc, ins);
+            }
+        }
+        text += &format!("end {:x}\n", chunk.native + at[chunk.ops.len()] as usize);
+    }
+    let _ = out.write_all(text.as_bytes());
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
