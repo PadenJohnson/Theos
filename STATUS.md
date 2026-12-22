@@ -82,6 +82,20 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Machine code that needn't be left** (21 December, late; the compiler's piece the
+  devices' protocols waited on): a program's machine code calls the interpreter's own code
+  for a tree (a table's entry, texts, every sub-language's word that doesn't wait, whoever
+  answers it: the kernel's `firmware` words, an app's drawing), a `try`'s two ends, and a
+  plain instruction it has no code for, and goes on; a list held twice or full is made its
+  own by Rust. On the test laptop's firmware machine code is left 27,020 times where it
+  was 606,751, and in a hardware loop 1,439 where it was 190,670; the time is 5 to 12%
+  less, so being left wasn't where the time went (where it is: "What I'd do next", 2). A
+  mistake in what machine code took a place to hold, there since before, was found (a
+  number's bytes left in a place said to hold nothing, let go of as if something counted)
+  and put right; and there's now a build of the test tool in which the interpreter looks at
+  every instruction at what the places really hold against what machine code would go by.
+  Everything as before on every check (1,036 in `bravotest`, the same under that build;
+  the 94 machines' firmware; the formulas).
 - **The FAT family's writing in Bravo** (21 December, night; the first of the next five
   pieces): what writing FAT12, FAT16, FAT32 and exFAT puts on the disk (whether a new name
   is there, short names, records and their checksums, exFAT's entry sets and hashes, the
@@ -375,12 +389,21 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): first
-   what's left of what the ACPI interpreter showed (done 21 December: calls handed
-   something to change, choices, big functions, items of items, Rust handing a part
-   something to change, `machine`'s 64-bit words, records' lists, joins and last items):
-   words answered by whoever runs the program, called straight from machine code (what
-   holds hardware's loops back), `try ... else`, a table's entry read; then small
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): what
+   the ACPI interpreter showed is done (21 December: calls handed something to change,
+   choices, big functions, items of items, Rust handing a part something to change,
+   `machine`'s 64-bit words, records' lists, joins and last items; then, late, machine
+   code that isn't left for a tree, a `try`, a word whoever runs the program answers, or
+   a plain instruction: left a twentieth as often, and 5 to 12% quicker, which showed that
+   being left wasn't where the time went). Where it is, measured in a firmware's loop
+   (54% machine code, 32% Rust called from it, 14% memory taken and given back; Bravo 58
+   µs a round, the Rust 2.2), in the order I'd take it: frames that cost what they use
+   (a round is 55 calls of functions with 82 places on average, each place emptied as the
+   frame is made and looked at as it goes: empty only what may be read, and look only at
+   what a way through the function has put something in); the call to Rust for a tree
+   shorter and without its second look at the tree; values that needn't be made (a case
+   given back and taken apart at once); a table looked in without a text made for the
+   key; then small
    functions written in on the program's tree, before loops are looked at, so the
    unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
    in registers too; the round counter and a record's fields' address in registers; then
@@ -485,11 +508,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    spreadsheet's formulas (done, 21 December), songs', videos' and photos' tags (done, 21
    December), the FAT and exFAT readers (reading done, 21 December; the writing too, that
    night; left: exFAT's health check), and the ACPI interpreter
-   (done, 21 December). The ACPI part, left: its speed (about 11 times the Rust since the
-   compiler's work of 21 December, later and night; 20 to 55 before), for the compiler:
-   the `firmware` words called from machine code (a hardware loop gets through 2% of the
-   Rust's rounds), `try ... else`, a table's entry read and a text compared in machine
-   code.
+   (done, 21 December). The ACPI part, left: its speed (about 10 times the Rust on the
+   middle machine since the compiler's work of 21 December; 20 to 55 before; a hardware
+   loop gets through 3.8% of the Rust's rounds, which was written here as 2%, the
+   interpreter alone's figure, measured by mistake without machine code): the compiler's
+   work ("What I'd do next", 2).
    The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
