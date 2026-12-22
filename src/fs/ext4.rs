@@ -14,39 +14,49 @@
 //! "lost+found" folder, links, devices, and files encrypted with Linux's fscrypt. A volume
 //! that wasn't put away properly may have its newest changes still in its journal, which
 //! isn't read; everything written before that is.
+//!
+//! What the bytes say is worked out by the kernel's part in Bravo, `parts/ext.bravo` (since
+//! 22 December 2026): the superblock and the volume's sizes, where a group's descriptor is
+//! and what it says, what an inode says of its file, block numbers joined into runs, a
+//! node of an extent tree, data inside an inode, a folder's names, times. Here: the blocks
+//! read, the maps and trees followed from one block to the next, a file's pieces put
+//! together, and what's remembered (the last file's runs, where the groups' tables are).
 
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
 use super::{BlockDev, DirEntry, FsError, VolumeIo};
+use crate::parts::Val;
 
-fn le16(b: &[u8], p: usize) -> u16 {
-    b.get(p..p + 2).map_or(0, |s| u16::from_le_bytes([s[0], s[1]]))
-}
-fn le32(b: &[u8], p: usize) -> u32 {
-    b.get(p..p + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
-}
-
-const MAGIC: u16 = 0xEF53;
 const ROOT: u32 = 2;
 // Features (incompatible ones: a reader must know them).
 const FILETYPE: u32 = 0x2;
-const META_BG: u32 = 0x10;
-const BIT64: u32 = 0x80;
-const SPARSE_SUPER: u32 = 0x1; // read-only-compatible
-// Inode flags.
-const FL_ENCRYPT: u32 = 0x800;
-const FL_EXTENTS: u32 = 0x8_0000;
-const FL_INLINE: u32 = 0x1000_0000;
 
 /// A run of a file's blocks: its first block within the file, how many, and where they
 /// are on the volume (None: not written yet, or a hole: reads as zeros).
 type Run = (u64, u64, Option<u64>);
 
+/// The kernel's part that says what an ext2/3/4 volume's bytes mean (`src/parts/ext.bravo`).
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("ext", function, args)
+}
+
+/// Runs as the part gives them: three numbers each (a hole's place is -1).
+fn runs_of(v: &Val) -> Vec<Run> {
+    v.wholes().chunks_exact(3).map(|r| (r[0] as u64, r[1] as u64, (r[2] >= 0).then_some(r[2] as u64))).collect()
+}
+
+/// What an inode says of its file (the part's `Inode`): its kind (4: a folder, 8: a file),
+/// its length, and whether its data is inside the inode.
+fn facts(ino: &[u8]) -> Option<(i64, u64, bool)> {
+    let f = ask("inode_facts", vec![Val::Bytes(ino.to_vec())])?;
+    Some((f.field(0).whole(), f.field(1).whole() as u64, f.field(4).truth()))
+}
+
 /// Whether these bytes (the volume's bytes 1024 to 2047) are an ext2/3/4 superblock.
 pub fn is_ext(sb: &[u8]) -> bool {
-    le16(sb, 0x38) == MAGIC && le32(sb, 0x18) <= 6 && le32(sb, 0x20) > 0 && le32(sb, 0x28) > 0 && le32(sb, 0x04) > 0
+    ask("is_ext", vec![Val::Bytes(sb.to_vec())]).is_some_and(|v| v.truth())
 }
 
 pub struct Ext {
@@ -59,7 +69,6 @@ pub struct Ext {
     pub(super) desc_size: usize,
     pub(super) incompat: u32,
     pub(super) ro_compat: u32,
-    pub(super) compat: u32,
     pub(super) first_meta_bg: u64,
     pub(super) groups: u64,
     /// The last file's runs (reading a big file a piece at a time).
@@ -68,9 +77,20 @@ pub struct Ext {
     pub(super) refusal: Option<&'static str>,
     /// Files being added a piece at a time (the volume stays marked "not clean" meanwhile).
     pub(super) staging: u32,
+    /// The volume's sizes and features as the part gave them (handed back to it for where
+    /// a group's descriptor is), and which of the three it is (2, 3 or 4).
+    geo: Val,
+    version: u8,
+    /// Where the groups' tables of inodes are, as they're found (a group, its table's
+    /// first block): they never move.
+    tables: core::cell::RefCell<Vec<(u64, u64)>>,
 }
 
-/// Seconds since 1970 as a FAT time (what DirEntry keeps).
+/// How many groups' tables are remembered.
+const TABLES: usize = 256;
+
+/// Seconds since 1970 as a FAT time (what DirEntry keeps). (Still Rust, for the Mac's
+/// reader and the writers; the part has its own for what's listed here.)
 pub fn unix_to_fat(secs: i64) -> u32 {
     let days = secs.div_euclid(86400);
     let rem = secs.rem_euclid(86400);
@@ -94,62 +114,39 @@ impl Ext {
         let mut io = VolumeIo::new(start, dev.block_size());
         let mut sb = vec![0u8; 1024];
         io.read_at(dev, 1024, &mut sb).ok()?;
-        if !is_ext(&sb) {
-            return None;
-        }
-        let block = 1024usize << le32(&sb, 0x18);
-        let incompat = le32(&sb, 0x60);
-        // Compression (an old ext2 patch), a journal device, and encrypted file names
-        // throughout aren't readable.
-        if incompat & (0x1 | 0x8) != 0 {
-            return None;
-        }
-        let rev = le32(&sb, 0x4C);
-        let inode_size = if rev == 0 { 128 } else { le16(&sb, 0x58) as usize };
-        if !(128..=block).contains(&inode_size) {
-            return None;
-        }
-        let blocks = le32(&sb, 0x04) as u64 | if incompat & BIT64 != 0 { (le32(&sb, 0x150) as u64) << 32 } else { 0 };
-        let first_data_block = le32(&sb, 0x14) as u64;
-        let blocks_per_group = le32(&sb, 0x20);
-        let groups = (blocks.saturating_sub(first_data_block)).div_ceil(blocks_per_group as u64);
-        let desc_size = if incompat & BIT64 != 0 { (le16(&sb, 0xFE) as usize).max(32) } else { 32 };
-        let label: String = {
-            let raw = &sb[0x78..0x88];
-            let end = raw.iter().position(|&c| c == 0).unwrap_or(16);
-            String::from_utf8_lossy(&raw[..end]).into_owned()
-        };
-        if incompat & 0x4 != 0 {
+        // (Nothing: it isn't one, or it has what can't be read: compression, an old ext2
+        // patch, or a journal device.)
+        let geo = ask("ext_geometry", vec![Val::Bytes(sb)]).filter(|g| !matches!(g, Val::Nothing))?;
+        let n = |k: usize| geo.field(k).whole();
+        let label = geo.field(12).text();
+        if geo.field(13).truth() {
             kprintln!("ext4: \"{}\" wasn't put away properly; its newest changes may still be in its journal", label);
         }
+        let size = n(11) as u64;
         let fs = Ext {
-            block,
-            inode_size,
-            inodes_per_group: le32(&sb, 0x28),
-            blocks_per_group,
-            first_data_block,
-            desc_size,
-            incompat,
-            ro_compat: le32(&sb, 0x64),
-            compat: le32(&sb, 0x5C),
-            first_meta_bg: le32(&sb, 0x104) as u64,
-            groups,
+            block: n(0) as usize,
+            inode_size: n(1) as usize,
+            inodes_per_group: n(2) as u32,
+            blocks_per_group: n(3) as u32,
+            first_data_block: n(4) as u64,
+            desc_size: n(5) as usize,
+            incompat: n(6) as u32,
+            ro_compat: n(7) as u32,
+            first_meta_bg: n(8) as u64,
+            groups: n(9) as u64,
             last: None,
             refusal: None,
             staging: 0,
+            version: n(14) as u8,
+            geo,
+            tables: core::cell::RefCell::new(Vec::new()),
         };
-        Some((fs, io, label, blocks * block as u64))
+        Some((fs, io, label, size))
     }
 
     /// 4 for ext4 (extents, 64-bit or flexible groups), 3 for ext3 (a journal), else 2.
     pub fn version(&self) -> u8 {
-        if self.incompat & (0x40 | BIT64 | 0x200) != 0 {
-            4
-        } else if self.compat & 0x4 != 0 {
-            3
-        } else {
-            2
-        }
+        self.version
     }
 
     pub fn root(&self) -> DirEntry {
@@ -164,7 +161,7 @@ impl Ext {
     pub(super) fn read_volume(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, at: u64, len: usize) -> Result<Vec<u8>, FsError> {
         let ss = io.sector as u64;
         let first = at / ss;
-        let sectors = (at + len as u64).div_ceil(ss) - first;
+        let sectors = (at.checked_add(len as u64).ok_or(FsError::Corrupt)?).div_ceil(ss) - first;
         let mut buf = vec![0u8; sectors as usize * io.sector];
         io.read_sectors(dev, first, &mut buf)?;
         let skip = (at - first * ss) as usize;
@@ -175,21 +172,14 @@ impl Ext {
         Ok(buf[skip..skip + len].to_vec())
     }
 
+    /// A block of the volume by its number (one past what a volume can have: damaged).
+    fn block_at(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, number: u64) -> Result<Vec<u8>, FsError> {
+        self.read_volume(io, dev, number.checked_mul(self.block as u64).ok_or(FsError::Corrupt)?, self.block)
+    }
+
     /// Whether group `g` keeps a copy of the superblock (and so of the descriptors).
     pub(super) fn has_super(&self, g: u64) -> bool {
-        if self.ro_compat & SPARSE_SUPER == 0 || g <= 1 {
-            return true;
-        }
-        for p in [3u64, 5, 7] {
-            let mut x = p;
-            while x < g {
-                x *= p;
-            }
-            if x == g {
-                return true;
-            }
-        }
-        false
+        ask("has_super", vec![Val::Whole(g as i64), Val::Whole(self.ro_compat as i64)]).is_some_and(|v| v.truth())
     }
 
     /// The first block of group `g`'s inode table.
@@ -197,114 +187,134 @@ impl Ext {
         if g >= self.groups {
             return Err(FsError::Corrupt);
         }
-        let per_block = (self.block / self.desc_size) as u64;
-        let b = g / per_block;
-        // Usually the descriptors follow the superblock; with "meta_bg" the later ones are
-        // at the start of each run of groups they describe.
-        let at = if self.incompat & META_BG == 0 || b < self.first_meta_bg {
-            self.first_data_block + 1 + b
-        } else {
-            let first = b * per_block;
-            self.first_data_block + first * self.blocks_per_group as u64 + self.has_super(first) as u64
-        };
+        if let Some(&(_, table)) = self.tables.borrow().iter().find(|(group, _)| *group == g) {
+            return Ok(table);
+        }
+        // Where the group's descriptor is, and what it says.
+        let at = ask("descriptor_place", vec![self.geo.clone(), Val::Whole(g as i64)]).ok_or(FsError::Corrupt)?.whole() as u64;
         let mut d = vec![0u8; self.desc_size];
-        io.read_at(dev, at * self.block as u64 + (g % per_block) * self.desc_size as u64, &mut d)?;
-        let hi = if self.desc_size >= 64 { (le32(&d, 0x28) as u64) << 32 } else { 0 };
-        Ok(le32(&d, 0x08) as u64 | hi)
+        io.read_at(dev, at, &mut d)?;
+        let table = ask("inode_table", vec![Val::Bytes(d)]).ok_or(FsError::Corrupt)?.whole() as u64;
+        let mut tables = self.tables.borrow_mut();
+        if tables.len() == TABLES {
+            tables.remove(0);
+        }
+        tables.push((g, table));
+        Ok(table)
     }
 
     pub(super) fn inode(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, n: u32) -> Result<Vec<u8>, FsError> {
+        let mut ino = vec![0u8; self.inode_size];
+        self.inode_into(io, dev, n, &mut ino)?;
+        Ok(ino)
+    }
+
+    /// Inode `n`'s bytes read into `ino` (an inode's length).
+    fn inode_into(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, n: u32, ino: &mut [u8]) -> Result<(), FsError> {
         if n == 0 {
             return Err(FsError::Corrupt);
         }
         let (g, k) = (((n - 1) / self.inodes_per_group) as u64, ((n - 1) % self.inodes_per_group) as u64);
         let table = self.inode_table(io, dev, g)?;
-        let mut ino = vec![0u8; self.inode_size];
-        io.read_at(dev, table * self.block as u64 + k * self.inode_size as u64, &mut ino)?;
-        Ok(ino)
+        let at = table.checked_mul(self.block as u64).and_then(|t| t.checked_add(k * self.inode_size as u64)).ok_or(FsError::Corrupt)?;
+        io.read_at(dev, at, ino)
     }
 
     pub(super) fn size_of(ino: &[u8]) -> u64 {
-        le32(ino, 0x04) as u64 | (le32(ino, 0x6C) as u64) << 32
+        ask("size_of", vec![Val::Bytes(ino.to_vec())]).map_or(0, |v| v.whole() as u64)
     }
 
     /// The file's blocks, as runs.
     pub(super) fn runs(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, ino: &[u8]) -> Result<Vec<Run>, FsError> {
+        let map = ask("file_map", vec![Val::Bytes(ino.to_vec()), Val::Whole(self.block as i64)]).ok_or(FsError::Corrupt)?;
         let mut out = Vec::new();
-        if le32(ino, 0x20) & FL_EXTENTS != 0 {
-            self.extents(io, dev, &ino[0x28..0x28 + 60], &mut out, 0)?;
+        if map.field(0).truth() {
+            // ext4: an extent tree, its first node in the inode.
+            self.extents(io, dev, map.field(1).byte_list(), &mut out, 0)?;
         } else {
-            let blocks = Self::size_of(ino).div_ceil(self.block as u64);
-            let mut next = 0u64;
-            for k in 0..12 {
+            // ext2/ext3: block maps. The first twelve blocks' numbers are in the inode,
+            // the rest in lists, and lists of lists; the part joins each lot of numbers
+            // onto the runs so far, as they're read.
+            let blocks = map.field(3).whole() as u64;
+            let first = map.field(1).byte_list();
+            let mut next = (first.len() / 4) as u64;
+            Self::joined(&mut out, first, 0)?;
+            let lists = map.field(2).wholes();
+            for (k, depth) in [(0usize, 1u32), (1, 2), (2, 3)] {
                 if next >= blocks {
                     break;
                 }
-                push(&mut out, next, le32(ino, 0x28 + 4 * k) as u64);
-                next += 1;
-            }
-            for (k, depth) in [(12usize, 1u32), (13, 2), (14, 3)] {
-                if next >= blocks {
-                    break;
-                }
-                self.mapped(io, dev, le32(ino, 0x28 + 4 * k) as u64, depth, &mut next, blocks, &mut out)?;
+                self.mapped(io, dev, lists.get(k).copied().unwrap_or(0) as u64, depth, &mut next, blocks, &mut out)?;
             }
         }
         out.sort_by_key(|r| r.0);
         Ok(out)
     }
 
+    /// Block numbers as they lie in an inode or a list (the file's blocks from `first`
+    /// on) joined onto the runs so far, by the part: it's told the last of them, and
+    /// gives it back grown or as it was, with the runs after it.
+    pub(super) fn joined(out: &mut Vec<Run>, numbers: Vec<u8>, first: u64) -> Result<(), FsError> {
+        if numbers.is_empty() {
+            return Ok(());
+        }
+        let before = match out.pop() {
+            Some((start, many, place)) => vec![Val::Whole(start as i64), Val::Whole(many as i64), Val::Whole(place.map_or(-1, |p| p as i64))],
+            None => Vec::new(),
+        };
+        out.extend(runs_of(&ask("join_blocks", vec![Val::Bytes(numbers), Val::Whole(first as i64), Val::List(before)]).ok_or(FsError::Corrupt)?));
+        Ok(())
+    }
+
     /// ext2/ext3: an indirect block (`depth` levels of lists above the data).
     #[allow(clippy::too_many_arguments)]
     fn mapped(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, at: u64, depth: u32, next: &mut u64, blocks: u64, out: &mut Vec<Run>) -> Result<(), FsError> {
         let per = (self.block / 4) as u64;
-        let span = per.pow(depth);
         if at == 0 {
             // A hole the size of everything below this list.
-            *next += span;
+            *next += per.pow(depth);
             return Ok(());
         }
-        let list = self.read_volume(io, dev, at * self.block as u64, self.block)?;
-        for k in 0..per as usize {
-            if *next >= blocks {
-                break;
-            }
-            let b = le32(&list, 4 * k) as u64;
-            if depth == 1 {
-                push(out, *next, b);
-                *next += 1;
-            } else {
-                self.mapped(io, dev, b, depth - 1, next, blocks, out)?;
+        let mut list = self.block_at(io, dev, at)?;
+        if depth == 1 {
+            // (As many of its numbers as the file still has blocks.)
+            let n = per.min(blocks.saturating_sub(*next));
+            list.truncate(4 * n as usize);
+            Self::joined(out, list, *next)?;
+            *next += n;
+        } else {
+            let below = ask("block_numbers", vec![Val::Bytes(list)]).ok_or(FsError::Corrupt)?.wholes();
+            for b in below {
+                if *next >= blocks {
+                    break;
+                }
+                self.mapped(io, dev, b as u64, depth - 1, next, blocks, out)?;
             }
         }
         Ok(())
     }
 
     /// ext4: a node of the extent tree (in the inode, or a block of its own).
-    fn extents(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, node: &[u8], out: &mut Vec<Run>, level: u32) -> Result<(), FsError> {
-        if le16(node, 0) != 0xF30A || level > 8 {
+    fn extents(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, node: Vec<u8>, out: &mut Vec<Run>, level: u32) -> Result<(), FsError> {
+        if level > 8 {
             return Err(FsError::Corrupt);
         }
-        let (n, depth) = (le16(node, 2) as usize, le16(node, 6));
-        for i in 0..n {
-            let e = 12 + 12 * i;
-            if e + 12 > node.len() {
-                return Err(FsError::Corrupt);
+        let said = ask("extent_node", vec![Val::Bytes(node)]).ok_or(FsError::Corrupt)?;
+        if !said.field(0).truth() {
+            return Err(FsError::Corrupt);
+        }
+        if said.field(1).truth() {
+            out.extend(runs_of(said.field(2)));
+        } else {
+            for child in said.field(3).wholes() {
+                let node = self.block_at(io, dev, child as u64)?;
+                self.extents(io, dev, node, out, level + 1)?;
             }
-            if depth == 0 {
-                let mut len = le16(node, e + 4) as u64;
-                // Above 32768: allocated but not written yet (reads as zeros).
-                let written = len <= 32768;
-                if !written {
-                    len -= 32768;
-                }
-                let phys = (le16(node, e + 6) as u64) << 32 | le32(node, e + 8) as u64;
-                out.push((le32(node, e) as u64, len, written.then_some(phys)));
-            } else {
-                let leaf = (le16(node, e + 8) as u64) << 32 | le32(node, e + 4) as u64;
-                let child = self.read_volume(io, dev, leaf * self.block as u64, self.block)?;
-                self.extents(io, dev, &child, out, level + 1)?;
-            }
+        }
+        // (It said it had more entries than there's room for: damaged, once those before
+        // have been gone through.)
+        if said.field(4).truth() {
+            return Err(FsError::Corrupt);
         }
         Ok(())
     }
@@ -312,34 +322,16 @@ impl Ext {
     /// Data kept inside the inode: its first 60 bytes, and the rest in its "system.data"
     /// extended attribute (also inside the inode).
     fn inline(&self, ino: &[u8]) -> Vec<u8> {
-        let mut out = ino[0x28..0x28 + 60].to_vec();
-        if self.inode_size > 128 {
-            let start = 128 + le16(ino, 0x80) as usize;
-            if le32(ino, start) == 0xEA02_0000 {
-                let base = start + 4;
-                let mut p = base;
-                while p + 16 <= ino.len() && le32(ino, p) != 0 {
-                    let (name_len, index) = (ino[p] as usize, ino[p + 1]);
-                    let (off, size) = (le16(ino, p + 2) as usize, le32(ino, p + 8) as usize);
-                    if index == 7 && ino.get(p + 16..p + 16 + name_len) == Some(b"data") {
-                        if let Some(v) = ino.get(base + off..base + off + size) {
-                            out.extend_from_slice(v);
-                        }
-                        break;
-                    }
-                    p += (16 + name_len + 3) & !3;
-                }
-            }
-        }
-        out
+        ask("inline_data", vec![Val::Bytes(ino.to_vec())]).map_or(Vec::new(), |v| v.byte_list())
     }
 
-    /// `len` bytes from `at` of a file (or folder).
-    fn read_data(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, n: u32, ino: &[u8], at: u64, len: usize) -> Result<Vec<u8>, FsError> {
-        if le32(ino, 0x20) & FL_INLINE != 0 {
+    /// `len` bytes from `at` of a file (or folder); `inline`: its data is inside the inode.
+    #[allow(clippy::too_many_arguments)]
+    fn read_data(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, n: u32, ino: &[u8], inline: bool, at: u64, len: usize) -> Result<Vec<u8>, FsError> {
+        if inline {
             let data = self.inline(ino);
             let a = (at as usize).min(data.len());
-            let mut out = data[a..(a + len).min(data.len())].to_vec();
+            let mut out = data[a..a.saturating_add(len).min(data.len())].to_vec();
             out.resize(len, 0);
             return Ok(out);
         }
@@ -355,13 +347,14 @@ impl Ext {
         let bs = self.block as u64;
         let end = at + len as u64;
         for (first, count, phys) in runs {
-            let (r0, r1) = (first * bs, (first + count) * bs);
+            let (r0, r1) = (first.saturating_mul(bs), first.saturating_add(count).saturating_mul(bs));
             if r1 <= at || r0 >= end {
                 continue;
             }
             let Some(phys) = phys else { continue };
             let (a, z) = (at.max(r0), end.min(r1));
-            let piece = self.read_volume(io, dev, phys * bs + (a - r0), (z - a) as usize)?;
+            let from = phys.checked_mul(bs).and_then(|p| p.checked_add(a - r0)).ok_or(FsError::Corrupt)?;
+            let piece = self.read_volume(io, dev, from, (z - a) as usize)?;
             out[(a - at) as usize..(z - at) as usize].copy_from_slice(&piece);
         }
         Ok(out)
@@ -370,49 +363,47 @@ impl Ext {
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let n = Self::number(dir);
         let ino = self.inode(io, dev, n)?;
-        if le16(&ino, 0) & 0xF000 != 0x4000 {
+        let (kind, size, inline) = facts(&ino).ok_or(FsError::Corrupt)?;
+        if kind != 4 {
             return Err(FsError::Corrupt);
         }
-        let size = Self::size_of(&ino).min(256 << 20);
-        let inline = le32(&ino, 0x20) & FL_INLINE != 0;
-        let data = if inline { self.inline(&ino) } else { self.read_data(io, dev, n, &ino, 0, size as usize)? };
+        let size = size.min(256 << 20);
+        let data = if inline { self.inline(&ino) } else { self.read_data(io, dev, n, &ino, false, 0, size as usize)? };
         // Inline folders start with the parent's number; then names, as in a block.
         let (data, step) = if inline { (data.get(4..).unwrap_or(&[]).to_vec(), data.len().max(1)) } else { (data, self.block) };
-        let mut names: Vec<(u32, String)> = Vec::new();
-        for chunk in data.chunks(step) {
-            let mut p = 0usize;
-            while p + 8 <= chunk.len() {
-                let (child, rec) = (le32(chunk, p), le16(chunk, p + 4) as usize);
-                let name_len = if self.incompat & FILETYPE != 0 { chunk[p + 6] as usize } else { le16(chunk, p + 6) as usize };
-                if rec < 8 || p + rec > chunk.len() {
-                    break;
-                }
-                if child != 0 && name_len > 0 && p + 8 + name_len <= chunk.len() {
-                    let name = String::from_utf8_lossy(&chunk[p + 8..p + 8 + name_len]).into_owned();
-                    if !name.starts_with('.') && name != "lost+found" {
-                        names.push((child, name));
-                    }
-                }
-                p += rec;
-            }
-        }
-        let mut out = Vec::new();
-        for (child, name) in names {
-            let Ok(ci) = self.inode(io, dev, child) else { continue };
-            let kind = le16(&ci, 0) & 0xF000;
-            if (kind != 0x4000 && kind != 0x8000) || le32(&ci, 0x20) & FL_ENCRYPT != 0 {
+        // The names in it, and each one's inode's number.
+        let Some(Val::List(named)) = ask("dir_names", vec![Val::Bytes(data), Val::Whole(step as i64), Val::Truth(self.incompat & FILETYPE != 0)]) else { return Err(FsError::Corrupt) };
+        // Their inodes, one after another (those that can be read), for the part to say
+        // what each is.
+        let mut names: Vec<(u32, String)> = Vec::with_capacity(named.len());
+        let mut inodes: Vec<u8> = Vec::with_capacity(named.len() * self.inode_size);
+        for entry in named {
+            let Val::Record(_, mut fields) = entry else { continue };
+            if fields.len() < 2 {
                 continue;
             }
-            let is_dir = kind == 0x4000;
-            out.push(DirEntry {
-                name,
-                is_dir,
-                size: if is_dir { 0 } else { Self::size_of(&ci) },
-                first_cluster: child,
-                contiguous: false,
-                loc: vec![child as u64],
-                mtime: unix_to_fat(le32(&ci, 0x10) as i64),
-            });
+            let child = fields[0].whole() as u32;
+            // (Read where it goes among the others; taken off again if it can't be read.)
+            let had = inodes.len();
+            inodes.resize(had + self.inode_size, 0);
+            if self.inode_into(io, dev, child, &mut inodes[had..]).is_err() {
+                inodes.truncate(had);
+                continue;
+            }
+            let name = match core::mem::replace(&mut fields[1], Val::Nothing) {
+                Val::Text(name) => name,
+                _ => String::new(),
+            };
+            names.push((child, name));
+        }
+        let said = ask("listed", vec![Val::Bytes(inodes), Val::Whole(self.inode_size as i64)]).ok_or(FsError::Corrupt)?.wholes();
+        let mut out = Vec::with_capacity(names.len());
+        for ((child, name), what) in names.into_iter().zip(said.chunks_exact(3)) {
+            // (Shown: files and folders; not links, devices, or what's encrypted.)
+            if what[0] == 0 {
+                continue;
+            }
+            out.push(DirEntry { name, is_dir: what[0] == 2, size: what[1] as u64, first_cluster: child, contiguous: false, loc: vec![child as u64], mtime: what[2] as u32 });
         }
         Ok(out)
     }
@@ -420,33 +411,15 @@ impl Ext {
     pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, len: usize) -> Result<Vec<u8>, FsError> {
         let n = Self::number(file);
         let ino = self.inode(io, dev, n)?;
-        let size = Self::size_of(&ino);
+        let (_, size, inline) = facts(&ino).ok_or(FsError::Corrupt)?;
         if offset >= size {
             return Ok(Vec::new());
         }
         let len = len.min((size - offset) as usize);
-        self.read_data(io, dev, n, &ino, offset, len)
+        self.read_data(io, dev, n, &ino, inline, offset, len)
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry) -> Result<Vec<u8>, FsError> {
         self.read_part(io, dev, file, 0, file.size as usize)
     }
-}
-
-/// Add block `phys` at file block `at` (0: a hole), joining it to the run before when it
-/// follows on.
-fn push(out: &mut Vec<Run>, at: u64, phys: u64) {
-    let phys = (phys != 0).then_some(phys);
-    if let Some(last) = out.last_mut() {
-        let follows = match (last.2, phys) {
-            (Some(p), Some(q)) => p + last.1 == q,
-            (None, None) => true,
-            _ => false,
-        };
-        if follows && last.0 + last.1 == at {
-            last.1 += 1;
-            return;
-        }
-    }
-    out.push((at, 1, phys));
 }

@@ -455,7 +455,7 @@ impl Ext {
             kprintln!("ext4: Theos can't add to this folder (inline, encrypted or case-folded)");
             return Err(FsError::ReadOnly);
         }
-        if self.list(io, dev, dir)?.iter().any(|e| e.name == name) || name.starts_with('.') && self.raw_names(io, dev, parent)?.iter().any(|n| n == name) {
+        if self.name_taken(io, dev, &pino, name)? {
             return Err(FsError::Exists);
         }
         let sb = self.load_sb(io, dev)?;
@@ -590,45 +590,36 @@ impl Ext {
         Ok(())
     }
 
-    /// Every name in a folder, hidden ones too.
-    fn raw_names(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: u32) -> Result<Vec<String>, FsError> {
-        let ino = self.inode(io, dev, dir)?;
-        let data = self.read_dir_data(io, dev, dir, &ino)?;
-        let mut out = Vec::new();
-        for chunk in data.chunks(self.block) {
-            let mut p = 0;
-            while p + 8 <= chunk.len() {
-                let rec = le16(chunk, p + 4) as usize;
-                let n = chunk[p + 6] as usize;
-                if rec < 8 {
-                    break;
-                }
-                if le32(chunk, p) != 0 && p + 8 + n <= chunk.len() {
-                    out.push(String::from_utf8_lossy(&chunk[p + 8..p + 8 + n]).into_owned());
-                }
-                p += rec;
-            }
-        }
-        Ok(out)
-    }
-
-    fn read_dir_data(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, _n: u32, ino: &[u8]) -> Result<Vec<u8>, FsError> {
-        let runs = self.runs(io, dev, ino)?;
-        let size = Self::size_of(ino) as usize;
-        let mut out = vec![0u8; size];
-        for (first, count, phys) in runs {
+    /// Whether a folder has `name` already, among every name in its blocks. Those Theos
+    /// doesn't show are taken too (a link's, a device's, an encrypted file's, hidden ones,
+    /// "lost+found"): a second entry of a name is what Linux's checker calls damage. (Until
+    /// 22 December 2026 only the names shown and the hidden ones were looked through, by
+    /// listing the folder, which reads every name's inode.)
+    fn name_taken(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, pino: &[u8], name: &str) -> Result<bool, FsError> {
+        let blocks = Self::size_of(pino).div_ceil(self.block as u64);
+        for (first, count, phys) in self.runs(io, dev, pino)? {
             let Some(phys) = phys else { continue };
             for k in 0..count {
-                let at = ((first + k) as usize) * self.block;
-                if at >= size {
+                if first + k >= blocks {
                     break;
                 }
-                let blk = self.read_volume(io, dev, (phys + k) * self.block as u64, self.block)?;
-                let n = self.block.min(size - at);
-                out[at..at + n].copy_from_slice(&blk[..n]);
+                let at = phys.checked_add(k).and_then(|b| b.checked_mul(self.block as u64)).ok_or(FsError::Corrupt)?;
+                let blk = self.read_volume(io, dev, at, self.block)?;
+                let mut p = 0;
+                while p + 8 <= blk.len() {
+                    let rec = le16(&blk, p + 4) as usize;
+                    let n = blk[p + 6] as usize;
+                    if rec < 8 {
+                        break;
+                    }
+                    if le32(&blk, p) != 0 && p + 8 + n <= blk.len() && &blk[p + 8..p + 8 + n] == name.as_bytes() {
+                        return Ok(true);
+                    }
+                    p += rec;
+                }
             }
         }
-        Ok(out)
+        Ok(false)
     }
 
     #[allow(clippy::too_many_arguments)]

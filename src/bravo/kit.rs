@@ -714,7 +714,18 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             all.copy_from_slice(&b);
             Value::Number(f64::from_le_bytes(all))
         }),
-        "text_at" => part(whole(2), 1 << 24).map(|b| Value::Text(Counted::new(String::from(String::from_utf8_lossy(&b))))),
+        // (Made straight from where the bytes lie: no row of its own for them between.)
+        "text_at" => (|| {
+            let bytes = bytes_seen(args.first())?;
+            let (place, count) = (whole(1), whole(2));
+            if !(1..=1 << 24).contains(&count) {
+                return Err(format!("`{}` takes from 1 to {} bytes at a time, and {} were asked for", function, 1 << 24, count));
+            }
+            if place < 1 || place as u64 + count as u64 - 1 > bytes.len() as u64 {
+                return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
+            }
+            Ok(Value::Text(Counted::new(String::from_utf8_lossy(&bytes[place as usize - 1..(place + count) as usize - 1]).into_owned())))
+        })(),
         // (So many bytes from a place, none to all of them: a row of its own.)
         "bytes_at" => (|| {
             let bytes = bytes_seen(args.first())?;

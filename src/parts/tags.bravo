@@ -626,8 +626,8 @@ function frame(change t: Tags, id: text, f: list of byte)
         let enc = f[1]
         let rest = past_string(f, 4, n, enc)
         var e: list of byte = [enc]
-        for i from rest to n - 1
-            add(change e, f[i + 1])
+        if rest < n then
+            e = e & bytes_at(f, rest + 1, n - rest)
         end
         set(change t, "comment", id3_text(e, 0, count(e)))
     else if id is "APIC" and not t.has_cover and n > 4 then
@@ -815,9 +815,8 @@ function ogg_comments(pieces: list of Piece, size: whole, change t: Tags) can fa
                 -- (Rust's slice would stop here too: the page has less than its laces say.)
                 fail "a page shorter than its laces"
             end
-            for i from off to stop - 1
-                add(change partial, data[i + 1])
-            end
+            -- (The lace's bytes after what the packet has so far, all at once.)
+            partial = partial & bytes_at(data, off + 1, stop - off)
             off = off + l
             if l < 255 then
                 add(change packets, partial)
@@ -1263,9 +1262,7 @@ function photo_bytes(pieces: list of Piece, size: whole, at: whole, n: whole) re
         if upto <= i then
             fail "a photo's bytes that couldn't be read"
         end
-        for k from i to upto - 1
-            add(change out, piece[k - b + 1])
-        end
+        out = out & bytes_at(piece, i - b + 1, upto - i)
         i = upto
     end
     return out
