@@ -1567,12 +1567,22 @@ Kids mode.
   disks, and a home NAS's disks moved to the PC) and on a Mac (HFS+, "Mac OS Extended": Macs
   from 1998 to 2017, external drives, and Time Machine backup drives, whose backed-up folders
   show their files) are read like any other drive, also the Mac's older partition map and
-  Mac OS 9's wrapped volumes. Hidden files (names starting with a dot) aren't shown.
+  Mac OS 9's wrapped volumes. Hidden files (names starting with a dot) aren't shown. What a
+  Linux drive's bytes say is worked out by the kernel's part in Bravo `src/parts/ext.bravo`
+  (since 22 December 2026), and a drive that says something impossible of itself (that it's
+  longer than can be counted, or that a group's descriptor is bigger than a block) isn't
+  taken for a Linux drive, and one that places a table of inodes where nothing can be is
+  read as damaged there, where each of those could have stopped Theos before.
   **Copies can be added to them** (new): Files' "Copy to USB" and Backup add files and folders
   to a Linux or Mac USB drive the way they do to any other; as everywhere, nothing that's on
   the drive is changed or deleted. Names keep their accents and any language (stored the way
   a Mac stores them), new files belong to whoever owns the drive's folders, and a big folder
-  (thousands of files) takes more as Linux's own index would. Theos writes only to a drive
+  (thousands of files) takes more as Linux's own index would. A name the folder already
+  has is never written a second time, also when it belongs to something Theos doesn't
+  show, such as a link (since 22 December 2026; before, a file of a link's name was added
+  beside it, which Linux's checker calls damage), and adding to a big folder no longer
+  reads every file in it first (300 files into a folder of 3,000: 69 ms where it took
+  1,252). Theos writes only to a drive
   that was put away properly (Linux's "clean", a Mac's journal empty) and marks it "in use"
   while it writes, so if the power goes out part way, Linux or the Mac checks it before using
   it. Not written to: a drive left in use or locked, Linux drives using quotas and alike, and

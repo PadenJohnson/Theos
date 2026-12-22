@@ -117,6 +117,8 @@ may point the other way now.)
 - [Machine code that needn't be left (2026-12-21, late)](#machine-code-that-neednt-be-left-2026-12-21-late)
 - [NTFS's reading in Bravo (2026-12-22)](#ntfss-reading-in-bravo-2026-12-22)
 - [Frames that cost what they use (2026-12-22, later)](#frames-that-cost-what-they-use-2026-12-22-later)
+- [ext2/3/4's reading in Bravo (2026-12-22, night)](#ext234s-reading-in-bravo-2026-12-22-night)
+- [The songs' tags, looked at for speed (2026-12-22, night)](#the-songs-tags-looked-at-for-speed-2026-12-22-night)
 
 **Games and 3D**
 
@@ -5878,6 +5880,228 @@ working its fan, and a laptop's lid and brightness; `selftest=copyto` on a FAT32
 and an exFAT card; and the NTFS volume of holes' 5,934 files read as the old Rust reads
 them. In the ARM test machine: the other NTFS volume's 4,520 files the same, and the
 Calendar (a Bravo app) made ready in 127 ms and drawn as it should be.
+
+## ext2/3/4's reading in Bravo (2026-12-22, night)
+
+Linux's own file systems, the second of the file systems taken hardest first: what an ext2,
+ext3 or ext4 volume's bytes say is worked out by a kernel part, `src/parts/ext.bravo` (500
+lines): whether a superblock is one and the volume's sizes and features (blocks of 1 KB to
+64 KB, inodes of 128 bytes and up, 32- and 64-bit block counts, which of the three it is);
+which groups keep a copy of the superblock; where a group's descriptor lies, after the
+superblock or, with "meta_bg", at the start of the groups it describes, and where it says
+the group's table of inodes is; what an inode says of its file (its kind, length, when it
+was changed, whether it's encrypted, where its data is); block numbers joined into runs,
+holes among them; a node of an extent tree, with the runs set aside but not written; data
+kept inside an inode (its first sixty bytes and the rest in an attribute); the names in a
+folder's blocks, with and without a byte for each file's kind; and a time as FAT writes
+one.
+
+The Rust keeps what moves bytes and what it holds in memory: reading blocks and inodes,
+following block maps from a list to the lists below it and an extent tree from a node to
+its children, a file's pieces put together with holes read as noughts, the last file's
+runs, and where the groups' tables of inodes are once found. `fs/ext4.rs` went from 452
+lines to 427: less than NTFS's reader lost, the going from block to block being most of
+what an ext reader is. The writer (`fs/ext4w.rs`, still Rust, next) uses the same reader,
+and so asks the part too.
+
+### Held to the Rust
+
+In the order NTFS taught: the part's functions asked one at a time first, then whole
+volumes, then mistakes made on purpose. `bravotest ext` (also in the full run) holds the
+reader as it is to the reader as it was (`src/reference/ext4.rs`):
+
+- **The part's own functions asked one at a time** with made-up bytes, each held to the
+  Rust's own function for the same: 40,000 times (seconds since 1970 around where FAT's
+  years begin and end, leap days, before 1970, any 64 bits); 20,000 superblocks, every
+  field of them of every sort, each mounted both ways (its sizes, features, name and kind
+  the same, or refused alike), and for each that mounts, 24 groups asked whether they keep
+  a superblock and six groups' tables of inodes and inodes found both ways on a drive
+  whose every byte is made from where it lies, so two readers that look in the same place
+  read the same and those that don't, don't; 20,000 rows of inodes (lengths, kinds, what's
+  shown of each); 20,000 lots of block numbers joined into runs, a list's worth at a time
+  as the reader hands them over, and onto runs that they follow on from and runs that
+  they don't (elsewhere in the file, elsewhere on the volume, a block apart, a hole);
+  20,000 leaves of extent trees; 20,000 inodes' own data, in inodes of 128, 256, 512 and
+  1,024 bytes with their attributes made every way; 6,000 files' blocks found through
+  block maps and extent trees made up for it (lists of small numbers and holes so that
+  runs join, trees up to three nodes deep); 20,000 folders' blocks of names.
+- **400 volumes made by hand in the test**, a superblock, one group and 64 inodes each:
+  blocks of 1, 2 and 4 KB, inodes of 128, 256 and 512 bytes, descriptors of 32 and 64 bytes,
+  names with and without kinds, and files and folders kept every way there is (block maps
+  with one, two and three levels of lists, extent trees with their runs in the inode, in a
+  node of their own and two nodes down, data inside the inode with and without its
+  attribute, holes), each read whole both ways as it is and damaged twelve times where its
+  superblock, descriptor, inodes, folders and maps lie.
+- **The fifteen ext volumes among this computer's disk images**, six of them made for this
+  with `mke2fs` and clean by `e2fsck`: ext2 with 1 KB blocks, 128-byte inodes and no kinds
+  in its folders, a file of holes whose last blocks are found through lists three deep;
+  ext3; ext4 as `mke2fs` makes it today; ext4 with 96 groups whose later descriptors are
+  kept apart and small files inside their inodes; ext4 without the 64-bit descriptors and
+  with 512-byte inodes; and ext4 with 64 KB blocks; each with a folder of 2,500 names,
+  names in every alphabet, and a file written every other block, in 3,000 runs. And 51
+  more places in those images where a copy of a superblock lies, each read as a volume
+  that begins there (so one whose every place is wrong). Each as it is and damaged forty
+  times in its first megabytes.
+
+All of it agrees: 166,000 made-up cases asked both ways one at a time (and within the
+superblocks' cases, 126,192 groups asked whether they keep a superblock and 63,090 tables
+of inodes and inodes found), and 7,906 readings of whole volumes (558,939 entries listed,
+477,422 reads of the drive), each file read whole and in parts.
+
+**Mistakes made on purpose.** 67 of them, one at a time, in the part (`mutate.py`, kept
+with the work files): a time an hour out, a century's leap day, blocks of 128 KB taken, the
+oldest volumes' inodes not 128 bytes, the block count's top half read without the 64-bit
+mark, a last short group not counted, powers of 7 forgotten, the later descriptors a block
+early, a table's top half read from a short descriptor, links shown as files, thirteen
+first blocks, a hole joined to the block before it, blocks set aside read as written, a
+node's place from the wrong bytes, an attribute's entry not rounded up, deleted names
+shown, a name read a byte along, and so on. Every one is caught, and every one by the
+one-at-a-time askings alone, most in a few seconds (those in a folder's names take a
+minute and a half: their askings come last). It took three passes to get there:
+
+- The first pass let four through. Three were the check's gaps: the made-up inodes for
+  "data inside the inode" were all the oldest kind, of 128 bytes, which have no
+  attributes (two mistakes), and no made-up superblock had descriptors of between 32 and
+  64 bytes (a table's top half is read only from 64 on). The fourth, and one more in the
+  next pass, couldn't be seen because the lines they changed could never matter, and
+  those lines went (below).
+- Six more were caught only by whole volumes, minutes in: the check had no asking of its
+  own for a file's blocks found through maps and trees. It has now (6,000 made-up files on
+  a drive with some blocks written over what its places would say), and all six are
+  caught at once.
+- The two refusals at mount (below) weren't held by anything at first: the check counted
+  where the Rust stopped but let the part's reader do as it liked there. Now a volume the
+  Rust stopped on must not mount.
+
+### What it found in the Rust
+
+The kernel is built to stop at a sum that doesn't fit its number, and the Rust that was
+replaced had three such sums that a drive's bytes could reach. Each would have stopped
+Theos, the first two as the drive was plugged in:
+
+- **A volume longer than 64 bits count** (`blocks * block` as it mounted): a superblock
+  with the 64-bit mark and a block count's top half of anything big. 537 of the 20,000
+  made-up superblocks. The part doesn't mount such a volume.
+- **A group's descriptor bigger than a block** (a division by nought at the first inode
+  asked for, which is the first folder listed): 85 of the made-up superblocks. The part
+  doesn't mount such a volume either; Linux refuses it too.
+- **A table of inodes placed past what 64 bits of bytes reach** (`table * block`): 6 of
+  the made-up volumes' inode reads, and 165 readings of the real volume with 64-bit
+  descriptors and 1 KB blocks, damaged at random in its first megabytes. The reader now
+  says the volume is damaged there, and what else of it can be read still is.
+
+### What changed on the way
+
+Four things in the part came from the checks and the timing, not from the Rust:
+
+- **Block numbers are joined a list at a time.** The first version gathered every block
+  number of a file (four bytes each) and had the part join them all at once: 4 MB held
+  for a file of 4 GB, and 62 ms for its million numbers where the Rust took 15. Now each
+  list's numbers are handed over as they're read, with the run the blocks before them
+  ended with, and the part keeps the run it's growing in three names until it ends:
+  38 ms, and nothing held but one list.
+- **Two guards went that could never matter**, each shown by a mistake made on purpose
+  that nothing could catch: times before 1970 were rounded down with care and then given
+  no time anyway (they're before FAT's years; now that's said first), and the attributes
+  weren't looked for in a 128-byte inode, which has no room for them (past an inode's end
+  everything reads as nought, which isn't the attributes' mark).
+- **An empty name stopped the part.** `text_at` asked for no bytes stops, and a volume
+  with no name has none: the first real volume tried didn't mount. The part asks only
+  when there's a name. (The one-at-a-time askings had only made names up to then.)
+- **The two refusals at mount** above: the part's first version mounted a volume longer
+  than can be counted with its length wrapped round, and stopped itself (a division by
+  nought, which a part survives: the reader then says "damaged") at each inode of a
+  volume with over-big descriptors. Both worked by accident; now both are said.
+
+### The writer's name check
+
+Timing the writer through the new reader showed something that was there before: for
+every file it adds, `ext4w.rs` listed the whole folder to see whether the name was taken,
+reading the inode of every name in it; and because the listing leaves out what Theos
+doesn't show, a name held by a link, a device, an encrypted file or `lost+found` wasn't
+seen. A file of a link's name was added beside it: two entries of one name, which
+`e2fsck` reports as an error (made with `mke2fs -d` from a folder with a link in it, and
+tried with the writer as it was: "Rename to note.t~0?"). The writer now looks through the
+names in the folder's own blocks (`name_taken`), every one of them, and reads no inodes:
+the link's name is refused, and the volume stays clean.
+
+It's also much quicker, which is how it was found: with the listing three and a half
+times slower through the part, the test that adds 300 files to a folder of 3,000 and
+reads them back went from 2.5 s to 7.7 s. Now, the copying alone (`cdtest ext4write`
+says how long it took), the quickest of three:
+
+| | writer and reader before | now |
+|---|---|---|
+| 300 files into an indexed folder of 3,000 | 1,252 ms | 69 ms |
+| 1,514 files onto an empty ext2 volume | 1,282 ms | 229 ms |
+| the same onto ext3 | 1,289 ms | 238 ms |
+| the same onto ext4 | 1,317 ms | 259 ms |
+| 300 files onto ext4 | 69 ms | 51 ms |
+
+Ten writes (300 and 1,514 files onto ext2, ext3, ext4 with 1 KB and 4 KB blocks, with
+descriptors kept apart and with files inside inodes, and 300 into two folders of 3,000
+with Linux's index) leave volumes byte for byte the same as the old reader and writer
+left (the tool built once more from the commit before, for this), each read back whole
+and clean by `e2fsck -fn`.
+
+### How long it takes
+
+`bravotest ext speed`, each the quickest of five on this computer (a Raspberry Pi):
+
+| | the Rust before | with the part |
+|---|---|---|
+| a volume mounted | 0.01 ms | 0.05 to 0.07 ms |
+| a folder of 2,500 names listed | 3.3 to 3.7 ms | 11.8 to 12.4 ms |
+| a 71 MB file of holes read (ext2, lists three deep) | 81 ms | 81 ms |
+| a 5 MB file in one run read (ext4) | 7.7 ms | 7.8 ms |
+| a 24 MB file in 3,000 runs read (ext4, 1 KB blocks, its tree two nodes deep) | 18.1 ms | 19.5 ms |
+| a 4 GB file's runs found through its block maps (ext3: 1,049,612 block numbers in 1,026 lists) | 15.0 ms | 37.8 ms |
+
+Files are read at the Rust's speed. Listing a folder takes three and a half times the
+Rust's time, 3.4 millionths of a second more a name, and the profile (`bravotest ext
+profile` with the profiler's map) says where: machine code is 8% of it, and over half is
+memory taken and given back. Each name is a list of bytes, then a text, then a record the
+part makes, then made again as the Rust's own values, and its inode's three numbers
+likewise. That's the same as NTFS's and FAT's listing, and the compiler's next piece (a
+part's answer handed to Rust as it is, and records made by machine code).
+
+### In the test machine
+
+The kernel reads every file of four of the volumes as the old Rust did (`selftest=files`
+logs each file's path, length and CRC-32; `bravotest ext files IMAGE` gives the same lines
+from the Rust that was replaced): as a PC, ext2 with block maps and the file found
+through lists three deep, ext4 as `mke2fs` makes it, and ext4 with 64 KB blocks; as an
+ARM computer, ext4 with 1 KB blocks, 96 groups with descriptors kept apart and small
+files inside their inodes. 2,521 files each, none different. The part is ready in 0.9 ms
+on the ARM machine, with 86,540 bytes of machine code (118,435 on the PC).
+
+The kernel's own copy test (`selftest=copyto`) adds a folder, four files and a 3.2 MB
+file in pieces to an ext2, an ext3 and an ext4 drive in the PC test machine, through the
+new reader and the writer as it is now: all read back right, and `e2fsck` finds each
+clean.
+
+## The songs' tags, looked at for speed (2026-12-22, night)
+
+The slowest part against the Rust it replaced: the test libraries' 125 songs are read in
+54.7 ms where the Rust took 2.2 (25 times; 0.44 ms a song). Looked at with
+`TAGS_PROFILE=1 bravotest tags` (only the real songs, forty times over, with how many
+askings each kind of file takes) and the profiler's map:
+
+- **Machine code is a tenth of the time.** The rest is in how the part is asked. It reads
+  no files: it's handed the pieces of a file it asks for. A song takes 3 to 9 askings, a
+  WAV file of many chunks up to 67, and each asking starts again from the file's first
+  bytes, looks through every piece handed over so far for each one it wants, and ends in a
+  failure whose words are then split to find the place and length wanted next.
+- **Done now:** three loops that copied bytes one at a time copy them at once
+  (`bytes_at`), and `text_at` makes its text straight from the bytes it's handed, with no
+  row of its own for them between (every part's names are made by it). Neither moves the
+  songs' figure (54.6 to 55.7 ms before, 54.7 after): the time isn't there.
+- **What would:** the place wanted kept in the reading's own state, and the reading taken
+  up where it left off rather than failed and begun again. It's a change to every reader
+  in the part (ID3, FLAC, Ogg, WAV, AIFF, CAF, M4A, EXIF), to be held to the Rust as
+  before. And in the kernel and the apps each asking copies every piece so far from
+  Rust's values into Bravo's: the same handing over that makes a folder's listing slow,
+  which is the compiler's next piece.
 
 # Games and 3D
 
