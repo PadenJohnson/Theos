@@ -19,8 +19,6 @@ use super::fat::{ask, entries, fat_window};
 use super::{le32, le64, BlockDev, DirEntry, FsError, VolumeIo};
 use crate::parts::Val;
 
-const ATTR_DIR: u16 = 0x10;
-const ATTR_ARCHIVE: u16 = 0x20;
 const FLAG_ALLOC: u8 = 0x01;
 const FLAG_NOFATCHAIN: u8 = 0x02;
 
@@ -28,6 +26,8 @@ struct WriteState {
     bitmap: Vec<u8>,
     bitmap_chain: Vec<u32>,
     upcase: Vec<u16>,
+    /// For every letter, the letters the up-case table turns into it (see `alike_of`).
+    alike: Vec<(u16, u16, u8)>,
     /// Clusters of the up-case table (in use, but not reachable from any directory).
     upcase_chain: Vec<u32>,
     free: u64,
@@ -52,37 +52,47 @@ pub fn is_exfat(b: &[u8]) -> bool {
 }
 
 // exFAT checksums: rotate right by one, then add (modulo 2^16 / 2^32).
-fn sum16(sum: u16, b: u8) -> u16 {
-    sum.rotate_right(1).wrapping_add(b as u16)
-}
-fn sum32(sum: u32, b: u8) -> u32 {
-    sum.rotate_right(1).wrapping_add(b as u32)
+
+/// The part that works out what's written (`fat::write_ask`), asked for bytes.
+fn write_bytes(function: &str, args: Vec<Val>) -> Result<Vec<u8>, FsError> {
+    super::fat::write_ask(function, args).map(|v| v.byte_list()).ok_or(FsError::Corrupt)
 }
 
-/// Theos's up-case table: ASCII a-z map to A-Z, everything else to itself.
-fn default_upcase() -> Vec<u16> {
-    (0u16..128).map(|c| if (b'a' as u16..=b'z' as u16).contains(&c) { c - 32 } else { c }).collect()
+/// Records of 32 bytes, one after another.
+fn records_of(b: &[u8]) -> Result<Vec<[u8; 32]>, FsError> {
+    if b.is_empty() || b.len() % 32 != 0 {
+        return Err(FsError::Corrupt);
+    }
+    Ok(b.chunks_exact(32).map(|c| c.try_into().unwrap_or([0; 32])).collect())
 }
 
-/// The same as written in a volume: compressed (0xFFFF then a count: that many characters
-/// mapping to themselves) and covering every character, as exFAT asks. Until 2026-12-11 Theos
-/// wrote only the first 128 entries, which Linux (and Windows) don't accept: they then fold
-/// accented letters by their own table, and can't open a name like "Frère Jacques" that
-/// Theos's own table hashed. The mapping is the same either way.
-fn upcase_bytes() -> Vec<u8> {
-    let mut v: alloc::vec::Vec<u16> = alloc::vec![0xFFFF, 0x61];
-    v.extend(b'A' as u16..=b'Z' as u16);
-    v.extend([0xFFFF, (0x1_0000 - 0x7B) as u16]);
-    v.iter().flat_map(|c| c.to_le_bytes()).collect()
+/// A list of UTF-16 letters (or any whole numbers) as the part takes them.
+fn units_val(units: &[u16]) -> Val {
+    Val::List(units.iter().map(|&u| Val::Whole(u as i64)).collect())
 }
 
-/// The up-case table as Theos wrote it before (128 entries, uncompressed).
-fn old_upcase_bytes() -> Vec<u8> {
-    default_upcase().iter().flat_map(|c| c.to_le_bytes()).collect()
+/// An up-case table, from a volume's bytes (`Some`) or Theos's own of old (`None`: a-z to A-Z
+/// of the first 128).
+fn upcase_from(raw: Option<&[u8]>) -> Vec<u16> {
+    let args = alloc::vec![Val::Bytes(raw.unwrap_or(&[]).to_vec()), Val::Truth(raw.is_some())];
+    super::fat::write_ask("exfat_upcase", args).map_or_else(Vec::new, |v| v.wholes().iter().map(|&u| u as u16).collect())
 }
 
-fn upcase_sum(b: &[u8]) -> u32 {
-    b.iter().fold(0u32, |s, &x| sum32(s, x))
+/// For every letter (a UTF-16 unit), the letters an up-case table turns into it: the first
+/// two, and how many there are (3 for more). A new name is looked for among the names whose
+/// letters could be up-cased to its own, which this says without up-casing every name.
+fn alike_of(upcase: &[u16]) -> Vec<(u16, u16, u8)> {
+    let mut out = alloc::vec![(0u16, 0u16, 0u8); 0x1_0000];
+    for u in 0..=0xFFFFu16 {
+        let e = &mut out[upcase.get(u as usize).copied().unwrap_or(u) as usize];
+        match e.2 {
+            0 => e.0 = u,
+            1 => e.1 = u,
+            _ => {}
+        }
+        e.2 = (e.2 + 1).min(3);
+    }
+    out
 }
 
 impl ExFat {
@@ -265,6 +275,27 @@ impl ExFat {
         Ok(entries(&found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
     }
 
+    /// The folder's entries whose names might be the one with these up-cased letters: the
+    /// part leaves out, from the records where they lie, every name of another length or with
+    /// a letter the up-case table doesn't turn into the wanted one. (Which of the rest is the
+    /// name, the caller says as it did of the whole list; a folder of thousands isn't listed
+    /// for every new file.)
+    fn like(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, up: &[u16]) -> Result<Vec<DirEntry>, FsError> {
+        let (raw, chain) = self.dir_bytes(io, dev, dir)?;
+        let (mut a, mut b) = (Vec::with_capacity(up.len()), Vec::with_capacity(up.len()));
+        for &t in up {
+            let (x, y) = match self.rw.as_ref().and_then(|w| w.alike.get(t as usize)) {
+                Some(&(x, _, 1)) => (x as i64, x as i64),
+                Some(&(x, y, 2)) => (x as i64, y as i64),
+                _ => (-1, -1),
+            };
+            a.push(Val::Whole(x));
+            b.push(Val::Whole(y));
+        }
+        let found = ask("exfat_like", vec![Val::Bytes(raw), Val::List(a), Val::List(b)]).ok_or(FsError::Corrupt)?;
+        Ok(entries(&found, &|a, b| (a..=b).map(|k| self.record_offset(&chain, k)).collect()))
+    }
+
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, f: &DirEntry) -> Result<Vec<u8>, FsError> {
         if f.size == 0 {
             return Ok(Vec::new());
@@ -363,7 +394,7 @@ impl ExFat {
         self.read_clusters(io, dev, &bitmap_chain, &mut bitmap)?;
         bitmap.truncate(need as usize);
 
-        let mut upcase = default_upcase();
+        let mut upcase = upcase_from(None);
         let mut upcase_chain = Vec::new();
         if let Some((uc_first, uc_len)) = upcase_at {
             let n = ((uc_len + cb - 1) / cb) as usize;
@@ -374,39 +405,28 @@ impl ExFat {
             raw.truncate(uc_len as usize);
             // Theos's old short table: written again whole (the same mapping, so every name's
             // hash stays right), so other computers accept it.
-            if raw == old_upcase_bytes() {
-                let new = upcase_bytes();
+            let old: Vec<u8> = upcase_from(None).iter().flat_map(|c| c.to_le_bytes()).collect();
+            if raw == old {
+                let new = write_bytes("upcase_table", Vec::new())?;
+                let new_sum = super::fat::write_ask("table_sum", alloc::vec![Val::Bytes(new.clone())]).ok_or(FsError::Corrupt)?.whole() as u32;
                 let at = raw_root.chunks_exact(32).position(|e| e[0] == 0x82);
                 if let (Some(i), true) = (at, new.len() as u64 <= cb) {
                     self.write_clusters(io, dev, &chain[..1], &new)?;
                     let mut e = [0u8; 32];
                     e.copy_from_slice(&raw_root[i * 32..i * 32 + 32]);
-                    e[4..8].copy_from_slice(&upcase_sum(&new).to_le_bytes());
+                    e[4..8].copy_from_slice(&new_sum.to_le_bytes());
                     e[24..32].copy_from_slice(&(new.len() as u64).to_le_bytes());
                     io.write_at(dev, self.record_offset(&root_chain, i), &e)?;
                     kprintln!("exfat: the up-case table written whole (it was Theos's old short one)");
                     raw = new;
                 }
             }
-            // Decode (possibly compressed: 0xFFFF, n = "n identity entries").
-            upcase.clear();
-            let vals: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-            let mut k = 0;
-            while k < vals.len() && upcase.len() < 0x10000 {
-                if vals[k] == 0xFFFF && k + 1 < vals.len() {
-                    for _ in 0..vals[k + 1] {
-                        let c = upcase.len() as u16;
-                        upcase.push(c);
-                    }
-                    k += 2;
-                } else {
-                    upcase.push(vals[k]);
-                    k += 1;
-                }
-            }
+            // Decoded (possibly compressed: 0xFFFF, n = "n identity entries").
+            upcase = upcase_from(Some(&raw));
         }
         let used: u64 = (0..self.clusters as usize).filter(|&c| bitmap[c / 8] & (1 << (c % 8)) != 0).count() as u64;
-        self.rw = Some(WriteState { bitmap, bitmap_chain, upcase, upcase_chain, free: self.clusters as u64 - used, hint: 2 });
+        let alike = alike_of(&upcase);
+        self.rw = Some(WriteState { bitmap, bitmap_chain, upcase, alike, upcase_chain, free: self.clusters as u64 - used, hint: 2 });
         Ok(())
     }
 
@@ -548,61 +568,23 @@ impl ExFat {
         io.write_at(dev, 106, &v.to_le_bytes())
     }
 
-    fn name_hash(&self, units: &[u16]) -> u16 {
-        let mut h = 0u16;
-        for &u in units {
-            let u = self.up(u);
-            h = sum16(h, u as u8);
-            h = sum16(h, (u >> 8) as u8);
-        }
-        h
-    }
-
-    fn entry_set(&self, units: &[u16], is_dir: bool, first: u32, len: u64, nofat: bool) -> Vec<[u8; 32]> {
-        let names = (units.len() + 14) / 15;
-        let mut set = Vec::new();
-        let mut f = [0u8; 32];
-        f[0] = 0x85;
-        f[1] = (1 + names) as u8;
-        f[4..6].copy_from_slice(&(if is_dir { ATTR_DIR } else { ATTR_ARCHIVE }).to_le_bytes());
+    /// A new name's File, Stream and Name records, with its hash (by the volume's up-case
+    /// table) and the set's checksum.
+    fn entry_set(&self, units: &[u16], is_dir: bool, first: u32, len: u64, nofat: bool) -> Result<Vec<[u8; 32]>, FsError> {
+        let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
         let ts = crate::rtc::fat_timestamp();
-        for off in [8usize, 12, 16] {
-            f[off..off + 4].copy_from_slice(&ts.to_le_bytes());
-        }
-        set.push(f);
-        let mut s = [0u8; 32];
-        s[0] = 0xC0;
-        s[1] = FLAG_ALLOC | if nofat { FLAG_NOFATCHAIN } else { 0 };
-        s[3] = units.len() as u8;
-        s[4..6].copy_from_slice(&self.name_hash(units).to_le_bytes());
-        s[8..16].copy_from_slice(&len.to_le_bytes());
-        s[20..24].copy_from_slice(&first.to_le_bytes());
-        s[24..32].copy_from_slice(&len.to_le_bytes());
-        set.push(s);
-        for k in 0..names {
-            let mut n = [0u8; 32];
-            n[0] = 0xC1;
-            for i in 0..15 {
-                if let Some(&u) = units.get(k * 15 + i) {
-                    n[2 + i * 2..4 + i * 2].copy_from_slice(&u.to_le_bytes());
-                }
-            }
-            set.push(n);
-        }
-        Self::fix_checksum(&mut set);
-        set
+        let args = alloc::vec![units_val(units), units_val(&up), Val::Truth(is_dir), Val::Whole(first as i64), Val::Whole(len as i64), Val::Truth(nofat), Val::Whole(ts as i64)];
+        records_of(&write_bytes("exfat_records", args)?)
     }
 
-    fn fix_checksum(set: &mut [[u8; 32]]) {
-        let mut sum = 0u16;
-        for (i, e) in set.iter().enumerate() {
-            for (j, &b) in e.iter().enumerate() {
-                if !(i == 0 && (j == 2 || j == 3)) {
-                    sum = sum16(sum, b);
-                }
-            }
+    /// A set's checksum written into its first record.
+    fn fix_checksum(set: &mut [[u8; 32]]) -> Result<(), FsError> {
+        let fixed = records_of(&write_bytes("exfat_checksum", alloc::vec![Val::Bytes(set.concat())])?)?;
+        if fixed.len() != set.len() {
+            return Err(FsError::Corrupt);
         }
-        set[0][2..4].copy_from_slice(&sum.to_le_bytes());
+        set.copy_from_slice(&fixed);
+        Ok(())
     }
 
     /// Put an entry set into a directory, growing the directory if it's full.
@@ -612,24 +594,15 @@ impl ExFat {
         let mut dir = self.refresh(io, dev, dir)?;
         for _attempt in 0..2 {
             let (raw, chain) = self.dir_bytes(io, dev, &dir)?;
-            let n = raw.len() / 32;
-            let mut run = 0;
-            for i in 0..n {
-                if raw[i * 32] & 0x80 == 0 {
-                    run += 1;
-                    if run == set.len() {
-                        let first = i + 1 - set.len();
-                        let offs: Vec<u64> = (0..set.len()).map(|k| self.record_offset(&chain, first + k)).collect();
-                        // Secondary entries first, the primary (0x85) last: the set only
-                        // becomes visible once it's complete.
-                        for k in (0..set.len()).rev() {
-                            io.write_at(dev, offs[k], &set[k])?;
-                        }
-                        return Ok(offs);
-                    }
-                } else {
-                    run = 0;
+            let first = super::fat::write_ask("free_run", alloc::vec![Val::Bytes(raw), Val::Whole(set.len() as i64), Val::Truth(true)]).ok_or(FsError::Corrupt)?.whole();
+            if first >= 0 {
+                let offs: Vec<u64> = (0..set.len()).map(|k| self.record_offset(&chain, first as usize + k)).collect();
+                // Secondary entries first, the primary (0x85) last: the set only
+                // becomes visible once it's complete.
+                for k in (0..set.len()).rev() {
+                    io.write_at(dev, offs[k], &set[k])?;
                 }
+                return Ok(offs);
             }
             dir = self.grow_dir(io, dev, &dir, &chain)?;
         }
@@ -687,7 +660,7 @@ impl ExFat {
             set[1][1] = FLAG_ALLOC | if still_contiguous { FLAG_NOFATCHAIN } else { 0 };
             set[1][8..16].copy_from_slice(&d.size.to_le_bytes());
             set[1][24..32].copy_from_slice(&d.size.to_le_bytes());
-            Self::fix_checksum(&mut set);
+            Self::fix_checksum(&mut set)?;
             for (k, &o) in dir.loc.iter().enumerate() {
                 io.write_at(dev, o, &set[k])?;
             }
@@ -705,7 +678,7 @@ impl ExFat {
             return Err(FsError::Exists);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
-        for e in self.list(io, dev, dir)? {
+        for e in self.like(io, dev, dir, &up)? {
             let other: Vec<u16> = e.name.encode_utf16().map(|u| self.up(u)).collect();
             if other == up {
                 return Err(FsError::Exists);
@@ -738,7 +711,7 @@ impl ExFat {
         dev.flush()?;
         // 3. Directory entry.
         let first = chain.first().copied().unwrap_or(0);
-        let set = self.entry_set(&units, is_dir, first, len, n > 0 && contiguous);
+        let set = self.entry_set(&units, is_dir, first, len, n > 0 && contiguous)?;
         let loc = self.add_to_dir(io, dev, dir, &set)?;
         dev.flush()?;
         self.set_dirty(io, dev, false)?;
@@ -758,7 +731,7 @@ impl ExFat {
             return Err(FsError::Exists);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
-        for e in self.list(io, dev, dir)? {
+        for e in self.like(io, dev, dir, &up)? {
             let other: Vec<u16> = e.name.encode_utf16().map(|u| self.up(u)).collect();
             if other == up {
                 return Err(FsError::Exists);
@@ -797,7 +770,7 @@ impl ExFat {
         dev.flush()?;
         let first = p.chain.first().copied().unwrap_or(0);
         let nofat = !p.chain.is_empty() && contiguous;
-        let set = self.entry_set(&p.units, false, first, p.len, nofat);
+        let set = self.entry_set(&p.units, false, first, p.len, nofat)?;
         let loc = self.add_to_dir(io, dev, &p.dir, &set)?;
         dev.flush()?;
         self.set_dirty(io, dev, false)?;
@@ -830,7 +803,7 @@ impl ExFat {
             return Err(FsError::Exists);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
-        for other in self.list(io, dev, dest)? {
+        for other in self.like(io, dev, dest, &up)? {
             let o: Vec<u16> = other.name.encode_utf16().map(|u| self.up(u)).collect();
             // Renaming to a different case of the same name is fine.
             if o == up && other.loc != e.loc {
@@ -843,10 +816,10 @@ impl ExFat {
         let len = le64(&s, 24);
         let valid = le64(&s, 8);
         self.set_dirty(io, dev, true)?;
-        let mut set = self.entry_set(&units, e.is_dir, e.first_cluster, len, e.contiguous);
+        let mut set = self.entry_set(&units, e.is_dir, e.first_cluster, len, e.contiguous)?;
         set[1][1] = s[1]; // same allocation flags
         set[1][8..16].copy_from_slice(&valid.to_le_bytes());
-        Self::fix_checksum(&mut set);
+        Self::fix_checksum(&mut set)?;
         let loc = self.add_to_dir(io, dev, dest, &set)?;
         dev.flush()?;
         for &o in &e.loc {
@@ -982,30 +955,18 @@ impl ExFat {
 /// Format `blocks` device blocks starting at `start` as an empty exFAT volume.
 pub fn format(dev: &mut dyn BlockDev, start: u64, blocks: u64, label: &str, serial: u32) -> Result<(), FsError> {
     let bs = dev.block_size();
-    let sector_shift = bs.trailing_zeros();
-    let bytes = blocks * bs as u64;
-    // 32 KiB clusters (4 KiB on small volumes).
-    let cluster_bytes: u64 = if bytes >= 256 * 1024 * 1024 { 32 * 1024 } else { 4096 };
-    let cluster_bytes = cluster_bytes.max(bs as u64);
-    let cluster_shift = (cluster_bytes / bs as u64).trailing_zeros();
-    let spc = 1u64 << cluster_shift;
-    let align = ((1024 * 1024) / bs as u64).max(spc);
-    let fat_offset = align;
-    let est_clusters = (blocks - fat_offset) / spc;
-    let fat_length = ((est_clusters + 2) * 4 + bs as u64 - 1) / bs as u64;
-    let heap_offset = (fat_offset + fat_length + align - 1) / align * align;
-    if heap_offset + 4 * spc > blocks {
+    // Where everything goes, and the bytes to write, from the part.
+    let lu: Vec<u16> = label.encode_utf16().collect();
+    let args = alloc::vec![Val::Whole(start as i64), Val::Whole(blocks as i64), Val::Whole(bs as i64), units_val(&lu), Val::Whole(serial as i64)];
+    let l = super::fat::write_ask("exfat_layout", args).ok_or(FsError::Corrupt)?;
+    let at = |k: usize| l.field(k).whole() as u64;
+    let (fat_offset, fat_length, heap_offset, clusters, cluster_bytes, cluster_shift) = (at(0), at(1), at(2), at(3) as u32, at(4), at(5));
+    let (bitmap_clusters, upcase_cluster, root_cluster) = (at(6), at(7) as u32, at(8) as u32);
+    if clusters == 0 {
         return Err(FsError::Full);
     }
-    let clusters = ((blocks - heap_offset) / spc).min(0xFFFF_FFF5) as u32;
-
-    // Layout of the heap: allocation bitmap, up-case table, root directory.
-    let bitmap_len = (clusters as u64 + 7) / 8;
-    let bitmap_clusters = ((bitmap_len + cluster_bytes - 1) / cluster_bytes) as u32;
-    let upcase: Vec<u8> = upcase_bytes();
-    let upcase_cluster = 2 + bitmap_clusters;
-    let root_cluster = upcase_cluster + 1;
-    let used = root_cluster - 1; // clusters 2..=root_cluster
+    let (fat, bitmap_head, root, region) = (l.field(9).byte_list(), l.field(10).byte_list(), l.field(12).byte_list(), l.field(13).byte_list());
+    let mut upcase = l.field(11).byte_list();
 
     let mut io = VolumeIo::new(start, bs);
     let csec = |c: u32| heap_offset + ((c as u64 - 2) << cluster_shift);
@@ -1018,89 +979,22 @@ pub fn format(dev: &mut dyn BlockDev, start: u64, blocks: u64, label: &str, seri
         io.write_sectors(dev, fat_offset + s, &zero[..n * bs])?;
         s += n as u64;
     }
-    let mut fat = vec![0u32; root_cluster as usize + 1];
-    fat[0] = 0xFFFF_FFF8;
-    fat[1] = 0xFFFF_FFFF;
-    for c in 2..2 + bitmap_clusters {
-        fat[c as usize] = if c + 1 < 2 + bitmap_clusters { c + 1 } else { 0xFFFF_FFFF };
-    }
-    fat[upcase_cluster as usize] = 0xFFFF_FFFF;
-    fat[root_cluster as usize] = 0xFFFF_FFFF;
-    let fat_bytes: Vec<u8> = fat.iter().flat_map(|v| v.to_le_bytes()).collect();
-    io.write_at(dev, fat_offset * bs as u64, &fat_bytes)?;
+    io.write_at(dev, fat_offset * bs as u64, &fat)?;
 
-    // Bitmap: zeroed, with the first `used` clusters marked.
-    let mut bitmap = vec![0u8; (bitmap_clusters as u64 * cluster_bytes) as usize];
-    for i in 0..used as usize {
-        bitmap[i / 8] |= 1 << (i % 8);
-    }
+    // Bitmap: zeroed, with the system structures' clusters marked.
+    let mut bitmap = vec![0u8; (bitmap_clusters * cluster_bytes) as usize];
+    bitmap[..bitmap_head.len()].copy_from_slice(&bitmap_head);
     for (k, chunk) in bitmap.chunks(64 * 1024).enumerate() {
         let sec = csec(2) + (k * 64 * 1024 / bs) as u64;
         io.write_sectors(dev, sec, chunk)?;
     }
 
-    // Up-case table
-    let mut uc = vec![0u8; cluster_bytes as usize];
-    uc[..upcase.len()].copy_from_slice(&upcase);
-    io.write_sectors(dev, csec(upcase_cluster), &uc)?;
-    let mut uc_sum = 0u32;
-    for &b in &upcase {
-        uc_sum = sum32(uc_sum, b);
-    }
-
-    // Root directory: label, bitmap, up-case entries.
-    let mut root = vec![0u8; cluster_bytes as usize];
-    root[0] = 0x83;
-    let lu: Vec<u16> = label.encode_utf16().take(11).collect();
-    root[1] = lu.len() as u8;
-    for (i, u) in lu.iter().enumerate() {
-        root[2 + i * 2..4 + i * 2].copy_from_slice(&u.to_le_bytes());
-    }
-    root[32] = 0x81;
-    root[32 + 20..32 + 24].copy_from_slice(&2u32.to_le_bytes());
-    root[32 + 24..32 + 32].copy_from_slice(&bitmap_len.to_le_bytes());
-    root[64] = 0x82;
-    root[64 + 4..64 + 8].copy_from_slice(&uc_sum.to_le_bytes());
-    root[64 + 20..64 + 24].copy_from_slice(&upcase_cluster.to_le_bytes());
-    root[64 + 24..64 + 32].copy_from_slice(&(upcase.len() as u64).to_le_bytes());
+    // Up-case table, then the root directory (label, bitmap, up-case entries).
+    upcase.resize(cluster_bytes as usize, 0);
+    io.write_sectors(dev, csec(upcase_cluster), &upcase)?;
     io.write_sectors(dev, csec(root_cluster), &root)?;
 
     // Boot regions (main at sector 0, backup at 12), written last.
-    let mut region = vec![0u8; 12 * bs];
-    {
-        let b = &mut region[..bs];
-        b[0..3].copy_from_slice(&[0xEB, 0x76, 0x90]);
-        b[3..11].copy_from_slice(b"EXFAT   ");
-        b[64..72].copy_from_slice(&start.to_le_bytes());
-        b[72..80].copy_from_slice(&blocks.to_le_bytes());
-        b[80..84].copy_from_slice(&(fat_offset as u32).to_le_bytes());
-        b[84..88].copy_from_slice(&(fat_length as u32).to_le_bytes());
-        b[88..92].copy_from_slice(&(heap_offset as u32).to_le_bytes());
-        b[92..96].copy_from_slice(&clusters.to_le_bytes());
-        b[96..100].copy_from_slice(&root_cluster.to_le_bytes());
-        b[100..104].copy_from_slice(&serial.to_le_bytes());
-        b[104..106].copy_from_slice(&0x0100u16.to_le_bytes());
-        b[108] = sector_shift as u8;
-        b[109] = cluster_shift as u8;
-        b[110] = 1;
-        b[111] = 0x80;
-        b[112] = 0xFF;
-        b[510] = 0x55;
-        b[511] = 0xAA;
-    }
-    for s in 1..9 {
-        region[s * bs + bs - 2] = 0x55;
-        region[s * bs + bs - 1] = 0xAA;
-    }
-    let mut sum = 0u32;
-    for (i, &b) in region[..11 * bs].iter().enumerate() {
-        if i != 106 && i != 107 && i != 112 {
-            sum = sum32(sum, b);
-        }
-    }
-    for k in 0..bs / 4 {
-        region[11 * bs + k * 4..11 * bs + k * 4 + 4].copy_from_slice(&sum.to_le_bytes());
-    }
     io.write_sectors(dev, 12, &region)?;
     io.write_sectors(dev, 0, &region)?;
     dev.flush()?;

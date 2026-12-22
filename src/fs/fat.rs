@@ -11,12 +11,18 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{le16, utf16_name, BlockDev, DirEntry, FsError, FsKind, VolumeIo};
+use super::{le16, BlockDev, DirEntry, FsError, FsKind, VolumeIo};
 use crate::parts::Val;
 
 /// One of the FAT part's functions (None: it couldn't answer).
 pub(super) fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
     crate::parts::ask("fat", function, args)
+}
+
+/// The kernel's part that works out what's written (`src/parts/fatwrite.bravo`): records,
+/// names, the FAT's entries, a fresh exFAT volume.
+pub(super) fn write_ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("fatwrite", function, args)
 }
 
 /// A folder's entries as the part gives them (`loc`: where an entry's records are, by the
@@ -250,129 +256,42 @@ impl Fat {
     }
 }
 
-/// "README  TXT" -> "README.TXT", honouring the lowercase flags Windows sets.
-fn short_name(e: &[u8]) -> String {
-    let lower_base = e[12] & 0x08 != 0;
-    let lower_ext = e[12] & 0x10 != 0;
-    let conv = |c: u8, lower: bool| -> char {
-        let c = if c == 0x05 { 0xE5 } else { c };
-        if c >= 0x80 {
-            '?'
-        } else if lower {
-            (c as char).to_ascii_lowercase()
-        } else {
-            c as char
-        }
-    };
-    let base: String = e[0..8].iter().map(|&c| conv(c, lower_base)).collect();
-    let ext: String = e[8..11].iter().map(|&c| conv(c, lower_ext)).collect();
-    let (base, ext) = (base.trim_end(), ext.trim_end());
-    let mut s = String::from(base);
-    if !ext.is_empty() {
-        s.push('.');
-        s.push_str(ext);
-    }
-    let _ = vec![0u8; 0];
-    s
-}
-
 // ---- writing (add-only) --------------------------------------------------------------
+// (What the records and the FAT's entries say is worked out by the part `fatwrite`; here the
+// sectors are read and written.)
 
-fn is_83_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "!#$%&'()-@^_`{}~".contains(c)
-}
-
-/// Choose the 8.3 short name stored next to a long name.
-/// Returns (short name, needs long-name entries, lowercase flags).
-fn make_short_name(long: &str, used: &[[u8; 11]]) -> ([u8; 11], bool, u8) {
-    let (base, ext) = match long.rfind('.') {
-        Some(i) if i > 0 => (&long[..i], &long[i + 1..]),
-        _ => (long, ""),
-    };
-    let fits = !base.is_empty() && base.len() <= 8 && ext.len() <= 3 && base.chars().chain(ext.chars()).all(is_83_char);
-    if fits {
-        let mut sn = [b' '; 11];
-        for (i, c) in base.to_ascii_uppercase().bytes().enumerate() {
-            sn[i] = c;
-        }
-        for (i, c) in ext.to_ascii_uppercase().bytes().enumerate() {
-            sn[8 + i] = c;
-        }
-        if !used.contains(&sn) {
-            let upper = |s: &str| !s.chars().any(|c| c.is_ascii_lowercase());
-            let lower = |s: &str| !s.chars().any(|c| c.is_ascii_uppercase());
-            if upper(base) && upper(ext) {
-                return (sn, false, 0);
-            }
-            if lower(base) && lower(ext) {
-                let b = if base.chars().any(|c| c.is_ascii_alphabetic()) { 0x08 } else { 0 };
-                let e = if ext.chars().any(|c| c.is_ascii_alphabetic()) { 0x10 } else { 0 };
-                return (sn, false, b | e);
-            }
-        }
+/// A new name in a folder (its bytes), in one asking of the part: `Exists` if the folder's
+/// list shows it already (small and capital ASCII letters the same); else the 8.3 short name
+/// stored next to it, chosen among those the folder uses: (short name, needs long-name
+/// entries, lowercase flags).
+fn new_name(long: &str, folder: Vec<u8>) -> Result<([u8; 11], bool, u8), FsError> {
+    let v = write_ask("fat_new_name", alloc::vec![Val::Bytes(folder), Val::Text(String::from(long))]).ok_or(FsError::Corrupt)?;
+    if v.field(0).truth() {
+        return Err(FsError::Exists);
     }
-    let clean = |s: &str, n: usize| -> Vec<u8> {
-        s.chars().filter(|c| c.is_ascii() && is_83_char(c.to_ascii_uppercase())).map(|c| c.to_ascii_uppercase() as u8).take(n).collect()
-    };
-    let (b, e) = (clean(base, 6), clean(ext, 3));
-    for n in 1..100_000u32 {
-        let tail = alloc::format!("~{}", n);
-        let mut sn = [b' '; 11];
-        let keep = (8 - tail.len()).min(b.len());
-        sn[..keep].copy_from_slice(&b[..keep]);
-        sn[keep..keep + tail.len()].copy_from_slice(tail.as_bytes());
-        sn[8..8 + e.len()].copy_from_slice(&e);
-        if !used.contains(&sn) {
-            return (sn, true, 0);
-        }
-    }
-    ([b'_'; 11], true, 0)
+    let short = v.field(1);
+    let sn: [u8; 11] = short.field(0).byte_list().try_into().map_err(|_| FsError::Corrupt)?;
+    Ok((sn, short.field(1).truth(), short.field(2).whole() as u8))
 }
 
 /// Long-name entries (last piece first) followed by the short entry.
-fn dir_entries(name: &str, sn: [u8; 11], lfn: bool, flags: u8, attr: u8, cluster: u32, size: u32) -> Vec<[u8; 32]> {
-    let mut out = Vec::new();
-    if lfn {
-        let mut units: Vec<u16> = name.encode_utf16().collect();
-        if units.len() % 13 != 0 {
-            units.push(0);
-        }
-        while units.len() % 13 != 0 {
-            units.push(0xFFFF);
-        }
-        let n = units.len() / 13;
-        let mut sum: u8 = 0;
-        for &c in &sn {
-            sum = (sum >> 1 | sum << 7).wrapping_add(c);
-        }
-        for seq in (1..=n).rev() {
-            let chunk = &units[(seq - 1) * 13..seq * 13];
-            let mut e = [0u8; 32];
-            e[0] = seq as u8 | if seq == n { 0x40 } else { 0 };
-            e[11] = 0x0F;
-            e[13] = sum;
-            for (k, off) in [1usize, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30].iter().enumerate() {
-                e[*off..*off + 2].copy_from_slice(&chunk[k].to_le_bytes());
-            }
-            out.push(e);
-        }
-    }
+fn dir_entries(name: &str, sn: [u8; 11], lfn: bool, flags: u8, attr: u8, cluster: u32, size: u32) -> Result<Vec<[u8; 32]>, FsError> {
     let ts = crate::rtc::fat_timestamp();
-    let (time, date) = ((ts & 0xFFFF) as u16, (ts >> 16) as u16);
-    let mut e = [0u8; 32];
-    e[..11].copy_from_slice(&sn);
-    e[11] = attr;
-    e[12] = flags;
-    e[14..16].copy_from_slice(&time.to_le_bytes());
-    e[16..18].copy_from_slice(&date.to_le_bytes());
-    e[18..20].copy_from_slice(&date.to_le_bytes());
-    e[20..22].copy_from_slice(&((cluster >> 16) as u16).to_le_bytes());
-    e[22..24].copy_from_slice(&time.to_le_bytes());
-    e[24..26].copy_from_slice(&date.to_le_bytes());
-    e[26..28].copy_from_slice(&(cluster as u16).to_le_bytes());
-    e[28..32].copy_from_slice(&size.to_le_bytes());
-    out.push(e);
-    out
+    let args = alloc::vec![
+        Val::Text(String::from(name)),
+        Val::Bytes(sn.to_vec()),
+        Val::Truth(lfn),
+        Val::Whole(flags as i64),
+        Val::Whole(attr as i64),
+        Val::Whole(cluster as i64),
+        Val::Whole(size as i64),
+        Val::Whole(ts as i64),
+    ];
+    let b = write_ask("fat_records", args).ok_or(FsError::Corrupt)?.byte_list();
+    if b.is_empty() || b.len() % 32 != 0 {
+        return Err(FsError::Corrupt);
+    }
+    Ok(b.chunks_exact(32).map(|c| c.try_into().unwrap_or([0; 32])).collect())
 }
 
 impl Fat {
@@ -411,27 +330,50 @@ impl Fat {
         })
     }
 
+    /// The FAT's kind as the part names it, and where cluster `c`'s entry is in the FAT.
+    fn kind_number(&self) -> i64 {
+        match self.kind {
+            FsKind::Fat32 => 32,
+            FsKind::Fat16 => 16,
+            _ => 12,
+        }
+    }
+    fn entry_off(&self, c: u32) -> u64 {
+        match self.kind {
+            FsKind::Fat32 => c as u64 * 4,
+            FsKind::Fat16 => c as u64 * 2,
+            _ => c as u64 + c as u64 / 2,
+        }
+    }
+
+    /// A stretch of the FAT read from `start` with entries set (`sets`: cluster, value), as
+    /// the part packs them.
+    fn cells(&self, window: Vec<u8>, start: u64, sets: &[(u32, u32)]) -> Result<Vec<u8>, FsError> {
+        let mut pairs = Vec::with_capacity(sets.len() * 2);
+        for &(c, v) in sets {
+            pairs.push(Val::Whole(c as i64));
+            pairs.push(Val::Whole(v as i64));
+        }
+        let len = window.len();
+        let out = write_ask("fat_cells", alloc::vec![Val::Bytes(window), Val::Whole(self.kind_number()), Val::Whole(start as i64), Val::List(pairs)]).ok_or(FsError::Corrupt)?.byte_list();
+        if out.len() != len {
+            return Err(FsError::Corrupt);
+        }
+        Ok(out)
+    }
+
     /// Set a FAT entry in every copy of the FAT.
     fn fat_set(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, c: u32, v: u32) -> Result<(), FsError> {
+        let at = self.entry_off(c);
         for k in 0..self.num_fats {
             let base = (self.fat_start + k * self.fat_size) * self.bps;
-            match self.kind {
-                FsKind::Fat32 => {
-                    let mut b = [0u8; 4];
-                    io.read_at(dev, base + c as u64 * 4, &mut b)?;
-                    let old = u32::from_le_bytes(b);
-                    io.write_at(dev, base + c as u64 * 4, &((old & 0xF000_0000) | (v & 0x0FFF_FFFF)).to_le_bytes())?;
-                }
-                FsKind::Fat16 => io.write_at(dev, base + c as u64 * 2, &(v as u16).to_le_bytes())?,
-                _ => {
-                    let off = base + c as u64 + c as u64 / 2;
-                    let mut b = [0u8; 2];
-                    io.read_at(dev, off, &mut b)?;
-                    let old = u16::from_le_bytes(b);
-                    let new = if c & 1 == 1 { (old & 0x000F) | ((v as u16) << 4) } else { (old & 0xF000) | (v as u16 & 0x0FFF) };
-                    io.write_at(dev, off, &new.to_le_bytes())?;
-                }
+            // (A FAT16 entry is the whole two bytes: nothing of it kept.)
+            let mut b = alloc::vec![0u8; if self.kind == FsKind::Fat32 { 4 } else { 2 }];
+            if self.kind != FsKind::Fat16 {
+                io.read_at(dev, base + at, &mut b)?;
             }
+            let new = self.cells(b, at, &[(c, v)])?;
+            io.write_at(dev, base + at, &new)?;
         }
         Ok(())
     }
@@ -465,13 +407,7 @@ impl Fat {
     /// (per FAT copy) instead of once per cluster.
     fn fat_set_many(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, mut sets: Vec<(u32, u32)>) -> Result<(), FsError> {
         sets.sort_by_key(|s| s.0);
-        let entry_off = |c: u32| -> u64 {
-            match self.kind {
-                FsKind::Fat32 => c as u64 * 4,
-                FsKind::Fat16 => c as u64 * 2,
-                _ => c as u64 + c as u64 / 2,
-            }
-        };
+        let entry_off = |c: u32| self.entry_off(c);
         const WINDOW: u64 = 128 * 1024;
         let mut i = 0;
         while i < sets.len() {
@@ -485,21 +421,7 @@ impl Fat {
                 let base = (self.fat_start + k * self.fat_size) * self.bps;
                 let mut buf = vec![0u8; (end - start) as usize];
                 io.read_at(dev, base + start, &mut buf)?;
-                for &(c, v) in &sets[i..j] {
-                    let o = (entry_off(c) - start) as usize;
-                    match self.kind {
-                        FsKind::Fat32 => {
-                            let old = u32::from_le_bytes(buf[o..o + 4].try_into().unwrap());
-                            buf[o..o + 4].copy_from_slice(&((old & 0xF000_0000) | (v & 0x0FFF_FFFF)).to_le_bytes());
-                        }
-                        FsKind::Fat16 => buf[o..o + 2].copy_from_slice(&(v as u16).to_le_bytes()),
-                        _ => {
-                            let old = u16::from_le_bytes([buf[o], buf[o + 1]]);
-                            let new = if c & 1 == 1 { (old & 0x000F) | ((v as u16) << 4) } else { (old & 0xF000) | (v as u16 & 0x0FFF) };
-                            buf[o..o + 2].copy_from_slice(&new.to_le_bytes());
-                        }
-                    }
-                }
+                let buf = self.cells(buf, start, &sets[i..j])?;
                 io.write_at(dev, base + start, &buf)?;
             }
             i = j;
@@ -566,22 +488,13 @@ impl Fat {
         for _ in 0..2 {
             let raw = self.dir_bytes(io, dev, dir)?;
             let chain = self.dir_clusters(io, dev, dir)?;
-            let mut run = 0;
-            for i in 0..raw.len() / 32 {
-                let b = raw[i * 32];
-                if b == 0x00 || b == 0xE5 {
-                    run += 1;
-                    if run == ents.len() {
-                        let first = i + 1 - ents.len();
-                        for (k, e) in ents.iter().enumerate() {
-                            let off = self.record_offset(dir, &chain, first + k).ok_or(FsError::Corrupt)?;
-                            io.write_at(dev, off, e)?;
-                        }
-                        return Ok(());
-                    }
-                } else {
-                    run = 0;
+            let first = write_ask("free_run", alloc::vec![Val::Bytes(raw), Val::Whole(ents.len() as i64), Val::Truth(false)]).ok_or(FsError::Corrupt)?.whole();
+            if first >= 0 {
+                for (k, e) in ents.iter().enumerate() {
+                    let off = self.record_offset(dir, &chain, first as usize + k).ok_or(FsError::Corrupt)?;
+                    io.write_at(dev, off, e)?;
                 }
+                return Ok(());
             }
             // Full: add a cluster (impossible for the fixed FAT12/16 root folder).
             let last = *chain.last().ok_or(FsError::Full)?;
@@ -601,15 +514,7 @@ impl Fat {
             return Err(FsError::Exists);
         }
         let raw = self.dir_bytes(io, dev, dir)?;
-        if self.list(io, dev, dir)?.iter().any(|e| e.name.eq_ignore_ascii_case(name)) {
-            return Err(FsError::Exists);
-        }
-        let used: Vec<[u8; 11]> = raw
-            .chunks_exact(32)
-            .filter(|e| e[0] != 0 && e[0] != 0xE5 && e[11] != 0x0F)
-            .map(|e| e[..11].try_into().unwrap())
-            .collect();
-        let (sn, lfn, flags) = make_short_name(name, &used);
+        let (sn, lfn, flags) = new_name(name, raw)?;
         if data.map_or(false, |d| d.len() as u64 > u32::MAX as u64) {
             return Err(FsError::TooBig);
         }
@@ -632,9 +537,9 @@ impl Fat {
                 let parent = if dir.first_cluster == self.root_cluster && self.kind == FsKind::Fat32 { 0 } else { dir.first_cluster };
                 let mut dot = [b' '; 11];
                 dot[0] = b'.';
-                let mut body = dir_entries(".", dot, false, 0, 0x10, c, 0);
+                let mut body = dir_entries(".", dot, false, 0, 0x10, c, 0)?;
                 dot[1] = b'.';
-                body.extend(dir_entries("..", dot, false, 0, 0x10, parent, 0));
+                body.extend(dir_entries("..", dot, false, 0, 0x10, parent, 0)?);
                 let bytes: Vec<u8> = body.concat();
                 self.write_clusters(io, dev, &[c], &bytes)?;
                 dev.flush()?;
@@ -644,7 +549,7 @@ impl Fat {
         };
         dev.flush()?;
         let first = chain.first().copied().unwrap_or(0);
-        self.add_entries(io, dev, dir, &dir_entries(name, sn, lfn, flags, attr, first, size))?;
+        self.add_entries(io, dev, dir, &dir_entries(name, sn, lfn, flags, attr, first, size)?)?;
         dev.flush()?;
         Ok(DirEntry { name: String::from(name), is_dir: data.is_none(), size: size as u64, first_cluster: first, contiguous: false, loc: Vec::new(), mtime: crate::rtc::fat_timestamp() })
     }
@@ -668,58 +573,18 @@ impl Fat {
     fn records(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, want: &str) -> Result<Option<(Vec<u64>, u64, [u8; 32])>, FsError> {
         let raw = self.dir_bytes(io, dev, dir)?;
         let chain = self.dir_clusters(io, dev, dir)?;
-        let mut lfn: Vec<(usize, u8, [u16; 13])> = Vec::new();
-        let mut lfn_sum = 0u8;
-        for (i, e) in raw.chunks_exact(32).enumerate() {
-            if e[0] == 0x00 {
-                break;
-            }
-            if e[0] == 0xE5 {
-                lfn.clear();
-                continue;
-            }
-            if e[11] & 0x3F == 0x0F {
-                let mut chars = [0u16; 13];
-                for (k, off) in [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30].iter().enumerate() {
-                    chars[k] = le16(e, *off);
-                }
-                if e[0] & 0x40 != 0 {
-                    lfn.clear();
-                }
-                lfn_sum = e[13];
-                lfn.push((i, e[0] & 0x1F, chars));
-                continue;
-            }
-            if e[11] & 0x08 != 0 {
-                lfn.clear();
-                continue;
-            }
-            let mut sum: u8 = 0;
-            for &c in &e[0..11] {
-                sum = (sum >> 1 | sum << 7).wrapping_add(c);
-            }
-            let has_lfn = !lfn.is_empty() && sum == lfn_sum;
-            let name = if has_lfn {
-                let mut parts = lfn.clone();
-                parts.sort_by_key(|(_, ord, _)| *ord);
-                let units: Vec<u16> = parts.iter().flat_map(|(_, _, c)| c.iter().copied()).collect();
-                utf16_name(&units)
-            } else {
-                short_name(e)
-            };
-            if name.eq_ignore_ascii_case(want) {
-                let mut offs = Vec::new();
-                if has_lfn {
-                    for (k, _, _) in &lfn {
-                        offs.push(self.record_offset(dir, &chain, *k).ok_or(FsError::Corrupt)?);
-                    }
-                }
-                let short = self.record_offset(dir, &chain, i).ok_or(FsError::Corrupt)?;
-                return Ok(Some((offs, short, e.try_into().unwrap())));
-            }
-            lfn.clear();
+        let found = write_ask("fat_find", alloc::vec![Val::Bytes(raw), Val::Text(String::from(want))]).ok_or(FsError::Corrupt)?;
+        let short = found.field(1).whole();
+        if short < 0 {
+            return Ok(None);
         }
-        Ok(None)
+        let mut offs = Vec::new();
+        for k in found.field(0).wholes() {
+            offs.push(self.record_offset(dir, &chain, k as usize).ok_or(FsError::Corrupt)?);
+        }
+        let at = self.record_offset(dir, &chain, short as usize).ok_or(FsError::Corrupt)?;
+        let e: [u8; 32] = found.field(2).byte_list().try_into().map_err(|_| FsError::Corrupt)?;
+        Ok(Some((offs, at, e)))
     }
 
     fn free_chain(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, first: u32) -> Result<(), FsError> {

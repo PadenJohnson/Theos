@@ -1,0 +1,1017 @@
+-- Writing the FAT family of file systems: what the bytes are, worked out in Bravo. A new
+-- file's or folder's records (FAT's long-name pieces with their checksum and the short
+-- record, the short name chosen as Windows chooses it; exFAT's File, Stream and Name records
+-- with the name's hash and the set's checksum), where in a folder a name's records are and
+-- where there's room for new ones, a FAT's entries packed as FAT12, FAT16 and FAT32 pack
+-- them, exFAT's up-case table, and a fresh exFAT volume's layout and first sectors. One of the kernel's parts: `src/fs/fat.rs` and
+-- `exfat.rs` read and write the sectors, in the order they did, and keep what they keep
+-- (the allocation bitmap and its search, the cache); `tools/bravotest` holds the disks they
+-- leave against the Rust's.
+
+use machine
+use "fat"
+
+-- ---- names ----------------------------------------------------------------------------------
+
+-- A text's letters as UTF-16 (a letter past FFFF as its two halves).
+function units_of(t: text) returns list of whole
+    let b = bytes_of_text(t)
+    var out: list of whole = []
+    var i = 1
+    while i <= count(b)
+        let c = b[i]
+        var cp = c
+        var more = 0
+        if c >= 240 then
+            cp = c - 240
+            more = 3
+        else if c >= 224 then
+            cp = c - 224
+            more = 2
+        else if c >= 192 then
+            cp = c - 192
+            more = 1
+        end
+        var k = 1
+        while k <= more and i + k <= count(b)
+            cp = cp * 64 + b[i + k] mod 64
+            k = k + 1
+        end
+        i = i + 1 + more
+        if cp >= 65536 then
+            add(change out, 55296 + (cp - 65536) div 1024)
+            add(change out, 56320 + (cp - 65536) mod 1024)
+        else
+            add(change out, cp)
+        end
+    end
+    return out
+end
+
+function is_83(c: whole) returns truth
+    if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) then
+        return true
+    end
+    -- !#$%&'()-@^_`{}~
+    return c is 33 or c is 35 or c is 36 or c is 37 or c is 38 or c is 39 or c is 40 or c is 41 or c is 45 or c is 64 or c is 94 or c is 95 or c is 96 or c is 123 or c is 125 or c is 126
+end
+
+function capital(c: whole) returns whole
+    if c >= 97 and c <= 122 then
+        return c - 32
+    end
+    return c
+end
+
+function all_83(b: list of byte) returns truth
+    for each c in b
+        if not is_83(c) then
+            return false
+        end
+    end
+    return true
+end
+
+function any_between(b: list of byte, lo: whole, hi: whole) returns truth
+    for each c in b
+        if c >= lo and c <= hi then
+            return true
+        end
+    end
+    return false
+end
+
+-- Is this 11-byte short name one of the folder's (a record in use that isn't a long name's
+-- piece)?
+function short_used(folder: list of byte, sn: list of byte) returns truth
+    var r = 0
+    while r + 32 <= count(folder)
+        let first = folder[r + 1]
+        if first is not 0 and first is not 229 and folder[r + 12] is not 15 then
+            var same = true
+            for k from 1 to 11
+                if folder[r + k] is not sn[k] then
+                    same = false
+                    leave
+                end
+            end
+            if same then
+                return true
+            end
+        end
+        r = r + 32
+    end
+    return false
+end
+
+-- (The ASCII letters, numbers and signs of a short name, in capitals, at most `most`.)
+function cleaned(b: list of byte, most: whole) returns list of byte
+    var out: list of byte = []
+    for each c in b
+        if count(out) >= most then
+            leave
+        end
+        if c < 128 and is_83(capital(c)) then
+            add(change out, capital(c))
+        end
+    end
+    return out
+end
+
+-- The short name a number gives: the name's first letters (as many as leave room), `~` and
+-- the number, and the ending.
+function numbered(bb: list of byte, ee: list of byte, n: whole) returns list of byte
+    let tail = bytes_of_text("~{n}")
+    var sn: list of byte = []
+    repeat 11 times
+        add(change sn, 32)
+    end
+    let keep = min(8 - count(tail), count(bb))
+    for k from 1 to keep
+        sn[k] = bb[k]
+    end
+    for k from 1 to count(tail)
+        sn[keep + k] = tail[k]
+    end
+    for k from 1 to count(ee)
+        sn[8 + k] = ee[k]
+    end
+    return sn
+end
+
+-- The number whose short name (see `numbered`) the record at `r` holds: 0 if it's no
+-- number's.
+function number_of(folder: list of byte, r: whole, bb: list of byte, ee: list of byte) returns whole
+    for k from 1 to 3
+        var ending = 32
+        if k <= count(ee) then
+            ending = ee[k]
+        end
+        if folder[r + 8 + k] is not ending then
+            return 0
+        end
+    end
+    for digits from 1 to 5
+        let keep = min(7 - digits, count(bb))
+        if folder[r + keep + 1] is not 126 then
+            skip
+        end
+        var fits = true
+        for k from 1 to keep
+            if folder[r + k] is not bb[k] then
+                fits = false
+                leave
+            end
+        end
+        if not fits then
+            skip
+        end
+        var n = 0
+        for k from 1 to digits
+            let c = folder[r + keep + 1 + k]
+            if c < 48 or c > 57 or (k is 1 and c is 48) then
+                fits = false
+                leave
+            end
+            n = n * 10 + c - 48
+        end
+        if not fits then
+            skip
+        end
+        for k from keep + 2 + digits to 8
+            if folder[r + k] is not 32 then
+                fits = false
+                leave
+            end
+        end
+        if fits then
+            return n
+        end
+    end
+    return 0
+end
+
+-- The short (8.3) name stored with a long one: the name itself in capitals where it fits (with
+-- the marks that say its name or extension is in small letters), or its first letters and
+-- `~1`, `~2`... where it doesn't, or that's taken.
+record Short
+    name: list of byte
+    long: truth
+    flags: whole
+end
+
+function fat_short(long: text, folder: list of byte) returns Short
+    let b = bytes_of_text(long)
+    var dot = 0
+    for k from 1 to count(b)
+        if b[k] is 46 then
+            dot = k
+        end
+    end
+    var base = b
+    var ext: list of byte = []
+    if dot > 1 then
+        base = bytes_at(b, 1, dot - 1)
+        ext = bytes_at(b, dot + 1, count(b) - dot)
+    end
+    if count(base) > 0 and count(base) <= 8 and count(ext) <= 3 and all_83(base) and all_83(ext) then
+        var sn: list of byte = []
+        repeat 11 times
+            add(change sn, 32)
+        end
+        for k from 1 to count(base)
+            sn[k] = capital(base[k])
+        end
+        for k from 1 to count(ext)
+            sn[8 + k] = capital(ext[k])
+        end
+        if not short_used(folder, sn) then
+            if not any_between(base, 97, 122) and not any_between(ext, 97, 122) then
+                return Short(name: sn, long: false, flags: 0)
+            end
+            if not any_between(base, 65, 90) and not any_between(ext, 65, 90) then
+                var flags = 0
+                if any_between(base, 97, 122) then
+                    flags = 8
+                end
+                if any_between(ext, 97, 122) then
+                    flags = flags + 16
+                end
+                return Short(name: sn, long: false, flags: flags)
+            end
+        end
+    end
+    let bb = cleaned(base, 6)
+    let ee = cleaned(ext, 3)
+    -- The first of `~1`, `~2`... (to 99999) that isn't taken. The numbers taken are found in
+    -- one walk of the folder: trying each in turn walked it once for every number tried, the
+    -- thousandth file of a kind a thousand times. (The first one free is never past one more
+    -- than the short names there are.)
+    var names = 0
+    var r = 0
+    while r + 32 <= count(folder)
+        let first = folder[r + 1]
+        if first is not 0 and first is not 229 and folder[r + 12] is not 15 then
+            names = names + 1
+        end
+        r = r + 32
+    end
+    var taken: list of truth = []
+    repeat min(names + 1, 99999) times
+        add(change taken, false)
+    end
+    r = 0
+    while r + 32 <= count(folder)
+        let first = folder[r + 1]
+        if first is not 0 and first is not 229 and folder[r + 12] is not 15 then
+            let n = number_of(folder, r, bb, ee)
+            if n >= 1 and n <= count(taken) then
+                taken[n] = true
+            end
+        end
+        r = r + 32
+    end
+    for n from 1 to count(taken)
+        if not taken[n] then
+            return Short(name: numbered(bb, ee, n), long: true, flags: 0)
+        end
+    end
+    var none: list of byte = []
+    repeat 11 times
+        add(change none, 95)
+    end
+    return Short(name: none, long: true, flags: 0)
+end
+
+-- Two bytes, lowest first, at a place (from 0).
+function put16(change d: list of byte, o: whole, v: whole)
+    d[o + 1] = v mod 256
+    d[o + 2] = (v div 256) mod 256
+end
+
+function put32(change d: list of byte, o: whole, v: whole)
+    put16(change d, o, bits_and(v, 65535))
+    put16(change d, o + 2, bits_and(shift_down(v, 16), 65535))
+end
+
+function put64(change d: list of byte, o: whole, v: whole)
+    put32(change d, o, bits_and(v, 4294967295))
+    put32(change d, o + 4, shift_down(v, 32))
+end
+
+function zeros(n: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, 0)
+    end
+    return out
+end
+
+-- A short name's checksum, as the long-name pieces carry it.
+function short_sum(sn: list of byte) returns whole
+    var sum = 0
+    for each c in sn
+        sum = (bits_or(shift_down(sum, 1), shift_left(bits_and(sum, 1), 7)) + c) mod 256
+    end
+    return sum
+end
+
+-- A new name's records: its long name's pieces (last first) where it has one, then its short
+-- record (`stamp`: the time and date as a FAT keeps them, the time in its low half).
+function fat_records(name: text, sn: list of byte, long: truth, flags: whole, attr: whole, cluster: whole, size: whole, stamp: whole) returns list of byte
+    var out: list of byte = []
+    if long then
+        var units = units_of(name)
+        if count(units) mod 13 is not 0 then
+            add(change units, 0)
+        end
+        while count(units) mod 13 is not 0
+            add(change units, 65535)
+        end
+        let n = count(units) div 13
+        let sum = short_sum(sn)
+        let at = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30]
+        var seq = n
+        while seq >= 1
+            var e = zeros(32)
+            e[1] = seq
+            if seq is n then
+                e[1] = seq + 64
+            end
+            e[12] = 15
+            e[14] = sum
+            for k from 1 to 13
+                put16(change e, at[k], units[(seq - 1) * 13 + k])
+            end
+            for each x in e
+                add(change out, x)
+            end
+            seq = seq - 1
+        end
+    end
+    let time = bits_and(stamp, 65535)
+    let date = bits_and(shift_down(stamp, 16), 65535)
+    var e = zeros(32)
+    for k from 1 to 11
+        e[k] = sn[k]
+    end
+    e[12] = attr
+    e[13] = flags
+    put16(change e, 14, time)
+    put16(change e, 16, date)
+    put16(change e, 18, date)
+    put16(change e, 20, bits_and(shift_down(cluster, 16), 65535))
+    put16(change e, 22, time)
+    put16(change e, 24, date)
+    put16(change e, 26, bits_and(cluster, 65535))
+    put32(change e, 28, size)
+    for each x in e
+        add(change out, x)
+    end
+    return out
+end
+
+-- (Texts the same but for the case of ASCII letters.)
+function same_name(a: text, b: text) returns truth
+    let x = bytes_of_text(a)
+    let y = bytes_of_text(b)
+    if count(x) is not count(y) then
+        return false
+    end
+    for k from 1 to count(x)
+        if capital(x[k]) is not capital(y[k]) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Where a name's records are in a folder (by their places, from 0): its long name's pieces as
+-- they come, and its short record, with that record's bytes (`entry`). Not there: `short` is -1.
+record Found
+    pieces: list of whole
+    short: whole
+    entry: list of byte
+end
+
+function fat_find(folder: list of byte, want: text) returns Found
+    var at: list of whole = []
+    var order: list of whole = []
+    var units: list of list of whole = []
+    var piece_sum = 0
+    let places = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30]
+    var i = 0
+    while (i + 1) * 32 <= count(folder)
+        let o = i * 32
+        let first = folder[o + 1]
+        if first is 0 then
+            leave
+        end
+        if first is 229 then
+            at = []
+            order = []
+            units = []
+            i = i + 1
+            skip
+        end
+        let attr = folder[o + 12]
+        if bits_and(attr, 63) is 15 then
+            var chars: list of whole = []
+            for each p in places
+                add(change chars, le16(folder, o + p))
+            end
+            if bits_and(first, 64) is not 0 then
+                at = []
+                order = []
+                units = []
+            end
+            piece_sum = folder[o + 14]
+            add(change at, i)
+            add(change order, bits_and(first, 31))
+            add(change units, chars)
+            i = i + 1
+            skip
+        end
+        if bits_and(attr, 8) is not 0 then
+            at = []
+            order = []
+            units = []
+            i = i + 1
+            skip
+        end
+        let has_long = count(at) > 0 and short_sum(bytes_at(folder, o + 1, 11)) is piece_sum
+        var name = ""
+        if has_long then
+            -- The pieces in their order (as they're numbered; the same number kept as it came).
+            var sorted: list of whole = []
+            for k from 1 to count(order)
+                var j = count(sorted)
+                add(change sorted, k)
+                while j >= 1 and order[sorted[j]] > order[k]
+                    sorted[j + 1] = sorted[j]
+                    j = j - 1
+                end
+                sorted[j + 1] = k
+            end
+            var all: list of whole = []
+            for each k in sorted
+                for each u in units[k]
+                    add(change all, u)
+                end
+            end
+            name = utf16_name(all)
+        else
+            name = short_name(folder, o)
+        end
+        if same_name(name, want) then
+            var pieces: list of whole = []
+            if has_long then
+                pieces = at
+            end
+            return Found(pieces: pieces, short: i, entry: bytes_at(folder, o + 1, 32))
+        end
+        at = []
+        order = []
+        units = []
+        i = i + 1
+    end
+    return Found(pieces: [], short: -1, entry: [])
+end
+
+-- (What `trim` takes off the end of a short name: a space, or a tab and its like.)
+function blank(c: whole) returns truth
+    return c is 32 or (c >= 9 and c <= 13)
+end
+
+-- (A short name's byte as `short_name` shows it, a small letter as its capital.)
+function short_letter(c: whole) returns whole
+    if c is 5 or c >= 128 then
+        return 63
+    end
+    return capital(c)
+end
+
+-- Is the short name in the record at `k` this name (its bytes), small and capital ASCII
+-- letters the same? As `short_name` makes it: its two parts without the blanks at their ends,
+-- a dot between them if there's an ending.
+function short_is(folder: list of byte, k: whole, want: list of byte) returns truth
+    var base = 8
+    while base > 0 and blank(short_letter(folder[k + base]))
+        base = base - 1
+    end
+    var ext = 3
+    while ext > 0 and blank(short_letter(folder[k + 8 + ext]))
+        ext = ext - 1
+    end
+    var length = base
+    if ext > 0 then
+        length = base + 1 + ext
+    end
+    if length is not count(want) then
+        return false
+    end
+    for i from 1 to base
+        if short_letter(folder[k + i]) is not capital(want[i]) then
+            return false
+        end
+    end
+    if ext > 0 then
+        if want[base + 1] is not 46 then
+            return false
+        end
+        for i from 1 to ext
+            if short_letter(folder[k + 8 + i]) is not capital(want[base + 1 + i]) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+-- A long name's letters against a name's (as UTF-16), small and capital ASCII letters the
+-- same: its pieces are the records from `start` up to the short record at `short_at`, last
+-- piece first as they nearly always are. 1: the same; 0: not; 2: half a pair of UTF-16
+-- stands where they differ, and only the name made as the list makes it can say.
+function long_is(folder: list of byte, start: whole, short_at: whole, wanted: list of whole, places: list of whole) returns whole
+    var j = 1
+    var at = short_at - 32
+    while at >= start
+        for each off in places
+            let u = folder[at + off + 1] + folder[at + off + 2] * 256
+            if u is 0 or u is 65535 then
+                -- (The name's end.)
+                if j > count(wanted) then
+                    return 1
+                end
+                return 0
+            end
+            if j > count(wanted) then
+                return 0
+            end
+            let w = wanted[j]
+            if u is not w then
+                if u >= 55296 and u <= 57343 then
+                    return 2
+                end
+                if u >= 128 or w >= 128 or capital(u) is not capital(w) then
+                    return 0
+                end
+            end
+            j = j + 1
+        end
+        at = at - 32
+    end
+    if j > count(wanted) then
+        return 1
+    end
+    return 0
+end
+
+-- Is a name in a folder, as `fat_list` shows the folder's names, small and capital ASCII
+-- letters the same? Told from the bytes where they are (a long name's letters against the
+-- name's, a short name's against it), with no list made: a new file in a folder of a thousand
+-- asks this, and a list of the thousand took five times as long. Only a long name whose
+-- pieces aren't in order, or with half a pair of UTF-16 where it differs, is listed to see
+-- (its own records, by `fat_list`).
+function name_there(folder: list of byte, want: text) returns truth
+    if want is "." or want is ".." then
+        return false
+    end
+    let wanted = units_of(want)
+    let want_bytes = bytes_of_text(want)
+    let places = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30]
+    var pieces = 0
+    var run_at = 0
+    var last_order = 0
+    var going_down = true
+    var piece_sum = 0
+    var k = 0
+    while k + 32 <= count(folder)
+        let e0 = folder[k + 1]
+        if e0 is 0 then
+            leave
+        end
+        if e0 is 229 then
+            pieces = 0
+            k = k + 32
+            skip
+        end
+        let attr = folder[k + 12]
+        if attr mod 64 is 15 then
+            if (e0 div 64) mod 2 is 1 then
+                pieces = 0
+            end
+            piece_sum = folder[k + 14]
+            let order = e0 mod 32
+            if pieces is 0 then
+                run_at = k
+                going_down = true
+            else if order >= last_order then
+                going_down = false
+            end
+            last_order = order
+            pieces = pieces + 1
+            k = k + 32
+            skip
+        end
+        if (attr div 8) mod 2 is 1 then
+            pieces = 0
+            k = k + 32
+            skip
+        end
+        -- What its long name says (as `long_is`), and its short one.
+        var long_says = 0
+        if pieces > 0 then
+            long_says = 2
+            if going_down then
+                long_says = long_is(folder, run_at, k, wanted, places)
+            end
+        end
+        let short_says = short_is(folder, k, want_bytes)
+        if long_says is not 0 or short_says then
+            -- Which name it goes by: the long one if the pieces carry this short name's sum.
+            var has_long = false
+            if pieces > 0 then
+                var sum = 0
+                for i from 1 to 11
+                    sum = (sum div 2 + (sum mod 2) * 128 + folder[k + i]) mod 256
+                end
+                has_long = sum is piece_sum
+            end
+            if has_long then
+                if long_says is 1 then
+                    return true
+                end
+                if long_says is 2 then
+                    let shown = fat_list(bytes_at(folder, run_at + 1, k + 32 - run_at))
+                    if count(shown) > 0 and same_name(shown[1].name, want) then
+                        return true
+                    end
+                end
+            else if short_says then
+                return true
+            end
+        end
+        pieces = 0
+        k = k + 32
+    end
+    return false
+end
+
+-- A new name in a folder, in one asking: whether it's there already, and if not the short
+-- name it gets.
+record NewName
+    there: truth
+    short: Short
+end
+
+function fat_new_name(folder: list of byte, name: text) returns NewName
+    if name_there(folder, name) then
+        return NewName(there: true, short: Short(name: [], long: false, flags: 0))
+    end
+    return NewName(there: false, short: fat_short(name, folder))
+end
+
+-- The first of `n` records in a row a folder has room in (from 0; -1: none): free in FAT
+-- (never used, or deleted), or for exFAT any record not in use.
+function free_run(folder: list of byte, n: whole, exfat: truth) returns whole
+    var run = 0
+    var i = 0
+    while (i + 1) * 32 <= count(folder)
+        let first = folder[i * 32 + 1]
+        var free = first is 0 or first is 229
+        if exfat then
+            free = first < 128
+        end
+        if free then
+            run = run + 1
+            if run is n then
+                return i + 1 - n
+            end
+        else
+            run = 0
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+-- ---- the FAT --------------------------------------------------------------------------------
+
+-- Entries of a FAT set in a stretch of it read from `start` (bytes into the FAT): each pair of
+-- `sets` a cluster and what its entry is to say, packed as the kind of FAT (12, 16 or 32)
+-- packs it (a FAT32 entry keeps its top four bits; FAT12's share bytes).
+function fat_cells(window: list of byte, kind: whole, start: whole, sets: list of whole) returns list of byte
+    var w = window
+    var k = 1
+    while k + 1 <= count(sets)
+        let c = sets[k]
+        let v = sets[k + 1]
+        k = k + 2
+        if kind is 32 then
+            let o = c * 4 - start
+            let old = le32(w, o)
+            put32(change w, o, bits_or(bits_and(old, 4026531840), bits_and(v, 268435455)))
+        else if kind is 16 then
+            put16(change w, c * 2 - start, bits_and(v, 65535))
+        else
+            let o = c + c div 2 - start
+            let old = le16(w, o)
+            if c mod 2 is 1 then
+                put16(change w, o, bits_or(bits_and(old, 15), bits_and(v * 16, 65535)))
+            else
+                put16(change w, o, bits_or(bits_and(old, 61440), bits_and(v, 4095)))
+            end
+        end
+    end
+    return w
+end
+
+-- ---- exFAT ----------------------------------------------------------------------------------
+
+function sum16(sum: whole, b: whole) returns whole
+    return (bits_or(shift_down(sum, 1), shift_left(bits_and(sum, 1), 15)) + b) mod 65536
+end
+
+function sum32(sum: whole, b: whole) returns whole
+    return (bits_or(shift_down(sum, 1), shift_left(bits_and(sum, 1), 31)) + b) mod 4294967296
+end
+
+-- A set's checksum written into its first record (every byte of the set but those two).
+function exfat_checksum(set: list of byte) returns list of byte
+    var s = set
+    var sum = 0
+    for k from 1 to count(s)
+        if k is not 3 and k is not 4 then
+            sum = sum16(sum, s[k])
+        end
+    end
+    put16(change s, 2, sum)
+    return s
+end
+
+-- A new file's or folder's records: File, Stream (with the name's hash, from its letters as
+-- the volume's up-case table makes them, `up`) and Name records, and the set's checksum.
+function exfat_records(units: list of whole, up: list of whole, folder: truth, first: whole, size: whole, no_chain: truth, stamp: whole) returns list of byte
+    let names = (count(units) + 14) div 15
+    var set: list of byte = []
+    var f = zeros(32)
+    f[1] = 133
+    f[2] = 1 + names
+    if folder then
+        put16(change f, 4, 16)
+    else
+        put16(change f, 4, 32)
+    end
+    for each o in [8, 12, 16]
+        put32(change f, o, stamp)
+    end
+    for each x in f
+        add(change set, x)
+    end
+    var hash = 0
+    for each u in up
+        hash = sum16(hash, bits_and(u, 255))
+        hash = sum16(hash, shift_down(u, 8))
+    end
+    var s = zeros(32)
+    s[1] = 192
+    s[2] = 1
+    if no_chain then
+        s[2] = 3
+    end
+    s[4] = count(units)
+    put16(change s, 4, hash)
+    put64(change s, 8, size)
+    put32(change s, 20, first)
+    put64(change s, 24, size)
+    for each x in s
+        add(change set, x)
+    end
+    for k from 0 to names - 1
+        var n = zeros(32)
+        n[1] = 193
+        for i from 0 to 14
+            if k * 15 + i < count(units) then
+                put16(change n, 2 + i * 2, units[k * 15 + i + 1])
+            end
+        end
+        for each x in n
+            add(change set, x)
+        end
+    end
+    return exfat_checksum(set)
+end
+
+-- The up-case table as Theos writes it: compressed (FFFF then how many map to themselves),
+-- a-z to A-Z, every other letter to itself.
+function upcase_table() returns list of byte
+    var units: list of whole = [65535, 97]
+    for c from 65 to 90
+        add(change units, c)
+    end
+    add(change units, 65535)
+    add(change units, 65536 - 123)
+    var out: list of byte = []
+    for each u in units
+        add(change out, u mod 256)
+        add(change out, u div 256)
+    end
+    return out
+end
+
+function table_sum(b: list of byte) returns whole
+    var sum = 0
+    for each x in b
+        sum = sum32(sum, x)
+    end
+    return sum
+end
+
+-- A volume's up-case table from its bytes (compressed or not), as many as there are, 65,536 at
+-- most; none read: a-z to A-Z of the first 128.
+function exfat_upcase(raw: list of byte, read: truth) returns list of whole
+    var out: list of whole = []
+    if not read then
+        for c from 0 to 127
+            add(change out, capital(c))
+        end
+        return out
+    end
+    var vals: list of whole = []
+    var k = 1
+    while k + 1 <= count(raw)
+        add(change vals, raw[k] + raw[k + 1] * 256)
+        k = k + 2
+    end
+    var i = 1
+    while i <= count(vals) and count(out) < 65536
+        if vals[i] is 65535 and i + 1 <= count(vals) then
+            repeat vals[i + 1] times
+                add(change out, count(out) mod 65536)
+            end
+            i = i + 2
+        else
+            add(change out, vals[i])
+            i = i + 1
+        end
+    end
+    return out
+end
+
+-- A fresh exFAT volume: where everything goes, and the bytes of the FAT's first entries, the
+-- start of the allocation bitmap, the up-case table, the root folder's first cluster and the
+-- boot region (twelve sectors, written at 0 and again at 12). Too small: `clusters` is 0.
+record Layout
+    fat_offset: whole
+    fat_length: whole
+    heap_offset: whole
+    clusters: whole
+    cluster_bytes: whole
+    cluster_shift: whole
+    bitmap_clusters: whole
+    upcase_cluster: whole
+    root_cluster: whole
+    fat: list of byte
+    bitmap: list of byte
+    upcase: list of byte
+    root: list of byte
+    region: list of byte
+end
+
+function exfat_layout(start: whole, blocks: whole, block: whole, label: list of whole, serial: whole) returns Layout
+    var shift = 0
+    while shift_left(1, shift) < block
+        shift = shift + 1
+    end
+    var cluster_bytes = 4096
+    if blocks * block >= 268435456 then
+        cluster_bytes = 32768
+    end
+    cluster_bytes = max(cluster_bytes, block)
+    var cluster_shift = 0
+    while shift_left(1, cluster_shift) < cluster_bytes div block
+        cluster_shift = cluster_shift + 1
+    end
+    let spc = shift_left(1, cluster_shift)
+    let align = max(1048576 div block, spc)
+    let fat_offset = align
+    let est = (blocks - fat_offset) div spc
+    let fat_length = ((est + 2) * 4 + block - 1) div block
+    let heap_offset = (fat_offset + fat_length + align - 1) div align * align
+    var none = Layout(
+        fat_offset: 0,
+        fat_length: 0,
+        heap_offset: 0,
+        clusters: 0,
+        cluster_bytes: 0,
+        cluster_shift: 0,
+        bitmap_clusters: 0,
+        upcase_cluster: 0,
+        root_cluster: 0,
+        fat: [],
+        bitmap: [],
+        upcase: [],
+        root: [],
+        region: [],
+    )
+    if heap_offset + 4 * spc > blocks then
+        return none
+    end
+    let clusters = min((blocks - heap_offset) div spc, 4294967285)
+    let bitmap_len = (clusters + 7) div 8
+    let bitmap_clusters = (bitmap_len + cluster_bytes - 1) div cluster_bytes
+    let upcase = upcase_table()
+    let upcase_cluster = 2 + bitmap_clusters
+    let root_cluster = upcase_cluster + 1
+    let used = root_cluster - 1
+    -- The FAT's first entries: the media's two, then chains for the bitmap, the up-case table
+    -- and the root folder.
+    var fat = zeros((root_cluster + 1) * 4)
+    put32(change fat, 0, 4294967288)
+    put32(change fat, 4, 4294967295)
+    for c from 2 to 1 + bitmap_clusters
+        if c + 1 < 2 + bitmap_clusters then
+            put32(change fat, c * 4, c + 1)
+        else
+            put32(change fat, c * 4, 4294967295)
+        end
+    end
+    put32(change fat, upcase_cluster * 4, 4294967295)
+    put32(change fat, root_cluster * 4, 4294967295)
+    -- The bitmap's first bytes: the first `used` clusters marked.
+    var bitmap = zeros((used + 7) div 8)
+    for i from 0 to used - 1
+        bitmap[i div 8 + 1] = bits_or(bitmap[i div 8 + 1], shift_left(1, i mod 8))
+    end
+    -- The root folder: the label, the bitmap's record, the up-case table's.
+    var root = zeros(cluster_bytes)
+    root[1] = 131
+    let lu = min(count(label), 11)
+    root[2] = lu
+    for i from 0 to lu - 1
+        put16(change root, 2 + i * 2, label[i + 1])
+    end
+    root[33] = 129
+    put32(change root, 32 + 20, 2)
+    put64(change root, 32 + 24, bitmap_len)
+    root[65] = 130
+    put32(change root, 64 + 4, table_sum(upcase))
+    put32(change root, 64 + 20, upcase_cluster)
+    put64(change root, 64 + 24, count(upcase))
+    -- The boot region: the boot sector, eight more ending 55 AA, the OEM sector, the
+    -- checksum sector.
+    var region = zeros(12 * block)
+    for each x in [[0, 235], [1, 118], [2, 144]]
+        region[x[1] + 1] = x[2]
+    end
+    let oem = bytes_of_text("EXFAT   ")
+    for k from 1 to 8
+        region[3 + k] = oem[k]
+    end
+    put64(change region, 64, start)
+    put64(change region, 72, blocks)
+    put32(change region, 80, fat_offset)
+    put32(change region, 84, fat_length)
+    put32(change region, 88, heap_offset)
+    put32(change region, 92, clusters)
+    put32(change region, 96, root_cluster)
+    put32(change region, 100, serial)
+    put16(change region, 104, 256)
+    region[109] = shift
+    region[110] = cluster_shift
+    region[111] = 1
+    region[112] = 128
+    region[113] = 255
+    region[511] = 85
+    region[512] = 170
+    for s from 1 to 8
+        region[s * block + block - 1] = 85
+        region[s * block + block] = 170
+    end
+    var sum = 0
+    for i from 0 to 11 * block - 1
+        if i is not 106 and i is not 107 and i is not 112 then
+            sum = sum32(sum, region[i + 1])
+        end
+    end
+    for k from 0 to block div 4 - 1
+        put32(change region, 11 * block + k * 4, sum)
+    end
+    return Layout(
+        fat_offset: fat_offset,
+        fat_length: fat_length,
+        heap_offset: heap_offset,
+        clusters: clusters,
+        cluster_bytes: cluster_bytes,
+        cluster_shift: cluster_shift,
+        bitmap_clusters: bitmap_clusters,
+        upcase_cluster: upcase_cluster,
+        root_cluster: root_cluster,
+        fat: fat,
+        bitmap: bitmap,
+        upcase: upcase,
+        root: root,
+        region: region,
+    )
+end

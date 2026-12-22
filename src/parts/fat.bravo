@@ -538,9 +538,41 @@ function exfat_label(root: list of byte) returns text
     return ""
 end
 
+-- Might a set of records' name be a wanted one? It's as long, and each of its letters is one
+-- of the two its place allows (`a` and `b`: the letters exFAT's up-case table turns into the
+-- wanted one; -1 where any may be). Half a pair of UTF-16 passes: what it's shown as, the
+-- list says. (The letters are taken as `exfat_entries` takes them.)
+function name_like(raw: list of byte, i: whole, secondary: whole, ents: whole, name_len: whole, a: list of whole, b: list of whole) returns truth
+    var letters = 0
+    var j = 0
+    for k from 0 to secondary - 2
+        let n = (i + 2 + k) * 32
+        if i + 2 + k >= ents or raw[n + 1] is not 193 then
+            leave
+        end
+        for c from 0 to 14
+            if letters < name_len then
+                let u = raw[n + 3 + c * 2] + raw[n + 4 + c * 2] * 256
+                letters = letters + 1
+                if u is 0 or u is 65535 then
+                    return j is count(a)
+                end
+                j = j + 1
+                if j > count(a) then
+                    return false
+                end
+                if (u < 55296 or u > 57343) and a[j] >= 0 and u is not a[j] and u is not b[j] then
+                    return false
+                end
+            end
+        end
+    end
+    return j is count(a)
+end
+
 -- A folder's entries, from its bytes: each file's set of records (File, Stream Extension, then
--- File Name records).
-function exfat_list(raw: list of byte) returns list of Entry
+-- File Name records). All of them, or (`only_like`) those whose names might be a wanted one.
+function exfat_entries(raw: list of byte, only_like: truth, a: list of whole, b: list of whole) returns list of Entry
     var out: list of Entry = []
     let ents = count(raw) div 32
     var i = 0
@@ -563,6 +595,10 @@ function exfat_list(raw: list of byte) returns list of Entry
         end
         let s = e + 32
         let name_len = raw[s + 4]
+        if only_like and not name_like(raw, i, secondary, ents, name_len, a, b) then
+            i = i + 1 + secondary
+            skip
+        end
         let flags = raw[s + 2]
         let valid_len = le64(raw, s + 8)
         let first_cluster = le32(raw, s + 20)
@@ -609,6 +645,17 @@ function exfat_list(raw: list of byte) returns list of Entry
         i = i + 1 + secondary
     end
     return out
+end
+
+function exfat_list(raw: list of byte) returns list of Entry
+    return exfat_entries(raw, false, [], [])
+end
+
+-- The entries whose names might be a wanted one (see `name_like`): a new name in a folder
+-- of thousands asks this where it used to list them all. Which of them is the name, small
+-- letters and capitals alike, `fs/exfat.rs` says with the up-case table, as it did.
+function exfat_like(raw: list of byte, a: list of whole, b: list of whole) returns list of Entry
+    return exfat_entries(raw, true, a, b)
 end
 
 -- A name made of letters, with a half pair left at its end as "?".
