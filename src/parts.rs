@@ -105,6 +105,7 @@ part!(FAT, "fat", theos_part_fat, theos_part_fat_end);
 part!(FATWRITE, "fatwrite", theos_part_fatwrite, theos_part_fatwrite_end);
 part!(NTFS, "ntfs", theos_part_ntfs, theos_part_ntfs_end);
 part!(EXT, "ext", theos_part_ext, theos_part_ext_end);
+part!(EXTWRITE, "extwrite", theos_part_extwrite, theos_part_extwrite_end);
 part!(ACPI, "acpi", theos_part_acpi, theos_part_acpi_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
@@ -135,7 +136,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &ACPI].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its

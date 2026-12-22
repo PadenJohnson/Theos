@@ -1,0 +1,1762 @@
+-- Writing ext2, ext3 and ext4, add-only: what the bytes are, worked out in Bravo. The
+-- superblock's counts and marks and its checksum; a group's descriptor, its counts and
+-- checksum (CRC-32C, or CRC-16 on volumes with only "uninit_bg"); the bitmaps of blocks and
+-- inodes searched and marked, and a never-used group's bitmap made as Linux makes it; a new
+-- file's or folder's inode, with its blocks as extents (in the inode, or in a leaf block)
+-- or as block maps (the lists of block numbers ext2 and ext3 keep); a folder's first block;
+-- a name put into a folder's block, a block of names packed, and a block of an indexed
+-- folder split in two by hash as Linux splits it, with the index's own blocks; a folder
+-- given one more block; and the three hashes a folder's index may go by. One of the
+-- kernel's parts: `src/fs/ext4w.rs` reads and writes the blocks, in the order it did, and
+-- asks this what each is to be. Step for step as Theos's Rust worked them out before
+-- (`tools/bravotest` holds every byte of the disks they leave against that).
+
+use machine
+use "ext"
+use "ext_sums"
+
+-- ---- bytes ------------------------------------------------------------------------------------
+
+-- (Places counted from 0, as the volume's are.)
+function put16(change d: list of byte, o: whole, v: whole)
+    d[o + 1] = bits_and(v, 255)
+    d[o + 2] = bits_and(shift_down(v, 8), 255)
+end
+
+function put32(change d: list of byte, o: whole, v: whole)
+    put16(change d, o, bits_and(v, 65535))
+    put16(change d, o + 2, bits_and(shift_down(v, 16), 65535))
+end
+
+-- So many noughts (made by doubling).
+function zeros(n: whole) returns list of byte
+    if n <= 0 then
+        return []
+    end
+    var out: list of byte = [0]
+    while count(out) < n
+        out = out & out
+    end
+    return bytes_at(out, 1, n)
+end
+
+-- A bitmap's bit `i` (counted from 0): whether it's set, and setting and clearing it.
+function bit_set(bm: list of byte, i: whole) returns truth
+    return bits_and(shift_down(bm[i div 8 + 1], i mod 8), 1) is 1
+end
+
+function set_bit(change bm: list of byte, i: whole)
+    bm[i div 8 + 1] = bits_or(bm[i div 8 + 1], shift_left(1, i mod 8))
+end
+
+function clear_bit(change bm: list of byte, i: whole)
+    bm[i div 8 + 1] = bits_and(bm[i div 8 + 1], 255 - shift_left(1, i mod 8))
+end
+
+-- A number rounded up to a multiple of four (a folder entry's length).
+function fours(n: whole) returns whole
+    return bits_and(n + 3, 4294967292)
+end
+
+-- ---- the superblock ---------------------------------------------------------------------------
+
+-- Whether the volume keeps checksums of everything ("metadata_csum"), and whether its
+-- groups may be ones never used yet (that, or "uninit_bg").
+function summed(sb: list of byte) returns truth
+    return bits_and(g32(sb, 100), 1024) is not 0
+end
+
+function lazy(sb: list of byte) returns truth
+    return bits_and(g32(sb, 100), 1040) is not 0
+end
+
+-- The number every checksum of the volume starts from: the one it keeps, or its UUID's.
+function seed_of(sb: list of byte) returns whole
+    if bits_and(g32(sb, 96), 8192) is not 0 then
+        return g32(sb, 624)
+    end
+    return crc32c(4294967295, sb, 104, 120)
+end
+
+-- The superblock with its checksum, as it's written.
+function sealed_sb(sb: list of byte) returns list of byte
+    var out = sb
+    if summed(sb) then
+        put32(change out, 1020, crc32c(4294967295, sb, 0, 1020))
+    end
+    return out
+end
+
+function free_blocks(sb: list of byte) returns whole
+    return both(g32(sb, 12), g32(sb, 344))
+end
+
+function with_free_blocks(change sb: list of byte, v: whole)
+    put32(change sb, 12, low_bits(v, 32))
+    if bits_and(g32(sb, 96), 128) is not 0 then
+        put32(change sb, 344, shift_down(v, 32))
+    end
+end
+
+-- How many blocks the volume says it has.
+function total_blocks(geo: Geometry, sb: list of byte) returns whole
+    if bits_and(geo.incompat, 128) is not 0 then
+        return both(g32(sb, 4), g32(sb, 336))
+    end
+    return g32(sb, 4)
+end
+
+-- Whether Theos may add files to the volume (0), or why not: 1, Linux didn't put it away
+-- properly (not clean is fine while Theos itself is adding a file a piece at a time); 2, it
+-- uses something Theos can't keep right when writing; 3, an old or unusual kind.
+function refusal(sb: list of byte, staging: whole, block: whole, device_block: whole) returns whole
+    let state = g16(sb, 58)
+    let incompat = g32(sb, 96)
+    let ro = g32(sb, 100)
+    if bits_and(incompat, 4) is not 0 or bits_and(state, 2) is not 0 or (bits_and(state, 1) is 0 and staging is 0) then
+        return 1
+    end
+    if bits_and(incompat, 4294711597) is not 0 or bits_and(ro, 4294966144) is not 0 then
+        return 2
+    end
+    if g32(sb, 76) < 1 or block < device_block or block > 32768 then
+        return 3
+    end
+    return 0
+end
+
+-- Room for new files, in bytes: what's free less what's kept back for Linux's own use.
+function room_for_files(sb: list of byte, block: whole) returns whole
+    let free = free_blocks(sb)
+    let kept = g32(sb, 8)
+    if below64(free, kept) then
+        return 0
+    end
+    return mul64(sub64(free, kept), block)
+end
+
+-- Whether so many blocks can be taken (with what's kept back left alone), and the
+-- volume's state as its superblock has it.
+function enough_free(sb: list of byte, n: whole) returns truth
+    return not below64(free_blocks(sb), n + g32(sb, 8))
+end
+
+function state_of(sb: list of byte) returns whole
+    return g16(sb, 58)
+end
+
+-- Whether a file of so many bytes is too long for the volume (two gigabytes and more need
+-- "large_file"), and whether there's room for it: its blocks, the blocks of pointers or
+-- the leaf it may need, three for the folder, and what's kept back.
+function too_long(sb: list of byte, size: whole) returns truth
+    return not below64(size, 2147483648) and bits_and(g32(sb, 100), 2) is 0
+end
+
+function has_room(geo: Geometry, sb: list of byte, size: whole) returns truth
+    var n = div64(size, geo.block)
+    if mul64(n, geo.block) is not size then
+        n = n + 1
+    end
+    n = max(n, 1)
+    let per = geo.block div 4
+    var maps = 1
+    if bits_and(geo.incompat, 64) is 0 then
+        maps = (n + per - 1) div per + (n + per * per - 1) div (per * per) + 1
+    end
+    return not below64(free_blocks(sb), n + maps + 3 + g32(sb, 8))
+end
+
+-- The superblock marked "not clean" while something's added, with the time, and what its
+-- state was before; and marked clean again after (unless a file is still being added a
+-- piece at a time). Each with its checksum, as written.
+record Marked
+    state: whole
+    sb: list of byte
+end
+
+function marked_busy(sb: list of byte, now: whole) returns Marked
+    let state = g16(sb, 58)
+    var out = sb
+    put16(change out, 58, bits_and(state, 65534))
+    put32(change out, 48, now)
+    return Marked(state: state, sb: sealed_sb(out))
+end
+
+function marked_done(sb: list of byte, state: whole, staging: whole) returns list of byte
+    var out = sb
+    if staging is 0 then
+        put16(change out, 58, bits_or(state, 1))
+    end
+    return sealed_sb(out)
+end
+
+-- ---- groups' descriptors ----------------------------------------------------------------------
+
+-- A number kept in two halves of a descriptor (the upper only in descriptors of 64 bytes).
+function d64(geo: Geometry, d: list of byte, lo: whole, hi: whole) returns whole
+    if geo.desc_size >= 64 then
+        return both(g32(d, lo), g32(d, hi))
+    end
+    return g32(d, lo)
+end
+
+function d16(geo: Geometry, d: list of byte, lo: whole, hi: whole) returns whole
+    if geo.desc_size >= 64 then
+        return bits_or(g16(d, lo), shift_left(g16(d, hi), 16))
+    end
+    return g16(d, lo)
+end
+
+function set_d16(geo: Geometry, change d: list of byte, lo: whole, hi: whole, v: whole)
+    put16(change d, lo, bits_and(v, 65535))
+    if geo.desc_size >= 64 then
+        put16(change d, hi, bits_and(shift_down(v, 16), 65535))
+    end
+end
+
+-- A group's descriptor with its checksum, as it's written.
+function sealed_desc(sb: list of byte, seed: whole, g: whole, d: list of byte) returns list of byte
+    var out = d
+    let ro = g32(sb, 100)
+    if bits_and(ro, 1024) is not 0 then
+        var c = crc32c_number(seed, g)
+        c = crc32c(c, d, 0, 30)
+        c = crc32c_noughts(c, 2)
+        if count(d) > 32 then
+            c = crc32c(c, d, 32, count(d))
+        end
+        put16(change out, 30, bits_and(c, 65535))
+    else if bits_and(ro, 16) is not 0 then
+        var c = crc16(65535, sb, 104, 120)
+        c = crc16_number(c, g)
+        c = crc16(c, d, 0, 30)
+        if count(d) > 32 then
+            c = crc16(c, d, 32, count(d))
+        end
+        put16(change out, 30, c)
+    end
+    return out
+end
+
+-- A bitmap's checksum put into its group's descriptor (over the bitmap's first `upto`
+-- bytes; the inodes' or the blocks').
+function bitmap_summed(geo: Geometry, sb: list of byte, seed: whole, change d: list of byte, bits: list of byte, upto: whole, inodes: truth)
+    if summed(sb) then
+        let c = crc32c(seed, bits, 0, upto)
+        var lo = 24
+        var hi = 56
+        if inodes then
+            lo = 26
+            hi = 58
+        end
+        put16(change d, lo, bits_and(c, 65535))
+        if geo.desc_size >= 64 then
+            put16(change d, hi, bits_and(shift_down(c, 16), 65535))
+        end
+    end
+end
+
+-- How many blocks group `g` has (the last may be short).
+function blocks_in_group(geo: Geometry, g: whole, total: whole) returns whole
+    let start = geo.first_data_block + g * geo.blocks_per_group
+    return min(total - start, geo.blocks_per_group)
+end
+
+-- A never-used group's block bitmap, as Linux makes it: the superblock and descriptor
+-- copies (and the descriptor blocks set aside), the group's own bitmaps and table of
+-- inodes where they're inside it, and the bits past the volume's end.
+function fresh_block_bitmap(geo: Geometry, sb: list of byte, g: whole, d: list of byte) returns list of byte
+    let total = total_blocks(geo, sb)
+    var bm = zeros(geo.block)
+    let n = blocks_in_group(geo, g, total)
+    var b = n
+    while b < geo.block * 8
+        set_bit(change bm, b)
+        b = b + 1
+    end
+    let per_block = geo.block div geo.desc_size
+    -- (With "meta_bg", the descriptor blocks kept the old way number `first_meta_bg`.)
+    var gdt_blocks = (geo.groups + per_block - 1) div per_block
+    if bits_and(geo.incompat, 16) is not 0 then
+        gdt_blocks = geo.first_meta_bg
+    end
+    var base = 0
+    if bits_and(geo.incompat, 16) is 0 or g div per_block < geo.first_meta_bg then
+        if has_super(g, geo.ro_compat) then
+            base = 1 + gdt_blocks + g16(sb, 206)
+        end
+    else
+        let k = g mod per_block
+        if has_super(g, geo.ro_compat) then
+            base = 1
+        end
+        if k is 0 or k is 1 or k is per_block - 1 then
+            base = base + 1
+        end
+    end
+    b = 0
+    while b < min(base, n)
+        set_bit(change bm, b)
+        b = b + 1
+    end
+    let start = geo.first_data_block + g * geo.blocks_per_group
+    let table_blocks = (geo.inodes_per_group * geo.inode_size + geo.block - 1) div geo.block
+    let own = [d64(geo, d, 0, 32), 1, d64(geo, d, 4, 36), 1, d64(geo, d, 8, 40), table_blocks]
+    var k = 1
+    while k < count(own)
+        b = own[k]
+        while b < own[k] + own[k + 1]
+            if b >= start and b < start + n then
+                set_bit(change bm, b - start)
+            end
+            b = b + 1
+        end
+        k = k + 2
+    end
+    return bm
+end
+
+-- Where a group's bitmap is and whether it's worth looking in: how many are free by the
+-- descriptor, whether the group has never been used (then there's no bitmap to read), and
+-- the bitmap's place on the volume, in bytes. Of its inodes, and of its blocks.
+record Where
+    free: whole
+    fresh: truth
+    at: whole
+end
+
+function inodes_where(geo: Geometry, sb: list of byte, d: list of byte) returns Where
+    return Where(
+        free: d16(geo, d, 14, 46),
+        fresh: lazy(sb) and bits_and(g16(d, 18), 1) is not 0,
+        at: mul64(d64(geo, d, 4, 36), geo.block),
+    )
+end
+
+function blocks_where(geo: Geometry, sb: list of byte, d: list of byte) returns Where
+    return Where(
+        free: d16(geo, d, 12, 44),
+        fresh: lazy(sb) and bits_and(g16(d, 18), 2) is not 0,
+        at: mul64(d64(geo, d, 0, 32), geo.block),
+    )
+end
+
+-- A free inode taken in group `g`: its number, the group's bitmap with it marked, the
+-- descriptor with its counts and checksums (as written), and the superblock with one
+-- fewer free. `bm` empty: the group's inodes have never been used, and the bitmap is made
+-- here. Not found: none is free here, or the first free one is among those kept for the
+-- volume's own use.
+record InodeTaken
+    found: truth
+    number: whole
+    bitmap: list of byte
+    desc: list of byte
+    sb: list of byte
+end
+
+function inode_taken(geo: Geometry, sb: list of byte, seed: whole, d: list of byte, bm: list of byte, g: whole, folder: truth) returns InodeTaken
+    let ipg = geo.inodes_per_group
+    var bits = bm
+    if count(bits) is 0 then
+        bits = zeros(geo.block)
+        var i = ipg
+        while i < geo.block * 8
+            set_bit(change bits, i)
+            i = i + 1
+        end
+    end
+    var at = -1
+    var i = 0
+    while i < ipg
+        if bits[i div 8 + 1] is 255 and i mod 8 is 0 then
+            i = i + 8
+        else if bit_set(bits, i) then
+            i = i + 1
+        else
+            at = i
+            leave
+        end
+    end
+    let number = g * ipg + at + 1
+    if at < 0 or number < max(g32(sb, 84), 11) or g32(sb, 16) < 1 then
+        return InodeTaken(found: false, number: 0, bitmap: [], desc: [], sb: [])
+    end
+    set_bit(change bits, at)
+    var desc = d
+    bitmap_summed(geo, sb, seed, change desc, bits, ipg div 8, true)
+    set_d16(geo, change desc, 14, 46, d16(geo, desc, 14, 46) - 1)
+    if folder then
+        set_d16(geo, change desc, 16, 48, d16(geo, desc, 16, 48) + 1)
+    end
+    if lazy(sb) then
+        let flags = g16(d, 18)
+        var unused = d16(geo, desc, 28, 50)
+        if bits_and(flags, 1) is not 0 then
+            unused = ipg
+        end
+        set_d16(geo, change desc, 28, 50, min(unused, ipg - at - 1))
+        put16(change desc, 18, bits_and(flags, 65534))
+    end
+    var out = sb
+    put32(change out, 16, g32(sb, 16) - 1)
+    return InodeTaken(
+        found: true,
+        number: number,
+        bitmap: bits,
+        desc: sealed_desc(sb, seed, g, desc),
+        sb: out,
+    )
+end
+
+-- Free blocks taken in group `g`, from its block `from` on, up to `left` of them: how many
+-- were, the runs they're in (two numbers each: the first block on the volume, how many;
+-- `before` is the run the blocks taken so far ended with, grown here when these follow on),
+-- and the bitmap, descriptor (as written) and superblock after.
+record BlocksTaken
+    taken: whole
+    runs: list of whole
+    bitmap: list of byte
+    desc: list of byte
+    sb: list of byte
+end
+
+function blocks_taken(geo: Geometry, sb: list of byte, seed: whole, d: list of byte, bm: list of byte, g: whole, from: whole, left: whole, before: list of whole) returns BlocksTaken
+    let start = geo.first_data_block + g * geo.blocks_per_group
+    let many = blocks_in_group(geo, g, total_blocks(geo, sb))
+    var bits = bm
+    var runs = before
+    var want = left
+    var taken = 0
+    var b = from
+    while b < many and want > 0
+        if bits[b div 8 + 1] is 255 and b mod 8 is 0 then
+            b = b + 8
+        else if bit_set(bits, b) then
+            b = b + 1
+        else
+            let first = b
+            while b < many and want > 0 and not bit_set(bits, b)
+                set_bit(change bits, b)
+                b = b + 1
+                want = want - 1
+                taken = taken + 1
+            end
+            let n = count(runs)
+            if n >= 2 and runs[n - 1] + runs[n] is start + first then
+                runs[n] = runs[n] + (b - first)
+            else
+                add(change runs, start + first)
+                add(change runs, b - first)
+            end
+        end
+    end
+    if taken is 0 then
+        return BlocksTaken(taken: 0, runs: runs, bitmap: [], desc: [], sb: [])
+    end
+    var desc = d
+    bitmap_summed(geo, sb, seed, change desc, bits, geo.blocks_per_group div 8, false)
+    set_d16(geo, change desc, 12, 44, d16(geo, d, 12, 44) - taken)
+    if lazy(sb) then
+        put16(change desc, 18, bits_and(g16(d, 18), 65533))
+    end
+    var out = sb
+    with_free_blocks(change out, sub64(free_blocks(sb), taken))
+    return BlocksTaken(
+        taken: taken,
+        runs: runs,
+        bitmap: bits,
+        desc: sealed_desc(sb, seed, g, desc),
+        sb: out,
+    )
+end
+
+-- Which group a block is in.
+function group_of(geo: Geometry, b: whole) returns whole
+    return (b - geo.first_data_block) div geo.blocks_per_group
+end
+
+-- Blocks `b` up to (not with) `upto` marked free again, as far as they lie in `b`'s group:
+-- where the next group's begin (`next`: `upto`, when that's all of them), and the bitmap,
+-- descriptor (as written) and superblock after.
+record Freed
+    next: whole
+    bitmap: list of byte
+    desc: list of byte
+    sb: list of byte
+end
+
+function blocks_freed(geo: Geometry, sb: list of byte, seed: whole, d: list of byte, bm: list of byte, b: whole, upto: whole) returns Freed
+    let g = group_of(geo, b)
+    let first = geo.first_data_block + g * geo.blocks_per_group
+    let stop = min(upto, first + geo.blocks_per_group)
+    var bits = bm
+    var k = b - first
+    while k < stop - first
+        clear_bit(change bits, k)
+        k = k + 1
+    end
+    var desc = d
+    bitmap_summed(geo, sb, seed, change desc, bits, geo.blocks_per_group div 8, false)
+    set_d16(geo, change desc, 12, 44, d16(geo, d, 12, 44) + (stop - b))
+    var out = sb
+    with_free_blocks(change out, add64(free_blocks(sb), stop - b))
+    return Freed(next: stop, bitmap: bits, desc: sealed_desc(sb, seed, g, desc), sb: out)
+end
+
+-- ---- inodes -----------------------------------------------------------------------------------
+
+-- The number an inode's checksums start from (its number and generation, after the
+-- volume's).
+function inode_seed(seed: whole, ino: whole, gen: whole) returns whole
+    return crc32c_number(crc32c_number(seed, ino), gen)
+end
+
+-- An inode with its checksum, as it's written.
+function sealed_inode(sb: list of byte, seed: whole, ino: whole, raw: list of byte) returns list of byte
+    var out = raw
+    if summed(sb) then
+        var c = crc32c(inode_seed(seed, ino, g32(raw, 100)), raw, 0, 124)
+        c = crc32c_noughts(c, 2)
+        c = crc32c(c, raw, 126, 128)
+        let big = count(raw) > 128
+        let fits_hi = big and g16(raw, 128) >= 4
+        if big then
+            c = crc32c(c, raw, 128, 130)
+            if fits_hi then
+                c = crc32c_noughts(c, 2)
+                c = crc32c(c, raw, 132, count(raw))
+            else
+                c = crc32c(c, raw, 130, count(raw))
+            end
+        end
+        put16(change out, 124, bits_and(c, 65535))
+        if fits_hi then
+            put16(change out, 130, bits_and(shift_down(c, 16), 65535))
+        end
+    end
+    return out
+end
+
+-- Whether a folder's inode is one Theos adds to (a folder, and not kept inside its inode,
+-- encrypted or case-folded).
+function folder_takes(pino: list of byte) returns truth
+    return bits_and(g16(pino, 0), 61440) is 16384 and bits_and(g32(pino, 32), 1342179328) is 0
+end
+
+-- A new inode's generation (a number of its own, from the time and its number).
+function generation(now: whole, ino: whole) returns whole
+    let turned = low_bits(bits_or(shift_left(ino, 13), shift_down(ino, 19)), 32)
+    return bits_or(low_bits(mul64(bits_xor(now, turned), 2654435769), 32), 1)
+end
+
+-- How a file's blocks will be kept: its runs as extents (three numbers each: the first
+-- block within the file, the first on the volume, how many; none longer than 32,768), how
+-- many a leaf block holds, and whether they fit one (a file in more pieces than that isn't
+-- added).
+record Plan
+    extents: list of whole
+    leaf_room: whole
+    fits: truth
+end
+
+function file_plan(geo: Geometry, sb: list of byte, runs: list of whole) returns Plan
+    var extents: list of whole = []
+    var logical = 0
+    var k = 1
+    while k < count(runs)
+        var off = 0
+        while off < runs[k + 1]
+            let l = min(runs[k + 1] - off, 32768)
+            add(change extents, logical)
+            add(change extents, runs[k] + off)
+            add(change extents, l)
+            logical = logical + l
+            off = off + l
+        end
+        k = k + 2
+    end
+    var leaf_room = (geo.block - 12) div 12
+    if summed(sb) then
+        leaf_room = leaf_room - 1
+    end
+    let tree = bits_and(geo.incompat, 64) is not 0
+    return Plan(
+        extents: extents,
+        leaf_room: leaf_room,
+        fits: not (tree and count(extents) div 3 > leaf_room),
+    )
+end
+
+-- How many blocks of pointers a file of `n` blocks needs when kept by block maps.
+function map_blocks_needed(geo: Geometry, n: whole) returns whole
+    if n <= 12 then
+        return 0
+    end
+    let per = geo.block div 4
+    let rest = n - 12
+    var need = 1
+    if rest > per then
+        let r2 = min(rest - per, per * per)
+        need = need + 1 + (r2 + per - 1) div per
+        if rest - per > per * per then
+            let r3 = rest - per - per * per
+            need = need + 1 + (r3 + per * per - 1) div (per * per) + (r3 + per - 1) div per
+        end
+    end
+    return need
+end
+
+-- A new folder's first block: "." and "..", with the block's checksum if the volume keeps
+-- them.
+function first_folder_block(geo: Geometry, sb: list of byte, seed: whole, ino: whole, parent: whole, gen: whole) returns list of byte
+    var blk = zeros(geo.block)
+    var kind = 0
+    if bits_and(geo.incompat, 2) is not 0 then
+        kind = 2
+    end
+    var tail = 0
+    if summed(sb) then
+        tail = 12
+    end
+    put32(change blk, 0, ino)
+    put16(change blk, 4, 12)
+    blk[7] = 1
+    blk[8] = kind
+    blk[9] = 46
+    put32(change blk, 12, parent)
+    put16(change blk, 16, geo.block - 12 - tail)
+    blk[19] = 2
+    blk[20] = kind
+    blk[21] = 46
+    blk[22] = 46
+    if tail > 0 then
+        let t = geo.block - 12
+        put16(change blk, t + 4, 12)
+        blk[t + 8] = 222
+    end
+    return folder_sealed(sb, seed, ino, gen, blk)
+end
+
+-- A folder's block with its checksum (the last twelve bytes), as it's written.
+function folder_sealed(sb: list of byte, seed: whole, dir_ino: whole, dir_gen: whole, blk: list of byte) returns list of byte
+    var out = blk
+    if summed(sb) then
+        let n = count(blk)
+        put32(change out, n - 4, crc32c(inode_seed(seed, dir_ino, dir_gen), blk, 0, n - 12))
+    end
+    return out
+end
+
+-- An extent written at entry `k` of a node whose entries begin at `base`.
+function put_extent(change d: list of byte, base: whole, k: whole, logical: whole, place: whole, many: whole)
+    let e = base + 12 + 12 * k
+    put32(change d, e, low_bits(logical, 32))
+    put16(change d, e + 4, many)
+    put16(change d, e + 6, bits_and(shift_down(place, 32), 65535))
+    put32(change d, e + 8, low_bits(place, 32))
+end
+
+-- A new file's or folder's inode (before its checksum), and the leaf block its extents
+-- go in when there are more than four (empty: there's none). `pino` is its folder's inode
+-- (whose owner it takes), `used` how many blocks it takes in all, `leaf` where the leaf
+-- block is (below nought: none). A file kept by block maps has its pointers put in after
+-- (`block_map`).
+record Made
+    inode: list of byte
+    leaf: list of byte
+end
+
+function new_inode(geo: Geometry, sb: list of byte, seed: whole, pino: list of byte, ino: whole, size: whole, now: whole, folder: truth, gen: whole, used: whole, extents: list of whole, leaf: whole) returns Made
+    var raw = zeros(geo.inode_size)
+    if folder then
+        put16(change raw, 0, 16877)
+        put16(change raw, 26, 2)
+    else
+        put16(change raw, 0, 33188)
+        put16(change raw, 26, 1)
+    end
+    put16(change raw, 2, g16(pino, 2))
+    put32(change raw, 4, low_bits(size, 32))
+    put32(change raw, 8, now)
+    put32(change raw, 12, now)
+    put32(change raw, 16, now)
+    put16(change raw, 24, g16(pino, 24))
+    let sectors = used * (geo.block div 512)
+    put32(change raw, 28, low_bits(sectors, 32))
+    put16(change raw, 116, bits_and(shift_down(sectors, 32), 65535))
+    put32(change raw, 100, gen)
+    put32(change raw, 108, shift_down(size, 32))
+    put16(change raw, 120, g16(pino, 120))
+    put16(change raw, 122, g16(pino, 122))
+    if geo.inode_size > 128 then
+        let extra = min(max(g16(sb, 350), 32), geo.inode_size - 128)
+        put16(change raw, 128, extra)
+        if extra >= 24 then
+            put32(change raw, 144, now)
+        end
+    end
+    var block: list of byte = []
+    if bits_and(geo.incompat, 64) is not 0 then
+        let many = count(extents) div 3
+        put32(change raw, 32, 524288)
+        put16(change raw, 40, 62218)
+        put16(change raw, 44, 4)
+        if leaf < 0 then
+            put16(change raw, 42, many)
+            for k from 0 to many - 1
+                put_extent(
+                    change raw,
+                    40,
+                    k,
+                    extents[3 * k + 1],
+                    extents[3 * k + 2],
+                    extents[3 * k + 3],
+                )
+            end
+        else
+            var leaf_room = (geo.block - 12) div 12
+            if summed(sb) then
+                leaf_room = leaf_room - 1
+            end
+            put16(change raw, 42, 1)
+            put16(change raw, 46, 1)
+            put32(change raw, 52, 0)
+            put32(change raw, 56, low_bits(leaf, 32))
+            put16(change raw, 60, bits_and(shift_down(leaf, 32), 65535))
+            block = zeros(geo.block)
+            put16(change block, 0, 62218)
+            put16(change block, 2, many)
+            put16(change block, 4, leaf_room)
+            for k from 0 to many - 1
+                put_extent(
+                    change block,
+                    0,
+                    k,
+                    extents[3 * k + 1],
+                    extents[3 * k + 2],
+                    extents[3 * k + 3],
+                )
+            end
+            if summed(sb) then
+                let t = 12 + 12 * leaf_room
+                put32(change block, t, crc32c(inode_seed(seed, ino, gen), block, 0, t))
+            end
+        end
+    end
+    return Made(inode: raw, leaf: block)
+end
+
+-- A block to be written, and where (its number on the volume).
+record Written
+    block: whole
+    data: list of byte
+end
+
+-- One block of pointers (`depth` levels above the data) for the file's blocks from place
+-- `from` up to `upto` of `blocks`, taken from `spare` (the next of them `next`), with the
+-- blocks below it: what's to be written is added to `written`. Its own number (below
+-- nought: `spare` ran out).
+function fill_map(geo: Geometry, blocks: list of whole, from: whole, upto: whole, depth: whole, spare: list of whole, change next: whole, change written: list of Written) returns whole
+    if next > count(spare) then
+        return -1
+    end
+    let me = spare[next]
+    next = next + 1
+    var blk = zeros(geo.block)
+    let per = geo.block div 4
+    if depth is 1 then
+        var k = 0
+        while from + k < upto
+            put32(change blk, 4 * k, low_bits(blocks[from + k + 1], 32))
+            k = k + 1
+        end
+    else
+        var span = per
+        if depth is 3 then
+            span = per * per
+        end
+        var k = 0
+        var at = from
+        while at < upto
+            let child = fill_map(
+                geo,
+                blocks,
+                at,
+                min(at + span, upto),
+                depth - 1,
+                spare,
+                change next,
+                change written,
+            )
+            if child < 0 then
+                return -1
+            end
+            put32(change blk, 4 * k, low_bits(child, 32))
+            k = k + 1
+            at = at + span
+        end
+    end
+    add(change written, Written(block: me, data: blk))
+    return me
+end
+
+-- A file's block pointers put into its inode (ext2 and ext3): the first twelve there, the
+-- rest through blocks of pointers taken from `spare`, one, two and three levels deep as far
+-- as needed. `runs` are the file's blocks (two numbers each: the first, how many).
+record Pointed
+    ok: truth
+    inode: list of byte
+    written: list of Written
+end
+
+function block_map(geo: Geometry, raw: list of byte, runs: list of whole, spare_runs: list of whole) returns Pointed
+    var blocks: list of whole = []
+    var k = 1
+    while k < count(runs)
+        for b from runs[k] to runs[k] + runs[k + 1] - 1
+            add(change blocks, b)
+        end
+        k = k + 2
+    end
+    var spare: list of whole = []
+    k = 1
+    while k < count(spare_runs)
+        for b from spare_runs[k] to spare_runs[k] + spare_runs[k + 1] - 1
+            add(change spare, b)
+        end
+        k = k + 2
+    end
+    var out = raw
+    let many = count(blocks)
+    for i from 0 to min(many, 12) - 1
+        put32(change out, 40 + 4 * i, low_bits(blocks[i + 1], 32))
+    end
+    var written: list of Written = []
+    var next = 1
+    var at = min(many, 12)
+    let per = geo.block div 4
+    var span = per
+    for depth from 1 to 3
+        if at < many then
+            let take = min(many - at, span)
+            let top = fill_map(
+                geo,
+                blocks,
+                at,
+                at + take,
+                depth,
+                spare,
+                change next,
+                change written,
+            )
+            if top < 0 then
+                return Pointed(ok: false, inode: [], written: [])
+            end
+            put32(change out, 40 + 4 * (11 + depth), low_bits(top, 32))
+            at = at + take
+        end
+        span = span * per
+    end
+    return Pointed(ok: true, inode: out, written: written)
+end
+
+-- A folder's inode after something was added to it: changed now, and for a new folder
+-- inside it one link more (".." points to it), as far as links are counted.
+function folder_touched(sb: list of byte, pino: list of byte, now: whole, folder: truth) returns list of byte
+    var out = pino
+    put32(change out, 12, now)
+    put32(change out, 16, now)
+    if folder then
+        let links = g16(pino, 26)
+        if links < 64999 then
+            put16(change out, 26, links + 1)
+        else if bits_and(g32(sb, 100), 32) is not 0 then
+            put16(change out, 26, 1)
+        end
+    end
+    return out
+end
+
+-- ---- names in folders -------------------------------------------------------------------------
+
+-- Whether a name is one that can be written: not empty, not too long, no slash, no nought.
+function name_fine(name: list of byte) returns truth
+    if count(name) is 0 or count(name) > 255 then
+        return false
+    end
+    for each c in name
+        if c is 47 or c is 0 then
+            return false
+        end
+    end
+    return true
+end
+
+-- Whether a block of a folder has this name among its entries, of whatever kind. (Each
+-- entry's length is looked at first, then its name's: most names are of another length,
+-- and are passed by three bytes read.)
+function name_in(blk: list of byte, name: list of byte) returns truth
+    let n = count(name)
+    let size = count(blk)
+    var p = 0
+    while p + 8 <= size
+        let rec = blk[p + 5] + blk[p + 6] * 256
+        if rec < 8 then
+            leave
+        end
+        if blk[p + 7] is n and p + 8 + n <= size then
+            if blk[p + 1] is not 0 or blk[p + 2] is not 0 or blk[p + 3] is not 0 or blk[p + 4] is not 0 then
+                var same = true
+                var i = 1
+                while i <= n
+                    if blk[p + 8 + i] is not name[i] then
+                        same = false
+                        leave
+                    end
+                    i = i + 1
+                end
+                if same then
+                    return true
+                end
+            end
+        end
+        p = p + rec
+    end
+    return false
+end
+
+-- Where in a folder's block an entry of `need` bytes goes: the first gap of at least that
+-- before `upto` (below nought: there's none). And the block with the entry put there
+-- (empty: there's no room).
+function gap_in(blk: list of byte, upto: whole, need: whole) returns whole
+    var p = 0
+    while p + 8 <= upto
+        let rec = g16(blk, p + 4)
+        if rec < 8 or p + rec > upto then
+            return -1
+        end
+        var used = 0
+        if g32(blk, p) is not 0 then
+            used = fours(8 + blk[p + 7])
+        end
+        if rec - used >= need then
+            return p
+        end
+        p = p + rec
+    end
+    return -1
+end
+
+function name_put(blk: list of byte, upto: whole, need: whole, ino: whole, name: list of byte, kind: whole) returns list of byte
+    let p = gap_in(blk, upto, need)
+    if p < 0 then
+        return []
+    end
+    var out = blk
+    let rec = g16(blk, p + 4)
+    var used = 0
+    if g32(blk, p) is not 0 then
+        used = fours(8 + blk[p + 7])
+    end
+    let at = p + used
+    if used > 0 then
+        put16(change out, p + 4, used)
+    end
+    let room = rec - used
+    let n = count(name)
+    put32(change out, at, ino)
+    put16(change out, at + 4, room)
+    out[at + 7] = n
+    out[at + 8] = kind
+    for i from 1 to n
+        out[at + 8 + i] = name[i]
+    end
+    for i from at + 8 + n + 1 to at + room
+        out[i] = 0
+    end
+    return out
+end
+
+-- Whether a folder's block has room for a name of `n` bytes, and the block with a name
+-- added and its checksum, as it's written (empty: no room).
+function tail_room(sb: list of byte) returns whole
+    if summed(sb) then
+        return 12
+    end
+    return 0
+end
+
+function name_fits(sb: list of byte, blk: list of byte, n: whole) returns truth
+    return gap_in(blk, count(blk) - tail_room(sb), fours(8 + n)) >= 0
+end
+
+function name_added(sb: list of byte, seed: whole, parent: whole, pgen: whole, blk: list of byte, ino: whole, name: list of byte, kind: whole) returns list of byte
+    let put = name_put(blk, count(blk) - tail_room(sb), fours(8 + count(name)), ino, name, kind)
+    if count(put) is 0 then
+        return []
+    end
+    return folder_sealed(sb, seed, parent, pgen, put)
+end
+
+-- Whether a folder has an index (Linux's "htree"), and its generation (which its blocks'
+-- checksums start from).
+function indexed(pino: list of byte) returns truth
+    return bits_and(g32(pino, 32), 4096) is not 0
+end
+
+function generation_of(pino: list of byte) returns whole
+    return g32(pino, 100)
+end
+
+-- A name in a folder: its hash (where the folder has an index), its inode's number, its
+-- kind's byte, and its bytes.
+record Name
+    hash: whole
+    inode: whole
+    kind: whole
+    name: list of byte
+end
+
+-- A folder's block holding these names packed, the last one's entry stretching to the
+-- block's end (or to the checksum's twelve bytes, `tail`).
+function names_block(names: list of Name, block: whole, tail: whole) returns list of byte
+    var blk = zeros(block)
+    let upto = block - tail
+    var p = 0
+    var k = 1
+    for each e in names
+        let n = count(e.name)
+        var rec = fours(8 + n)
+        if k is count(names) then
+            rec = upto - p
+        end
+        put32(change blk, p, e.inode)
+        put16(change blk, p + 4, rec)
+        blk[p + 7] = n
+        blk[p + 8] = e.kind
+        for i from 1 to n
+            blk[p + 8 + i] = e.name[i]
+        end
+        p = p + rec
+        k = k + 1
+    end
+    if count(names) is 0 then
+        put16(change blk, 4, upto)
+    end
+    if tail > 0 then
+        put16(change blk, upto + 4, 12)
+        blk[upto + 8] = 222
+    end
+    return blk
+end
+
+-- A folder's new last block with one name in it, as it's written.
+function one_name_block(geo: Geometry, sb: list of byte, seed: whole, parent: whole, pgen: whole, ino: whole, kind: whole, name: list of byte) returns list of byte
+    var tail = 0
+    if summed(sb) then
+        tail = 12
+    end
+    return folder_sealed(
+        sb,
+        seed,
+        parent,
+        pgen,
+        names_block([Name(hash: 0, inode: ino, kind: kind, name: name)], geo.block, tail),
+    )
+end
+
+-- ---- the folder index's hashes ----------------------------------------------------------------
+
+function turn(x: whole, s: whole) returns whole
+    return low_bits(bits_or(shift_left(x, s), shift_down(x, 32 - s)), 32)
+end
+
+-- A name's byte as the hash takes it: as it is, or (the older way) with its top bit
+-- meaning minus.
+function letter(c: whole, plain: truth) returns whole
+    if plain or c < 128 then
+        return c
+    end
+    return 4294967040 + c
+end
+
+-- A stretch of a name (from place `from`, counted from 0) as `num` numbers of 32 bits,
+-- padded as Linux's str2hashbuf pads.
+function hash_words(msg: list of byte, from: whole, num: whole, plain: truth) returns list of whole
+    let len = count(msg) - from
+    let pad = low_bits(len * 16843009, 32)
+    let take = min(len, num * 4)
+    var out: list of whole = []
+    var i = 0
+    while take - i >= 4
+        let a = low_bits(shift_left(letter(msg[from + i + 1], plain), 24), 32)
+        let b = low_bits(shift_left(letter(msg[from + i + 2], plain), 16), 32)
+        let c = low_bits(shift_left(letter(msg[from + i + 3], plain), 8), 32)
+        add(change out, low_bits(a + b + c + letter(msg[from + i + 4], plain), 32))
+        i = i + 4
+    end
+    var val = pad
+    while i < take
+        val = low_bits(letter(msg[from + i + 1], plain) + low_bits(shift_left(val, 8), 32), 32)
+        i = i + 1
+    end
+    if count(out) < num then
+        add(change out, val)
+    end
+    while count(out) < num
+        add(change out, pad)
+    end
+    return out
+end
+
+-- One round of each of half MD4's three kinds.
+function md4_f(a: whole, b: whole, c: whole, d: whole, x: whole, s: whole) returns whole
+    return turn(low_bits(a + bits_xor(d, bits_and(b, bits_xor(c, d))) + x, 32), s)
+end
+
+function md4_g(a: whole, b: whole, c: whole, d: whole, x: whole, s: whole) returns whole
+    return turn(low_bits(a + bits_and(b, c) + bits_and(bits_xor(b, c), d) + x + 1518500249, 32), s)
+end
+
+function md4_h(a: whole, b: whole, c: whole, d: whole, x: whole, s: whole) returns whole
+    return turn(low_bits(a + bits_xor(bits_xor(b, c), d) + x + 1859775393, 32), s)
+end
+
+-- Half MD4 over eight numbers, carried on in `buf` (four numbers).
+function half_md4(buf: list of whole, x: list of whole) returns list of whole
+    var a = buf[1]
+    var b = buf[2]
+    var c = buf[3]
+    var d = buf[4]
+    a = md4_f(a, b, c, d, x[1], 3)
+    d = md4_f(d, a, b, c, x[2], 7)
+    c = md4_f(c, d, a, b, x[3], 11)
+    b = md4_f(b, c, d, a, x[4], 19)
+    a = md4_f(a, b, c, d, x[5], 3)
+    d = md4_f(d, a, b, c, x[6], 7)
+    c = md4_f(c, d, a, b, x[7], 11)
+    b = md4_f(b, c, d, a, x[8], 19)
+    a = md4_g(a, b, c, d, x[2], 3)
+    d = md4_g(d, a, b, c, x[4], 5)
+    c = md4_g(c, d, a, b, x[6], 9)
+    b = md4_g(b, c, d, a, x[8], 13)
+    a = md4_g(a, b, c, d, x[1], 3)
+    d = md4_g(d, a, b, c, x[3], 5)
+    c = md4_g(c, d, a, b, x[5], 9)
+    b = md4_g(b, c, d, a, x[7], 13)
+    a = md4_h(a, b, c, d, x[4], 3)
+    d = md4_h(d, a, b, c, x[8], 9)
+    c = md4_h(c, d, a, b, x[3], 11)
+    b = md4_h(b, c, d, a, x[7], 15)
+    a = md4_h(a, b, c, d, x[2], 3)
+    d = md4_h(d, a, b, c, x[6], 9)
+    c = md4_h(c, d, a, b, x[1], 11)
+    b = md4_h(b, c, d, a, x[5], 15)
+    return [
+        low_bits(buf[1] + a, 32),
+        low_bits(buf[2] + b, 32),
+        low_bits(buf[3] + c, 32),
+        low_bits(buf[4] + d, 32),
+    ]
+end
+
+-- TEA over four numbers, carried on in `buf`.
+function tea(buf: list of whole, x: list of whole) returns list of whole
+    var b0 = buf[1]
+    var b1 = buf[2]
+    var sum = 0
+    repeat 16 times
+        sum = low_bits(sum + 2654435769, 32)
+        b0 = low_bits(
+            b0 + bits_xor(bits_xor(low_bits(shift_left(b1, 4) + x[1], 32), low_bits(b1 + sum, 32)), low_bits(shift_down(b1, 5) + x[2], 32)),
+            32,
+        )
+        b1 = low_bits(
+            b1 + bits_xor(bits_xor(low_bits(shift_left(b0, 4) + x[3], 32), low_bits(b0 + sum, 32)), low_bits(shift_down(b0, 5) + x[4], 32)),
+            32,
+        )
+    end
+    return [low_bits(buf[1] + b0, 32), low_bits(buf[2] + b1, 32), buf[3], buf[4]]
+end
+
+-- A name's hash as a folder's index goes by it (Linux's fs/ext4/hash.c): the old one, half
+-- MD4 or TEA (`version` 0, 1, 2; with 3 added, the name's bytes taken as they are), started
+-- from the volume's four numbers (`seed`) when it has them.
+function dirhash(name: list of byte, version: whole, seed: list of whole) returns whole
+    var buf = [1732584193, 4023233417, 2562383102, 271733878]
+    if seed[1] is not 0 or seed[2] is not 0 or seed[3] is not 0 or seed[4] is not 0 then
+        buf = seed
+    end
+    let plain = version >= 3
+    var hash = 0
+    let kind = version mod 3
+    if kind is 0 then
+        var h0 = 312737325
+        var h1 = 934013177
+        for each c in name
+            var v = c
+            if not plain and c >= 128 then
+                v = c - 256
+            end
+            var h = low_bits(h1 + bits_xor(h0, low_bits(mul64(v, 7152373), 32)), 32)
+            if h >= 2147483648 then
+                h = low_bits(h - 2147483647, 32)
+            end
+            h1 = h0
+            h0 = h
+        end
+        hash = low_bits(shift_left(h0, 1), 32)
+    else if kind is 1 then
+        var p = 0
+        while true
+            buf = half_md4(buf, hash_words(name, p, 8, plain))
+            if count(name) - p <= 32 then
+                leave
+            end
+            p = p + 32
+        end
+        hash = buf[2]
+    else
+        var p = 0
+        while true
+            buf = tea(buf, hash_words(name, p, 4, plain))
+            if count(name) - p <= 16 then
+                leave
+            end
+            p = p + 16
+        end
+        hash = buf[1]
+    end
+    hash = bits_and(hash, 4294967294)
+    if hash is 4294967294 then
+        hash = 4294967292
+    end
+    return hash
+end
+
+-- ---- a folder's index -------------------------------------------------------------------------
+
+-- What an indexed folder's first block says of its index: which hash it goes by, how many
+-- levels of index blocks lie below it, where its entries begin, the name's hash, and the
+-- volume's four numbers for the hash. `state` 0: an index Theos adds to; 1: one it only
+-- reads (an unknown layout, or more than one level below the root).
+record Root
+    state: whole
+    version: whole
+    levels: whole
+    at: whole
+    hash: whole
+    seed: list of whole
+end
+
+function index_root(root: list of byte, sb: list of byte, name: list of byte) returns Root
+    var version = root[29]
+    let levels = root[31]
+    let info = root[30]
+    if version <= 2 and bits_and(g32(sb, 352), 2) is not 0 then
+        version = version + 3
+    end
+    let seed = [g32(sb, 236), g32(sb, 240), g32(sb, 244), g32(sb, 248)]
+    var state = 0
+    if info is not 8 or levels > 1 then
+        state = 1
+    end
+    return Root(
+        state: state,
+        version: version,
+        levels: levels,
+        at: 24 + info,
+        hash: dirhash(name, version, seed),
+        seed: seed,
+    )
+end
+
+-- One block of the index gone through for a hash: which of its entries leads on (`k`), how
+-- many it has of how many it may, and the block that entry names. Not `ok`: it isn't an
+-- index block that makes sense.
+record Step
+    ok: truth
+    k: whole
+    many: whole
+    limit: whole
+    block: whole
+end
+
+function index_step(node: list of byte, at: whole, hash: whole, block: whole) returns Step
+    let limit = g16(node, at)
+    let many = g16(node, at + 2)
+    if many is 0 or many > limit or at + 8 * limit > block then
+        return Step(ok: false, k: 0, many: 0, limit: 0, block: 0)
+    end
+    -- (The first entry is the counts and a block; then pairs of a hash and a block.)
+    var k = 0
+    var j = 1
+    while j < many
+        if g32(node, at + 8 * j) <= hash then
+            k = j
+        else
+            leave
+        end
+        j = j + 1
+    end
+    return Step(ok: true, k: k, many: many, limit: limit, block: g32(node, at + 8 * k + 4))
+end
+
+-- An index block with its checksum (Linux's ext4_dx_csum: over the entries in use and the
+-- tail after the last there could be), as it's written.
+function index_sealed(sb: list of byte, seed: whole, dir_ino: whole, dir_gen: whole, node: list of byte, at: whole) returns list of byte
+    var out = node
+    if summed(sb) then
+        let limit = g16(node, at)
+        let many = g16(node, at + 2)
+        let t = at + 8 * limit
+        if t + 8 <= count(node) then
+            var c = crc32c(inode_seed(seed, dir_ino, dir_gen), node, 0, at + 8 * many)
+            c = crc32c(c, node, t, t + 4)
+            c = crc32c_noughts(c, 4)
+            put32(change out, t + 4, c)
+        end
+    end
+    return out
+end
+
+-- A new index block holding these entries (eight bytes each), with room for `limit`.
+function empty_node(entries: list of byte, limit: whole, block: whole) returns list of byte
+    var b = zeros(block)
+    put16(change b, 4, low_bits(block, 16))
+    for i from 1 to count(entries)
+        b[8 + i] = entries[i]
+    end
+    put16(change b, 8, limit)
+    put16(change b, 10, count(entries) div 8)
+    return b
+end
+
+-- An index block with one entry more, (hash, block), after its entry `k`.
+function index_added(node: list of byte, at: whole, k: whole, hash: whole, block: whole) returns list of byte
+    var out = node
+    let many = g16(node, at + 2)
+    let from = at + 8 * (k + 1)
+    var i = at + 8 * many - 1
+    while i >= from
+        out[i + 9] = node[i + 1]
+        i = i - 1
+    end
+    put32(change out, from, hash)
+    put32(change out, from + 4, low_bits(block, 32))
+    put16(change out, at + 2, many + 1)
+    return out
+end
+
+-- A block of an indexed folder split in two as Linux's do_split splits it, to take one
+-- name more: its names sorted by hash, the upper ones (up to half the block) put in a new
+-- block. `low` is the block as it is after and `high` the new one, each as written; `hash`
+-- is what the index says of the new block (its first hash, with the lowest bit set when
+-- the block before ends with the same hash); `moved` how many names went. Not `ok`: the
+-- block's names can't be split (fewer than two, or too many of one hash).
+record Split
+    ok: truth
+    low: list of byte
+    high: list of byte
+    hash: whole
+    moved: whole
+end
+
+function split_block(geo: Geometry, sb: list of byte, seed: whole, parent: whole, pgen: whole, blk: list of byte, version: whole, hash_seed: list of whole, new_hash: whole, ino: whole, kind: whole, name: list of byte) returns Split
+    var tail = 0
+    if summed(sb) then
+        tail = 12
+    end
+    let upto = geo.block - tail
+    let none = Split(ok: false, low: [], high: [], hash: 0, moved: 0)
+    var found: list of Name = []
+    var p = 0
+    while p + 8 <= upto
+        let rec = g16(blk, p + 4)
+        if rec < 8 or p + rec > upto then
+            leave
+        end
+        let n = blk[p + 7]
+        if g32(blk, p) is not 0 and p + 8 + n <= upto then
+            let nm = bytes_at(blk, p + 9, n)
+            add(
+                change found,
+                Name(
+                    hash: dirhash(nm, version, hash_seed),
+                    inode: g32(blk, p),
+                    kind: blk[p + 8],
+                    name: nm,
+                ),
+            )
+        end
+        p = p + rec
+    end
+    if count(found) < 2 then
+        return none
+    end
+    let names = from e in found sort by e.hash
+    let many = count(names)
+    var moved = 0
+    var take = 0
+    var i = many
+    while i >= 1
+        let s = fours(8 + count(names[i].name))
+        if moved + s div 2 > geo.block div 2 then
+            leave
+        end
+        moved = moved + s
+        take = take + 1
+        i = i - 1
+    end
+    -- (`i` is one more than the Rust's, which counted from 0.)
+    var split = many div 2
+    if i > 1 then
+        split = many - take
+    end
+    let hash2 = names[split + 1].hash
+    var continued = 0
+    if hash2 is names[split].hash then
+        continued = 1
+    end
+    var low: list of Name = []
+    var high: list of Name = []
+    var size_low = 0
+    var size_high = 0
+    var k = 1
+    for each e in names
+        if k <= split then
+            add(change low, e)
+            size_low = size_low + fours(8 + count(e.name))
+        else
+            add(change high, e)
+            size_high = size_high + fours(8 + count(e.name))
+        end
+        k = k + 1
+    end
+    let added = Name(hash: new_hash, inode: ino, kind: kind, name: name)
+    if new_hash >= hash2 then
+        add(change high, added)
+        size_high = size_high + fours(8 + count(name))
+    else
+        add(change low, added)
+        size_low = size_low + fours(8 + count(name))
+    end
+    if size_low > upto or size_high > upto then
+        return none
+    end
+    return Split(
+        ok: true,
+        low: folder_sealed(sb, seed, parent, pgen, names_block(low, geo.block, tail)),
+        high: folder_sealed(sb, seed, parent, pgen, names_block(high, geo.block, tail)),
+        hash: bits_or(hash2, continued),
+        moved: take,
+    )
+end
+
+-- An index that's full given a block more. `node` is the index block the way down went
+-- through last (its entries at `at`, `k` the one that led on) and `root` the folder's first
+-- block (the same block when the index has no level below the root: `levels` 0); `fresh`
+-- is the folder's block number the new index block gets. With no level below the root, the
+-- root's entries move to the new block below it. With one, the index block is split in
+-- two, the root pointing to the upper half too (`root_k`: the root's entry that led here).
+-- What comes back: the root as written; the half that isn't gone on with, as written, and
+-- whether it's the new block (`other_fresh`) or the old one; and the block to go on with
+-- (not yet with its checksum), whether that's the new one, and where in it the way leads.
+-- Not `ok`: the root has no room for another entry.
+record Grown
+    ok: truth
+    root: list of byte
+    other: list of byte
+    other_fresh: truth
+    node: list of byte
+    node_fresh: truth
+    at: whole
+    k: whole
+end
+
+function index_grown(geo: Geometry, sb: list of byte, seed: whole, parent: whole, pgen: whole, root: list of byte, node: list of byte, at: whole, k: whole, levels: whole, root_k: whole, fresh: whole) returns Grown
+    var limit = (geo.block - 8) div 8
+    if summed(sb) then
+        limit = limit - 1
+    end
+    let ra = 32
+    let rc = g16(root, ra + 2)
+    var top = root
+    if levels is 0 then
+        -- The root's entries move to a new index block below it.
+        let below = empty_node(bytes_at(root, ra + 1, 8 * rc), limit, geo.block)
+        put16(change top, ra + 2, 1)
+        put32(change top, ra + 4, low_bits(fresh, 32))
+        top[31] = 1
+        return Grown(
+            ok: true,
+            root: index_sealed(sb, seed, parent, pgen, top, ra),
+            other: [],
+            other_fresh: false,
+            node: below,
+            node_fresh: true,
+            at: 8,
+            k: k,
+        )
+    end
+    if rc >= g16(root, ra) then
+        return Grown(
+            ok: false,
+            root: [],
+            other: [],
+            other_fresh: false,
+            node: [],
+            node_fresh: false,
+            at: 0,
+            k: 0,
+        )
+    end
+    let many = g16(node, at + 2)
+    let half = many div 2
+    let middle = g32(node, at + 8 * half)
+    let upper = empty_node(bytes_at(node, at + 8 * half + 1, 8 * (many - half)), limit, geo.block)
+    var lower = node
+    put16(change lower, at + 2, half)
+    let from = ra + 8 * (root_k + 1)
+    var i = ra + 8 * rc - 1
+    while i >= from
+        top[i + 9] = root[i + 1]
+        i = i - 1
+    end
+    put32(change top, from, middle)
+    put32(change top, from + 4, low_bits(fresh, 32))
+    put16(change top, ra + 2, rc + 1)
+    let sealed_top = index_sealed(sb, seed, parent, pgen, top, ra)
+    if k >= half then
+        return Grown(
+            ok: true,
+            root: sealed_top,
+            other: index_sealed(sb, seed, parent, pgen, lower, at),
+            other_fresh: false,
+            node: upper,
+            node_fresh: true,
+            at: 8,
+            k: k - half,
+        )
+    end
+    return Grown(
+        ok: true,
+        root: sealed_top,
+        other: index_sealed(sb, seed, parent, pgen, upper, 8),
+        other_fresh: true,
+        node: lower,
+        node_fresh: false,
+        at: at,
+        k: k,
+    )
+end
+
+-- ---- a folder given a block more --------------------------------------------------------------
+
+-- An extent of one block (file block `lb` at volume block `pb`) added to a node whose
+-- entries begin at `base`: the last extent grown when the block follows on, else a new one
+-- if the node has room for `room`. The bytes after (empty: no room).
+function extent_added(d: list of byte, base: whole, room: whole, lb: whole, pb: whole) returns list of byte
+    var out = d
+    let n = g16(d, base + 2)
+    if n > 0 then
+        let e = base + 12 + 12 * (n - 1)
+        let l = g32(d, e)
+        let len = g16(d, e + 4)
+        let p = both(g32(d, e + 8), g16(d, e + 6))
+        if l + len is lb and p + len is pb and len < 32768 then
+            put16(change out, e + 4, len + 1)
+            return out
+        end
+    end
+    if n >= room then
+        return []
+    end
+    put_extent(change out, base, n, lb, pb, 1)
+    put16(change out, base + 2, n + 1)
+    return out
+end
+
+-- An extent leaf block with its checksum (for inode `ino`, whose bytes are `inode`).
+function leaf_sealed(sb: list of byte, seed: whole, ino: whole, inode: list of byte, blk: list of byte, room: whole) returns list of byte
+    var out = blk
+    if summed(sb) then
+        let t = 12 + 12 * room
+        put32(change out, t, crc32c(inode_seed(seed, ino, g32(inode, 100)), blk, 0, t))
+    end
+    return out
+end
+
+-- A folder's inode with so many 512-byte sectors more counted.
+function with_sectors(change pino: list of byte, block: whole)
+    let sectors = bits_or(g32(pino, 28), shift_left(g16(pino, 116), 32)) + block div 512
+    put32(change pino, 28, low_bits(sectors, 32))
+    put16(change pino, 116, bits_and(shift_down(sectors, 32), 65535))
+end
+
+-- What giving a folder its block `lb` (at volume block `pb`) asks for, from its inode.
+-- `state` 0: done, the inode after is `inode`. 1: its four extents move into a leaf block,
+-- which wants a block taken (then `leaf_from_inode`). 2: its last leaf block is to be read,
+-- at `place` (then `leaf_grown`). 5: its block of pointers is to be read, at `place`, or
+-- (place 0) taken (then `pointer_set`). 9: Theos doesn't grow it further.
+record Growth
+    state: whole
+    inode: list of byte
+    place: whole
+end
+
+function folder_mapping(geo: Geometry, pino: list of byte, lb: whole, pb: whole) returns Growth
+    if bits_and(g32(pino, 32), 524288) is not 0 then
+        let depth = g16(pino, 46)
+        let n = g16(pino, 42)
+        if depth is 0 then
+            let grown = extent_added(pino, 40, 4, lb, pb)
+            if count(grown) > 0 then
+                return Growth(state: 0, inode: grown, place: 0)
+            end
+            return Growth(state: 1, inode: [], place: 0)
+        end
+        if depth is 1 and n >= 1 then
+            let e = 40 + 12 + 12 * (n - 1)
+            return Growth(state: 2, inode: [], place: both(g32(pino, e + 4), g16(pino, e + 8)))
+        end
+        return Growth(state: 9, inode: [], place: 0)
+    end
+    if lb < 12 then
+        var out = pino
+        put32(change out, 40 + 4 * lb, low_bits(pb, 32))
+        return Growth(state: 0, inode: out, place: 0)
+    end
+    if lb < 12 + geo.block div 4 then
+        return Growth(state: 5, inode: [], place: g32(pino, 88))
+    end
+    return Growth(state: 9, inode: [], place: 0)
+end
+
+-- A folder's four extents moved from its inode into a leaf block at `lbk`, with the new
+-- block's extent added: the leaf as written and the inode after, which points to it.
+-- (Both empty: the leaf has no room, which can't be.)
+record Leafed
+    leaf: list of byte
+    inode: list of byte
+end
+
+function leaf_from_inode(geo: Geometry, sb: list of byte, seed: whole, pino: list of byte, ino: whole, lbk: whole, lb: whole, pb: whole) returns Leafed
+    var room = (geo.block - 12) div 12
+    if summed(sb) then
+        room = room - 1
+    end
+    var blk = bytes_at(pino, 41, 60) & zeros(geo.block - 60)
+    put16(change blk, 4, room)
+    let grown = extent_added(blk, 0, room, lb, pb)
+    if count(grown) is 0 then
+        return Leafed(leaf: [], inode: [])
+    end
+    var out = pino
+    for i from 41 to 100
+        out[i] = 0
+    end
+    put16(change out, 40, 62218)
+    put16(change out, 42, 1)
+    put16(change out, 44, 4)
+    put16(change out, 46, 1)
+    put32(change out, 52, 0)
+    put32(change out, 56, low_bits(lbk, 32))
+    put16(change out, 60, bits_and(shift_down(lbk, 32), 65535))
+    with_sectors(change out, geo.block)
+    return Leafed(leaf: leaf_sealed(sb, seed, ino, pino, grown, room), inode: out)
+end
+
+-- A folder's last leaf block with the new block's extent added, as written (empty: it's
+-- full).
+function leaf_grown(sb: list of byte, seed: whole, pino: list of byte, ino: whole, blk: list of byte, lb: whole, pb: whole) returns list of byte
+    let room = g16(blk, 4)
+    let grown = extent_added(blk, 0, room, lb, pb)
+    if count(grown) is 0 then
+        return []
+    end
+    return leaf_sealed(sb, seed, ino, pino, grown, room)
+end
+
+-- Whether a folder whose last leaf is full can be given another leaf (its inode points to
+-- up to four).
+function leaf_wanted(pino: list of byte) returns truth
+    return g16(pino, 42) < 4
+end
+
+-- A new leaf block at `nbk` holding the new block's extent, as written, and the folder's
+-- inode pointing to it too.
+function leaf_new(geo: Geometry, sb: list of byte, seed: whole, pino: list of byte, ino: whole, nbk: whole, lb: whole, pb: whole) returns Leafed
+    var room = (geo.block - 12) div 12
+    if summed(sb) then
+        room = room - 1
+    end
+    var blk = zeros(geo.block)
+    put16(change blk, 0, 62218)
+    put16(change blk, 4, room)
+    let grown = extent_added(blk, 0, room, lb, pb)
+    var out = pino
+    let n = g16(pino, 42)
+    let e = 40 + 12 + 12 * n
+    put32(change out, e, low_bits(lb, 32))
+    put32(change out, e + 4, low_bits(nbk, 32))
+    put16(change out, e + 8, bits_and(shift_down(nbk, 32), 65535))
+    put16(change out, e + 10, 0)
+    put16(change out, 42, n + 1)
+    with_sectors(change out, geo.block)
+    return Leafed(leaf: leaf_sealed(sb, seed, ino, pino, grown, room), inode: out)
+end
+
+-- A folder kept by block maps given its block `lb` through its block of pointers: the
+-- block of pointers after (`blk` empty: it's new, at `ind`), and the inode, which points
+-- to a new one and counts it.
+function pointer_set(geo: Geometry, pino: list of byte, blk: list of byte, ind: whole, lb: whole, pb: whole) returns Leafed
+    var out = pino
+    var pointers = blk
+    if count(blk) is 0 then
+        pointers = zeros(geo.block)
+        put32(change out, 88, low_bits(ind, 32))
+        put32(change out, 28, low_bits(g32(pino, 28) + geo.block div 512, 32))
+    end
+    put32(change pointers, 4 * (lb - 12), low_bits(pb, 32))
+    return Leafed(leaf: pointers, inode: out)
+end
+
+-- A folder's inode after it was given its block `lb`: that much longer, and the block
+-- counted.
+function folder_grown(geo: Geometry, pino: list of byte, lb: whole) returns list of byte
+    var out = pino
+    let size = (lb + 1) * geo.block
+    put32(change out, 4, low_bits(size, 32))
+    put32(change out, 108, shift_down(size, 32))
+    with_sectors(change out, geo.block)
+    return out
+end
+
+-- Whether a folder can be given a block more: from its inode alone (`state` 1 yes, 0 no),
+-- or once its last leaf block, at `place`, has been looked at (`state` 2, then
+-- `leaf_has_room`).
+function growable(geo: Geometry, pino: list of byte, lb: whole) returns Growth
+    if bits_and(g32(pino, 32), 524288) is not 0 then
+        let depth = g16(pino, 46)
+        let n = g16(pino, 42)
+        if depth is 0 then
+            return Growth(state: 1, inode: [], place: 0)
+        end
+        if depth is 1 and n >= 4 then
+            return Growth(state: 2, inode: [], place: both(g32(pino, 40 + 52), g16(pino, 40 + 56)))
+        end
+        if depth is 1 and n >= 1 then
+            return Growth(state: 1, inode: [], place: 0)
+        end
+        return Growth(state: 0, inode: [], place: 0)
+    end
+    if lb + 1 < 12 + geo.block div 4 then
+        return Growth(state: 1, inode: [], place: 0)
+    end
+    return Growth(state: 0, inode: [], place: 0)
+end
+
+function leaf_has_room(blk: list of byte) returns truth
+    return g16(blk, 2) + 2 <= g16(blk, 4)
+end

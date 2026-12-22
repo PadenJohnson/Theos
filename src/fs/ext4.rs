@@ -83,8 +83,6 @@ pub struct Ext {
     pub(super) first_data_block: u64,
     pub(super) desc_size: usize,
     pub(super) incompat: u32,
-    pub(super) ro_compat: u32,
-    pub(super) first_meta_bg: u64,
     pub(super) groups: u64,
     /// The last file's runs (reading a big file a piece at a time).
     pub(super) last: Option<(u32, Vec<Run>)>,
@@ -146,8 +144,6 @@ impl Ext {
             first_data_block: n(4) as u64,
             desc_size: n(5) as usize,
             incompat: n(6) as u32,
-            ro_compat: n(7) as u32,
-            first_meta_bg: n(8) as u64,
             groups: n(9) as u64,
             last: None,
             refusal: None,
@@ -190,11 +186,6 @@ impl Ext {
     /// A block of the volume by its number (one past what a volume can have: damaged).
     fn block_at(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev, number: u64) -> Result<Vec<u8>, FsError> {
         self.read_volume(io, dev, number.checked_mul(self.block as u64).ok_or(FsError::Corrupt)?, self.block)
-    }
-
-    /// Whether group `g` keeps a copy of the superblock (and so of the descriptors).
-    pub(super) fn has_super(&self, g: u64) -> bool {
-        ask("has_super", vec![Value::Whole(g as i64), Value::Whole(self.ro_compat as i64)]).is_some_and(|v| v.truth())
     }
 
     /// The first block of group `g`'s inode table.
