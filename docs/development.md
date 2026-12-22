@@ -119,6 +119,7 @@ may point the other way now.)
 - [Frames that cost what they use (2026-12-22, later)](#frames-that-cost-what-they-use-2026-12-22-later)
 - [ext2/3/4's reading in Bravo (2026-12-22, night)](#ext234s-reading-in-bravo-2026-12-22-night)
 - [The songs' tags, looked at for speed (2026-12-22, night)](#the-songs-tags-looked-at-for-speed-2026-12-22-night)
+- [A part's answer handed to Rust as it is (2026-12-22, late night)](#a-parts-answer-handed-to-rust-as-it-is-2026-12-22-late-night)
 
 **Games and 3D**
 
@@ -6102,6 +6103,131 @@ askings each kind of file takes) and the profiler's map:
   before. And in the kernel and the apps each asking copies every piece so far from
   Rust's values into Bravo's: the same handing over that makes a folder's listing slow,
   which is the compiler's next piece.
+
+## A part's answer handed to Rust as it is (2026-12-22, late night)
+
+The second piece of going over what's been moved for speed, and the first item of what the
+profiles asked of the compiler: a folder's listing through a part was three and a half to
+seven times the Rust's time, in every file system moved so far.
+
+### Counted before timed
+
+A timing wobbles with whatever else the computer is doing; how many times a piece of work
+takes memory doesn't. `bravotest` now counts it (`taken`, in the tool's own allocator, on
+only while asked), and the speed lines of `bravotest fat speed`, `ntfs speed` and `ext
+speed` say it beside each listing's time. Before this piece, a folder listed:
+
+| | the Rust before | | with the part | |
+|---|---|---|---|---|
+| | ms | memory taken | ms | memory taken |
+| ext4, 2,500 names | 3.4 | 11,336 times | 11.8 | 21,338 times |
+| NTFS, 5,932 names | 8.2 | 19,063 | 33.0 | 73,382 |
+| FAT32, 1,000 long names | 1.4 | 5,042 | 10.7 | 25,224 |
+| exFAT, 1,000 long names | 1.4 | 4,022 | 9.1 | 17,140 |
+
+The old Rust's listings are little else than that (3.4 ms for 11,336 of them, 0.3
+millionths of a second each all told: the drive is memory here, so there's little else to
+do). Through the part, the profiler put taking memory and giving it back at about half of
+ext's listing.
+
+**Who takes it** is a profiler's question, and `tools/bravotest/takers.py` answers it:
+`perf` records who called whom (`--user-callchains --call-graph fp`, which this computer
+allows where whole-system call chains aren't), and the script keeps the samples that lie in
+taking memory or giving it back and puts each to the first caller that isn't memory's own
+code. For the ext listing, of all its time: 11% taken in making the part's answer again
+as Rust's own values (a record's name as a text of its own for every record, its fields
+in a list of their own, every name copied), and 5% more giving those back; 8% in the
+texts the part makes (`text_at`); 8% in its records; the rest of memory's 48% in letting
+all of it go.
+
+### What changed
+
+- **`parts::ask_values`** (and the tools' stand-in for it): a part's function asked with
+  Bravo's own values, and what it gives back as it is. What's handed over is still held
+  to the function's types, inside lists and records too (machine code counts on each
+  value being what its type says), but looked at where it lies (`fits`) instead of made
+  again. `ask`, with values that can cross to an app, stays for the apps and for the
+  small askings.
+- **Bravo's values can be read and taken apart by Rust** (`run.rs`: `whole`, `truth`,
+  `text`, `bytes`, `items`, `field`; `into_items`, `into_text`, `into_bytes`, which hand
+  over what a value holds without copying when nothing else holds it; `of_bytes`,
+  `of_items` to make them). A folder's name is the text the part made, moved into the
+  entry Files is given.
+- **The readers**: ext2/3/4's and NTFS's ask everything this way (the volume's sizes
+  that ext hands back for every group's descriptor are a count and a pointer to hand
+  over, where they were sixteen fields made again each time); FAT's and exFAT's ask
+  their listings this way.
+
+### What it gave
+
+Each the quickest of five, with nothing else running:
+
+| a folder listed | the Rust before | with the part, before | with the part, now |
+|---|---|---|---|
+| ext4, 2,500 names | 3.4 ms, memory taken 11,336 times | 11.8 ms, 21,338 times | 8.9 ms, 13,830 times |
+| NTFS, 5,932 names | 8.2 ms, 19,063 | 33.0 ms, 73,382 | 29.7 ms, 54,346 |
+| FAT32, 1,000 long names | 1.4 ms, 5,042 | 10.7 ms, 25,224 | 9.2 ms, 21,220 |
+| exFAT, 1,000 long names | 1.4 ms, 4,022 | 9.1 ms, 17,140 | 7.3 ms, 13,138 |
+
+A quarter off ext's listing, a fifth off exFAT's, a seventh off FAT32's and a tenth off
+NTFS's. Ext's reader now takes memory a fifth more often than the old Rust did, and yet
+takes two and a half times as long: what's left isn't mostly memory any more.
+
+The parts' own checks pass as before (`bravotest fat`, `ntfs`, `ext`: every volume and
+every damaged one read the same both ways; the whole of `bravotest`, 1,052 checks, and
+`acpitest ab`'s 94 machines). The kernel reads every file as the Rust that was replaced
+does: as a PC, an NTFS volume's 4,520 files and a FAT32 folder of a thousand long names;
+as an ARM computer, an ext4 volume's 2,521 and an exFAT folder of a thousand
+(`bravotest fat files IMAGE`, new, gives the lines to hold it to, as `ntfs files` and
+`ext files` do; `FAT_KEEP=PATH bravotest fat speed` writes the two volumes it times out
+as images). And its copy test (`selftest=copyto`) adds its files to a FAT32, a FAT16, an
+exFAT and an ext4 drive and reads them back, each clean by Linux's checker after.
+
+### Its holder's alone
+
+A value a part hands back can hold something the part keeps for itself: a text or a list
+written out in its program is made once and handed out again each time (a volume with no
+name is given the same empty text every time). Counts of holders are plain numbers, kept
+right by the lock the part runs under; a value Rust took out from under that lock and let
+go of later would change such a count while the part might be at work on another core.
+Nothing does that today (the file systems all ask under one lock), but that isn't a thing
+to lean on. So `ask_values` makes its answer its holder's alone before the part's lock is
+let go (`Value::own`): anything in it that something else holds too is copied, and the
+rest, which is nearly all of any answer, is only looked at. `bravotest ext owned` (also
+in the full run) holds it: made-up values with pieces held elsewhere, each of which must
+come out a copy with the other holder's left as it was, the pieces held nowhere else left
+where they lay, a value nested 300 deep refused, and the ext part's own answers; with the
+step left out on purpose it fails on the volume with no name.
+
+### In the kernel, and its small blocks
+
+`selftest=parts` now times this in Theos itself. In the ARM test machine, which runs on
+this computer's own processor: twenty names of an ext folder asked of the part take 60
+millionths of a second made again as Rust's values, and 43 handed over as they are.
+
+The same selftest times what a part's work stands on, the kernel's own taking and giving
+back of memory: 32 bytes took 132 billionths of a second. Small blocks come from a list
+for each size under that size's own lock, a few instructions; what else there was, was a
+count of the bytes in use kept with a sum made safe for every core at once, on each take
+and each give back. A size's count is only ever changed by whoever holds that size's
+lock, so it's read and written back plainly there now, and the sizes are added up when
+Settings asks: 101 billionths. That's every small block in Theos, not only the parts'.
+
+### What's left of a listing
+
+After this, where a listing's time is (the ext one: `bravotest ext profile`):
+machine code 11%, memory 38% (the part's texts 8%, its records 7%, and letting go), and
+the Rust the part calls for each value and each of `machine`'s words about 15%. NTFS's and
+FAT's have more in machine code (18 and 23%: their names are UTF-16, put together letter
+by letter) and in the calls out of it (`native::help` alone 3.5 and 7%). So the next
+gains are the compiler's: texts and records made by machine code itself, and `machine`'s
+words called without the interpreter between. Those are the first item of what's left on
+the compiler's list.
+
+**The songs' tags** stay as they were: the asking (`media/tags.rs`) is built into the
+apps too, where a part is asked across the app's boundary with values made for that, so
+it can't keep its pieces as Bravo's values. Their time is in how the part is asked (the
+section above), and that's a change to the part.
 
 # Games and 3D
 
