@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 21 December 2026.*
+*Kept up to date with the code. Last brought up to date: 22 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -82,6 +82,36 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **ext2/3/4's reading in Bravo** (22 December, night; the second file system taken
+  hardest first): what a Linux volume's bytes say (the superblock and the volume's sizes,
+  which groups keep a copy of it, where each group's descriptor and table of inodes lie,
+  what an inode says of its file, block numbers joined into runs, extent trees' nodes, data
+  inside an inode, folders' names, times) is a kernel part, `ext.bravo`; the Rust keeps the
+  reading of blocks, the going from list to list and node to node, a file's pieces put
+  together, and what's remembered. Held to the Rust in the order NTFS taught: its functions
+  asked one at a time first (166,000 made-up cases), then 400 volumes made by hand and the
+  fifteen ext volumes among this computer's disk images (six made for it: ext2 with block
+  maps three lists deep, ext3, ext4 with 1 KB and 64 KB blocks, descriptors kept apart,
+  files inside inodes), each damaged. 67 mistakes made on purpose are each caught, every
+  one by the one-at-a-time askings alone. The Rust that was replaced would have
+  stopped Theos on three things a drive can say: that it's longer than 64 bits count, or
+  that a group's descriptor is bigger than a block (both as the drive was plugged in), or
+  that a table of inodes lies past what can be reached. The first two aren't mounted now;
+  the third is read as damaged there. Files are read at the Rust's speed; a folder of 2,500
+  names is listed in 12 ms where the Rust took 3.4 (values made and made again, as with
+  NTFS: the compiler's next piece), and a 4 GB ext3 file's block maps are followed in 38 ms
+  where the Rust took 15. The kernel in the test machine reads every file of four of the
+  volumes as the old Rust did (three as a PC, one as an ARM computer; 2,521 files each),
+  and the writer, still Rust, leaves volumes byte for byte as it did through the old
+  reader, clean by `e2fsck`. **Found in the writer on the way:** to see whether a name was
+  taken it listed the whole folder for every file added, and so missed the names Theos
+  doesn't show: a file of a link's name was added beside the link, which Linux's checker
+  calls damage. It looks through every name in the folder's own blocks now, and adding
+  is far quicker for it (300 files into a folder of 3,000: 69 ms where it took 1,252;
+  1,514 files onto an empty volume: 240 ms where it took 1,300). Along with it, the songs'
+  tags part was profiled (machine code is a tenth of its time; what's left is how it's
+  asked, written down under the kernel in Bravo) and three of its loops copy bytes at
+  once.
 - **Frames that cost what they use** (22 December, later; the first piece of going over
   what's been moved for speed): a call made by machine code writes only what it hands
   over, and a function giving back looks only at the places some way through it may have
@@ -459,7 +489,7 @@ Across everything below, in this order:
      holds its record's fields in registers; the round counter and a record's fields'
      address in registers.
    Where things stand against Rust: files read and written at its speed; a folder listed
-   in 4 to 7 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
+   in 3.5 to 7 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
    to 17; the EDID reader 20; the songs' tags and a workbook's first working out 27.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
@@ -563,8 +593,17 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    The FAT part, left: listing is 7 to 9 times the Rust (about 10 µs an entry), mostly in
    making each entry's record and name; a value handed to a function written in is still
    copied. The tags part, left: its machine code (763 KB on ARM, the most of any part: the
-   compiler's work) and its speed (23 times the Rust; a song's ID3 tag is read again at each
-   of its three or four askings). The formula engine, left: its speed (12 times Rust after
+   compiler's work) and its speed (27 times the Rust, 0.44 ms a song; profiled on 22
+   December: machine code is a tenth of it. A song is asked for a piece at a time, 3 to 9
+   askings for most and 67 for a WAV file of many chunks, each asking read again from the
+   file's start with every piece so far looked through for each one wanted, and each
+   ending in a failure whose words are then split to find the place and length wanted. The
+   place wanted kept in the reading's own state, and the reading taken up where it left
+   off, would take most of it away; it's a change to every reader in the part. Three
+   loops that copied bytes one at a time copy them at once now.) In the kernel and the
+   apps the asking also copies every piece so far each time (Rust's own values made into
+   Bravo's): a part's values kept as they are between askings is the compiler's list's
+   second item. The formula engine, left: its speed (12 times Rust after
    an edit, 30 the first time): a number for each function name
    given as the formula is read, to dispatch on (it goes through up to 270 names now), and
    formulas read by their bytes rather than a text a letter; machine code covers 75% of it
@@ -573,9 +612,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    part reading its monitors.
    Then the next five, by size (taken on 21 December, night), each held to the Rust it
    replaces: (a) the file systems (9,400 lines of Rust): FAT's and exFAT's writing (done
-   that night), then partition tables, ext2/3/4, HFS+, NTFS (its reading done, 22 December,
-   taken first as the hardest; ext2/3/4 next, reading then writing) and UDF, the copying of
-   bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
+   that night), NTFS's reading (22 December, taken first as the hardest) and ext2/3/4's
+   reading (that night; its writing, 1,500 lines of Rust, is next), then partition tables,
+   HFS+ and UDF, the copying of bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
@@ -587,7 +626,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    second a name: a list of bytes, a text and a record made by Rust for each, then made
    again as the Rust's own values), a block of the index is copied once to have its
    fix-ups undone (a name's last use handed over, not shared, would save it), and its
-   unpacker (LZNT1) is still Rust. The FAT family's writing, left: a thousand files made in one
+   unpacker (LZNT1) is still Rust. The ext part, left: listing a folder takes three and a
+   half times the Rust's time, for the same reason as NTFS's, and a very long ext3 file's
+   block maps two and a half times (38 ms for a file of 4 GB); a volume's journal still
+   isn't read, as before. The FAT family's writing, left: a thousand files made in one
    exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
    the folder's bytes for each).
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
