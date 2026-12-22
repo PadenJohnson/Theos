@@ -82,6 +82,27 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **NTFS's reading in Bravo, and a map for the profiler** (22 December; the first piece
+  taken hardest first): what an NTFS volume's bytes say (the boot sector and the volume's
+  sizes, the file table's records checked and put right, attributes, run lists, attribute
+  lists, folders' index nodes, names, times) is a kernel part, `ntfs.bravo`; the Rust keeps
+  the reading of sectors and runs, the records read lately, a file's pieces put together
+  and compressed pieces unpacked. Held to the Rust three ways: its functions asked one at
+  a time (210,000 askings), thirteen volumes read whole both ways (five made for it: a
+  file in 5,341 pieces with its runs in twenty records, clusters from 512 bytes to 128 KB,
+  4,096-byte sectors), and each of them damaged 120 times, half of those with one mistake
+  aimed at one thing a record or a folder's entry says. 47 mistakes made on purpose are
+  each caught, which the volumes alone didn't manage. The Rust that was replaced would
+  have stopped Theos on a damaged boot sector, run list or compressed file's record (its
+  sums and lists' ends are checked); the part's reader takes such a volume or file as
+  damaged. Theos in both test machines read every file of two of the volumes as the old
+  Rust does. Timed: files are read at the Rust's speed; a folder is listed in four times
+  the Rust's time (33 ms for 5,932 names; it was six times before the part stopped copying
+  each entry out and asking Rust for its eight-byte numbers). To see where time goes, the
+  test tools now write a map of where each instruction's machine code lies, and
+  `perfmap.py` counts a profiler's samples by Bravo function and kind of instruction: on
+  the firmware's loop, 42% of machine code's time is giving back from functions and 20%
+  making calls (the frames, measured: the compiler's next piece).
 - **Machine code that needn't be left** (21 December, late; the compiler's piece the
   devices' protocols waited on): a program's machine code calls the interpreter's own code
   for a tree (a table's entry, texts, every sub-language's word that doesn't wait, whoever
@@ -380,6 +401,13 @@ Newest first; each has its account, with figures, in
   published only at a checkpoint, a version (0.9 the first; then 0.10, 0.11...); pushes in
   between build the kernels and update the stick. Theos shows its version and build number
   ("0.9, build 925").
+- **Rust replaced entirely, and what's been moved gone over for speed** (22 December 2026,
+  asked for in those words): all of Theos in Bravo is the aim, the pieces put aside as "not
+  yet" among them (the decoders, the 3D core, the desktop, memory and interrupts), the
+  hardest first; and what has moved is timed against the Rust it replaced and made
+  quicker where it's slower, the compiler first, since that's every part's speed at once.
+  (So parts no longer wait for Bravo to be as quick, as "Bravo all the way" above had it;
+  that reading is mine.)
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -400,7 +428,9 @@ Across everything below, in this order:
    µs a round, the Rust 2.2), in the order I'd take it: frames that cost what they use
    (a round is 55 calls of functions with 82 places on average, each place emptied as the
    frame is made and looked at as it goes: empty only what may be read, and look only at
-   what a way through the function has put something in); the call to Rust for a tree
+   what a way through the function has put something in; counted on 22 December with the
+   profiler's map: giving back is 42% of machine code's time there and making calls with
+   names handed over 20%, a third of all the time); the call to Rust for a tree
    shorter and without its second look at the tree; values that needn't be made (a case
    given back and taken apart at once); a table looked in without a text made for the
    key; then small
@@ -526,15 +556,21 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    part reading its monitors.
    Then the next five, by size (taken on 21 December, night), each held to the Rust it
    replaces: (a) the file systems (9,400 lines of Rust): FAT's and exFAT's writing (done
-   that night), then partition tables, ext2/3/4, HFS+, NTFS and UDF, the copying of bytes
-   staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
+   that night), then partition tables, ext2/3/4, HFS+, NTFS (its reading done, 22 December,
+   taken first as the hardest; ext2/3/4 next, reading then writing) and UDF, the copying of
+   bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
    handshake), once machine code can call the words the kernel answers; (e) what's inside
    films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
-   unpacking, not decoding. Not yet: the decoders (40,000 lines), the 3D core, the desktop,
-   memory and interrupts. The FAT family's writing, left: a thousand files made in one
+   unpacking, not decoding. After those (22 December: Rust replaced entirely, "Decided"):
+   the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
+   part, left: listing a folder takes four times the Rust's time (5.6 millionths of a
+   second a name: a list of bytes, a text and a record made by Rust for each, then made
+   again as the Rust's own values), a block of the index is copied once to have its
+   fix-ups undone (a name's last use handed over, not shared, would save it), and its
+   unpacker (LZNT1) is still Rust. The FAT family's writing, left: a thousand files made in one
    exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
    the folder's bytes for each).
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
