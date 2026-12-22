@@ -82,6 +82,23 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Frames that cost what they use** (22 December, later; the first piece of going over
+  what's been moved for speed): a call made by machine code writes only what it hands
+  over, and a function giving back looks only at the places some way through it may have
+  put something in, where a call emptied every place of the new frame and a give-back
+  looked at every place that might hold something counted (the firmware interpreter's
+  biggest functions have 230 places). The room past the last frame is kept holding
+  nothing, by the interpreter's stack (a type of its own now) and by every function that
+  gives back. The firmware interpreter, which is all calls, is a fifth to a half quicker
+  (its methods on the middle machine 116 ms to 92; on the test laptop 724 ms to 543; a
+  hardware loop gets through 52,000 rounds where it got through 34,500); the other parts
+  are as they were, their time being in what Rust makes for machine code, which is next
+  (the table of every part against the Rust is in the notes). A mistake in it got past
+  every test there was (a loop writing
+  back a name it never gave a value, left where the next frame would take it for its own)
+  and was found by a new way of running a program, made sure of: each time machine code
+  comes back, the room past its frames is looked at. The Terminal's `selftest` always runs
+  so now, and the tools with `BRAVO_SURE=1`.
 - **NTFS's reading in Bravo, and a map for the profiler** (22 December; the first piece
   taken hardest first): what an NTFS volume's bytes say (the boot sector and the volume's
   sizes, the file table's records checked and put right, attributes, run lists, attribute
@@ -417,33 +434,33 @@ Across everything below, in this order:
 1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
    HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
    Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1): what
-   the ACPI interpreter showed is done (21 December: calls handed something to change,
-   choices, big functions, items of items, Rust handing a part something to change,
-   `machine`'s 64-bit words, records' lists, joins and last items; then, late, machine
-   code that isn't left for a tree, a `try`, a word whoever runs the program answers, or
-   a plain instruction: left a twentieth as often, and 5 to 12% quicker, which showed that
-   being left wasn't where the time went). Where it is, measured in a firmware's loop
-   (54% machine code, 32% Rust called from it, 14% memory taken and given back; Bravo 58
-   µs a round, the Rust 2.2), in the order I'd take it: frames that cost what they use
-   (a round is 55 calls of functions with 82 places on average, each place emptied as the
-   frame is made and looked at as it goes: empty only what may be read, and look only at
-   what a way through the function has put something in; counted on 22 December with the
-   profiler's map: giving back is 42% of machine code's time there and making calls with
-   names handed over 20%, a third of all the time); the call to Rust for a tree
-   shorter and without its second look at the tree; values that needn't be made (a case
-   given back and taken apart at once); a table looked in without a text made for the
-   key; then small
-   functions written in on the program's tree, before loops are looked at, so the
-   unpacker's decoding loop (calls to `read`, `take` and `fill`) holds its record's fields
-   in registers too; the round counter and a record's fields' address in registers; then
-   which of a function's names are read again. Measured on the fuzzy matching (5 times
-   Rust): measured again as the kernel runs it (20 December, night), a third of its time is
-   machine code, a quarter memory and a fifth the interpreter; values were made cheaper
-   (5.7 times Rust now), and the next gains are in the machine code itself and in texts
-   compared there (most of a key's time). The unpacker is 6 times Rust, the EDID reader 18
-   to 20. Until Bravo is close to Rust, no part where speed matters can move without making
-   Theos slower.
+2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
+   the profiles say now (22 December, after the frames; the table of every part against
+   the Rust is in docs/development.md, "Frames that cost what they use"). Done so far:
+   what the ACPI interpreter showed (21 December), machine code that isn't left for a
+   tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
+   frames that cost what they use (22 December: the firmware interpreter a fifth to a half
+   quicker). In the order I'd take what's left:
+   - **what Rust makes for machine code**: each record, text and list a part makes is
+     made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
+     the values it makes and lets go of and their memory another 30%; a folder's names in
+     NTFS are 84% Rust called from machine code): the call shorter, records and lists made
+     by machine code where their parts are plain, and `machine`'s words that only read
+     bytes (`signed`, `bytes_at`, `text_at`) done without the interpreter between;
+   - **a part's answer handed to Rust as it is**, not made again as the Rust's own values
+     (a name is a list of bytes, then a text, then a record, then three of Rust's);
+   - **a name's last use handed over, not shared** (a block of 4 KB is copied to have two
+     bytes of each sector put right; needs which names are read again);
+   - **frames smaller**: the names of functions written into a function sharing places
+     with each other (the firmware interpreter's `arg` has 231 places; what's left of
+     giving back is mostly the one `return` every way through such a function comes to);
+   - a table looked in without a text made for the key; then small functions written in
+     on the program's tree before loops are looked at, so the unpacker's decoding loop
+     holds its record's fields in registers; the round counter and a record's fields'
+     address in registers.
+   Where things stand against Rust: files read and written at its speed; a folder listed
+   in 4 to 7 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
+   to 17; the EDID reader 20; the songs' tags and a workbook's first working out 27.
 3. **The first sound of a reading sooner, finished** (The voice, 1).
 4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
