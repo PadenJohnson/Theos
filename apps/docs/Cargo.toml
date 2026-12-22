@@ -7,3 +7,8 @@ description = "Theos's document and reading apps as a program of their own (Writ
 [dependencies]
 theos-app = { path = "../sdk" }
 real = { path = "../../src/math/real" }
+
+# (`watched`: only tools/bravotest ever turns it on, for src/bravo. Named here so the same
+# source builds here without a warning.)
+[features]
+watched = []
