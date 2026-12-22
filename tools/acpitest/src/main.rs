@@ -333,6 +333,13 @@ fn main() {
         eprintln!("usage: acpitest <folder>...");
         std::process::exit(2);
     }
+    // (The kernel's parts in Bravo with machine code, as the kernel runs them;
+    // `AB_INSTRUCTIONS=1`: as instructions, by the interpreter alone.)
+    if std::env::var_os("AB_INSTRUCTIONS").is_none() {
+        parts::with_machine_code(|code| {
+            bravotest::bravo::native::make(code, &mut |b| runnable::runnable(b));
+        });
+    }
     let (mut ok, mut bad) = (0, 0);
     for d in &dirs {
         println!("{d}:");

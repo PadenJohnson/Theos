@@ -1,0 +1,8 @@
+34852 29 500 500
+["bad 17 at 20", "bad 52 at 55"]
+ 5 5 5 5 5 -6 -7 -8: [91, 16, 91, 25, 35]
+["n1!", "n2!", "none (three goes into 6)", "n4!", "n5!", "none (three goes into 9)", "n7!", "n8!", "none (three goes into 12)"]
+1846
+-1
+[10, 10, 10, 10]
+(stopped at line 17: the program failed: bad 3)

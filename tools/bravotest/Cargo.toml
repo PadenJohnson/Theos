@@ -7,5 +7,12 @@ description = "Checks Bravo, Theos's language for apps (src/bravo), on the host 
 [dependencies]
 real = { path = "../../src/math/real" }
 
+# `watched`: a build in which the interpreter looks, at every instruction it carries out, at
+# what each working place of the frame really holds against what the maker of machine code
+# would go by there (src/bravo/native.rs: `Believed`). `bravotest watched` runs the programs
+# of tests/run and the kernel's parts' checks so; a build without it answers that it isn't one.
+[features]
+watched = []
+
 [profile.release]
 overflow-checks = true

@@ -1,0 +1,125 @@
+-- `try` begun and ended by machine code: failures caught from several calls down, in
+-- loops whose counters machine code keeps, with what was handed over to be changed as it
+-- stood when the failure came, lists made on the way let go of, a `try` inside a `try`, a
+-- changing loop left by a failure, and at the end a failure nobody catches.
+
+record Tally
+    count: whole
+    seen: list of whole
+    name: text
+end
+
+function deep(change t: Tally, n: whole, depth: whole) returns whole can fail
+    t.count = t.count + 1
+    add(change t.seen, n)
+    if depth is 0 then
+        if n mod 7 is 3 then
+            fail "bad {n}"
+        end
+        return n * 2
+    end
+    let words = ["a{n}", "b{depth}"]
+    let got = try deep(change t, n, depth - 1)
+    return got + count(words)
+end
+
+function sum_tries(limit: whole) returns text
+    var t = Tally(count: 0, seen: [], name: "t")
+    var total = 0
+    var failures = 0
+    for i from 1 to limit
+        let got = try deep(change t, i, i mod 4) else -1
+        if got < 0 then
+            failures = failures + 1
+        else
+            total = total + got
+        end
+    end
+    return "{total} {failures} {t.count} {count(t.seen)}"
+end
+
+function said(limit: whole) returns list of text
+    var out: list of text = []
+    var t = Tally(count: 0, seen: [], name: "s")
+    repeat limit times
+        t.count = t.count + 2
+        try deep(change t, t.count, 2) else
+            add(change out, "{problem} at {t.count}")
+        end
+    end
+    return out
+end
+
+function shake(change numbers: list of whole) returns whole can fail
+    var done = 0
+    for each change n in numbers
+        if n > 90 then
+            fail "{n} is past ninety"
+        end
+        n = n + 1
+        done = done + 1
+    end
+    return done
+end
+
+function shaken(rounds: whole) returns text
+    var numbers = [85, 10, 86, 20, 30]
+    var said = ""
+    for round from 1 to rounds
+        let done = try shake(change numbers) else 0 - round
+        said = "{said} {done}"
+    end
+    return "{said}: {numbers}"
+end
+
+function inner(n: whole) returns text can fail
+    if n mod 3 is 0 then
+        fail "three goes into {n}"
+    end
+    return "n{n}"
+end
+
+function outer(n: whole) returns text can fail
+    -- A failure answered by another call that may fail too.
+    let first = try inner(n) else try inner(n + 3)
+    return first & "!"
+end
+
+function both(limit: whole) returns list of text
+    var out: list of text = []
+    for n from 1 to limit
+        let got = try outer(n) else "none ({problem})"
+        add(change out, got)
+    end
+    return out
+end
+
+function small(n: whole) returns whole can fail
+    if n is 13 then
+        fail "thirteen"
+    end
+    return n + 1
+end
+
+function counted(limit: whole) returns whole
+    -- (A small function, written into the loop: the failure is the loop's own.)
+    var sum = 0
+    for n from 1 to limit
+        sum = sum + (try small(n) else 1000)
+    end
+    return sum
+end
+
+function main() can fail
+    show sum_tries(200)
+    show said(12)
+    show shaken(8)
+    show both(9)
+    show counted(40)
+    var t = Tally(count: 0, seen: [], name: "last")
+    show try deep(change t, 10, 3) else -1
+    show t.seen
+    -- Nobody catches this one.
+    show try deep(change t, 3, 2)
+    show "not reached"
+end

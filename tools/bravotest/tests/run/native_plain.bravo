@@ -1,0 +1,122 @@
+-- Plain instructions come to something their machine code doesn't do, done by the
+-- interpreter's own code with machine code going on after: a list that's held twice added
+-- to and changed (the other holder keeps what it had), a full list of bytes added to, a
+-- record held twice with a field set, a table's entry put, an item of a record's list put,
+-- a `maybe` taken into a name and given back, and a function with a `maybe` among its names
+-- given back from. Last, an item put where there's none, which stops the program.
+
+record Box
+    label: text
+    sizes: list of whole
+    raw: list of byte
+    best: maybe text = nothing
+end
+
+function longest(words: list of text) returns maybe text
+    var best: maybe text = nothing
+    for each word in words
+        if have b = best then
+            if count(word) > count(b) then
+                best = word
+            end
+        else
+            best = word
+        end
+    end
+    return best
+end
+
+function grown(first: list of whole, n: whole) returns text
+    -- (A copy is a copy: each round's list starts as the one before's.)
+    var kept: list of list of whole = []
+    var now = first
+    for i from 1 to n
+        let before = now
+        add(change now, i * i)
+        now[1] = now[1] + 1
+        if i mod 4 is 0 then
+            add(change kept, before)
+        end
+    end
+    var total = 0
+    for each l in kept
+        total = total + count(l) * 1000 + l[1]
+    end
+    return "{count(now)} {now[1]} {count(kept)} {total} {first}"
+end
+
+function boxes(n: whole) returns text
+    var b = Box(label: "a", sizes: [], raw: [])
+    var old: list of Box = []
+    for i from 1 to n
+        let was = b
+        b.label = "{b.label}{i mod 10}"
+        add(change b.sizes, i)
+        add(change b.raw, i mod 200)
+        if i mod 5 is 0 then
+            b.sizes[i div 5] = 0 - i
+            add(change old, was)
+        end
+        b.best = longest([b.label, "xx"])
+    end
+    var said = ""
+    for each o in old
+        said = "{said} {o.label}/{count(o.sizes)}/{count(o.raw)}"
+    end
+    return "{b.label} {b.sizes} {count(b.raw)} {b.best or else "-"}:{said}"
+end
+
+function tabled(n: whole) returns text
+    var ages: table of text to whole = [:]
+    var seen: table of whole to list of whole = [:]
+    for i from 1 to n
+        let name = "p{i mod 7}"
+        ages[name] = (ages[name] or else 0) + i
+        var row = seen[i mod 3] or else []
+        add(change row, i)
+        seen[i mod 3] = row
+    end
+    var copy = ages
+    copy["new"] = 1
+    return "{ages} {count(copy)} {count(seen[0] or else [])} {seen[2] or else []}"
+end
+
+function bytes_shared(n: whole) returns text
+    var one: list of byte = []
+    for i from 1 to n
+        add(change one, i mod 256)
+    end
+    var two = one
+    for i from 1 to n
+        two[i] = (two[i] + 1) mod 256
+        if i mod 16 is 0 then
+            -- (Held twice again.)
+            one = two
+        end
+    end
+    add(change two, 255)
+    var sum = 0
+    for each x in one
+        sum = sum + x
+    end
+    for each x in two
+        sum = sum + x * 2
+    end
+    return "{count(one)} {count(two)} {sum}"
+end
+
+function main()
+    show grown([5, 6], 40)
+    show boxes(23)
+    show tabled(50)
+    show bytes_shared(100)
+    show longest(["aa", "bbbb", "c"])
+    show longest([])
+    -- Nowhere to put it.
+    var short = [1, 2, 3]
+    let held = short
+    for i from 1 to 10
+        short[i] = i + count(held)
+    end
+    show "not reached"
+end
