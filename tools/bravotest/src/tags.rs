@@ -822,6 +822,29 @@ pub fn exact(score: &mut Score, folder: &Path) {
         }
     }
     let real = songs.len() - 1500;
+    // (`TAGS_PROFILE=1`: only the test libraries' songs, read forty times over by the part,
+    // for a profiler; it says how many askings each kind of file took.)
+    if std::env::var_os("TAGS_PROFILE").is_some() {
+        let mut rounds: std::collections::BTreeMap<String, (usize, usize, usize)> = std::collections::BTreeMap::new();
+        let t = std::time::Instant::now();
+        for turn in 0..40 {
+            for (name, b) in &songs[1500..] {
+                if let Ok((_, n)) = drive(&code, &mut kept, "song_tags", "Reading", b.len() as u64, &mut reader(b)) {
+                    if turn == 0 {
+                        let kind = name.rsplit('.').next().unwrap_or("").to_lowercase();
+                        let e = rounds.entry(kind).or_insert((0, 0, 0));
+                        *e = (e.0 + 1, e.1 + n, e.2.max(n));
+                    }
+                }
+            }
+        }
+        println!("      {} songs read forty times in {:.0} ms", real, t.elapsed().as_secs_f64() * 1000.0);
+        for (kind, (files, askings, most)) in rounds {
+            println!("      {}: {} files, {} askings ({} at the most)", kind, files, askings, most);
+        }
+        std::panic::set_hook(quiet);
+        return;
+    }
     let mut wrong = Vec::new();
     let mut why: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let (mut tried, mut rust_panics, mut both_stopped, mut rounds_most, mut with_tags) = (0, 0, 0, 0, 0);

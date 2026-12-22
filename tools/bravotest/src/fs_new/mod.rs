@@ -9,3 +9,39 @@ pub mod exfat;
 /// (And the NTFS reader as it is now, asking `parts/ntfs.bravo`.)
 #[path = "../../../../src/fs/ntfs.rs"]
 pub mod ntfs;
+/// (And the ext2/3/4 reader as it is now, asking `parts/ext.bravo`.)
+#[path = "../../../../src/fs/ext4.rs"]
+pub mod ext4;
+
+/// The ext reader's own functions that only the rest of the file systems may call, opened
+/// to the tool (which holds each to the old reader's): from here, inside `fs_new`, they can
+/// be called.
+pub mod ext_probe {
+    use super::ext4::Ext;
+    use super::{BlockDev, FsError, VolumeIo};
+
+    /// (block, inode size, inodes and blocks to a group, first data block, descriptor's
+    /// size, the features a reader and a writer must know, first meta group, groups)
+    #[allow(clippy::type_complexity)]
+    pub fn sizes(fs: &Ext) -> (usize, usize, u32, u32, u64, usize, u32, u32, u64, u64) {
+        (fs.block, fs.inode_size, fs.inodes_per_group, fs.blocks_per_group, fs.first_data_block, fs.desc_size, fs.incompat, fs.ro_compat, fs.first_meta_bg, fs.groups)
+    }
+    pub fn has_super(fs: &Ext, g: u64) -> bool {
+        fs.has_super(g)
+    }
+    pub fn inode_table(fs: &Ext, io: &mut VolumeIo, dev: &mut dyn BlockDev, g: u64) -> Result<u64, FsError> {
+        fs.inode_table(io, dev, g)
+    }
+    pub fn inode(fs: &Ext, io: &mut VolumeIo, dev: &mut dyn BlockDev, n: u32) -> Result<Vec<u8>, FsError> {
+        fs.inode(io, dev, n)
+    }
+    pub fn size_of(ino: &[u8]) -> u64 {
+        Ext::size_of(ino)
+    }
+    pub fn runs(fs: &Ext, io: &mut VolumeIo, dev: &mut dyn BlockDev, ino: &[u8]) -> Result<Vec<(u64, u64, Option<u64>)>, FsError> {
+        fs.runs(io, dev, ino)
+    }
+    pub fn joined(out: &mut Vec<(u64, u64, Option<u64>)>, numbers: Vec<u8>, first: u64) -> Result<(), FsError> {
+        Ext::joined(out, numbers, first)
+    }
+}

@@ -1865,6 +1865,23 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // ext2/3/4's reading (22 December), by itself.
+        Some("ext") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "ext");
+            // (`bravotest ext speed`: only how long it takes. `ext profile`: the part's
+            // reader listing a big folder a hundred times. `ext files IMAGE`: every file's
+            // length and CRC-32 as the Rust that was replaced reads them, for the kernel's
+            // `selftest=files` in the test machine to be held to.)
+            match (args.get(1).map(|s| s.as_str()), args.get(2)) {
+                (Some("speed"), _) => extcheck::speed(),
+                (Some("profile"), _) => extcheck::profile(),
+                (Some("files"), Some(image)) => return extcheck::files(Path::new(image)),
+                _ => extcheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2331,6 +2348,7 @@ macro_rules! kprintln {
 }
 mod fatcheck;
 mod ntfscheck;
+mod extcheck;
 mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
@@ -3310,6 +3328,8 @@ fn parts_exact(score: &mut Score) {
     fatcheck::writes(score);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
+    six::part(score, &folder, "ext");
+    extcheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)

@@ -228,6 +228,7 @@ fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
     let mut made = 0;
     let mut bad = 0;
     let mut expect: Vec<(String, Vec<u8>)> = Vec::new();
+    let began = std::time::Instant::now();
     {
         let (mut fs, mut io) = mount_writer(kind, &mut dev).expect("mount");
         if let Some(why) = fs.refusal(&mut io, &mut dev) {
@@ -278,6 +279,7 @@ fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
             bad += 1;
         }
     }
+    let copying = began.elapsed().as_secs_f64() * 1000.0;
     // Read back from a fresh mount.
     let (mut fs, mut io) = mount_writer(kind, &mut dev).expect("mount again");
     for (p, data) in &expect {
@@ -297,7 +299,7 @@ fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
         if !ok { println!("FAIL  read back {p}"); bad += 1; }
     }
     std::fs::write(out, &dev.0).unwrap();
-    println!("{made} file(s) copied, {} read back; {}", expect.len(), if bad == 0 { String::from("all as they should be") } else { format!("{bad} wrong") });
+    println!("{made} file(s) copied in {copying:.0} ms, {} read back; {}", expect.len(), if bad == 0 { String::from("all as they should be") } else { format!("{bad} wrong") });
     std::process::exit((bad != 0) as i32);
 }
 
