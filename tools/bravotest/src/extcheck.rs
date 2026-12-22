@@ -731,7 +731,7 @@ fn pieces(score: &mut Score) {
         }
         let same = match (&was, &now) {
             (None, None) => true,
-            (Some((o, _, ol, os)), Some((n, _, nl, ns))) => ol == nl && os == ns && o.version() == n.version() && (o.block, o.inode_size, o.inodes_per_group, o.blocks_per_group, o.first_data_block, o.desc_size, o.incompat, o.ro_compat, o.first_meta_bg, o.groups) == probe::sizes(n),
+            (Some((o, _, ol, os)), Some((n, _, nl, ns))) => ol == nl && os == ns && o.version() == n.version() && (o.block, o.inode_size, o.inodes_per_group, o.blocks_per_group, o.first_data_block, o.desc_size, o.incompat, o.groups) == probe::sizes(n) && ask("ext", "ext_geometry", vec![bytes(&sb)]).is_some_and(|g| g.field(7).whole() as u32 == o.ro_compat && g.field(8).whole() as u64 == o.first_meta_bg),
             _ => false,
         };
         if !same {
@@ -768,7 +768,7 @@ fn pieces(score: &mut Score) {
                 _ => d.below(600),
             };
             let was = rust(|| o.has_super(g));
-            let now = probe::has_super(&n, g);
+            let now = ask("ext", "has_super", vec![Val::Whole(g as i64), Val::Whole(o.ro_compat as i64)]).is_some_and(|v| v.truth());
             match was {
                 Some(was) if was != now => {
                     wrong.push(format!("whether group {} keeps a superblock (read-only features {:#x}): Rust {}, Bravo {}", g, o.ro_compat, was, now));

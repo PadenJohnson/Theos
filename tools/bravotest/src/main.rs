@@ -2039,6 +2039,11 @@ fn work(args: Vec<String>) -> i32 {
                 // (`bravotest ext owned`: only that an answer handed over as it is is its
                 // holder's alone.)
                 (Some("owned"), _) => owned(&mut score),
+                // (`bravotest ext writes`: only the writing, both ways, step by step.
+                // `EXTW_ONLY=name` for the volumes whose file's name has that in it,
+                // `EXTW_ROUNDS=n` for more dice, `EXTW_FIRST=1` to stop at the first
+                // difference.)
+                (Some("writes"), _) => extwcheck::writes(&mut score),
                 _ => {
                     extcheck::exact(&mut score);
                     owned(&mut score);
@@ -2508,11 +2513,42 @@ mod tags;
 extern crate alloc;
 /// (The kernel's log, which the readers write to now and then: not wanted here.)
 macro_rules! kprintln {
-    ($($t:tt)*) => {};
+    ($($t:tt)*) => {{
+        crate::logged(format_args!($($t)*));
+    }};
+}
+thread_local! {
+    /// What the file systems wrote to the kernel's log while it was listened to (`listen`).
+    static LOG: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+/// (A line for the kernel's log: kept if it's being listened to.)
+fn logged(line: std::fmt::Arguments) {
+    LOG.with(|l| {
+        if let Some(lines) = l.borrow_mut().as_mut() {
+            lines.push(line.to_string());
+        }
+    });
+}
+/// What `work` writes to the kernel's log, with what it gives.
+#[allow(dead_code)]
+fn listen<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
+    LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+    let out = work();
+    (out, LOG.with(|l| l.borrow_mut().take()).unwrap_or_default())
 }
 mod fatcheck;
 mod ntfscheck;
 mod extcheck;
+mod extwcheck;
+/// (How many times a one-at-a-time check of the ext writer goes round: none once something
+/// has been found different and only the first difference is wanted, `EXTW_FIRST`.)
+fn extcheck_rounds(n: usize, wrong: &[String]) -> usize {
+    if !wrong.is_empty() && std::env::var_os("EXTW_FIRST").is_some() {
+        0
+    } else {
+        n
+    }
+}
 mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
@@ -2522,6 +2558,12 @@ mod parts {
 mod rtc {
     pub fn fat_timestamp() -> u32 {
         0x5A8B_6000
+    }
+}
+/// (The checksums `src/fs/ext4w.rs` takes from the mathematics core.)
+mod math {
+    pub mod check {
+        pub use bravotest::math::check::*;
     }
 }
 mod msc {
@@ -3495,6 +3537,9 @@ fn parts_exact(score: &mut Score) {
     six::part(score, &folder, "ext");
     extcheck::exact(score);
     owned(score);
+    six::part(score, &folder, "ext_sums");
+    six::part(score, &folder, "extwrite");
+    extwcheck::writes(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)

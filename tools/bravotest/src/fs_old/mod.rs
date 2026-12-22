@@ -12,3 +12,6 @@ pub mod ntfs;
 /// (And the ext2/3/4 reader in Rust as it was until 22 December 2026, `src/reference/ext4.rs`.)
 #[path = "../reference/ext4.rs"]
 pub mod ext4;
+/// (And the ext2/3/4 writer in Rust as it was on 22 December 2026, `src/reference/ext4w.rs`.)
+#[path = "../reference/ext4w.rs"]
+pub mod ext4w;
