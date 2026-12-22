@@ -20,8 +20,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use super::{BlockDev, DirEntry, FsError, VolumeIo};
+use crate::parts::Val;
 
-const ATTR_LIST: u32 = 0x20;
 const VOLUME_NAME: u32 = 0x60;
 const DATA: u32 = 0x80;
 const INDEX_ROOT: u32 = 0x90;
@@ -37,11 +37,40 @@ const KEPT: usize = 48;
 fn le16(b: &[u8], p: usize) -> u16 {
     b.get(p..p + 2).map_or(0, |s| u16::from_le_bytes([s[0], s[1]]))
 }
-fn le32(b: &[u8], p: usize) -> u32 {
-    b.get(p..p + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+
+/// The kernel's part that says what an NTFS volume's bytes mean (`src/parts/ntfs.bravo`):
+/// the boot sector, records and their fix-ups, attributes and run lists, attribute lists,
+/// folders' index nodes, names and times. What's read, remembered and unpacked is here.
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask("ntfs", function, args)
 }
-fn le64(b: &[u8], p: usize) -> u64 {
-    b.get(p..p + 8).map_or(0, |s| u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
+
+/// A name's letters, as the part takes them.
+fn name_val(name: &[u16]) -> Val {
+    Val::List(name.iter().map(|&u| Val::Whole(u as i64)).collect())
+}
+
+/// Runs as the part gives them: three numbers each (a hole's place is -1).
+fn runs_of(v: &Val) -> Vec<Run> {
+    v.wholes().chunks_exact(3).map(|r| (r[0] as u64, r[1] as u64, (r[2] >= 0).then_some(r[2] as u64))).collect()
+}
+
+/// A folder's entries as the part gives them (each name taken as it is, not copied).
+fn entries_of(v: Val, out: &mut Vec<DirEntry>) {
+    let Val::List(items) = v else { return };
+    out.reserve(items.len());
+    for e in items {
+        let Val::Record(_, mut fields) = e else { continue };
+        if fields.len() < 5 {
+            continue;
+        }
+        let number = fields[3].whole() as u64;
+        let name = match core::mem::replace(&mut fields[0], Val::Nothing) {
+            Val::Text(name) => name,
+            _ => String::new(),
+        };
+        out.push(DirEntry { name, is_dir: fields[1].truth(), size: fields[2].whole() as u64, first_cluster: number as u32, contiguous: false, loc: vec![number], mtime: fields[4].whole() as u32 });
+    }
 }
 
 /// A run of clusters of a file: its first cluster within the file, how many, and where
@@ -86,103 +115,29 @@ pub struct Ntfs {
 }
 
 pub fn is_ntfs(b: &[u8]) -> bool {
-    b.len() >= 512 && &b[3..11] == b"NTFS    " && b[510] == 0x55 && b[511] == 0xAA
-}
-
-/// A size given the way the boot sector does: a count of clusters, or (negative) a power
-/// of two of bytes.
-fn boot_size(v: u8, cluster: usize) -> usize {
-    let v = v as i8;
-    if v > 0 {
-        v as usize * cluster
-    } else {
-        1usize.checked_shl((-(v as i32)) as u32).unwrap_or(0)
-    }
+    ask("is_ntfs", vec![Val::Bytes(b.to_vec())]).is_some_and(|v| v.truth())
 }
 
 /// Undo the "fixups" of a record or index block: the last two bytes of each 512 bytes were
 /// swapped for a check value when it was written (so a half-written block shows). False
-/// if a check value is wrong.
+/// if a check value is wrong (then the block is as it was).
 pub(crate) fn fixup(b: &mut [u8]) -> bool {
-    let (at, n) = (le16(b, 4) as usize, le16(b, 6) as usize);
-    if n < 2 || at + 2 * n > b.len() {
-        return n < 2;
-    }
-    let stride = b.len() / (n - 1);
-    if stride < 2 || stride * (n - 1) != b.len() {
+    let Some(f) = ask("fixed", vec![Val::Bytes(b.to_vec())]) else { return false };
+    if !f.field(0).truth() {
         return false;
     }
-    let check = [b[at], b[at + 1]];
-    for i in 1..n {
-        let end = i * stride;
-        if b[end - 2..end] != check {
-            return false;
-        }
-        b[end - 2] = b[at + 2 * i];
-        b[end - 1] = b[at + 2 * i + 1];
+    let bytes = f.field(1).byte_list();
+    if bytes.len() != b.len() {
+        return false;
     }
+    b.copy_from_slice(&bytes);
     true
 }
 
-/// A run list (as stored in an attribute) starting at file cluster `vcn`.
-fn decode_runs(b: &[u8], mut vcn: u64) -> Vec<Run> {
-    let mut out = Vec::new();
-    let (mut p, mut lcn) = (0usize, 0i64);
-    while p < b.len() && b[p] != 0 {
-        let (ls, os) = ((b[p] & 15) as usize, (b[p] >> 4) as usize);
-        if ls == 0 || ls > 8 || os > 8 || p + 1 + ls + os > b.len() {
-            break;
-        }
-        let len = b[p + 1..p + 1 + ls].iter().rev().fold(0u64, |a, &x| a << 8 | x as u64);
-        let o = &b[p + 1 + ls..p + 1 + ls + os];
-        p += 1 + ls + os;
-        if os == 0 {
-            out.push((vcn, len, None));
-        } else {
-            // A signed step from the run before.
-            let mut d = o.iter().rev().fold(0i64, |a, &x| a << 8 | x as i64);
-            if o[os - 1] & 0x80 != 0 && os < 8 {
-                d -= 1i64 << (8 * os);
-            }
-            lcn += d;
-            if lcn < 0 {
-                break;
-            }
-            out.push((vcn, len, Some(lcn as u64)));
-        }
-        vcn = vcn.saturating_add(len);
-        if out.len() > 1_000_000 {
-            break;
-        }
-    }
-    out
-}
-
-/// The attributes of a record, as (where it starts, its length).
-fn attributes(rec: &[u8]) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut p = le16(rec, 0x14) as usize;
-    while p + 16 <= rec.len() && le32(rec, p) != 0xFFFF_FFFF {
-        let len = le32(rec, p + 4) as usize;
-        if len < 16 || p + len > rec.len() {
-            break;
-        }
-        out.push((p, len));
-        p += len;
-    }
-    out
-}
-
-/// Whether an attribute (its bytes) has this name.
-fn named(a: &[u8], name: &[u16]) -> bool {
-    let (n, at) = (a[9] as usize, le16(a, 10) as usize);
-    n == name.len() && at + 2 * n <= a.len() && (0..n).all(|i| le16(a, at + 2 * i) == name[i])
-}
-
-/// The content of a resident attribute.
-fn resident(a: &[u8]) -> Option<&[u8]> {
-    let (len, at) = (le32(a, 16) as usize, le16(a, 20) as usize);
-    a.get(at..at + len)
+/// A record of the Master File Table as read, checked ("FILE") and with its fixups undone.
+fn record_fixed(raw: Vec<u8>) -> Option<Vec<u8>> {
+    let f = ask("record_fixed", vec![Val::Bytes(raw)])?;
+    f.field(0).truth().then(|| f.field(1).byte_list())
 }
 
 /// Unpack NTFS's own compression (LZNT1) into `want` bytes. It works in chunks that each
@@ -250,57 +205,21 @@ fn lznt1(src: &[u8], want: usize) -> Vec<u8> {
     out
 }
 
-/// A Windows time (100-nanosecond steps since 1601) as a FAT-style time (0 before 1980).
-fn fat_time(t: u64) -> u32 {
-    let secs = t / 10_000_000;
-    let days = (secs / 86400) as i64 - 134_774; // 1601 to 1970
-    let (h, m, s) = ((secs % 86400 / 3600) as u32, (secs % 3600 / 60) as u32, (secs % 60) as u32);
-    // (Days to a date: Howard Hinnant's civil_from_days.)
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let (d, mo) = ((doy - (153 * mp + 2) / 5 + 1) as u32, (if mp < 10 { mp + 3 } else { mp - 9 }) as u32);
-    let y = yoe + era * 400 + (mo <= 2) as i64;
-    if !(1980..2108).contains(&y) {
-        return 0;
-    }
-    ((y - 1980) as u32) << 25 | mo << 21 | d << 16 | h << 11 | m << 5 | s / 2
-}
-
 impl Ntfs {
     pub fn mount(dev: &mut dyn BlockDev, start: u64, b: &[u8]) -> Option<(Ntfs, VolumeIo, String, u64)> {
-        if !is_ntfs(b) {
+        let g = ask("ntfs_geometry", vec![Val::Bytes(b.to_vec()), Val::Whole(dev.block_size() as i64)])?;
+        if g == Val::Nothing {
             return None;
         }
-        let sector = le16(b, 0x0B) as usize;
-        if !(512..=4096).contains(&sector) || !sector.is_power_of_two() || sector % dev.block_size() != 0 {
-            return None;
-        }
-        let spc = b[0x0D];
-        let per = if spc <= 0x80 { spc as usize } else { 1usize.checked_shl(256 - spc as u32)? };
-        let cluster = sector * per;
-        let rec = boot_size(b[0x40], cluster);
-        if cluster == 0 || cluster > 2 << 20 || !(512..=65536).contains(&rec) || rec % 512 != 0 {
-            return None;
-        }
-        let size = le64(b, 0x28) * sector as u64;
-        let mft_lcn = le64(b, 0x30);
+        let w = |k: usize| g.field(k).whole();
+        let (sector, cluster, rec) = (w(0) as usize, w(1) as usize, w(2) as usize);
+        let (size, mft_lcn) = (w(3) as u64, w(4) as u64);
         let mut io = VolumeIo::new(start, sector);
         let mut fs = Ntfs { sector, cluster, rec, mft: Vec::new(), recs: VecDeque::new(), last: None, unpacked: None, free: None };
         // The MFT's own record says where the rest of the MFT is.
-        let mut r0 = fs.read_volume(&mut io, dev, mft_lcn * cluster as u64, rec).ok()?;
-        if &r0[..4] != b"FILE" || !fixup(&mut r0) {
-            return None;
-        }
-        for (p, len) in attributes(&r0) {
-            let a = &r0[p..p + len];
-            if le32(a, 0) == DATA && a[9] == 0 && a[8] != 0 {
-                fs.mft.extend(decode_runs(a.get(le16(a, 32) as usize..).unwrap_or(&[]), le64(a, 16)));
-            }
-        }
+        let r0 = fs.read_volume(&mut io, dev, mft_lcn.checked_mul(cluster as u64)?, rec).ok()?;
+        let r0 = record_fixed(r0)?;
+        fs.mft = runs_of(&ask("mft_runs", vec![Val::Bytes(r0)])?);
         if fs.mft.is_empty() {
             return None;
         }
@@ -312,7 +231,7 @@ impl Ntfs {
         }
         // The volume's name is in record 3.
         let label = match fs.find(&mut io, dev, 3, VOLUME_NAME, &[]) {
-            Ok(Some(Content::Resident(v))) => String::from_utf16_lossy(&v.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<u16>>()),
+            Ok(Some(Content::Resident(v))) => ask("label_of", vec![Val::Bytes(v)]).map_or_else(String::new, |l| l.text()),
             _ => String::new(),
         };
         Some((fs, io, label, size))
@@ -364,10 +283,8 @@ impl Ntfs {
         if let Some((_, r)) = self.recs.iter().find(|(k, _)| *k == n) {
             return Ok(r.clone());
         }
-        let mut r = self.read_runs(io, dev, &self.mft, n * self.rec as u64, self.rec)?;
-        if &r[..4] != b"FILE" || !fixup(&mut r) {
-            return Err(FsError::Corrupt);
-        }
+        let at = n.checked_mul(self.rec as u64).ok_or(FsError::Corrupt)?;
+        let r = record_fixed(self.read_runs(io, dev, &self.mft, at, self.rec)?).ok_or(FsError::Corrupt)?;
         if self.recs.len() == KEPT {
             self.recs.pop_front();
         }
@@ -382,25 +299,18 @@ impl Ntfs {
         let mut runs: Vec<Run> = Vec::new();
         // (size, valid, unit) from the attribute's first piece.
         let mut head: Option<(u64, u64, u64)> = None;
+        // What one record holds of it (the part says): its content, if that's inside the
+        // record; else the record's runs of it added to the rest.
         let take = |rec: &[u8], runs: &mut Vec<Run>, head: &mut Option<(u64, u64, u64)>| -> Result<Option<Vec<u8>>, FsError> {
-            for (p, len) in attributes(rec) {
-                let a = &rec[p..p + len];
-                if le32(a, 0) != kind || !named(a, name) {
-                    continue;
-                }
-                let flags = le16(a, 12);
-                if flags & 0x4000 != 0 {
-                    return Err(FsError::Io); // encrypted
-                }
-                if a[8] == 0 {
-                    return Ok(resident(a).map(|v| v.to_vec()));
-                }
-                let first = le64(a, 16);
-                if first == 0 {
-                    let unit = if flags & 1 != 0 && (1..=8).contains(&a[34]) { 1u64 << a[34] } else { 0 };
-                    *head = Some((le64(a, 48), le64(a, 56), unit));
-                }
-                runs.extend(decode_runs(a.get(le16(a, 32) as usize..).unwrap_or(&[]), first));
+            let p = ask("attribute_pieces", vec![Val::Bytes(rec.to_vec()), Val::Whole(kind as i64), name_val(name)]).ok_or(FsError::Corrupt)?;
+            match p.field(0).whole() {
+                1 => return Ok(Some(p.field(1).byte_list())),
+                2 => return Err(FsError::Io), // encrypted
+                _ => {}
+            }
+            runs.extend(runs_of(p.field(2)));
+            if p.field(3).truth() {
+                *head = Some((p.field(4).whole() as u64, p.field(5).whole() as u64, p.field(6).whole() as u64));
             }
             Ok(None)
         };
@@ -408,32 +318,16 @@ impl Ntfs {
             return Ok(Some(Content::Resident(v)));
         }
         // More pieces in other records, named in the attribute list.
-        let list = attributes(&base).into_iter().find(|&(p, _)| le32(&base, p) == ATTR_LIST).map(|(p, len)| base[p..p + len].to_vec());
-        if let Some(a) = list {
-            let entries = if a[8] == 0 {
-                resident(&a).map(|v| v.to_vec()).unwrap_or_default()
+        let list = ask("attribute_list", vec![Val::Bytes(base)]).ok_or(FsError::Corrupt)?;
+        if list.field(0).truth() {
+            let entries = if list.field(1).truth() {
+                list.field(2).byte_list()
             } else {
-                let lr = decode_runs(a.get(le16(&a, 32) as usize..).unwrap_or(&[]), le64(&a, 16));
-                self.read_runs(io, dev, &lr, 0, le64(&a, 48).min(1 << 20) as usize)?
+                self.read_runs(io, dev, &runs_of(list.field(3)), 0, list.field(4).whole() as usize)?
             };
-            let mut others: Vec<u64> = Vec::new();
-            let mut p = 0;
-            while p + 26 <= entries.len() {
-                let len = le16(&entries, p + 4) as usize;
-                if len < 26 || p + len > entries.len() {
-                    break;
-                }
-                let e = &entries[p..p + len];
-                let (nl, no) = (e[6] as usize, e[7] as usize);
-                let same = le32(e, 0) == kind && nl == name.len() && (0..nl).all(|i| le16(e, no + 2 * i) == name[i]);
-                let rec_no = le64(e, 16) & 0xFFFF_FFFF_FFFF;
-                if same && rec_no != n && !others.contains(&rec_no) {
-                    others.push(rec_no);
-                }
-                p += len;
-            }
-            for o in others {
-                let r = self.record(io, dev, o)?;
+            let others = ask("listed_records", vec![Val::Bytes(entries), Val::Whole(kind as i64), name_val(name), Val::Whole(n as i64)]).ok_or(FsError::Corrupt)?;
+            for o in others.wholes() {
+                let r = self.record(io, dev, o as u64)?;
                 if let Some(v) = take(&r, &mut runs, &mut head)? {
                     return Ok(Some(Content::Resident(v)));
                 }
@@ -482,56 +376,20 @@ impl Ntfs {
         }
     }
 
-    /// The file names in an index node (`node` starts at the node's header).
-    fn entries(node: &[u8], out: &mut Vec<DirEntry>) {
-        let mut p = le32(node, 0) as usize;
-        let end = (le32(node, 4) as usize).min(node.len());
-        while p + 16 <= end {
-            let (len, key_len, flags) = (le16(node, p + 8) as usize, le16(node, p + 10) as usize, le16(node, p + 12));
-            if flags & 2 != 0 || len < 16 || p + len > end {
-                break; // the last entry holds no file
-            }
-            let key = &node[p + 16..(p + 16 + key_len).min(end)];
-            let number = le64(node, p) & 0xFFFF_FFFF_FFFF;
-            p += len;
-            if key.len() < 66 {
-                continue;
-            }
-            let (attrs, chars, space) = (le32(key, 56), key[64] as usize, key[65]);
-            if key.len() < 66 + 2 * chars {
-                continue;
-            }
-            let is_dir = attrs & 0x1000_0000 != 0;
-            // Not shown: NTFS's own files (and "."), the short 8.3 names, what Windows hides
-            // as its own (hidden and system), links to other folders, encrypted files.
-            if number < 16 || space == 2 || attrs & 6 == 6 || (is_dir && attrs & 0x400 != 0) || attrs & 0x4000 != 0 {
-                continue;
-            }
-            let units: Vec<u16> = (0..chars).map(|i| le16(key, 66 + 2 * i)).collect();
-            out.push(DirEntry {
-                name: String::from_utf16_lossy(&units),
-                is_dir,
-                size: if is_dir { 0 } else { le64(key, 48) },
-                first_cluster: number as u32,
-                contiguous: false,
-                loc: vec![number],
-                mtime: fat_time(le64(key, 16)),
-            });
-        }
-    }
-
     pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let n = Self::number(dir);
         let Some(Content::Resident(root)) = self.find(io, dev, n, INDEX_ROOT, &I30)? else { return Err(FsError::Corrupt) };
-        let mut out = Vec::new();
-        if root.len() < 32 {
-            return Ok(out);
+        // The names in the folder's root node, and whether there are more nodes in blocks
+        // of their own (a big folder's), of so many bytes each.
+        let Some(Val::Record(_, mut said)) = ask("index_root", vec![Val::Bytes(root)]) else { return Err(FsError::Corrupt) };
+        if said.len() < 3 {
+            return Err(FsError::Corrupt);
         }
-        Self::entries(&root[16..], &mut out);
-        // A big folder: more nodes in blocks of their own (those in use are marked in a
-        // bitmap; the others may hold anything).
-        let block = le32(&root, 8) as usize;
-        if root[28] & 1 != 0 && (512..=1 << 20).contains(&block) && block % 512 == 0 {
+        let mut out = Vec::new();
+        entries_of(core::mem::replace(&mut said[0], Val::Nothing), &mut out);
+        let block = said[2].whole() as usize;
+        if said[1].truth() {
+            // (Those in use are marked in a bitmap; the others may hold anything.)
             let used = match self.find(io, dev, n, BITMAP, &I30)? {
                 Some(c) => {
                     let len = c.size().min(1 << 20) as usize;
@@ -544,10 +402,9 @@ impl Ntfs {
                     if used.as_ref().is_some_and(|u| u.get(k as usize / 8).is_none_or(|b| b >> (k % 8) & 1 == 0)) {
                         continue;
                     }
-                    let mut b = self.read_content(io, dev, n, &c, k * block as u64, block)?;
-                    if b.len() == block && &b[..4] == b"INDX" && fixup(&mut b) {
-                        Self::entries(&b[0x18..], &mut out);
-                    }
+                    let b = self.read_content(io, dev, n, &c, k * block as u64, block)?;
+                    let found = ask("index_block", vec![Val::Bytes(b), Val::Whole(block as i64)]).ok_or(FsError::Corrupt)?;
+                    entries_of(found, &mut out);
                 }
             }
         }

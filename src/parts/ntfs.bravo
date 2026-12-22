@@ -1,0 +1,610 @@
+-- What an NTFS volume's bytes say, read in Bravo: whether a boot sector is one and the
+-- volume's sizes, a record of the Master File Table checked and put right (the "fix-ups": the
+-- last two bytes of each 512, swapped for a check value when it was written), a record's
+-- attributes, where an attribute's content is (inside the record, or in runs of clusters, a
+-- run list read), the other records a file's attribute list names, the file names in a
+-- folder's index nodes, a name's letters, and a Windows time. One of the kernel's parts:
+-- `src/fs/ntfs.rs` reads the sectors and the runs, remembers records, puts a file's pieces
+-- together and unpacks compressed files, and asks this what each block of bytes says. Step
+-- for step as Theos's Rust read them before (`tools/bravotest` holds it against that).
+
+use machine
+
+-- ---- bytes ------------------------------------------------------------------------------------
+
+-- (Places counted from 0, as a record's are. A field that isn't all there reads as nought.)
+function g16(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 2 > count(d) then
+        return 0
+    end
+    return d[o + 1] + d[o + 2] * 256
+end
+
+function g32(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 4 > count(d) then
+        return 0
+    end
+    return d[o + 1] + d[o + 2] * 256 + d[o + 3] * 65536 + d[o + 4] * 16777216
+end
+
+-- Eight bytes, lowest first, as their 64 bits (a number past 63 bits below nought): two
+-- halves joined, which machine code does by itself.
+function g64(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 8 > count(d) then
+        return 0
+    end
+    return bits_or(g32(d, o), shift_left(g32(d, o + 4), 32))
+end
+
+-- A sum of two 64-bit numbers that stops at the most there is rather than going round.
+function sat_add(a: whole, b: whole) returns whole
+    let s = add64(a, b)
+    if below64(s, a) then
+        return -1
+    end
+    return s
+end
+
+-- A letter's number written as UTF-8.
+function put_letter(change out: list of byte, c: whole)
+    if c < 128 then
+        add(change out, c)
+    else if c < 2048 then
+        add(change out, 192 + c div 64)
+        add(change out, 128 + c mod 64)
+    else if c < 65536 then
+        add(change out, 224 + c div 4096)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    else
+        add(change out, 240 + c div 262144)
+        add(change out, 128 + (c div 4096) mod 64)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    end
+end
+
+-- So many UTF-16 letters from a place, as a text; half of a pair on its own as the mark for
+-- what can't be read (U+FFFD).
+function utf16_text(b: list of byte, at: whole, n: whole) returns text
+    var out: list of byte = []
+    var i = 0
+    while i < n
+        let u = g16(b, at + 2 * i)
+        i = i + 1
+        if u >= 55296 and u <= 56319 and i < n then
+            let v = g16(b, at + 2 * i)
+            if v >= 56320 and v <= 57343 then
+                put_letter(change out, 65536 + (u - 55296) * 1024 + (v - 56320))
+                i = i + 1
+                skip
+            end
+        end
+        if u >= 55296 and u <= 57343 then
+            put_letter(change out, 65533)
+        else
+            put_letter(change out, u)
+        end
+    end
+    if count(out) is 0 then
+        return ""
+    end
+    return text_at(out, 1, count(out))
+end
+
+-- A Windows time (100-nanosecond steps since 1601) as FAT writes a time (0 before 1980).
+function fat_time(t: whole) returns whole
+    -- (Past 63 bits it's tens of thousands of years on, which is no time FAT has.)
+    if t < 0 then
+        return 0
+    end
+    let secs = t div 10000000
+    let days = secs div 86400 - 134774
+    let h = (secs mod 86400) div 3600
+    let m = (secs mod 3600) div 60
+    let s = secs mod 60
+    -- (Days to a date: Howard Hinnant's civil_from_days.)
+    let z = days + 719468
+    let era = z div 146097
+    let doe = z mod 146097
+    let yoe = (doe - doe div 1460 + doe div 36524 - doe div 146096) div 365
+    let doy = doe - (365 * yoe + yoe div 4 - yoe div 100)
+    let mp = (5 * doy + 2) div 153
+    let d = doy - (153 * mp + 2) div 5 + 1
+    var mo = mp + 3
+    if mp >= 10 then
+        mo = mp - 9
+    end
+    var y = yoe + era * 400
+    if mo <= 2 then
+        y = y + 1
+    end
+    if y < 1980 or y >= 2108 then
+        return 0
+    end
+    return (y - 1980) * 33554432 + mo * 2097152 + d * 65536 + h * 2048 + m * 32 + s div 2
+end
+
+-- ---- the volume ---------------------------------------------------------------------------------
+
+function is_ntfs(b: list of byte) returns truth
+    if count(b) < 512 then
+        return false
+    end
+    -- "NTFS    "
+    let tag = [78, 84, 70, 83, 32, 32, 32, 32]
+    for k from 1 to 8
+        if b[3 + k] is not tag[k] then
+            return false
+        end
+    end
+    return b[511] is 85 and b[512] is 170
+end
+
+-- A size given the way the boot sector does: a count of clusters, or (below nought) a power
+-- of two of bytes.
+function boot_size(v: whole, cluster: whole) returns whole
+    var s = v
+    if s > 127 then
+        s = s - 256
+    end
+    if s > 0 then
+        return s * cluster
+    end
+    if 0 - s >= 64 then
+        return 0
+    end
+    return shift_left(1, 0 - s)
+end
+
+-- A volume's sizes: a sector's bytes, a cluster's, a record's; the volume's bytes; and the
+-- cluster the Master File Table begins at.
+record Geometry
+    sector: whole
+    cluster: whole
+    rec: whole
+    size: whole
+    mft: whole
+end
+
+function ntfs_geometry(b: list of byte, block: whole) returns maybe Geometry
+    if not is_ntfs(b) then
+        return nothing
+    end
+    let sector = g16(b, 11)
+    if sector < 512 or sector > 4096 or bits_and(sector, sector - 1) is not 0 or block < 1 or sector mod block is not 0 then
+        return nothing
+    end
+    let spc = b[14]
+    var per = spc
+    if spc > 128 then
+        if 256 - spc >= 64 then
+            return nothing
+        end
+        per = shift_left(1, 256 - spc)
+    end
+    let cluster = sector * per
+    let rec = boot_size(b[65], cluster)
+    if cluster is 0 or cluster > 2097152 or rec < 512 or rec > 65536 or rec mod 512 is not 0 then
+        return nothing
+    end
+    return Geometry(
+        sector: sector,
+        cluster: cluster,
+        rec: rec,
+        size: mul64(g64(b, 40), sector),
+        mft: g64(b, 48),
+    )
+end
+
+-- A volume's name, from the content of its name's attribute.
+function label_of(v: list of byte) returns text
+    return utf16_text(v, 0, count(v) div 2)
+end
+
+-- ---- records ------------------------------------------------------------------------------------
+
+-- A record or an index block with its fix-ups undone (`ok` false: a check value is wrong, or
+-- they don't fit it; then there are no bytes).
+record Fixed
+    ok: truth
+    bytes: list of byte
+end
+
+function fixed(raw: list of byte) returns Fixed
+    let at = g16(raw, 4)
+    let n = g16(raw, 6)
+    if n < 2 then
+        return Fixed(ok: true, bytes: raw)
+    end
+    if at + 2 * n > count(raw) then
+        return Fixed(ok: false, bytes: [])
+    end
+    let stride = count(raw) div (n - 1)
+    if stride < 2 or stride * (n - 1) is not count(raw) then
+        return Fixed(ok: false, bytes: [])
+    end
+    var b = raw
+    let c1 = raw[at + 1]
+    let c2 = raw[at + 2]
+    for i from 1 to n - 1
+        let last = i * stride
+        if b[last - 1] is not c1 or b[last] is not c2 then
+            return Fixed(ok: false, bytes: [])
+        end
+        b[last - 1] = b[at + 2 * i + 1]
+        b[last] = b[at + 2 * i + 2]
+    end
+    return Fixed(ok: true, bytes: b)
+end
+
+-- A record of the Master File Table: it says "FILE", and its fix-ups are right.
+function record_fixed(raw: list of byte) returns Fixed
+    if count(raw) < 4 or raw[1] is not 70 or raw[2] is not 73 or raw[3] is not 76 or raw[4] is not 69 then
+        return Fixed(ok: false, bytes: [])
+    end
+    return fixed(raw)
+end
+
+-- A record's attributes: where each starts and how long it is (two numbers each).
+function attributes(rec: list of byte) returns list of whole
+    var out: list of whole = []
+    var p = g16(rec, 20)
+    while p + 16 <= count(rec) and g32(rec, p) is not 4294967295
+        let length = g32(rec, p + 4)
+        if length < 16 or p + length > count(rec) then
+            leave
+        end
+        add(change out, p)
+        add(change out, length)
+        p = p + length
+    end
+    return out
+end
+
+-- Whether an attribute (its bytes) has this name.
+function named(a: list of byte, name: list of whole) returns truth
+    let n = a[10]
+    let at = g16(a, 10)
+    if n is not count(name) or at + 2 * n > count(a) then
+        return false
+    end
+    for i from 1 to n
+        if g16(a, at + 2 * (i - 1)) is not name[i] then
+            return false
+        end
+    end
+    return true
+end
+
+-- The content of an attribute that's inside its record (nothing: it isn't all there).
+function resident(a: list of byte) returns maybe list of byte
+    let length = g32(a, 16)
+    let at = g16(a, 20)
+    if at + length > count(a) then
+        return nothing
+    end
+    return bytes_at(a, at + 1, length)
+end
+
+-- A run list (as stored in an attribute, from byte `from` of it), starting at the file's
+-- cluster `first`: three numbers a run, its first cluster within the file, how many, and
+-- where they are on the volume (-1: a hole, which reads as noughts).
+function decode_runs(a: list of byte, from: whole, first: whole) returns list of whole
+    var out: list of whole = []
+    var p = from
+    var vcn = first
+    var lcn = 0
+    let stop = count(a)
+    while p < stop and a[p + 1] is not 0
+        let ls = a[p + 1] mod 16
+        let os = a[p + 1] div 16
+        if ls is 0 or ls > 8 or os > 8 or p + 1 + ls + os > stop then
+            leave
+        end
+        var length = 0
+        var k = ls
+        while k >= 1
+            length = bits_or(shift_left(length, 8), a[p + 1 + k])
+            k = k - 1
+        end
+        if os is 0 then
+            add(change out, vcn)
+            add(change out, length)
+            add(change out, -1)
+        else
+            -- A step from the run before, up or down.
+            var step = 0
+            k = os
+            while k >= 1
+                step = bits_or(shift_left(step, 8), a[p + 1 + ls + k])
+                k = k - 1
+            end
+            if a[p + 1 + ls + os] >= 128 and os < 8 then
+                step = step - shift_left(1, 8 * os)
+            end
+            lcn = lcn + step
+            if lcn < 0 then
+                leave
+            end
+            add(change out, vcn)
+            add(change out, length)
+            add(change out, lcn)
+        end
+        p = p + 1 + ls + os
+        vcn = sat_add(vcn, length)
+        if count(out) > 3000000 then
+            leave
+        end
+    end
+    return out
+end
+
+-- The Master File Table's own runs, from its own record (record 0): those of its data that
+-- has no name and isn't inside the record.
+function mft_runs(rec: list of byte) returns list of whole
+    var runs: list of whole = []
+    let all = attributes(rec)
+    var k = 1
+    while k < count(all)
+        let a = bytes_at(rec, all[k] + 1, all[k + 1])
+        k = k + 2
+        if g32(a, 0) is 128 and a[10] is 0 and a[9] is not 0 then
+            for each r in decode_runs(a, g16(a, 32), g64(a, 16))
+                add(change runs, r)
+            end
+        end
+    end
+    return runs
+end
+
+-- What one record holds of an attribute of a kind and name. `state` 1: its content is inside
+-- the record (`bytes`); 2: it's encrypted; 0: neither, and then the runs this record has of
+-- it, and from its first piece (`head`) the content's length, how much of it has been written,
+-- and for a compressed file how many clusters are packed together (0: not compressed).
+record Pieces
+    state: whole
+    bytes: list of byte
+    runs: list of whole
+    head: truth
+    size: whole
+    valid: whole
+    unit: whole
+end
+
+function attribute_pieces(rec: list of byte, kind: whole, name: list of whole) returns Pieces
+    var runs: list of whole = []
+    var head = false
+    var size = 0
+    var valid = 0
+    var unit = 0
+    let all = attributes(rec)
+    var k = 1
+    while k < count(all)
+        let a = bytes_at(rec, all[k] + 1, all[k + 1])
+        k = k + 2
+        if g32(a, 0) is not kind or not named(a, name) then
+            skip
+        end
+        let flags = g16(a, 12)
+        if bits_and(flags, 16384) is not 0 then
+            return Pieces(state: 2, bytes: [], runs: [], head: false, size: 0, valid: 0, unit: 0)
+        end
+        if a[9] is 0 then
+            if have inside = resident(a) then
+                return Pieces(
+                    state: 1,
+                    bytes: inside,
+                    runs: [],
+                    head: false,
+                    size: 0,
+                    valid: 0,
+                    unit: 0,
+                )
+            end
+            -- (Not all there: nothing more is looked for in this record.)
+            return Pieces(
+                state: 0,
+                bytes: [],
+                runs: runs,
+                head: head,
+                size: size,
+                valid: valid,
+                unit: unit,
+            )
+        end
+        let first = g64(a, 16)
+        if first is 0 then
+            unit = 0
+            if bits_and(flags, 1) is not 0 and a[35] >= 1 and a[35] <= 8 then
+                unit = shift_left(1, a[35])
+            end
+            head = true
+            size = g64(a, 48)
+            valid = g64(a, 56)
+        end
+        for each r in decode_runs(a, g16(a, 32), first)
+            add(change runs, r)
+        end
+    end
+    return Pieces(state: 0, bytes: [], runs: runs, head: head, size: size, valid: valid, unit: unit)
+end
+
+-- A record's attribute list, if it has one: inside the record (`bytes`), or in runs (so
+-- many bytes of them, a megabyte at the most).
+record Listed
+    there: truth
+    inside: truth
+    bytes: list of byte
+    runs: list of whole
+    length: whole
+end
+
+function attribute_list(rec: list of byte) returns Listed
+    let all = attributes(rec)
+    var k = 1
+    while k < count(all)
+        if g32(rec, all[k]) is 32 then
+            let a = bytes_at(rec, all[k] + 1, all[k + 1])
+            if a[9] is 0 then
+                return Listed(
+                    there: true,
+                    inside: true,
+                    bytes: resident(a) or else [],
+                    runs: [],
+                    length: 0,
+                )
+            end
+            var length = g64(a, 48)
+            if below64(1048576, length) then
+                length = 1048576
+            end
+            return Listed(
+                there: true,
+                inside: false,
+                bytes: [],
+                runs: decode_runs(a, g16(a, 32), g64(a, 16)),
+                length: length,
+            )
+        end
+        k = k + 2
+    end
+    return Listed(there: false, inside: false, bytes: [], runs: [], length: 0)
+end
+
+-- The other records of file `n` that an attribute list says hold pieces of an attribute of
+-- this kind and name, each once, in the list's order.
+function listed_records(entries: list of byte, kind: whole, name: list of whole, n: whole) returns list of whole
+    var others: list of whole = []
+    var p = 0
+    while p + 26 <= count(entries)
+        let length = g16(entries, p + 4)
+        if length < 26 or p + length > count(entries) then
+            leave
+        end
+        let e = bytes_at(entries, p + 1, length)
+        let letters = e[7]
+        let at = e[8]
+        var same = g32(e, 0) is kind and letters is count(name)
+        if same then
+            for i from 1 to letters
+                if g16(e, at + 2 * (i - 1)) is not name[i] then
+                    same = false
+                    leave
+                end
+            end
+        end
+        let number = bits_and(g64(e, 16), 281474976710655)
+        if same and number is not n and not contains(others, number) then
+            add(change others, number)
+        end
+        p = p + length
+    end
+    return others
+end
+
+-- ---- folders ------------------------------------------------------------------------------------
+
+-- A file in a folder: its name, whether it's a folder, its size, its record's number, and
+-- when it was changed (as FAT writes a time).
+record Entry
+    name: text
+    is_dir: truth
+    size: whole
+    number: whole
+    mtime: whole
+end
+
+-- The file names in an index node, whose header begins `from` bytes into `node`. Not shown:
+-- NTFS's own files (and "."), the short 8.3 names, what Windows hides as its own (hidden
+-- and system), links to other folders, encrypted files. (Read where they lie: nothing is
+-- copied out but the names.)
+function entries_in(node: list of byte, from: whole) returns list of Entry
+    var out: list of Entry = []
+    if from < 0 or from > count(node) then
+        return out
+    end
+    var p = g32(node, from)
+    var stop = g32(node, from + 4)
+    if stop > count(node) - from then
+        stop = count(node) - from
+    end
+    while p + 16 <= stop
+        let at = from + p
+        let length = g16(node, at + 8)
+        let key_len = g16(node, at + 10)
+        let flags = g16(node, at + 12)
+        -- (The last entry holds no file.)
+        if bits_and(flags, 2) is not 0 or length < 16 or p + length > stop then
+            leave
+        end
+        -- (The entry's key, a file's name and what's kept with it: where it begins in
+        -- `node`, and how many bytes of it there are.)
+        var key_end = p + 16 + key_len
+        if key_end > stop then
+            key_end = stop
+        end
+        let key = at + 16
+        let there = key_end - p - 16
+        let number = bits_and(g64(node, at), 281474976710655)
+        p = p + length
+        if there < 66 then
+            skip
+        end
+        let attrs = g32(node, key + 56)
+        let letters = node[key + 65]
+        let space = node[key + 66]
+        if there < 66 + 2 * letters then
+            skip
+        end
+        let is_dir = bits_and(attrs, 268435456) is not 0
+        if number < 16 or space is 2 or bits_and(attrs, 6) is 6 or (is_dir and bits_and(attrs, 1024) is not 0) or bits_and(attrs, 16384) is not 0 then
+            skip
+        end
+        var size = 0
+        if not is_dir then
+            size = g64(node, key + 48)
+        end
+        add(
+            change out,
+            Entry(
+                name: utf16_text(node, key + 66, letters),
+                is_dir: is_dir,
+                size: size,
+                number: number,
+                mtime: fat_time(g64(node, key + 16)),
+            ),
+        )
+    end
+    return out
+end
+
+-- A folder's index root (the content of its attribute): the names in it, and whether the
+-- folder is a big one with more nodes in blocks of their own, of so many bytes each.
+record Root
+    entries: list of Entry
+    big: truth
+    block: whole
+end
+
+function index_root(root: list of byte) returns Root
+    if count(root) < 32 then
+        return Root(entries: [], big: false, block: 0)
+    end
+    let block = g32(root, 8)
+    let big = bits_and(root[29], 1) is not 0 and block >= 512 and block <= 1048576 and block mod 512 is 0
+    return Root(entries: entries_in(root, 16), big: big, block: block)
+end
+
+-- The names in one of a big folder's index blocks (none if it isn't one: it doesn't say
+-- "INDX", it isn't a block's length, or its fix-ups are wrong).
+function index_block(b: list of byte, block: whole) returns list of Entry
+    if count(b) is not block or count(b) < 24 or b[1] is not 73 or b[2] is not 78 or b[3] is not 68 or b[4] is not 88 then
+        return []
+    end
+    let f = fixed(b)
+    if not f.ok then
+        return []
+    end
+    return entries_in(f.bytes, 24)
+end

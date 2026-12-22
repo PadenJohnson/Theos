@@ -3734,7 +3734,7 @@ fn fits(chunk: &Chunk) -> bool {
 /// chunk's instructions with `Ins::Native` where machine code is to be gone into. `None`:
 /// it has none worth having. (`holds`: what `follow` found; `entries` and `callable`: each
 /// chunk's way in for a call, and whether it has one. This chunk's is bound here.)
-fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<Vec<Holds>>, entries: &[Label], callable: &[bool], covered: &mut Vec<bool>) -> Option<(usize, Vec<Ins>)> {
+fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<Vec<Holds>>, entries: &[Label], callable: &[bool], covered: &mut Vec<bool>, laid: &mut Vec<u32>) -> Option<(usize, Vec<Ins>)> {
     let chunk = &code.chunks[k];
     let n = chunk.ops.len();
     let begins = a.here();
@@ -3985,6 +3985,10 @@ fn chunk_code<A: Asm>(a: &mut A, lay: Layout, code: &Code, k: usize, holds: Vec<
         m.a.jump(to);
     }
     covered.clone_from(&made);
+    // (Where each instruction's code begins, and where the chunk's ends: `laid`.)
+    laid.clear();
+    laid.extend(m.at.iter().take(n).map(|&l| m.a.bound(l).map_or(u32::MAX, |p| (p - begins) as u32)));
+    laid.push((m.a.here() - begins) as u32);
     let mut fast = chunk.ops.clone();
     let mut any = false;
     // How many instructions with machine code there are in a row from one (following
@@ -4066,7 +4070,7 @@ pub fn make_named(processor: &str, lay: Layout, code: &mut Code, place: &mut dyn
 }
 
 fn make_for<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
-    make_seeing(a, lay, code, place, &mut Vec::new())
+    make_seeing(a, lay, code, place, &mut Vec::new(), &mut Vec::new())
 }
 
 /// Which of each chunk's instructions have machine code of their own (for whoever works on
@@ -4076,15 +4080,32 @@ pub fn covered(code: &Code) -> Vec<Vec<bool>> {
     let Some(lay) = layout() else { return seen };
     let mut code = code.clone();
     #[cfg(target_arch = "aarch64")]
-    make_seeing(&mut super::arm64::Arm64::default(), lay, &mut code, &mut |_| Some(1), &mut seen);
+    make_seeing(&mut super::arm64::Arm64::default(), lay, &mut code, &mut |_| Some(1), &mut seen, &mut Vec::new());
     #[cfg(target_arch = "x86_64")]
-    make_seeing(&mut super::x64::X64::default(), lay, &mut code, &mut |_| Some(1), &mut seen);
+    make_seeing(&mut super::x64::X64::default(), lay, &mut code, &mut |_| Some(1), &mut seen, &mut Vec::new());
     #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
     let _ = (lay, &mut code);
     seen
 }
 
-fn make_seeing<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>, seen: &mut Vec<Vec<bool>>) -> usize {
+/// Where each instruction's machine code begins in its chunk's, as it would be made here
+/// (bytes from the chunk's beginning, `u32::MAX` for one with no code of its own), and
+/// after the last, where the chunk's code ends; empty for a chunk with none. For whoever
+/// measures where machine code's time goes: `bravotest`'s map for a profiler.
+pub fn laid(code: &Code) -> Vec<Vec<u32>> {
+    let mut laid = Vec::new();
+    let Some(lay) = layout() else { return laid };
+    let mut code = code.clone();
+    #[cfg(target_arch = "aarch64")]
+    make_seeing(&mut super::arm64::Arm64::default(), lay, &mut code, &mut |_| Some(1), &mut Vec::new(), &mut laid);
+    #[cfg(target_arch = "x86_64")]
+    make_seeing(&mut super::x64::X64::default(), lay, &mut code, &mut |_| Some(1), &mut Vec::new(), &mut laid);
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    let _ = (lay, &mut code);
+    laid
+}
+
+fn make_seeing<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>, seen: &mut Vec<Vec<bool>>, laid: &mut Vec<Vec<u32>>) -> usize {
     // (One made to be stepped through stays as instructions: a line at a time.)
     if code.stepping {
         return 0;
@@ -4101,9 +4122,10 @@ fn make_seeing<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn 
         let entries: Vec<Label> = code.chunks.iter().map(|_| a.label()).collect();
         let mut made = Vec::new();
         seen.resize(code.chunks.len(), Vec::new());
+        laid.resize(code.chunks.len(), Vec::new());
         for k in 0..code.chunks.len() {
             let Some(holds) = held[k].take() else { continue };
-            if let Some((begins, fast)) = chunk_code(a, lay, code, k, holds, &entries, &callable, &mut seen[k]) {
+            if let Some((begins, fast)) = chunk_code(a, lay, code, k, holds, &entries, &callable, &mut seen[k], &mut laid[k]) {
                 made.push((k, begins, fast));
             }
         }
