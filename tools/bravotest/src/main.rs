@@ -1842,6 +1842,8 @@ fn work(args: Vec<String>) -> i32 {
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             six::part(&mut score, &folder, "fat");
             fatcheck::exact(&mut score);
+            six::part(&mut score, &folder, "fatwrite");
+            fatcheck::writes(&mut score);
             score.bad as i32
         }
         // Songs' tags and photos' EXIF (21 December), by themselves.
@@ -3282,6 +3284,8 @@ fn parts_exact(score: &mut Score) {
     tags::exact(score, &folder);
     six::part(score, &folder, "fat");
     fatcheck::exact(score);
+    six::part(score, &folder, "fatwrite");
+    fatcheck::writes(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)

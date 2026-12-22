@@ -486,3 +486,876 @@ fn speed() {
     let count = n.list(&mut ni, &mut dev, &folder).map_or(0, |l| l.len());
     println!("      exFAT: a folder of {} files listed: Rust {:.2} ms, with the part {:.2} ms", count, list_old, list_new);
 }
+
+// ---- writing (21 December 2026, the part `fatwrite`) ------------------------------------------
+
+/// Names for writing: those above, and ones that test what's chosen and what's turned down.
+const MORE_NAMES: [&str; 14] = [
+    "Readme.txt",
+    "README.txt",
+    "a:b.txt",
+    "with/slash",
+    ".hidden",
+    "name~1.txt",
+    "LONGNA~1.TXT",
+    "con",
+    "über.TXT",
+    "tab\there",
+    "café au lait.doc",
+    "MiXeD.tXt",
+    "lower.ext",
+    "UP.TXT",
+];
+
+fn some_name(d: &mut Dice) -> String {
+    let base = if d.below(3) == 0 { MORE_NAMES[d.below(MORE_NAMES.len() as u64) as usize] } else { NAMES[d.below(NAMES.len() as u64) as usize] };
+    match d.below(6) {
+        0 => format!("{} {}", base, d.below(50)),
+        1 => format!("{}{}", base, d.below(10)),
+        2 if base.len() < 120 => format!("{}{}", base, "z".repeat(d.below(140) as usize)),
+        _ => String::from(base),
+    }
+}
+
+/// A FAT volume written step by step by one of the two writers: each step's result and a sum
+/// of the whole disk after it.
+macro_rules! fat_writes {
+    ($m:ident, $dev:expr, $d:expr) => {{
+        use crate::$m::fat::Fat;
+        let mut dev = $dev;
+        let mut d = $d;
+        let mut log: Vec<String> = Vec::new();
+        let mut boot = vec![0u8; 512];
+        let _ = dev.read_blocks(0, &mut boot);
+        if let Some((mut fs, mut io, _, _)) = Fat::mount(&mut dev, 0, &boot) {
+            let root = DirEntry::dir(String::new(), fs.root_cluster());
+            let mut dirs = vec![root];
+            let mut files: Vec<(usize, String)> = Vec::new();
+            for _ in 0..30 + d.below(40) {
+                let p = d.below(dirs.len() as u64) as usize;
+                let parent = dirs[p].clone();
+                let step = match d.below(10) {
+                    0 | 1 | 2 | 3 => {
+                        let name = some_name(&mut d);
+                        let bytes = content(&mut d);
+                        let r = fs.create(&mut io, &mut dev, &parent, &name, Some(&bytes));
+                        if r.is_ok() {
+                            files.push((p, name.clone()));
+                        }
+                        format!("create {:?} {} bytes: {:?}", name, bytes.len(), r)
+                    }
+                    4 => {
+                        let name = some_name(&mut d);
+                        let r = fs.create(&mut io, &mut dev, &parent, &name, None);
+                        if let Ok(e) = &r {
+                            dirs.push(e.clone());
+                        }
+                        format!("folder {:?}: {:?}", name, r)
+                    }
+                    5 => {
+                        // A folder filled until it grows.
+                        let mut said = String::new();
+                        for k in 0..20 + d.below(60) {
+                            let name = format!("{} {}", some_name(&mut d), k);
+                            let r = fs.create(&mut io, &mut dev, &parent, &name, Some(&[k as u8]));
+                            if r.is_ok() {
+                                files.push((p, name));
+                            }
+                            said.push_str(&format!("{:?};", r.map(|e| e.first_cluster)));
+                        }
+                        format!("filled: {}", said)
+                    }
+                    6 | 7 if !files.is_empty() => {
+                        let (fp, name) = files.remove(d.below(files.len() as u64) as usize);
+                        let r = fs.delete_file(&mut io, &mut dev, &dirs[fp].clone(), &name);
+                        format!("delete {:?}: {:?}", name, r)
+                    }
+                    8 if files.len() >= 2 => {
+                        // One file's data swapped into another's in the same folder.
+                        let (fp, target) = files[d.below(files.len() as u64) as usize].clone();
+                        let source = format!("new {}", d.below(1000));
+                        let bytes = content(&mut d);
+                        let made = fs.create(&mut io, &mut dev, &dirs[fp].clone(), &source, Some(&bytes));
+                        let r = fs.swap_in(&mut io, &mut dev, &dirs[fp].clone(), &target, &source);
+                        format!("swap {:?} into {:?}: {:?} {:?}", source, target, made.map(|e| e.first_cluster), r)
+                    }
+                    _ => {
+                        let name = some_name(&mut d);
+                        format!("delete missing {:?}: {:?}", name, fs.delete_file(&mut io, &mut dev, &parent, &name))
+                    }
+                };
+                log.push(format!("{} => {:016x}", step, hash(&dev.data)));
+            }
+            for dir in &dirs {
+                log.push(format!("{:?}", fs.list(&mut io, &mut dev, dir)));
+            }
+        } else {
+            log.push(String::from("didn't mount"));
+        }
+        (log, dev)
+    }};
+}
+
+/// The same for exFAT, with its own ways of writing.
+macro_rules! exfat_writes {
+    ($m:ident, $dev:expr, $d:expr) => {{
+        use crate::$m::exfat::ExFat;
+        let mut dev = $dev;
+        let mut d = $d;
+        let mut log: Vec<String> = Vec::new();
+        let mut boot = vec![0u8; dev.bs];
+        let _ = dev.read_blocks(0, &mut boot);
+        let mounted = ExFat::mount(&mut dev, 0, &boot);
+        if let Some((mut fs, mut io, _, _)) = mounted {
+            log.push(format!("writes: {:?}", fs.enable_writes(&mut io, &mut dev)));
+            let root = DirEntry::dir(String::new(), fs.root_cluster());
+            let mut dirs = vec![root];
+            let mut files: Vec<(usize, DirEntry)> = Vec::new();
+            for _ in 0..30 + d.below(40) {
+                let p = d.below(dirs.len() as u64) as usize;
+                let parent = dirs[p].clone();
+                let step = match d.below(12) {
+                    0 | 1 | 2 => {
+                        let name = some_name(&mut d);
+                        let bytes = content(&mut d);
+                        let r = fs.create(&mut io, &mut dev, &parent, &name, Some(&bytes));
+                        if let Ok(e) = &r {
+                            files.push((p, e.clone()));
+                        }
+                        format!("create {:?} {} bytes: {:?}", name, bytes.len(), r)
+                    }
+                    3 => {
+                        let name = some_name(&mut d);
+                        let r = fs.create(&mut io, &mut dev, &parent, &name, None);
+                        if let Ok(e) = &r {
+                            dirs.push(e.clone());
+                        }
+                        format!("folder {:?}: {:?}", name, r)
+                    }
+                    4 => {
+                        let mut said = String::new();
+                        for k in 0..20 + d.below(80) {
+                            let name = format!("{} {}", some_name(&mut d), k);
+                            let r = fs.create(&mut io, &mut dev, &dirs[p].clone(), &name, Some(&[k as u8; 3]));
+                            if let Ok(e) = &r {
+                                files.push((p, e.clone()));
+                            }
+                            said.push_str(&format!("{:?};", r.map(|e| e.loc)));
+                        }
+                        // (The folder's entry has grown: read again.)
+                        format!("filled: {}", said)
+                    }
+                    5 => {
+                        // Written in parts, then finished or let go of.
+                        let name = some_name(&mut d);
+                        let len = [0u64, 1, 4096, 70_000, 300_000][d.below(5) as usize];
+                        match fs.begin(&mut io, &mut dev, &parent, &name, len) {
+                            Ok(pending) => {
+                                let mut said = String::new();
+                                let mut at = 0u64;
+                                while at < len {
+                                    let n = (len - at).min(32 * 1024);
+                                    let part: Vec<u8> = (0..n).map(|i| (at + i) as u8 ^ 0x5A).collect();
+                                    said.push_str(&format!("{:?};", fs.write_part(&mut io, &mut dev, &pending, at, &part)));
+                                    at += n;
+                                }
+                                if d.below(4) == 0 {
+                                    format!("begun {:?} {}: {} let go: {:?}", name, len, said, fs.abort(&mut io, &mut dev, pending))
+                                } else {
+                                    let r = fs.finish(&mut io, &mut dev, pending);
+                                    if let Ok(e) = &r {
+                                        files.push((p, e.clone()));
+                                    }
+                                    format!("begun {:?} {}: {} finished: {:?}", name, len, said, r)
+                                }
+                            }
+                            Err(e) => format!("begin {:?}: {:?}", name, e),
+                        }
+                    }
+                    6 | 7 if !files.is_empty() => {
+                        let k = d.below(files.len() as u64) as usize;
+                        let (fp, e) = files[k].clone();
+                        let to = d.below(dirs.len() as u64) as usize;
+                        let name = if d.below(3) == 0 { e.name.to_uppercase() } else { some_name(&mut d) };
+                        let r = fs.relink(&mut io, &mut dev, &e, &dirs[to].clone(), &name);
+                        if let Ok(moved) = &r {
+                            files[k] = (to, moved.clone());
+                        }
+                        let _ = fp;
+                        format!("relink {:?} as {:?}: {:?}", e.name, name, r)
+                    }
+                    8 | 9 if !files.is_empty() => {
+                        let (_, e) = files.remove(d.below(files.len() as u64) as usize);
+                        format!("delete {:?}: {:?}", e.name, fs.delete(&mut io, &mut dev, &e))
+                    }
+                    10 if dirs.len() > 1 => {
+                        let k = 1 + d.below(dirs.len() as u64 - 1) as usize;
+                        let e = dirs.remove(k);
+                        files.retain(|(fp, _)| *fp != k);
+                        for f in files.iter_mut() {
+                            if f.0 > k {
+                                f.0 -= 1;
+                            }
+                        }
+                        // (A folder inside it may still be among `dirs`: its writes fail alike.)
+                        format!("delete tree {:?}: {:?}", e.name, fs.delete_tree(&mut io, &mut dev, &e))
+                    }
+                    _ => {
+                        let name = some_name(&mut d);
+                        format!("create again {:?}: {:?}", name, fs.create(&mut io, &mut dev, &parent, &name, Some(&[1, 2])).map(|e| e.loc))
+                    }
+                };
+                log.push(format!("{} => {:016x}", step, hash(&dev.data)));
+            }
+            log.push(format!("free {}", fs.free_bytes()));
+            for dir in &dirs {
+                log.push(format!("{:?}", fs.list(&mut io, &mut dev, dir)));
+            }
+        } else {
+            log.push(String::from("didn't mount"));
+        }
+        (log, dev)
+    }};
+}
+
+/// Two logs the same, or where they first part.
+fn same_logs(what: &str, a: &[String], b: &[String], da: &Mem, db: &Mem) -> Result<usize, String> {
+    if let Some(k) = (0..a.len().max(b.len())).find(|&k| a.get(k) != b.get(k)) {
+        let byte = da.data.iter().zip(&db.data).position(|(x, y)| x != y);
+        return Err(format!(
+            "{}: step {} differs\n  Rust:  {}\n  Bravo: {}\n  (first byte of the disks that differs: {:?})",
+            what,
+            k,
+            a.get(k).map_or("(nothing)", |s| &s[..s.len().min(300)]),
+            b.get(k).map_or("(nothing)", |s| &s[..s.len().min(300)]),
+            byte
+        ));
+    }
+    if da.data != db.data {
+        return Err(format!("{}: the disks differ at the end", what));
+    }
+    Ok(a.len())
+}
+
+/// The FAT family's writing in Bravo (`src/parts/fatwrite.bravo`) held against the Rust it
+/// replaced: exFAT volumes formatted both ways, and FAT12, FAT16, FAT32 and exFAT volumes
+/// written both ways, step for step, the whole disk the same after every step.
+// ---- new names in odd folders and in crowds (the part's `fat_new_name`) ----------------------
+
+const PLACES: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
+
+/// A long name's records as a PC writes them: its pieces last first, then the short record.
+fn long_records(units: &[u16], sn: [u8; 11], attr: u8) -> Vec<[u8; 32]> {
+    let mut sum = 0u8;
+    for &c in &sn {
+        sum = (sum >> 1 | sum << 7).wrapping_add(c);
+    }
+    let mut padded: Vec<u16> = units.to_vec();
+    if padded.len() % 13 != 0 || padded.is_empty() {
+        padded.push(0);
+    }
+    while padded.len() % 13 != 0 {
+        padded.push(0xFFFF);
+    }
+    let n = padded.len() / 13;
+    let mut out = Vec::new();
+    for i in (0..n).rev() {
+        let mut e = [0u8; 32];
+        e[0] = (i + 1) as u8 | if i + 1 == n { 0x40 } else { 0 };
+        e[11] = 0x0F;
+        e[13] = sum;
+        for (k, off) in PLACES.iter().enumerate() {
+            e[*off..*off + 2].copy_from_slice(&padded[i * 13 + k].to_le_bytes());
+        }
+        out.push(e);
+    }
+    let mut short = [0u8; 32];
+    short[..11].copy_from_slice(&sn);
+    short[11] = attr;
+    out.push(short);
+    out
+}
+
+/// A short name like those numbered ones are given (`CROWDE~3`, `CROWD~12`, `CRO~1000`), or
+/// nearly: a nought before the number, a small letter, a tab, a space inside, a byte past 127.
+fn odd_short(d: &mut Dice) -> [u8; 11] {
+    let mut sn = [b' '; 11];
+    let base: &[u8] = [b"CROWDE".as_slice(), b"CROWD", b"CROW", b"CRO", b"CR", b"AB", b"", b"NAME~1", b"NAME~", b"README", b"X"][d.below(11) as usize];
+    let mut name: Vec<u8> = base.to_vec();
+    if d.below(4) != 0 {
+        name.push(b'~');
+        let n = match d.below(6) {
+            0 => d.below(10),
+            1 => d.below(100),
+            2 => 100 + d.below(60),
+            3 => 990 + d.below(20),
+            4 => 9990 + d.below(20),
+            _ => 1 + d.below(140),
+        };
+        if d.below(20) == 0 {
+            name.push(b'0');
+        }
+        name.extend(n.to_string().bytes());
+    }
+    name.truncate(8);
+    sn[..name.len()].copy_from_slice(&name);
+    let ext: &[u8] = [b"TXT".as_slice(), b"TXT", b"", b"TX", b"MP3", b"DOC"][d.below(6) as usize];
+    sn[8..8 + ext.len()].copy_from_slice(ext);
+    match d.below(24) {
+        0 => sn[d.below(11) as usize] = b'a' + d.below(26) as u8,
+        1 => sn[d.below(11) as usize] = 9,
+        2 => sn[0] = 5,
+        3 => sn[d.below(11) as usize] = 0x80 + d.below(100) as u8,
+        4 => sn[d.below(8) as usize] = b' ',
+        _ => {}
+    }
+    sn
+}
+
+/// A long name of a kind that comes many times over: names that share their first letters
+/// (so their short names are numbered), names of letters a short name can't hold, pairs of
+/// UTF-16, and the names above.
+fn odd_long(d: &mut Dice) -> String {
+    let k = d.below(140);
+    match d.below(10) {
+        0 => format!("Crowded house {}.txt", k),
+        1 => format!("ab{}.txt", "é".repeat(1 + (k % 5) as usize)),
+        2 => "é".repeat(1 + (k % 6) as usize),
+        3 => format!("name~1 x{}.txt", k),
+        4 => String::from(["😀 smile.txt", "😁 smile.txt", "smile 😀", "😀", "smile 😁"][d.below(5) as usize]),
+        5 => String::from("A file with a name far longer than thirteen letters, so it has pieces.bin"),
+        6 => String::from(["Readme.txt", "README.TXT", "readme.txt", "Über.txt", "über.TXT", "exactly 13 ch", "exactly-26-letters-long-aa"][d.below(7) as usize]),
+        _ => some_name(d),
+    }
+}
+
+/// A name to make in such a folder: one of those, or a short name written out, sometimes
+/// with its ASCII letters' case changed.
+fn odd_wanted(d: &mut Dice) -> String {
+    let name = match d.below(8) {
+        0 => String::from(
+            ["CROWDE~1.TXT", "crowde~3.txt", "CROWD~12.TXT", "AB~1.TXT", "~1", "~2.TXT", "NAME~1~1.TXT", "README.TXT", "readme", "X", "x.txt", "CRO~1000.TXT", "README", "CR~10000.TXT"][d.below(14) as usize],
+        ),
+        _ => odd_long(d),
+    };
+    if d.below(3) == 0 {
+        return name.chars().map(|c| if d.below(2) == 0 { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }).collect();
+    }
+    name
+}
+
+/// A folder's records as no writer leaves them all at once: short names like the numbered
+/// ones, long names whole and damaged (a wrong sum, pieces changed over or first piece first,
+/// marks missing or one too many, two pieces with one number, half a pair of UTF-16), records
+/// deleted, labels, the dot names, and sometimes the folder's end with records after it.
+fn odd_records(d: &mut Dice, most: usize) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::new();
+    let n = 20 + d.below(120);
+    let end_at = if d.below(3) == 0 { Some(d.below(n)) } else { None };
+    for i in 0..n {
+        if end_at == Some(i) {
+            out.extend([0u8; 32]);
+            continue;
+        }
+        let sn = odd_short(d);
+        match d.below(12) {
+            0..=3 => {
+                let mut e = [0u8; 32];
+                e[..11].copy_from_slice(&sn);
+                e[11] = [0x20, 0x20, 0x10, 0x01, 0x08, 0x20][d.below(6) as usize];
+                e[12] = [0, 0, 0x08, 0x10, 0x18][d.below(5) as usize];
+                if d.below(12) == 0 {
+                    e[0] = 0xE5;
+                }
+                out.extend(e);
+            }
+            4..=9 => {
+                let name = odd_long(d);
+                let units: Vec<u16> = name.encode_utf16().collect();
+                let mut recs = long_records(&units, sn, if d.below(8) == 0 { 0x10 } else { 0x20 });
+                let pieces = recs.len() - 1;
+                match d.below(16) {
+                    0 => recs[0][13] ^= 0x55,
+                    1 => recs[pieces - 1][13] = recs[pieces - 1][13].wrapping_add(1),
+                    2 if pieces >= 2 => {
+                        recs[..pieces].reverse();
+                        for r in recs[..pieces].iter_mut() {
+                            r[0] &= 0x1F;
+                        }
+                    }
+                    3 if pieces >= 2 => recs.swap(0, 1),
+                    4 => recs[0][0] &= 0x1F,
+                    5 if pieces >= 2 => recs[pieces - 1][0] |= 0x40,
+                    6 => {
+                        let k = d.below(pieces as u64) as usize;
+                        let off = PLACES[d.below(13) as usize];
+                        let half = [0xD800u16, 0xDC00, 0xD83D, 0xDE00][d.below(4) as usize];
+                        recs[k][off..off + 2].copy_from_slice(&half.to_le_bytes());
+                    }
+                    7 if pieces >= 2 => recs[0][0] = recs[1][0] | 0x40,
+                    8 => recs[pieces][0] = 0xE5,
+                    9 => {
+                        // (No nought at the name's end: the letters run to the piece's end.)
+                        let off = PLACES[12];
+                        recs[0][off..off + 2].copy_from_slice(&0x0041u16.to_le_bytes());
+                    }
+                    _ => {}
+                }
+                for r in recs {
+                    out.extend(r);
+                }
+            }
+            10 => {
+                let mut e = [0u8; 32];
+                e[..11].copy_from_slice(if d.below(2) == 0 { b".          " } else { b"..         " });
+                e[11] = 0x10;
+                out.extend(e);
+            }
+            _ => {
+                // A long name's piece by itself, sometimes deleted.
+                let mut e = long_records(&[0x41, 0x42], sn, 0x20)[0];
+                if d.below(2) == 0 {
+                    e[0] = 0xE5;
+                }
+                out.extend(e);
+            }
+        }
+    }
+    out.truncate(most * 32);
+    out
+}
+
+/// Names aimed at a folder's own records: each short name as its bytes say (a first byte of
+/// 5 and a tab kept as they are, which the list shows otherwise), each long name from its
+/// pieces as they lie, and each of those a little changed (the dot another letter, a letter
+/// more or less, another last letter, the letters' case), so the question whether a name is
+/// there is asked close to every name that is.
+fn aimed_names(records: &[u8], d: &mut Dice, most: usize) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut pieces: Vec<&[u8]> = Vec::new();
+    for e in records.chunks_exact(32) {
+        if e[0] == 0 || e[0] == 0xE5 {
+            pieces.clear();
+            continue;
+        }
+        if e[11] & 0x3F == 0x0F {
+            pieces.push(e);
+            continue;
+        }
+        let part = |b: &[u8]| -> String {
+            let text: String = b.iter().map(|&c| if c < 128 { c as char } else { '?' }).collect();
+            String::from(text.trim_end_matches(' '))
+        };
+        let (base, ext) = (part(&e[..8]), part(&e[8..11]));
+        found.push(if ext.is_empty() { base } else { format!("{}.{}", base, ext) });
+        if !pieces.is_empty() {
+            let mut units: Vec<u16> = Vec::new();
+            'name: for piece in pieces.iter().rev() {
+                for off in PLACES {
+                    let u = u16::from_le_bytes([piece[off], piece[off + 1]]);
+                    if u == 0 || u == 0xFFFF {
+                        break 'name;
+                    }
+                    units.push(u);
+                }
+            }
+            found.push(String::from_utf16_lossy(&units));
+        }
+        pieces.clear();
+    }
+    let mut out = Vec::new();
+    for _ in 0..most {
+        if found.is_empty() {
+            break;
+        }
+        let name = found[d.below(found.len() as u64) as usize].clone();
+        let mut letters: Vec<char> = name.chars().collect();
+        match d.below(9) {
+            0 | 1 => {}
+            2 => letters = letters.iter().map(|c| if *c == '.' { ['X', '_', ' ', '-'][d.below(4) as usize] } else { *c }).collect(),
+            3 => {
+                letters.pop();
+            }
+            4 => letters.push(['x', '1', 'é', '.'][d.below(4) as usize]),
+            5 if !letters.is_empty() => {
+                let k = d.below(letters.len() as u64) as usize;
+                letters[k] = ['q', 'Q', '7', '~', 'é', '😀'][d.below(6) as usize];
+            }
+            6 => letters = letters.iter().map(|c| c.to_ascii_lowercase()).collect(),
+            7 => letters = letters.iter().map(|c| c.to_ascii_uppercase()).collect(),
+            _ => letters = letters.iter().map(|c| if d.below(2) == 0 { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }).collect(),
+        }
+        out.push(letters.into_iter().collect());
+    }
+    out
+}
+
+/// Names made in a folder, some taken out again, by one of the two writers: each step's
+/// answer and a sum of the disk's first megabyte after it (the FATs and the folder are there).
+macro_rules! new_names {
+    ($m:ident, $dev:expr, $folder:expr, $names:expr, $deletes:expr) => {{
+        use crate::$m::fat::Fat;
+        let mut dev = $dev;
+        let names: &[String] = $names;
+        let mut log: Vec<String> = Vec::new();
+        let mut boot = vec![0u8; 512];
+        let _ = dev.read_blocks(0, &mut boot);
+        if let Some((mut fs, mut io, _, _)) = Fat::mount(&mut dev, 0, &boot) {
+            let root = DirEntry::dir(String::new(), fs.root_cluster());
+            let folder = match $folder {
+                true => fs.create(&mut io, &mut dev, &root, "Crowd", None).unwrap_or(root.clone()),
+                false => root.clone(),
+            };
+            for (k, name) in names.iter().enumerate() {
+                let r = fs.create(&mut io, &mut dev, &folder, name, Some(&[k as u8]));
+                log.push(format!("new {:?}: {:?} => {:016x}", name, r.map(|e| e.first_cluster), hash(&dev.data[..dev.data.len().min(1 << 20)])));
+                if $deletes && k % 5 == 3 {
+                    let gone = &names[(k * 7 + 1) % (k + 1)];
+                    let r = fs.delete_file(&mut io, &mut dev, &folder, gone);
+                    log.push(format!("delete {:?}: {:?} => {:016x}", gone, r, hash(&dev.data[..dev.data.len().min(1 << 20)])));
+                }
+            }
+            log.push(format!("{:?}", fs.list(&mut io, &mut dev, &folder)));
+        } else {
+            log.push(String::from("didn't mount"));
+        }
+        (log, dev)
+    }};
+}
+
+/// New names in folders of odd records, and crowds of names of one kind (so the numbers go
+/// past `~9`, `~99` and `~999`, with gaps where files were deleted), made both ways.
+fn new_names_both(d: &mut Dice, wrong: &mut Vec<String>) -> (usize, usize, usize) {
+    let (mut folders, mut crowds, mut steps) = (0, 0, 0);
+    let mut both = |what: String, base: &Mem, in_folder: bool, names: &[String], deletes: bool, wrong: &mut Vec<String>| {
+        let a = Mem { data: base.data.clone(), bs: base.bs };
+        let b = Mem { data: base.data.clone(), bs: base.bs };
+        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_old, a, in_folder, names, deletes)));
+        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_new, b, in_folder, names, deletes)));
+        match (ra, rb) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
+                Ok(n) => steps += n,
+                Err(e) => wrong.push(e),
+            },
+            (Err(_), Err(_)) => {}
+            (Ok(_), Err(_)) => wrong.push(format!("{}: the new writer panicked", what)),
+            (Err(_), Ok(_)) => wrong.push(format!("{}: the Rust panicked and the new writer didn't", what)),
+        }
+    };
+    // Odd records put where a FAT12 volume's root folder is (512 records), then names made.
+    for k in 0..160 {
+        let mut base = fat_volume(12, d);
+        let root_at = (u16::from_le_bytes([base.data[14], base.data[15]]) as usize + 2 * u16::from_le_bytes([base.data[22], base.data[23]]) as usize) * 512;
+        let records = odd_records(d, [200, 400, 500, 512][k % 4]);
+        base.data[root_at..root_at + records.len()].copy_from_slice(&records);
+        let mut names: Vec<String> = (0..10 + d.below(14)).map(|_| odd_wanted(d)).collect();
+        for (k, name) in aimed_names(&records, d, 14).into_iter().enumerate() {
+            names.insert((k * 2 + 1).min(names.len()), name);
+        }
+        folders += 1;
+        both(format!("odd folder {}", k), &base, false, &names, k % 3 == 0, wrong);
+    }
+    // Crowds: 150 names of one kind in a folder of their own, files taken out in between.
+    for k in 0..10 {
+        let base = fat_volume([12, 16, 32][k % 3], d);
+        let names: Vec<String> = (0..150)
+            .map(|i| match k % 5 {
+                0 => format!("Crowded house {}.txt", i),
+                1 => format!("ab{}.txt", "é".repeat(1 + i)),
+                2 => "é".repeat(1 + i),
+                3 => format!("name~1 x{}.txt", i),
+                _ => odd_long(d),
+            })
+            .collect();
+        crowds += 1;
+        both(format!("crowd {}", k), &base, true, &names, k >= 5, wrong);
+    }
+    // And one of 1,100, on FAT32, so a number has four figures.
+    let base = fat_volume(32, d);
+    let names: Vec<String> = (0..1100).map(|i| format!("Crowded house {}.txt", i)).collect();
+    crowds += 1;
+    both(String::from("crowd of 1,100"), &base, true, &names, false, wrong);
+    (folders, crowds, steps)
+}
+
+/// The same on exFAT (Theos's own storage), where which letters are the same is said by the
+/// volume's up-case table: names made, files begun (which asks if the name is there) and let
+/// go of, and the folder's files renamed.
+macro_rules! exfat_new_names {
+    ($m:ident, $dev:expr, $names:expr) => {{
+        use crate::$m::exfat::ExFat;
+        let mut dev = $dev;
+        let names: &[String] = $names;
+        let mut log: Vec<String> = Vec::new();
+        let mut boot = vec![0u8; dev.bs];
+        let _ = dev.read_blocks(0, &mut boot);
+        if let Some((mut fs, mut io, _, _)) = ExFat::mount(&mut dev, 0, &boot) {
+            log.push(format!("writes: {:?}", fs.enable_writes(&mut io, &mut dev)));
+            let root = DirEntry::dir(String::new(), fs.root_cluster());
+            for (k, name) in names.iter().enumerate() {
+                let said = match k % 5 {
+                    0 | 1 | 2 => format!("new {:?}: {:?}", name, fs.create(&mut io, &mut dev, &root, name, Some(&[k as u8])).map(|e| e.loc)),
+                    3 => match fs.begin(&mut io, &mut dev, &root, name, 5000) {
+                        Ok(pending) => format!("begin {:?}: let go {:?}", name, fs.abort(&mut io, &mut dev, pending)),
+                        Err(e) => format!("begin {:?}: {:?}", name, e),
+                    },
+                    _ => {
+                        let there = fs.list(&mut io, &mut dev, &root).unwrap_or_default();
+                        match there.get((k * 7) % there.len().max(1)) {
+                            Some(e) => format!("rename {:?} to {:?}: {:?}", e.name, name, fs.relink(&mut io, &mut dev, e, &root, name).map(|e| e.loc)),
+                            None => String::from("nothing to rename"),
+                        }
+                    }
+                };
+                log.push(format!("{} => {:016x}", said, hash(&dev.data[..dev.data.len().min(4 << 20)])));
+            }
+            log.push(format!("{:?}", fs.list(&mut io, &mut dev, &root)));
+        } else {
+            log.push(String::from("didn't mount"));
+        }
+        (log, dev)
+    }};
+}
+
+/// An exFAT volume's root folder as the old reader lists it.
+fn exfat_root(dev: &mut Mem) -> Vec<DirEntry> {
+    use crate::fs_old::exfat::ExFat;
+    let mut boot = vec![0u8; dev.bs];
+    if dev.read_blocks(0, &mut boot).is_err() {
+        return Vec::new();
+    }
+    let Some((mut fs, mut io, _, _)) = ExFat::mount(dev, 0, &boot) else { return Vec::new() };
+    let root = DirEntry::dir(String::new(), fs.root_cluster());
+    fs.list(&mut io, dev, &root).unwrap_or_default()
+}
+
+/// Some of a root folder's names damaged where they lie: a letter made half a pair of UTF-16,
+/// a nought, FFFF or another letter; the name's length or the count of records wrong; the
+/// last record of a name not one.
+fn damage_exfat_names(dev: &mut Mem, d: &mut Dice) -> Vec<u64> {
+    let mut done = Vec::new();
+    for e in exfat_root(dev) {
+        if e.loc.len() < 3 || d.below(2) != 0 {
+            continue;
+        }
+        let at = |k: usize| e.loc[k] as usize;
+        match d.below(7) {
+            0 | 1 | 2 => {
+                let spot = at(2 + d.below(e.loc.len() as u64 - 2) as usize) + 2 + 2 * d.below(15) as usize;
+                let u = [0xD800u16, 0xDC00, 0, 0xFFFF, 0x0041, 0x00E9, 0x0061][d.below(7) as usize];
+                dev.data[spot..spot + 2].copy_from_slice(&u.to_le_bytes());
+            }
+            3 => dev.data[at(1) + 3] = dev.data[at(1) + 3].wrapping_add([1, 255, 15, 241][d.below(4) as usize]),
+            4 => dev.data[at(0) + 1] = dev.data[at(0) + 1].wrapping_add([1, 255][d.below(2) as usize]),
+            _ => dev.data[at(e.loc.len() - 1)] = 0x41,
+        }
+        done.push(e.loc[0]);
+    }
+    done
+}
+
+/// Names aimed at an exFAT folder's own: each as it is and a little changed (capitals and
+/// small letters of any alphabet, a letter more, less or another).
+fn aimed_exfat(there: &[DirEntry], d: &mut Dice, most: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for _ in 0..most {
+        if there.is_empty() {
+            break;
+        }
+        let name = &there[d.below(there.len() as u64) as usize].name;
+        let mut letters: Vec<char> = name.chars().collect();
+        out.push(match d.below(9) {
+            0 => name.clone(),
+            1 => name.to_uppercase(),
+            2 => name.to_lowercase(),
+            3 => name.chars().map(|c| if d.below(2) == 0 { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }).collect(),
+            4 => {
+                letters.pop();
+                letters.into_iter().collect()
+            }
+            5 => format!("{}{}", name, ['x', '1', 'é', '😀'][d.below(4) as usize]),
+            6 if !letters.is_empty() => {
+                let k = d.below(letters.len() as u64) as usize;
+                letters[k] = ['q', 'Q', '7', 'é', 'É', '😀', '😁', 'ß'][d.below(8) as usize];
+                letters.into_iter().collect()
+            }
+            7 => name.chars().map(|c| if c == '?' { '!' } else { c }).collect(),
+            _ => name.chars().rev().collect(),
+        });
+    }
+    out
+}
+
+/// New names on exFAT volumes, some of whose names were damaged first, and a crowd of names
+/// of one length, made both ways.
+fn exfat_names_both(d: &mut Dice, wrong: &mut Vec<String>) -> (usize, usize, usize) {
+    let (mut volumes, mut damaged, mut steps) = (0, 0, 0);
+    for k in 0..48 {
+        let mut base = made_exfat(d);
+        let hurt = if k % 2 == 1 { damage_exfat_names(&mut base, d) } else { Vec::new() };
+        damaged += hurt.len();
+        let there = exfat_root(&mut base);
+        let mut names: Vec<String> = match k % 8 {
+            0 => (0..300).map(|i| if i % 9 == 8 { format!("CROWDED House {}.TXT", i / 2) } else { format!("Crowded house {}.txt", i) }).collect(),
+            _ => (0..14 + d.below(10)).map(|_| if d.below(2) == 0 { odd_wanted(d) } else { some_name(d) }).collect(),
+        };
+        for (i, name) in aimed_exfat(&there, d, 24).into_iter().enumerate() {
+            names.insert((i * 2 + 1).min(names.len()), name);
+        }
+        // (Every damaged name asked for as the list shows it now, and in capitals.)
+        for e in there.iter().filter(|e| e.loc.first().is_some_and(|l| hurt.contains(l))) {
+            names.insert(0, e.name.to_uppercase());
+            names.insert(0, e.name.clone());
+        }
+        volumes += 1;
+        let what = format!("exFAT names {}", k);
+        let a = Mem { data: base.data.clone(), bs: base.bs };
+        let b = Mem { data: base.data.clone(), bs: base.bs };
+        let names = &names;
+        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_old, a, names)));
+        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_new, b, names)));
+        match (ra, rb) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
+                Ok(n) => steps += n,
+                Err(e) => wrong.push(e),
+            },
+            (Err(_), Err(_)) => {}
+            (Ok(_), Err(_)) => wrong.push(format!("{}: the new writer panicked", what)),
+            (Err(_), Ok(_)) => wrong.push(format!("{}: the Rust panicked and the new writer didn't", what)),
+        }
+    }
+    (volumes, damaged, steps)
+}
+
+/// How long a thousand long-named files take to make in one folder, and a file of 8,192
+/// clusters to write, each way: the quickest of three goes, each on a fresh copy.
+fn write_speed() {
+    let mut d = Dice(0x5eed);
+    let big: Vec<u8> = (0..8192 * 512).map(|i| (i / 512) as u8).collect();
+    let fat = fat_volume(32, &mut d);
+    let mut ex = Mem { data: vec![0u8; 24 << 20], bs: 512 };
+    if crate::fs_old::exfat::format(&mut ex, 0, (24 << 20) / 512, "Theos", 7).is_err() {
+        return;
+    }
+    macro_rules! go {
+        ($base:expr, $mount:expr, $ready:expr) => {{
+            let mut best = (f64::MAX, f64::MAX);
+            for _ in 0..3 {
+                let mut dev = Mem { data: $base.data.clone(), bs: $base.bs };
+                let mut boot = vec![0u8; 512];
+                dev.read_blocks(0, &mut boot).unwrap();
+                let Some((mut fs, mut io, _, _)) = $mount(&mut dev, 0, &boot) else { return };
+                if !$ready(&mut fs, &mut io, &mut dev) {
+                    return;
+                }
+                let root = DirEntry::dir(String::new(), fs.root_cluster());
+                let Ok(folder) = fs.create(&mut io, &mut dev, &root, "A folder", None) else { return };
+                let t = std::time::Instant::now();
+                for k in 0..1000 {
+                    if fs.create(&mut io, &mut dev, &folder, &format!("A song with a long name number {}.mp3", k), Some(&[1, 2, 3])).is_err() {
+                        return;
+                    }
+                }
+                best.0 = best.0.min(t.elapsed().as_secs_f64() * 1000.0);
+                let t = std::time::Instant::now();
+                if fs.create(&mut io, &mut dev, &root, "big.bin", Some(&big)).is_err() {
+                    return;
+                }
+                best.1 = best.1.min(t.elapsed().as_secs_f64() * 1000.0);
+            }
+            best
+        }};
+    }
+    let old = go!(fat, crate::fs_old::fat::Fat::mount, |_: &mut crate::fs_old::fat::Fat, _: &mut crate::fsshim::VolumeIo, _: &mut Mem| true);
+    let new = go!(fat, crate::fs_new::fat::Fat::mount, |_: &mut crate::fs_new::fat::Fat, _: &mut crate::fsshim::VolumeIo, _: &mut Mem| true);
+    println!("      FAT32: a thousand files made in one folder: Rust {:.0} ms, with the part {:.0} ms; a file of 8,192 clusters written: Rust {:.2} ms, with the part {:.2} ms", old.0, new.0, old.1, new.1);
+    let old = go!(ex, crate::fs_old::exfat::ExFat::mount, |fs: &mut crate::fs_old::exfat::ExFat, io: &mut crate::fsshim::VolumeIo, dev: &mut Mem| fs.enable_writes(io, dev).is_ok());
+    let new = go!(ex, crate::fs_new::exfat::ExFat::mount, |fs: &mut crate::fs_new::exfat::ExFat, io: &mut crate::fsshim::VolumeIo, dev: &mut Mem| fs.enable_writes(io, dev).is_ok());
+    println!("      exFAT: a thousand files made in one folder: Rust {:.0} ms, with the part {:.0} ms; a file of 8,192 clusters written: Rust {:.2} ms, with the part {:.2} ms", old.0, new.0, old.1, new.1);
+}
+
+pub fn writes(score: &mut Score) {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let quiet = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut d = Dice(0x0fa7_5717);
+    let mut wrong = Vec::new();
+    let (mut formats, mut volumes, mut steps) = (0, 0, 0);
+    // Formats: sizes from too small to 300 MiB, both sector sizes, labels of every kind.
+    for k in 0..48 {
+        let bs = if k % 3 == 0 { 4096 } else { 512 };
+        let size: usize = [1 << 20, 3 << 20, 8 << 20, 24 << 20, 64 << 20, 300 << 20][k % 6];
+        let label = ["Theos", "", "Ünï ★", "A label far too long", "日本語", "x"][(k / 6) % 6];
+        let serial = d.next() as u32;
+        let mut a = Mem { data: vec![0u8; size], bs };
+        let mut b = Mem { data: vec![0u8; size], bs };
+        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_old::exfat::format(&mut a, 0, (size / bs) as u64, label, serial)));
+        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_new::exfat::format(&mut b, 0, (size / bs) as u64, label, serial)));
+        formats += 1;
+        if format!("{:?}", ra) != format!("{:?}", rb) || a.data != b.data {
+            let byte = a.data.iter().zip(&b.data).position(|(x, y)| x != y);
+            wrong.push(format!("format {} MiB, {}-byte sectors, {:?}: Rust {:?}, Bravo {:?}, first byte that differs {:?}", size >> 20, bs, label, ra, rb, byte));
+        }
+    }
+    // Writing.
+    for k in 0..36 {
+        let seed = d.next();
+        let base = match k % 4 {
+            0 => made_fat(12, &mut d),
+            1 => made_fat(16, &mut d),
+            2 => made_fat(32, &mut d),
+            _ => made_exfat(&mut d),
+        };
+        let what = format!("{} volume {}", ["FAT12", "FAT16", "FAT32", "exFAT"][k % 4], k / 4);
+        let a = Mem { data: base.data.clone(), bs: base.bs };
+        let b = Mem { data: base.data.clone(), bs: base.bs };
+        let run = |old: bool, m: Mem| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || match (old, k % 4) {
+                (true, 3) => exfat_writes!(fs_old, m, Dice(seed)),
+                (false, 3) => exfat_writes!(fs_new, m, Dice(seed)),
+                (true, _) => fat_writes!(fs_old, m, Dice(seed)),
+                (false, _) => fat_writes!(fs_new, m, Dice(seed)),
+            }))
+        };
+        volumes += 1;
+        match (run(true, a), run(false, b)) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
+                Ok(n) => steps += n,
+                Err(e) => wrong.push(e),
+            },
+            (Err(_), Err(_)) => {}
+            (Ok(_), Err(_)) => wrong.push(format!("{}: the new writer panicked", what)),
+            (Err(_), Ok(_)) => wrong.push(format!("{}: the Rust panicked and the new writer didn't", what)),
+        }
+    }
+    // New names: is the name there, and which short name it gets.
+    let mut wrong_names = Vec::new();
+    let (folders, crowds, name_steps) = new_names_both(&mut d, &mut wrong_names);
+    let mut wrong_exfat = Vec::new();
+    let (ex_volumes, ex_damaged, ex_steps) = exfat_names_both(&mut d, &mut wrong_exfat);
+    std::panic::set_hook(quiet);
+    score.check(
+        &format!("parts: the FAT family's writing in Bravo leaves the disks the Rust did ({} exFAT volumes formatted, {} volumes written, {} steps, every byte the same after each)", formats, volumes, steps),
+        wrong.is_empty(),
+        || wrong.iter().take(3).cloned().collect::<Vec<_>>().join("\n"),
+    );
+    score.check(
+        &format!(
+            "parts: a new name in a FAT folder is there or isn't, and gets the short name, as the Rust said ({} folders of odd records, {} crowds of names of one kind, the largest of 1,100; {} steps, the disks the same after each)",
+            folders, crowds, name_steps
+        ),
+        wrong_names.is_empty(),
+        || wrong_names.iter().take(3).cloned().collect::<Vec<_>>().join("\n"),
+    );
+    score.check(
+        &format!(
+            "parts: a new name in an exFAT folder is there or isn't as the Rust said ({} volumes, {} of their names damaged where they lie, crowds of 300 names of one kind; made, begun and renamed to: {} steps, the disks the same after each)",
+            ex_volumes, ex_damaged, ex_steps
+        ),
+        wrong_exfat.is_empty(),
+        || wrong_exfat.iter().take(3).cloned().collect::<Vec<_>>().join("\n"),
+    );
+    write_speed();
+}
