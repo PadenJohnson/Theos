@@ -115,6 +115,7 @@ may point the other way now.)
 - [The rest of what kept the parts in the interpreter (2026-12-21, night)](#the-rest-of-what-kept-the-parts-in-the-interpreter-2026-12-21-night)
 - [The FAT family's writing in Bravo (2026-12-21, night)](#the-fat-familys-writing-in-bravo-2026-12-21-night)
 - [Machine code that needn't be left (2026-12-21, late)](#machine-code-that-neednt-be-left-2026-12-21-late)
+- [NTFS's reading in Bravo (2026-12-22)](#ntfss-reading-in-bravo-2026-12-22)
 
 **Games and 3D**
 
@@ -333,7 +334,7 @@ Boot options (`--cmdline`):
 | `failtest=<how>:<app>` | Make an app fail when it next draws itself, to see only it closed (`guard.rs`): `how` is `panic`, `fault` (a read where there's no memory) or `hang` (never returns: closed after 20 seconds); the app by name with underscores (`failtest=hang:Clock open=Clock`). An app that runs separately (the Calculator and the games: `user.rs`) goes wrong itself, in its own program, and has seven more ways: `kernel` (writes into Theos's memory), `forbidden` (interrupts off and halt), `stack` (calls itself for ever), `nonsense` (a picture at an address of Theos's, a call there isn't), `greedy` (asks for memory without end), `parthang` (a part of work spread over the cores that never ends) and `partfault` (a part that reads where nothing is). Several ways with commas between are done one after another, the app opened again after each: `failtest=fault,kernel,forbidden,stack,nonsense,greedy,panic,hang,parthang,partfault:Mines open=Mines` |
 | `nohibernate` | Don't offer Hibernate, and don't come back from a memory saved by it (start afresh; its file is kept) |
 | `screentimetest` | Kids mode's screen time counts seconds instead of minutes (a break after 30 s, lasting 30 s) |
-| `selftest=files` (with `selftest-delay=<seconds>`, `unlock=<secret>`) | Every file on every drive but Theos's stick read, with its size and CRC-32 in the log (as `selftest=raid`), that many seconds after start (for drives and cards plugged in later), BitLocker volumes unlocked first with the recovery key or password given |
+| `selftest=files` (with `selftest-delay=<seconds>`, `unlock=<secret>`) | Every file on every drive but Theos's stick read, with its size and CRC-32 in the log (as `selftest=raid`), that many seconds after start (for drives and cards plugged in later), BitLocker volumes unlocked first with the recovery key or password given. For an NTFS volume, `bravotest ntfs files <image>` prints each file's path, length and CRC-32 as the Rust that read NTFS until 22 December 2026 reads them, in the form of the log's lines after `selftest: raid file <drive>|` (sort both and compare) |
 | `selftest=copyto` (with `selftest-delay=<seconds>`) | On every USB drive and card Theos may add files to (FAT, exFAT, ext2/3/4, HFS+; give them as `--usb rwdisk:<image>`, or a card with `reader:` and `insert:`), a folder "Theos copy test" with four files added the way Files' Copy to adds them and, except on FAT, a 3.2 MB file a megabyte at a time as Backup adds big files; each read back and compared ("selftest: copyto PASSED"). Drives Theos only reads log why. Afterwards check the images with `e2fsck -fn`, `fsck.hfsplus -fn`, `fsck.exfat -n` |
 | `selftest=drivecheck` | The real size of every USB drive and card but Theos's stick checked, as Drives' "Check real size" does, in one go at start-up ("selftest: drivecheck <name>: <verdict>"). `tools/fakedrive.py <image> --keeps 160M` (or `--wraps 128M`) serves an image to QEMU the way a fake stick would: give it as `--usb rwdisk:nbd://127.0.0.1:10809`; when QEMU ends it says whether the part that's really there is as it was |
 | `network` | The local network switched on, as "Find network printers" in Printers does. With `./test.sh --net user` Theos gets an address from QEMU's own little network; with `--net socket,connect=127.0.0.1:9100` it's cabled to `tools/nettest/house.py run` (a router and a network printer-scanner in a virtual machine); `--nic e1000e` for the other Intel card |
@@ -5565,6 +5566,166 @@ each the same with the PC's machine code as by the interpreter alone; the therma
 the laptop table as before (the ACPI part's machine code is 3.4 MB on the PC);
 `selftest=copyto` on a FAT32, a FAT16 and an exFAT card. In the ARM test machine, the
 Calendar, a Bravo app, made ready in 126 ms and drawn as before.
+
+## NTFS's reading in Bravo (2026-12-22)
+
+The hardest of the file systems Theos only reads, and the first piece taken hardest first:
+what an NTFS volume's bytes say is worked out by a kernel part, `src/parts/ntfs.bravo` (612
+lines): whether a boot sector is NTFS's and the volume's sizes (a sector's, a cluster's and
+a record's bytes, each given as a count or as a power of two); a record of the Master File
+Table checked and put right (the "fix-ups": the last two bytes of each 512, swapped for a
+check value when the record was written, so a half-written one shows); a record's
+attributes, each one's name, and the content of one kept inside the record; a run list read
+(lengths and signed steps of one to eight bytes each, holes among them); what one record
+holds of an attribute (its content inside the record, or encrypted, or so many runs, with
+the content's length, how much of it has been written, and how many clusters a compressed
+file packs together); a file's attribute list and the other records it names; a folder's
+index nodes, in the record and in blocks of their own, with what isn't shown (NTFS's own
+files, the short 8.3 names, what Windows hides as its own, links to other folders,
+encrypted files); a name's UTF-16 letters; and a Windows time as FAT writes one.
+
+The Rust keeps what moves bytes and what it holds in memory: reading sectors and runs of
+clusters, the records read lately, a file's pieces put together in order, holes and the
+part never written read as noughts, compressed pieces unpacked (LZNT1 is a decoder, and
+stays with the decoders for now), and the free space counted. `fs/ntfs.rs` went from 612
+lines to 469.
+
+### Held to the Rust
+
+`bravotest ntfs` (also in the full run) holds the reader as it is to the reader as it was
+(`src/reference/ntfs.rs`), the two compiled side by side over the same stand-in for the
+rest of the file systems, three ways:
+
+- **The part's own functions asked one at a time** with made-up bytes, each held to the
+  Rust's own function for the same (or, where the Rust did it in the middle of a longer
+  function, to those lines copied out): 40,000 Windows times (where FAT's years begin and
+  end, to the second; leap days and days that aren't; any second of twenty centuries; any 64
+  bits), 20,000 names (letters of one, two and three bytes of UTF-8, halves of pairs alone
+  and together, the second half of a pair lying just past a name's end), 20,000 run lists,
+  20,000 blocks' fix-ups, 10,000 records (their attributes, each one's name and content,
+  the table's own runs, what the record holds of seven attributes, its attribute list),
+  20,000 attribute lists (the records each names for an attribute, names a letter out and
+  numbers given twice among them), 20,000 boot sectors (whether NTFS's, and the sizes),
+  20,000 index nodes, 20,000 folders' root nodes and 20,000 index blocks with their
+  fix-ups applied.
+- **Thirteen volumes on this computer**, made by `mkntfs` and filled through Linux's own
+  NTFS: folders of thousands, names in every alphabet with emoji, compressed files, files
+  with holes (one of 5 GB on a 40 MB volume), a file longer than what was written, deleted
+  files, Windows-like disks with partition tables; and five made for this: a volume whose
+  free space was 5,932 holes with one file written into 5,341 of them (its run list in
+  twenty records more, named by an attribute list too long to fit its own record) and
+  another into 300 (an attribute list that fits), volumes with 512-byte, 8 KB and 128 KB
+  clusters, and one with 4,096-byte sectors and records. Each as it is: everything
+  listed, files read whole and in four parts, the free space.
+- **Each of those damaged**: 60 times a few bytes of a few of its records and index blocks
+  (and the boot sector now and then, its long numbers whole among them), and 60 times with
+  one mistake aimed at one thing a record or a folder's entry says: an entry made a short
+  8.3 name, hidden and system, a link, encrypted, a folder; its record's number one of
+  NTFS's own; its name's length; a letter made half a pair; its time and its length; a
+  node's own lengths and marks, and how big a folder says its index blocks are; how much
+  of a file was written, its length, whether it's packed and how; a byte of its run list;
+  one attribute given the kind and name of another in the same record; an entry of an
+  attribute list (the record it names, the bits kept with that number, its kind, its
+  name); the check bytes at a sector's end and the values kept for them.
+
+1,573 readings of volumes, 2.1 million entries listed and 308,000 reads, each the same both
+ways.
+
+Forty-seven mistakes made on purpose in the part are each caught, and it took the three
+ways together. The volumes as they are and damaged at random let six of the first fourteen
+through (short 8.3 names shown, hidden system files shown, how much of a file was written
+not read, a pair of UTF-16 read as two halves, only the first of two pieces of an
+attribute in one record taken, a file's own record named among its attribute list's
+others). With mistakes aimed at one thing, eight of the first thirty-one still got
+through, each at an edge the dice seldom land on: a name ending in the first half of a
+pair, the years 1979 and 2108, a fix-up's second check byte, the table's runs taken from
+a named attribute too, a root node's block size not checked, a run stepping back before
+the volume's start. Asking the functions one at a time catches every one, most within
+seconds, and the one that changes nothing a reader shows (the file's own record again, its
+runs read twice) by what the function answers.
+
+### What it found in the Rust
+
+The Rust that was replaced stopped on 31 of the damaged readings of volumes, and the
+part's reader on none of them; asked one at a time, the Rust's lines stopped 459 times.
+The kernel checks its sums and its lists' ends (a clear crash screen rather than a wrong
+number carried on), and the old reader multiplied what a boot sector says without
+looking: a boot sector saying the volume has more than 2^55 sectors, or clusters of 2^55
+sectors, or that its table of records lies past the 2^52nd cluster; a run list whose steps
+add up past 63 bits; or an attribute marked compressed and cut shorter than 35 bytes: any
+of them would have stopped Theos when the drive was plugged in or the file opened. Now a
+boot sector's numbers are multiplied in ways that can't go past the top (the part's
+`mul64` for the volume's length, which is only shown; the Rust's `checked_mul` for where
+the table is: such a volume isn't mounted), and the rest stop the part's function, not
+Theos: the Rust is told the part can't say, and takes the volume or the file as damaged.
+
+### How long it takes
+
+The disks being read the same says nothing of the time (the FAT family's lesson), so the
+check times it. On the Pi 4, the quickest of five, the test tool's own counting of memory
+off (the kernel counts none):
+
+| | The Rust as it was | With the part |
+|---|---|---|
+| A volume mounted | 0.02 ms | 0.18 ms |
+| A folder of 5,932 listed | 8.4 ms | 33.5 ms (54.2 at first) |
+| A folder of 3,000, long names | 4.1 ms | 19.7 ms (31.0 at first) |
+| A folder of 2,500 | 3.4 ms | 16.2 ms (24.9 at first) |
+| A file of 8.4 MB in 5,341 pieces read | 12.4 ms | 12.4 ms |
+| A file of 13 MB read | 18.5 ms | 18.2 ms |
+| A file of 9 MB, mostly holes, read | 12.7 ms | 12.8 ms |
+
+Reading a file costs the same either way: the part is asked once where the file's pieces
+are, and the bytes are the Rust's to move. Listing a folder is where the part is asked the
+most, a block of the index at a time. It took 54 ms for the folder of 5,932 at first, six
+times the Rust. A profile by Bravo function and instruction (below) showed machine code
+itself was 8% of that: the rest was Rust called from it and memory taken and given back,
+eight times for every name. Three changes to how the part asks for things, none to what it
+answers:
+
+- eight bytes are read as two halves joined (`bits_or` and `shift_left`, which machine code
+  does by itself) instead of by `machine`'s `signed`, a word Rust answers;
+- a time's seconds are an ordinary division instead of `div64`, also Rust's: a Windows time
+  past 63 bits is tens of thousands of years on, no time FAT has, and is said to be none
+  before any dividing;
+- a folder's entries are read where they lie in the block: no copy of the node and none of
+  each entry's key. `entries_in` is handed where the node begins.
+
+And the Rust takes each name as the part made it, where it made a copy. 33.5 ms now, four
+times the Rust: 5.6 millionths of a second a name. What's left is in the making of things:
+each name is a list of bytes, then a text, then a record, each made by Rust for machine
+code, and then made again as the Rust's own values. The compiler's next steps are aimed at
+that ("What I'd do next" in STATUS.md).
+
+### A map for the profiler
+
+`BRAVO_MAP=FILE` has the test tools write where each function's and each instruction's
+machine code lies in memory (`native::laid`, the offsets the maker of machine code gave
+them), and `tools/bravotest/perfmap.py` puts Linux's `perf` samples to them: the share of
+the time in machine code, in the Rust it calls and in memory taken and given back; then
+machine code's time by Bravo function, by kind of instruction, and the instructions with
+the most. It was made for this piece and used at once on the firmware's loop: there, 42%
+of machine code's time is giving back from functions and 20% making calls with names
+handed over, which is the frames' cost said to be next, measured.
+
+### In the test machines
+
+`selftest=files` has Theos read every file on every drive plugged in and log each one's
+length and CRC-32, and `bravotest ntfs files IMAGE` prints the same lines as the old Rust
+reads the volume on this computer. In the PC test machine Theos read the 5,934 files of the
+volume of holes (the file in 5,341 pieces among them), and in the ARM test machine the
+4,520 of the volume with the folders of thousands, the compressed files and the files with
+holes: every length and CRC-32 as the old Rust has them. The part's machine code, made
+when the kernel is built, is 252 KB for the PC and 187 KB for ARM, and was made ready in
+1.6 ms on the Pi. `cdtest ntfs`, which now runs the part as the kernel does, read a
+volume's 2,518 files against the folder they were copied from.
+
+`bravotest`: 1,040 checks. The deleted-photo finder, which reads the file table's records
+through the same fix-ups, finds what it found on the test drives (`cdtest recover`).
+
+Left: listing's speed (above); the unpacker of compressed files, with the decoders; and
+the other file systems, ext2/3/4 next, where the one-at-a-time askings come first this
+time: they found in seconds what reading whole volumes found by luck or not at all.
 
 # Games and 3D
 

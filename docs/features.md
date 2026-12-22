@@ -1559,7 +1559,10 @@ Kids mode.
   compressed are unpacked as they're read; Windows' own system folders and encrypted files
   aren't shown. Older disks' logical drives (D:, E: inside an "extended" partition) are found
   too. Drives shows how much of a Windows drive is free (counted from the drive's own map of
-  its space: the same figure Linux gives).
+  its space: the same figure Linux gives). What a Windows drive's bytes say is worked out by
+  the kernel's part in Bravo `src/parts/ntfs.bravo` (since 22 December 2026), and a drive
+  that says something impossible of itself (a damaged boot sector, or a file's record gone
+  wrong) is taken as damaged, where some such drives could have stopped Theos before.
 - **Linux and Mac drives** (new): drives formatted on Linux (ext2, ext3 and ext4: Linux PCs'
   disks, and a home NAS's disks moved to the PC) and on a Mac (HFS+, "Mac OS Extended": Macs
   from 1998 to 2017, external drives, and Time Machine backup drives, whose backed-up folders
