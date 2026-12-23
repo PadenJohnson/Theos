@@ -74,6 +74,13 @@ ways. **Its next log**, the lines to read:
   monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
 - Apps at Settings > Size's Large and Extra large on a real big screen (28 are drawn at its
   own pixels)
+- **A Steam Deck** (since 23 December): the desktop the right way up on its panel, which
+  lies on its side, and touches landing where they're made. Its log should say `display:
+  the firmware's picture is ...`, then `display: the panel stands otherwise in its case
+  than its picture is kept (a Steam Deck, "Galileo")`, and `theos: display 1280x800`; if
+  the picture is sideways, slanted or striped, the boot option `turn=` and that first
+  line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
+  stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
 
 ## Done lately
@@ -81,6 +88,20 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A screen that stands on its side: the Steam Deck's first stage** (23 December; not tried
+  on a Deck): a computer that says it's a Steam Deck gets its desktop the right way up,
+  1280 by 800, from the start-up bar to the screen Theos shows if it has to stop; drawn
+  as on any screen and turned only as it's sent. Its firmware's way of naming the size
+  the wrong way round is taken as it is. Touches are turned back to the pixel, a pointer
+  that says where it is and fingers alike. Checked by pictures: the same things done on a
+  plain desktop and on a turned panel, turned all three ways, the same pixel for pixel
+  but for the clock's minute. Sending a turned picture costs about a quarter more per
+  pixel on a Pi 4's processor. Boot option `turn=` for any other such computer. **Found
+  on the way**: the first tap on the taskbar after each start did nothing on any touch
+  screen (the taskbar made room for its keyboard button under that very tap), put right;
+  and the test machine could stand still for seconds while QEMU wrote a screenshot to the
+  SD card, which the new measure of how it feels caught as "6.6 s without looking": the
+  pictures go to memory now, and the script says when one took long.
 - **How it feels, measured** (23 December): Theos times itself as it's used, since nobody
   had: what a picture takes to draw and send, how long the keys and the pointer wait for
   the screen, the longest it didn't look, an app's opening, a search. Said in the log
@@ -1080,6 +1101,10 @@ on a real computer yet, which is the first thing on the list):
 7. **Drawing by the processor on every PC**: dragging and scrolling on a 4K screen, and
    tearing; 3D in a small window at 24 ms a picture on a Pi. A graphics chip doing it
    (Graphics, 1; the Steam Deck's is the one to begin with).
+8. **The first tap on a touch screen's taskbar did nothing** (found and put right, 23
+   December, while the Steam Deck's touches were being turned): the taskbar made room for
+   its keyboard button the moment the screen was first touched, and so moved out from
+   under that tap. The button comes when the touch is over now.
 
 ### Built differently: what other systems still carry
 
@@ -1108,18 +1133,22 @@ something taken only when it's shown to give what the interpreter gives.
 
 ### The Steam Deck
 
-Asked for on 22 December 2026, for both models (the OLED one is at hand). Nothing built
-yet, and nothing of it can be tried on a Deck from here: that needs one started from the
-Theos stick, and its log, which may come later. In the order I'd take it:
+Asked for on 22 December 2026, for both models (the OLED one is at hand). Nothing of it
+can be tried on a Deck from here: that needs one started from the Theos stick, and its
+log, which may come later. In the order I'd take it:
 
-1. **The desktop the right way up.** The Deck starts by UEFI and has an NVMe drive, which
-   Theos has. Its screen is a tall panel on its side, so the picture is turned a quarter
-   turn on its way to the screen, on a computer that says it's a Deck (tried in the test
-   machine with a tall screen and the Deck's name).
+1. **The desktop the right way up** (done, 23 December; not tried on a Deck). The Deck
+   starts by UEFI and has an NVMe drive, which Theos has. Its screen is a tall panel on
+   its side, so the picture is turned a quarter turn on its way to the screen, on a
+   computer that says it's a Deck, and touches are turned back. What its log should say:
+   [docs/hardware.md](docs/hardware.md), "The Steam Deck's first stage".
 2. **Its own controls**: the built-in controller as it is out of the box (a USB mouse and
-   keyboard: the right pad the pointer, the triggers its buttons), then read directly
-   (sticks, pads, back buttons); the touchscreen (a driver for touch on I2C, which laptop
-   touchpads on I2C want too); a keyboard on the screen to type with.
+   keyboard: the right pad the pointer, the triggers its buttons), which needs Theos to
+   take a mouse that isn't the simple kind; then read directly (sticks, pads, back
+   buttons), so games have them. The touchscreen needs less than I first wrote: Theos
+   already has touch on I2C on the Deck's kind of controller, the gestures and a keyboard
+   on the screen, from its laptop work, and the turning is done; whether the Deck's touch
+   controller answers is for its log to say.
 3. **Battery, the power and volume buttons, brightness, the microSD slot** (and the 64 GB
    model's built-in storage).
 4. **Sound**: over USB and the dock's HDMI first; then the speakers, the headphone socket
