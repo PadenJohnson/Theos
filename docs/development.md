@@ -39,6 +39,7 @@ may point the other way now.)
 - [Installed on the disk; deleting; bigger USB transfers; HDMI tries (2026-12-13)](#installed-on-the-disk-deleting-bigger-usb-transfers-hdmi-tries-2026-12-13)
 - [Big files after installing; HDMI read-back (2026-12-13, later)](#big-files-after-installing-hdmi-read-back-2026-12-13-later)
 - [Where a push's time goes (2026-12-19)](#where-a-pushs-time-goes-2026-12-19)
+- [The kernel without overflow checks, tried (2026-12-22, late)](#the-kernel-without-overflow-checks-tried-2026-12-22-late)
 
 **What everything is built on**
 
@@ -278,6 +279,9 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 - `--events power`: press the power button; `wake`: wake from deep sleep (QEMU offers S3
   with OVMF); `status`: print QEMU's run state ("suspended" while in deep sleep).
 - `--cmdline "..."`: boot options, below.
+- `--release`: the kernel as it's shipped (built as a release is: about seven minutes the
+  first time), where the tests otherwise use the one that's quicker to build and slower to
+  run: for timing things.
 - `--out DIR`: the log, screenshots, QEMU's files and the development boot folder go there, so
   several tests (with different boot options) can run at the same time.
 - `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
@@ -629,6 +633,37 @@ tested and published at checkpoints, each a version (see "The pre-push hook").
   engine`, the Calculator's 833 lines take 8.5 ms and 7.9 ms, the unpacker's 452 lines 3.6
   ms and 4.6 ms. Too little to be worth keeping the machine code on the disk (which would
   need it sealed, so a changed file couldn't run as the program).
+
+## The kernel without overflow checks, tried (2026-12-22, late)
+
+Asked that night: what in Theos is slow to a person. One thing on my list was that the
+release kernel keeps overflow checks (a sum past what its number holds stops Theos with a
+crash screen, where it would otherwise go on with a wrong number), and that a checked sum
+can't be done several at a time in the processor's wide registers; one layer of the voice
+had taken 69 ms in Theos and 32 ms in the speech tool on the same Pi. So: the ARM kernel
+built as a release with the checks and without, started on this Pi's own processor
+(`./test.sh --release --arm`, new for this; nothing else running), three of its own timed
+tests each way.
+
+| | Checks on | Checks off |
+|---|---|---|
+| A layer of the voice, 32-bit weights; 16-bit | 86.6; 67.6 ms | 79.5; 60.5 ms |
+| A sentence of 2.4 s made: its first stretch; all of it | 895; 1,988 ms | 791; 1,798 ms |
+| The next sentence | 1,772 ms | 1,607 ms |
+| A 1920x1080 picture blurred | 120 ms | 110 ms |
+| A job in eight parts: one core; four | 50; 10 ms | 50; 10 ms |
+| Memory taken and given back (32 bytes) | 92 ns | 92 ns |
+| The EDID part in Bravo, four monitors (the Rust it's held to) | 2,532 us (23) | 3,426 to 3,486 us (23 to 25) |
+| Six parts' askings | 47.3 ms | 51.2 to 51.6 ms |
+| Twenty names from the ext part (made again; as they are) | 44; 35 us | 68 to 70; 56 to 58 us |
+
+The heavy sums are about a tenth quicker without the checks. And what runs Bravo is
+slower, in three runs alike: the interpreter and the code machine code calls come out of
+the compiler differently when nothing in them is checked (I haven't followed why; the
+checks themselves can't be it). So the checks stay: a tenth isn't worth the crash screen
+that says where a sum went wrong, the loops where it matters most already use sums that
+go round (the decoders' transforms), and it's a small part of the voice's gap to the
+tool, which is still not explained.
 
 # What everything is built on
 

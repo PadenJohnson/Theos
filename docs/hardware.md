@@ -2142,3 +2142,109 @@ the VL805, the uncached views, the PL011, the firmware's real tables. Limine in 
 UEFI crashes (a synchronous exception before its menu) when started from a USB drive backed by
 QEMU's virtual FAT folder (`fat:rw:`), but not from a real image on the same USB drive, so the
 development boot folder goes on a virtio disk instead.
+
+## The Steam Deck: what its parts are (2026-12-22)
+
+Asked for on 22 December 2026: Theos on the Steam Deck, both models (the first, with an LCD,
+2022, which its firmware calls "Jupiter"; and the OLED one, 2023, "Galileo", which is the
+one at hand). Nothing is built yet. This is what was found out about its parts, from
+Linux's own drivers (version 7.4), from start-up logs and hardware lists of both models
+that people have published, and from Valve's pages; no code of anyone's is copied, only
+what the parts are and how they behave. **read**: read in such a source; **reasoned**: my
+own working out from what was read; **not known**: not found.
+
+**How it says what it is** (read). SMBIOS: maker "Valve", product and board "Jupiter" or
+"Galileo". The firmware is "F7A..." on the first model and "F7G..." on the OLED one.
+
+**The screen** (read, but for the turning, which is reasoned).
+- The firmware's picture is 800 across and 1280 down on both, 32 bits a pixel, blue lowest,
+  with **3,328 bytes a row** (room for 832 pixels, not 800), far above 4 GiB
+  (0xF8E0000000). The firmware can also say "1280 by 800"; the memory behind it is still
+  800 by 1280 with 3,328 bytes a row, and Linux has a rule for just that
+  (`drivers/firmware/efi/sysfb_efi.c`).
+- The panel stands on its side in the case: its right edge is the Deck's top (Linux:
+  "right side up", for both models). So the desktop's picture goes in turned a quarter
+  turn clockwise: the desktop's place (x, y), of 1280 by 800, is the panel's
+  (799 - y, x). SteamOS's own settings turn it the same way.
+- The first model's panel shows 60 pictures a second (Valve runs it from 40 to 60); the OLED
+  one 90 (45 to 90).
+- Brightness: on the first model the graphics chip's own controller makes the backlight's
+  pulses (two registers of AMD's display core). On the OLED one: **not known** (the same,
+  or through the panel's own channel).
+
+**Its own controls** (read).
+- One USB device, 28DE:1205, on the Deck's inner USB controller, with five interfaces: a
+  keyboard (the simple "boot" kind), a mouse (not the simple kind: its report has two
+  buttons, x, y and two wheels), Valve's own (64 bytes every 4 ms), and two serial ones.
+  Which of the first two comes first depends on the controller's firmware.
+- Out of the box ("lizard mode"): the right pad moves the pointer; pressing it, or the right
+  trigger, is the left button; the left trigger the right button; the left pad scrolls;
+  the D-pad is the arrow keys; A is Enter and B is Esc. (The first two are in Linux's
+  driver; the rest is from people's descriptions.)
+- Valve's own interface: commands go as a feature report of 64 bytes (the first byte the
+  command, the second how long what follows is). `81`, then `87 06 09 00 00 47 00 00`
+  switches the mouse-and-keys behaviour off; `85`, then `8E` switches it on again. Its
+  reports, lowest byte first: bytes 0 to 3 are `01 00 09` and a length; 4 to 7 a count;
+  8 to 15 the buttons (byte 8, from its lowest bit: R2 L2 R1 L1 Y B X A; byte 9: up right
+  left down View Steam Menu L5; byte 10: R5, left pad pressed, right pad pressed, left
+  pad touched, right pad touched, then L3 at bit 6; byte 11 bit 2: R3; byte 13 bits 1 and
+  2: L4, R4; byte 14 bit 2: the "..." button); 16 to 23 the left pad's x and y and the
+  right pad's (16 bits each, signed); 44 and 46 the left and right triggers (0 to
+  32,767); 48 to 55 the left stick's x and y and the right stick's (signed; up is
+  positive).
+- The touchscreen: a touch controller that speaks HID over I2C (the firmware calls it
+  FTS3528:00; as a HID device 2808:1015), on one of four I2C controllers of Synopsys's
+  design (AMDI0010, their places in memory from the firmware's `_CRS`, 150 MHz in), its
+  interrupt through AMD's GPIO block (AMDI0030; pin 68 on the first model, 84 on the OLED
+  one). Where its descriptor is comes from a `_DSM` method. What it reports is in the
+  panel's own places, so it's turned as the picture is (reasoned).
+- The power button is the firmware's ordinary one; it and the volume buttons also arrive
+  as keys of an old-style keyboard controller (ports 0x60 and 0x64), with no mouse port.
+  Which keys: **not known**.
+
+**Sound** (read). Not the kind of sound chip Theos drives. AMD's audio co-processor (PCI
+1022:15E2, revision 0x50) with two I2S lines at 48 kHz: on one a Nuvoton NAU8821 (set up
+over I2C) for the headphone socket, a headset's microphone and the Deck's own
+microphones; on the other the speakers' amplifiers, two Cirrus CS35L41 on SPI in the
+first model, two Maxim MAX98388 on I2C in the OLED one. Sound through the USB-C socket
+to a monitor or a dock is an ordinary HD Audio controller (1002:1640) on both.
+
+**Storage** (read).
+- An ordinary NVMe drive. The first model's 64 GB one is built-in storage behind a bridge
+  that shows it as NVMe (1217:8760), with one queue, and one thing to keep clear of: a
+  list of pages whose last entry ends exactly at a page's end is taken for a pointer to
+  another list.
+- The microSD slot, both models: an O2 Micro (BayHub) reader, PCI 1217:8621, of the
+  standard SD kind with its own ways: the card is only seen once the reader's own clock
+  is locked, the base clock is set in its PCI settings, and its "preset" speeds can't be
+  trusted.
+
+**Radio** (read; Theos reaches nothing by it but printers at home). The first model: a
+Realtek RTL8822CE (PCI 10EC:C822), its Bluetooth on USB. The OLED one: a Qualcomm
+QCA2066 (PCI 17CB:1103), its Bluetooth on a serial line.
+
+**Power and the rest** (read).
+- The battery and the charger are the firmware's ordinary ones (`BAT1`, `ACAD`), with an
+  ordinary embedded controller. The fan runs by itself; Valve's own device (VLV0100: fan
+  speed read and set, the battery's temperature, a limit to charging) is driven only by
+  Valve's Linux, not the ordinary one.
+- The processor: AMD's own for the Deck, a Zen 2 of four cores and eight threads
+  (family 0x17, model 0x90 in the first, 0x91 in the OLED one), with AMD graphics (PCI
+  1002:163F, and 1002:1435 in the OLED one). Two USB 3 controllers (the socket's and the
+  inner one). Sleep is the deep kind (S3) that Theos has.
+- Starting: Volume Down with Power gives the firmware's list of what to start from, and a
+  drive on the USB-C socket is in it. Secure Boot is off on the first model (not known
+  for the OLED one).
+
+**Not known yet**: how the OLED panel's brightness is set; the touch controller's place on
+its I2C line and how far its numbers go; which keys the volume and power buttons send;
+whether the battery answers the older or the newer asking; the mouse's and keyboard's
+report descriptors. A start of the Theos stick on a Deck, and its log, would say most of
+these.
+
+**What Theos has for it today**: starting by UEFI, the NVMe drive, the firmware's battery
+(by Theos's own reader of the firmware's programs), deep sleep, a USB keyboard and mouse
+(to be seen: whether the Deck's mouse, which isn't the simple kind, is taken), HD Audio
+for sound to a monitor. **What it hasn't**: a picture turned on its side, touch on I2C, a
+keyboard on the screen, the audio co-processor, the O2 Micro reader's ways, AMD's
+graphics, the two radios.
