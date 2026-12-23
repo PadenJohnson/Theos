@@ -87,6 +87,11 @@ ways. **Its next log**, the lines to read:
   line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
   stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
+- **A PC's own code for a shader, and how fast it is** (since 23 December): in the
+  Terminal, `selftest shade`: `bravo selftest: ok    shaders: ...` in the log, which says
+  the pictures are the Rust shader's bit for bit by the processor's own code, and how
+  long a cube and a ball take each way (the one thing about it an emulated PC can't
+  say)
 - **A Bravo app as it was** (since 23 December): a sum half worked out in the Calculator,
   the power button held three seconds later, Theos started again: the sum there when
   the Calculator is opened, and `bravo: Calculator: what it remembered was read (N
