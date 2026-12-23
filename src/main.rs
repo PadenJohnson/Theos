@@ -474,6 +474,11 @@ extern "C" fn kernel_main() -> ! {
         }
     );
 
+    // What computer this is (the firmware's SMBIOS tables), before anything is shown: one
+    // whose panel stands on its side has its picture turned from the first.
+    if let Some(a) = SMBIOS_REQUEST.get_response().and_then(|r| r.entry_64().or(r.entry_32())) {
+        smbios::init(if a >= hhdm { a - hhdm } else { a });
+    }
     let screen = FRAMEBUFFER_REQUEST
         .get_response()
         .and_then(|resp| resp.framebuffers().next())
@@ -482,6 +487,50 @@ extern "C" fn kernel_main() -> ! {
         kprintln!("theos: no usable 32-bpp framebuffer");
         halt();
     };
+    // A panel on its side in its case (the Steam Deck's, a tall one whose right edge is the
+    // case's top): known by what the computer says it is (`screen::turn_of`), or said by boot
+    // option `turn=right|left|over|none`, which also tries it on any screen.
+    // (Whether the firmware's sizes are the desktop's as it's seen already: so where it named
+    // the size of a picture that's kept the other way round.)
+    let mut sizes_as_seen = false;
+    {
+        let said = smbios::get().and_then(|b| screen::turn_of(&b.system_maker, &b.system_product).map(|t| (t, b.system_product.clone())));
+        let asked = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).and_then(|c| c.split_whitespace().find_map(|w| w.strip_prefix("turn="))).and_then(screen::Turn::from_word);
+        if said.is_some() || asked.is_some() {
+            // (The firmware's own words, for the log: what's made of them follows.)
+            kprintln!("display: the firmware's picture is {}x{} with {} bytes a row, at {:#x}", screen.width, screen.height, screen.pitch(), memory::phys_of(screen.base_addr() as *const u8));
+        }
+        if let Some(((_, Some((says, (fw, fh, pitch)))), product)) = &said {
+            // (Its firmware may say one size over a picture that's another.)
+            if (screen.width, screen.height) == *says {
+                // (A row's length as the firmware gives it, where that fits the true width
+                // and not the one it said: then it's the firmware's own, not the table's.)
+                let pitch = if screen.pitch() >= *fw * 4 && screen.pitch() < says.0 * 4 { screen.pitch() } else { *pitch };
+                // (Mapped again at its true length: the size the firmware gave may be the
+                // smaller one that goes with what it said.)
+                let phys = memory::phys_of(screen.base_addr() as *const u8);
+                let base = memory::map_wc(phys, (pitch * *fh) as u64) as *mut u8;
+                screen.set_mode(base, *fw, *fh, pitch);
+                sizes_as_seen = true;
+                kprintln!("display: the firmware says {}x{}, and on a {} the picture under that is {}x{} with {} bytes a row: taken as that", says.0, says.1, product, fw, fh, pitch);
+            }
+        }
+        let turn = asked.or(said.as_ref().map(|((t, _), _)| *t)).unwrap_or(screen::Turn::No);
+        if turn != screen::Turn::No {
+            let (fw, fh) = screen.panel();
+            screen.set_turn(turn);
+            ps2::set_point_turn(turn);
+            kprintln!(
+                "display: the panel stands otherwise in its case than its picture is kept ({}): the picture is {}, {}x{} as it's seen and {}x{} on the panel",
+                match (&said, asked) {
+                    (_, Some(_)) => alloc::string::String::from("boot option turn"),
+                    (Some((_, product)), None) => alloc::format!("a Steam Deck, \"{}\"", product),
+                    _ => alloc::string::String::new(),
+                },
+                turn.words(), screen.width, screen.height, fw, fh
+            );
+        }
+    }
     // Boot option "secondtest" (QEMU has no second monitor): the right part of the screen plays
     // one, which "lights" 3 seconds after start; the PC's screen is the rest.
     let second_test = boot_option("secondtest").then(|| {
@@ -496,7 +545,7 @@ extern "C" fn kernel_main() -> ! {
     // screen through an uncached view of it.
     #[cfg(target_arch = "aarch64")]
     if memory::dma_uncached() && screen.base_addr() >= hhdm {
-        let (fw, fh, pitch) = (screen.width, screen.height, screen.pitch());
+        let ((fw, fh), pitch) = (screen.panel(), screen.pitch());
         let v = memory::map_wc(screen.base_addr() - hhdm, (pitch * fh) as u64);
         screen.set_mode(v as *mut u8, fw, fh, pitch);
     }
@@ -514,8 +563,12 @@ extern "C" fn kernel_main() -> ! {
     kprintln!("display: framebuffer memory is mapped {:?}", memory::caching_of(screen.base_addr()));
     // The screen modes the firmware offers, and what the monitor says about itself.
     if let Some(fb) = FRAMEBUFFER_REQUEST.get_response().and_then(|resp| resp.framebuffers().next()) {
-        let modes: alloc::vec::Vec<(u32, u32, u16)> = fb.modes().unwrap_or(&[]).iter().map(|m| (m.width as u32, m.height as u32, m.bpp)).collect();
+        let sideways = screen.turn().sideways() && !sizes_as_seen;
+        let modes: alloc::vec::Vec<(u32, u32, u16)> = fb.modes().unwrap_or(&[]).iter().map(|m| if sideways { (m.height as u32, m.width as u32, m.bpp) } else { (m.width as u32, m.height as u32, m.bpp) }).collect();
         display::init(&modes, (w as u32, h as u32), fb.edid());
+        if screen.turn().sideways() {
+            display::panel_sideways();
+        }
     }
     gpu::init(screen.base_addr().wrapping_sub(hhdm));
     // Boot option "testoptimus": ask the firmware for a second graphics chip's VBIOS (`_ROM`)
@@ -654,9 +707,6 @@ extern "C" fn kernel_main() -> ! {
             "cpu: probes: missing {:?}, APIC base {:x?} (direct {:#x}), x2APIC ID {:x?}, MPERF {:x?}, P-state 0 {:x?}",
             interrupts::rdmsr_safe(0x0bad_c0de), interrupts::rdmsr_safe(0x1b), apic, interrupts::rdmsr_safe(0x802), interrupts::rdmsr_safe(0xe7), interrupts::rdmsr_safe(0xc001_0064)
         );
-    }
-    if let Some(a) = SMBIOS_REQUEST.get_response().and_then(|r| r.entry_64().or(r.entry_32())) {
-        smbios::init(if a >= hhdm { a - hhdm } else { a });
     }
     // Boot option "testsensors=nuvoton|ite|fintek|msi|nct6775|nct6776|winbond|w83667": a pretend sensor chip.
     #[cfg(target_arch = "x86_64")]
@@ -1004,8 +1054,11 @@ extern "C" fn kernel_main() -> ! {
             }
         }
     }
-    if let Some(t) = intelgt::screen_target(memory::phys_of(screen.base_addr() as *const u8), screen.base_addr(), screen.width, screen.height, screen.pitch()) {
-        screen.set_engine(t);
+    // (Not onto a picture that's turned: the processor turns it as it sends it.)
+    if screen.turn() == screen::Turn::No {
+        if let Some(t) = intelgt::screen_target(memory::phys_of(screen.base_addr() as *const u8), screen.base_addr(), screen.width, screen.height, screen.pitch()) {
+            screen.set_engine(t);
+        }
     }
     kprintln!(
         "sleep: deep sleep {}",
@@ -1531,7 +1584,7 @@ extern "C" fn kernel_main() -> ! {
                         cpuspeed::after_sleep();
                         // The blitter's way to the screen is checked afresh, as at start (a
                         // strip copied both ways): the processor draws if it doesn't hold.
-                        match intelgt::screen_target(memory::phys_of(screen.base_addr() as *const u8), screen.base_addr(), screen.width, screen.height, screen.pitch()) {
+                        match (screen.turn() == screen::Turn::No).then(|| intelgt::screen_target(memory::phys_of(screen.base_addr() as *const u8), screen.base_addr(), screen.width, screen.height, screen.pitch())).flatten() {
                             Some(t) => screen.set_engine(t),
                             None => screen.no_engine(),
                         }
@@ -2221,13 +2274,17 @@ impl View {
 fn apply_view(screen: &mut Screen, boot: (usize, usize), want: (u32, u32)) -> View {
     let target = if want == (0, 0) { boot } else { (want.0 as usize, want.1 as usize) };
     if display::vbe_present() && (screen.width, screen.height) != target {
-        match display::vbe_switch(target.0 as u32, target.1 as u32) {
+        // (The card's mode is the picture as the panel has it: a panel on its side, the
+        // desktop's height by its width.)
+        let (cw, ch) = if screen.turn().sideways() { (target.1, target.0) } else { target };
+        match display::vbe_switch(cw as u32, ch as u32) {
             Some((base, pitch)) => {
-                screen.set_mode(base, target.0, target.1, pitch);
+                screen.set_mode(base, cw, ch, pitch);
                 screen.register_for_crashes();
-                kprintln!("display: switched to {}x{}", target.0, target.1);
+                display::set_framebuffer((screen.width as u32, screen.height as u32));
+                kprintln!("display: switched to {}x{}", cw, ch);
             }
-            None => kprintln!("display: couldn't switch to {}x{}", target.0, target.1),
+            None => kprintln!("display: couldn't switch to {}x{}", cw, ch),
         }
     }
     let (fw, fh) = (screen.width, screen.height);

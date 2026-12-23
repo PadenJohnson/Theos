@@ -172,6 +172,24 @@ pub fn set_current(m: (u32, u32)) {
     }
 }
 
+/// The picture's size as the desktop has it, after a switch on a panel that stands on its
+/// side (the card was switched to its height by its width).
+pub fn set_framebuffer(m: (u32, u32)) {
+    if let Some(i) = INFO.lock().as_mut() {
+        i.framebuffer = m;
+    }
+}
+
+/// The panel stands on its side in its case. What a monitor says of itself is meant for the
+/// panel as it's built, so its best size is the desktop's the other way round (else Settings
+/// said a Steam Deck's screen was "best at 800 x 1280" while showing 1280 x 800, which is
+/// that).
+pub fn panel_sideways() {
+    if let Some(i) = INFO.lock().as_mut() {
+        i.native = i.native.map(|(w, h)| (h, w));
+    }
+}
+
 pub static INFO: Mutex<Option<DisplayInfo>> = Mutex::new(None);
 
 /// How many screens (monitors) the firmware switched on.

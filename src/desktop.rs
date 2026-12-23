@@ -3085,6 +3085,9 @@ impl Desktop {
         // (A loudness changed from the taskbar, kept once it's settled.)
         self.settle_volume(now);
         let mut redraw = self.close_failed(now);
+        // (A touch screen used for the first time since start, and that touch over: the
+        // taskbar offers the on-screen keyboard from now on, `touch::settle`.)
+        redraw |= crate::touch::settle();
         redraw |= core::mem::take(&mut self.draw_soon);
         redraw |= self.tick_hosted(now);
         redraw |= self.tick_power(now);

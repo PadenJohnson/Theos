@@ -18,11 +18,8 @@ use crate::screen::Screen;
 /// What the core moving the bar needs: where the picture is and how to write a pixel, where
 /// the bar goes, and what's behind it.
 struct Bar {
-    base: usize,
-    width: usize,
-    height: usize,
-    pitch: usize,
-    shifts: (u8, u8, u8),
+    /// Where the screen's rows go (turned, on a panel that stands on its side).
+    rows: crate::screen::Rows,
     x: i32,
     y: i32,
     w: i32,
@@ -123,7 +120,7 @@ pub fn show(screen: &Screen) {
         let o = ((bar.1 + y) as usize) * w + bar.0 as usize;
         c.px[o..o + bar.2 as usize].to_vec()
     }).collect();
-    *BAR.lock() = Some(Bar { base: screen.base_addr() as usize, width: w, height: h, pitch: screen.pitch(), shifts: screen.shifts(), x: bar.0, y: bar.1, w: bar.2, h: bar.3, bg });
+    *BAR.lock() = Some(Bar { rows: screen.rows(), x: bar.0, y: bar.1, w: bar.2, h: bar.3, bg });
     screen.present(&c, 2, (0, 0, w, h));
     *DRAWN.lock() = Some(Drawn { canvas: c, clean, status, status_px, status_base });
     draw_bar(FROM.load(SeqCst) as f32 / 1000.0, None);
@@ -274,14 +271,8 @@ fn mix(a: u32, b: u32, alpha: u32) -> u32 {
 
 /// Write a row of 0x00RRGGBB pixels to the screen at (x, y), in the screen's own format.
 fn write_row(b: &Bar, y: i32, x: i32, px: &[u32]) {
-    if y < 0 || y as usize >= b.height || x < 0 {
+    if y < 0 || x < 0 {
         return;
     }
-    let n = px.len().min(b.width.saturating_sub(x as usize));
-    let dst = (b.base + y as usize * b.pitch + x as usize * 4) as *mut u32;
-    let (rs, gs, bs) = b.shifts;
-    for (i, &p) in px[..n].iter().enumerate() {
-        let v = ((p >> 16) & 255) << rs | ((p >> 8) & 255) << gs | (p & 255) << bs;
-        unsafe { core::ptr::write_volatile(dst.add(i), v) };
-    }
+    b.rows.write(y as usize, x as usize, px);
 }

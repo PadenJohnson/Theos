@@ -76,14 +76,24 @@ static FB_W: AtomicUsize = AtomicUsize::new(0);
 static FB_H: AtomicUsize = AtomicUsize::new(0);
 static FB_PITCH: AtomicUsize = AtomicUsize::new(0);
 static FB_SHIFTS: AtomicU64 = AtomicU64::new(0);
+/// How the picture is turned onto the panel (`screen::Turn`, as a number), and the panel's
+/// own width and height: a panel on its side shows the crash screen the right way up too.
+static FB_TURN: AtomicUsize = AtomicUsize::new(0);
+static FB_PANEL_W: AtomicUsize = AtomicUsize::new(0);
+static FB_PANEL_H: AtomicUsize = AtomicUsize::new(0);
 
-/// Remember where the screen is (called once at boot).
-pub fn set_framebuffer(base: *mut u8, w: usize, h: usize, pitch: usize, r: u8, g: u8, b: u8) {
+/// Remember where the screen is (called once at boot, and when the picture's size changes):
+/// its width and height as the desktop has them, how it's turned, and the panel's own.
+#[allow(clippy::too_many_arguments)]
+pub fn set_framebuffer(base: *mut u8, w: usize, h: usize, pitch: usize, r: u8, g: u8, b: u8, turn: crate::screen::Turn, panel: (usize, usize)) {
     FB_BASE.store(base as u64, Relaxed);
     FB_W.store(w, Relaxed);
     FB_H.store(h, Relaxed);
     FB_PITCH.store(pitch, Relaxed);
     FB_SHIFTS.store((r as u64) << 16 | (g as u64) << 8 | b as u64, Relaxed);
+    FB_TURN.store(turn.number() as usize, Relaxed);
+    FB_PANEL_W.store(panel.0, Relaxed);
+    FB_PANEL_H.store(panel.1, Relaxed);
 }
 
 struct Fb {
@@ -113,6 +123,7 @@ impl Fb {
         if x < self.w && y < self.h {
             let (r, g, b) = ((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
             let px = r << self.sh.0 | g << self.sh.1 | b << self.sh.2;
+            let (x, y) = crate::screen::Turn::of_number(FB_TURN.load(Relaxed) as u8).spot(x, y, FB_PANEL_W.load(Relaxed), FB_PANEL_H.load(Relaxed));
             unsafe { core::ptr::write_volatile(self.base.add(y * self.pitch + x * 4) as *mut u32, px) };
         }
     }

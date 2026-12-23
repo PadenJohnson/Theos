@@ -68,11 +68,48 @@ pub fn inject(e: Event) {
     without_interrupts(|| push(e));
 }
 
+/// How the first screen's picture is turned onto its panel (`screen::Turn`, as a number): a
+/// place said on the panel is turned back to the desktop's.
+static POINT_TURN: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+pub fn set_point_turn(turn: crate::screen::Turn) {
+    POINT_TURN.store(turn.number(), Relaxed);
+}
+
+/// A place a touch screen or a tablet says (0..=65535 each way, across its panel) as the
+/// pixel of a `w` by `h` desktop that's drawn there. On a panel that stands otherwise in its
+/// case than its picture is kept, `set_point_turn`, that's first a pixel of the panel, then
+/// the desktop's pixel drawn on it: `Turn::spot` the other way round, so that every pixel of
+/// the panel is exactly one of the desktop's.
+fn panel_place(fx: u32, fy: u32, w: i32, h: i32) -> (i32, i32) {
+    let (fx, fy, w, h) = (fx.min(65535) as i64, fy.min(65535) as i64, w as i64, h as i64);
+    let turn = POINT_TURN.load(Relaxed);
+    let (pw, ph) = if turn == 1 || turn == 2 { (h, w) } else { (w, h) };
+    let (px, py) = (fx * (pw - 1).max(0) / 65535, fy * (ph - 1).max(0) / 65535);
+    let (x, y) = match turn {
+        1 => (py, pw - 1 - px),
+        2 => (ph - 1 - py, px),
+        3 => (pw - 1 - px, ph - 1 - py),
+        _ => (px, py),
+    };
+    (x as i32, y as i32)
+}
+
+/// The other way: what a touch screen would say (0..=65535 each way) for a touch on pixel
+/// (`x`, `y`) of a `w` by `h` desktop, so that `panel_place` gives that pixel back.
+fn place_on_panel(x: i32, y: i32, w: i32, h: i32) -> (u16, u16) {
+    let turn = crate::screen::Turn::of_number(POINT_TURN.load(Relaxed));
+    let (pw, ph) = if turn.sideways() { (h, w) } else { (w, h) };
+    let (px, py) = turn.spot(x.clamp(0, (w - 1).max(0)) as usize, y.clamp(0, (h - 1).max(0)) as usize, pw.max(1) as usize, ph.max(1) as usize);
+    // (The smallest number that's still that pixel when brought back.)
+    let up = |p: usize, n: i32| -> u16 { if n > 1 { ((p as i64 * 65535 + (n as i64 - 2)) / (n as i64 - 1)).min(65535) as u16 } else { 0 } };
+    (up(px, pw), up(py, ph))
+}
+
 /// An absolute position from a tablet or touch screen: 0..=65535 across the whole desktop.
 pub fn inject_point(fx: u32, fy: u32, buttons: u8) {
     without_interrupts(|| {
-        let x = (fx.min(65535) as i64 * (BOUND_W.load(Relaxed) - 1).max(0) as i64 / 65535) as i32;
-        let y = (fy.min(65535) as i64 * (BOUND_H.load(Relaxed) - 1).max(0) as i64 / 65535) as i32;
+        let (x, y) = panel_place(fx, fy, BOUND_W.load(Relaxed), BOUND_H.load(Relaxed));
         let (x, y) = keep(x, y);
         MOUSE_X.store(x, Relaxed);
         MOUSE_Y.store(y, Relaxed);
@@ -129,7 +166,7 @@ pub fn pop() -> Option<Event> {
                 }
             }
             Event::Touch { n, pts, ms } => {
-                crate::touch::set_seen();
+                crate::touch::touched(n);
                 let p = [touch_place(pts[0]), touch_place(pts[1])];
                 let acts = TOUCH.lock().feed(n as usize, p, ms, &crate::touch::kind_at);
                 touch_do(acts);
@@ -147,7 +184,8 @@ static TOUCH: Mutex<crate::touch::Touch> = Mutex::new(crate::touch::Touch::INIT)
 fn touch_place(p: (u16, u16)) -> (i32, i32) {
     let (rx, ry, rw, rh) = (AREAS[0].load(Relaxed), AREAS[1].load(Relaxed), AREAS[2].load(Relaxed), AREAS[3].load(Relaxed));
     let (x, y, w, h) = if rw > 0 && rh > 0 { (rx, ry, rw, rh) } else { (0, 0, BOUND_W.load(Relaxed), BOUND_H.load(Relaxed)) };
-    (x + (p.0 as i64 * (w - 1).max(0) as i64 / 65535) as i32, y + (p.1 as i64 * (h - 1).max(0) as i64 / 65535) as i32)
+    let (px, py) = panel_place(p.0 as u32, p.1 as u32, w, h);
+    (x + px, y + py)
 }
 
 /// What touches do: the pointer placed and pressed, the wheel, keys.
@@ -898,6 +936,6 @@ pub fn test_touchpad() {
 pub fn queue_touch(n: u8, pts: [(i32, i32); 2], ms: u32) {
     let (w, h) = (AREAS[2].load(Relaxed), AREAS[3].load(Relaxed));
     let (ax, ay, aw, ah) = if w > 0 && h > 0 { (AREAS[0].load(Relaxed), AREAS[1].load(Relaxed), w, h) } else { (0, 0, BOUND_W.load(Relaxed), BOUND_H.load(Relaxed)) };
-    let norm = |p: (i32, i32)| -> (u16, u16) { (((p.0 - ax).clamp(0, aw - 1) as i64 * 65535 / (aw - 1).max(1) as i64) as u16, ((p.1 - ay).clamp(0, ah - 1) as i64 * 65535 / (ah - 1).max(1) as i64) as u16) };
+    let norm = |p: (i32, i32)| -> (u16, u16) { place_on_panel(p.0 - ax, p.1 - ay, aw, ah) };
     inject(Event::Touch { n, pts: [norm(pts[0]), norm(pts[1])], ms });
 }

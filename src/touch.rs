@@ -51,13 +51,33 @@ static AREAS: Mutex<Vec<(i32, i32, i32, i32, Kind)>> = Mutex::new(Vec::new());
 
 /// A touch screen has been used since start (the taskbar then offers the on-screen keyboard).
 static SEEN: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// The first touch since start: 1 while fingers are down, 2 once they're off. The taskbar
+/// gains its keyboard button, and so moves along (it's kept in the middle), only when that
+/// touch is over and what it did has been done, `settle`: it used to move the moment the
+/// screen was touched, out from under the very tap that showed there's a touch screen, and
+/// the first tap on the taskbar after start missed.
+static FIRST: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
 
 pub fn seen() -> bool {
     SEEN.load(core::sync::atomic::Ordering::Relaxed)
 }
 
-pub fn set_seen() {
+/// A touch screen's report came, with so many fingers down.
+pub fn touched(fingers: u8) {
+    if !seen() {
+        FIRST.store(if fingers == 0 { 2 } else { 1 }, core::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Asked by the desktop once a turn's keys and pointer events have been dealt with: true the
+/// once, when the first touch is over (from then on a touch screen has been `seen`).
+pub fn settle() -> bool {
+    if FIRST.load(core::sync::atomic::Ordering::Relaxed) != 2 {
+        return false;
+    }
+    FIRST.store(0, core::sync::atomic::Ordering::Relaxed);
     SEEN.store(true, core::sync::atomic::Ordering::Relaxed);
+    true
 }
 
 pub fn set_areas(a: Vec<(i32, i32, i32, i32, Kind)>) {

@@ -18,6 +18,93 @@ use crate::handover::Framebuffer;
 #[derive(Clone, Copy)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
+/// How a screen's panel stands in its case, and so how the picture is put on it. A handheld's
+/// panel is often a tall one on its side (the Steam Deck's: 800 across and 1280 down, its
+/// right edge the case's top): the desktop is drawn as the person sees it, and turned as it's
+/// sent. Everything that writes to a screen goes through `spot`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Turn {
+    /// As it is.
+    No,
+    /// The picture goes in turned a quarter turn clockwise: the desktop's (x, y) is the
+    /// panel's (its width - 1 - y, x).
+    Right,
+    /// A quarter turn the other way: the panel's (y, its height - 1 - x).
+    Left,
+    /// Upside down: the panel's (its width - 1 - x, its height - 1 - y).
+    Over,
+}
+
+impl Turn {
+    /// Where the desktop's (x, y) is on a panel `fw` across and `fh` down.
+    #[inline]
+    pub fn spot(self, x: usize, y: usize, fw: usize, fh: usize) -> (usize, usize) {
+        match self {
+            Turn::No => (x, y),
+            Turn::Right => (fw - 1 - y, x),
+            Turn::Left => (y, fh - 1 - x),
+            Turn::Over => (fw - 1 - x, fh - 1 - y),
+        }
+    }
+
+    /// A panel on its side: the desktop is as wide as the panel is tall.
+    pub fn sideways(self) -> bool {
+        matches!(self, Turn::Right | Turn::Left)
+    }
+
+    /// As a boot option's word (`turn=right`), and as words for the log.
+    pub fn from_word(w: &str) -> Option<Turn> {
+        match w {
+            "none" | "no" => Some(Turn::No),
+            "right" => Some(Turn::Right),
+            "left" => Some(Turn::Left),
+            "over" => Some(Turn::Over),
+            _ => None,
+        }
+    }
+
+    pub fn words(self) -> &'static str {
+        match self {
+            Turn::No => "as it is",
+            Turn::Right => "turned a quarter turn clockwise",
+            Turn::Left => "turned a quarter turn the other way",
+            Turn::Over => "turned upside down",
+        }
+    }
+
+    /// As a number (for places that keep it so) and back.
+    pub fn number(self) -> u8 {
+        match self {
+            Turn::No => 0,
+            Turn::Right => 1,
+            Turn::Left => 2,
+            Turn::Over => 3,
+        }
+    }
+
+    pub fn of_number(n: u8) -> Turn {
+        match n {
+            1 => Turn::Right,
+            2 => Turn::Left,
+            3 => Turn::Over,
+            _ => Turn::No,
+        }
+    }
+}
+
+/// The computers whose panel stands on its side, by what they say they are (SMBIOS: maker
+/// and product): how the picture is turned for them, and, where the firmware says one size
+/// over a picture that's really another, the picture's true width, height and bytes a row
+/// when it says that size. The Steam Deck, both models ("Jupiter" with an LCD, 2022;
+/// "Galileo" with an OLED, 2023): its firmware's picture is 800 by 1280 with 3,328 bytes a
+/// row, also when it calls it 1280 by 800.
+pub fn turn_of(maker: &str, product: &str) -> Option<(Turn, Option<((usize, usize), (usize, usize, usize))>)> {
+    match (maker, product) {
+        ("Valve", "Jupiter") | ("Valve", "Galileo") => Some((Turn::Right, Some(((1280, 800), (800, 1280, 3328))))),
+        _ => None,
+    }
+}
+
 /// Night light: each channel's gain (of 256) as pixels go to the screen; all 256 is off. (The
 /// desktop works out the gains from the light's temperature: `math::colour::screen_gains`.)
 static TINT: [AtomicU32; 3] = [AtomicU32::new(256), AtomicU32::new(256), AtomicU32::new(256)];
@@ -147,9 +234,14 @@ impl<'a> Src<'a> {
 
 pub struct Screen {
     base: Cell<*mut u8>,
+    /// The picture as the desktop has it (a panel on its side: the panel's height and width).
     pub width: usize,
     pub height: usize,
     pitch: usize, // bytes per row
+    /// The panel's own width and height, and how the picture is turned onto it.
+    fb_w: usize,
+    fb_h: usize,
+    turn: Turn,
     r_shift: u8,
     g_shift: u8,
     b_shift: u8,
@@ -228,6 +320,9 @@ impl Screen {
             width: fb.width() as usize,
             height: fb.height() as usize,
             pitch: fb.pitch() as usize,
+            fb_w: fb.width() as usize,
+            fb_h: fb.height() as usize,
+            turn: Turn::No,
             r_shift: fb.red_mask_shift(),
             g_shift: fb.green_mask_shift(),
             b_shift: fb.blue_mask_shift(),
@@ -250,6 +345,9 @@ impl Screen {
             width,
             height,
             pitch,
+            fb_w: width,
+            fb_h: height,
+            turn: Turn::No,
             r_shift: shifts.0,
             g_shift: shifts.1,
             b_shift: shifts.2,
@@ -313,15 +411,39 @@ impl Screen {
         }
     }
 
-    /// The graphics card switched to another mode (Bochs VBE): new address, size and row length.
+    /// The graphics card switched to another mode (Bochs VBE): new address, size and row
+    /// length (the panel's own: the desktop's is that turned, if the picture is).
     pub fn set_mode(&mut self, base: *mut u8, width: usize, height: usize, pitch: usize) {
         self.settle();
         self.engine.set(None);
         self.base.set(base);
-        self.width = width;
-        self.height = height;
+        (self.fb_w, self.fb_h) = (width, height);
+        (self.width, self.height) = if self.turn.sideways() { (height, width) } else { (width, height) };
         self.pitch = pitch;
         *self.last.borrow_mut() = None;
+    }
+
+    /// The panel stands so in its case: the picture is turned onto it from now on.
+    pub fn set_turn(&mut self, turn: Turn) {
+        self.settle();
+        self.engine.set(None);
+        self.turn = turn;
+        (self.width, self.height) = if turn.sideways() { (self.fb_h, self.fb_w) } else { (self.fb_w, self.fb_h) };
+        *self.last.borrow_mut() = None;
+    }
+
+    pub fn turn(&self) -> Turn {
+        self.turn
+    }
+
+    /// The panel's own width and height (the desktop's, unless it's on its side).
+    pub fn panel(&self) -> (usize, usize) {
+        (self.fb_w, self.fb_h)
+    }
+
+    /// Where rows of this screen go, for writing them from elsewhere (`Rows`).
+    pub fn rows(&self) -> Rows {
+        Rows { base: self.base.get() as usize, pitch: self.pitch, width: self.width, height: self.height, shifts: (self.r_shift, self.g_shift, self.b_shift), turn: self.turn, fb_w: self.fb_w, fb_h: self.fb_h }
     }
 
     pub fn base_addr(&self) -> u64 {
@@ -331,11 +453,6 @@ impl Screen {
     /// Bytes per row.
     pub fn pitch(&self) -> usize {
         self.pitch
-    }
-
-    /// Where red, green and blue are in a pixel (bit positions).
-    pub fn shifts(&self) -> (u8, u8, u8) {
-        (self.r_shift, self.g_shift, self.b_shift)
     }
 
     /// Something else drew on the screen: the next `present` sends everything.
@@ -353,9 +470,9 @@ impl Screen {
     pub fn clear(&self) {
         self.settle();
         self.on_both(|| {
-            for row in 0..self.height {
+            for row in 0..self.fb_h {
                 let dst = unsafe { self.base.get().add(row * self.pitch) as *mut u32 };
-                for i in 0..self.width {
+                for i in 0..self.fb_w {
                     unsafe { ptr::write_volatile(dst.add(i), 0) };
                 }
             }
@@ -369,7 +486,7 @@ impl Screen {
     pub fn test_flip(&self) {
         self.settle();
         self.engine.set(None);
-        let bytes = self.pitch * self.height;
+        let bytes = self.pitch * self.fb_h;
         let a = alloc::vec![0u8; bytes].leak().as_mut_ptr();
         let b = alloc::vec![0u8; bytes].leak().as_mut_ptr();
         unsafe {
@@ -388,7 +505,7 @@ impl Screen {
 
     /// Let the crash screen draw here too.
     pub fn register_for_crashes(&self) {
-        crate::crash::set_framebuffer(self.base.get(), self.width, self.height, self.pitch, self.r_shift, self.g_shift, self.b_shift);
+        crate::crash::set_framebuffer(self.base.get(), self.width, self.height, self.pitch, self.r_shift, self.g_shift, self.b_shift, self.turn, (self.fb_w, self.fb_h));
     }
 
     /// Convert an RGB colour into the framebuffer's native pixel format.
@@ -450,6 +567,7 @@ impl Screen {
     fn put_one(&self, x: usize, y: usize, px: u32) {
         self.settle();
         if x < self.width && y < self.height {
+            let (x, y) = self.turn.spot(x, y, self.fb_w, self.fb_h);
             unsafe {
                 ptr::write_volatile(self.base.get().add(y * self.pitch + x * 4) as *mut u32, px);
             }
@@ -462,6 +580,7 @@ impl Screen {
         // (What's shown: the frame being shown, when there are two.)
         let base = self.flip.borrow().as_ref().map_or(self.base.get(), |f| f.other);
         if x < self.width && y < self.height {
+            let (x, y) = self.turn.spot(x, y, self.fb_w, self.fb_h);
             unsafe { ptr::read_volatile(base.add(y * self.pitch + x * 4) as *const u32) }
         } else {
             0
@@ -506,9 +625,24 @@ impl Screen {
         self.written.set(self.written.get() + n as u64);
     }
 
-    /// Pixels to row `y` from column `x` (already clipped to the screen).
+    /// Pixels to row `y` from column `x` (already clipped to the screen). On a turned
+    /// picture each goes to its own spot: a row of the desktop isn't a row of the panel
+    /// (whole areas go by `blit_turned`, which is quick; this is for the odd row).
     #[inline]
     fn put_span(&self, y: usize, x: usize, src: &[u32]) {
+        if self.turn != Turn::No {
+            for (i, &p) in src.iter().enumerate() {
+                let (px, py) = self.turn.spot(x + i, y, self.fb_w, self.fb_h);
+                unsafe { ptr::write_volatile(self.base.get().add(py * self.pitch + px * 4) as *mut u32, self.conv(p)) };
+            }
+            return;
+        }
+        self.panel_span(y, x, src);
+    }
+
+    /// Pixels to the panel's own row `y` from its column `x`.
+    #[inline]
+    fn panel_span(&self, y: usize, x: usize, src: &[u32]) {
         let dst = unsafe { self.base.get().add(y * self.pitch + x * 4) as *mut u32 };
         if self.native() {
             unsafe { ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) };
@@ -517,6 +651,43 @@ impl Screen {
                 unsafe { ptr::write_volatile(dst.add(i), self.conv(p)) };
             }
         }
+    }
+
+    /// A band of the desktop (shown as it's drawn) sent to a panel on its side. A row of the
+    /// panel is a column of the desktop, so the band is gone through sixteen columns at a
+    /// time: each of its rows is read once along those sixteen pixels (one stretch of
+    /// memory) into sixteen rows being made for the panel, and each of those is then written
+    /// in one go. Read a column at a time, every pixel would be in a stretch of its own.
+    fn blit_turned(&self, src: Src, a: Area) {
+        const COLS: usize = 16;
+        let (x1, y1) = (a.x1.min(src.w).min(self.width), a.y1.min(src.h).min(self.height));
+        if a.x0 >= x1 || a.y0 >= y1 {
+            return;
+        }
+        let rows = y1 - a.y0;
+        let mut made = alloc::vec![0u32; COLS * rows];
+        let g = tint();
+        let mut x = a.x0;
+        while x < x1 {
+            let n = COLS.min(x1 - x);
+            for (k, y) in (a.y0..y1).enumerate() {
+                // (Turned clockwise, the desktop's lower rows are further left on the panel.)
+                let at = if self.turn == Turn::Right { rows - 1 - k } else { k };
+                for (c, &p) in src.row(y)[x..x + n].iter().enumerate() {
+                    made[c * rows + at] = p;
+                }
+            }
+            for c in 0..n {
+                let line = &made[c * rows..(c + 1) * rows];
+                let (px, py) = if self.turn == Turn::Right { (self.fb_w - y1, x + c) } else { (a.y0, self.fb_h - 1 - (x + c)) };
+                match g {
+                    Some(g) => tinted_pieces(line, g, |at, piece| self.panel_span(py, px + at, piece)),
+                    None => self.panel_span(py, px, line),
+                }
+            }
+            x += n;
+        }
+        self.written.set(self.written.get() + ((x1 - a.x0) * rows) as u64);
     }
 
     /// Put the desktop canvas on the screen in `dst` (x, y, w, h): directly when it fills the
@@ -751,7 +922,7 @@ impl Screen {
                 // copying it over the other).
                 kprintln!("display: the frame couldn't be shown; one frame from now on");
                 let (back, front) = (self.base.get(), fl.other);
-                unsafe { ptr::copy_nonoverlapping(back, front, self.pitch * self.height) };
+                unsafe { ptr::copy_nonoverlapping(back, front, self.pitch * self.fb_h) };
                 drop(fb);
                 *self.flip.borrow_mut() = None;
             }
@@ -760,6 +931,26 @@ impl Screen {
 
     /// Changed rows of the part sent: as they are, or scaled.
     fn send_rows(&self, src: Src, scale: u32, dst: (usize, usize, usize, usize), direct: bool, rows: &[(usize, usize, usize)]) {
+        if direct && scale <= 2 && self.turn.sideways() {
+            // Same size, onto a panel on its side: the changed rows in bands (rows close
+            // together make one, from the first change in any of them to the last), each
+            // turned a block at a time.
+            let mut bands: Vec<Area> = Vec::new();
+            for &(y, x0, x1) in rows {
+                match bands.last_mut() {
+                    Some(b) if y <= b.y1 + 2 => {
+                        b.y1 = y + 1;
+                        b.x0 = b.x0.min(x0);
+                        b.x1 = b.x1.max(x1);
+                    }
+                    _ => bands.push(Area { x0, x1, y0: y, y1: y + 1 }),
+                }
+            }
+            for b in bands {
+                self.blit_turned(src, b);
+            }
+            return;
+        }
         if direct && scale <= 2 {
             // Same size: just the changed part of each changed row.
             for &(y, x0, x1) in rows {
@@ -840,7 +1031,7 @@ impl Screen {
                 (((f >> 8) as usize).min(c.w - 1), (f & 255) as u32)
             })
             .collect();
-        let out = Rows { base: self.base.get() as usize, pitch: self.pitch, width: self.width, height: self.height, shifts: (self.r_shift, self.g_shift, self.b_shift) };
+        let out = self.rows();
         let rows = oy1 - oy0;
         // Bands of at least 32 rows, about two per core.
         let bands = (crate::smp::threads() * 2).min(rows.div_ceil(32)).max(1);
@@ -862,16 +1053,20 @@ impl Screen {
 /// Where rows of a screen go, for writing from any core (the screen's own bookkeeping
 /// stays with the first core).
 #[derive(Clone, Copy)]
-struct Rows {
+pub struct Rows {
     base: usize,
     pitch: usize,
     width: usize,
     height: usize,
     shifts: (u8, u8, u8),
+    turn: Turn,
+    fb_w: usize,
+    fb_h: usize,
 }
 
 impl Rows {
-    fn write(&self, y: usize, x: usize, src: &[u32]) {
+    /// Pixels (desktop colours) to the desktop's row `y` from its column `x`.
+    pub fn write(&self, y: usize, x: usize, src: &[u32]) {
         let n = src.len().min(self.width.saturating_sub(x));
         if y >= self.height || n == 0 {
             return;
@@ -884,6 +1079,15 @@ impl Rows {
 
     #[inline]
     fn put_span(&self, y: usize, x: usize, src: &[u32]) {
+        if self.turn != Turn::No {
+            let (r, g, b) = self.shifts;
+            for (i, &p) in src.iter().enumerate() {
+                let (px, py) = self.turn.spot(x + i, y, self.fb_w, self.fb_h);
+                let v = ((p >> 16) & 0xff) << r | ((p >> 8) & 0xff) << g | (p & 0xff) << b;
+                unsafe { ptr::write_volatile((self.base + py * self.pitch + px * 4) as *mut u32, v) };
+            }
+            return;
+        }
         let dst = (self.base + y * self.pitch + x * 4) as *mut u32;
         if self.shifts == (16, 8, 0) {
             unsafe { ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) };
