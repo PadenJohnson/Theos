@@ -1026,7 +1026,7 @@ impl Terminal {
     /// with its machine code and then by the interpreter alone. They must show the same,
     /// to the letter, on the processor this is running on.)
     fn machine_code_step(&mut self, at: &mut usize, runner: &mut Option<Runner>) -> bool {
-        let Some((name, source)) = MACHINE_CODE_TEST.get(*at - SELFTEST.len()) else { return false };
+        let Some((name, source)) = MACHINE_CODE_TEST.get(*at - SELFTEST.len()) else { return self.shader_step(at) };
         let with = self.test_first.is_none();
         let on = match runner {
             Some(r) => r,
@@ -1076,6 +1076,24 @@ impl Terminal {
                 *at += 1;
             }
         }
+        true
+    }
+
+    /// (`selftest`'s last part: the 3D core's lit shader written in Bravo, made into
+    /// instructions here and drawn with, against the one written in Rust; and, where there's
+    /// a code maker for this processor, drawn again by the processor's own code, which
+    /// Theos puts where an app's code may be run. `shadecheck.rs`.)
+    fn shader_step(&mut self, at: &mut usize) -> bool {
+        if *at != SELFTEST.len() + MACHINE_CODE_TEST.len() {
+            return false;
+        }
+        *at += 1;
+        let (verdict, good) = match crate::shadecheck::check(Some(&mut |bytes| theos_app::code(bytes)), 1) {
+            Ok(said) => (format!("ok    shaders: {}", said), true),
+            Err(why) => (format!("FAIL  shaders: {}", why), false),
+        };
+        self.say(&verdict, if good { GOOD } else { BAD });
+        theos_app::log(&format!("bravo selftest: {}", verdict));
         true
     }
 

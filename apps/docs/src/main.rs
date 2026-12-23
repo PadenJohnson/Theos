@@ -27,6 +27,10 @@ mod bravoseen;
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/g3d/mod.rs"]
 pub mod g3d;
+// A shader written in Bravo held to the Rust it stands for, by the Terminal's `selftest`:
+// here it can have code of the processor's own (`theos_app::code`), which the kernel can't.
+#[path = "../../../src/shadecheck.rs"]
+mod shadecheck;
 // (The game layer is a library: a studio to come uses the rest of it.)
 #[allow(dead_code)]
 #[path = "../../../src/game/mod.rs"]
