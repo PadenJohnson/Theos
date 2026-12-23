@@ -520,7 +520,25 @@ pub const FIRMWARE: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 10] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE];
+/// What a shader looks up in the pictures it's handed: the red, green, blue and solidness
+/// at a spot (across and down, each from 0 to 1) of its `picture`-th (from 1). A shader's
+/// other words are every program's (the sums, `sqrt`, `sin`, `min`, ...) and Bravo's own
+/// library of space (`space.bravo`): `shade.rs` makes a shader of a program, and says what
+/// one can't have. (Asked of whoever runs the program, where one is run as a program.)
+pub const SHADE: Kit = Kit {
+    name: "shade",
+    about: "pictures looked up by a shader",
+    native: false,
+    functions: &[
+        v("red_at", &[("picture", Whole), ("across", Number), ("down", Number)], Number),
+        v("green_at", &[("picture", Whole), ("across", Number), ("down", Number)], Number),
+        v("blue_at", &[("picture", Whole), ("across", Number), ("down", Number)], Number),
+        v("solid_at", &[("picture", Whole), ("across", Number), ("down", Number)], Number),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 11] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &SHADE];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];

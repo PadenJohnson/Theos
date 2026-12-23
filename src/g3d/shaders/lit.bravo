@@ -1,0 +1,82 @@
+-- A solid thing lit by one far light, with a little light from everywhere and a highlight:
+-- the 3D core's usual shader (`Lit`, in Rust, in `src/g3d/mod.rs`), written in Bravo. It
+-- gives the same picture, to the bit.
+use "space"
+
+-- What it's set for a drawing.
+record Given
+    -- From the thing's own space to the screen, and to the world; and the map its facings
+    -- go to the world by.
+    to_screen: Map
+    to_world: Map
+    facings: Map
+    -- Towards the light, and where the eye is, in the world.
+    light: Point
+    eye: Point
+    -- Its colour (red, green, blue), which a picture multiplies where there's one
+    -- (`pictured` 1, else 0).
+    colour: Point
+    -- The share of light that comes from everywhere, and how strong the highlight is.
+    ambient: number
+    shine: number
+    pictured: number
+end
+
+-- What a corner of the mesh brings.
+record Corner
+    place: Point
+    facing: Point
+    spot: Spot
+end
+
+-- What's carried from the corners to each dot between them.
+record Carried
+    facing: Point
+    place: Point
+    spot: Spot
+end
+
+record Placed
+    at: Screen
+    carried: Carried
+end
+
+function corner(c: Corner, given: Given) returns Placed
+    let carried = Carried(
+        facing: turned(given.facings, c.facing),
+        place: moved(given.to_world, c.place),
+        spot: c.spot,
+    )
+    return Placed(at: placed(given.to_screen, c.place), carried: carried)
+end
+
+function colour(carried: Carried, front: truth, given: Given) returns Dot
+    var facing = unit(carried.facing)
+    if not front then
+        facing = scaled(facing, -1.0)
+    end
+    let straight = max(along(facing, given.light), 0.0)
+    var paint = given.colour
+    if given.pictured > 0.0 then
+        let there = picture_at(1, carried.spot)
+        paint = Point(x: paint.x * there.red, y: paint.y * there.green, z: paint.z * there.blue)
+    end
+    let lit = given.ambient + (1.0 - given.ambient) * straight
+    var shine = 0.0
+    if given.shine > 0.0 and straight > 0.0 then
+        -- Blinn's highlight, the 32nd power by squaring.
+        let view = unit(less(given.eye, carried.place))
+        let half = unit(plus(view, given.light))
+        var s = max(along(facing, half), 0.0)
+        repeat 5 times
+            s = s * s
+        end
+        shine = s * given.shine
+    end
+    return Dot(
+        red: paint.x * lit + shine,
+        green: paint.y * lit + shine,
+        blue: paint.z * lit + shine,
+        solid: 1.0,
+    )
+end

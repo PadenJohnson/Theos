@@ -1,0 +1,146 @@
+-- Space: places, directions and the maps from one space to another, for shaders and for
+-- any program that works in three dimensions. Written in Bravo: a shader that uses it has
+-- every function here written into it when it's made, a number at a time.
+--
+-- Each sum is done in the order it's written, first term first: the same arithmetic, to
+-- the bit, as Theos's own Rust does for the same thing (`src/math/geom.rs`), which is what
+-- lets a shader written in Bravo give the picture one written in Rust gave.
+use shade
+
+-- A place in space, or a direction in it.
+record Point
+    x: number
+    y: number
+    z: number
+end
+
+-- A spot on a picture: how far across and how far down, each from 0 to 1.
+record Spot
+    across: number
+    down: number
+end
+
+-- A place on its way to the screen, before the divide that makes far things small: what
+-- `corner` gives for each corner. (x goes right and y down, each from -w to w across the
+-- picture; z from 0, nearest, to w.)
+record Screen
+    x: number
+    y: number
+    z: number
+    w: number
+end
+
+-- What a dot gets: red, green and blue, each from 0 to 1, and how solid it is.
+record Dot
+    red: number
+    green: number
+    blue: number
+    solid: number
+end
+
+-- A map from one space to another (a thing's own to the world's, the world's to the
+-- screen's): sixteen numbers, a column at a time. The first letter says which of the
+-- place's numbers it multiplies (w: none, it's what's added), the second which of the
+-- answer's it goes into.
+record Map
+    xx: number
+    xy: number
+    xz: number
+    xw: number
+    yx: number
+    yy: number
+    yz: number
+    yw: number
+    zx: number
+    zy: number
+    zz: number
+    zw: number
+    wx: number
+    wy: number
+    wz: number
+    ww: number
+end
+
+function plus(a: Point, b: Point) returns Point
+    return Point(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z)
+end
+
+-- `a` less `b`: from `b` to `a`.
+function less(a: Point, b: Point) returns Point
+    return Point(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z)
+end
+
+function scaled(a: Point, by: number) returns Point
+    return Point(x: a.x * by, y: a.y * by, z: a.z * by)
+end
+
+-- How much of `a` lies along `b` (their dot product): for two directions one long, 1 when
+-- they agree, 0 when they're square to each other, -1 when they're opposite.
+function along(a: Point, b: Point) returns number
+    return a.x * b.x + a.y * b.y + a.z * b.z
+end
+
+-- The direction square to both (their cross product).
+function crossed(a: Point, b: Point) returns Point
+    return Point(x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x)
+end
+
+function length(a: Point) returns number
+    return sqrt(along(a, a))
+end
+
+-- The same direction, one long (one too short to have a direction is left as it is).
+function unit(a: Point) returns Point
+    let long = length(a)
+    if long > 1e-20 then
+        return scaled(a, 1.0 / long)
+    end
+    return a
+end
+
+-- A place through a map.
+function mapped(m: Map, p: Screen) returns Screen
+    return Screen(
+        x: m.xx * p.x + m.yx * p.y + m.zx * p.z + m.wx * p.w,
+        y: m.xy * p.x + m.yy * p.y + m.zy * p.z + m.wy * p.w,
+        z: m.xz * p.x + m.yz * p.y + m.zz * p.z + m.wz * p.w,
+        w: m.xw * p.x + m.yw * p.y + m.zw * p.z + m.ww * p.w,
+    )
+end
+
+-- A place in space on its way to the screen through a map.
+function placed(m: Map, p: Point) returns Screen
+    return mapped(m, Screen(x: p.x, y: p.y, z: p.z, w: 1.0))
+end
+
+-- A place in space through a map, into another space.
+function moved(m: Map, p: Point) returns Point
+    let there = mapped(m, Screen(x: p.x, y: p.y, z: p.z, w: 1.0))
+    return Point(x: there.x, y: there.y, z: there.z)
+end
+
+-- A direction through a map: turned and stretched as places are, but not moved.
+function turned(m: Map, d: Point) returns Point
+    let there = mapped(m, Screen(x: d.x, y: d.y, z: d.z, w: 0.0))
+    return Point(x: there.x, y: there.y, z: there.z)
+end
+
+-- From `a` (at 0) to `b` (at 1).
+function mixed(a: number, b: number, share: number) returns number
+    return a + (b - a) * share
+end
+
+-- `n`, kept between two numbers.
+function between(n: number, least: number, most: number) returns number
+    return min(max(n, least), most)
+end
+
+-- What a shader's `picture`-th picture (from 1) has at a spot.
+function picture_at(picture: whole, s: Spot) returns Dot
+    return Dot(
+        red: red_at(picture, s.across, s.down),
+        green: green_at(picture, s.across, s.down),
+        blue: blue_at(picture, s.across, s.down),
+        solid: solid_at(picture, s.across, s.down),
+    )
+end

@@ -35,6 +35,7 @@ pub mod parse;
 pub mod play;
 pub mod pure;
 pub mod run;
+pub mod shade;
 pub mod share;
 pub mod step;
 pub mod ui;
@@ -126,6 +127,27 @@ pub fn compile_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resu
 /// machine code or shared out over the cores (so that one line at a time means what it
 /// says).
 pub fn compile_for(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool) -> Result<code::Code, Vec<Problem>> {
+    compile_then(source, name, find, stepping, &mut |_| Ok(()))
+}
+
+/// A shader: a program whose `corner` and `colour` are made into the instructions a
+/// graphics chip's driver is handed (`shade.rs`), besides being a program like any other,
+/// which is given back too (so a shader can be run, stepped through and tried as one).
+pub fn shader(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<(shade::Shader, code::Code), Vec<Problem>> {
+    let mut made = None;
+    let code = compile_then(source, name, find, false, &mut |code| {
+        made = Some(shade::make(code)?);
+        Ok(())
+    })?;
+    match made {
+        Some(shader) => Ok((shader, code)),
+        None => Err(alloc::vec![Problem::new(1, 1, "Bravo itself went wrong here (a shader that wasn't made)")]),
+    }
+}
+
+/// (`checked`: asked with the program once it has passed the checker, while its functions
+/// still have their lines; what it says is wrong is a problem like the checker's.)
+fn compile_then(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>) -> Result<code::Code, Vec<Problem>> {
     use ast::ItemKind;
     let mut tree = read(source).map_err(|p| alloc::vec![p])?;
     let mut files: Vec<String> = alloc::vec![file_key(name)];
@@ -200,6 +222,9 @@ pub fn compile_for(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resul
         Ok(mut code) => {
             code.files = files;
             code.stepping = stepping;
+            if let Err(problem) = checked(&code) {
+                return Err(apart(alloc::vec![problem], &code.files));
+            }
             lower::lower(&mut code);
             Ok(code)
         }

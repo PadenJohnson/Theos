@@ -80,6 +80,7 @@ pub mod pbr;
 pub mod poly;
 pub mod post;
 pub mod rt;
+pub mod shade;
 pub mod simplify;
 pub mod stage;
 pub mod chip;
