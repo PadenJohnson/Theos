@@ -1104,6 +1104,9 @@ extern "C" fn kernel_main() -> ! {
         halt();
     }
     kprintln!("theos: desktop ready");
+    // Where Theos stands with each graphics chip, now that its drivers have tried what they
+    // can: what it does with it, and what's in the way of more.
+    gpu::log_standing();
     // What the boot loader started: the newest Theos here, or the one before it (`starts.rs`).
     desktop.started(starts::told(boot_words), starts::loader_counts(boot_words));
     // How long that took: from Theos's first instruction, and from the power button (the

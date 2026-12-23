@@ -1249,6 +1249,10 @@ impl SettingsApp {
             graphics = sum;
         }
         ui.stacked("Graphics", &graphics, crate::gpu::support());
+        // (What stands between this chip and doing more for Theos, said for every maker's.)
+        if let Some(way) = crate::gpu::in_the_way() {
+            ui.stacked_long("For the chip to do more", way, "docs/graphics.md says where every maker's chips stand");
+        }
         // What the chip's own engines do for Theos right now (Intel Sandy and Ivy Bridge):
         // what `intelgt::Can` holds.
         if let Some(does) = crate::intelgt::summary() {

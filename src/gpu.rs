@@ -74,7 +74,8 @@ fn amd(dev: u16) -> String {
         0x66A0..=0x66AF => ("Vega 20", 2018),
         0x7310..=0x731F | 0x7340..=0x734F | 0x7360..=0x736F => ("RDNA 1 (RX 5000)", 2019),
         0x73A0..=0x73FF => ("RDNA 2 (RX 6000)", 2020),
-        0x163F | 0x164D | 0x1506 | 0x15BF | 0x15C8 => ("RDNA 2-3 (Ryzen built-in)", 2021),
+        0x163F | 0x1435 => ("RDNA 2 (the Steam Deck's)", 2022),
+        0x164D | 0x1506 | 0x15BF | 0x15C8 => ("RDNA 2-3 (Ryzen built-in)", 2021),
         0x7440..=0x748F => ("RDNA 3 (RX 7000)", 2022),
         0x150E | 0x1586 => ("RDNA 3.5 (Ryzen built-in)", 2024),
         0x7550..=0x759F => ("RDNA 4 (RX 9000)", 2025),
@@ -158,4 +159,89 @@ pub fn support() -> &'static str {
         Some(_) => "Through the firmware's screen (a native driver is planned)",
         None => "Through the firmware's screen",
     }
+}
+
+/// Where Theos stands with a graphics chip: what it does with it today, and what's in the
+/// way of the chip doing more. Said for every chip found, of every maker, in the log once
+/// the desktop is up (`log_standing`) and in Settings > Display: so a log from any computer
+/// says how far its chip is used, and what the next step for it is.
+///
+/// Every chip gives Theos a picture to draw into, set up by the firmware; beyond that a chip
+/// can show more screens at their own sizes, put the desktop together, decode films and
+/// draw 3D, each of which is a driver for that maker's family (docs/graphics.md, "Every
+/// maker's chips").
+pub struct Standing {
+    /// What Theos does with it today.
+    pub today: String,
+    /// What's in the way of more (empty: nothing that's known).
+    pub in_the_way: &'static str,
+}
+
+/// The makers' own files some chips won't work without, in the words used everywhere: they
+/// may be passed on with Theos, but aren't Theos's and can't be read.
+const NEEDS_AMD: &str = "a driver for AMD's chips (none yet), and AMD's own files for the chip's engines, which every Radeon since 2012 needs";
+const NEEDS_GSP: &str = "NVIDIA's own firmware (GSP), which does nearly everything on its cards since 2018, and a driver that talks to it";
+
+pub fn standing(g: &Gpu) -> Standing {
+    // (Each of these goes on from "Theos ...".)
+    let firmware = if g.shows_screen { "draws into the picture the firmware set up on it" } else { "doesn't use it: another chip shows the screen" };
+    let (today, in_the_way): (String, &'static str) = match g.vendor {
+        Vendor::Intel => {
+            #[cfg(target_arch = "x86_64")]
+            let gen = crate::intel::generation(g.device_id);
+            #[cfg(not(target_arch = "x86_64"))]
+            let gen: Option<crate::intel::Gen> = None;
+            let engines = crate::intelgt::summary();
+            match (gen, engines) {
+                (Some(crate::intel::Gen::Snb), Some(does)) => (format!("has the chip do this: it {}; and lights a second monitor by its own driver", does), "its 3D engine's states (Sandy Bridge's differ from Ivy Bridge's), not written yet"),
+                (Some(crate::intel::Gen::Ivb), Some(does)) => (format!("has the chip do this: it {}; and lights a second monitor by its own driver", does), "a scene's own shaders are still the processor's work: they need a compiler for the chip's instructions"),
+                (Some(crate::intel::Gen::Snb | crate::intel::Gen::Ivb | crate::intel::Gen::Hsw | crate::intel::Gen::Bdw | crate::intel::Gen::Skl), _) => {
+                    (format!("{}; and can light a second monitor by its own driver", firmware), "its engines' states (Haswell on differ from Ivy Bridge's): the next of Intel's to be written, from Intel's public manuals")
+                }
+                (Some(_), _) => (String::from(firmware), "a driver for this generation, from Intel's public manuals (none of Intel's own firmware is needed for it)"),
+                (None, _) => (String::from(firmware), "a driver for this generation, and Intel's own firmware for its engines (GuC), which its chips since 2022 need"),
+            }
+        }
+        Vendor::Amd => (String::from(firmware), NEEDS_AMD),
+        Vendor::Nvidia => {
+            let family = g.device_id >> 8;
+            let lit = crate::nvidia::light::LIT.lock().is_some();
+            let read = crate::nvidia::REPORT.lock().is_some();
+            let today = if lit {
+                format!("{}; its own driver lights a second monitor", firmware)
+            } else if read {
+                format!("{}; its own driver reads the card and its monitors, and can light a second one", firmware)
+            } else {
+                String::from(firmware)
+            };
+            let in_the_way = match family {
+                // Tesla, Fermi, Kepler.
+                0x06..=0x12 => "a driver for its engines (no firmware of NVIDIA's is needed for cards this old)",
+                // Maxwell, Pascal.
+                0x13..=0x1D => "NVIDIA's signed firmware, which its cards since 2014 need for 3D, and a driver",
+                _ => NEEDS_GSP,
+            };
+            (today, in_the_way)
+        }
+        // (QEMU's and VirtualBox's plain cards, which Theos's own driver switches.)
+        Vendor::Virtual if matches!(g.vendor_id, 0x1234 | 0x80EE) && crate::display::vbe_present() => (String::from("changes the picture's size itself, by its own driver; the processor draws"), "nothing: a virtual machine's card of this kind does no more"),
+        Vendor::Virtual => (String::from(firmware), "a driver for this virtual machine's card (it can copy and, set up for it, draw 3D)"),
+        Vendor::Other => (String::from(firmware), "a driver for this maker's chips (none yet)"),
+    };
+    Standing { today, in_the_way }
+}
+
+/// Said in the log for each chip, once the drivers have tried what they can (so the Intel
+/// chip's engines are those that passed their tests).
+pub fn log_standing() {
+    for g in GPUS.lock().iter() {
+        let s = standing(g);
+        kprintln!("gpu: {}: Theos {}. In the way of more: {}", g.name, s.today, s.in_the_way);
+    }
+}
+
+/// The same for the chip that shows the screen, for Settings: what's in the way of more.
+pub fn in_the_way() -> Option<&'static str> {
+    let g = GPUS.lock();
+    g.iter().find(|x| x.shows_screen).or(g.first()).map(|x| standing(x).in_the_way)
 }
