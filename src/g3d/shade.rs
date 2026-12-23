@@ -26,11 +26,12 @@
 //! the other isn't); a comparison with something that isn't a number is false; and an
 //! answer that isn't a number is given as the one plain "not a number" (processors make
 //! different ones). A truth is the number 1 or 0. The square root, sine, cosine, tangent
-//! and powers are Theos's own (`real`). (One thing still differs between computers, and
-//! it's Theos's own doing: it has a PC's processor take numbers too small to be normal,
-//! below about 1e-38, as nought, `cpu::tiny_as_zero`, and an ARM one keep them. A shader's
-//! number that small is nought on the one and itself on the other; no dot's colour can
-//! show it. `tools/g3dtest shade` works a shader out both ways on one computer.)
+//! and powers are Theos's own (`real`). (One thing still differs, and it's Theos's own
+//! doing: on a PC its kernel has the processor take numbers too small to be normal, below
+//! about 1e-38, as nought, `cpu::tiny_as_zero`, where apps there, and everything on ARM,
+//! keep them. A shader's number that small is nought in the one place and itself in the
+//! others; no dot's colour can show it. `tools/g3dtest shade` works a shader out both
+//! ways on one computer.)
 //!
 //! **What the processor does with them.** A number that's the same for every dot of a
 //! drawing (what's given, what's written in the shader, and whatever is worked out from
@@ -138,12 +139,45 @@ struct Single {
     x: u32,
 }
 
+/// The rows a stage's own code is given to work in: one for each of its places and two
+/// more. A stage with more places than that is given no code (`Stage::set_made`), so that
+/// what's put by for those rows on a core's stack stays small.
+const MADE_ROWS: usize = 24;
+
 const A: u8 = 1;
 const B: u8 = 2;
 const C: u8 = 4;
 const D: u8 = 8;
 /// The most numbers that are the same for every dot of a drawing.
 pub const ONES_MOST: usize = 1024;
+
+/// The processor's own code for a stage's instructions, made by a code maker written in
+/// Bravo (`makers/`: it's handed `Stage::placed`) and called as C code is, with: how many
+/// dots (1 to 64); the rows of what the stage is handed (`RUN` numbers a row, one for each
+/// dot); the numbers kept once for the drawing; whether the triangle faces the eye, as the
+/// bits of 1.0 or 0.0; the rows the answers go to; rows to work in (one for each place,
+/// and two more); whose pictures; and the function that looks in them. It works out four
+/// dots at a time: up to three past the last are worked out and written too.
+pub type Made = unsafe extern "C" fn(usize, *const f32, *const f32, u32, *mut f32, *mut f32, *const (), Look);
+
+/// The function a stage's own code looks in a picture by: whose pictures, which of them,
+/// where four spots' across and down are, where the four rows for what's seen begin
+/// (red's, then green's, blue's and solidness's), and how many of the four dots there are.
+pub type Look = unsafe extern "C" fn(*const (), usize, *const f32, *const f32, *mut f32, usize);
+
+/// (`ctx`: a `&[(&Texture, Sampler)]`, where `Stage::work` keeps it for the call.)
+unsafe extern "C" fn look(ctx: *const (), which: usize, across: *const f32, down: *const f32, out: *mut f32, dots: usize) {
+    // SAFETY: `ctx` is what `work` handed the stage's code; the code hands on rows that
+    // have these four dots in them.
+    let pictures = unsafe { *(ctx as *const &[(&Texture, Sampler)]) };
+    let picture = pictures.get(which);
+    for k in 0..dots.min(4) {
+        let c = unsafe { picture.map_or([0.0; 4], |(t, s)| t.sample(*s, *across.add(k), *down.add(k))) };
+        for (row, c) in c.iter().enumerate() {
+            unsafe { *out.add(row * RUN + k) = *c };
+        }
+    }
+}
 
 /// One of a shader's two stages, ready to be worked out.
 pub struct Stage {
@@ -152,6 +186,8 @@ pub struct Stage {
     once: Vec<Ins>,
     each: Vec<Ins>,
     single: Vec<Single>,
+    /// The processor's own code for `each`, where some has been made.
+    made: Option<Made>,
     /// How many numbers it's handed, and how many it gives.
     inputs: usize,
     outputs: usize,
@@ -350,7 +386,7 @@ impl Stage {
                 }
             })
             .collect();
-        Ok((leaves_out, Stage { once, each, single, inputs, outputs, places, ones }))
+        Ok((leaves_out, Stage { once, each, single, made: None, inputs, outputs, places, ones }))
     }
 
     /// How many places the stage's numbers share, how many of its numbers are the same for
@@ -366,6 +402,43 @@ impl Stage {
 
     pub fn len(&self) -> (usize, usize) {
         (self.once.len(), self.each.len())
+    }
+
+    /// What a code maker is handed: the instructions worked out for each dot, with their
+    /// places, six numbers each (what to do; which of what it works from are numbers kept
+    /// once, 1 the first, 2 the second, 4 the third; the answer's place; and the three it
+    /// works from, a place or which of the numbers kept once, or what the instruction says
+    /// besides); and how many places there are.
+    pub fn placed(&self) -> (Vec<i64>, usize) {
+        let mut out = Vec::with_capacity(self.each.len() * 6);
+        for i in &self.each {
+            out.extend([i.code as i64, i.one as i64, i.dst as i64, i.a as i64, i.b as i64, i.c as i64]);
+        }
+        (out, self.places)
+    }
+
+    /// The processor's own code for this stage, to be used from now on wherever it's
+    /// worked out.
+    ///
+    /// # Safety
+    /// It has to be code made for `self.placed()` that does what `work` does with it and
+    /// touches nothing but what it's handed: it's run as it is.
+    pub unsafe fn set_made(&mut self, code: Made) {
+        // (Code for a stage with more places than there are rows for isn't taken: the
+        // stage goes on being worked out the plain way.)
+        if self.places + 2 <= MADE_ROWS {
+            self.made = Some(code);
+        }
+    }
+
+    /// Whether the stage has code of the processor's own.
+    pub fn has_made(&self) -> bool {
+        self.made.is_some()
+    }
+
+    /// (Back to working the instructions out, for holding the two ways to each other.)
+    pub fn forget_made(&mut self) {
+        self.made = None;
     }
 
     /// The numbers that are the same for every dot of a drawing, worked out from what the
@@ -389,6 +462,15 @@ impl Stage {
     #[inline(never)]
     pub fn work(&self, n: usize, inputs: &[[f32; RUN]], ones: &[f32], front: bool, pictures: &[(&Texture, Sampler)], outs: &mut [[f32; RUN]]) {
         assert!(n <= RUN && inputs.len() >= self.inputs && outs.len() >= self.outputs && ones.len() >= self.ones);
+        if let Some(made) = self.made {
+            if n > 0 {
+                // SAFETY: `set_made`'s caller vouched for the code; the rows are as long as
+                // it may reach (every row has `RUN` numbers, a multiple of four), and
+                // there are as many as the stage is handed and gives (looked at above).
+                unsafe { by_made(made, n, inputs.as_ptr() as *const f32, ones.as_ptr(), front, pictures, outs.as_mut_ptr() as *mut f32) };
+            }
+            return;
+        }
         // The places, each with a number for every one of the `n`.
         let mut room = core::mem::MaybeUninit::<[[f32; RUN]; PLACES_MOST]>::uninit();
         let (base, ones) = (room.as_mut_ptr() as *mut f32, ones.as_ptr());
@@ -504,6 +586,30 @@ impl Stage {
     #[inline(never)]
     pub fn work_one(&self, inputs: &[f32], ones: &[f32], front: bool, pictures: &[(&Texture, Sampler)], outs: &mut [f32]) {
         assert!(inputs.len() >= self.inputs && outs.len() >= self.outputs && ones.len() >= self.ones);
+        if let Some(made) = self.made {
+            // The processor's own code, for a run of one: rows that only their first
+            // number is put in and taken from (the code works out the four at the row's
+            // start, and nothing is made of the other three).
+            let mut rows_in = core::mem::MaybeUninit::<[[f32; RUN]; CARRIED_MOST]>::uninit();
+            let mut rows_out = core::mem::MaybeUninit::<[[f32; RUN]; 4 + CARRIED_MOST]>::uninit();
+            let (to, back) = (rows_in.as_mut_ptr() as *mut f32, rows_out.as_mut_ptr() as *mut f32);
+            // SAFETY: a stage is handed at most CARRIED_MOST numbers and gives at most
+            // 4 + CARRIED_MOST (`Program::read`); for the rest, as in `work`.
+            unsafe {
+                for (k, v) in inputs.iter().enumerate().take(self.inputs) {
+                    core::ptr::write_bytes(to.add(k * RUN), 0, 4);
+                    *to.add(k * RUN) = *v;
+                }
+                for (k, v) in outs.iter().enumerate().take(self.outputs) {
+                    *back.add(k * RUN) = *v;
+                }
+                by_made(made, 1, to, ones.as_ptr(), front, pictures, back);
+                for (k, v) in outs.iter_mut().enumerate().take(self.outputs) {
+                    *v = *back.add(k * RUN);
+                }
+            }
+            return;
+        }
         // Every number in one row: the places (empty to begin with), then those kept once.
         let mut room = core::mem::MaybeUninit::<[f32; PLACES_MOST + ONES_MOST]>::uninit();
         let r = room.as_mut_ptr() as *mut f32;
@@ -541,6 +647,18 @@ impl Stage {
             unsafe { *r.add(i.d as usize) = v };
         }
     }
+}
+
+/// A stage's own code called, with rows of its own to work in.
+///
+/// # Safety
+/// As `Made` says of what the code is handed: rows of `RUN` numbers, as many as the stage
+/// is handed and gives; and the code is one `Stage::set_made` took.
+#[inline(never)]
+unsafe fn by_made(made: Made, n: usize, inputs: *const f32, ones: *const f32, front: bool, pictures: &[(&Texture, Sampler)], outs: *mut f32) {
+    let mut room = core::mem::MaybeUninit::<[[f32; RUN]; MADE_ROWS]>::uninit();
+    // SAFETY: the caller's, and `pictures` lives through the call.
+    unsafe { made(n, inputs, ones, if front { 1.0f32.to_bits() } else { 0 }, outs, room.as_mut_ptr() as *mut f32, &pictures as *const &[(&Texture, Sampler)] as *const (), look) };
 }
 
 /// What an instruction works from: which of `a`, `b` and `c` are numbers.

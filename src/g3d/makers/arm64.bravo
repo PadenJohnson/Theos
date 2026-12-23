@@ -1,0 +1,303 @@
+-- The processor's own code for one stage of a shader: a 64-bit ARM processor's, four dots
+-- to an instruction (its NEON registers hold four numbers each).
+--
+-- A shader written in Bravo is made into a row of instructions on numbers
+-- (`src/bravo/shade.rs`), and the 3D core gives each number a place (`src/g3d/shade.rs`).
+-- `made` is handed those instructions with their places and gives back machine code that
+-- does what they say, a place in a register: what `Stage::work` does by telling the
+-- instructions apart, done with nothing to tell apart. It has to give the same bits, and
+-- the 3D core's checks hold it to that.
+--
+-- What it's handed (`placed`): six whole numbers an instruction, in the order they're
+-- worked out: what to do; which of what it works from are numbers kept once for the
+-- drawing (1: the first, 2: the second, 4: the third) and not places; the answer's place;
+-- and the three it works from (a place, or which of the numbers kept once; or what the
+-- instruction says besides: which input, which picture, which answer).
+--
+-- The code it makes is called as C code is, with: how many dots (1 to 64); the rows of
+-- what the stage is handed (256 bytes a row, a number for each dot); the numbers kept
+-- once; whether the triangle faces the eye, as the bits of 1.0 or 0.0; the rows the
+-- answers go to; rows to work in (one for each place, and two more); and, for a shader
+-- that looks in pictures, whose pictures and the function that looks. It works out four
+-- dots at a time, so up to three dots past the last are worked out and written too: the
+-- rows have room, and nobody reads them.
+use machine
+
+-- What an instruction does (the words' numbers).
+let op_in = 1
+let op_front = 3
+let op_add = 10
+let op_sub = 11
+let op_mul = 12
+let op_div = 13
+let op_min = 14
+let op_max = 15
+let op_neg = 20
+let op_abs = 21
+let op_sqrt = 22
+let op_floor = 23
+let op_ceil = 24
+let op_lt = 30
+let op_le = 31
+let op_eq = 32
+let op_ne = 33
+let op_and = 34
+let op_or = 35
+let op_not = 36
+let op_choose = 40
+let op_picture = 50
+let op_out = 60
+
+-- The most places that fit in registers: v0 to v7 and v16 to v26 (v8 to v15 are the
+-- caller's to keep). v27 to v29 are worked in, v30 is "not a number" and v31 is 1.0.
+let places_most = 19
+
+-- One of the processor's instructions (32 bits) added to the code, lowest byte first.
+function put(change code: list of byte, word: whole)
+    add(change code, bits_and(word, 255))
+    add(change code, bits_and(shift_down(word, 8), 255))
+    add(change code, bits_and(shift_down(word, 16), 255))
+    add(change code, bits_and(shift_down(word, 24), 255))
+end
+
+-- An instruction on three registers, and on two.
+function three(base: whole, d: whole, n: whole, m: whole) returns whole
+    return base + shift_left(m, 16) + shift_left(n, 5) + d
+end
+
+function two(base: whole, d: whole, n: whole) returns whole
+    return base + shift_left(n, 5) + d
+end
+
+-- The register a place is kept in.
+function register(place: whole) returns whole
+    if place < 8 then
+        return place
+    end
+    return place + 8
+end
+
+-- `mov x d, #n` (n up to 65535).
+function number_in(change code: list of byte, d: whole, n: whole)
+    put(change code, 0xd2800000 + shift_left(n, 5) + d)
+end
+
+-- A register of four numbers kept in a place's row for these four dots, and read back:
+-- `str q, [x12, #row * 256]`, `ldr q, [x12, #row * 256]` (x12 is where the rows to work in
+-- are, at these dots).
+function keep(change code: list of byte, r: whole, row: whole)
+    put(change code, 0x3d800000 + shift_left(row * 16, 10) + shift_left(12, 5) + r)
+end
+
+function fetch(change code: list of byte, r: whole, row: whole)
+    put(change code, 0x3dc00000 + shift_left(row * 16, 10) + shift_left(12, 5) + r)
+end
+
+-- What every round, and everything after a call, needs first: 1.0 and "not a number" in
+-- their registers, and where the rows are at these dots (x12 the rows to work in, x13
+-- what's handed in, x14 the answers).
+function ready(change code: list of byte)
+    put(change code, 0x4f03f61f)  -- fmov v31.4s, #1.0
+    put(change code, 0x52aff80b)  -- mov w11, #0x7fc00000
+    put(change code, 0x4e040d7e)  -- dup v30.4s, w11
+    put(change code, three(0x8b000000, 12, 22, 25))  -- add x12, x22, x25
+    put(change code, three(0x8b000000, 13, 19, 25))  -- add x13, x19, x25
+    put(change code, three(0x8b000000, 14, 21, 25))  -- add x14, x21, x25
+end
+
+-- The register one of an instruction's numbers is in: a place's own, or, for a number
+-- kept once, `into`, which is filled with it four times over (`ld1r` from where it's kept).
+function held(change code: list of byte, once: truth, at: whole, into: whole) returns whole
+    if once then
+        put(change code, 0x91000000 + shift_left(at * 4, 10) + shift_left(20, 5) + 11)  -- add x11, x20, #at * 4
+        put(change code, 0x4d40c800 + shift_left(11, 5) + into)  -- ld1r {v into.4s}, [x11]
+        return into
+    end
+    return register(at)
+end
+
+-- Whether these instructions can be made code for here: no more places than there are
+-- registers for, and nothing the processor has no instruction of its own for (powers, the
+-- sine, cosine and tangent: a shader that has those is worked out the other way).
+function can(placed: list of whole, places: whole) returns truth
+    if places > places_most or places < 0 or count(placed) mod 6 is not 0 then
+        return false
+    end
+    var k = 1
+    while k <= count(placed)
+        let what = placed[k]
+        if what is op_in or what is op_front or what is op_choose or what is op_picture or what is op_out then
+            k = k + 6
+        else if what >= op_add and what <= op_max then
+            k = k + 6
+        else if what >= op_neg and what <= op_ceil then
+            k = k + 6
+        else if what >= op_lt and what <= op_not then
+            k = k + 6
+        else
+            return false
+        end
+    end
+    return true
+end
+
+-- The machine code for a stage's instructions (none: `can` says it can't be made).
+function made(placed: list of whole, places: whole) returns list of byte
+    var code: list of byte = []
+    if not can(placed, places) then
+        return code
+    end
+    -- What the caller keeps is put by, and what was handed over moved where a call
+    -- inside can't lose it: x19 the rows handed in, x20 the numbers kept once, x21 the
+    -- answers' rows, x22 the rows to work in, x23 and x24 the pictures and the function
+    -- that looks in them, x25 how far along the rows these four dots are (in bytes), x26
+    -- where the dots end, w27 the facing.
+    put(change code, 0xa9ba7bfd)  -- stp x29, x30, [sp, #-96]!
+    put(change code, 0xa90153f3)  -- stp x19, x20, [sp, #16]
+    put(change code, 0xa9025bf5)  -- stp x21, x22, [sp, #32]
+    put(change code, 0xa90363f7)  -- stp x23, x24, [sp, #48]
+    put(change code, 0xa9046bf9)  -- stp x25, x26, [sp, #64]
+    put(change code, 0xa90573fb)  -- stp x27, x28, [sp, #80]
+    put(change code, 0xaa0103f3)  -- mov x19, x1
+    put(change code, 0xaa0203f4)  -- mov x20, x2
+    put(change code, 0xaa0403f5)  -- mov x21, x4
+    put(change code, 0xaa0503f6)  -- mov x22, x5
+    put(change code, 0xaa0603f7)  -- mov x23, x6
+    put(change code, 0xaa0703f8)  -- mov x24, x7
+    put(change code, 0x2a0303fb)  -- mov w27, w3
+    put(change code, 0xd37ef41a)  -- lsl x26, x0, #2
+    put(change code, 0xd2800019)  -- mov x25, #0
+    let top = count(code)
+    ready(change code)
+    var k = 1
+    while k <= count(placed)
+        let what = placed[k]
+        let once = placed[k + 1]
+        let d = register(placed[k + 2])
+        let a = placed[k + 3]
+        let b = placed[k + 4]
+        let c = placed[k + 5]
+        let a_once = bits_and(once, 1) is not 0
+        let b_once = bits_and(once, 2) is not 0
+        let c_once = bits_and(once, 4) is not 0
+        if what is op_in then
+            -- ldr q d, [x13, #a * 256]
+            put(change code, 0x3dc00000 + shift_left(a * 16, 10) + shift_left(13, 5) + d)
+        else if what is op_front then
+            put(change code, 0x4e040c00 + shift_left(27, 5) + d)  -- dup v d.4s, w27
+        else if what is op_out then
+            -- An answer that isn't a number is given as the one plain "not a number".
+            let r = held(change code, b_once, b, 29)
+            put(change code, three(0x4e20e400, 27, r, r))  -- fcmeq v27, r, r
+            put(change code, three(0x6e601c00, 27, r, 30))  -- bsl v27, r, v30
+            -- str q27, [x14, #a * 256]
+            put(change code, 0x3d800000 + shift_left(a * 16, 10) + shift_left(14, 5) + 27)
+        else if what is op_picture then
+            -- Every place goes to its row, where the function that looks will find the
+            -- spot and leave what it sees (the picture's four places are rows one after
+            -- another); a spot that's a number kept once goes to a row of its own.
+            for p from 0 to places - 1
+                keep(change code, register(p), p)
+            end
+            var across = b
+            if b_once then
+                let r = held(change code, true, b, 29)
+                keep(change code, r, places)
+                across = places
+            end
+            var down = c
+            if c_once then
+                let r = held(change code, true, c, 28)
+                keep(change code, r, places + 1)
+                down = places + 1
+            end
+            put(change code, 0xaa1703e0)  -- mov x0, x23
+            number_in(change code, 1, a)
+            number_in(change code, 2, across * 256)
+            put(change code, three(0x8b000000, 2, 2, 12))  -- add x2, x2, x12
+            number_in(change code, 3, down * 256)
+            put(change code, three(0x8b000000, 3, 3, 12))  -- add x3, x3, x12
+            number_in(change code, 4, placed[k + 2] * 256)
+            put(change code, three(0x8b000000, 4, 4, 12))  -- add x4, x4, x12
+            put(change code, three(0xcb000000, 5, 26, 25))  -- sub x5, x26, x25
+            put(change code, 0xd342fca5)  -- lsr x5, x5, #2
+            put(change code, 0xd63f0300)  -- blr x24
+            ready(change code)
+            for p from 0 to places - 1
+                fetch(change code, register(p), p)
+            end
+        else if what is op_choose then
+            -- The second where the truth holds, else the third: the truth is 1.0 or 0.0.
+            let t = held(change code, a_once, a, 29)
+            let yes = held(change code, b_once, b, 28)
+            let no = held(change code, c_once, c, 27)
+            put(change code, two(0x4ea0d800, d, t))  -- fcmeq v d, t, #0.0
+            put(change code, three(0x6e601c00, d, no, yes))  -- bsl v d, no, yes
+        else if what is op_not or (what >= op_neg and what <= op_ceil) then
+            let x = held(change code, a_once, a, 29)
+            if what is op_neg then
+                put(change code, two(0x6ea0f800, d, x))
+            else if what is op_abs then
+                put(change code, two(0x4ea0f800, d, x))
+            else if what is op_sqrt then
+                put(change code, two(0x6ea1f800, d, x))
+            else if what is op_floor then
+                put(change code, two(0x4e219800, d, x))
+            else if what is op_ceil then
+                put(change code, two(0x4ea18800, d, x))
+            else
+                put(change code, three(0x4ea0d400, d, 31, x))  -- not: fsub v d, v31, x
+            end
+        else
+            let x = held(change code, a_once, a, 29)
+            let y = held(change code, b_once, b, 28)
+            if what is op_add then
+                put(change code, three(0x4e20d400, d, x, y))
+            else if what is op_sub then
+                put(change code, three(0x4ea0d400, d, x, y))
+            else if what is op_mul or what is op_and then
+                put(change code, three(0x6e20dc00, d, x, y))
+            else if what is op_div then
+                put(change code, three(0x6e20fc00, d, x, y))
+            else if what is op_max or what is op_or or what is op_min then
+                -- The larger: the first, unless the second is larger or the first isn't
+                -- a number. The smaller likewise.
+                if what is op_min then
+                    put(change code, three(0x6ea0e400, d, x, y))  -- fcmgt v d, x, y
+                else
+                    put(change code, three(0x6ea0e400, d, y, x))  -- fcmgt v d, y, x
+                end
+                put(change code, three(0x4e20e400, 27, x, x))  -- fcmeq v27, x, x
+                put(change code, three(0x4ee01c00, d, d, 27))  -- orn v d, v d, v27
+                put(change code, three(0x6e601c00, d, y, x))  -- bsl v d, y, x
+            else
+                -- A comparison: all ones where it holds, made 1.0 there and 0.0 elsewhere.
+                if what is op_lt then
+                    put(change code, three(0x6ea0e400, d, y, x))  -- fcmgt v d, y, x
+                else if what is op_le then
+                    put(change code, three(0x6e20e400, d, y, x))  -- fcmge v d, y, x
+                else
+                    put(change code, three(0x4e20e400, d, x, y))  -- fcmeq v d, x, y
+                    if what is op_ne then
+                        put(change code, two(0x6e205800, d, d))  -- mvn v d, v d
+                    end
+                end
+                put(change code, three(0x4e201c00, d, d, 31))  -- and v d, v d, v31
+            end
+        end
+        k = k + 6
+    end
+    -- The next four dots, while there are any.
+    put(change code, 0x91004339)  -- add x25, x25, #16
+    put(change code, 0xeb1a033f)  -- cmp x25, x26
+    let back = (top - count(code)) div 4
+    put(change code, 0x54000003 + shift_left(bits_and(back, 0x7ffff), 5))  -- b.lo top
+    put(change code, 0xa94153f3)  -- ldp x19, x20, [sp, #16]
+    put(change code, 0xa9425bf5)  -- ldp x21, x22, [sp, #32]
+    put(change code, 0xa94363f7)  -- ldp x23, x24, [sp, #48]
+    put(change code, 0xa9446bf9)  -- ldp x25, x26, [sp, #64]
+    put(change code, 0xa94573fb)  -- ldp x27, x28, [sp, #80]
+    put(change code, 0xa8c67bfd)  -- ldp x29, x30, [sp], #96
+    put(change code, 0xd65f03c0)  -- ret
+    return code
+end

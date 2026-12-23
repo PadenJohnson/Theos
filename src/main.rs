@@ -20,6 +20,7 @@ mod apps;
 mod backup;
 mod bootscreen;
 mod g3d;
+mod shadecheck;
 mod math;
 // Experiments and the Guide run as the tools program (apps/tools builds these same files);
 // the kernel keeps only the screensavers, the Guide's targets and icon, and the self-test.
@@ -1208,7 +1209,9 @@ extern "C" fn kernel_main() -> ! {
     // Boot option "selftest=shade": the 3D core's lit shader written in Bravo, made into
     // instructions here and worked out by this processor, against the one written in Rust.
     if cmdline.split_whitespace().any(|w| w == "selftest=shade") {
-        match shade_self_test() {
+        // (The kernel has nowhere to put code made as it runs: the processor's own code for
+        // a shader is tried where apps run, by the Terminal's `selftest`.)
+        match shadecheck::check(None, 3) {
             Ok(said) => kprintln!("selftest: shade PASSED ({})", said),
             Err(why) => kprintln!("selftest: shade FAILED: {}", why),
         }
@@ -2353,99 +2356,6 @@ fn message(screen: &Screen, size: (usize, usize), scale: u32, dst: (usize, usize
     c.text_centered(w / 2, h / 2 - 30, title, gfx::Size::Large, true, gfx::rgb(240, 242, 245));
     c.text_centered(w / 2, h / 2 + 20, line, gfx::Size::Small, false, gfx::rgb(170, 180, 190));
     screen.present(&c, if native(scale) { 2 } else { scale }, dst);
-}
-
-/// Boot option "selftest=shade": a shader written in Bravo (`g3d/shaders/lit.bravo`) is made
-/// into instructions by this kernel's Bravo (`bravo/shade.rs`) and worked out by this
-/// processor (`g3d/shade.rs`), and three solids are drawn with it and with the 3D core's
-/// lit shader written in Rust: every dot's colour and depth has to be the same, the dots a
-/// run at a time and one at a time. What's said ends with two sums: of the pictures (which
-/// the 3D core's own sums go into as well), the same on every computer; and of the dot's
-/// stage alone on dots that are the same everywhere, bit by bit, which is one of two: Theos
-/// has a PC's processor take numbers too small to be normal as nought (`cpu::
-/// tiny_as_zero`) and an ARM one keep them, and the lit shader's highlight goes that small
-/// (`tools/g3dtest shade` works out both sums on one computer). No dot's colour differs.
-fn shade_self_test() -> Result<String, String> {
-    use alloc::format;
-    use alloc::vec;
-    use g3d::math::Mat4;
-    use g3d::mesh::Mesh;
-    use g3d::shade::{Drawn, Program};
-    use g3d::{Lit, Pipeline, Shader, Target, Viewport};
-    const SPACE: &str = include_str!("g3d/shaders/space.bravo");
-    const LIT: &str = include_str!("g3d/shaders/lit.bravo");
-    let (shader, _) = bravo::shader(LIT, "lit", &mut |file| if file == "space" { Ok(String::from(SPACE)) } else { Err(String::from("there's no such file here")) }).map_err(|problems| format!("{}", problems[0]))?;
-    let program = Program::read(&shader.words).map_err(String::from)?;
-    let (w, h) = (160usize, 120usize);
-    let sum_in = |sum: &mut u64, words: &[u32]| {
-        for word in words {
-            *sum = (*sum ^ *word as u64).wrapping_mul(0x100_0000_01b3);
-        }
-    };
-    let (mut pictures, mut dots, mut sum) = (0, 0usize, 0xcbf2_9ce4_8422_2325u64);
-    for mesh in [Mesh::cube(), Mesh::sphere(16, 32), Mesh::torus(0.7, 0.3, 32, 16)] {
-        for (k, angle) in [0.3f32, 1.1, 2.6].into_iter().enumerate() {
-            let (mid, radius) = mesh.bounds();
-            let model = Mat4::rotate_y(angle).mul(&Mat4::rotate_x(angle * 0.6)).mul(&Mat4::scale([1.0 / radius; 3])).mul(&Mat4::translate([-mid[0], -mid[1], -mid[2]]));
-            let eye = [0.0, 0.0, 3.2];
-            let mvp = Mat4::perspective(0.7, w as f32 / h as f32, 0.5, 20.0).mul(&Mat4::look_at(eye, [0.0; 3], [0.0, 1.0, 0.0])).mul(&model);
-            let lit = Lit { mvp, model, normals: model, light: g3d::math::normalize([0.4, 0.7, 0.6]), eye, colour: [0.9, 0.55, 0.2], texture: None, ambient: 0.25, shine: if k == 1 { 0.0 } else { 0.5 } };
-            let mut given = vec![0.0f32; shader.given_len];
-            for (name, numbers) in [("to_screen", lit.mvp.0.concat()), ("to_world", lit.model.0.concat()), ("facings", lit.normals.0.concat()), ("light", lit.light.to_vec()), ("eye", lit.eye.to_vec()), ("colour", lit.colour.to_vec()), ("ambient", vec![lit.ambient]), ("shine", vec![lit.shine]), ("pictured", vec![0.0])] {
-                let at = shader.given_at(name).filter(|at| at.len() == numbers.len()).ok_or_else(|| format!("the lit shader has no `{}` of {} numbers", name, numbers.len()))?;
-                given[at].copy_from_slice(&numbers);
-            }
-            let drawn = Drawn::new(&program, &given, &[]).ok_or("the lit shader wants another count of numbers")?;
-            let draw = |shader: &dyn Fn(&mut Target, &Viewport)| {
-                let (mut colour, mut depth) = (vec![0xFF00_0000u32; w * h], vec![1.0f32; w * h]);
-                let mut target = Target::new(w, h, &mut colour, Some(&mut depth));
-                let all = Viewport::whole(&target);
-                shader(&mut target, &all);
-                (colour, depth)
-            };
-            fn with<S: Shader<Vertex = g3d::mesh::Vertex>>(s: &S, mesh: &Mesh, target: &mut Target, all: &Viewport) {
-                g3d::draw(target, all, &Pipeline::SOLID, s, &mesh.vertices, Some(&mesh.indices));
-            }
-            // A dot at a time, both ways: the same sums on the same numbers.
-            g3d::use_runs(false);
-            let rust = draw(&|t, v| with(&lit, &mesh, t, v));
-            let bravo = draw(&|t, v| with(&drawn, &mesh, t, v));
-            g3d::use_runs(true);
-            let runs = draw(&|t, v| with(&drawn, &mesh, t, v));
-            let same = |a: &(alloc::vec::Vec<u32>, alloc::vec::Vec<f32>), b: &(alloc::vec::Vec<u32>, alloc::vec::Vec<f32>)| a.0 == b.0 && a.1.iter().zip(&b.1).all(|(x, y)| x.to_bits() == y.to_bits());
-            if !same(&rust, &bravo) {
-                return Err(format!("picture {}: {} dots differ from the Rust shader's", pictures + 1, rust.0.iter().zip(&bravo.0).filter(|(a, b)| a != b).count()));
-            }
-            // (A run at a time, the dots are placed along the row by another sum than the Rust
-            // shader's are: a colour part may differ by one in a few of them, and no more.)
-            let far = rust.0.iter().zip(&runs.0).filter(|(a, b)| (0..4).any(|c| ((**a >> (8 * c)) & 255).abs_diff((**b >> (8 * c)) & 255) > 1)).count();
-            if far != 0 || rust.1.iter().zip(&runs.1).any(|(x, y)| x.to_bits() != y.to_bits()) {
-                return Err(format!("picture {}: a run of dots at a time, {} dots are further than one from the Rust shader's", pictures + 1, far));
-            }
-            pictures += 1;
-            dots += bravo.0.iter().filter(|c| **c & 0xFF_FFFF != 0).count();
-            sum_in(&mut sum, &bravo.0);
-        }
-    }
-    // The dot's stage by itself, on dots that are the same on every computer.
-    let mut given = vec![0.0f32; shader.given_len];
-    for (k, g) in given.iter_mut().enumerate() {
-        *g = ((k * 37 % 19) as f32 - 9.0) / 7.0;
-    }
-    let drawn = Drawn::new(&program, &given, &[]).ok_or("the lit shader wants another count of numbers")?;
-    let mut alone = 0xcbf2_9ce4_8422_2325u64;
-    let mut tiny = 0;
-    for k in 0..4000u32 {
-        let mut var = [[0.0f32; 4]; g3d::MAX_VARYINGS];
-        for (j, v) in var.iter_mut().flatten().enumerate() {
-            *v = ((k.wrapping_mul(2654435761).wrapping_add(j as u32 * 40503) >> 8) % 2001) as f32 / 1000.0 - 1.0;
-        }
-        let c = drawn.fragment(&var, k % 3 != 0).unwrap_or([0.0; 4]);
-        sum_in(&mut alone, &[c[0].to_bits(), c[1].to_bits(), c[2].to_bits(), c[3].to_bits()]);
-        tiny += c.iter().filter(|v| **v != 0.0 && v.abs() < f32::MIN_POSITIVE).count();
-    }
-    let ((c_once, c_each), (d_once, d_each)) = (program.corner.len(), program.dot.len());
-    Ok(format!("{} pictures, {} dots, each the Rust shader's bit for bit; {} + {} instructions a corner, {} + {} a dot; sums {:016x} and {:016x} ({} of the second's numbers too small to be normal: where a processor takes those as nought, as Theos has a PC's, the second sum is another)", pictures, dots, c_once, c_each, d_once, d_each, sum, alone, tiny))
 }
 
 fn halt() -> ! {
