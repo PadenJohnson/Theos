@@ -1231,11 +1231,12 @@ Kids mode.
     today: the 3D core's own lit shader, written this way, gives the same picture as the
     one written in Rust, every bit of every dot, on a PC's processor and on an ARM one.
     The first stage of getting every maker's chips to draw for Theos (Screens and
-    graphics): no chip takes the form yet. On an ARM processor the row is made into the
-    processor's own code, four dots to an instruction, by a code maker that's itself
-    written in Bravo: the lit shader is then quicker than the Rust one where triangles
-    are big and a third slower on a finely made ball; on a PC's processor, which has no
-    code maker yet, it's 1.4 to 3.2 times slower. Nothing you see is drawn this way yet.
+    graphics): no chip takes the form yet. The row is made into the processor's own
+    code, four dots to an instruction, by a code maker that's itself written in Bravo,
+    one for ARM processors and one for PCs': on ARM the lit shader is then quicker than
+    the Rust one where triangles are big and a third slower on a finely made ball; on a
+    PC it's right on the emulated one and hasn't been timed. Nothing you see is drawn
+    this way yet.
     Any program can `use "space"` for places, directions and the maps between spaces,
     which shaders are written with.
   - **Games (new).** With `use game` a program has a world of things, blocks and balls,

@@ -92,7 +92,7 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
    Bridge, grown to memory, pictures, programs and draws). Every backend is held to the
    processor's picture pixel for pixel, which is the one thing here that can be checked
    without the chip. The processor itself is the first backend.
-   **The first stage is done** (23 December, night; docs/development.md, "Shaders written
+   **The first stage is done** (23 December, afternoon; docs/development.md, "Shaders written
    in Bravo, drawn by the processor"; docs/language.md, "shade, and shaders"):
    - a shader is an ordinary Bravo program with a `corner` and a `colour`, and the maths
      of space it needs is a file of Bravo (`src/g3d/shaders/space.bravo`);
@@ -103,7 +103,7 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
      looked at every word first;
    - the processor works the instructions out, and the 3D core's lit shader written this
      way gives the Rust one's picture bit for bit, on a PC's processor and on an ARM one.
-   **The second stage is done for ARM processors** (23 December, late night;
+   **The second stage is done for ARM processors** (23 December, late afternoon;
    docs/development.md, "The processor's own code for a shader"): the first code maker,
    and the model for the chips'. It's a Bravo program (`src/g3d/makers/arm64.bravo`)
    that's handed a stage's instructions and gives back the processor's machine code,
@@ -112,8 +112,11 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
    to 1.35 times the Rust one's time (1.4 to 3.3 before). **A chip's code maker is the
    same kind of program:** instructions in, that chip's code out, written in Bravo, held
    to the processor's picture.
-   **Left of the part:** the code maker for a PC's processor; Theos's own shaders made
-   ahead when Theos is built; the other shaders; and the way in itself.
+   **And for a PC's processor** (23 December, evening; `src/g3d/makers/x64.bravo`; docs/
+   development.md, "A PC's processor's own code for a shader"): the same bits on the
+   emulated PC; not timed, and not tried on a real PC.
+   **Left of the part:** Theos's own shaders made ahead when Theos is built; the other
+   shaders; and the way in itself.
 2. **Intel further**: Ivy Bridge finished (shaders by the chip, nothing copied back, the
    desktop's windows as layers), then Haswell, then Broadwell to Comet Lake, then Ice
    Lake to Raptor Lake. The most computers for the least in the way.

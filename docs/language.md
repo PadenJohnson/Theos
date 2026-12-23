@@ -1163,13 +1163,14 @@ number that small is nought in the one place and itself in the others. No dot's 
 can show it. And a number divided by nought is
 infinity, as chips have it, where a program stops.
 
-**The processor's own code** (ARM, since 23 December 2026). Where there's a code maker
-for the processor, the row of sums is made into machine code that works out four dots at
-a time, and the 3D core runs that. The code maker is a Bravo program too
-(`src/g3d/makers/arm64.bravo`): it's handed the instructions and gives back the code as a
-list of bytes, each of the processor's instructions put together with `machine`'s words
-for bits. A shader with a power, a sine, a cosine or a tangent in it, or one that holds
-more than 19 numbers at once, has no such code made and is worked out the plain way.
+**The processor's own code** (since 23 December 2026). The row of
+sums is made into machine code that works out four dots at a time, and the 3D core runs
+that. The code makers are Bravo programs too (`src/g3d/makers/arm64.bravo` and
+`x64.bravo`): each is handed the instructions and gives back the code as a list of
+bytes, every one of the processor's instructions put together with `machine`'s words for
+bits or written out byte by byte. A shader with a power, a sine, a cosine or a tangent in
+it has no such code made and is worked out the plain way; so is one that holds more than
+19 numbers at once on ARM (22 on a PC), or that rounds down or up on a PC.
 
 **Held to the Rust.** The 3D core's lit shader is written this way
 (`src/g3d/shaders/lit.bravo`, with `space.bravo` beside it), and `tools/g3dtest shade`

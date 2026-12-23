@@ -127,9 +127,10 @@ may point the other way now.)
 - [ext2/3/4's writing in Bravo (2026-12-22, last)](#ext234s-writing-in-bravo-2026-12-22-last)
 - [Machine code: which places are read again, said exactly (2026-12-22, evening)](#machine-code-which-places-are-read-again-said-exactly-2026-12-22-evening)
 - [The processor's own instructions as words of `machine` (2026-12-22, night)](#the-processors-own-instructions-as-words-of-machine-2026-12-22-night)
-- [A Bravo app as it was (2026-12-23, last)](#a-bravo-app-as-it-was-2026-12-23-last)
-- [Shaders written in Bravo, drawn by the processor (2026-12-23, night)](#shaders-written-in-bravo-drawn-by-the-processor-2026-12-23-night)
-- [The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late night)](#the-processors-own-code-for-a-shader-made-by-a-code-maker-written-in-bravo-2026-12-23-late-night)
+- [A Bravo app as it was (2026-12-23, early afternoon)](#a-bravo-app-as-it-was-2026-12-23-early-afternoon)
+- [Shaders written in Bravo, drawn by the processor (2026-12-23, afternoon)](#shaders-written-in-bravo-drawn-by-the-processor-2026-12-23-afternoon)
+- [The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late afternoon)](#the-processors-own-code-for-a-shader-made-by-a-code-maker-written-in-bravo-2026-12-23-late-afternoon)
+- [A PC's processor's own code for a shader, and a picture lookup that can't stop an app (2026-12-23, evening)](#a-pcs-processors-own-code-for-a-shader-and-a-picture-lookup-that-cant-stop-an-app-2026-12-23-evening)
 
 **Games and 3D**
 
@@ -6884,7 +6885,7 @@ copy test onto ext4, ext2 and ext3 drives as a PC, and onto ext4, a big indexed 
 and a drive with the older CRC-16 as an ARM computer (its checksums by the
 instruction): all right, each drive clean by `e2fsck`.
 
-## A Bravo app as it was (2026-12-23, last)
+## A Bravo app as it was (2026-12-23, early afternoon)
 
 Decided on 23 December ("Built differently", 1, in STATUS.md): a Bravo app says what its
 state is, so Theos can keep it, and nothing a person did in an app is lost by closing it,
@@ -7004,7 +7005,7 @@ words isn't kept at all. The apps written in Rust keep what they kept before. Go
 through earlier states (undo through days) waits for storage that can go back in time.
 And nothing of this has run on a real computer.
 
-## Shaders written in Bravo, drawn by the processor (2026-12-23, night)
+## Shaders written in Bravo, drawn by the processor (2026-12-23, afternoon)
 
 The first stage of "the part every maker's graphics driver needs" (docs/graphics.md,
 "Every maker's chips"; decided on 23 December): a shader is written once, in Bravo, and
@@ -7103,8 +7104,8 @@ ways, its processor set as the kernel sets a PC's for the second: `371aafdd78bcc
 `2942531a148e2a0d`, the two kernels' sums exactly. So the working out is the same bits
 on both kinds of processor, and what differs is one setting of Theos's own, which no
 dot's colour can show (a dot has 256 steps of each colour). (An app on a PC is given the
-processor as it comes, and keeps such numbers: the Terminal's self-test there, a day's
-work later, said the ARM sum.)
+processor as it comes, and keeps such numbers: the Terminal's self-test there, later the
+same day, said the ARM sum.)
 
 **What it costs** (`g3dtest shade bench`, this Raspberry Pi 4, one core, 960 by 600):
 
@@ -7143,7 +7144,7 @@ decided once for the drawing; a number written in a shader goes from 64 bits to 
 way of the nearest 64-bit number, which for a rare number is one step off the nearest
 32-bit one.
 
-## The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late night)
+## The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late afternoon)
 
 The second stage of "the part every maker's graphics driver needs". The first left the
 processor working a shader's instructions out by telling them apart, 1.4 to 3.2 times as
@@ -7229,6 +7230,69 @@ the kernel can't use code made as it runs. A stage that holds more than 19 numbe
 once, or has a power or a sine in it, gets no code (its places could go to rows, and
 those functions be called as the picture's is). A corner is worked out by itself, as a
 run of one.
+
+## A PC's processor's own code for a shader, and a picture lookup that can't stop an app (2026-12-23, evening)
+
+The same stage as the one before, for the processors Theos mostly runs on: `src/g3d/
+makers/x64.bravo`, the code maker for a PC's processor (x86-64), written in Bravo as the
+ARM one is, and handed the same thing.
+
+**How it differs.** A PC's processor has sixteen registers of four numbers where an ARM
+one has thirty-two, and its instructions work on a register and one other thing, the
+answer taking the register's place. So here a place isn't a register: it's its row among
+the rows to work in, and an instruction fetches what it works from into two registers,
+works it out, and puts the answer in its row. That's three or four of the processor's
+instructions where ARM's code has one, and it needs no looking after at a call (nothing
+is in registers across one) and no limit on places but the rows there are (22). It uses
+SSE, which every 64-bit PC has; rounding down and up, which older PCs have no
+instruction for, make a stage go the plain way, as powers and sines do.
+
+**Its instructions' bytes** came from the Rust compiler's own assembler for x86-64, an
+instruction at a time (this Raspberry Pi has no PC assembler; `rustc --target
+x86_64-unknown-none --emit obj` on a one-line `global_asm!`, then the object's bytes),
+not from memory.
+
+**Where it could be tried.** Nothing on this Raspberry Pi runs a PC's code but the test
+machine's emulated PC, and there only an app can be handed code to run. So the check of
+made-up shaders moved from the tool into Theos's own check (`src/shadecheck.rs`:
+`made_up_both`), which the tool now calls as well, and the Terminal's `selftest` runs it:
+the lit shader's pictures and a hundred made-up shaders, by the instructions worked out
+and by the processor's own code, every answer the same bits. `selftest shade` runs that
+part alone (the whole self-test takes eight minutes on the emulated PC).
+
+**It gave the right bits the first time it ran**, as the ARM one did. On the emulated PC,
+in the Terminal: `bravo selftest: ok    shaders: 3 pictures, 18466 dots, each the Rust
+shader's bit for bit and the same again by 6415 bytes of the processor's own code, made
+by the code maker written in Bravo; 100 made-up shaders (90 with code of the processor's
+own), every answer the same bits both ways`. (6,415 bytes where ARM's code for the same
+two stages is 2,028: three times the instructions, and longer ones.) On the ARM kernel the
+same step: 2,028 bytes, and 81 of its hundred made-up shaders with code of the
+processor's own, the same bits. Every check of `g3dtest`: 310, none failed; of
+`bravotest`, which holds this code maker as it holds the other: 1,164, none failed.
+
+**What the check found on the way: a picture lookup that could stop an app.** The first
+run on the emulated PC didn't get as far as the code maker: `Terminal stopped: attempt
+to add with overflow`, in the 3D core's picture lookup (`Texture::sample`). The made-up
+shaders hand it spots that are infinitely far off, or not numbers at all, on purpose; the
+lookup made a whole number of the spot and added one to it, and Theos stops whatever
+runs over a whole number's end (the tool on this computer, built without that watch, had
+gone on). A shader written in Rust could do the same by dividing by nought on the way to
+a spot, so it's a fault that was there before any of this. A spot that isn't a number, or
+is more than a thousand million of the picture's dots away, now has nothing at it; every
+picture the 3D core's checks draw is unchanged (310 checks).
+
+**How fast it is on a PC isn't known.** There's no PC here but the emulated one, whose
+times say nothing. It can be expected to gain less than ARM's code does over working the
+instructions out, since each instruction fetches and puts back through memory; a real
+PC's Terminal (`selftest shade`, then the log) says whether it's right there, and a
+timing wants `g3dtest shade bench` built on a PC, where the tool picks this code maker
+by itself.
+
+**Not done.** The same as after the ARM one, less the PC: nothing of Theos draws with a
+Bravo shader yet; Theos's own shaders aren't made ahead when Theos is built; the kernel
+can't use code made as it runs. On a PC a stage with rounding in it goes the plain way
+(SSE4.1 has the instruction, from about 2008: the maker could be told the processor has
+it). Places kept in registers where there are enough would shorten a PC's code.
 
 # Games and 3D
 
