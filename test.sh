@@ -22,7 +22,8 @@
 #   --expect TEXT...    log lines that must appear (default: "theos: kernel entered" "theos: desktop ready")
 #   --qemu PATH         QEMU binary (default: qemu-system-x86_64 on PATH)
 #   --events E...       input to send after boot, in order: "key:esc", "key:ctrl+s", "type:Hello",
-#                       "move:-560,-300" (relative mouse move), "click", "rclick" (right button),
+#                       "move:-560,-300" (relative mouse move), "point:640,400@1280x800" (an absolute
+#                       pointer, --usb tablet, put on that pixel of a picture that size), "click", "rclick" (right button),
 #                       "dblclick", "down", "up", "shake" (side to side, quickly),
 #                       "wheel:down", "hold:w,1500", "wait:500" (ms), "shot:name" (test-out/name.png),
 #                       "plug:<id>", "unplug:<id>", "insert:<slot>=<image>" (a copy of a card into a reader's slot),
@@ -202,6 +203,11 @@ out_dir=$root/$tout
 log=$tout/serial.log
 # COM2 output (the hidden test printer's print jobs) lands in test-out/printjob.bin.
 rm -f "$log" $tout/*.png $tout/*.ppm $tout/printjob.bin $tout/qmp.sock
+# Pictures: QEMU writes each one itself, holding the lock the guest's every device waits for,
+# so on a slow or busy disk (an SD card after a build) the guest stood still for seconds
+# while a picture was written. They go into memory first, where writing takes no time, and
+# become PNGs in the output folder when the test is over.
+shots=$(mktemp -d /dev/shm/theos-shots.XXXXXX 2>/dev/null) || shots=$out_dir
 
 # 3. Firmware
 find_fw() { for c in "$@"; do [ -f "$c" ] && { echo "$c"; return; }; done; }
@@ -403,9 +409,9 @@ fi
 # 5. Boot and drive it
 "$qemu" "${args[@]}" > $tout/qemu.log 2>&1 &
 qpid=$!
-trap 'kill -9 $qpid 2>/dev/null' EXIT
+trap 'kill -9 $qpid 2>/dev/null; [ "$shots" != "$out_dir" ] && rm -rf "$shots"' EXIT
 
-USB_BUS=${bus:-xhci.0} python3 - "$out_dir" "$seconds" "$expect_exit" "$qpid" "$wait_for" "${events[@]}" <<'PY'
+USB_BUS=${bus:-xhci.0} SHOTS=$shots python3 - "$out_dir" "$seconds" "$expect_exit" "$qpid" "$wait_for" "${events[@]}" <<'PY'
 import json, os, socket, sys, time
 out, seconds, expect_exit, qpid = sys.argv[1], float(sys.argv[2]), sys.argv[3] == "1", int(sys.argv[4])
 wait_for, events = sys.argv[5].encode(), sys.argv[6:]
@@ -457,7 +463,19 @@ def button(down, b="left"):
     bit = {"left": 1, "right": 2, "middle": 4}[b]
     held = held | bit if down else held & ~bit
     hmp(f"mouse_button {held}")
-def shot(name): Q("screendump", filename=os.path.join(out, name + ".ppm")); ms(300)
+shots = os.environ.get("SHOTS") or out
+def shot(name):
+    # (Into memory, see above; into the output folder when memory is nearly full. Said when
+    # it took long all the same: timings taken across such a picture say nothing of Theos.)
+    where = shots
+    if where != out:
+        v = os.statvfs(where)
+        if v.f_bavail * v.f_frsize < 256 << 20: where = out
+    t = time.time()
+    Q("screendump", filename=os.path.join(where, name + ".ppm"))
+    t = time.time() - t
+    if t > 0.25: print(f"test.sh: the picture \"{name}\" took QEMU {t:.1f} s to write; the guest may have stood still that long", file=sys.stderr)
+    ms(300)
 
 SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9',
            ')': '0', '?': 'slash', ':': 'semicolon', '"': 'apostrophe', '_': 'minus', '+': 'equal',
@@ -506,6 +524,15 @@ try:
             for i in range(8):
                 hmp(f"mouse_move {40 if i % 2 == 0 else -40} 0"); hmp(f"mouse_move {40 if i % 2 == 0 else -40} 0"); ms(40)
             ms(200)
+        elif kind == "point":                       # point:640,400@1280x800: an absolute pointer (--usb tablet) put on
+            pos, _, size = arg.partition("@")       # that pixel of a picture that size (the screen as its memory holds it)
+            x, y = (int(v) for v in pos.split(","))
+            w, h = (int(v) for v in size.split("x"))
+            # (The first pixel is the pointer's 0 and the last its most, as Theos reads a touch
+            # screen; the number sent is the middle of those that mean this pixel.)
+            ax = min(32767, (2 * x + 1) * 32767 // (2 * max(1, w - 1))); ay = min(32767, (2 * y + 1) * 32767 // (2 * max(1, h - 1)))
+            Q("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": ax}},
+                                          {"type": "abs", "data": {"axis": "y", "value": ay}}]); ms(200)
         elif kind == "click": button(True); button(False); ms(200)
         elif kind == "rclick": button(True, "right"); button(False, "right"); ms(300)
         elif kind == "dblclick": button(True); button(False); button(True); button(False); ms(300)
@@ -556,10 +583,12 @@ trap - EXIT
 if [ -s $tout/qemu.log ]; then echo "---- qemu output ----"; cat $tout/qemu.log; fi
 
 # 6. Convert PPM screenshots -> PNG so they can be viewed easily.
-python3 - $tout/*.ppm <<'PY'
+python3 - "$tout" "$shots"/*.ppm $tout/*.ppm <<'PY'
 import os, struct, sys, zlib
-for path in sys.argv[1:]:
-    if not os.path.exists(path): continue
+done = set()
+for path in sys.argv[2:]:
+    if not os.path.exists(path) or os.path.realpath(path) in done: continue
+    done.add(os.path.realpath(path))
     b = open(path, "rb").read()
     fields, i = [], 0
     while len(fields) < 4:
@@ -574,9 +603,10 @@ for path in sys.argv[1:]:
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) \
         + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
-    open(path[:-4] + ".png", "wb").write(png)
+    open(os.path.join(sys.argv[1], os.path.basename(path)[:-4] + ".png"), "wb").write(png)
     os.remove(path)
 PY
+[ "$shots" != "$out_dir" ] && rm -rf "$shots"
 
 # 7. Check the log
 text=""; [ -f "$log" ] && text=$(cat "$log")
