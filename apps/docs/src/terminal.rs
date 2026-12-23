@@ -457,7 +457,9 @@ impl Terminal {
                 return;
             }
             (None, "selftest") => {
-                self.job = Some(Job::Test { at: 0, runner: None, worst: 0 });
+                // (`selftest shade`: only its last part, the shaders.)
+                let at = if rest.eq_ignore_ascii_case("shade") { SELFTEST.len() + MACHINE_CODE_TEST.len() } else { 0 };
+                self.job = Some(Job::Test { at, runner: None, worst: 0 });
                 return;
             }
             (k, _) => (k, rest),
@@ -1088,7 +1090,7 @@ impl Terminal {
             return false;
         }
         *at += 1;
-        let (verdict, good) = match crate::shadecheck::check(Some(&mut |bytes| theos_app::code(bytes)), 1) {
+        let (verdict, good) = match crate::shadecheck::check(Some(&mut |bytes| theos_app::code(bytes)), 1, 100) {
             Ok(said) => (format!("ok    shaders: {}", said), true),
             Err(why) => (format!("FAIL  shaders: {}", why), false),
         };
