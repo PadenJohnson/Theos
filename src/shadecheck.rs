@@ -241,8 +241,10 @@ pub fn made_up_both(maker: &bravo::code::Code, room: &mut dyn FnMut(&[u8]) -> Op
 /// is), if anywhere. `turns`: how many ways each of the three solids is turned (1 to 3:
 /// an app does this in one go of its own, which mustn't be long on a slow computer).
 /// `rounds`: how many made-up shaders are worked out both ways, where there's code of the
-/// processor's own.
-pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: usize, rounds: usize) -> Result<String, String> {
+/// processor's own. `clock`: the time in microseconds, where what each way of drawing takes
+/// is to be said too (a cube and a ball, the quickest of three goes each: what a real
+/// computer's log is wanted for, since a PC's times can't be had from an emulated one).
+pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: usize, rounds: usize, clock: Option<&dyn Fn() -> u64>) -> Result<String, String> {
     let (shader, _) = bravo::shader(LIT, "lit", &mut |file| if file == "space" { Ok(String::from(SPACE)) } else { Err(String::from("there's no such file here")) }).map_err(|problems| format!("{}", problems[0]))?;
     let program = Program::read(&shader.words).map_err(String::from)?;
     // The same shader with code of the processor's own, where there's somewhere to put
@@ -339,7 +341,41 @@ pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: us
         tiny += c.iter().filter(|v| **v != 0.0 && v.abs() < f32::MIN_POSITIVE).count();
     }
     let ((c_once, c_each), (d_once, d_each)) = (program.corner.len(), program.dot.len());
+    // How long each way takes, where there's a clock: the quickest of three goes.
+    let mut timed = String::new();
+    if let Some(clock) = clock {
+        let (w, h) = (320usize, 200usize);
+        for (name, mesh) in [("a cube", Mesh::cube()), ("a ball of 2304 triangles", Mesh::sphere(24, 48))] {
+            let (mid, radius) = mesh.bounds();
+            let model = Mat4::rotate_y(0.7).mul(&Mat4::rotate_x(0.42)).mul(&Mat4::scale([1.0 / radius; 3])).mul(&Mat4::translate([-mid[0], -mid[1], -mid[2]]));
+            let eye = [0.0, 0.0, 3.2];
+            let mvp = Mat4::perspective(0.7, w as f32 / h as f32, 0.5, 20.0).mul(&Mat4::look_at(eye, [0.0; 3], [0.0, 1.0, 0.0])).mul(&model);
+            let lit = Lit { mvp, model, normals: model, light: g3d::math::normalize([0.4, 0.7, 0.6]), eye, colour: [0.9, 0.55, 0.2], texture: None, ambient: 0.25, shine: 0.5 };
+            let mut given = vec![0.0f32; shader.given_len];
+            for (what, numbers) in [("to_screen", lit.mvp.0.concat()), ("to_world", lit.model.0.concat()), ("facings", lit.normals.0.concat()), ("light", lit.light.to_vec()), ("eye", lit.eye.to_vec()), ("colour", lit.colour.to_vec()), ("ambient", vec![lit.ambient]), ("shine", vec![lit.shine]), ("pictured", vec![0.0])] {
+                let at = shader.given_at(what).filter(|at| at.len() == numbers.len()).ok_or_else(|| format!("the lit shader has no `{}` of {} numbers", what, numbers.len()))?;
+                given[at].copy_from_slice(&numbers);
+            }
+            let (plain, made) = (Drawn::new(&program, &given, &[]).ok_or("another count of numbers")?, Drawn::new(&quick, &given, &[]).ok_or("another count of numbers")?);
+            fn took<S: Shader<Vertex = g3d::mesh::Vertex>>(s: &S, mesh: &Mesh, w: usize, h: usize, clock: &dyn Fn() -> u64) -> u64 {
+                let mut best = u64::MAX;
+                for _ in 0..3 {
+                    let (mut colour, mut depth) = (vec![0xFF00_0000u32; w * h], vec![1.0f32; w * h]);
+                    let mut target = Target::new(w, h, &mut colour, Some(&mut depth));
+                    let all = Viewport::whole(&target);
+                    let from = clock();
+                    g3d::draw(&mut target, &all, &Pipeline::SOLID, s, &mesh.vertices, Some(&mesh.indices));
+                    best = best.min(clock().saturating_sub(from));
+                }
+                best
+            }
+            let ms = |us: u64| format!("{}.{} ms", us / 1000, us % 1000 / 100);
+            let (rust, worked) = (took(&lit, &mesh, w, h, clock), took(&plain, &mesh, w, h, clock));
+            let by_code = if quick.dot.has_made() { format!(", {} by the processor's own code", ms(took(&made, &mesh, w, h, clock))) } else { String::new() };
+            timed.push_str(&format!("; {} at {} by {}: {} by the Rust shader, {} by the instructions worked out{}", name, w, h, ms(rust), ms(worked), by_code));
+        }
+    }
     let coded = if bytes > 0 { format!(" and the same again by {} bytes of the processor's own code, made by the code maker written in Bravo", bytes) } else { String::new() };
-    Ok(format!("{} pictures, {} dots, each the Rust shader's bit for bit{coded}{made_up_said}; {} + {} instructions a corner, {} + {} a dot; sums {:016x} and {:016x} ({} of the second's numbers too small to be normal: where the processor takes those as nought, as Theos's kernel has a PC's, the second sum is another)", pictures, dots, c_once, c_each, d_once, d_each, sum, alone, tiny))
+    Ok(format!("{} pictures, {} dots, each the Rust shader's bit for bit{coded}{made_up_said}{timed}; {} + {} instructions a corner, {} + {} a dot; sums {:016x} and {:016x} ({} of the second's numbers too small to be normal: where the processor takes those as nought, as Theos's kernel has a PC's, the second sum is another)", pictures, dots, c_once, c_each, d_once, d_each, sum, alone, tiny))
 }
 
