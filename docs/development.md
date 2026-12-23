@@ -821,7 +821,12 @@ wrong, and Theos's own stick got a new kernel at every push with nothing to go b
   and never writes it); Theos says good by itself there.
 - A second kernel is 45 MB of the boot partition.
 - A stick or disk made before has the loader it was made with until that's replaced: its
-  kernels are kept and marked all the same, and started as they always were.
+  kernels are kept and marked all the same, and started as they always were. A stick's is
+  replaced by `THEOS_STICK_LOADER=1` with a push (`tools/update-stick.sh`: the new one
+  beside the old, checked, switched; the old one kept on the stick as `grubx64.old` and on
+  this computer), and only when its owner has said so: with Secure Boot on, each PC then
+  asks once to accept the new loader. The stick at hand got it on 23 December, after the
+  very file had started the shipped kernel behind shim in the test machine.
 
 ## What a long turn went on, and a test machine that can be timed (2026-12-23, later)
 

@@ -84,6 +84,9 @@ Theos's desktop should appear within a few seconds.
 
 ### The first time with Secure Boot on (once per PC)
 
+(And once more per PC after a stick's boot loader has been replaced by a newer one: the PC
+shows the same blue box again, and the same steps accept the new loader.)
+
 Theos starts through *shim*, the Microsoft-signed starter Linux uses. The first time, shim
 doesn't know Theos yet and asks you to approve it:
 

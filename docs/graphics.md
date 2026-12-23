@@ -21,6 +21,88 @@ What Theos already does to use the card well:
   own driver switches modes; on other cards lower resolutions are scaled up smoothly by Theos
   (see `src/display.rs`).
 
+## Every maker's chips: where each stands, and the order (2026-12-23)
+
+Asked for on 23 December 2026: graphics chips used for all they can do, from every maker
+and of every generation, with the laptops in mind whose processor and graphics are one
+chip. (NVIDIA's "RTX Spark" laptops, with its N1X chip, came out in 2026; every Intel and
+AMD laptop chip, Qualcomm's and Apple's are of that kind too.)
+
+**What a graphics chip can do for Theos**, in the order a person would notice it:
+
+1. The picture at each screen's own size and rate, on every screen plugged in, with its
+   brightness, and back again after sleep.
+2. The desktop put together by the chip: windows as layers, nothing torn, each picture in
+   step with the screen.
+3. Films decoded by the chip.
+4. 3D: Theos's own scenes and games, and one day other people's.
+
+**Where each maker's chips stand today.** Every chip gives Theos the picture the firmware
+set up, which the processor draws into: that's where "nothing more" below starts from.
+Since this date Theos says the same of the chip it finds, in the log (`gpu: ...: Theos
+... In the way of more: ...`) and in Settings > Display (`gpu::standing`).
+
+| Chips | What Theos does with them | In the way of more |
+|---|---|---|
+| **Intel** Sandy Bridge (2011) | The chip puts the desktop on the screen; a second monitor | Its 3D engine's states, which differ from Ivy Bridge's |
+| **Intel** Ivy Bridge (2012) | All four begun: the desktop by the chip, H.264 films, 3D scenes (5.6 ms a picture on the E6530), films on a plane of their own; a second monitor | A scene's own shaders are still the processor's |
+| **Intel** Haswell to Comet Lake (2013 to 2019) | A second monitor (not tried on a real one) | Their engines' states, from Intel's public manuals; no firmware of Intel's needed |
+| **Intel** Ice Lake to Raptor Lake (2019 to 2023) | Nothing more | A driver, from the manuals; no firmware needed |
+| **Intel** Meteor Lake on, and Arc cards (2022 on) | Nothing more | A driver, and Intel's own firmware for the engines (GuC) |
+| **AMD**, every Radeon since 2012, every Ryzen laptop, the Steam Deck | Nothing more | A driver, and AMD's own files for each of the chip's engines |
+| **NVIDIA** to 2013 (Tesla, Fermi, Kepler) | Nothing more (the E6530's second chip is one: its HDMI socket is being worked on) | A driver; no firmware of NVIDIA's needed |
+| **NVIDIA** Maxwell, Pascal (2014 to 2017) | Theos reads the card and its monitors, and can light a second one (not tried) | NVIDIA's signed firmware for 3D |
+| **NVIDIA** Turing, Ampere (RTX 20 and 30) | A second monitor over DisplayPort (works on an RTX 3080); HDMI, and RTX 20 cards, not tried | NVIDIA's firmware (GSP), which does nearly everything else |
+| **NVIDIA** Ada, Blackwell (RTX 40 and 50) | Nothing more | GSP, even for the screen |
+| **NVIDIA** N1X (the RTX Spark laptops) | Nothing: Theos hasn't started on one | See below |
+| **Raspberry Pi** 4 and 5 (Broadcom's VideoCore) | Nothing more (Theos runs there) | A driver; it's small, and openly known |
+| **Qualcomm**'s, **Apple**'s, Arm's Mali | Nothing: Theos doesn't start on those computers | The computers themselves first |
+| **Virtual machines**: QEMU's and VirtualBox's plain cards | Theos's own driver changes the picture's size | Nothing: they do no more |
+| **Virtual machines**: virtio-gpu, VMware | Nothing more | A driver (it can copy, and draw 3D) |
+
+**The RTX Spark laptops** (read on 23 December in a list people keep of them, last gone
+over on 17 October 2026: not NVIDIA's own word). One chip with twenty Arm cores and a
+graphics part of the RTX 50 kind, sharing the computer's memory; sold with Windows; the
+ASUS ProArt P14, Dell XPS 16 and Microsoft's Surface Laptop Ultra are named. Linux runs on
+two of them with changes most of which aren't in Linux itself yet (the keyboard's
+controller, USB4, sound, power). The graphics part is driven through NVIDIA's own
+firmware, as its sibling in NVIDIA's small "Spark" desktop is; the open driver has shown a
+picture and 3D on that sibling. For Theos: its ARM kernel starts by UEFI, as these laptops
+do, so it may show a desktop through the firmware's picture; whether the keyboard, the
+pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
+
+**What stands between Theos and all of them**, plainly:
+
+- Each family is a driver of its own: its memory, the way it's given work, the form of its
+  states. For 3D each also needs a compiler from a shader to that chip's instructions.
+- The makers' own firmware. NVIDIA's since 2014, AMD's always, Intel's since 2022 do
+  nothing by the chip without files only the maker can make. They may be passed on with
+  Theos. **Decided on 23 December: Theos carries them**, as it carries the Wi-Fi's and
+  Bluetooth's: beside Theos, loaded only for the chip that needs them, and named in
+  Settings so it's plain what isn't Theos's own.
+- No test machine can stand in for these chips (virtio-gpu aside). Each is built against a
+  player of the chip's commands written from what's published about it, as Ivy Bridge's
+  was, then tried on a real one by its log. The real ones at hand: the E6530 (Intel Ivy
+  Bridge and an NVIDIA Fermi), an RTX 3080 PC, a Steam Deck (AMD), and a Raspberry Pi 4.
+
+**The order** (the first decided on 23 December, the rest as I'd take them):
+
+1. **The part every maker's driver needs.** Shaders written in Bravo, compiled for each
+   chip; and one way in for every chip under the 3D core (what `g3d::chip` is for Ivy
+   Bridge, grown to memory, pictures, programs and draws). Every backend is held to the
+   processor's picture pixel for pixel, which is the one thing here that can be checked
+   without the chip. The processor itself is the first backend.
+2. **Intel further**: Ivy Bridge finished (shaders by the chip, nothing copied back, the
+   desktop's windows as layers), then Haswell, then Broadwell to Comet Lake, then Ice
+   Lake to Raptor Lake. The most computers for the least in the way.
+3. **AMD, from the Steam Deck**: its screen (brightness, a dock's monitor), its engines
+   with AMD's files, then shaders for it. One family covers every Radeon since 2012.
+4. **NVIDIA through its firmware**, started on the RTX 3080: the road to RTX 20 to 50
+   cards and to the Spark laptops' chip. The longest.
+5. **The Raspberry Pi's**, and **virtio-gpu** in the test machine, which is the one chip
+   that can be tried here every day.
+6. **Qualcomm's and Apple's**, when Theos starts on those computers at all.
+
 ## Why "a driver for every card" is a long road
 
 The drivers Linux uses for these cards (i915/xe for Intel, amdgpu for AMD, nouveau for

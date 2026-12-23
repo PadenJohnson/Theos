@@ -32,6 +32,10 @@ hardware, but haven't been confirmed on a real PC yet.
   blitter puts the desktop on the screen: the processor no longer writes the graphics memory
   itself, only once the blitter passed its start-up test (filled and copied rectangles checked
   pixel by pixel, a strip of the screen copied that must match).
+- **Where the graphics chip stands** (new, 23 December 2026): of every maker's chip Theos
+  says what it does with it today and what stands in the way of the chip doing more, in
+  Settings > Display ("For the chip to do more") and in the log. Every maker's chips and
+  the order they're taken in: [graphics.md](graphics.md), "Every maker's chips".
 - **Scrolling glides** (new): the mouse wheel moves a list smoothly to its place instead of
   jumping (a spring: another turn of the wheel before it gets there carries on from where it
   is, a little faster), in every app with a scroll bar.
