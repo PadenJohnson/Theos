@@ -368,14 +368,16 @@ function inode_taken(geo: Geometry, sb: list of byte, seed: whole, d: list of by
     var at = -1
     var i = 0
     while i < ipg
-        if bits[i div 8 + 1] is 255 and i mod 8 is 0 then
-            i = i + 8
-        else if bit_set(bits, i) then
-            i = i + 1
-        else
-            at = i
+        -- (The first bit of this byte that isn't set, where the byte has one; it's no
+        -- inode if it's past the group's.)
+        let free = first_one(bits_xor(bits[i div 8 + 1], 255))
+        if free < 8 then
+            if i + free < ipg then
+                at = i + free
+            end
             leave
         end
+        i = i + 8
     end
     let number = g * ipg + at + 1
     if at < 0 or number < max(g32(sb, 84), 11) or g32(sb, 16) < 1 then
@@ -429,10 +431,13 @@ function blocks_taken(geo: Geometry, sb: list of byte, seed: whole, d: list of b
     var taken = 0
     var b = from
     while b < many and want > 0
-        if bits[b div 8 + 1] is 255 and b mod 8 is 0 then
-            b = b + 8
-        else if bit_set(bits, b) then
-            b = b + 1
+        -- (How many bits further on the first one that isn't set is, among those from
+        -- `b` to the end of its byte: none of them, and it's on to the next byte.)
+        let ahead = first_one(shift_down(bits_xor(bits[b div 8 + 1], 255), b mod 8))
+        if ahead >= 8 then
+            b = b + 8 - b mod 8
+        else if ahead > 0 then
+            b = b + ahead
         else
             let first = b
             while b < many and want > 0 and not bit_set(bits, b)
