@@ -1,0 +1,9 @@
+-- A checksum carried on from a running value that it couldn't have had.
+
+use machine
+
+function main()
+    let d = bytes_of_text("abc")
+    show crc16_over(d, 1, 3, 65535)
+    show crc16_over(d, 1, 3, 65536)
+end

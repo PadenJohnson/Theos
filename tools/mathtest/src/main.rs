@@ -4005,6 +4005,48 @@ fn check_checks() {
         }
     }
     check("check: eight bytes at a time give what a bit at a time gives (CRC-32, CRC-32C; 2,400 pieces)", same, ());
+    // The processor's own CRC-32C instruction, where this computer has one: switched on as
+    // Theos switches it on (it's held to the tables there first), then held here to a bit
+    // at a time and to the tables, for every length up to 300 from every starting place,
+    // and on the whole 4,096 bytes; a running value carried on; and off again after.
+    #[cfg(target_arch = "aarch64")]
+    let has = std::arch::is_aarch64_feature_detected!("crc");
+    #[cfg(target_arch = "x86_64")]
+    let has = std::arch::is_x86_feature_detected!("sse4.2");
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    let has = false;
+    if has {
+        let on = set_hardware(true);
+        let mut same = on && hardware();
+        for start in 0..8 {
+            for len in 0..300 {
+                let d = &data[start..start + len];
+                same &= crc32c_raw(0x1234_5678, d) == bitwise(0x82F6_3B78, 0x1234_5678, d) && crc32c_raw(!0, d) == crc32c_tables(!0, d);
+            }
+        }
+        same &= crc32c_raw(!0, &data) == crc32c_tables(!0, &data) && crc32c(nine) == 0xE306_9283;
+        same &= (0..=data.len()).step_by(37).all(|k| crc32c_raw(crc32c_raw(77, &data[..k]), &data[k..]) == crc32c_tables(77, &data));
+        check("check: the processor's own CRC-32C instruction gives what a bit at a time and the tables give (4,800 pieces, the whole, carried on)", same, on);
+        // (How long each takes over a megabyte, for the notes.)
+        let big: Vec<u8> = (0..1 << 20).map(|k| (k * 31 + k / 7) as u8).collect();
+        let time = |f: &dyn Fn(&[u8]) -> u32| {
+            let mut best = f64::MAX;
+            let mut sum = 0u32;
+            for _ in 0..7 {
+                let t = std::time::Instant::now();
+                sum ^= f(&big);
+                best = best.min(t.elapsed().as_secs_f64());
+            }
+            (best * 1e9 / big.len() as f64, sum)
+        };
+        let (by_instruction, a) = time(&|d| crc32c_raw(!0, d));
+        let (by_tables, b) = time(&|d| crc32c_tables(!0, d));
+        println!("      CRC-32C over a megabyte: {:.2} ns a byte by the processor's instruction, {:.2} by the tables ({})", by_instruction, by_tables, if a == b { "the same" } else { "DIFFERENT" });
+        set_hardware(false);
+        check("check: with the instruction switched off again the tables are used", !hardware() && crc32c(nine) == 0xE306_9283, ());
+    } else {
+        println!("      (this computer's processor has no CRC-32C instruction: the tables only)");
+    }
     let joined = (0..=data.len()).step_by(37).all(|k| crc32_more(crc32(&data[..k]), &data[k..]) == crc32(&data));
     check("check: a CRC-32 carried on over the rest is the CRC-32 of the whole", joined, ());
     check("check: FNV-1a of \"a\" is af63dc4c8601ec8c", fnv1a(FNV0, b"a") == 0xaf63_dc4c_8601_ec8c, fnv1a(FNV0, b"a"));

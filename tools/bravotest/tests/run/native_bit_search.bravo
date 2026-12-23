@@ -1,0 +1,122 @@
+-- A map of bits searched two ways: a bit at a time (as the ext writer looked for a free
+-- inode and for free blocks until 22 December 2026), and with `first_one`, which finds the
+-- first bit that isn't set in a byte in one go. Thousands of maps made up, full, empty and
+-- between, of lengths that are and aren't whole bytes: the two must always agree.
+
+use machine
+
+function bit_set(bm: list of byte, i: whole) returns truth
+    return bits_and(shift_down(bm[i div 8 + 1], i mod 8), 1) is 1
+end
+
+-- The first bit below `upto` that isn't set (-1: none), from the map's beginning.
+function free_slowly(bits: list of byte, upto: whole) returns whole
+    var i = 0
+    while i < upto
+        if bits[i div 8 + 1] is 255 and i mod 8 is 0 then
+            i = i + 8
+        else if bit_set(bits, i) then
+            i = i + 1
+        else
+            return i
+        end
+    end
+    return -1
+end
+
+function free_at_once(bits: list of byte, upto: whole) returns whole
+    var i = 0
+    while i < upto
+        let free = first_one(bits_xor(bits[i div 8 + 1], 255))
+        if free < 8 then
+            if i + free < upto then
+                return i + free
+            end
+            return -1
+        end
+        i = i + 8
+    end
+    return -1
+end
+
+-- The first bit from `from` on, below `upto`, that isn't set (-1: none).
+function next_slowly(bits: list of byte, from: whole, upto: whole) returns whole
+    var b = from
+    while b < upto
+        if bits[b div 8 + 1] is 255 and b mod 8 is 0 then
+            b = b + 8
+        else if bit_set(bits, b) then
+            b = b + 1
+        else
+            return b
+        end
+    end
+    return -1
+end
+
+function next_at_once(bits: list of byte, from: whole, upto: whole) returns whole
+    var b = from
+    while b < upto
+        let ahead = first_one(shift_down(bits_xor(bits[b div 8 + 1], 255), b mod 8))
+        if ahead >= 8 then
+            b = b + 8 - b mod 8
+        else if ahead > 0 then
+            b = b + ahead
+        else
+            return b
+        end
+    end
+    return -1
+end
+
+function main()
+    var seed = 22122026
+    var maps = 0
+    var searches = 0
+    var wrong = 0
+    var found = 0
+    var none = 0
+    repeat 1500 times
+        seed = add64(mul64(seed, 6364136223846793005), 1442695040888963407)
+        let bytes = bits_and(shift_down(seed, 40), 63) + 1
+        let kind = bits_and(shift_down(seed, 50), 7)
+        var bits: list of byte = []
+        repeat bytes times
+            seed = add64(mul64(seed, 6364136223846793005), 1442695040888963407)
+            var byte = shift_down(seed, 56)
+            if kind < 3 then
+                -- (Mostly full: a bit or two left free here and there, or none.)
+                byte = bits_or(byte, bits_or(shift_down(seed, 48), shift_down(seed, 40)))
+                byte = bits_and(byte, 255)
+            else if kind is 3 then
+                byte = 255
+            else if kind is 4 then
+                byte = 0
+            end
+            add(change bits, byte)
+        end
+        maps = maps + 1
+        -- (Up to every length the map has bits for, and from every place in it.)
+        seed = add64(mul64(seed, 6364136223846793005), 1442695040888963407)
+        let upto = bits_and(shift_down(seed, 33), 1023) mod (bytes * 8 + 1)
+        let slow = free_slowly(bits, upto)
+        searches = searches + 1
+        if free_at_once(bits, upto) is not slow then
+            wrong = wrong + 1
+        end
+        if slow < 0 then
+            none = none + 1
+        else
+            found = found + 1
+        end
+        var from = 0
+        while from < upto
+            searches = searches + 1
+            if next_at_once(bits, from, upto) is not next_slowly(bits, from, upto) then
+                wrong = wrong + 1
+            end
+            from = from + 1 + bits_and(shift_down(seed, from mod 48), 3)
+        end
+    end
+    show "{maps} maps of bits, {searches} searches both ways: {wrong} wrong ({found} with a free bit from the beginning, {none} with none)"
+end

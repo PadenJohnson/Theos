@@ -1,0 +1,10 @@
+6264 numbers' bits counted and found both ways: 0 wrong
+0 64 8, 64 0 3, -1 63 5
+E3069283
+CBF43926
+BB3D
+486 stretches summed both ways: 0 wrong
+true 77 65535
+121 divisions: -2403904050476175608
+1 r 0, 1 r 1, -65536 r 1, 11574 r 6407
+(stopped at line 169: bytes 2990 to 3001 were asked for, but there are 3000)

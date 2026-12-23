@@ -1069,6 +1069,7 @@ fn cd_text() -> Vec<u8> {
 }
 
 fn main() {
+    parts::processor();
     parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| runnable::runnable(b));
     });

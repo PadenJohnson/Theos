@@ -1,0 +1,170 @@
+-- `machine`'s words a processor has an instruction of its own for: how many of a whole
+-- number's bits are 1, and where the lowest and the highest of them are; and checksums
+-- over a stretch of bytes, carried on from a running value. Each is held here to the plain
+-- way of working it out, a bit at a time, on numbers and stretches of every kind. And
+-- dividing, where both numbers fit in 32 bits and where they don't (a PC's processor has
+-- a quicker instruction for the first).
+
+use machine
+
+function ones_plain(n: whole) returns whole
+    var left = n
+    var many = 0
+    repeat 64 times
+        many = many + bits_and(left, 1)
+        left = shift_down(left, 1)
+    end
+    return many
+end
+
+function first_plain(n: whole) returns whole
+    var place = 0
+    while place < 64
+        if bits_and(shift_down(n, place), 1) is 1 then
+            return place
+        end
+        place = place + 1
+    end
+    return 64
+end
+
+function last_plain(n: whole) returns whole
+    var place = 63
+    while place >= 0
+        if bits_and(shift_down(n, place), 1) is 1 then
+            return place
+        end
+        place = place - 1
+    end
+    return -1
+end
+
+function wrong_bits(n: whole) returns whole
+    var wrong = 0
+    if count_ones(n) is not ones_plain(n) then
+        wrong = wrong + 1
+    end
+    if first_one(n) is not first_plain(n) then
+        wrong = wrong + 1
+    end
+    if last_one(n) is not last_plain(n) then
+        wrong = wrong + 1
+    end
+    return wrong
+end
+
+function sum_plain(bytes: list of byte, place: whole, many: whole, sum: whole, poly: whole) returns whole
+    var c = sum
+    var i = place
+    while i < place + many
+        c = bits_xor(c, bytes[i])
+        repeat 8 times
+            if bits_and(c, 1) is 1 then
+                c = bits_xor(shift_down(c, 1), poly)
+            else
+                c = shift_down(c, 1)
+            end
+        end
+        i = i + 1
+    end
+    return c
+end
+
+function divided(a: whole, b: whole) returns text
+    return "{a div b} r {a mod b}"
+end
+
+function main()
+    var seed = 20261222
+    var wrong = 0
+    var tried = 0
+    var special = [0, 1, -1, 2, 3, 255, 256, 9223372036854775807]
+    for place from 0 to 63
+        add(change special, shift_left(1, place))
+        add(change special, bits_not(shift_left(1, place)))
+        add(change special, shift_left(5, place))
+        add(change special, shift_down(-1, place))
+    end
+    for each n in special
+        tried = tried + 1
+        wrong = wrong + wrong_bits(n)
+    end
+    repeat 2000 times
+        seed = add64(mul64(seed, 6364136223846793005), 1442695040888963407)
+        let few = bits_and(seed, bits_and(shift_down(seed, 7), shift_left(seed, 11)))
+        let many = bits_or(seed, bits_or(shift_down(seed, 5), shift_left(seed, 13)))
+        tried = tried + 3
+        wrong = wrong + wrong_bits(seed) + wrong_bits(few) + wrong_bits(many)
+    end
+    show "{tried} numbers' bits counted and found both ways: {wrong} wrong"
+    show "{count_ones(0)} {count_ones(-1)} {count_ones(255)}, {first_one(0)} {first_one(-1)} {first_one(40)}, {last_one(0)} {last_one(-1)} {last_one(40)}"
+
+    -- The three checksums by the values they're known by (of "123456789": the first two
+    -- from every bit set, and turned over after; the third from nothing).
+    let known = bytes_of_text("123456789")
+    show hex_text(bits_xor(crc32c_over(known, 1, 9, 4294967295), 4294967295), 8)
+    show hex_text(bits_xor(crc32_over(known, 1, 9, 4294967295), 4294967295), 8)
+    show hex_text(crc16_over(known, 1, 9, 0), 4)
+    var d: list of byte = []
+    repeat 3000 times
+        seed = add64(mul64(seed, 6364136223846793005), 1442695040888963407)
+        add(change d, shift_down(seed, 56))
+    end
+    var sums_wrong = 0
+    var stretches = 0
+    for each many in [0, 1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 63, 64, 65, 255, 256, 1000, 2048]
+        for place from 1 to 9
+            let sum = low_bits(mul64(place * 7919 + many, 2654435761), 32)
+            stretches = stretches + 3
+            if crc32c_over(d, place, many, sum) is not sum_plain(d, place, many, sum, 2197175160) then
+                sums_wrong = sums_wrong + 1
+            end
+            if crc32_over(d, place, many, sum) is not sum_plain(d, place, many, sum, 3988292384) then
+                sums_wrong = sums_wrong + 1
+            end
+            if crc16_over(d, place, many, low_bits(sum, 16)) is not sum_plain(d, place, many, low_bits(sum, 16), 40961) then
+                sums_wrong = sums_wrong + 1
+            end
+        end
+    end
+    show "{stretches} stretches summed both ways: {sums_wrong} wrong"
+    -- (Carried on: a stretch in two pieces is the stretch in one. And no bytes at all give
+    -- the running value back, also from just past the end.)
+    let in_one = crc32c_over(d, 1, 3000, 4294967295)
+    let in_two = crc32c_over(d, 1235, 1766, crc32c_over(d, 1, 1234, 4294967295))
+    show "{in_one is in_two} {crc32c_over(d, 3001, 0, 77)} {crc16_over(d, 1, 0, 65535)}"
+
+    -- Dividing: numbers that fit in 32 bits, that just don't, and below nothing.
+    let tops = [
+        0,
+        1,
+        7,
+        4294967295,
+        4294967296,
+        4294967297,
+        9223372036854775807,
+        -1,
+        -7,
+        -4294967295,
+        -4294967296,
+    ]
+    let unders = [1, 2, 3, 7, 4294967295, 4294967296, 4294967297, -1, -2, -3, -4294967296]
+    var lines = 0
+    var mixed = 0
+    for each a in tops
+        for each b in unders
+            let q = a div b
+            let r = a mod b
+            lines = lines + 1
+            mixed = bits_xor(mul64(mixed, 1099511628211), add64(mul64(q, 31), r))
+            if add64(mul64(q, b), r) is not a then
+                show "wrong: {a} by {b} gave {divided(a, b)}"
+            end
+        end
+    end
+    show "{lines} divisions: {mixed}"
+    show "{divided(4294967295, 4294967295)}, {divided(4294967296, 4294967295)}, {divided(-4294967295, 65536)}, {divided(1000000007, 86400)}"
+
+    -- What's said when bytes that aren't there are asked for.
+    show crc32c_over(d, 2990, 12, 0)
+end

@@ -2200,6 +2200,7 @@ fn on_cores(n: usize, work: &(dyn Fn(usize) + Sync)) {
 }
 
 fn main() {
+    host_parts::processor();
     // As many cores as the computer has (`BRAVO_CORES=1` for none but this one).
     let cores = std::env::var("BRAVO_CORES").ok().and_then(|c| c.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
     if cores > 1 {

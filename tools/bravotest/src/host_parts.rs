@@ -33,6 +33,23 @@ pub fn with_machine_code(make: fn(&mut Code)) {
     sure();
 }
 
+/// The checksum CRC-32C by this computer's own instruction where it has one, for Bravo's
+/// `crc32c_over`, as the kernel says at its start (`math::check::set_hardware`, which holds
+/// the instruction to the tables first); `BRAVO_PLAIN_SUMS=1` leaves it to the tables. True
+/// if the instruction is in use.
+pub fn processor() -> bool {
+    if std::env::var_os("BRAVO_PLAIN_SUMS").is_some() {
+        return false;
+    }
+    #[cfg(target_arch = "aarch64")]
+    let has = std::arch::is_aarch64_feature_detected!("crc");
+    #[cfg(target_arch = "x86_64")]
+    let has = std::arch::is_x86_feature_detected!("sse4.2");
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    let has = false;
+    bravotest::math::check::set_hardware(has)
+}
+
 /// `BRAVO_SURE=1`: every Bravo program the tool runs from now on is made sure of, each time
 /// its machine code comes back: nothing left in the room past its frames (`run::SURE`).
 pub fn sure() {
