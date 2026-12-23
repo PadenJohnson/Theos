@@ -1156,11 +1156,20 @@ program's are 64: each sum is one IEEE 754 operation, rounded to nearest, never 
 with another, and where IEEE 754 leaves a choice the shader's words don't (`max` is its
 first number unless the second is larger or the first isn't a number, `min` likewise; an
 answer that isn't a number is one plain "not a number"). So the processor gives the same
-bits on every computer, with one exception that's Theos's own doing: it has a PC's
-processor take numbers too small to be normal (below about 1e-38) as nought, for speed,
-and an ARM one keep them, so a shader's number that small is nought on the one and
-itself on the other. No dot's colour can show it. And a number divided by nought is
+bits on every computer, with one exception that's Theos's own doing: on a PC its kernel
+has the processor take numbers too small to be normal (below about 1e-38) as nought, for
+speed in its own work, where apps there, and everything on ARM, keep them; so a shader's
+number that small is nought in the one place and itself in the others. No dot's colour
+can show it. And a number divided by nought is
 infinity, as chips have it, where a program stops.
+
+**The processor's own code** (ARM, since 23 December 2026). Where there's a code maker
+for the processor, the row of sums is made into machine code that works out four dots at
+a time, and the 3D core runs that. The code maker is a Bravo program too
+(`src/g3d/makers/arm64.bravo`): it's handed the instructions and gives back the code as a
+list of bytes, each of the processor's instructions put together with `machine`'s words
+for bits. A shader with a power, a sine, a cosine or a tangent in it, or one that holds
+more than 19 numbers at once, has no such code made and is worked out the plain way.
 
 **Held to the Rust.** The 3D core's lit shader is written this way
 (`src/g3d/shaders/lit.bravo`, with `space.bravo` beside it), and `tools/g3dtest shade`

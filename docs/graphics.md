@@ -103,10 +103,17 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
      looked at every word first;
    - the processor works the instructions out, and the 3D core's lit shader written this
      way gives the Rust one's picture bit for bit, on a PC's processor and on an ARM one.
-   **Left of it:** the processor's own machine code made from the instructions (the
-   processor takes 1.4 to 3.2 times as long with a Bravo shader as with the Rust one until
-   then, and it's the first code maker, the model for the chips'); the other shaders;
-   and the way in itself.
+   **The second stage is done for ARM processors** (23 December, late night;
+   docs/development.md, "The processor's own code for a shader"): the first code maker,
+   and the model for the chips'. It's a Bravo program (`src/g3d/makers/arm64.bravo`)
+   that's handed a stage's instructions and gives back the processor's machine code,
+   four dots to an instruction; the 3D core runs that in place of working the
+   instructions out, with the same bits. The lit shader written in Bravo then takes 0.79
+   to 1.35 times the Rust one's time (1.4 to 3.3 before). **A chip's code maker is the
+   same kind of program:** instructions in, that chip's code out, written in Bravo, held
+   to the processor's picture.
+   **Left of the part:** the code maker for a PC's processor; Theos's own shaders made
+   ahead when Theos is built; the other shaders; and the way in itself.
 2. **Intel further**: Ivy Bridge finished (shaders by the chip, nothing copied back, the
    desktop's windows as layers), then Haswell, then Broadwell to Comet Lake, then Ice
    Lake to Raptor Lake. The most computers for the least in the way.

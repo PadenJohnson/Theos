@@ -129,6 +129,7 @@ may point the other way now.)
 - [The processor's own instructions as words of `machine` (2026-12-22, night)](#the-processors-own-instructions-as-words-of-machine-2026-12-22-night)
 - [A Bravo app as it was (2026-12-23, last)](#a-bravo-app-as-it-was-2026-12-23-last)
 - [Shaders written in Bravo, drawn by the processor (2026-12-23, night)](#shaders-written-in-bravo-drawn-by-the-processor-2026-12-23-night)
+- [The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late night)](#the-processors-own-code-for-a-shader-made-by-a-code-maker-written-in-bravo-2026-12-23-late-night)
 
 **Games and 3D**
 
@@ -321,7 +322,7 @@ Boot options (`--cmdline`):
 | `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
 | `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
 | `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
-| `selftest=shade` | The 3D core's lit shader written in Bravo, made into instructions by this kernel and worked out by this processor, against the one written in Rust: nine pictures of three solids, every dot the same bit for bit; then two sums that are the same on a PC and on an ARM computer ("selftest: shade PASSED (...; sums ...)"; "Shaders written in Bravo, drawn by the processor") |
+| `selftest=shade` | The 3D core's lit shader written in Bravo, made into instructions by this kernel and worked out by this processor, against the one written in Rust: nine pictures of three solids, every dot the same bit for bit; then two sums, the first the same on a PC and on an ARM computer and the second one of two ("selftest: shade PASSED (...; sums ...)"; "Shaders written in Bravo, drawn by the processor"). The Terminal's `selftest` ends with the same check where apps run, and there draws again with the processor's own code |
 | `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED"); then 16-bit floats through the processor's own conversions ("selftest: half PASSED"; F16C on a PC: QEMU's `--cpu max` has it), the natural voice's convolution with 16-bit weights against 32-bit ("selftest: the voice's 16-bit weights PASSED") and the filter with 16-bit planes against 32-bit ("selftest: grain in 16 bits PASSED") |
 | `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
@@ -7093,15 +7094,17 @@ looseness, and was closed: the larger of two numbers was the processor's own (Ru
 ARM, and a result that isn't a number has a different pattern on each; the words now say
 exactly what the larger and the smaller are (the first unless the second is larger, or
 smaller, or the first isn't a number) and give one plain "not a number". That changed
-neither sum. The second was the cause: Theos itself has a PC's processor take numbers
+neither sum. The second was the cause: Theos's kernel has a PC's processor take numbers
 too small to be normal (below about 1e-38) as nought, because on Intel's and AMD's an
 operation on one takes a hundred times as long (`cpu::tiny_as_zero`), and leaves an ARM
 one to keep them; the lit shader's highlight is a 32nd power and goes that small in 6 of
 those 16,000 numbers. `g3dtest shade` works the same dots out on this Raspberry Pi both
-ways, its processor set as a PC's for the second: `371aafdd78bcc02a` and
+ways, its processor set as the kernel sets a PC's for the second: `371aafdd78bcc02a` and
 `2942531a148e2a0d`, the two kernels' sums exactly. So the working out is the same bits
 on both kinds of processor, and what differs is one setting of Theos's own, which no
-dot's colour can show (a dot has 256 steps of each colour).
+dot's colour can show (a dot has 256 steps of each colour). (An app on a PC is given the
+processor as it comes, and keeps such numbers: the Terminal's self-test there, a day's
+work later, said the ARM sum.)
 
 **What it costs** (`g3dtest shade bench`, this Raspberry Pi 4, one core, 960 by 600):
 
@@ -7139,6 +7142,93 @@ something the shader is given is worked out for every dot both ways, where it co
 decided once for the drawing; a number written in a shader goes from 64 bits to 32 by
 way of the nearest 64-bit number, which for a rare number is one step off the nearest
 32-bit one.
+
+## The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late night)
+
+The second stage of "the part every maker's graphics driver needs". The first left the
+processor working a shader's instructions out by telling them apart, 1.4 to 3.2 times as
+slow as the Rust shader. Here the instructions are made into the processor's own machine
+code, so there's nothing to tell apart; and the program that makes it is itself written
+in Bravo (the rule of 23 December: nothing new in Rust). It's the first of the code
+makers, and the others, one for each maker's chips, will be written the same way: a
+Bravo program that's handed a shader's instructions and gives back a chip's code.
+
+**The code maker** is `src/g3d/makers/arm64.bravo` (303 lines), for 64-bit ARM
+processors. Its `made(placed, places)` is handed one stage's instructions as the 3D core
+has placed them (`Stage::placed`: six whole numbers each: what to do, which of what it
+works from are numbers kept once for the drawing, the answer's place, and the three it
+works from) and gives back machine code as a list of bytes, or none where it has no
+instruction for something (a power, a sine, cosine or tangent, or more than 19 places):
+such a stage is worked out the plain way, as before.
+
+The code works out **four dots at a time**: the processor's NEON registers hold four
+32-bit numbers each, and one of its instructions adds, multiplies, divides or takes the
+square root of all four. A place is a register (v0 to v7 and v16 to v26; v8 to v15 are
+the caller's to keep), three more are worked in, one holds 1.0 and one "not a number". A
+number kept once for the drawing is fetched into a register four times over when it's
+needed. What the words leave no choice about is done exactly so: the larger of two is
+four instructions (which is larger, is the first a number at all, either of those, then
+the one or the other chosen bit by bit), a comparison gives all ones and is made 1.0 or
+0.0, an answer that isn't a number is given as the one plain "not a number". Looking in a
+picture is the one thing the processor has no instruction for: every place is written to
+its row, the 3D core's own function is called for the four spots, and the places are
+read back. Each of the processor's instructions was taken from this computer's assembler
+(`as`, then `objdump`) rather than from memory, the fixed ones compared word for word.
+
+**The 3D core runs it** (`src/g3d/shade.rs`): `Stage::set_made` takes the code, and both
+`work` (a run of dots) and `work_one` (a dot by itself, as a run of one) use it from then
+on. It's called as C code is, with the rows of what the stage is handed, the numbers kept
+once, the rows for the answers, rows to work in, and the function that looks in
+pictures.
+
+**Held to the working out it stands for.** `g3dtest shade` (24 checks now): the lit
+shader's 36 pictures drawn by the instructions worked out and by the processor's own
+code (860 bytes for a corner's 80 instructions, 1,168 for a dot's 107): the same, every
+bit of every dot, a run of dots at a time and a dot at a time. Then 3,000 made-up
+shaders, of every instruction the maker has code for in random order, on numbers of
+every sort (noughts of both signs, the very small and the very big, infinity, what isn't
+a number), a run of 1 to 64 dots and a dot by itself: 2,501 got code of the processor's
+own (the rest held more than 19 numbers at once), and every answer of every dot was the
+same bits both ways. The code gave the right bits the first time it was run. Every check
+of `g3dtest`: 310, none failed; of `bravotest`, which holds the code maker to the
+standard form and the checker and asks it for a sum and for a sine: 1,161, none failed.
+
+**Inside Theos.** An app can have machine code put where it may be run (`theos_app::
+code`, as Bravo's own programs do); the kernel can't, having none made as it runs. So the
+check is shared (`src/shadecheck.rs`): the kernel's `selftest=shade` holds the Bravo
+shader to the Rust one as before, and the Terminal's `selftest` ends by doing the same
+and then drawing the pictures again with the processor's own code, made there by the
+code maker run by the app's own Bravo (three pictures there, not nine: an app does it in
+one go of its own, which mustn't be long on a slow computer). On the ARM kernel in the
+test machine: `bravo selftest: ok    shaders: 3 pictures, 18466 dots, each the Rust
+shader's bit for bit and the same again by 2028 bytes of the processor's own code, made
+by the code maker written in Bravo`. On the emulated PC the same step passes with the
+instructions worked out, there being no code maker for its processor yet (and the whole
+self-test takes eight minutes there, under emulation).
+
+**What it costs now** (`g3dtest shade bench`, this Raspberry Pi 4, one core, 960 by 600):
+
+| | The Rust shader | Bravo, instructions worked out | Bravo, the processor's own code | |
+|---|---|---|---|---|
+| A cube (12 triangles, 148,172 dots), plain | 23.2 ms | 36.3 ms | 18.4 ms | 0.79 times the Rust |
+| The same with a picture on it | 42.3 ms | 57.0 ms | 38.1 ms | 0.90 times |
+| A ball of 9,216 triangles (229,413 dots), plain | 41.1 ms | 135.3 ms | 55.5 ms | 1.35 times |
+| The same with a picture on it | 70.8 ms | 171.4 ms | 90.7 ms | 1.28 times |
+
+Where triangles are big the shader written in Bravo is now quicker than the one written
+in Rust, which colours a dot at a time. On the finely made ball it's a third slower:
+there a run is under ten dots and a tenth of the dots come singly, and each call has its
+own cost (the registers the caller keeps, put by and brought back; the rows set up; for a
+single dot, four worked out to use one).
+
+**Not done.** The PC's processor has no code maker yet: there the instructions are
+worked out the plain way. Nothing of Theos draws with a Bravo shader yet. Theos's own
+shaders could be made into their instructions and both processors' code when Theos is
+built, as the kernel's parts are, so nothing is made as it starts; that isn't done, and
+the kernel can't use code made as it runs. A stage that holds more than 19 numbers at
+once, or has a power or a sine in it, gets no code (its places could go to rows, and
+those functions be called as the picture's is). A corner is worked out by itself, as a
+run of one.
 
 # Games and 3D
 
