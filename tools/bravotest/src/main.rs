@@ -1669,6 +1669,43 @@ fn shaders_are_right(score: &mut Score) {
     let mut names: Vec<String> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".bravo")).map(String::from)).collect()).unwrap_or_default();
     names.sort();
     score.check("shaders: the library of space and the lit shader are there", names.iter().any(|n| n == "space") && names.iter().any(|n| n == "lit"), || format!("{:?}", names));
+    // The code makers, written in Bravo too (`src/g3d/makers`: a shader's instructions made
+    // a processor's own code; what their code works out is `g3dtest shade`'s to hold to the
+    // instructions): each in the standard form and passing the checker, and each making
+    // nothing of what it has no instruction for.
+    let makers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/makers");
+    let mut maker_names: Vec<String> = std::fs::read_dir(&makers).map(|d| d.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".bravo")).map(String::from)).collect()).unwrap_or_default();
+    maker_names.sort();
+    score.check("shaders: the code maker for ARM is there", maker_names.iter().any(|n| n == "arm64"), || format!("{:?}", maker_names));
+    for name in &maker_names {
+        let source = std::fs::read_to_string(makers.join(format!("{}.bravo", name))).unwrap_or_default();
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("makers/{} is in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => score.check(&format!("makers/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+        }
+        match bravo::compile(&source) {
+            Err(problems) => score.check(&format!("makers: {} passes the checker", name), false, || problems[0].to_string()),
+            Ok(code) => {
+                score.check(&format!("makers: {} passes the checker", name), true, String::new);
+                // One instruction it has code for (two numbers added and given as the first
+                // answer), and the same with a sine in it, which it has none for.
+                let ask = |placed: Vec<i64>| {
+                    let args = vec![Value::List(bravo::share::Counted::new(Items(placed.into_iter().map(Value::Whole).collect()))), Value::Whole(3)];
+                    let mut out = Out::new(1 << 28);
+                    match bravo::run::call(&code, "made", args, &mut out, Limits::default()) {
+                        Ok(Value::Bytes(b)) => Ok(b.0.len()),
+                        Ok(_) => Err(String::from("it gave something that isn't bytes")),
+                        Err(s) => Err(format!("stopped at line {}: {}", s.line, s.message)),
+                    }
+                };
+                let plain = vec![1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 10, 0, 2, 0, 1, 0, 60, 0, 0, 0, 2, 0];
+                let mut with_sine = plain.clone();
+                with_sine.splice(18..18, [25, 0, 2, 2, 0, 0]);
+                let (made, none) = (ask(plain), ask(with_sine));
+                score.check(&format!("makers: {} makes code for a sum, and none for a sine", name), matches!((&made, &none), (Ok(n), Ok(0)) if *n > 0 && *n % 4 == 0), || format!("{:?} {:?}", made, none));
+            }
+        }
+    }
     for name in &names {
         let source = std::fs::read_to_string(dir.join(format!("{}.bravo", name))).unwrap_or_default();
         match bravo::format(&source) {

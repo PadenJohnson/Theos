@@ -12,6 +12,143 @@ use super::{check, Frame};
 
 pub const SPACE: &str = include_str!("../../../src/g3d/shaders/space.bravo");
 pub const LIT: &str = include_str!("../../../src/g3d/shaders/lit.bravo");
+/// The code maker for a 64-bit ARM processor, written in Bravo.
+pub const ARM64: &str = include_str!("../../../src/g3d/makers/arm64.bravo");
+
+/// Memory that machine code can be run from, as `bravotest` has it.
+#[path = "../../bravotest/src/runnable.rs"]
+mod runnable;
+
+/// Whoever runs the code maker: it has nothing to ask for, and what it shows is said.
+struct Nobody;
+
+impl super::bravo::run::Host for Nobody {
+    fn show(&mut self, line: &str) {
+        println!("      (the code maker: {})", line);
+    }
+}
+
+/// The processor's own code for a stage, made by the code maker written in Bravo for this
+/// kind of processor and put where it can be run; the stage uses it from then on. How many
+/// bytes of it there are (none: the maker makes none for these instructions, or this
+/// isn't a processor there's a maker for).
+fn give_code(maker: Option<&super::bravo::code::Code>, stage: &mut super::g3d::shade::Stage) -> Option<usize> {
+    use super::bravo::run::{Items, Limits, Value};
+    use super::bravo::share::Counted;
+    let (placed, places) = stage.placed();
+    let args = vec![Value::List(Counted::new(Items(placed.iter().map(|n| Value::Whole(*n)).collect()))), Value::Whole(places as i64)];
+    let bytes = match super::bravo::run::call(maker?, "made", args, &mut Nobody, Limits::default()) {
+        Ok(Value::Bytes(bytes)) => bytes.0.clone(),
+        Ok(_) => return None,
+        Err(stopped) => panic!("the code maker stopped at line {}: {}", stopped.line, stopped.message),
+    };
+    if bytes.is_empty() {
+        return None;
+    }
+    let at = runnable::runnable(&bytes)?;
+    // SAFETY: what the checks below are for: the code is held to `Stage::work`, bit for bit.
+    unsafe { stage.set_made(core::mem::transmute::<usize, super::g3d::shade::Made>(at)) };
+    Some(bytes.len())
+}
+
+/// The code maker for the processor this is run on, checked and ready to be asked.
+fn maker() -> Option<super::bravo::code::Code> {
+    if !cfg!(target_arch = "aarch64") {
+        return None;
+    }
+    match super::bravo::compile(ARM64) {
+        Ok(code) => Some(code),
+        Err(problems) => panic!("the code maker for ARM: {}", problems[0]),
+    }
+}
+
+/// A shader's words made up: a corner's stage that hands on what it's brought, and a dot's
+/// stage of `long` instructions chosen by `roll`, each working from numbers made before
+/// it, of the kinds it needs: what `Program::read` lets through, and nothing the code
+/// maker has no instruction for.
+fn made_up(roll: &mut dyn FnMut() -> u64, long: usize, pictures: bool) -> Vec<u32> {
+    use super::g3d::shade::{op, MAGIC, VERSION};
+    let (given, carried) = (1 + roll() as usize % 6, 1 + roll() as usize % 8);
+    // The corner's: four numbers for the place, and each carried number from what's brought.
+    let mut corner: Vec<[u32; 5]> = Vec::new();
+    for k in 0..8u32 {
+        corner.push([op::IN, k, k, 0, 0]);
+    }
+    for k in 0..4 + carried as u32 {
+        corner.push([op::OUT, 0, k, k % 8, 0]);
+    }
+    // The dot's.
+    let mut dot: Vec<[u32; 5]> = Vec::new();
+    let (mut numbers, mut truths): (Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new());
+    let mut made = 0u32;
+    for k in 0..carried as u32 {
+        dot.push([op::IN, made, k, 0, 0]);
+        numbers.push(made);
+        made += 1;
+    }
+    for k in 0..given as u32 {
+        dot.push([op::GIVEN, made, k, 0, 0]);
+        numbers.push(made);
+        made += 1;
+    }
+    for v in [0.0f32, -0.0, 1.0, 0.5, -2.5, 1e-30, 3e38, f32::INFINITY, f32::NAN, 1e-42] {
+        if roll() % 3 == 0 {
+            dot.push([op::CONST, made, v.to_bits(), 0, 0]);
+            numbers.push(made);
+            made += 1;
+        }
+    }
+    dot.push([op::FRONT, made, 0, 0, 0]);
+    truths.push(made);
+    made += 1;
+    for _ in 0..long {
+        let mut any = |of: &Vec<u32>| of[(roll() % of.len() as u64) as usize];
+        let (a, b, c) = (any(&numbers), any(&numbers), any(&numbers));
+        let (s, t, u) = (any(&truths), any(&truths), any(&truths));
+        let (code, x, y, z, truth, wide) = match roll() % 24 {
+            0 => (op::ADD, a, b, 0, false, 1),
+            1 => (op::SUB, a, b, 0, false, 1),
+            2 | 3 => (op::MUL, a, b, 0, false, 1),
+            4 => (op::DIV, a, b, 0, false, 1),
+            5 => (op::MIN, a, b, 0, false, 1),
+            6 => (op::MAX, a, b, 0, false, 1),
+            7 => (op::NEG, a, 0, 0, false, 1),
+            8 => (op::ABS, a, 0, 0, false, 1),
+            9 => (op::SQRT, a, 0, 0, false, 1),
+            10 => (op::FLOOR, a, 0, 0, false, 1),
+            11 => (op::CEIL, a, 0, 0, false, 1),
+            12 | 13 => (op::CHOOSE, s, a, b, false, 1),
+            14 => (op::LT, a, b, 0, true, 1),
+            15 => (op::LE, a, b, 0, true, 1),
+            16 => (op::EQ, a, b, 0, true, 1),
+            17 => (op::NE, a, b, 0, true, 1),
+            18 => (op::AND, s, t, 0, true, 1),
+            19 => (op::OR, s, t, 0, true, 1),
+            20 => (op::NOT, s, 0, 0, true, 1),
+            21 => (op::CHOOSE, s, t, u, true, 1),
+            22 if pictures => (op::PICTURE, 0, a, c, false, 4),
+            _ => (op::ADD, a, c, 0, false, 1),
+        };
+        dot.push([code, made, x, y, z]);
+        for k in 0..wide {
+            if truth { truths.push(made + k) } else { numbers.push(made + k) }
+        }
+        made += wide;
+    }
+    for k in 0..4u32 {
+        // (The later numbers oftener: what's worked out last is what's most worth looking at.)
+        let from = numbers[numbers.len() - 1 - (roll() % numbers.len().min(6) as u64) as usize];
+        dot.push([op::OUT, 0, k, from, 0]);
+    }
+    if roll() % 2 == 0 {
+        dot.push([op::OUT, 0, 4, truths[truths.len() - 1 - (roll() % truths.len().min(4) as u64) as usize], 0]);
+    }
+    let mut words = vec![MAGIC, VERSION, given as u32, pictures as u32, 8, carried as u32, 8, corner.len() as u32, made, dot.len() as u32];
+    for i in corner.iter().chain(dot.iter()) {
+        words.extend_from_slice(i);
+    }
+    words
+}
 
 /// A shader's text made ready, with Bravo's space library where it asks for it.
 pub fn made(source: &str, name: &str) -> Result<(super::bravo::shade::Shader, Program), String> {
@@ -263,12 +400,110 @@ pub fn shaders(bench: bool) {
     }
     check(&format!("20000 damaged shaders: {} turned down, {} worked out without harm", turned_down, ran), turned_down + ran == 20_000 && turned_down > 0, (turned_down, ran));
 
+    // The processor's own code, made from the instructions by a code maker written in Bravo
+    // (`src/g3d/makers`): held to the working out it stands for, bit for bit.
+    let maker = maker();
+    let mut quick = Program::read(&shader.words).expect("the same words as before");
+    let coded = (give_code(maker.as_ref(), &mut quick.corner), give_code(maker.as_ref(), &mut quick.dot));
+    if maker.is_some() {
+        check("the code maker written in Bravo makes this processor's own code for the lit shader's two stages", coded.0.is_some() && coded.1.is_some(), coded);
+        println!("      ({} bytes of it for a corner's {} instructions, {} for a dot's {})", coded.0.unwrap_or(0), program.corner.len().1, coded.1.unwrap_or(0), program.dot.len().1);
+        let (mut wrong, mut wrong_singly, mut pictures_drawn) = (0, 0, 0);
+        for (_, mesh) in &solids {
+            for (_, pictured, shine, pipe) in ways {
+                for angle in [0.3f32, 1.1, 2.6] {
+                    let lit = lit_for(mesh, w, h, angle, pictured.then_some((&texture, sampler)), shine);
+                    let given = given_for(&shader, &lit);
+                    let pictures = [(&texture, sampler)];
+                    let pictures: &[(&Texture, Sampler)] = if pictured { &pictures } else { &[] };
+                    let (plain, made) = (Drawn::new(&program, &given, pictures).expect("as many numbers"), Drawn::new(&quick, &given, pictures).expect("as many numbers"));
+                    for runs in [true, false] {
+                        g3d::use_runs(runs);
+                        let (mut a, mut b) = (Frame::new(w, h), Frame::new(w, h));
+                        a.draw(pipe, &plain, &mesh.vertices, Some(&mesh.indices));
+                        b.draw(pipe, &made, &mesh.vertices, Some(&mesh.indices));
+                        if differ(&a, &b).0 != 0 || !same_depths(&a, &b) {
+                            if runs { wrong += 1 } else { wrong_singly += 1 }
+                        }
+                    }
+                    pictures_drawn += 1;
+                }
+            }
+        }
+        g3d::use_runs(true);
+        check(&format!("the processor's own code gives what the instructions worked out give, bit for bit ({} pictures, a run of dots at a time)", pictures_drawn), wrong == 0, wrong);
+        check("and a dot at a time", wrong_singly == 0, wrong_singly);
+
+        // Made-up shaders, of every instruction the maker has code for, on numbers of every
+        // sort (noughts of both signs, the very small and the very big, infinity, what
+        // isn't a number): each answer of each dot the same bits both ways.
+        let (mut tried, mut coded, mut wrong, mut first) = (0, 0, 0, String::new());
+        let specials = [0.0f32, -0.0, 1.0, -1.0, 0.25, 3.5, -7.75, 1e-30, -1e-30, 1e-42, 3e38, -3e38, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 123456.78];
+        for round in 0..3000 {
+            let pictured = round % 5 == 0;
+            let long = 4 + (roll() % 60) as usize;
+            let words = made_up(&mut roll, long, pictured);
+            let (plain, mut quick) = match (Program::read(&words), Program::read(&words)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(why), _) | (_, Err(why)) => {
+                    wrong += 1;
+                    if first.is_empty() {
+                        first = format!("round {}: made-up words turned down: {}", round, why);
+                    }
+                    continue;
+                }
+            };
+            tried += 1;
+            if give_code(maker.as_ref(), &mut quick.dot).is_none() {
+                continue;
+            }
+            coded += 1;
+            let given: Vec<f32> = (0..plain.given).map(|_| if roll() % 4 == 0 { specials[(roll() % specials.len() as u64) as usize] } else { (roll() % 2001) as f32 / 250.0 - 4.0 }).collect();
+            let (mut ones_a, mut ones_b) = (vec![0.0f32; plain.dot.ones()], vec![0.0f32; quick.dot.ones()]);
+            plain.dot.ones_for(&given, &mut ones_a);
+            quick.dot.ones_for(&given, &mut ones_b);
+            let n = 1 + (roll() % 64) as usize;
+            let mut inputs = [[0.0f32; g3d::shade::RUN]; g3d::shade::CARRIED_MOST];
+            for row in inputs.iter_mut().take(plain.carried) {
+                for v in row.iter_mut().take(n) {
+                    *v = if roll() % 4 == 0 { specials[(roll() % specials.len() as u64) as usize] } else { (roll() % 4001) as f32 / 500.0 - 4.0 };
+                }
+            }
+            let front = roll() % 2 == 0;
+            let pictures = [(&texture, sampler)];
+            let pictures: &[(&Texture, Sampler)] = if pictured { &pictures } else { &[] };
+            let (mut a, mut b) = ([[7.0f32; g3d::shade::RUN]; 5], [[7.0f32; g3d::shade::RUN]; 5]);
+            plain.dot.work(n, &inputs, &ones_a, front, pictures, &mut a);
+            quick.dot.work(n, &inputs, &ones_b, front, pictures, &mut b);
+            let same = (0..5).all(|row| (0..n).all(|k| a[row][k].to_bits() == b[row][k].to_bits()));
+            // (And the first dot by itself, the other way each has of working one out.)
+            let ins: Vec<f32> = (0..g3d::shade::CARRIED_MOST).map(|row| inputs[row][0]).collect();
+            let (mut one_a, mut one_b) = ([7.0f32; 5], [7.0f32; 5]);
+            plain.dot.work_one(&ins, &ones_a, front, pictures, &mut one_a);
+            quick.dot.work_one(&ins, &ones_b, front, pictures, &mut one_b);
+            let same_one = (0..5).all(|row| one_a[row].to_bits() == one_b[row].to_bits() && one_a[row].to_bits() == a[row][0].to_bits());
+            if !same || !same_one {
+                wrong += 1;
+                if first.is_empty() {
+                    let at = (0..5).flat_map(|row| (0..n).map(move |k| (row, k))).find(|(row, k)| a[*row][*k].to_bits() != b[*row][*k].to_bits());
+                    first = format!("round {}: {} dots, {:?} (answer, dot) differs: {:?}; one by itself {:?} against {:?}", round, n, at, at.map(|(row, k)| (a[row][k], b[row][k])), one_a, one_b);
+                }
+            }
+        }
+        check(&format!("{} made-up shaders ({} with code of the processor's own) give the same bits both ways, a run of dots and a dot by itself", tried, coded), wrong == 0 && coded > 2000, (wrong, first));
+
+        // What the maker has no instruction for is worked out the other way, as before.
+        let with_sine = made(&with("    return Dot(red: sin(carried.place.x), green: power(carried.place.y, 2.0), blue: 0.5, solid: 1.0)\n"), "sine").map(|(_, mut p)| give_code(maker.as_ref(), &mut p.dot));
+        check("a shader with a sine in it gets no code of the processor's own, and is worked out as before", matches!(with_sine, Ok(None)), with_sine);
+    }
+
     // The dot's stage by itself on 4,000 made-up dots, summed bit by bit, as `selftest=shade`
     // sums it inside Theos (`src/main.rs`): the sum is the same wherever the working out
-    // is. Theos has a PC's processor take numbers too small to be normal (below about
-    // 1e-38) as nought, and an ARM one keep them, and the lit shader's highlight (a 32nd
-    // power) goes that small: so there are two sums, and here both are worked out, the
-    // second with this processor set as a PC's is. No dot's colour differs by it.
+    // is. On a PC Theos's kernel has the processor take numbers too small to be normal
+    // (below about 1e-38) as nought, where apps there, and everything on ARM, keep them,
+    // and the lit shader's highlight (a 32nd power) goes that small: so there are two
+    // sums, and here both are worked out, the second with this processor set as the
+    // kernel sets a PC's. No dot's colour differs by it.
     let mut given = vec![0.0f32; shader.given_len];
     for (k, g) in given.iter_mut().enumerate() {
         *g = ((k * 37 % 19) as f32 - 9.0) / 7.0;
@@ -306,7 +541,7 @@ pub fn shaders(bench: bool) {
     let as_nought: Option<(u64, usize)> = None;
     match as_nought {
         Some((nought, left)) => {
-            println!("      (the dot's stage on 4000 made-up dots sums to {:016x} with numbers too small to be normal kept, {} of its {} numbers being that small; to {:016x} with them taken as nought, as Theos has a PC's processor take them)", kept, tiny, 16000, nought);
+            println!("      (the dot's stage on 4000 made-up dots sums to {:016x} with numbers too small to be normal kept, {} of its {} numbers being that small; to {:016x} with them taken as nought, as Theos's kernel has a PC's processor take them)", kept, tiny, 16000, nought);
             check("with the smallest numbers taken as nought the sum is another, and none of them is left", nought != kept && left == 0 && tiny > 0, (left, tiny));
         }
         None => println!("      (the dot's stage on 4000 made-up dots sums to {:016x}, {} of its numbers too small to be normal)", kept, tiny),
@@ -334,6 +569,10 @@ pub fn shaders(bench: bool) {
                 (best, frame.lit())
             };
             g3d::use_runs(true);
+            let quickly = Drawn::new(&quick, &given, if pictured { &pictures } else { &[] }).expect("as many numbers as it wants");
+            let (made_code, _) = time(&|f| {
+                let _ = f.draw(&Pipeline::SOLID, &quickly, &mesh.vertices, Some(&mesh.indices));
+            });
             let (rust, dots) = time(&|f| {
                 let _ = f.draw(&Pipeline::SOLID, &lit, &mesh.vertices, Some(&mesh.indices));
             });
@@ -345,7 +584,7 @@ pub fn shaders(bench: bool) {
                 let _ = f.draw(&Pipeline::SOLID, &drawn, &mesh.vertices, Some(&mesh.indices));
             });
             g3d::use_runs(true);
-            println!("{} {} at {}x{} ({} dots, {} corners), one core: the Rust shader {:.1} ms; the Bravo shader {:.1} ms a run at a time ({:.1} times), {:.1} ms a dot at a time", solid, what, w, h, dots, mesh.vertices.len(), rust, bravo, bravo / rust, bravo_singly);
+            println!("{} {} at {}x{} ({} dots, {} corners), one core: the Rust shader {:.1} ms; the Bravo shader {:.1} ms a run at a time ({:.1} times), {:.1} ms a dot at a time{}", solid, what, w, h, dots, mesh.vertices.len(), rust, bravo, bravo / rust, bravo_singly, if quick.dot.has_made() { format!("; with the processor's own code {:.1} ms ({:.2} times the Rust shader's)", made_code, made_code / rust) } else { String::new() });
         }
     }
     g3d::use_runs(true);
