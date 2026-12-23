@@ -42,6 +42,7 @@ may point the other way now.)
 - [The kernel without overflow checks, tried (2026-12-22, late)](#the-kernel-without-overflow-checks-tried-2026-12-22-late)
 - [How it feels, measured (2026-12-23)](#how-it-feels-measured-2026-12-23)
 - [An update that can't break the computer (2026-12-23)](#an-update-that-cant-break-the-computer-2026-12-23)
+- [What a long turn went on, and a test machine that can be timed (2026-12-23, later)](#what-a-long-turn-went-on-and-a-test-machine-that-can-be-timed-2026-12-23-later)
 
 **What everything is built on**
 
@@ -296,7 +297,11 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
   matter.) QEMU writes a screenshot itself and the guest waits for it at its next device
   register, for seconds on a busy SD card: so the pictures are written into memory
   (`/dev/shm`) and made PNGs in the folder afterwards, and test.sh says when one took long
-  all the same. The log is still written to the folder as it comes.
+  all the same. The log goes the same way since later that day (Theos waits for each line
+  to be written): `serial.log` in the folder is a link into memory while the test runs,
+  and a file when it's over.
+- `--smp N`: QEMU has one core unless told. With one, apps that run separately take their
+  turns on the first core: to time their opening as on a real computer, `--smp 4`.
 - `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
   timer, the HPET or the 8259 interrupt controllers, as "legacy-free" PCs are.
 - `--cpu phenom` (or `core2duo`, `Opteron_G3`, ...): an older processor. The default one has
@@ -724,8 +729,15 @@ virtual machine at real speed, one screen of 800 by 600, the kernel the tests us
 | A game (Mines) from started to its first picture | 212 ms |
 | A search with nothing in storage to look through | under 3 ms |
 
-So on a slow processor the menu's glass is the first thing a person would feel, which is
-where to look next; and the same line in the E6530's and the Ryzen PC's next logs will
+**Two of these figures were wrong** (found the same day, later; "What a long turn went on",
+below). The 241 ms was the test machine's, not Theos's: Theos logs a line at the menu's
+first picture, QEMU wrote that line to an SD card that was busy, and Theos waited for it
+inside that very turn. With the log kept in memory the menu's slowest picture is 65 to 77
+ms, and usually 12 to 15. And the game's 212 ms was with one core, as the tests ran then;
+with the Pi's four it's 172. So the menu's glass is not something a person would feel on
+this processor, and I said it was.
+
+The same line in the E6530's and the Ryzen PC's next logs will
 say what a real screen of 1600 by 900, or 4K, costs. (The PC kernel in the test machine
 says 150 to 175 ms a picture: an emulated processor, and no measure of a PC.)
 
@@ -810,6 +822,82 @@ wrong, and Theos's own stick got a new kernel at every push with nothing to go b
 - A second kernel is 45 MB of the boot partition.
 - A stick or disk made before has the loader it was made with until that's replaced: its
   kernels are kept and marked all the same, and started as they always were.
+
+## What a long turn went on, and a test machine that can be timed (2026-12-23, later)
+
+Third on the list of what's slow to a person (22 December) was "nothing long on the core
+that reads the mouse": early in December the desktop had been up and deaf while photos
+were decoded there. Before moving anything, the measure of how it feels was taught to say
+what a long turn was spent on, and then the long turns were looked for. There weren't
+any. What was found instead was that the test machine itself couldn't be timed.
+
+**The measure names what a turn went on** (`feel::doing`). The main loop and the desktop
+say what they're doing as they go, 35 names in all ("USB devices", "looking through the
+library", "apps that run separately", "drawing", "sending the picture"): a name costs a
+look at the clock. A turn longer than a tenth of a second is said in the log as it
+happens, with what most of it went on, twelve a minute at most:
+
+```text
+feel: busy for 303 ms without looking at the keys or the pointer, 301 ms of it on sending the picture
+```
+
+and the minute's line, Settings > This PC and "Check this computer" name the longest the
+same way. On a real computer that's the whole of what there is to go by, and it's what a
+day of time stamps put in by hand gave here.
+
+**What was looked for, and not found.** On this Raspberry Pi 4's own processor (the ARM
+kernel as it's shipped, in a virtual machine at real speed, with one core unless it says
+four; the first row is the kernel the tests use):
+
+| | |
+|---|---|
+| The first minute after start, with the sample photos, and with a library that has something in every folder | no turn over a tenth of a second; the keys and the pointer waited 0.2 ms |
+| The Applications menu opened three times and a search typed, 800 by 600 | 34 pictures, usually 12 ms, the slowest 65; the keys waited 4.9 ms as a rule, 68 at most |
+| The same at 1280 by 800 | usually 15 ms, the slowest 77; waited 7.2 ms, 80 at most |
+| Sixteen apps, each opened at start with that library, four cores | no turn over a tenth of a second in any |
+| An app that runs separately, from started to its first picture, four cores | 99 ms (Clock) to 172 (Mines); Discover 500 |
+| The same with one core | 188 to 246 ms |
+
+So the item was out of date: what held the desktop up at start in early December has been
+moved since (the photos' small pictures are kept, apps run on other cores), and nothing is
+long on that core now on the slowest processor Theos runs on. Discover's half second to
+open is the one figure here a person would notice.
+
+**Three false alarms, all the test machine's.** Each looked like Theos standing still:
+
+1. *The pointer 0.7 s late, and "busy for 6.6 s"* (while the Steam Deck's touches were being
+   tried): QEMU writing a screenshot to the SD card, the guest waiting at its next device
+   register. Since then the pictures are written into memory.
+2. *Books taking 17.6 s to open*: a screenshot again, on a Pi that was swapping; the script
+   said so itself ("the picture took QEMU 8.3 s to write"). Opened again with no picture
+   in the middle: 180 ms.
+3. *"Busy for 6.0 s on the keys and the pointer" with the menu open*: no screenshot this
+   time. Theos had logged a line in that turn, and QEMU writes the log to the card as
+   Theos says each line, Theos waiting for it. Now the log is written into memory as well
+   (`test.sh`: the file in the output folder is a link while the test runs, and a file
+   again when it's over).
+
+The card was busy each time for the same reason: a kernel had just been built. With the
+pictures and the log in memory, the same sessions show no long turn. And the tests ran
+QEMU with one core unless told otherwise, where apps that run separately share the first
+core in turns: `--smp 4` for timing those.
+
+**Two faults of the measure itself, found on the way.**
+- An app's opening was timed to the first picture `Hosted::tick` saw fresh. A window being
+  opened is drawn every tick, and the drawing took the picture first: the Clock was timed
+  to its second picture (160 ms for 97), and Writer, Spreadsheets and Paint weren't timed
+  at all. Now whichever sees the first picture takes the time.
+- The table of names had room for 24, and from the twenty-fourth on every name's time was
+  added to that one: a slow picture on the emulated PC was said to have gone "on the
+  Family Pack". It has room for 48 now, and one more than that would be counted as "other
+  things", never under another's name. I had already changed the Family Pack's copying on
+  the strength of it (a piece sized by the drive's speed instead of half a megabyte a
+  turn); that came out again, unmeasured as it was.
+
+**Not done.** The pointer is still moved by the main loop: if a turn is ever long, it
+stands still. Whether a copy in the background (the Family Pack at a new stick's first
+start, half a megabyte a turn) makes long turns on a slow stick isn't measured; the
+measure will say so in a real log if it does ("... of it on the Family Pack").
 
 # What everything is built on
 
