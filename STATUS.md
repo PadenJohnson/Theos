@@ -1038,6 +1038,37 @@ here from its README and the notes in its source, not its code, in the order I'd
 
 Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
 
+### How it feels: what's slow to a person
+
+Asked on 22 December 2026: what feels bad or slow to a person, and how to put it right. What
+the measurements and the code say (nobody has sat down and timed Theos with a stopwatch
+on a real computer yet, which is the first thing on the list):
+
+1. **A measure of how it feels, on the real computer**: how long each picture takes while
+   something moves (the usual and the worst), from a key or a click to the screen
+   changing, to open each app, for each key typed into a search; written to the log and by
+   "Check this computer". Everything below is judged by it.
+2. **The kernel built without overflow checks, tried and timed**: a sum that's checked
+   can't be done eight at a time in the processor's wide registers, so every plain loop
+   pays; one layer of the voice took 69 ms in Theos and 32 ms in a tool on the same Pi.
+   Tried on the Pi's own processor first (real speed), and kept or not by what it shows.
+3. **Nothing long on the core that reads the mouse**: in the test machine early in
+   December the desktop was up and didn't answer while photos were decoded and the library
+   read on that core; searching and a workbook's working out are there too. Looked
+   through and handed to the other cores.
+4. **Films on a PC**: a 1,080-line film got 19 to 24 of its 24 pictures a second on the
+   E6530 and stuttered (9 December; its tile columns go to several cores since, and no
+   log from there has shown the film again). The PC's decoders still do their filters and
+   transforms a number at a time: wide instructions there.
+5. **The voice's first word**: about two seconds of quiet before a reading starts on a slow
+   processor (The voice, 1).
+6. **What moved to Bravo and is felt**: a search of 5,000 names takes 106 ms a key (20 in
+   Rust), a workbook's 599 formulas 103 ms the first time (4 in Rust). The compiler
+   before more of what runs often moves (What I'd do next, 2).
+7. **Drawing by the processor on every PC**: dragging and scrolling on a 4K screen, and
+   tearing; 3D in a small window at 24 ms a picture on a Pi. A graphics chip doing it
+   (Graphics, 1; the Steam Deck's is the one to begin with).
+
 ### The Steam Deck
 
 Asked for on 22 December 2026, for both models (the OLED one is at hand). Nothing built
