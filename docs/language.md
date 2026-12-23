@@ -960,11 +960,13 @@ end
 | | |
 |---|---|
 | Bits | `bits_and(a, b)`, `bits_or(a, b)`, `bits_xor(a, b)`, `bits_not(a)`: a whole number's 64 bits, bit by bit; `shift_left(a, places)` (bits pushed off the top are gone) and `shift_right(a, places)` (which keeps the sign, as halving does), from 0 to 63 places; `low_bits(a, count)`: its lowest so many bits and nothing else, which is how a sum is kept to what a byte, or 16 or 32 bits, can hold |
+| Bits counted and found | what a processor has an instruction of its own for: `count_ones(a)`: how many of the 64 bits are 1; `first_one(a)`: the place of the lowest bit that's 1, counted from 0 (64 when none is), which finds the first free place in a map of bits; `last_one(a)`: the place of the highest (-1 when none is), which is how many bits a number needs, less one |
 | 64 bits without a sign | as hardware and firmware count: `add64(a, b)`, `sub64(a, b)`, `mul64(a, b)` go round past the top rather than stop the program; `div64(a, b)` and `mod64(a, b)` divide as unsigned (by nought stops the program); `below64(a, b)`: whether a is below b, unsigned; `shift_down(a, places)` moves bits down with noughts coming in at the top (0 to 63 places); `unsigned_text(a)` writes it in figures, `hex_text(a, digits)` in hex capitals with at least so many digits |
 | Bytes read as numbers | `unsigned(bytes, place, count)`: so many bytes (1 to 8) from a place as a whole number, the lowest first, as PCs keep them; `signed(...)` the same where the top bit means minus; `unsigned_big(...)` and `signed_big(...)` where the highest byte comes first (as networks and some files keep them); `float_at(bytes, place)` four bytes as a number, `double_at(bytes, place)` eight |
 | Bytes read as words | `text_at(bytes, place, count)`: so many bytes as a text (UTF-8; what isn't shows as the mark for that) |
 | Some of the bytes | `bytes_at(bytes, place, count)`: so many bytes from a place (none to all of them) as a list of bytes of its own |
 | Numbers and words made bytes | `bytes_of(n, count)` a whole number as so many bytes, lowest first (it has to fit); `bytes_of_big(n, count)` highest first; `bytes_of_text(words)`; `float_bytes(n)` four bytes, `double_bytes(n)` eight |
+| Checksums | over so many bytes from a place, carried on from a running value (so a row can be summed in pieces): `crc32c_over(bytes, place, count, sum)`, the CRC-32C that Linux drives and iSCSI use, by the processor's own instruction where it has one (eight bytes at a time); `crc32_over(...)`, the CRC-32 of zip files, PNG pictures and partition tables; `crc16_over(...)`, the CRC-16 of older Linux drives. The running value goes in and comes out as it is: the usual CRC-32 of some bytes is `crc32_over` from 4294967295, with every bit of the answer turned over |
 | Files as bytes | `read_bytes(file)`: a file's bytes (a maybe: nothing if there's none), from the program's own folder as `store` reads it, up to a million bytes; `write_bytes(file, bytes)` |
 | The computer | `cores()`: how many processor cores it has; `memory()` and `memory_free()`: how many bytes of memory, and how many aren't in use; `battery()`: how full its battery is, from 0 to 100 (a maybe: nothing on a computer without one) |
 
@@ -977,6 +979,10 @@ lists of bytes and of 16- and 32-bit numbers are made (`list of int16`, `list of
 the rest (`uint32`, `float32`, `array 16 of byte`) are still only designed: until then
 `low_bits` does their work. The words for bits are worked out as sums are, by
 instructions and machine code (since 18 December 2026): an engine's loops are full of them.
+The words for bits counted and found are one to four of the processor's instructions each
+(since 22 December 2026); on a PC whose processor has none for counting bits (before about
+2008) the interpreter's own code counts them. A checksum's running value is a whole number
+from 0 to 4294967295 (65535 for `crc16_over`): anything else stops the program.
 
 ### firmware
 

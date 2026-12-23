@@ -731,7 +731,10 @@ end
 `read_bytes(file)` gives a file's bytes (or nothing, if there's no such file) and
 `write_bytes(file, bytes)` writes one, in the program's own folder. `unsigned` and
 `signed` read so many bytes as a number with the lowest first; `unsigned_big` and
-`signed_big` with the highest first. `cores()`, `memory()`, `memory_free()` and
+`signed_big` with the highest first. `count_ones` says how many of a number's bits are 1,
+`first_one` and `last_one` where the lowest and the highest of them are (counted from 0);
+`crc32c_over`, `crc32_over` and `crc16_over` are the checksums that drives and files
+carry, worked out over as many bytes as you say. `cores()`, `memory()`, `memory_free()` and
 `battery()` say what the computer has.
 
 ## Apps
@@ -1196,6 +1199,8 @@ What every program has:
 - `bits_and(a, b)`, `bits_or(a, b)`, `bits_xor(a, b)`, `bits_not(a)`: a whole number's bits, bit by bit
 - `shift_left(a, places)`, `shift_right(a, places)`: its bits moved up or down
 - `low_bits(a, count)`: its lowest so many bits
+- `count_ones(a)`: how many of its 64 bits are 1
+- `first_one(a)`, `last_one(a)`: the place of its lowest and its highest bit that's 1, counted from 0 (64 and -1 when none is)
 - `unsigned(bytes, place, count)`: bytes from a place as a whole number, lowest first
 - `signed(bytes, place, count)`: the same where the top bit means minus
 - `unsigned_big(bytes, place, count)`, `signed_big(bytes, place, count)`: highest first
@@ -1209,6 +1214,7 @@ What every program has:
 - `bytes_of(n, count)`, `bytes_of_big(n, count)`: a whole number as bytes
 - `bytes_of_text(words)`: a text as bytes
 - `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes
+- `crc32c_over(bytes, place, count, sum)`, `crc32_over(bytes, place, count, sum)`, `crc16_over(bytes, place, count, sum)`: a checksum over bytes from a place, carried on from a running value
 - `read_bytes(file)`: a file's bytes (a maybe)
 - `write_bytes(file, bytes)`: a file written from bytes
 - `cores()`: how many processor cores the computer has

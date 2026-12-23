@@ -122,6 +122,7 @@ may point the other way now.)
 - [A part's answer handed to Rust as it is (2026-12-22, late night)](#a-parts-answer-handed-to-rust-as-it-is-2026-12-22-late-night)
 - [ext2/3/4's writing in Bravo (2026-12-22, last)](#ext234s-writing-in-bravo-2026-12-22-last)
 - [Machine code: which places are read again, said exactly (2026-12-22, evening)](#machine-code-which-places-are-read-again-said-exactly-2026-12-22-evening)
+- [The processor's own instructions as words of `machine` (2026-12-22, night)](#the-processors-own-instructions-as-words-of-machine-2026-12-22-night)
 
 **Games and 3D**
 
@@ -6496,6 +6497,105 @@ shows). Every check of `bravotest`: 1,072, none failed, with machine code made s
 57,580 steps the same. The spreadsheet's formulas: 586 formulas, 592 fills and 3,103
 help checks the same. The kernel's own `selftest=parts` and its copy test on the PC and
 the ARM kernels, whose parts are this machine code.
+
+## The processor's own instructions as words of `machine` (2026-12-22, night)
+
+Asked that day: are things quicker run as 16-bit or 32-bit instructions than as 64-bit,
+and is anything quicker still. The answer given: a narrower mode of the processor isn't
+quicker (64-bit mode has twice the registers on a PC); narrower numbers in memory are,
+because more of them fit in the processor's cache, which Bravo's lists of bytes and the
+16-bit drawing filter already use; dividing is the one sum that is slower in 64 bits on
+older PCs; and quicker than any of it are the instructions made for one job. Then:
+"please complete the last thing recommended", which was those as words of `machine`.
+
+**The words.**
+
+- `count_ones(a)`, `first_one(a)`, `last_one(a)`: how many of a whole number's 64 bits
+  are 1, and the place of the lowest and of the highest (64 and -1 when none is). Three
+  operations of the instruction set (`OnesW`, `FirstW`, `LastW`, each of one number: the
+  other side of the sum is written out as nought), so the interpreter does them as it
+  does sums and machine code makes them: on ARM `fmov`, `cnt`, `addv`, `fmov` for the
+  count (its vector unit counts a byte at a time), `rbit` and `clz` for the lowest,
+  `clz` and a subtraction for the highest; on a PC `popcnt`, and `bsf` or `bsr` with a
+  conditional move for the answer when no bit is set. A PC's processor from before about
+  2008 has no `popcnt`, and a kernel part's machine code is made when Theos is built, not
+  where it runs: so machine code asks first (a bit of `Ctx::can`, which whoever runs the
+  program fills in from the processor once) and hands that one instruction to the
+  interpreter's own code if the answer is no.
+- `crc32c_over(bytes, place, count, sum)`, `crc32_over(...)`, `crc16_over(...)`: a checksum
+  over so many bytes from a place, carried on from a running value. The mathematics core
+  does them (`math::check`, eight tables each), and CRC-32C by the processor's own
+  instruction where it has one (SSE4.2's `crc32` on a PC, the CRC extension's `crc32cx`
+  on ARM: eight bytes an instruction). As with AES, the instruction is used only once
+  whoever starts Theos has said the processor has it and it has agreed with the tables
+  (`set_hardware`: 4,816 stretches, of every length to 300 from every start within
+  eight); the kernel's log says which (`cpu: CRC-32C by the processor's own instruction
+  (it agreed with the tables)`). A running value that couldn't be one stops the program.
+- Dividing on a PC: when both numbers are from 0 to 4,294,967,295 (which a division's
+  nearly always are) the 32-bit instruction is used, which processors made until about
+  2019 do in a half to a quarter of the 64-bit one's time. Five more instructions decide.
+  (Not timed here: the test machine's emulated processor doesn't show it.)
+- Found beside them: `bits_and(n, 255)` and its like (keeping the lowest bits) was two
+  instructions on ARM and is one (`ubfx`).
+
+The kept form of a program's machine code is format 7 for it.
+
+**Measured** (a Raspberry Pi 4):
+
+| | |
+|---|---|
+| CRC-32C over a megabyte, by the processor's instruction | 0.20 ns a byte |
+| the same by the mathematics core's tables (Rust) | 2.64 ns a byte |
+| the same by the ext part's table loop in Bravo | 16.5 ns a byte |
+| The word asked for 4 to 64 bytes | 383 to 394 ns each time, whatever the length |
+| The part's loop over 4, 16, 32, 48, 64 bytes | 85, 190, 339, 479, 618 ns |
+| A block of 4,096 bytes: the loop, then the word | 35.9, then 0.95 thousandths of a millisecond |
+| The ext writer, 1,514 files onto ext4; 300 onto ext4; 300 into an indexed folder | 775, 181, 271 ms before; 720, 170, 261 after |
+| The same onto ext2 and ext3, which keep no such checksums | 653, 660 ms before; 663, 663 after |
+
+So the instruction is eighty times the Bravo loop, and what's left of a checksum is the
+asking: a word of `machine` that Rust works out costs about 390 ns to ask however little
+it does (machine code calls the interpreter's code, which works the word's tree out,
+finds the word by its name and counts what it's given against the program's memory). The
+ext part therefore sums fewer than 48 bytes itself and asks for the rest
+(`ext_sums.bravo`), and that asking is the next thing worth making short: every part asks
+such words all the time. The writer is 4 to 7% quicker onto a volume with checksums (with
+the tables in place of the instruction, 732 and 172 ms: the instruction itself is a
+sixtieth of it), which is what the profile had said and not what I'd said before taking
+it.
+
+**In the ext writer.** Its checksums go through the word, and its two searches of a
+bitmap (a free inode, free blocks) find the first bit that isn't set in a byte with
+`first_one` where they tried each bit in turn. The searches gain little by it: they
+already passed over full bytes a byte at a time, and to pass over eight at once needs a
+number read out of eight bytes in one instruction, which is the piece after this.
+
+**Checked.** Three programs, each run by the interpreter alone, with machine code, kept as
+bytes and read back, and under the watching build: `native_bit_words` (6,264 numbers' bits
+counted and found by the words and by a loop over every bit: single bits, all but one,
+runs, sparse and dense numbers made up; the three checksums by the values they're known
+by, E3069283, CBF43926 and BB3D of "123456789", and against a bit at a time on 162
+stretches of 0 to 2,048 bytes from every start within nine; a stretch summed in two
+pieces; 121 divisions of numbers at, across and far from 32 bits, above and below nothing,
+their answers also worked out apart from Bravo), `native_bit_search` (1,500 made-up
+bitmaps, full, empty and between, of lengths that aren't whole bytes: 80,935 searches a
+bit at a time and a byte at a time, always the same), and `stop_checksum` (what's said of
+a running value that can't be one). The mathematics tool holds the processor's
+instruction to a bit at a time and to the tables on 4,800 stretches and on a megabyte,
+and with it switched off again. Every check of `bravotest`: 1,093, none failed, machine
+code made sure of. The ext writer's part with its checksums and searches through the
+words: every function asked one at a time and all 37 volumes written both ways, every
+answer and every byte the Rust's, each disk clean by `e2fsck`; the same under the
+watching build on the ext4 volumes. The ACPI part on 94 computers' firmware and the
+spreadsheet's formulas: the same as the Rust, as before. In the test machine: the
+Terminal's `selftest` on the PC kernel, 27 programs now, all the same with x86 machine
+code as the interpreter alone shows, on a processor without the instruction for counting
+bits (the interpreter's code counts) and on one with it; the PC kernel says "with
+tables" on the first and "by the processor's own instruction (it agreed with the
+tables)" on the second, and the ARM kernel says the second on this Pi; the kernel's
+copy test onto ext4, ext2 and ext3 drives as a PC, and onto ext4, a big indexed folder
+and a drive with the older CRC-16 as an ARM computer (its checksums by the
+instruction): all right, each drive clean by `e2fsck`.
 
 # Games and 3D
 

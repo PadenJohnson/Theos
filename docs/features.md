@@ -1180,7 +1180,11 @@ Kids mode.
     `mean`, `median`, `spread`, `tally`. `use machine` (new) is for the computer itself: a
     whole number's bits, bytes read as numbers and words and put together again (which is
     what files of other makes are written in), a file read and written as bytes, and how
-    many cores, how much memory and how full a battery the computer has. What each sub-language has:
+    many cores, how much memory and how full a battery the computer has; and (since 22
+    December 2026) what a processor has an instruction of its own for: a number's bits
+    counted, its lowest and highest set bit found, and the checksums drives and files
+    carry (CRC-32C by the processor's own instruction where it has one: eighty times a
+    loop written in Bravo, measured on a Raspberry Pi 4). What each sub-language has:
     [language.md](language.md).
   - **Your programs in the Applications menu (new).** **Menu** puts the program you're
     writing into the Applications menu, in a folder called **My programs** that appears
