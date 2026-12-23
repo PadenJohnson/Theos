@@ -64,11 +64,10 @@ ways. **Its next log**, the lines to read:
 
 - Raspberry Pi 4, Pi 400 and Pi 5 ([docs/raspberry-pi.md](docs/raspberry-pi.md)), and a
   Pi's own random-number generator (mixed in, counted as nothing until seen working)
-- 32-bit UEFI computers (some tablets and mini PCs, the first Intel Macs)
 - Processors and motherboards beyond the two above (sensors, speed control, cores without
   MWAIT)
-- NVMe drives behind Intel VMD; RAID volumes made by Linux's mdadm; writing to Linux and
-  Mac drives, with a real Mac or NAS drive
+- NVMe drives behind Intel VMD; RAID volumes made by Linux's mdadm; writing to Linux
+  drives, with a real NAS drive; reading a real Mac drive
 - A real phone over USB; real printers and scanners; real USB sound devices; laptop
   touchpads on I2C
 - A second monitor on Intel graphics other than the E6530's VGA socket; NVIDIA HDMI and DVI
@@ -82,6 +81,31 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Simpler for a home computer** (22 December; asked, and chosen from what the code
+  showed): Theos never ran virtual machines, so there was none of that to take out. Three
+  things a family's computer doesn't need went: keeping devices to Theos's memory (Intel
+  VT-d: its file, its trial at every start, its line in the settings and in Settings, its
+  step of the checkup, which has fourteen now), writing to Mac drives (they're read as
+  before, and say "Theos only reads Mac (HFS+) drives"), and starting on 32-bit UEFI (one
+  loader build fewer at every test and push; its code stays, being the old BIOS's loader's
+  too). The kernel's Rust is 2,008 lines shorter. Kept, each asked about: page table
+  isolation, the apps as separate programs, old PCs, RAID volumes, BitLocker. None of it
+  makes Theos quicker to use, and that was said: what's gained is less to keep right and
+  to rewrite in Bravo. Checked on both kernels: a Mac drive read end to end (1,515 files),
+  a Mac drive attached to be written left byte for byte as it was while a Linux drive
+  beside it took the copies, a PC that lists VT-d started and checked, settings with the
+  old line read and written back without it.
+- **Machine code: which places are read again, said exactly** (22 December, evening): an
+  instruction that changes a list in place, or shows or asks something, was taken to read
+  every place of its function's frame, so loops in the same function wrote working values
+  to memory each round that nothing read (382 such instructions in the ACPI part, 216 in
+  the formulas). They now say what they read. A loop in a program written the ordinary
+  way, in the function that shows what it found, is 1.2 to 1.9 times as quick (a
+  checksum over bytes: 65 of the processor's instructions a byte, now 41); the kernel's
+  parts are no quicker for it, their time being elsewhere. The watching build of the
+  tests now spoils every place said not to be read again, and found one that was: how a
+  `for each change` loop stands, read when a failure cuts the loop short (older than
+  today, and harmless as machine code stood; now said).
 - **ext2/3/4's writing in Bravo** (22 December, last; the hardest file-system piece that
   was still Rust): what Theos writes to a Linux volume when it adds a file or a folder is
   worked out by a kernel part, `extwrite.bravo` (87 functions: the superblock's counts,
@@ -437,7 +461,7 @@ Newest first; each has its account, with figures, in
 - **Zooming in Photos, the volume on the taskbar, a more real beach in Experiments, and a
   sixth way to light the laptop's HDMI** (17 December).
 - **Safety and quiet** (17 December): page table isolation on processors open to Meltdown,
-  VT-d keeping devices to Theos's memory, sound by interrupt, waking by deadline (91
+  VT-d keeping devices to Theos's memory (taken out again on 22 December), sound by interrupt, waking by deadline (91
   wake-ups a minute idle, from 2,004), devices that interrupt instead of being asked, the
   firmware's deeper idle state measured, SMEP and UMIP, Secure Boot's state said, and Check
   this computer.
@@ -497,6 +521,14 @@ Newest first; each has its account, with figures, in
   quicker where it's slower, the compiler first, since that's every part's speed at once.
   (So parts no longer wait for Bravo to be as quick, as "Bravo all the way" above had it;
   that reading is mine.)
+- **Only what a home computer needs** (22 December 2026, asked and chosen): Theos never ran
+  virtual machines and has no code for it. Taken out: keeping devices to Theos's memory
+  (Intel VT-d), writing to Mac drives (they're still read), and starting on 32-bit UEFI.
+  Kept, each looked at and chosen: page table isolation on processors open to Meltdown;
+  apps as separate programs (the Rust apps need it now, and programs from elsewhere would
+  later); old PCs (starting by BIOS, IDE disks, USB 1.1); RAID volumes; BitLocker drives.
+  None of the three taken out cost speed anyone would notice while running: what's
+  gained is less to keep right, to try on real computers and to rewrite in Bravo.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -512,8 +544,17 @@ Across everything below, in this order:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
    frames that cost what they use (22 December: the firmware interpreter a fifth to a half
-   quicker), and a part's answer handed to Rust as it is (that night: a folder's listing
-   a tenth to a quarter quicker). In the order I'd take what's left:
+   quicker), a part's answer handed to Rust as it is (that night: a folder's listing
+   a tenth to a quarter quicker), and which places are read again said exactly (that
+   evening: loops in a program written the ordinary way 1.2 to 1.9 times as quick, the
+   kernel's parts no different). In the order I'd take what's left:
+   - **the processor's own instruction for a job, as words of `machine`** (Speed, 5: the
+     checksum Linux drives use, bits counted, the first set bit found; asked for on 22
+     December, so it comes first);
+   - **each read of a list inside a loop**: the list's place and length kept in registers
+     for the loop (the checksum's table loop is 41 of the processor's instructions a
+     byte, a dozen of them finding the list again for each of its two reads), and a
+     number read out of two, four or eight bytes at once;
    - **what Rust makes for machine code**: each record, text and list a part makes is
      made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
      the values it makes and lets go of and their memory another 30%; a folder's names in
@@ -658,8 +699,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    Then the next five, by size (taken on 21 December, night), each held to the Rust it
    replaces: (a) the file systems (9,400 lines of Rust): FAT's and exFAT's writing (done
    that night), NTFS's reading (22 December, taken first as the hardest), ext2/3/4's
-   reading and then its writing (both that day), then partition tables, HFS+ (its reading
-   and its writing) and UDF, the copying of bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
+   reading and then its writing (both that day), then partition tables, HFS+'s reading
+   (its writing was taken out on 22 December) and UDF, the copying of bytes staying in Rust; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
@@ -728,6 +769,15 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
 4. **8-bit sums with dot-product instructions** (a Pi 5's Cortex-A76, Intel and AMD with
    VNNI), for the 3D core and the voice: none of the computers at hand has them, so it
    waits for one that can be measured.
+
+5. **The processor's own instruction for a job, as words of Bravo's `machine`** (asked
+   about on 22 December 2026): the checksum Linux drives use (CRC-32C: one instruction
+   for eight bytes on PCs since about 2008 and on a Pi 4, where the part's table loop takes
+   16.5 ns a byte), the bits in a number counted, the first set bit found (a free block in
+   a bitmap, sixty-four at a time). The compiler makes the instruction where the computer
+   has it and the plain loop where it hasn't, each held to the other on every input tried.
+   With it, dividing whole numbers that fit in 32 bits by the 32-bit instruction (two to
+   four times as quick on processors like the E6530's).
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
@@ -949,9 +999,8 @@ here from its README and the notes in its source, not its code, in the order I'd
    post-quantum one together.
 3. **PCID** where the processor has it (the E6530's has), so isolation's switches don't empty
    the address cache; then **SMAP** (Broadwell, 2014, and newer).
-4. **AMD's IOMMU** (AMD-Vi), for the Ryzen PC.
-5. **A Secure Boot try** with the signed image.
-6. **The check of this computer's safety steps on the Raspberry Pi** (its own registers).
+4. **A Secure Boot try** with the signed image.
+5. **The check of this computer's safety steps on the Raspberry Pi** (its own registers).
 
 ### Devices and storage
 
