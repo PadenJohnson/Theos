@@ -74,6 +74,11 @@ ways. **Its next log**, the lines to read:
   monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
 - Apps at Settings > Size's Large and Extra large on a real big screen (28 are drawn at its
   own pixels)
+- **The going back to the version before, on real firmware** (since 23 December): the
+  loader writes one byte to the boot partition through the firmware's own driver and reads
+  its keyboard as it starts. The log says which loader started Theos (`starts: the boot
+  loader keeps count ...`, or that it doesn't), `starts: on trial (Try 1)` at a new
+  version's first start, then `starts: this version has reached the desktop`
 - **A Steam Deck** (since 23 December): the desktop the right way up on its panel, which
   lies on its side, and touches landing where they're made. Its log should say `display:
   the firmware's picture is ...`, then `display: the panel stands otherwise in its case
@@ -88,6 +93,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **An update that can't break the computer** (23 December; not tried on a real computer):
+  until now a new kernel that couldn't start left a stick or a disk that couldn't either.
+  Now the kernel an update replaces is kept beside the new one (`boot/lastgood`), the boot
+  loader counts the new one's starts, and Theos says when it has reached the desktop. A
+  new one that doesn't get there is followed, at the next start and by itself, by the one
+  before, with a notice; it gets one more try, then the one before stays. A missing,
+  cut-short or damaged file is passed over the same way, and Down or Space held as Theos
+  starts gives the choice by hand. Tried in the test machine on both kinds of processor:
+  a good update, one that stops before the desktop over five starts, a damaged file, the
+  key, the loader as it was, and Theos's own update on four disks. A stick or disk with
+  none of this starts exactly as before.
 - **A screen that stands on its side: the Steam Deck's first stage** (23 December; not tried
   on a Deck): a computer that says it's a Steam Deck gets its desktop the right way up,
   1280 by 800, from the start-up bar to the screen Theos shows if it has to stop; drawn
@@ -1109,14 +1125,20 @@ on a real computer yet, which is the first thing on the list):
 ### Built differently: what other systems still carry
 
 Asked on 22 December 2026: what's old in other operating systems and software that hasn't
-been dealt with here. Six proposals, none decided:
+been dealt with here. Six proposals; the second is built, the others not decided (the
+first changes how every Bravo app behaves, and waits for a word):
 
 1. **Work never lost.** A Bravo app says what its state is, so Theos can keep that state as
    it changes: back exactly where it was after a failure or a power cut, and undo back
    through days. No Save button, no "unsaved changes". (Stands on storage that checks
    itself and can go back in time: Devices and storage, 1.)
-2. **An update that can't break the computer**: the last kernel that reached the desktop is
-   kept, and the loader goes back to it by itself when a new one doesn't get there.
+2. **An update that can't break the computer** (done, 23 December; taken first because it
+   stands alone; not tried on a real computer): the kernel an update replaces is kept, the
+   loader counts a new one's starts, and goes back by itself when the new one doesn't
+   reach the desktop (once, then one more try, then it stays); a missing or damaged file
+   the same; Down or Space held at the start to choose by hand. Left: the same for a
+   start by BIOS; proof kept for each computer rather than each stick; the loader on
+   sticks and disks made before (the stick at hand among them: asked first).
 3. **Tests in the language**: a function carries its examples and a slower, plain way of
    doing the same that it's held to, and Theos goes on trying both on new values while the
    computer has nothing to do.
