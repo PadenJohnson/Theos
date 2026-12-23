@@ -29,6 +29,11 @@ mod game;
 mod bravo;
 mod chip;
 mod shade;
+// The check of a Bravo shader that Theos itself makes (`selftest=shade`, the Terminal's
+// `selftest`): its made-up shaders and its way to the code makers are used here too.
+#[path = "../../../src/shadecheck.rs"]
+#[allow(dead_code)]
+mod shadecheck;
 
 use std::sync::Arc;
 
