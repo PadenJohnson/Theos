@@ -410,10 +410,21 @@ pub fn compile_for(source: &str, name: &str, beside: &Beside, stepping: bool) ->
 /// The same, noting each file the program uses and its text's hash.
 fn compile_noting(source: &str, name: &str, beside: &Beside, stepping: bool, used: &mut Vec<(String, [u8; 32])>) -> Result<Code, Vec<crate::bravo::Problem>> {
     crate::bravo::compile_for(source, name, &mut |wanted| {
-        let text = read_used(beside, wanted)?;
+        // (A file beside the program first; then Theos's own of that name, if it has one.)
+        let text = read_used(beside, wanted).or_else(|why| theos_own(wanted).map(String::from).ok_or(why))?;
         used.push((String::from(wanted), hash(&[text.as_bytes()])));
         Ok(text)
     }, stepping)
+}
+
+/// Files of Bravo that come with Theos, for any program to `use` by name: `space`, places,
+/// directions and the maps between spaces (what Theos's own shaders are written with,
+/// `src/g3d/shaders`).
+fn theos_own(wanted: &str) -> Option<&'static str> {
+    match wanted {
+        "space" => Some(include_str!("../../../src/g3d/shaders/space.bravo")),
+        _ => None,
+    }
 }
 
 /// The text of a file a program uses (`use "shapes"`), from beside it.
