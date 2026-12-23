@@ -1090,7 +1090,7 @@ impl Terminal {
             return false;
         }
         *at += 1;
-        let (verdict, good) = match crate::shadecheck::check(Some(&mut |bytes| theos_app::code(bytes)), 1, 100) {
+        let (verdict, good) = match crate::shadecheck::check(Some(&mut |bytes| theos_app::code(bytes)), 1, 100, Some(&|| theos_app::cpu::now_us())) {
             Ok(said) => (format!("ok    shaders: {}", said), true),
             Err(why) => (format!("FAIL  shaders: {}", why), false),
         };
