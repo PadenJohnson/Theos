@@ -606,18 +606,46 @@ Newest first; each has its account, with figures, in
   checked as far as the test machine can show.
 - **Graphics chips from every maker, used for all they can do** (23 December 2026, asked
   for): Intel's, AMD's, NVIDIA's and the rest, every generation that can be reached, with
-  the new laptops in mind whose processor and graphics are one chip. Where each stands
-  and the order they're taken in is in the to-do list under "Graphics chips".
+  the new laptops in mind whose processor and graphics are one chip (NVIDIA's RTX Spark
+  among them). Where each stands and the order: [docs/graphics.md](docs/graphics.md),
+  "Every maker's chips". Decided the same day: **the makers' own firmware is carried**
+  with Theos, clearly named (AMD's chips, NVIDIA's since 2014 and Intel's since 2022 do
+  nothing more without it); and **the shared part comes first**: shaders written in Bravo
+  and compiled for each chip, one way in for every maker's driver, each held pixel for
+  pixel to the processor's picture.
+- **The next version is 0.10, soon; 1.0 is for the day Theos is entirely Bravo** (23
+  December 2026). 0.10 at the next good stopping point after this week's work has been
+  tried on a real computer (the going back to the version before, the screen on its
+  side, the measure of how it feels). A version brings with it: the README's screenshots
+  and the feature list, release notes in plain words (with what hasn't been tried on a
+  real computer), the images for a PC and a Raspberry Pi, and the Family Pack. Theos is
+  about an eighth Bravo today: 44,000 lines, with 312,000 of Rust still to move.
+- **A Bravo app comes back as it was** (23 December 2026): Theos keeps an app's whole
+  state as it changes, and it's there when the app is opened again, and after a failure
+  or a power cut. Save stays, meaning "give this a name and a place". A program can mark
+  a value to start afresh each time. (The first of the six "built differently"
+  proposals; going back through days waits for storage that can.)
+- **The stick's boot loader is replaced** with the push of 23 December (asked first),
+  so the stick at hand goes back to the version before by itself too.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
 
 Across everything below, in this order:
 
-1. **The E6530's next log, and a register dump from Linux there** (no code: the dump is what
-   HDMI waits on; the log should show the installed Theos seeing the stick, the vault, a
-   Bravo program opened twice, and the EDID reader in Bravo).
-2. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
+1. **A try of this week's work on a real computer, then version 0.10** (decided 23
+   December): started from the stick, the log should say which boot loader started Theos
+   (`starts:`), how it felt (`feel:`) and where its graphics chip stands (`gpu: ...: Theos
+   ...`); on a Steam Deck, the lines in docs/hardware.md. Then 0.10 with its screenshots,
+   notes, images and Family Pack. With it, **the E6530's next log, and a register dump
+   from Linux there** (no code: the dump is what HDMI waits on; the log should show the
+   installed Theos seeing the stick, the vault, a Bravo program opened twice, and the
+   EDID reader in Bravo).
+2. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
+   shaders written in Bravo and compiled for each chip, the processor the first of them,
+   and one way in under the 3D core for any maker's driver.
+3. **A Bravo app comes back as it was** (decided 23 December; Built differently, 1).
+4. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
    the profiles say now (22 December, after the frames; the table of every part against
    the Rust is in docs/development.md, "Frames that cost what they use"). Done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
@@ -659,14 +687,14 @@ Across everything below, in this order:
    Where things stand against Rust: files read and written at its speed; a folder listed
    in 2.5 to 6.5 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
    to 17; the EDID reader 20; the songs' tags and a workbook's first working out 27.
-3. **The first sound of a reading sooner, finished** (The voice, 1).
-4. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
+5. **The first sound of a reading sooner, finished** (The voice, 1).
+6. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
-5. **The graphics chip doing the drawing** (Graphics, 1): the largest single gain, for games
-   and for the desktop; first, on the E6530, the 3D picture kept in the chip's memory instead
-   of copied back (10.4 ms of every picture there now).
-6. **Storage that checks itself and can go back in time** (Storage, 1).
-7. **Permissions for each app** (Safety, 1).
+7. **The graphics chip doing the drawing, on Intel's further** (Graphics, 1): the largest
+   single gain, for games and for the desktop; first, on the E6530, the 3D picture kept in
+   the chip's memory instead of copied back (10.4 ms of every picture there now).
+8. **Storage that checks itself and can go back in time** (Storage, 1).
+9. **Permissions for each app** (Safety, 1).
 
 ## To do
 
@@ -829,6 +857,14 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    the chip puts together; other chips (Sandy Bridge, and Haswell onwards, need their own
    states; NVIDIA and AMD 3D is much further off, their newer cards needing the makers'
    signed firmware).
+   **Every maker's chips** (asked for on 23 December; where each stands and the order are
+   in [docs/graphics.md](docs/graphics.md)): first the part they all need, shaders written
+   in Bravo and compiled for each chip, and one way in under the 3D core for any maker's
+   driver, each held to the processor's picture; then Intel further, AMD from the Steam
+   Deck, NVIDIA through its firmware (the RTX 3080, and the road to the Spark laptops),
+   the Raspberry Pi's, and virtio-gpu in the test machine. Theos now says of each chip it
+   finds what it does with it and what's in the way of more (the log's `gpu:` lines,
+   Settings > Display).
 2. **Smooth frames**: variable refresh rates and frames paced to the screen, for games.
 3. **Dithering where Theos rounds down**: on the display chip for 6-bit laptop panels, and
    sound's last step to 16 bits (for quality, not speed).
@@ -1144,13 +1180,15 @@ on a real computer yet, which is the first thing on the list):
 ### Built differently: what other systems still carry
 
 Asked on 22 December 2026: what's old in other operating systems and software that hasn't
-been dealt with here. Six proposals; the second is built, the others not decided (the
-first changes how every Bravo app behaves, and waits for a word):
+been dealt with here. Six proposals; the second is built, the first decided on 23
+December (below, and under "Decided"), the others not yet:
 
-1. **Work never lost.** A Bravo app says what its state is, so Theos can keep that state as
-   it changes: back exactly where it was after a failure or a power cut, and undo back
-   through days. No Save button, no "unsaved changes". (Stands on storage that checks
-   itself and can go back in time: Devices and storage, 1.)
+1. **Work never lost** (decided, 23 December; next to be built). A Bravo app says what
+   its state is, so Theos keeps that state as it changes: back exactly where it was when
+   it's opened again, and after a failure or a power cut. Save stays, meaning "give this
+   a name and a place"; a value can be marked to start afresh each time. Undo back
+   through days stands on storage that checks itself and can go back in time (Devices
+   and storage, 1), and comes after it.
 2. **An update that can't break the computer** (done, 23 December; taken first because it
    stands alone; not tried on a real computer): the kernel an update replaces is kept, the
    loader counts a new one's starts, and goes back by itself when the new one doesn't
