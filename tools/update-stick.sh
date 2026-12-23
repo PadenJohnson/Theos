@@ -19,6 +19,15 @@
 # to the one before if the new one doesn't reach the desktop (src/starts.rs,
 # loader/src/starts.rs). A stick whose loader is from before that starts the new kernel as
 # it always did; the kept kernel costs it nothing but room.
+#
+# The stick's boot loader is left as it is, unless THEOS_STICK_LOADER=1 says to replace it
+# (asked of the stick's owner first: with Secure Boot on, each PC then asks once to accept the
+# new loader, as when the stick was made). Then Theos's own loader on the stick
+# (EFI/BOOT/grubx64.efi behind shim, and its copy THEOS-SECURE-BOOT.efi at the top; on a
+# Raspberry Pi's stick EFI/BOOT/BOOTAA64.EFI) is replaced by the one tools/make-usb.sh
+# --kernels built: copied in beside the old one, checked, then switched; the old one is kept
+# on the stick as grubx64.old (BOOTAA64.old) and in ~/.cache/theos-stick-backup. A stick
+# that starts by Limine has no such file and is left alone.
 # Nothing else on THEOSBOOT is touched, and THEOS is never written. The log the stick carries is copied out first (to
 # $THEOS_STICK_LOGS, default ~/.cache/theos-stick-logs) so the last test run isn't lost.
 # Both partitions are unmounted at the end, so the stick can be pulled out straight away.
@@ -124,6 +133,43 @@ if [ ${#here[@]} -gt 0 ] && [ -z "$test_dir" ]; then
     say "the stick's log was copied to $dest"
   fi
 fi
+
+# The boot loader, when asked for (see above).
+new_loader() {
+  [ "${THEOS_STICK_LOADER:-}" = 1 ] || return 0
+  local src dst name copy
+  if [ "$kind" = PC ]; then
+    src=dist/theos-usb/EFI/BOOT/grubx64.efi dst=$mnt/EFI/BOOT/grubx64.efi name=grubx64
+  else
+    src=dist/theos-pi-usb/EFI/BOOT/BOOTAA64.EFI dst=$mnt/EFI/BOOT/BOOTAA64.EFI name=BOOTAA64
+  fi
+  src=${THEOS_STICK_LOADER_FILE:-$src}
+  if [ ! -f "$src" ]; then say "no new boot loader at $src (run $make first); the stick's is left as it is"; return 0; fi
+  if [ ! -f "$dst" ]; then say "this stick has no $(basename "$dst") (it starts by another loader); its loader is left as it is"; return 0; fi
+  # (Theos's own: it carries the mark its key follows.)
+  if ! grep -a -q "Theos kernel signing key" "$dst"; then say "the stick's $(basename "$dst") isn't Theos's own loader; left as it is"; return 0; fi
+  if cmp -s "$src" "$dst"; then say "the stick already has this boot loader"; return 0; fi
+  if [ -z "$test_dir" ]; then
+    copy=${THEOS_STICK_BACKUP:-$HOME/.cache/theos-stick-backup}/$(date +%Y-%m-%d_%H%M%S)_loader
+    mkdir -p "$copy" && cp "$dst" "$copy"/ && { [ ! -f "$mnt/THEOS-SECURE-BOOT.efi" ] || cp "$mnt/THEOS-SECURE-BOOT.efi" "$copy"/; }
+    say "the stick's boot loader was copied to $copy"
+  fi
+  cp "$src" "$dst.new" && sync
+  if ! cmp -s "$src" "$dst.new"; then
+    rm -f "$dst.new"
+    say "the new boot loader's copy on the stick didn't match; the old one is still there"
+    return 0
+  fi
+  cp "$dst" "$mnt/EFI/BOOT/$name.old" && sync
+  mv "$dst.new" "$dst" && sync
+  # (Its copy at the top, which a PC with Secure Boot on is shown to accept.)
+  if [ "$kind" = PC ] && [ -f "$mnt/THEOS-SECURE-BOOT.efi" ]; then
+    cp "$src" "$mnt/THEOS-SECURE-BOOT.new" && sync && cmp -s "$src" "$mnt/THEOS-SECURE-BOOT.new" && mv "$mnt/THEOS-SECURE-BOOT.new" "$mnt/THEOS-SECURE-BOOT.efi" && sync
+    rm -f "$mnt/THEOS-SECURE-BOOT.new"
+  fi
+  say "the stick has Theos's new boot loader (the one it had is beside it as $name.old); with Secure Boot on, a PC asks once to accept it"
+}
+new_loader
 
 if cmp -s "$kernel" "$mnt/boot/kernel"; then
   say "the stick ($disk) already has this Theos"

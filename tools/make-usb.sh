@@ -127,7 +127,16 @@ if [ "${1:-}" = --kernels ]; then
   put_kernel target/x86_64-theos/release/theos dist/theos-usb/boot/kernel
   pik=${PI_TARGET_DIR:-target}/aarch64-unknown-none/release/theos
   [ -f "$pik" ] && put_kernel "$pik" dist/theos-pi-usb/boot/kernel
-  echo "Ready: the sticks' kernels in dist/theos-usb/boot and dist/theos-pi-usb/boot"
+  # The sticks' boot loaders too, as a release makes them (seconds to build): beside the
+  # kernels, for tools/update-stick.sh to put on a stick when it's asked to
+  # (THEOS_STICK_LOADER=1). A stick's loader is otherwise left as it is.
+  mkdir -p dist/theos-usb/EFI/BOOT dist/theos-pi-usb/EFI/BOOT
+  put_loader x86_64-unknown-uefi dist/theos-usb/theosboot.efi
+  "$mkimg" add-sbat dist/theos-usb/theosboot.efi dist/theos-usb/EFI/BOOT/grubx64.efi secureboot/sbat.csv
+  rm dist/theos-usb/theosboot.efi
+  cp dist/theos-usb/EFI/BOOT/grubx64.efi dist/theos-usb/THEOS-SECURE-BOOT.efi
+  put_loader aarch64-unknown-uefi dist/theos-pi-usb/EFI/BOOT/BOOTAA64.EFI
+  echo "Ready: the sticks' kernels and boot loaders in dist/theos-usb and dist/theos-pi-usb"
   exit 0
 fi
 
