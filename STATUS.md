@@ -93,6 +93,14 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **What a long turn went on** (23 December, later): the measure of how it feels names what
+  Theos was doing whenever it didn't look at the keys or the pointer for more than a
+  tenth of a second ("301 ms of it on sending the picture"), in the log as it happens.
+  Looked for with it on a Pi 4's processor: nothing long at start, opening sixteen apps,
+  or in the Applications menu. Three apparent stalls of 6 to 18 seconds were all the test
+  machine (QEMU writing pictures and the log to a busy SD card while Theos waited): both
+  go to memory now, and yesterday's "241 ms" for the menu is put right to 65 to 77. An
+  app's opening is timed at its true first picture (0.10 to 0.17 s).
 - **An update that can't break the computer** (23 December; not tried on a real computer):
   until now a new kernel that couldn't start left a stick or a disk that couldn't either.
   Now the kernel an update replaces is kept beside the new one (`boot/lastgood`), the boot
@@ -596,6 +604,10 @@ Newest first; each has its account, with figures, in
   list under its name. A try on the real one, started from the Theos stick, may come
   later: until then each piece is built from the open documentation of its parts and
   checked as far as the test machine can show.
+- **Graphics chips from every maker, used for all they can do** (23 December 2026, asked
+  for): Intel's, AMD's, NVIDIA's and the rest, every generation that can be reached, with
+  the new laptops in mind whose processor and graphics are one chip. Where each stands
+  and the order they're taken in is in the to-do list under "Graphics chips".
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -1092,19 +1104,26 @@ on a real computer yet, which is the first thing on the list):
 
 1. **A measure of how it feels, on the real computer** (done, 23 December): how long each
    picture takes (the usual and the worst), from a key or a click to the screen, the
-   longest Theos didn't look, an app's opening, each search; in the log each minute, in
-   Settings > This PC and as a step of "Check this computer". On a Pi 4's processor: 7 ms
-   a picture, 27 with the Applications menu's glass open (241 at worst). What it says on
-   the E6530 and the Ryzen PC is the next thing to read, and the menu's glass on a slow
-   processor the first thing it found.
+   longest Theos didn't look and what that went on, an app's opening, each search; in the
+   log each minute and as each long turn happens, in Settings > This PC and as a step of
+   "Check this computer". On a Pi 4's processor: 7 ms a picture, 12 to 15 with the
+   Applications menu open (65 to 77 at worst). I first wrote 27 and 241 for the menu and
+   called its glass the first thing a person would feel: that was the test machine
+   waiting on its SD card, not Theos. What it says on the E6530 and the Ryzen PC is the
+   next thing to read.
 2. **The kernel built without overflow checks, tried and timed** (done that night, on the
    Pi's own processor with the kernel as shipped): the voice and a blur were about a tenth
    quicker, and what runs Bravo a third to a half slower, so the checks stay, and it was
    not the cheap, broad gain I'd thought it might be.
-3. **Nothing long on the core that reads the mouse**: in the test machine early in
-   December the desktop was up and didn't answer while photos were decoded and the library
-   read on that core; searching and a workbook's working out are there too. Looked
-   through and handed to the other cores.
+3. **Nothing long on the core that reads the mouse** (looked for, 23 December, and not
+   found): what held the desktop up at start early in December has been moved since. On a
+   Pi 4's processor nothing takes that core longer than a tenth of a second: not the
+   start, with photos and a full library, not opening any of sixteen apps, not the
+   Applications menu or a search. Apps that run separately show their first picture in
+   0.10 to 0.17 s with four cores (Discover half a second, the one to look at). Left: the
+   pointer is still moved by that core's loop, so a long turn, if one comes, holds it;
+   and a copy in the background does half a megabyte a turn whatever the drive's speed,
+   which may be long on a slow stick (not measured).
 4. **Films on a PC**: a 1,080-line film got 19 to 24 of its 24 pictures a second on the
    E6530 and stuttered (9 December; its tile columns go to several cores since, and no
    log from there has shown the film again). The PC's decoders still do their filters and
