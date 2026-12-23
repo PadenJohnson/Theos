@@ -70,6 +70,19 @@ pub trait Host {
     /// answer is the next thing the person does to it (the program waits for it here).
     /// `Err`: why there's no window, which stops the program with those words ("stopped",
     /// if it was stopped while it waited).
+    /// Whether an app's state is kept as the person uses it, and is there again when the
+    /// app is opened (`Machine::app_loop`): so where apps are really used. A host that says
+    /// yes answers `window` with `Event::Settled` a moment after it's told the state
+    /// `state_waits`, and has the `store` sub-language's files.
+    fn keeps_state(&mut self) -> bool {
+        false
+    }
+
+    /// The person has done something, and what the app remembers isn't kept yet: once two
+    /// seconds have passed with nothing more done, `window` is to answer `Event::Settled`.
+    /// (Told again at each thing done: the two seconds start again.)
+    fn state_waits(&mut self) {}
+
     fn window(&mut self, _title: &str, _size: (u32, u32), _inside: &[super::ui::Widget]) -> Result<super::ui::Event, String> {
         Err(String::from("this program is an app, and what's running it has no window to show it in"))
     }
@@ -198,11 +211,20 @@ pub struct Limits {
     /// place there has to hold nothing (`Stack`), and the program stops if one doesn't. For
     /// tests (the Terminal's `selftest`; `SURE` for a tool's every program).
     pub sure: bool,
+    /// How many steps (loop rounds and calls) an app that was opened as it was last used
+    /// may take in one go before the person has done anything in it. Past this it's
+    /// stopped, and what it remembered is set aside (`Machine::app_loop`): an app must
+    /// never be left unable to open by what was kept of it. (0: no such limit.)
+    pub trial: u64,
 }
+
+/// The usual `Limits::trial`: far more than any app takes to describe its window (the
+/// largest of Theos's own takes a few thousand), and a second or two of machine code.
+pub const TRIAL: u64 = 200_000_000;
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { depth: 10_000, ask_every: 20_000, share: true, native: true, sure: false }
+        Limits { depth: 10_000, ask_every: 20_000, share: true, native: true, sure: false, trial: TRIAL }
     }
 }
 
@@ -650,6 +672,12 @@ pub(super) fn stop<T>(line: u32, message: impl Into<String>) -> Res<T> {
     Err(Halt::Stop(alloc::boxed::Box::new(Stopped { line, message: message.into(), file: None })))
 }
 
+/// Why an app is stopped that was opened as it was last used and has taken more steps in one
+/// go than `Limits::trial` allows, with nothing done in it yet.
+const TRIAL_OVER: &str = "this went on far longer than an app takes, with nothing done in it yet";
+/// Said after why an app stopped, when what it remembered was set aside for it.
+const SET_ASIDE: &str = " (It had just been opened as it was last used, with nothing done in it yet: what it remembered has been set aside, and it starts as it's written the next time.)";
+
 /// (The checker lets nothing through that gets here.)
 pub(super) fn broken<T>() -> Res<T> {
     stop(0, "Bravo itself went wrong here (the checker let through something it shouldn't have)")
@@ -822,6 +850,10 @@ pub(super) struct Machine<'a> {
     /// the count at which it puts its task down for now (0: never).
     pub(super) worked: u64,
     pub(super) pause_at: u64,
+    /// An app that was opened as it was last used, with nothing done in it yet by the
+    /// person: the count of steps at which what it's doing now began (`app_loop`). What
+    /// takes more than `Limits::trial` from there is stopped.
+    trial_from: Option<u64>,
     /// It may share work out over the cores (a core that's doing a share of it may not),
     /// and has marked the program's own values for the other cores to read.
     pub(super) shares: bool,
@@ -1784,6 +1816,7 @@ impl<'a> Machine<'a> {
             believed: BTreeMap::new(),
             worked: 0,
             pause_at: 0,
+            trial_from: None,
             shares: false,
             shown: false,
             chance: 0x9E37_79B9_7F4A_7C15,
@@ -1825,6 +1858,9 @@ impl<'a> Machine<'a> {
         self.steps = 0;
         if !self.room.host.carry_on() {
             return stop(line, "stopped");
+        }
+        if self.trial_from.is_some_and(|from| self.limits.trial != 0 && self.worked - from >= self.limits.trial) {
+            return stop(line, TRIAL_OVER);
         }
         if may_pause && self.pause_at != 0 && self.worked >= self.pause_at {
             return Err(Halt::Pause);
@@ -1905,10 +1941,109 @@ impl<'a> Machine<'a> {
         done
     }
 
+    /// What the app remembers, as it was when it was last used: each thing of the state
+    /// that was kept, and is still of the type the program gives it, in place of what it
+    /// started as. Things marked `fresh` stay as they started. The words that were read
+    /// (so the same aren't written back), and whether anything was put back.
+    fn state_back(&mut self, app: &super::code::App) -> Res<(Option<Counted<String>>, bool)> {
+        let n = app.remembers as usize;
+        let file = Value::Text(Counted::new(String::from(super::keep::STATE_FILE)));
+        // (No storage, no such file, a host that can't say: the app starts as it's written.)
+        let Ok(Value::Text(words)) = self.room.host.kit("store", "read_file", core::slice::from_ref(&file)) else { return Ok((None, false)) };
+        self.room.takes(words.len() * 2 + HEAD).map_err(|e| at_line(e, app.line))?;
+        let things: Vec<(&str, &super::code::Type)> = (0..n)
+            .filter(|&k| !app.fresh.get(k).copied().unwrap_or(false))
+            .filter_map(|k| Some((app.names.iter().find(|name| name.slot as usize == k)?.name.as_str(), app.types.get(k)?)))
+            .collect();
+        let code = self.code;
+        let found = super::keep::read_state(code, &words, &things, &mut |e| self.eval(e, 0).ok());
+        let mut any = false;
+        for ((name, _), value) in things.iter().zip(found) {
+            let (Some(value), Some(k)) = (value, app.names.iter().find(|n| n.name == *name).map(|n| n.slot as usize)) else { continue };
+            if k < n {
+                self.stack[k] = value;
+                any = true;
+            }
+        }
+        Ok((Some(words), any))
+    }
+
+    /// What the app remembered, set aside: it was opened with it and stopped before the
+    /// person had done anything, so as far as anyone can tell it's what was kept that it
+    /// can't live with, and it would stop the same way every time it was opened. The words
+    /// are written back as notes, where nothing reads them as the state and the first lines
+    /// say why (`keep::state_aside`; if they can't be written back whole, lines that say so
+    /// are). Then the file is forgotten: where that puts it in a Recycle bin (a program's
+    /// own folder), it can be taken out again, and says for itself why it's there; where
+    /// nothing is forgotten (Theos's own apps), the notes stay until the state is next
+    /// kept. Whether either was done.
+    fn state_aside(&mut self, app: &super::code::App, there: &Option<Counted<String>>) -> bool {
+        let Some(words) = there else { return false };
+        let file = Value::Text(Counted::new(String::from(super::keep::STATE_FILE)));
+        let noted = [Some(words.as_str()), None].into_iter().any(|kept| {
+            let aside = Value::Text(Counted::new(super::keep::state_aside(&app.name, kept)));
+            self.room.host.kit("store", "write_file", &[file.clone(), aside]).is_ok()
+        });
+        let gone = self.room.host.kit("store", "forget", core::slice::from_ref(&file)).is_ok();
+        noted || gone
+    }
+
+    /// What the app remembers, kept: its words written to the program's folder, unless
+    /// they're the ones there already. A state that can't be kept (too big, no storage)
+    /// isn't, and the app goes on.
+    fn state_kept(&mut self, app: &super::code::App, there: &mut Option<Counted<String>>) {
+        let n = app.remembers as usize;
+        let things: Vec<(&str, &Value)> = (0..n)
+            .filter(|&k| !app.fresh.get(k).copied().unwrap_or(false))
+            .filter_map(|k| Some((app.names.iter().find(|name| name.slot as usize == k)?.name.as_str(), self.stack.get(k)?)))
+            .collect();
+        let Ok(words) = super::keep::write_state(self.code, &app.name, &things) else { return };
+        drop(things);
+        if there.as_ref().is_some_and(|t| t.as_str() == words) {
+            return;
+        }
+        let words = Counted::new(words);
+        let given = [Value::Text(Counted::new(String::from(super::keep::STATE_FILE))), Value::Text(words.clone())];
+        if self.room.host.kit("store", "write_file", &given).is_ok() {
+            *there = Some(words);
+        }
+    }
+
     fn app_loop(&mut self, app: &super::code::App) -> Res<()> {
         let n = app.remembers as usize;
         self.go(app.start)?;
+        // As it was: where apps' states are kept, what this one remembered when it was last
+        // used is put back, and from here on it's kept a moment after each thing the person
+        // does (the host says when the moment has passed, `Event::Settled`) and at closing.
+        // (An app all of whose things are `fresh` has nothing to keep.)
+        let keeps = (0..n).any(|k| !app.fresh.get(k).copied().unwrap_or(false)) && self.room.host.keeps_state();
+        let (mut there, back) = if keeps { self.state_back(app)? } else { (None, false) };
+        // What was kept must never leave an app unable to open. Until the person has done
+        // something in an app that was opened as it was (`untried`), a stop is put down to
+        // what it remembered: the program's own stop, one go that takes more steps than any
+        // app's does (`Limits::trial`: it's stopped here), or the window closed on a go a
+        // tenth as long as that. What it remembered is then set aside, and the app starts
+        // as it's written the next time. After the person's first doing, a stop is the
+        // program's and that doing's, and what was kept before it is still good.
+        let mut untried = back;
+        let mut done = self.app_turns(app, keeps, &mut there, &mut untried);
+        let took = self.trial_from.take().map_or(0, |from| self.worked() - from);
+        if let (true, Err(Halt::Stop(stopped))) = (untried, &mut done) {
+            let closed = stopped.message == "stopped";
+            if (!closed || (self.limits.trial != 0 && took > self.limits.trial / 10)) && self.state_aside(app, &there) && !closed {
+                stopped.message.push_str(SET_ASIDE);
+            }
+        }
+        done
+    }
+
+    /// The app's turns, each the window described, shown, and what was done to it carried
+    /// out, until the window is closed or the program stops.
+    fn app_turns(&mut self, app: &super::code::App, keeps: bool, there: &mut Option<Counted<String>>, untried: &mut bool) -> Res<()> {
+        let n = app.remembers as usize;
         loop {
+            // (Each go of an app that nothing has been done in yet has its own count.)
+            self.trial_from = untried.then(|| self.worked());
             self.step(app.line)?;
             // What's on the screen now. (The description's own places start empty.)
             for place in &mut self.stack[n..] {
@@ -1927,10 +2062,28 @@ impl<'a> Machine<'a> {
                 Err(why) => return stop(app.line, why),
             };
             drop(inside);
+            // (What the clock does by itself isn't the person's doing: an app that counts
+            // seconds would otherwise be written to the drive for as long as it's open.)
+            let persons = !matches!(event, Event::Tick(_) | Event::Sized | Event::Settled | Event::Closed);
+            if persons {
+                *untried = false;
+                self.trial_from = None;
+            }
             let action = match &event {
-                Event::Closed => return Ok(()),
+                Event::Closed => {
+                    if keeps {
+                        self.state_kept(app, there);
+                    }
+                    return Ok(());
+                }
                 // (Nothing to do: the window is described again, for the room it has now.)
                 Event::Sized => continue,
+                Event::Settled => {
+                    if keeps {
+                        self.state_kept(app, there);
+                    }
+                    continue;
+                }
                 Event::Pressed(id) | Event::Typed(id, _) | Event::Ticked(id, _) | Event::Picked(id, _) | Event::PressedAt(id, ..) | Event::Scrolled(id, ..) | Event::Opened(id, _) | Event::Closing(id) | Event::Tick(id) | Event::Slid(id, _) | Event::Shut(id) | Event::Key(id, _) => {
                     if *id as usize >= self.actions.len() {
                         continue;
@@ -2026,6 +2179,9 @@ impl<'a> Machine<'a> {
                 }
                 // (An answer about something that isn't what it says: nothing happens.)
                 _ => {}
+            }
+            if keeps && persons {
+                self.room.host.state_waits();
             }
         }
     }
@@ -3625,6 +3781,10 @@ impl<'a> Machine<'a> {
         match done {
             // (Whoever runs the program answered: with the kind of value the word gives,
             // which machine code goes by, `lower.rs`: `kit_kind`.)
+            // (The program's own files: not the one Theos keeps the app's state in.)
+            Ok(Some(Value::List(names))) if (the.name, function) == ("store", "file_names") && names.iter().any(|v| matches!(v, Value::Text(t) if t.eq_ignore_ascii_case(super::keep::STATE_FILE))) => {
+                Ok(Some(Value::List(Counted::new(Items(names.iter().filter(|v| !matches!(v, Value::Text(t) if t.eq_ignore_ascii_case(super::keep::STATE_FILE))).cloned().collect())))))
+            }
             Ok(Some(v)) if !answers(the.functions[f as usize].gives, &v) => stop(line, format!("`{}` was answered with something that isn't what it gives (what's running this program went wrong)", function)),
             Ok(v) => Ok(v),
             Err(why) => stop(line, why),

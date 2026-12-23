@@ -1076,6 +1076,9 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
     let mut l = Lower::new(app.slots, true, all);
     l.types = types.clone();
     app.remembers = app.state.len() as u32;
+    // (The state's own types are kept with the app: what it remembered when it was last
+    // used is read back by them, `Machine::state_back`.)
+    app.types = types.iter().take(app.state.len()).cloned().collect();
     for (k, (line, start)) in core::mem::take(&mut app.state).into_iter().enumerate() {
         l.line = line;
         l.round_line(line);

@@ -265,7 +265,7 @@ impl Parser {
                     let ty = self.ty()?;
                     let default = if self.eat_sym(Sym::Assign) { Some(self.expr()?) } else { None };
                     let trail = self.line_end()?;
-                    fields.push(FieldDecl { lead, name, ty, default, line, trail });
+                    fields.push(FieldDecl { lead, name, ty, default, line, trail, fresh: false });
                 };
                 self.item_end()?;
                 Ok(Item { lead, kind: ItemKind::Record(RecordDecl { name, fields, tail }), line, trail })
@@ -372,12 +372,18 @@ impl Parser {
                         break lead;
                     }
                     let (line, _) = self.here();
+                    // (`fresh` before a name: it means that only here, and only before a
+                    // name, so something called `fresh` is still a name.)
+                    let fresh = matches!(self.peek(), Tok::Name(n) if n == "fresh") && matches!(self.peek2(), Tok::Name(_));
+                    if fresh {
+                        self.next();
+                    }
                     let name = self.name("a name for something the app remembers")?;
                     self.sym(Sym::Colon)?;
                     let ty = self.ty()?;
                     let default = if self.eat_sym(Sym::Assign) { Some(self.expr()?) } else { None };
                     let trail = self.line_end()?;
-                    fields.push(FieldDecl { lead, name, ty, default, line, trail });
+                    fields.push(FieldDecl { lead, name, ty, default, line, trail, fresh });
                 };
                 self.item_end()?;
                 Ok(Item { lead, kind: ItemKind::State { fields, tail }, line, trail })

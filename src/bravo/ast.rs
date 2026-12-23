@@ -66,6 +66,9 @@ pub struct FieldDecl {
     pub default: Option<Expr>,
     pub line: u32,
     pub trail: Option<String>,
+    /// In an app's `state`: `fresh name: type = ...`, something that starts as the program
+    /// says every time the app is opened, and isn't kept from one time to the next.
+    pub fresh: bool,
 }
 
 #[derive(Clone, Debug)]

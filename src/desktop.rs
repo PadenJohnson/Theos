@@ -2511,6 +2511,11 @@ impl Desktop {
     }
 
     fn everyday_written(&mut self, name: &str) {
+        // (What an app remembers of itself, "<its name> as it was.txt", is the app's alone:
+        // nothing of the desktop's follows it, and it's saved every few seconds of use.)
+        if name.ends_with(" as it was.txt") {
+            return;
+        }
         kprintln!("desktop: {} read again (an app saved it)", name);
         let text = |d: &mut Self, own: bool| -> Option<String> {
             let b = if own { d.read_own(name) } else { d.storage.read_root_file(&mut d.usb, name) };

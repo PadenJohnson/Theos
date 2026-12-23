@@ -585,7 +585,10 @@ pub fn file_name(name: &str) -> Option<String> {
         return None;
     }
     let ending = name.rsplit_once('.').is_some_and(|(_, e)| (1..=8).contains(&e.len()) && e.chars().all(|c| c.is_ascii_alphanumeric()));
-    Some(if ending { String::from(name) } else { format!("{}.txt", name) })
+    let file = if ending { String::from(name) } else { format!("{}.txt", name) };
+    // (Theos's own file in every app's folder, what the app was like when it was last used:
+    // no program keeps anything under its name, or forgets it.)
+    (!file.eq_ignore_ascii_case(super::keep::STATE_FILE)).then_some(file)
 }
 
 /// The sub-language of this name, and its place in `KITS`.

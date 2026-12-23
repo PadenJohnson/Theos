@@ -111,6 +111,10 @@ pub enum Event {
     /// The room in the window has changed: nothing to do but describe it again (a canvas
     /// that fills it is drawn as big as there's room for now).
     Sized,
+    /// Nothing was done: a moment has passed since the person last did something, and
+    /// what the app remembers is to be kept now (only from a host that keeps apps' states,
+    /// `Host::keeps_state`, after it was told the state `state_waits`).
+    Settled,
     /// The window was closed: the app is over.
     Closed,
 }

@@ -334,9 +334,10 @@ impl Writer {
                 self.line(0, "state", &item.trail);
                 for (k, f) in fields.iter().enumerate() {
                     self.leads(&f.lead, 1, k == 0);
+                    let fresh = if f.fresh { "fresh " } else { "" };
                     match &f.default {
-                        Some(d) => self.with(1, &format!("{}: {} = ", f.name, ty(&f.ty)), d, "", &f.trail),
-                        None => self.line(1, &format!("{}: {}", f.name, ty(&f.ty)), &f.trail),
+                        Some(d) => self.with(1, &format!("{}{}: {} = ", fresh, f.name, ty(&f.ty)), d, "", &f.trail),
+                        None => self.line(1, &format!("{}{}: {}", fresh, f.name, ty(&f.ty)), &f.trail),
                     }
                 }
                 self.tail(tail, 1, fields.is_empty());

@@ -183,7 +183,9 @@ pub mod programs {
 
     /// The Calculator: written in Bravo (`apps/bravo/calculator.bravo`), and run by the
     /// same program, which has its text.
-    pub static CALCULATOR: Program = doc("Calculator", &[], rgb(246, 247, 250));
+    /// (As it was when it's opened again: what it remembered is kept in a file of the
+    /// person's own, "<the app's name> as it was.txt", which is all of Theos's it reaches.)
+    pub static CALCULATOR: Program = doc("Calculator", &["Calculator as it was.txt"], rgb(246, 247, 250));
 
     /// The Game Studio: written in Bravo too (`apps/bravo/studio.bravo`).
     pub static GAME_STUDIO: Program = doc("Game Studio", &[], rgb(232, 238, 246));

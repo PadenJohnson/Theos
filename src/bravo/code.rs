@@ -156,6 +156,9 @@ pub struct App {
     pub frame: u32,
     /// How many things the state has (the frame's first places).
     pub remembers: u32,
+    /// Which of the state's things are `fresh`: made anew each time the app is opened, and
+    /// not kept with the rest (one for each of `remembers`).
+    pub fresh: Vec<bool>,
     /// The type of what each of the frame's named places holds.
     pub types: Vec<Type>,
     /// The state's names and the description's, for looking at an app that's stopped.

@@ -34,6 +34,7 @@ function own_files() returns list of text
         "Desktop picture.jpg",
         "Desktop picture.png",
         "Discoveries.txt",
+        "Calculator as it was.txt",
     ]
 end
 

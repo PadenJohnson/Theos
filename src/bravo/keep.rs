@@ -195,6 +195,93 @@ fn value(code: &Code, v: &Value, depth: u32, out: &mut String) -> Result<(), Str
     Ok(())
 }
 
+// ---- an app's state -------------------------------------------------------------------------
+
+/// The file an app's state is kept in, in the program's own folder: Theos's own name, which
+/// no program can keep anything under (`kit::file_name`).
+pub const STATE_FILE: &str = "As it was.txt";
+
+/// An app's state as words: each thing on a line of its own, `name: value`, the value as
+/// `keep` writes it. So an app that's opened again is as it was (`run.rs`, "an app"), and a
+/// person who opens the file sees what the app remembers, in the program's own names.
+pub fn write_state(code: &Code, app: &str, things: &[(&str, &Value)]) -> Result<String, String> {
+    let mut out = String::new();
+    let _ = writeln!(out, "-- What \"{}\" was like when it was last used: Theos keeps it here, and the app is the", app.replace('"', "'"));
+    let _ = writeln!(out, "-- same when it's opened again. Each line is something the program's `state` remembers.");
+    for (name, v) in things {
+        out.push_str(name);
+        out.push_str(": ");
+        out.push_str(&write(code, v)?);
+        if out.len() > LONGEST {
+            return Err(String::from("it's too big to keep (more than 32 MB of words)"));
+        }
+    }
+    Ok(out)
+}
+
+/// A kept state set aside (`run.rs`, `state_aside`: the app stopped on it as soon as it was
+/// opened): the same words with each line made a note, under lines that say why, so nothing
+/// in them is read as a thing of the state and a person can still see what was there.
+/// `None`: the words couldn't be written back, and only the lines that say so are.
+pub fn state_aside(app: &str, words: Option<&str>) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "-- \"{}\" stopped as soon as it was opened as it was last used, before anything was done", app.replace('"', "'"));
+    let _ = writeln!(out, "-- in it. So that it can be opened, it starts as it's written the next time.");
+    match words {
+        Some(words) => {
+            let _ = writeln!(out, "-- What it remembered is below, set aside (Theos doesn't read lines that begin like these):");
+            for line in words.lines() {
+                out.push_str("--     ");
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+        None => out.push_str("-- What it remembered was too much to set aside here, and is gone.\n"),
+    }
+    out
+}
+
+/// A kept state's words, read by the names and types the program has now. For each thing
+/// asked for: its value, or nothing where the words have no such name or what's kept under
+/// it isn't a value of the type the thing has now (the program has changed since, or the
+/// file was damaged or mended by hand). Never a wrong value: such a thing starts as the
+/// program says, and the others are still as they were.
+///
+/// A thing begins on a line that starts with its name and a colon, and goes on to the next
+/// such line: the words are cut there before anything is read, so whatever is wrong with
+/// one thing (a bracket never closed) is wrong with that thing alone. (No line inside a
+/// value starts so, as values are written: what's inside a list is set in from the margin,
+/// and a text is on one line.)
+pub fn read_state(code: &Code, words: &str, things: &[(&str, &Type)], default: &mut dyn FnMut(&Expr) -> Option<Value>) -> Vec<Option<Value>> {
+    let mut found: Vec<Option<Value>> = things.iter().map(|_| None).collect();
+    if words.len() > LONGEST {
+        return found;
+    }
+    // Where each thing begins: (the line's start, the name's end).
+    let name_end = |line: &str| -> Option<usize> {
+        let end = line.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+        (end > 0 && line[end..].starts_with(':') && !line.starts_with(|c: char| c.is_ascii_digit())).then_some(end)
+    };
+    let mut begins: Vec<(usize, usize)> = Vec::new();
+    let mut at = 0;
+    for line in words.split_inclusive('\n') {
+        if let Some(end) = name_end(line) {
+            begins.push((at, end));
+        }
+        at += line.len();
+    }
+    for (k, &(start, end)) in begins.iter().enumerate() {
+        let name = &words[start..start + end];
+        let until = begins.get(k + 1).map_or(words.len(), |b| b.0);
+        let Some(which) = things.iter().position(|t| t.0 == name) else { continue };
+        // (The first of a name is the one that counts.)
+        if found[which].is_none() {
+            found[which] = read(code, &words[start + end + 1..until], things[which].1, default);
+        }
+    }
+    found
+}
+
 // ---- reading --------------------------------------------------------------------------------
 
 struct Reader<'a> {

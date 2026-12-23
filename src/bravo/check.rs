@@ -738,10 +738,12 @@ impl Checker {
         self.in_function = true;
         // What the state starts as: each worked out by itself (none can use another).
         let mut state = Vec::new();
+        let mut fresh = Vec::new();
         let mut made: Vec<(String, Type, u32)> = Vec::new();
         self.within = In::Start;
         if let Some(ItemKind::State { fields, .. }) = states.first().map(|s| &s.kind) {
             for f in fields {
+                fresh.push(f.fresh);
                 let t = self.ty(&f.ty);
                 let start = match &f.default {
                     Some(d) => self.need(d, &t, &format!("`{}`", f.name)),
@@ -824,7 +826,7 @@ impl Checker {
         self.within = In::Code;
         self.in_function = false;
         let names = self.take_names();
-        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, types: core::mem::take(&mut self.slot_types), names })
+        Some(code::App { name: name.clone(), state, title, size, slots: self.slots, body, does: core::mem::take(&mut self.does), line: window.line, start: 0, draw: 0, does_at: 0, frame: 0, remembers: 0, fresh, types: core::mem::take(&mut self.slot_types), names })
     }
 
     /// What something on the screen does when it's used (a clock's time coming round, a

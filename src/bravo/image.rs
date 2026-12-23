@@ -41,7 +41,7 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// the interpreter that runs it (6: a call writes none of a new frame's places but what it
 /// hands over, and a function giving back leaves its places holding nothing: machine code
 /// kept from before would do neither).
-const FORMAT: u16 = 7;
+const FORMAT: u16 = 8;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -591,6 +591,7 @@ impl Pack for App {
         self.does_at.put(w);
         self.frame.put(w);
         self.remembers.put(w);
+        self.fresh.put(w);
         self.types.put(w);
         self.names.put(w);
     }
@@ -607,6 +608,7 @@ impl Pack for App {
             does_at: Pack::get(r)?,
             frame: Pack::get(r)?,
             remembers: Pack::get(r)?,
+            fresh: Pack::get(r)?,
             types: Pack::get(r)?,
             names: Pack::get(r)?,
             body: Vec::new(),
