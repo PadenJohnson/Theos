@@ -6,3 +6,8 @@ description = "Checks Theos's 3D graphics core (src/g3d) against Vulkan's raster
 
 [dependencies]
 real = { path = "../../src/math/real" }
+
+[features]
+# Bravo's sources ask whether the build is one that watches (tools/bravotest makes those):
+# never here.
+watched = []

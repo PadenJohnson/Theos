@@ -1630,17 +1630,69 @@ fn the_guide_is_right(score: &mut Score) {
         }
     }
     let mut wrong: Vec<String> = Vec::new();
+    let mut shaders = 0;
     for (line, text) in &programs {
-        match bravo::compile(text) {
+        // (A program in the guide may use Bravo's library of space; one with a `corner` and
+        // a `colour` is a shader, and has to be made into one too.)
+        let made = if text.contains("function corner(") && text.contains("function colour(") {
+            shaders += 1;
+            bravo::shader(text, "", &mut library).map(|_| ())
+        } else {
+            bravo::compile_with(text, "", &mut library).map(|_| ())
+        };
+        match made {
             Err(problems) => wrong.push(format!("the program at line {} of the guide: {}", line, problems[0])),
-            Ok(_) => match bravo::format(text) {
+            Ok(()) => match bravo::format(text) {
                 Ok(tidy) if tidy == *text => {}
                 Ok(tidy) => wrong.push(format!("the program at line {} of the guide isn't in the standard form:\n{}", line, differ(text, &tidy))),
                 Err(p) => wrong.push(format!("the program at line {} of the guide: {}", line, p)),
             },
         }
     }
-    score.check(&format!("docs/bravo-guide.md: every program in it is right ({} of them)", programs.len()), !programs.is_empty() && wrong.is_empty(), || wrong.join("\n"));
+    score.check(&format!("docs/bravo-guide.md: every program in it is right ({} of them, {} a shader)", programs.len(), shaders), !programs.is_empty() && wrong.is_empty(), || wrong.join("\n"));
+}
+
+/// Bravo's own library files, by name: what a program's `use "space"` finds.
+fn library(name: &str) -> Result<String, String> {
+    match name {
+        "space" => std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders/space.bravo")).map_err(|e| e.to_string()),
+        _ => Err(format!("there's no `{}` here", name)),
+    }
+}
+
+/// The shaders written in Bravo that Theos has (`src/g3d/shaders`), and the library of
+/// space they use: each in the standard form, the library a program by itself, and each
+/// shader made into the instructions a graphics chip's driver is handed (what those draw
+/// is held to the Rust shaders' pictures by `tools/g3dtest shade`).
+fn shaders_are_right(score: &mut Score) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders");
+    let mut names: Vec<String> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".bravo")).map(String::from)).collect()).unwrap_or_default();
+    names.sort();
+    score.check("shaders: the library of space and the lit shader are there", names.iter().any(|n| n == "space") && names.iter().any(|n| n == "lit"), || format!("{:?}", names));
+    for name in &names {
+        let source = std::fs::read_to_string(dir.join(format!("{}.bravo", name))).unwrap_or_default();
+        match bravo::format(&source) {
+            Err(p) => score.check(&format!("shaders/{} is in the standard form", name), false, || format!("{}", p)),
+            Ok(formatted) => score.check(&format!("shaders/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
+        }
+        if name == "space" {
+            let made = bravo::compile_with(&source, name, &mut library);
+            score.check("shaders: the library of space passes the checker", made.is_ok(), || format!("{}", made.err().map(|p| p[0].to_string()).unwrap_or_default()));
+            continue;
+        }
+        match bravo::shader(&source, name, &mut library) {
+            Err(problems) => score.check(&format!("shaders: {} is made into a shader's instructions", name), false, || problems[0].to_string()),
+            Ok((shader, code)) => {
+                score.check(
+                    &format!("shaders: {} is made into a shader's instructions ({} words; given {} numbers, a corner brings {}, {} carried, {} pictures)", name, shader.words.len(), shader.given_len, shader.brings_len, shader.carried, shader.pictures),
+                    shader.words.len() > 10 && shader.words[0] == bravo::shade::MAGIC,
+                    String::new,
+                );
+                // (And it's a program like any other still: its functions are there to be asked.)
+                score.check(&format!("shaders: {} is a program too", name), code.functions.iter().any(|f| f.name == "colour") && code.functions.iter().any(|f| f.name == "corner"), String::new);
+            }
+        }
+    }
 }
 
 // ---- damaged programs ---------------------------------------------------------------------------
@@ -2239,6 +2291,7 @@ fn work(args: Vec<String>) -> i32 {
                 score.check("every program kept as bytes reads back, and to the same bytes", unstable == 0, || format!("{} didn't", unstable));
                 words_are_written_down(&mut score);
                 the_guide_is_right(&mut score);
+                shaders_are_right(&mut score);
                 too_deep(&mut score);
                 for_ever(&mut score, base);
                 no_room(&mut score);

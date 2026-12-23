@@ -19,7 +19,16 @@ mod math;
 mod intel3d;
 #[path = "../../../src/intel3dplay.rs"]
 mod intel3dplay;
+// Bravo, and the game layer its sub-languages stand on: a shader written in Bravo is made
+// into instructions by the one (`src/bravo/shade.rs`) and worked out by the 3D core.
+#[path = "../../../src/game/mod.rs"]
+#[allow(dead_code)]
+mod game;
+#[path = "../../../src/bravo/mod.rs"]
+#[allow(dead_code)]
+mod bravo;
 mod chip;
+mod shade;
 
 use std::sync::Arc;
 
@@ -2215,6 +2224,13 @@ fn main() {
         stage_bench(std::env::args().nth(2).as_deref());
         return;
     }
+    // `g3dtest shade [bench]`: only the shaders written in Bravo (and how long each way takes).
+    if std::env::args().nth(1).as_deref() == Some("shade") {
+        shade::shaders(std::env::args().nth(2).as_deref() == Some("bench"));
+        let (bad, checks) = unsafe { (BAD, CHECKS) };
+        println!("{} checks, {} failed", checks, bad);
+        std::process::exit(if bad > 0 { 1 } else { 0 });
+    }
     // `g3dtest chip [out]`: only the graphics chip's path (and the pictures, both ways).
     if std::env::args().nth(1).as_deref() == Some("chip") {
         by_chip(std::env::args().nth(2).as_deref());
@@ -2237,6 +2253,7 @@ fn main() {
     refining();
     multisampling();
     stage_rules();
+    shade::shaders(false);
     by_chip(None);
     g3d::set_runner(|n, f| (0..n).for_each(f), 1);
     let args: Vec<String> = std::env::args().collect();
