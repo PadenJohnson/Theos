@@ -13,36 +13,40 @@ use store
 app "Game Studio"
 
 state
+    -- (Everything here is `fresh`, made anew each time the Studio is opened: the level
+    -- itself is in the game's world, which a state can't say, so what's here would come
+    -- back without what it's about. Until the level is kept too, the Studio starts as it
+    -- always did.)
     -- The thing that's chosen, and what the panel says about it (which is what it's made
     -- to be, each time the window is described).
-    chosen: maybe Thing = nothing
-    kind: text = ""
-    wide: number = 60.0
-    tall: number = 40.0
-    turned: number = 0.0
-    fixed_there: truth = false
-    stands: truth = false
-    passes: truth = false
-    springy: number = 0.1
-    words: text = ""
-    shown_as: text = ""
+    fresh chosen: maybe Thing = nothing
+    fresh kind: text = ""
+    fresh wide: number = 60.0
+    fresh tall: number = 40.0
+    fresh turned: number = 0.0
+    fresh fixed_there: truth = false
+    fresh stands: truth = false
+    fresh passes: truth = false
+    fresh springy: number = 0.1
+    fresh words: text = ""
+    fresh shown_as: text = ""
     -- Where the pointer took hold: of a thing (how far from its middle), or of the level
     -- itself, to move the view.
-    holding: truth = false
-    hold_x: number = 0.0
-    hold_y: number = 0.0
+    fresh holding: truth = false
+    fresh hold_x: number = 0.0
+    fresh hold_y: number = 0.0
     -- The middle of what's seen of the level.
-    look_x: number = 240.0
-    look_y: number = 150.0
+    fresh look_x: number = 240.0
+    fresh look_y: number = 150.0
     -- Playing, and the level as it was when Play was pressed.
-    playing: truth = false
-    before: text = ""
+    fresh playing: truth = false
+    fresh before: text = ""
     -- The level's name, the levels there are to open, and what was last done.
-    level: text = "My level"
-    opening: truth = false
-    levels: list of text = []
-    picked: whole = 0
-    news: text = "Block and Ball put a thing in the level. Hold one with the pointer to move it."
+    fresh level: text = "My level"
+    fresh opening: truth = false
+    fresh levels: list of text = []
+    fresh picked: whole = 0
+    fresh news: text = "Block and Ball put a thing in the level. Hold one with the pointer to move it."
 end
 
 -- The colours a thing can be given, in the order the Colour button goes through them.

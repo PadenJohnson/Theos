@@ -976,7 +976,10 @@ end
 -- ---- the window -------------------------------------------------------------------------
 
 state
-    clock: Clock = opened()
+    -- (`fresh`: made anew each time the app is opened. All of what this app remembers is in
+    -- the one record, with what it reads from its files, so none of it is kept from one
+    -- time to the next until that's parted from what the person was doing.)
+    fresh clock: Clock = opened()
 end
 
 window "Clock" size 640 by 520

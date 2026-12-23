@@ -227,7 +227,10 @@ impl Player {
                     Some(Kept::Built(_, theirs, _)) => *theirs,
                     _ => &[],
                 };
-                self.stage.start_keeping(code, &self.name, theirs);
+                // (Opened to be used: it's as it was when it was last used, `Stage::
+                // start_used`. One of Theos's own keeps that with the person's own files.)
+                let own = self.built().then(|| format!("{} as it was.txt", self.name));
+                self.stage.start_used(code, &self.name, theirs, Some(own));
                 // (How long making it ready took, for the log: a program is made ready the
                 // first time it's opened, and taken as it was after that.)
                 theos_app::log(&format!("bravo: {} {} ({} lines)", self.name, crate::bravorun::last_made(), source.lines().count()));

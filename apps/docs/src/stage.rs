@@ -948,11 +948,22 @@ impl Stage {
     /// The same for one of Theos's own apps, which keeps these files where Theos keeps its
     /// own (`Runner::keep_with_theos`).
     pub fn start_keeping(&mut self, code: Code, name: &str, theirs: &'static [&'static str]) {
+        self.start_used(code, name, theirs, None);
+    }
+
+    /// The same, and the app is being used rather than tried out (`as_it_was`): what it
+    /// remembers is kept as the person uses it, and it starts as it was (`Runner::
+    /// keep_as_it_was`; the file of the person's own it's kept in, for one of Theos's own
+    /// apps, else the program's own folder).
+    pub fn start_used(&mut self, code: Code, name: &str, theirs: &'static [&'static str], as_it_was: Option<Option<String>>) {
         self.forget();
         let mut run = Runner::new(code, name);
         run.allow_windows();
         if !theirs.is_empty() {
             run.keep_with_theos(theirs);
+        }
+        if let Some(own) = as_it_was {
+            run.keep_as_it_was(own);
         }
         self.run = Some(run);
         self.live = true;

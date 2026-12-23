@@ -46,7 +46,7 @@ use theos_app::side::{self, Side};
 /// value being worked out, as deep as it's written, and whatever of Theos does the work
 /// under a word. The Terminal's `selftest` measures how much the deepest takes.
 const STACK: usize = 2 * 1024 * 1024;
-pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true, native: true, sure: false };
+pub const LIMITS: Limits = Limits { depth: 10_000, ask_every: 4000, share: true, native: true, sure: false, trial: crate::bravo::run::TRIAL };
 /// Lines shown and not yet taken by the app: past this the oldest go (a program can show
 /// faster than anybody can read).
 const WAITING: usize = 4000;
@@ -79,6 +79,9 @@ const PICTURE_SIDE_MOST: usize = 2000;
 const FILES_MOST: usize = 500;
 /// The least time from one write to the next (microseconds).
 const WRITE_EVERY_US: u64 = 100_000;
+/// How long after the last thing the person did what an app remembers is kept: long enough
+/// that typing a line is one writing, short enough that little is lost to a power cut.
+const SETTLE_US: u64 = 2_000_000;
 /// The folder under Documents where each program has a folder of its own.
 const KEPT_IN: &str = "Bravo";
 
@@ -301,6 +304,14 @@ struct Link {
     did: Option<Event>,
     /// Whoever runs the program has somewhere to show a window (the Terminal hasn't).
     windows: bool,
+    /// The app is being used, not tried out: what it remembers is kept as the person uses
+    /// it and is there again when it's opened (`Host::keeps_state`). For one of Theos's
+    /// own apps, in this file of the person's where Theos keeps its own, not in a folder
+    /// of the program's. And when the state that waits to be kept is to be (a moment after
+    /// the last thing the person did).
+    keeps: bool,
+    state_as: Option<String>,
+    settle_at: Option<u64>,
     /// A game's world: flat, and in space; and what draws the one in space (made when
     /// it's first drawn).
     world: crate::game::World,
@@ -683,6 +694,29 @@ impl Hand {
     /// arrive as `write_file` and `read_file`: Bravo turns values into words and back.)
     fn store(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
         let name = text_of(args.first());
+        // What one of Theos's own apps remembers: with the person's own files, where Theos
+        // keeps its own.
+        if same_name(name, crate::bravo::keep::STATE_FILE) {
+            if let Some(file) = self.0.borrow().state_as.clone() {
+                return Ok(match function {
+                    "read_file" => match theos_app::read_own(&file) {
+                        Some(bytes) => Value::Text(Counted::new(String::from_utf8_lossy(&bytes).into_owned())),
+                        None => Value::Nothing,
+                    },
+                    "write_file" => {
+                        let words = text_of(args.get(1));
+                        if words.len() > FILE_MOST || !theos_app::write_own(&file, words.as_bytes()) {
+                            return Err(String::from("it couldn't be kept"));
+                        }
+                        Value::Nothing
+                    }
+                    // (Nothing of Theos's own is put in the Recycle bin: a state that's set
+                    // aside stays in its file, as the notes it was made, `Machine::
+                    // state_aside`.)
+                    _ => return Err(String::from("it stays where it is")),
+                });
+            }
+        }
         let theirs = self.0.borrow().theirs.iter().position(|f| same_name(f.0, name));
         if let Some(k) = theirs {
             return self.theirs(k, function, args);
@@ -1288,6 +1322,14 @@ impl Host for Hand {
     fn copied(&mut self) -> String {
         crate::keys::paste()
     }
+    fn keeps_state(&mut self) -> bool {
+        self.0.borrow().keeps
+    }
+
+    fn state_waits(&mut self) {
+        self.0.borrow_mut().settle_at = Some(theos_app::cpu::now_us() + SETTLE_US);
+    }
+
     fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
         // The window's clocks, in the order they come: how often each comes round.
         fn clocks(things: &[Widget], out: &mut Vec<(f64, u32)>) {
@@ -1325,7 +1367,7 @@ impl Host for Hand {
         loop {
             {
                 let mut l = self.0.borrow_mut();
-                l.wake_at = l.clocks.iter().copied().min();
+                l.wake_at = l.clocks.iter().copied().chain(l.settle_at).min();
             }
             side::pause();
             let mut l = self.0.borrow_mut();
@@ -1339,9 +1381,17 @@ impl Host for Hand {
                 l.wake_at = None;
                 return Ok(event);
             }
+            let now = theos_app::cpu::now_us();
+            // A moment has passed since the person last did something: what the app
+            // remembers is kept now.
+            if l.settle_at.is_some_and(|at| at <= now) {
+                l.settle_at = None;
+                l.at_window = false;
+                l.wake_at = None;
+                return Ok(Event::Settled);
+            }
             // A clock come round (the one longest due): it's next due its own time on
             // from when it was, or from now if that's already gone by.
-            let now = theos_app::cpu::now_us();
             let due = l.clocks.iter().enumerate().filter(|c| *c.1 <= now).min_by_key(|c| *c.1).map(|c| c.0);
             if let Some(k) = due {
                 let (seconds, id) = every[k];
@@ -1356,7 +1406,20 @@ impl Host for Hand {
         match kit {
             "graphics" => {}
             "game" | "game3d" => return self.game(kit, function, args),
-            "store" => return self.store(function, args),
+            "store" => {
+                let done = self.store(function, args);
+                // (What an app remembered, said in the log when it's read to open the app
+                // as it was and when it's set aside, `Machine::app_loop`: no program can
+                // read or forget that file itself.)
+                if same_name(text_of(args.first()), crate::bravo::keep::STATE_FILE) {
+                    match (function, &done) {
+                        ("read_file", Ok(Value::Text(words))) => theos_app::log(&format!("bravo: {}: what it remembered was read ({} bytes), to open as it was", self.2, words.len())),
+                        ("forget", _) => theos_app::log(&format!("bravo: {}: it stopped as soon as it was opened as it was, so what it remembered is set aside", self.2)),
+                        _ => {}
+                    }
+                }
+                return done;
+            }
             "machine" => return self.machine(function, args),
             "time" => return self.time(function, args),
             "sound" => return self.sound(function, args),
@@ -1549,6 +1612,9 @@ impl Runner {
             at_window: false,
             did: None,
             windows: false,
+            keeps: false,
+            state_as: None,
+            settle_at: None,
             world: crate::game::World::new(),
             space: crate::game::space::Space::new(),
             view3: None,
@@ -1619,6 +1685,15 @@ impl Runner {
     /// with words about where it can be run).
     pub fn allow_windows(&mut self) {
         self.link.borrow_mut().windows = true;
+    }
+
+    /// The app is opened to be used (from the Applications menu, not tried out from where
+    /// it's written): what it remembers is kept, and it starts as it was. `own`: for one of
+    /// Theos's own apps, the file of the person's own it's kept in.
+    pub fn keep_as_it_was(&mut self, own: Option<String>) {
+        let mut l = self.link.borrow_mut();
+        l.keeps = true;
+        l.state_as = own;
     }
 
     /// One of Theos's own apps: these files of its are where Theos keeps its own
