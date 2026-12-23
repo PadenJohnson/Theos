@@ -208,6 +208,11 @@ rm -f "$log" $tout/*.png $tout/*.ppm $tout/printjob.bin $tout/qmp.sock
 # while a picture was written. They go into memory first, where writing takes no time, and
 # become PNGs in the output folder when the test is over.
 shots=$(mktemp -d /dev/shm/theos-shots.XXXXXX 2>/dev/null) || shots=$out_dir
+# The log likewise: QEMU writes each line as Theos says it, and Theos waits for the write. It
+# goes into memory while the test runs ($log is a link to it, so it can be read as ever),
+# and is put in the output folder as a file when the test is over.
+keep_log() { if [ -L "$log" ]; then cp --remove-destination "$(readlink -f "$log")" "$log" 2>/dev/null || rm -f "$log"; fi; }
+if [ "$shots" != "$out_dir" ]; then : > "$shots/serial.log"; ln -sfn "$shots/serial.log" "$log"; fi
 
 # 3. Firmware
 find_fw() { for c in "$@"; do [ -f "$c" ] && { echo "$c"; return; }; done; }
@@ -409,7 +414,7 @@ fi
 # 5. Boot and drive it
 "$qemu" "${args[@]}" > $tout/qemu.log 2>&1 &
 qpid=$!
-trap 'kill -9 $qpid 2>/dev/null; [ "$shots" != "$out_dir" ] && rm -rf "$shots"' EXIT
+trap 'kill -9 $qpid 2>/dev/null; keep_log; [ "$shots" != "$out_dir" ] && rm -rf "$shots"' EXIT
 
 USB_BUS=${bus:-xhci.0} SHOTS=$shots python3 - "$out_dir" "$seconds" "$expect_exit" "$qpid" "$wait_for" "${events[@]}" <<'PY'
 import json, os, socket, sys, time
@@ -579,7 +584,8 @@ except (OSError, ConnectionError, ValueError) as ex:
 PY
 drive_rc=$?
 kill -9 $qpid 2>/dev/null; wait $qpid 2>/dev/null
-trap - EXIT
+keep_log
+trap 'keep_log; [ "$shots" != "$out_dir" ] && rm -rf "$shots"' EXIT
 if [ -s $tout/qemu.log ]; then echo "---- qemu output ----"; cat $tout/qemu.log; fi
 
 # 6. Convert PPM screenshots -> PNG so they can be viewed easily.
