@@ -177,6 +177,35 @@ To check the crash screen itself, add the line `    cmdline: crashtest` to the e
 Theos will show the red screen two seconds after starting.
 Remove the line afterwards.
 
+## On a Steam Deck
+
+New on 23 December 2026 and **not yet tried on one**; both models (the first, with an LCD,
+and the OLED one) are meant.
+
+1. With the Deck off and the stick in its USB-C socket (through a hub or a dock if the
+   stick's plug is the older kind), hold **Volume Down** and press **Power**: the
+   firmware's list of what to start from appears. Choose the stick.
+2. The desktop should come up the right way round, 1280 by 800. The Deck's screen is a
+   tall panel lying on its side, and Theos turns its picture for it on a computer that
+   says it's a Deck.
+3. The right pad should move the pointer and the right trigger click, if Theos takes the
+   Deck's built-in mouse (it isn't the simple kind; a USB mouse works if not). Touching
+   the screen should work as on a laptop's touch screen, and after the first touch a
+   keyboard button appears in the taskbar.
+4. To send word of how it went: turn Theos off from its own menu (the round button at the
+   taskbar's right end). That saves the log on the stick as `LASTLOG.TXT`, with no
+   keyboard needed.
+
+What isn't there yet: sound from the Deck's own speakers, the brightness and volume
+buttons, the microSD slot, and its graphics chip (the processor draws). Deep sleep is
+tried once; if the screen stays dark after it, hold Power until the Deck turns off, and
+Theos keeps to light sleep from then on.
+
+If the picture is on its side or upside down, add `    cmdline: turn=left` (or `turn=over`,
+or `turn=none`) to the end of `boot\theos.conf` on the stick. If it's slanted or in
+stripes, the log's first line that starts `display: the firmware's picture is` says what
+Theos has to be told.
+
 ## Phones
 
 Plug the phone into the PC with its charging cable (a cable that only charges won't work).

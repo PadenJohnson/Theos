@@ -1935,7 +1935,18 @@ Kids mode.
   taskbar opens big keys along the bottom of the screen: letters (Shift once for a capital,
   twice for capitals), a page of numbers and symbols, Delete, Enter, Space, the arrow keys and
   Hide. Every key is a real key press, so every text box in every app takes it (and types
-  what the key on the screen says, whatever layout the real keyboard has).
+  what the key on the screen says, whatever layout the real keyboard has). The button comes
+  when the first touch is over (23 December 2026: it used to come the moment the screen was
+  touched, and the taskbar, moving along to make room, slid out from under that very tap, so
+  the first tap on the taskbar after each start did nothing).
+- **A screen that stands on its side** (new, 23 December 2026; not tried on a real one): the
+  Steam Deck's panel is a tall one lying on its side in the case, and so are many small
+  tablets' and handhelds'. On a Deck (known by what it says it is) the desktop comes out the
+  right way up, 1280 by 800, from the start-up bar on, and touches land where they're made.
+  Drawn as on any screen and turned only as it's sent, by the processor, which on a
+  Raspberry Pi 4's costs about a quarter more per pixel sent. For any other such computer,
+  the boot option `turn=right`, `left` or `over` says how its panel stands
+  ([hardware.md](hardware.md#the-steam-decks-first-stage-the-desktop-the-right-way-up-2026-12-23)).
 - **Zooming photos** (new): in the photo viewer, + and - (or a pinch) zoom up to 800%, 0 fits
   the photo again, and a zoomed photo can be dragged around.
 - **Touchpads and touch screens on I2C**, as nearly every laptop since about 2016 has them

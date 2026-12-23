@@ -152,6 +152,7 @@ may point the other way now.)
 - [Installed on the E6530, its stick unseen; the clock helps 3D (2026-12-19, night)](#installed-on-the-e6530-its-stick-unseen-the-clock-helps-3d-2026-12-19-night)
 - [The stick found on the E6530; Try again for a device that won't be set up (2026-12-19, last)](#the-stick-found-on-the-e6530-try-again-for-a-device-that-wont-be-set-up-2026-12-19-last)
 - [Simpler for a home computer: VT-d, writing to Mac drives and the 32-bit UEFI start taken out (2026-12-22)](#simpler-for-a-home-computer-vt-d-writing-to-mac-drives-and-the-32-bit-uefi-start-taken-out-2026-12-22)
+- [A screen that stands on its side: the Steam Deck's first stage (2026-12-23)](#a-screen-that-stands-on-its-side-the-steam-decks-first-stage-2026-12-23)
 
 # Building, trying and releasing
 
@@ -277,6 +278,11 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
   they need `--smp 4` (the firmware's code runs on a second core).
 - `--events shake`: the mouse shaken from side to side as quickly as a person does (the log
   says "theos: the mouse was shaken" when Theos makes the pointer big to find it).
+- `--usb kbd tablet` with `--events "point:640,400@1280x800"`: a pointer that says where it
+  is, as a touch screen does, put on that pixel of a picture that size (the screen as its
+  memory holds it, which on a turned panel is the panel's); `click` and `rclick` then
+  press there. The number sent is the middle of those that mean that pixel, so it lands on
+  it exactly.
 - `--events power`: press the power button; `wake`: wake from deep sleep (QEMU offers S3
   with OVMF); `status`: print QEMU's run state ("suspended" while in deep sleep).
 - `--cmdline "..."`: boot options, below.
@@ -284,7 +290,12 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
   first time), where the tests otherwise use the one that's quicker to build and slower to
   run: for timing things.
 - `--out DIR`: the log, screenshots, QEMU's files and the development boot folder go there, so
-  several tests (with different boot options) can run at the same time.
+  several tests (with different boot options) can run at the same time. (A folder under
+  the repository: `test-out/ram` can be a link into `/dev/shm` for a run whose timings
+  matter.) QEMU writes a screenshot itself and the guest waits for it at its next device
+  register, for seconds on a busy SD card: so the pictures are written into memory
+  (`/dev/shm`) and made PNGs in the folder afterwards, and test.sh says when one took long
+  all the same. The log is still written to the folder as it comes.
 - `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
   timer, the HPET or the 8259 interrupt controllers, as "legacy-free" PCs are.
 - `--cpu phenom` (or `core2duo`, `Opteron_G3`, ...): an older processor. The default one has
@@ -310,6 +321,7 @@ Boot options (`--cmdline`):
 | `testfailusb=N` | The first N USB devices to be set up fail, as one that won't answer does: after three tries the device is left alone, the desktop says so and Files shows "A plugged-in device isn't working" with **Try again** under the drives |
 | `testdeafusb` | The USB 3 controller's word about its ports ignored (the events, and the look at start), so only the once-a-second look (`Usb::sweep`) finds what's plugged in: `usb: USB 3 port N: a device the controller didn't say was there ...: setting it up` for each |
 | `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
+| `turn=right` (or `left`, `over`, `none`) | The panel stands on its side in its case (or upside down): the desktop's picture is turned onto it a quarter turn clockwise (the Steam Deck's way), the other way, or half a turn, and touches are turned back; `none` leaves a computer that's known by name as it is. In the test machine the screen then shows the desktop on its side: turn the screenshot back to compare it ("A screen that stands on its side", below) |
 | `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
 | `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
 | `testtouch` | Pretend touch-screen touches: a tap on the Applications button, a tap on Settings, then (4 seconds later) a swipe up in it, which scrolls it |
@@ -7818,3 +7830,111 @@ held to says, on 1,200 made and damaged files, lines of the old name among them
 Not tried: a start by BIOS (it needs the stick's image, made at a checkpoint; the BIOS
 loader's code is as it was, and builds).
 
+## A screen that stands on its side: the Steam Deck's first stage (2026-12-23)
+
+Asked for on 22 December: Theos on the Steam Deck. What its parts are, and what a Deck's
+log should say, is in [hardware.md](hardware.md#the-steam-deck-what-its-parts-are-2026-12-22).
+This is the first stage: the desktop the right way up, and touches with it. Tried in the
+test machine on both kernels; not on a Deck.
+
+**The idea.** The Deck's panel is 800 across and 1280 down and stands on its side in the
+case. Nothing above the screen needs to know: the desktop is drawn 1280 by 800 into its
+own memory as on any computer, and the picture is turned only as it's sent
+(`screen.rs`). `Screen` now has two sizes, the desktop's (`width`, `height`: what
+everything else asks for) and the panel's (`fb_w`, `fb_h`), and a `Turn`: none, a quarter
+turn clockwise (the Deck's: the desktop's (x, y) is the panel's (its width - 1 - y, x)),
+a quarter turn the other way, or upside down. `Turn::spot` is the one place that says
+where a pixel goes.
+
+**Sending.** A row of the desktop is a column of the panel, so a turned picture can't be
+sent a row at a time: each pixel would land 3,328 bytes from the last. `blit_turned`
+takes a band of the desktop sixteen columns at a time, reads each of the band's rows
+along those sixteen pixels into sixteen lines being made for the panel, and writes each
+line in one go. So memory is read in order and the panel is written in order, which is
+what video memory wants. Single rows and the pointer go a pixel at a time through
+`spot`. Only what changed is sent, as before. Measured on a Raspberry Pi 4's own
+processor at 1280 by 800, over the same minute of use (Settings scrolled, the
+Applications menu opened and closed four times): plain, 88 pictures, sending 5.1 ms each
+on average, 19.4 ns a pixel sent; turned, 66 pictures, 8.7 ms, 24.6 ns a pixel. About a
+quarter more per pixel. (The pictures differ in number because the two runs fell
+differently against the clock's animation; the pixels sent were the same to within 1%.)
+
+**Which computers.** `screen::turn_of(maker, product)` is the table: "Valve" with
+"Jupiter" or "Galileo" is a quarter turn clockwise. The firmware's SMBIOS tables are now
+read before the first thing is shown, so the start-up bar is already the right way up.
+The same entry holds the Deck's one oddity: its firmware can name the size "1280 by 800"
+over memory that is 800 by 1280 with 3,328 bytes a row. Then the memory is mapped again
+at its true length and taken as that; if the firmware's own row length fits a width of
+800 and not 1280, the firmware's is used rather than the table's. The firmware's words
+are logged first, whatever is made of them. Boot option `turn=right|left|over|none` says
+it for any computer, and overrides the table.
+
+**What else had to know.**
+- The start-up bar and the screen Theos shows when it has to stop (`bootscreen.rs`,
+  `crash.rs`) write to the panel themselves, without the desktop: both go through `spot`.
+- Touch (`ps2.rs`, `panel_place`). A touch screen says where on the panel. That's made a
+  pixel of the panel first, then the desktop's pixel that's drawn there, so every pixel
+  of the panel is exactly one of the desktop's. Both ways in use it: a pointer that says
+  where it is (a tablet, a simple touch screen) and fingers (the gestures in `touch.rs`).
+- The graphics chip's own way of sending (Intel's blitter) is left alone on a turned
+  picture: the processor turns it.
+- The monitor's own "best size" and the firmware's list of sizes are meant for the panel
+  as it's built: both are given to Settings the other way round, so it says 1280 x 800
+  (best) and not "best at 800 x 1280".
+- In the test machine, a change of size switches the card to the desktop's height by its
+  width.
+
+**Checked by pictures.** The check for a turned screen is exact: the same things done on
+a plain desktop and on a turned panel, the panel's picture turned back, and the two
+compared pixel for pixel.
+- A still desktop, 1280 by 800, turned clockwise, on both kernels; and on the ARM one a
+  spell of use (Settings opened, a page chosen, scrolled, the sound panel, typing),
+  compared at three moments: the same but for the clock's minute.
+- A touch in the middle, a right click there, and the first and the last pixel of the
+  desktop, with a pointer that says where it is (QEMU's tablet), turned all three ways:
+  upside down the same everywhere; the two quarter turns the same but for the clock's
+  minute (and that minute seen through the menu's glass).
+- Two taps and a swipe by pretend fingers (`testtouch`), all three ways: the same (one pair
+  a minute apart on the clock).
+- The screen Theos shows when it stops (`crashtest`), turned: upright and whole.
+- A machine that says it's a "Valve" "Jupiter" or "Galileo": known, turned, and where it
+  says 1280 by 800, taken as 800 by 1280 with 3,328 bytes a row. (In the test machine the
+  memory under that isn't a Deck's, so this shows the path runs, not the picture.)
+- Any other computer: the plain desktop on both kernels is pixel for pixel what the build
+  before gave (the clock and the pointer's place aside).
+
+**Found on the way: the first tap missed.** The taskbar gains a keyboard button once a
+touch screen has been used, and, being kept in the middle, moves along as it does. It
+gained it the moment the screen was touched, so it moved out from under the very tap
+that showed there was a touch screen: the first tap on the taskbar after every start
+did nothing. (`testtouch`'s first tap had been missing the Applications button since the
+keyboard came, and nothing checked.) Now the button comes when that first touch is over
+and has been acted on (`touch::touched`, `touch::settle`).
+
+**Found on the way: a stall that wasn't Theos's.** The first touch tests showed the
+pointer arriving 0.7 s late, and the new measure of how it feels then said Theos had once
+been busy for 6.6 s without looking at the keys. Followed down with time stamps, the
+time was in the asking of the USB controller, twice pinned to the once-a-second look at
+its ports, which reads eight registers. It wasn't Theos. QEMU writes each screenshot
+itself, and the log too, holding the one lock every device access of the guest waits
+for; with the folder on an SD card that was busy (a kernel just built, 4 GB just
+deleted), the guest stood still at its next register until the write was over: 6.6, 4.9,
+2.6, 2.6, 1.0 and 0.6 s, in six runs of nine, each where a screenshot was being taken.
+With the pictures written to memory: five runs, thirty-five pictures, no stall. And with
+the script timing each picture: one that took QEMU 1.4 s to write, in the run and at the
+moment of the 0.6 s. So:
+- `test.sh` now has QEMU write its pictures into memory (`/dev/shm`) and makes the PNGs
+  in the output folder afterwards, and says so when a picture took long all the same.
+- A new event, `point:640,400@1280x800`, puts a pointer that says where it is
+  (`--usb tablet`) on that pixel of a picture that size: the first way the test machine
+  has to touch a place rather than move towards it.
+- For timings, the measure's "longest Theos was busy" on a test machine is only as good
+  as the disk under QEMU. The log still goes to the card (it's small); the first line a
+  device prints can still wait on it.
+
+**Not done, and what could be wrong on a real Deck.** Nothing here has met one. The
+firmware's numbers are from what people have published of theirs; the log's first
+`display:` line says what this one gives. The Deck's mouse isn't the simple kind and may
+not be taken. Without a driver for AMD's graphics the screen will probably not come back
+from deep sleep (Theos tries that once and remembers). Brightness, sound from its
+speakers, the microSD slot and the controls read directly are the next stages.

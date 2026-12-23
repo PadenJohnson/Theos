@@ -2242,9 +2242,71 @@ whether the battery answers the older or the newer asking; the mouse's and keybo
 report descriptors. A start of the Theos stick on a Deck, and its log, would say most of
 these.
 
-**What Theos has for it today**: starting by UEFI, the NVMe drive, the firmware's battery
-(by Theos's own reader of the firmware's programs), deep sleep, a USB keyboard and mouse
-(to be seen: whether the Deck's mouse, which isn't the simple kind, is taken), HD Audio
-for sound to a monitor. **What it hasn't**: a picture turned on its side, touch on I2C, a
-keyboard on the screen, the audio co-processor, the O2 Micro reader's ways, AMD's
+**What Theos has for it today** (put right on 23 December: this list first said Theos had
+no touch on I2C and no keyboard on the screen, and it has both, from its laptop work):
+starting by UEFI, the NVMe drive, the firmware's battery (by Theos's own reader of the
+firmware's programs), deep sleep, a USB keyboard and mouse (to be seen: whether the Deck's
+mouse, which isn't the simple kind, is taken), HD Audio for sound to a monitor; touch
+screens that speak HID over I2C on Synopsys's controller, AMD's AMDI0010 among them
+(`i2c.rs`, `i2chid.rs`: asked a hundred times a second, so the GPIO pin isn't needed), the
+touch gestures (`touch.rs`) and a keyboard on the screen (`osk.rs`); and, since 23
+December, the picture turned on its side (below). **What it hasn't**: the Deck's own
+controls read directly, the audio co-processor, the O2 Micro reader's ways, AMD's
 graphics, the two radios.
+
+## The Steam Deck's first stage: the desktop the right way up (2026-12-23)
+
+Built and tried in the test machine; **not tried on a Deck**. How it's made is in
+[development.md](development.md#a-screen-that-stands-on-its-side-the-steam-decks-first-stage-2026-12-23).
+
+**What Theos does on a Deck now.** A computer that says it's a "Valve" "Jupiter" or
+"Galileo" has its picture turned a quarter turn clockwise on its way to the screen, from
+the first thing shown (the start-up bar) to the last (the screen Theos shows if it has to
+stop). The desktop is 1280 across and 800 down and is drawn exactly as on any other
+screen; only the sending differs. Where the firmware names the size the wrong way round
+("1280 by 800" over memory that's 800 by 1280), Theos takes it as it is: 3,328 bytes a
+row, or the firmware's own row length where that fits a width of 800. Touches are turned
+back the same way, to the pixel: a finger on the panel's pixel is the desktop's pixel
+drawn there.
+
+**What its log should say.** Turning Theos off from its own menu saves the log on the
+stick's boot partition as `LASTLOG.TXT`, with no keyboard needed (on a USB keyboard, F12
+then S saves `THEOSLOG.TXT` at any moment). In it, in this order:
+
+```text
+smbios: system "Valve Galileo", ...
+display: the firmware's picture is 1280x800 with ... bytes a row, at 0x...
+display: the firmware says 1280x800, and on a Galileo the picture under that is 800x1280 with 3328 bytes a row: taken as that
+display: the panel stands otherwise in its case than its picture is kept (a Steam Deck, "Galileo"): the picture is turned a quarter turn clockwise, 1280x800 as it's seen and 800x1280 on the panel
+theos: display 1280x800, desktop 1280x800 (scale 100%)
+```
+
+The second line is the firmware's own words and is the one to read first. The third is
+only there if the firmware said 1280 by 800; if it said 800 by 1280 that line is missing
+and nothing is wrong. Then, for touch: a line `i2c-hid: ... ready` for the touch
+controller, or one saying why not.
+
+**If the picture is wrong on a real one.** The boot option `turn=` says how the panel
+stands, whatever the computer says it is: `turn=right` (a quarter turn clockwise, the
+Deck's), `turn=left`, `turn=over` (upside down), `turn=none`. It goes on the `cmdline:`
+line of `boot/theos.conf` on the stick's boot partition. Sideways or upside down: another
+`turn=`. Slanted, in stripes, or doubled: the row length is other than Theos took it for,
+and the log's second line says what the firmware gave.
+
+**What to expect besides** (reasoned, not tried):
+- Drawn by the processor, as on any graphics chip Theos has no driver for: the whole
+  picture is sent turned, which on a Raspberry Pi 4's processor costs about a quarter more
+  per pixel than sending it plain (24.6 ns against 19.4). A Deck's processor is several
+  times quicker than that one.
+- The controls as they are out of the box (the right pad the pointer, the triggers its
+  buttons): if Theos takes the Deck's mouse, which isn't the simple kind.
+- Touch: the pieces are there and the turning is done; whether the Deck's touch controller
+  answers is for its log to say.
+- Deep sleep: Theos tries it once and remembers if the computer didn't come back from it.
+  Without a driver for AMD's graphics the screen may well stay dark after it; holding the
+  power button and starting again leaves Theos on light sleep from then on.
+- No sound from its own speakers yet, no brightness keys, no microSD slot.
+
+**Any other computer whose panel is on its side** (small tablets and handhelds often are)
+can be tried with `turn=`; one that's known by name goes into the table in `screen.rs`
+(`turn_of`).
