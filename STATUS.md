@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 22 December 2026.*
+*Kept up to date with the code. Last brought up to date: 23 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -81,6 +81,15 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **How it feels, measured** (23 December): Theos times itself as it's used, since nobody
+  had: what a picture takes to draw and send, how long the keys and the pointer wait for
+  the screen, the longest it didn't look, an app's opening, a search. Said in the log
+  each minute, in Settings > This PC ("How it feels"), and as the fifteenth step of "Check
+  this computer". On this Pi 4's own processor: a picture usually 7 ms, with the
+  Applications menu's frosted glass open 27 ms and 241 at worst; a game's first picture
+  212 ms after it's opened. And the kernel was tried without its overflow checks (22
+  December, late): a tenth quicker in the voice and a blur, slower in what runs Bravo, so
+  they stay.
 - **The processor's own instructions as words of `machine`** (22 December, night; asked
   for after a question about 16-, 32- and 64-bit instructions): `count_ones`, `first_one`
   and `last_one` are one to four of the processor's instructions each on both kinds of
@@ -1044,10 +1053,13 @@ Asked on 22 December 2026: what feels bad or slow to a person, and how to put it
 the measurements and the code say (nobody has sat down and timed Theos with a stopwatch
 on a real computer yet, which is the first thing on the list):
 
-1. **A measure of how it feels, on the real computer**: how long each picture takes while
-   something moves (the usual and the worst), from a key or a click to the screen
-   changing, to open each app, for each key typed into a search; written to the log and by
-   "Check this computer". Everything below is judged by it.
+1. **A measure of how it feels, on the real computer** (done, 23 December): how long each
+   picture takes (the usual and the worst), from a key or a click to the screen, the
+   longest Theos didn't look, an app's opening, each search; in the log each minute, in
+   Settings > This PC and as a step of "Check this computer". On a Pi 4's processor: 7 ms
+   a picture, 27 with the Applications menu's glass open (241 at worst). What it says on
+   the E6530 and the Ryzen PC is the next thing to read, and the menu's glass on a slow
+   processor the first thing it found.
 2. **The kernel built without overflow checks, tried and timed** (done that night, on the
    Pi's own processor with the kernel as shipped): the voice and a blur were about a tenth
    quicker, and what runs Bravo a third to a half slower, so the checks stay, and it was
