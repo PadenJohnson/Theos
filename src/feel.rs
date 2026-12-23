@@ -77,7 +77,89 @@ impl Times {
     }
 }
 
+/// What a turn of the main loop went on: the things it did, by name, and how long each
+/// took in all (a turn does a dozen kinds of thing; one met twice is added up).
+#[derive(Clone, Copy)]
+struct Doing {
+    /// What's being done now, and since when (microseconds; 0: between turns).
+    what: &'static str,
+    since: u64,
+    spent: [(&'static str, u32); SPENT],
+    n: usize,
+}
+
+/// (The main loop and the desktop have some three dozen names between them. One more than
+/// there's room for would be counted as "other things", never under another's name: with
+/// room for 24, on the first day, everything from the twenty-fourth name on was added to
+/// it, and a slow picture was said to have gone on the Family Pack.)
+const SPENT: usize = 48;
+const OTHER: &str = "other things";
+
+impl Doing {
+    /// The time up to `now` goes to what was being done.
+    fn close(&mut self, now: u64) {
+        if self.since == 0 {
+            return;
+        }
+        let us = now.saturating_sub(self.since).min(u32::MAX as u64) as u32;
+        match self.spent[..self.n].iter_mut().find(|s| s.0 == self.what) {
+            Some(s) => s.1 = s.1.saturating_add(us),
+            None if self.n < SPENT - 1 => {
+                self.spent[self.n] = (self.what, us);
+                self.n += 1;
+            }
+            // (More kinds than there's room for: the last place is for all the rest.)
+            None => {
+                if self.n < SPENT {
+                    self.spent[SPENT - 1] = (OTHER, 0);
+                    self.n = SPENT;
+                }
+                self.spent[SPENT - 1].1 = self.spent[SPENT - 1].1.saturating_add(us);
+            }
+        }
+        self.since = now;
+    }
+
+    /// What took longest this turn, and how long.
+    fn most(&self) -> (&'static str, u32) {
+        self.spent[..self.n].iter().copied().max_by_key(|s| s.1).unwrap_or(("", 0))
+    }
+}
+
+/// The longest turn of a stretch of time: how long, and what most of it went on.
+#[derive(Clone, Copy)]
+struct Worst {
+    us: u32,
+    what: &'static str,
+    what_us: u32,
+}
+
+impl Worst {
+    const NONE: Worst = Worst { us: 0, what: "", what_us: 0 };
+
+    /// What most of it went on: ", 1180 ms of it on reading aloud" (nothing where there's
+    /// no name).
+    fn on(&self) -> String {
+        if self.what.is_empty() || self.what_us == 0 {
+            String::new()
+        } else {
+            format!(", {} of it on {}", ms(self.what_us), self.what)
+        }
+    }
+
+    /// "1240 ms, 1180 ms of it on reading aloud".
+    fn words(&self) -> String {
+        format!("{}{}", ms(self.us), self.on())
+    }
+}
+
 struct Feel {
+    doing: Doing,
+    /// The longest turn since Theos started, and of the minute under way.
+    worst: Worst,
+    minute_worst: Worst,
+    /// How many long turns have been said in the log this minute (`SAID_A_MINUTE` at most).
+    minute_said: u8,
     /// A picture: drawing it and sending it, together.
     picture: Times,
     /// Something done with the keys, the pointer or a touch, until its picture (or the
@@ -97,6 +179,10 @@ struct Feel {
 }
 
 static FEEL: Mutex<Feel> = Mutex::new(Feel {
+    doing: Doing { what: "", since: 0, spent: [("", 0); SPENT], n: 0 },
+    worst: Worst::NONE,
+    minute_worst: Worst::NONE,
+    minute_said: 0,
     picture: Times::new(A_REFRESH_US),
     waited: Times::new(FELT_US),
     turn: Times::new(FELT_US),
@@ -135,12 +221,47 @@ pub fn slept() {
     SLEPT.store(true, core::sync::atomic::Ordering::Relaxed);
 }
 
-/// A turn of the main loop took so long.
-pub fn turn(us: u64) {
+/// From now on the main loop is doing `what` (until it says it's doing something else, or
+/// the turn is over): so that a turn that took long can be said to have gone on that. The
+/// names are things, to follow "on": "USB devices", "drawing". Only the main loop's own
+/// core says this; a name costs a look at the clock.
+pub fn doing(what: &'static str) {
+    let now = crate::cpu::now_us();
+    let mut f = FEEL.lock();
+    f.doing.close(now);
+    f.doing.what = what;
+    f.doing.since = now;
+}
+
+/// So many long turns are said in the log as they happen, each minute; the rest are in the
+/// minute's count.
+const SAID_A_MINUTE: u8 = 12;
+
+/// A turn of the main loop took so long. One that a person would feel (longer than a tenth
+/// of a second) comes back as words for the log, with what most of it went on: on the
+/// computer where it happened, that's what there is to go by.
+pub fn turn(us: u64) -> Option<String> {
+    let mut f = FEEL.lock();
+    f.doing.close(crate::cpu::now_us());
+    let (what, what_us) = f.doing.most();
+    f.doing.n = 0;
+    f.doing.since = 0;
     if SLEPT.swap(false, core::sync::atomic::Ordering::Relaxed) {
-        return;
+        return None;
     }
-    FEEL.lock().turn.add(us);
+    let w = Worst { us: us.min(u32::MAX as u64) as u32, what, what_us };
+    if w.us > f.worst.us {
+        f.worst = w;
+    }
+    if w.us > f.minute_worst.us {
+        f.minute_worst = w;
+    }
+    f.turn.add(us);
+    if w.us <= FELT_US || f.minute_said >= SAID_A_MINUTE {
+        return None;
+    }
+    f.minute_said += 1;
+    Some(format!("busy for {} without looking at the keys or the pointer{}{}", ms(w.us), w.on(), if f.minute_said == SAID_A_MINUTE { " (no more of these are said this minute)" } else { "" }))
 }
 
 /// An app that runs separately showed its first picture so long after it was started.
@@ -153,9 +274,15 @@ pub fn searched(us: u64) {
     FEEL.lock().searched.add(us);
 }
 
-/// Microseconds as "3.4 ms" (under ten) or "34 ms".
+/// Microseconds as "3.4 ms" (under ten), "34 ms", or "3.4 s" (from ten seconds on).
 fn ms(us: u32) -> String {
-    if us < 10_000 { format!("{}.{} ms", us / 1000, us % 1000 / 100) } else { format!("{} ms", us / 1000) }
+    if us < 10_000 {
+        format!("{}.{} ms", us / 1000, us % 1000 / 100)
+    } else if us < 10_000_000 {
+        format!("{} ms", us / 1000)
+    } else {
+        format!("{}.{} s", us / 1_000_000, us % 1_000_000 / 100_000)
+    }
 }
 
 /// The last minute in a line for the log (none: nothing was drawn and nothing was done),
@@ -164,6 +291,8 @@ pub fn minute() -> Option<String> {
     let mut f = FEEL.lock();
     let (p, w, t, o, q) = (f.picture, f.waited, f.turn, f.opened, f.searched);
     let (drawing, sending) = (f.minute_drawing, f.minute_sending);
+    let worst = core::mem::replace(&mut f.minute_worst, Worst::NONE);
+    f.minute_said = 0;
     f.picture.new_minute();
     f.waited.new_minute();
     f.turn.new_minute();
@@ -194,7 +323,7 @@ pub fn minute() -> Option<String> {
         line += &format!("the keys and the pointer waited {} for the screen as a rule, {} at the most ({} time(s) longer than a tenth of a second)", ms(w.usual(w.minute as u64)), ms(w.minute_longest), w.minute_late);
     }
     if t.minute_longest > FELT_US {
-        line += &format!("; the longest Theos was busy without looking: {}", ms(t.minute_longest));
+        line += &format!("; the longest Theos was busy without looking: {}", worst.words());
     }
     if o.minute > 0 {
         line += &format!("; {} app(s) opened, the slowest in {}", o.minute, ms(o.minute_longest));
@@ -213,6 +342,7 @@ pub fn since_start() -> (Vec<String>, [u32; 5]) {
     let f = FEEL.lock();
     let (p, w, t, o, q) = (f.picture, f.waited, f.turn, f.opened, f.searched);
     let (drawing, sending) = (f.drawing, f.sending);
+    let worst = f.worst;
     drop(f);
     let mut lines = Vec::new();
     if p.count == 0 {
@@ -240,7 +370,7 @@ pub fn since_start() -> (Vec<String>, [u32; 5]) {
         ));
     }
     if t.count > 0 {
-        lines.push(format!("The longest Theos was busy without looking at the keys or the pointer: {} ({} time(s) longer than a tenth of a second)", ms(t.longest), t.late));
+        lines.push(format!("The longest Theos was busy without looking at the keys or the pointer: {} ({} time(s) longer than a tenth of a second)", worst.words(), t.late));
     }
     if o.count > 0 {
         lines.push(format!("An app that runs separately usually shows its first picture {} after it's opened ({} at the most, of {})", ms(o.usual(KEPT as u64)), ms(o.longest), o.count));
@@ -255,6 +385,7 @@ pub fn since_start() -> (Vec<String>, [u32; 5]) {
 pub fn in_short() -> Vec<(&'static str, String)> {
     let f = FEEL.lock();
     let (p, w, t, o, q) = (f.picture, f.waited, f.turn, f.opened, f.searched);
+    let worst = f.worst;
     drop(f);
     let mut out = Vec::new();
     // (Short enough for a narrow window: a row shows one line.)
@@ -266,7 +397,7 @@ pub fn in_short() -> Vec<(&'static str, String)> {
         out.push(("Keys to the screen", format!("usually {}, at most {}", ms(w.usual(KEPT as u64)), ms(w.longest))));
     }
     if t.count > 0 && t.longest > FELT_US {
-        out.push(("Longest not looking", ms(t.longest)));
+        out.push(("Longest not looking", if worst.what.is_empty() { ms(t.longest) } else { format!("{} ({})", ms(t.longest), worst.what) }));
     }
     if o.count > 0 {
         out.push(("An app opening", format!("usually {}, at most {}", ms(o.usual(KEPT as u64)), ms(o.longest))));

@@ -1332,6 +1332,9 @@ extern "C" fn kernel_main() -> ! {
         // (How it feels, `feel.rs`: this turn begins, and when what's waiting in the keys'
         // and the pointer's queue arrived.)
         let t_wake = cpu::now_us();
+        // (What this turn goes on, by name, so a long one can be said to have gone on that:
+        // `feel::doing`.)
+        feel::doing("the keys and the pointer");
         let arrived = ps2::arrived();
         // The processor's speed for what comes next, from how busy this core has been.
         cpuspeed::turn();
@@ -1385,6 +1388,7 @@ extern "C" fn kernel_main() -> ! {
         }
 
         let ticked = desktop.tick(now);
+        feel::doing("the main loop's small jobs");
         redraw |= ticked;
         body_only &= !ticked || desktop.tick_was_glide();
         if desktop.take_screen_refresh() {
@@ -1395,13 +1399,16 @@ extern "C" fn kernel_main() -> ! {
             }
             { redraw = true; body_only = false; }
         }
+        feel::doing("the firmware's code");
         aml::poll(now);
         // Touchpads and touch screens on I2C: started once the firmware's tables are read,
         // then asked for reports every tick.
         if let Some((devs, ctrls)) = aml::take_i2c() {
             i2chid::start(devs, ctrls);
         }
+        feel::doing("touch on I2C");
         i2chid::poll();
+        feel::doing("the main loop's small jobs");
         // The power button (on laptops: sleep and wake) and a sleep button.
         let pressed = power::buttons(acpi.as_ref());
         if pressed & 1 != 0 {
@@ -1506,6 +1513,7 @@ extern "C" fn kernel_main() -> ! {
             }
         }
 
+        feel::doing("what was asked of the desktop");
         match desktop.take_request() {
             Some(PowerRequest::Rescale) => {
                 // Text size, resolution or how the screens are used changed: lay the desktop
@@ -1696,10 +1704,12 @@ extern "C" fn kernel_main() -> ! {
         }
         // The video player: when only its picture or controls changed and nothing covers them,
         // just that area is drawn and sent.
+        feel::doing("videos");
         let video = desktop.tick_videos(now);
         let area = if video && !redraw { desktop.video_dirty() } else { None };
         { let r = video; redraw |= r; body_only &= !r; }
         // (Only the window in front's inside: drawn and sent alone.)
+        feel::doing("drawing");
         let t_body = cpu::now_us();
         let area = if area.is_none() && redraw && body_only && desktop.frame_key() == frame_before { desktop.draw_top_body(&mut canvas).map(|r| (r, true)) } else { area.map(|r| (r, false)) };
         if redraw {
@@ -1715,12 +1725,14 @@ extern "C" fn kernel_main() -> ! {
             // Settings > Appearance > Colours: the whole picture (or the part redrawn).
             canvas.filter(desktop.settings().filter(), area);
             let t1 = cpu::now_us();
+            feel::doing("sending the picture");
             cursor.hide(&screen);
             if let Some(s2) = &second {
                 cursor2.hide(s2);
             }
             present_all(&canvas, &lay, scale, &screen, view.dst, second.as_ref(), area, &mut changes);
             let t2 = cpu::now_us();
+            feel::doing("the main loop's small jobs");
             feel::picture(t1 - t0, t2 - t1);
             // Once: how long a redraw takes with the Applications menu's frosted glass open.
             static MENU_TIMED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -1802,7 +1814,9 @@ extern "C" fn kernel_main() -> ! {
         if arrived != 0 {
             feel::waited(t_end.saturating_sub(arrived));
         }
-        feel::turn(t_end.saturating_sub(t_wake));
+        if let Some(words) = feel::turn(t_end.saturating_sub(t_wake)) {
+            kprintln!("feel: {}", words);
+        }
     }
 }
 

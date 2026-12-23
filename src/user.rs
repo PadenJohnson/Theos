@@ -3355,7 +3355,21 @@ impl Hosted {
         }
         pic.fresh = false;
         drop(pic);
+        // (Its first picture may be drawn here before `tick` has seen that there is one: a
+        // window being opened is drawn every tick anyway. Till 23 December 2026 only `tick`
+        // took the time, and an app whose first picture went this way was timed to its
+        // second.)
+        self.first_picture();
         self.draw_video(c, body);
+    }
+
+    /// Its first picture is on its way to the screen: how long it took to open.
+    fn first_picture(&mut self) {
+        if let Some(since) = self.opening.take() {
+            let us = crate::cpu::now_us().saturating_sub(since);
+            kprintln!("user: {} showed its first picture {} ms after it was started", self.name, us / 1000);
+            crate::feel::opened(us);
+        }
     }
 
     /// Its video picture (`call::VIDEO_FRAME`) over its window: on the display engine's overlay
@@ -3544,13 +3558,8 @@ impl Hosted {
             t.redraw = pic.fresh;
             pic.fresh = false;
         }
-        // (Its first picture: how long it took to open.)
         if t.redraw {
-            if let Some(since) = self.opening.take() {
-                let us = crate::cpu::now_us().saturating_sub(since);
-                kprintln!("user: {} showed its first picture {} ms after it was started", self.name, us / 1000);
-                crate::feel::opened(us);
-            }
+            self.first_picture();
         }
         t.passed = core::mem::take(&mut *l.passed.lock());
         t.notices = core::mem::take(&mut *l.notices.lock());

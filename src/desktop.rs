@@ -3089,6 +3089,7 @@ impl Desktop {
     /// Periodic work: USB plug/unplug and input, loading the next photo. Returns true to redraw.
     pub fn tick(&mut self, now: u64) -> bool {
         // (A loudness changed from the taskbar, kept once it's settled.)
+        crate::feel::doing("the desktop's small jobs");
         self.settle_volume(now);
         let mut redraw = self.close_failed(now);
         self.tick_prove(now);
@@ -3096,13 +3097,17 @@ impl Desktop {
         // taskbar offers the on-screen keyboard from now on, `touch::settle`.)
         redraw |= crate::touch::settle();
         redraw |= core::mem::take(&mut self.draw_soon);
+        crate::feel::doing("apps that run separately");
         redraw |= self.tick_hosted(now);
+        crate::feel::doing("power and the battery");
         redraw |= self.tick_power(now);
+        crate::feel::doing("the desktop's small jobs");
         redraw |= self.tick_night(now);
         // Something fading in: drawn again until it's all there.
         redraw |= !self.appear.is_empty();
         // The local network, if it's on: what has arrived, what's due; printers that
         // appear or go show in Printers.
+        crate::feel::doing("the network");
         if self.net.on && !self.asleep {
             // The Wi-Fi's firmware, from the stick (linux-firmware's folders, or the file
             // on its own).
@@ -3123,16 +3128,19 @@ impl Desktop {
                 }
             }
         }
+        crate::feel::doing("a screenshot");
         if let Some(img) = self.shot_img.take() {
             self.save_screenshot(img);
             redraw = true;
         }
+        crate::feel::doing("the desktop's small jobs");
         if self.touch_test_at.is_some_and(|t| now >= t) {
             self.touch_test_at = None;
             self.test_touch_swipe();
         }
         // The internal disks' own health reports, a little after start and every hour. A
         // disk that says it's failing is worth one clear notice (Disks goes on showing it).
+        crate::feel::doing("the disks' health");
         if now >= self.next_health && !self.asleep {
             self.next_health = now + 3600 * HZ;
             let worries = self.storage.worrying_disks();
@@ -3145,9 +3153,11 @@ impl Desktop {
         }
         // A laptop's second graphics chip was looked at (or started): that goes on the stick
         // with the log by itself, once things have settled.
+        crate::feel::doing("saving the log");
         if !self.asleep && now > 30 * HZ && crate::nvidia::optimus::take_new() {
             self.save_last_log();
         }
+        crate::feel::doing("USB devices");
         if self.asleep {
             // Asleep: only USB (a keyboard may wake it) and the power events.
             if self.usb.poll() {
@@ -3155,28 +3165,36 @@ impl Desktop {
             }
             return redraw;
         }
+        crate::feel::doing("looking through the library");
         redraw |= self.tick_scan(now);
+        crate::feel::doing("the check of this computer");
         redraw |= self.tick_checkup();
         // The menu's search: songs' titles and artists are read a few at a time, and what's
         // found is looked for again as they come in.
+        crate::feel::doing("the menu's search");
         if self.apps_menu.is_some() && self.find_index.as_mut().is_some_and(|i| i.step(&mut self.storage, &mut self.usb)) {
             let sel = self.apps_menu;
             self.update_find();
             self.apps_menu = sel;
             redraw = true;
         }
+        crate::feel::doing("sound");
         crate::hda::poll(now);
         // A RAID volume that was written: marked clean again a few seconds after.
+        crate::feel::doing("the desktop's small jobs");
         crate::library::Storage::settle_raid(now, false);
         self.usb.files_test_tick(now);
         // Reading aloud: keep the voice going; notices read out when asked for (not over a
         // book being read).
+        crate::feel::doing("reading aloud");
         crate::speak::say_test_tick(now);
         redraw |= crate::speak::tick();
         // The natural voice: found, then read a piece at a time (Settings shows how far).
+        crate::feel::doing("the voice's file");
         if crate::speak::load_step(&mut self.storage, &mut self.usb, now) && self.is_open(App::Settings) {
             redraw = true;
         }
+        crate::feel::doing("reading aloud");
         if self.settings.read_notices {
             let msg = self.toast.as_ref().map(|(m, _)| m.clone());
             if msg.is_some() && msg != self.notice_read && (!crate::speak::active() || crate::speak::reading_for(crate::speak::NOTICE)) {
@@ -3184,6 +3202,7 @@ impl Desktop {
             }
             self.notice_read = msg;
         }
+        crate::feel::doing("USB devices");
         let stuck = self.usb.stuck();
         if self.usb.poll() {
             let ids: Vec<u32> = self.usb.drives.iter().map(|d| d.id).chain(self.usb.phones.iter().map(|p| p.id)).collect();
@@ -3248,6 +3267,7 @@ impl Desktop {
             let _ = usb;
             redraw = true;
         }
+        crate::feel::doing("the slideshow's photos");
         if self.slideshow.is_none() && !self.screen_off && self.display_trial.is_none() && !self.hosted_awake() && !self.tracing() {
             if let Some(wait) = crate::frame::wait_ticks(&self.settings) {
                 if now >= self.last_input + wait {
@@ -3259,15 +3279,18 @@ impl Desktop {
         if let Some(ss) = &mut self.slideshow {
             redraw |= ss.tick(now, &mut self.storage, &mut self.usb);
         }
+        crate::feel::doing("the desktop's small jobs");
         if matches!(&self.toast, Some((_, end)) if now >= *end) {
             self.toast = None;
             redraw = true;
         }
         // Settings > This PC shows live readings: once a second while it's on screen.
+        crate::feel::doing("Settings' live readings");
         if now >= self.next_live && self.is_open(App::Settings) && !self.minimized(App::Settings) && self.settings_app.live() {
             self.next_live = now + HZ;
             redraw = true;
         }
+        crate::feel::doing("the desktop's small jobs");
         redraw |= self.tick_screen_time(now);
         // "Show me": the ring pulses until it times out.
         if let Some((_, until)) = self.hint {
@@ -3281,6 +3304,7 @@ impl Desktop {
         // (Videos ticks on its own: `tick_videos`.)
         // Started in a resolution being tried? Ask whether to keep it; go back if nobody answers.
         // Load the calendar once Theos storage is there (for today's events on the desktop).
+        crate::feel::doing("reading what's kept in storage");
         if !self.calendar.loaded() && self.storage.library.is_some() {
             let t = self.read_own("Calendar.txt");
             self.calendar.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
@@ -3328,8 +3352,10 @@ impl Desktop {
             redraw = true;
         }
         // The timer, the stopwatch's display, notes that want saving, an alarm still ringing.
+        crate::feel::doing("alarms and reminders");
         redraw |= self.tick_everyday(now);
         // Bluetooth: the paired devices' keys, read once and saved when they change.
+        crate::feel::doing("Bluetooth");
         if self.usb.bt_saved.is_none() && self.storage.library.is_some() {
             let t = self.storage.read_root_file(&mut self.usb, "Bluetooth.txt").and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
             self.usb.bt_load(&t);
@@ -3348,6 +3374,7 @@ impl Desktop {
             redraw |= self.is_open(App::Settings);
         }
         // A phone that's ready: offer to continue its newest document here.
+        crate::feel::doing("phones");
         let phone_ids: Vec<u32> = self.usb.phones.iter().map(|p| p.id).collect();
         self.handoff_seen.retain(|id| phone_ids.contains(id));
         if self.handoff.as_ref().is_some_and(|h| !phone_ids.contains(&h.phone)) {
@@ -3365,6 +3392,7 @@ impl Desktop {
             }
         }
         // Words added to the spelling dictionary are kept in Dictionary.txt.
+        crate::feel::doing("reading what's kept in storage");
         if self.storage.library.is_some() && crate::spell::take_dirty() {
             if let Err(e) = self.storage.write_root_file(&mut self.usb, "Dictionary.txt", crate::spell::user_text().as_bytes()) {
                 kprintln!("spell: couldn't save the dictionary: {:?}", e);
@@ -3378,15 +3406,18 @@ impl Desktop {
             self.backup.load_last(&mut self.storage, &mut self.usb);
             redraw = true;
         }
+        crate::feel::doing("bringing photos in");
         if self.import.busy() {
             redraw |= self.import.step(&mut self.usb, now);
         }
+        crate::feel::doing("the backup");
         if self.backup.busy() {
             let a = self.backup.step(&mut self.storage, &mut self.usb, now);
             redraw |= self.backup_action(a, now);
         }
         // The Family Pack that comes with Theos, into Theos storage once (when the start has
         // settled, and not alongside a backup).
+        crate::feel::doing("the Family Pack");
         if self.storage.library.is_some() && !self.backup.busy() && (self.family.busy() || now >= 20 * HZ) {
             match self.family.step(&mut self.storage, &mut self.usb) {
                 Some(crate::family::Event::Started) => {
@@ -3402,6 +3433,7 @@ impl Desktop {
         }
         // The big files the install left on the stick (encyclopedias), copied while the
         // computer is used, whenever a drive that has them is plugged in.
+        crate::feel::doing("files copied later");
         if self.storage.library.is_some() && !self.backup.busy() && !self.family.busy() && (self.later.busy() || now >= 25 * HZ) {
             match self.later.step(&mut self.storage, &mut self.usb) {
                 Some(crate::later::Event::Started(n, bytes)) => {
@@ -3416,6 +3448,7 @@ impl Desktop {
                 _ => {}
             }
         }
+        crate::feel::doing("the desktop's small jobs");
         if !self.display_checked {
             self.display_checked = true;
             if let Ok(text) = crate::display::read_config(&mut self.storage, &mut self.usb) {
@@ -3434,10 +3467,12 @@ impl Desktop {
                 redraw = true;
             }
         }
+        crate::feel::doing("bringing photos in");
         if let Some((source, drive, vol)) = self.pending_phone_import.take() {
             self.start_phone_import(&source, drive, vol, now);
             return true;
         }
+        crate::feel::doing("printing");
         if let Some((pages, layout, printer)) = self.pending_sheet_print.take() {
             match self.run_print_canvases(pages, layout, printer) {
                 Ok(msg) => self.toast = Some((msg, now + 6 * HZ)),
@@ -3459,10 +3494,12 @@ impl Desktop {
             }
             return true;
         }
+        crate::feel::doing("Drives");
         if let Some(a) = self.disks.step(&mut self.storage, &mut self.usb) {
             self.disk_action(a, now);
             return true;
         }
+        crate::feel::doing("a copy");
         if self.copy.is_some() {
             redraw |= self.step_copy(now);
         } else         if self.job.is_some() {
@@ -3470,6 +3507,7 @@ impl Desktop {
         }
         // A list gliding to where the wheel sent it: a frame's step of the spring. (If nothing
         // else wants drawing and it's the window in front, only its inside is drawn.)
+        crate::feel::doing("the desktop's small jobs");
         let before_glide = redraw;
         let mut glided_top = false;
         if let Some((app, to, mut s, at)) = self.glide.take() {
