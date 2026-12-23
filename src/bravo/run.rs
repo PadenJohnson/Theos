@@ -2219,7 +2219,12 @@ impl<'a> Machine<'a> {
     fn watched(&mut self, k: usize, pc: usize, base: usize) -> Option<String> {
         let code = self.code;
         let believed = self.believed.entry(k).or_insert_with(|| super::native::Believed::of(code, k));
-        believed.wrong(code, k, pc, self.stack.get(base..)?)
+        if let Some(wrong) = believed.wrong(code, k, pc, self.stack.get(base..)?) {
+            return Some(wrong);
+        }
+        // (And the places said not to be read again are spoilt: `Believed::spoil`.)
+        believed.spoil(code, k, pc, self.stack.get_mut(base..)?);
+        None
     }
 
     /// One of the plain instructions (`native::plain_one`) carried out for machine code, as

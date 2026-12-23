@@ -1055,6 +1055,13 @@ fn uses(chunk: &Chunk, ins: Ins, r: &mut Vec<u32>, w: &mut Vec<u32>) -> bool {
 /// Every place a tree that's only worked out reads (false for a question, which has a
 /// place of its own, or anything handed over to be changed).
 fn tree_reads(e: &Expr, out: &mut Vec<u32>) -> bool {
+    tree_reads_with(e, out, false)
+}
+
+/// The same; with `changing`, a place handed over to be changed is read too (its name,
+/// which is still there after, and whatever its item numbers and keys are worked out
+/// from), and the tree isn't given up on for it.
+fn tree_reads_with(e: &Expr, out: &mut Vec<u32>, changing: bool) -> bool {
     match e {
         Expr::Local(s) | Expr::Take(s) => {
             out.push(*s);
@@ -1062,17 +1069,17 @@ fn tree_reads(e: &Expr, out: &mut Vec<u32>) -> bool {
         }
         Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Constant(_) | Expr::Colour(_) => true,
         Expr::Call(_, a, _) | Expr::Builtin(_, a, _) => a.iter().all(|a| match a {
-            Arg::Value(e) => tree_reads(e, out),
-            Arg::Change(_) => false,
+            Arg::Value(e) => tree_reads_with(e, out, changing),
+            Arg::Change(p) => changing && place_reads(p, out),
         }),
-        Expr::Kit(_, _, a, _) | Expr::Record(_, a) | Expr::Case(_, _, a) | Expr::List(a) => a.iter().all(|e| tree_reads(e, out)),
-        Expr::Table(pairs) => pairs.iter().all(|(k, v)| tree_reads(k, out) && tree_reads(v, out)),
+        Expr::Kit(_, _, a, _) | Expr::Record(_, a) | Expr::Case(_, _, a) | Expr::List(a) => a.iter().all(|e| tree_reads_with(e, out, changing)),
+        Expr::Table(pairs) => pairs.iter().all(|(k, v)| tree_reads_with(k, out, changing) && tree_reads_with(v, out, changing)),
         Expr::Pieces(pieces) => pieces.iter().all(|p| match p {
-            TextPiece::Code(e) => tree_reads(e, out),
+            TextPiece::Code(e) => tree_reads_with(e, out, changing),
             TextPiece::Lit(_) => true,
         }),
-        Expr::Field(a, _) | Expr::Not(a) | Expr::Neg(a, ..) | Expr::Kept(a, ..) => tree_reads(a, out),
-        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Binary(_, a, b, _) => tree_reads(a, out) && tree_reads(b, out),
+        Expr::Field(a, _) | Expr::Not(a) | Expr::Neg(a, ..) | Expr::Kept(a, ..) => tree_reads_with(a, out, changing),
+        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Binary(_, a, b, _) => tree_reads_with(a, out, changing) && tree_reads_with(b, out, changing),
         Expr::From(_) | Expr::Try(..) => false,
     }
 }
@@ -1095,6 +1102,58 @@ fn read_in_place(p: &Place, out: &mut Vec<u32>) -> bool {
             }
             read_in_place(inner, out)
         }
+    }
+}
+
+/// The same where an item number or a key is worked out there: what the tree reads too
+/// (false if that's a question's, or a `try`'s, which may read anything).
+fn place_reads(p: &Place, out: &mut Vec<u32>) -> bool {
+    match p {
+        Place::Local(s) => {
+            out.push(*s);
+            true
+        }
+        Place::Field(inner, _) => place_reads(inner, out),
+        Place::Item(inner, e, _) | Place::Entry(inner, e) => tree_reads_with(e, out, true) && place_reads(inner, out),
+    }
+}
+
+/// For which places may be read again (`liveness`), the instructions `uses` can't say of
+/// that read only what they name all the same: a tree that hands places over to be changed
+/// (`add(change names, n)`: the name is read, and is still there after), something put
+/// where an item number or a key is worked out, something shown or asked, what a question
+/// found put in order. Every place they may read, and those they write whatever happens.
+/// False for the rest: a question (its parts read the frame as they like), a `try`, tasks,
+/// a window's description, whatever isn't the function's own to say.
+fn reads(chunk: &Chunk, ins: Ins, r: &mut Vec<u32>, w: &mut Vec<u32>) -> bool {
+    r.clear();
+    w.clear();
+    match ins {
+        Ins::Eval(tree, d) => {
+            w.push(d);
+            chunk.exprs.get(tree as usize).is_some_and(|e| tree_reads_with(e, r, true))
+        }
+        Ins::Do(tree) => chunk.exprs.get(tree as usize).is_some_and(|e| tree_reads_with(e, r, true)),
+        Ins::Put(p, s) => {
+            r.push(s);
+            chunk.places.get(p as usize).is_some_and(|p| place_reads(p, r))
+        }
+        Ins::Open(p) => chunk.places.get(p as usize).is_some_and(|p| place_reads(p, r)),
+        Ins::Show(x) => {
+            r.push(x);
+            true
+        }
+        Ins::Ask(d, x) => {
+            r.push(x);
+            w.push(d);
+            true
+        }
+        Ins::Sorted(d, by, found) => {
+            r.extend([by, found]);
+            w.push(d);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -1280,6 +1339,23 @@ fn liveness(code: &Code, chunk: &Chunk, own: bool) -> (Vec<Live>, Vec<Live>) {
             }
         }
     };
+    // How a `for each change` loop stands is read from its three places whenever the loop is
+    // cut short: by a failure, by the function giving back, by the program stopping where it
+    // is (`run.rs`, `put_back`: the item that's out goes back into its list). No instruction
+    // says so, and any of them may be where it happens: the three are read at every one.
+    let mut always = [0u64; 4];
+    for ins in &chunk.ops {
+        let state = match *ins {
+            Ins::ChangeOpen(_, _, state) => Some(state),
+            Ins::ChangeNextIn(_, both, _) | Ins::ChangeBackIn(_, both) => Some(both >> 16),
+            _ => None,
+        };
+        if let Some(state) = state {
+            for k in 0..3 {
+                bit(&mut always, state + k, true);
+            }
+        }
+    }
     let (mut live_in, mut live_out) = (vec![[0u64; 4]; n], vec![[0u64; 4]; n]);
     let (mut r, mut w) = (Vec::new(), Vec::new());
     let mut changed = true;
@@ -1343,11 +1419,15 @@ fn liveness(code: &Code, chunk: &Chunk, own: bool) -> (Vec<Live>, Vec<Live>) {
                 for a in args..args + many {
                     bit(&mut inn, a, true);
                 }
-            } else if uses(chunk, ins, &mut r, &mut w) {
+            } else if uses(chunk, ins, &mut r, &mut w) || reads(chunk, ins, &mut r, &mut w) {
                 w.iter().for_each(|s| bit(&mut inn, *s, false));
                 r.iter().for_each(|s| bit(&mut inn, *s, true));
             } else {
                 inn = ALL_LIVE;
+            }
+            for k in 0..4 {
+                inn[k] |= always[k];
+                out[k] |= always[k];
             }
             if inn != live_in[pc] || out != live_out[pc] {
                 (live_in[pc], live_out[pc]) = (inn, out);
@@ -1453,13 +1533,38 @@ fn keeps(ins: &Ins) -> bool {
 /// With it, which places may hold something as each instruction is come to (`assigned`):
 /// a place of a function's frame that holds anything must be among them, or a function
 /// giving back in machine code would leave it behind.
+/// And which places may be read again as each instruction is come to (`liveness`), for the
+/// chunks that can have machine code: the interpreter spoils the rest (`spoil`).
 #[cfg(feature = "watched")]
-pub struct Believed(Option<Vec<Vec<Holds>>>, Vec<Live>);
+pub struct Believed(Option<Vec<Vec<Holds>>>, Vec<Live>, Vec<Live>);
 
 #[cfg(feature = "watched")]
 impl Believed {
     pub fn of(code: &Code, k: usize) -> Believed {
-        Believed(code.chunks.get(k).and_then(|chunk| follow(code, chunk)), code.chunks.get(k).map_or(Vec::new(), |chunk| assigned(chunk, &[])))
+        let live = code.chunks.get(k).filter(|chunk| fits(chunk)).map_or(Vec::new(), |chunk| liveness(code, chunk, k < code.functions.len() && !chunk.part).0);
+        Believed(code.chunks.get(k).and_then(|chunk| follow(code, chunk)), code.chunks.get(k).map_or(Vec::new(), |chunk| assigned(chunk, &[])), live)
+    }
+
+    /// Every place of the frame that's said not to be read again as this instruction is come
+    /// to, and holds a whole number, a number or a truth, is given another one. Machine code
+    /// leaves such a place's memory behind (what it last worked out for it stays in a
+    /// register and is dropped): if the place were read after all, by an instruction of the
+    /// interpreter's or by machine code come back into, the program would go on with a value
+    /// it never had. Here it does so every time, where the checks that hold programs to what
+    /// they should say and do can see it.
+    pub fn spoil(&self, code: &Code, k: usize, pc: usize, frame: &mut [Value]) {
+        let (Some(chunk), Some(live)) = (code.chunks.get(k), self.2.get(pc)) else { return };
+        for slot in 0..chunk.slots {
+            if has(live, slot) {
+                continue;
+            }
+            match frame.get_mut(slot as usize) {
+                Some(Value::Whole(n)) => *n = 0x5EAD_5EAD_0000 + slot as i64,
+                Some(Value::Number(x)) => *x = -7.25e200 - slot as f64,
+                Some(Value::Truth(b)) => *b = !*b,
+                _ => {}
+            }
+        }
     }
 
     /// What's wrong at an instruction, if anything, in words. (A place said to hold nothing
