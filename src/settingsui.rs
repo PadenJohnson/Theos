@@ -1061,6 +1061,15 @@ impl SettingsApp {
     /// (what's worth knowing and what's wrong first).
     fn check_card(&self, ui: &mut Ui) {
         use crate::checkup::{Status, Verdict};
+        // How it has felt since Theos started (`feel.rs`): measured as it's used.
+        let felt = crate::feel::in_short();
+        if !felt.is_empty() {
+            ui.card("How it feels");
+            for (name, text) in &felt {
+                ui.info(name, text);
+            }
+            ui.end_card();
+        }
         ui.card("Check this computer");
         let status = crate::checkup::status();
         let running = matches!(status, Some(Status::Running(..)));

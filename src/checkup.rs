@@ -77,7 +77,7 @@ struct Step {
     group: Group,
 }
 
-const STEPS: [Step; 14] = [
+const STEPS: [Step; 15] = [
     Step { key: "boot", title: "Started safely (Secure Boot)", group: Group::Safe },
     Step { key: "guards", title: "The processor's guards", group: Group::Safe },
     Step { key: "flaws", title: "Known processor flaws", group: Group::Safe },
@@ -88,6 +88,7 @@ const STEPS: [Step; 14] = [
     Step { key: "memory", title: "The memory's speed", group: Group::Quick },
     Step { key: "encrypt", title: "Encrypting", group: Group::Quick },
     Step { key: "disks", title: "The disks' speed", group: Group::Quick },
+    Step { key: "feel", title: "How it feels", group: Group::Quick },
     Step { key: "wakes", title: "Waking up", group: Group::Frugal },
     Step { key: "idle", title: "Sleeping when idle", group: Group::Frugal },
     Step { key: "power", title: "Power", group: Group::Frugal },
@@ -395,6 +396,7 @@ fn run(key: &str, ctx: &mut Ctx) -> Finding {
         "memory" => memory(),
         "encrypt" => encrypt(),
         "disks" => disks(ctx),
+        "feel" => feel(),
         "wakes" => wakes(ctx),
         "random" => random(),
         "boot" => boot(),
@@ -488,6 +490,25 @@ fn memory() -> Finding {
         "Copying is how quickly pictures and files move about in memory; a random read is how long the processor waits when what it needs isn't in its caches.",
     );
     f.figures = vec![("memory_copy_mbs", copy), ("memory_read_tenths_ns", ns_tenths)];
+    f
+}
+
+/// How Theos has felt since it started (`feel.rs`): what a picture takes, what the keys and
+/// the pointer wait, the longest it was busy without looking.
+fn feel() -> Finding {
+    let (lines, [usual, slowest, wait, longest_wait, busy]) = crate::feel::since_start();
+    let text = lines.first().cloned().unwrap_or_default();
+    let mut more = lines.get(1..).map(|l| l.join(". ")).unwrap_or_default();
+    if !more.is_empty() {
+        more += ". ";
+    }
+    more += "Measured since Theos started, as it was used: a picture is everything drawn after something changed, and sent to the screens. A screen shows 60 pictures a second, so one that takes longer than 17 ms misses a showing; a key or a click that waits a tenth of a second is felt.";
+    let slow = usual > crate::feel::A_REFRESH_US || wait > crate::feel::FELT_US;
+    let mut f = found(if slow { Verdict::Note } else { Verdict::Good }, text, &more);
+    if slow {
+        f.more += " Here the usual picture or the usual wait is longer than that.";
+    }
+    f.figures = vec![("picture_usual_us", usual as u64), ("picture_slowest_us", slowest as u64), ("keys_wait_usual_us", wait as u64), ("keys_wait_longest_us", longest_wait as u64), ("busy_longest_us", busy as u64)];
     f
 }
 

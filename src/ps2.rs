@@ -38,11 +38,25 @@ struct Queue {
 
 static QUEUE: Mutex<Queue> = Mutex::new(Queue { buf: [Event::Key(0); QLEN], head: 0, len: 0 });
 
+/// When the first of the events now waiting arrived (microseconds; 0: none is waiting, or the
+/// clock wasn't known yet): for how long what's done with the keys or the pointer waits for
+/// the screen (`feel.rs`).
+static ARRIVED: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// When the first of the events that have come since this was last asked arrived (0: none
+/// has). Asked by the main loop before it takes them.
+pub fn arrived() -> u64 {
+    ARRIVED.swap(0, Relaxed)
+}
+
 /// Called from interrupt handlers only (interrupts are already off there).
 fn push(e: Event) {
     let mut q = QUEUE.lock();
     if q.len == QLEN {
         return; // drop when full
+    }
+    if q.len == 0 && ARRIVED.load(Relaxed) == 0 && crate::cpu::us_known() {
+        ARRIVED.store(crate::cpu::now_us(), Relaxed);
     }
     let i = (q.head + q.len) % QLEN;
     q.buf[i] = e;

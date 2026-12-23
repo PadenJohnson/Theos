@@ -108,6 +108,7 @@ mod recover;
 mod drivecheck;
 mod display;
 mod family;
+mod feel;
 mod later;
 // Shared with the document apps (apps/docs builds these files too), so parts are theirs alone.
 #[allow(dead_code)]
@@ -1260,6 +1261,10 @@ extern "C" fn kernel_main() -> ! {
             }
             interrupts::idle_for(quiet);
         }
+        // (How it feels, `feel.rs`: this turn begins, and when what's waiting in the keys'
+        // and the pointer's queue arrived.)
+        let t_wake = cpu::now_us();
+        let arrived = ps2::arrived();
         // The processor's speed for what comes next, from how busy this core has been.
         cpuspeed::turn();
         // A device whose interrupts stormed: switched off, and asked again.
@@ -1367,6 +1372,10 @@ extern "C" fn kernel_main() -> ! {
         }
         if now >= next_traffic_log {
             next_traffic_log = now + 60 * HZ;
+            // (How it felt over the last minute, when anything was drawn or done.)
+            if let Some(line) = feel::minute() {
+                kprintln!("feel: {}", line);
+            }
             // (What the processor drew over the last minute, to see what idling costs.)
             kprintln!("cpu: {}", cpu::describe_sample(&cpu::sample()));
             if let Some(c) = cpuspeed::choices() {
@@ -1640,6 +1649,7 @@ extern "C" fn kernel_main() -> ! {
             }
             present_all(&canvas, &lay, scale, &screen, view.dst, second.as_ref(), area, &mut changes);
             let t2 = cpu::now_us();
+            feel::picture(t1 - t0, t2 - t1);
             // Once: how long a redraw takes with the Applications menu's frosted glass open.
             static MENU_TIMED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
             if area.is_none() && desktop.menu_open() && !MENU_TIMED.swap(true, Relaxed) {
@@ -1714,6 +1724,13 @@ extern "C" fn kernel_main() -> ! {
                 place_pointer(&mut cursor2, s2, &lay, 1, mx, my, full_of(s2));
             }
         }
+        // How it felt: what was done with the keys or the pointer is on the screen now, and
+        // the turn is over (a turn the computer slept through isn't one: `feel::slept`).
+        let t_end = cpu::now_us();
+        if arrived != 0 {
+            feel::waited(t_end.saturating_sub(arrived));
+        }
+        feel::turn(t_end.saturating_sub(t_wake));
     }
 }
 
@@ -1797,6 +1814,7 @@ fn hibernate_now(desktop: &mut Desktop, acpi: &power::Acpi, screen: [u64; 4], no
         #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);
+        feel::slept();
         cpu_irq::enable();
     }
     smp::restart_all();
@@ -1857,6 +1875,7 @@ fn deep_sleep(desktop: &mut Desktop, acpi: &power::Acpi) -> bool {
         #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);
+        feel::slept();
         cpu_irq::enable();
         kprintln!("sleep: {} (the first core is back)", if slept { "awake from deep sleep" } else { "deep sleep didn't happen" });
     } else {

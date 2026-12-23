@@ -2892,6 +2892,9 @@ pub struct Hosted {
     video_px: Option<(u64, usize, usize, Vec<u32>)>,
     /// A button went down in it and is still held (every move goes to it meanwhile).
     held: bool,
+    /// When it was started (microseconds), until its first picture has come: how long an
+    /// app takes to open (`feel.rs`).
+    opening: Option<u64>,
 }
 
 /// Something the desktop asks an app to open (`Hosted::open`).
@@ -2935,7 +2938,7 @@ impl Shown {
 
 impl Hosted {
     pub const fn new(name: &'static str, program: &'static Program, arg: u64) -> Hosted {
-        Hosted { name, program, arg, link: None, failed: None, test: None, size: (0, 0, 0), leftover: Vec::new(), files: Files::new(), to_open: Vec::new(), written: Vec::new(), owner: None, closing: None, media_waiting: None, video_px: None, held: false }
+        Hosted { name, program, arg, link: None, failed: None, test: None, size: (0, 0, 0), leftover: Vec::new(), files: Files::new(), to_open: Vec::new(), written: Vec::new(), owner: None, closing: None, media_waiting: None, video_px: None, held: false, opening: None }
     }
 
     /// This window becomes another window of an app that's running (`call::LEAF`): nothing
@@ -3291,6 +3294,7 @@ impl Hosted {
                 let link = Link::new(Some(p), None);
                 self.link = Some(link);
                 self.size = (0, 0, 0);
+                self.opening = Some(crate::cpu::now_us());
                 self.pass_opens();
                 if let Some(what) = self.media_waiting.take() {
                     self.media(what);
@@ -3539,6 +3543,14 @@ impl Hosted {
             let mut pic = l.picture.lock();
             t.redraw = pic.fresh;
             pic.fresh = false;
+        }
+        // (Its first picture: how long it took to open.)
+        if t.redraw {
+            if let Some(since) = self.opening.take() {
+                let us = crate::cpu::now_us().saturating_sub(since);
+                kprintln!("user: {} showed its first picture {} ms after it was started", self.name, us / 1000);
+                crate::feel::opened(us);
+            }
         }
         t.passed = core::mem::take(&mut *l.passed.lock());
         t.notices = core::mem::take(&mut *l.notices.lock());

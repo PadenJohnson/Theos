@@ -5909,8 +5909,17 @@ impl Desktop {
     // ---- the menu's search: your things -----------------------------------------------------
 
     /// What's typed in the Applications menu changed: find the things that match (files in
-    /// Theos storage by name, people, notes, and an offer to look it up in Discover).
+    /// Theos storage by name, people, notes, and an offer to look it up in Discover). How
+    /// long it took is kept (`feel.rs`): it's done for every key typed there.
     fn update_find(&mut self) {
+        let t0 = crate::cpu::now_us();
+        self.update_find_now();
+        if self.searching() {
+            crate::feel::searched(crate::cpu::now_us().saturating_sub(t0));
+        }
+    }
+
+    fn update_find_now(&mut self) {
         use crate::search::{ranks, Hit, Target};
         self.find_hits.clear();
         if !self.searching() {
