@@ -116,7 +116,7 @@ figure here was measured.
   Meltdown, an app sees only 76 pages of Theos's memory instead of all of it (four cores, in
   the test machine); on processors that aren't, it costs nothing. Theos's own boot loader
   checks the kernel's signature with Secure Boot on.
-- **It checks itself, and says so plainly.** "Check this computer" looks at fourteen things
+- **It checks itself, and says so plainly.** "Check this computer" looks at fifteen things
   about safety, speed and power use and writes them in plain words to the USB stick: it
   carries on after anything that hangs the computer, says what changed since the last
   check, and names nothing personal, so it can be shared to get help.

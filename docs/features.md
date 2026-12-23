@@ -2087,7 +2087,8 @@ checked; a file that couldn't be read is never written over):
   the firmware's flash chip and private memory are locked, the security chip, the random
   numbers),
   how quick it is (one core and all of them, the memory, encrypting, each disk and the
-  stick, read only) and how little power it uses (which devices wake Theos themselves,
+  stick, read only; and, new, how it has felt since it started: what a picture takes to
+  draw and send, how long the keys and the pointer wait for the screen) and how little power it uses (which devices wake Theos themselves,
   how deeply idle cores sleep, the power drawn), and writes it all in plain words to
   CHECKUP.TXT on the Theos stick, with what each finding means. Settings shows what's
   worth knowing and what's wrong. A step that hangs the computer is recorded as the one

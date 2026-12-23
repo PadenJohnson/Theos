@@ -40,6 +40,7 @@ may point the other way now.)
 - [Big files after installing; HDMI read-back (2026-12-13, later)](#big-files-after-installing-hdmi-read-back-2026-12-13-later)
 - [Where a push's time goes (2026-12-19)](#where-a-pushs-time-goes-2026-12-19)
 - [The kernel without overflow checks, tried (2026-12-22, late)](#the-kernel-without-overflow-checks-tried-2026-12-22-late)
+- [How it feels, measured (2026-12-23)](#how-it-feels-measured-2026-12-23)
 
 **What everything is built on**
 
@@ -664,6 +665,54 @@ checks themselves can't be it). So the checks stay: a tenth isn't worth the cras
 that says where a sum went wrong, the loops where it matters most already use sums that
 go round (the decoders' transforms), and it's a small part of the voice's gap to the
 tool, which is still not explained.
+
+## How it feels, measured (2026-12-23)
+
+The first of the ways to put right what's slow to a person (asked on 22 December): before
+making anything quicker, a measure of it on the computer Theos is used on, since nobody
+has timed Theos by hand on a real one and the test machine's times aren't a real
+computer's.
+
+**What's kept** (`feel.rs`; a few hundred numbers, nothing made as it goes):
+
+- **A picture**: everything drawn after something changed, and sent to the screens; how
+  long drawing took and how long sending. The main loop already took those times for two
+  log lines of its own.
+- **What the keys and the pointer wait**: from when the first of the waiting key presses,
+  clicks or moves arrived (stamped as it's put in their queue, `ps2::push`) to the end of
+  the turn that dealt with them, when the picture is sent and the pointer in its place.
+- **A turn of the main loop**: while one lasts, nothing else is looked at, so the longest
+  turn is the longest Theos didn't answer. (A turn the computer slept through isn't one.)
+- **An app opening**: from a separately running app being started to its first picture.
+- **A search**: each time what's typed into the Applications menu is looked for.
+
+For each: the last 256 (their middle one is "usually"), the longest, how many, and how
+many were longer than a person notices (a picture: 16.7 ms, a showing of the screen at 60
+a second; a wait or a turn: a tenth of a second).
+
+**Where it's said.** In the log once a minute, when anything was drawn or done (`feel:`).
+In Settings > This PC, a card "How it feels" (a picture usually and at most, how many
+missed a refresh, the keys to the screen, and the longest not looking when that was over
+a tenth of a second). And as a step of "Check this computer", "How it feels", which makes
+fifteen: good, or worth knowing when the usual picture is longer than a refresh or the
+usual wait longer than a tenth of a second, with its figures kept for the next check to
+compare with.
+
+**The first figures**, from this Raspberry Pi 4's own processor (the ARM kernel in a
+virtual machine at real speed, one screen of 800 by 600, the kernel the tests use):
+
+| | |
+|---|---|
+| A picture, the plain desktop and Settings scrolled | usually 6.5 to 8.7 ms (8 drawing, 3 sending), 26 to 30 ms at most |
+| A picture with the Applications menu open (frosted glass) | usually 27 ms, 241 ms at most; 17 of 25 later than a refresh |
+| The pointer moved, nothing else changing | 0.1 ms to the screen |
+| A game (Mines) from started to its first picture | 212 ms |
+| A search with nothing in storage to look through | under 3 ms |
+
+So on a slow processor the menu's glass is the first thing a person would feel, which is
+where to look next; and the same line in the E6530's and the Ryzen PC's next logs will
+say what a real screen of 1600 by 900, or 4K, costs. (The PC kernel in the test machine
+says 150 to 175 ms a picture: an emulated processor, and no measure of a PC.)
 
 # What everything is built on
 
@@ -6527,7 +6576,9 @@ added to, its last item taken off, a value put where an item's number is worked 
 `leave`, and by the program stopping): the same by the interpreter alone, with machine
 code, under the watching build, and, in the Terminal's `selftest` on the PC test machine,
 with x86 machine code (25 programs there now, all the same as the interpreter alone
-shows). Every check of `bravotest`: 1,072, none failed, with machine code made sure of
+shows). The watching build, spoiling as it goes: the 1,038 checks of the whole run that
+it reached in an hour and a half, and after them NTFS's reading, ext2/3/4's reading and
+(with the newer parts) its writing each by themselves, none wrong. Every check of `bravotest`: 1,072, none failed, with machine code made sure of
 (`BRAVO_SURE=1`). The ACPI part against the Rust interpreter on 94 computers' firmware:
 57,580 steps the same. The spreadsheet's formulas: 586 formulas, 592 fills and 3,103
 help checks the same. The kernel's own `selftest=parts` and its copy test on the PC and
