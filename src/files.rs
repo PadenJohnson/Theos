@@ -194,7 +194,7 @@ fn usb_places(usb: &Usb) -> Vec<(Place, String)> {
 
 /// Where copies can go: USB drives (phones are only read).
 fn copy_targets(usb: &Usb) -> Vec<(Place, String)> {
-    // (Not phones, discs, Windows drives, BitLocker ones, or Linux and Mac drives that weren't
+    // (Not phones, discs, Windows and Mac drives, BitLocker ones, or Linux drives that weren't
     // put away properly: Theos only reads those.)
     usb.sources().into_iter().filter(|s| !s.phone && usb.can_write(s.drive, s.vol)).map(|s| (Place::Usb { drive: s.drive, vol: s.vol }, s.label)).collect()
 }

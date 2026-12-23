@@ -77,13 +77,12 @@ struct Step {
     group: Group,
 }
 
-const STEPS: [Step; 15] = [
+const STEPS: [Step; 14] = [
     Step { key: "boot", title: "Started safely (Secure Boot)", group: Group::Safe },
     Step { key: "guards", title: "The processor's guards", group: Group::Safe },
     Step { key: "flaws", title: "Known processor flaws", group: Group::Safe },
     Step { key: "firmware", title: "The firmware's own protection", group: Group::Safe },
     Step { key: "tpm", title: "Security chip (TPM)", group: Group::Safe },
-    Step { key: "iommu", title: "Devices kept to their own memory", group: Group::Safe },
     Step { key: "random", title: "Random numbers", group: Group::Safe },
     Step { key: "cores", title: "The processor's speed", group: Group::Quick },
     Step { key: "memory", title: "The memory's speed", group: Group::Quick },
@@ -703,7 +702,6 @@ mod pc {
             "flaws" => flaws(),
             "firmware" => firmware(),
             "tpm" => tpm(),
-            "iommu" => iommu(),
             "idle" => idle(ctx),
             "power" => power(),
             _ => found(Verdict::Note, String::from("Not checked"), ""),
@@ -835,33 +833,6 @@ mod pc {
             return found(Verdict::Note, format!("An older TPM 1.2{}", by), "Theos plans to keep its storage key in a TPM 2.0; this one speaks the older language, which Theos doesn't yet. Some computers can switch theirs to 2.0 with a firmware update from their maker.");
         }
         found(Verdict::Note, String::from("No TPM listed by the firmware"), "It may be switched off in the computer's setup (often under Security). Without one, locked files are only as safe as their password.")
-    }
-
-    fn iommu() -> Finding {
-        if let Some(s) = crate::iommu::summary() {
-            if s.on {
-                let refused = if s.refused > 0 { format!("; {} request(s) refused so far", s.refused) } else { String::new() };
-                return found(
-                    Verdict::Good,
-                    format!("On (VT-d): {} device(s) reach only Theos's heap{}; anything plugged in from now on is kept out{}", s.devices, if s.regions > 0 { format!(" and the {} stretch(es) the firmware reserves for them", s.regions) } else { String::new() }, refused),
-                    "Each device that was there when Theos started may read and write only the memory Theos gives devices (its heap and a small pool below 4 GiB), and what the firmware says it needs. Not Theos's code or data, not the firmware's memory. A device plugged in later (an ExpressCard, Thunderbolt) gets no memory at all.",
-                );
-            }
-            if !s.note.is_empty() && s.units > 0 {
-                return found(Verdict::Note, format!("VT-d is listed; Theos left it off: {}", s.note), "Theos tries it carefully, as it does the deeper idle states: a try that hung, or a device that needed memory it wasn't given, leaves it off from then on (boot option iommu tries again).");
-            }
-        }
-        let which = if crate::firmware::table(b"DMAR").is_some() {
-            Some("VT-d")
-        } else if crate::firmware::table(b"IVRS").is_some() {
-            Some("AMD-Vi")
-        } else {
-            None
-        };
-        match which {
-            Some(w) => found(Verdict::Note, format!("This computer can keep each device to its own memory ({}); Theos doesn't use it yet", w), "Devices read and write memory by themselves. Kept to their own, a device plugged into an ExpressCard, Thunderbolt or FireWire port can't read the rest; Theos leaves them free for now (on its to-do list)."),
-            None => found(Verdict::Note, String::from("This computer doesn't list a way to keep devices to their own memory"), "No VT-d or AMD-Vi table: it may be switched off in the computer's setup (often under Virtualization)."),
-        }
     }
 
     #[target_feature(enable = "rdrand")]

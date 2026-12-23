@@ -384,8 +384,8 @@ impl Job {
             }
         }
         kprintln!("backup: to drive {} vol {}, {} files in the last backup", drive, vol, prev.len());
-        // (Big files go a piece at a time on exFAT, Linux and Mac drives; FAT's are kept whole.)
-        let fat = !matches!(usb.volume_kind(drive, vol), Some(FsKind::ExFat | FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4 | FsKind::HfsPlus));
+        // (Big files go a piece at a time on exFAT and Linux drives; FAT's are kept whole.)
+        let fat = !matches!(usb.volume_kind(drive, vol), Some(FsKind::ExFat | FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4));
         Ok(Job {
             mode: Mode::Backup,
             drive,
@@ -454,8 +454,8 @@ impl Job {
             todo.push_back((None, r));
         }
         kprintln!("backup: restoring \"{}\" from drive {}: {} files", index, drive, todo.len());
-        // (Big files go a piece at a time on exFAT, Linux and Mac drives; FAT's are kept whole.)
-        let fat = !matches!(usb.volume_kind(drive, vol), Some(FsKind::ExFat | FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4 | FsKind::HfsPlus));
+        // (Big files go a piece at a time on exFAT and Linux drives; FAT's are kept whole.)
+        let fat = !matches!(usb.volume_kind(drive, vol), Some(FsKind::ExFat | FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4));
         Ok(Job {
             mode: Mode::Restore,
             drive,

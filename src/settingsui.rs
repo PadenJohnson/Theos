@@ -1040,13 +1040,6 @@ impl SettingsApp {
             let (on, pages) = crate::pti::state();
             let v = if on { format!("Kept out of apps' reach ({}): an app sees {} pages of it", crate::pti::why(), pages) } else { format!("No need to hide it: {}", crate::pti::why()) };
             ui.info("Theos's memory", &v);
-            let v = match crate::iommu::summary() {
-                Some(s) if s.on => format!("Kept to Theos's heap (VT-d): {} device(s); anything plugged in later kept out", s.devices),
-                Some(s) if s.units > 0 => format!("VT-d left off: {}", s.note),
-                Some(s) if !s.note.is_empty() => String::from(s.note.as_str()),
-                _ => String::from("Not looked at yet"),
-            };
-            ui.info("Devices and memory", &v);
             let (g, smap, _, nx) = crate::cpu::guard_state();
             let mut on = Vec::new();
             if nx {

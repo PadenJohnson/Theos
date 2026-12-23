@@ -234,9 +234,6 @@ fn psci(function: u64) {
 pub fn shutdown(acpi: Option<&Acpi>) {
     kprintln!("power: shutting down");
     crate::interrupts::cpu_irq::disable();
-    // (The chipset as the firmware expects it: devices not kept to Theos's memory.)
-    #[cfg(target_arch = "x86_64")]
-    crate::iommu::stop();
     #[cfg(target_arch = "aarch64")]
     {
         let _ = acpi;
@@ -289,8 +286,6 @@ pub fn shutdown(acpi: Option<&Acpi>) {
 pub fn restart(acpi: Option<&Acpi>) -> ! {
     kprintln!("power: restarting");
     crate::interrupts::cpu_irq::disable();
-    #[cfg(target_arch = "x86_64")]
-    crate::iommu::stop();
     #[cfg(target_arch = "aarch64")]
     {
         let _ = acpi;

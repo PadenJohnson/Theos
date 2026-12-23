@@ -1,6 +1,6 @@
-//! File systems on block devices: partition tables, FAT12/16/32 and exFAT (read-only),
-//! plus exFAT writing for Theos's own library partition; NTFS (Windows drives), ext2/3/4
-//! (Linux) and HFS+ (Macs), all read-only; ISO 9660 and UDF for discs.
+//! File systems on block devices: partition tables; FAT12/16/32 and exFAT, read and written
+//! (Theos's own library partition is exFAT); ext2/3/4 (Linux), read and added to; NTFS
+//! (Windows drives) and HFS+ (Macs), read only; ISO 9660 and UDF for discs.
 
 pub mod exfat;
 pub mod fat;
@@ -11,7 +11,6 @@ pub mod ntfs;
 pub mod ext4;
 pub mod ext4w;
 pub mod hfsplus;
-pub mod hfsw;
 mod hfs_tables;
 pub mod bitlocker;
 pub mod audiocd;
@@ -84,7 +83,7 @@ pub enum FsKind {
     AudioCd,
     /// Windows' own file system (read-only here).
     Ntfs,
-    /// Linux's (read-only here).
+    /// Linux's (read, and added to).
     Ext2,
     Ext3,
     Ext4,
@@ -248,7 +247,6 @@ pub struct Pending {
 enum Staged {
     ExFat(exfat::Pending),
     Ext(ext4w::Pending),
-    Hfs(hfsw::Pending),
 }
 
 pub enum FsImpl {
@@ -291,8 +289,8 @@ impl Volume {
     }
 
     /// Why files can't be added to this volume, or None if they can (FAT, exFAT, and Linux
-    /// and Mac drives put away properly). Whether the device itself can be written is the
-    /// caller's matter.
+    /// drives put away properly). Whether the device itself can be written is the caller's
+    /// matter.
     pub fn read_only_reason(&self) -> Option<&'static str> {
         if self.io.crypt.is_some() {
             return Some("Theos only reads BitLocker drives");
@@ -301,7 +299,7 @@ impl Volume {
             FsImpl::Fat(_) | FsImpl::ExFat(_) => None,
             FsImpl::Ext(x) => x.refusal,
             FsImpl::Ntfs(_) => Some("Theos only reads Windows (NTFS) drives"),
-            FsImpl::Hfs(h) => h.refusal,
+            FsImpl::Hfs(_) => Some("Theos only reads Mac (HFS+) drives"),
             FsImpl::Iso(_) | FsImpl::Udf(_) | FsImpl::Audio(_) => Some("discs can't be written"),
             FsImpl::Locked(..) => Some("it's locked"),
         }
@@ -384,7 +382,6 @@ impl Volume {
             FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, Some(data)),
             FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, Some(data)),
             FsImpl::Ext(x) if self.writes_ready => x.create(&mut self.io, dev, dir, name, Some(data), crate::rtc::unix_seconds()),
-            FsImpl::Hfs(h) if self.writes_ready => h.create(&mut self.io, dev, dir, name, Some(data), crate::rtc::unix_seconds()),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -394,7 +391,6 @@ impl Volume {
             FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, None),
             FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, None),
             FsImpl::Ext(x) if self.writes_ready => x.create(&mut self.io, dev, dir, name, None, crate::rtc::unix_seconds()),
-            FsImpl::Hfs(h) if self.writes_ready => h.create(&mut self.io, dev, dir, name, None, crate::rtc::unix_seconds()),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -477,11 +473,7 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
             return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Ext(fs) });
         }
         if hfsplus::is_hfs(&head[1024..1536]) {
-            let (mut fs, mut io, label, size) = hfsplus::Hfs::mount(dev, start)?;
-            fs.refusal = fs.write_refusal(&mut io, dev);
-            if let Some(why) = fs.refusal {
-                kprintln!("hfs: \"{}\" is read only: {}", label, why);
-            }
+            let (fs, io, label, size) = hfsplus::Hfs::mount(dev, start)?;
             return Some(Volume { kind: FsKind::HfsPlus, label, size, writes_ready: false, io, fs: FsImpl::Hfs(fs) });
         }
     }
@@ -629,14 +621,13 @@ pub fn utf16_name(units: &[u16]) -> String {
 
 impl Volume {
     /// Start a big file written in pieces (exFAT only: Theos storage).
-    /// Start adding a file of `len` bytes a piece at a time (exFAT, Linux and Mac drives):
+    /// Start adding a file of `len` bytes a piece at a time (exFAT and Linux drives):
     /// its space is taken now, its name added by `finish_file`.
     pub fn begin_file(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, len: u64) -> Result<Pending, FsError> {
         let now = crate::rtc::unix_seconds();
         let inner = match &mut self.fs {
             FsImpl::ExFat(e) => Staged::ExFat(e.begin(&mut self.io, dev, dir, name, len)?),
             FsImpl::Ext(x) if self.writes_ready => Staged::Ext(x.begin(&mut self.io, dev, dir, name, len, now)?),
-            FsImpl::Hfs(h) if self.writes_ready => Staged::Hfs(h.begin(&mut self.io, dev, dir, name, len, now)?),
             _ => return Err(FsError::ReadOnly),
         };
         Ok(Pending { len, inner })
@@ -646,7 +637,6 @@ impl Volume {
         match (&mut self.fs, &p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.write_part(&mut self.io, dev, s, offset, data),
             (FsImpl::Ext(x), Staged::Ext(s)) => x.write_part(&mut self.io, dev, s, offset, data),
-            (FsImpl::Hfs(h), Staged::Hfs(s)) => h.write_part(&mut self.io, dev, s, offset, data),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -655,7 +645,6 @@ impl Volume {
         match (&mut self.fs, p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.finish(&mut self.io, dev, s),
             (FsImpl::Ext(x), Staged::Ext(s)) => x.finish(&mut self.io, dev, s, now),
-            (FsImpl::Hfs(h), Staged::Hfs(s)) => h.finish(&mut self.io, dev, s, now),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -681,7 +670,6 @@ impl Volume {
         match (&mut self.fs, p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.abort(&mut self.io, dev, s),
             (FsImpl::Ext(x), Staged::Ext(s)) => x.abort(&mut self.io, dev, s),
-            (FsImpl::Hfs(h), Staged::Hfs(s)) => h.abort(&mut self.io, dev, s),
             _ => Err(FsError::ReadOnly),
         }
     }

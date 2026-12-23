@@ -159,8 +159,6 @@ mod interrupts;
 mod irq;
 #[cfg(target_arch = "x86_64")]
 mod pti;
-#[cfg(target_arch = "x86_64")]
-mod iommu;
 #[cfg(not(target_arch = "x86_64"))]
 #[path = "irq_none.rs"]
 mod irq;
@@ -1046,16 +1044,6 @@ extern "C" fn kernel_main() -> ! {
     if boot_option("checkup") {
         desktop.start_checkup();
     }
-    // Devices kept to Theos's memory (VT-d), tried as carefully as deep idle: a try that
-    // never finished leaves it off; a minute without trouble and it works here.
-    #[cfg(target_arch = "x86_64")]
-    let mut iommu_confirm_at = {
-        if desktop.settings().iommu == iommu::TRYING {
-            desktop.set_iommu_mark(iommu::FAILED);
-        }
-        iommu::start(desktop.settings().iommu, &mut |m| desktop.set_iommu_mark(m));
-        iommu::summary().is_some_and(|s| s.on).then(|| TICKS.load(Relaxed) + 60 * HZ)
-    };
     let crash_test = EXECUTABLE_CMDLINE_REQUEST
         .get_response()
         .map(|r| r.cmdline().to_bytes().windows(9).any(|w| w == b"crashtest"))
@@ -1364,17 +1352,6 @@ extern "C" fn kernel_main() -> ! {
         if now >= next_deeper_look {
             next_deeper_look = now + HZ;
             intelgt::clock_look();
-            #[cfg(target_arch = "x86_64")]
-            if let Some(m) = iommu::turn() {
-                iommu_confirm_at = None;
-                desktop.set_iommu_mark(m);
-            }
-            #[cfg(target_arch = "x86_64")]
-            if iommu_confirm_at.is_some_and(|t| now >= t) {
-                iommu_confirm_at = None;
-                desktop.set_iommu_mark(iommu::WORKS);
-                kprintln!("iommu: a minute without trouble: it works here");
-            }
             let (mark, ready) = (desktop.settings().deeper_idle, desktop.settings().deep_idle == 2);
             deeper.turn(now, mark, ready, &mut |m| desktop.set_deeper_idle_mark(m));
         }
@@ -1562,10 +1539,6 @@ extern "C" fn kernel_main() -> ! {
                 }
                 if deeper.on_trial() {
                     desktop.set_deeper_idle_mark(cpu::DEEPER_UNTRIED);
-                }
-                #[cfg(target_arch = "x86_64")]
-                if iommu_confirm_at.take().is_some() {
-                    desktop.set_iommu_mark(iommu::UNTRIED);
                 }
                 desktop.checkup_switching_off();
                 if engines_confirm_at.take().is_some() {
@@ -1812,8 +1785,6 @@ fn hibernate_now(desktop: &mut Desktop, acpi: &power::Acpi, screen: [u64; 4], no
         interrupts::resume();
         pci::restore_all();
         #[cfg(target_arch = "x86_64")]
-        iommu::after_sleep();
-        #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);
         cpu_irq::enable();
@@ -1873,8 +1844,6 @@ fn deep_sleep(desktop: &mut Desktop, acpi: &power::Acpi) -> bool {
         ps2::set_leds(4);
         interrupts::resume();
         pci::restore_all();
-        #[cfg(target_arch = "x86_64")]
-        iommu::after_sleep();
         #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
         power::after_wake(acpi);

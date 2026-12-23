@@ -232,9 +232,6 @@ pub struct Settings {
     /// The firmware's deeper idle state, when it lists one (`cpu::DeeperTrial`): 0 not tried
     /// here yet, 1 being tried, 2 works and kept, 3 leave it off, 4 it cost more power here.
     pub deeper_idle: u8,
-    /// Devices kept to Theos's memory (`iommu.rs`): 0 not tried here yet, 1 being tried, 2
-    /// works, 3 leave it off (a try never finished), 4 a device needed more than it was given.
-    pub iommu: u8,
     /// Smaller numbers in drawing (`g3d::post::set_numbers`): 0 automatic (where this
     /// computer is measured to be quicker with them), 1 on, 2 off.
     pub numbers: u8,
@@ -270,7 +267,6 @@ impl Settings {
         self.deep_pending = from.deep_pending;
         self.deep_idle = from.deep_idle;
         self.deeper_idle = from.deeper_idle;
-        self.iommu = from.iommu;
         self.numbers = from.numbers;
         self.engines = from.engines;
         self.local_network = from.local_network;
@@ -393,7 +389,7 @@ impl Settings {
                 w(s.sleep_wait as u64), b(s.lid_sleep), b(s.deep_sleep), b(s.deep_chosen), b(s.deep_pending), w(s.pointer as u64), b(s.pointer_dark), b(s.shake_find), w(s.dbl_speed as u64), b(s.one_click), b(s.steady),
                 w(s.pointer_speed as u64), w(s.pad_speed as u64), b(s.pointer_accel), w(s.keyboard as u64), w(s.keyboard2 as u64), w(s.scroll as u64), w(s.refresh as u64), w(s.place as u64), w(s.voice as u64), w(s.speech_speed as u64),
                 b(s.read_notices), b(s.natural_voice), w(s.colours as u64), b(s.bold_text), w(s.magnifier as u64), b(s.kids), w(s.kids_pin as u64), w(s.kids_apps as u64), w(s.kids_break as u64), w(s.bedtime as u64), w(s.deep_idle as u64),
-                w(s.deeper_idle as u64), w(s.iommu as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network),
+                w(s.deeper_idle as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network),
             ],
         )
     }
@@ -471,10 +467,9 @@ impl Settings {
             bedtime: f[62] as usize,
             deep_idle: f[63] as u8,
             deeper_idle: f[64] as u8,
-            iommu: f[65] as u8,
-            numbers: f[66] as u8,
-            engines: f[67] as u8,
-            local_network: t(68),
+            numbers: f[65] as u8,
+            engines: f[66] as u8,
+            local_network: t(67),
         }
     }
 

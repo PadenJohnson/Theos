@@ -7818,16 +7818,6 @@ impl Desktop {
         }
     }
 
-    /// Note in the settings how keeping devices to Theos's memory did (see
-    /// `Settings::iommu`). True once it's saved.
-    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
-    pub fn set_iommu_mark(&mut self, v: u8) -> bool {
-        let mut s = self.settings;
-        s.iommu = v;
-        self.apply_settings(s);
-        self.storage.library.is_some() && self.storage.read_root_file(&mut self.usb, "Settings.txt").is_some_and(|b| core::str::from_utf8(&b).is_ok_and(|t| t.lines().any(|l| l.trim() == alloc::format!("iommu={}", v))))
-    }
-
     /// Note in the settings how the firmware's deeper idle state did (see
     /// `Settings::deeper_idle`). True once it's saved.
     pub fn set_deeper_idle_mark(&mut self, v: u8) -> bool {

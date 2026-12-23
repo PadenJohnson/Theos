@@ -1,6 +1,7 @@
 //! HFS+ ("Mac OS Extended"): the file system of Macs from 1998 until 2017, of external
 //! drives formatted on a Mac, and of Time Machine backup drives made before macOS Big Sur.
-//! This is the reading half: folders listed, files read. Adding files is in `hfsw.rs`.
+//! Theos reads them: folders listed, files read. (It added files to them too until 22
+//! December 2026; a home computer meets a Mac's drive to get things off it.)
 //!
 //! Everything is found through B-trees (Apple's TN1150): the catalog holds every file and
 //! folder under its parent folder's number and its name; a file's first eight pieces
@@ -88,10 +89,6 @@ pub struct Hfs {
     pub(super) last: Option<(u32, Fork)>,
     /// A few B-tree nodes kept (catalog or extents, node number).
     pub(super) nodes: Vec<((bool, u32), Vec<u8>)>,
-    /// Why Theos won't add files to it (None: it will), worked out when mounted.
-    pub(super) refusal: Option<&'static str>,
-    /// Files being added a piece at a time (the volume stays marked "not put away").
-    pub(super) staging: u32,
 }
 
 /// A catalog key: (parent folder, name).
@@ -184,7 +181,7 @@ impl Hfs {
             kprintln!("hfs: the volume wasn't put away properly; its newest changes may still be in its journal");
         }
         let empty = Tree { fork: Fork::default(), node_size: 512, root: 0 };
-        let mut fs = Hfs { base, block, catalog: Tree { fork: fork_at(&vh, 272), ..empty }, extents: Tree { fork: fork_at(&vh, 192), node_size: 512, root: 0 }, binary: false, file_links: None, last: None, nodes: Vec::new(), refusal: None, staging: 0 };
+        let mut fs = Hfs { base, block, catalog: Tree { fork: fork_at(&vh, 272), ..empty }, extents: Tree { fork: fork_at(&vh, 192), node_size: 512, root: 0 }, binary: false, file_links: None, last: None, nodes: Vec::new() };
         // Each tree's header node: its node size and root.
         for cat in [false, true] {
             let fork = if cat { fs.catalog.fork.clone() } else { fs.extents.fork.clone() };
@@ -216,6 +213,13 @@ impl Hfs {
             }
         }
         Some((fs, io, label, size))
+    }
+
+    /// How much of the volume is free (its header's count of free blocks).
+    pub fn free_bytes(&self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Result<u64, FsError> {
+        let mut vh = vec![0u8; 512];
+        io.read_at(dev, self.base + 1024, &mut vh)?;
+        Ok(be32(&vh, 48) as u64 * self.block)
     }
 
     pub fn root(&self) -> DirEntry {

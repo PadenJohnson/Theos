@@ -116,7 +116,6 @@ record Settings
     bedtime: whole
     deep_idle: whole
     deeper_idle: whole
-    iommu: whole
     numbers: whole
     engines: whole
     local_network: truth
@@ -196,7 +195,6 @@ function defaults(lists: Lists, wide: whole, tall: whole) returns Settings
         bedtime: 0,
         deep_idle: 0,
         deeper_idle: 0,
-        iommu: 0,
         numbers: 0,
         engines: 0,
         local_network: false,
@@ -540,10 +538,6 @@ function read_settings(file: text, lists: Lists, wide: whole, tall: whole) retur
                 if n <= 4 then
                     s.deeper_idle = n
                 end
-            is "iommu"
-                if n <= 4 then
-                    s.iommu = n
-                end
             is "numbers"
                 if n <= 2 then
                     s.numbers = n
@@ -602,7 +596,7 @@ function settings_text(s: Settings) returns text
     t = t & "kids={bit(s.kids)}\nkids_pin={s.kids_pin}\nkids_apps={s.kids_apps}\n"
     t = t & "kids_break={s.kids_break}\nbedtime={s.bedtime}\n"
     t = t & "keyboard={s.keyboard}\nkeyboard2={s.keyboard2}\n"
-    t = t & "deep_idle={s.deep_idle}\ndeeper_idle={s.deeper_idle}\niommu={s.iommu}\nengines={s.engines}\nnumbers={s.numbers}\n"
+    t = t & "deep_idle={s.deep_idle}\ndeeper_idle={s.deeper_idle}\nengines={s.engines}\nnumbers={s.numbers}\n"
     t = t & "local_network={bit(s.local_network)}\n"
     t = t & "slide_clock={bit(s.slide_clock)}\nslide_album={bit(s.slide_album)}\nslide_fill={bit(s.slide_fill)}\n"
     t = t & "bass={s.bass}\ntreble={s.treble}\nvoices={bit(s.voices)}\neven={bit(s.even)}\n"
