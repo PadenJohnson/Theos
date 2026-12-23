@@ -749,7 +749,6 @@ fn settings_said(s: &rs::Settings) -> String {
         s.bedtime.to_string(),
         s.deep_idle.to_string(),
         s.deeper_idle.to_string(),
-        s.iommu.to_string(),
         s.numbers.to_string(),
         s.engines.to_string(),
         b(s.local_network),
@@ -762,6 +761,8 @@ fn settings(score: &mut Score, folder: &Path) {
     let mut d = Dice(0x5e77_1a95);
     let mut wrong = Vec::new();
     let screens = [(800usize, 600usize), (1280, 800), (1920, 1080), (2400, 1600), (2560, 1440), (3840, 2160), (5120, 2880), (2400, 900), (1000, 620), (0, 0)];
+    // (`iommu` is a line Theos wrote until 22 December 2026, and no longer has a setting for:
+    // old files have it, and it's to be passed over like any name that means nothing.)
     let keys = [
         "background", "size", "clock24", "show_date", "mouse", "install_notice", "saver", "saver_wait", "slide_time", "shuffle", "slide_clock", "slide_album", "slide_fill", "spelling", "screens", "main_screen", "side", "align", "dock_all",
         "sound_out", "volume", "bass", "treble", "voices", "even", "night", "warmth", "accent", "dst", "dst_on", "sleep_wait", "lid_sleep", "deep_sleep", "deep_chosen", "deep_pending", "pointer", "pointer_dark", "shake_find",

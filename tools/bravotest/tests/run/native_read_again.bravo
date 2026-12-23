@@ -1,0 +1,115 @@
+-- Which places are read again, said exactly: loops beside the instructions that used to be
+-- taken to read every place of the frame (a list added to in its place, its last item taken
+-- off, a value put where an item's number is worked out, something shown), with values
+-- worked out before a loop and read after it; and `for each change` loops cut short, by a
+-- giving back, by a failure caught further up, by `leave`, and at the end by the program
+-- stopping where it is: the item that's out goes back in its list each time.
+
+use machine
+
+record Bag
+    items: list of whole
+    marks: list of whole
+    name: text
+end
+
+function sums(d: list of byte, rounds: whole) returns whole
+    var seen: list of whole = []
+    var c = 7
+    let before = count(d) * 3
+    repeat rounds times
+        var i = 0
+        while i < count(d)
+            c = bits_xor(shift_down(c, 3), d[i + 1] * 31 + i)
+            i = i + 1
+        end
+        add(change seen, c mod 1000)
+    end
+    show "sums: {count(seen)} rounds, the last {seen[count(seen)]}"
+    remove(change seen, count(seen))
+    var t = 0
+    for each s in seen
+        t = t + s
+    end
+    return t + before + c
+end
+
+function filled(n: whole) returns Bag
+    var b = Bag(items: [], marks: [0, 0, 0, 0, 0, 0, 0, 0], name: "bag")
+    var k = 1
+    let step = n mod 5 + 2
+    while k <= n
+        let square = k * k
+        add(change b.items, square)
+        b.marks[k mod 8 + 1] = square mod 97 + b.marks[(k * step) mod 8 + 1]
+        if k mod 16 is 0 then
+            show "at {k}: {b.marks[1]}"
+        end
+        k = k + 1
+    end
+    return b
+end
+
+function shake(change numbers: list of whole, limit: whole) returns whole can fail
+    var done = 0
+    let base = limit * 2
+    for each change n in numbers
+        if n > limit then
+            fail "{n} is past {limit} after {done}"
+        end
+        if n is 0 then
+            return 0 - done - base
+        end
+        n = n + done + 1
+        done = done + 1
+    end
+    return done + base
+end
+
+function halved(change numbers: list of whole) returns whole
+    var done = 0
+    let first = numbers[1]
+    for each change n in numbers
+        if n mod 2 is 1 then
+            leave
+        end
+        n = n div 2
+        done = done + 1
+    end
+    return done * 100 + first
+end
+
+function main()
+    var d: list of byte = []
+    for i from 1 to 200
+        add(change d, (i * 37) mod 256)
+    end
+    show sums(d, 5)
+    let b = filled(40)
+    show "{count(b.items)} {b.items[40]} {b.marks}"
+    var numbers = [3, 8, 1, 30, 4]
+    for round from 1 to 4
+        let got = try shake(change numbers, 20 + round * 4) else 0 - round * 1000
+        show "{got}: {numbers} ({problem_of(round)})"
+    end
+    var more = [5, 0, 7]
+    let got = try shake(change more, 100) else -1
+    show "{got}: {more}"
+    var evens = [8, 6, 5, 4]
+    show "{halved(change evens)}: {evens}"
+    var last = [1, 2, 3]
+    var reached = 0
+    for each change n in last
+        reached = reached + 1
+        n = n + d[n * 100]
+    end
+    show "never shown: {reached} {last}"
+end
+
+function problem_of(round: whole) returns text
+    var numbers = [round, 40, round]
+    try shake(change numbers, 30) else
+        return "{problem}: {numbers}"
+    end
+    return "no problem"
+end

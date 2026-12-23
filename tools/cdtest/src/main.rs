@@ -121,9 +121,6 @@ mod hfsplus;
 #[path = "../../../src/fs/ext4w.rs"]
 #[allow(dead_code)]
 mod ext4w;
-#[path = "../../../src/fs/hfsw.rs"]
-#[allow(dead_code)]
-mod hfsw;
 #[path = "../../../src/fs/hfs_tables.rs"]
 mod hfs_tables;
 #[path = "../../../src/fs/bitlocker.rs"]
@@ -173,11 +170,11 @@ impl BlockDev for Disk {
     }
 }
 
-/// `cdtest ext4write|hfswrite <image> <folder> <out image>`: Theos's writer adds a folder
+/// `cdtest ext4write <image> <folder> <out image>`: Theos's writer adds a folder
 /// "Copied by Theos" with everything in <folder> (sub-folders too) to the volume; then the
 /// volume is mounted afresh and every copied file read back and compared; the result is
-/// written to <out image> (for e2fsck / fsck.hfsplus to check).
-/// What the write test needs of a writer (ext2/3/4, HFS+).
+/// written to <out image> (for e2fsck to check).
+/// What the write test needs of a writer (ext2/3/4).
 trait Writer: Tree {
     fn refusal(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Option<&'static str>;
     fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>, now: u32) -> Result<DirEntry, FsError>;
@@ -211,18 +208,12 @@ macro_rules! writer {
     };
 }
 writer!(ext4::Ext);
-writer!(hfsplus::Hfs);
-fn mount_writer(kind: &str, dev: &mut Disk) -> Option<(Box<dyn Writer>, VolumeIo)> {
-    if kind == "hfswrite" {
-        let (fs, io, _, _) = hfsplus::Hfs::mount(dev, 0)?;
-        Some((Box::new(fs), io))
-    } else {
-        let (fs, io, _, _) = ext4::Ext::mount(dev, 0)?;
-        Some((Box::new(fs), io))
-    }
+fn mount_writer(dev: &mut Disk) -> Option<(Box<dyn Writer>, VolumeIo)> {
+    let (fs, io, _, _) = ext4::Ext::mount(dev, 0)?;
+    Some((Box::new(fs), io))
 }
 
-fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
+fn write_test(image: &str, folder: &str, out: &str) {
     let mut dev = Disk(std::fs::read(image).expect("image"), 0);
     let now = 1_796_400_000u32;
     let mut made = 0;
@@ -230,7 +221,7 @@ fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
     let mut expect: Vec<(String, Vec<u8>)> = Vec::new();
     let began = std::time::Instant::now();
     {
-        let (mut fs, mut io) = mount_writer(kind, &mut dev).expect("mount");
+        let (mut fs, mut io) = mount_writer(&mut dev).expect("mount");
         if let Some(why) = fs.refusal(&mut io, &mut dev) {
             println!("refused: {why}");
             std::process::exit(2);
@@ -281,7 +272,7 @@ fn write_test(kind: &str, image: &str, folder: &str, out: &str) {
     }
     let copying = began.elapsed().as_secs_f64() * 1000.0;
     // Read back from a fresh mount.
-    let (mut fs, mut io) = mount_writer(kind, &mut dev).expect("mount again");
+    let (mut fs, mut io) = mount_writer(&mut dev).expect("mount again");
     for (p, data) in &expect {
         // (Hidden names aren't listed, so they can't be looked up this way.)
         if p.split('/').any(|c| c.starts_with('.')) {
@@ -1082,8 +1073,8 @@ fn main() {
         bravotest::bravo::native::make(code, &mut |b| runnable::runnable(b));
     });
     let args: Vec<String> = std::env::args().collect();
-    if let Some(kind @ ("ext4write" | "hfswrite")) = args.get(1).map(|s| s.as_str()) {
-        return write_test(kind, &args[2], &args[3], &args[4]);
+    if args.get(1).map(|s| s.as_str()) == Some("ext4write") {
+        return write_test(&args[2], &args[3], &args[4]);
     }
     if args.get(1).map(|s| s.as_str()) == Some("rawlen") {
         // `cdtest rawlen <files>`: what the deleted-photo search makes of each file (its kind

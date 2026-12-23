@@ -127,10 +127,6 @@ Copy-Loader x86_64-unknown-uefi "$stage\theosboot.efi"
 Invoke-TheosSecureLoader "$stage\theosboot.efi" "$stage\EFI\BOOT\grubx64.efi" $mkimg
 Remove-Item "$stage\theosboot.efi"
 Copy-Item "$stage\EFI\BOOT\grubx64.efi" "$stage\THEOS-SECURE-BOOT.efi"
-# PCs whose 64-bit processor comes with 32-bit UEFI firmware (Bay Trail and Cherry Trail
-# tablets and mini PCs, the first Intel Macs) look for this name instead. There's no signed
-# shim for them: Secure Boot must be off there.
-Copy-Loader i686-unknown-uefi "$stage\EFI\BOOT\BOOTIA32.EFI"
 Copy-Kernel target\x86_64-theos\release\theos "$stage\boot\kernel"
 # Same boot entry as development, without the test photos.
 Copy-Item theos.conf "$stage\boot\theos.conf"

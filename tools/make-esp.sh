@@ -5,8 +5,8 @@
 # Usage: tools/make-esp.sh [--profile debug|release] [--arm] [--photos DIR]... [--music DIR] [--cmdline TEXT] [--resolution WxH] [--dir DIR] [--limine]
 # --arm: the 64-bit ARM build (Raspberry Pi; cargo build --target aarch64-unknown-none).
 # --dir: where to put it (default ./esp; test.sh --out gives each test its own).
-# The boot loader is Theos's own (loader/), built here: BOOTX64.EFI and BOOTIA32.EFI (PCs with
-# 32-bit UEFI), or BOOTAA64.EFI; its settings are boot/theos.conf.
+# The boot loader is Theos's own (loader/), built here: BOOTX64.EFI, or BOOTAA64.EFI; its
+# settings are boot/theos.conf.
 # --limine: Limine as the boot loader instead (its binaries in ./limine, an old clone that git
 # doesn't keep; settings in boot/limine.conf): Theos was started by it until December 2026,
 # and a Theos put on a disk then still is, so a new kernel has to go on starting under it.
@@ -34,17 +34,13 @@ done
 rm -rf "$esp"
 mkdir -p "$esp/EFI/BOOT" "$esp/boot" "$esp/photos"
 # Theos's own loader (its own workspace; tools/ would otherwise get the kernel's target).
-targets="x86_64-unknown-uefi i686-unknown-uefi"; [ $arm = 1 ] && targets=aarch64-unknown-uefi
-for t in $targets; do
-  (cd loader && cargo build --release --target $t -q) || { echo "the boot loader didn't build" >&2; exit 1; }
-done
+target=x86_64-unknown-uefi; [ $arm = 1 ] && target=aarch64-unknown-uefi
+(cd loader && cargo build --release --target $target -q) || { echo "the boot loader didn't build" >&2; exit 1; }
 if [ $arm = 1 ]; then
   cp loader/target/aarch64-unknown-uefi/release/theosboot.efi "$esp"/EFI/BOOT/BOOTAA64.EFI
   cp "target/aarch64-unknown-none/$profile/theos" "$esp"/boot/kernel
 else
   cp loader/target/x86_64-unknown-uefi/release/theosboot.efi "$esp"/EFI/BOOT/BOOTX64.EFI
-  # For PCs whose 64-bit processor comes with 32-bit UEFI firmware.
-  cp loader/target/i686-unknown-uefi/release/theosboot.efi "$esp"/EFI/BOOT/BOOTIA32.EFI
   cp "target/x86_64-theos/$profile/theos" "$esp"/boot/kernel
 fi
 

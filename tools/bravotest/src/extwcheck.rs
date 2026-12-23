@@ -1143,6 +1143,15 @@ fn pieces_bitmap(score: &mut Score) {
 
 /// ext2/3/4's writing, both ways.
 pub fn writes(score: &mut Score) {
+    // (The part with its machine code, as the kernel has it, for the askings one at a time
+    // too: `EXTW_PLAIN=1` asks those of the part run as instructions, as they were until 22
+    // December 2026.)
+    let plain = std::env::var_os("EXTW_PLAIN").is_some();
+    if !plain {
+        crate::host_parts::with_machine_code(|code| {
+            bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+        });
+    }
     pieces(score);
     pieces_sb(score);
     pieces_map(score);
@@ -1151,9 +1160,11 @@ pub fn writes(score: &mut Score) {
     if std::env::var_os("EXTW_FIRST").is_some() && score.bad > 0 {
         return;
     }
-    crate::host_parts::with_machine_code(|code| {
-        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
-    });
+    if plain {
+        crate::host_parts::with_machine_code(|code| {
+            bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+        });
+    }
     let only = std::env::var("EXTW_ONLY").ok();
     let first_only = std::env::var_os("EXTW_FIRST").is_some();
     let rounds: u64 = std::env::var("EXTW_ROUNDS").ok().and_then(|r| r.parse().ok()).unwrap_or(2);
