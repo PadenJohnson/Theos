@@ -18,8 +18,6 @@ use crate::uefi::*;
 
 #[cfg(target_arch = "x86_64")]
 const BOOT_FILE: &str = "\\EFI\\BOOT\\BOOTX64.EFI";
-#[cfg(target_arch = "x86")]
-const BOOT_FILE: &str = "\\EFI\\BOOT\\BOOTIA32.EFI";
 #[cfg(target_arch = "aarch64")]
 const BOOT_FILE: &str = "\\EFI\\BOOT\\BOOTAA64.EFI";
 

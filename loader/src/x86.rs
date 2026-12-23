@@ -228,7 +228,7 @@ pub fn enter(tables: &Tables, stack_top: u64, entry: u64, gdtr: u64) -> ! {
     }
 }
 
-// ---- from 32-bit code (32-bit UEFI, and the old BIOS's loader) --------------------------------
+// ---- from 32-bit code (the old BIOS's loader) ---------------------------------------------------
 
 // Paging off, then on in long mode with Theos's tables: PAE, CR3, EFER.LME, CR0.PG (and WP);
 // a GDT of its own here (mapped one to one with this code, as the far jump into 64-bit code

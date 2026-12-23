@@ -26,9 +26,9 @@ mod sha512;
 mod signed;
 #[allow(dead_code)]
 mod uefi;
-#[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+#[cfg(target_arch = "x86_64")]
 mod x86;
-#[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+#[cfg(target_arch = "x86_64")]
 use x86 as arch;
 #[cfg(target_arch = "aarch64")]
 mod arm;
