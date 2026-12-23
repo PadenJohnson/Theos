@@ -87,12 +87,30 @@ ways. **Its next log**, the lines to read:
   line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
   stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
+- **A Bravo app as it was** (since 23 December): a sum half worked out in the Calculator,
+  the power button held three seconds later, Theos started again: the sum there when
+  the Calculator is opened, and `bravo: Calculator: what it remembered was read (N
+  bytes), to open as it was` in the log
 
 ## Done lately
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A Bravo app is as it was when it's opened again** (23 December, last; not tried on a
+  real computer): an app says what its state is, so Theos keeps it, two seconds after
+  each thing done in it and when its window is closed, and puts it back when the app is
+  opened: after closing, after the app going wrong, after a power cut. Nothing has to be
+  saved for that; Save is for giving something a name and a place. `fresh` before a
+  thing of the state says it starts as written every time. What's kept is words in the
+  program's folder (`As it was.txt`), read back by the names and kinds the program has
+  now, so a program can change and its app still opens; and it can't leave an app unable
+  to open: one that stops, or never finishes, before anything is done in it has what it
+  remembered set aside (into the Recycle bin, saying why) and starts as written the next
+  time. Any app a person writes has this without a line added. Of Theos's own six in
+  Bravo the Calculator has it; the other five hold what they read from files in the
+  same state and wait to have that parted (Bravo, 3). Tried in the test machine: closed
+  and opened, power cuts, a file mended by hand, and states an app can't open with.
 - **What a long turn went on** (23 December, later): the measure of how it feels names what
   Theos was doing whenever it didn't look at the keys or the pointer for more than a
   tenth of a second ("301 ms of it on sending the picture"), in the log as it happens.
@@ -620,6 +638,18 @@ Newest first; each has its account, with figures, in
   and the feature list, release notes in plain words (with what hasn't been tried on a
   real computer), the images for a PC and a Raspberry Pi, and the Family Pack. Theos is
   about an eighth Bravo today: 44,000 lines, with 312,000 of Rust still to move.
+- **Replacing comes before improving** (23 December 2026): nothing new is written in Rust
+  (new work goes straight into Bravo); Rust that's due to be replaced isn't polished; only
+  what a person actually hits, or a try on a real computer needs, is fixed in Rust; a
+  fault found while a piece moves is put right in both. Of the kernel's 248,000 lines of
+  Rust, about 75,000 can move now without anyone feeling it (the desktop, Settings,
+  Files, storage tools, documents' logic), as can most of the apps' 60,000; about 100,000
+  (decoders, maths, 3D, drawing) wait for the compiler to be quicker, since what has moved
+  runs 2.5 to 27 times slower than its Rust; about 45,000 (drivers, the computer's core)
+  wait for Bravo to reach registers and interrupts; Bravo's own 23,000 go last.
+- **One push for each finished piece, building the PC's kernel only** (23 December 2026):
+  the Raspberry Pi's is built when a version is made. And the work stays on this
+  Raspberry Pi 4 for now; its owner means to give it a quicker workbench later.
 - **A Bravo app comes back as it was** (23 December 2026): Theos keeps an app's whole
   state as it changes, and it's there when the app is opened again, and after a failure
   or a power cut. Save stays, meaning "give this a name and a place". A program can mark
@@ -644,7 +674,10 @@ Across everything below, in this order:
 2. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
    shaders written in Bravo and compiled for each chip, the processor the first of them,
    and one way in under the 3D core for any maker's driver.
-3. **A Bravo app comes back as it was** (decided 23 December; Built differently, 1).
+3. **Theos's other five apps in Bravo as they were** (Bravo, 3): the first step of "work
+   never lost" is done (23 December: any Bravo app's state kept and put back, and the
+   Calculator's); the Clock, Notes, Contacts, the Calendar and the Game Studio need what
+   the person was doing parted from what they read from files.
 4. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
    the profiles say now (22 December, after the frames; the table of every part against
    the Rust is in docs/development.md, "Frames that cost what they use"). Done so far:
@@ -830,6 +863,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    unless a function takes it into a name first), and its machine code (650 KB on ARM). The FAT family's writing, left: a thousand files made in one
    exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
    the folder's bytes for each).
+   **Two things that would shorten every move** (found on 23 December, going over where
+   the time of moving a piece goes; neither built): the checks rerun only for what
+   changed (each check's result remembered against a fingerprint of the files it reads:
+   the whole of `bravotest` is 25 minutes on this Raspberry Pi 4, most of it the file
+   systems' volumes, and a change to one part reruns all of it); and one harness for holding any part to its
+   Rust (a function's name, values made for it, both asked, the answers compared and the
+   first difference shown), where each part so far has had its own written.
 4. **Bravo's compiler written in Bravo**, so Theos builds itself on itself.
 5. **Bravo programs kept apart by the language**: a call into Theos is a plain call, with no
    switch of page tables, for programs the compiler has checked; Rust apps keep the
@@ -1180,13 +1220,19 @@ on a real computer yet, which is the first thing on the list):
 ### Built differently: what other systems still carry
 
 Asked on 22 December 2026: what's old in other operating systems and software that hasn't
-been dealt with here. Six proposals; the second is built, the first decided on 23
+been dealt with here. Six proposals; the second is built, the first begun on 23
 December (below, and under "Decided"), the others not yet:
 
-1. **Work never lost** (decided, 23 December; next to be built). A Bravo app says what
-   its state is, so Theos keeps that state as it changes: back exactly where it was when
-   it's opened again, and after a failure or a power cut. Save stays, meaning "give this
-   a name and a place"; a value can be marked to start afresh each time. Undo back
+1. **Work never lost** (decided, 23 December; its first step done the same day, not
+   tried on a real computer). A Bravo app says what its state is, so Theos keeps that
+   state as it changes: back exactly where it was when it's opened again, and after a
+   failure or a power cut. Save stays, meaning "give this a name and a place"; a thing
+   marked `fresh` starts as written each time; and what was kept can't leave an app
+   unable to open. Done for any app written in Bravo, and the Calculator of Theos's
+   own. Left, in the order I'd take them: Theos's other five apps in Bravo (Bravo, 3);
+   what a state can't say (a game's world, a canvas's picture, where a list is scrolled
+   to); only what changed written, for an app with a long list; the last two seconds
+   before a power cut; the apps still in Rust, as each moves to Bravo. Undo back
    through days stands on storage that checks itself and can go back in time (Devices
    and storage, 1), and comes after it.
 2. **An update that can't break the computer** (done, 23 December; taken first because it
@@ -1257,7 +1303,12 @@ log, which may come later. In the order I'd take it:
 3. **More of Theos's own apps in Bravo**: the Clock (19 December), Notes, Contacts and the
    Calendar (20 December) done, with a box to type in on a canvas (`writing.bravo`) and
    Undo of their own; left, an app closing itself, and the box shared by apps beyond the
-   docs program's.
+   docs program's. **And each as it was when it's opened again** (Built differently, 1):
+   the Calculator is (23 December); the Clock, Notes, Contacts and the Calendar each
+   hold one record with what they read from their files in it, and the Game Studio's
+   things follow its level and its canvas, so all are marked `fresh` for now. For each:
+   what the person was doing (which note is open and where in it, which month is shown,
+   which tab, a stopwatch's time) parted from what's read, and only that kept.
 4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
