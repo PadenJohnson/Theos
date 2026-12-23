@@ -948,8 +948,8 @@ here from its README and the notes in its source, not its code, in the order I'd
    from one stretch to the next instead of the margins made again (then a stretch costs
    nothing extra, and slower computers can play early too); the flow a stretch at a time
    as well; and why the same layer took 69 ms in Theos under KVM and 32 ms in the speech
-   tool on the same Pi (Theos keeps overflow checks on in its release build, and QEMU's
-   own threads share the cores, but neither is shown to be the reason).
+   tool on the same Pi (the overflow checks Theos keeps are a tenth of it, measured on 22
+   December; the rest isn't explained).
 2. **The voice quicker still**: the duration predictor's and the flow's remaining steps on
    every core (the spline flow, the grouped convolutions); and Winograd's fewer
    multiplications for the decoder's small kernels (2 to 3 times quicker a layer on ARM in
@@ -1048,10 +1048,10 @@ on a real computer yet, which is the first thing on the list):
    something moves (the usual and the worst), from a key or a click to the screen
    changing, to open each app, for each key typed into a search; written to the log and by
    "Check this computer". Everything below is judged by it.
-2. **The kernel built without overflow checks, tried and timed**: a sum that's checked
-   can't be done eight at a time in the processor's wide registers, so every plain loop
-   pays; one layer of the voice took 69 ms in Theos and 32 ms in a tool on the same Pi.
-   Tried on the Pi's own processor first (real speed), and kept or not by what it shows.
+2. **The kernel built without overflow checks, tried and timed** (done that night, on the
+   Pi's own processor with the kernel as shipped): the voice and a blur were about a tenth
+   quicker, and what runs Bravo a third to a half slower, so the checks stay, and it was
+   not the cheap, broad gain I'd thought it might be.
 3. **Nothing long on the core that reads the mouse**: in the test machine early in
    December the desktop was up and didn't answer while photos were decoded and the library
    read on that core; searching and a workbook's working out are there too. Looked
@@ -1068,6 +1068,31 @@ on a real computer yet, which is the first thing on the list):
 7. **Drawing by the processor on every PC**: dragging and scrolling on a 4K screen, and
    tearing; 3D in a small window at 24 ms a picture on a Pi. A graphics chip doing it
    (Graphics, 1; the Steam Deck's is the one to begin with).
+
+### Built differently: what other systems still carry
+
+Asked on 22 December 2026: what's old in other operating systems and software that hasn't
+been dealt with here. Six proposals, none decided:
+
+1. **Work never lost.** A Bravo app says what its state is, so Theos can keep that state as
+   it changes: back exactly where it was after a failure or a power cut, and undo back
+   through days. No Save button, no "unsaved changes". (Stands on storage that checks
+   itself and can go back in time: Devices and storage, 1.)
+2. **An update that can't break the computer**: the last kernel that reached the desktop is
+   kept, and the loader goes back to it by itself when a new one doesn't get there.
+3. **Tests in the language**: a function carries its examples and a slower, plain way of
+   doing the same that it's held to, and Theos goes on trying both on new values while the
+   computer has nothing to do.
+4. **Every failure can be gone through again**: Bravo does the same every time but for
+   what comes in from outside; with that kept, a failure is played back step by step.
+5. **Every driver held to a pretend device** written from the chip's documentation, with
+   the chip's ways of going wrong, as the pretend drive and the pretend graphics engines
+   are now: the rule from the Steam Deck's parts on.
+6. **Code made for the computer it's on**, once Bravo makes Bravo's own compiler: its
+   processor's instructions, its devices and nothing else.
+
+And for Bravo's compiler: the machine looking for quicker code itself, a way of doing
+something taken only when it's shown to give what the interpreter gives.
 
 ### The Steam Deck
 
