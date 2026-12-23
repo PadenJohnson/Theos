@@ -2557,6 +2557,7 @@ impl<'a> Machine<'a> {
                             bytes: 0,
                             budget: ASK_ROOM.saturating_sub(self.room.made) as u64,
                             machine: self as *mut Self as usize,
+                            can: super::native::can(),
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -2719,6 +2720,9 @@ impl<'a> Machine<'a> {
                             (Op::ShrU, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole(((*x as u64) >> k) as i64)),
                             (Op::ShrW, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole(x >> k)),
                             (Op::LowW, Value::Whole(x)) if (0..=63).contains(&k) => Some(Value::Whole((*x as u64 & ((1u64 << k) - 1)) as i64)),
+                            (Op::OnesW, Value::Whole(x)) => Some(Value::Whole(x.count_ones() as i64)),
+                            (Op::FirstW, Value::Whole(x)) => Some(Value::Whole(x.trailing_zeros() as i64)),
+                            (Op::LastW, Value::Whole(x)) => Some(Value::Whole(63 - x.leading_zeros() as i64)),
                             (Op::LtW, Value::Whole(x)) => Some(Value::Truth(*x < k)),
                             (Op::LeW, Value::Whole(x)) => Some(Value::Truth(*x <= k)),
                             (Op::GtW, Value::Whole(x)) => Some(Value::Truth(*x > k)),
@@ -4114,6 +4118,10 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::LowW, Value::Whole(x), Value::Whole(64)) => Value::Whole(x),
         (Op::LowW, Value::Whole(x), Value::Whole(c @ 0..=63)) => Value::Whole((x as u64 & ((1u64 << c) - 1)) as i64),
         (Op::LowW, Value::Whole(_), Value::Whole(c)) => return stop(line, format!("a whole number has 64 bits, and its lowest {} were asked for", c)),
+        // (The words a processor has an instruction for: of one whole number each.)
+        (Op::OnesW, Value::Whole(x), _) => Value::Whole(x.count_ones() as i64),
+        (Op::FirstW, Value::Whole(x), _) => Value::Whole(x.trailing_zeros() as i64),
+        (Op::LastW, Value::Whole(x), _) => Value::Whole(63 - x.leading_zeros() as i64),
         (Op::DivW | Op::ModW | Op::DivWN, Value::Whole(_), Value::Whole(0)) => return stop(line, "something was divided by zero"),
         (Op::DivW, Value::Whole(x), Value::Whole(y)) => fits(div_floor(x, y).map(|d| d.0))?,
         (Op::ModW, Value::Whole(x), Value::Whole(y)) => fits(div_floor(x, y).map(|d| d.1))?,

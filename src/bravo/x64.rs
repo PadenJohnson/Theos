@@ -351,6 +351,46 @@ impl Asm for X64 {
         }
     }
 
+    fn ones(&mut self, d: u8, a: u8, out: Label) {
+        // test byte [r9 + CTX_CAN], 1; jz out; popcnt d, a
+        self.put(&[0x41, 0xF6, 0x41, super::native::CTX_CAN as u8, 0x01]);
+        self.far(&[0x0F, 0x84], out);
+        self.code.push(0xF3);
+        self.rex(true, r(d), r(a));
+        self.put(&[0x0F, 0xB8]);
+        self.regs(r(d), r(a));
+    }
+
+    fn first_one(&mut self, d: u8, a: u8) {
+        // bsf r8, a; mov d (its low half: the top is cleared), 64; cmovnz d, r8 (the moving
+        // in between leaves the flags as `bsf` set them: no bit is 1, and d stays 64)
+        self.rex(true, R8, r(a));
+        self.put(&[0x0F, 0xBC]);
+        self.regs(R8, r(a));
+        if r(d) >= 8 {
+            self.code.push(0x41);
+        }
+        self.code.push(0xB8 | (r(d) & 7));
+        self.put(&64u32.to_le_bytes());
+        self.rex(true, r(d), R8);
+        self.put(&[0x0F, 0x45]);
+        self.regs(r(d), R8);
+    }
+
+    fn last_one(&mut self, d: u8, a: u8) {
+        // bsr r8, a; mov d, -1; cmovnz d, r8
+        self.rex(true, R8, r(a));
+        self.put(&[0x0F, 0xBD]);
+        self.regs(R8, r(a));
+        self.rex(true, 0, r(d));
+        self.code.push(0xC7);
+        self.regs(0, r(d));
+        self.put(&(-1i32).to_le_bytes());
+        self.rex(true, r(d), R8);
+        self.put(&[0x0F, 0x45]);
+        self.regs(r(d), R8);
+    }
+
     fn shift_k_u(&mut self, d: u8, a: u8, k: u32) {
         if d != a {
             self.mov(d, a);
@@ -531,11 +571,20 @@ impl Asm for X64 {
         self.far(&[0x0F, 0x84], hard);
         self.put(&[0x48, 0x83, 0xF9, 0xFF]);
         self.far(&[0x0F, 0x84], hard);
+        // Both from 0 to 4,294,967,295, as they nearly always are: the 32-bit instruction,
+        // which processors until about 2019 do in a half to a quarter of the time the 64-bit
+        // one takes them. Nothing to round after it: neither is below nothing.
+        // mov r8, rax; or r8, rcx; shr r8, 32; jnz wide; xor edx, edx; div ecx; jmp done
+        let (wide, done) = (self.label(), self.label());
+        self.put(&[0x49, 0x89, 0xC0, 0x49, 0x09, 0xC8, 0x49, 0xC1, 0xE8, 0x20]);
+        self.far(&[0x0F, 0x85], wide);
+        self.put(&[0x31, 0xD2, 0xF7, 0xF1]);
+        self.jump(done);
+        self.bind(wide);
         // cqo; idiv rcx: how many times in rax, what's left over in rdx.
         self.put(&[0x48, 0x99, 0x48, 0xF7, 0xF9]);
         // Rounded towards nothing so far: one further down if there's something left over
         // and it's on the other side of nothing from the divisor.
-        let done = self.label();
         // test rdx, rdx; jz done; mov r8, rdx; xor r8, rcx; jns done; dec rax; add rdx, rcx
         self.put(&[0x48, 0x85, 0xD2]);
         self.far(&[0x0F, 0x84], done);

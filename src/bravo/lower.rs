@@ -891,7 +891,7 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
@@ -1271,29 +1271,33 @@ fn compares(op: Op) -> bool {
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW)
 }
 
-/// A `machine` word that works bits out, as the operation it is (and whether it takes one
-/// value: `bits_not`, done as `bits_xor` with every bit).
-fn bit_op(k: u16, f: u16) -> Option<(Op, bool)> {
+/// A `machine` word that works bits out, as the operation it is; and, for a word of one
+/// value, what's written out for the other (`bits_not` is a `bits_xor` with every bit; the
+/// words a processor has an instruction for take nought, which means nothing to them).
+fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
     let kit = kit::KITS.get(k as usize)?;
     if kit.name != "machine" {
         return None;
     }
     Some(match kit.functions.get(f as usize)?.name {
-        "bits_and" => (Op::AndW, false),
-        "bits_or" => (Op::OrW, false),
-        "bits_xor" => (Op::XorW, false),
-        "bits_not" => (Op::XorW, true),
-        "shift_left" => (Op::ShlW, false),
-        "shift_right" => (Op::ShrW, false),
-        "low_bits" => (Op::LowW, false),
-        "add64" => (Op::AddU, false),
-        "sub64" => (Op::SubU, false),
-        "mul64" => (Op::MulU, false),
-        "below64" => (Op::LtU, false),
-        "shift_down" => (Op::ShrU, false),
+        "bits_and" => (Op::AndW, None),
+        "bits_or" => (Op::OrW, None),
+        "bits_xor" => (Op::XorW, None),
+        "bits_not" => (Op::XorW, Some(-1)),
+        "shift_left" => (Op::ShlW, None),
+        "shift_right" => (Op::ShrW, None),
+        "low_bits" => (Op::LowW, None),
+        "add64" => (Op::AddU, None),
+        "sub64" => (Op::SubU, None),
+        "mul64" => (Op::MulU, None),
+        "below64" => (Op::LtU, None),
+        "shift_down" => (Op::ShrU, None),
+        "count_ones" => (Op::OnesW, Some(0)),
+        "first_one" => (Op::FirstW, Some(0)),
+        "last_one" => (Op::LastW, Some(0)),
         _ => return None,
     })
 }
@@ -1548,7 +1552,10 @@ impl<'a> Lower<'a> {
                 let Some((op, one)) = bit_op(k, f) else { return };
                 let mut given = args.into_iter();
                 let a = given.next().unwrap_or(Expr::Whole(0));
-                let b = if one { Expr::Whole(-1) } else { given.next().unwrap_or(Expr::Whole(0)) };
+                let b = match one {
+                    Some(other) => Expr::Whole(other),
+                    None => given.next().unwrap_or(Expr::Whole(0)),
+                };
                 self.value(Expr::Binary(op, Box::new(a), Box::new(b), line), dst);
             }
             Expr::Local(s) => {

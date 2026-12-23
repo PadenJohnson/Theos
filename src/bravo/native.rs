@@ -68,6 +68,8 @@ pub struct Ctx {
     /// Whose program this is (`run::Machine`, as a number; 0: nobody's), for what `help`
     /// has the interpreter's own code do (`HELP_TREE`, `HELP_TRY`, `HELP_TRIED`).
     pub machine: usize,
+    /// What this processor can do that machine code asks about before doing it (`can`).
+    pub can: u64,
 }
 
 const CTX_MADE: u32 = 8;
@@ -75,6 +77,29 @@ const CTX_ROOM: u32 = 16;
 const CTX_CALLS: u32 = 24;
 const CTX_LIMIT: u32 = 32;
 pub(super) const CTX_HELP: u32 = 40;
+pub(super) const CTX_CAN: u32 = 96;
+
+/// What the processor can do that not every processor machine code is made for can, a bit
+/// each: machine code is made before it's known where it will run (a kernel part's is made
+/// when Theos is built), so it asks (`Ctx::can`) and goes back to the interpreter for the
+/// instruction if the answer is no. Bit 0: counting the bits of a whole number that are 1
+/// in one instruction (every 64-bit ARM processor; PCs since about 2008).
+pub fn can() -> u64 {
+    use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    // (Asked of the processor once: the asking is slow, and slower still in a virtual
+    // machine. The top bit says it has been.)
+    static CAN: AtomicU64 = AtomicU64::new(0);
+    let known = CAN.load(Relaxed);
+    if known != 0 {
+        return known & !(1 << 63);
+    }
+    #[cfg(target_arch = "x86_64")]
+    let can = (core::arch::x86_64::__cpuid(1).ecx >> 23 & 1) as u64;
+    #[cfg(not(target_arch = "x86_64"))]
+    let can = 1u64;
+    CAN.store(can | 1 << 63, Relaxed);
+    can
+}
 
 /// A call made in machine code: where machine code goes on in the caller when it's over,
 /// the caller's frame, the chunk called (the low half) with the caller's instruction to
@@ -800,6 +825,13 @@ pub trait Asm {
     fn set_cmp(&mut self, c: Cond, a: u8, b: u8);
     /// d = a + b, a - b or a * b, wrapping round (`add64`, `sub64`, `mul64`): nothing to check.
     fn wrap3(&mut self, s: Sum, d: u8, a: u8, b: u8);
+    /// d = how many of a's bits are 1; to `out`, with nothing changed, on a processor that
+    /// has no instruction for it (`can`, bit 0).
+    fn ones(&mut self, d: u8, a: u8, out: Label);
+    /// d = the place of a's lowest bit that's 1 (64 when none is), and of its highest (-1
+    /// when none is).
+    fn first_one(&mut self, d: u8, a: u8);
+    fn last_one(&mut self, d: u8, a: u8);
     /// d = a moved right k places (0 to 63), noughts coming in (`shift_down`).
     fn shift_k_u(&mut self, d: u8, a: u8, k: u32);
     /// Register 0 moved right by register 1's count, noughts coming in; to `out` if the count
@@ -2540,6 +2572,24 @@ impl<A: Asm> Maker<'_, A> {
                     _ => Sum::Mul,
                 };
                 self.a.wrap3(s, t, a, b);
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            // What a processor has an instruction of its own for, of one whole number:
+            // straight into where the answer goes. (Counting bits is asked about first: a
+            // PC's processor from before about 2008 hasn't the instruction, and there the
+            // interpreter's own code does it.)
+            Op::OnesW | Op::FirstW | Op::LastW if y.is_none() && kd == Whole && kx == Whole => {
+                let out = (op == Op::OnesW).then(|| self.out(pc));
+                let a = self.src(x, 0);
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                match (op, out) {
+                    (Op::OnesW, Some(out)) => self.a.ones(t, a, out),
+                    (Op::FirstW, _) => self.a.first_one(t, a),
+                    _ => self.a.last_one(t, a),
+                }
                 if to.is_none() {
                     self.put_whole(d, 0);
                 }

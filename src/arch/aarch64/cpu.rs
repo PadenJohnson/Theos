@@ -158,6 +158,14 @@ pub fn aes() -> bool {
 }
 
 
+/// The processor has instructions for the checksum CRC-32C (the CRC extension:
+/// ID_AA64ISAR0_EL1's CRC32 field; the Raspberry Pi 4's Cortex-A72 has it).
+pub fn crc32c() -> bool {
+    let isar0: u64;
+    unsafe { asm!("mrs {}, id_aa64isar0_el1", out(reg) isar0, options(nomem, nostack, preserves_flags)) };
+    (isar0 >> 16) & 0xF != 0
+}
+
 fn probe() -> Info {
     let midr: u64;
     unsafe { asm!("mrs {}, midr_el1", out(reg) midr, options(nomem, nostack, preserves_flags)) };

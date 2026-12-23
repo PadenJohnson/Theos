@@ -149,6 +149,7 @@ static SIMD: AtomicU64 = AtomicU64::new(0);
 const HAS_SSE41: u64 = 1;
 const HAS_AVX2: u64 = 2;
 const HAS_AES: u64 = 4;
+const HAS_SSE42: u64 = 8;
 
 /// Switch on the processor's floating-point and vector units on this core (every core calls
 /// this first thing): SSE (CR0, CR4) always, and AVX/AVX2 where the processor has them (the
@@ -178,6 +179,9 @@ pub fn enable_simd() {
         }
         if ecx1 & (1 << 25) != 0 {
             have |= HAS_AES;
+        }
+        if ecx1 & (1 << 20) != 0 {
+            have |= HAS_SSE42;
         }
         if xsave && avx {
             // XCR0: x87, SSE and AVX state.
@@ -271,6 +275,11 @@ pub fn avx2() -> bool {
 /// The processor has AES instructions (AES-NI).
 pub fn aes() -> bool {
     SIMD.load(Relaxed) & HAS_AES != 0
+}
+
+/// The processor has an instruction for the checksum CRC-32C (SSE4.2's `crc32`).
+pub fn crc32c() -> bool {
+    SIMD.load(Relaxed) & HAS_SSE42 != 0
 }
 
 /// The processor has SSE4.1.

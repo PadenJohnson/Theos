@@ -238,6 +238,14 @@ pub enum Op {
     MulU,
     LtU,
     ShrU,
+    /// `machine`'s words that a processor has an instruction of its own for, each of one
+    /// whole number (the other side of the sum is written out as nought and means
+    /// nothing): `count_ones` (how many of its 64 bits are 1), `first_one` (the place of
+    /// the lowest bit that's 1, counted from 0; 64 when none is) and `last_one` (the place
+    /// of the highest; -1 when none is).
+    OnesW,
+    FirstW,
+    LastW,
 }
 
 /// Theos's own functions, the ones every program has.

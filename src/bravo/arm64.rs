@@ -362,6 +362,10 @@ impl Asm for Arm64 {
     }
 
     fn logic_k(&mut self, b: Bit, d: u8, a: u8, k: i64) {
+        // (Keeping the lowest bits, `bits_and(n, 255)`: one instruction, as `low_k`.)
+        if matches!(b, Bit::And) && k > 0 && (k as u64 + 1).is_power_of_two() {
+            return self.low_k(d, a, (k as u64 + 1).trailing_zeros());
+        }
         self.wide(T, k as u64);
         let op = match b {
             Bit::And => 0x8A00_0000,
@@ -461,6 +465,29 @@ impl Asm for Arm64 {
             // mul d, a, b (madd d, a, b, xzr)
             _ => self.put(0x9B00_7C00 | b << 16 | a << 5 | d),
         }
+    }
+
+    fn ones(&mut self, d: u8, a: u8, _out: Label) {
+        // fmov d18, a; cnt v18.8b, v18.8b; addv b18, v18.8b; fmov w(d), s18 (every 64-bit ARM
+        // processor counts bits a byte at a time in its vector unit; v18 is nobody's)
+        self.put(0x9E67_0000 | x(a) << 5 | 18);
+        self.put(0x0E20_5800 | 18 << 5 | 18);
+        self.put(0x0E31_B800 | 18 << 5 | 18);
+        self.put(0x1E26_0000 | 18 << 5 | x(d));
+    }
+
+    fn first_one(&mut self, d: u8, a: u8) {
+        // rbit x13, a; clz d, x13 (the bits turned end for end, then the noughts at the top
+        // counted: 64 when no bit is 1)
+        self.put(0xDAC0_0000 | x(a) << 5 | T);
+        self.put(0xDAC0_1000 | T << 5 | x(d));
+    }
+
+    fn last_one(&mut self, d: u8, a: u8) {
+        // clz x13, a; mov x14, #63; sub d, x14, x13 (-1 when no bit is 1)
+        self.put(0xDAC0_1000 | x(a) << 5 | T);
+        self.put(0xD280_07EE);
+        self.put(0xCB00_0000 | T << 16 | 14 << 5 | x(d));
     }
 
     fn shift_k_u(&mut self, d: u8, a: u8, k: u32) {

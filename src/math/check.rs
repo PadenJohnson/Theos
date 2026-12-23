@@ -5,7 +5,9 @@
 //!
 //! The CRCs read eight bytes at a time from eight tables (slicing-by-8, Intel 2005): eight
 //! table lookups for eight bytes instead of 64 shifts, about ten times quicker than a bit at
-//! a time. The tables are made while compiling. XXH64 (Collet) keeps four lanes of 64 bits,
+//! a time. The tables are made while compiling. CRC-32C is one instruction for eight bytes
+//! on processors that have it (PCs since 2008, a Raspberry Pi 4), used once whoever starts
+//! Theos or a tool has said the processor has it and it has agreed with the tables. XXH64 (Collet) keeps four lanes of 64 bits,
 //! each multiplied and turned, so a modern processor works on 32 bytes at once: several
 //! gigabytes a second, where FNV-1a's one byte after another manages a few hundred
 //! megabytes. Each is checked against its published check values (`tools/mathtest`).
@@ -74,10 +76,108 @@ pub fn crc32_more(crc: u32, data: &[u8]) -> u32 {
     !slice8(&CRC32_T, !crc, data)
 }
 
+/// The running value of a CRC-32 carried over `data`, with no inversion (as `crc32c_raw` is).
+pub fn crc32_raw(crc: u32, data: &[u8]) -> u32 {
+    slice8(&CRC32_T, crc, data)
+}
+
 /// CRC-32C (Castagnoli: ext4, Btrfs, iSCSI) as Linux's `crc32c()` gives it: the running
 /// value in and out, with no inversion (start from `!0`; the usual CRC-32C is `crc32c`).
+/// By the processor's own instruction where it has one and that's been said (`set_hardware`):
+/// eight bytes in one instruction.
 pub fn crc32c_raw(crc: u32, data: &[u8]) -> u32 {
+    if HW.load(core::sync::atomic::Ordering::Relaxed) {
+        // SAFETY: `set_hardware` was told the processor has the instruction, and tried it.
+        return unsafe { hw::crc32c(crc, data) };
+    }
     slice8(&CRC32C_T, crc, data)
+}
+
+/// The same by the tables, whatever the processor has (what the instruction is held to).
+pub fn crc32c_tables(crc: u32, data: &[u8]) -> u32 {
+    slice8(&CRC32C_T, crc, data)
+}
+
+/// The processor's CRC-32C instruction is in use.
+static HW: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// Use the processor's own CRC-32C instruction (`available`: the processor says it has it:
+/// SSE4.2 on a PC, the CRC extension on ARM). It's held to the tables first, on stretches
+/// of every length up to 300 bytes, starting at every place within eight, from two running
+/// values; true if it's in use.
+pub fn set_hardware(available: bool) -> bool {
+    let on = available && hw::COMPILED && {
+        let mut data = [0u8; 308];
+        let mut x = 0x2545_F491u32;
+        for b in data.iter_mut() {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            *b = (x >> 11) as u8;
+        }
+        // SAFETY: the processor says it has the instruction.
+        (0..=300).all(|n| (0..8).all(|from| [!0u32, 0x1234_5678].iter().all(|&c| unsafe { hw::crc32c(c, &data[from..from + n]) } == slice8(&CRC32C_T, c, &data[from..from + n]))))
+    };
+    HW.store(on, core::sync::atomic::Ordering::Relaxed);
+    on
+}
+
+/// The processor's CRC-32C instruction is in use.
+pub fn hardware() -> bool {
+    HW.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(target_arch = "x86_64")]
+mod hw {
+    use core::arch::x86_64::{_mm_crc32_u64, _mm_crc32_u8};
+
+    pub const COMPILED: bool = true;
+
+    /// CRC-32C carried over `data` by SSE4.2's `crc32`: eight bytes an instruction.
+    #[target_feature(enable = "sse4.2")]
+    pub unsafe fn crc32c(crc: u32, data: &[u8]) -> u32 {
+        let mut c = crc as u64;
+        let mut it = data.chunks_exact(8);
+        for b in &mut it {
+            c = _mm_crc32_u64(c, u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]));
+        }
+        let mut c = c as u32;
+        for &b in it.remainder() {
+            c = _mm_crc32_u8(c, b);
+        }
+        c
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+mod hw {
+    use core::arch::aarch64::{__crc32cb, __crc32cd};
+
+    pub const COMPILED: bool = true;
+
+    /// CRC-32C carried over `data` by the CRC extension's `crc32cx`: eight bytes an
+    /// instruction.
+    #[target_feature(enable = "crc")]
+    pub unsafe fn crc32c(crc: u32, data: &[u8]) -> u32 {
+        let mut c = crc;
+        let mut it = data.chunks_exact(8);
+        for b in &mut it {
+            c = __crc32cd(c, u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]));
+        }
+        for &b in it.remainder() {
+            c = __crc32cb(c, b);
+        }
+        c
+    }
+}
+
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+mod hw {
+    pub const COMPILED: bool = false;
+
+    pub unsafe fn crc32c(crc: u32, _data: &[u8]) -> u32 {
+        crc
+    }
 }
 
 /// CRC-32C as usually quoted (inverted in and out).

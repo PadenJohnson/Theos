@@ -412,6 +412,11 @@ pub const MACHINE: Kit = Kit {
         v("shift_left", &[("a", Whole), ("places", Whole)], Whole),
         v("shift_right", &[("a", Whole), ("places", Whole)], Whole),
         v("low_bits", &[("a", Whole), ("count", Whole)], Whole),
+        // (What a processor has an instruction of its own for: how many bits are 1, and
+        // where the lowest and the highest of them are, counted from 0.)
+        v("count_ones", &[("a", Whole)], Whole),
+        v("first_one", &[("a", Whole)], Whole),
+        v("last_one", &[("a", Whole)], Whole),
         // (A whole number as 64 bits without a sign, as hardware and firmware count: sums
         // that go round, comparing and dividing as unsigned, moving down with noughts.)
         v("add64", &[("a", Whole), ("b", Whole)], Whole),
@@ -436,6 +441,11 @@ pub const MACHINE: Kit = Kit {
         v("bytes_of_text", &[("words", Text)], Bytes),
         v("float_bytes", &[("n", Number)], Bytes),
         v("double_bytes", &[("n", Number)], Bytes),
+        // (Checksums over a stretch of bytes, carried on from a running value: CRC-32C by
+        // the processor's own instruction where it has one.)
+        v("crc32c_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
+        v("crc32_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
+        v("crc16_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
         f("read_bytes", &[("file", Text)], MaybeBytes),
         f("write_bytes", &[("file", Text), ("bytes", Bytes)], Nothing),
         f("cores", &[], Whole),
@@ -689,6 +699,29 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             }
         },
         "below64" => Ok(Value::Truth((whole(0) as u64) < (whole(1) as u64))),
+        "count_ones" => Ok(Value::Whole(whole(0).count_ones() as i64)),
+        "first_one" => Ok(Value::Whole(whole(0).trailing_zeros() as i64)),
+        "last_one" => Ok(Value::Whole(63 - whole(0).leading_zeros() as i64)),
+        // (The running value in and out, nothing turned over: Linux's `crc32c()`, and the
+        // same for the other two. The usual CRC-32 of some bytes is this from 4294967295,
+        // with every bit of the answer turned over.)
+        "crc32c_over" | "crc32_over" | "crc16_over" => (|| {
+            let bytes = bytes_seen(args.first())?;
+            let (place, count, sum) = (whole(1), whole(2), whole(3));
+            if place < 1 || count < 0 || (place - 1) as u64 + count as u64 > bytes.len() as u64 {
+                return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
+            }
+            let most: i64 = if function == "crc16_over" { 0xFFFF } else { 0xFFFF_FFFF };
+            if !(0..=most).contains(&sum) {
+                return Err(format!("a checksum carried on is a whole number from 0 to {}, and {} was given", most, sum));
+            }
+            let part = &bytes[place as usize - 1..(place - 1 + count) as usize];
+            Ok(Value::Whole(match function {
+                "crc32c_over" => crate::math::check::crc32c_raw(sum as u32, part) as i64,
+                "crc32_over" => crate::math::check::crc32_raw(sum as u32, part) as i64,
+                _ => crate::math::check::crc16(sum as u16, part) as i64,
+            }))
+        })(),
         "shift_down" => places(1).map(|p| Value::Whole(((whole(0) as u64) >> p) as i64)),
         "unsigned_text" => Ok(Value::Text(Counted::new(format!("{}", whole(0) as u64)))),
         "hex_text" => Ok(Value::Text(Counted::new(format!("{:0w$X}", whole(0) as u64, w = whole(1).clamp(1, 16) as usize)))),

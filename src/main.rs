@@ -462,6 +462,16 @@ extern "C" fn kernel_main() -> ! {
             _ => "with tables (no AES instructions on this processor)",
         }
     );
+    // The checksum Linux drives use (CRC-32C), the same way: held to the tables first.
+    let crc_hw = math::check::set_hardware(cpu::crc32c());
+    kprintln!(
+        "cpu: CRC-32C {}",
+        match (cpu::crc32c(), crc_hw) {
+            (_, true) => "by the processor's own instruction (it agreed with the tables)",
+            (true, false) => "with tables: the processor's instruction didn't agree with them",
+            _ => "with tables (no instruction for it on this processor)",
+        }
+    );
 
     let screen = FRAMEBUFFER_REQUEST
         .get_response()
