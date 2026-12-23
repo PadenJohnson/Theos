@@ -1357,7 +1357,7 @@ Kids mode.
 - **Files**: browse Theos storage and USB drives; new folder, rename, move; Delete goes to a
   Recycle bin (restore, delete forever, empty), and the notice that says so has a big Undo
   button for ten seconds that puts it straight back; copy folders and files from USB drives
-  into Theos and from Theos onto USB drives and cards (FAT, exFAT, and Linux and Mac drives).
+  into Theos and from Theos onto USB drives and cards (FAT, exFAT and Linux drives).
   Each file shows when it was last changed and its
   size, with an icon for what it is (photo, song, video, Word, Excel, PDF, e-book).
 - **ZIP files** (new): Files unpacks them and makes them. Pick a ZIP in Theos storage and
@@ -1573,10 +1573,10 @@ Kids mode.
   longer than can be counted, or that a group's descriptor is bigger than a block) isn't
   taken for a Linux drive, and one that places a table of inodes where nothing can be is
   read as damaged there, where each of those could have stopped Theos before.
-  **Copies can be added to them** (new): Files' "Copy to USB" and Backup add files and folders
-  to a Linux or Mac USB drive the way they do to any other; as everywhere, nothing that's on
-  the drive is changed or deleted. Names keep their accents and any language (stored the way
-  a Mac stores them), new files belong to whoever owns the drive's folders, and a big folder
+  **Copies can be added to Linux drives** (new): Files' "Copy to USB" and Backup add files and
+  folders to a Linux USB drive the way they do to any other; as everywhere, nothing that's on
+  the drive is changed or deleted. Names keep their accents and any language, new files
+  belong to whoever owns the drive's folders, and a big folder
   (thousands of files) takes more as Linux's own index would. A name the folder already
   has is never written a second time, also when it belongs to something Theos doesn't
   show, such as a link (since 22 December 2026; before, a file of a link's name was added
@@ -1587,12 +1587,13 @@ Kids mode.
   before on 37 volumes of every kind, every byte of each disk the same after every step,
   also when the power goes part way; and a folder's entry that says it's shorter than its
   own name is passed by, where it could have stopped Theos. Theos writes only to a drive
-  that was put away properly (Linux's "clean", a Mac's journal empty) and marks it "in use"
-  while it writes, so if the power goes out part way, Linux or the Mac checks it before using
-  it. Not written to: a drive left in use or locked, Linux drives using quotas and alike, and
-  Mac OS 9 volumes. *Checked with Linux's and Apple's own checkers (e2fsck, fsck_hfs) after
-  copying 1,514 files to each kind, and with Linux reading every file back; waiting for a try
-  with a real Mac or NAS drive.*
+  that was put away properly (Linux's "clean") and marks it "in use" while it writes, so if
+  the power goes out part way, Linux checks it before using it. Not written to: a drive left
+  in use, Linux drives using quotas and alike, and Mac drives, which Theos only reads (it
+  added copies to them too from 4 to 22 December 2026; that was taken out as something a
+  home computer doesn't need, where a Mac's drive is met to get things off it). *Checked
+  with Linux's own checker (e2fsck) after copying 1,514 files to each kind, and with Linux
+  reading every file back; waiting for a try with a real NAS drive.*
 - **BitLocker** (new): a drive or partition Windows encrypted with BitLocker (many Windows 11
   PCs' own disks, "BitLocker To Go" USB sticks) shows up as a locked drive. Opening it asks
   for its 48-digit recovery key or its password, and says where the recovery key is (the
@@ -2037,9 +2038,6 @@ checked; a file that couldn't be read is never written over):
 
 - Boots from a USB stick on UEFI PCs (Secure Boot can stay on, see
   [secureboot/README.md](../secureboot/README.md)) and older BIOS PCs.
-- PCs with a 64-bit processor and 32-bit UEFI firmware (Bay Trail and Cherry Trail tablets
-  and mini PCs, the first Intel Macs) start from the same stick (*waiting for a try*; Secure
-  Boot must be off on those).
 - **Raspberry Pi 4 and Pi 400** (*waiting for a try*): the same Theos built for 64-bit ARM, on
   its own image (`theos-pi.img.xz`) with the Pi's UEFI firmware. All four cores, the screen,
   USB keyboards, mice, drives and sound devices through the Pi's USB 3 controller, turning off
@@ -2082,8 +2080,8 @@ checked; a file that couldn't be read is never written over):
 
 - **Check this computer** (new): Settings > This PC, "Check now". In one go, Theos looks
   at what keeps the computer safe (the processor's guards, known processor flaws, whether
-  the firmware's flash chip and private memory are locked, the security chip, whether
-  devices can be kept to their own memory, the random numbers),
+  the firmware's flash chip and private memory are locked, the security chip, the random
+  numbers),
   how quick it is (one core and all of them, the memory, encrypting, each disk and the
   stick, read only) and how little power it uses (which devices wake Theos themselves,
   how deeply idle cores sleep, the power drawn), and writes it all in plain words to
@@ -2103,14 +2101,6 @@ checked; a file that couldn't be read is never written over):
   come back into Theos (76 pages with four cores, in the emulator), so there's nothing
   for it to read. Every way an app can fail was tried with it on, and deep sleep and
   hibernation with an app running.
-- **Devices kept to Theos's memory** (new; on for 20 devices, and kept after its trial
-  minute, on the Latitude E6530, 19 December 2026, with USB, the disk, sound, Wi-Fi's chip
-  and videos all working): on computers with Intel's
-  VT-d, every device that was there when Theos started may reach only the memory Theos
-  gives devices (its heap), not Theos's code, its data or the firmware's memory; a device
-  plugged in later (an ExpressCard, Thunderbolt) reaches nothing. Tried carefully: if a
-  device Theos let in is ever refused something, VT-d is switched off at once and left off
-  on that computer.
 - **Secure Boot, said** (new): Theos's boot loader tells Theos whether Secure Boot is on;
   Settings > This PC has a Security card with it, the memory and device protections and the
   processor's guards, and the check of this computer says it too.

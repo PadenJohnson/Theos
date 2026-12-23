@@ -10,7 +10,6 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 | Built for | File on the stick | Computers |
 |---|---|---|
 | `x86_64-unknown-uefi` | `EFI/BOOT/grubx64.efi` (behind shim, for Secure Boot) | PCs with UEFI |
-| `i686-unknown-uefi` | `EFI/BOOT/BOOTIA32.EFI` | PCs whose 64-bit processor came with 32-bit UEFI (Bay Trail and Cherry Trail tablets, the first Intel Macs) |
 | `aarch64-unknown-uefi` | `EFI/BOOT/BOOTAA64.EFI` | The Raspberry Pi 4 (its UEFI firmware), QEMU's ARM machine |
 | `i686-theos-bios.json` (`--features bios`) | The MBR and the sectors before the boot partition (`mkimg bios-install`) | PCs that start the old way (BIOS, or UEFI's compatibility mode) |
 
@@ -56,8 +55,9 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 
 The other cores are left as the firmware has them: Theos starts them itself from the ACPI
 MADT's list (INIT and STARTUP at the code it wakes them with after deep sleep), so the MP
-request goes unanswered. Built for 32-bit UEFI, the loader runs in 32-bit protected mode and
-switches to long mode at the end (`x86.rs`: PAE, EFER.LME, paging, a far jump to 64-bit code).
+request goes unanswered. (Until 22 December 2026 the loader was built for 32-bit UEFI too,
+running in 32-bit protected mode and switching to long mode at the end, as the old BIOS's
+loader still does: `x86.rs`, PAE, EFER.LME, paging, a far jump to 64-bit code.)
 
 ### On ARM
 
@@ -77,7 +77,7 @@ after the GPT's partition array (where `mkimg bios-install` wrote it and noted w
 and goes back to real mode for each BIOS call: INT 13h extended reads (64 sectors at a time,
 through a buffer at 0x70000), INT 15h E820 (E801 and INT 12h before it), VESA 4F00/4F01/4F02
 and EDID through 4F15. It reads FAT32 (and FAT16) itself, long names included, finds the ACPI
-RSDP and SMBIOS by scanning, and ends with the same switch to long mode as on 32-bit UEFI.
+RSDP and SMBIOS by scanning, and ends with a switch to long mode (`x86.rs`).
 Theos's installer copies the sectors up to the boot partition with it, so an installed disk
 starts the same way.
 
@@ -97,7 +97,7 @@ and where the signing key is kept.
   loader), 1 and 4 cores; Theos's desktop in 9.5-10 s after entering the kernel.
 - Secure Boot (OVMF with Microsoft's keys): shim's hash enrolment, then the desktop; a
   changed kernel refused.
-- 32-bit UEFI (OVMF built for IA32), 2 cores.
+- 32-bit UEFI (OVMF built for IA32), 2 cores (no longer built: taken out on 22 December 2026).
 - Old BIOS (SeaBIOS): the release image, the screen at the monitor's 1280x800.
 - ARM (QEMU's "virt", AAVMF): under KVM at EL1 (PSCI by HVC), and emulated with EL2
   (`-machine virtualization=on`, PSCI by SMC), 4 cores each.

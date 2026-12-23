@@ -121,6 +121,7 @@ may point the other way now.)
 - [The songs' tags, looked at for speed (2026-12-22, night)](#the-songs-tags-looked-at-for-speed-2026-12-22-night)
 - [A part's answer handed to Rust as it is (2026-12-22, late night)](#a-parts-answer-handed-to-rust-as-it-is-2026-12-22-late-night)
 - [ext2/3/4's writing in Bravo (2026-12-22, last)](#ext234s-writing-in-bravo-2026-12-22-last)
+- [Machine code: which places are read again, said exactly (2026-12-22, evening)](#machine-code-which-places-are-read-again-said-exactly-2026-12-22-evening)
 
 **Games and 3D**
 
@@ -147,6 +148,7 @@ may point the other way now.)
 - [The E6530's log of 19 December: 3D on its chip, and the graphics clock (2026-12-19)](#the-e6530s-log-of-19-december-3d-on-its-chip-and-the-graphics-clock-2026-12-19)
 - [Installed on the E6530, its stick unseen; the clock helps 3D (2026-12-19, night)](#installed-on-the-e6530-its-stick-unseen-the-clock-helps-3d-2026-12-19-night)
 - [The stick found on the E6530; Try again for a device that won't be set up (2026-12-19, last)](#the-stick-found-on-the-e6530-try-again-for-a-device-that-wont-be-set-up-2026-12-19-last)
+- [Simpler for a home computer: VT-d, writing to Mac drives and the 32-bit UEFI start taken out (2026-12-22)](#simpler-for-a-home-computer-vt-d-writing-to-mac-drives-and-the-32-bit-uefi-start-taken-out-2026-12-22)
 
 # Building, trying and releasing
 
@@ -279,9 +281,6 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
   several tests (with different boot options) can run at the same time.
 - `QEMU_EXTRA="-machine pit=off"` (or `hpet=off`, `pic=off,pit=off`): a PC without the old
   timer, the HPET or the 8259 interrupt controllers, as "legacy-free" PCs are.
-- `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd`: 32-bit UEFI firmware
-  (Debian's `ovmf-ia32` package; `apt-get download ovmf-ia32` and `dpkg -x` do without
-  installing it), which starts Theos through `EFI/BOOT/BOOTIA32.EFI`.
 - `--cpu phenom` (or `core2duo`, `Opteron_G3`, ...): an older processor. The default one has
   no MONITOR/MWAIT (waiting cores halt and are woken by interrupt); `--cpu max` has.
 - `--arm`: the 64-bit ARM build in QEMU's `virt` machine (USB keyboard and mouse, a plain
@@ -313,7 +312,6 @@ Boot options (`--cmdline`):
 | `irqstormtest` | 40 s after start, the first device with its own interrupt is flooded with it (self-interrupts on its vector) until the storm guard silences it (`irq: ... silenced, and asked again`) |
 | `checkup` | Check this computer as soon as the desktop is ready (as Settings > This PC's "Check now"); the report goes to CHECKUP.TXT on the boot stick (use `--boot-stick`: the development boot folder isn't a stick Theos can write to) |
 | `pti`, `nopti` | Page table isolation on (as on a processor open to Meltdown) or off, whatever the processor says (`pti.rs`) |
-| `iommu`, `noiommu`, `iommufaulttest` | VT-d tried even after a failed try, or left off; `iommufaulttest` gives the network card empty tables so its first frame is refused and the safety net switches VT-d off (`iommu.rs`; QEMU: `QEMU_EXTRA="-device intel-iommu"`, and a library for the mark) |
 | `nomsi` | No device gets an interrupt of its own: every one asked, as before `irq.rs` (for comparing, and on a computer where they misbehave) |
 | `checkuphang=<step>` | That step of the check hangs on purpose (`memory`, `disks`, ...: the keys in `checkup.rs`), to see the next start carry on after it |
 | `nospeedcontrol` | The processor's speed left where the firmware set it (`src/cpuspeed.rs`) |
@@ -477,7 +475,7 @@ the NVIDIA driver read) to the stick, for looking at afterwards.
 
 Theos starts with its own boot loader ([`loader/`](../loader), MIT licence, [what it does and
 how](../loader/README.md)) in place of Limine, for every way Theos starts: 64-bit UEFI (behind
-shim for Secure Boot), 32-bit UEFI, the Raspberry Pi 4's UEFI firmware and the old BIOS (an
+shim for Secure Boot), the Raspberry Pi 4's UEFI firmware and the old BIOS (an
 MBR and a second stage before the boot partition, put there by `mkimg bios-install`). It
 speaks Limine's boot protocol, so the kernel didn't change to be started by it, and sticks
 made with Limine still start new kernels (the hook replaces only their kernel). Its settings
@@ -503,7 +501,6 @@ Tests (each reached Theos's desktop):
 | How | Command |
 |---|---|
 | 64-bit UEFI, the development boot folder | `./test.sh --smp 4` |
-| 32-bit UEFI | `OVMF_CODE=.../OVMF32_CODE_4M.fd OVMF_VARS=.../OVMF32_VARS_4M.fd ./test.sh --smp 2` (Debian's `ovmf-ia32`) |
 | The release image, UEFI and old BIOS | `./test.sh --no-build --boot-stick <copy of dist/theos.img> [--legacy-bios]` (as the hook does) |
 | Secure Boot | `./test.sh --secure-boot --reset-secure-boot --boot-stick <copy>` with shim's key manager driven by `--events` ([the keys](../secureboot/README.md#tests)) |
 | ARM under KVM | `./test.sh --arm --qemu <qemu-system-aarch64> --smp 4` |
@@ -555,7 +552,7 @@ disk to a black screen, with no log (the stick's logs were from starting from th
   runs after ExitBootServices), and Dell's firmware doesn't look for `\EFI\BOOT\BOOTX64.EFI`
   on a fixed disk by itself (and its Windows Boot Manager entry pointed at an erased
   partition). The loader, every start: each SimpleFileSystem on a non-removable medium
-  (not its own) with `\EFI\BOOT\BOOTX64.EFI` (IA32/AA64 by arch), `\boot\kernel` and
+  (not its own) with `\EFI\BOOT\BOOTX64.EFI` (AA64 on ARM), `\boot\kernel` and
   `boot/theos.conf` or `limine.conf` that no Boot#### entry points to (compared by the
   HardDrive node's signature) gets "Theos" (attributes 1, path = the partition's device path
   + File node), first in BootOrder; it says "Theos: this computer will now start Theos from its
@@ -6404,6 +6401,102 @@ made ready in 6 thousandths of a second the first time a Linux drive is written 
 an ext4 volume's 2,521 files are read by the PC kernel as before (the reader lost the two
 fields and the function only the old writer used).
 
+## Machine code: which places are read again, said exactly (2026-12-22, evening)
+
+It began as the measuring step of the next piece for speed (a list of bytes' place and
+length kept in registers across a loop), and found something nearer first.
+
+**Three loops over bytes, by themselves**, as the ext writer has them: the checksum's table
+loop, a folder block's names looked through, a bitmap's bits looked through
+(`perf stat`, a Pi 4, what the program costs before its loops begin taken off):
+
+| | Processor instructions | Cycles |
+|---|---|---|
+| The checksum, a byte | 41 | 15.8 (16.5 ns) |
+| A folder's entry passed | 71 | 31.4 |
+| A bitmap's bit | 62 | 23.2 |
+
+That's the loop in a function of its own. The same checksum loop written where the
+function also shows its answer took 65 instructions and 29.5 cycles a byte: every round
+ended by writing five working values to memory that nothing would read, and two of the
+loop's values had no register left.
+
+**Why.** Which places of a frame may be read again (`liveness`) decides what machine code
+may leave in a register and drop. An instruction `uses` couldn't describe was taken to
+read every place, and that went back through everything before it, loops included.
+`show` is one such. So was every tree that hands a place over to be changed:
+`add(change st.names, n)`, `remove(change l, count(l))`, `insert`, a value put where an
+item's number is worked out, though each reads only what it names (and machine code
+does the first two itself). In the ACPI part that was 382 instructions, in the
+spreadsheet's formulas 216, in the Game Studio 90, in the Calculator 50.
+
+**Now** those say what they read (`reads`, for `liveness` alone: a tree's places with the
+ones it hands over, whose names are read and still there after, `tree_reads_with` and
+`place_reads`; `show`, `ask`, what a question found put in order). Of the ACPI part's 382,
+366 are exact and 16 stay as they were: questions, whose parts read the frame as they
+like, and the questions' own givings-back. Tasks and a window's description stay so too.
+
+**What it gains**, measured the same way, each build run in turn:
+
+| | Before | After |
+|---|---|---|
+| The checksum loop beside a `show`, a byte | 65 instructions, 29.5 cycles | 41, 15.8 |
+| The name search beside a `show`, an entry | 92, 42.2 | 71, 31.4 |
+| The bitmap search beside a `show`, a bit | 77, 28.0 | 62, 23.2 |
+| The Calculator's machine code | 203,972 bytes | 203,716 |
+| ACPI, the methods of 94 computers (the middle one; all) | 92.2 ms; 32.0 s | 91.1 ms; 32.6 s |
+| ACPI, the E6530's methods (three runs each, in turn) | 483 to 489 ms | 493 to 541 ms |
+| The spreadsheet's 599 formulas (first time; read before) | 103.3; 43.6 ms | 102.9; 43.2 ms |
+
+So a program written the ordinary way, its loops in the function that shows what they
+found, runs its loops 1.2 to 1.9 times as quick; and the kernel's parts gain nothing
+(the E6530's firmware is 2% slower by its best runs, which I can't explain by anything
+but where the code now falls in memory). Their time isn't in registers written to
+memory: it's in what Rust makes for them and in each read of a list, which is the piece
+this was the first step of.
+
+**A check that holds it.** The watching build of `bravotest` (the interpreter by itself,
+looking at every frame as every instruction is come to) now also spoils every place that's
+said not to be read again and holds a whole number, a number or a truth: another number,
+the other truth (`Believed::spoil`). That's the worst of what machine code does to such a
+place, which is to leave its memory behind; if one were read after all, the program would
+go on with a value it never had, in front of every check that holds programs to what
+they should say.
+
+It found one at once, older than today: when a `for each change` loop is cut short (a
+failure, the function giving back, the program stopping where it is) the interpreter
+puts the item that's out back in its list, and reads how the loop stands from the
+loop's three places of the frame to do it (`put_back`). No instruction says so. Machine
+code never had those three in registers only, so nothing went wrong; but they were
+"not read again" on the way to a `fail`, and spoilt there, a list lost its item
+(`native_try`). They're now read at every instruction of a function that has such a loop.
+
+**The ext writer's askings one at a time, in machine code.** Looking for where the writer's
+time goes, I found that `bravotest ext writes` asked the part's functions one at a time
+(checksums, hashes, superblocks, block maps, splits, bitmaps: the made-up cases no volume
+reaches) of the part run as instructions, and only wrote the volumes with its machine
+code. They're asked of the machine code now, which is what the kernel runs: all the same
+as the Rust there too, in half the time (`EXTW_PLAIN=1` for the old way). And the
+profile, with everything in machine code: reads of a list's item are 41% of the part's
+machine code, the checksum's loop (written into six functions) about 28% in these checks
+and about 14% when volumes are written, where machine code is itself under half of the
+writer's time. So the processor's own checksum instruction, next on the list because it
+was asked for, should make the checksum itself many times quicker (to be measured) and
+the writer about a twentieth; I'd said it would lift the writer most, before measuring,
+and that was wrong.
+
+**Checked.** A new program for it, `tests/run/native_read_again.bravo` (loops beside a list
+added to, its last item taken off, a value put where an item's number is worked out, a
+`show`; `for each change` loops left by a giving back, by a failure caught further up, by
+`leave`, and by the program stopping): the same by the interpreter alone, with machine
+code, under the watching build, and, in the Terminal's `selftest` on the PC test machine,
+with x86 machine code (25 programs there now, all the same as the interpreter alone
+shows). Every check of `bravotest`: 1,072, none failed, with machine code made sure of
+(`BRAVO_SURE=1`). The ACPI part against the Rust interpreter on 94 computers' firmware:
+57,580 steps the same. The spreadsheet's formulas: 586 formulas, 592 fills and 3,103
+help checks the same. The kernel's own `selftest=parts` and its copy test on the PC and
+the ARM kernels, whose parts are this machine code.
+
 # Games and 3D
 
 ## The games in 3D
@@ -7158,7 +7251,7 @@ far it has got:
 
 | Group | Steps |
 |---|---|
-| Safe | the processor's guards (no-execute, write protection, SMEP, UMIP; SMAP offered); known flaws (Meltdown from ARCH_CAPABILITIES' RDCL_NO, else any Intel processor is taken as open to it; MDS; the microcode revision); the firmware's own protection (Intel: BIOS_CNTL's write enable, lock and SMM-only bits at 0xDC of the SPI controller 0:31.5 or the LPC bridge 0:31.0; SMRAMC's D_LCK at 0x88 of the host bridge from Sandy Bridge on); the TPM (the TPM2 or TCPA table; its maker from the TIS registers where it has them); devices kept to their own memory (a DMAR or IVRS table); random numbers (RDRAND and RDSEED: 64 words each, no repeats, no all ones or zeros, ones within four spreads of half; Theos's own store) |
+| Safe | the processor's guards (no-execute, write protection, SMEP, UMIP; SMAP offered); known flaws (Meltdown from ARCH_CAPABILITIES' RDCL_NO, else any Intel processor is taken as open to it; MDS; the microcode revision); the firmware's own protection (Intel: BIOS_CNTL's write enable, lock and SMM-only bits at 0xDC of the SPI controller 0:31.5 or the LPC bridge 0:31.0; SMRAMC's D_LCK at 0x88 of the host bridge from Sandy Bridge on); the TPM (the TPM2 or TCPA table; its maker from the TIS registers where it has them); random numbers (RDRAND and RDSEED: 64 words each, no repeats, no all ones or zeros, ones within four spreads of half; Theos's own store) |
 | Quick | one core and all of them (a multiply-and-shift loop, 20 million rounds, alone and on every core); the memory (copying 32 MiB, and a random walk through 32 MiB for how long a read takes); encrypting (AES over a megabyte, eight times); each internal disk and the stick (read only: up to 32 MiB from the start, then 4 KiB from all over for a second) |
 | Frugal | which devices wake Theos themselves, and the last minute's wake-ups; how deeply idle cores sleep (and the deeper trial's result, and the last minute's residencies); the power drawn and the battery |
 | Devices | a second monitor, sound, the disks' own health reports, the battery's health |
@@ -7231,34 +7324,12 @@ entered Theos 5,431 times the minute after); hibernation with the game running (
 the last event, so hibernation needs a long `wait:` after the click (or it's cut off while
 writing).
 
-**Devices kept to Theos's memory** (`src/iommu.rs`, Intel VT-d). From the DMAR table: each
-unit, its devices (scope paths followed through bridges), the reserved stretches (RMRR).
-Each device there at start gets a context entry pointing at second-level tables that map
-exactly Theos's two pools (the heap and the low pool: every buffer any driver gives a
-device comes from them, `Dma::new`), at their own addresses, in 2 MiB pages where the unit
-has them; a device the firmware reserves stretches for gets tables of its own with those
-too; requests from behind a bridge to old-style PCI (arriving as the bridge's secondary bus,
-devfn 0) are mapped too. A unit that lists nothing but display controllers (Intel's
-graphics-only unit) is left alone, and so is one the firmware already switched on. Tables
-are written back from the caches where the unit doesn't look in them (ECAP.C). Then the root
-table, the context cache and IOTLB forgotten (register-based), and translation on. No
-interrupt remapping: MSI still works as before. Devices plugged in later have no entry:
-their requests are refused.
-
-It's tried as deep idle is: `iommu=1` saved first, `2` after a minute; a start that finds
-`1` leaves it off (`3`). Each second the fault records are read: a device it let in that was
-refused means a gap in the tables, so translation goes off at once and `iommu=4` (the log
-says which device, which address, read or write); a device that was kept out is only
-logged. Switched off before power off and restart; set up again after deep sleep and
-hibernation. Boot options `iommu` (try even after a failed try), `noiommu`,
-`iommufaulttest` (the network card given empty tables).
-
-In QEMU (`QEMU_EXTRA="-device intel-iommu"`, a library for the mark): QEMU lists its seven
-devices one by one; 4-level tables, 2 MiB pages, written back from the caches; the network
-got its address through it, typing into Notes worked, a minute later "it works here".
-`iommufaulttest`: `device 00:02.0 was refused reading 0x1af8000 (reason 0x6)`, switched off,
-`iommu=4`, and the network got its address anyway. Deep sleep with it on (and page table
-isolation, and a game): back, nothing refused, confirmed after its minute.
+**Devices kept to Theos's memory** (Intel VT-d) was the second of the three: every device
+there at start given tables that let it reach only Theos's two pools, tried under a
+settings mark and switched off at the first refusal. It worked in the test machine and on
+the E6530 (20 devices, 19 December). It was taken out again on 22 December 2026 (see
+"Simpler for a home computer"): a family's computer with no internet has no plugged-in
+device to guard against, and it was one more thing tried at every start.
 
 **Sound by interrupt** (`hda.rs`). The output ring (a second) is now ten pieces of a tenth
 of a second (19,200 bytes each, a multiple of 128 as their addresses need), each marked to
@@ -7346,7 +7417,7 @@ laptop's own disk). Read against the list in STATUS.md:
   each minute (384 and 205 in the first). The timer still woke the processor about 6,000
   times a minute, kept to every tick by something moving on the screen (the Experiments
   were running), so the cores' deepest sleep was under 1%.
-- **PTI and the IOMMU**: both on; 20 devices kept to Theos's memory, the setting kept
+- **PTI and the IOMMU** (the second since taken out: 22 December): both on; 20 devices kept to Theos's memory, the setting kept
   after the trial minute (`iommu` 1, then 2); USB, the disk, sound, Wi-Fi (it joined the
   home network) and the video engine (H.264, its pictures matching Theos's decoder's) all
   worked with them.
@@ -7464,4 +7535,100 @@ and only then:
 *Checked* in the test machine with `testfailusb=4` (the first four set-ups fail): the event's
 try and three of the look's failed, the device was left alone, the notice and the button
 appeared, and Try again set the drive up ("0 still not set up").
+
+
+## Simpler for a home computer: VT-d, writing to Mac drives and the 32-bit UEFI start taken out (2026-12-22)
+
+Asked on 22 December: could Theos be simpler if it left out hardware virtualization and
+whatever else a home computer doesn't need, and would that make it faster. What the code
+said, and what was chosen.
+
+**There was no virtualization to take out.** Theos has no code for running virtual
+machines (nothing of Intel's VT-x or AMD-V), and never had. What it had from the same
+family were three walls built on the processor's protection: devices kept to Theos's
+memory (Intel VT-d, 599 lines), page table isolation on processors open to Meltdown (218
+lines and the entry code), and the apps as separate programs (about 8,300 lines with their
+SDK and the ARM side).
+
+**None of them costs speed anyone would notice.** VT-d's tables were made once at start and
+nothing was done for a read or a write. Page table isolation empties the processor's
+address cache at each entry into Theos from an app, and a running game entered 5,400 to
+15,000 times a minute in the test machine (17 December). What taking things out gains is
+elsewhere: that day 312,000 lines of Rust were still to be rewritten in Bravo, against
+44,000 lines of Bravo, and a piece that's gone needn't be rewritten, tried on real
+computers or kept right; and there's one thing fewer tried at every start.
+
+**Asked and chosen.** The choices were put as questions, each with what I'd do:
+
+| | Chosen | I'd said |
+|---|---|---|
+| Devices kept to Theos's memory (VT-d) | taken out | take out |
+| Page table isolation | kept | take out |
+| Apps as separate programs | kept | keep (the Rust apps need it now, programs from elsewhere would later) |
+| Old PCs: starting by BIOS, IDE disks, USB 1.1 | kept | keep |
+| RAID volumes | kept | take out |
+| Writing to Mac drives | taken out (they're still read) | take out |
+| Starting on 32-bit UEFI | taken out | take out |
+| BitLocker drives | kept | keep (new Windows laptops lock their drive by default) |
+
+**What went.**
+
+- *VT-d*: `iommu.rs`; its trial in the main loop (the mark saved first, the look every
+  second, the minute after which it counted as working), its switching off before power-off
+  and restart, its setting up again after deep sleep and hibernation; the `iommu` line of
+  the settings, in the kernel and in the part (`settings.bravo`: the record's field, the
+  line read, the line written); the line in Settings > This PC; the checkup's step (fourteen
+  steps now); the boot options `iommu`, `noiommu` and `iommufaulttest`. A `Settings.txt`
+  written before today still has its `iommu=` line: it's passed over as any name that means
+  nothing is, and it's gone at the next save. A checkup report from before that names the
+  step is carried on from as before (steps are found by name).
+- *Writing to Mac drives*: `fs/hfsw.rs` (917 lines: records put into the catalog's B-tree and
+  its nodes split, the allocation bitmap, both volume headers, names taken apart as a Mac
+  stores them), the tables for taking names apart (358 lines of `hfs_tables.rs`; the order
+  of names and the pairs that put names back together stay, for reading), and the writer's
+  share of `fs/mod.rs`. A Mac drive now says "Theos only reads Mac (HFS+) drives" where it
+  said why it couldn't be written to that day; its free space is still shown (the volume
+  header's count, with the reader now). Backup no longer counts Mac drives among those that
+  take a big file in pieces. `cdtest hfswrite` is gone, and `tools/hfs-tables/make.py` makes
+  the two tables that are left.
+- *Starting on 32-bit UEFI*: the loader is no longer built for `i686-unknown-uefi`, nor put
+  on sticks and in test boot folders as `BOOTIA32.EFI` (`make-esp.sh`, `make-usb.sh`,
+  `make-usb.ps1`). Hardly a line of the loader went with it: its 32-bit code is the old
+  BIOS's loader's too (the switch to long mode in `x86.rs`), and that stays. What's saved is
+  one of the loader's builds at every test and every push, and a way of starting that had
+  never been tried on a real computer. (A stick made before today keeps its `BOOTIA32.EFI`:
+  only 32-bit firmware would start it, and it starts the kernel as it did.)
+
+The kernel's Rust is 2,008 lines shorter for it (36 added: the free-space count moved to the
+reader, and comments put right).
+
+**A mistake of mine on the way.** Taking `mod iommu;` out of `main.rs` I left the line above
+it, `#[cfg(target_arch = "x86_64")]`, which then stood over the next item: the ARM kernel's
+stand-in for devices' interrupts (`irq_none.rs`). The PC kernel built all the same (it has
+`irq.rs`), the ARM one didn't. Building both, as every change is, found it; a look through
+the changed files for two such lines in a row found no other.
+
+**Checked.** Both kernels build with no warnings, and the loader builds for 64-bit UEFI, for
+ARM and for the old BIOS. The settings part without its field is still what the Rust it's
+held to says, on 1,200 made and damaged files, lines of the old name among them
+(`bravotest five`). In the test machine:
+
+- A Mac drive read end to end by the PC kernel (`selftest=files`, a journaled volume):
+  1,515 files, the 1,512 that came from a folder the same in size and CRC-32 as the folder's,
+  the hard link reading as the file it links to. Four Mac volumes (plain, journaled,
+  case-sensitive, 512-byte blocks) read by `cdtest hfs` as before.
+- The copy test (`selftest=copyto`) with a Mac drive and a Linux drive both attached to be
+  written: as a PC (journaled HFS+, ext4) and as an ARM computer (case-sensitive HFSX,
+  ext2). Each time the Mac drive was passed by ("read only: Theos only reads Mac (HFS+)
+  drives") and every byte of it was as before, and the Linux drive took the five pieces
+  and came out clean by `e2fsck -fn`.
+- A PC whose firmware lists VT-d (`QEMU_EXTRA="-device intel-iommu"`) starts as any other,
+  and "Check this computer" runs its fourteen steps there (10 good, 3 worth knowing, 1
+  problem; nothing said of devices' memory).
+- A library whose `Settings.txt` has `iommu=2` and a line of nonsense: the settings beside
+  them are read (the 24-hour clock, the volume), and the file Theos writes back has
+  neither line.
+
+Not tried: a start by BIOS (it needs the stick's image, made at a checkpoint; the BIOS
+loader's code is as it was, and builds).
 

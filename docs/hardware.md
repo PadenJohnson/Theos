@@ -132,7 +132,7 @@ board's Ethernet and Wi-Fi stay unused.
 ## Theos's own boot loader (2026-12-11)
 
 Theos no longer needs Limine: its own boot loader ([`loader/`](../loader/README.md)) starts it
-on 64-bit and 32-bit UEFI, the old BIOS (from the MBR, with VESA modes and the monitor's EDID)
+on 64-bit UEFI (and on 32-bit UEFI until 22 December 2026, when that was taken out), the old BIOS (from the MBR, with VESA modes and the monitor's EDID)
 and the Raspberry Pi 4 (dropping from the firmware's EL2 to EL1, the cores through PSCI). On a
 PC the kernel starts its other cores itself, from the ACPI MADT, with the same INIT and
 STARTUP it uses after deep sleep. With Secure Boot on, the loader starts only a kernel signed
@@ -241,6 +241,10 @@ figure). On four volumes made by ntfs-3g the count is to the byte what Linux's `
 has only met pretend ones).
 
 ## Writing to Linux and Mac drives; cards in card readers; photos in pieces (2026-12-04)
+
+(Writing to Mac drives was taken out again on 22 December 2026, as something a home computer
+doesn't need: `fs/hfsw.rs` is gone and a Mac's drive is only read. What follows is the record
+of what was built and checked then.)
 
 What the storage round left undone: Linux and Mac drives were only read, a card in a USB
 card reader couldn't be written to, and the photo search missed files stored in pieces and
@@ -353,7 +357,7 @@ Four storage things a household runs into (the rest are in storage-plans.md):
   links are left out. The journal isn't replayed (a volume Linux didn't put away is read as it
   is, with a note in the log). Linux's partition types (data and home) are offered on internal
   disks, and a drive formatted with no partition table is found too.
-- **HFS+ and HFSX** (`fs/hfsplus.rs`; read-only then, written since: above): the catalog and extents-overflow B-trees
+- **HFS+ and HFSX** (`fs/hfsplus.rs`; read only: written from 4 to 22 December 2026, above): the catalog and extents-overflow B-trees
   (TN1150), files in more than eight pieces, HFSX's case-sensitive names, journaled volumes,
   the HFS wrapper of Mac OS 8.1-9 volumes, the Apple Partition Map (`part.rs`, Macs before
   2006), hard links to files (the hidden "HFS+ Private Data" folder) and to folders (Time
@@ -530,7 +534,8 @@ given family 15h starts, so that is the emulator's.)
 Boot options `testsensors=msi`, `nct6775`, `nct6776`, `winbond` and `w83667` each add a
 pretend chip; all five read as their made-up registers say.
 
-**32-bit UEFI.** Some PCs pair a 64-bit processor with 32-bit firmware: Bay Trail and Cherry
+**32-bit UEFI** (taken out again on 22 December 2026: only cheap tablets and mini PCs of
+2013 to 2016 need it, and it was never tried on one). Some PCs pair a 64-bit processor with 32-bit firmware: Bay Trail and Cherry
 Trail tablets, sticks and mini PCs (Atom Z3735F and its relatives), and the first Intel Macs.
 They look for `EFI/BOOT/BOOTIA32.EFI`, which the stick didn't have; now it does (Limine's
 32-bit loader, which switches to 64-bit mode and starts the same kernel). There is no signed

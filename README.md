@@ -114,10 +114,9 @@ figure here was measured.
 - **Safe by how it's built, and only as careful as each computer needs.** Each app runs in
   an address space of its own, and one that fails is closed alone. On processors open to
   Meltdown, an app sees only 76 pages of Theos's memory instead of all of it (four cores, in
-  the test machine); on processors that aren't, it costs nothing. Devices are kept to the memory Theos gives them (VT-d),
-  and one plugged in later reaches nothing. Theos's own boot loader checks the kernel's
-  signature with Secure Boot on.
-- **It checks itself, and says so plainly.** "Check this computer" looks at fifteen things
+  the test machine); on processors that aren't, it costs nothing. Theos's own boot loader
+  checks the kernel's signature with Secure Boot on.
+- **It checks itself, and says so plainly.** "Check this computer" looks at fourteen things
   about safety, speed and power use and writes them in plain words to the USB stick: it
   carries on after anything that hangs the computer, says what changed since the last
   check, and names nothing personal, so it can be shared to get help.

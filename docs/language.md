@@ -1320,6 +1320,20 @@ nothing worked out twice. On the firmware of the test laptop this took the times
 code is left from 606,751 to 27,020, and the time down by 5 to 12%: being left wasn't
 where the time went (`docs/development.md`, "Machine code that needn't be left").
 
+**Which places are read again, said exactly** (22 December 2026, evening). What machine
+code may leave in a register and drop depends on which places may be read again. An
+instruction that hands a place over to be changed (`add(change names, n)`,
+`remove(change l, count(l))`, a value put where an item's number is worked out), and
+`show` and `ask`, used to be taken to read every place of the frame, and so did
+everything before them: a loop in the same function wrote working values to memory every
+round that nothing would read. They now say what they read. A loop beside a `show`, the
+ordinary shape of a small program, runs 1.2 to 1.9 times as quick for it (a checksum over
+bytes: 65 of the processor's instructions a byte, now 41); the kernel's parts gain
+nothing by it. How a `for each change` loop stands (its three places) is read at every
+instruction, because a failure, a giving back or a stop anywhere puts the item that's
+out back in its list. The watching build of the tests now spoils every place said not to
+be read again, so one that is read after all shows.
+
 The two hand over to each other. The interpreter goes
 into machine code where two or more instructions in a row have some (`Ins::Native`), and
 machine code comes back when it reaches one that neither it nor the interpreter's code
