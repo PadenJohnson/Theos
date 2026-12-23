@@ -97,6 +97,16 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Shaders written in Bravo, drawn by the processor** (23 December, night): the first
+  stage of the part every maker's graphics driver needs. A shader is an ordinary Bravo
+  program with two functions, `corner` and `colour`, made into a short row of plain sums
+  on numbers: the one form any chip can be made code for, and the form the processor now
+  works out. The 3D core's lit shader, written in Bravo, gives the picture the Rust one
+  gives bit for bit (36 pictures, 662,684 dots), in the tool and inside Theos on both
+  kinds of computer (`selftest=shade`). It isn't quick enough yet to take the Rust
+  shaders' place: 1.4 to 1.6 times their time where triangles are big, 2.4 to 3.2 times
+  on a finely made ball, where most of the time goes on telling instructions apart.
+  Nothing of Theos draws with one yet, and no chip's driver takes the form yet.
 - **A Bravo app is as it was when it's opened again** (23 December, last; not tried on a
   real computer): an app says what its state is, so Theos keeps it, two seconds after
   each thing done in it and when its window is closed, and puts it back when the app is
@@ -673,7 +683,13 @@ Across everything below, in this order:
    EDID reader in Bravo).
 2. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
    shaders written in Bravo and compiled for each chip, the processor the first of them,
-   and one way in under the 3D core for any maker's driver.
+   and one way in under the 3D core for any maker's driver. The first stage is done (23
+   December, night: a shader in Bravo, its instructions, the processor working them out,
+   held to the Rust bit for bit). Next, in order: the processor's own machine code made
+   from a shader's instructions (what makes it quick enough to take the Rust shaders'
+   place, and the model for every chip's code maker); the 3D core's other shaders written
+   in Bravo, each held to its Rust; the way in for a chip's driver (memory, pictures,
+   programs, draws), with Ivy Bridge's fixed scenes put behind it.
 3. **Theos's other five apps in Bravo as they were** (Bravo, 3): the first step of "work
    never lost" is done (23 December: any Bravo app's state kept and put back, and the
    Calculator's); the Clock, Notes, Contacts, the Calendar and the Game Studio need what
@@ -900,7 +916,16 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    **Every maker's chips** (asked for on 23 December; where each stands and the order are
    in [docs/graphics.md](docs/graphics.md)): first the part they all need, shaders written
    in Bravo and compiled for each chip, and one way in under the 3D core for any maker's
-   driver, each held to the processor's picture; then Intel further, AMD from the Steam
+   driver, each held to the processor's picture. **Its first stage is done** (23 December,
+   night; "Done lately"): a shader written in Bravo, the instructions it's made into, and
+   the processor working them out, the lit shader's picture the same as the Rust one's
+   bit for bit. Left of the part, in order: machine code for the processor made from the
+   instructions (a finely made ball takes 2.4 to 3.2 times the Rust shader's time
+   without it); the other nineteen shaders written in Bravo; what's carried chosen by the
+   shader's own corners (a mesh's corner is all a shader can be handed now); how fast a
+   carried number changes from dot to dot (what a picture's smaller copies are chosen
+   by); a shader made over for what it's given for a drawing (a branch on something
+   given decided once, not for every dot); and the way in for a chip's driver. Then Intel further, AMD from the Steam
    Deck, NVIDIA through its firmware (the RTX 3080, and the road to the Spark laptops),
    the Raspberry Pi's, and virtio-gpu in the test machine. Theos now says of each chip it
    finds what it does with it and what's in the way of more (the log's `gpu:` lines,
