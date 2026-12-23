@@ -673,6 +673,10 @@ pub struct Desktop {
     power_menu: bool,
     /// One-time notice: Theos runs from its USB stick and could be installed.
     install_notice: bool,
+    /// When to say that this kernel has reached the desktop (`starts.rs`; None: said, or
+    /// not this kernel's to say), and how often that has been tried.
+    prove_at: Option<u64>,
+    prove_tries: u8,
     /// A new screen resolution being tried: the one to go back to, and when.
     display_trial: Option<(Option<(u32, u32)>, u64)>,
     display_checked: bool,
@@ -951,6 +955,8 @@ impl Desktop {
             date: crate::rtc::date(),
             power_menu: false,
             install_notice: false,
+            prove_at: None,
+            prove_tries: 0,
             display_trial: None,
             display_checked: false,
             installed_disk: None,
@@ -3085,6 +3091,7 @@ impl Desktop {
         // (A loudness changed from the taskbar, kept once it's settled.)
         self.settle_volume(now);
         let mut redraw = self.close_failed(now);
+        self.tick_prove(now);
         // (A touch screen used for the first time since start, and that touch over: the
         // taskbar offers the on-screen keyboard from now on, `touch::settle`.)
         redraw |= crate::touch::settle();
@@ -4169,6 +4176,11 @@ impl Desktop {
     /// setting, a wrong passphrase, a changed byte.
     pub fn self_test_lock(&mut self) {
         crate::lockjob::self_test(&mut self.storage, &mut self.usb);
+    }
+
+    /// Boot option "selftest=update".
+    pub fn self_test_update(&mut self) {
+        crate::update::self_test(&mut self.storage);
     }
 
     /// Boot option "selftest=vault".
@@ -5584,6 +5596,69 @@ impl Desktop {
         }
         self.capture = false;
         kprintln!("theos: close {}", app.name());
+    }
+
+    // ---- the newest Theos here, or the one before (`starts.rs`) ----------------------------
+
+    /// What the boot loader started, once the desktop is ready. The one before: the person
+    /// is told why. Otherwise this kernel says it has reached the desktop, half a minute
+    /// from now or two seconds after the first key or click, whichever comes first (a
+    /// screen that stayed dark would get neither a key nor half a minute).
+    pub fn started(&mut self, s: Option<crate::starts::Started>, loader_counts: bool) {
+        crate::starts::set(s);
+        if s.is_none() {
+            // (Which loader started it, for a log read elsewhere.)
+            kprintln!("starts: {}", if loader_counts { "the boot loader keeps count of a new version's starts; none is on trial" } else { "the boot loader doesn't keep count of a new version's starts (one from before 23 December 2026, or the one that starts by BIOS)" });
+        }
+        match s {
+            Some(s) if s.last => {
+                kprintln!("starts: this is the version before (boot/lastgood), {:?} {}", s.why, s.n);
+                if let Some(words) = crate::starts::notice(&s) {
+                    self.toast = Some((String::from(words), Self::now() + 20 * HZ));
+                    self.draw_soon = true;
+                }
+            }
+            _ => {
+                if let Some(s) = s {
+                    kprintln!("starts: on trial ({:?} {}), until it has reached the desktop", s.why, s.n);
+                    if let Some(words) = crate::starts::notice(&s) {
+                        self.toast = Some((String::from(words), Self::now() + 20 * HZ));
+                        self.draw_soon = true;
+                    }
+                }
+                self.prove_at = Some(Self::now() + 30 * HZ);
+            }
+        }
+    }
+
+    /// A key was pressed or a button clicked: somebody sees a desktop and uses it.
+    pub fn used_now(&mut self) {
+        if let Some(t) = self.prove_at {
+            self.prove_at = Some(t.min(Self::now() + 2 * HZ));
+        }
+    }
+
+    fn tick_prove(&mut self, now: u64) {
+        if !self.prove_at.is_some_and(|t| now >= t) || self.asleep {
+            return;
+        }
+        self.prove_at = None;
+        self.prove_tries += 1;
+        // (Whether the loader said this kernel is on trial. Where it said nothing, the file is
+        // looked at all the same, for a stick whose loader is an older one; and if the boot
+        // partition can't be reached then, there's nothing to say and nobody to tell.)
+        let on_trial = crate::starts::started().is_some();
+        match crate::display::prove_start(&mut self.storage, &mut self.usb) {
+            Ok(true) => kprintln!("starts: this version has reached the desktop: boot/starts.txt says good"),
+            Ok(false) => {}
+            Err(_) if !on_trial => {}
+            // (The stick may be slow to answer just then: tried again, a minute apart.)
+            Err(e) if self.prove_tries < 3 => {
+                kprintln!("starts: couldn't say that this version reached the desktop ({}); trying again in a minute", e);
+                self.prove_at = Some(now + 60 * HZ);
+            }
+            Err(e) => kprintln!("starts: couldn't say that this version reached the desktop ({})", e),
+        }
     }
 
     // ---- dock and Applications menu -------------------------------------------------------

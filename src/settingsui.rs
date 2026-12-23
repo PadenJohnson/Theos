@@ -586,6 +586,11 @@ impl SettingsApp {
                 let row = ui.row("Version", "", ROW);
                 let v = crate::update::Build::current().label();
                 ui.text(row.x + row.w - text_width(&v, Size::Small, false), row.y + 20, &v, Size::Small, false, INK);
+                // (Not the newest version on this drive: said, and why, `starts.rs`.)
+                if let Some(words) = crate::starts::started().as_ref().and_then(crate::starts::in_short) {
+                    let row = ui.row("Started", "", ROW);
+                    ui.text(row.x + row.w - text_width(words, Size::Small, false), row.y + 20, words, Size::Small, false, INK);
+                }
                 let row = ui.row("Screen", "", ROW);
                 let info = crate::display::INFO.lock().clone().unwrap_or_default();
                 let sc = format!("{} x {}", info.current.0.max(screen.0 as u32), info.current.1.max(screen.1 as u32));

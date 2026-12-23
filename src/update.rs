@@ -5,6 +5,9 @@
 //! settings live in Theos storage and aren't touched. The new kernel is written next to the
 //! old one, read back and compared, and then the directory entry is switched over in one
 //! sector write, so a power cut leaves either the old or the new kernel, never neither.
+//! The kernel it replaces is kept beside it as `boot/lastgood`, and `boot/starts.txt` says
+//! a new one is on trial: if the new one doesn't reach the desktop, the boot loader goes
+//! back to the one before by itself (`starts.rs`).
 //! (The boot loader itself stays: a new boot loader would need reinstalling. With Secure Boot
 //! it starts only kernels signed with its key, so a kernel signed with another key is refused.)
 
@@ -129,6 +132,41 @@ pub fn apply(storage: &mut Storage, disk: usize, data: &[u8]) -> Result<(), Stri
             let _ = vol.fat_delete(dev, &boot, "kernel.new");
             return Err(String::from("the new version didn't read back correctly"));
         }
+        // The kernel that's there now, kept as the one to go back to, if it has reached the
+        // desktop from this disk (`starts.txt` says good, or there's none: no update put it
+        // there). One that was itself still on trial isn't kept: the one before it stays.
+        let proven = !crate::starts::read(&mut vol, dev, &boot)?.is_some_and(|t| crate::starts::unproven(&t));
+        let kept = if proven {
+            let _ = vol.fat_delete(dev, &boot, "lastgood");
+            let old = vol.find(dev, &boot, "kernel").map_err(|e| e.message())?.ok_or("the kernel is missing")?;
+            let old_data = vol.read_file(dev, &old).map_err(|e| e.message())?;
+            match vol.create_file(dev, &boot, "lastgood", &old_data) {
+                Ok(f) if vol.read_file(dev, &f).is_ok_and(|d| d == old_data) => true,
+                r => {
+                    // (No room for two, or it didn't read back: then there's nothing to go
+                    // back to, and the new one is started as updates always were.)
+                    let _ = vol.fat_delete(dev, &boot, "lastgood");
+                    kprintln!(
+                        "update: the version before couldn't be kept beside the new one ({})",
+                        match r.err() {
+                            Some(crate::fs::FsError::Full) => "there's no room for both on the boot partition",
+                            Some(e) => e.message(),
+                            None => "it didn't read back",
+                        }
+                    );
+                    false
+                }
+            }
+        } else {
+            vol.find(dev, &boot, "lastgood").map_err(|e| e.message())?.is_some()
+        };
+        // (Said before the switch: until then it's the old kernel that's counted as new,
+        // which does no harm.)
+        if kept {
+            if let Err(e) = crate::starts::write(&mut vol, dev, &boot, crate::starts::NEW) {
+                kprintln!("update: couldn't note that a new version is on trial ({})", e);
+            }
+        }
         vol.fat_swap_in(dev, &boot, "kernel", "kernel.new").map_err(|e| format!("switching to the new version: {}", e.message()))?;
         let now = vol.find(dev, &boot, "kernel").map_err(|e| e.message())?.ok_or("the kernel is missing")?;
         if vol.read_file(dev, &now).map_err(|e| e.message())? != data {
@@ -143,6 +181,39 @@ pub fn apply(storage: &mut Storage, disk: usize, data: &[u8]) -> Result<(), Stri
         }
         Some(Err(e)) => Err(e),
         None => Err(String::from("disk not found")),
+    }
+}
+
+/// Boot option "selftest=update": the Theos on the first of the computer's own disks is
+/// updated with its own kernel (the same bytes, which is all an update's keeping and
+/// noting need), and what its boot folder holds before and after is said: the kernel, the
+/// one before, and what `starts.txt` says.
+pub fn self_test(storage: &mut Storage) {
+    let look = |storage: &mut Storage, when: &str| -> Option<Vec<u8>> {
+        let total = storage.disk_info(0)?.1;
+        storage.with_disk(0, |dev| {
+            let g = part::read_gpt(dev, total)?;
+            let (_, first, last) = part::esp(&g)?;
+            let mut vol = fs::mount(dev, first, last - first + 1)?;
+            let boot = crate::starts::boot_dir(&mut vol, dev).ok()?;
+            let size = |vol: &mut fs::Volume, dev: &mut dyn fs::BlockDev, name: &str| vol.find(dev, &boot, name).ok().flatten().map(|e| e.size);
+            let (k, l) = (size(&mut vol, dev, "kernel"), size(&mut vol, dev, "lastgood"));
+            let says = crate::starts::read(&mut vol, dev, &boot).ok().flatten().map(|t| String::from_utf8_lossy(&t).lines().next().unwrap_or("").into());
+            kprintln!("selftest: update {}: kernel {:?} bytes, lastgood {:?} bytes, starts.txt {:?}", when, k, l, says as Option<String>);
+            let f = vol.find(dev, &boot, "kernel").ok().flatten()?;
+            vol.read_file(dev, &f).ok()
+        })?
+    };
+    let Some(data) = look(storage, "before") else {
+        kprintln!("selftest: update FAILED: no Theos on the first disk");
+        return;
+    };
+    match apply(storage, 0, &data) {
+        Ok(()) => {
+            let same = look(storage, "after").is_some_and(|d| d == data);
+            kprintln!("selftest: update {}", if same { "PASSED" } else { "FAILED: the kernel there isn't the one written" });
+        }
+        Err(e) => kprintln!("selftest: update FAILED: {}", e),
     }
 }
 

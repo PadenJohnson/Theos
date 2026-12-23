@@ -424,6 +424,13 @@ pub fn forget_boot_volume() {
     *BOOT_VOL.lock() = None;
 }
 
+/// This kernel has reached the desktop: said in `boot/starts.txt` on the partition Theos
+/// started from, if a new kernel is on trial there (`starts::prove`).
+pub fn prove_start(storage: &mut Storage, usb: &mut Usb) -> Result<bool, String> {
+    forget_boot_volume();
+    with_boot_esp(storage, usb, |vol, dev| crate::starts::prove(vol, dev))
+}
+
 /// Read from the boot partition through the kept mount (mounting it the first time).
 fn with_boot_read<R>(storage: &mut Storage, usb: &mut Usb, f: impl FnOnce(&mut fs::Volume, &mut dyn fs::BlockDev) -> Result<R, String>) -> Result<R, String> {
     let kept = BOOT_VOL.lock().take();

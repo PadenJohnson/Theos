@@ -228,6 +228,7 @@ mod user;
 mod optical;
 mod search;
 mod stamp;
+mod starts;
 mod xz;
 mod update;
 // Kernel signatures (Secure Boot): the boot loader's own code (loader/, MIT), shared.
@@ -1095,7 +1096,16 @@ extern "C" fn kernel_main() -> ! {
         place_pointer(&mut cursor2, s2, &lay, 1, mx, my, full_of(s2));
     }
     kprintln!("theos: display {}x{}, desktop {}x{} (scale {}%)", view.res.0, view.res.1, lay.w, lay.h, scale * 50);
+    // Boot option "testhangnew": a new version that never reaches the desktop, for trying the
+    // boot loader's going back to the one before (`starts.rs`). Theos stops here, unless it
+    // was started as the one before.
+    if boot_option("testhangnew") && !starts::told(boot_words).is_some_and(|s| s.last) {
+        kprintln!("starts: stopping here, as a new version that never reaches the desktop would (testhangnew)");
+        halt();
+    }
     kprintln!("theos: desktop ready");
+    // What the boot loader started: the newest Theos here, or the one before it (`starts.rs`).
+    desktop.started(starts::told(boot_words), starts::loader_counts(boot_words));
     // How long that took: from Theos's first instruction, and from the power button (the
     // firmware's own start-up and the boot menu come before Theos).
     let (entered, now) = (ENTERED.load(Relaxed), cpu::raw_clock());
@@ -1263,6 +1273,11 @@ extern "C" fn kernel_main() -> ! {
     if cmdline.split_whitespace().any(|w| w == "selftest=vault") {
         desktop.self_test_vault();
     }
+    // Boot option "selftest=update": the Theos on the first of the computer's own disks
+    // updated with its own kernel: what's kept beside it and noted for the boot loader.
+    if cmdline.split_whitespace().any(|w| w == "selftest=update") {
+        desktop.self_test_update();
+    }
     // Boot option "selftest=people": each person's own notes, a photo as a picture, the PIN
     // after sleep.
     if cmdline.split_whitespace().any(|w| w == "selftest=people") {
@@ -1346,6 +1361,9 @@ extern "C" fn kernel_main() -> ! {
                     if b == 0 && shake.feed(x, y, now) && desktop.settings().shake_find {
                         kprintln!("theos: the mouse was shaken (pointer shown big)");
                     }
+                    if b != 0 && buttons == 0 {
+                        desktop.used_now();
+                    }
                     body_only &= b == 0 && buttons == 0 && desktop.over_top_body(x, y) && desktop.over_top_body(mx, my);
                     redraw |= desktop.on_mouse(x, y, b, buttons, wheel, now);
                     buttons = b;
@@ -1354,6 +1372,7 @@ extern "C" fn kernel_main() -> ! {
                     my = y;
                 }
                 Event::Key(sc) => {
+                    desktop.used_now();
                     body_only &= desktop.plain_key(sc);
                     redraw |= desktop.on_key(sc);
                 }
