@@ -7283,10 +7283,13 @@ picture the 3D core's checks draw is unchanged (310 checks).
 
 **How fast it is on a PC isn't known.** There's no PC here but the emulated one, whose
 times say nothing. It can be expected to gain less than ARM's code does over working the
-instructions out, since each instruction fetches and puts back through memory; a real
-PC's Terminal (`selftest shade`, then the log) says whether it's right there, and a
-timing wants `g3dtest shade bench` built on a PC, where the tool picks this code maker
-by itself.
+instructions out, since each instruction fetches and puts back through memory. So the
+Terminal's `selftest shade` times it where it runs: a cube and a ball at 320 by 200, the
+quickest of three goes each, by the Rust shader, by the instructions worked out and by
+the processor's own code, said with the rest and put in the log. On the ARM kernel in
+the test machine (a debug build, so the figures are only good against each other): the
+cube 4.2 ms, 8.6 ms and 2.8 ms; a ball of 2,304 triangles 9.5 ms, 32.1 ms and 11.7 ms.
+A real PC's log will say the same three for a PC (docs/real-pc-guide.md, 4).
 
 **Not done.** The same as after the ARM one, less the PC: nothing of Theos draws with a
 Bravo shader yet; Theos's own shaders aren't made ahead when Theos is built; the kernel

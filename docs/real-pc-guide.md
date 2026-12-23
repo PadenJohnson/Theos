@@ -126,6 +126,13 @@ means approving once more.) With Secure Boot off, none of this appears.
   sum half out, wait three seconds, hold the power button until the PC is off, start
   Theos again and open the Calculator: the sum should be there. The log (F12) then has
   the line `bravo: Calculator: what it remembered was read`.
+- **How fast a shader written in Bravo is on this PC** (new, 23 December 2026; nobody
+  knows yet: it could only be tried on an emulated PC, whose times mean nothing). Open
+  the **Terminal** (Applications, More), type `selftest shade` and press Enter. After a
+  few seconds it says `ok    shaders: ...`, with how long a cube and a ball took to draw
+  by the shader written in Rust, by the Bravo one's instructions worked out, and by the
+  processor's own code made from them. The same line goes into the log (F12, then S
+  saves it on the stick). `FAIL` there, or the Terminal closing, is worth a photo.
 
 ## 5. Known limits on real hardware
 
