@@ -81,6 +81,22 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The processor's own instructions as words of `machine`** (22 December, night; asked
+  for after a question about 16-, 32- and 64-bit instructions): `count_ones`, `first_one`
+  and `last_one` are one to four of the processor's instructions each on both kinds of
+  processor (a PC from before about 2008 has none for counting bits, and there the
+  interpreter's code counts); `crc32c_over`, `crc32_over` and `crc16_over` sum a stretch
+  of bytes, CRC-32C by the processor's own instruction where it has one and has agreed
+  with the tables (0.20 ns a byte on a Pi 4, where the tables take 2.64 and the ext
+  part's loop in Bravo took 16.5); a PC divides by its 32-bit instruction when both
+  numbers fit. The ext writer's checksums and bitmap searches use them: 4 to 7% quicker
+  onto a volume with checksums, no more, because checksums were a twentieth of its time
+  (I'd said more before measuring) and because asking any word that Rust works out
+  costs about 390 ns, which is what to shorten next. Held by programs that work each
+  out the plain way too (6,264 numbers, 486 checksums of 162 stretches, 80,935 searches of made-up
+  bitmaps, 121 divisions also worked out apart from Bravo), by the mathematics tool, by
+  the ext writer's check of every byte, and on the PC test machine with a processor
+  that has the instructions and one that hasn't.
 - **Simpler for a home computer** (22 December; asked, and chosen from what the code
   showed): Theos never ran virtual machines, so there was none of that to take out. Three
   things a family's computer doesn't need went: keeping devices to Theos's memory (Intel
@@ -529,6 +545,11 @@ Newest first; each has its account, with figures, in
   later); old PCs (starting by BIOS, IDE disks, USB 1.1); RAID volumes; BitLocker drives.
   None of the three taken out cost speed anyone would notice while running: what's
   gained is less to keep right, to try on real computers and to rewrite in Bravo.
+- **The Steam Deck's hardware supported too** (22 December 2026, asked for): both models,
+  the first (LCD) and the OLED one, which is the one at hand; its stages are in the to-do
+  list under its name. A try on the real one, started from the Theos stick, may come
+  later: until then each piece is built from the open documentation of its parts and
+  checked as far as the test machine can show.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -547,14 +568,17 @@ Across everything below, in this order:
    quicker), a part's answer handed to Rust as it is (that night: a folder's listing
    a tenth to a quarter quicker), and which places are read again said exactly (that
    evening: loops in a program written the ordinary way 1.2 to 1.9 times as quick, the
-   kernel's parts no different). In the order I'd take what's left:
-   - **the processor's own instruction for a job, as words of `machine`** (Speed, 5: the
-     checksum Linux drives use, bits counted, the first set bit found; asked for on 22
-     December, so it comes first);
+   kernel's parts no different), and the processor's own instructions as words of
+   `machine` (that night). In the order I'd take what's left:
+   - **asking a word of `machine` made short** (found on 22 December, night, with the
+     processor's own instructions made words: a word Rust works out costs about 390 ns
+     to ask however little it does, more than summing 32 bytes in Bravo; every part asks
+     such words all the time);
    - **each read of a list inside a loop**: the list's place and length kept in registers
      for the loop (the checksum's table loop is 41 of the processor's instructions a
      byte, a dozen of them finding the list again for each of its two reads), and a
-     number read out of two, four or eight bytes at once;
+     number read out of two, four or eight bytes in one instruction (which is also what
+     lets a bitmap be searched eight bytes at a time);
    - **what Rust makes for machine code**: each record, text and list a part makes is
      made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
      the values it makes and lets go of and their memory another 30%; a folder's names in
@@ -770,14 +794,9 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    VNNI), for the 3D core and the voice: none of the computers at hand has them, so it
    waits for one that can be measured.
 
-5. **The processor's own instruction for a job, as words of Bravo's `machine`** (asked
-   about on 22 December 2026): the checksum Linux drives use (CRC-32C: one instruction
-   for eight bytes on PCs since about 2008 and on a Pi 4, where the part's table loop takes
-   16.5 ns a byte), the bits in a number counted, the first set bit found (a free block in
-   a bitmap, sixty-four at a time). The compiler makes the instruction where the computer
-   has it and the plain loop where it hasn't, each held to the other on every input tried.
-   With it, dividing whole numbers that fit in 32 bits by the 32-bit instruction (two to
-   four times as quick on processors like the E6530's).
+5. **Dividing by a number written out, as a multiplication** (seen in a Linux folder's
+   listing on 22 December 2026: six divisions a file, for its date, each twenty to ninety
+   of the processor's cycles where a multiplication and a shift take five).
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
@@ -1018,6 +1037,28 @@ here from its README and the notes in its source, not its code, in the order I'd
    interrupt routes; the Raspberry Pi's PCI Express interrupts.
 
 Hardware, stage by stage: [docs/hardware.md](docs/hardware.md).
+
+### The Steam Deck
+
+Asked for on 22 December 2026, for both models (the OLED one is at hand). Nothing built
+yet, and nothing of it can be tried on a Deck from here: that needs one started from the
+Theos stick, and its log, which may come later. In the order I'd take it:
+
+1. **The desktop the right way up.** The Deck starts by UEFI and has an NVMe drive, which
+   Theos has. Its screen is a tall panel on its side, so the picture is turned a quarter
+   turn on its way to the screen, on a computer that says it's a Deck (tried in the test
+   machine with a tall screen and the Deck's name).
+2. **Its own controls**: the built-in controller as it is out of the box (a USB mouse and
+   keyboard: the right pad the pointer, the triggers its buttons), then read directly
+   (sticks, pads, back buttons); the touchscreen (a driver for touch on I2C, which laptop
+   touchpads on I2C want too); a keyboard on the screen to type with.
+3. **Battery, the power and volume buttons, brightness, the microSD slot** (and the 64 GB
+   model's built-in storage).
+4. **Sound**: over USB and the dock's HDMI first; then the speakers, the headphone socket
+   and the microphones, which are on a kind of sound chip Theos has no driver for.
+5. **Its graphics chip** (AMD): drawn by the processor until then, as on any card Theos
+   doesn't know. The largest piece, and the one the end goal (Steam's games running on
+   Theos) rests on: AMD's graphics are openly documented.
 
 ### Bravo
 
