@@ -41,6 +41,7 @@ may point the other way now.)
 - [Where a push's time goes (2026-12-19)](#where-a-pushs-time-goes-2026-12-19)
 - [The kernel without overflow checks, tried (2026-12-22, late)](#the-kernel-without-overflow-checks-tried-2026-12-22-late)
 - [How it feels, measured (2026-12-23)](#how-it-feels-measured-2026-12-23)
+- [An update that can't break the computer (2026-12-23)](#an-update-that-cant-break-the-computer-2026-12-23)
 
 **What everything is built on**
 
@@ -322,6 +323,8 @@ Boot options (`--cmdline`):
 | `testdeafusb` | The USB 3 controller's word about its ports ignored (the events, and the look at start), so only the once-a-second look (`Usb::sweep`) finds what's plugged in: `usb: USB 3 port N: a device the controller didn't say was there ...: setting it up` for each |
 | `testcd` | A pretend CD drive with an audio CD in it (three short tracks, with CD-Text) |
 | `turn=right` (or `left`, `over`, `none`) | The panel stands on its side in its case (or upside down): the desktop's picture is turned onto it a quarter turn clockwise (the Steam Deck's way), the other way, or half a turn, and touches are turned back; `none` leaves a computer that's known by name as it is. In the test machine the screen then shows the desktop on its side: turn the screenshot back to compare it ("A screen that stands on its side", below) |
+| `testhangnew` | Theos stops before the desktop, as a new version that can't start would, unless the boot loader started it as the version before: for trying the going back, on a stick's image whose `boot/starts.txt` says `new 0` and that has a `boot/lastgood` ("An update that can't break the computer") |
+| `selftest=update` | The Theos on the first of the computer's own disks is updated with its own kernel, and its boot folder said before and after (the kernel, `lastgood`, what `starts.txt` says): "selftest: update PASSED" |
 | `secondtest` | The right part of the screen plays a second monitor (for the extended desktop) |
 | `testcamera` | A pretend USB camera (moving colour bars, as uncompressed YUY2 pictures) for the Camera app and the Recording Studio |
 | `testtouch` | Pretend touch-screen touches: a tap on the Applications button, a tap on Settings, then (4 seconds later) a swipe up in it, which scrolls it |
@@ -725,6 +728,88 @@ So on a slow processor the menu's glass is the first thing a person would feel, 
 where to look next; and the same line in the E6530's and the Ryzen PC's next logs will
 say what a real screen of 1600 by 900, or 4K, costs. (The PC kernel in the test machine
 says 150 to 175 ms a picture: an emulated processor, and no measure of a PC.)
+
+## An update that can't break the computer (2026-12-23)
+
+The second of the six "built differently" proposals (22 December), taken first because it
+stands alone: other systems still leave a computer that won't start when an update goes
+wrong, and Theos's own stick got a new kernel at every push with nothing to go back to.
+
+**How it goes.** Three files in the boot partition's `boot` folder:
+
+| File | What it is |
+|---|---|
+| `kernel` | The newest Theos here |
+| `lastgood` | The one before: the kernel an update replaced, if that one had reached the desktop from this stick or disk |
+| `starts.txt` | `good`, or `new` and a count: `new 0` is written by the update, the digit by the boot loader, `good` by Theos |
+
+- **An update** (the stick updater a push runs, `tools/update-stick.sh`; Theos's own update
+  of an installed Theos, `update.rs`) keeps the kernel it replaces as `lastgood` when
+  `starts.txt` says `good` or isn't there, and writes `new 0`. A kernel that was itself
+  still on trial isn't kept: the one before it stays. Where the boot partition has no room
+  for two kernels, nothing is kept and the update goes as it always did.
+- **The boot loader** (`loader/src/starts.rs` decides, `main.rs` does) reads `starts.txt`.
+  `new 0`: writes 1 over the digit and starts the kernel. `new 1`, so it was started once
+  and never said it got there: writes 2 and starts `lastgood` instead. `new 2`: writes 3
+  and gives the new kernel its second try (the first failure may have been a power cut).
+  `new 3`: `lastgood`, from then on, with nothing more written. So nobody meets two bad
+  starts in a row, and a kernel that can't start here is tried twice in all. The digit is
+  one byte written over in place; with `good`, or no file, nothing is written at all. It
+  tells the kernel what it started and why in a boot word of its own,
+  `theos.started=lastgood,failed,1` (empty when nothing is on trial; a word of that name
+  in the settings file is taken out first).
+- **A file that's missing or damaged.** If the kernel that was to be started isn't there,
+  isn't an ELF file whose parts lie within it, or (a new one, where the loader carries a
+  key) is signed with that key over other bytes than it has, the other of the two is
+  started and Theos says so. That's what a stick pulled out in the middle of an update
+  looks like.
+- **By hand.** Holding the Down arrow or Space as Theos starts (where there is a
+  `lastgood`) gives two lines to choose from, the newest and the one before; the newest
+  starts by itself after 20 seconds. The loader looks for the key twice: at its first
+  moment, and again when it has read the kernel, which takes the second or two a person
+  needs. Nothing is counted for a start chosen by hand.
+- **Theos** (`starts.rs`, `Desktop::started`) says `good` when it has reached the desktop
+  and a key or a click has come, or half a minute has passed, whichever is first. Started
+  as the one before, it tells the person why in a notice and in Settings > About
+  ("Started"), and says nothing in the file.
+
+**Checked.**
+- The deciding by itself, `rustc --test loader/src/starts.rs`: 8 checks (a new kernel that
+  works; one that never gets there; a power cut at its first start; nothing to go back
+  to; that every count is one digit).
+- In the test machine, on a stick's image with the signed loader and kernel, PC and ARM
+  alike: a new kernel that works is on trial once, says good, and the next start is
+  quiet. One that stops before the desktop (boot option `testhangnew`) over five starts:
+  it stops, the one before with the notice, it stops, the one before, the one before.
+- On the PC: one byte changed in a new kernel; the kernel's file gone; the file cut short
+  to 9 MB: the one before each time. Down held as it starts: the two lines, and the one
+  before by choice. A stick with neither file, Down held: started as ever. The loader as
+  it was before this, with `new 0`: no going back, as before, and the kernel says good by
+  itself.
+- Theos's own update (boot option `selftest=update`) on four disks: none of this there
+  (the kernel is kept, `new 0`); a kernel still on trial at `new 2` (the one before it
+  left as it was, `new 0`); a proven one with an older `lastgood` (replaced by the kernel
+  that was there); no room for two (nothing kept, said in the log, updated as before).
+- The stick updater on a folder that stands for a stick (`THEOS_STICK_DIR`,
+  `THEOS_STICK_KERNEL`, `THEOS_STICK_FREE`): the same four, and a stick with room for no
+  second kernel at all, and one that has the new kernel already.
+- Every volume written to came out sound by `fsck.fat`.
+
+**What it doesn't do, and what's untried.**
+- Nothing here has met a real computer's firmware: the loader writes one byte through the
+  firmware's own FAT driver, and reads its keyboard. If the write is refused, nothing is
+  counted and Theos starts as before. A firmware set to start fast may not have the
+  keyboard ready that early.
+- "Reached the desktop" is the desktop up and a key, a click or half a minute. A screen
+  that stays dark for a reason the kernel can't tell (a picture the monitor won't show)
+  still counts after half a minute. For that there's the key.
+- It's kept by stick or disk, not by computer: a stick's kernel that reached the desktop
+  on one computer isn't on trial on the next.
+- A start by BIOS doesn't count and can't go back (its loader reads the boot partition
+  and never writes it); Theos says good by itself there.
+- A second kernel is 45 MB of the boot partition.
+- A stick or disk made before has the loader it was made with until that's replaced: its
+  kernels are kept and marked all the same, and started as they always were.
 
 # What everything is built on
 

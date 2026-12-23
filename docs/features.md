@@ -2085,6 +2085,15 @@ checked; a file that couldn't be read is never written over):
   system is replaced; photos, documents and settings stay. Theos says whether the USB copy is
   newer, and a power cut during the update leaves the old or the new version. A PC's Theos is
   never put on a Raspberry Pi, or the other way round.
+- **An update that can't break the computer** (new, 23 December 2026; tried in the test
+  machine, not yet on a real computer): the version an update replaces is kept beside the
+  new one. If the new one doesn't reach the desktop, the next start is the version before,
+  by itself, with a notice saying so; the new one gets one more try (the first failure may
+  have been a power cut), and after a second failure the version before stays until a
+  newer one comes. A new version whose file is missing or damaged is passed over the same
+  way. Holding the Down arrow or Space as Theos starts gives the choice by hand. Settings >
+  About says when it's the version before that's running. (Needs a start by UEFI and the
+  boot loader from this date on; a stick or disk made earlier keeps the loader it has.)
 - **Versions** (new): Theos has a version, made at each checkpoint (0.9 is the first), and a
   build number that goes up with every change in between. Settings > About says which this
   is ("0.9, build 925"), as do the log, the crash screen and an update offered from a USB

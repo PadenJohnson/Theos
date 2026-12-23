@@ -266,6 +266,13 @@ whether the USB one is newer, then replaces only the system; photos, documents a
 stay. Restart to use the new version. (A new version that changes the bootloader itself
 would need a reinstall; normal updates don't.)
 
+**If a new version doesn't start** (new on 23 December 2026, on a stick or disk whose boot
+loader is from that date on): turn the computer off and on again. Theos starts the version
+before by itself and says so; the new one gets one more try at the start after that, and
+if it fails again the version before stays. To choose by hand, hold the **Down arrow** or
+**Space** as Theos starts (on a Steam Deck: Down on the D-pad): two lines appear, the
+newest version and the one before. Settings > About says which is running.
+
 ## If the install button is missing
 
 The **Install Theos here** button only appears when Theos can see the USB stick it started

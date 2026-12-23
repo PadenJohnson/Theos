@@ -24,8 +24,10 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 1. Reads `boot/theos.conf` (or `boot/limine.conf` on an older stick: the same form; only the
    first entry's `path`, `cmdline`, `module_path` and `resolution` are used) from the
    partition it started from.
-2. Reads the kernel; with Secure Boot on, checks its signature (below) and stops with a
-   message if it isn't right.
+2. Decides which kernel (UEFI; `src/starts.rs`, below): the newest, `boot/kernel`, or the
+   one before it, `boot/lastgood`. Reads it; with Secure Boot on, checks its signature
+   (below). If it can't be started (missing, cut short, damaged, wrongly signed) and the
+   other one can, the other one is; with neither, it stops with a message.
 3. Places the kernel's parts where its ELF addresses say, in one run of memory, and finds its
    requests (the protocol's IDs, 8 bytes at a time).
 4. Loads the files to start with (the photos the boot screen shows).
@@ -37,9 +39,9 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
    loader took the console's output only, and stopped with "the screen has no 32-bit
    framebuffer" when a card lit two monitors.)
 6. Answers: framebuffers (each with its modes and EDID), memory map, HHDM, stack size, command
-   line (the settings' `cmdline`, with `theos.secureboot=1`, `=0` or `=bios` put at its end by
-   the loader itself, and any such word in the settings taken out: see
-   [secureboot/README.md](../secureboot/README.md)),
+   line (the settings' `cmdline`, with `theos.secureboot=1`, `=0` or `=bios` and
+   `theos.started=...` put at its end by the loader itself, and any such word in the settings
+   taken out: see [secureboot/README.md](../secureboot/README.md)),
    ACPI RSDP, SMBIOS, the date (ARM), the kernel's file and the disk it came from (GPT disk
    and partition IDs, which Theos uses to find its own stick), the modules, and on ARM the
    other cores.
@@ -50,6 +52,35 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
    (PC: long mode, the protocol's GDT, the PAT with write-combining in entry 5, NX and write
    protection on; ARM: EL1, MAIR slot 0 write-back and slot 1 uncached normal memory, 48-bit
    tables in both halves).
+
+### The newest kernel or the one before
+
+An update keeps the kernel it replaces as `boot/lastgood` and writes `new 0` into
+`boot/starts.txt`. The loader counts the new kernel's starts in that digit (one byte,
+written over in place, before the kernel is started), and Theos writes `good` once it has
+reached the desktop. So:
+
+| `starts.txt` says | The loader writes | And starts |
+|---|---|---|
+| `good`, or there's no such file | nothing | the kernel |
+| `new 0` | 1 | the kernel, on trial |
+| `new 1` (it was started and never said good) | 2 | the one before |
+| `new 2` | 3 | the kernel, its second and last try |
+| `new 3` | nothing | the one before, until an update writes `new 0` again |
+
+With no `lastgood` there's nothing to go back to: the kernel is started every time, still
+on trial. What was started, and why, is told to the kernel in a boot word,
+`theos.started=kernel,try,1` or `theos.started=lastgood,failed,2` (empty when nothing is
+on trial; never taken from the settings file).
+
+Holding the Down arrow or Space while Theos starts gives the choice by hand, where there
+is a `lastgood`: two lines, Up and Down, Enter. The loader looks for the key at its first
+moment and again once it has read the kernel. Nothing is counted for a start chosen by
+hand.
+
+The deciding is in `src/starts.rs` alone, with no firmware in it, and has its own checks:
+`rustc --test loader/src/starts.rs`. The BIOS loader doesn't do any of this (it never
+writes to the boot partition): it starts `boot/kernel`.
 
 ### On a PC
 
