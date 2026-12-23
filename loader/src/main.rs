@@ -24,6 +24,7 @@ mod elf;
 mod proto;
 mod sha512;
 mod signed;
+mod starts;
 #[allow(dead_code)]
 mod uefi;
 #[cfg(target_arch = "x86_64")]
@@ -132,23 +133,41 @@ static TRUSTED: [u8; 64] = {
     k
 };
 
-fn check_signature(kernel: &[u8]) {
+/// The key this loader carries (zeros: none).
+fn trusted_key() -> [u8; 32] {
     // (Read as memory: the compiler would otherwise take the zeros above as the key.)
     let mut key = [0u8; 32];
     for (i, k) in key.iter_mut().enumerate() {
         *k = unsafe { core::ptr::read_volatile(&TRUSTED[32 + i]) };
     }
-    let why = match signed::split(kernel) {
+    key
+}
+
+/// With Secure Boot on: why this kernel may not be started (None: it may).
+fn signature_fault(kernel: &[u8]) -> Option<&'static str> {
+    let key = trusted_key();
+    Some(match signed::split(kernel) {
         _ if key == [0; 32] => "this boot loader has no key to check Theos with",
         (_, None) => "this Theos kernel isn't signed",
         (_, Some(s)) if s.key != key => "this Theos kernel was signed by someone else than the maker of this boot loader",
         (data, Some(s)) if !ed25519::verify(&key, &[data], &s.sig) => "this Theos kernel's signature doesn't match it (the file was changed or damaged)",
-        _ => return,
-    };
+        _ => return None,
+    })
+}
+
+/// Whether a kernel's bytes are other than the ones this loader's key signed: what a copy
+/// gone wrong looks like. (Asked of a new kernel nobody has seen start yet, Secure Boot or
+/// not; a kernel that isn't signed, or is signed by someone else, isn't damaged by that.)
+fn damaged(kernel: &[u8]) -> bool {
+    let key = trusted_key();
+    matches!(signed::split(kernel), (data, Some(s)) if key != [0; 32] && s.key == key && !ed25519::verify(&key, &[data], &s.sig))
+}
+
+fn fail_secure(why: &str) -> ! {
     fail(&format!(
         "Secure Boot is on, and {}.\n\nPut the stick's boot folder back as it came (or use a new Theos stick), or turn\nSecure Boot off in the computer's setup.",
         why
-    ));
+    ))
 }
 
 // ---- files ------------------------------------------------------------------------------
@@ -177,6 +196,129 @@ fn read_file(root: *mut uefi::File, path: &str, ty: u32) -> Option<(u64, u64)> {
         let ok = ((*f).read)(f, &mut got, at as *mut c_void) == SUCCESS && got as u64 == len;
         ((*f).close)(f);
         ok.then_some((at, len))
+    }
+}
+
+/// A file beside `path` (in its folder).
+fn beside(path: &str, name: &str) -> String {
+    match path.rfind('/') {
+        Some(i) => format!("{}/{}", &path[..i], name),
+        None => String::from(name),
+    }
+}
+
+fn exists(root: *mut uefi::File, path: &str) -> bool {
+    let name = utf16(path.trim_start_matches('/'));
+    let mut f: *mut uefi::File = core::ptr::null_mut();
+    unsafe {
+        if ((*root).open)(root, &mut f, name.as_ptr(), 1, 0) != SUCCESS {
+            return false;
+        }
+        ((*f).close)(f);
+    }
+    true
+}
+
+/// The first bytes of a small file (what `starts.txt` says is in its first six).
+fn first_bytes(root: *mut uefi::File, path: &str) -> Option<[u8; 16]> {
+    let name = utf16(path.trim_start_matches('/'));
+    let mut f: *mut uefi::File = core::ptr::null_mut();
+    let mut b = [0u8; 16];
+    unsafe {
+        if ((*root).open)(root, &mut f, name.as_ptr(), 1, 0) != SUCCESS {
+            return None;
+        }
+        let mut got = b.len();
+        let ok = ((*f).read)(f, &mut got, b.as_mut_ptr() as *mut c_void) == SUCCESS;
+        ((*f).close)(f);
+        ok.then_some(b)
+    }
+}
+
+/// The count in `starts.txt`: one digit written over the one that's there, the file no
+/// longer or shorter for it. If the volume can't be written to, nothing is counted, and the
+/// kernel is started as it would have been without all this.
+fn write_count(root: *mut uefi::File, path: &str, n: u8) -> bool {
+    let name = utf16(path.trim_start_matches('/'));
+    let mut f: *mut uefi::File = core::ptr::null_mut();
+    unsafe {
+        // (Opened to read and to write: 1 | 2.)
+        if ((*root).open)(root, &mut f, name.as_ptr(), 3, 0) != SUCCESS {
+            return false;
+        }
+        let digit = [b'0' + n.min(9)];
+        let mut len = 1usize;
+        let ok = ((*f).set_position)(f, starts::COUNT_AT) == SUCCESS && ((*f).write)(f, &mut len, digit.as_ptr() as *const c_void) == SUCCESS && len == 1;
+        let ok = ((*f).flush)(f) == SUCCESS && ok;
+        ((*f).close)(f);
+        ok
+    }
+}
+
+/// A key that's waiting, if any (never waits).
+fn key() -> Option<Key> {
+    let inp = unsafe { (*efi().st).con_in };
+    if inp.is_null() {
+        return None;
+    }
+    let mut k = Key::default();
+    (unsafe { ((*inp).read_key_stroke)(inp, &mut k) } == SUCCESS).then_some(k)
+}
+
+/// Whether the person asked to choose what's started: the Down arrow, Space or B pressed
+/// while Theos starts (every key that's waiting is taken). Enter isn't one of them: it's
+/// what the firmware's own list of drives was left with.
+fn asked_to_choose() -> bool {
+    let mut asked = false;
+    while let Some(k) = key() {
+        asked |= k.scan == 2 || matches!(k.unicode, 0x20 | 0x42 | 0x62);
+    }
+    asked
+}
+
+/// The newest version or the one before, chosen by the person: true for the one before.
+/// Up and Down (or 1 and 2) move, Enter (or Space) starts; after 20 seconds, the newest.
+fn choose_by_hand() -> bool {
+    let e = efi();
+    let out = unsafe { (*e.st).con_out };
+    let mut last = false;
+    let mut left = 400;
+    loop {
+        if !out.is_null() {
+            unsafe {
+                ((*out).set_attribute)(out, 0x07);
+                ((*out).clear_screen)(out);
+            }
+        }
+        e.print(&format!(
+            "\n  Theos\n\n  {} 1  Start Theos (the newest version here)\n  {} 2  Start the version before\n\n  Up and Down choose, Enter starts.{}\n",
+            if last { " " } else { ">" },
+            if last { ">" } else { " " },
+            if left == i32::MAX { "" } else { " The newest starts by itself in 20 seconds." }
+        ));
+        loop {
+            match key() {
+                Some(k) if k.scan == 1 || k.unicode == 0x31 => {
+                    last = false;
+                    break;
+                }
+                Some(k) if k.scan == 2 || k.unicode == 0x32 => {
+                    last = true;
+                    break;
+                }
+                Some(k) if k.unicode == 0x0d || k.unicode == 0x20 => return last,
+                Some(_) => {}
+                None => {
+                    (e.bs().stall)(50_000);
+                    left -= 1;
+                    if left == 0 {
+                        return false;
+                    }
+                }
+            }
+        }
+        // (A choice made: no hurry any more.)
+        left = i32::MAX;
     }
 }
 
@@ -393,15 +535,79 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         .unwrap_or_default();
     let conf = conf::parse(&text);
 
-    // The kernel's file (kept: the kernel is told where it is).
-    let Some((kfile, klen)) = read_file(root, &conf.kernel, THEOS_KERNEL) else { fail(&format!("{} is missing", conf.kernel)) };
-    let kbytes = unsafe { core::slice::from_raw_parts(kfile as *const u8, klen as usize) };
+    // Which kernel: the newest, or the one before (`starts.rs`). A new kernel's starts are
+    // counted in `starts.txt` beside it until it says it has reached the desktop; one that
+    // didn't get there is followed by the one an update kept beside it, `lastgood`. The
+    // person can ask for either with a key while Theos starts.
+    let (last_path, starts_path) = (beside(&conf.kernel, "lastgood"), beside(&conf.kernel, "starts.txt"));
+    let state = first_bytes(root, &starts_path).map_or(starts::State::Unknown, |b| starts::parse(&b));
+    let have_last = exists(root, &last_path);
+    let unproven = matches!(state, starts::State::New(_));
+    let mut choice = starts::choose(state, have_last);
+    // (By hand, nothing is counted. The newest, while it's still unproven, is started as on
+    // trial all the same: if it gets to the desktop this time it says so.)
+    let by_hand = || match (choose_by_hand(), state) {
+        (true, _) => starts::Choice { last: true, why: starts::Why::Asked, n: 0, write: None },
+        (false, starts::State::New(k)) => starts::Choice { last: false, why: starts::Why::Try, n: (k + 1).min(9), write: None },
+        (false, _) => starts::Choice { last: false, why: starts::Why::Plain, n: 0, write: None },
+    };
+    let mut asked = have_last && asked_to_choose();
+    if asked {
+        choice = by_hand();
+    }
     // With Secure Boot on, only a kernel signed with the key this loader carries.
     let secure = e.secure_boot();
-    if secure {
-        check_signature(kbytes);
+    // A kernel's file read and looked over (kept: the kernel is told where it is).
+    let look = |path: &str, new: bool| -> Result<(u64, u64, elf::Elf), String> {
+        let Some((at, len)) = read_file(root, path, THEOS_KERNEL) else { return Err(format!("{} is missing", path)) };
+        let bytes = unsafe { core::slice::from_raw_parts(at as *const u8, len as usize) };
+        let r = if secure && signature_fault(bytes).is_some() {
+            Err(format!("Secure Boot is on, and {}", signature_fault(bytes).unwrap_or("")))
+        } else if !secure && new && damaged(bytes) {
+            Err(format!("{} isn't as it was made (the file was changed or damaged)", path))
+        } else {
+            elf::parse(bytes).map(|elf| (at, len, elf)).map_err(String::from)
+        };
+        if r.is_err() {
+            // (Not to be started: its memory back, so the kernel that is doesn't find a
+            // stretch as long as a kernel taken for nothing.)
+            (e.bs().free_pages)(at, ((len + 4095) / 4096).max(1) as usize);
+        }
+        r
+    };
+    let (first, second) = if choice.last { (last_path.as_str(), conf.kernel.as_str()) } else { (conf.kernel.as_str(), last_path.as_str()) };
+    let (mut kpath, (mut kfile, mut klen, mut elf)) = match look(first, !choice.last && unproven) {
+        Ok(k) => (first, k),
+        // (The one that was to be started can't be: the other, if there is one and it can.)
+        Err(why) => match if have_last { look(second, false).ok() } else { None } {
+            Some(k) => {
+                choice = starts::Choice { last: !choice.last, why: starts::Why::Damaged, n: 0, write: None };
+                asked = true;
+                (second, k)
+            }
+            None if why.starts_with("Secure Boot is on, and ") => fail_secure(&why["Secure Boot is on, and ".len()..]),
+            None => fail(&why),
+        },
+    };
+    // A key held while Theos starts is likeliest to be seen now: reading the kernel took the
+    // time a person needs (a second or two from a stick), and a held key repeats. If the
+    // other kernel is chosen and can be read, it's that one; else what's read is started.
+    if have_last && !asked && asked_to_choose() {
+        let c = by_hand();
+        if c.last == choice.last {
+            choice = c;
+        } else if let Ok(k) = look(second, false) {
+            (e.bs().free_pages)(kfile, ((klen + 4095) / 4096).max(1) as usize);
+            (kpath, (kfile, klen, elf)) = (second, k);
+            choice = c;
+        }
     }
-    let elf = elf::parse(kbytes).unwrap_or_else(|m| fail(m));
+    let kbytes = unsafe { core::slice::from_raw_parts(kfile as *const u8, klen as usize) };
+    // (The count, now that there's a kernel to start: written before it's started, so a
+    // start that never comes back is on record.)
+    if let Some(n) = choice.write {
+        write_count(root, &starts_path, n);
+    }
 
     // Its parts where its addresses say: one run of memory for all of them.
     let (lo, hi) = elf.span();
@@ -535,7 +741,13 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
     // (The kernel is told whether Secure Boot is on, so its signature was checked: for
     // Settings and the check of this computer.)
-    let cmdline_v = arena.string(&conf::told(&conf.cmdline, if secure { "theos.secureboot=1" } else { "theos.secureboot=0" }));
+    let mut cmdline = conf::told(&conf.cmdline, if secure { "theos.secureboot=1" } else { "theos.secureboot=0" });
+    // (What was started and why, when a kernel is on trial or isn't the newest; and never
+    // from the settings file, which nothing signs.)
+    let mut word = [0u8; 40];
+    let n = starts::word(choice.last, choice.why, choice.n, &mut word);
+    cmdline = conf::told(&cmdline, core::str::from_utf8(&word[..n]).ok().filter(|w| !w.is_empty()).unwrap_or("theos.started="));
+    let cmdline_v = arena.string(&cmdline);
     if let Some(r) = wants(CMDLINE) {
         let (_, v) = arena.put(Value { revision: 0, value: cmdline_v });
         r.set_response(v);
@@ -582,7 +794,7 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         v
     };
     if let Some(r) = wants(EXECUTABLE_FILE) {
-        let f = file(&mut arena, &conf.kernel, kfile, klen, cmdline_v);
+        let f = file(&mut arena, kpath, kfile, klen, cmdline_v);
         let (_, v) = arena.put(FileResponse { revision: 0, file: f });
         r.set_response(v);
     }

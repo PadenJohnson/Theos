@@ -43,7 +43,7 @@ pub struct SystemTable {
     pub firmware_vendor: *const u16,
     pub firmware_revision: u32,
     pub console_in_handle: Handle,
-    pub con_in: *mut c_void,
+    pub con_in: *mut TextInput,
     pub console_out_handle: Handle,
     pub con_out: *mut TextOutput,
     pub standard_error_handle: Handle,
@@ -205,10 +205,28 @@ pub struct File {
     pub close: extern "efiapi" fn(*mut File) -> Status,
     pub delete: Unused,
     pub read: extern "efiapi" fn(*mut File, *mut usize, *mut c_void) -> Status,
-    pub write: Unused,
+    pub write: extern "efiapi" fn(*mut File, *mut usize, *const c_void) -> Status,
     pub get_position: Unused,
-    pub set_position: Unused,
+    pub set_position: extern "efiapi" fn(*mut File, u64) -> Status,
     pub get_info: extern "efiapi" fn(*mut File, *const Guid, *mut usize, *mut c_void) -> Status,
+    pub set_info: Unused,
+    pub flush: extern "efiapi" fn(*mut File) -> Status,
+}
+
+/// The firmware's keyboard (as it has it before the kernel starts).
+#[repr(C)]
+pub struct TextInput {
+    pub reset: Unused,
+    pub read_key_stroke: extern "efiapi" fn(*mut TextInput, *mut Key) -> Status,
+    pub wait_for_key: *mut c_void,
+}
+
+/// A key: `scan` for the ones that aren't letters (1 up, 2 down), else `unicode`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Key {
+    pub scan: u16,
+    pub unicode: u16,
 }
 
 #[repr(C)]
