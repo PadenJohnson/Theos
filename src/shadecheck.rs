@@ -42,44 +42,219 @@ impl bravo::run::Host for Nobody {
 
 /// The code maker for the processor this is built for, checked and ready to be asked (none:
 /// there isn't one for it yet).
-fn maker() -> Option<bravo::code::Code> {
+pub fn maker() -> Option<bravo::code::Code> {
     #[cfg(target_arch = "aarch64")]
     {
         bravo::compile(include_str!("g3d/makers/arm64.bravo")).ok()
     }
-    #[cfg(not(target_arch = "aarch64"))]
+    #[cfg(target_arch = "x86_64")]
+    {
+        bravo::compile(include_str!("g3d/makers/x64.bravo")).ok()
+    }
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         None
     }
 }
 
+/// The processor's own code for a stage, made by the code maker and put where it can be
+/// run; the stage uses it from then on. How many bytes of it there are (none: the maker
+/// makes none for these instructions).
+pub fn code_for(maker: &bravo::code::Code, stage: &mut g3d::shade::Stage, room: &mut dyn FnMut(&[u8]) -> Option<usize>) -> Result<Option<usize>, String> {
+    let (placed, places) = stage.placed();
+    let args = vec![Value::List(Counted::new(Items(placed.iter().map(|n| Value::Whole(*n)).collect()))), Value::Whole(places as i64)];
+    let code = match bravo::run::call(maker, "made", args, &mut Nobody, Limits::default()) {
+        Ok(Value::Bytes(code)) => code.0.clone(),
+        Ok(_) => return Err(String::from("the code maker gave something that isn't bytes")),
+        Err(stopped) => return Err(format!("the code maker stopped at line {}: {}", stopped.line, stopped.message)),
+    };
+    if code.is_empty() {
+        return Ok(None);
+    }
+    let at = room(&code).ok_or("there was nowhere to put the processor's own code")?;
+    // SAFETY: what these checks are for: the code is held to the working out.
+    unsafe { stage.set_made(core::mem::transmute::<usize, g3d::shade::Made>(at)) };
+    Ok(Some(code.len()))
+}
+
+/// A shader's words made up: a corner's stage that hands on what it's brought, and a dot's
+/// stage of `long` instructions chosen by `roll`, each working from numbers made before
+/// it, of the kinds it needs: what `Program::read` lets through, and nothing this
+/// processor's code maker has no instruction for (`rounding`: rounding down and up too,
+/// which the ARM one has).
+pub fn made_up(roll: &mut dyn FnMut() -> u64, long: usize, pictures: bool, rounding: bool) -> alloc::vec::Vec<u32> {
+    use g3d::shade::{op, MAGIC, VERSION};
+    let (given, carried) = (1 + roll() as usize % 6, 1 + roll() as usize % 8);
+    // The corner's: four numbers for the place, and each carried number from what's brought.
+    let mut corner: alloc::vec::Vec<[u32; 5]> = alloc::vec::Vec::new();
+    for k in 0..8u32 {
+        corner.push([op::IN, k, k, 0, 0]);
+    }
+    for k in 0..4 + carried as u32 {
+        corner.push([op::OUT, 0, k, k % 8, 0]);
+    }
+    // The dot's.
+    let mut dot: alloc::vec::Vec<[u32; 5]> = alloc::vec::Vec::new();
+    let (mut numbers, mut truths): (alloc::vec::Vec<u32>, alloc::vec::Vec<u32>) = (alloc::vec::Vec::new(), alloc::vec::Vec::new());
+    let mut made = 0u32;
+    for k in 0..carried as u32 {
+        dot.push([op::IN, made, k, 0, 0]);
+        numbers.push(made);
+        made += 1;
+    }
+    for k in 0..given as u32 {
+        dot.push([op::GIVEN, made, k, 0, 0]);
+        numbers.push(made);
+        made += 1;
+    }
+    for v in [0.0f32, -0.0, 1.0, 0.5, -2.5, 1e-30, 3e38, f32::INFINITY, f32::NAN, 1e-42] {
+        if roll() % 3 == 0 {
+            dot.push([op::CONST, made, v.to_bits(), 0, 0]);
+            numbers.push(made);
+            made += 1;
+        }
+    }
+    dot.push([op::FRONT, made, 0, 0, 0]);
+    truths.push(made);
+    made += 1;
+    for _ in 0..long {
+        let mut any = |of: &alloc::vec::Vec<u32>| of[(roll() % of.len() as u64) as usize];
+        let (a, b, c) = (any(&numbers), any(&numbers), any(&numbers));
+        let (s, t, u) = (any(&truths), any(&truths), any(&truths));
+        let (code, x, y, z, truth, wide) = match roll() % 24 {
+            0 => (op::ADD, a, b, 0, false, 1),
+            1 => (op::SUB, a, b, 0, false, 1),
+            2 | 3 => (op::MUL, a, b, 0, false, 1),
+            4 => (op::DIV, a, b, 0, false, 1),
+            5 => (op::MIN, a, b, 0, false, 1),
+            6 => (op::MAX, a, b, 0, false, 1),
+            7 => (op::NEG, a, 0, 0, false, 1),
+            8 => (op::ABS, a, 0, 0, false, 1),
+            9 => (op::SQRT, a, 0, 0, false, 1),
+            10 | 11 => (op::CHOOSE, s, a, b, false, 1),
+            12 => (op::LT, a, b, 0, true, 1),
+            13 => (op::LE, a, b, 0, true, 1),
+            14 => (op::EQ, a, b, 0, true, 1),
+            15 => (op::NE, a, b, 0, true, 1),
+            16 => (op::AND, s, t, 0, true, 1),
+            17 => (op::OR, s, t, 0, true, 1),
+            18 => (op::NOT, s, 0, 0, true, 1),
+            19 => (op::CHOOSE, s, t, u, true, 1),
+            20 if pictures => (op::PICTURE, 0, a, c, false, 4),
+            21 if rounding => (op::FLOOR, a, 0, 0, false, 1),
+            22 if rounding => (op::CEIL, a, 0, 0, false, 1),
+            _ => (op::ADD, a, c, 0, false, 1),
+        };
+        dot.push([code, made, x, y, z]);
+        for k in 0..wide {
+            if truth {
+                truths.push(made + k)
+            } else {
+                numbers.push(made + k)
+            }
+        }
+        made += wide;
+    }
+    for k in 0..4u32 {
+        // (The later numbers oftener: what's worked out last is what's most worth looking at.)
+        let from = numbers[numbers.len() - 1 - (roll() % numbers.len().min(6) as u64) as usize];
+        dot.push([op::OUT, 0, k, from, 0]);
+    }
+    if roll() % 2 == 0 {
+        dot.push([op::OUT, 0, 4, truths[truths.len() - 1 - (roll() % truths.len().min(4) as u64) as usize], 0]);
+    }
+    let mut words = vec![MAGIC, VERSION, given as u32, pictures as u32, 8, carried as u32, 8, corner.len() as u32, made, dot.len() as u32];
+    for i in corner.iter().chain(dot.iter()) {
+        words.extend_from_slice(i);
+    }
+    words
+}
+
+/// Made-up shaders, of every instruction the code makers have code for, on numbers of
+/// every sort (noughts of both signs, the very small and the very big, infinity, what
+/// isn't a number), a run of 1 to 64 dots and a dot by itself: each answer of each dot has
+/// to be the same bits by the instructions worked out and by the processor's own code.
+/// How many were tried and how many got code of the processor's own; or the first that
+/// differed.
+pub fn made_up_both(maker: &bravo::code::Code, room: &mut dyn FnMut(&[u8]) -> Option<usize>, rounds: usize) -> Result<(usize, usize), String> {
+    use g3d::shade::{CARRIED_MOST, RUN};
+    let mut dice = 0x9E37_79B9_7F4A_7C15u64;
+    let mut roll = || {
+        dice ^= dice << 13;
+        dice ^= dice >> 7;
+        dice ^= dice << 17;
+        dice
+    };
+    let squares = g3d::Texture::new(8, 8, (0..64u32).map(|k| 0xFF00_0000 | k.wrapping_mul(0x00C5_3A71) & 0xFF_FFFF).collect());
+    let sampler = g3d::Sampler::new(g3d::Filter::Linear, g3d::Address::Repeat);
+    let specials = [0.0f32, -0.0, 1.0, -1.0, 0.25, 3.5, -7.75, 1e-30, -1e-30, 1e-42, 3e38, -3e38, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 123456.78];
+    let (mut tried, mut coded) = (0, 0);
+    for round in 0..rounds {
+        let pictured = round % 5 == 0;
+        let long = 4 + (roll() % 60) as usize;
+        let words = made_up(&mut roll, long, pictured, cfg!(target_arch = "aarch64"));
+        let (plain, mut quick) = match (Program::read(&words), Program::read(&words)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(why), _) | (_, Err(why)) => return Err(format!("round {}: made-up words were turned down: {}", round, why)),
+        };
+        tried += 1;
+        if code_for(maker, &mut quick.dot, room)?.is_none() {
+            continue;
+        }
+        coded += 1;
+        let given: alloc::vec::Vec<f32> = (0..plain.given).map(|_| if roll() % 4 == 0 { specials[(roll() % specials.len() as u64) as usize] } else { (roll() % 2001) as f32 / 250.0 - 4.0 }).collect();
+        let (mut ones_a, mut ones_b) = (vec![0.0f32; plain.dot.ones()], vec![0.0f32; quick.dot.ones()]);
+        plain.dot.ones_for(&given, &mut ones_a);
+        quick.dot.ones_for(&given, &mut ones_b);
+        let n = 1 + (roll() % 64) as usize;
+        let mut inputs = [[0.0f32; RUN]; CARRIED_MOST];
+        for row in inputs.iter_mut().take(plain.carried) {
+            for v in row.iter_mut().take(n) {
+                *v = if roll() % 4 == 0 { specials[(roll() % specials.len() as u64) as usize] } else { (roll() % 4001) as f32 / 500.0 - 4.0 };
+            }
+        }
+        let front = roll() % 2 == 0;
+        let pictures = [(&squares, sampler)];
+        let pictures: &[(&g3d::Texture, g3d::Sampler)] = if pictured { &pictures } else { &[] };
+        let (mut a, mut b) = ([[7.0f32; RUN]; 5], [[7.0f32; RUN]; 5]);
+        plain.dot.work(n, &inputs, &ones_a, front, pictures, &mut a);
+        quick.dot.work(n, &inputs, &ones_b, front, pictures, &mut b);
+        if let Some((row, k)) = (0..5).flat_map(|row| (0..n).map(move |k| (row, k))).find(|(row, k)| a[*row][*k].to_bits() != b[*row][*k].to_bits()) {
+            return Err(format!("made-up shader {} ({} instructions, {} dots): answer {} of dot {} is {:?} worked out and {:?} by the processor's own code", round, long, n, row, k, a[row][k], b[row][k]));
+        }
+        // (And the first dot by itself, the other way each has of working one out.)
+        let mut ins = [0.0f32; CARRIED_MOST];
+        for (to, row) in ins.iter_mut().zip(&inputs) {
+            *to = row[0];
+        }
+        let (mut one_a, mut one_b) = ([7.0f32; 5], [7.0f32; 5]);
+        plain.dot.work_one(&ins, &ones_a, front, pictures, &mut one_a);
+        quick.dot.work_one(&ins, &ones_b, front, pictures, &mut one_b);
+        if let Some(row) = (0..5).find(|row| one_a[*row].to_bits() != one_b[*row].to_bits() || one_a[*row].to_bits() != a[*row][0].to_bits()) {
+            return Err(format!("made-up shader {} ({} instructions): answer {} of a dot by itself is {:?} worked out and {:?} by the processor's own code ({:?} in a run)", round, long, row, one_a[row], one_b[row], a[row][0]));
+        }
+    }
+    Ok((tried, coded))
+}
+
 /// `room`: where machine code can be put to be run (what it's handed, and where it then
 /// is), if anywhere. `turns`: how many ways each of the three solids is turned (1 to 3:
 /// an app does this in one go of its own, which mustn't be long on a slow computer).
-pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: usize) -> Result<String, String> {
+/// `rounds`: how many made-up shaders are worked out both ways, where there's code of the
+/// processor's own.
+pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: usize, rounds: usize) -> Result<String, String> {
     let (shader, _) = bravo::shader(LIT, "lit", &mut |file| if file == "space" { Ok(String::from(SPACE)) } else { Err(String::from("there's no such file here")) }).map_err(|problems| format!("{}", problems[0]))?;
     let program = Program::read(&shader.words).map_err(String::from)?;
     // The same shader with code of the processor's own, where there's somewhere to put
     // some and a code maker for this processor (`g3d/makers`, written in Bravo).
     let mut quick = Program::read(&shader.words).map_err(String::from)?;
-    let mut bytes = 0;
+    let (mut bytes, mut made_up_said) = (0, String::new());
     if let (Some(room), Some(maker)) = (room.as_mut(), maker()) {
         for stage in [&mut quick.corner, &mut quick.dot] {
-            let (placed, places) = stage.placed();
-            let args = vec![Value::List(Counted::new(Items(placed.iter().map(|n| Value::Whole(*n)).collect()))), Value::Whole(places as i64)];
-            let code = match bravo::run::call(&maker, "made", args, &mut Nobody, Limits::default()) {
-                Ok(Value::Bytes(code)) => code.0.clone(),
-                Ok(_) => return Err(String::from("the code maker gave something that isn't bytes")),
-                Err(stopped) => return Err(format!("the code maker stopped at line {}: {}", stopped.line, stopped.message)),
-            };
-            if code.is_empty() {
-                return Err(String::from("the code maker made nothing for the lit shader"));
-            }
-            let at = room(&code).ok_or("there was nowhere to put the processor's own code")?;
-            // SAFETY: what this check is for: the code is held to the working out, below.
-            unsafe { stage.set_made(core::mem::transmute::<usize, g3d::shade::Made>(at)) };
-            bytes += code.len();
+            bytes += code_for(&maker, stage, &mut **room)?.ok_or("the code maker made nothing for the lit shader")?;
         }
+        let (tried, coded) = made_up_both(&maker, &mut **room, rounds)?;
+        made_up_said = format!("; {} made-up shaders ({} with code of the processor's own), every answer the same bits both ways", tried, coded);
     }
     let (w, h) = (160usize, 120usize);
     let sum_in = |sum: &mut u64, words: &[u32]| {
@@ -165,6 +340,6 @@ pub fn check(mut room: Option<&mut dyn FnMut(&[u8]) -> Option<usize>>, turns: us
     }
     let ((c_once, c_each), (d_once, d_each)) = (program.corner.len(), program.dot.len());
     let coded = if bytes > 0 { format!(" and the same again by {} bytes of the processor's own code, made by the code maker written in Bravo", bytes) } else { String::new() };
-    Ok(format!("{} pictures, {} dots, each the Rust shader's bit for bit{coded}; {} + {} instructions a corner, {} + {} a dot; sums {:016x} and {:016x} ({} of the second's numbers too small to be normal: where the processor takes those as nought, as Theos's kernel has a PC's, the second sum is another)", pictures, dots, c_once, c_each, d_once, d_each, sum, alone, tiny))
+    Ok(format!("{} pictures, {} dots, each the Rust shader's bit for bit{coded}{made_up_said}; {} + {} instructions a corner, {} + {} a dot; sums {:016x} and {:016x} ({} of the second's numbers too small to be normal: where the processor takes those as nought, as Theos's kernel has a PC's, the second sum is another)", pictures, dots, c_once, c_each, d_once, d_each, sum, alone, tiny))
 }
 

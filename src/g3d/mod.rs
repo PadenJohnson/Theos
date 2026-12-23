@@ -366,6 +366,12 @@ impl Texture {
             return [0.0; 4];
         }
         let (x, y) = (u * self.w as f32, v * self.h as f32);
+        // (A spot that isn't a number, or is absurdly far off, has nothing at it: a shader
+        // can come to hand one over, by dividing by nought, and the whole numbers below
+        // would run over. Found by the made-up shaders of `shadecheck.rs`.)
+        if !(x.abs() < 1e9 && y.abs() < 1e9) {
+            return [0.0; 4];
+        }
         if s.filter == Filter::Nearest {
             return self.texel(real::floorf(x) as i32, real::floorf(y) as i32, s.address);
         }

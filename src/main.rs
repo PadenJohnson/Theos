@@ -1211,7 +1211,7 @@ extern "C" fn kernel_main() -> ! {
     if cmdline.split_whitespace().any(|w| w == "selftest=shade") {
         // (The kernel has nowhere to put code made as it runs: the processor's own code for
         // a shader is tried where apps run, by the Terminal's `selftest`.)
-        match shadecheck::check(None, 3) {
+        match shadecheck::check(None, 3, 0) {
             Ok(said) => kprintln!("selftest: shade PASSED ({})", said),
             Err(why) => kprintln!("selftest: shade FAILED: {}", why),
         }
