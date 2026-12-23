@@ -978,6 +978,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   (buttons that grow with the window, the history beside them in a wide one, Ctrl+C and
   Ctrl+V for the figures), with its text part of Theos and machine code made for it by
   Theos as it opens. Esc clears; it no longer closes a Calculator that's already clear.
+  Since 23 December 2026 it's **as it was when it's opened again**: the sum being worked
+  out, what's held, and the history, after its window is closed and after a power cut
+  (tried in the test machine both ways).
 - **3D Viewer** (new): turn a solid thing round and look at it. A cube, a ball and a ring
   are built in; models in Theos storage are listed beside them: STL files (what 3D printers
   take, text or binary) and Wavefront OBJ files. Drag to turn, the wheel to come nearer, six
@@ -1204,6 +1207,23 @@ Kids mode.
     follows from the state. From the menu an app opens in a window the size it asks for,
     all its own, like any other app's; in Bravo, Run shows its window under the program.
     Tab moves between the lines to type on, Enter presses the button after the line.
+  - **An app is as it was when it's opened again (new, 23 December 2026).** An app says
+    what its state is, so Theos keeps it: two seconds after each thing you do in it, and
+    when its window is closed. Opened again from the menu (or by the Terminal's
+    `launch`), it's where you left it; and after a power cut, or the app going wrong, it's
+    where it was two seconds after the last thing you did. Nothing has to be saved for
+    that: Save, in an app that has it, gives something a name and a place. What's kept is
+    words, in a file called `As it was.txt` in the program's folder, that can be read and
+    mended; it's read back by the names and kinds the program has now, so a program can
+    be changed and its app still opens. A thing marked `fresh` in the state starts as the
+    program says every time. And what's kept can't leave an app unable to open: one that
+    stops, or goes round without end, before anything is done in it has what it
+    remembered set aside (into the Recycle bin, with a note at its top saying why), and
+    starts as it's written the next time. Tried in the test machine: an app closed and
+    opened, a power cut on both kinds of computer, and programs that stop and that never
+    finish on what was kept; and by the language's own checks, a file mended by hand and
+    damaged on purpose as well. Not tried on a real computer yet. An app run from where
+    it's written (Run, in Bravo) starts as it's written each time.
   - **Games (new).** With `use game` a program has a world of things, blocks and balls,
     that fall, slide, roll, stack and bounce by themselves (they're the solid bodies of
     Theos's mathematics core, the ones its own pinball table runs on). The program makes

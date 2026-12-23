@@ -139,7 +139,8 @@ and `let`s, in any order. It starts at `function main()`; or it's an app, which 
   function have if in is leave let maybe mod not nothing of or record repeat return returns
   show skip then true try use var when while`. (`from`, `to`, `step`, `times`, `list`, `table`
   and `can` only mean something in their own places, and can be names. So can an app's
-  words: `app`, `state` and `window` at a line's start outside the functions, and inside a
+  words: `app`, `state` and `window` at a line's start outside the functions, `fresh`
+  before a name in a `state`, and inside a
   window `column`, `row`, `label`, `button`, `field`, `tick`, `space`, `does`, `into`,
   `size`, `by`; and `where`, `sort by` and `select` in a question asked of a list, and
   `any` before a type's name.)
@@ -568,14 +569,61 @@ else, and what changes an app's state can always be found: it's in a `does`.
 last time: `items: list of Item = kept("items") or else []`. A button keeps it again
 (`keep("items", items)`).
 
+**As it was** (23 December 2026). An app that's opened from the Applications menu is as
+it was when it was last used. Theos keeps what the state remembers: a moment after each
+thing the person does (two seconds with nothing more done, so a line typed is written
+once), and when the window is closed. When the app is opened again, each thing of the
+state starts as it was instead of as the program says. So nothing a person did in an app
+is lost by closing it, by the app going wrong, or by the power going: there is no "unsaved"
+to lose. Saving, where an app has it, is giving something a name and a place.
+
+- The state is kept as words, in the program's own folder beside what it `keep`s, as
+  `As it was.txt`: a line for each thing, `name: value`, as `keep` writes a value. A person
+  can read it, and mend it. No program can `keep`, read or `forget` anything under that
+  name, and `file_names()` doesn't list it.
+- It's read back by the names and types the program has *now*, and nothing in it is
+  trusted. A thing whose words aren't a value of its type, or that isn't there, starts as
+  the program says; a name the program no longer has is passed over; a thing that's
+  damaged costs only itself. So a program can be changed, and the app still opens.
+- What was kept never leaves an app unable to open. Things that are each a good value
+  can still be something the program can't live with together (a number that says which
+  item, of a list that's shorter now). So until the person has done something in an app
+  that was opened as it was, a stop is put down to what it remembered: the program's own
+  stop (an item that isn't there, a division by zero); one go that takes more steps than
+  any app's does (two hundred million loop rounds and calls: it's stopped, with "this
+  went on far longer than an app takes, with nothing done in it yet"); or its window
+  closed on a go already a tenth as long as that. What it remembered is then **set
+  aside**: written back as notes under lines that say why, where nothing reads it as the
+  state, and forgotten, which puts a program's file in the Recycle bin (it can be read
+  there, and taken out). The stop says so after its sentence, and the next time the app
+  starts as it's written. A stop after the person's first doing is the program's own,
+  and what was kept before it stays.
+- **`fresh`** before a thing of the state (`fresh typed: text = ""`) says it starts as the
+  program says every time, and isn't kept. That's for what follows something outside the
+  app: the time, a file that others change, a dialog that's open, a pointer being dragged.
+  (`fresh` means that only there, before a name in a `state`; elsewhere it's a name.)
+- What the clock does by itself (`every`) isn't kept at once: an app that counts seconds
+  would be written to the drive for as long as it's open. It's kept with the next thing
+  the person does, and at closing.
+- An app tried out from where it's written (Bravo's Run) isn't kept: it starts as it's
+  written each time. Nor is anything kept where there's no Theos storage.
+- What a state can't say isn't kept by this: a game's world, a canvas's picture, what's in
+  a file. An app that has those says in its state what it needs to make them again.
+- Of Theos's own apps in Bravo, the Calculator comes back as it was (its sum, its tape,
+  what's held). The Clock, Notes, Contacts, the Calendar and the Game Studio each hold in
+  one state what they read from their files, and are marked `fresh` until that's parted
+  from what the person was doing; they start as they did before.
+
 **The title** is a text like any other, so it can say something too:
 `window "Shopping: {left(items)} to get"`. `size 320 by 200` is how big the window would
 like to be, in dots (480 by 360 if it doesn't say).
 
-In a window, Tab goes from one line to type on to the next, Enter presses the first button
-after the line being typed on, and Esc closes the app, which ends it. A mistake in what a
-button does (an item that isn't there, a division by zero) stops the app with its line
-and a sentence, as it would any program.
+In a window, Tab goes from one line to type on to the next, and Enter presses the first
+button after the line being typed on. Esc closes an app that's being tried out in Bravo,
+which ends it; in a window of its own, opened from the menu, Esc is a key like any other
+(the app hears of it if it says what keys do) and the window's own button closes it. A
+mistake in what a button does (an item that isn't there, a division by zero) stops the
+app with its line and a sentence, as it would any program.
 
 **More windows.** An app has its first window for as long as it's open, and may have up
 to seven more. Each of those says `when` it's shown, by one of the state's truths:

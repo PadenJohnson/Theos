@@ -121,6 +121,11 @@ means approving once more.) With Secure Boot off, none of this appears.
 - **Internal disks** (NVMe/SATA) are detected but not touched unless you confirm *Set up
   Theos storage*, which only ever uses empty space.
 - To go back to Windows: shut down, remove the stick, and turn the PC on.
+- **The Calculator is as it was when it's opened again** (new, 23 December 2026; not
+  tried on a real computer yet), and so is any app written in Bravo. To try it: work a
+  sum half out, wait three seconds, hold the power button until the PC is off, start
+  Theos again and open the Calculator: the sum should be there. The log (F12) then has
+  the line `bravo: Calculator: what it remembered was read`.
 
 ## 5. Known limits on real hardware
 

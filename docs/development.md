@@ -127,6 +127,7 @@ may point the other way now.)
 - [ext2/3/4's writing in Bravo (2026-12-22, last)](#ext234s-writing-in-bravo-2026-12-22-last)
 - [Machine code: which places are read again, said exactly (2026-12-22, evening)](#machine-code-which-places-are-read-again-said-exactly-2026-12-22-evening)
 - [The processor's own instructions as words of `machine` (2026-12-22, night)](#the-processors-own-instructions-as-words-of-machine-2026-12-22-night)
+- [A Bravo app as it was (2026-12-23, last)](#a-bravo-app-as-it-was-2026-12-23-last)
 
 **Games and 3D**
 
@@ -440,10 +441,15 @@ Pushing `main` runs `.githooks/pre-push` (turn it on once per clone with
 `git config core.hooksPath .githooks`; needs Linux, QEMU and a logged-in `gh`). Since 19
 December 2026 there are two kinds of push:
 
-- **An ordinary push** builds the PC's and the Raspberry Pi's release kernels (so nothing that
-  doesn't build goes up), strips and signs them for a stick (`tools/make-usb.sh --kernels`, 8
-  s), and, if a Theos USB stick is plugged in, puts the same Theos on it. About four minutes
-  after a small change. The release on GitHub isn't touched.
+- **An ordinary push** builds the PC's release kernel (so nothing that doesn't build goes
+  up), strips and signs it for a stick (`tools/make-usb.sh --kernels`), and, if a Theos
+  USB stick for a PC is plugged in, puts the same Theos on it. The release on GitHub isn't
+  touched. Until 23 December 2026 an ordinary push built the Raspberry Pi's release kernel
+  as well; it's built when a version is made now (every day's testing is on the ARM
+  kernel in the test machine, so one that doesn't build is still seen at once), or by
+  `THEOS_PI_TOO=1 git push`, which also brings a Pi's stick up to date. Without it a
+  Pi's stick is left as it is and the script says so: only a kernel built from what's
+  checked out goes on a stick (`THEOS_STICK_ANY=1` puts on whatever is in `dist/`).
 - **A release**, a checkpoint: `tools/release.sh` (or `tools/release.sh 0.10` to give the next
   version, which commits `VERSION` first) tags the commit `v0.9` and pushes it with its tag.
   The hook sees the tag, checks it's `VERSION`'s, and then rebuilds the USB images (the PC's
@@ -6872,6 +6878,126 @@ tables)" on the second, and the ARM kernel says the second on this Pi; the kerne
 copy test onto ext4, ext2 and ext3 drives as a PC, and onto ext4, a big indexed folder
 and a drive with the older CRC-16 as an ARM computer (its checksums by the
 instruction): all right, each drive clean by `e2fsck`.
+
+## A Bravo app as it was (2026-12-23, last)
+
+Decided on 23 December ("Built differently", 1, in STATUS.md): a Bravo app says what its
+state is, so Theos can keep it, and nothing a person did in an app is lost by closing it,
+by the app going wrong or by the power going. Save stays, for giving something a name
+and a place. This is the first step: the state kept and put back, for any app written in
+Bravo, and the Calculator of Theos's own.
+
+**In the language** (`src/bravo`): one word, `fresh`, before a thing of the `state`
+(`fresh typed: text = ""`): it starts as the program says every time and isn't kept. It
+means that only there; anywhere else it's a name (the parser looks for it only before a
+name in a `state`). Everything else is the app as it was already written: no app had to
+be changed to be kept. A compiled app now knows its state's names and kinds when it runs
+(`code::App::fresh`, and `types` no longer emptied once the instructions are made), so a
+program kept ready on the drive carries them too (the kept form's number went to 8).
+
+**Kept as words** (`keep.rs`: `write_state`, `read_state`). The file is `As it was.txt`
+in the program's own folder: two lines of notes, then a line for each thing, `name:
+value`, the value as `keep` has always written values. It's read back by the names and
+kinds the program has *now*: the words are cut into things at each line that starts with
+a name and a colon before anything is read, so a bracket never closed in one thing spoils
+that thing alone; a thing whose words aren't a value of its kind, or that's missing,
+starts as the program says; a name the program no longer has is passed over; of a name
+written twice the first counts. No program can keep, read or forget anything under the
+file's name, and `file_names()` leaves it out.
+
+**When** (`run.rs`, `app_loop`; `Host::keeps_state`, `Host::state_waits`,
+`Event::Settled`). After each thing the person does (a press, typing, a tick, a pick, a
+key, the wheel) the interpreter tells its host that the state waits; the host answers
+with `Settled` once two seconds have passed with nothing more done, and the state is
+written then, and again when the window is closed, if its words aren't the ones on the
+drive already. What the clock does by itself (`every`) never starts the wait: an app
+that counts seconds would be written to the drive for as long as it's open. Where apps
+are tried out rather than used (Bravo's Run), nothing is kept.
+
+**Where.** A person's own program keeps it in its folder,
+`Documents/Bravo/<name>/As it was.txt`, beside what it `keep`s. One of Theos's own apps
+keeps it with the person's own files, as `<Name> as it was.txt` (so each person's
+Calculator is their own), which the kernel hands only to that app (`user.rs`), Files and
+the search don't show (`library::is_theos_file`), and the part that names a person's
+files knows (`parts/people.bravo`, held to its Rust as before).
+
+**What was kept can't leave an app unable to open.** A state that the program can't
+live with (the program has been changed since, the file mended wrongly, one damaged
+thing starting afresh beside others that didn't) would stop the app every time it was
+opened. So until the person has done something in an app that was opened as it was, a
+stop is put down to what it remembered: the program's own stop; one go that takes more
+than two hundred million steps (loop rounds and calls: no app's go takes a thousandth of
+that; the interpreter stops it, machine code as well, since both count the same steps);
+or the window closed on a go already a tenth as long. What it remembered is then written
+back as notes under lines that say why, and forgotten: for a person's program that puts
+the file in the Recycle bin, where it can be read and taken out again; for Theos's own
+the notes stay in the file until the state is next kept. The stop says so in a sentence,
+and the next time the app starts as it's written. After the person's first doing a stop
+is the program's and that doing's, and what was kept before it stays.
+
+**Theos's own apps, gone over.** The Calculator's state is all the person's (the sum,
+what's held, the history): kept. The Clock, Notes, Contacts and the Calendar each hold
+one record that has in it what they read from their files, and the Game Studio's 23
+things follow its level and its canvas: all marked `fresh`, so they open as they did
+before. Parting what the person was doing from what's read is the next step for each.
+
+**Checked.**
+Eight programs in `bravotest` (`tests/run/app_as_it_was*` and `stop_keep_own_name`, each run
+with machine code and without, kept as bytes and read back, a line at a time, and in the
+standard form): an app used, closed and opened twice, its count and its list as they
+were, what's marked `fresh` as written, a line half typed not kept; a file mended by
+hand with a wrong kind, a name the program doesn't have, a record with a field missing,
+a bracket never closed and a name written twice, each costing only itself; an app that
+stops on what was kept, set aside and open the next time, and a stop after the person's
+doing that leaves what was kept; one that never finishes, given up on by its steps; one
+closed well into such a go (set aside) and one closed at once (left, then given up on
+the next time, and open the third); a file of set-aside notes read as nothing; and the
+file's name refused to a program. A test's lines can say that states are kept, put a
+file in the program's folder, open the app again, lower the steps and close the window
+on a go (`keeps state`, `file NAME`, `open again`, `gives up after N`, `closed after K
+asks`). Every check of `bravotest`: 1,149, none failed.
+
+In the test machine (the ARM kernel on this Raspberry Pi 4's own processor): the
+Calculator with a sum half worked out (`42 ×`, then `2`), the power cut three seconds
+later: opened again, the same; closed by its button in the middle of another and opened
+from the menu: the same, and nothing of its file in the menu's search. A person's own
+program opened by the Terminal's `launch`, its count taken to 2 and its window closed
+within two seconds: opened again at 2; taken to 3 and the power cut: `count: 3` in
+`Documents/Bravo/tally/As it was.txt`. A program with a kept state it stops on: the
+stop's line and sentence in its window, with what was set aside said after it; Run
+again opened it as it's written; a program that never finishes on what was kept was
+stopped by its steps with the same said. Both files were in the Recycle bin afterwards,
+each with its lines of why at the top and the folder it came from on the bin's list.
+On the emulated PC: a sum half worked out in the Calculator, the power cut six seconds
+later, Theos started again on the same disk: the Calculator's window was the one before
+the cut, pixel for pixel. What it had kept was 296 bytes:
+
+```
+-- What "Calculator" was like when it was last used: Theos keeps it here, and the app is the
+-- same when it's opened again. Each line is something the program's `state` remembers.
+sum: Sum(numbers: [42.0], signs: ["*"], entry: "2", answered: false, answer: 0.0, wrong: false, tape: [])
+held: ""
+```
+
+The log says when what an app remembered is read (`bravo: Calculator: what it remembered
+was read (296 bytes), to open as it was`) and when it's set aside, for a real computer's
+log to show.
+
+**Measured** (this Raspberry Pi 4, the test tool): the two hundred million steps an app
+is given before it's given up on take 0.8 s of machine code and 24 s where the loop is
+left to the interpreter alone; closing the window sets the state aside from a tenth of
+that on. The state's file is written once for each pause of two seconds in what the
+person does, when its words have changed (the test's counter writes 185 bytes, the
+Calculator 296).
+
+**Not done.** Five of Theos's own six apps in Bravo still open as they did (above). What
+a state can't say isn't kept: a game's world, a canvas's picture, where a list is
+scrolled to and which line is being typed on. An app that's open when the power goes
+loses what was done in its last two seconds. The state is written whole each time (an
+app with a very long list writes all of it for one more item), and one over 4 MB of
+words isn't kept at all. The apps written in Rust keep what they kept before. Going back
+through earlier states (undo through days) waits for storage that can go back in time.
+And nothing of this has run on a real computer.
 
 # Games and 3D
 

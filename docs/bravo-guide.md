@@ -806,6 +806,41 @@ Only what a button `does` may change the state. Functions don't see the state: a
 hands them what they need. Tab goes from one line to type on to the next; Enter presses
 the first button after the line.
 
+**An app is as it was when it's opened again.** Theos keeps what the state remembers as
+the app is used (a moment after each thing done, and at closing), and the next time the
+app is opened from the Applications menu it starts where it was. Nothing has to be saved
+for that, and nothing is lost if the power goes. Something that should start afresh every
+time is marked `fresh`:
+
+```bravo
+app "Counter"
+
+state
+    count: whole = 0
+    fresh typed: text = ""
+end
+
+window "Counter: {count}"
+    column
+        field "A note" into typed
+        button "One more" does
+            count = count + 1
+        end
+    end
+end
+```
+
+Close this with the count at 7 and open it again: it's at 7, and the line to type on is
+empty. (`keep` and `kept` are still there, for something kept under a name of its own.
+An app run from where it's written, to try it, starts as it's written each time.)
+
+What's kept is a file of words in the program's folder, `As it was.txt`, a line for each
+thing of the state. When a program is changed, its app still opens: a thing that's no
+longer of the kind the program gives it starts as the program says. And if an app stops
+as soon as it's opened with what it remembered, before anything is done in it, Theos sets
+that aside (the file goes to the Recycle bin, with a note at its top) and says so: the
+next time, the app starts as it's written.
+
 There's more a window can have. A **list to pick from** keeps which of its words is
 picked in a whole number of the state (0 while none is). Something can be done **by the
 clock**. A **canvas** is a picture drawn with the `graphics` words, and can say what a
