@@ -97,8 +97,16 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A PC's processor's own code for a shader** (23 December, evening; tried on the emulated PC, not
+  on a real one): the second code maker written in Bravo, `src/g3d/makers/x64.bravo`,
+  for the processors Theos mostly runs on. In the Terminal's `selftest` on the emulated
+  PC its code gives the lit shader's pictures and ninety made-up shaders the same bits
+  as the instructions worked out. How fast it is on a PC isn't known: there's none here
+  but the emulated one. The check found a fault that was there before: a spot on a
+  picture that's infinitely far off, or isn't a number, could stop the app that looked
+  there (any shader could come to hand one over); such a spot now has nothing at it.
 - **The processor's own code for a shader, made by a code maker written in Bravo** (23
-  December, late night; ARM processors; not tried on a real computer): a Bravo program,
+  December, late afternoon; ARM processors; not tried on a real computer): a Bravo program,
   `src/g3d/makers/arm64.bravo`, is handed a shader's instructions and gives back machine
   code that works out four dots at a time. The 3D core runs it in place of working the
   instructions out, with the same bits: 36 pictures of the lit shader, and 3,000 made-up
@@ -108,7 +116,7 @@ Newest first; each has its account, with figures, in
   Inside Theos an app can have such code put where it runs, and the Terminal's
   `selftest` draws with it. The PC's processor has no code maker yet, and nothing of
   Theos draws with a Bravo shader yet.
-- **Shaders written in Bravo, drawn by the processor** (23 December, night): the first
+- **Shaders written in Bravo, drawn by the processor** (23 December, afternoon): the first
   stage of the part every maker's graphics driver needs. A shader is an ordinary Bravo
   program with two functions, `corner` and `colour`, made into a short row of plain sums
   on numbers: the one form any chip can be made code for, and the form the processor now
@@ -118,7 +126,7 @@ Newest first; each has its account, with figures, in
   shaders' place: 1.4 to 1.6 times their time where triangles are big, 2.4 to 3.2 times
   on a finely made ball, where most of the time goes on telling instructions apart.
   Nothing of Theos draws with one yet, and no chip's driver takes the form yet.
-- **A Bravo app is as it was when it's opened again** (23 December, last; not tried on a
+- **A Bravo app is as it was when it's opened again** (23 December, early afternoon; not tried on a
   real computer): an app says what its state is, so Theos keeps it, two seconds after
   each thing done in it and when its window is closed, and puts it back when the app is
   opened: after closing, after the app going wrong, after a power cut. Nothing has to be
@@ -697,8 +705,8 @@ Across everything below, in this order:
    and one way in under the 3D core for any maker's driver. Two stages are done (23
    December: a shader in Bravo, its instructions, the processor working them out, held
    to the Rust bit for bit; then an ARM processor's own code made from the instructions
-   by a code maker written in Bravo). Next, in order: the same code maker for a PC's
-   processor; Theos's own shaders made into instructions and code when Theos is built;
+   by a code maker written in Bravo; then a PC's, that evening). Next, in order: Theos's
+   own shaders made into instructions and code when Theos is built;
    the 3D core's other shaders written in Bravo, each held to its Rust, and drawn with;
    the way in for a chip's driver (memory, pictures, programs, draws), with Ivy Bridge's
    fixed scenes put behind it.
@@ -929,13 +937,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    in [docs/graphics.md](docs/graphics.md)): first the part they all need, shaders written
    in Bravo and compiled for each chip, and one way in under the 3D core for any maker's
    driver, each held to the processor's picture. **Its first stage is done** (23 December,
-   night; "Done lately"): a shader written in Bravo, the instructions it's made into, and
+   afternoon; "Done lately"): a shader written in Bravo, the instructions it's made into, and
    the processor working them out, the lit shader's picture the same as the Rust one's
-   bit for bit. **Its second is done for ARM processors** (late that night): a code
+   bit for bit. **Its second is done for ARM processors** (later that afternoon): a code
    maker written in Bravo makes the processor's own code from the instructions, four
    dots at a time, the same bits (0.79 to 1.35 times the Rust shader's time, from 1.4 to
-   3.3). Left of the part, in order: the code maker for a PC's processor (there the
-   instructions are still worked out the plain way); Theos's own shaders made ahead, when
+   3.3), **and for a PC's** (that evening; right on the emulated PC, not timed, not tried
+   on a real one). Left of the part, in order: Theos's own shaders made ahead, when
    Theos is built; the other nineteen shaders written in Bravo; what's carried chosen by the
    shader's own corners (a mesh's corner is all a shader can be handed now); how fast a
    carried number changes from dot to dot (what a picture's smaller copies are chosen
