@@ -92,6 +92,21 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
    Bridge, grown to memory, pictures, programs and draws). Every backend is held to the
    processor's picture pixel for pixel, which is the one thing here that can be checked
    without the chip. The processor itself is the first backend.
+   **The first stage is done** (23 December, night; docs/development.md, "Shaders written
+   in Bravo, drawn by the processor"; docs/language.md, "shade, and shaders"):
+   - a shader is an ordinary Bravo program with a `corner` and a `colour`, and the maths
+     of space it needs is a file of Bravo (`src/g3d/shaders/space.bravo`);
+   - it's made into a row of plain sums on 32-bit numbers (`src/bravo/shade.rs`): 29 kinds
+     of instruction, five words each, nothing in them a chip can't do. **This is the form
+     a maker's driver is handed**: its code maker turns each instruction into its chip's
+     own, and needs no part of Bravo to do it. `Program::read` (`src/g3d/shade.rs`) has
+     looked at every word first;
+   - the processor works the instructions out, and the 3D core's lit shader written this
+     way gives the Rust one's picture bit for bit, on a PC's processor and on an ARM one.
+   **Left of it:** the processor's own machine code made from the instructions (the
+   processor takes 1.4 to 3.2 times as long with a Bravo shader as with the Rust one until
+   then, and it's the first code maker, the model for the chips'); the other shaders;
+   and the way in itself.
 2. **Intel further**: Ivy Bridge finished (shaders by the chip, nothing copied back, the
    desktop's windows as layers), then Haswell, then Broadwell to Comet Lake, then Ice
    Lake to Raptor Lake. The most computers for the least in the way.

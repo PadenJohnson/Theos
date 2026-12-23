@@ -694,6 +694,7 @@ another meaning. A program can use several.
 | `game3d` | the same in space | made, a first version |
 | `machine` | the computer itself: bits, bytes taken apart and put together, files as bytes, what the computer has | made (a first version) |
 | `maths` | more of numbers: logarithms, the hyperbolic functions, the error function, rounding that keeps a number a number, a number to so many decimals | made |
+| `shade` | what a shader looks up in its pictures (a shader itself is a Bravo program: "Shaders", below) | made |
 
 ### graphics
 
@@ -1071,6 +1072,100 @@ end
 
 They're worked out by Theos's own maths, as `sqrt` and `sin` are: the same bits on every
 computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`).
+
+### shade, and shaders
+
+A **shader** is what a picture in three dimensions is coloured by, asked for every corner
+of every triangle and for every dot between them. In Theos a shader is a Bravo program
+with two functions (decided 23 December 2026, with the rest of "the part every maker's
+graphics driver needs", docs/graphics.md):
+
+```
+use "space"
+
+record Given                    -- what it's set for one drawing
+    to_screen: Map
+    tint: Point
+end
+
+record Corner                   -- what a corner of the mesh brings
+    place: Point
+    facing: Point
+end
+
+record Carried                  -- what's carried from the corners to each dot between
+    facing: Point
+end
+
+record Placed
+    at: Screen
+    carried: Carried
+end
+
+function corner(c: Corner, given: Given) returns Placed
+    return Placed(at: placed(given.to_screen, c.place), carried: Carried(facing: c.facing))
+end
+
+function colour(carried: Carried, front: truth, given: Given) returns Dot
+    let lit = 0.3 + 0.7 * max(unit(carried.facing).y, 0.0)
+    return Dot(red: given.tint.x * lit, green: given.tint.y * lit, blue: given.tint.z * lit, solid: 1.0)
+end
+```
+
+- **`corner`** is handed what a corner brings, a record of numbers (a mesh has a place, the
+  way it faces and a spot on a picture: eight numbers, of which the record takes as many
+  as it names, in that order), and gives back a record of two things: the corner's place
+  on the screen (four numbers, before the divide that makes far things small) and a record
+  of what's carried.
+- **`colour`** is handed that record, with each number as it comes out between the corners
+  for the dot, and gives back the dot's red, green, blue and how solid it is (a record of
+  four numbers), or `nothing` for a dot that isn't drawn (it then `returns maybe` one).
+- Either may take **`given`**, a record of numbers set for the drawing (the same record for
+  both), and `colour` may take **`front`**, the truth of whether the triangle faces the
+  eye. They're told apart by those names.
+- **`use "space"`** is Theos's own file of places, directions and maps between spaces,
+  written in Bravo, which any program can use: the records `Point`, `Spot`, `Screen`,
+  `Dot` and `Map` (sixteen numbers, a column at a time), and `plus`, `less`, `scaled`,
+  `along` (the dot product), `crossed` (the cross product), `length`, `unit`, `mapped`,
+  `placed`, `moved`, `turned`, `mixed`, `between` and `picture_at`. Its sums are in the
+  order Theos's Rust does them, a number at a time.
+- **`use shade`** has what a shader looks up in the pictures it's handed:
+  `red_at(picture, across, down)`, `green_at(picture, across, down)`,
+  `blue_at(picture, across, down)` and `solid_at(picture, across, down)`: what its
+  `picture`-th picture (from 1, a whole number written in the shader) has at a spot, each
+  from 0 to 1.
+
+**What a shader is made into** (`src/bravo/shade.rs`; `bravo::shader`). The program is
+checked like any other, and can be run, stepped through and tidied like any other. Then
+`corner` and `colour` are each made into a straight row of sums on numbers: every function
+written into its caller, every record taken apart into its numbers, every loop written out
+round by round, every `if` both ways worked out and one chosen. That row, as 32-bit words,
+is the one form every maker's graphics chip can be made code for, and the form the
+processor works out (`src/g3d/shade.rs`, which says what each word means): what's the
+same for a whole drawing once, the rest for a run of dots at a time.
+
+So a shader has only what can be treated so, and is told in plain words what can't:
+lists, texts and tables; `while`, `leave` and `skip`; `show`, `fail` and `try`; `when`; a
+loop whose rounds aren't known when the shader is made, or that come to more than 4,096;
+a whole number that depends on what's worked out for a dot (`2.0`, not `2`, for a
+number); `round`, `floor` and `ceiling` (`rounded_down` and `rounded_up`, of `maths`, keep
+a number a number); a function that calls itself or `change`s what it's handed.
+
+**Two things are a shader's own.** Its numbers are 32 bits long, as a chip's are, where a
+program's are 64: each sum is one IEEE 754 operation, rounded to nearest, never joined
+with another, and where IEEE 754 leaves a choice the shader's words don't (`max` is its
+first number unless the second is larger or the first isn't a number, `min` likewise; an
+answer that isn't a number is one plain "not a number"). So the processor gives the same
+bits on every computer, with one exception that's Theos's own doing: it has a PC's
+processor take numbers too small to be normal (below about 1e-38) as nought, for speed,
+and an ARM one keep them, so a shader's number that small is nought on the one and
+itself on the other. No dot's colour can show it. And a number divided by nought is
+infinity, as chips have it, where a program stops.
+
+**Held to the Rust.** The 3D core's lit shader is written this way
+(`src/g3d/shaders/lit.bravo`, with `space.bravo` beside it), and `tools/g3dtest shade`
+draws three solids with it and with the Rust one it stands for: the same picture, every
+bit of every dot. What it costs is in docs/development.md, "Shaders written in Bravo".
 
 ## Safe by design, and fast for the same reason
 

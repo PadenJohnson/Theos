@@ -1224,6 +1224,17 @@ Kids mode.
     finish on what was kept; and by the language's own checks, a file mended by hand and
     damaged on purpose as well. Not tried on a real computer yet. An app run from where
     it's written (Run, in Bravo) starts as it's written each time.
+  - **Shaders, and space (new, 23 December 2026).** A shader, the small program a picture
+    in three dimensions is coloured by, is written in Bravo: a program with a `corner`
+    and a `colour`. Theos makes it into a short row of plain sums, the one form any
+    maker's graphics chip can be made code for, and its processor works that row out
+    today: the 3D core's own lit shader, written this way, gives the same picture as the
+    one written in Rust, every bit of every dot, on a PC's processor and on an ARM one.
+    The first stage of getting every maker's chips to draw for Theos (Screens and
+    graphics): no chip takes the form yet, and with the processor it's 1.4 to 3.2 times
+    slower than the Rust shader until machine code is made from it, so nothing you see
+    is drawn this way yet. Any program can `use "space"` for places, directions and the
+    maps between spaces, which shaders are written with.
   - **Games (new).** With `use game` a program has a world of things, blocks and balls,
     that fall, slide, roll, stack and bounce by themselves (they're the solid bodies of
     Theos's mathematics core, the ones its own pinball table runs on). The program makes

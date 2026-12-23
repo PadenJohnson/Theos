@@ -1061,6 +1061,85 @@ of its own (six windows between them, counting an app's other windows).
 functions and `let`s become the program's. A used file can have a `main` of its own for
 trying it out; a program that uses the file doesn't get it.
 
+## Shaders
+
+A shader is the small program a picture in three dimensions is coloured by: it's asked
+once for every corner of every triangle, and once for every dot between them. In Theos a
+shader is written in Bravo. It's a program with two functions: `corner`, which says where
+a corner goes on the screen and what's carried from the corners to the dots between them,
+and `colour`, which says what colour a dot is from what was carried to it.
+
+```bravo
+-- A shader: a thing coloured by how high each dot of it is, and lit from above.
+use "space"
+
+-- What it's set for a drawing.
+record Given
+    to_screen: Map
+    low: number
+    high: number
+end
+
+-- What a corner of the mesh brings, and what's carried from the corners to the dots.
+record Corner
+    place: Point
+    facing: Point
+end
+
+record Carried
+    height: number
+    facing: Point
+end
+
+record Placed
+    at: Screen
+    carried: Carried
+end
+
+function corner(c: Corner, given: Given) returns Placed
+    return Placed(
+        at: placed(given.to_screen, c.place),
+        carried: Carried(height: c.place.y, facing: c.facing),
+    )
+end
+
+function colour(carried: Carried, given: Given) returns Dot
+    let share = between((carried.height - given.low) / (given.high - given.low), 0.0, 1.0)
+    let lit = 0.3 + 0.7 * max(unit(carried.facing).y, 0.0)
+    return Dot(
+        red: mixed(0.2, 1.0, share) * lit,
+        green: mixed(0.5, 0.9, share) * lit,
+        blue: mixed(0.2, 0.8, share) * lit,
+        solid: 1.0,
+    )
+end
+```
+
+`use "space"` brings in Theos's own file of places, directions and maps (any program can
+use it): `Point`, `Spot`, `Screen`, `Dot` and `Map`, with `plus`, `less`, `scaled`,
+`along`, `crossed`, `length`, `unit`, `mapped`, `placed`, `moved`, `turned`, `mixed` and
+`between`. `given` is what the shader is set for one drawing; `colour` may also take
+`front`, the truth of whether the triangle faces the eye, and may give back `nothing` (it
+then `returns maybe Dot`) for a dot that isn't drawn.
+
+A shader is worked out for every dot, by the graphics chip where Theos has that chip's
+driver and by the processor otherwise, so it's made into a plain row of sums when it's
+made ready, and can only have what can be treated so: numbers, truths and records of
+them; `if`; loops whose rounds are known (`repeat 5 times`, `for k from 1 to 8`); functions
+that don't call themselves. No lists, texts or tables, no `while`, no `show`. A whole
+number in a shader has to be known when the shader is made (a loop's count, which picture);
+write `2.0`, not `2`, for a number. Its numbers are 32 bits long, as a chip's are, and a
+number divided by nought is infinity where a program would stop.
+
+With `use shade` a shader looks in the pictures it's handed: `red_at(picture, across,
+down)`, `green_at`, `blue_at` and `solid_at` give what its `picture`-th picture (from 1)
+has at a spot, across and down each from 0 to 1 (`picture_at(picture, spot)`, from
+`space`, gives all four as a `Dot`).
+
+Today Theos's own 3D core draws with shaders written this way (its lit shader is one);
+a program of yours can write one and have it checked, and drawing with it from a program
+is to come.
+
 ## When something is wrong
 
 The checker reads the whole program before any of it runs, and says what's wrong in a
@@ -1276,6 +1355,10 @@ What every program has:
 - `finite(n)`: is it a number (not infinity, not "not a number")?
 - `divided(a, b)`: a divided by b, by nought too (infinity, where `/` stops the program)
 - `decimals(n, places)`: the number written with so many figures after the point
+
+`use shade` (in a shader: "Shaders"):
+
+- `red_at(picture, across, down)`, `green_at(picture, across, down)`, `blue_at(picture, across, down)`, `solid_at(picture, across, down)`: what a shader's picture has at a spot
 
 `use firmware` (the kernel's own, for its part that runs the firmware's ACPI code; nothing
 else is answered):
