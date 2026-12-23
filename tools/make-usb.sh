@@ -125,8 +125,10 @@ if [ "${1:-}" = --kernels ]; then
   (cd tools/mkimg && quiet cargo build --release --target "$host")
   mkdir -p dist/theos-usb/boot dist/theos-pi-usb/boot
   put_kernel target/x86_64-theos/release/theos dist/theos-usb/boot/kernel
+  # (The Raspberry Pi's only when asked, `--kernels --pi`: an ordinary push builds the PC's
+  # alone, and a Pi kernel left from an older build isn't passed off as this one.)
   pik=${PI_TARGET_DIR:-target}/aarch64-unknown-none/release/theos
-  [ -f "$pik" ] && put_kernel "$pik" dist/theos-pi-usb/boot/kernel
+  [ "${2:-}" = --pi ] && [ -f "$pik" ] && put_kernel "$pik" dist/theos-pi-usb/boot/kernel
   # The sticks' boot loaders too, as a release makes them (seconds to build): beside the
   # kernels, for tools/update-stick.sh to put on a stick when it's asked to
   # (THEOS_STICK_LOADER=1). A stick's loader is otherwise left as it is.

@@ -1,0 +1,12 @@
+keeps state
+type New: milk
+press Add
+type New: eggs
+press Add
+type New: half typed
+close
+open again
+press Add
+close
+open again
+close

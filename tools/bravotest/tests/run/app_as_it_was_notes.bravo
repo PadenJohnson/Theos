@@ -1,0 +1,19 @@
+-- A state that was set aside is notes: nothing in them is read as the state, whatever they
+-- say, so an app whose file is still the one that was set aside (Theos's own apps' stay
+-- where they are) opens as it's written.
+
+app "Shares"
+
+state
+    parts: whole = 2
+    title: text = "Sweets"
+end
+
+window "Shares"
+    column
+        label "{title}: 100 shared between {parts} is {100 div parts}"
+        button "More" does
+            parts = parts + 1
+        end
+    end
+end

@@ -1,0 +1,26 @@
+-- An app is as it was when it's opened again: what it remembers is kept a moment after each
+-- thing the person does and when its window is closed. What's marked `fresh` starts as the
+-- program says every time.
+app "Tally"
+
+state
+    total: whole = 0
+    names: list of text = []
+    fresh typed: text = ""
+    fresh opened: whole = 1
+end
+
+window "Tally: {total}"
+    column
+        label "{total} in all, {count(names)} names, typed \"{typed}\", opened {opened}"
+        row
+            field "New" into typed
+            button "Add" does
+                add(change names, typed)
+                total = total + 1
+                typed = ""
+                opened = opened + 1
+            end
+        end
+    end
+end

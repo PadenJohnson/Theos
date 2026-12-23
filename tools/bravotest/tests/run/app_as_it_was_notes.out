@@ -1,0 +1,16 @@
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 2 is 50"
+        button "More"
+[press More]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Shares" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | parts: 3
+    | title: "Sweets"
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 3 is 33"
+        button "More"
+[close]

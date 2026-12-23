@@ -1,0 +1,42 @@
+[store write_file "As it was.txt"]
+    | -- "Shares" stopped as soon as it was opened as it was last used, before anything was done
+    | -- in it. So that it can be opened, it starts as it's written the next time.
+    | -- What it remembered is below, set aside (Theos doesn't read lines that begin like these):
+    | --     parts: 0
+    | --     title: "Marbles"
+[store forget "As it was.txt"]
+(stopped at line 16: something was divided by zero (It had just been opened as it was last used, with nothing done in it yet: what it remembered has been set aside, and it starts as it's written the next time.))
+[opened again]
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 2 is 50"
+        button "More"
+        button "None"
+[press More]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Shares" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | parts: 3
+    | title: "Sweets"
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 3 is 33"
+        button "More"
+        button "None"
+[close]
+[opened again]
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 3 is 33"
+        button "More"
+        button "None"
+[press None]
+(stopped at line 16: something was divided by zero)
+[opened again]
+[window "Shares" 480 by 360]
+    column
+        label "Sweets: 100 shared between 3 is 33"
+        button "More"
+        button "None"
+[close]

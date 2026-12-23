@@ -100,7 +100,7 @@ theos_of() {
 
 # A PC's stick or a Raspberry Pi's: the kernel's processor (ELF machine 0xB7: 64-bit ARM).
 if [ "$(od -An -tx1 -j18 -N1 "$mnt/boot/kernel" | tr -d ' ')" = b7 ]; then
-  kernel=dist/theos-pi-usb/boot/kernel kind="Raspberry Pi" make="tools/make-usb.sh --kernels"
+  kernel=dist/theos-pi-usb/boot/kernel kind="Raspberry Pi" make="tools/make-usb.sh --kernels --pi (or THEOS_PI_TOO=1 with a push)"
 else
   kernel=dist/theos-usb/boot/kernel kind=PC make="tools/make-usb.sh --kernels"
 fi
@@ -109,6 +109,18 @@ if [ ! -f "$kernel" ]; then
   say "this is a $kind stick, but there's no $kernel (run $make first)"
   unmount_all
   exit 1
+fi
+# Only a kernel built from what's checked out goes on a stick: a push builds the PC's alone,
+# and the Raspberry Pi's kernel in dist/ may be one from an older day. (THEOS_STICK_ANY=1 puts
+# on whatever is there.)
+if [ -z "${THEOS_STICK_KERNEL:-}" ] && [ "${THEOS_STICK_ANY:-}" != 1 ]; then
+  built=$(grep -a -o -m1 'THEOS-KERNEL:[0-9a-f]*' "$kernel" 2>/dev/null | head -1 | cut -d: -f2)
+  head=$(git rev-parse HEAD 2>/dev/null)
+  if [ -n "$built" ] && [ -n "$head" ] && [ "${head#"$built"}" = "$head" ]; then
+    say "the $kind kernel in dist/ is Theos $(theos_of "$kernel"), not what's checked out now (${head:0:7}); this stick is left as it is (the $kind's kernel is made by: $make)"
+    unmount_all
+    exit 0
+  fi
 fi
 
 # Keep the stick's last log (and the diagnostics saved with it) if it's one we haven't kept.

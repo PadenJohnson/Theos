@@ -1,0 +1,8 @@
+keeps state
+gives up after 100000
+file As it was.txt
+| start: 5
+| stride: 0
+open again
+press Bigger
+close

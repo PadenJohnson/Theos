@@ -1,0 +1,9 @@
+-- The file Theos keeps an app's state in is Theos's own: no program keeps anything under
+-- its name.
+use store
+
+function main()
+    keep("shopping", 3)
+    show file_names()
+    keep("As it was", 4)
+end

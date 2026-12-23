@@ -1,0 +1,9 @@
+keeps state
+file As it was.txt
+| -- "Shares" stopped as soon as it was opened as it was last used, before anything was done
+| -- in it. So that it can be opened, it starts as it's written the next time.
+| -- What it remembered is below, set aside (Theos doesn't read lines that begin like these):
+| --     parts: 0
+| --     title: "Marbles"
+press More
+close

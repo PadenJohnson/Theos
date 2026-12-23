@@ -1,0 +1,19 @@
+[store write_file "As it was.txt"]
+    | -- "Steps" stopped as soon as it was opened as it was last used, before anything was done
+    | -- in it. So that it can be opened, it starts as it's written the next time.
+    | -- What it remembered is below, set aside (Theos doesn't read lines that begin like these):
+    | --     start: 5
+    | --     stride: 0
+[store forget "As it was.txt"]
+(stopped at line 24: stopped)
+[opened again]
+[window "Steps" 480 by 360]
+    column
+        label "From 0 to 10 by 1: 10 steps"
+        button "Bigger"
+[close]
+[store write_file "As it was.txt"]
+    | -- What "Steps" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | start: 0
+    | stride: 1

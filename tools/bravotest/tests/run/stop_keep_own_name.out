@@ -1,0 +1,4 @@
+[store write_file "shopping.txt"]
+    | 3
+["shopping.txt"]
+(stopped at line 8: "As it was" can't be a name to keep things under)

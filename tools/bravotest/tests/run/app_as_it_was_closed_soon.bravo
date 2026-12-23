@@ -1,0 +1,29 @@
+-- An app closed soon after it was opened keeps what it remembered, though it hadn't
+-- shown its window yet. This one would go round for ever: opened again and left alone, it's
+-- stopped by its steps, what it remembered is set aside, and the third time it opens.
+
+app "Steps"
+
+state
+    start: whole = 0
+    stride: whole = 1
+end
+
+window "Steps"
+    column
+        label "From {start} to {start + 10} by {stride}: {taken(start, stride)} steps"
+        button "Bigger" does
+            stride = stride + 1
+        end
+    end
+end
+
+function taken(start: whole, stride: whole) returns whole
+    var at = start
+    var steps = 0
+    while at < start + 10
+        at = at + stride
+        steps = steps + 1
+    end
+    return steps
+end

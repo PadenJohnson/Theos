@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Pre-push hook. Two kinds of push:
 #
-# - **Ordinary** (main): the PC's and the Raspberry Pi 4's kernels are built (so nothing that
-#   doesn't build goes up), and a Theos USB stick that's plugged in is brought up to date
+# - **Ordinary** (main): the PC's kernel is built as it's shipped (so nothing that doesn't
+#   build goes up), and a Theos USB stick that's plugged in is brought up to date
 #   (tools/update-stick.sh: only its kernel, the user's files untouched, unmounted afterwards).
-#   A few minutes. The release on GitHub isn't touched.
+#   The release on GitHub isn't touched. (Until 23 December 2026 the Raspberry Pi's kernel
+#   was built at every push too, which was half the wait: it's built when a version is
+#   made, and every day's testing is on the ARM kernel anyway. THEOS_PI_TOO=1 git push
+#   builds it as before, and a Pi's stick is then updated too.)
 # - **A release** (a version tag, v0.9, pushed by tools/release.sh): the USB images are made
 #   (the PC's and the Pi's), boot-tested (UEFI and old BIOS; the Pi's in QEMU's ARM machine
 #   when qemu-system-aarch64 is there, on PATH or as $QEMU_AARCH64) and published as the
@@ -44,13 +47,19 @@ took() { echo "pre-push:   ($(( SECONDS - start )) s so far)"; }
 # The two kernels one after the other (the Pi's in a target folder of its own), then the
 # images from them. (Both at once have restarted the Raspberry Pi 4 they were built on.)
 export PI_TARGET_DIR=target/pi
-echo "pre-push: building the PC's and the Raspberry Pi's kernels for ${sha:0:7}..."
+pi_too=0
+if [ -n "$tag" ] || [ "${THEOS_PI_TOO:-}" = 1 ]; then pi_too=1; fi
+if [ $pi_too = 1 ]; then echo "pre-push: building the PC's and the Raspberry Pi's kernels for ${sha:0:7}..."; else echo "pre-push: building the PC's kernel for ${sha:0:7}..."; fi
 cargo build --release > test-out/build-pc.log 2>&1 || fail "the PC's kernel didn't build; see test-out/build-pc.log"
-CARGO_TARGET_DIR=$PI_TARGET_DIR cargo build --release --target aarch64-unknown-none > test-out/build-pi.log 2>&1 || fail "the Raspberry Pi's kernel didn't build; see test-out/build-pi.log"
+if [ $pi_too = 1 ]; then
+  CARGO_TARGET_DIR=$PI_TARGET_DIR cargo build --release --target aarch64-unknown-none > test-out/build-pi.log 2>&1 || fail "the Raspberry Pi's kernel didn't build; see test-out/build-pi.log"
+fi
 took
 if [ -z "$tag" ]; then
-  # An ordinary push: the sticks' kernels from the ones just built, and the stick.
-  tools/make-usb.sh --kernels > test-out/make-kernels.log 2>&1 || fail "the sticks' kernels couldn't be made; see test-out/make-kernels.log"
+  # An ordinary push: the stick's kernel from the one just built, and the stick.
+  kernels=(--kernels)
+  [ $pi_too = 1 ] && kernels+=(--pi)
+  tools/make-usb.sh "${kernels[@]}" > test-out/make-kernels.log 2>&1 || fail "the sticks' kernels couldn't be made; see test-out/make-kernels.log"
   tools/update-stick.sh || echo "pre-push: the stick wasn't updated (see above); the push goes ahead" >&2
   took
   echo "pre-push: built (the USB images are made for a release: tools/release.sh)"

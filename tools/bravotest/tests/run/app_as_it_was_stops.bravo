@@ -1,0 +1,24 @@
+-- What was kept of an app must never leave it unable to open. This one can't live with
+-- `parts` being nothing (as if the program had been changed since, or the file mended
+-- wrongly): it stops as it's opened. What it remembered is set aside, which the stop says,
+-- and the next time it opens as it's written. A stop after the person has done something
+-- is the program's own and that doing's: what was kept before it stays.
+
+app "Shares"
+
+state
+    parts: whole = 2
+    title: text = "Sweets"
+end
+
+window "Shares"
+    column
+        label "{title}: 100 shared between {parts} is {100 div parts}"
+        button "More" does
+            parts = parts + 1
+        end
+        button "None" does
+            parts = 0
+        end
+    end
+end

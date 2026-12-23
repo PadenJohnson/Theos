@@ -270,6 +270,11 @@ struct Out {
     waiting: Option<u64>,
     /// An app that says what closing its window does has been told it's closing.
     closing_told: bool,
+    /// Whether apps' states are kept here (a test's first line: `keeps state`), and whether
+    /// the app has said its state waits to be kept (the next look at the window answers
+    /// that a moment has passed).
+    keeps: bool,
+    settle: bool,
     /// The room an app's window has for a canvas that fills it (a test's `size W H` line
     /// changes it); how tall letters are just now, for saying how wide words are; and the
     /// program's own paper's size, while a canvas is what's drawn on.
@@ -293,7 +298,7 @@ struct Out {
 
 impl Out {
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -354,7 +359,20 @@ impl Host for Out {
     /// An app's window: written down as it is, among what the program shows; what the
     /// person does next is the next line of the `.in` file (`press Add one`, `type Name:
     /// Ann`, `tick Paid`, `close`), and with no line left the window is closed.
+    fn keeps_state(&mut self) -> bool {
+        self.keeps
+    }
+
+    fn state_waits(&mut self) {
+        self.settle = true;
+    }
+
     fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
+        // (The moment after which what the app remembers is kept: here, at once.)
+        if core::mem::take(&mut self.settle) {
+            self.show("[a moment passes]");
+            return Ok(Event::Settled);
+        }
         self.mark();
         self.show(&format!("[window {:?} {} by {}]", title, size.0, size.1));
         fn write(out: &mut Out, things: &[Widget], level: usize) {
@@ -677,6 +695,10 @@ impl Host for Out {
                 }
                 "read_file" => self.files.get(&name).map_or(Value::Nothing, |t| Value::Text(bravo::share::Counted::new(t.clone()))),
                 "forget" => {
+                    // (An app's state set aside is said: no program can forget that file.)
+                    if name == bravo::keep::STATE_FILE {
+                        self.show(&format!("[store forget {:?}]", name));
+                    }
                     self.files.remove(&name);
                     Value::Nothing
                 }
@@ -1141,28 +1163,75 @@ fn told_looked_at(source: &str, answers: &str, look: u32) -> (String, u64) {
     (told, out.looked)
 }
 
-fn told_by(source: &str, lines: bool, answers: &str, limits: Limits, out: &mut Out) -> (String, u32) {
-    out.answers = answers.lines().map(String::from).collect();
-    out.until = Some(Instant::now() + Duration::from_secs(20));
-    let mut text = String::new();
-    match outcome(source, limits, out) {
-        Err(problems) => {
-            for p in problems {
-                let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
-            }
+fn told_by(source: &str, lines: bool, answers: &str, mut limits: Limits, out: &mut Out) -> (String, u32) {
+    // A test's lines may begin by saying that apps' states are kept here (`keeps state`) and
+    // by putting files in the program's folder (`file NAME`, then its lines, each after
+    // `| `); and `open again` on a line of its own runs the program once more, with the
+    // files as the run before left them: an app closed and opened again (also after a run
+    // that stopped). After `keeps state` may come `gives up after N` (an app that was
+    // opened as it was is stopped at N steps in one go with nothing done in it,
+    // `Limits::trial`) and `closed after K asks` (the first run is stopped from outside,
+    // as by its window being closed, the K-th time it asks whether to carry on).
+    let mut said: Vec<&str> = answers.lines().collect();
+    let mut closed_after = None;
+    if said.first() == Some(&"keeps state") {
+        out.keeps = true;
+        said.remove(0);
+        if let Some(n) = said.first().and_then(|l| l.strip_prefix("gives up after ")).and_then(|n| n.parse().ok()) {
+            limits.trial = n;
+            said.remove(0);
         }
-        Ok(stopped) => {
-            for l in &out.lines {
-                let _ = writeln!(text, "{}", l);
+        if let Some(k) = said.first().and_then(|l| l.strip_prefix("closed after ")).and_then(|l| l.strip_suffix(" asks")).and_then(|k| k.parse().ok()) {
+            closed_after = Some(k);
+            said.remove(0);
+        }
+    }
+    while let Some(name) = said.first().and_then(|l| l.strip_prefix("file ")) {
+        let name = name.to_string();
+        said.remove(0);
+        let mut words = String::new();
+        while let Some(l) = said.first().and_then(|l| l.strip_prefix("| ").or((*l == "|").then_some(""))) {
+            words.push_str(l);
+            words.push('\n');
+            said.remove(0);
+        }
+        out.files.insert(name, words);
+    }
+    let mut text = String::new();
+    let mut shown = 0;
+    for (k, run) in said.split(|l| *l == "open again").enumerate() {
+        if k > 0 {
+            out.lines.push(String::from("[opened again]"));
+            (out.waiting, out.closing_told, out.settle) = (None, false, false);
+            out.clock_due.clear();
+        }
+        out.answers = run.iter().map(|l| l.to_string()).collect();
+        out.until = Some(Instant::now() + Duration::from_secs(20));
+        if out.keeps {
+            out.asks = closed_after.take();
+        }
+        match outcome(source, limits, out) {
+            Err(problems) => {
+                for p in problems {
+                    let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
+                }
+                break;
             }
-            match stopped {
-                Some(s) if lines => {
-                    let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
+            Ok(stopped) => {
+                for l in &out.lines[shown..] {
+                    let _ = writeln!(text, "{}", l);
                 }
-                Some(s) => {
-                    let _ = writeln!(text, "(stopped: {})", s.message);
+                shown = out.lines.len();
+                // (A stop ends that run; an app can be opened again after one.)
+                match stopped {
+                    Some(s) if lines => {
+                        let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
+                    }
+                    Some(s) => {
+                        let _ = writeln!(text, "(stopped: {})", s.message);
+                    }
+                    None => {}
                 }
-                None => {}
             }
         }
     }

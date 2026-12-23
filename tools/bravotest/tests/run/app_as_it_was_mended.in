@@ -1,0 +1,20 @@
+keeps state
+file As it was.txt
+| -- a person's note at the top
+| total: "seven"
+| gone: [1, 2, 3]
+| names: [
+|     "a",
+|     "b",
+| ]
+| level: 4
+| broken: [1, 2
+| last: 9
+| items: [
+|     Item(name: "Milk", price: 1.25),
+|     Item(name: "Eggs"),
+| ]
+| never: 99
+| level: 1000
+press More
+close

@@ -1,0 +1,35 @@
+[window "Mended" 480 by 360]
+    column
+        label "total 1, names 2, level 4, broken 1, last 9"
+        label "items 2, missing \"as written\", never 5"
+        label "Milk at 1.25"
+        label "Eggs at 0"
+        button "More"
+[press More]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Mended" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | total: 1
+    | names: [
+    |     "a",
+    |     "b",
+    | ]
+    | level: 5
+    | broken: [
+    |     7,
+    | ]
+    | last: 9
+    | items: [
+    |     Item(name: "Milk", price: 1.25),
+    |     Item(name: "Eggs", price: 0.0),
+    | ]
+    | missing: "as written"
+[window "Mended" 480 by 360]
+    column
+        label "total 1, names 2, level 5, broken 1, last 9"
+        label "items 2, missing \"as written\", never 5"
+        label "Milk at 1.25"
+        label "Eggs at 0"
+        button "More"
+[close]

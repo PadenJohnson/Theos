@@ -1,0 +1,100 @@
+[window "Tally: 0" 480 by 360]
+    column
+        label "0 in all, 0 names, typed \"\", opened 1"
+        row
+            field "New": ""
+            button "Add"
+[type New: milk]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Tally" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | total: 0
+    | names: []
+[window "Tally: 0" 480 by 360]
+    column
+        label "0 in all, 0 names, typed \"milk\", opened 1"
+        row
+            field "New": "milk"
+            button "Add"
+[press Add]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Tally" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | total: 1
+    | names: [
+    |     "milk",
+    | ]
+[window "Tally: 1" 480 by 360]
+    column
+        label "1 in all, 1 names, typed \"\", opened 2"
+        row
+            field "New": ""
+            button "Add"
+[type New: eggs]
+[a moment passes]
+[window "Tally: 1" 480 by 360]
+    column
+        label "1 in all, 1 names, typed \"eggs\", opened 2"
+        row
+            field "New": "eggs"
+            button "Add"
+[press Add]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Tally" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | total: 2
+    | names: [
+    |     "milk",
+    |     "eggs",
+    | ]
+[window "Tally: 2" 480 by 360]
+    column
+        label "2 in all, 2 names, typed \"\", opened 3"
+        row
+            field "New": ""
+            button "Add"
+[type New: half typed]
+[a moment passes]
+[window "Tally: 2" 480 by 360]
+    column
+        label "2 in all, 2 names, typed \"half typed\", opened 3"
+        row
+            field "New": "half typed"
+            button "Add"
+[close]
+[opened again]
+[window "Tally: 2" 480 by 360]
+    column
+        label "2 in all, 2 names, typed \"\", opened 1"
+        row
+            field "New": ""
+            button "Add"
+[press Add]
+[a moment passes]
+[store write_file "As it was.txt"]
+    | -- What "Tally" was like when it was last used: Theos keeps it here, and the app is the
+    | -- same when it's opened again. Each line is something the program's `state` remembers.
+    | total: 3
+    | names: [
+    |     "milk",
+    |     "eggs",
+    |     "",
+    | ]
+[window "Tally: 3" 480 by 360]
+    column
+        label "3 in all, 3 names, typed \"\", opened 2"
+        row
+            field "New": ""
+            button "Add"
+[close]
+[opened again]
+[window "Tally: 3" 480 by 360]
+    column
+        label "3 in all, 3 names, typed \"\", opened 1"
+        row
+            field "New": ""
+            button "Add"
+[close]
