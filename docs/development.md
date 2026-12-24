@@ -133,6 +133,7 @@ may point the other way now.)
 - [A PC's processor's own code for a shader, and a picture lookup that can't stop an app (2026-12-23, evening)](#a-pcs-processors-own-code-for-a-shader-and-a-picture-lookup-that-cant-stop-an-app-2026-12-23-evening)
 - [The Clock as it was: a timer and a stopwatch that go on without it (2026-12-23, night, later)](#the-clock-as-it-was-a-timer-and-a-stopwatch-that-go-on-without-it-2026-12-23-night-later)
 - [Whole file systems in Bravo: CDs, DVDs, the Mac's and Windows' drives, partition tables (2026-12-24)](#whole-file-systems-in-bravo-cds-dvds-the-macs-and-windows-drives-partition-tables-2026-12-24)
+- [Reading aloud's words in Bravo (2026-12-24, night)](#reading-alouds-words-in-bravo-2026-12-24-night)
 
 **Games and 3D**
 
@@ -7498,6 +7499,43 @@ that back, and isn't worth its trouble yet.
 Not tried on a real disc, a real Mac's drive, or (this way) a real Windows drive. About 170 lines nobody used went as well (a text
 box from before the apps were programs of their own, `textarea.rs`, is another 346): found
 by building everything with nothing allowed to be unused.
+
+## Reading aloud's words in Bravo (2026-12-24, night)
+
+What a voice says isn't what's written: "Dr. Smith paid $1.01 at 3:05" is nine words, three of
+them nowhere on the page. The 1,790 lines of Rust that knew how were `speech/text.rs` (where
+sentences end; numbers, years, money, times, percentages, ordinals, Roman numerals and
+abbreviations into words; a word's stress), `rules.rs` (the US Navy's 310 letter-to-sound
+rules of 1976), `words.rs` (311 words those get wrong) and `ipa.rs` (a word in the phonetic
+alphabet a natural voice takes, from a dictionary of 124,099). They're `parts/speaking.bravo`
+now, with the rules and the words as lists in files of their own (`speaking_rules.bravo`,
+`speaking_words.bravo`), which is where to put right how Theos says something. 99 lines of
+Rust are left, which ask.
+
+**Letters.** What a letter, a digit, a capital or a space is, in every alphabet, wasn't
+something a part could ask; `characters.bravo` has it for this part and the next that take
+writing apart, from tables made from Unicode's own.
+
+**A sentence at a time.** The Rust worked a whole text out before the first word was said. Now
+a text is split into sentences at once, and each one's sounds are made when its turn comes
+(on the main core, before the voice makes them sound on another).
+
+**Held to the Rust** (`bravotest speaking`): every character of Unicode; every word of the
+dictionary looked up, and a fifth of them said by the rules alone; Theos's own documentation
+and 1,200 pieces of writing made up of everything that's said otherwise than it's written:
+over 30,000 sentences, each its words, its place, every sound with its stress and pause, and
+its IPA. All the same the first time it was run. Of fourteen mistakes then planted, eight went
+uncaught until sentences long enough to be split, numbers past 63 bits and a few short words
+were added to what's made up; the two still uncaught change nothing that's said.
+
+**How long it takes** (Raspberry Pi 4): 100,000 characters split into 1,525 sentences in 127 ms,
+where the Rust took 121 for the splitting and all the sounds; then 4.3 ms for a sentence
+(3.6 without the IPA), 57 times the Rust's, most of it the rules made ready again for each
+sentence. A sentence takes seconds to say.
+
+**In the kernel** (the ARM one, in the test machine): both test sentences read with the natural
+voice (`saytest`), and a speech recogniser that listened wrote them down but for two small
+words ("canoe" as "can", "glue" as "blue"). Not tried on a real computer.
 
 # Games and 3D
 
