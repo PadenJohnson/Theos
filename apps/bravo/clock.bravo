@@ -39,7 +39,8 @@ end
 -- for `timer_set` seconds, and is going (to end at `timer_end`) or paused (with
 -- `timer_left`). The stopwatch is going (since `watch_start`) or not, with what it had
 -- counted before, and the time at each lap. Times are `seconds()`: how long the Clock has
--- been open.
+-- been open. `timer_line` and `watch_lines` are how Clock.txt has the two (`alarms.bravo`),
+-- by moments that mean the same when the Clock is opened again.
 record Clock
     alarms: list of Alarm
     file: text
@@ -57,6 +58,8 @@ record Clock
     watch_start: number
     watch_before: number
     laps: list of number
+    timer_line: text
+    watch_lines: text
 end
 
 -- Where something is in the window.
@@ -107,24 +110,6 @@ function watch_words(t: number) returns text
 end
 
 -- How long the timer is set for: "5 minutes".
-function set_words(s: whole) returns text
-    let minutes = s div 60
-    let secs = s mod 60
-    if minutes is 0 then
-        return "{secs} seconds"
-    end
-    if secs is not 0 then
-        return "{minutes} min {secs} s"
-    end
-    if minutes is 1 then
-        return "1 minute"
-    end
-    if minutes is 60 then
-        return "1 hour"
-    end
-    return "{minutes} minutes"
-end
-
 function repeat_words(k: whole) returns text
     when k
         is 1
@@ -184,22 +169,112 @@ end
 -- ---- the alarms, as Clock.txt keeps them ------------------------------------------------
 -- (Read and written by alarms.bravo, which Theos itself uses to ring them every minute.)
 
--- The alarms put in order and written down.
+-- The moment it is, by the clock on the wall (`moment`). (Read again if the seconds went
+-- round between one word and the next: it would be a minute off.)
+function wall() returns whole
+    let first = moment(year(), month(), day(), hour(), minute(), second())
+    let again = moment(year(), month(), day(), hour(), minute(), second())
+    if again - first > 1 or again < first then
+        return moment(year(), month(), day(), hour(), minute(), second())
+    end
+    return again
+end
+
+-- The timer as Clock.txt has it (nothing, for one that's only set as it is to begin with).
+function timer_words(c: Clock, now: number) returns text
+    if c.timing then
+        let left = c.timer_end - now
+        return "timer going {c.timer_set} {round(number(wall()) + left)} {uptime() + left}\n"
+    end
+    if c.paused then
+        return "timer paused {c.timer_set} {c.timer_left}\n"
+    end
+    if c.timer_set is 300 then
+        return ""
+    end
+    return "timer set {c.timer_set}\n"
+end
+
+-- The stopwatch and its laps as Clock.txt has them.
+function watch_kept(c: Clock, now: number) returns text
+    var out = ""
+    if c.watching then
+        let ago = now - c.watch_start
+        out = "watch going {c.watch_before} {round(number(wall()) - ago)} {uptime() - ago}\n"
+    else if c.watch_before > 0.0 then
+        out = "watch stopped {c.watch_before}\n"
+    end
+    if count(c.laps) > 0 then
+        out = out & "laps"
+        for each lap in c.laps
+            out = out & " {lap}"
+        end
+        out = out & "\n"
+    end
+    return out
+end
+
+-- What was done kept, if it changed anything Clock.txt has: at once, so nothing is lost
+-- with the power; and Theos rings the timer from there, the Clock closed or not.
+function kept_now(given: Clock, before: Clock, now: number) returns Clock
+    var c = given
+    if c.timing is not before.timing or c.paused is not before.paused or c.timer_set is not before.timer_set then
+        c.timer_line = timer_words(c, now)
+    end
+    if c.watching is not before.watching or c.watch_before is not before.watch_before or count(c.laps) is not count(before.laps) then
+        c.watch_lines = watch_kept(c, now)
+    end
+    var file = alarms_file(c.alarms) & c.timer_line & c.watch_lines
+    if c.tab is not 1 then
+        file = file & "tab {c.tab}\n"
+    end
+    if file is not c.file then
+        c.file = file
+        write_file("Clock.txt", file)
+    end
+    return c
+end
+
+-- The timer as Clock.txt has it now.
+function with_timer(given: Clock, file: text, now: number) returns Clock
+    var c = given
+    let timer = timer_in(file, wall(), uptime())
+    c.timer_set = timer.set
+    c.timing = timer.going
+    c.timer_end = now + timer.left
+    c.paused = timer.paused
+    c.timer_left = timer.left
+    c.timer_line = ""
+    if count(line_of(file, "timer")) > 0 then
+        c.timer_line = join(line_of(file, "timer"), " ") & "\n"
+    end
+    busy(c.timing)
+    return c
+end
+
+-- The alarms put in order (`kept_now` writes them down).
 function saved(given: Clock) returns Clock
     var c = given
     c.alarms = in_order(c.alarms)
-    c.file = alarms_file(c.alarms)
-    write_file("Clock.txt", c.file)
     return c
 end
 
 -- The Clock as it is when it's opened.
 function opened() returns Clock
     let file = read_file("Clock.txt") or else ""
-    return Clock(
+    let now = seconds()
+    let watch = watch_in(file, wall(), uptime())
+    var watch_lines = ""
+    for each kind in ["watch", "laps"]
+        if count(line_of(file, kind)) > 0 then
+            watch_lines = watch_lines & join(line_of(file, kind), " ") & "\n"
+        end
+    end
+    -- (A stopwatch that's going goes on from what it has counted by now.)
+    let clock = Clock(
         alarms: read_alarms(file),
         file: file,
-        tab: 1,
+        tab: tab_in(file),
         making: Making(which: 0, hour: 7, minute: 0, name: "", repeats: 1),
         asking: false,
         gone: nothing,
@@ -209,11 +284,14 @@ function opened() returns Clock
         timer_end: 0.0,
         paused: false,
         timer_left: 0.0,
-        watching: false,
-        watch_start: 0.0,
-        watch_before: 0.0,
-        laps: [],
+        watching: watch.going,
+        watch_start: now,
+        watch_before: watch.counted,
+        laps: watch.laps,
+        timer_line: "",
+        watch_lines: watch_lines,
     )
+    return with_timer(clock, file, now)
 end
 
 -- ---- the timer and the stopwatch --------------------------------------------------------
@@ -237,7 +315,7 @@ function watch_time(c: Clock, now: number) returns number
 end
 
 -- The timer started, paused, or carried on with. (While it's going the Clock is at work:
--- closing it only hides it, so that it still rings.)
+-- closing it only hides it. Theos rings the timer either way, and after a restart.)
 function timer_pressed(given: Clock, now: number) returns Clock
     var c = given
     if c.timing then
@@ -277,24 +355,27 @@ function watch_pressed(given: Clock, now: number) returns Clock
     return c
 end
 
--- The time came round: the timer rings if it's done.
+-- The time came round. Theos rings a timer that's done, from Clock.txt, and writes there
+-- that it's over (`looked_again`). Where it hasn't in two seconds there's no Theos storage
+-- to keep a file in, and the Clock rings it.
 function ticked(given: Clock, now: number) returns Clock
     var c = given
-    if c.timing and now >= c.timer_end then
+    if c.timing and now >= c.timer_end + 2.0 then
         c = timer_reset(c)
         sound_alarm("Timer done ({set_words(c.timer_set)})")
     end
     return c
 end
 
--- Every second: the timer, and the alarms read again if Theos changed Clock.txt (an alarm
--- for once that rang is off now).
+-- Every second: the timer, and the alarms and the timer read again if Theos changed
+-- Clock.txt (an alarm for once that rang is off now; a timer that rang is over).
 function looked_again(given: Clock, now: number) returns Clock
     var c = ticked(given, now)
     if have file = read_file("Clock.txt") then
         if file is not c.file then
             c.alarms = read_alarms(file)
             c.file = file
+            c = with_timer(c, file, now)
         end
     end
     return c
@@ -976,9 +1057,8 @@ end
 -- ---- the window -------------------------------------------------------------------------
 
 state
-    -- (`fresh`: made anew each time the app is opened. All of what this app remembers is in
-    -- the one record, with what it reads from its files, so none of it is kept from one
-    -- time to the next until that's parted from what the person was doing.)
+    -- (`fresh`: made anew each time the app is opened, from Clock.txt, which has all the
+    -- Clock remembers: the alarms, the timer, the stopwatch and its laps, and the tab.)
     fresh clock: Clock = opened()
 end
 
@@ -986,22 +1066,26 @@ window "Clock" size 640 by 520
     canvas fills
         draw(clock)
     pressed x, y does
-        clock = pressed_at(clock, x, y, room_wide(), room_tall(), seconds())
+        clock = kept_now(
+            pressed_at(clock, x, y, room_wide(), room_tall(), seconds()),
+            clock,
+            seconds(),
+        )
     end
     typed key does
-        clock = key_pressed(clock, key, seconds())
+        clock = kept_now(key_pressed(clock, key, seconds()), clock, seconds())
     end
     every 1 seconds does
-        clock = looked_again(clock, seconds())
+        clock = kept_now(looked_again(clock, seconds()), clock, seconds())
     end
     -- (The stopwatch shows tenths, and the timer rings on time.)
     if clock.watching and clock.tab is 3 then
         every 0.1 seconds does
-            clock = ticked(clock, seconds())
+            clock = kept_now(ticked(clock, seconds()), clock, seconds())
         end
     else if clock.timing then
         every 0.25 seconds does
-            clock = ticked(clock, seconds())
+            clock = kept_now(ticked(clock, seconds()), clock, seconds())
         end
     end
 end

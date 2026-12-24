@@ -981,6 +981,7 @@ impl Hand {
             "second" => second as i64,
             "weekday" => return Ok(Value::Text(Counted::new(String::from(crate::bravo::kit::weekday(year as i64, month as i64, day as i64))))),
             "hours24" => return Ok(Value::Truth(theos_app::text::clock24())),
+            "uptime" => return Ok(Value::Number(theos_app::cpu::now_us() as f64 / 1_000_000.0)),
             "sunrise" | "sunset" | "daylight" => {
                 use theos_app::abi::about;
                 let which = match function {
