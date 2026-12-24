@@ -252,11 +252,6 @@ impl VideosApp {
         self.player.as_ref().is_some_and(|p| p.play.is_some())
     }
 
-    /// The player fills the whole screen.
-    pub fn fullscreen(&self) -> bool {
-        self.fullscreen && self.player.is_some()
-    }
-
     /// Find every video in Theos storage, on the boot drive, on USB drives and on phones.
     pub fn opened(&mut self, storage: &mut Storage, usb: &mut Usb) {
         if self.player.is_some() {
@@ -583,12 +578,6 @@ impl VideosApp {
         true
     }
 
-    /// The video open in the player: its file's name and size.
-    pub fn now_playing(&self) -> Option<(String, u64)> {
-        let it = self.items.get(self.player.as_ref()?.item)?;
-        Some((it.name.clone(), it.size))
-    }
-
     /// Where a video was stopped last time, if part way through.
     fn resume_at(&self, i: usize) -> Option<u64> {
         let it = self.items.get(i)?;
@@ -608,17 +597,6 @@ impl VideosApp {
                 Some((String::from(p.next()?), size, ms))
             })
             .collect();
-    }
-
-    pub fn resume_loaded(&self) -> bool {
-        self.resume_loaded
-    }
-
-    /// Someone else is using the computer: their places are read when Videos next opens.
-    pub fn forget_resume(&mut self) {
-        self.resume.clear();
-        self.resume_loaded = false;
-        self.resume_changed = false;
     }
 
     /// The places to save, if they changed.
@@ -1137,11 +1115,6 @@ impl VideosApp {
 
     pub fn closed(&mut self) {
         self.close_player();
-    }
-
-    /// What changed in the last tick (picture, controls), for the desktop's fast redraw.
-    pub fn take_dirty(&mut self) -> Option<Rect> {
-        self.dirty.take()
     }
 }
 

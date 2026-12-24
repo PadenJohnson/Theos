@@ -241,17 +241,6 @@ pub fn heart(c: &mut Canvas, cx: i32, cy: i32, size: i32, color: u32) {
 }
 
 impl Photos {
-    /// How a finger moving on Photos acts (touch screens): the grid scrolls, a photo being
-    /// viewed swipes to the next one, the editor takes drags.
-    pub fn touch_kind(&self) -> crate::touch::Kind {
-        match self.mode {
-            _ if self.editor.is_some() => crate::touch::Kind::Drag,
-            Mode::Grid => crate::touch::Kind::Scroll,
-            // Zoomed in, a finger moves the photo around.
-            Mode::View(_) if self.zoom > 100 => crate::touch::Kind::Drag,
-            Mode::View(_) => crate::touch::Kind::Pages,
-        }
-    }
 }
 
 pub struct Photos {
@@ -712,11 +701,6 @@ impl Photos {
 
     /// Favorites and albums from the library (Favorites.txt: a "folder/name" per line;
     /// Albums.txt: "[Album name]" then its photos a line each).
-    /// Favourites and albums are in use (the library is shown).
-    pub fn has_collections(&self) -> bool {
-        self.collections
-    }
-
     pub fn set_collections(&mut self, favorites: Option<&str>, albums: Option<&str>) {
         self.collections = true;
         self.favorites = favorites.unwrap_or("").lines().map(|l| String::from(l.trim())).filter(|l| !l.is_empty()).collect();
@@ -1362,17 +1346,6 @@ impl Photos {
     /// Photo `i` is ready to look at full size (Edit, Print and so on can be used).
     fn has_full(&self, i: usize) -> bool {
         matches!(self.photos.get(i).map(|p| &p.state), Some(State::Ready { image: Some(_), .. }))
-    }
-
-    /// A drive went away: photos from it that weren't loaded yet can't be anymore.
-    pub fn drive_removed(&mut self, gone: &dyn Fn(u32) -> bool) {
-        for p in &mut self.photos {
-            if let (State::Pending, Source::Usb { drive, .. }) = (&p.state, &p.source) {
-                if gone(*drive) {
-                    p.state = State::Failed("Unplugged - open it again");
-                }
-            }
-        }
     }
 
     fn loaded(&self) -> usize {

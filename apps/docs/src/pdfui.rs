@@ -1090,16 +1090,6 @@ fn blit(c: &mut Canvas, src: &Canvas, x: i32, y: i32) {
     c.blit(src, x, y);
 }
 
-#[allow(dead_code)]
-fn blit_slow(c: &mut Canvas, src: &Canvas, x: i32, y: i32) {
-    for row in 0..src.h as i32 {
-        let yy = y + row;
-        for col in 0..src.w as i32 {
-            c.blend(x + col, yy, src.px[(row * src.w as i32 + col) as usize], 255);
-        }
-    }
-}
-
 fn line(c: &mut Canvas, a: (f32, f32), b: (f32, f32), col: u32) {
     let n = ((b.0 - a.0).abs().max((b.1 - a.1).abs()) as i32).max(1);
     for k in 0..=n {

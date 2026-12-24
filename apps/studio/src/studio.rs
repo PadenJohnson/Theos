@@ -620,11 +620,6 @@ impl Studio {
         }
     }
 
-    /// The shortcut with the window closed: start once the engine is going.
-    pub fn start_soon(&mut self) {
-        self.start_soon = true;
-    }
-
     /// Pause or carry on (Ctrl+Alt+P).
     pub fn toggle_pause(&mut self) {
         if self.state != State::Recording {

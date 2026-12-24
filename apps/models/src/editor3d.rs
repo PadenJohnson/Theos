@@ -592,11 +592,6 @@ impl Editor3d {
         (self.rendered && self.picture.unfinished(SAMPLES)) || self.falling.is_some()
     }
 
-    /// A picture was saved into Photos since this was last asked.
-    pub fn take_saved(&mut self) -> bool {
-        core::mem::take(&mut self.saved)
-    }
-
     /// The mouse has been taken by a drag or a transform: every move comes here.
     pub fn captured(&self) -> bool {
         self.drag.is_some() || self.transform.is_some()

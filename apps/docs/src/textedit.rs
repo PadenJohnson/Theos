@@ -332,9 +332,6 @@ impl TextEd {
     pub fn line_text(&self, line: usize) -> Option<String> {
         self.lines.get(line).map(|l| l.iter().collect())
     }
-    pub fn shift_held(&self) -> bool {
-        self.keys.shift
-    }
 
     /// A number that's different after every change to the text.
     pub fn stamp(&self) -> u64 {

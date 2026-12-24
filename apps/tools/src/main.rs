@@ -59,9 +59,6 @@ pub mod sim;
 #[path = "../../../src/spell.rs"]
 mod spell;
 #[allow(dead_code)]
-#[path = "../../../src/textarea.rs"]
-mod textarea;
-#[allow(dead_code)]
 #[path = "../../../src/textfield.rs"]
 mod textfield;
 

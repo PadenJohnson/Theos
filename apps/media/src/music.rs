@@ -311,11 +311,6 @@ impl MusicApp {
         Some(if s.artist.is_empty() { format!("Music - {}", s.title) } else { format!("Music - {} - {}", s.title, s.artist) })
     }
 
-    /// The songs have been looked for.
-    pub fn scanned(&self) -> bool {
-        self.scanned
-    }
-
     /// Every song that can be played (for the Sound Editor's list): name, place, where.
     /// Play one song by its file (from the Applications menu's search), then the songs after
     /// it in the list. False if it isn't among the songs.
@@ -1257,15 +1252,6 @@ impl MusicApp {
             }
             let _ = usb;
         }
-    }
-
-    /// Someone else is using the computer: the last person's playlists saved, theirs read
-    /// from `file` next time.
-    pub fn for_person(&mut self, storage: &mut Storage, usb: &mut Usb, file: String) {
-        self.save_playlists(storage, usb);
-        self.playlists.clear();
-        self.pl_loaded = false;
-        self.pl_file = file;
     }
 
     pub fn closed(&mut self) {
