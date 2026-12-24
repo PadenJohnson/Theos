@@ -2585,7 +2585,7 @@ impl Files {
                     .iter()
                     .enumerate()
                     .filter(|(_, (name, _))| crate::movie::media_kind(name) == Some(crate::movie::Kind::Photo))
-                    .map(|(i, (name, bytes))| crate::fs::DirEntry { name: name.clone(), is_dir: false, size: bytes.len() as u64, first_cluster: i as u32, contiguous: true, loc: Vec::new(), mtime: 0 })
+                    .map(|(i, (name, bytes))| crate::fs::DirEntry { name: name.clone(), is_dir: false, size: bytes.len() as u64, first_cluster: i as u32, loc: Vec::new(), mtime: 0 })
                     .collect();
                 drop(files);
                 list_or!(Ok::<_, FsError>(photos), Origin::Loaded)
@@ -3029,7 +3029,7 @@ impl Hosted {
                         Source::Memory(b) => {
                             let files = crate::movie::BOOT_FILES.lock();
                             let Some(k) = files.iter().position(|(_, f)| f.as_ptr() == b.as_ptr()) else { continue };
-                            let e = crate::fs::DirEntry { name: files[k].0.clone(), is_dir: false, size: b.len() as u64, first_cluster: k as u32, contiguous: true, loc: Vec::new(), mtime: 0 };
+                            let e = crate::fs::DirEntry { name: files[k].0.clone(), is_dir: false, size: b.len() as u64, first_cluster: k as u32, loc: Vec::new(), mtime: 0 };
                             drop(files);
                             body.u8(2);
                             self.files.put(&mut body, Origin::Loaded, e);

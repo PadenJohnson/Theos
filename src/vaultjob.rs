@@ -80,7 +80,7 @@ pub fn locked() -> bool {
 pub fn entries(folder: &str) -> Vec<DirEntry> {
     let open = OPEN.lock();
     let Some(v) = open.as_ref() else { return Vec::new() };
-    v.list(folder).into_iter().map(|s| DirEntry { name: s.name, is_dir: s.is_dir, size: s.size, first_cluster: 0, contiguous: false, loc: Vec::new(), mtime: s.time }).collect()
+    v.list(folder).into_iter().map(|s| DirEntry { name: s.name, is_dir: s.is_dir, size: s.size, first_cluster: 0, loc: Vec::new(), mtime: s.time }).collect()
 }
 
 /// "12 files, 3.4 MB kept in 1.2 MB (64% less)", or None if it isn't open.

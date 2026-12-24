@@ -3,10 +3,9 @@
 -- record, the short name chosen as Windows chooses it; exFAT's File, Stream and Name records
 -- with the name's hash and the set's checksum), where in a folder a name's records are and
 -- where there's room for new ones, a FAT's entries packed as FAT12, FAT16 and FAT32 pack
--- them, exFAT's up-case table, and a fresh exFAT volume's layout and first sectors. One of the kernel's parts: `src/fs/fat.rs` and
--- `exfat.rs` read and write the sectors, in the order they did, and keep what they keep
--- (the allocation bitmap and its search, the cache); `tools/bravotest` holds the disks they
--- leave against the Rust's.
+-- them, exFAT's up-case table, and a fresh exFAT volume's layout and first sectors. A file of
+-- functions for the two file systems themselves (`fatdrive.bravo`, `exfat.bravo`), which
+-- write the volume.
 
 use machine
 use "fat"

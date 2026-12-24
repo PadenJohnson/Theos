@@ -1456,7 +1456,7 @@ impl Usb {
             }
             let (start, len) = fs::part::write_single_mbr(&mut dev, used, 0x07)?;
             let serial = crate::rtc::fat_timestamp() ^ blocks as u32;
-            fs::exfat::format(&mut dev, start, len, label, serial)?;
+            fs::told::format(&mut dev, start, len, label, serial)?;
             d.volumes = fs::probe(&mut dev, blocks);
         }
         kprintln!("usb: drive {} erased and formatted ({} of {} blocks), {} volume(s)", drive, used, blocks, d.volumes.len());

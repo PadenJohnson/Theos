@@ -91,7 +91,6 @@ impl AudioCd {
                     is_dir: false,
                     size: self.header(t).len() as u64 + t.sectors as u64 * RAW as u64,
                     first_cluster: t.start,
-                    contiguous: true,
                     loc: Vec::new(),
                     mtime: 0,
                 }

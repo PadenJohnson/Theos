@@ -1,0 +1,1252 @@
+-- exFAT: bigger memory cards and USB sticks, and Theos's own storage, where the family's files
+-- are kept. The volume read from end to end, and everything that's done to a file or folder on
+-- it: added, whole or a piece at a time; deleted, with all that's in it; renamed and moved;
+-- and the volume's health looked at and put right.
+--
+-- A file's clusters are in a row wherever there's room (then the FAT says nothing of them), else
+-- a chain in the FAT as FAT32's are. A map of a bit for each cluster says which are in use. The
+-- order everything's written in keeps what's there safe when the power goes: a new file's bytes
+-- go into free clusters, then the map and the FAT are told, and only then is its name put in
+-- its folder, its first record last (without which the rest aren't looked at). At worst some
+-- clusters are left marked with nothing in them, which the look at its health gives back. The
+-- order is the Rust's that did this before (`tools/bravotest` holds what's on the drive after
+-- every write to it).
+--
+-- One of the kernel's parts, which `src/fs/told.rs` asks (`volume.bravo` says what). What the
+-- bytes mean is in `fat.bravo`, and what's written worked out in `fatwrite.bravo`.
+
+use machine
+use drive
+use "volume"
+use "fat"
+use "fatwrite"
+
+-- An open volume: its geometry. And, once files are to be added to it (`made_ready`): the map
+-- of clusters in use, a bit each, and which clusters the map itself is in; the volume's own
+-- table of small letters to capitals; for every capital, the one or two letters that become it
+-- (-1: any may, there are more, or none); which clusters that table is in; how many clusters
+-- are free; and where to look for free ones next.
+record Volume
+    geo: ExGeometry
+    ready: truth
+    bits: list of byte
+    bits_in: list of whole
+    capital_of: list of int32
+    from_one: list of int32
+    from_other: list of int32
+    table_in: list of whole
+    free: whole
+    hint: whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+function recognised() returns truth
+    if have b = read_drive(0, 512) then
+        return is_exfat(b)
+    end
+    return false
+end
+
+function mounted(sectors: whole, block: whole) returns maybe Mounted
+    if have b = read_drive(0, 512) then
+        if have geo = exfat_geometry(b, block) then
+            var label = ""
+            let chain = try folder_chain(geo, geo.root_cluster, false, 0) else []
+            let raw = try bytes_in(geo, chain) else []
+            if count(raw) > 0 then
+                label = exfat_label(raw)
+            end
+            return Mounted(
+                volume: Volume(
+                    geo: geo,
+                    ready: false,
+                    bits: [],
+                    bits_in: [],
+                    capital_of: [],
+                    from_one: [],
+                    from_other: [],
+                    table_in: [],
+                    free: 0,
+                    hint: 2,
+                ),
+                label: label,
+                size: shift_left(geo.sectors, geo.sector_shift),
+                root: Entry(
+                    name: "",
+                    folder: true,
+                    size: 0,
+                    first: geo.root_cluster,
+                    place: [],
+                    changed: 0,
+                ),
+                said: "",
+            )
+        end
+    end
+    return nothing
+end
+
+-- Files are added to any of them.
+function refused(v: Volume) returns text
+    return ""
+end
+
+function cluster_long(v: Volume) returns whole
+    return unit_of(v.geo)
+end
+
+function unit_of(geo: ExGeometry) returns whole
+    return shift_left(1, geo.sector_shift + geo.cluster_shift)
+end
+
+-- Where on the volume a cluster begins, and where its entry in the FAT is.
+function cluster_place(geo: ExGeometry, c: whole) returns whole
+    return shift_left(geo.heap_start + shift_left(c - 2, geo.cluster_shift), geo.sector_shift)
+end
+
+function entry_place(geo: ExGeometry, c: whole) returns whole
+    return shift_left(geo.fat_start, geo.sector_shift) + c * 4
+end
+
+function can_be(geo: ExGeometry, c: whole) returns truth
+    return c >= 2 and c < geo.clusters + 2
+end
+
+-- ---- clusters -----------------------------------------------------------------------------------------
+
+-- Clusters are kept as runs: two numbers each, the first and how many in a row.
+
+function add_run(change out: list of whole, first: whole, many: whole)
+    let n = count(out)
+    if n >= 2 and out[n - 1] + out[n] is first then
+        out[n] = out[n] + many
+    else
+        add(change out, first)
+        add(change out, many)
+    end
+end
+
+function many_in(runs: list of whole) returns whole
+    var many = 0
+    for k from 2 to count(runs) step 2
+        many = many + runs[k]
+    end
+    return many
+end
+
+-- 32 KB of the FAT with a cluster's entry in it, where the drive can read that, else the sector
+-- the entry is in, else the entry by itself.
+record Window
+    at: whole
+    bytes: list of byte
+end
+
+function window_of(geo: ExGeometry, c: whole) returns Window can fail
+    let base = shift_left(geo.fat_start, geo.sector_shift)
+    for each long in [32768, 512]
+        let at = c * 4 - c * 4 mod long
+        if have b = read_drive(base + at, long) then
+            return Window(at: at, bytes: b)
+        end
+    end
+    return Window(at: c * 4, bytes: try taken(base + c * 4, 4))
+end
+
+-- The first `most` clusters of a file (fewer: its chain ends before): `in_a_row`, as its
+-- records say when it has no chain in the FAT.
+function chain_of(geo: ExGeometry, first: whole, in_a_row: truth, most: whole) returns list of whole can fail
+    var out: list of whole = []
+    try chain_into(change out, geo, first, in_a_row, most)
+    return out
+end
+
+-- The same put in `out` as it's followed: as far as that went, if it fails.
+function chain_into(change out: list of whole, geo: ExGeometry, first: whole, in_a_row: truth, most: whole) can fail
+    if not can_be(geo, first) or (in_a_row and most <= 0) then
+        return
+    end
+    if in_a_row then
+        if most > geo.clusters + 2 - first then
+            fail "a file that goes on past the volume's end"
+        end
+        out = [first, most]
+        return
+    end
+    out = [first, 1]
+    var many = 1
+    var c = first
+    while many < most
+        let w = try window_of(geo, c)
+        let next = exfat_walk(w.bytes, w.at, geo.clusters, c, min(most - many, 65536))
+        for each n in next.clusters
+            add_run(change out, n, 1)
+            c = n
+        end
+        many = many + count(next.clusters)
+        if next.ended then
+            leave
+        end
+        -- (A chain that comes round to itself has no end; a small one of a folder's is let be, as
+        -- far as a folder is read.)
+        if count(next.clusters) is 0 or many > geo.clusters + 131072 then
+            fail "a chain that can't be followed"
+        end
+    end
+end
+
+-- Runs of clusters as places on the volume and lengths in bytes.
+function lies_in(geo: ExGeometry, runs: list of whole) returns list of whole
+    let unit = unit_of(geo)
+    var out: list of whole = []
+    for k from 1 to count(runs) - 1 step 2
+        add(change out, cluster_place(geo, runs[k]))
+        add(change out, runs[k + 1] * unit)
+    end
+    return out
+end
+
+function bytes_in(geo: ExGeometry, runs: list of whole) returns list of byte can fail
+    return try stretches(lies_in(geo, runs))
+end
+
+-- A folder's clusters: as many as its length says, or (the root folder, which has none written
+-- down) as its chain has.
+function folder_chain(geo: ExGeometry, first: whole, in_a_row: truth, size: whole) returns list of whole can fail
+    var most = max(67108864 div unit_of(geo), 1)
+    if size > 0 then
+        most = pieces_of(size, unit_of(geo))
+    end
+    return try chain_of(geo, first, in_a_row, most)
+end
+
+-- Where each of a folder's clusters begins (what its records' places are worked out from).
+function starts_of(geo: ExGeometry, runs: list of whole) returns list of whole
+    var out: list of whole = []
+    for k from 1 to count(runs) - 1 step 2
+        for c from runs[k] to runs[k] + runs[k + 1] - 1
+            add(change out, cluster_place(geo, c))
+        end
+    end
+    return out
+end
+
+-- ---- reading ------------------------------------------------------------------------------------------
+
+-- (An entry's place: where each of its records lies, then 1 if its clusters are in a row, else
+-- 0; none, for the root folder.)
+function row_of(place: list of whole) returns truth
+    return count(place) > 0 and place[count(place)] is 1
+end
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    let chain = try folder_chain(v.geo, first, row_of(place), size)
+    return exfat_entries(
+        try bytes_in(v.geo, chain),
+        starts_of(v.geo, chain),
+        unit_of(v.geo),
+        false,
+        [],
+        [],
+    )
+end
+
+-- (A file whose chain ends before it does, or that says it goes on past the volume's end: what's
+-- past there is damaged (-2), not what's before. One whose chain is in a part of the FAT that the
+-- drive can't read: what's past there can't be read (-3).)
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    if size is 0 then
+        return []
+    end
+    if size < 0 then
+        fail "a file longer than can be"
+    end
+    let unit = unit_of(v.geo)
+    let need = pieces_of(size, unit)
+    let row = row_of(place)
+    var most = need
+    if row then
+        most = min(need, v.geo.clusters + 2 - first)
+    end
+    var chain: list of whole = []
+    var past = -2
+    try chain_into(change chain, v.geo, first, row, most) else
+        if problem is "it can't be read" then
+            past = -3
+        end
+    end
+    var lies = lies_in(v.geo, chain)
+    let there = many_in(chain)
+    if there < need then
+        add(change lies, past)
+        add(change lies, (need - there) * unit)
+    end
+    return cut(lies, size)
+end
+
+function free(v: Volume) returns whole
+    return v.free * unit_of(v.geo)
+end
+
+-- ---- made ready to be written to ----------------------------------------------------------------------------
+
+function done() can fail
+    if not flush_drive() then
+        fail "it can't be written"
+    end
+end
+
+-- The map of clusters in use and the table of capitals read in, before anything's changed.
+function made_ready(change v: Volume) can fail
+    let geo = v.geo
+    let unit = unit_of(geo)
+    let root = try folder_chain(geo, geo.root_cluster, false, 0)
+    let raw = try bytes_in(geo, root)
+    var map = -1
+    var table_at = -1
+    var i = 0
+    while (i + 1) * 32 <= count(raw)
+        let what = raw[i * 32 + 1]
+        if what is 0 then
+            leave
+        else if what is 129 and raw[i * 32 + 2] mod 2 is 0 then
+            map = i * 32
+        else if what is 130 then
+            table_at = i * 32
+        end
+        i = i + 1
+    end
+    if map < 0 then
+        fail "a volume with no map of what's in use"
+    end
+    let need = pieces_of(geo.clusters, 8)
+    let map_long = le64(raw, map + 24)
+    if below64(map_long, need) or map_long < 0 then
+        fail "a map that's too short"
+    end
+    let map_in = try chain_of(geo, le32(raw, map + 20), false, pieces_of(map_long, unit))
+    if many_in(map_in) * unit < need then
+        fail "a map that isn't all there"
+    end
+    let bits = bytes_at(try bytes_in(geo, map_in), 1, need)
+    var table_in: list of whole = []
+    var capitals_are = exfat_upcase([], false)
+    if table_at >= 0 then
+        let long = le64(raw, table_at + 24)
+        if long < 0 then
+            fail "a table that's longer than can be"
+        end
+        table_in = try chain_of(geo, le32(raw, table_at + 20), false, pieces_of(long, unit))
+        var table_raw = try bytes_in(geo, table_in)
+        if count(table_raw) > long then
+            table_raw = bytes_at(table_raw, 1, long)
+        end
+        -- Theos's old short table: written again whole (it says the same, so every name's hash
+        -- stays right), so that other computers accept it.
+        if table_raw is short_table() and count(table_in) > 0 and unit >= count(upcase_table()) then
+            let new = upcase_table()
+            try write_at(cluster_place(geo, table_in[1]), new & noughts(unit - count(new)))
+            var said = bytes_at(raw, table_at + 1, 32)
+            put32(change said, 4, table_sum(new))
+            put64(change said, 24, count(new))
+            try write_at(record_place(starts_of(geo, root), unit, table_at div 32), said)
+            show "exfat: the up-case table written whole (it was Theos's old short one)"
+            table_raw = new
+        end
+        capitals_are = exfat_upcase(table_raw, true)
+    end
+    -- For every capital, the letters that become it.
+    var one: list of whole = []
+    repeat 65536 times
+        add(change one, -2)
+    end
+    var other = one
+    for u from 0 to 65535
+        var t = u
+        if u < count(capitals_are) then
+            t = capitals_are[u + 1]
+        end
+        if one[t + 1] is -2 then
+            one[t + 1] = u
+            other[t + 1] = u
+        else if one[t + 1] is not -1 then
+            if other[t + 1] is one[t + 1] then
+                other[t + 1] = u
+            else
+                one[t + 1] = -1
+                other[t + 1] = -1
+            end
+        end
+    end
+    for k from 1 to 65536
+        if one[k] is -2 then
+            one[k] = -1
+            other[k] = -1
+        end
+    end
+    var used = 0
+    for each b in bits
+        used = used + count_ones(b)
+    end
+    -- (Bits past the last cluster say nothing.)
+    if geo.clusters mod 8 is not 0 then
+        used = used - count_ones(shift_down(bits[need], geo.clusters mod 8))
+    end
+    v = Volume(
+        geo: geo,
+        ready: true,
+        bits: bits,
+        bits_in: map_in,
+        capital_of: int32s(capitals_are),
+        from_one: int32s(one),
+        from_other: int32s(other),
+        table_in: table_in,
+        free: geo.clusters - used,
+        hint: 2,
+    )
+end
+
+-- The bytes of the short table Theos wrote until December 2026.
+function short_table() returns list of byte
+    var out: list of byte = []
+    for each c in exfat_upcase([], false)
+        add(change out, c mod 256)
+        add(change out, c div 256)
+    end
+    return out
+end
+
+-- ---- which clusters are in use ---------------------------------------------------------------------------------
+
+function in_use(v: Volume, c: whole) returns truth
+    return bits_and(shift_down(v.bits[(c - 2) div 8 + 1], (c - 2) mod 8), 1) is 1
+end
+
+-- The first of `n` free clusters in a row, from cluster `from` to before `upto` (0: none).
+function row_free(v: Volume, from: whole, upto: whole, n: whole) returns whole
+    var row = 0
+    var begins = 0
+    var c = from
+    while c < upto
+        if (c - 2) mod 8 is 0 and c + 8 <= upto then
+            -- (Eight at a time where they're all in use, or all free.)
+            let b = v.bits[(c - 2) div 8 + 1]
+            if b is 255 then
+                row = 0
+                c = c + 8
+                skip
+            else if b is 0 then
+                if row is 0 then
+                    begins = c
+                end
+                row = row + 8
+                if row >= n then
+                    return begins
+                end
+                c = c + 8
+                skip
+            end
+        end
+        if in_use(v, c) then
+            row = 0
+        else
+            if row is 0 then
+                begins = c
+            end
+            row = row + 1
+            if row >= n then
+                return begins
+            end
+        end
+        c = c + 1
+    end
+    return 0
+end
+
+-- `n` free clusters, as one run wherever there is one, else the first there are. (Not marked
+-- yet.)
+function find_free(v: Volume, n: whole) returns list of whole can fail
+    if n > v.free then
+        fail "it's full"
+    end
+    let stop = v.geo.clusters + 2
+    var begins = row_free(v, v.hint, stop, n)
+    if begins is 0 then
+        begins = row_free(v, 2, v.hint, n)
+    end
+    if begins > 0 then
+        return [begins, n]
+    end
+    var out: list of whole = []
+    var left = n
+    var c = 2
+    while c < stop and left > 0
+        if (c - 2) mod 8 is 0 and v.bits[(c - 2) div 8 + 1] is 255 then
+            c = c + 8
+            skip
+        end
+        if not in_use(v, c) then
+            add_run(change out, c, 1)
+            left = left - 1
+        end
+        c = c + 1
+    end
+    if left > 0 then
+        fail "it's full"
+    end
+    return out
+end
+
+-- Runs in the order of their first clusters.
+function by_place(runs: list of whole) returns list of whole
+    var sorted = true
+    for k from 3 to count(runs) - 1 step 2
+        if runs[k] < runs[k - 2] then
+            sorted = false
+        end
+    end
+    if sorted then
+        return runs
+    end
+    var places: list of whole = []
+    for k from 1 to count(runs) - 1 step 2
+        add(change places, k)
+    end
+    var out: list of whole = []
+    for each k in (from p in places sort by runs[p])
+        add(change out, runs[k])
+        add(change out, runs[k + 1])
+    end
+    return out
+end
+
+-- Clusters marked as in use, or as free, in the map: here and on the drive.
+function set_marks(change v: Volume, runs: list of whole, used: truth) can fail
+    for k from 1 to count(runs) - 1 step 2
+        var i = runs[k] - 2
+        let stop = i + runs[k + 1]
+        while i < stop
+            let at = i div 8 + 1
+            let had = v.bits[at]
+            var mask = 255
+            var n = 8
+            if i mod 8 is not 0 or i + 8 > stop then
+                n = min(8 - i mod 8, stop - i)
+                mask = shift_left(shift_left(1, n) - 1, i mod 8)
+            end
+            let were = count_ones(bits_and(had, mask))
+            if used then
+                v.bits[at] = bits_or(had, mask)
+                v.free = v.free - (n - were)
+            else
+                v.bits[at] = bits_and(had, 255 - mask)
+                v.free = v.free + were
+            end
+            i = i + n
+        end
+        if used then
+            v.hint = runs[k] + runs[k + 1]
+        end
+    end
+    -- The bytes of the map that were touched, each stretch of them written once.
+    let unit = unit_of(v.geo)
+    var from = -1
+    var last = -1
+    let sorted = by_place(runs)
+    for k from 1 to count(sorted) - 1 step 2
+        let a = (sorted[k] - 2) div 8
+        let z = (sorted[k] + sorted[k + 1] - 3) div 8
+        if from < 0 then
+            from = a
+            last = z
+        else if a <= last + 1 then
+            last = max(last, z)
+        else
+            try write_marks(v, unit, from, last)
+            from = a
+            last = z
+        end
+    end
+    if from >= 0 then
+        try write_marks(v, unit, from, last)
+    end
+end
+
+-- Bytes `from` to `last` of the map (from 0) written where the map lies.
+function write_marks(v: Volume, unit: whole, from: whole, last: whole) can fail
+    let starts = starts_of(v.geo, v.bits_in)
+    var at = from
+    while at <= last
+        let n = min(last + 1, (at div unit + 1) * unit) - at
+        try write_at(starts[at div unit + 1] + at mod unit, bytes_at(v.bits, at + 1, n))
+        at = at + n
+    end
+end
+
+-- A chain written in the FAT: what each cluster's entry says is the next one's number.
+function write_chain(geo: ExGeometry, runs: list of whole) can fail
+    for k from 1 to count(runs) - 1 step 2
+        var next = 4294967295
+        if k + 2 <= count(runs) then
+            next = runs[k + 2]
+        end
+        -- (64 KB of the FAT at a time.)
+        var c = runs[k]
+        let stop = c + runs[k + 1]
+        while c < stop
+            let upto = min(c + 16384, stop)
+            var says: list of byte = []
+            for n from c + 1 to upto
+                var x = n
+                if n is stop then
+                    x = next
+                end
+                add(change says, bits_and(x, 255))
+                add(change says, bits_and(shift_down(x, 8), 255))
+                add(change says, bits_and(shift_down(x, 16), 255))
+                add(change says, shift_down(x, 24))
+            end
+            try write_at(entry_place(geo, c), says)
+            c = upto
+        end
+    end
+end
+
+-- The volume marked as being changed, or as put away again: Windows looks it over when it finds
+-- it marked.
+function set_changing(changing: truth) can fail
+    let had = le16(try taken(106, 2), 0)
+    var now = had
+    if changing then
+        now = bits_or(had, 2)
+    else
+        now = bits_and(had, 65533)
+    end
+    try write_at(106, [now mod 256, now div 256])
+end
+
+-- ---- names -------------------------------------------------------------------------------------------------------
+
+function name_can_be(name: text) returns truth
+    let units = count(units_of(name))
+    if units is 0 or units > 255 then
+        return false
+    end
+    for each c in bytes_of_text(name)
+        -- (/ \ : * ? " < > | and what isn't a letter at all)
+        if c < 32 or c is 47 or c is 92 or c is 58 or c is 42 or c is 63 or c is 34 or c is 60 or c is 62 or c is 124 then
+            return false
+        end
+    end
+    return true
+end
+
+-- A name's letters as the volume's own table makes capitals of them.
+function capitals_of(v: Volume, units: list of whole) returns list of whole
+    var out: list of whole = []
+    for each u in units
+        if u < count(v.capital_of) then
+            add(change out, v.capital_of[u + 1])
+        else
+            add(change out, u)
+        end
+    end
+    return out
+end
+
+-- The entries of a folder whose name is one with these capitals. (Every name of another length,
+-- or with a letter that can't become the one wanted, is passed by where its records lie: a
+-- folder of thousands isn't listed for each new file.)
+function of_the_name(v: Volume, place: list of whole, first: whole, size: whole, capitals_are: list of whole) returns list of Entry can fail
+    let chain = try folder_chain(v.geo, first, row_of(place), size)
+    var a: list of whole = []
+    var b: list of whole = []
+    for each t in capitals_are
+        add(change a, v.from_one[t + 1])
+        add(change b, v.from_other[t + 1])
+    end
+    var out: list of Entry = []
+    for each e in exfat_entries(
+        try bytes_in(v.geo, chain),
+        starts_of(v.geo, chain),
+        unit_of(v.geo),
+        true,
+        a,
+        b,
+    )
+        if capitals_of(v, units_of(e.name)) is capitals_are then
+            add(change out, e)
+        end
+    end
+    return out
+end
+
+-- A new name's records.
+function records_for(v: Volume, name: text, folder: truth, first: whole, size: whole, in_a_row: truth, now: whole) returns list of byte
+    let units = units_of(name)
+    return exfat_records(units, capitals_of(v, units), folder, first, size, in_a_row, now)
+end
+
+-- ---- folders --------------------------------------------------------------------------------------------------------
+
+-- A folder as it is now on the drive (it may have grown since its entry was read): whether its
+-- clusters are in a row, its first, and its length.
+record Folder
+    row: truth
+    first: whole
+    size: whole
+end
+
+function as_it_is(place: list of whole, first: whole, size: whole) returns Folder can fail
+    if count(place) < 3 then
+        return Folder(row: row_of(place), first: first, size: size)
+    end
+    let s = try taken(place[2], 32)
+    if s[1] is not 192 then
+        fail "a folder that isn't where it was"
+    end
+    return Folder(row: (s[2] div 2) mod 2 is 1, first: le32(s, 20), size: le64(s, 24))
+end
+
+-- Records written, each at its place, those side by side in one sector together: from the last
+-- back to the first (`from_the_end`), or from the first on.
+function put_records(places: list of whole, records: list of byte, from_the_end: truth) can fail
+    let many = count(records) div 32
+    if from_the_end then
+        var last = many
+        while last >= 1
+            var k = last
+            while k > 1 and places[k - 1] + 32 is places[k] and places[k - 1] div 512 is places[k] div 512
+                k = k - 1
+            end
+            try write_at(places[k], bytes_at(records, (k - 1) * 32 + 1, (last - k + 1) * 32))
+            last = k - 1
+        end
+        return
+    end
+    var k = 1
+    while k <= many
+        var last = k
+        while last < many and places[last] + 32 is places[last + 1] and places[last] div 512 is places[last + 1] div 512
+            last = last + 1
+        end
+        try write_at(places[k], bytes_at(records, (k - 1) * 32 + 1, (last - k + 1) * 32))
+        k = last + 1
+    end
+end
+
+-- Records put in a folder, which gets a cluster more if it's full. Where each of them is. (The
+-- first of the set goes in last: until then the rest aren't looked at.)
+function add_records(change v: Volume, place: list of whole, first: whole, size: whole, records: list of byte) returns list of whole can fail
+    var f = try as_it_is(place, first, size)
+    let many = count(records) div 32
+    repeat 2 + count(records) div unit_of(v.geo) times
+        let chain = try folder_chain(v.geo, f.first, f.row, f.size)
+        let at = free_run(try bytes_in(v.geo, chain), many, true)
+        if at >= 0 then
+            let starts = starts_of(v.geo, chain)
+            var places: list of whole = []
+            for k from 0 to many - 1
+                add(change places, record_place(starts, unit_of(v.geo), at + k))
+            end
+            try put_records(places, records, true)
+            return places
+        end
+        f = try grown(change v, place, f, chain)
+    end
+    fail "it's full"
+end
+
+-- A folder given one empty cluster more: the one after its last if that's free. The folder as
+-- it is then.
+function grown(change v: Volume, place: list of whole, f: Folder, chain: list of whole) returns Folder can fail
+    if count(chain) is 0 then
+        fail "a folder that isn't anywhere"
+    end
+    let geo = v.geo
+    let unit = unit_of(geo)
+    let last = chain[count(chain) - 1] + chain[count(chain)] - 1
+    var next = last + 1
+    if not can_be(geo, next) or in_use(v, next) then
+        next = (try find_free(v, 1))[1]
+    end
+    try write_at(cluster_place(geo, next), noughts(unit))
+    try set_marks(change v, [next, 1], true)
+    var all = chain
+    add_run(change all, next, 1)
+    let row = f.row and next is last + 1
+    if not row then
+        try write_chain(geo, all)
+    end
+    if count(place) < 3 then
+        return Folder(row: row, first: f.first, size: f.size)
+    end
+    -- Its records, in the folder it's in: its length, and whether it has a chain.
+    let size = many_in(all) * unit
+    var set: list of byte = []
+    for k from 1 to count(place) - 1
+        set = set & try taken(place[k], 32)
+    end
+    set[34] = 1
+    if row then
+        set[34] = 3
+    end
+    put64(change set, 32 + 8, size)
+    put64(change set, 32 + 24, size)
+    try put_records(place, exfat_checksum(set), false)
+    return Folder(row: row, first: f.first, size: size)
+end
+
+-- An entry's records marked as not in use.
+function struck_out(place: list of whole) can fail
+    for k from 1 to count(place) - 1
+        let had = try taken(place[k], 1)
+        try write_at(place[k], [bits_and(had[1], 127)])
+    end
+end
+
+-- ---- adding ---------------------------------------------------------------------------------------------------------
+
+-- Whether something new can go in a folder by this name; and what goes with it: not written to
+-- yet, or the name's there (or can't be one).
+function check_new(v: Volume, place: list of whole, first: whole, size: whole, name: text) can fail
+    if not v.ready then
+        fail "it can't be written to"
+    end
+    if not name_can_be(name) then
+        fail "a name that can't be"
+    end
+    if count(try of_the_name(v, place, first, size, capitals_of(v, units_of(name)))) > 0 then
+        fail "that name is there already"
+    end
+end
+
+-- Add a file of `size` bytes (its data is the kernel's to give: `write_data`), or a folder,
+-- called `name`, to the folder at a place.
+function added(change v: Volume, place: list of whole, first: whole, long: whole, name: text, size: whole, folder: truth, now: whole) returns Entry can fail
+    try check_new(v, place, first, long, name)
+    let unit = cluster_long(v)
+    var takes = size
+    if folder then
+        takes = unit
+    end
+    let n = pieces_of(takes, unit)
+    var chain: list of whole = []
+    if n > 0 then
+        chain = try find_free(v, n)
+    end
+    try set_changing(true)
+    -- Its bytes into free clusters (a new folder's are noughts); then the map and the FAT; then
+    -- its name.
+    let lies = lies_in(v.geo, chain)
+    var from = 0
+    for k from 1 to count(lies) - 1 step 2
+        if not write_data(lies[k], from, lies[k + 1]) then
+            fail "it can't be written"
+        end
+        from = from + lies[k + 1]
+    end
+    try done()
+    if n > 0 then
+        try set_marks(change v, chain, true)
+        if count(chain) > 2 then
+            try write_chain(v.geo, chain)
+        end
+    end
+    try done()
+    return try named(change v, place, first, long, name, folder, takes, chain, now)
+end
+
+-- Records put in a folder (`add_records`). Where there's no room for them, the clusters that were
+-- taken for what they name are given back, and the volume's put away.
+function put_in(change v: Volume, place: list of whole, first: whole, long: whole, records: list of byte, chain: list of whole) returns list of whole can fail
+    var places: list of whole = []
+    try add_into(change v, place, first, long, records, change places) else
+        let why = problem
+        if why is "it's full" then
+            if count(chain) > 0 then
+                try set_marks(change v, chain, false)
+            end
+            try done()
+            try set_changing(false)
+            try done()
+        end
+        fail why
+    end
+    return places
+end
+
+function add_into(change v: Volume, place: list of whole, first: whole, long: whole, records: list of byte, change places: list of whole) can fail
+    places = try add_records(change v, place, first, long, records)
+end
+
+-- A new file's or folder's name put in its folder, its clusters being written and marked; and
+-- the volume put away.
+function named(change v: Volume, place: list of whole, first: whole, long: whole, name: text, folder: truth, size: whole, chain: list of whole, now: whole) returns Entry can fail
+    var begins = 0
+    if count(chain) > 0 then
+        begins = chain[1]
+    end
+    let row = count(chain) is 2
+    let records = records_for(v, name, folder, begins, size, row, now)
+    var places = try put_in(change v, place, first, long, records, chain)
+    try done()
+    try set_changing(false)
+    try done()
+    if row then
+        add(change places, 1)
+    else
+        add(change places, 0)
+    end
+    return Entry(name: name, folder: folder, size: size, first: begins, place: places, changed: now)
+end
+
+-- A big file added a piece at a time: its clusters taken now (marked, so that nothing else takes
+-- them), its name put in its folder when it's all written. If Theos stops part way, the space
+-- is found by the look at the volume's health, which can free it.
+record Started
+    lies: list of whole
+    unit: whole
+    place: list of whole
+    first: whole
+    long: whole
+    name: text
+    size: whole
+    chain: list of whole
+end
+
+function begun(change v: Volume, place: list of whole, first: whole, long: whole, name: text, size: whole, now: whole) returns Started can fail
+    try check_new(v, place, first, long, name)
+    let n = pieces_of(size, cluster_long(v))
+    var chain: list of whole = []
+    if n > 0 then
+        chain = try find_free(v, n)
+    end
+    try set_changing(true)
+    if n > 0 then
+        try set_marks(change v, chain, true)
+    end
+    try done()
+    return Started(
+        lies: lies_in(v.geo, chain),
+        unit: cluster_long(v),
+        place: place,
+        first: first,
+        long: long,
+        name: name,
+        size: size,
+        chain: chain,
+    )
+end
+
+function finished(change v: Volume, p: Started, now: whole) returns Entry can fail
+    try done()
+    if count(p.chain) > 2 then
+        try write_chain(v.geo, p.chain)
+    end
+    try done()
+    return try named(change v, p.place, p.first, p.long, p.name, false, p.size, p.chain, now)
+end
+
+function aborted(change v: Volume, p: Started) can fail
+    if count(p.chain) > 0 then
+        try set_marks(change v, p.chain, false)
+    end
+    try done()
+    try set_changing(false)
+    try done()
+end
+
+-- ---- renaming, moving, deleting ------------------------------------------------------------------------------------------
+
+function same_place(a: list of whole, b: list of whole) returns truth
+    if count(a) is not count(b) then
+        return false
+    end
+    -- (But for the last number, which says whether the clusters are in a row.)
+    for k from 1 to count(a) - 1
+        if a[k] is not b[k] then
+            return false
+        end
+    end
+    return true
+end
+
+-- An entry given another name, or put in another folder (`to`: that folder's place, first
+-- cluster and length), its bytes left where they are: its new records are written, then the
+-- old ones struck out. Its place after.
+function relinked(change v: Volume, place: list of whole, first: whole, size: whole, folder: truth, to: list of whole, to_first: whole, to_size: whole, name: text, now: whole) returns list of whole can fail
+    if not v.ready then
+        fail "it can't be written to"
+    end
+    if count(place) < 3 then
+        fail "an entry with no records"
+    end
+    if not name_can_be(name) then
+        fail "a name that can't be"
+    end
+    -- (Its own name in other capitals is a name it may have.)
+    for each e in try of_the_name(v, to, to_first, to_size, capitals_of(v, units_of(name)))
+        if not same_place(e.place, place) then
+            fail "that name is there already"
+        end
+    end
+    -- Its lengths as they are on the drive.
+    let s = try taken(place[2], 32)
+    try set_changing(true)
+    var set = records_for(v, name, folder, first, le64(s, 24), row_of(place), now)
+    set[34] = s[2]
+    for k from 9 to 16
+        set[32 + k] = s[k]
+    end
+    var places = try put_in(change v, to, to_first, to_size, exfat_checksum(set), [])
+    try done()
+    try struck_out(place)
+    try done()
+    try set_changing(false)
+    try done()
+    add(change places, place[count(place)])
+    return places
+end
+
+-- A file, or an empty folder, deleted: its records struck out first, then its clusters freed.
+function deleted(change v: Volume, place: list of whole, first: whole, size: whole, folder: truth) can fail
+    if not v.ready then
+        fail "it can't be written to"
+    end
+    if count(place) is 0 then
+        fail "an entry with no records"
+    end
+    if folder and count(try entries(v, place, first, size)) > 0 then
+        fail "that name is there already"
+    end
+    try set_changing(true)
+    try struck_out(place)
+    try done()
+    if size > 0 and can_be(v.geo, first) then
+        let chain = try chain_of(v.geo, first, row_of(place), pieces_of(size, cluster_long(v)))
+        try set_marks(change v, chain, false)
+    end
+    try done()
+    try set_changing(false)
+    try done()
+end
+
+-- The same with everything that's in it. (Gone through first: a damaged folder may have itself
+-- in it, or one it's in, and then nothing is deleted.)
+function cleared(change v: Volume, place: list of whole, first: whole, size: whole, folder: truth) can fail
+    if folder then
+        try has_an_end(v, place, first, size, [first])
+    end
+    try clear_out_of(change v, place, first, size, folder)
+end
+
+-- `above`: the first cluster of this folder and of each it's in.
+function has_an_end(v: Volume, place: list of whole, first: whole, size: whole, above: list of whole) can fail
+    for each e in try entries(v, place, first, size)
+        if e.folder then
+            if contains(above, e.first) then
+                fail "a folder that has itself in it"
+            end
+            try has_an_end(v, e.place, e.first, e.size, above & [e.first])
+        end
+    end
+end
+
+function clear_out_of(change v: Volume, place: list of whole, first: whole, size: whole, folder: truth) can fail
+    if folder then
+        for each e in try entries(v, place, first, size)
+            try clear_out_of(change v, e.place, e.first, e.size, e.folder)
+        end
+    end
+    try deleted(change v, place, first, size, folder)
+end
+
+-- ---- its health -------------------------------------------------------------------------------------------------------------
+
+-- What a look at the volume found: how many files and folders; how many bytes are marked in use
+-- with nothing in them, and how many clusters are used and not marked (both put right, if
+-- asked); what can't be put right by itself, in words; and whether anything was.
+record Health
+    files: whole
+    folders: whole
+    lost: whole
+    unmarked: whole
+    problems: list of text
+    repaired: truth
+end
+
+-- Whether a cluster's bit is set in a row of them, as the map has them.
+function has_bit(bits: list of byte, c: whole) returns truth
+    return bits_and(shift_down(bits[(c - 2) div 8 + 1], (c - 2) mod 8), 1) is 1
+end
+
+-- Clusters noted as some item's (`owner`: a bit each, as the map has them). One that's another's
+-- already is a problem.
+function note(change owner: list of byte, change problems: list of text, runs: list of whole, whose: text)
+    for k from 1 to count(runs) - 1 step 2
+        var i = runs[k] - 2
+        let stop = i + runs[k + 1]
+        while i < stop
+            let at = i div 8 + 1
+            if i mod 8 is 0 and i + 8 <= stop and owner[at] is 0 then
+                owner[at] = 255
+                i = i + 8
+                skip
+            end
+            let bit = shift_left(1, i mod 8)
+            if bits_and(owner[at], bit) is not 0 then
+                if count(problems) < 20 then
+                    add(change problems, "{whose} shares space with another item")
+                end
+            else
+                owner[at] = owner[at] + bit
+            end
+            i = i + 1
+        end
+    end
+end
+
+-- Every cluster a file or folder uses must be marked in use, and each that's marked must be
+-- something's. `repair`: space nothing uses (left by a power cut part way through a write) is
+-- freed, and used space that isn't marked is marked.
+function checked(change v: Volume, repair: truth) returns Health can fail
+    if not v.ready then
+        fail "it can't be written to"
+    end
+    let geo = v.geo
+    let unit = unit_of(geo)
+    var owner = noughts(count(v.bits))
+    var been = owner
+    var problems: list of text = []
+    var files = 0
+    var folders = 0
+    note(change owner, change problems, v.bits_in, "system data")
+    note(change owner, change problems, v.table_in, "system data")
+    note(
+        change owner,
+        change problems,
+        try folder_chain(geo, geo.root_cluster, false, 0),
+        "the top folder",
+    )
+    var left = [
+        Entry(name: "", folder: true, size: 0, first: geo.root_cluster, place: [], changed: 0),
+    ]
+    while count(left) > 0
+        let f = left[count(left)]
+        remove(change left, count(left))
+        for each e in try entries(v, f.place, f.first, f.size)
+            if e.size < 0 then
+                fail "a file longer than can be"
+            end
+            let need = pieces_of(e.size, unit)
+            if need > 0 then
+                let chain = try chain_of(geo, e.first, row_of(e.place), need)
+                if many_in(chain) < need and count(problems) < 20 then
+                    add(change problems, "\"{e.name}\" is shorter than it should be")
+                end
+                note(change owner, change problems, chain, e.name)
+            end
+            if e.folder then
+                folders = folders + 1
+                -- (Each is gone into once: a damaged one may have itself in it, or the folder it's
+                -- in.)
+                if not can_be(geo, e.first) or not has_bit(been, e.first) then
+                    add(change left, e)
+                end
+                if can_be(geo, e.first) then
+                    let at = (e.first - 2) div 8 + 1
+                    been[at] = bits_or(been[at], shift_left(1, (e.first - 2) mod 8))
+                end
+            else
+                files = files + 1
+            end
+        end
+    end
+    var lost: list of whole = []
+    var unmarked: list of whole = []
+    for at from 1 to count(owner)
+        if owner[at] is not v.bits[at] then
+            for bit from 0 to 7
+                let c = (at - 1) * 8 + bit + 2
+                let is_marked = bits_and(shift_down(v.bits[at], bit), 1)
+                let is_used = bits_and(shift_down(owner[at], bit), 1)
+                if c < geo.clusters + 2 and is_marked is not is_used then
+                    if is_marked is 1 then
+                        add_run(change lost, c, 1)
+                    else
+                        add_run(change unmarked, c, 1)
+                    end
+                end
+            end
+        end
+    end
+    let lost_long = many_in(lost) * unit
+    let not_marked = many_in(unmarked)
+    var repaired = false
+    if repair and (count(lost) > 0 or count(unmarked) > 0) then
+        try set_changing(true)
+        if count(lost) > 0 then
+            try set_marks(change v, lost, false)
+        end
+        if count(unmarked) > 0 then
+            try set_marks(change v, unmarked, true)
+        end
+        try done()
+        try set_changing(false)
+        try done()
+        repaired = true
+    end
+    return Health(
+        files: files,
+        folders: folders,
+        lost: lost_long,
+        unmarked: not_marked,
+        problems: problems,
+        repaired: repaired,
+    )
+end
+
+-- ---- a fresh volume -----------------------------------------------------------------------------------------------------------
+
+-- An empty volume made, `blocks` of the drive's blocks long (of `block` bytes each), the first of
+-- them being the drive's `start`.
+function formatted(start: whole, blocks: whole, block: whole, label: text, serial: whole) can fail
+    let l = exfat_layout(start, blocks, block, units_of(label), serial)
+    if l.clusters is 0 then
+        fail "it's full"
+    end
+    let heap = l.heap_offset * block
+    -- The FAT, all noughts but for its first entries; the map, with what the volume itself uses
+    -- marked; the table of capitals; the root folder.
+    try clear_out(l.fat_offset * block, l.fat_length * block)
+    try write_at(l.fat_offset * block, l.fat)
+    let map_long = l.bitmap_clusters * l.cluster_bytes
+    let head = min(65536, map_long)
+    try write_at(heap, l.bitmap & noughts(head - count(l.bitmap)))
+    try clear_out(heap + head, map_long - head)
+    try write_at(
+        heap + (l.upcase_cluster - 2) * l.cluster_bytes,
+        l.upcase & noughts(l.cluster_bytes - count(l.upcase)),
+    )
+    try write_at(heap + (l.root_cluster - 2) * l.cluster_bytes, l.root)
+    -- What says it's a volume at all last, its copy before it.
+    try write_at(12 * block, l.region)
+    try write_at(0, l.region)
+    try done()
+    show "exfat: formatted {l.clusters} clusters of {l.cluster_bytes div 1024} KiB, label \"{label}\""
+end
+
+-- Noughts over a stretch of the volume. (There's no file being added: past its end is all there
+-- is of it.)
+function clear_out(at: whole, n: whole) can fail
+    if n > 0 and not write_data(at, 0, n) then
+        fail "it can't be written"
+    end
+end

@@ -101,8 +101,8 @@ part!(NETWORK, "network", theos_part_network, theos_part_network_end);
 part!(MAIL, "mail", theos_part_mail, theos_part_mail_end);
 part!(SETTINGS, "settings", theos_part_settings, theos_part_settings_end);
 part!(TAGS, "tags", theos_part_tags, theos_part_tags_end);
-part!(FAT, "fat", theos_part_fat, theos_part_fat_end);
-part!(FATWRITE, "fatwrite", theos_part_fatwrite, theos_part_fatwrite_end);
+part!(FATDRIVE, "fatdrive", theos_part_fatdrive, theos_part_fatdrive_end);
+part!(EXFAT, "exfat", theos_part_exfat, theos_part_exfat_end);
 part!(NTFS, "ntfs", theos_part_ntfs, theos_part_ntfs_end);
 part!(LINUX, "linux", theos_part_linux, theos_part_linux_end);
 part!(ACPI, "acpi", theos_part_acpi, theos_part_acpi_end);
@@ -140,7 +140,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
@@ -251,6 +251,8 @@ fn fits(code: &Code, v: &Value, t: &crate::bravo::code::Type, deep: u32) -> bool
         (Type::Maybe(inner), v) => fits(code, v, inner, deep + 1),
         (Type::Whole, Value::Whole(_)) | (Type::Number, Value::Number(_)) | (Type::Truth, Value::Truth(_)) | (Type::Text, Value::Text(_)) => true,
         (Type::List(item), Value::Bytes(_)) => matches!(**item, Type::Byte),
+        (Type::List(item), Value::Int16s(_)) => matches!(**item, Type::Int16),
+        (Type::List(item), Value::Int32s(_)) => matches!(**item, Type::Int32),
         (Type::List(item), Value::List(items)) => matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) && items.iter().all(|i| fits(code, i, item, deep + 1)),
         (Type::Record(r), Value::Record(k, fields)) => *k as usize == *r && code.records.get(*r).is_some_and(|info| info.fields.len() == fields.len() && fields.iter().zip(&info.fields).all(|(f, (_, ft))| fits(code, f, ft, deep + 1))),
         _ => false,

@@ -1,48 +1,12 @@
 -- What the FAT family of file systems (FAT12, FAT16, FAT32 with long file names, and exFAT)
 -- says, read in Bravo: whether a boot sector is one, the volume's geometry and label, a
 -- folder's entries (names long and short, sizes, times, where each starts), and where a file's
--- clusters go next, a window of the FAT at a time. One of the kernel's parts: the file systems'
--- Rust reads the sectors (through its cache) and hands them over, and writes (adding files to
--- a USB drive, Theos's own storage) as before. Step for step as Theos's Rust read them before
--- (`tools/bravotest` holds it against that).
+-- clusters go next, a window of the FAT at a time. A file of functions for the two file systems
+-- themselves, `fatdrive.bravo` and `exfat.bravo`, which read the volume and add to it. Step
+-- for step as Theos's Rust read them before (`tools/bravotest` holds it against that).
 
 use machine
-
--- ---- bytes -----------------------------------------------------------------------------------
-
--- (Places counted from 0, as a sector's are.)
--- (By the bytes themselves: what machine code reads where they are.)
-function le16(d: list of byte, o: whole) returns whole
-    return d[o + 1] + d[o + 2] * 256
-end
-
-function le32(d: list of byte, o: whole) returns whole
-    return d[o + 1] + d[o + 2] * 256 + d[o + 3] * 65536 + d[o + 4] * 16777216
-end
-
--- Eight bytes, lowest first, as their 64 bits (a number past 63 bits below nought).
-function le64(d: list of byte, o: whole) returns whole
-    return signed(d, o + 1, 8)
-end
-
--- A letter's number written as UTF-8.
-function put_letter(change out: list of byte, c: whole)
-    if c < 128 then
-        add(change out, c)
-    else if c < 2048 then
-        add(change out, 192 + c div 64)
-        add(change out, 128 + c mod 64)
-    else if c < 65536 then
-        add(change out, 224 + c div 4096)
-        add(change out, 128 + (c div 64) mod 64)
-        add(change out, 128 + c mod 64)
-    else
-        add(change out, 240 + c div 262144)
-        add(change out, 128 + (c div 4096) mod 64)
-        add(change out, 128 + (c div 64) mod 64)
-        add(change out, 128 + c mod 64)
-    end
-end
+use "volume"
 
 function utf8(d: list of byte) returns text
     if count(d) is 0 then
@@ -226,20 +190,6 @@ function fat_label(boot_label: text, root: list of byte) returns text
     return boot_label
 end
 
--- A folder's entry: its name, whether it's a folder, its size, its first cluster, and when it
--- was changed (as FAT writes it, or exFAT's 32 bits). For exFAT also whether its clusters are
--- in a row (no FAT chain), and the first and last of its records.
-record Entry
-    name: text
-    is_dir: truth
-    size: whole
-    first_cluster: whole
-    mtime: whole
-    contiguous: truth
-    first_record: whole
-    last_record: whole
-end
-
 -- "README  TXT" as "README.TXT", with the small letters Windows marks.
 function short_name(e: list of byte, k: whole) returns text
     let lower_base = (e[k + 13] div 8) mod 2 is 1
@@ -402,13 +352,11 @@ function fat_list(raw: list of byte) returns list of Entry
                 change out,
                 Entry(
                     name: name,
-                    is_dir: is_dir,
+                    folder: is_dir,
                     size: size,
-                    first_cluster: le16(raw, k + 20) * 65536 + le16(raw, k + 26),
-                    mtime: le16(raw, k + 24) * 65536 + le16(raw, k + 22),
-                    contiguous: false,
-                    first_record: 0,
-                    last_record: 0,
+                    first: le16(raw, k + 20) * 65536 + le16(raw, k + 26),
+                    place: [],
+                    changed: le16(raw, k + 24) * 65536 + le16(raw, k + 22),
                 ),
             )
         end
@@ -570,9 +518,17 @@ function name_like(raw: list of byte, i: whole, secondary: whole, ents: whole, n
     return j is count(a)
 end
 
+-- Where on the volume a folder's record `i` lies: `starts` is where each of its clusters
+-- does, and `unit` how long one is.
+function record_place(starts: list of whole, unit: whole, i: whole) returns whole
+    return starts[i * 32 div unit + 1] + i * 32 mod unit
+end
+
 -- A folder's entries, from its bytes: each file's set of records (File, Stream Extension, then
 -- File Name records). All of them, or (`only_like`) those whose names might be a wanted one.
-function exfat_entries(raw: list of byte, only_like: truth, a: list of whole, b: list of whole) returns list of Entry
+-- An entry's place is where each of its records lies, then 1 if its clusters are in a row (it
+-- has no chain in the FAT), else 0.
+function exfat_entries(raw: list of byte, starts: list of whole, unit: whole, only_like: truth, a: list of whole, b: list of whole) returns list of Entry
     var out: list of Entry = []
     let ents = count(raw) div 32
     var i = 0
@@ -629,33 +585,25 @@ function exfat_entries(raw: list of byte, only_like: truth, a: list of whole, b:
         if is_dir then
             size = data_len
         end
+        var place: list of whole = []
+        for k from i to min(i + secondary, ents - 1)
+            add(change place, record_place(starts, unit, k))
+        end
+        add(change place, (flags div 2) mod 2)
         add(
             change out,
             Entry(
                 name: exfat_name(name_bytes, waiting),
-                is_dir: is_dir,
+                folder: is_dir,
                 size: size,
-                first_cluster: first_cluster,
-                mtime: le32(raw, e + 12),
-                contiguous: (flags div 2) mod 2 is 1,
-                first_record: i,
-                last_record: min(i + secondary, ents - 1),
+                first: first_cluster,
+                place: place,
+                changed: le32(raw, e + 12),
             ),
         )
         i = i + 1 + secondary
     end
     return out
-end
-
-function exfat_list(raw: list of byte) returns list of Entry
-    return exfat_entries(raw, false, [], [])
-end
-
--- The entries whose names might be a wanted one (see `name_like`): a new name in a folder
--- of thousands asks this where it used to list them all. Which of them is the name, small
--- letters and capitals alike, `fs/exfat.rs` says with the up-case table, as it did.
-function exfat_like(raw: list of byte, a: list of whole, b: list of whole) returns list of Entry
-    return exfat_entries(raw, true, a, b)
 end
 
 -- A name made of letters, with a half pair left at its end as "?".

@@ -2,8 +2,6 @@
 //! (Theos's own library partition is exFAT); ext2/3/4 (Linux), read and added to; NTFS
 //! (Windows drives) and HFS+ (Macs), read only; ISO 9660 and UDF for discs.
 
-pub mod exfat;
-pub mod fat;
 pub mod part;
 pub mod told;
 pub mod bitlocker;
@@ -42,6 +40,8 @@ pub enum FsError {
     ReadOnly,
     Full,
     Exists,
+    /// A name the drive can't keep: too long, or with a letter its file system doesn't have.
+    Name,
     /// Kids mode: family files can't be changed or removed.
     Locked,
     /// Locked with BitLocker: its recovery key or password is needed.
@@ -57,6 +57,7 @@ impl FsError {
             FsError::ReadOnly => "This drive is read-only",
             FsError::Full => "Theos storage is full",
             FsError::Exists => "A file with that name already exists",
+            FsError::Name => "This drive can't keep that name (it's too long, or has one of \\ / : * ? \" < > | in it)",
             FsError::Locked => "Kids mode keeps the family's files as they are",
             FsError::NeedsKey => "This drive is locked with BitLocker",
         }
@@ -107,15 +108,14 @@ impl FsKind {
     }
 }
 
-/// A file or folder. `first_cluster`/`contiguous` locate its data on the volume.
-#[derive(Debug, Clone)]
+/// A file or folder: its number on the volume (its first cluster, its inode...), and where it is
+/// in the numbers of the part that reads the volume (nobody else reads them).
+#[derive(Clone, Debug)]
 pub struct DirEntry {
     pub name: String,
     pub is_dir: bool,
     pub size: u64,
     pub first_cluster: u32,
-    /// exFAT "NoFatChain": data is in consecutive clusters, the FAT isn't used.
-    pub contiguous: bool,
     /// Volume byte offsets of this entry's directory records (exFAT; used to update/delete it).
     pub loc: Vec<u64>,
     /// Last-modified time, packed like FAT timestamps (0 if unknown). Theos never rewrites a
@@ -125,7 +125,7 @@ pub struct DirEntry {
 
 impl DirEntry {
     pub fn dir(name: String, first_cluster: u32) -> DirEntry {
-        DirEntry { name, is_dir: true, size: 0, first_cluster, contiguous: false, loc: Vec::new(), mtime: 0 }
+        DirEntry { name, is_dir: true, size: 0, first_cluster, loc: Vec::new(), mtime: 0 }
     }
 }
 
@@ -176,21 +176,6 @@ impl VolumeIo {
         Ok(&self.cache.back().unwrap().1)
     }
 
-    /// Bytes at an arbitrary byte offset in the volume (may span sectors).
-    pub fn read_at(&mut self, dev: &mut dyn BlockDev, offset: u64, out: &mut [u8]) -> Result<(), FsError> {
-        let ss = self.sector as u64;
-        let mut done = 0;
-        while done < out.len() {
-            let pos = offset + done as u64;
-            let sec = self.sector(dev, pos / ss)?;
-            let within = (pos % ss) as usize;
-            let n = (sec.len() - within).min(out.len() - done);
-            out[done..done + n].copy_from_slice(&sec[within..within + n]);
-            done += n;
-        }
-        Ok(())
-    }
-
     /// Many consecutive sectors straight into `out`, bypassing the cache (file data).
     pub fn read_sectors(&mut self, dev: &mut dyn BlockDev, first: u64, out: &mut [u8]) -> Result<(), FsError> {
         self.raw(dev, first, out)
@@ -232,21 +217,35 @@ impl VolumeIo {
     }
 }
 
+/// Result of a storage health check.
+#[derive(Debug, Default, Clone)]
+pub struct CheckReport {
+    pub files: usize,
+    pub folders: usize,
+    /// Space marked in use that no file or folder owns (freed by a repair).
+    pub leaked_bytes: u64,
+    /// Clusters files use that weren't marked in use (marked by a repair).
+    pub unmarked: usize,
+    /// Things a repair can't safely fix automatically.
+    pub problems: Vec<String>,
+    pub repaired: bool,
+}
+
+impl CheckReport {
+    pub fn healthy(&self) -> bool {
+        self.leaked_bytes == 0 && self.unmarked == 0 && self.problems.is_empty()
+    }
+}
+
 /// A file being added a piece at a time (Volume::begin_file): `len` bytes.
 pub struct Pending {
     pub len: u64,
-    inner: Staged,
-}
-
-enum Staged {
-    ExFat(exfat::Pending),
-    Told(told::Pending),
+    inner: told::Pending,
 }
 
 pub enum FsImpl {
-    Fat(fat::Fat),
-    ExFat(exfat::ExFat),
-    /// One that's a part in Bravo from end to end: discs, Windows', the Mac's and Linux's.
+    /// One that's a part in Bravo from end to end: every one there is but audio CDs, and
+    /// BitLocker's until it's unlocked.
     Told(told::Told),
     Audio(audiocd::AudioCd),
     /// A BitLocker volume not unlocked yet (and how many blocks it has).
@@ -266,13 +265,10 @@ pub struct Volume {
 
 impl Volume {
     pub fn root(&self) -> DirEntry {
-        let first_cluster = match &self.fs {
-            FsImpl::Fat(f) => f.root_cluster(),
-            FsImpl::ExFat(e) => e.root_cluster(),
-            FsImpl::Told(t) => return t.root(),
-            FsImpl::Audio(_) | FsImpl::Locked(..) => 0,
-        };
-        DirEntry::dir(String::new(), first_cluster)
+        match &self.fs {
+            FsImpl::Told(t) => t.root(),
+            FsImpl::Audio(_) | FsImpl::Locked(..) => DirEntry::dir(String::new(), 0),
+        }
     }
 
     /// Why files can't be added to this volume, or None if they can (FAT, exFAT, and Linux
@@ -283,8 +279,7 @@ impl Volume {
             return Some("Theos only reads BitLocker drives");
         }
         match &self.fs {
-            FsImpl::Fat(_) | FsImpl::ExFat(_) => None,
-            FsImpl::Told(t) if self.is_linux() => t.refusal(),
+            FsImpl::Told(t) if self.is_linux() || self.is_fat() || self.kind == FsKind::ExFat => t.refusal(),
             FsImpl::Told(_) if self.kind == FsKind::Ntfs => Some("Theos only reads Windows (NTFS) drives"),
             FsImpl::Told(_) if self.kind == FsKind::HfsPlus => Some("Theos only reads Mac (HFS+) drives"),
             FsImpl::Told(_) | FsImpl::Audio(_) => Some("discs can't be written"),
@@ -292,9 +287,26 @@ impl Volume {
         }
     }
 
-    /// One of Linux's: the only ones a part in Bravo adds files to so far.
     fn is_linux(&self) -> bool {
         matches!(self.kind, FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4)
+    }
+    fn is_fat(&self) -> bool {
+        matches!(self.kind, FsKind::Fat12 | FsKind::Fat16 | FsKind::Fat32)
+    }
+
+    /// The volume, if it's one that may be written to now, and the time as it writes times.
+    /// (exFAT's part says itself whether it's been made ready.)
+    fn to_add(&mut self) -> Result<(&mut told::Told, &mut VolumeIo, u32), FsError> {
+        let (linux, fat) = (self.is_linux(), self.is_fat() || self.kind == FsKind::ExFat);
+        match &mut self.fs {
+            FsImpl::Told(t) if fat || linux && self.writes_ready => Ok((t, &mut self.io, if linux { crate::rtc::unix_seconds() } else { crate::rtc::fat_timestamp() })),
+            _ => Err(FsError::ReadOnly),
+        }
+    }
+
+    /// The same, but only one of this kind.
+    fn only(&mut self, kind: bool) -> Result<(&mut told::Told, &mut VolumeIo, u32), FsError> {
+        if kind { self.to_add() } else { Err(FsError::ReadOnly) }
     }
 
     /// Prepare for writing (exFAT loads its allocation bitmap; the others need nothing).
@@ -304,8 +316,8 @@ impl Volume {
             kprintln!("fs: not writing to \"{}\": {}", self.label, why);
             return Err(FsError::ReadOnly);
         }
-        if let FsImpl::ExFat(e) = &mut self.fs {
-            e.enable_writes(&mut self.io, dev)?;
+        if let (FsImpl::Told(t), FsKind::ExFat) = (&mut self.fs, self.kind) {
+            t.make_ready(&mut self.io, dev)?;
         }
         self.writes_ready = true;
         Ok(())
@@ -313,7 +325,7 @@ impl Volume {
 
     pub fn free_bytes(&self) -> u64 {
         match &self.fs {
-            FsImpl::ExFat(e) => e.free_bytes(),
+            FsImpl::Told(t) if self.kind == FsKind::ExFat => t.free_known(),
             _ => 0,
         }
     }
@@ -321,13 +333,12 @@ impl Volume {
     /// Free space, reading the allocation data if needed (may take a moment on big drives).
     pub fn count_free(&mut self, dev: &mut dyn BlockDev) -> Result<u64, FsError> {
         match &mut self.fs {
-            FsImpl::ExFat(e) => {
-                if e.free_bytes() == 0 {
-                    e.enable_writes(&mut self.io, dev)?;
+            FsImpl::Told(t) if self.kind == FsKind::ExFat => {
+                if t.free_known() == 0 {
+                    t.make_ready(&mut self.io, dev)?;
                 }
-                Ok(e.free_bytes())
+                Ok(t.free_known())
             }
-            FsImpl::Fat(f) => f.count_free(&mut self.io, dev),
             FsImpl::Told(t) => t.free_bytes(&mut self.io, dev),
             _ => Ok(0),
         }
@@ -340,26 +351,20 @@ impl Volume {
 
     /// Rename and/or move an entry (exFAT: Theos storage).
     pub fn relink(&mut self, dev: &mut dyn BlockDev, entry: &DirEntry, dest: &DirEntry, name: &str) -> Result<DirEntry, FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.relink(&mut self.io, dev, entry, dest, name),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, now) = self.only(self.kind == FsKind::ExFat)?;
+        t.relink(io, dev, entry, dest, name, now)
     }
 
     /// Delete a file or a whole folder (exFAT: Theos storage).
     pub fn delete_tree(&mut self, dev: &mut dyn BlockDev, entry: &DirEntry) -> Result<(), FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.delete_tree(&mut self.io, dev, entry),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.only(self.kind == FsKind::ExFat)?;
+        t.delete(io, dev, entry, true)
     }
 
     /// Health check (exFAT); `repair` fixes what's safe to fix.
-    pub fn check(&mut self, dev: &mut dyn BlockDev, repair: bool) -> Result<exfat::CheckReport, FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.check(&mut self.io, dev, repair),
-            _ => Err(FsError::ReadOnly),
-        }
+    pub fn check(&mut self, dev: &mut dyn BlockDev, repair: bool) -> Result<CheckReport, FsError> {
+        let (t, io, _) = self.only(self.kind == FsKind::ExFat)?;
+        t.check(io, dev, repair)
     }
 
     /// Find an entry by name (case-insensitive) in a directory.
@@ -368,34 +373,22 @@ impl Volume {
     }
 
     pub fn create_file(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: &[u8]) -> Result<DirEntry, FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, Some(data)),
-            FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, Some(data)),
-            FsImpl::Told(t) if self.writes_ready => t.create(&mut self.io, dev, dir, name, Some(data), crate::rtc::unix_seconds()),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, now) = self.to_add()?;
+        t.create(io, dev, dir, name, Some(data), now)
     }
 
     pub fn mkdir(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str) -> Result<DirEntry, FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, None),
-            FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, None),
-            FsImpl::Told(t) if self.writes_ready => t.create(&mut self.io, dev, dir, name, None, crate::rtc::unix_seconds()),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, now) = self.to_add()?;
+        t.create(io, dev, dir, name, None, now)
     }
 
     pub fn delete(&mut self, dev: &mut dyn BlockDev, entry: &DirEntry) -> Result<(), FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.delete(&mut self.io, dev, entry),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.only(self.kind == FsKind::ExFat)?;
+        t.delete(io, dev, entry, false)
     }
 
     pub fn list(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
         let mut v = match &mut self.fs {
-            FsImpl::Fat(f) => f.list(&mut self.io, dev, dir)?,
-            FsImpl::ExFat(e) => e.list(&mut self.io, dev, dir)?,
             FsImpl::Told(t) => t.list(&mut self.io, dev, dir)?,
             FsImpl::Locked(..) => return Err(FsError::NeedsKey),
             // Tracks in their order on the disc.
@@ -411,8 +404,6 @@ impl Volume {
             return Err(FsError::TooBig);
         }
         match &mut self.fs {
-            FsImpl::Fat(f) => f.read_file(&mut self.io, dev, file),
-            FsImpl::ExFat(e) => e.read_file(&mut self.io, dev, file),
             FsImpl::Told(t) => t.read_file(&mut self.io, dev, file),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, 0, file.size as usize),
@@ -420,38 +411,25 @@ impl Volume {
     }
 }
 
-/// Try to mount a FAT or exFAT volume starting at device block `start`.
+/// Open the volume that starts at device block `start` (`size_hint` blocks long), whatever it is.
 pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volume> {
-    let bs = dev.block_size();
-    let mut boot = vec![0u8; bs];
-    dev.read_blocks(start, &mut boot).ok()?;
-    if exfat::is_exfat(&boot) {
-        let (fs, io, label, size) = exfat::ExFat::mount(dev, start, &boot)?;
-        return Some(Volume { kind: FsKind::ExFat, label, size, writes_ready: false, io, fs: FsImpl::ExFat(fs) });
-    }
-    if fat::is_fat(&boot) {
-        let (fs, io, label, size) = fat::Fat::mount(dev, start, &boot)?;
-        let kind = fs.kind();
-        let _ = size_hint;
-        return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Fat(fs) });
-    }
     // Those that are a part in Bravo from end to end. (UDF last: a disc with ISO 9660 beside
     // it is read as that.)
-    for (kind, name, disc) in [(FsKind::Ext4, "linux", false), (FsKind::Ntfs, "ntfs", false), (FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
+    for (kind, name, disc) in [(FsKind::ExFat, "exfat", false), (FsKind::Fat32, "fatdrive", false), (FsKind::Ext4, "linux", false), (FsKind::Ntfs, "ntfs", false), (FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
         if told::is_its(name, disc, dev, start) {
             let (mut fs, mut io, label, size) = told::Told::mount(name, disc, dev, start, size_hint)?;
-            // (Linux's three, and whether files can be added to this one.)
-            let kind = if name != "linux" {
-                kind
-            } else {
+            // (Linux's three and FAT's three, and whether files can be added to this one.)
+            if name == "linux" {
                 if let Some(why) = fs.look_at_writing(&mut io, dev) {
                     kprintln!("ext4: \"{}\" is read only: {}", label, why);
                 }
-                match fs.kind(&mut io, dev) {
-                    2 => FsKind::Ext2,
-                    3 => FsKind::Ext3,
-                    _ => kind,
-                }
+            }
+            let kind = match (name, if matches!(name, "linux" | "fatdrive") { fs.kind(&mut io, dev) } else { 0 }) {
+                ("linux", 2) => FsKind::Ext2,
+                ("linux", 3) => FsKind::Ext3,
+                (_, 12) => FsKind::Fat12,
+                (_, 16) => FsKind::Fat16,
+                _ => kind,
             };
             return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Told(fs) });
         }
@@ -564,16 +542,6 @@ pub fn natural_cmp(a: &str, b: &str) -> core::cmp::Ordering {
     }
 }
 
-pub fn le16(b: &[u8], o: usize) -> u16 {
-    u16::from_le_bytes([b[o], b[o + 1]])
-}
-pub fn le32(b: &[u8], o: usize) -> u32 {
-    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
-}
-pub fn le64(b: &[u8], o: usize) -> u64 {
-    u64::from_le_bytes(b[o..o + 8].try_into().unwrap())
-}
-
 /// Decode UTF-16LE code units, stopping at NUL / 0xFFFF padding.
 pub fn utf16_name(units: &[u16]) -> String {
     let end = units.iter().position(|&u| u == 0 || u == 0xFFFF).unwrap_or(units.len());
@@ -585,54 +553,37 @@ impl Volume {
     /// Start adding a file of `len` bytes a piece at a time (exFAT and Linux drives):
     /// its space is taken now, its name added by `finish_file`.
     pub fn begin_file(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, len: u64) -> Result<Pending, FsError> {
-        let now = crate::rtc::unix_seconds();
-        let inner = match &mut self.fs {
-            FsImpl::ExFat(e) => Staged::ExFat(e.begin(&mut self.io, dev, dir, name, len)?),
-            FsImpl::Told(t) if self.writes_ready => Staged::Told(t.begin(&mut self.io, dev, dir, name, len, now)?),
-            _ => return Err(FsError::ReadOnly),
-        };
-        Ok(Pending { len, inner })
+        let (t, io, now) = self.only(!self.is_fat())?;
+        Ok(Pending { len, inner: t.begin(io, dev, dir, name, len, now)? })
     }
     /// Write `data` at `offset` (a whole number of pieces) of a file started with `begin_file`.
     pub fn write_part(&mut self, dev: &mut dyn BlockDev, p: &Pending, offset: u64, data: &[u8]) -> Result<(), FsError> {
-        match (&mut self.fs, &p.inner) {
-            (FsImpl::ExFat(e), Staged::ExFat(s)) => e.write_part(&mut self.io, dev, s, offset, data),
-            (FsImpl::Told(t), Staged::Told(s)) => t.write_part(&mut self.io, dev, s, offset, data),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.to_add()?;
+        t.write_part(io, dev, &p.inner, offset, data)
     }
     pub fn finish_file(&mut self, dev: &mut dyn BlockDev, p: Pending) -> Result<DirEntry, FsError> {
-        let now = crate::rtc::unix_seconds();
-        match (&mut self.fs, p.inner) {
-            (FsImpl::ExFat(e), Staged::ExFat(s)) => e.finish(&mut self.io, dev, s),
-            (FsImpl::Told(t), Staged::Told(s)) => t.finish(&mut self.io, dev, s, now),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, now) = self.to_add()?;
+        t.finish(io, dev, p.inner, now)
     }
     /// Write over part of a file where it already is on the disk (whole clusters; see
-    /// `ExFat::overwrite_part`). Only on exFAT, which Theos storage is.
+    /// `told::Told::overwrite_part`). Only on exFAT, which Theos storage is.
     #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))] // (hibernation: PCs only so far)
     pub fn overwrite_part(&mut self, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, data: &[u8]) -> Result<(), FsError> {
-        match &mut self.fs {
-            FsImpl::ExFat(e) => e.overwrite_part(&mut self.io, dev, file, offset, data),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.only(self.kind == FsKind::ExFat)?;
+        t.overwrite_part(io, dev, file, offset, data)
     }
     /// How big a cluster is on an exFAT volume (0: another kind).
     #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))] // (hibernation: PCs only so far)
     pub fn cluster_bytes(&self) -> u64 {
         match &self.fs {
-            FsImpl::ExFat(e) => e.cluster_bytes(),
+            FsImpl::Told(t) if self.kind == FsKind::ExFat => t.cluster_bytes(),
             _ => 0,
         }
     }
     /// Give back the space of a file started with `begin_file` that won't be finished.
     pub fn abort_file(&mut self, dev: &mut dyn BlockDev, p: Pending) -> Result<(), FsError> {
-        match (&mut self.fs, p.inner) {
-            (FsImpl::ExFat(e), Staged::ExFat(s)) => e.abort(&mut self.io, dev, s),
-            (FsImpl::Told(t), Staged::Told(s)) => t.abort(&mut self.io, dev, s),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.to_add()?;
+        t.abort(io, dev, p.inner)
     }
 }
 
@@ -647,8 +598,6 @@ impl Volume {
     /// Part of a file.
     pub fn read_part(&mut self, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, len: usize) -> Result<Vec<u8>, FsError> {
         match &mut self.fs {
-            FsImpl::ExFat(e) => e.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Fat(f) => f.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Told(t) => t.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, offset, len),
@@ -659,16 +608,13 @@ impl Volume {
 impl Volume {
     /// FAT only: delete a file. Ok(false) if it isn't there.
     pub fn fat_delete(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str) -> Result<bool, FsError> {
-        match &mut self.fs {
-            FsImpl::Fat(f) => f.delete_file(&mut self.io, dev, dir, name),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.only(self.is_fat())?;
+        t.delete_named(io, dev, dir, name)
     }
-    /// FAT only: give `target` the contents of `source` and remove `source` (see `Fat::swap_in`).
+    /// FAT only: give `target` the contents of `source` and remove `source` (the switch is one
+    /// record in one sector, so a power cut leaves the old or the new, never neither).
     pub fn fat_swap_in(&mut self, dev: &mut dyn BlockDev, dir: &DirEntry, target: &str, source: &str) -> Result<(), FsError> {
-        match &mut self.fs {
-            FsImpl::Fat(f) => f.swap_in(&mut self.io, dev, dir, target, source),
-            _ => Err(FsError::ReadOnly),
-        }
+        let (t, io, _) = self.only(self.is_fat())?;
+        t.swap_in(io, dev, dir, target, source)
     }
 }

@@ -1,14 +1,15 @@
 -- What the kernel's parts that are a whole file system share (`iso.bravo`, `udf.bravo`,
--- `mac.bravo`, `ntfs.bravo`, `linux.bravo`): what they tell the kernel of a volume, its folders' names and its files'
--- places, and the bytes, letters and times they all have to read. A file of functions for
--- those parts, not a part by itself.
+-- `fatdrive.bravo`, `exfat.bravo`, `ntfs.bravo`, `mac.bravo`, `linux.bravo`): what they tell the
+-- kernel of a volume, its folders' names and its files' places, and the bytes, letters and
+-- times they all have to read. A file of functions for those parts, not a part by itself.
 --
 -- Each of those parts has the same five functions, which is all `src/fs/told.rs` knows of
 -- them: `recognised()`, whether the volume is one of theirs; `mounted(sectors, block)`, the
 -- volume opened (so many sectors long, on a drive with blocks of so many bytes);
 -- `entries(volume, place, first, size)`, a folder's names; `runs(volume, place, first,
 -- size)`, where on the volume a file's bytes lie, a place (-1: noughts) and how many for
--- each stretch, all of them together the file's length; `free(volume)`, how many bytes are
+-- each stretch (-2 and -3: a damaged file's that aren't anywhere, and those whose place the drive
+-- can't say), all of them together the file's length; `free(volume)`, how many bytes are
 -- free. One whose files may have to be unpacked has a sixth, `piece(volume, place, first,
 -- size, k)`, for a file of which `runs` says -2, how long its pieces are, and its length.
 --
@@ -18,8 +19,13 @@
 -- `begun(change volume, place, first, size, name, long, now)`, its space taken (first where
 -- its bytes go, places and lengths, then in what pieces), `finished(change volume, that, now)`
 -- and `aborted(change volume, that)`. What it says when it can't is what the kernel tells the
--- person by: "it can't be written to", "it's full", "that name is there already" and "it's too
--- big" are those words exactly; anything else is a damaged volume.
+-- person by: "it can't be written to", "it's full", "that name is there already", "a name that
+-- can't be" and "it's too big" are those words exactly; anything else is a damaged volume.
+--
+-- And what only one of them does: exFAT's is Theos's own storage, so its files are renamed,
+-- moved and deleted too, its health looked at, and a drive made into one (`made_ready`,
+-- `relinked`, `deleted`, `cleared`, `checked`, `formatted`); FAT's is where Theos starts from, so
+-- it can give one file another's bytes in one step (`swapped`).
 --
 -- They read and write the volume themselves, by `drive`'s words.
 
@@ -114,6 +120,15 @@ function taken(at: whole, n: whole) returns list of byte can fail
 end
 
 -- How many whole pieces of `size` it takes to hold `n`.
+-- Several stretches of the volume as one row of bytes: two numbers each, a place (-1: noughts)
+-- and how many bytes.
+function stretches(places: list of whole) returns list of byte can fail
+    if have d = read_stretches(places) then
+        return d
+    end
+    fail "it can't be read"
+end
+
 function pieces_of(n: whole, size: whole) returns whole
     return (n + size - 1) div size
 end
@@ -152,9 +167,10 @@ end
 -- order (its holes, and what's past them, noughts).
 function read_runs(unit: whole, runs: list of whole, at: whole, n: whole) returns list of byte can fail
     let stop = at + n
-    var out: list of byte = []
+    var places: list of whole = []
+    var there = 0
     var tidy = true
-    -- (The runs in their order, as they nearly always are: the bytes put one after another.)
+    -- (The runs in their order, as they nearly always are: read as one row of bytes.)
     for k from 1 to count(runs) - 2 step 3
         let first = runs[k] * unit
         if first >= stop then
@@ -162,23 +178,33 @@ function read_runs(unit: whole, runs: list of whole, at: whole, n: whole) return
         end
         let last = first + runs[k + 1] * unit
         if last > at and runs[k + 2] >= 0 then
-            if first <= at and last >= stop and count(out) is 0 and (k + 3 > count(runs) or runs[k + 3] * unit >= stop) then
-                -- (All of it in one run: as it was read.)
+            if first <= at and last >= stop and there is 0 and (k + 3 > count(runs) or runs[k + 3] * unit >= stop) then
+                -- (All of it in one run.)
                 return try taken(runs[k + 2] * unit + at - first, n)
             end
             let from = max(first, at)
-            if from < at + count(out) then
+            if from < at + there then
                 tidy = false
                 leave
             end
-            out = out & noughts(from - at - count(out)) & try taken(runs[k + 2] * unit + from - first, min(last, stop) - from)
+            if from > at + there then
+                add(change places, -1)
+                add(change places, from - at - there)
+            end
+            add(change places, runs[k + 2] * unit + from - first)
+            add(change places, min(last, stop) - from)
+            there = min(last, stop) - at
         end
     end
     if tidy then
-        return out & noughts(n - count(out))
+        if there < n then
+            add(change places, -1)
+            add(change places, n - there)
+        end
+        return try stretches(places)
     end
     -- (A damaged volume's, one over another: each put over those before it.)
-    out = noughts(n)
+    var out = noughts(n)
     for k from 1 to count(runs) - 2 step 3
         let first = runs[k] * unit
         let last = first + runs[k + 1] * unit

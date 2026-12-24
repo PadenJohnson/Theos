@@ -179,7 +179,7 @@ fn mount_theos(dev: &mut dyn BlockDev, total: u64, name: &str) -> Option<Volume>
 fn create_on(dev: &mut dyn BlockDev, total: u64, name: &str, min_start: u64) -> Result<Volume, FsError> {
     let (unique, seed) = new_guid();
     let (start, len) = part::create_theos_partition(dev, total, unique, min_start)?;
-    fs::exfat::format(dev, start, len, LABEL, seed)?;
+    fs::told::format(dev, start, len, LABEL, seed)?;
     let mut vol = fs::mount(dev, start, len).ok_or(FsError::Corrupt)?;
     vol.enable_writes(dev)?;
     let root = vol.root();
@@ -509,7 +509,7 @@ impl Storage {
     }
 
     /// Storage health check; `repair` fixes what's safe to fix.
-    pub fn check(&mut self, usb: &mut Usb, repair: bool) -> Result<fs::exfat::CheckReport, FsError> {
+    pub fn check(&mut self, usb: &mut Usb, repair: bool) -> Result<fs::CheckReport, FsError> {
         self.with(usb, |vol, d| vol.check(d, repair))
     }
 
@@ -954,8 +954,11 @@ fn original_name(backup: &str) -> &str {
 }
 
 /// Pick the name to save under, given what's already in the folder (name, size).
-/// None = the same file (name and size) is already there.
+/// None = the same file (name and size) is already there. (Letters that names on Theos storage
+/// can't have, and a Linux or Mac drive's may, become dashes.)
 pub fn unique_name(existing: &[(String, u64)], name: &str, size: u64) -> Option<String> {
+    let name: String = name.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '-' } else { c }).collect();
+    let name = name.as_str();
     let (stem, ext) = match name.rfind('.') {
         Some(i) if i > 0 => (&name[..i], &name[i..]),
         _ => (name, ""),

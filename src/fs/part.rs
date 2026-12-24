@@ -6,7 +6,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{exfat, fat, told, BlockDev, FsError};
+use super::{told, BlockDev, FsError};
 use crate::parts::{ask_values, Value};
 
 fn ask(dev: &mut dyn BlockDev, total: u64, function: &str, more: Vec<Value>) -> Result<Value, FsError> {
@@ -33,8 +33,8 @@ pub fn partitions(dev: &mut dyn BlockDev, total: u64) -> Vec<(u64, u64)> {
     // One volume from block 0 on, with no table: many USB sticks and cards (BitLocker's
     // too), a CD or DVD or an .iso image written to a stick (its table, if any, is there
     // only so PCs boot from it), and a drive formatted whole on Linux or a Mac.
-    let one = exfat::is_exfat(&b0)
-        || fat::is_fat(&b0)
+    let one = told::is_its("exfat", false, dev, 0)
+        || told::is_its("fatdrive", false, dev, 0)
         || told::is_its("ntfs", false, dev, 0)
         || b0.get(3..11) == Some(b"-FVE-FS-")
         || told::is_its("iso", true, dev, 0)

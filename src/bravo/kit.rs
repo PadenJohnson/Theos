@@ -535,6 +535,7 @@ pub const DRIVE: Kit = Kit {
     native: false,
     functions: &[
         f("read_drive", &[("place", Whole), ("bytes", Whole)], MaybeBytes),
+        f("read_stretches", &[("places", Wholes)], MaybeBytes),
         f("write_drive", &[("place", Whole), ("bytes", Bytes)], Truth),
         f("write_data", &[("place", Whole), ("from", Whole), ("bytes", Whole)], Truth),
         f("flush_drive", &[], Truth),

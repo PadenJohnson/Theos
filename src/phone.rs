@@ -496,7 +496,7 @@ impl Phone {
             }
             let is_dir = info.format == FORMAT_FOLDER;
             self.sizes.insert(h, size);
-            out.push(DirEntry { name: info.name, is_dir, size: if is_dir { 0 } else { size }, first_cluster: h, contiguous: false, loc: Vec::new(), mtime: info.mtime });
+            out.push(DirEntry { name: info.name, is_dir, size: if is_dir { 0 } else { size }, first_cluster: h, loc: Vec::new(), mtime: info.mtime });
         }
         out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::fs::natural_cmp(&a.name, &b.name)));
         kprintln!("phone: listed \"{}\": {} items in {} ms (one by one)", dir.name, out.len(), ms());
@@ -570,7 +570,7 @@ impl Phone {
             let size = if is_dir { 0 } else { size.unwrap_or(0) };
             self.sizes.insert(h, size);
             let mtime = dates.get(&h).copied().unwrap_or(0);
-            out.push(DirEntry { name, is_dir, size, first_cluster: h, contiguous: false, loc: Vec::new(), mtime });
+            out.push(DirEntry { name, is_dir, size, first_cluster: h, loc: Vec::new(), mtime });
         }
         Some(out)
     }
