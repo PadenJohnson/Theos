@@ -2221,6 +2221,22 @@ fn work(args: Vec<String>) -> i32 {
             fatmore::more(&mut score);
             score.bad as i32
         }
+        // Keyboards, mice, pads and controllers (24 December), by themselves. (`hid speed`: only
+        // how long a report takes.)
+        Some("hid") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "hid");
+            if args.get(1).map(|s| s.as_str()) == Some("speed") {
+                host_parts::with_machine_code(|code| {
+                    bravo::native::make(code, &mut |b| runnable(b));
+                });
+                input::speed();
+            } else {
+                input::exact(&mut score);
+            }
+            score.bad as i32
+        }
         // NTFS's reading (22 December), by itself.
         Some("ntfs") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2796,6 +2812,7 @@ mod ntfscheck;
 mod extcheck;
 mod extwcheck;
 mod fatmore;
+mod input;
 mod discs;
 mod speaking;
 #[allow(dead_code)]
@@ -3801,6 +3818,8 @@ fn parts_exact(score: &mut Score) {
     }
     fatcheck::writes(score);
     fatmore::more(score);
+    six::part(score, &folder, "hid");
+    input::exact(score);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");

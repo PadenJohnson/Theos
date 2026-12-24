@@ -2,6 +2,8 @@
 name = "hidtest"
 version = "0.1.0"
 edition = "2021"
-description = "Checks Theos's HID report parser (src/hid.rs) against known devices' descriptors (runs on the host PC)"
+description = "Checks what Theos makes of keyboards, mice, touchpads, touch screens and controllers (src/parts/hid.bravo) by known devices' descriptors (runs on the host PC)"
 
 [dependencies]
+# (Bravo, for the kernel's part that src/hid.rs asks.)
+bravotest = { path = "../bravotest" }

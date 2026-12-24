@@ -1,5 +1,7 @@
-//! hidtest: Theos's HID report parser (src/hid.rs) against report descriptors of the kinds of
-//! device it should understand, with the input each report must turn into.
+//! hidtest: what Theos makes of input devices' reports (the kernel's part src/parts/hid.bravo,
+//! asked through src/hid.rs and src/pstouch.rs as the kernel asks it, with machine code) against
+//! report descriptors of the kinds of device it should understand, with the input each report
+//! must turn into; and a touch screen's gestures (src/touch.rs).
 //!
 //! Usage: cargo run --release --target <this computer>   (e.g. aarch64-unknown-linux-gnu)
 
@@ -16,6 +18,13 @@ pub mod math_smooth;
 mod math {
     pub use super::math_smooth as smooth;
 }
+use bravotest::bravo;
+/// The kernel's parts in Bravo, run here as the kernel runs them.
+#[path = "../../bravotest/src/host_parts.rs"]
+#[allow(dead_code)]
+mod parts;
+#[path = "../../bravotest/src/runnable.rs"]
+mod runnable;
 #[path = "../../../src/hid.rs"]
 #[allow(dead_code)]
 mod hid;
@@ -46,8 +55,16 @@ fn check_b(name: &str, ok: bool, detail: impl std::fmt::Debug, bad: &mut u32) {
     }
 }
 
+/// A device by its report descriptor.
+fn device(descriptor: &[u8]) -> hid::Device {
+    hid::Device::open(descriptor).expect("the part answers")
+}
+
 fn main() {
     let mut bad = 0;
+    parts::with_machine_code(|code| {
+        bravo::native::make(code, &mut |b| runnable::runnable(b));
+    });
 
     // QEMU's usb-tablet: 3 buttons, absolute X and Y 0..32767, a wheel.
     let tablet = [
@@ -56,8 +73,8 @@ fn main() {
         0x26, 0xff, 0x7f, 0x35, 0x00, 0x46, 0xff, 0x7f, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02, 0x05, 0x01, 0x09, 0x38, 0x15, 0x81,
         0x25, 0x7f, 0x35, 0x00, 0x45, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0xc0, 0xc0,
     ];
-    let mut d = hid::Device::new(hid::parse(&tablet));
-    println!("      tablet is a {}, {} bytes a report", hid::describe(&d.desc), d.report_len());
+    let mut d = device(&tablet);
+    println!("      tablet is a {}, {} bytes a report", d.name, d.report_len);
     check("tablet: middle of the screen, left button", d.report(&[1, 0xff, 0x3f, 0xff, 0x3f, 0]), &[Out::Point { x: 32766, y: 32766, buttons: 1 }], &mut bad);
     check("tablet: bottom right, released", d.report(&[0, 0xff, 0x7f, 0xff, 0x7f, 0]), &[Out::Point { x: 65535, y: 65535, buttons: 0 }], &mut bad);
 
@@ -67,8 +84,8 @@ fn main() {
         0x95, 0x03, 0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x03, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
         0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, 0xC0, 0xC0,
     ];
-    let mut d = hid::Device::new(hid::parse(&mouse));
-    println!("      mouse is a {}", hid::describe(&d.desc));
+    let mut d = device(&mouse);
+    println!("      mouse is a {}", d.name);
     check("mouse: left 5, down 3, right button", d.report(&[2, 0xFB, 3, 0]), &[Out::Move { dx: -5, dy: 3, buttons: 2, wheel: 0 }], &mut bad);
     check("mouse: wheel up one", d.report(&[2, 0, 0, 1]), &[Out::Move { dx: 0, dy: 0, buttons: 2, wheel: -1 }], &mut bad);
     check("mouse: still, button let go", d.report(&[0, 0, 0, 0]), &[Out::Move { dx: 0, dy: 0, buttons: 0, wheel: 0 }], &mut bad);
@@ -78,11 +95,13 @@ fn main() {
         0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x03, 0x19, 0x00, 0x2A, 0xFF, 0x03, 0x75, 0x10,
         0x95, 0x01, 0x81, 0x00, 0xC0,
     ];
-    let mut d = hid::Device::new(hid::parse(&consumer));
-    println!("      consumer control is {}", hid::describe(&d.desc));
+    let mut d = device(&consumer);
+    println!("      consumer control is {}", d.name);
     check("media: volume up pressed", d.report(&[2, 0xE9, 0]), &[Out::Media(Media::VolumeUp)], &mut bad);
     check("media: still held (nothing new)", d.report(&[2, 0xE9, 0]), &[], &mut bad);
     check("media: released", d.report(&[2, 0, 0]), &[], &mut bad);
+    check("media: volume up pressed again is told again", d.report(&[2, 0xE9, 0]), &[Out::Media(Media::VolumeUp)], &mut bad);
+    d.report(&[2, 0, 0]);
     check("media: play/pause", d.report(&[2, 0xCD, 0]), &[Out::Media(Media::PlayPause)], &mut bad);
     check("media: another report ID is ignored", d.report(&[3, 0xE2, 0]), &[], &mut bad);
 
@@ -93,8 +112,8 @@ fn main() {
         0x01, 0x65, 0x14, 0x09, 0x39, 0x81, 0x42, 0x65, 0x00, 0x95, 0x01, 0x81, 0x01, 0x26, 0xFF, 0x00, 0x46, 0xFF, 0x00, 0x09,
         0x30, 0x09, 0x31, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xC0,
     ];
-    let mut d = hid::Device::new(hid::parse(&pad));
-    println!("      gamepad is a {}", hid::describe(&d.desc));
+    let mut d = device(&pad);
+    println!("      gamepad is a {}", d.name);
     check("pad: centred, nothing", d.report(&[0, 0, 0x08, 0x80, 0x80]), &[], &mut bad);
     check("pad: A pressed (Space)", d.report(&[1, 0, 0x08, 0x80, 0x80]), &[Out::Key(0x39)], &mut bad);
     check("pad: A let go, hat up-right", d.report(&[0, 0, 0x01, 0x80, 0x80]), &[Out::Key(0xB9), Out::Key(0x48), Out::Key(0x4D)], &mut bad);
@@ -106,8 +125,8 @@ fn main() {
         0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01,
         0x95, 0x08, 0x81, 0x02, 0x19, 0x00, 0x29, 0x67, 0x95, 0x68, 0x81, 0x02, 0xC0,
     ];
-    let mut d = hid::Device::new(hid::parse(&kbd));
-    println!("      bitmap keyboard is a {}", hid::describe(&d.desc));
+    let mut d = device(&kbd);
+    println!("      bitmap keyboard is a {}", d.name);
     let mut r = [0u8; 15];
     r[0] = 1;
     r[1] = 0x02; // left shift
@@ -144,13 +163,12 @@ fn main() {
         0x05, 0x0d, 0x09, 0x0e, 0xa1, 0x01, 0x85, 0x03, 0x09, 0x22, 0xa1, 0x02, 0x09, 0x52, 0x15, 0x00, 0x25, 0x0a, 0x75, 0x08,
         0x95, 0x01, 0xb1, 0x02, 0xc0, 0xc0,
     ]);
-    let desc = hid::parse(&ptp);
-    println!("      touchpad: {} ({} input fields, mode report {:?})", hid::describe(&desc), desc.fields.len(), desc.touchpad_mode_report());
-    if desc.touchpad_mode_report() != Some(vec![3, 3]) {
-        println!("FAIL  touchpad: input mode report {:?}", desc.touchpad_mode_report());
+    let mut d = device(&ptp);
+    println!("      touchpad: {} ({} input fields, mode report {:?})", d.name, d.fields, d.finger_mode);
+    if d.finger_mode != Some(vec![3, 3]) {
+        println!("FAIL  touchpad: input mode report {:?}", d.finger_mode);
         bad += 1;
     }
-    let mut d = hid::Device::new(desc);
     // fingers: (id, x, y) or None; scan time (100 us); the pad pressed.
     let rep = |f1: Option<(u8, u16, u16)>, f2: Option<(u8, u16, u16)>, scan: u16, button: bool| -> Vec<u8> {
         let mut r = vec![1u8];
@@ -220,7 +238,7 @@ fn main() {
     assert_eq!(Decoder::starts(Kind::Alps, 0x00), None);
     assert!(!Decoder::fits(Kind::Alps, 0x8f, 2, 0x80));
     assert!(!Decoder::fits(Kind::Synaptics, 0x80, 3, 0x80));
-    let mut a = Decoder::new(Kind::Alps);
+    let mut a = Decoder::new(Kind::Alps, false);
     check("ALPS: a finger lands", a.packet(&alps_position(1000, 700, 40, 0, false), 0), &[], &mut bad);
     let sum = |outs: Vec<Out>| outs.iter().fold((0, 0), |a, o| if let Out::Pad { dx, dy, .. } = o { (a.0 + dx, a.1 + dy) } else { a });
     let mut moved = sum(a.packet(&alps_position(1100, 700, 40, 0, false), 10));
@@ -250,8 +268,7 @@ fn main() {
     check("ALPS: a plain mouse packet passed through", a.packet(&[0x28, 10, 0xfb], 4050), &[mv(10, 5, 0, 0)], &mut bad);
 
     // ALPS Rushmore (the Latitude E6530's): the finger-count packet marked in byte 5.
-    let mut a = Decoder::new(Kind::Alps);
-    a.rushmore = true;
+    let mut a = Decoder::new(Kind::Alps, true);
     let count2 = [0x8f, 0, 0, 0, 0, 0x40 | 0x01];
     a.packet(&alps_position(1000, 700, 50, 0, true), 0);
     a.packet(&count2, 0);
@@ -269,7 +286,7 @@ fn main() {
             y as u8,
         ]
     };
-    let mut s = Decoder::new(Kind::Synaptics);
+    let mut s = Decoder::new(Kind::Synaptics, false);
     check("Synaptics: a finger lands", s.packet(&syn(3000, 3000, 60, 4, 0), 0), &[], &mut bad);
     let mut moved = sum(s.packet(&syn(2900, 3100, 60, 4, 0), 12));
     for k in 2..10 {
@@ -293,9 +310,8 @@ fn main() {
     ts.extend_from_slice(&finger);
     ts.extend_from_slice(&finger);
     ts.extend_from_slice(&[0x05, 0x0D, 0x09, 0x54, 0x25, 0x0A, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, 0xC0]);
-    let desc = hid::parse(&ts);
-    println!("      touch screen is a {}", hid::describe(&desc));
-    let mut d = hid::Device::new(desc);
+    let mut d = device(&ts);
+    println!("      touch screen is a {}", d.name);
     let f = |tip: u8, id: u8, x: u16, y: u16| -> Vec<u8> { let mut v = vec![tip, id]; v.extend_from_slice(&x.to_le_bytes()); v.extend_from_slice(&y.to_le_bytes()); v };
     let mut r = vec![1u8];
     r.extend(f(1, 3, 2048, 1024));

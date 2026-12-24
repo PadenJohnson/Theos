@@ -65,16 +65,36 @@ fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
         return Some(k);
     }
     // (`BRAVO_PARTS=FOLDER`: the parts read from there, for trying mistakes in a copy.)
-    let folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), std::path::PathBuf::from);
+    let mut folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), std::path::PathBuf::from);
+    if !folder.join(format!("{}.bravo", part)).exists() {
+        // (A program that isn't the kernel's: the PDF reader's.)
+        folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src").join(part);
+    }
     let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
+    Some(made(r, part, &source, &folder))
+}
+
+/// A program made ready from its source, the files it uses read from a folder.
+fn made(r: &mut Vec<(String, Code, Kept)>, part: &str, source: &str, folder: &Path) -> usize {
     let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
-    let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
+    let mut code = bravotest::bravo::compile_for(source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);
         map(&code, part);
     }
     r.push((String::from(part), code, Kept::default()));
-    Some(r.len() - 1)
+    r.len() - 1
+}
+
+/// A program of a test's own, asked like a part by this name: its source, and the folder of the
+/// files it uses.
+#[allow(dead_code)]
+pub fn given(part: &str, source: &str, folder: &Path) {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        r.retain(|(n, _, _)| n != part);
+        made(&mut r, part, source, folder);
+    });
 }
 
 /// `BRAVO_MAP=FILE`: where a program's machine code is, added to the file as lines of text:
@@ -152,6 +172,13 @@ pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn 
         let said = said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message));
         (if owned { said } else { Err(format!("{} gave back something too deep", function)) }, first)
     })
+}
+
+/// The same with nobody answering, for what's told a part over and over (`src/parts.rs`).
+#[allow(dead_code)]
+pub fn change(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+    let (said, now) = change_with(part, function, args, &mut Quiet);
+    (said.ok(), now)
 }
 
 /// Where a record is among a part's records (acpitest's).

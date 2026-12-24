@@ -406,7 +406,11 @@ impl Hfs {
         let Some((mut n, mut i)) = self.seek(io, dev, true, &cmp)? else { return Ok(Vec::new()) };
         let mut out = Vec::new();
         let mut links: Vec<(usize, u32)> = Vec::new();
-        'nodes: for _ in 0..1_000_000 {
+        // PUT RIGHT (24 December 2026): a damaged leaf may name itself, or one before it, as the
+        // next. Up to a million of them were gone through, their names added each time: more
+        // than a computer's memory. Each is gone through once.
+        let mut been = std::collections::BTreeSet::new();
+        'nodes: while been.insert(n) {
             let node = self.node(io, dev, true, n)?;
             let recs = Self::records(&node);
             for &(a, z) in recs.iter().skip(i) {

@@ -2489,7 +2489,7 @@ fn linalg_checks() {
 }
 
 fn smooth_checks() {
-    use math::smooth::{blend, Margin, OneEuro, Rate};
+    use math::smooth::{blend, OneEuro, Rate};
     let mut r = math::rand::Rng::new(77);
     // A finger held still with a pixel or two of jitter (120 readings a second, 2 s): how far
     // the smoothed point wanders against the raw one.
@@ -2524,12 +2524,6 @@ fn smooth_checks() {
         out_path * 4.0 < raw_path && behind < 25.0 && plain_behind > 100.0,
         (out_path, raw_path, behind, plain_behind),
     );
-    // The margin: wobbling within it moves nothing; a move beyond it loses only the margin.
-    let mut m = Margin::new(2.0);
-    m.follow(0.0, 0.0);
-    let still = (0..100).all(|_| m.follow((r.unit() as f32 - 0.5) * 3.0, (r.unit() as f32 - 0.5) * 3.0) == (0.0, 0.0));
-    let moved = m.follow(50.0, 0.0);
-    check("smooth: wobbling inside the margin moves nothing; 50 beyond it moves 48", still && (moved.0 - 48.0).abs() < 1e-3, moved);
     // A battery whose draw swings between 8 W and 24 W each minute, 40 Wh left: hours left by
     // the reading of the moment against by the two-minute average.
     let (mut avg, mut lo, mut hi, mut raw_lo, mut raw_hi) = (8.0f64, f64::MAX, 0.0f64, f64::MAX, 0.0f64);

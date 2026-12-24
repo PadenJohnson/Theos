@@ -1,7 +1,9 @@
     "+  New note"
     "No notes yet"
-    "Click \"New note\" to write one: a shopping list, a phone message,"
-    "anything to remember. Notes save themselves."
+    "Click \"New note\" to write one:"
+    "a shopping list, a phone message,"
+    "anything to remember."
+    "Notes save themselves."
 [size 640 440]
 [at 60 35]
 [sound saying()]
