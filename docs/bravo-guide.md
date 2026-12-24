@@ -1372,10 +1372,13 @@ else is answered):
 - `notify(device, value)`, `tell(words)`: a device's news, and words for the log
 - `table_at(address, length)`, `find_table(signature, oem, oem_table)`: the firmware's tables
 
-`use drive` (the kernel's own, for its parts that read a file system or a partition table;
+`use drive` (the kernel's own, for its parts that are a file system or read a partition table;
 nothing else is answered):
 
 - `read_drive(place, bytes)`: so many bytes of the volume from a place on, counted from 0 (nothing if they can't be read)
+- `write_drive(place, bytes)`: those bytes put there, whether they could be (only while something is being added or changed)
+- `write_data(place, from, bytes)`: so many bytes of the file that's being added put at a place, whether they could be
+- `flush_drive()`: the drive told to finish everything it was given, whether it did
 
 `use data`:
 

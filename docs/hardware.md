@@ -250,7 +250,8 @@ What the storage round left undone: Linux and Mac drives were only read, a card 
 card reader couldn't be written to, and the photo search missed files stored in pieces and
 cameras' raw photos.
 
-- **ext2/3/4 written** (`fs/ext4w.rs`): files and folders added, never anything changed or
+- **ext2/3/4 written** (`fs/ext4w.rs` then; the kernel's part `parts/linux.bravo` since
+  24 December 2026): files and folders added, never anything changed or
   deleted. Only on a volume Linux put away clean, with no journal to replay and nothing Theos
   can't keep right (quotas, bigalloc, encryption, case-folding, block sizes over 32 KiB...);
   it's marked not clean while Theos writes. Bitmaps and free counts in each group and the
@@ -349,7 +350,8 @@ cameras' raw photos.
 
 Four storage things a household runs into (the rest are in storage-plans.md):
 
-- **ext2, ext3 and ext4** (`fs/ext4.rs`; read-only then, written since: above): block groups and their descriptors (32-
+- **ext2, ext3 and ext4** (`fs/ext4.rs` then, `parts/linux.bravo` since 24 December 2026;
+  read-only then, written since: above): block groups and their descriptors (32-
   and 64-byte, "meta_bg" placement), inodes of any size, extent trees (ext4, unwritten extents
   read as zeros) and block maps (ext2/3, holes), folders read straight through (the htree
   index isn't needed for that), inline data (small files and folders inside the inode and its

@@ -1057,12 +1057,18 @@ has no firmware to reach.
 
 ### drive
 
-**`drive`** is one word, for the kernel's parts that read a whole file system or a
-partition table (`parts/iso.bravo`, `udf.bravo`, `mac.bravo`, `partitions.bravo`):
-`read_drive(place, bytes)` gives so many bytes of the volume from a place on, counted from
-0 (a maybe: nothing if they can't be read). The kernel answers it for the one volume the
-part was asked about, and only while it's being asked; it can't be written to. Anything
-else that asks is told what's running it has no drive.
+**`drive`** is for the kernel's parts that are a whole file system or read a partition table
+(`parts/iso.bravo`, `udf.bravo`, `mac.bravo`, `ntfs.bravo`, `linux.bravo`,
+`partitions.bravo`). The kernel answers its words for the one volume the part was asked
+about, and only while it's being asked. Anything else that asks is told what's running it
+has no drive.
+
+| Word | What it does |
+|---|---|
+| `read_drive(place, bytes)` | so many bytes of the volume from a place on, counted from 0 (a maybe: nothing if they can't be read) |
+| `write_drive(place, bytes)` | those bytes put there: whether they could be. Refused unless the part was asked to add or change something, and past the volume's end always |
+| `write_data(place, from, bytes)` | so many bytes of the file that's being added, from its byte `from` on (counted from 0), put at a place, with noughts past its end: whether they could be. The part never holds them, so a big file is written at the drive's speed |
+| `flush_drive()` | the drive told to finish everything it was given: whether it did |
 
 ### maths
 

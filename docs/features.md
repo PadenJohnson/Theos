@@ -1617,12 +1617,15 @@ Kids mode.
   disks, and a home NAS's disks moved to the PC) and on a Mac (HFS+, "Mac OS Extended": Macs
   from 1998 to 2017, external drives, and Time Machine backup drives, whose backed-up folders
   show their files) are read like any other drive, also the Mac's older partition map and
-  Mac OS 9's wrapped volumes. Hidden files (names starting with a dot) aren't shown. What a
-  Linux drive's bytes say is worked out by the kernel's part in Bravo `src/parts/ext.bravo`
-  (since 22 December 2026), and a drive that says something impossible of itself (that it's
+  Mac OS 9's wrapped volumes. Hidden files (names starting with a dot) aren't shown. A Linux
+  drive is read and written by the kernel's part in Bravo `src/parts/linux.bravo` (from end
+  to end since 24 December 2026), a big folder's files looked up 32 KB of the drive at a
+  time and not one by one, and a drive that says something impossible of itself (that it's
   longer than can be counted, or that a group's descriptor is bigger than a block) isn't
   taken for a Linux drive, and one that places a table of inodes where nothing can be is
-  read as damaged there, where each of those could have stopped Theos before.
+  read as damaged there, where each of those could have stopped Theos before. One whose
+  lists of a file's blocks name each other, which would go on for ever, is given up on after
+  a million pieces.
   **Copies can be added to Linux drives** (new): Files' "Copy to USB" and Backup add files and
   folders to a Linux USB drive the way they do to any other; as everywhere, nothing that's on
   the drive is changed or deleted. Names keep their accents and any language, new files
@@ -1632,10 +1635,11 @@ Kids mode.
   show, such as a link (since 22 December 2026; before, a file of a link's name was added
   beside it, which Linux's checker calls damage), and adding to a big folder no longer
   reads every file in it first (300 files into a folder of 3,000: 69 ms where it took
-  1,252). What's written to a Linux drive is worked out by the kernel's part in Bravo
-  `src/parts/extwrite.bravo` (since 22 December 2026), held to the Rust that did it
-  before on 37 volumes of every kind, every byte of each disk the same after every step,
-  also when the power goes part way; and a folder's entry that says it's shorter than its
+  1,252). What Theos puts on a Linux drive is held to the Rust that did it before on 39
+  volumes of every kind: every byte of each disk the same after every step, and every one of
+  2.6 million sectors written in the same order, so whatever moment the power goes at,
+  what's on the drive is what it would have been. It's written in little more than half as
+  many commands to the drive. And a folder's entry that says it's shorter than its
   own name is passed by, where it could have stopped Theos. Theos writes only to a drive
   that was put away properly (Linux's "clean") and marks it "in use" while it writes, so if
   the power goes out part way, Linux checks it before using it. Not written to: a drive left

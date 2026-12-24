@@ -134,6 +134,7 @@ may point the other way now.)
 - [The Clock as it was: a timer and a stopwatch that go on without it (2026-12-23, night, later)](#the-clock-as-it-was-a-timer-and-a-stopwatch-that-go-on-without-it-2026-12-23-night-later)
 - [Whole file systems in Bravo: CDs, DVDs, the Mac's and Windows' drives, partition tables (2026-12-24)](#whole-file-systems-in-bravo-cds-dvds-the-macs-and-windows-drives-partition-tables-2026-12-24)
 - [Reading aloud's words in Bravo (2026-12-24, night)](#reading-alouds-words-in-bravo-2026-12-24-night)
+- [Linux's drives in Bravo from end to end, written as well as read (2026-12-24, morning)](#linuxs-drives-in-bravo-from-end-to-end-written-as-well-as-read-2026-12-24-morning)
 
 **Games and 3D**
 
@@ -7536,6 +7537,63 @@ sentence. A sentence takes seconds to say.
 **In the kernel** (the ARM one, in the test machine): both test sentences read with the natural
 voice (`saytest`), and a speech recogniser that listened wrote them down but for two small
 words ("canoe" as "can", "glue" as "blue"). Not tried on a real computer.
+
+## Linux's drives in Bravo from end to end, written as well as read (2026-12-24, morning)
+
+ext2, ext3 and ext4 had two parts in Bravo since 22 December: `ext.bravo` knew what the bytes
+mean, `extwrite.bravo` what to write. 1,262 lines of Rust round them (`fs/ext4.rs`,
+`fs/ext4w.rs`) still read and wrote the blocks, went from list to list and tree to tree, and
+kept the order. That's `parts/linux.bravo` now (1,172 lines), which uses the other two; and
+the Rust is `fs/told.rs`, the same as for a CD or a Windows drive. It's 179 lines longer for
+being the first time a part *writes*: files and folders added to any file system that will
+have it, not only this one.
+
+**Three more words.** `drive` has `write_drive`, `flush_drive`, and `write_data`: the bytes of
+the file that's being added, put at a place, which the part never holds
+([language.md](language.md#drive)). The kernel refuses all three unless it asked the part to
+add something, and refuses any write past the volume's end, which the Rust before never
+looked at. What the part keeps in hand of the drive is changed as it's written.
+
+**Held to the Rust** (`bravotest ext`, `ext writes`), which is kept there:
+
+- 466 volumes (66 real ones, 400 made up), as they are and damaged: 7,906 goings-through,
+  558,939 names, 477,422 reads. And drives some of whose sectors can't be read any more,
+  which hadn't been checked before.
+- 39 volumes written to both ways: 83,523 files and folders added, every byte of the disk the
+  same after each of 1,248 steps, all 78 disks clean by Linux's own checker.
+- **The order.** What a drive holds when the power goes depends on what had been written by
+  then. Before, that was sampled: 222 things cut off after a few writes. Now both write
+  through a drive that notes every sector: 2,582,454 of them, in the same order.
+- The edges: files as long as the free space and a little over and under, files of two
+  gigabytes on a volume that says it has none, a file finished when the last inode has
+  gone, a folder whose index is full on both levels.
+
+Then fifty mistakes were put into it on purpose. The first pass caught 37. Of the rest, one
+only makes it read more slowly, one changes nothing at all, and one I hadn't planted right;
+the other ten are what the worn drives, the order of the sectors, the edges and two volumes
+made for it (a folder in a later group than there's room in; free space only before the
+folder's own) are for. All are caught.
+
+**What it does better.** A folder's files were looked up one at a time, up to one reading of the
+drive for each; they're read 32 KB of the table at a time now. A bitmap was written a sector
+at a time, and is written whole: 937,449 writes to the drives where there were 1,696,315, for
+the same sectors. A drive that can't read the whole block a file's inode is in is asked for the
+inode alone. And a damaged volume whose lists of blocks name one another says it's in a
+thousand million pieces, for each of which the Rust would have taken 32 bytes; a map of more
+than a million is given up on.
+
+**How long it takes** (Raspberry Pi 4, everything in memory): copying 1,512 files onto an empty
+ext4 volume 1.10 s (1.05 before). A folder of 2,500 names 14 ms (9 before, 3.4 in Rust): the
+part makes each file's entry itself now. The map of a 4 GB ext3 file 37 ms, as before. Files
+are read and written at the drive's speed.
+
+**In the kernel** (the ARM one, in the test machine): 5,042 files on an ext2 and an ext4 drive,
+each with the length and checksum the old reader gives; five files copied onto each of an
+ext3, an ext2 and two ext4 drives, read back, and the drives clean by Linux's checker. Not
+tried on a real drive.
+
+**Put right on the way.** `cdtest`, which reads disk images as the kernel does, hadn't built
+since NTFS moved the night before: nothing builds every tool. It builds again.
 
 # Games and 3D
 
