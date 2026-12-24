@@ -159,6 +159,7 @@ may point the other way now.)
 - [The stick found on the E6530; Try again for a device that won't be set up (2026-12-19, last)](#the-stick-found-on-the-e6530-try-again-for-a-device-that-wont-be-set-up-2026-12-19-last)
 - [Simpler for a home computer: VT-d, writing to Mac drives and the 32-bit UEFI start taken out (2026-12-22)](#simpler-for-a-home-computer-vt-d-writing-to-mac-drives-and-the-32-bit-uefi-start-taken-out-2026-12-22)
 - [A screen that stands on its side: the Steam Deck's first stage (2026-12-23)](#a-screen-that-stands-on-its-side-the-steam-decks-first-stage-2026-12-23)
+- [The E6530's log of 23 December: what it settled, a pointer that stood still, and a beach at 7 pictures a second (2026-12-23, night)](#the-e6530s-log-of-23-december-what-it-settled-a-pointer-that-stood-still-and-a-beach-at-7-pictures-a-second-2026-12-23-night)
 
 # Building, trying and releasing
 
@@ -7289,7 +7290,8 @@ quickest of three goes each, by the Rust shader, by the instructions worked out 
 the processor's own code, said with the rest and put in the log. On the ARM kernel in
 the test machine (a debug build, so the figures are only good against each other): the
 cube 4.2 ms, 8.6 ms and 2.8 ms; a ball of 2,304 triangles 9.5 ms, 32.1 ms and 11.7 ms.
-A real PC's log will say the same three for a PC (docs/real-pc-guide.md, 4).
+A real PC said its three the same evening: about the Rust shader's time for the cube, and
+1.5 times it for the ball ("The E6530's log of 23 December").
 
 **Not done.** The same as after the ARM one, less the PC: nothing of Theos draws with a
 Bravo shader yet; Theos's own shaders aren't made ahead when Theos is built; the kernel
@@ -8540,3 +8542,77 @@ firmware's numbers are from what people have published of theirs; the log's firs
 not be taken. Without a driver for AMD's graphics the screen will probably not come back
 from deep sleep (Theos tries that once and remembers). Brightness, sound from its
 speakers, the microSD slot and the controls read directly are the next stages.
+
+## The E6530's log of 23 December: what it settled, a pointer that stood still, and a beach at 7 pictures a second (2026-12-23, night)
+
+Build 1123 started from its stick on the Latitude E6530, used for a few minutes, its log
+saved. The first try on a real computer of four days' work.
+
+**Settled by it.**
+
+- **The version said it was good**: `boot/starts.txt` says `good`. But not by the way
+  meant for it: `starts: the boot loader doesn't keep count of a new version's starts`.
+  The stick's UEFI loader was replaced that morning and would have said it does, so that
+  laptop starts the stick the old way, by BIOS, through the two BIOS stages before the
+  boot partition, which are from when the stick was made and which nothing replaces. So
+  **the going back to the version before doesn't cover that laptop** started this way.
+  (Chosen under UEFI in its F12 menu, the same stick should start by the new loader.)
+- **A Bravo app as it was**: `bravo: Calculator: what it remembered was read (318 bytes),
+  to open as it was`; its file has the sum `2 + 6` and its answer. (The log can't say
+  whether the power was cut or Theos turned off between.)
+- **A PC's own code for a shader**: `bravo selftest: ok    shaders: ...`, every picture
+  and every made-up shader the same bits on a real PC as well, and how fast it is:
+
+  | Core i7-3740QM, 320 by 200 | The Rust shader | Bravo, instructions worked out | Bravo, the processor's own code |
+  |---|---|---|---|
+  | A cube | 0.3 ms | 1.0 ms | 0.3 ms |
+  | A ball of 2,304 triangles | 1.1 ms | 4.8 ms | 1.6 ms |
+
+  So about the Rust shader's time on big triangles, and half as long again on a finely
+  made ball: close to what ARM's code does (0.79 and 1.35 times on a Raspberry Pi 4),
+  though every number goes through memory. (To a tenth of a millisecond, so the cube's
+  is a rough figure.)
+- **The firmware's own code run by Bravo**: the battery, the lid, 96 brightness levels,
+  the processor's speeds and idle states, the thermal zone and 100 PCI routes, all as in
+  the log of 19 December; the battery's reading took 1,479 ms against the Rust's 1,402.
+- **The kernel's parts in Bravo**: 24 of them were asked for something, each ready in 0.02
+  to 7.4 ms (two before the clock is measured, so not timed).
+- **How it feels**: a picture usually 10 ms (drawing 7.1, sending 1.9), the slowest 33;
+  the Calculator showed its first picture 54 ms after its click, the 3D Viewer 93, the
+  Terminal 117, Experiments 153.
+
+**Still refused:** the monitor on the NVIDIA chip's HDMI, on all six ways, as on 19
+December. It waits on a register dump from Linux.
+
+**The pointer stood still for 90 ms every four seconds.** `feel:` said it four times:
+`busy for 122 ms ..., 90 ms of it on what was asked of the desktop`, always 90. While
+there's one screen the main loop looks for a monitor being plugged in; a VGA socket
+can't say, so every four seconds it was asked for its monitor's description, and with it
+every other dark socket. That laptop's HDMI and DisplayPort sockets are wired to its
+NVIDIA chip, so on the Intel chip those lines lead nowhere and never answer, not even
+"no": each was waited for for 20 ms. (Only looks that came with 10 ms of other work were
+long enough to be logged, so it had gone unseen: it happened every time.) Now one socket
+is asked at a time, VGA every four seconds and the others in turn between, and waited
+for for 3 ms, where a monitor's answer takes a fifth of one; only when something answers
+are all of them gone through as before. The log says how long the first four looks took.
+**Not tried**: there's no Intel graphics chip in the test machine. The next log should
+have `intel: looking for a newly plugged-in monitor (I2C pin 2): nothing in N us`, with N
+about 3,000 or less, and no more turns of 90 ms.
+
+**The beach drew 7 pictures a second** in a full window (1724 by 917; 143 ms each), its
+quality lowered as far as it went: its sand, sea and sky are coloured by shaders of the
+scene's own, which are the processor's work. There's a step further down now, for the
+four scenes it suits (the beach, the pool, the pond, the ink): drawn at half the width
+and height and enlarged smoothly as it's shown, when even plain pictures by the
+processor take over 45 ms, and at its own size again once they'd be quick. Where the
+pointer is and where things are go by the window's size throughout. `g3dtest` holds it
+to the sharp picture and tries the going down and up by a pretend clock (7 checks; 317
+in all, none failed). On this Raspberry Pi 4 (the ARM kernel in the test machine, at that
+laptop's window size): 519 ms a picture drawn plain, 165 at half the size, with the
+words over the scene and the window round it as sharp as before. If the laptop gains as
+much, its beach draws about 22 pictures a second; its next log says.
+
+**Left alone.** Saving the log (F12, then S) holds everything for 0.85 s: it's asked for,
+and rare. The finished 3D picture copied back from the chip is 10.4 ms of every one, as
+measured on 19 December. The Theos on that laptop's own disk is build 941, from 19
+December: it doesn't have any of this until it's updated from the stick.

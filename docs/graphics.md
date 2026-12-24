@@ -114,7 +114,8 @@ pad and the drive answer isn't known. Beyond that it's the NVIDIA road below.
    to the processor's picture.
    **And for a PC's processor** (23 December, evening; `src/g3d/makers/x64.bravo`; docs/
    development.md, "A PC's processor's own code for a shader"): the same bits on the
-   emulated PC; not timed, and not tried on a real PC.
+   emulated PC and on a real one (a Core i7-3740QM), where it takes about the Rust
+   shader's time on big triangles and 1.5 times it on a finely made ball.
    **Left of the part:** Theos's own shaders made ahead when Theos is built; the other
    shaders; and the way in itself.
 2. **Intel further**: Ivy Bridge finished (shaders by the chip, nothing copied back, the

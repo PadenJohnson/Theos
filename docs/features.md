@@ -1235,8 +1235,8 @@ Kids mode.
     code, four dots to an instruction, by a code maker that's itself written in Bravo,
     one for ARM processors and one for PCs': on ARM the lit shader is then quicker than
     the Rust one where triangles are big and a third slower on a finely made ball; on a
-    PC it's right on the emulated one and hasn't been timed. Nothing you see is drawn
-    this way yet.
+    PC (a Core i7 laptop of 2012) it takes about as long as the Rust one on big triangles
+    and half as long again on the ball. Nothing you see is drawn this way yet.
     Any program can `use "space"` for places, directions and the maps between spaces,
     which shaders are written with.
   - **Games (new).** With `use game` a program has a world of things, blocks and balls,

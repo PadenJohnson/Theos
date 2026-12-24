@@ -121,13 +121,14 @@ means approving once more.) With Secure Boot off, none of this appears.
 - **Internal disks** (NVMe/SATA) are detected but not touched unless you confirm *Set up
   Theos storage*, which only ever uses empty space.
 - To go back to Windows: shut down, remove the stick, and turn the PC on.
-- **The Calculator is as it was when it's opened again** (new, 23 December 2026; not
-  tried on a real computer yet), and so is any app written in Bravo. To try it: work a
+- **The Calculator is as it was when it's opened again** (new, 23 December 2026; seen on
+  a real laptop the same day), and so is any app written in Bravo. To try it: work a
   sum half out, wait three seconds, hold the power button until the PC is off, start
   Theos again and open the Calculator: the sum should be there. The log (F12) then has
   the line `bravo: Calculator: what it remembered was read`.
-- **How fast a shader written in Bravo is on this PC** (new, 23 December 2026; nobody
-  knows yet: it could only be tried on an emulated PC, whose times mean nothing). Open
+- **How fast a shader written in Bravo is on this PC** (new, 23 December 2026; tried on
+  one real PC so far, a Core i7 laptop of 2012: right, and 1 to 1.5 times the Rust
+  shader's time). Open
   the **Terminal** (Applications, More), type `selftest shade` and press Enter. After a
   few seconds it says `ok    shaders: ...`, with how long a cube and a ball took to draw
   by the shader written in Rust, by the Bravo one's instructions worked out, and by the
