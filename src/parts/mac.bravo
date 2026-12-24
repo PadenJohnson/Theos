@@ -526,9 +526,10 @@ function entries(v: Volume, place: list of whole, first: whole, size: whole) ret
         n = p.node
         from = p.record_number
     end
-    var nodes = 0
-    while n is not 0 and nodes < 1000000
-        nodes = nodes + 1
+    -- (A damaged leaf may name one before it as the next: each is gone through once.)
+    var been: table of whole to truth = [:]
+    while n is not 0 and not has(been, n)
+        been[n] = true
         let d = try node_of(v, v.catalog, n)
         let found = records_of(d)
         n = be32(d, 0)
