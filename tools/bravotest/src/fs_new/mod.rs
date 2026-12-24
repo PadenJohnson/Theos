@@ -1,11 +1,151 @@
-//! The FAT and exFAT readers as they are now (`src/fs/fat.rs`, `exfat.rs`, asking the kernel's
-//! part `parts/fat.bravo`), over bravotest's stand-in for `src/fs/mod.rs`.
+//! The file systems as they are now, each one of the kernel's parts from end to end through
+//! `src/fs/told.rs`, over bravotest's stand-in for `src/fs/mod.rs`: here with the faces their
+//! Rust had, which the checks speak to.
 
 pub use crate::fsshim::*;
-#[path = "../../../../src/fs/fat.rs"]
-pub mod fat;
-#[path = "../../../../src/fs/exfat.rs"]
-pub mod exfat;
+
+/// FAT12, FAT16 and FAT32 (`parts/fatdrive.bravo`).
+pub mod fat {
+    use super::told::Told;
+    use super::{BlockDev, DirEntry, FsError, FsKind, VolumeIo};
+
+    pub struct Fat(Told, FsKind);
+
+    pub fn is_fat(b: &[u8]) -> bool {
+        crate::parts::ask_values("fatdrive", "is_fat", vec![crate::parts::Value::of_bytes(b.to_vec())]).is_some_and(|v| v.truth())
+    }
+
+    /// (An entry as it was: a FAT folder's have no places of their own.)
+    fn as_was(e: DirEntry) -> DirEntry {
+        DirEntry { loc: Vec::new(), ..e }
+    }
+
+    impl Fat {
+        pub fn mount(dev: &mut dyn BlockDev, start: u64, _boot: &[u8]) -> Option<(Fat, VolumeIo, String, u64)> {
+            Told::mount("fatdrive", false, dev, start, 0).map(|(mut f, mut i, l, s)| {
+                let kind = match f.kind(&mut i, dev) {
+                    12 => FsKind::Fat12,
+                    16 => FsKind::Fat16,
+                    _ => FsKind::Fat32,
+                };
+                (Fat(f, kind), i, l, s)
+            })
+        }
+        pub fn kind(&self) -> FsKind {
+            self.1
+        }
+        pub fn root_cluster(&self) -> u32 {
+            self.0.root().first_cluster
+        }
+        pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
+            Ok(self.0.list(io, dev, dir)?.into_iter().map(as_was).collect())
+        }
+        pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, at: u64, len: usize) -> Result<Vec<u8>, FsError> {
+            self.0.read_part(io, dev, file, at, len)
+        }
+        pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry) -> Result<Vec<u8>, FsError> {
+            self.0.read_file(io, dev, file)
+        }
+        pub fn count_free(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Result<u64, FsError> {
+            self.0.free_bytes(io, dev)
+        }
+        pub fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>) -> Result<DirEntry, FsError> {
+            self.0.create(io, dev, dir, name, data, crate::rtc::fat_timestamp()).map(as_was)
+        }
+        pub fn delete_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str) -> Result<bool, FsError> {
+            self.0.delete_named(io, dev, dir, name)
+        }
+        pub fn swap_in(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, target: &str, source: &str) -> Result<(), FsError> {
+            self.0.swap_in(io, dev, dir, target, source)
+        }
+    }
+}
+
+/// exFAT (`parts/exfat.bravo`).
+pub mod exfat {
+    use super::told::{Pending, Told};
+    use super::{BlockDev, CheckReport, DirEntry, FsError, VolumeIo};
+
+    pub use super::told::format;
+
+    pub struct ExFat(Told);
+
+    pub fn is_exfat(b: &[u8]) -> bool {
+        crate::parts::ask_values("exfat", "is_exfat", vec![crate::parts::Value::of_bytes(b.to_vec())]).is_some_and(|v| v.truth())
+    }
+
+    /// (An entry as it was: whether its clusters are in a row by itself, where now it's the last
+    /// number of its place. And the other way.)
+    fn as_was(mut e: DirEntry) -> DirEntry {
+        e.contiguous = e.loc.pop() == Some(1);
+        e
+    }
+    fn as_is(e: &DirEntry) -> DirEntry {
+        let mut e = e.clone();
+        if !e.loc.is_empty() {
+            e.loc.push(e.contiguous as u64);
+        }
+        e
+    }
+
+    impl ExFat {
+        pub fn mount(dev: &mut dyn BlockDev, start: u64, _boot: &[u8]) -> Option<(ExFat, VolumeIo, String, u64)> {
+            Told::mount("exfat", false, dev, start, 0).map(|(f, i, l, s)| (ExFat(f), i, l, s))
+        }
+        pub fn root_cluster(&self) -> u32 {
+            self.0.root().first_cluster
+        }
+        pub fn cluster_bytes(&self) -> u64 {
+            self.0.cluster_bytes()
+        }
+        pub fn enable_writes(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Result<(), FsError> {
+            self.0.make_ready(io, dev)
+        }
+        pub fn free_bytes(&self) -> u64 {
+            self.0.free_known()
+        }
+        pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
+            Ok(self.0.list(io, dev, &as_is(dir))?.into_iter().map(as_was).collect())
+        }
+        pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, at: u64, len: usize) -> Result<Vec<u8>, FsError> {
+            self.0.read_part(io, dev, &as_is(file), at, len)
+        }
+        pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry) -> Result<Vec<u8>, FsError> {
+            self.0.read_file(io, dev, &as_is(file))
+        }
+        pub fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>) -> Result<DirEntry, FsError> {
+            self.0.create(io, dev, &as_is(dir), name, data, crate::rtc::fat_timestamp()).map(as_was)
+        }
+        pub fn begin(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, len: u64) -> Result<Pending, FsError> {
+            self.0.begin(io, dev, &as_is(dir), name, len, crate::rtc::fat_timestamp())
+        }
+        pub fn write_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: &Pending, offset: u64, data: &[u8]) -> Result<(), FsError> {
+            self.0.write_part(io, dev, p, offset, data)
+        }
+        pub fn finish(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: Pending) -> Result<DirEntry, FsError> {
+            self.0.finish(io, dev, p, crate::rtc::fat_timestamp()).map(as_was)
+        }
+        pub fn abort(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: Pending) -> Result<(), FsError> {
+            self.0.abort(io, dev, p)
+        }
+        pub fn relink(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, e: &DirEntry, dest: &DirEntry, name: &str) -> Result<DirEntry, FsError> {
+            self.0.relink(io, dev, &as_is(e), &as_is(dest), name, crate::rtc::fat_timestamp()).map(as_was)
+        }
+        pub fn delete(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, e: &DirEntry) -> Result<(), FsError> {
+            self.0.delete(io, dev, &as_is(e), false)
+        }
+        pub fn delete_tree(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, e: &DirEntry) -> Result<(), FsError> {
+            self.0.delete(io, dev, &as_is(e), true)
+        }
+        pub fn check(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, repair: bool) -> Result<CheckReport, FsError> {
+            self.0.check(io, dev, repair)
+        }
+        pub fn overwrite_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, data: &[u8]) -> Result<(), FsError> {
+            self.0.overwrite_part(io, dev, &as_is(file), offset, data)
+        }
+    }
+}
+
 /// (And the NTFS reader as it is now, asking `parts/ntfs.bravo`.)
 /// (`parts/ntfs.bravo` from end to end since 24 December 2026, through `told`: here with the
 /// face it had, which the checks speak to.)

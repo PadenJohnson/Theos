@@ -2210,9 +2210,15 @@ fn work(args: Vec<String>) -> i32 {
                 fatcheck::speed_only();
                 return score.bad as i32;
             }
-            fatcheck::exact(&mut score);
-            six::part(&mut score, &folder, "fatwrite");
-            fatcheck::writes(&mut score);
+            for p in ["fatwrite", "fatdrive", "exfat"] {
+                six::part(&mut score, &folder, p);
+            }
+            // (`bravotest fat more`: only volumes of every shape, filled, hurt and worn.)
+            if args.get(1).map(|s| s.as_str()) != Some("more") {
+                fatcheck::exact(&mut score);
+                fatcheck::writes(&mut score);
+            }
+            fatmore::more(&mut score);
             score.bad as i32
         }
         // NTFS's reading (22 December), by itself.
@@ -2789,6 +2795,7 @@ mod fatcheck;
 mod ntfscheck;
 mod extcheck;
 mod extwcheck;
+mod fatmore;
 mod discs;
 mod speaking;
 #[allow(dead_code)]
@@ -2812,7 +2819,7 @@ mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
-    pub use crate::host_parts::{ask, ask_values, ask_with, change_with, run_changing, Val, Value};
+    pub use crate::host_parts::{ask_values, ask_with, change_with, run_changing, Value};
 }
 mod rtc {
     pub fn fat_timestamp() -> u32 {
@@ -3789,8 +3796,11 @@ fn parts_exact(score: &mut Score) {
     tags::exact(score, &folder);
     six::part(score, &folder, "fat");
     fatcheck::exact(score);
-    six::part(score, &folder, "fatwrite");
+    for p in ["fatwrite", "fatdrive", "exfat"] {
+        six::part(score, &folder, p);
+    }
     fatcheck::writes(score);
+    fatmore::more(score);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");

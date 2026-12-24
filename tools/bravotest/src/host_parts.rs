@@ -206,6 +206,8 @@ fn fits(code: &Code, v: &Value, t: &Type, deep: u32) -> bool {
         (Type::Maybe(inner), v) => fits(code, v, inner, deep + 1),
         (Type::Whole, Value::Whole(_)) | (Type::Number, Value::Number(_)) | (Type::Truth, Value::Truth(_)) | (Type::Text, Value::Text(_)) => true,
         (Type::List(item), Value::Bytes(_)) => matches!(**item, Type::Byte),
+        (Type::List(item), Value::Int16s(_)) => matches!(**item, Type::Int16),
+        (Type::List(item), Value::Int32s(_)) => matches!(**item, Type::Int32),
         (Type::List(item), Value::List(items)) => matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) && items.iter().all(|i| fits(code, i, item, deep + 1)),
         (Type::Record(r), Value::Record(k, fields)) => *k as usize == *r && code.records.get(*r).is_some_and(|info| info.fields.len() == fields.len() && fields.iter().zip(&info.fields).all(|(f, (_, ft))| fits(code, f, ft, deep + 1))),
         _ => false,

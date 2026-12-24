@@ -23,6 +23,9 @@ impl BlockDev for Mem {
         self.bs
     }
     fn read_blocks(&mut self, lba: u64, buf: &mut [u8]) -> Result<(), FsError> {
+        if UNTIL.with(|u| u.get()).is_some_and(|t| std::time::Instant::now() > t) {
+            panic!("it went on for ever");
+        }
         let at = (lba as usize).checked_mul(self.bs).ok_or(FsError::Io)?;
         let end = at.checked_add(buf.len()).ok_or(FsError::Io)?;
         if end > self.data.len() {
@@ -37,12 +40,110 @@ impl BlockDev for Mem {
         if end > self.data.len() {
             return Err(FsError::Io);
         }
+        note_written(at as u64, buf, &self.data[at..end]);
         self.data[at..end].copy_from_slice(buf);
+        Ok(())
+    }
+    fn flush(&mut self) -> Result<(), FsError> {
+        note_finished();
         Ok(())
     }
 }
 
-fn hash(b: &[u8]) -> u64 {
+/// Bytes written on a drive at `at`, over what was there: noted, if anybody's counting.
+pub fn note_written(at: u64, buf: &[u8], was: &[u8]) {
+    WRITTEN.with(|w| w.set(w.get() + (buf.len() / 512) as u64));
+    CHANGES.with(|c| {
+        if let Some(c) = c.borrow_mut().as_mut() {
+            for (k, (new, old)) in buf.chunks(512).zip(was.chunks(512)).enumerate() {
+                if new != old {
+                    c.push((at / 512 + k as u64 + 1, hash(new)));
+                }
+            }
+        }
+    });
+}
+
+/// A drive told to finish what it was given: noted likewise.
+pub fn note_finished() {
+    CHANGES.with(|c| {
+        if let Some(c) = c.borrow_mut().as_mut() {
+            c.push((0, 0));
+        }
+    });
+}
+
+thread_local! {
+    /// How many sectors have been written, changed or not.
+    static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// When whatever's reading a drive is taken to be going round for ever, and stopped.
+    static UNTIL: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    /// While somebody wants to know: every sector whose bytes a write changed, in order (which,
+    /// from 1, and what it holds then), and a 0 where a drive was told to finish.
+    static CHANGES: std::cell::RefCell<Option<Vec<(u64, u64)>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Something done, and what it changed on drives, in order: the states a drive was in, one
+/// after another. (A sector changed several times with nothing else between counts once, as
+/// it was left: one write where there were five is one state where there were five, of the
+/// same sector, and the last of them.)
+pub fn changes<T>(f: impl FnOnce() -> T) -> (T, Vec<(u64, u64)>) {
+    CHANGES.with(|c| *c.borrow_mut() = Some(Vec::new()));
+    let r = f();
+    let all = CHANGES.with(|c| c.borrow_mut().take()).unwrap_or_default();
+    let mut out: Vec<(u64, u64)> = Vec::with_capacity(all.len());
+    for x in all {
+        match out.last_mut() {
+            Some(l) if l.0 == x.0 && x.0 != u64::MAX => *l = x,
+            _ => out.push(x),
+        }
+    }
+    (r, out)
+}
+
+/// A step begun, noted among the changes (so that a difference can say which it's in).
+pub fn step_begins(k: usize) {
+    CHANGES.with(|c| {
+        if let Some(c) = c.borrow_mut().as_mut() {
+            c.push((u64::MAX, k as u64));
+        }
+    });
+}
+
+/// How many sectors something writes to drives, whether that changes them or not.
+pub fn sectors_written<T>(f: impl FnOnce() -> T) -> (T, u64) {
+    let before = WRITTEN.with(|w| w.get());
+    let r = f();
+    (r, WRITTEN.with(|w| w.get()) - before)
+}
+
+/// Something done that may never end by itself: stopped (a panic) at its first reading of a
+/// drive after so many seconds.
+pub fn within<T>(seconds: u64, f: impl FnOnce() -> T) -> T {
+    UNTIL.with(|u| u.set(Some(std::time::Instant::now() + std::time::Duration::from_secs(seconds))));
+    let r = f();
+    UNTIL.with(|u| u.set(None));
+    r
+}
+
+/// Where two rows of changes first differ, in words.
+pub fn same_changes(what: &str, a: &[(u64, u64)], b: &[(u64, u64)]) -> Result<usize, String> {
+    match (0..a.len().max(b.len())).find(|&k| a.get(k) != b.get(k)) {
+        None => Ok(a.len()),
+        Some(k) => {
+            let said = |x: Option<&(u64, u64)>| match x {
+                None => String::from("nothing more"),
+                Some((0, _)) => String::from("the drive told to finish"),
+                Some((u64::MAX, k)) => format!("step {} begun", k),
+                Some((s, _)) => format!("sector {} written", s - 1),
+            };
+            let step = a[..k.min(a.len())].iter().rev().find(|x| x.0 == u64::MAX).map_or(String::new(), |x| format!("in step {}, ", x.1));
+            Err(format!("{}: the drive isn't written in the same order: {}change {} of {} is {} in the Rust's and {} in the part's ({} after {})", what, step, k, a.len(), said(a.get(k)), said(b.get(k)), if a.get(k).map(|x| x.0) == b.get(k).map(|x| x.0) { "other bytes" } else { "another place" }, said(k.checked_sub(1).and_then(|k| a.get(k)))))
+        }
+    }
+}
+
+pub fn hash(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| (h ^ x as u64).wrapping_mul(0x100_0000_01b3))
 }
 
@@ -58,10 +159,10 @@ fn said<T: std::fmt::Debug>(r: &Result<Vec<u8>, T>) -> String {
 /// first sixty files read whole (up to 4 MB) and in three parts.
 macro_rules! survey {
     ($name:ident, $m:ident) => {
-        fn $name(dev: &mut Mem, start: u64) -> String {
+        pub fn $name(dev: &mut dyn BlockDev, start: u64) -> String {
             use crate::$m::{exfat, fat};
             let mut out = String::new();
-            let mut boot = vec![0u8; dev.bs];
+            let mut boot = vec![0u8; dev.block_size()];
             if dev.read_blocks(start, &mut boot).is_err() {
                 return String::from("unreadable");
             }
@@ -161,7 +262,7 @@ fn content(d: &mut Dice) -> Vec<u8> {
 }
 
 /// A FAT volume of a kind, formatted as a PC formats one (FAT32 small, as Linux makes it).
-fn fat_volume(kind: u32, d: &mut Dice) -> Mem {
+pub fn fat_volume(kind: u32, d: &mut Dice) -> Mem {
     let bps = 512usize;
     let (total, spc, root_entries, rsvd) = match kind {
         12 => (8192u32, 2u8, 512u16, 1u16),
@@ -603,7 +704,7 @@ const MORE_NAMES: [&str; 14] = [
     "UP.TXT",
 ];
 
-fn some_name(d: &mut Dice) -> String {
+pub fn some_name(d: &mut Dice) -> String {
     let base = if d.below(3) == 0 { MORE_NAMES[d.below(MORE_NAMES.len() as u64) as usize] } else { NAMES[d.below(NAMES.len() as u64) as usize] };
     match d.below(6) {
         0 => format!("{} {}", base, d.below(50)),
@@ -815,7 +916,7 @@ macro_rules! exfat_writes {
 }
 
 /// Two logs the same, or where they first part.
-fn same_logs(what: &str, a: &[String], b: &[String], da: &Mem, db: &Mem) -> Result<usize, String> {
+pub fn same_logs(what: &str, a: &[String], b: &[String], da: &Mem, db: &Mem) -> Result<usize, String> {
     if let Some(k) = (0..a.len().max(b.len())).find(|&k| a.get(k) != b.get(k)) {
         let byte = da.data.iter().zip(&db.data).position(|(x, y)| x != y);
         return Err(format!(
@@ -1126,10 +1227,11 @@ fn new_names_both(d: &mut Dice, wrong: &mut Vec<String>) -> (usize, usize, usize
     let mut both = |what: String, base: &Mem, in_folder: bool, names: &[String], deletes: bool, wrong: &mut Vec<String>| {
         let a = Mem { data: base.data.clone(), bs: base.bs };
         let b = Mem { data: base.data.clone(), bs: base.bs };
-        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_old, a, in_folder, names, deletes)));
-        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_new, b, in_folder, names, deletes)));
+        let ra = changes(move || std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_old, a, in_folder, names, deletes))));
+        let rb = changes(move || std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || new_names!(fs_new, b, in_folder, names, deletes))));
+        let ((ra, ca), (rb, cb)) = (ra, rb);
         match (ra, rb) {
-            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db).and_then(|n| same_changes(&what, &ca, &cb).map(|_| n)) {
                 Ok(n) => steps += n,
                 Err(e) => wrong.push(e),
             },
@@ -1214,7 +1316,7 @@ macro_rules! exfat_new_names {
 }
 
 /// An exFAT volume's root folder as the old reader lists it.
-fn exfat_root(dev: &mut Mem) -> Vec<DirEntry> {
+pub fn exfat_root(dev: &mut Mem) -> Vec<DirEntry> {
     use crate::fs_old::exfat::ExFat;
     let mut boot = vec![0u8; dev.bs];
     if dev.read_blocks(0, &mut boot).is_err() {
@@ -1228,7 +1330,7 @@ fn exfat_root(dev: &mut Mem) -> Vec<DirEntry> {
 /// Some of a root folder's names damaged where they lie: a letter made half a pair of UTF-16,
 /// a nought, FFFF or another letter; the name's length or the count of records wrong; the
 /// last record of a name not one.
-fn damage_exfat_names(dev: &mut Mem, d: &mut Dice) -> Vec<u64> {
+pub fn damage_exfat_names(dev: &mut Mem, d: &mut Dice) -> Vec<u64> {
     let mut done = Vec::new();
     for e in exfat_root(dev) {
         if e.loc.len() < 3 || d.below(2) != 0 {
@@ -1308,10 +1410,11 @@ fn exfat_names_both(d: &mut Dice, wrong: &mut Vec<String>) -> (usize, usize, usi
         let a = Mem { data: base.data.clone(), bs: base.bs };
         let b = Mem { data: base.data.clone(), bs: base.bs };
         let names = &names;
-        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_old, a, names)));
-        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_new, b, names)));
+        let ra = changes(move || std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_old, a, names))));
+        let rb = changes(move || std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || exfat_new_names!(fs_new, b, names))));
+        let ((ra, ca), (rb, cb)) = (ra, rb);
         match (ra, rb) {
-            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db).and_then(|n| same_changes(&what, &ca, &cb).map(|_| n)) {
                 Ok(n) => steps += n,
                 Err(e) => wrong.push(e),
             },
@@ -1378,18 +1481,23 @@ pub fn writes(score: &mut Score) {
     std::panic::set_hook(Box::new(|_| {}));
     let mut d = Dice(0x0fa7_5717);
     let mut wrong = Vec::new();
-    let (mut formats, mut volumes, mut steps) = (0, 0, 0);
+    let (mut formats, mut volumes, mut steps, mut changed) = (0, 0, 0, 0usize);
     // Formats: sizes from too small to 300 MiB, both sector sizes, labels of every kind.
     for k in 0..48 {
         let bs = if k % 3 == 0 { 4096 } else { 512 };
         let size: usize = [1 << 20, 3 << 20, 8 << 20, 24 << 20, 64 << 20, 300 << 20][k % 6];
         let label = ["Theos", "", "Ünï ★", "A label far too long", "日本語", "x"][(k / 6) % 6];
         let serial = d.next() as u32;
-        let mut a = Mem { data: vec![0u8; size], bs };
-        let mut b = Mem { data: vec![0u8; size], bs };
-        let ra = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_old::exfat::format(&mut a, 0, (size / bs) as u64, label, serial)));
-        let rb = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_new::exfat::format(&mut b, 0, (size / bs) as u64, label, serial)));
+        // (What was on the drive before: nothing, or on every other, but for the biggest, something.)
+        let was = if (k / 6) % 2 == 0 && size <= 64 << 20 { 0xA5 } else { 0 };
+        let mut a = Mem { data: vec![was; size], bs };
+        let mut b = Mem { data: vec![was; size], bs };
+        let (ra, ca) = changes(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_old::exfat::format(&mut a, 0, (size / bs) as u64, label, serial))));
+        let (rb, cb) = changes(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::fs_new::exfat::format(&mut b, 0, (size / bs) as u64, label, serial))));
         formats += 1;
+        if let Err(e) = same_changes(&format!("format {} MiB, {}-byte sectors", size >> 20, bs), &ca, &cb) {
+            wrong.push(e);
+        }
         if format!("{:?}", ra) != format!("{:?}", rb) || a.data != b.data {
             let byte = a.data.iter().zip(&b.data).position(|(x, y)| x != y);
             wrong.push(format!("format {} MiB, {}-byte sectors, {:?}: Rust {:?}, Bravo {:?}, first byte that differs {:?}", size >> 20, bs, label, ra, rb, byte));
@@ -1416,9 +1524,13 @@ pub fn writes(score: &mut Score) {
             }))
         };
         volumes += 1;
-        match (run(true, a), run(false, b)) {
-            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db) {
-                Ok(n) => steps += n,
+        let ((ra, ca), (rb, cb)) = (changes(|| run(true, a)), changes(|| run(false, b)));
+        match (ra, rb) {
+            (Ok((la, da)), Ok((lb, db))) => match same_logs(&what, &la, &lb, &da, &db).and_then(|n| same_changes(&what, &ca, &cb).map(|_| n)) {
+                Ok(n) => {
+                    steps += n;
+                    changed += ca.len();
+                }
                 Err(e) => wrong.push(e),
             },
             (Err(_), Err(_)) => {}
@@ -1433,7 +1545,7 @@ pub fn writes(score: &mut Score) {
     let (ex_volumes, ex_damaged, ex_steps) = exfat_names_both(&mut d, &mut wrong_exfat);
     std::panic::set_hook(quiet);
     score.check(
-        &format!("parts: the FAT family's writing in Bravo leaves the disks the Rust did ({} exFAT volumes formatted, {} volumes written, {} steps, every byte the same after each)", formats, volumes, steps),
+        &format!("parts: the FAT family's writing in Bravo leaves the disks the Rust did ({} exFAT volumes formatted, {} volumes written, {} steps, every byte the same after each, and the drives' {} changes in the same order)", formats, volumes, steps, changed),
         wrong.is_empty(),
         || wrong.iter().take(3).cloned().collect::<Vec<_>>().join("\n"),
     );

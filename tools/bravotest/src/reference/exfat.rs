@@ -2,6 +2,12 @@
 //! hold the reading in `src/parts/fat.bravo` against; its writing also makes the test
 //! volumes. Its `super` is bravotest's stand-in for `src/fs/mod.rs` (`fsshim.rs`).
 //!
+//! Four things in it were put right on 24 December 2026, as in the part that replaced it, so
+//! that the two can still be held together (PUT RIGHT marks them): what there's no room for, its
+//! name or its bytes, gives back the clusters it had taken and doesn't leave the volume marked as
+//! being changed; a folder gets as many clusters more as a long name needs; and a name that can't
+//! be is said to be that, not one that's there already, and control characters make it one.
+//!
 //! exFAT: read support for any drive, write support for Theos's own library partition,
 //! and a formatter for setting that partition up.
 //!
@@ -649,7 +655,8 @@ impl ExFat {
     fn add_to_dir(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, set: &[[u8; 32]]) -> Result<Vec<u64>, FsError> {
         // The caller's copy may be stale (the folder may have grown since it was listed).
         let mut dir = self.refresh(io, dev, dir)?;
-        for _attempt in 0..2 {
+        // PUT RIGHT: it was twice, however many records there are and small the clusters.
+        for _attempt in 0..2 + set.len() * 32 / self.cluster_bytes() as usize {
             let (raw, chain) = self.dir_bytes(io, dev, &dir)?;
             let n = raw.len() / 32;
             let mut run = 0;
@@ -740,8 +747,8 @@ impl ExFat {
             return Err(FsError::ReadOnly);
         }
         let units: Vec<u16> = name.encode_utf16().collect();
-        if units.is_empty() || units.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
-            return Err(FsError::Exists);
+        if units.is_empty() || units.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || name.bytes().any(|b| b < 32) {
+            return Err(FsError::Name);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
         for e in self.list(io, dev, dir)? {
@@ -757,8 +764,9 @@ impl ExFat {
             None => cb,
         };
         let n = ((len + cb - 1) / cb) as usize;
-        self.set_dirty(io, dev, true)?;
+        // PUT RIGHT: it was marked as being changed before the clusters were looked for.
         let chain = if n > 0 { self.find_free(n)? } else { Vec::new() };
+        self.set_dirty(io, dev, true)?;
         let contiguous = chain.windows(2).all(|w| w[1] == w[0] + 1);
         // 1. Data into free clusters.
         match data {
@@ -778,7 +786,7 @@ impl ExFat {
         // 3. Directory entry.
         let first = chain.first().copied().unwrap_or(0);
         let set = self.entry_set(&units, is_dir, first, len, n > 0 && contiguous);
-        let loc = self.add_to_dir(io, dev, dir, &set)?;
+        let loc = self.add_or_give_back(io, dev, dir, &set, &chain)?;
         dev.flush()?;
         self.set_dirty(io, dev, false)?;
         dev.flush()?;
@@ -793,8 +801,8 @@ impl ExFat {
             return Err(FsError::ReadOnly);
         }
         let units: Vec<u16> = name.encode_utf16().collect();
-        if units.is_empty() || units.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
-            return Err(FsError::Exists);
+        if units.is_empty() || units.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || name.bytes().any(|b| b < 32) {
+            return Err(FsError::Name);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
         for e in self.list(io, dev, dir)? {
@@ -837,11 +845,26 @@ impl ExFat {
         let first = p.chain.first().copied().unwrap_or(0);
         let nofat = !p.chain.is_empty() && contiguous;
         let set = self.entry_set(&p.units, false, first, p.len, nofat);
-        let loc = self.add_to_dir(io, dev, &p.dir, &set)?;
+        let loc = self.add_or_give_back(io, dev, &p.dir, &set, &p.chain)?;
         dev.flush()?;
         self.set_dirty(io, dev, false)?;
         dev.flush()?;
         Ok(DirEntry { name: p.name, is_dir: false, size: p.len, first_cluster: first, contiguous: nofat, loc, mtime: crate::rtc::fat_timestamp() })
+    }
+
+    /// PUT RIGHT: records put in a folder; where there's no room for them, the clusters that were
+    /// taken for what they name given back, and the volume put away.
+    fn add_or_give_back(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, set: &[[u8; 32]], chain: &[u32]) -> Result<Vec<u64>, FsError> {
+        let r = self.add_to_dir(io, dev, dir, set);
+        if r == Err(FsError::Full) {
+            if !chain.is_empty() {
+                self.set_bits(io, dev, chain, false)?;
+            }
+            dev.flush()?;
+            self.set_dirty(io, dev, false)?;
+            dev.flush()?;
+        }
+        r
     }
 
     /// Give back the space of a file that won't be finished.
@@ -865,8 +888,8 @@ impl ExFat {
             return Err(FsError::Corrupt);
         }
         let units: Vec<u16> = new_name.encode_utf16().collect();
-        if units.is_empty() || units.len() > 255 || new_name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
-            return Err(FsError::Exists);
+        if units.is_empty() || units.len() > 255 || new_name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || new_name.bytes().any(|b| b < 32) {
+            return Err(FsError::Name);
         }
         let up: Vec<u16> = units.iter().map(|&u| self.up(u)).collect();
         for other in self.list(io, dev, dest)? {
@@ -886,7 +909,7 @@ impl ExFat {
         set[1][1] = s[1]; // same allocation flags
         set[1][8..16].copy_from_slice(&valid.to_le_bytes());
         Self::fix_checksum(&mut set);
-        let loc = self.add_to_dir(io, dev, dest, &set)?;
+        let loc = self.add_or_give_back(io, dev, dest, &set, &[])?;
         dev.flush()?;
         for &o in &e.loc {
             let mut t = [0u8; 1];

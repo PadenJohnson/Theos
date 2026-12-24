@@ -15,13 +15,12 @@ pub struct DirEntry {
     pub is_dir: bool,
     pub size: u64,
     pub first_cluster: u32,
-    pub contiguous: bool,
     pub loc: Vec<u64>,
     pub mtime: u32,
 }
 impl DirEntry {
     pub fn dir(name: String, first_cluster: u32) -> DirEntry {
-        DirEntry { name, is_dir: true, size: 0, first_cluster, contiguous: false, loc: Vec::new(), mtime: 0 }
+        DirEntry { name, is_dir: true, size: 0, first_cluster, loc: Vec::new(), mtime: 0 }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,6 +31,8 @@ pub enum FsError {
     ReadOnly,
     Full,
     Exists,
+    /// A name the drive can't keep.
+    Name,
 }
 /// Largest file read whole (as in Theos).
 pub const MAX_FILE: u64 = 128 * 1024 * 1024;
@@ -94,6 +95,17 @@ impl VolumeIo {
         Ok(())
     }
 }
+/// Result of a storage health check (as `src/fs/mod.rs` has it).
+#[derive(Debug, Default, Clone)]
+pub struct CheckReport {
+    pub files: usize,
+    pub folders: usize,
+    pub leaked_bytes: u64,
+    pub unmarked: usize,
+    pub problems: Vec<String>,
+    pub repaired: bool,
+}
+
 macro_rules! kprintln {
     ($($t:tt)*) => { println!($($t)*) };
 }

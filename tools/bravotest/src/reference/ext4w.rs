@@ -452,7 +452,8 @@ impl Ext {
             return Err(FsError::ReadOnly);
         }
         if name.is_empty() || name.len() > 255 || name.contains('/') || name.contains('\0') {
-            return Err(FsError::Corrupt);
+            // (A name that can't be: said to be a damaged volume until 24 December 2026.)
+            return Err(FsError::Name);
         }
         let parent = Self::number(dir);
         let pino = self.inode(io, dev, parent)?;

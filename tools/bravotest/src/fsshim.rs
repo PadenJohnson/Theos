@@ -37,10 +37,23 @@ pub enum FsError {
     ReadOnly,
     Full,
     Exists,
+    /// A name the drive can't keep.
+    Name,
     /// Kids mode: family files can't be changed or removed.
     Locked,
     /// Locked with BitLocker: its recovery key or password is needed.
     NeedsKey,
+}
+
+/// Result of a storage health check (as `src/fs/mod.rs` has it).
+#[derive(Debug, Default, Clone)]
+pub struct CheckReport {
+    pub files: usize,
+    pub folders: usize,
+    pub leaked_bytes: u64,
+    pub unmarked: usize,
+    pub problems: Vec<String>,
+    pub repaired: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -2,6 +2,12 @@
 //! hold the reading in `src/parts/fat.bravo` against; its writing also makes the test
 //! volumes. Its `super` is bravotest's stand-in for `src/fs/mod.rs` (`fsshim.rs`).
 //!
+//! Three things in it were put right on 24 December 2026, as in the part that replaced it, so that
+//! the two can still be held together (PUT RIGHT marks them): a file or folder whose name there's
+//! no room for gives back the clusters it had taken; a folder gets as many clusters more as a
+//! long name needs; and a name that can't be is said to be that, not one that's there already, and
+//! control characters make it one.
+//!
 //! FAT12 / FAT16 / FAT32 with long file names. Reading, plus adding new files and folders
 //! ("Copy to USB"); existing files are never changed or deleted.
 
@@ -637,7 +643,8 @@ impl Fat {
     }
 
     fn add_entries(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, ents: &[[u8; 32]]) -> Result<(), FsError> {
-        for _ in 0..2 {
+        // PUT RIGHT: it was twice, however many records there are and small the clusters.
+        for _ in 0..2 + ents.len() * 32 / self.cluster_bytes() {
             let raw = self.dir_bytes(io, dev, dir)?;
             let chain = self.dir_clusters(io, dev, dir)?;
             let mut run = 0;
@@ -671,8 +678,8 @@ impl Fat {
     /// except that `dir` may grow.
     pub fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>) -> Result<DirEntry, FsError> {
         self.chain_cache = None; // the drive is changing
-        if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
-            return Err(FsError::Exists);
+        if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || name.bytes().any(|b| b < 32) {
+            return Err(FsError::Name);
         }
         let raw = self.dir_bytes(io, dev, dir)?;
         if self.list(io, dev, dir)?.iter().any(|e| e.name.eq_ignore_ascii_case(name)) {
@@ -718,7 +725,16 @@ impl Fat {
         };
         dev.flush()?;
         let first = chain.first().copied().unwrap_or(0);
-        self.add_entries(io, dev, dir, &dir_entries(name, sn, lfn, flags, attr, first, size))?;
+        if let Err(e) = self.add_entries(io, dev, dir, &dir_entries(name, sn, lfn, flags, attr, first, size)) {
+            // PUT RIGHT: it was just `?`.
+            if e == FsError::Full {
+                if !chain.is_empty() {
+                    self.fat_set_many(io, dev, chain.iter().map(|&c| (c, 0)).collect())?;
+                }
+                dev.flush()?;
+            }
+            return Err(e);
+        }
         dev.flush()?;
         Ok(DirEntry { name: String::from(name), is_dir: data.is_none(), size: size as u64, first_cluster: first, contiguous: false, loc: Vec::new(), mtime: crate::rtc::fat_timestamp() })
     }
