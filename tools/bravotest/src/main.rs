@@ -2232,6 +2232,17 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // Reading aloud's text side (24 December), by itself.
+        Some("speaking") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "speaking");
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => speaking::speed(),
+                _ => speaking::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // Partition tables (23 December), by themselves.
         Some("partitions") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2778,7 +2789,15 @@ mod ntfscheck;
 mod extcheck;
 mod extwcheck;
 mod discs;
+mod speaking;
+#[allow(dead_code)]
+mod speech_old;
+#[allow(dead_code)]
+mod speech_new;
 mod tables_check;
+#[allow(dead_code)]
+#[path = "../../../src/xz.rs"]
+mod xz;
 /// (How many times a one-at-a-time check of the ext writer goes round: none once something
 /// has been found different and only the first difference is wanted, `EXTW_FIRST`.)
 fn extcheck_rounds(n: usize, wrong: &[String]) -> usize {
@@ -3784,6 +3803,8 @@ fn parts_exact(score: &mut Score) {
     }
     discs::exact(score);
     tables_check::exact(score);
+    six::part(score, &folder, "speaking");
+    speaking::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)

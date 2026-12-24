@@ -256,6 +256,10 @@ pub fn exact(score: &mut Score) {
     let mut opened = 0;
     for (path, kind) in volumes() {
         let name = format!("{} as {:?}", path.file_name().unwrap().to_string_lossy(), kind);
+        // (`DISCS_ONLY=WORDS`: only the volumes whose name and kind have them.)
+        if std::env::var("DISCS_ONLY").is_ok_and(|o| !name.contains(&o)) {
+            continue;
+        }
         let Ok(data) = std::fs::read(&path) else { continue };
         for bs in if kind == Kind::Mac { [512, 4096] } else { [2048, 512] } {
             let mut dev = Drive::new(data.clone(), bs);
@@ -351,7 +355,7 @@ fn damaged(score: &mut Score, name: &str, kind: Kind, data: &[u8], look: Look) {
                 kind != Kind::Udf || dev.bad.is_empty() || as_one(&was) != as_one(&is)
             }) {
                 None => same += 1,
-                Some(w) => wrong.push(format!("round {}: {}", round, w)),
+                Some(w) => wrong.push(format!("round {} (bytes changed: {:x?}): {}", round, undo.iter().map(|&(at, b)| (at, b, dev.data[at])).collect::<Vec<_>>(), w)),
             },
             (Err(_), Ok(_)) => stopped += 1,
             (_, Err(_)) => wrong.push(format!("round {}: the new reader stopped the program", round)),

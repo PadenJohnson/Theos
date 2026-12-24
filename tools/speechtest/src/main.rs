@@ -18,6 +18,11 @@ mod math;
 #[path = "../../../src/xz.rs"]
 #[allow(dead_code)]
 mod xz;
+/// The kernel's parts in Bravo, which `speech/text.rs` asks (run as instructions here).
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod parts;
+use bravotest::bravo;
 
 static LEXICON: &[u8] = include_bytes!("../../../assets/speech/lexicon.tsv.xz");
 
@@ -88,7 +93,7 @@ fn main() {
     // margins of 0 to 24 frames: which come out exactly the same.
     if args.get(1).map(|s| s.as_str()) == Some("--parts") {
         speech::vits::set_runner(threads);
-        let lex = speech::ipa::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
+        let lex = speech::text::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
         let onnx = std::fs::read(&args[2]).unwrap();
         let json = std::fs::read_to_string(format!("{}.json", args[2])).unwrap();
         let v = speech::vits::Voice::load(&onnx, &json).unwrap_or_else(|e| panic!("{}", e));
@@ -163,7 +168,7 @@ fn main() {
         return;
     }
     if args.get(1).map(|s| s.as_str()) == Some("--ipa") {
-        let lex = speech::ipa::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
+        let lex = speech::text::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
         for s in speech::text::prepare_with(&args[2..].join(" "), Some(&lex)) {
             println!("{}\n   {}", s.text, s.ipa);
         }
@@ -175,7 +180,7 @@ fn main() {
     if let Some(k) = args.iter().position(|a| a == "--neural") {
         speech::vits::set_runner(threads);
         let t = std::time::Instant::now();
-        let lex = speech::ipa::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
+        let lex = speech::text::Lexicon::new(LEXICON, xz::decompress).expect("the dictionary");
         let onnx = std::fs::read(&args[k + 1]).unwrap();
         let json = std::fs::read_to_string(format!("{}.json", args[k + 1])).unwrap();
         let v = speech::vits::Voice::load(&onnx, &json).unwrap_or_else(|e| panic!("{}", e));

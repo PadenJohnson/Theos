@@ -6,3 +6,5 @@ description = "Theos's text to speech (src/speech) on the host PC: sentences to 
 
 [dependencies]
 real = { path = "../../src/math/real" }
+# (Bravo as the kernel runs it: what a voice says is worked out by a part, parts/speaking.bravo.)
+bravotest = { path = "../bravotest" }
