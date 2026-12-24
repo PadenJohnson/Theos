@@ -24,7 +24,7 @@ use crate::sync::{Mutex, Once};
 use crate::fs::DirEntry;
 use crate::hda;
 use crate::library::Storage;
-use crate::speech::{self, ipa::Lexicon, vits, Sentence, Voice};
+use crate::speech::{self, text::Lexicon, vits, Sentence, Voice};
 use crate::usb::Usb;
 
 /// Who asked for the reading (so an app can follow its own and go on at the end).
@@ -391,7 +391,7 @@ fn loudest_lately() -> f32 {
 static MAKING: AtomicBool = AtomicBool::new(false);
 
 /// Have the next sentence that isn't made yet made on another core (one at a time).
-fn make_ahead(s: &Speaking) {
+fn make_ahead(s: &mut Speaking) {
     let Some(voice) = s.natural.clone() else { return };
     if MAKING.load(SeqCst) {
         return;
@@ -401,7 +401,13 @@ fn make_ahead(s: &Speaking) {
         (s.at..(s.at + 1 + MAKE_AHEAD).min(s.sentences.len())).find(|k| !made.iter().any(|m| m.0 == s.id && m.1 == *k))
     };
     let Some(k) = want else { return };
+    s.sentences[k].sound(lexicon());
     let ipa = s.sentences[k].ipa.clone();
+    if ipa.is_empty() {
+        // (Nothing in it that's said: signs, or another alphabet's letters.)
+        MADE.lock().push((s.id, k, Arc::new(Made::whole(Vec::new()))));
+        return;
+    }
     let (id, slow) = (s.id, VOICE.lock().slow);
     // The sentence the reading is waiting for is made a stretch at a time, so it can start
     // playing before it's finished; the ones made ahead are made whole (a stretch at a time
@@ -540,8 +546,8 @@ pub fn say(from: u32, text: &str) {
     let natural = if natural_wanted { NAT.lock().voice.clone() } else { None };
     // Found and on its way: wait for it rather than start in the other voice.
     let waiting = natural.is_none() && natural_wanted && matches!(status, Natural::Unknown | Natural::Found(..) | Natural::Loading(..));
-    let lex = if natural.is_some() || waiting { lexicon() } else { None };
-    let sentences = speech::text::prepare_with(text, lex);
+    // (Each one's sounds are worked out when its turn comes.)
+    let sentences = speech::text::sentences(text);
     if sentences.is_empty() {
         return;
     }
@@ -669,7 +675,8 @@ fn render(s: &mut Speaking) {
         return;
     }
     let v = *VOICE.lock();
-    let Some(sen) = s.sentences.get(s.at) else { return };
+    let Some(sen) = s.sentences.get_mut(s.at) else { return };
+    sen.sound(None);
     let mono = speech::synth::render(&sen.phones, sen.question, &v);
     let mut pcm = Vec::with_capacity(mono.len() * 6);
     for k in 0..mono.len() {

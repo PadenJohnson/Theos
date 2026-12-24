@@ -111,6 +111,7 @@ part!(ISO, "iso", theos_part_iso, theos_part_iso_end);
 part!(UDF, "udf", theos_part_udf, theos_part_udf_end);
 part!(MAC, "mac", theos_part_mac, theos_part_mac_end);
 part!(PARTITIONS, "partitions", theos_part_partitions, theos_part_partitions_end);
+part!(SPEAKING, "speaking", theos_part_speaking, theos_part_speaking_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -140,7 +141,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its

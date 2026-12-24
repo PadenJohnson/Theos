@@ -321,6 +321,11 @@ impl Told {
     }
 
     pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, len: usize) -> Result<Vec<u8>, FsError> {
+        // (On a disc a folder's entry has a file's true length: past it there's nothing to look
+        // for.)
+        if self.disc && offset >= file.size {
+            return Ok(Vec::new());
+        }
         let lies = self.lies(io, dev, file)?;
         let out = self.read_there(io, dev, file, &lies, offset, len);
         self.last = Some((which(file), lies));

@@ -1,0 +1,1411 @@
+-- Reading aloud, from written text to what's said: sentences (with the words as written, to
+-- show while they're read), then a sentence's words as sounds with their stress, and in the
+-- International Phonetic Alphabet for a natural voice. Numbers, years, money, times,
+-- percentages, ordinals, Roman numerals after "Chapter", common abbreviations and acronyms
+-- become words first. One of the kernel's parts: `src/speech/text.rs` asks it, a text's
+-- sentences at once and each one's sounds as its turn comes; what makes the sound is
+-- `synth.rs` and `vits.rs`. Step for step as Theos's Rust did it before (`tools/bravotest`
+-- holds it against that).
+--
+-- A word is said as the list of irregular ones has it (`speaking_words.bravo`), else by the
+-- Navy's letter-to-sound rules of 1976 (`speaking_rules.bravo`). For a natural voice, which
+-- takes American English in IPA as espeak-ng writes it (Piper's voices were trained on
+-- that), with the stress marks before the stressed vowel: everyday words as espeak-ng says
+-- them inside a sentence; the pronouncing dictionary (`assets/speech/lexicon.tsv.xz`,
+-- 124,099 words, each as espeak-ng says it on its own); a word it hasn't got, by its plural
+-- or possessive ending taken off and put back, or else by the rules, turned into IPA.
+
+use machine
+use "characters"
+use "speaking_rules"
+use "speaking_words"
+
+-- ---- sentences -----------------------------------------------------------------------------------
+
+-- A sentence as written, and where in the text it starts (bytes).
+record Sentence
+    start: whole
+    words: text
+end
+
+-- Abbreviations that end in a full stop without ending the sentence.
+let no_end: table of text to truth = [
+    "mr": true,
+    "mrs": true,
+    "ms": true,
+    "dr": true,
+    "st": true,
+    "jr": true,
+    "sr": true,
+    "vs": true,
+    "etc": true,
+    "eg": true,
+    "ie": true,
+    "no": true,
+    "mt": true,
+    "prof": true,
+    "gen": true,
+    "col": true,
+    "capt": true,
+    "lt": true,
+    "sgt": true,
+    "rev": true,
+    "hon": true,
+    "gov": true,
+    "inc": true,
+    "ltd": true,
+    "co": true,
+    "jan": true,
+    "feb": true,
+    "mar": true,
+    "apr": true,
+    "jun": true,
+    "jul": true,
+    "aug": true,
+    "sep": true,
+    "sept": true,
+    "oct": true,
+    "nov": true,
+    "dec": true,
+    "fig": true,
+    "vol": true,
+    "ch": true,
+    "p": true,
+    "pp": true,
+    "approx": true,
+    "dept": true,
+    "ave": true,
+    "rd": true,
+    "blvd": true,
+]
+
+-- The characters from `a` to `z` of a row, as a text.
+function written(c: list of whole, a: whole, z: whole) returns text
+    var d: list of byte = []
+    for i from a to z
+        let x = c[i]
+        if x < 128 then
+            add(change d, x)
+        else if x < 2048 then
+            add(change d, 192 + x div 64)
+            add(change d, 128 + x mod 64)
+        else if x < 65536 then
+            add(change d, 224 + x div 4096)
+            add(change d, 128 + (x div 64) mod 64)
+            add(change d, 128 + x mod 64)
+        else
+            add(change d, 240 + x div 262144)
+            add(change d, 128 + (x div 4096) mod 64)
+            add(change d, 128 + (x div 64) mod 64)
+            add(change d, 128 + x mod 64)
+        end
+    end
+    if count(d) is 0 then
+        return ""
+    end
+    return text_at(d, 1, count(d))
+end
+
+-- What closes a sentence with its stop: quotes, brackets, more stops.
+function closes(c: whole) returns truth
+    return c is 34 or c is 39 or c is 41 or c is 93 or c is 46 or c is 33 or c is 63 or c is 8221 or c is 8217
+end
+
+-- Whether the stop at the end of `c`, from `a` to `z`, is one that ends a sentence: not after
+-- an abbreviation, nor after an initial.
+function stops(c: list of whole, a: whole, z: whole) returns truth
+    var last = z
+    while last >= a and not is_letter_or_digit(c[last])
+        last = last - 1
+    end
+    var first = last
+    while first > a and is_letter_or_digit(c[first - 1])
+        first = first - 1
+    end
+    if last < a then
+        return true
+    end
+    if first is last and is_capital(c[first]) then
+        return false
+    end
+    return not has(no_end, lower(written(c, first, last)))
+end
+
+-- The words of a stretch: how many there are, between spaces.
+function words_in(c: list of whole, a: whole, z: whole) returns whole
+    var n = 0
+    var inside = false
+    for i from a to z
+        if is_space(c[i]) then
+            inside = false
+        else if not inside then
+            inside = true
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- The stretch from `a` to `z`, without spaces at its ends, added to the sentences; a very
+-- long one split near its middle at ; or :, or else at a comma, so the reading keeps moving.
+-- `places`: where in the text each character starts.
+function add_sentence(change out: list of Sentence, c: list of whole, places: list of int32, a0: whole, z0: whole)
+    var a = a0
+    var z = z0
+    while a <= z and is_space(c[a])
+        a = a + 1
+    end
+    while z >= a and is_space(c[z])
+        z = z - 1
+    end
+    if words_in(c, a, z) > 40 then
+        let middle = (places[z] + bytes_in(c[z]) - places[a]) div 2
+        for each round in [1, 2]
+            var best = 0
+            var far = 0
+            for i from a to z
+                if (round is 1 and (c[i] is 59 or c[i] is 58)) or (round is 2 and c[i] is 44) then
+                    let off = abs(places[i] - places[a] - middle)
+                    if best is 0 or off < far then
+                        best = i
+                        far = off
+                    end
+                end
+            end
+            if best > 0 and words_in(c, a, best) >= 5 and words_in(c, best + 1, z) >= 5 then
+                add_sentence(change out, c, places, a, best)
+                add_sentence(change out, c, places, best + 1, z)
+                return
+            end
+        end
+    end
+    add(change out, Sentence(start: places[a], words: written(c, a, z)))
+end
+
+-- Text into sentences: at . ! ? (not after an abbreviation or an initial) and at line breaks.
+function sentences(t: text) returns list of Sentence
+    let c = characters(t)
+    var places: list of int32 = []
+    var at = 0
+    for each x in c
+        add(change places, at)
+        at = at + bytes_in(x)
+    end
+    var out: list of Sentence = []
+    let n = count(c)
+    -- (The sentence so far is from `first` on; `something`: there's more in it than spaces;
+    -- `sayable`: there's a letter or a digit.)
+    var first = 1
+    var something = false
+    var sayable = false
+    var i = 1
+    while i <= n
+        let x = c[i]
+        var ends = false
+        if x is 10 or x is 13 then
+            ends = true
+        else
+            if not something then
+                first = i
+                sayable = false
+            end
+            something = something or not is_space(x)
+            sayable = sayable or is_letter_or_digit(x)
+            if x is 46 or x is 33 or x is 63 then
+                while i < n and closes(c[i + 1])
+                    i = i + 1
+                end
+                if i is n then
+                    ends = true
+                else if is_space(c[i + 1]) then
+                    ends = x is not 46 or stops(c, first, i)
+                end
+            end
+        end
+        if ends then
+            if sayable then
+                var last = i
+                if x is 10 or x is 13 then
+                    last = i - 1
+                end
+                add_sentence(change out, c, places, first, last)
+            end
+            something = false
+            sayable = false
+        end
+        i = i + 1
+    end
+    if something and sayable then
+        add_sentence(change out, c, places, first, n)
+    end
+    return out
+end
+
+-- ---- numbers in words -------------------------------------------------------------------------------
+
+let ones: list of text = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+
+let tens: list of text = [
+    "",
+    "",
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+]
+
+-- A whole number in words ("one hundred twenty three", as in the US).
+function number_said(change out: list of text, n: whole)
+    if n < 0 or n >= 1000000000000 then
+        -- (As a number without a sign: they may be up to 64 bits long.)
+        number_said(change out, div64(n, 1000000000000))
+        add(change out, "trillion")
+        let rest = mod64(n, 1000000000000)
+        if rest is not 0 then
+            number_said(change out, rest)
+        end
+    else if n < 20 then
+        add(change out, ones[n + 1])
+    else if n < 100 then
+        add(change out, tens[n div 10 + 1])
+        if n mod 10 is not 0 then
+            add(change out, ones[n mod 10 + 1])
+        end
+    else
+        var scale = 100
+        var name = "hundred"
+        if n >= 1000000000 then
+            scale = 1000000000
+            name = "billion"
+        else if n >= 1000000 then
+            scale = 1000000
+            name = "million"
+        else if n >= 1000 then
+            scale = 1000
+            name = "thousand"
+        end
+        number_said(change out, n div scale)
+        add(change out, name)
+        if n mod scale is not 0 then
+            number_said(change out, n mod scale)
+        end
+    end
+end
+
+-- A year as people say it: 1984 "nineteen eighty four", 1905 "nineteen oh five", 2000 "two
+-- thousand", 2026 "twenty twenty six".
+function year_said(change out: list of text, n: whole)
+    if (n mod 1000 < 10 and n div 1000 is 2) or n mod 1000 is 0 then
+        number_said(change out, n)
+        return
+    end
+    number_said(change out, n div 100)
+    if n mod 100 is 0 then
+        add(change out, "hundred")
+        return
+    end
+    if n mod 100 < 10 then
+        add(change out, "oh")
+    end
+    number_said(change out, n mod 100)
+end
+
+-- "first", "second", "twenty third" (for 1st, 2nd, 23rd).
+function ordinal_said(change out: list of text, n: whole)
+    number_said(change out, n)
+    let k = count(out)
+    when out[k]
+        is "one"
+            out[k] = "first"
+        is "two"
+            out[k] = "second"
+        is "three"
+            out[k] = "third"
+        is "five"
+            out[k] = "fifth"
+        is "eight"
+            out[k] = "eighth"
+        is "nine"
+            out[k] = "ninth"
+        is "twelve"
+            out[k] = "twelfth"
+        else
+            if ends_with(out[k], "y") then
+                out[k] = part(out[k], 1, count(out[k]) - 1) & "ieth"
+            else
+                out[k] = out[k] & "th"
+            end
+    end
+end
+
+-- A Roman numeral's value (for "Chapter IV"), if it is one (0: it isn't).
+function roman(c: list of whole) returns whole
+    if count(c) is 0 or count(c) > 8 then
+        return 0
+    end
+    var total = 0
+    var before = 0
+    for i from count(c) to 1 step -1
+        var v = 0
+        when c[i]
+            is 73
+                v = 1
+            is 86
+                v = 5
+            is 88
+                v = 10
+            is 76
+                v = 50
+            is 67
+                v = 100
+            is 68
+                v = 500
+            is 77
+                v = 1000
+            else
+                return 0
+        end
+        if v < before then
+            total = total - v
+        else
+            total = total + v
+        end
+        before = v
+    end
+    return max(total, 0)
+end
+
+-- The digits from `a` to `z` of a row as a number (0 if it's longer than 64 bits; what isn't
+-- a digit there makes it 0 too).
+function value_of(c: list of whole, a: whole, z: whole) returns whole
+    var n = 0
+    for i from a to z
+        if c[i] < 48 or c[i] > 57 then
+            return 0
+        end
+        let d = c[i] - 48
+        -- (The largest is 18446744073709551615.)
+        if below64(1844674407370955161, n) or (n is 1844674407370955161 and d > 5) then
+            return 0
+        end
+        n = add64(mul64(n, 10), d)
+    end
+    return n
+end
+
+-- ---- a sentence's words ----------------------------------------------------------------------------------
+
+-- One thing to say: a word (its letters one by one, if it's to be spelled), or a silence of
+-- so many thousandths of a second and the punctuation that asked for it.
+record Said
+    word: text
+    spell: truth
+    pause: whole
+    mark: text
+end
+
+function add_word(change out: list of Said, w: text)
+    add(change out, Said(word: w, spell: false, pause: 0, mark: ""))
+end
+
+function add_pause(change out: list of Said, long: whole, mark: text)
+    add(change out, Said(word: "", spell: false, pause: long, mark: mark))
+end
+
+-- A sentence split into words and single punctuation marks; "3.5", "1,000", "don't", "e.g."
+-- and "U.S." stay whole.
+function split_up(c: list of whole) returns list of list of whole
+    var out: list of list of whole = []
+    let n = count(c)
+    var i = 1
+    while i <= n
+        let x = c[i]
+        i = i + 1
+        if is_space(x) then
+            skip
+        end
+        var w = [x]
+        if is_letter_or_digit(x) or (x is 36 and i <= n and c[i] >= 48 and c[i] <= 57) then
+            var dotted = false
+            while i <= n
+                let d = c[i]
+                let more = i < n and is_letter_or_digit(c[i + 1])
+                var goes = is_letter_or_digit(d) or ((d is 39 or d is 8217) and more)
+                if not goes and more and (d is 46 or d is 44 or d is 58) then
+                    let last = w[count(w)]
+                    goes = last >= 48 and last <= 57 and c[i + 1] >= 48 and c[i + 1] <= 57
+                    -- (e.g. and U.S.)
+                    goes = goes or (d is 46 and count(w) is 1 and is_letter(w[1]))
+                end
+                if goes then
+                    if d is 8217 then
+                        add(change w, 39)
+                    else
+                        add(change w, d)
+                    end
+                    dotted = dotted or d is 46
+                    i = i + 1
+                else
+                    if (d is 46 and dotted and not more) or d is 37 then
+                        add(change w, d)
+                        i = i + 1
+                    end
+                    leave
+                end
+            end
+        end
+        add(change out, w)
+    end
+    return out
+end
+
+function all_roman(c: list of whole) returns truth
+    for each x in c
+        if x is not 73 and x is not 86 and x is not 88 and x is not 76 and x is not 67 and x is not 68 and x is not 77 then
+            return false
+        end
+    end
+    return true
+end
+
+-- A row's first character (a space, if it's empty).
+function first_of(c: list of whole) returns whole
+    if count(c) is 0 then
+        return 32
+    end
+    return c[1]
+end
+
+function add_number(change out: list of Said, n: whole)
+    var v: list of text = []
+    number_said(change v, n)
+    for each w in v
+        add_word(change out, w)
+    end
+end
+
+-- The sentence's words as said, numbers and abbreviations written out.
+function to_say(c: list of whole) returns list of Said
+    let raw = split_up(c)
+    -- (A heading in capitals: its words aren't acronyms.)
+    var letters_there = 0
+    var capitals = 0
+    for each x in c
+        if is_letter(x) then
+            letters_there = letters_there + 1
+            if is_capital(x) then
+                capitals = capitals + 1
+            end
+        end
+    end
+    let shouting = letters_there > 8 and capitals * 10 > letters_there * 7
+    var sayable = 0
+    for each w in raw
+        for each x in w
+            if is_letter_or_digit(x) then
+                sayable = sayable + 1
+                leave
+            end
+        end
+    end
+    var out: list of Said = []
+    let nothing_there: list of whole = []
+    for k from 1 to count(raw)
+        let w = raw[k]
+        var next = nothing_there
+        if k < count(raw) then
+            next = raw[k + 1]
+        end
+        let first = w[1]
+        if first is 36 or (first >= 48 and first <= 57) then
+            number_words(change out, w, first_of(next) is 37)
+            skip
+        end
+        if not is_letter_or_digit(first) then
+            when first
+                is 44
+                    add_pause(change out, 160, ",")
+                is 59
+                    add_pause(change out, 260, ";")
+                is 58
+                    add_pause(change out, 260, ":")
+                is 8212, 8211, 45
+                    add_pause(change out, 200, ",")
+                is 40, 41
+                    add_pause(change out, 120, ",")
+                is 38
+                    add_word(change out, "and")
+                is 43
+                    add_word(change out, "plus")
+                is 61
+                    add_word(change out, "equals")
+                is 64
+                    add_word(change out, "at")
+                is 35
+                    add_word(change out, "number")
+                else
+                    skip
+            end
+            skip
+        end
+        let as_written = written(w, 1, count(w))
+        let small = lower(as_written)
+        let dotted = contains(small, ".")
+        var bare = small
+        if dotted then
+            bare = replace(small, ".", "")
+        end
+        -- A Roman numeral alone (a chapter's heading, "IV") is a number; and so is one after
+        -- Chapter, Book, Part, Volume, Act or Scene.
+        let could_be = all_roman(w)
+        if could_be and sayable is 1 and count(w) > 1 and roman(w) > 0 then
+            add_number(change out, roman(w))
+            skip
+        end
+        -- The word after (past the abbreviation's full stop).
+        var after = next
+        if count(next) is 1 and next[1] is 46 then
+            after = nothing_there
+            if k + 1 < count(raw) then
+                after = raw[k + 2]
+            end
+        end
+        let ends_dotted = ends_with(small, ".")
+        if bare is "dr" then
+            if is_capital(first_of(after)) then
+                add_word(change out, "doctor")
+            else
+                add_word(change out, "drive")
+            end
+        else if bare is "st" then
+            if is_capital(first_of(after)) then
+                add_word(change out, "saint")
+            else
+                add_word(change out, "street")
+            end
+        else if bare is "eg" and dotted then
+            add_word(change out, "for")
+            add_word(change out, "example")
+        else if bare is "ie" and dotted then
+            add_word(change out, "that")
+            add_word(change out, "is")
+        else if bare is "etc" then
+            add_word(change out, "et")
+            add_word(change out, "cetera")
+        else if bare is "vs" then
+            add_word(change out, "versus")
+        else if bare is "jr" then
+            add_word(change out, "junior")
+        else if bare is "sr" then
+            add_word(change out, "senior")
+        else if bare is "prof" then
+            add_word(change out, "professor")
+        else if bare is "no" and ends_dotted and first_of(next) >= 48 and first_of(next) <= 57 then
+            add_word(change out, "number")
+        else if bare is "mt" then
+            add_word(change out, "mount")
+        else if bare is "ft" and ends_dotted then
+            add_word(change out, "feet")
+        else
+            var number = 0
+            if could_be and k > 1 then
+                let before = lower(written(raw[k - 1], 1, count(raw[k - 1])))
+                if contains(["chapter", "book", "part", "volume", "act", "scene", "section"], before) then
+                    number = roman(w)
+                end
+            end
+            if number > 0 then
+                add_number(change out, number)
+            else
+                -- Acronyms (USA, BBC) are spelled; words in a shouted heading aren't.
+                var n = 0
+                var caps = true
+                for each x in w
+                    if is_letter(x) then
+                        n = n + 1
+                        caps = caps and is_capital(x)
+                    end
+                end
+                var spell = caps and not shouting and n >= 2 and n <= 4
+                if not spell and n <= 5 then
+                    spell = true
+                    for each x in characters(small)
+                        if x is 97 or x is 101 or x is 105 or x is 111 or x is 117 or x is 121 then
+                            spell = false
+                            leave
+                        end
+                    end
+                end
+                add(
+                    change out,
+                    Said(
+                        word: bare,
+                        spell: spell and not has(known_words, bare),
+                        pause: 0,
+                        mark: "",
+                    ),
+                )
+            end
+        end
+    end
+    return out
+end
+
+-- A number as written ("42", "3.5", "1,000", "$5.50", "50%", "1st", "3:30", "1984"), in words.
+-- `percent_next`: a sign for a hundredth comes after it.
+function number_words(change out: list of Said, as_written: list of whole, percent_next: truth)
+    var a = 1
+    while a <= count(as_written) and as_written[a] is 36
+        a = a + 1
+    end
+    let money = a > 1
+    var z = count(as_written)
+    let percent = as_written[z] is 37
+    while z >= a and as_written[z] is 37
+        z = z - 1
+    end
+    while z >= a and as_written[z] is 46
+        z = z - 1
+    end
+    let w = characters(lower(written(as_written, a, z)))
+    -- The digits at its start, without their commas; then the rest.
+    var digits: list of whole = []
+    var r = 1
+    var commas = false
+    while r <= count(w) and (w[r] is 44 or (w[r] >= 48 and w[r] <= 57))
+        if w[r] is not 44 then
+            add(change digits, w[r])
+        end
+        r = r + 1
+    end
+    commas = contains(w, 44)
+    let n = value_of(digits, 1, count(digits))
+    let rest = written(w, r, count(w))
+    var v: list of text = []
+    if r <= count(w) and w[r] is 58 then
+        -- A time: 3:30 "three thirty", 3:05 "three oh five", 3:00 "three o'clock".
+        number_said(change v, n)
+        var e = r
+        while e < count(w) and w[e + 1] >= 48 and w[e + 1] <= 57
+            e = e + 1
+        end
+        let m = value_of(w, r + 1, e)
+        if m is 0 then
+            add(change v, "oclock")
+        else
+            if m > 0 and m < 10 then
+                add(change v, "oh")
+            end
+            number_said(change v, m)
+        end
+    else if rest is "st" or rest is "nd" or rest is "rd" or rest is "th" then
+        ordinal_said(change v, n)
+    else if r <= count(w) and w[r] is 46 then
+        number_said(change v, n)
+        if money then
+            if n is 1 then
+                add(change v, "dollar")
+            else
+                add(change v, "dollars")
+            end
+            let cents = value_of(w, r + 1, min(r + 2, count(w)))
+            if cents > 0 then
+                add(change v, "and")
+                number_said(change v, cents)
+                if cents is 1 then
+                    add(change v, "cent")
+                else
+                    add(change v, "cents")
+                end
+            end
+        else
+            add(change v, "point")
+            for i from r + 1 to count(w)
+                if w[i] >= 48 and w[i] <= 57 then
+                    add(change v, ones[w[i] - 47])
+                end
+            end
+        end
+    else
+        if count(digits) is 4 and not commas and n >= 1100 and n < 2100 and not money and not percent and not percent_next then
+            year_said(change v, n)
+        else if count(digits) > 15 then
+            for each d in digits
+                add(change v, ones[d - 47])
+            end
+        else
+            number_said(change v, n)
+        end
+        if money then
+            if n is 1 then
+                add(change v, "dollar")
+            else
+                add(change v, "dollars")
+            end
+        end
+        -- "10am", "5pm", "3kg": the letters after it.
+        var all_letters = r <= count(w)
+        for i from r to count(w)
+            all_letters = all_letters and is_letter(w[i])
+        end
+        if all_letters then
+            if rest is "am" or rest is "pm" then
+                add(change v, part(rest, 1, 1))
+                add(change v, "m")
+            else
+                add(change v, rest)
+            end
+        end
+    end
+    if percent then
+        add(change v, "percent")
+    end
+    for each x in v
+        add(
+            change out,
+            Said(word: x, spell: count(bytes_of_text(x)) is 1 and x is not "a", pause: 0, mark: ""),
+        )
+    end
+end
+
+-- ---- a word's sounds ----------------------------------------------------------------------------------------
+
+-- The sounds there are, as the rules write them, and each one's number: its place in
+-- `synth.rs`'s list (its `PHONES`), the vowels first.
+let codes: table of text to whole = [
+    "IY": 0,
+    "IH": 1,
+    "EH": 2,
+    "AE": 3,
+    "AA": 4,
+    "AH": 5,
+    "AO": 6,
+    "UH": 7,
+    "UW": 8,
+    "ER": 9,
+    "AX": 10,
+    "EY": 11,
+    "AY": 12,
+    "OY": 13,
+    "AW": 14,
+    "OW": 15,
+    "w": 16,
+    "WH": 17,
+    "y": 18,
+    "r": 19,
+    "l": 20,
+    "m": 21,
+    "n": 22,
+    "NG": 23,
+    "f": 24,
+    "v": 25,
+    "TH": 26,
+    "DH": 27,
+    "s": 28,
+    "z": 29,
+    "SH": 30,
+    "ZH": 31,
+    "h": 32,
+    "p": 33,
+    "b": 34,
+    "t": 35,
+    "d": 36,
+    "k": 37,
+    "g": 38,
+    "CH": 39,
+    "j": 40,
+]
+let vowels = 16
+let faint = 10
+
+-- A sound and whether it's stressed, as one number (the sound, and 256 if it is).
+function add_sounds(change out: list of whole, code: text)
+    let d = bytes_of_text(code)
+    let known = codes
+    var i = 1
+    while i <= count(d)
+        if d[i] is 49 then
+            -- (A '1' marks the sound before it.)
+            if count(out) > 0 and out[count(out)] < 256 then
+                out[count(out)] = out[count(out)] + 256
+            end
+            i = i + 1
+            skip
+        end
+        if i < count(d) and d[i] >= 65 and d[i] <= 90 then
+            if have p = known[text_at(d, i, 2)] then
+                add(change out, p)
+                i = i + 2
+                skip
+            end
+        end
+        if have p = known[text_at(d, i, 1)] then
+            add(change out, p)
+        end
+        i = i + 1
+    end
+end
+
+-- A rule as it's used: what's before, the letters, what's after (their bytes), and the sounds.
+record Rule
+    before: list of byte
+    letters: list of byte
+    after: list of byte
+    sounds: list of whole
+end
+
+-- The rules made ready for use, by the letter they begin with (from A; the apostrophe's
+-- last): each letter's when a word first has it, while a sentence is gone through.
+function no_rules() returns list of list of Rule
+    var out: list of list of Rule = []
+    for k from 1 to 27
+        add(change out, [])
+    end
+    return out
+end
+
+function rules_of(k: whole) returns list of Rule
+    var letter = "'"
+    if k < 27 then
+        letter = text_at(bytes_of(k + 64, 1), 1, 1)
+    end
+    var out: list of Rule = []
+    for each r in written_rules[letter] or else []
+        let p = split(r, "|")
+        var sounds: list of whole = []
+        add_sounds(change sounds, p[4])
+        add(
+            change out,
+            Rule(
+                before: bytes_of_text(p[1]),
+                letters: bytes_of_text(p[2]),
+                after: bytes_of_text(p[3]),
+                sounds: sounds,
+            ),
+        )
+    end
+    return out
+end
+
+-- (A word's letters are capitals here; past its ends there are spaces.)
+function vowel(c: whole) returns truth
+    return c is 65 or c is 69 or c is 73 or c is 79 or c is 85
+end
+
+function consonant(c: whole) returns truth
+    return c >= 65 and c <= 90 and not vowel(c)
+end
+
+function voiced(c: whole) returns truth
+    return c is 66 or c is 68 or c is 86 or c is 71 or c is 74 or c is 76 or c is 77 or c is 78 or c is 82 or c is 87 or c is 90
+end
+
+function at_place(w: list of byte, i: whole) returns whole
+    if i < 1 or i > count(w) then
+        return 32
+    end
+    return w[i]
+end
+
+-- How far one sign of a rule reaches in a word from place `i`, going by `step` (1: on, -1:
+-- back): how many letters it takes, or -1 if it doesn't fit.
+function reaches(sign: whole, w: list of byte, i: whole, step: whole) returns whole
+    let c = at_place(w, i)
+    when sign
+        is 32
+            if (c >= 65 and c <= 90) or c is 39 then
+                return -1
+            end
+            return 1
+        is 35
+            var n = 0
+            while vowel(at_place(w, i + n * step))
+                n = n + 1
+            end
+            if n is 0 then
+                return -1
+            end
+            return n
+        is 58
+            var n = 0
+            while consonant(at_place(w, i + n * step))
+                n = n + 1
+            end
+            return n
+        is 94
+            if consonant(c) then
+                return 1
+            end
+            return -1
+        is 46
+            if voiced(c) then
+                return 1
+            end
+            return -1
+        is 43
+            if c is 69 or c is 73 or c is 89 then
+                return 1
+            end
+            return -1
+        is 38
+            -- (Only looked for back from the letters.)
+            if c is 83 or c is 67 or c is 71 or c is 90 or c is 88 or c is 74 then
+                return 1
+            end
+            let before = at_place(w, i - 1)
+            if c is 72 and (before is 67 or before is 83) then
+                return 2
+            end
+            return -1
+        is 64
+            if c is 84 or c is 83 or c is 82 or c is 68 or c is 76 or c is 90 or c is 78 or c is 74 then
+                return 1
+            end
+            let before = at_place(w, i - 1)
+            if c is 72 and (before is 84 or before is 67 or before is 83) then
+                return 2
+            end
+            return -1
+        is 37
+            -- ER, E, ES, ED, ING, ELY. (Only looked for on from the letters.)
+            let next = at_place(w, i + 1)
+            if c is 69 then
+                if next is 76 and at_place(w, i + 2) is 89 then
+                    return 3
+                else if next is 82 or next is 83 or next is 68 then
+                    return 2
+                end
+                return 1
+            else if c is 73 and next is 78 and at_place(w, i + 2) is 71 then
+                return 3
+            end
+            return -1
+        else
+            if c is sign then
+                return 1
+            end
+            return -1
+    end
+end
+
+-- Whether what's before the letters at `i` fits, and what's after them, from `j` on.
+function fits(r: Rule, w: list of byte, i: whole, j: whole) returns truth
+    var at = i - 1
+    for k from count(r.before) to 1 step -1
+        let n = reaches(r.before[k], w, at, -1)
+        if n < 0 then
+            return false
+        end
+        at = at - n
+    end
+    at = j
+    for each sign in r.after
+        let n = reaches(sign, w, at, 1)
+        if n < 0 then
+            return false
+        end
+        at = at + n
+    end
+    return true
+end
+
+-- A word (letters and apostrophes, any case) into sounds, by the rules.
+function by_rules(change ready: list of list of Rule, word: text) returns list of whole
+    var w = bytes_of_text(word)
+    for i from 1 to count(w)
+        if w[i] >= 97 and w[i] <= 122 then
+            w[i] = w[i] - 32
+        end
+    end
+    var out: list of whole = []
+    let long = count(w)
+    var i = 1
+    while i <= long
+        var k = w[i] - 64
+        if w[i] is 39 then
+            k = 27
+        end
+        var took = 0
+        if k >= 1 and k <= 27 then
+            if count(ready[k]) is 0 then
+                ready[k] = rules_of(k)
+            end
+            for each r in ready[k]
+                let n = count(r.letters)
+                if i + n - 1 > long then
+                    skip
+                end
+                var same = true
+                for m from 2 to n
+                    if w[i + m - 1] is not r.letters[m] then
+                        same = false
+                        leave
+                    end
+                end
+                if same and fits(r, w, i, i + n) then
+                    for each s in r.sounds
+                        add(change out, s)
+                    end
+                    took = n
+                    leave
+                end
+            end
+        end
+        i = i + max(took, 1)
+    end
+    return out
+end
+
+function ends_in(w: text, endings: list of text) returns truth
+    for each e in endings
+        if ends_with(w, e) then
+            return true
+        end
+    end
+    return false
+end
+
+-- A word's sounds with its stress (or its letters', spelled out).
+function word_sounds(change ready: list of list of Rule, w: text, spell: truth) returns list of whole
+    var out: list of whole = []
+    if spell then
+        for each c in characters(w)
+            var x = c
+            if x >= 65 and x <= 90 then
+                x = x + 32
+            end
+            if x >= 97 and x <= 122 then
+                add_sounds(change out, letters_said[x - 96])
+            end
+        end
+        return out
+    end
+    var marked = false
+    var all: list of whole = []
+    if have code = known_words[w] then
+        marked = contains(code, "1")
+        add_sounds(change all, code)
+    else
+        all = by_rules(change ready, w)
+    end
+    -- (A doubled consonant ("kitten") is said once.)
+    for each s in all
+        let n = count(out)
+        if n > 0 and s mod 256 >= vowels and s mod 256 is out[n] mod 256 then
+            skip
+        end
+        add(change out, s)
+    end
+    if marked or has(unstressed_words, w) then
+        return out
+    end
+    var where: list of whole = []
+    for i from 1 to count(out)
+        if out[i] mod 256 < vowels then
+            add(change where, i)
+        end
+    end
+    let n = count(where)
+    if n is 0 then
+        return out
+    end
+    var pick = where[1]
+    if n >= 2 and ends_in(w, ["tion", "sion", "cian", "cious", "tious", "ic"]) then
+        pick = where[n - 1]
+    else if n >= 3 and ends_in(w, ["ity", "ical", "ically"]) then
+        pick = where[n - 2]
+    else if n >= 2 and out[pick] mod 256 is faint then
+        pick = where[2]
+    end
+    if out[pick] < 256 then
+        out[pick] = out[pick] + 256
+    end
+    return out
+end
+
+-- ---- for a natural voice --------------------------------------------------------------------------------------
+
+-- The rules' sounds as IPA, unstressed, and stressed where that's written otherwise.
+let as_ipa: list of text = [
+    "i",
+    "ɪ",
+    "ɛ",
+    "æ",
+    "ɑː",
+    "ə",
+    "ɔː",
+    "ʊ",
+    "uː",
+    "ɚ",
+    "ə",
+    "eɪ",
+    "aɪ",
+    "ɔɪ",
+    "aʊ",
+    "oʊ",
+    "w",
+    "w",
+    "j",
+    "ɹ",
+    "l",
+    "m",
+    "n",
+    "ŋ",
+    "f",
+    "v",
+    "θ",
+    "ð",
+    "s",
+    "z",
+    "ʃ",
+    "ʒ",
+    "h",
+    "p",
+    "b",
+    "t",
+    "d",
+    "k",
+    "ɡ",
+    "tʃ",
+    "dʒ",
+]
+
+-- Where the dictionary's line for a word is: its lines are "word", a tab, the sounds, in the
+-- order of the words' bytes. The place its sounds begin (0: it hasn't got the word).
+function line_of(dictionary: list of byte, w: list of byte) returns whole
+    var low = 1
+    var high = count(dictionary) + 1
+    let long = count(w)
+    while low < high
+        -- (From the middle back to its line's start.)
+        var start = (low + high) div 2
+        while start > low and dictionary[start - 1] is not 10
+            start = start - 1
+        end
+        var i = 0
+        var order = 0
+        while order is 0
+            var c = 10
+            if start + i <= count(dictionary) then
+                c = dictionary[start + i]
+            end
+            let ended = c is 9 or c is 10
+            if i is long then
+                if ended then
+                    return start + i + 1
+                end
+                order = 1
+            else if ended or c < w[i + 1] then
+                order = -1
+            else if c > w[i + 1] then
+                order = 1
+            end
+            i = i + 1
+        end
+        if order > 0 then
+            high = start
+        else
+            -- (On to the next line.)
+            low = start + i
+            while low <= count(dictionary) and dictionary[low - 1] is not 10
+                low = low + 1
+            end
+        end
+    end
+    return 0
+end
+
+-- A word's phonemes from the dictionary (none: it hasn't got it).
+function looked_up(dictionary: list of byte, w: text) returns text
+    let at = line_of(dictionary, bytes_of_text(w))
+    if at is 0 then
+        return ""
+    end
+    var n = 0
+    while at + n <= count(dictionary) and dictionary[at + n] is not 10
+        n = n + 1
+    end
+    if n is 0 then
+        return ""
+    end
+    return text_at(dictionary, at, n)
+end
+
+-- The ending a plural or possessive has after some phonemes: after a hissing one (s z ʃ ʒ),
+-- a voiceless one (p t k f θ), or any other.
+function ending_after(said: text) returns text
+    let c = characters(said)
+    var k = count(c)
+    while k > 0 and (c[k] is 712 or c[k] is 716 or c[k] is 720)
+        k = k - 1
+    end
+    if k > 0 then
+        let last = c[k]
+        if last is 115 or last is 122 or last is 643 or last is 658 then
+            return "ᵻz"
+        else if last is 112 or last is 116 or last is 107 or last is 102 or last is 952 then
+            return "s"
+        end
+    end
+    return "z"
+end
+
+-- A word in IPA (or its letters': an acronym, a single letter).
+function in_ipa(change ready: list of list of Rule, dictionary: list of byte, word: text, spell: truth) returns text
+    let w = lower(word)
+    if spell then
+        var out = ""
+        for each c in characters(w)
+            if is_letter(c) then
+                if c is 97 then
+                    out = out & "ˈeɪ"
+                else
+                    out = out & looked_up(dictionary, written([c], 1, 1))
+                end
+            end
+        end
+        return out
+    end
+    if have s = small_words[w] then
+        return s
+    end
+    let whole_word = looked_up(dictionary, w)
+    if whole_word is not "" then
+        return whole_word
+    end
+    -- Plurals and possessives of words it has.
+    let d = bytes_of_text(w)
+    let n = count(d)
+    for each e in ["'s", "s'", "s", "es"]
+        let base = n - count(bytes_of_text(e))
+        if base >= 2 and ends_with(w, e) then
+            let p = looked_up(dictionary, text_at(d, 1, base))
+            if p is not "" then
+                if e is "s'" then
+                    return p
+                end
+                return p & ending_after(p)
+            end
+        end
+    end
+    -- Theos's letter-to-sound rules, with the stress on the first strong vowel.
+    let sounds = by_rules(change ready, w)
+    var strong = 0
+    for i from 1 to count(sounds)
+        if strong is 0 and sounds[i] mod 256 < vowels and sounds[i] mod 256 is not faint then
+            strong = i
+        end
+    end
+    var out = ""
+    for i from 1 to count(sounds)
+        let s = sounds[i] mod 256
+        if i is strong then
+            out = out & "ˈ"
+            if s is 0 then
+                out = out & "iː"
+            else if s is 5 then
+                out = out & "ʌ"
+            else if s is 9 then
+                out = out & "ɜː"
+            else
+                out = out & as_ipa[s + 1]
+            end
+        else
+            out = out & as_ipa[s + 1]
+        end
+    end
+    return out
+end
+
+-- ---- a sentence, ready to be said -------------------------------------------------------------------------------
+
+-- A sentence's sounds, a number each: the sound (its place in `synth.rs`'s list), 256 if
+-- it's stressed, 512 if it begins a word, and 1024 times the silence after it (thousandths of
+-- a second); whether it asks something; and in IPA with its punctuation, where there's a
+-- dictionary (`dictionary`: its lines; none: no IPA).
+record Sounds
+    sounds: list of whole
+    question: truth
+    ipa: text
+end
+
+function sounds_of(sentence: text, dictionary: list of byte) returns Sounds
+    let c = characters(sentence)
+    var last = count(c)
+    while last > 0 and (is_space(c[last]) or c[last] is 34 or c[last] is 39 or c[last] is 41 or c[last] is 8221)
+        last = last - 1
+    end
+    let question = last > 0 and c[last] is 63
+    let natural = count(dictionary) > 0
+    var out: list of whole = []
+    var ipa = ""
+    -- (The mark at the end of the IPA so far, if it ends in one.)
+    var mark = false
+    var ready = no_rules()
+    for each t in to_say(c)
+        if t.pause > 0 then
+            let n = count(out)
+            if n > 0 and out[n] div 1024 < t.pause then
+                out[n] = out[n] mod 1024 + 1024 * t.pause
+            end
+            if natural and ipa is not "" and not mark then
+                ipa = ipa & t.mark
+                mark = true
+            end
+        else
+            if natural then
+                let w = in_ipa(change ready, dictionary, t.word, t.spell)
+                if w is not "" then
+                    if ipa is not "" then
+                        ipa = ipa & " "
+                    end
+                    ipa = ipa & w
+                    mark = false
+                end
+            end
+            var first = 512
+            for each s in word_sounds(change ready, t.word, t.spell)
+                add(change out, s + first)
+                first = 0
+            end
+        end
+    end
+    if natural and ipa is not "" then
+        if mark then
+            ipa = part(ipa, 1, count(ipa) - 1)
+        end
+        if question then
+            ipa = ipa & "?"
+        else if last > 0 and c[last] is 33 then
+            ipa = ipa & "!"
+        else
+            ipa = ipa & "."
+        end
+    end
+    return Sounds(sounds: out, question: question, ipa: ipa)
+end

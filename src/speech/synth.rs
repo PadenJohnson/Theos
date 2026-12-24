@@ -132,6 +132,7 @@ pub static PHONES: &[Ph] = &[
     ph!("j", Affricate, 110, [300, 1850, 2450], 44, 54, Sh),
 ];
 
+#[allow(dead_code)] // (the part has its own list of the sounds; tools/bravotest holds it to this one)
 pub fn find(code: &str) -> Option<u8> {
     PHONES.iter().position(|p| p.code == code).map(|i| i as u8)
 }
