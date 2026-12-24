@@ -960,7 +960,8 @@ each keyboard and mouse came in on ("usb: mouse on USB 1 controller 8086:7020 wo
 ## More kinds of input (2026-11-30)
 
 Theos read USB keyboards and mice only in the fixed "boot" format, so anything else (a tablet,
-a touch screen, a keyboard's media-key interface, a gamepad) was "no driver". `hid.rs` now
+a touch screen, a keyboard's media-key interface, a gamepad) was "no driver". `hid.rs` (the
+kernel's part `parts/hid.bravo` since 24 December 2026) now
 reads a device's report descriptor (usage pages, report IDs, variable and array fields,
 logical ranges, the application collection each field is in) and turns reports into input:
 keys (keyboard page, modifiers included), relative movement and buttons (mice), absolute
@@ -1120,7 +1121,7 @@ counts, transfers through DATA_CMD with RESTART/STOP bits, reads paced to the re
 HID over I2C: the 30-byte HID descriptor, SET_POWER on, RESET (waiting for the empty report),
 the report descriptor, then for precision touchpads SET_REPORT of the Input Mode feature (3)
 so they report fingers. Input is polled ~100 times a second (the attention pin isn't
-followed; devices answer a read with nothing new with a zero length). `hid.rs` turns finger
+followed; devices answer a read with nothing new with a zero length). `parts/hid.bravo` turns finger
 reports into pointer movement, two-finger scrolling and taps (tools/hidtest has a precision
 touchpad's descriptor and gestures). Not yet tried on a real laptop: QEMU has no I2C HID.
 
@@ -1418,7 +1419,8 @@ SDHCI), SDR50/SDR104 (1.8 V signalling), eMMC's 8-bit bus and HS200.
 The E6530's log showed its touchpad as a plain PS/2 mouse (no wheel), so it couldn't scroll,
 and nothing about the HDMI and VGA sockets.
 
-**PS/2 touchpads** (`ps2.rs` finds and starts them, `pstouch.rs` decodes): before the wheel
+**PS/2 touchpads** (`ps2.rs` finds and starts them, `parts/hid.bravo` decodes, through
+`pstouch.rs`): before the wheel
 mouse's magic sequence, `ps2::init` asks what's on the mouse port and logs every answer
 (`touchpad: id ..., E6 ..., E7 ..., EC ...`). Synaptics answers "identify" (the special
 sequence: E6 then four E8s carrying 2 bits each, then E9) with 0x47 in the middle; it's put in
@@ -1441,7 +1443,7 @@ one with bit 6 of byte 4 set is followed by a finger-count packet (bit 6 of byte
 fingers are known; stick packets end in 0x3f (movement an eighth, as Linux scales it).
 Synaptics gives x, y (upward), pressure and W (0 two fingers, 1 three, 4 and up one; 3 a
 stick's packet passed through). The fingers then go through the same gesture code as I2C and
-USB touchpads (`hid::Gestures`): one finger moves, two scroll (the page follows the fingers),
+USB touchpads (`gesture` in `parts/hid.bravo`): one finger moves, two scroll (the page follows the fingers),
 a quick tap clicks, a two-finger tap right-clicks; the physical buttons (the pad's and the
 stick's) are added. `tools/hidtest` checks the decoding with made-up packets, and boot option
 `testtouchpad` sends a pretend ALPS touchpad's packets through the kernel's queue in QEMU. Deep

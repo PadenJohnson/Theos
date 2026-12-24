@@ -136,6 +136,7 @@ may point the other way now.)
 - [Reading aloud's words in Bravo (2026-12-24, night)](#reading-alouds-words-in-bravo-2026-12-24-night)
 - [Linux's drives in Bravo from end to end, written as well as read (2026-12-24, morning)](#linuxs-drives-in-bravo-from-end-to-end-written-as-well-as-read-2026-12-24-morning)
 - [FAT and exFAT in Bravo from end to end: sticks, cards and Theos's own storage (2026-12-24, afternoon)](#fat-and-exfat-in-bravo-from-end-to-end-sticks-cards-and-theoss-own-storage-2026-12-24-afternoon)
+- [Keyboards, mice, touchpads and controllers in Bravo (2026-12-24, evening)](#keyboards-mice-touchpads-and-controllers-in-bravo-2026-12-24-evening)
 
 **Games and 3D**
 
@@ -7678,6 +7679,60 @@ hibernation, and the coming back from it. Not tried on a real computer.
 - **The five background photos were in the kernel three times over**, once for each place that
   uses them (a `const`, not a `static`): 4.8 MB of the test kernel's 55.
 - **Notes' first words** ran out of its window at both ends when it opened small.
+- **A damaged Mac drive could have used all of a computer's memory.** A leaf of its list of
+  names that names itself, or one before it, as the next was gone through up to a million
+  times, its names added each time (in the Rust too). Each is gone through once now, and
+  what was found is shown. The run of all the checks that came upon one restarted the
+  Raspberry Pi it was on, twice; it's kept within a part of the memory since.
+
+## Keyboards, mice, touchpads and controllers in Bravo (2026-12-24, evening)
+
+What input devices say, made into what Theos does, is a kernel part now: `parts/hid.bravo`
+(1,443 lines). USB and I2C devices are understood by the report descriptors they give of
+themselves (tablets, touch screens, touchpads, media keys, gamepads, mice and keyboards with
+more than the simple report), plain USB and Bluetooth keyboards by the report every one of
+them can send, Xbox 360-style controllers by theirs, and laptops' PS/2 touchpads (ALPS and
+Synaptics) by their makers' own packets; the gestures of a touchpad's fingers are one piece
+of code for all of them. 1,248 lines of Rust are gone, 185 are there now: each device's
+reports handed over, and what the part says of each passed on, six numbers for each key,
+movement, place or touch. The interrupt handler gathers a PS/2 touchpad's bytes into packets
+itself, as before; no part is asked with interrupts off.
+
+**Held to the Rust** (`bravotest hid`), which is kept there: 1,500 report descriptors (real
+devices' of eleven kinds, made-up ones, broken ones), every one of their 6,836 fields the
+same; 179,572 reports to them, 18,000 reports of hands moving on touchpads, 29,700 packets of
+PS/2 touchpads, 12,000 reports of controllers and plain keyboards, and 77,747 keys, movements,
+places and touches told, the same and in the same order. `tools/hidtest`, which has known
+devices' reports and what each must give, asks the part through the kernel's own files.
+118 mistakes were planted: 106 of the first 117 were caught, and what the checks lacked is in
+them now (a tap of exactly a quarter of a second, a stick at just what counts as pushed, a
+screen of twelve fingers, the odder packets); five are left that change nothing.
+
+**The smoothing's sums.** A finger's place is smoothed (the 1 euro filter, and a small circle a
+resting finger can wobble in). The Rust worked in 32 bits, Bravo's numbers have 64, so the
+Rust was built twice for the check, with each: the part does exactly what the one with 64
+does, and the one with 32 was the same in 17,918 of 18,000 reports and never more than 4
+points of the pointer's way off after 500.
+
+**What the Rust got wrong**, put right:
+
+- **A media key worked once.** Most keyboards say which media key is held as one number, and
+  0 when none is. The 0 wasn't taken as saying anything, so the key was never let go of: the
+  second press of "louder" did nothing, until another media key was pressed.
+- When more keys are held than a keyboard can tell of, it says so in place of the keys; the
+  Rust took them all to be let go of, and pressed again after.
+- A key numbered past those there are was taken for the one 256 before it.
+
+**How long it takes** (Raspberry Pi 4): a mouse's report 14 millionths of a second (1.6 in
+Rust), a gamepad's 21, a two-fingered touchpad's 34 (2.6), the fullest, a keyboard's with a
+bit for each key, 84 (8). A touchpad sends about 125 a second: under half a hundredth of one
+core's time.
+
+**In the kernel** (the ARM one, in the test machine; 232 KB of machine code, ready in 2 ms): a
+note typed on a USB keyboard, capitals and signs too, and pointed at with a USB tablet; a
+pretend ALPS touchpad's packets, a finger moving the pointer, two scrolling and the
+pointing stick (`testtouchpad`); two taps and a swipe on a pretend touch screen (`testtouch`).
+Not tried on real ones: the E6530's touchpad and pointing stick are this part's from now on.
 
 # Games and 3D
 

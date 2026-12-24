@@ -1714,7 +1714,8 @@ Kids mode.
 - **More input**: drawing tablets and USB touch screens (they point where you touch),
   keyboards' volume, mute and play keys (USB keyboards and laptops' own keyboards alike: the
   volume changes in steps with a notice, and play/pause, next and previous work in Music and
-  Videos), and gamepads, joysticks and Xbox 360-style controllers, which drive the games and
+  Videos; on most USB keyboards a second press of the same key did nothing until 24 December
+  2026), and gamepads, joysticks and Xbox 360-style controllers, which drive the games and
   menus as the arrow keys, Space, Esc, Ctrl, Enter and the Shift keys (the pinball flippers). USB
   drives are only changed when you ask: Files can add copies to them (never changing or
   deleting what is already there), and Drives can erase one after two warnings.
