@@ -126,6 +126,10 @@ means approving once more.) With Secure Boot off, none of this appears.
   sum half out, wait three seconds, hold the power button until the PC is off, start
   Theos again and open the Calculator: the sum should be there. The log (F12) then has
   the line `bravo: Calculator: what it remembered was read`.
+- **The Clock's timer and stopwatch go on without it** (new, 23 December 2026; not tried
+  on a real computer yet). To try it: start a 3-minute timer and the stopwatch, turn
+  Theos off (or cut the power), start it again and open the Clock. The stopwatch should
+  have gone on, and the timer rings when its three minutes are up.
 - **How fast a shader written in Bravo is on this PC** (new, 23 December 2026; tried on
   one real PC so far, a Core i7 laptop of 2012: right, and 1 to 1.5 times the Rust
   shader's time). Open

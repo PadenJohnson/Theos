@@ -880,6 +880,12 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   **Timer**: 1, 3, 5, 10, 15, 30 or 60 minutes with one click, or a minute more or less; start,
   pause, reset; a ring empties as it counts down, and it rings the same way when it's done (its
   time shows on its tab while you look at the others). **Stopwatch**: start, stop, laps, reset.
+  **Both go on with the Clock closed, and with Theos off (new, 23 December 2026)**: opened
+  again, the timer and the stopwatch are where they'd be had it never been closed (the
+  stopwatch to the hundredth, or to the second after a restart), with its laps, a paused
+  timer still paused, and the tab you left. Theos itself rings the timer, as it does an
+  alarm, also after a restart or a power cut; one that ended over a minute ago with Theos
+  off is said in a notice, not rung. Tried in the test machine, a power cut among it.
   Space starts and stops. Alarms are kept in Theos storage ("Clock.txt"). With a town chosen,
   today's sunrise, sunset and moon show beside the time (in a window wide enough). Since 19
   December 2026 the Clock is **written in Bravo** (`apps/bravo/clock.bravo`), the third of

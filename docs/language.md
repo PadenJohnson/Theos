@@ -610,9 +610,11 @@ to lose. Saving, where an app has it, is giving something a name and a place.
 - What a state can't say isn't kept by this: a game's world, a canvas's picture, what's in
   a file. An app that has those says in its state what it needs to make them again.
 - Of Theos's own apps in Bravo, the Calculator comes back as it was (its sum, its tape,
-  what's held). The Clock, Notes, Contacts, the Calendar and the Game Studio each hold in
-  one state what they read from their files, and are marked `fresh` until that's parted
-  from what the person was doing; they start as they did before.
+  what's held). So does the Clock, another way: Theos rings its timer, so what it was
+  doing is in the file Theos reads (`Clock.txt`), and its state is made from that each
+  time (`fresh`). Notes, Contacts, the Calendar and the Game Studio each hold in one
+  state what they read from their files, and are marked `fresh` until that's parted from
+  what the person was doing; they start as they did before.
 
 **The title** is a text like any other, so it can say something too:
 `window "Shopping: {left(items)} to get"`. `size 320 by 200` is how big the window would
@@ -843,6 +845,11 @@ program forgets goes to the Recycle bin, like anything deleted on Theos. One fil
 | The sun and the moon | `sunrise()` and `sunset()`: in minutes after midnight, where the computer is (the town chosen in Settings, Date & time), as maybes: nothing when no town is chosen, or the sun doesn't rise or set today; `daylight()`: how many minutes it's up today (1440 all day, 0 not at all; nothing without a town); `moon()`: what the moon is (`"Waxing crescent"`), and `moon_lit()`: how much of it is lit, from 0 to 100 |
 | Alarms | `sound_alarm(words)`: Theos rings, as it does for an alarm: a notice with the words and a chime until it's put away (or put off ten minutes), heard with the program's window hidden; `busy(true)`: an app is at work (a timer counting down), so closing its window only hides it, until `busy(false)` (or the program ends) |
 | A day on the calendar | `holiday_on(year, month, day)`: the holiday or special day it is in the country of the town chosen in Settings, Date & time (the United States's when none is), `""` for none; `moon_change_on(year, month, day)`: 0 on the day of a new moon, 1 a first quarter, 2 a full moon, 3 a last quarter, -1 any other day; `sun_on(...)` and `moon_on(...)`: the sun and the moon that day in words, as the Calendar shows them (`""` when no town is chosen) |
+
+`uptime()` is how many seconds Theos has been running, with their fractions: it goes on
+while a program is closed and begins again when the computer is started, so a stopwatch
+can be exact from one opening to the next (`apps/bravo/clock.bravo` keeps both that and
+the time of day, and goes by the time of day where Theos was off between).
 
 The clock is the one in the corner of the screen. (`seconds()`, in `graphics`, is how long
 the program has been running.) Theos's own Clock is written with these words

@@ -131,6 +131,7 @@ may point the other way now.)
 - [Shaders written in Bravo, drawn by the processor (2026-12-23, afternoon)](#shaders-written-in-bravo-drawn-by-the-processor-2026-12-23-afternoon)
 - [The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late afternoon)](#the-processors-own-code-for-a-shader-made-by-a-code-maker-written-in-bravo-2026-12-23-late-afternoon)
 - [A PC's processor's own code for a shader, and a picture lookup that can't stop an app (2026-12-23, evening)](#a-pcs-processors-own-code-for-a-shader-and-a-picture-lookup-that-cant-stop-an-app-2026-12-23-evening)
+- [The Clock as it was: a timer and a stopwatch that go on without it (2026-12-23, night, later)](#the-clock-as-it-was-a-timer-and-a-stopwatch-that-go-on-without-it-2026-12-23-night-later)
 
 **Games and 3D**
 
@@ -7298,6 +7299,57 @@ Bravo shader yet; Theos's own shaders aren't made ahead when Theos is built; the
 can't use code made as it runs. On a PC a stage with rounding in it goes the plain way
 (SSE4.1 has the instruction, from about 2008: the maker could be told the processor has
 it). Places kept in registers where there are enough would shorten a PC's code.
+
+## The Clock as it was: a timer and a stopwatch that go on without it (2026-12-23, night, later)
+
+The second of Theos's own apps in Bravo to come back as it was, and the first where
+something goes on meanwhile. Its owner was asked what a running stopwatch and a running
+timer should do with the Clock closed: both keep running, and the timer rings, as on a
+phone.
+
+**Where it's kept.** Not in an app's `As it was.txt` but in `Clock.txt`, beside the
+alarms, because Theos has to ring the timer without the Clock. A line each
+(`src/parts/alarms.bravo`, the one file that reads Clock.txt for the Clock and the
+kernel):
+
+```
+timer going 60 1797123479 72.4
+watch going 0 1797123423 16.8
+laps 1.2
+tab 3
+```
+
+The timer is set for 60 seconds and ends at that moment known two ways: by the clock on
+the wall, and by how long Theos has been running (`uptime()`, a new word of `time`).
+Where the two agree, to 2.5 seconds, Theos has been running all the while and the second
+counts, exactly; where they don't, it has been off or asleep, and the first does, to the
+second. So a stopwatch is exact from one opening to the next, and right to a second after
+a power cut. The lines are written when something is pressed, not two seconds later, and
+only when they change; while a timer or a stopwatch runs nothing is written.
+
+**Who rings.** The kernel: it asks the part (`ringing`) when Clock.txt is read or written
+and when the computer wakes, keeps the moment, rings at it, and writes the file without
+the running timer (`rung`), which the Clock sees within a second. One that ended more
+than a minute before is said in a notice. The Clock still only hides while a timer runs,
+and rings it itself if nobody has two seconds after its end: that's for a computer with
+no Theos storage, where there's no file.
+
+**Checked.** The Clock's script in `bravotest`, and a second one that closes it and opens
+it again five times, a minute later, after hours with Theos started again, with the timer
+running, paused, and beside the stopwatch (a script can say `open again` and `away 60`,
+or `away 60 restarted`). Of the part: a moment right on every day from 1970 to 2099; the
+timer just started, a minute on, after a restart, after a sleep, and long over; an alarm
+that switches itself off leaving the timer's line; 4,000 damaged files, each with an
+answer that can be gone by and nothing that rings twice; and the alarms still ring what
+the Rust rang. Every check of `bravotest`: 1,178, none failed. In the test machine
+(ARM): a ten-second timer with the window closed rang; a minute's timer and the stopwatch
+going when the power was cut had 27 seconds left and 20.4 counted when the Clock was
+opened again, and the timer rang when its minute was up; on a copy of the same disk
+started later, `"Timer done (1 minute)" while Theos was off or asleep`.
+
+**Not done.** Setting the computer's clock (or its going to summer time) while a timer or
+the stopwatch runs makes them wrong by as much after a restart; while Theos stays on they
+aren't touched. Notes, Contacts, the Calendar and the Game Studio still open afresh.
 
 # Games and 3D
 

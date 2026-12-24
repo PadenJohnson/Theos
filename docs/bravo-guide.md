@@ -1297,6 +1297,7 @@ What every program has:
 - `year()`, `month()`, `day()`: the date
 - `weekday()`: the day's name
 - `hour()`, `minute()`, `second()`: the time of day
+- `uptime()`: how many seconds Theos has been running, exactly (it goes on with the program closed, and starts again with the computer)
 - `wait(seconds)`: stands still that long
 - `hours24()`: does the person's clock count the hours to 24?
 - `sunrise()`, `sunset()`: when the sun rises and sets today, in minutes after midnight (maybes: nothing when no town is chosen in Settings, or it doesn't)
