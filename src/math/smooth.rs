@@ -1,5 +1,5 @@
-//! Smoothing what is measured as it comes in: a finger on a touchpad or a touch screen (the
-//! sensor's jitter, without the pointer lagging behind a quick move), a battery's rate of
+//! Smoothing what is measured as it comes in: a finger on a touch screen (the sensor's
+//! jitter, without the pointer lagging behind a quick move), a battery's rate of
 //! draining (which jumps with every burst of work), a copy's speed (which jumps with every
 //! big or small file).
 //!
@@ -8,14 +8,13 @@
 //!   (jitter is what shows when moving slowly) and a quick one is followed closely (lag is
 //!   what shows when moving quickly). The two axes share one speed, so a diagonal stroke is
 //!   treated like a straight one.
-//! - `Margin`: a small circle a resting finger can wobble in without moving the pointer.
 //! - `blend`: an average over time, each reading counting by how long it lasted (the time
 //!   constant `tau`), however often readings come.
 //! - `Rate`: how fast an amount grows, smoothed that way, and how long until it reaches a
 //!   target ("about 4 min left").
 //!
-//! Only `core`: the touchpad and touch screen code (checked on the host by `tools/hidtest`)
-//! uses it as it is.
+//! Only `core`: the touch screen code (checked on the host by `tools/hidtest`) uses it as it
+//! is. (A touchpad's finger is smoothed the same way by the kernel's part `parts/hid.bravo`.)
 
 /// The 1€ filter for a point.
 #[derive(Clone, Copy, Debug, Default)]
@@ -68,44 +67,6 @@ impl OneEuro {
         let p = (px + a * dx, py + a * dy);
         self.p = Some(p);
         p
-    }
-}
-
-/// A margin a point can wobble in without moving what follows it (a circle dragged along by
-/// the point, as libinput does for touchpads): within `r` of the circle's centre nothing
-/// moves; beyond, the centre follows by what's over. Jitter smaller than `r` is gone; a real
-/// move loses only `r` where it starts or turns back.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Margin {
-    pub r: f32,
-    c: Option<(f32, f32)>,
-}
-
-impl Margin {
-    pub const fn new(r: f32) -> Margin {
-        Margin { r, c: None }
-    }
-
-    pub fn reset(&mut self) {
-        self.c = None;
-    }
-
-    /// Where the centre is, if anywhere yet.
-    pub fn value(&self) -> Option<(f32, f32)> {
-        self.c
-    }
-
-    /// The point now: where the centre is.
-    pub fn follow(&mut self, x: f32, y: f32) -> (f32, f32) {
-        let Some((cx, cy)) = self.c else {
-            self.c = Some((x, y));
-            return (x, y);
-        };
-        let (dx, dy) = (x - cx, y - cy);
-        let d = sqrt(dx * dx + dy * dy);
-        let c = if d > self.r { (cx + dx * (1.0 - self.r / d), cy + dy * (1.0 - self.r / d)) } else { (cx, cy) };
-        self.c = Some(c);
-        c
     }
 }
 

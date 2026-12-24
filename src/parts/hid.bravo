@@ -1,0 +1,1443 @@
+-- Keyboards, mice, touchpads, touch screens, drawing tablets and game controllers: what they
+-- say, made into what Theos does. USB and I2C ones that describe their reports with a report
+-- descriptor ("HID") are understood by that; plain USB keyboards by the simple report every one
+-- of them can send; laptops' PS/2 touchpads by their makers' own packets; and Xbox 360-style
+-- controllers, which aren't HID, by their fixed report.
+--
+-- A touchpad's fingers are gestures: one moves the pointer, two scroll, a quick tap clicks (with
+-- two, a right click). A controller drives Theos as a keyboard: the d-pad and left stick are the
+-- arrow keys, A is Space, B Esc, X Ctrl, Y and Start Enter, and the shoulder buttons the Shift
+-- keys (the pinball flippers). Games and menus use those keys already.
+--
+-- One of the kernel's parts. `src/hid.rs` keeps each device as the part gives it, hands it each
+-- report as it comes, and passes on what the part makes of it; `usb.rs`, `i2chid.rs` and `ps2.rs`
+-- talk to the devices. Held to the Rust that did this until 24 December 2026 by
+-- `tools/bravotest`, and to the reports of known devices by `tools/hidtest`.
+
+use machine
+
+-- ---- what a report asks for ---------------------------------------------------------------------------
+
+-- What a report asks Theos to do: six whole numbers for each thing, the first saying which
+-- (the rest that a thing hasn't are 0).
+--
+--   0, code              a key, as a PS/2 keyboard sends it (128 more: let go)
+--   1, dx, dy, buttons, wheel    movement, y down; buttons 1 left, 2 right, 4 middle; the wheel down
+--   2, dx, dy, buttons, wheel    the same from a touchpad's fingers (they've a speed of their own)
+--   3, x, y, buttons     a place, 0 to 65535 across the whole desktop each way
+--   4, n, x, y, x, y     a touch screen: how many fingers, and where the first two are
+--   5, which             a media key (`media_key` says which)
+
+function tell(change out: list of whole, what: whole, a: whole, b: whole, c: whole, d: whole, e: whole)
+    add(change out, what)
+    add(change out, a)
+    add(change out, b)
+    add(change out, c)
+    add(change out, d)
+    add(change out, e)
+end
+
+function tell_key(change out: list of whole, code: whole)
+    tell(change out, 0, code, 0, 0, 0, 0)
+end
+
+-- What a whole division gives where the answer is cut off toward nought (as a movement's is: left
+-- as much as right), and what's left of it.
+function part_of(a: whole, by: whole) returns whole
+    if a < 0 then
+        return -(-a div by)
+    end
+    return a div by
+end
+
+function left_of(a: whole, by: whole) returns whole
+    return a - part_of(a, by) * by
+end
+
+function within(v: whole, low: whole, high: whole) returns whole
+    return min(max(v, low), high)
+end
+
+-- ---- report descriptors ---------------------------------------------------------------------------------
+
+-- What a device's report descriptor says of one kind of thing in its reports: in which report
+-- (0: the device doesn't number them), from which bit on, how many bits each has and how many
+-- there are; what each is (its usage: page * 65536 + number; for a field of choices, the
+-- choices); the lowest and highest it can be; whether it's one thing for each (a button, an
+-- axis) or a choice of them (a key among the keys held); whether it's movement; and which of
+-- the device's applications it belongs to (a mouse, a keyboard...).
+record Field
+    report: whole
+    at: whole
+    size: whole
+    many: whole
+    usages: list of whole
+    low: whole
+    high: whole
+    singly: truth
+    movement: truth
+    app: whole
+end
+
+-- A whole descriptor: the fields of what the device sends, of the settings it keeps (a
+-- touchpad's mode), whether its reports begin with their number, and its applications in order.
+record About
+    fields: list of Field
+    settings: list of Field
+    numbered: truth
+    apps: list of whole
+end
+
+-- The descriptor's items that hold until they're said again.
+record Items
+    page: whole
+    low: whole
+    high: whole
+    high_signed: whole
+    size: whole
+    many: whole
+    report: whole
+end
+
+-- The bits taken so far in each report (two numbers each: which, how many).
+function bits_taken(change taken: list of whole, report: whole, more: whole) returns whole
+    for k from 1 to count(taken) - 1 step 2
+        if taken[k] is report then
+            let had = taken[k + 1]
+            taken[k + 1] = had + more
+            return had
+        end
+    end
+    add(change taken, report)
+    add(change taken, more)
+    return 0
+end
+
+-- The usages an item has: those said one by one, then a stretch of them (-1: none was said).
+function usages_of(said: list of whole, from: whole, upto: whole) returns list of whole
+    var out = said
+    if from >= 0 and upto >= from and upto - from < 1024 then
+        for u from from to upto
+            add(change out, u)
+        end
+    end
+    return out
+end
+
+-- The innermost application that's open.
+function app_in(open: list of whole) returns whole
+    var k = count(open)
+    while k > 0
+        if open[k] is not 0 then
+            return open[k]
+        end
+        k = k - 1
+    end
+    return 0
+end
+
+-- A descriptor read. (Items that aren't known are passed over; one that breaks off gives what
+-- was understood before the break.)
+function about(d: list of byte) returns About
+    var fields: list of Field = []
+    var settings: list of Field = []
+    var apps: list of whole = []
+    var numbered = false
+    var g = Items(page: 0, low: 0, high: 0, high_signed: 0, size: 0, many: 0, report: 0)
+    var kept: list of Items = []
+    var said: list of whole = []
+    var from = -1
+    var upto = -1
+    var open: list of whole = []
+    var taken: list of whole = []
+    var set_taken: list of whole = []
+    var i = 1
+    while i <= count(d)
+        let item = d[i]
+        if item is 254 then
+            -- (A long one: passed over.)
+            if i + 1 <= count(d) then
+                i = i + 3 + d[i + 1]
+            else
+                i = i + 3
+            end
+            skip
+        end
+        var n = item mod 4
+        if n is 3 then
+            n = 4
+        end
+        if i + n > count(d) then
+            leave
+        end
+        var v = 0
+        var v_signed = 0
+        if n > 0 then
+            v = unsigned(d, i + 1, n)
+            v_signed = signed(d, i + 1, n)
+        end
+        i = i + 1 + n
+        let kind = (item div 4) mod 4
+        let tag = item div 16
+        if kind is 0 then
+            if tag is 8 or tag is 11 then
+                -- What the device sends (8), or a setting it keeps (11).
+                let input = tag is 8
+                let usages = usages_of(said, from, upto)
+                var at = 0
+                if input then
+                    at = bits_taken(change taken, g.report, g.size * g.many)
+                else
+                    at = bits_taken(change set_taken, g.report, g.size * g.many)
+                end
+                if (v mod 2 is 0 or not input) and g.size > 0 and g.size <= 32 and g.many > 0 then
+                    var high = min(g.high, 2147483647)
+                    if input and g.low < 0 then
+                        high = max(g.high_signed, g.low)
+                    end
+                    let f = Field(
+                        report: g.report,
+                        at: at,
+                        size: g.size,
+                        many: g.many,
+                        usages: usages,
+                        low: g.low,
+                        high: high,
+                        singly: (v div 2) mod 2 is 1,
+                        movement: input and (v div 4) mod 2 is 1,
+                        app: app_in(open),
+                    )
+                    if input then
+                        add(change fields, f)
+                    else
+                        add(change settings, f)
+                    end
+                end
+            else if tag is 10 then
+                -- A collection: an application says what the device is.
+                var usage = max(from, 0)
+                if count(said) > 0 then
+                    usage = said[1]
+                end
+                if v mod 256 is 1 then
+                    add(change apps, usage)
+                    add(change open, usage)
+                else
+                    add(change open, 0)
+                end
+            else if tag is 12 and count(open) > 0 then
+                remove(change open, count(open))
+            end
+            said = []
+            from = -1
+            upto = -1
+        else if kind is 1 then
+            if tag is 0 then
+                g.page = v mod 65536
+            else if tag is 1 then
+                g.low = v_signed
+            else if tag is 2 then
+                g.high = v
+                g.high_signed = v_signed
+            else if tag is 7 then
+                g.size = v mod 256
+            else if tag is 8 then
+                g.report = v mod 256
+                numbered = true
+            else if tag is 9 then
+                g.many = v mod 65536
+            else if tag is 10 then
+                add(change kept, g)
+            else if tag is 11 and count(kept) > 0 then
+                g = kept[count(kept)]
+                remove(change kept, count(kept))
+            end
+        else if kind is 2 and tag < 3 then
+            -- (Four bytes say the page too.)
+            var usage = v
+            if n < 4 then
+                usage = g.page * 65536 + v
+            end
+            if tag is 0 then
+                add(change said, usage)
+            else if tag is 1 then
+                from = usage
+            else
+                upto = usage
+            end
+        end
+    end
+    return About(fields: fields, settings: settings, numbered: numbered, apps: apps)
+end
+
+-- Usages: a mouse and what it points with, a stick and a pad, a keyboard, the axes, the wheel,
+-- the d-pad; a digitizer's touch screen and touchpad; and what's said of a finger.
+let pointer = 65537
+let mouse = 65538
+let stick = 65540
+let gamepad = 65541
+let keyboard = 65542
+let axis_x = 65584
+let axis_y = 65585
+let turned = 65592
+let hat = 65593
+let touch_screen = 851972
+let touchpad = 851973
+let tip = 852034
+let sure = 852039
+let contact = 852049
+let input_mode = 852050
+let contacts = 852052
+let scan_time = 852054
+
+-- What a descriptor makes a device, in words ("unknown": nothing Theos can use).
+function name_of(a: About) returns text
+    if contains(a.apps, gamepad) or contains(a.apps, stick) then
+        return "gamepad"
+    else if contains(a.apps, touchpad) then
+        return "touchpad"
+    else if contains(a.apps, touch_screen) then
+        return "touch screen"
+    end
+    var digitizer = false
+    var media = false
+    for each u in a.apps
+        if u div 65536 is 13 then
+            digitizer = true
+        else if u div 65536 is 12 then
+            media = true
+        end
+    end
+    if digitizer then
+        return "touch screen or drawing tablet"
+    else if contains(a.apps, keyboard) then
+        if media then
+            return "keyboard with media keys"
+        end
+        return "keyboard"
+    else if contains(a.apps, mouse) or contains(a.apps, pointer) then
+        for each f in a.fields
+            if not f.movement and contains(f.usages, axis_x) then
+                return "tablet (absolute pointer)"
+            end
+        end
+        return "mouse"
+    else if media then
+        return "media keys"
+    end
+    return "unknown"
+end
+
+-- How many bytes an input report can take at most, its number too.
+function longest(a: About) returns whole
+    var bits = 0
+    for each f in a.fields
+        bits = max(bits, f.at + f.size * f.many)
+    end
+    if a.numbered then
+        bits = bits + 8
+    end
+    return (bits + 7) div 8
+end
+
+-- A touchpad's "input mode" setting (Windows' precision touchpads start as a mouse; mode 3
+-- reports the fingers): the report that sets it (none: it has no such setting).
+function finger_mode(a: About) returns list of byte
+    for each f in a.settings
+        if contains(f.usages, input_mode) then
+            var bits = 0
+            for each g in a.settings
+                if g.report is f.report then
+                    bits = max(bits, g.at + g.size * g.many)
+                end
+            end
+            var out: list of byte = []
+            repeat (bits + 7) div 8 times
+                add(change out, 0)
+            end
+            for k from 0 to min(f.size, 2) - 1
+                let b = f.at + k
+                out[b div 8 + 1] = bits_or(out[b div 8 + 1], shift_left(1, b mod 8))
+            end
+            if a.numbered then
+                return bytes([f.report]) & out
+            end
+            return out
+        end
+    end
+    return []
+end
+
+-- ---- a touchpad's fingers ------------------------------------------------------------------------------------
+
+-- A finger: which it is (its contact's number), and where, in the pad's own units, y downward.
+record Finger
+    id: whole
+    x: whole
+    y: whole
+end
+
+-- One finger's place smoothed (the 1 euro filter: Casiez, Roussel and Vogel, CHI 2012): a
+-- low-pass filter whose cut-off rises with the speed, so a still or slow finger is held steady
+-- (its wobble is what shows when it moves slowly) and a quick one is followed closely (lag is
+-- what shows then). The two ways share one speed, so a slanting stroke is treated as a straight
+-- one. And a small circle a resting finger can wobble in without moving the pointer: within
+-- `radius` of its middle nothing moves; past that the middle is pulled along by what's over.
+-- (What's smoothed is one finger, `id`.)
+record Smoothing
+    id: whole
+    rising: number
+    radius: number
+    x: number
+    y: number
+    speed: number
+    middle_x: number
+    middle_y: number
+    begun: truth
+end
+
+-- A gesture in progress: the fingers in the last report; the time, counted from the reports (in
+-- thousandths of a second), and the last report's own, if it had one; when the first finger
+-- touched, the most there have been, how far they've moved, and whether the pad was pressed;
+-- what scrolling is left over below a notch, and movement below a point; the pad's own button;
+-- and the smoothing, with the movement below one of the pad's units that's left over.
+record Gesture
+    fingers: list of Finger
+    time: whole
+    has_scanned: truth
+    scanned: whole
+    since: whole
+    most: whole
+    moved: whole
+    pressed: truth
+    scroll: whole
+    rest_x: whole
+    rest_y: whole
+    button: whole
+    smooth: Smoothing
+    over_x: number
+    over_y: number
+end
+
+function no_gesture() returns Gesture
+    return Gesture(
+        fingers: [],
+        time: 0,
+        has_scanned: false,
+        scanned: 0,
+        since: 0,
+        most: 0,
+        moved: 0,
+        pressed: false,
+        scroll: 0,
+        rest_x: 0,
+        rest_y: 0,
+        button: 0,
+        smooth: smoothing(0, 1000),
+        over_x: 0.0,
+        over_y: 0.0,
+    )
+end
+
+-- (Holding steady below 1.5 changes a second; a pad's width a second adds 30. The circle: a
+-- 400th of the pad.)
+function smoothing(id: whole, across: whole) returns Smoothing
+    return Smoothing(
+        id: id,
+        rising: 30.0 / across,
+        radius: across / 400.0,
+        x: 0.0,
+        y: 0.0,
+        speed: 0.0,
+        middle_x: 0.0,
+        middle_y: 0.0,
+        begun: false,
+    )
+end
+
+-- How much of a new reading a low-pass filter of this cut-off takes after so many seconds.
+function takes(cutoff: number, seconds: number) returns number
+    let slow = 1.0 / (2.0 * pi * max(cutoff, 0.001))
+    return 1.0 / (1.0 + slow / seconds)
+end
+
+-- A finger's place `seconds` after the last: the circle's middle moves, if it does.
+function follow(change s: Smoothing, x: whole, y: whole, seconds: number)
+    if not s.begun then
+        s.x = x
+        s.y = y
+        s.middle_x = x
+        s.middle_y = y
+        s.begun = true
+        return
+    end
+    -- (The speed is smoothed itself, so that one jumpy reading doesn't open the filter.)
+    let dx = x - s.x
+    let dy = y - s.y
+    let now = sqrt(dx * dx + dy * dy) / seconds
+    s.speed = s.speed + takes(1.0, seconds) * (now - s.speed)
+    let a = takes(1.5 + s.rising * s.speed, seconds)
+    s.x = s.x + a * dx
+    s.y = s.y + a * dy
+    let ox = s.x - s.middle_x
+    let oy = s.y - s.middle_y
+    let far = sqrt(ox * ox + oy * oy)
+    if far > s.radius then
+        s.middle_x = s.middle_x + ox * (1.0 - s.radius / far)
+        s.middle_y = s.middle_y + oy * (1.0 - s.radius / far)
+    end
+end
+
+-- A number with what's after its point cut off.
+function cut(x: number) returns whole
+    if x < 0.0 then
+        return -floor(-x)
+    end
+    return floor(x)
+end
+
+-- One report of the fingers on a pad `across` units wide: whether the pad itself is pressed down
+-- (a clickpad's click), and how many thousandths of a second since the last report. One finger
+-- moves the pointer, two scroll, a quick tap clicks (two fingers: a right click).
+function gesture(change t: Gesture, fingers: list of Finger, button: truth, passed: whole, across: whole, change out: list of whole)
+    let wide = max(across, 1)
+    let n = count(fingers)
+    let had = count(t.fingers)
+    t.time = low_bits(t.time + passed, 32)
+    if n > 0 and had is 0 then
+        t.since = t.time
+        t.most = n
+        t.moved = 0
+        t.pressed = false
+        t.scroll = 0
+        t.rest_x = 0
+        t.rest_y = 0
+    end
+    t.most = max(t.most, n)
+    -- How the fingers that were there before have moved.
+    var both = 0
+    var mx = 0
+    var my = 0
+    for each f in fingers
+        for each p in t.fingers
+            if p.id is f.id then
+                both = both + 1
+                mx = mx + f.x - p.x
+                my = my + f.y - p.y
+                leave
+            end
+        end
+    end
+    if both > 0 then
+        mx = part_of(mx, both)
+        my = part_of(my, both)
+    end
+    -- One finger: how its smoothed place has moved.
+    var steady = false
+    var sx = 0
+    var sy = 0
+    if n is 1 then
+        let f = fingers[1]
+        if t.smooth.id is not f.id or had is not 1 then
+            t.smooth = smoothing(f.id, wide)
+            t.over_x = 0.0
+            t.over_y = 0.0
+        end
+        steady = t.smooth.begun
+        let from_x = t.smooth.middle_x
+        let from_y = t.smooth.middle_y
+        follow(change t.smooth, f.x, f.y, within(passed, 1, 200) / 1000.0)
+        if steady then
+            let fx = t.smooth.middle_x - from_x + t.over_x
+            let fy = t.smooth.middle_y - from_y + t.over_y
+            sx = cut(fx)
+            sy = cut(fy)
+            t.over_x = fx - sx
+            t.over_y = fy - sy
+        end
+    end
+    var dx = 0
+    var dy = 0
+    var wheel = 0
+    if both > 0 and n is had then
+        t.moved = t.moved + abs(mx) + abs(my)
+        if n is 1 then
+            if steady then
+                mx = sx
+                my = sy
+            end
+            -- (A pad's width is about 1100 points of the pointer's way; a quicker movement goes
+            -- further.)
+            var fast = 2
+            if abs(mx) + abs(my) > wide div 60 then
+                fast = 3
+            end
+            let ax = part_of(mx * 1100 * fast, 2) + t.rest_x
+            let ay = part_of(my * 1100 * fast, 2) + t.rest_y
+            dx = part_of(ax, wide)
+            dy = part_of(ay, wide)
+            t.rest_x = left_of(ax, wide)
+            t.rest_y = left_of(ay, wide)
+        else if n is 2 then
+            -- The page follows the fingers: up scrolls down, a notch every fifteenth of the pad.
+            t.scroll = t.scroll + my
+            let notch = max(wide div 15, 1)
+            wheel = -part_of(t.scroll, notch)
+            t.scroll = left_of(t.scroll, notch)
+        end
+    end
+    -- The pad pressed down: with two fingers on it, a right click.
+    var down = 0
+    if button then
+        down = 1
+        if n >= 2 then
+            down = 2
+        end
+        t.pressed = true
+    end
+    if dx is not 0 or dy is not 0 or wheel is not 0 or down is not t.button then
+        tell(change out, 2, dx, dy, down, within(wheel, -127, 127), 0)
+        t.button = down
+    end
+    -- All of them up: a short touch that didn't move is a tap.
+    if n is 0 and had > 0 then
+        let quick = low_bits(t.time - t.since, 32) < 250
+        if quick and t.moved < wide div 40 and not t.pressed and t.most <= 2 then
+            tell(change out, 2, 0, 0, t.most, 0, 0)
+            tell(change out, 2, 0, 0, 0, 0, 0)
+        end
+    end
+    t.fingers = fingers
+end
+
+-- ---- a device that describes itself --------------------------------------------------------------------------------
+
+-- What's held on a device between its reports, so that a press and a letting go come out once:
+-- keys and media keys (their usages' numbers), a controller's keys, the pointer's buttons, a
+-- touchpad's gesture.
+record Held
+    keys: list of whole
+    media: list of whole
+    pad: list of whole
+    buttons: whole
+    touch: Gesture
+end
+
+-- What the kernel keeps of a device: its name in words, how long its reports can be, the report
+-- that has a touchpad send its fingers, and how many fields it has; what its descriptor says,
+-- handed back with each report; and what's held on it, handed back to be changed.
+record Opened
+    name: text
+    longest: whole
+    finger_mode: list of byte
+    fields: whole
+    about: About
+    held: Held
+end
+
+function opened(descriptor: list of byte) returns Opened
+    let a = about(descriptor)
+    return Opened(
+        name: name_of(a),
+        longest: longest(a),
+        finger_mode: finger_mode(a),
+        fields: count(a.fields),
+        about: a,
+        held: Held(keys: [], media: [], pad: [], buttons: 0, touch: no_gesture()),
+    )
+end
+
+-- `size` bits (1 to 32) from bit `at` on.
+function bits_at(d: list of byte, at: whole, size: whole) returns whole
+    let first = at div 8 + 1
+    let last = (at + size - 1) div 8 + 1
+    if first is last then
+        return low_bits(shift_down(d[first], at mod 8), size)
+    end
+    return low_bits(shift_down(unsigned(d, first, last - first + 1), at mod 8), size)
+end
+
+-- What's said of a finger, as it's gathered from a report: whether it touches and whether the
+-- pad is sure of it (-1: not said), its number, and where it is.
+record Seen
+    tip: whole
+    sure: whole
+    has_id: truth
+    id: whole
+    has_x: truth
+    x: whole
+    has_y: truth
+    y: whole
+end
+
+function nothing_seen() returns Seen
+    return Seen(tip: -1, sure: -1, has_id: false, id: 0, has_x: false, x: 0, has_y: false, y: 0)
+end
+
+-- A finger's all said: among those on the pad if it touches it.
+function finger_said(change fingers: list of Finger, c: Seen, by_order: truth)
+    if c.tip is 1 and c.sure is not 0 and c.has_x and c.has_y then
+        var id = c.id
+        if not c.has_id and by_order then
+            id = count(fingers)
+        end
+        add(change fingers, Finger(id: id, x: c.x, y: c.y))
+    end
+end
+
+-- A report's fingers (four numbers for each thing said of them: what, its value, and the least
+-- and most it can be). `screen`: where they are is put between 0 and 65535. Also what the report
+-- says besides: how many there are (-1: not said), its time, if it has one, and where that comes
+-- round; the pad's button; and how wide the pad is.
+record Fingers
+    fingers: list of Finger
+    many: whole
+    has_time: truth
+    time: whole
+    time_most: whole
+    button: truth
+    across: whole
+end
+
+function fingers_in(items: list of whole, screen: truth) returns Fingers
+    var fingers: list of Finger = []
+    var c = nothing_seen()
+    var many = -1
+    var has_time = false
+    var time = 0
+    var time_most = 0
+    var button = false
+    var across = 1000
+    for k from 1 to count(items) - 3 step 4
+        let u = items[k]
+        let v = items[k + 1]
+        let low = items[k + 2]
+        let high = items[k + 3]
+        -- (A new finger begins where one of the things said of the last comes round again.)
+        if u is tip then
+            if c.tip >= 0 then
+                finger_said(change fingers, c, screen)
+                c = nothing_seen()
+            end
+            c.tip = one_if(v is not 0)
+        else if u is sure then
+            if c.sure >= 0 then
+                finger_said(change fingers, c, screen)
+                c = nothing_seen()
+            end
+            c.sure = one_if(v is not 0)
+        else if u is contact then
+            if c.has_id then
+                finger_said(change fingers, c, screen)
+                c = nothing_seen()
+            end
+            c.has_id = true
+            c.id = v
+        else if u is axis_x then
+            if c.has_x then
+                finger_said(change fingers, c, screen)
+                c = nothing_seen()
+            end
+            c.has_x = true
+            c.x = v
+            if screen then
+                c.x = scaled(v, low, high)
+            else
+                across = max(high - low, 1)
+            end
+        else if u is axis_y then
+            if c.has_y then
+                finger_said(change fingers, c, screen)
+                c = nothing_seen()
+            end
+            c.has_y = true
+            c.y = v
+            if screen then
+                c.y = scaled(v, low, high)
+            end
+        else if u is contacts then
+            many = v
+            if v < 0 then
+                many = -2
+            end
+        else if u is scan_time then
+            has_time = true
+            time = v
+            time_most = high
+        else if u is 589825 and v is not 0 then
+            button = true
+        end
+    end
+    finger_said(change fingers, c, screen)
+    return Fingers(
+        fingers: fingers,
+        many: many,
+        has_time: has_time,
+        time: time,
+        time_most: time_most,
+        button: button,
+        across: across,
+    )
+end
+
+function one_if(t: truth) returns whole
+    if t then
+        return 1
+    end
+    return 0
+end
+
+-- A value between the least and the most it can be, as 0 to 65535.
+function scaled(v: whole, low: whole, high: whole) returns whole
+    return (within(v, low, high) - low) * 65535 div max(high - low, 1)
+end
+
+-- One input report of a device's made into what Theos does.
+function reported(a: About, change dev: Held, rep: list of byte) returns list of whole
+    var out: list of whole = []
+    var number = 0
+    var data = rep
+    if a.numbered then
+        if count(rep) is 0 then
+            return out
+        end
+        number = rep[1]
+        data = bytes_at(rep, 2, count(rep) - 1)
+    end
+    let bits = count(data) * 8
+    -- What the report says, gone through once: fingers are kept for after, keys gathered, a
+    -- controller's sticks and buttons made keys, a pointer's movements added up.
+    var screen: list of whole = []
+    var pad: list of whole = []
+    var keys: list of whole = []
+    var any_key = false
+    var too_many = false
+    var media: list of whole = []
+    var any_media = false
+    var game: list of whole = []
+    var any_game = false
+    var buttons = 0
+    var any_button = false
+    var dx = 0
+    var dy = 0
+    var wheel = 0
+    var px = -1
+    var py = -1
+    for each f in a.fields
+        if f.report is not number then
+            skip
+        end
+        let usages = count(f.usages)
+        let is_game = f.app is gamepad or f.app is stick
+        for k from 0 to f.many - 1
+            let at = f.at + k * f.size
+            if at + f.size > bits then
+                leave
+            end
+            var v = bits_at(data, at, f.size)
+            -- (Minus where the least it can be is below nought; 32 bits always have a sign.)
+            if (f.low < 0 or f.size is 32) and v >= shift_left(1, f.size - 1) then
+                v = v - shift_left(1, f.size)
+            end
+            var u = 0
+            if f.singly then
+                -- (More of them than usages: the last goes for the rest.)
+                if usages > 0 then
+                    u = f.usages[min(k + 1, usages)]
+                end
+            else
+                -- A choice: the value says which of its usages (none: 0, or out of range). Nothing
+                -- chosen says something too: that what was held is let go of.
+                if usages > 0 then
+                    let page = f.usages[usages] div 65536
+                    any_key = any_key or page is 7
+                    any_media = any_media or page is 12
+                end
+                if v < f.low or v > f.high or v - f.low >= usages then
+                    skip
+                end
+                u = f.usages[v - f.low + 1]
+                if u mod 65536 is 0 then
+                    skip
+                end
+                v = 1
+            end
+            if f.app is touch_screen or f.app is touchpad then
+                if f.app is touch_screen then
+                    add(change screen, u)
+                    add(change screen, v)
+                    add(change screen, f.low)
+                    add(change screen, f.high)
+                else
+                    add(change pad, u)
+                    add(change pad, v)
+                    add(change pad, f.low)
+                    add(change pad, f.high)
+                end
+                skip
+            end
+            let page = u div 65536
+            let id = u mod 65536
+            if page is 7 then
+                -- Keys (Shift, Ctrl and the like are 224 to 231, like the rest). 1 to 3: the
+                -- keyboard can't tell, too many are held.
+                any_key = true
+                if v is not 0 then
+                    if id > 3 then
+                        add(change keys, id)
+                    else if id > 0 then
+                        too_many = true
+                    end
+                end
+            else if page is 12 then
+                any_media = true
+                if v is not 0 then
+                    add(change media, id)
+                end
+            end
+            if is_game then
+                any_game = true
+                game_keys(change game, u, v, f.low, f.high)
+            else if page is 9 then
+                if id >= 1 and id <= 3 then
+                    any_button = true
+                    if v is not 0 then
+                        buttons = bits_or(buttons, shift_left(1, id - 1))
+                    end
+                end
+            else if u is tip then
+                any_button = true
+                if v is not 0 then
+                    buttons = bits_or(buttons, 1)
+                end
+            else if u is axis_x then
+                if f.movement then
+                    dx = dx + v
+                else if px < 0 then
+                    -- (The first contact's only: screens of many fingers say x and y again.)
+                    px = scaled(v, f.low, f.high)
+                end
+            else if u is axis_y then
+                if f.movement then
+                    dy = dy + v
+                else if py < 0 then
+                    py = scaled(v, f.low, f.high)
+                end
+            else if u is turned and (f.movement or f.low < 0) then
+                wheel = wheel + v
+            end
+        end
+    end
+    if count(screen) > 0 then
+        screen_touched(screen, change out)
+    end
+    if count(pad) > 0 then
+        pad_touched(change dev.touch, pad, change out)
+    end
+    if any_key and not too_many then
+        key_changes(dev.keys, keys, change out)
+        dev.keys = keys
+    end
+    if any_media then
+        for each m in media
+            if not contains(dev.media, m) then
+                let which = media_key(m)
+                if which >= 0 then
+                    tell(change out, 5, which, 0, 0, 0, 0)
+                end
+            end
+        end
+        dev.media = media
+    end
+    if any_game then
+        held_changes(change dev.pad, game, change out)
+    end
+    -- A pointer: movement (mice), or a place (tablets, screens).
+    if not any_button then
+        buttons = dev.buttons
+    end
+    if px >= 0 and py >= 0 then
+        tell(change out, 3, px, py, buttons, 0, 0)
+        dev.buttons = buttons
+    else if dx is not 0 or dy is not 0 or wheel is not 0 or buttons is not dev.buttons then
+        tell(change out, 1, dx, dy, buttons, within(-wheel, -127, 127), 0)
+        dev.buttons = buttons
+    end
+    return out
+end
+
+-- A touch screen's report: every finger that touches it, in their numbers' order.
+function screen_touched(items: list of whole, change out: list of whole)
+    let r = fingers_in(items, true)
+    -- (A report that only goes on from the one before, with more fingers than fit in one, says
+    -- there are none: passed over.)
+    if r.many is 0 and count(r.fingers) > 0 then
+        return
+    end
+    var where = [0, 0, 0, 0]
+    var k = 1
+    for each f in (from f in r.fingers sort by f.id)
+        if k <= 2 then
+            where[k * 2 - 1] = f.x
+            where[k * 2] = f.y
+        end
+        k = k + 1
+    end
+    tell(change out, 4, min(count(r.fingers), 10), where[1], where[2], where[3], where[4])
+end
+
+-- A touchpad's report: its fingers, and the gesture they make.
+function pad_touched(change t: Gesture, items: list of whole, change out: list of whole)
+    let r = fingers_in(items, false)
+    if r.many is 0 and count(r.fingers) > 0 then
+        return
+    end
+    -- (The pad's own time counts ten to a thousandth of a second, and comes round.)
+    var passed = 8
+    if r.has_time and t.has_scanned then
+        passed = within((r.time - t.scanned) mod (max(r.time_most, 1) + 1) div 10, 1, 200)
+    end
+    t.has_scanned = r.has_time
+    t.scanned = r.time
+    gesture(change t, r.fingers, r.button, passed, r.across, change out)
+end
+
+-- ---- keys --------------------------------------------------------------------------------------------------------------------
+
+-- The keys that were let go of, then those pressed, between two reports.
+function key_changes(before: list of whole, now: list of whole, change out: list of whole)
+    for each k in before
+        if not contains(now, k) then
+            press(k, 128, change out)
+        end
+    end
+    for each k in now
+        if not contains(before, k) then
+            press(k, 0, change out)
+        end
+    end
+end
+
+-- A key by its usage, pressed or (`up` 128) let go of. (The right Alt with the prefix a PS/2
+-- keyboard gives it: it's AltGr on most layouts, which the left one isn't.)
+function press(usage: whole, up: whole, change out: list of whole)
+    let code = code_of(usage)
+    if code is not 0 then
+        if usage is 230 then
+            tell_key(change out, 224)
+        end
+        tell_key(change out, code + up)
+    end
+end
+
+-- The codes a PS/2 keyboard sends (set 1), which the rest of Theos speaks, by a USB keyboard's
+-- usages: a to m, n to z; Enter, Esc, Backspace, Tab, Space, - = [ ] \, the key by Enter
+-- elsewhere, ; ' ` , . / and Caps Lock; F11, F12, Print Screen, Scroll Lock and Pause (none),
+-- Insert, Home, Page Up, Delete, End, Page Down, right, left, down, up, Num Lock (none), and the
+-- number pad's / * - + and Enter; and left Ctrl, Shift, Alt and Theos, then the right ones.
+let to_m = [30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50]
+let to_z = [49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44]
+let around = [28, 1, 14, 15, 57, 12, 13, 26, 27, 43, 43, 39, 40, 41, 51, 52, 53, 58]
+let beyond = [87, 88, 84, 0, 0, 82, 71, 73, 83, 79, 81, 77, 75, 80, 72, 0, 53, 55, 74, 78, 28]
+let held_codes = [29, 42, 56, 91, 29, 54, 56, 92]
+
+-- A key's code by its usage (0: it has none).
+function code_of(usage: whole) returns whole
+    if usage < 4 then
+        return 0
+    else if usage <= 16 then
+        return to_m[usage - 3]
+    else if usage <= 29 then
+        return to_z[usage - 16]
+    else if usage <= 39 then
+        -- (1 to 9, and 0.)
+        return usage - 28
+    else if usage <= 57 then
+        return around[usage - 39]
+    else if usage <= 67 then
+        -- (F1 to F10.)
+        return usage + 1
+    else if usage <= 88 then
+        return beyond[usage - 67]
+    else if usage <= 98 then
+        -- (The number pad's 1 to 9, and 0, as figures.)
+        return usage - 87
+    else if usage is 99 then
+        return 52
+    else if usage is 100 then
+        -- (The extra \ key some keyboards have.)
+        return 86
+    else if usage >= 224 and usage <= 231 then
+        return held_codes[usage - 223]
+    end
+    return 0
+end
+
+-- A plain keyboard's report, the one before it and now: eight bytes, the first a bit for each of
+-- Ctrl, Shift, Alt and Theos, the last six the other keys that are held.
+function plain_keys(before: list of byte, now: list of byte) returns list of whole
+    var out: list of whole = []
+    for k from 0 to 7
+        let was = bits_and(shift_down(before[1], k), 1)
+        let is_now = bits_and(shift_down(now[1], k), 1)
+        if was is not is_now then
+            press(224 + k, 128 * (1 - is_now), change out)
+        end
+    end
+    -- (1: too many are held for it to tell which.)
+    if now[3] is 1 then
+        return out
+    end
+    key_changes(held_in(before), held_in(now), change out)
+    return out
+end
+
+function held_in(report: list of byte) returns list of whole
+    var out: list of whole = []
+    for k from 3 to 8
+        if report[k] > 3 then
+            add(change out, report[k])
+        end
+    end
+    return out
+end
+
+-- Which media key a consumer usage is (-1: none Theos does anything for): 0 louder, 1 quieter,
+-- 2 silent, 3 play or pause, 4 the next, 5 the one before, 6 stop, 7 brighter, 8 darker, 9 sleep.
+function media_key(usage: whole) returns whole
+    when usage
+        is 233
+            return 0
+        is 234
+            return 1
+        is 226
+            return 2
+        is 205
+            return 3
+        is 181
+            return 4
+        is 182
+            return 5
+        is 183
+            return 6
+        is 111
+            return 7
+        is 112
+            return 8
+        is 50, 52
+            return 9
+        else
+            return -1
+    end
+end
+
+-- ---- game controllers ------------------------------------------------------------------------------------------------------------
+
+-- The keys one thing a controller says stands for, added to those it holds.
+function game_keys(change held: list of whole, u: whole, v: whole, low: whole, high: whole)
+    if u div 65536 is 9 then
+        if v is not 0 then
+            let code = button_code(u mod 65536)
+            if code > 0 then
+                add(change held, code)
+            end
+        end
+    else if u is axis_x or u is axis_y then
+        -- Outside the middle 60% of the stick's way counts as pushed.
+        let place = part_of((v - low) * 200, max(high - low, 1)) - 100
+        if place < -60 then
+            if u is axis_x then
+                add(change held, 75)
+            else
+                add(change held, 72)
+            end
+        else if place > 60 then
+            if u is axis_x then
+                add(change held, 77)
+            else
+                add(change held, 80)
+            end
+        end
+    else if u is hat then
+        -- 0 is up, then round with the clock in eighths.
+        let way = v - low
+        if way >= 0 and way < 8 then
+            if way is 7 or way <= 1 then
+                add(change held, 72)
+            end
+            if way >= 1 and way <= 3 then
+                add(change held, 77)
+            end
+            if way >= 3 and way <= 5 then
+                add(change held, 80)
+            end
+            if way >= 5 then
+                add(change held, 75)
+            end
+        end
+    end
+end
+
+-- A controller's button (from 1, as the button page numbers them) as a key: A Space, B Esc, X
+-- Ctrl, Y Enter, the left shoulder and trigger the left Shift, the right ones the right, Back
+-- Esc, Start Enter.
+function button_code(b: whole) returns whole
+    if b >= 1 and b <= 10 then
+        return [57, 1, 29, 28, 42, 54, 42, 54, 1, 28][b]
+    end
+    return 0
+end
+
+-- The keys a controller holds now: those let go of, then those pressed.
+function held_changes(change before: list of whole, held: list of whole, change out: list of whole)
+    var now: list of whole = []
+    var in_order = held
+    sort(change in_order)
+    for each k in in_order
+        if count(now) is 0 or now[count(now)] is not k then
+            add(change now, k)
+        end
+    end
+    for each k in before
+        if not contains(now, k) then
+            tell_key(change out, k + 128)
+        end
+    end
+    for each k in now
+        if not contains(before, k) then
+            tell_key(change out, k)
+        end
+    end
+    before = now
+end
+
+-- An Xbox 360-style controller's report: twenty bytes, the buttons as bits, two triggers, and the
+-- sticks 16 bits each way. (It says how its lights and its rumbling are the same way: passed
+-- over.)
+function xbox_reported(change before: list of whole, r: list of byte) returns list of whole
+    var out: list of whole = []
+    if count(r) < 14 or r[1] is not 0 or r[2] < 20 then
+        return out
+    end
+    let x = signed(r, 7, 2)
+    let y = signed(r, 9, 2)
+    var held: list of whole = []
+    -- The d-pad, or the left stick well away from its middle.
+    if bits_and(r[3], 1) is not 0 or y > 20000 then
+        add(change held, 72)
+    end
+    if bits_and(r[3], 2) is not 0 or y < -20000 then
+        add(change held, 80)
+    end
+    if bits_and(r[3], 4) is not 0 or x < -20000 then
+        add(change held, 75)
+    end
+    if bits_and(r[3], 8) is not 0 or x > 20000 then
+        add(change held, 77)
+    end
+    -- Start, Back.
+    if bits_and(r[3], 16) is not 0 then
+        add(change held, 28)
+    end
+    if bits_and(r[3], 32) is not 0 then
+        add(change held, 1)
+    end
+    -- The shoulder buttons, and the triggers the same; then A, B, X, Y.
+    if bits_and(r[4], 1) is not 0 or r[5] > 128 then
+        add(change held, 42)
+    end
+    if bits_and(r[4], 2) is not 0 or r[6] > 128 then
+        add(change held, 54)
+    end
+    for k from 1 to 4
+        if bits_and(r[4], shift_left(8, k)) is not 0 then
+            add(change held, button_code(k))
+        end
+    end
+    held_changes(change before, held, change out)
+    return out
+end
+
+-- ---- laptops' PS/2 touchpads ---------------------------------------------------------------------------------------------------------
+
+-- A laptop's PS/2 touchpad in its own mode, where it says where each finger is: an ALPS one
+-- (version 3, "Pinnacle": Dell's E6x30 and E5x30 and the like, with a pointing stick among the
+-- keys whose movement comes in the same row of packets), or a Synaptics one (most other laptops
+-- of the 2000s and early 2010s).
+--
+-- `rushmore`: an ALPS one that marks its finger-count packets in their sixth byte, not the first.
+-- `stick_says`: the stick's own packets carry its buttons (one has). `last`: when the last packet
+-- came (-1: none has). `waiting`: a place that said how many fingers comes next. `buttons`: the
+-- buttons under the pad and by the stick; `sent`: as they were last told.
+record Pad
+    alps: truth
+    rushmore: truth
+    stick_says: truth
+    gesture: Gesture
+    last: whole
+    waiting: truth
+    x: whole
+    y: whole
+    buttons: whole
+    sent: whole
+end
+
+function ps2_pad(alps: truth, rushmore: truth) returns Pad
+    return Pad(
+        alps: alps,
+        rushmore: rushmore,
+        stick_says: false,
+        gesture: no_gesture(),
+        last: -1,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+end
+
+-- One whole packet, which came at so many thousandths of a second: what it makes.
+function ps2_packet(change pad: Pad, p: list of byte, at: whole) returns list of whole
+    var out: list of whole = []
+    var passed = 10
+    if pad.last >= 0 then
+        passed = min(low_bits(at - pad.last, 32), 1000)
+    end
+    if count(p) is 3 then
+        -- A plain mouse's: a mouse on the laptop's own socket, or the stick.
+        mouse_packet(change pad, p[1], p[2], p[3], change out)
+    else if count(p) >= 6 then
+        if pad.alps then
+            alps_packet(change pad, p, at, passed, change out)
+        else
+            synaptics_packet(change pad, p, at, passed, change out)
+        end
+    end
+    return out
+end
+
+-- A plain PS/2 mouse packet.
+function mouse_packet(change pad: Pad, first: whole, x: whole, y: whole, change out: list of whole)
+    var dx = 0
+    var dy = 0
+    -- (Its top two bits: more than it can say.)
+    if first < 64 then
+        dx = x - 256 * (first div 16 mod 2)
+        dy = y - 256 * (first div 32 mod 2)
+    end
+    pad.buttons = first mod 8
+    moved(change pad, dx, -dy, change out)
+end
+
+function moved(change pad: Pad, dx: whole, dy: whole, change out: list of whole)
+    if dx is not 0 or dy is not 0 or pad.sent is not pad.buttons then
+        tell(change out, 1, dx, dy, pad.buttons, 0, 0)
+        pad.sent = pad.buttons
+    end
+end
+
+function alps_packet(change pad: Pad, p: list of byte, at: whole, passed: whole, change out: list of whole)
+    if p[6] is 63 then
+        -- The stick's always end so. (All its bits set: it's being touched, no more.)
+        if p[2] is 127 and p[3] is 127 and p[5] is 127 then
+            return
+        end
+        -- (Eight bits each way, the top one, which is the sign, in the first byte.)
+        let x = p[2] mod 128 - 128 * (p[1] div 32 mod 2)
+        let y = p[3] mod 128 - 128 * (p[1] div 16 mod 2)
+        -- Most models say the stick's buttons in the pad's packets and none here; a few say them
+        -- here. Once one has, these are believed; until then they'd let go of a button that's
+        -- held while the stick moves.
+        if p[4] mod 8 is not 0 then
+            pad.stick_says = true
+        end
+        if pad.stick_says then
+            pad.buttons = p[4] mod 8
+        end
+        -- (Its numbers are big for small pushes: an eighth of them.)
+        moved(change pad, part_of(x, 8), -part_of(y, 8), change out)
+        return
+    end
+    var says_how_many = p[1] div 64 mod 2 is 1
+    if pad.rushmore then
+        says_how_many = p[6] div 64 mod 2 is 1
+    end
+    if says_how_many then
+        -- How many fingers, after a place that said this would follow.
+        if pad.waiting then
+            pad.waiting = false
+            var n = p[6] mod 4
+            if pad.rushmore then
+                n = max(n, p[6] div 4 mod 4)
+            end
+            pad_fingers(change pad, pad.x, pad.y, n + 1, at, passed, change out)
+        end
+        return
+    end
+    let x = p[2] mod 128 * 16 + p[5] div 16 mod 4 * 4 + p[1] div 16 mod 4
+    let y = p[3] mod 128 * 16 + p[5] mod 16
+    let pressure = p[6] mod 128
+    pad.buttons = bits_or(p[4] mod 8, p[4] div 16 mod 8)
+    if p[5] div 64 mod 2 is 1 then
+        pad.waiting = true
+        pad.x = x
+        pad.y = y
+        return
+    end
+    pad.waiting = false
+    -- (A stray packet in the middle of a touch: lifting sends all of them 0.)
+    if x is not 0 and y is not 0 and pressure is 0 then
+        return
+    end
+    pad_fingers(change pad, x, y, one_if(pressure > 0), at, passed, change out)
+end
+
+function synaptics_packet(change pad: Pad, p: list of byte, at: whole, passed: whole, change out: list of whole)
+    -- How wide the touch is, or a code: 0 two fingers, 1 three or more, 3 a stick's packet.
+    let w = p[1] div 16 mod 4 * 4 + p[1] div 4 mod 2 * 2 + p[4] div 4 mod 2
+    if w is 3 then
+        -- (A stick's, or a mouse's, passed through the pad: a plain mouse packet in the others'
+        -- bytes.)
+        mouse_packet(change pad, p[2], p[5], p[6], change out)
+        return
+    end
+    let x = p[4] div 16 mod 2 * 4096 + p[2] mod 16 * 256 + p[5]
+    let y = p[4] div 32 mod 2 * 4096 + p[2] div 16 * 256 + p[6]
+    pad.buttons = p[1] mod 4
+    var n = 1
+    if p[3] < 30 then
+        n = 0
+    else if w is 0 then
+        n = 2
+    else if w is 1 then
+        n = 3
+    end
+    -- (Its y goes up.)
+    pad_fingers(change pad, x, -y, n, at, passed, change out)
+end
+
+-- `n` fingers on the pad at about one place: the gestures go by how fingers move, so they're all
+-- given the place the pad says. The buttons are told with what the fingers do.
+function pad_fingers(change pad: Pad, x: whole, y: whole, n: whole, at: whole, passed: whole, change out: list of whole)
+    pad.last = at
+    var fingers: list of Finger = []
+    for id from 0 to n - 1
+        add(change fingers, Finger(id: id, x: x, y: y))
+    end
+    var across = 4000
+    if pad.alps then
+        across = 2000
+    end
+    var made: list of whole = []
+    gesture(change pad.gesture, fingers, false, passed, across, change made)
+    for k from 1 to count(made) - 5 step 6
+        let buttons = bits_or(made[k + 3], pad.buttons)
+        tell(change out, 2, made[k + 1], made[k + 2], buttons, made[k + 4], 0)
+        pad.sent = buttons
+    end
+    if count(made) is 0 and pad.sent is not pad.buttons then
+        tell(change out, 2, 0, 0, pad.buttons, 0, 0)
+        pad.sent = pad.buttons
+    end
+end

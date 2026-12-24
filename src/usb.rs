@@ -68,7 +68,7 @@ enum HidKind {
     /// Boot keyboards and mice: the simple fixed report every one of them can send.
     Keyboard,
     Mouse,
-    /// Anything else HID, read through its report descriptor (`hid.rs`): tablets, touch
+    /// Anything else HID, read through its report descriptor (`parts/hid.bravo`): tablets, touch
     /// screens, media keys, gamepads, keyboards and mice in their full report format.
     Report(Box<crate::hid::Device>),
     /// An Xbox 360-style controller.
@@ -76,11 +76,11 @@ enum HidKind {
 }
 
 impl HidKind {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         match self {
             HidKind::Keyboard => "keyboard",
             HidKind::Mouse => "mouse",
-            HidKind::Report(d) => crate::hid::describe(&d.desc),
+            HidKind::Report(d) => &d.name,
             HidKind::XInput(_) => "Xbox controller",
         }
     }
@@ -384,8 +384,6 @@ fn parse_config(d: &[u8]) -> Vec<Iface> {
     }
     out
 }
-
-use crate::hid::usage_to_set1;
 
 // Hub class requests
 const HUB_PORT_STATUS: u8 = 0xA3;
@@ -860,13 +858,14 @@ impl Usb {
                 let (addr, _, mps, interval, burst) = int_in.unwrap();
                 let rd = dma_buf(1024);
                 let n = self.hcs[ci].control(slot, 0x81, 6, 0x2200, f.num as u16, Some((&rd, 1024))).unwrap_or(0);
-                let desc = crate::hid::parse(&rd.bytes()[..n.min(1024)]);
-                if crate::hid::useful(&desc) {
+                let d = crate::hid::Device::open(&rd.bytes()[..n.min(1024)]);
+                let fields = d.as_ref().map_or(0, |d| d.fields);
+                if let Some(d) = d.filter(|d| d.useful()) {
                     let dci = (addr & 0xF) * 2 + 1;
                     eps.push(EpConfig { dci, kind: EpType::InterruptIn, max_packet: mps, interval, max_burst: burst });
-                    hid_plans.push((f.num, dci, mps, HidKind::Report(Box::new(crate::hid::Device::new(desc)))));
+                    hid_plans.push((f.num, dci, mps, HidKind::Report(Box::new(d))));
                 } else {
-                    kprintln!("usb:   interface {} HID {:02x}/{:02x}: nothing Theos uses ({} fields)", f.num, f.sub, f.proto, desc.fields.len());
+                    kprintln!("usb:   interface {} HID {:02x}/{:02x}: nothing Theos uses ({} fields)", f.num, f.sub, f.proto, fields);
                 }
             } else if f.class == 0xFF && f.sub == 0x5D && f.proto == 0x01 && int_in.is_some() {
                 // Xbox 360 controllers (and the many made like them).
@@ -959,7 +958,7 @@ impl Usb {
                     let _ = hc.control(slot, 0x21, 0x0B, 0, iface as u16, None); // SET_PROTOCOL(boot)
                     (mps as usize).clamp(3, 8)
                 }
-                HidKind::Report(d) => d.report_len().clamp(1, mps.clamp(1, 64) as usize),
+                HidKind::Report(d) => d.report_len.clamp(1, mps.clamp(1, 64) as usize),
                 HidKind::XInput(_) => (mps as usize).clamp(1, 64),
             };
             if !matches!(kind, HidKind::XInput(_)) {
@@ -1230,10 +1229,7 @@ impl Usb {
                 let mut r = [0u8; 8];
                 r[..n].copy_from_slice(&h.buf.bytes()[..n]);
                 let outs = match &mut h.kind {
-                    HidKind::Keyboard => {
-                        keyboard_report(&h.prev, &r);
-                        Vec::new()
-                    }
+                    HidKind::Keyboard => crate::hid::plain_keys(&h.prev, &r),
                     HidKind::Mouse if n >= 3 => {
                         let wheel = if n >= 4 { -(r[3] as i8) } else { 0 };
                         ps2::inject_mouse(r[1] as i8 as i32, r[2] as i8 as i32, r[0] & 7, wheel);
@@ -1243,16 +1239,7 @@ impl Usb {
                     HidKind::Report(d) => d.report(&h.buf.bytes()[..got]),
                     HidKind::XInput(x) => x.report(&h.buf.bytes()[..got]),
                 };
-                for o in outs {
-                    match o {
-                        crate::hid::Out::Key(sc) => ps2::inject(ps2::Event::Key(sc)),
-                        crate::hid::Out::Move { dx, dy, buttons, wheel } => ps2::inject_mouse(dx, dy, buttons, wheel),
-                        crate::hid::Out::Pad { dx, dy, buttons, wheel } => ps2::inject_pad(dx, dy, buttons, wheel),
-                        crate::hid::Out::Point { x, y, buttons } => ps2::inject_point(x, y, buttons),
-                        crate::hid::Out::Touch { n, pts } => ps2::inject_touch(n, pts),
-                        crate::hid::Out::Media(m) => ps2::inject(ps2::Event::Media(m)),
-                    }
-                }
+                outs.into_iter().for_each(ps2::inject_out);
                 h.prev = r;
             } else {
                 let _ = hc.recover_endpoint(h.slot, h.dci);
@@ -1780,8 +1767,8 @@ impl Usb {
                 }
                 Action::Keys(k) => {
                     // Boot keyboard report, as a USB keyboard's.
-                    keyboard_report(&BT_PREV.lock().clone(), &k);
-                    *BT_PREV.lock() = k;
+                    let before = core::mem::replace(&mut *BT_PREV.lock(), k);
+                    crate::hid::plain_keys(&before, &k).into_iter().for_each(ps2::inject_out);
                 }
                 Action::Mouse(b, dx, dy, w) => ps2::inject_mouse(dx, dy, b, w),
                 Action::Save(t) => *save = Some(t),
@@ -2120,41 +2107,6 @@ impl Usb {
 
     pub fn has_drive(&self, drive: u32) -> bool {
         self.drives.iter().any(|d| d.id == drive) || self.phones.iter().any(|p| p.id == drive)
-    }
-}
-
-fn keyboard_report(prev: &[u8; 8], now: &[u8; 8]) {
-    // Modifier byte: left/right ctrl, shift, alt, gui.
-    const MODS: [u8; 8] = [0x1D, 0x2A, 0x38, 0x5B, 0x1D, 0x36, 0x38, 0x5C];
-    for (bit, &sc) in MODS.iter().enumerate() {
-        let (was, is) = (prev[0] >> bit & 1, now[0] >> bit & 1);
-        if was != is {
-            // (The right Alt with the prefix a PS/2 keyboard gives it: it's AltGr on most
-            // layouts, which the left one isn't.)
-            if bit == 6 {
-                ps2::inject(ps2::Event::Key(0xE0));
-            }
-            ps2::inject(ps2::Event::Key(if is == 1 { sc } else { sc | 0x80 }));
-        }
-    }
-    if now[2] == 1 {
-        return; // "phantom" state: too many keys held
-    }
-    for &u in &prev[2..8] {
-        if u > 3 && !now[2..8].contains(&u) {
-            let sc = usage_to_set1(u);
-            if sc != 0 {
-                ps2::inject(ps2::Event::Key(sc | 0x80));
-            }
-        }
-    }
-    for &u in &now[2..8] {
-        if u > 3 && !prev[2..8].contains(&u) {
-            let sc = usage_to_set1(u);
-            if sc != 0 {
-                ps2::inject(ps2::Event::Key(sc));
-            }
-        }
     }
 }
 

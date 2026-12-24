@@ -140,6 +140,19 @@ pub fn inject_pad(dx: i32, dy: i32, buttons: u8, wheel: i8) {
     });
 }
 
+/// What a report of any device asks for (`hid.rs`), into the queue.
+pub fn inject_out(o: crate::hid::Out) {
+    use crate::hid::Out;
+    match o {
+        Out::Key(sc) => inject(Event::Key(sc)),
+        Out::Move { dx, dy, buttons, wheel } => inject_mouse(dx, dy, buttons, wheel),
+        Out::Pad { dx, dy, buttons, wheel } => inject_pad(dx, dy, buttons, wheel),
+        Out::Point { x, y, buttons } => inject_point(x, y, buttons),
+        Out::Touch { n, pts } => inject_touch(n, pts),
+        Out::Media(m) => inject(Event::Media(m)),
+    }
+}
+
 /// Called from the main loop.
 pub fn pop() -> Option<Event> {
     loop {
@@ -157,13 +170,7 @@ pub fn pop() -> Option<Event> {
             // A touchpad's packet: its movement, clicks and scrolling join the queue.
             Event::Pad { bytes, len, ms } => {
                 let outs = PAD.lock().as_mut().map(|d| d.packet(&bytes[..len as usize], ms)).unwrap_or_default();
-                for o in outs {
-                    match o {
-                        crate::hid::Out::Move { dx, dy, buttons, wheel } => inject_mouse(dx, dy, buttons, wheel),
-                        crate::hid::Out::Pad { dx, dy, buttons, wheel } => inject_pad(dx, dy, buttons, wheel),
-                        _ => {}
-                    }
-                }
+                outs.into_iter().for_each(inject_out);
             }
             Event::Touch { n, pts, ms } => {
                 crate::touch::touched(n);
@@ -492,9 +499,7 @@ pub fn init() -> bool {
         // taps) is; anything else is a mouse.
         let pad = if ok { find_touchpad() } else { None };
         if let Some(kind) = pad {
-            let mut d = crate::pstouch::Decoder::new(kind);
-            d.rushmore = RUSHMORE.load(Relaxed);
-            *PAD.lock() = Some(d);
+            *PAD.lock() = Some(crate::pstouch::Decoder::new(kind, RUSHMORE.load(Relaxed)));
             PAD_KIND.store(kind as u8 + 1, Relaxed);
             PKT_LEN.store(3, Relaxed);
         } else {
@@ -901,7 +906,7 @@ pub fn test_touchpad() {
     use crate::pstouch::{alps_count, alps_position, alps_stick, Decoder, Kind};
     let mut pad = PAD.lock();
     if pad.is_none() {
-        *pad = Some(Decoder::new(Kind::Alps));
+        *pad = Some(Decoder::new(Kind::Alps, false));
     }
     drop(pad);
     let mut ms = (crate::interrupts::TICKS.load(Relaxed) * 1000 / crate::interrupts::HZ) as u32;

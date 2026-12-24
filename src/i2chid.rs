@@ -1,7 +1,7 @@
 //! Touchpads and touch screens on I2C ("HID over I2C", Microsoft's protocol, as nearly every
 //! laptop since about 2016 connects them). The firmware's tables say which controller, which
 //! address and which register holds the device's HID descriptor (`laptop.rs`); from there it's
-//! the same reports as a USB mouse or touch screen, read by `hid.rs`.
+//! the same reports as a USB mouse or touch screen, made sense of by `parts/hid.bravo`.
 //!
 //! The device asks to be read by pulling a pin low; Theos doesn't follow that pin (every
 //! chipset wires its GPIO controller differently) but asks the device ~100 times a second.
@@ -13,7 +13,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use crate::sync::Mutex;
 
-use crate::hid::{self, Out};
+use crate::hid;
 use crate::i2c::Bus;
 use crate::laptop::{I2cController, I2cHid};
 
@@ -90,14 +90,13 @@ fn open(d: &I2cHid, c: &I2cController) -> Result<Dev, String> {
     }
     let mut rd = vec![0u8; rd_len];
     bus.xfer(&rd_reg.to_le_bytes(), &mut rd).map_err(|e| format!("report descriptor unreadable ({:#x})", e))?;
-    let desc = hid::parse(&rd);
-    let what = hid::describe(&desc);
+    let dev = hid::Device::open(&rd).ok_or("its reports' descriptor couldn't be read")?;
     // A precision touchpad starts as a mouse: ask for its fingers (input mode 3) for taps and
     // two-finger scrolling.
-    if let Some(rep) = desc.touchpad_mode_report() {
+    if let Some(rep) = &dev.finger_mode {
         let c = cmd_reg.to_le_bytes();
         let dr = data_reg.to_le_bytes();
-        let id = if desc.uses_ids { rep[0] } else { 0 };
+        let id = if dev.numbered { rep[0] } else { 0 };
         let mut msg = vec![c[0], c[1]];
         if id < 15 {
             msg.push(0x30 | id);
@@ -110,13 +109,13 @@ fn open(d: &I2cHid, c: &I2cController) -> Result<Dev, String> {
         msg.extend_from_slice(&dr);
         let len = (rep.len() + 2) as u16;
         msg.extend_from_slice(&len.to_le_bytes());
-        msg.extend_from_slice(&rep);
+        msg.extend_from_slice(rep);
         if let Err(e) = bus.xfer(&msg, &mut []) {
             kprintln!("i2c-hid: the touchpad stays in mouse mode ({:#x})", e);
         }
     }
-    let name = format!("{} {} {:04x}:{:04x} ({})", d.dev.as_string(), d.hid, vid, pid, what);
-    Ok(Dev { bus, name, input_reg, max_input: max_input.clamp(4, 512), hid: hid::Device::new(desc), errors: 0, last: Vec::new() })
+    let name = format!("{} {} {:04x}:{:04x} ({})", d.dev.as_string(), d.hid, vid, pid, dev.name);
+    Ok(Dev { bus, name, input_reg, max_input: max_input.clamp(4, 512), hid: dev, errors: 0, last: Vec::new() })
 }
 
 /// Ask each device for a report (call often: ~100 times a second).
@@ -138,16 +137,7 @@ pub fn poll() {
                 }
                 let rep = &buf[2..len];
                 d.last = rep.to_vec();
-                for o in d.hid.report(rep) {
-                    match o {
-                        Out::Move { dx, dy, buttons, wheel } => crate::ps2::inject_mouse(dx, dy, buttons, wheel),
-                        Out::Pad { dx, dy, buttons, wheel } => crate::ps2::inject_pad(dx, dy, buttons, wheel),
-                        Out::Point { x, y, buttons } => crate::ps2::inject_point(x, y, buttons),
-                        Out::Touch { n, pts } => crate::ps2::inject_touch(n, pts),
-                        Out::Key(sc) => crate::ps2::inject(crate::ps2::Event::Key(sc)),
-                        Out::Media(m) => crate::ps2::inject(crate::ps2::Event::Media(m)),
-                    }
-                }
+                d.hid.report(rep).into_iter().for_each(crate::ps2::inject_out);
             }
             Err(_) => {
                 d.errors += 1;

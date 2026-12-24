@@ -111,6 +111,7 @@ part!(UDF, "udf", theos_part_udf, theos_part_udf_end);
 part!(MAC, "mac", theos_part_mac, theos_part_mac_end);
 part!(PARTITIONS, "partitions", theos_part_partitions, theos_part_partitions_end);
 part!(SPEAKING, "speaking", theos_part_speaking, theos_part_speaking_end);
+part!(HID, "hid", theos_part_hid, theos_part_hid_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -140,7 +141,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
@@ -190,6 +191,20 @@ pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn 
         (if owned { said } else { Err(alloc::format!("{} gave back something too deep", function)) }, first)
     })
     .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), None))
+}
+
+/// The same with the kernel's own answers for the part's words, for what's told a part over and
+/// over (a mouse's reports): what it gave, if it did (why it stopped goes in the log, the first
+/// few times), and the value it was handed to change.
+pub fn change(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+    static SAID: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+    let (said, now) = change_with(part, function, args, &mut Kernel);
+    if let Err(why) = &said {
+        if SAID.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 10 {
+            kprintln!("parts: {}: {}", part, why);
+        }
+    }
+    (said.ok(), now)
 }
 
 /// Where a record is among a part's records (for values made to hand it).
