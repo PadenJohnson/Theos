@@ -788,7 +788,7 @@ drive "good, 50 °C, 0% of its life used". USB drives aren't asked.
 
 ## Windows drives: NTFS, read-only (2026-12-03)
 
-`fs/ntfs.rs` reads NTFS volumes: USB drives, SD cards and the partitions of internal disks.
+The kernel's part `parts/ntfs.bravo` reads NTFS volumes (from end to end since 24 December 2026): USB drives, SD cards and the partitions of internal disks.
 Everything is a record in the Master File Table; the reader follows the boot sector to the
 MFT's own record (its runs say where the rest of the MFT is), undoes each record's fixups
 (the last two bytes of every 512 are swapped for a check value when written), and finds a
