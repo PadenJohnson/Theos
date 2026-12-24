@@ -1,0 +1,276 @@
+[time busy(false)]
+    "3:04 PM"
+    "Monday, December 14"
+    "Alarms"
+    "Timer"
+    "Stopwatch"
+    "No alarms"
+    "An alarm rings with a notice and a chime, even when the Clock is closed."
+    "+  Add an alarm"
+[size 640 520]
+[at 400 40]
+[store write_file "Clock.txt"]
+    | tab 2
+    "05:00"
+    "Ready"
+    "-1 min"
+    "+1 min"
+    "1 min"
+    "3 min"
+    "5 min"
+    "10 min"
+    "15 min"
+    "30 min"
+    "1 hour"
+    "Start"
+    "Reset"
+[at 100 180]
+[store write_file "Clock.txt"]
+    | timer set 240
+    | tab 2
+    "04:00"
+[at 200 460]
+[time busy(true)]
+[store write_file "Clock.txt"]
+    | timer going 240 1797260885 1240
+    | tab 2
+    "Counting down"
+    "Pause"
+[wait 10]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:59"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:58"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:57"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:56"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:55"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:54"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:53"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:52"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:51"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "03:50"
+[the clock comes round: every 0.25 seconds]
+[close]
+[opened again]
+[time busy(true)]
+    "3:05 PM"
+    "02:50"
+[wait 1]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "02:49"
+[the clock comes round: every 0.25 seconds]
+[at 200 460]
+[time busy(false)]
+[store write_file "Clock.txt"]
+    | timer paused 240 169
+    | tab 2
+    "Paused"
+    "Carry on"
+[close]
+[opened again]
+[time busy(false)]
+    "4:28 PM"
+[at 200 460]
+[time busy(true)]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | tab 2
+    "Counting down"
+    "Pause"
+[wait 2]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "02:48"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+    "02:47"
+[the clock comes round: every 0.25 seconds]
+[at 540 40]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | tab 3
+    "Timer 02:47"
+    "00:00.00"
+    "Start"
+[at 200 460]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | watch going 0 1797265718 22
+    | tab 3
+    "Stop"
+    "Lap"
+[wait 1.2]
+[the clock comes round: every 0.1 seconds]
+    "00:00.25"
+[the clock comes round: every 0.1 seconds]
+    "00:00.35"
+[the clock comes round: every 0.1 seconds]
+    "00:00.45"
+[the clock comes round: every 0.1 seconds]
+    "00:00.55"
+[the clock comes round: every 0.1 seconds]
+    "00:00.65"
+[the clock comes round: every 0.1 seconds]
+    "00:00.75"
+[the clock comes round: every 0.1 seconds]
+    "00:00.85"
+[the clock comes round: every 0.1 seconds]
+    "00:00.95"
+[the clock comes round: every 1 seconds]
+    "Timer 02:46"
+    "00:01.00"
+[the clock comes round: every 0.1 seconds]
+    "00:01.05"
+[the clock comes round: every 0.1 seconds]
+    "00:01.15"
+[at 400 460]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | watch going 0 1797265718 22
+    | laps 1.2
+    | tab 3
+    "00:01.20"
+    "Lap 1"
+    "00:01.20"
+[close]
+[opened again]
+[time busy(true)]
+    "4:30 PM"
+    "Timer 01:06"
+    "01:41.20"
+[wait 1]
+[the clock comes round: every 0.1 seconds]
+    "01:41.30"
+[the clock comes round: every 0.1 seconds]
+    "01:41.40"
+[the clock comes round: every 0.1 seconds]
+    "01:41.50"
+[the clock comes round: every 0.1 seconds]
+    "01:41.60"
+[the clock comes round: every 0.1 seconds]
+    "01:41.70"
+[the clock comes round: every 0.1 seconds]
+    "01:41.80"
+[the clock comes round: every 0.1 seconds]
+    "01:41.90"
+[the clock comes round: every 0.1 seconds]
+    "Timer 01:05"
+    "01:42.00"
+[the clock comes round: every 0.1 seconds]
+    "01:42.10"
+[the clock comes round: every 1 seconds]
+    "01:42.20"
+[the clock comes round: every 0.1 seconds]
+[at 400 460]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | watch going 101.2 1797265819 123.2
+    | laps 1.2 102.2
+    | tab 3
+    "Lap 2"
+    "01:41.00"
+[at 200 460]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | watch stopped 102.2
+    | laps 1.2 102.2
+    | tab 3
+    "Carry on"
+    "Reset"
+[close]
+[opened again]
+[time busy(true)]
+    "4:31 PM"
+    "Timer 00:25"
+[at 60 470]
+[close]
+[opened again]
+[time busy(true)]
+    "Timer 00:16"
+[at 400 460]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | tab 3
+    "00:00.00"
+    "Start"
+[at 400 40]
+[store write_file "Clock.txt"]
+    | timer going 240 1797265885 189
+    | tab 2
+    "Timer"
+    "00:16"
+    "Counting down"
+    "Pause"
+[at 400 460]
+[time busy(false)]
+[store write_file "Clock.txt"]
+    | timer set 240
+    | tab 2
+    "04:00"
+    "Ready"
+    "-1 min"
+    "+1 min"
+    "1 min"
+    "3 min"
+    "5 min"
+    "10 min"
+    "15 min"
+    "30 min"
+    "1 hour"
+    "Start"
+[close]

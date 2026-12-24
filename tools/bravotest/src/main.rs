@@ -265,6 +265,11 @@ struct Out {
     shared: u32,
     /// An app's window: how many canvases this description has drawn, when each of its
     /// `every`s next comes round, and how long a `wait` in the test's lines has to go.
+    /// The clock when the app was opened last; how long it has been closed for in all
+    /// (seconds); and, if Theos was started again meanwhile, both as they were then.
+    opened: u64,
+    away: u64,
+    started_again: Option<(u64, u64)>,
     pictures: u32,
     clock_due: Vec<Option<u64>>,
     waiting: Option<u64>,
@@ -297,8 +302,24 @@ struct Out {
 }
 
 impl Out {
+    /// The app opened again, its files as it left them: what's done in it this time, less a
+    /// first line that says how long it was closed for (`away N`: so many seconds; `away N
+    /// restarted`: and Theos was started again in them).
+    fn opened_after<'a, 'b>(&mut self, run: &'a [&'b str]) -> &'a [&'b str] {
+        (self.waiting, self.closing_told, self.settle) = (None, false, false);
+        self.clock_due.clear();
+        self.opened = self.clock;
+        let Some(n) = run.first().and_then(|l| l.strip_prefix("away ")) else { return run };
+        let (n, again) = n.strip_suffix(" restarted").map_or((n, false), |n| (n, true));
+        self.away += n.parse::<u64>().unwrap_or(0);
+        if again {
+            self.started_again = Some((self.clock, self.away));
+        }
+        &run[1..]
+    }
+
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -737,13 +758,22 @@ impl Host for Out {
         // in a town where the sun rose at 7:59 and sets at 4:31 under a waxing moon. (An
         // alarm rung and an app said to be busy are written down, below.)
         if kit == "time" && !matches!(function, "wait" | "sound_alarm" | "busy") {
+            // (Once a test has let time pass between two openings, `away`, the clock moves:
+            // by that, and by what goes by in the app.)
+            let at = 15 * 3600 + 4 * 60 + 5 + if self.away > 0 { self.away + self.clock / 1_000_000 } else { 0 };
             return Ok(match function {
                 "year" => Value::Whole(2026),
                 "month" => Value::Whole(12),
-                "day" => Value::Whole(14),
-                "hour" => Value::Whole(15),
-                "minute" => Value::Whole(4),
-                "second" => Value::Whole(5),
+                "day" => Value::Whole(14 + (at / 86_400) as i64),
+                "hour" => Value::Whole((at / 3600 % 24) as i64),
+                "minute" => Value::Whole((at / 60 % 60) as i64),
+                "second" => Value::Whole((at % 60) as i64),
+                // (Theos had been running for a thousand seconds; or, started again since,
+                // for twenty when the app was opened.)
+                "uptime" => Value::Number(match self.started_again {
+                    Some((at, away)) => 20.0 + (self.away - away) as f64 + (self.clock - at) as f64 / 1e6,
+                    None => 1000.0 + self.away as f64 + self.clock as f64 / 1e6,
+                }),
                 "hours24" => Value::Truth(false),
                 "sunrise" => Value::Whole(7 * 60 + 59),
                 "sunset" => Value::Whole(16 * 60 + 31),
@@ -808,7 +838,7 @@ impl Host for Out {
             ("paper_wide", _) => Value::Whole(self.paper.0),
             ("paper_tall", _) => Value::Whole(self.paper.1),
             ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
-            ("seconds", _) => Value::Number(self.clock as f64 / 1e6),
+            ("seconds", _) => Value::Number((self.clock - self.opened) as f64 / 1e6),
             ("wait", [Value::Number(s)]) => {
                 self.clock += (s.clamp(0.0, 1e9) * 1e6) as u64;
                 Value::Nothing
@@ -1099,8 +1129,6 @@ fn told_stepped(source: &str, answers: &str, steps: &str) -> String {
 /// What it copies and how it ends are told too.
 fn told_app(source: &str, answers: &str, folder: &Path) -> String {
     let mut out = Out::new(256 << 20);
-    out.answers = answers.lines().map(String::from).collect();
-    out.until = Some(Instant::now() + Duration::from_secs(20));
     let mut text = String::new();
     let stopped = match compiled(source, folder) {
         Err(problems) => {
@@ -1109,7 +1137,26 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
             }
             return text;
         }
-        Ok(code) => bravo::run::run(&code, &mut out, Limits::default()).err(),
+        Ok(code) => {
+            // (`open again` on a line of its own: closed, and opened with the files it left.)
+            let said: Vec<&str> = answers.lines().collect();
+            let mut stopped = None;
+            for (k, run) in said.split(|l| *l == "open again").enumerate() {
+                let run = if k > 0 {
+                    out.lines.push(String::from("[opened again]"));
+                    out.opened_after(run)
+                } else {
+                    run
+                };
+                out.answers = run.iter().map(|l| l.to_string()).collect();
+                out.until = Some(Instant::now() + Duration::from_secs(20));
+                stopped = bravo::run::run(&code, &mut out, Limits::default()).err();
+                if stopped.is_some() {
+                    break;
+                }
+            }
+            stopped
+        }
     };
     let (mut before, mut now): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     // (A game's world drawn: each thing it showed is told as words written are, so that
@@ -1202,9 +1249,8 @@ fn told_by(source: &str, lines: bool, answers: &str, mut limits: Limits, out: &m
     for (k, run) in said.split(|l| *l == "open again").enumerate() {
         if k > 0 {
             out.lines.push(String::from("[opened again]"));
-            (out.waiting, out.closing_told, out.settle) = (None, false, false);
-            out.clock_due.clear();
         }
+        let run = if k > 0 { out.opened_after(run) } else { run };
         out.answers = run.iter().map(|l| l.to_string()).collect();
         out.until = Some(Instant::now() + Duration::from_secs(20));
         if out.keeps {
@@ -1387,6 +1433,11 @@ fn from_files(score: &mut Score) {
         let script = tests().join("apps").join(format!("{}.in", stem));
         let answers = std::fs::read_to_string(&script).unwrap_or_default();
         score.held(&name, &told_app(&source, &answers, &shipped), &script.with_extension("out"));
+        // (And a second script, if it has one: the app closed and opened again.)
+        let again = tests().join("apps").join(format!("{}.again.in", stem));
+        if let Ok(answers) = std::fs::read_to_string(&again) {
+            score.held(&format!("{} opened again", name), &told_app(&source, &answers, &shipped), &again.with_extension("out"));
+        }
         if score.bless {
             continue;
         }
@@ -3773,6 +3824,7 @@ fn alarms_exact(score: &mut Score, folder: &Path) {
     let code = compiled(&source, folder);
     score.check("parts: the alarms in Bravo pass the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
     let Ok(code) = code else { return };
+    timers_right(score, &code);
     let mut files = made_clock_files();
     let mut x = 0x2545_F491u32;
     let mut next = || {
@@ -3822,6 +3874,96 @@ fn alarms_exact(score: &mut Score, folder: &Path) {
         }
         score.check(&format!("parts: the alarms in Bravo ring what Rust rang ({} Clock.txt files, {} times asked, {})", files.len(), asked, if native { "with machine code" } else { "interpreted" }), wrong.is_empty(), || wrong.join("\n"));
     }
+}
+
+/// The Clock's timer and stopwatch as the kernel reads them from Clock.txt (`alarms.bravo`):
+/// the moments right, a restart and a sleep told from time that just went by, and no
+/// damaged file able to stop the part.
+fn timers_right(score: &mut Score, code: &bravo::code::Code) {
+    let words = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
+    let ask = |name: &str, args: Vec<Value>| {
+        let mut out = Out::new(64 << 20);
+        bravo::run::call(code, name, args, &mut out, Limits { share: false, ..Limits::default() }).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message))
+    };
+    // Every day from 1970 to 2099, counted one by one.
+    let (mut day, mut wrong) = (0i64, String::new());
+    for y in 1970..2100i64 {
+        for m in 1..=12i64 {
+            let long = match m {
+                4 | 6 | 9 | 11 => 30,
+                2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+                2 => 28,
+                _ => 31,
+            };
+            for d in 1..=long {
+                let got = ask("moment", [y, m, d, 23, 59, 58].map(Value::Whole).to_vec());
+                if !matches!(got, Ok(Value::Whole(n)) if n == day * 86_400 + 86_398) && wrong.is_empty() {
+                    wrong = format!("{}-{}-{}", y, m, d);
+                }
+                day += 1;
+            }
+        }
+    }
+    score.check(&format!("parts: a moment by the clock on the wall is right on each of {} days", day), wrong.is_empty(), || wrong.clone());
+    let ringing = |file: &str, wall: i64, up: f64| match ask("ringing", vec![words(file), Value::Whole(wall), Value::Number(up)]) {
+        Ok(Value::Record(_, f)) => match (f.first(), f.get(1)) {
+            (Some(Value::Number(left)), Some(Value::Text(t))) => Ok(Some((*left, t.to_string()))),
+            _ => Err(String::from("not a Ringing")),
+        },
+        Ok(Value::Nothing) => Ok(None),
+        Ok(_) => Err(String::from("something else")),
+        Err(e) => Err(e),
+    };
+    let file = "alarm 07:00 1 on Up\ntimer going 300 10300 5300.25\nwatch going 1.5 9000 4000\ntab 2\n";
+    let said = || Some(String::from("Timer done (5 minutes)"));
+    let cases = [
+        ("just started", 10_000, 5000.25, Some(300.0)),
+        ("a minute on, exactly", 10_060, 5060.5, Some(239.75)),
+        ("Theos started again two minutes on", 10_120, 20.0, Some(180.0)),
+        ("the computer asleep for four minutes", 10_250, 5010.0, Some(50.0)),
+        ("over for ten minutes, Theos off", 10_900, 30.0, Some(-600.0)),
+    ];
+    for (what, wall, up, left) in cases {
+        let got = ringing(file, wall, up);
+        score.check(&format!("parts: the timer, {}", what), matches!(&got, Ok(Some((l, t))) if Some(*l) == left && Some(t.clone()) == said()), || format!("{:?}", got));
+    }
+    for none in ["", "alarm 07:00 1 on Up\n", "timer paused 300 20\n", "timer set 600\n"] {
+        score.check(&format!("parts: nothing to ring in {:?}", none), ringing(none, 10_000, 1.0) == Ok(None), String::new);
+    }
+    let after = ask("rung", vec![words(&file.replace("timer going 300", "timer going 90"))]);
+    score.check("parts: Clock.txt after the timer has rung: it's set as it was, and the rest is untouched", matches!(&after, Ok(Value::Text(t)) if t.as_str() == "alarm 07:00 1 on Up\ntimer set 90\nwatch going 1.5 9000 4000\ntab 2\n"), String::new);
+    let due = due_in_bravo(code, "alarm 07:00 0 on Up\ntimer going 90 1 2\ntab 2\n", 1, 7, 0, true);
+    score.check("parts: an alarm that switches itself off leaves the timer in Clock.txt", due == Ok((vec![String::from("Up")], Some(String::from("alarm 07:00 0 off Up\ntimer going 90 1 2\ntab 2\n")))), || format!("{:?}", due));
+    // Damaged at random: whatever comes, an answer, and one that can be gone by.
+    let mut x = 0x9E37_79B9u32;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    let whole = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n";
+    let pieces = ["timer", "going", " ", "-", ".", "9", "0", "e", "1e999", "nan", "inf", "\n", "\r", "99999999999999999999", "paused", "laps", "…"];
+    let mut bad = Vec::new();
+    for _ in 0..4000 {
+        let mut t: Vec<char> = whole.chars().collect();
+        for _ in 0..1 + next() % 5 {
+            let at = next() as usize % (t.len() + 1);
+            if next() % 3 == 0 && at < t.len() {
+                t.remove(at);
+            } else {
+                t.splice(at..at, pieces[next() as usize % pieces.len()].chars());
+            }
+        }
+        let t: String = t.into_iter().collect();
+        let fine = matches!(ringing(&t, 1_797_260_900, 1255.5), Ok(ref r) if r.as_ref().is_none_or(|r| r.0.is_finite() && r.0 <= 86_400.0));
+        let rest = ["timer_in", "watch_in"].iter().all(|f| ask(f, vec![words(&t), Value::Whole(1_797_260_900), Value::Number(1255.5)]).is_ok()) && ask("tab_in", vec![words(&t)]).is_ok();
+        let over = matches!(ask("rung", vec![words(&t)]), Ok(Value::Text(ref a)) if ringing(a.as_str(), 1_797_260_900, 1255.5) == Ok(None));
+        if !(fine && rest && over) && bad.len() < 3 {
+            bad.push(t);
+        }
+    }
+    score.check("parts: 4000 damaged Clock.txt files: always an answer that can be gone by, and nothing rings twice", bad.is_empty(), || format!("{:?}", bad));
 }
 
 fn engine_exact(score: &mut Score) {

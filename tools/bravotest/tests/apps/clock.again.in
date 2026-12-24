@@ -1,0 +1,36 @@
+size 640 520
+at 400 40
+at 100 180
+at 200 460
+wait 10
+close
+open again
+away 60
+wait 1
+at 200 460
+close
+open again
+away 5000 restarted
+at 200 460
+wait 2
+at 540 40
+at 200 460
+wait 1.2
+at 400 460
+close
+open again
+away 100
+wait 1
+at 400 460
+at 200 460
+close
+open again
+away 40 restarted
+at 60 470
+close
+open again
+away 9 restarted
+at 400 460
+at 400 40
+at 400 460
+close

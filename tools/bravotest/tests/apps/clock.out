@@ -1,3 +1,4 @@
+[time busy(false)]
     "3:04 PM"
     "Monday, December 14"
     "Alarms"
@@ -117,6 +118,10 @@
     "Cancel"
 [key esc]
 [at 400 40]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | tab 2
     "05:00"
     "Ready"
     "-1 min"
@@ -131,26 +136,61 @@
     "Start"
     "Reset"
 [at 40 400]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 60
+    | tab 2
     "01:00"
 [at 100 180]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | tab 2
     "00:10"
 [at 530 180]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 70
+    | tab 2
     "01:10"
 [at 100 180]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | tab 2
     "00:10"
 [at 200 460]
 [time busy(true)]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer going 10 1797260655 1011
+    | tab 2
     "Counting down"
     "Pause"
 [at 200 460]
 [time busy(false)]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer paused 10 10
+    | tab 2
     "Paused"
     "Carry on"
 [key  ]
 [time busy(true)]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer going 10 1797260655 1011
+    | tab 2
     "Counting down"
     "Pause"
-[wait 10.5]
+[wait 12.5]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
@@ -209,8 +249,24 @@
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
+    "00:00"
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 0.25 seconds]
+[the clock comes round: every 1 seconds]
 [time busy(false)]
 [time sound_alarm("Timer done (10 seconds)")]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | tab 2
     "00:10"
     "Ready"
     "-1 min"
@@ -224,8 +280,19 @@
     "1 hour"
     "Start"
 [at 540 40]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | tab 3
     "00:00.00"
 [at 200 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | watch going 0 1797260645 1013.5
+    | tab 3
     "Stop"
     "Lap"
 [wait 1.2]
@@ -255,6 +322,13 @@
 [the clock comes round: every 0.1 seconds]
     "00:01.20"
 [at 400 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | watch going 0 1797260644 1013.5
+    | laps 1.2
+    | tab 3
     "Lap 1"
     "00:01.20"
 [wait 0.3]
@@ -266,15 +340,41 @@
     "00:01.50"
 [the clock comes round: every 0.1 seconds]
 [at 200 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | watch stopped 1.5
+    | laps 1.2
+    | tab 3
     "Carry on"
     "Reset"
 [at 200 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | watch going 1.5 1797260645 1015
+    | laps 1.2
+    | tab 3
     "Stop"
     "Lap"
 [at 200 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | watch stopped 1.5
+    | laps 1.2
+    | tab 3
     "Carry on"
     "Reset"
 [at 400 460]
+[store write_file "Clock.txt"]
+    | alarm 07:00 1 off 
+    | alarm 20:10 2 on Pills
+    | timer set 10
+    | tab 3
     "00:00.00"
     "Start"
 [at 60 40]
