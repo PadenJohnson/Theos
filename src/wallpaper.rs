@@ -85,7 +85,8 @@ pub fn make(bg: usize, w: usize, h: usize) -> Vec<u32> {
 // ---- photo backgrounds -------------------------------------------------------------------
 
 /// Built-in nature photos (CC0, see assets/wallpapers/CREDITS.md): name, photo, preview.
-pub const PHOTOS: [(&str, &[u8], &[u8]); 5] = [
+/// (A `static`, not a `const`: that was in the kernel once for each place that uses it.)
+pub static PHOTOS: [(&str, &[u8], &[u8]); 5] = [
     ("Autumn", include_bytes!("../assets/wallpapers/autumn.jpg"), include_bytes!("../assets/wallpapers/thumbs/autumn.jpg")),
     ("Sunset", include_bytes!("../assets/wallpapers/sunset.jpg"), include_bytes!("../assets/wallpapers/thumbs/sunset.jpg")),
     ("Forest", include_bytes!("../assets/wallpapers/forest.jpg"), include_bytes!("../assets/wallpapers/thumbs/forest.jpg")),

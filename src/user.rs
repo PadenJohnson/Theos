@@ -964,7 +964,7 @@ impl Process {
             return self.stop(format!("it asked for what happened to be put at {:#x}, which isn't its memory", at));
         }
         link.seen.store(ticks(), SeqCst);
-        self.regs.answer(e.kind as u64);
+        self.regs.answer2(e.kind as u64, crate::cpu::clock_added());
         After::Run
     }
 
@@ -1068,7 +1068,7 @@ impl Process {
                 }
                 self.regs.answer(t.len() as u64);
             }
-            call::TICKS => self.regs.answer(ticks()),
+            call::TICKS => self.regs.answer2(ticks(), crate::cpu::clock_added()),
             call::PASS => {
                 if self.passed.len() < 64 {
                     self.passed.push(a as u8);

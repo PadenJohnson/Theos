@@ -101,6 +101,11 @@ pub fn now_us() -> u64 {
     (timestamp() as u128 * 1_000_000 / freq() as u128) as u64
 }
 
+/// What's added to the counter after a sleep that starts it again (nothing: there's none here).
+pub fn clock_added() -> u64 {
+    0
+}
+
 /// Whether `now_us` can answer at once (always, here: the counter's frequency is given).
 pub fn us_known() -> bool {
     true

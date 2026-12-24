@@ -57,22 +57,22 @@ pub fn kernel_build(data: &[u8]) -> Option<Build> {
     if data.len() < 64 || &data[..4] != b"\x7FELF" {
         return None;
     }
+    // What follows a mark, up to its `;`, as a name and a number. (The first that says so: a
+    // kernel may have the mark's letters by themselves too, as this function does.)
+    let said = |tag: &[u8]| {
+        data.windows(tag.len()).enumerate().filter(|(_, w)| *w == tag).find_map(|(at, _)| {
+            let rest = &data[at + tag.len()..];
+            let end = rest.iter().take(80).position(|&b| b == b';')?;
+            let (name, number) = core::str::from_utf8(&rest[..end]).ok()?.rsplit_once(':')?;
+            Some((String::from(name), number.parse::<u64>().ok()?))
+        })
+    };
     // (Its mark, or the mark kernels had before 16 December 2026, under Theos's old name:
-    // see `stamp::KERNEL_MARK_OLD`. Both are thirteen letters.)
-    let at = [b"THEOS-KERNEL:", b"SOLON-KERNEL:"].iter().find_map(|tag| data.windows(tag.len()).position(|w| w == *tag))? + 13;
-    let end = data[at..].iter().take(80).position(|&b| b == b';')? + at;
-    let text = core::str::from_utf8(&data[at..end]).ok()?;
-    let (id, time) = text.rsplit_once(':')?;
+    // see `stamp::KERNEL_MARK_OLD`.)
+    let (id, time) = said(b"THEOS-KERNEL:").or_else(|| said(b"SOLON-KERNEL:"))?;
     // (Its version and build number, where it's a kernel from 0.9 on.)
-    let (version, number) = (|| {
-        let tag = b"THEOS-VERSION:";
-        let at = data.windows(tag.len()).position(|w| w == tag)? + tag.len();
-        let end = data[at..].iter().take(40).position(|&b| b == b';')? + at;
-        let (v, n) = core::str::from_utf8(&data[at..end]).ok()?.split_once(':')?;
-        Some((String::from(v), n.parse().ok()?))
-    })()
-    .unwrap_or((String::new(), 0));
-    Some(Build { id: String::from(id), time: time.parse().ok()?, version, number })
+    let (version, number) = said(b"THEOS-VERSION:").unwrap_or((String::new(), 0));
+    Some(Build { id, time, version, number: number as u32 })
 }
 
 /// Whether a kernel file runs on this kind of processor (its ELF header's machine: a PC's
@@ -90,7 +90,7 @@ pub fn find(usb: &mut Usb) -> Vec<(Candidate, Vec<u8>)> {
         let Ok(top) = usb.list(s.drive, s.vol, &root) else { continue };
         let Some(boot) = top.into_iter().find(|e| e.is_dir && e.name.eq_ignore_ascii_case("boot")) else { continue };
         let Ok(files) = usb.list(s.drive, s.vol, &boot) else { continue };
-        let Some(k) = files.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case("kernel") && e.size < 64 * 1024 * 1024) else { continue };
+        let Some(k) = files.into_iter().find(|e| !e.is_dir && e.name.eq_ignore_ascii_case("kernel") && e.size <= fs::MAX_FILE) else { continue };
         let Ok(data) = usb.read_file(s.drive, s.vol, &k) else { continue };
         if !for_this_processor(&data) {
             kprintln!("update: the Theos on \"{}\" is for another kind of computer (PC or Raspberry Pi); left alone", s.label);

@@ -311,6 +311,11 @@ fn tsc() -> u64 {
     (unsafe { _rdtsc() }).wrapping_add(TSC_OFFSET.load(Relaxed))
 }
 
+/// What's added to the counter: the apps, which read it for themselves, add it too.
+pub fn clock_added() -> u64 {
+    TSC_OFFSET.load(Relaxed)
+}
+
 /// Just before deep sleep.
 pub fn before_sleep() {
     TSC_AT_SLEEP.store(tsc(), Relaxed);

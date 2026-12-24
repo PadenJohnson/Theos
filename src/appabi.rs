@@ -26,7 +26,8 @@ pub mod call {
     /// (bytes) -> where the new memory starts, 0 if the app has had its share. (0) -> how
     /// many more bytes it may have.
     pub const GROW: u64 = 2;
-    /// (where to put an `Event`): waits until there is one.
+    /// (where to put an `Event`): waits until there is one -> its kind, and what's added to the
+    /// processor's counter now (`TICKS`).
     pub const EVENT: u64 = 3;
     /// (pixels, width, height): the app's picture (0x00RRGGBB, a row after another) goes
     /// into its window. Theos copies it, so the app may draw the next straight away.
@@ -44,7 +45,9 @@ pub mod call {
     /// (buffer, room) -> the clipboard's length in bytes; as much of it as fits is copied
     /// (whole characters).
     pub const PASTE: u64 = 9;
-    /// -> Theos's ticks since it started (100 a second; the ticks events speak in).
+    /// -> Theos's ticks since it started (100 a second; the ticks events speak in), and what's
+    /// to be added to the processor's counter for its time: a PC's starts from nought again
+    /// after a deep sleep or a hibernation, and time mustn't go back.
     pub const TICKS: u64 = 10;
     /// (scancode): a key the app has no use for; the desktop does what it does with it
     /// (Esc closes the window).
