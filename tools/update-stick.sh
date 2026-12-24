@@ -27,7 +27,9 @@
 # Raspberry Pi's stick EFI/BOOT/BOOTAA64.EFI) is replaced by the one tools/make-usb.sh
 # --kernels built: copied in beside the old one, checked, then switched; the old one is kept
 # on the stick as grubx64.old (BOOTAA64.old) and in ~/.cache/theos-stick-backup. A stick
-# that starts by Limine has no such file and is left alone.
+# that starts by Limine has no such file and is left alone. A new loader gets boot/loader.txt
+# beside it, 4 KB it writes its steps into at each start by UEFI (loader/src/trail.rs), so a
+# start that never comes back can be read here afterwards; without that file it writes nothing.
 # Nothing else on THEOSBOOT is touched, and THEOS is never written. The log the stick carries is copied out first (to
 # $THEOS_STICK_LOGS, default ~/.cache/theos-stick-logs) so the last test run isn't lost.
 # Both partitions are unmounted at the end, so the stick can be pulled out straight away.
@@ -129,13 +131,13 @@ fi
 # from before a sleep and from "Check this computer", and an older one from before the
 # rename if it's still there.)
 here=()
-for n in THEOSLOG.TXT LASTLOG.TXT SLEEPLOG.TXT CHECKUP.TXT SOLONLOG.TXT; do [ -f "$mnt/$n" ] && here+=("$n"); done
+for n in THEOSLOG.TXT LASTLOG.TXT SLEEPLOG.TXT CHECKUP.TXT SOLONLOG.TXT boot/loader.txt; do [ -f "$mnt/$n" ] && here+=("$n"); done
 if [ ${#here[@]} -gt 0 ] && [ -z "$test_dir" ]; then
   mkdir -p "$logs"
   last=$(ls -1dt "$logs"/*/ 2>/dev/null | head -1) # the newest kept
   new=0
   for n in "${here[@]}"; do
-    if [ -z "$last" ] || ! cmp -s "$mnt/$n" "$last/$n"; then new=1; fi
+    if [ -z "$last" ] || ! cmp -s "$mnt/$n" "$last/${n##*/}"; then new=1; fi
   done
   if [ $new = 1 ]; then
     dest="$logs/$(date +%Y-%m-%d_%H%M%S)"
@@ -179,6 +181,7 @@ new_loader() {
     cp "$src" "$mnt/THEOS-SECURE-BOOT.new" && sync && cmp -s "$src" "$mnt/THEOS-SECURE-BOOT.new" && mv "$mnt/THEOS-SECURE-BOOT.new" "$mnt/THEOS-SECURE-BOOT.efi" && sync
     rm -f "$mnt/THEOS-SECURE-BOOT.new"
   fi
+  [ -f "$mnt/boot/loader.txt" ] || { head -c 4096 /dev/zero | tr '\0' ' ' > "$mnt/boot/loader.txt" && sync; }
   say "the stick has Theos's new boot loader (the one it had is beside it as $name.old); with Secure Boot on, a PC asks once to accept it"
 }
 new_loader

@@ -1,0 +1,23 @@
+# A firmware with old computers' faults, for trying Theos's boot loader in a virtual machine
+# (tools/oldfirmware/try.sh). A UEFI program of its own workspace; it's never on a stick.
+[workspace]
+
+[package]
+name = "oldfirmware"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "oldfirmware"
+path = "src/main.rs"
+test = false
+bench = false
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+
+[profile.dev]
+panic = "abort"
