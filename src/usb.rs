@@ -1878,11 +1878,11 @@ impl Usb {
     /// folder "Theos copy test" with a few files in it (the way Files' Copy to adds them),
     /// each read back and compared. Drives Theos only reads say why. Returns how many failed.
     pub fn self_test_copy_to(&mut self) -> usize {
-        let vols: Vec<(u32, usize, String, &'static str, Option<&'static str>)> = self
+        let vols: Vec<(u32, usize, String, &'static str, Option<String>)> = self
             .drives
             .iter()
             .filter(|d| !d.is_boot && !d.is_disc() && !d.is_internal())
-            .flat_map(|d| d.volumes.iter().enumerate().map(move |(i, v)| (d.id, i, d.name.clone(), v.kind.name(), v.read_only_reason())))
+            .flat_map(|d| d.volumes.iter().enumerate().map(move |(i, v)| (d.id, i, d.name.clone(), v.kind.name(), v.read_only_reason().map(String::from))))
             .collect();
         let mut bad = 0;
         let mut tried = 0;

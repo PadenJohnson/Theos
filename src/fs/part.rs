@@ -6,7 +6,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{exfat, ext4, fat, told, BlockDev, FsError};
+use super::{exfat, fat, told, BlockDev, FsError};
 use crate::parts::{ask_values, Value};
 
 fn ask(dev: &mut dyn BlockDev, total: u64, function: &str, more: Vec<Value>) -> Result<Value, FsError> {
@@ -39,7 +39,7 @@ pub fn partitions(dev: &mut dyn BlockDev, total: u64) -> Vec<(u64, u64)> {
         || b0.get(3..11) == Some(b"-FVE-FS-")
         || told::is_its("iso", true, dev, 0)
         || told::is_its("udf", true, dev, 0)
-        || b0.get(510..512) != Some(&[0x55, 0xAA]) && (super::head_2k(dev, 0).is_some_and(|h| ext4::is_ext(&h[1024..2048])) || told::is_its("mac", false, dev, 0));
+        || b0.get(510..512) != Some(&[0x55, 0xAA]) && (told::is_its("linux", false, dev, 0) || told::is_its("mac", false, dev, 0));
     if one {
         return vec![(0, total)];
     }

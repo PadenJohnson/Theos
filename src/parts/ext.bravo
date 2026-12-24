@@ -9,6 +9,8 @@
 -- for step as Theos's Rust read them before (`tools/bravotest` holds it against that).
 
 use machine
+use drive
+use "volume"
 
 -- ---- bytes ------------------------------------------------------------------------------------
 
@@ -30,39 +32,6 @@ end
 -- Two halves of 32 bits as one number of 64 (past 63 bits it's below nought).
 function both(low: whole, high: whole) returns whole
     return bits_or(low, shift_left(high, 32))
-end
-
--- Seconds since 1970 as FAT writes a time (0 outside the years it has, 1980 to 2107).
-function unix_to_fat(secs: whole) returns whole
-    -- (Before 1970 is before FAT's years.)
-    if secs < 0 then
-        return 0
-    end
-    let days = secs div 86400
-    let rem = secs mod 86400
-    let h = rem div 3600
-    let m = (rem mod 3600) div 60
-    let s = rem mod 60
-    -- (Days to a date: Howard Hinnant's civil_from_days.)
-    let z = days + 719468
-    let era = z div 146097
-    let doe = z mod 146097
-    let yoe = (doe - doe div 1460 + doe div 36524 - doe div 146096) div 365
-    let doy = doe - (365 * yoe + yoe div 4 - yoe div 100)
-    let mp = (5 * doy + 2) div 153
-    let d = doy - (153 * mp + 2) div 5 + 1
-    var mo = mp + 3
-    if mp >= 10 then
-        mo = mp - 9
-    end
-    var y = yoe + era * 400
-    if mo <= 2 then
-        y = y + 1
-    end
-    if y < 1980 or y >= 2108 then
-        return 0
-    end
-    return (y - 1980) * 33554432 + mo * 2097152 + d * 65536 + h * 2048 + m * 32 + s div 2
 end
 
 -- ---- the volume ---------------------------------------------------------------------------------
@@ -250,33 +219,19 @@ function inode_facts(ino: list of byte) returns Inode
     )
 end
 
--- The same of several inodes one after another (those of a folder's names, so many bytes
--- each): three numbers for each. The first says what's shown of it (0: nothing, it's
--- neither a file nor a folder, or it's encrypted; 1: a file; 2: a folder), then its length
--- (a folder's is 0), and when it was changed.
-function listed(inodes: list of byte, inode_size: whole) returns list of whole
-    var out: list of whole = []
-    var at = 0
-    while at + inode_size <= count(inodes)
-        let kind = g16(inodes, at) div 4096
-        var shown = 0
-        if bits_and(g32(inodes, at + 32), 2048) is 0 then
-            if kind is 8 then
-                shown = 1
-            else if kind is 4 then
-                shown = 2
-            end
-        end
-        var size = 0
-        if shown is 1 then
-            size = both(g32(inodes, at + 4), g32(inodes, at + 108))
-        end
-        add(change out, shown)
-        add(change out, size)
-        add(change out, unix_to_fat(g32(inodes, at + 16)))
-        at = at + inode_size
+-- What's shown of the file whose inode begins at `at`: 1, a file; 2, a folder; 0, nothing
+-- (it's neither, or it's encrypted).
+function shown(d: list of byte, at: whole) returns whole
+    if bits_and(g32(d, at + 32), 2048) is not 0 then
+        return 0
     end
-    return out
+    let kind = g16(d, at) div 4096
+    if kind is 8 then
+        return 1
+    else if kind is 4 then
+        return 2
+    end
+    return 0
 end
 
 -- Where a file's blocks are to be found (for a file whose data isn't inside its inode:
@@ -324,26 +279,28 @@ function block_numbers(list: list of byte) returns list of whole
     return out
 end
 
--- A file's blocks, known one by one, joined into runs. `numbers` holds block numbers, four
--- bytes each (0: a hole): the file's blocks from `first` on. `before` is the run the
--- blocks before them ended with (three numbers; none: there's no run yet). Three numbers a
--- run: its first block within the file, how many, and where they are on the volume (-1: a
--- hole, which reads as noughts). A block joins the run before it when it follows on, in
--- the file and on the volume: so the first run given back is `before`, grown or as it was.
-function join_blocks(numbers: list of byte, first: whole, before: list of whole) returns list of whole
-    var out: list of whole = []
+-- A file's blocks, known one by one, joined onto its runs so far. `numbers` holds block
+-- numbers, four bytes each (0: a hole), and the first `upto` of them are the file's blocks
+-- from `first` on. Three numbers a run: its first block within the file, how many, and where
+-- they are on the volume (-1: a hole, which reads as noughts). A block joins the run before
+-- it when it follows on, in the file and on the volume.
+function joined(change out: list of whole, numbers: list of byte, upto: whole, first: whole)
     -- (The run being grown is kept in three names until it ends. `many` 0: there's none.)
     var start = 0
     var many = 0
     var place = 0
-    if count(before) >= 3 then
-        start = before[1]
-        many = before[2]
-        place = before[3]
+    let had = count(out)
+    if had >= 3 then
+        start = out[had - 2]
+        many = out[had - 1]
+        place = out[had]
+        remove(change out, had)
+        remove(change out, had - 1)
+        remove(change out, had - 2)
     end
     var next = first
     var at = 0
-    while at + 4 <= count(numbers)
+    repeat upto times
         var phys = g32(numbers, at)
         if phys is 0 then
             phys = -1
@@ -376,7 +333,6 @@ function join_blocks(numbers: list of byte, first: whole, before: list of whole)
         add(change out, many)
         add(change out, place)
     end
-    return out
 end
 
 -- A node of an extent tree (in the inode, or a block of its own). `ok` false: it isn't one.

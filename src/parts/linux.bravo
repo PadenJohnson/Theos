@@ -1,0 +1,1172 @@
+-- ext2, ext3 and ext4: Linux's own file systems. USB drives formatted on Linux, the disks of
+-- a Linux PC, and the disks of a home NAS (a Synology or QNAP box set up with ext4, usually
+-- inside a Linux RAID). The volume read from end to end, and files and folders added to it.
+--
+-- The volume is split into block groups, each with a table of inodes (one per file or
+-- folder: its kind, size, times and where its data is). A file's data is found through an
+-- extent tree (ext4: runs of blocks) or, on ext2 and ext3, through block maps (lists of
+-- blocks, then lists of lists). A folder's data is a list of names and inode numbers (big
+-- folders add an index, which isn't needed to read them all). Small files and folders can
+-- live inside the inode itself ("inline data").
+--
+-- Not shown: names starting with a dot (Linux's hidden files: settings, caches), the
+-- "lost+found" folder, links, devices, and files encrypted with Linux's fscrypt. A volume
+-- that wasn't put away properly may have its newest changes still in its journal, which
+-- isn't read; everything written before that is.
+--
+-- Adding is all that's done to such a drive: nothing that's there is changed or deleted. And
+-- only on a volume that was put away properly (its journal empty, nothing to recover) and
+-- uses nothing Theos doesn't keep right (quotas, bigalloc, snapshots...). While adding, the
+-- volume is marked "not clean" and marked clean again at the end, so if the power goes in
+-- between, Linux checks it before using it. Everything Linux checks is kept: the bitmaps and
+-- the counts of free blocks and inodes, and with "metadata_csum" every checksum. Where a
+-- name will go is worked out before anything is taken, so a folder Theos can't add to is
+-- refused with nothing changed. What's written goes in the order it always did
+-- (`tools/bravotest` holds every byte of the disk, and what's on it when the power goes part
+-- way, to the Rust that did this before).
+--
+-- One of the kernel's parts, which `src/fs/told.rs` asks (`volume.bravo` says what). What the
+-- bytes mean is in `ext.bravo`, and what's written worked out in `extwrite.bravo`: here the
+-- blocks are read and written, and the trees followed.
+
+use machine
+use drive
+use "volume"
+use "ext"
+use "extwrite"
+
+-- An open volume: its sizes and features, how long the drive's own blocks are, and how many
+-- files are being added a piece at a time (the volume stays marked "not clean" meanwhile).
+record Volume
+    geo: Geometry
+    device_block: whole
+    staging: whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+function recognised() returns truth
+    if have d = read_drive(1024, 1024) then
+        return is_ext(d)
+    end
+    return false
+end
+
+function mounted(sectors: whole, block: whole) returns maybe Mounted
+    if have d = read_drive(1024, 1024) then
+        -- (Nothing: it isn't one, or it has what can't be read: compression, an old ext2
+        -- patch, or a journal device.)
+        if have geo = ext_geometry(d) then
+            var said = ""
+            if geo.unclean then
+                said = "ext4: \"{geo.label}\" wasn't put away properly; its newest changes may still be in its journal"
+            end
+            return Mounted(
+                volume: Volume(geo: geo, device_block: block, staging: 0),
+                label: geo.label,
+                size: geo.size,
+                root: Entry(name: "", folder: true, size: 0, first: 2, place: [], changed: 0),
+                said: said,
+            )
+        end
+    end
+    return nothing
+end
+
+-- 4 for ext4 (extents, 64-bit or flexible groups), 3 for ext3 (a journal), else 2.
+function kind(v: Volume) returns whole
+    return v.geo.version
+end
+
+-- ---- reading --------------------------------------------------------------------------------------
+
+-- `n` bytes from a place, out of the volume's block they're in (read whole: the next that's
+-- wanted is likely in it too; or by themselves, where a drive can't read all of that).
+function piece_at(geo: Geometry, at: whole, n: whole) returns list of byte can fail
+    let within = at mod geo.block
+    if at >= 0 and within + n <= geo.block then
+        if have b = read_drive(at - within, geo.block) then
+            return bytes_at(b, within + 1, n)
+        end
+    end
+    return try taken(at, n)
+end
+
+-- Block `b` of the volume (one past what a volume can have: damaged).
+function block_at(geo: Geometry, b: whole) returns list of byte can fail
+    if b < 0 or b > 4611686018427387904 div geo.block then
+        fail "a block that can't be"
+    end
+    return try taken(b * geo.block, geo.block)
+end
+
+-- The first block of group `g`'s table of inodes.
+function table_of(geo: Geometry, g: whole) returns whole can fail
+    if not below64(g, geo.groups) then
+        fail "a group that isn't there"
+    end
+    return inode_table(try piece_at(geo, descriptor_place(geo, g), geo.desc_size))
+end
+
+-- Where on the volume that begins, in bytes; and where inode `n` lies.
+function table_place(geo: Geometry, g: whole) returns whole can fail
+    let b = try table_of(geo, g)
+    if b < 0 or b > 4611686018427387904 div geo.block then
+        fail "a table of inodes that can't be where it's said to be"
+    end
+    return b * geo.block
+end
+
+function inode_place(geo: Geometry, n: whole) returns whole can fail
+    if n <= 0 then
+        fail "an inode that can't be"
+    end
+    return try table_place(geo, (n - 1) div geo.inodes_per_group) + ((n - 1) mod geo.inodes_per_group) * geo.inode_size
+end
+
+function inode_of(geo: Geometry, n: whole) returns list of byte can fail
+    return try piece_at(geo, try inode_place(geo, n), geo.inode_size)
+end
+
+-- How long a file's map may be, in numbers (three a run): a million runs, which is a file of
+-- four gigabytes with no two of its blocks together. A damaged volume's lists that name one
+-- another can say far more, and would take all the memory there is.
+let longest_map = 3000000
+
+-- ext2/ext3: an indirect block (`depth` levels of lists above the data).
+function mapped(geo: Geometry, at: whole, depth: whole, change next: whole, blocks: whole, change out: list of whole) can fail
+    let per = geo.block div 4
+    if at is 0 then
+        -- (A hole the size of everything below this list.)
+        var below = 1
+        repeat depth times
+            below = below * per
+        end
+        next = next + below
+        return
+    end
+    let list = try block_at(geo, at)
+    if depth is 1 then
+        -- (As many of its numbers as the file still has blocks.)
+        let n = min(per, max(blocks - next, 0))
+        joined(change out, list, n, next)
+        next = next + n
+        if count(out) > longest_map then
+            fail "it's too big"
+        end
+        return
+    end
+    for each b in block_numbers(list)
+        if next >= blocks then
+            leave
+        end
+        try mapped(geo, b, depth - 1, change next, blocks, change out)
+    end
+end
+
+-- ext4: a node of the extent tree (in the inode, or a block of its own).
+function branches(geo: Geometry, node: list of byte, change out: list of whole, level: whole) can fail
+    if level > 8 then
+        fail "a tree that's too deep"
+    end
+    let n = extent_node(node)
+    if not n.ok then
+        fail "a node that isn't one"
+    end
+    if n.leaf then
+        for each x in n.runs
+            add(change out, x)
+        end
+        if count(out) > longest_map then
+            fail "it's too big"
+        end
+    else
+        for each b in n.children
+            try branches(geo, try block_at(geo, b), change out, level + 1)
+        end
+    end
+    -- (It said it had more entries than there's room for: damaged, once those before have
+    -- been gone through.)
+    if n.short then
+        fail "a node that says it has more in it than there's room for"
+    end
+end
+
+-- A file's blocks, as runs in their order: for each its first block within the file, how
+-- many, and where they are (-1: not written yet, or a hole).
+function runs_in(geo: Geometry, ino: list of byte) returns list of whole can fail
+    let m = file_map(ino, geo.block)
+    var out: list of whole = []
+    if m.tree then
+        try branches(geo, m.node, change out, 0)
+    else
+        -- The first twelve blocks' numbers are in the inode, the rest in lists, and lists of
+        -- lists.
+        var next = count(m.node) div 4
+        joined(change out, m.node, next, 0)
+        for depth from 1 to 3
+            if next < m.blocks then
+                try mapped(geo, m.lists[depth], depth, change next, m.blocks, change out)
+            end
+        end
+    end
+    return in_order(out)
+end
+
+function number_of(place: list of whole, first: whole) returns whole
+    if count(place) > 0 then
+        return low_bits(place[1], 32)
+    end
+    return first
+end
+
+-- The files and folders among some names, with what their inodes say of them. (Not links,
+-- devices, or what's encrypted; and not one whose inode can't be read.) The inodes are read
+-- 32 KB of their group's table at a time: a folder's files mostly have theirs together, and
+-- a drive takes about as long for that as for one.
+function add_shown(geo: Geometry, change out: list of Entry, names: list of Named)
+    let table_long = geo.inodes_per_group * geo.inode_size
+    var group = -1
+    var table = -1
+    var here = -1
+    var near: list of byte = []
+    for each e in names
+        let g = (e.inode - 1) div geo.inodes_per_group
+        if g is not group then
+            group = g
+            here = -1
+            table = try table_place(geo, g) else -1
+        end
+        if table < 0 then
+            skip
+        end
+        let o = ((e.inode - 1) mod geo.inodes_per_group) * geo.inode_size
+        let from = o - o mod 32768
+        if from is not here then
+            here = from
+            near = read_drive(table + from, min(32768, table_long - from)) or else []
+        end
+        var ino = near
+        var at = o - from
+        if at + geo.inode_size > count(near) then
+            -- (Not all of those could be read, or it lies over two: by itself.)
+            ino = read_drive(table + o, geo.inode_size) or else []
+            at = 0
+            if count(ino) is 0 then
+                skip
+            end
+        end
+        let is_what = shown(ino, at)
+        if is_what > 0 then
+            var size = 0
+            if is_what is 1 then
+                size = both(g32(ino, at + 4), g32(ino, at + 108))
+            end
+            add(
+                change out,
+                Entry(
+                    name: e.name,
+                    folder: is_what is 2,
+                    size: size,
+                    first: e.inode,
+                    place: [],
+                    changed: unix_to_fat(g32(ino, at + 16)),
+                ),
+            )
+        end
+    end
+end
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    let geo = v.geo
+    let ino = try inode_of(geo, number_of(place, first))
+    let f = inode_facts(ino)
+    if f.kind is not 4 then
+        fail "it isn't a folder"
+    end
+    let typed = bits_and(geo.incompat, 2) is not 0
+    var out: list of Entry = []
+    if f.inline then
+        -- (Folders inside their inode start with the number of the one above; then names, as
+        -- in a block.)
+        let d = inline_data(ino)
+        if count(d) > 4 then
+            add_shown(geo, change out, dir_names(bytes_at(d, 5, count(d) - 4), count(d), typed))
+        end
+        return out
+    end
+    var long = 268435456
+    if not below64(268435456, f.size) then
+        long = f.size
+    end
+    let runs = try runs_in(geo, ino)
+    let step = max(1048576 div geo.block, 1) * geo.block
+    var at = 0
+    while at < long
+        let n = min(step, long - at)
+        add_shown(
+            geo,
+            change out,
+            dir_names(try read_runs(geo.block, runs, at, n), geo.block, typed),
+        )
+        at = at + n
+    end
+    return out
+end
+
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    let ino = try inode_of(v.geo, number_of(place, first))
+    let f = inode_facts(ino)
+    if f.size < 0 then
+        fail "a file longer than can be"
+    end
+    if f.inline then
+        return [-2, 1048576, f.size]
+    end
+    return lies_of(v.geo.block, try runs_in(v.geo, ino), f.size, f.size)
+end
+
+-- The `k`th megabyte of a file that has to be asked for: one inside its inode (noughts past
+-- what's there, in a damaged one that says it's longer), or one whose runs lie over one
+-- another.
+function piece(v: Volume, place: list of whole, first: whole, size: whole, k: whole) returns list of byte can fail
+    let ino = try inode_of(v.geo, number_of(place, first))
+    let f = inode_facts(ino)
+    let at = k * 1048576
+    let n = min(1048576, f.size - at)
+    if f.inline then
+        var d: list of byte = []
+        if k is 0 then
+            d = inline_data(ino)
+        end
+        if count(d) >= n then
+            return bytes_at(d, 1, n)
+        end
+        return d & noughts(n - count(d))
+    end
+    return try read_runs(v.geo.block, try runs_in(v.geo, ino), at, n)
+end
+
+-- ---- what's needed while adding -----------------------------------------------------------------------
+
+-- The superblock as it is now, the number the volume's checksums start from, and the
+-- volume's sizes as it says them.
+record Super
+    raw: list of byte
+    seed: whole
+    geo: Geometry
+end
+
+function super_now() returns Super can fail
+    let raw = try taken(1024, 1024)
+    if have geo = ext_geometry(raw) then
+        return Super(raw: raw, seed: seed_of(raw), geo: geo)
+    end
+    fail "a superblock that isn't as it should be"
+end
+
+-- Why Theos won't add files here ("": it will).
+function refused(v: Volume) returns text
+    let raw = read_drive(1024, 1024) or else []
+    if count(raw) is 0 then
+        return "can't be read"
+    end
+    let why = refusal(raw, v.staging, v.geo.block, v.device_block)
+    if why is 0 then
+        return ""
+    else if why is 1 then
+        return "Linux didn't put it away properly (it needs checking on Linux first)"
+    else if why is 2 then
+        return "it uses something Theos can't keep right when writing (quotas or the like)"
+    end
+    return "it's an old or unusual kind Theos only reads"
+end
+
+-- Free space for new files (what's free less the part kept back for Linux's own use).
+function free(v: Volume) returns whole can fail
+    return room_for_files((try super_now()).raw, v.geo.block)
+end
+
+function descriptor_of(s: Super, g: whole) returns list of byte can fail
+    return try piece_at(s.geo, descriptor_place(s.geo, g), s.geo.desc_size)
+end
+
+function put_block(geo: Geometry, b: whole, d: list of byte) can fail
+    try write_at(b * geo.block, d)
+end
+
+-- Take a free inode (in the parent folder's group if it has one): `ino`.
+function take_inode(change s: Super, near: whole, folder: truth, change ino: whole) can fail
+    for k from 0 to s.geo.groups - 1
+        let g = (near + k) mod s.geo.groups
+        let d = try descriptor_of(s, g)
+        let w = inodes_where(s.geo, s.raw, d)
+        if w.free > 0 then
+            -- (A group whose inodes were never used has no bitmap to read: it's made.)
+            var map: list of byte = []
+            if not w.fresh then
+                map = try taken(w.at, s.geo.block)
+            end
+            let t = inode_taken(s.geo, s.raw, s.seed, d, map, g, folder)
+            if t.found then
+                try write_at(w.at, t.bitmap)
+                try write_at(descriptor_place(s.geo, g), t.desc)
+                s.raw = t.sb
+                ino = t.number
+                return
+            end
+        end
+    end
+    fail "it's full"
+end
+
+-- Take `n` free blocks, in as few runs as there are (two numbers each: the first, how many),
+-- starting from block `skipped` of group `near`, then other groups'.
+function take_near(change s: Super, near: whole, skipped: whole, n: whole) returns list of whole can fail
+    if not enough_free(s.raw, n) then
+        fail "it's full"
+    end
+    var out: list of whole = []
+    var left = n
+    var rounds = s.geo.groups
+    if skipped > 0 then
+        rounds = rounds + 1
+    end
+    for k from 0 to rounds - 1
+        if left <= 0 then
+            leave
+        end
+        let g = (near + k) mod s.geo.groups
+        let d = try descriptor_of(s, g)
+        let w = blocks_where(s.geo, s.raw, d)
+        if w.free is 0 then
+            skip
+        end
+        var map: list of byte = []
+        if w.fresh then
+            map = fresh_block_bitmap(s.geo, s.raw, g, d)
+        else
+            map = try taken(w.at, s.geo.block)
+        end
+        -- (The run the blocks so far ended with goes too: these join it when they follow on.)
+        var before: list of whole = []
+        let had = count(out)
+        if had >= 2 then
+            before = [out[had - 1], out[had]]
+            remove(change out, had)
+            remove(change out, had - 1)
+        end
+        var from = 0
+        if k is 0 then
+            from = skipped
+        end
+        let t = blocks_taken(s.geo, s.raw, s.seed, d, map, g, from, left, before)
+        out = out & t.runs
+        if t.taken > 0 then
+            left = left - t.taken
+            try write_at(w.at, t.bitmap)
+            try write_at(descriptor_place(s.geo, g), t.desc)
+            s.raw = t.sb
+        end
+    end
+    if left > 0 then
+        fail "it's full"
+    end
+    return out
+end
+
+-- The same, put in `runs` (for who has something to do about it when there are none).
+function take_into(change s: Super, near: whole, n: whole, change runs: list of whole) can fail
+    runs = try take_near(change s, near, 0, n)
+end
+
+-- Take `n` free blocks starting from block `goal` (the first free ones at or after it in its
+-- group, then other groups').
+function take_from(change s: Super, goal: whole, n: whole) returns list of whole can fail
+    let along = max(goal - s.geo.first_data_block, 0)
+    let g = min(along div s.geo.blocks_per_group, s.geo.groups - 1)
+    return try take_near(change s, g, along mod s.geo.blocks_per_group, n)
+end
+
+-- Blocks marked free again (in their groups' bitmaps and counts).
+function give_back(change s: Super, runs: list of whole) can fail
+    for k from 1 to count(runs) - 1 step 2
+        var b = runs[k]
+        let upto = b + runs[k + 1]
+        while b < upto
+            let g = group_of(s.geo, b)
+            let d = try descriptor_of(s, g)
+            let w = blocks_where(s.geo, s.raw, d)
+            let f = blocks_freed(s.geo, s.raw, s.seed, d, try taken(w.at, s.geo.block), b, upto)
+            if f.next <= b then
+                fail "blocks that can't be given back"
+            end
+            try write_at(w.at, f.bitmap)
+            try write_at(descriptor_place(s.geo, g), f.desc)
+            s.raw = f.sb
+            b = f.next
+        end
+    end
+end
+
+-- An inode written, with its checksum; as it was written.
+function put_inode(s: Super, ino: whole, raw: list of byte) returns list of byte can fail
+    let sealed = sealed_inode(s.raw, s.seed, ino, raw)
+    try write_at(try inode_place(s.geo, ino), sealed)
+    return sealed
+end
+
+-- ---- where a name goes -----------------------------------------------------------------------------------
+
+-- The way down an indexed folder: the block whose names' hashes take the name (`leaf`), and
+-- the index block (`node`, its entries at `at`, `many` of `limit` used) whose entry `k`
+-- points to it; the name's hash, which hash it is, and the volume's numbers for it; and how
+-- many levels of index are below the top (0 or 1), with the top's own entry and fullness.
+record Way
+    leaf: whole
+    node: whole
+    at: whole
+    k: whole
+    many: whole
+    limit: whole
+    hash: whole
+    version: whole
+    seed: list of whole
+    levels: whole
+    top_k: whole
+    top_many: whole
+    top_limit: whole
+end
+
+-- Where a new name goes: `kind` 1, a block of a plain folder with room (`block`); 2, a new
+-- block at the end of a plain folder; 3, the block an index chose (`way`); 4, that block
+-- split first.
+record Slot
+    kind: whole
+    block: whole
+    way: maybe Way
+end
+
+-- Where on the volume a folder's block lies, by its runs (-1: nowhere).
+function lies_at(runs: list of whole, b: whole) returns whole
+    for k from 1 to count(runs) - 2 step 3
+        if b >= runs[k] and b < runs[k] + runs[k + 1] then
+            if runs[k + 2] < 0 then
+                return -1
+            end
+            return runs[k + 2] + b - runs[k]
+        end
+    end
+    return -1
+end
+
+function folder_block(geo: Geometry, runs: list of whole, b: whole) returns list of byte can fail
+    return try block_at(geo, lies_at(runs, b))
+end
+
+-- An indexed folder: the block whose hashes take `name`, and the index entry that says so.
+function way_down(s: Super, runs: list of whole, name: list of byte) returns Way can fail
+    var node = try folder_block(s.geo, runs, 0)
+    let r = index_root(node, s.raw, name)
+    if r.state is not 0 then
+        fail "it can't be written to"
+    end
+    var at = r.at
+    var node_block = 0
+    var top_k = 0
+    var top_many = 0
+    var top_limit = 0
+    for level from 0 to r.levels
+        let t = index_step(node, at, r.hash, s.geo.block)
+        if not t.ok then
+            fail "an index that isn't as it should be"
+        end
+        if level is 0 then
+            top_k = t.k
+            top_many = t.many
+            top_limit = t.limit
+        end
+        if level is r.levels then
+            return Way(
+                leaf: t.block,
+                node: node_block,
+                at: at,
+                k: t.k,
+                many: t.many,
+                limit: t.limit,
+                hash: r.hash,
+                version: r.version,
+                seed: r.seed,
+                levels: r.levels,
+                top_k: top_k,
+                top_many: top_many,
+                top_limit: top_limit,
+            )
+        end
+        node = try folder_block(s.geo, runs, t.block)
+        node_block = t.block
+        at = 8
+    end
+    fail "an index with no end"
+end
+
+-- Whether a folder can be given block `b` at its end (`map_new`).
+function can_grow(s: Super, pino: list of byte, b: whole) returns truth can fail
+    let g = growable(s.geo, pino, b)
+    var ok = g.state is 1
+    if g.state is 2 then
+        ok = leaf_has_room(try block_at(s.geo, g.place))
+    end
+    if not ok then
+        show "ext4: the folder can't be made bigger by Theos (its block map is full)"
+    end
+    return ok
+end
+
+-- Where a new name will go in a folder, worked out before anything is taken, so that a
+-- folder Theos can't add to is refused with nothing changed.
+function planned(s: Super, pino: list of byte, name: list of byte) returns Slot can fail
+    let runs = try runs_in(s.geo, pino)
+    let blocks = size_of(pino) div s.geo.block
+    if indexed(pino) then
+        let w = try way_down(s, runs, name)
+        if name_fits(s.raw, try folder_block(s.geo, runs, w.leaf), count(name)) then
+            return Slot(kind: 3, block: w.leaf, way: w)
+        end
+        -- A full index block: a level added under the top, or (one level down) split in two
+        -- with the top taking the new one. Folders deeper than that need Linux's "large
+        -- folder" feature, which Theos leaves alone.
+        if w.many >= w.limit and w.levels > 0 and w.top_many >= w.top_limit then
+            show "ext4: the folder's index is full; Theos doesn't add a third level"
+            fail "it's full"
+        end
+        if not try can_grow(s, pino, blocks) then
+            fail "it's full"
+        end
+        return Slot(kind: 4, block: w.leaf, way: w)
+    end
+    for b from 0 to blocks - 1
+        if lies_at(runs, b) >= 0 then
+            if name_fits(s.raw, try folder_block(s.geo, runs, b), count(name)) then
+                return Slot(kind: 1, block: b, way: nothing)
+            end
+        end
+    end
+    if not try can_grow(s, pino, blocks) then
+        fail "it's full"
+    end
+    return Slot(kind: 2, block: 0, way: nothing)
+end
+
+-- Whether a folder has a name already, among every name in its blocks. Those Theos doesn't
+-- show are taken too (a link's, a device's, an encrypted file's, hidden ones, "lost+found"):
+-- a second entry of a name is what Linux's checker calls damage.
+function name_there(geo: Geometry, pino: list of byte, name: list of byte) returns truth can fail
+    let blocks = pieces_of(size_of(pino), geo.block)
+    let runs = try runs_in(geo, pino)
+    for k from 1 to count(runs) - 2 step 3
+        if runs[k + 2] >= 0 then
+            for i from 0 to runs[k + 1] - 1
+                if runs[k] + i >= blocks then
+                    leave
+                end
+                if name_in(try block_at(geo, runs[k + 2] + i), name) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- ---- a folder made longer -----------------------------------------------------------------------------------
+
+-- A folder's new block, `there` on the volume, as its block `b`: the last extent grown, a
+-- new extent in the inode, or (ext2/3) a pointer.
+function map_new(change s: Super, change pino: list of byte, ino: whole, b: whole, there: whole) can fail
+    let near = (there - s.geo.first_data_block) div s.geo.blocks_per_group
+    let m = folder_mapping(s.geo, pino, b, there)
+    if m.state is 0 then
+        pino = m.inode
+    else if m.state is 1 then
+        -- Four pieces already: they move into a leaf block, and the inode points to it.
+        let leaf = (try take_near(change s, near, 0, 1))[1]
+        let l = leaf_from_inode(s.geo, s.raw, s.seed, pino, ino, leaf, b, there)
+        if count(l.leaf) is 0 then
+            fail "it's full"
+        end
+        try put_block(s.geo, leaf, l.leaf)
+        pino = l.inode
+    else if m.state is 2 then
+        -- The last leaf, or (up to four) a new leaf the inode points to.
+        let grown = leaf_grown(s.raw, s.seed, pino, ino, try block_at(s.geo, m.place), b, there)
+        if count(grown) > 0 then
+            try put_block(s.geo, m.place, grown)
+        else if leaf_wanted(pino) then
+            let leaf = (try take_near(change s, near, 0, 1))[1]
+            let l = leaf_new(s.geo, s.raw, s.seed, pino, ino, leaf, b, there)
+            try put_block(s.geo, leaf, l.leaf)
+            pino = l.inode
+        else
+            show "ext4: the folder's extent tree is full; Theos doesn't grow it further"
+            fail "it's full"
+        end
+    else if m.state is 5 then
+        -- The single indirect block (made when first needed).
+        var list = m.place
+        var had: list of byte = []
+        if list is 0 then
+            list = (try take_near(change s, near, 0, 1))[1]
+        else
+            had = try block_at(s.geo, list)
+        end
+        let l = pointer_set(s.geo, pino, had, list, b, there)
+        pino = l.inode
+        try put_block(s.geo, list, l.leaf)
+    else
+        show "ext4: the folder can't be given another block by Theos (its tree or its block map is full)"
+        fail "it's full"
+    end
+end
+
+-- A new block at the end of a folder: taken (from `goal` on; below 0: near the folder),
+-- mapped, and counted in its size. Where it is.
+function grow_folder(change s: Super, parent: whole, change pino: list of byte, b: whole, goal: whole) returns whole can fail
+    var there = 0
+    if goal >= 0 then
+        there = (try take_from(change s, goal, 1))[1]
+    else
+        there = (try take_near(change s, (parent - 1) div s.geo.inodes_per_group, 0, 1))[1]
+    end
+    try map_new(change s, change pino, parent, b, there)
+    pino = folder_grown(s.geo, pino, b)
+    return there
+end
+
+-- The name put in its folder, where `slot` says.
+function link_name(change s: Super, parent: whole, change pino: list of byte, ino: whole, name: list of byte, folder: truth, slot: Slot) can fail
+    var kind = 0
+    if bits_and(s.geo.incompat, 2) is not 0 then
+        kind = 1
+        if folder then
+            kind = 2
+        end
+    end
+    let born = generation_of(pino)
+    let runs = try runs_in(s.geo, pino)
+    let blocks = size_of(pino) div s.geo.block
+    -- (A new block goes after the folder's last, if that's free.)
+    var goal = -1
+    if blocks > 0 and lies_at(runs, blocks - 1) >= 0 then
+        goal = lies_at(runs, blocks - 1) + 1
+    end
+    if slot.kind is 1 or slot.kind is 3 then
+        let there = lies_at(runs, slot.block)
+        let d = name_added(s.raw, s.seed, parent, born, try block_at(s.geo, there), ino, name, kind)
+        if count(d) is 0 then
+            fail "a block with no room after all"
+        end
+        try put_block(s.geo, there, d)
+        return
+    end
+    if slot.kind is 2 then
+        let d = one_name_block(s.geo, s.raw, s.seed, parent, born, ino, kind, name)
+        let there = try grow_folder(change s, parent, change pino, blocks, goal)
+        try put_block(s.geo, there, d)
+        return
+    end
+    if have w = slot.way then
+        -- Linux's do_split: the block's names sorted by hash, the upper ones (up to half the
+        -- block) moved to a new block, which the index then points to.
+        let there = lies_at(runs, w.leaf)
+        let t = split_block(
+            s.geo,
+            s.raw,
+            s.seed,
+            parent,
+            born,
+            try block_at(s.geo, there),
+            w.version,
+            w.seed,
+            w.hash,
+            ino,
+            kind,
+            name,
+        )
+        if not t.ok then
+            show "ext4: the folder's names can't be split evenly (same hash)"
+            fail "names that can't be split"
+        end
+        let second = try grow_folder(change s, parent, change pino, blocks, goal)
+        try put_block(s.geo, second, t.high)
+        try put_block(s.geo, there, t.low)
+        -- The index: the upper names' hash, and the new block, after the entry that led here.
+        var node_there = lies_at(runs, w.node)
+        var node = try block_at(s.geo, node_there)
+        var at = w.at
+        var k = w.k
+        let step = index_step(node, at, w.hash, s.geo.block)
+        if not step.ok or step.many is not w.many then
+            fail "an index that isn't as it was"
+        end
+        if w.many >= w.limit then
+            let top_there = lies_at(runs, 0)
+            var top = node
+            if w.node is not 0 then
+                top = try block_at(s.geo, top_there)
+            end
+            let fresh = try grow_folder(change s, parent, change pino, blocks + 1, second + 1)
+            let g = index_grown(
+                s.geo,
+                s.raw,
+                s.seed,
+                parent,
+                born,
+                top,
+                node,
+                at,
+                k,
+                w.levels,
+                w.top_k,
+                blocks + 1,
+            )
+            if not g.ok then
+                fail "an index that can't be made bigger"
+            end
+            if count(g.other) > 0 then
+                if g.other_fresh then
+                    try put_block(s.geo, fresh, g.other)
+                else
+                    try put_block(s.geo, node_there, g.other)
+                end
+            end
+            node = g.node
+            if g.node_fresh then
+                node_there = fresh
+            end
+            at = g.at
+            k = g.k
+            try put_block(s.geo, top_there, g.root)
+            show "ext4: the folder's index got a new block"
+        end
+        let added = index_added(node, at, k, t.hash, blocks)
+        try put_block(s.geo, node_there, index_sealed(s.raw, s.seed, parent, born, added, at))
+        show "ext4: split an indexed folder block ({t.moved} names moved)"
+    end
+end
+
+-- ---- adding ----------------------------------------------------------------------------------------------------
+
+-- What's known of a new name once it's checked: its folder's number and inode, the
+-- superblock, and where the name goes.
+record New
+    parent: whole
+    pino: list of byte
+    s: Super
+    slot: Slot
+end
+
+-- Everything about a new name checked before anything is taken: the folder can be added to,
+-- the name is new, where it will go, and that the blocks it needs are free (data, blocks of
+-- pointers, and up to three for the folder).
+function check_new(v: Volume, parent: whole, name: list of byte, size: whole) returns New can fail
+    let why = refused(v)
+    if why is not "" then
+        show "ext4: not writing: {why}"
+        fail "it can't be written to"
+    end
+    if not name_fine(name) then
+        fail "a name that can't be"
+    end
+    let pino = try inode_of(v.geo, parent)
+    if not folder_takes(pino) then
+        show "ext4: Theos can't add to this folder (inline, encrypted or case-folded)"
+        fail "it can't be written to"
+    end
+    if try name_there(v.geo, pino, name) then
+        fail "that name is there already"
+    end
+    let s = try super_now()
+    if too_long(s.raw, size) then
+        fail "it's too big"
+    end
+    let slot = try planned(s, pino, name)
+    if not has_room(s.geo, s.raw, size) then
+        fail "it's full"
+    end
+    return New(parent: parent, pino: pino, s: s, slot: slot)
+end
+
+function check_into(v: Volume, parent: whole, name: list of byte, size: whole, change found: maybe New) can fail
+    found = try check_new(v, parent, name, size)
+end
+
+-- Marked "not clean" while adding; what it was before.
+function mark_busy(change s: Super, now: whole) returns whole can fail
+    let m = marked_busy(s.raw, now)
+    s.raw = m.sb
+    try write_at(1024, s.raw)
+    return m.state
+end
+
+-- Marked clean again, unless a file is still being added a piece at a time.
+function mark_done(v: Volume, change s: Super, state: whole) can fail
+    s.raw = marked_done(s.raw, state, v.staging)
+    try write_at(1024, s.raw)
+    if not flush_drive() then
+        fail "it can't be written"
+    end
+end
+
+-- A file or folder given an inode and its blocks (`given`: they're taken and written
+-- already), and its name put in its folder. `ino`: the new inode's number.
+function put_in(change s: Super, parent: whole, change pino: list of byte, change ino: whole, name: list of byte, called: text, size: whole, folder: truth, now: whole, slot: Slot, given: list of whole) can fail
+    let near = (parent - 1) div s.geo.inodes_per_group
+    let extents = bits_and(s.geo.incompat, 64) is not 0
+    let n = max(pieces_of(size, s.geo.block), 1)
+    var runs = given
+    if count(given) is 0 then
+        runs = try take_near(change s, near, 0, n)
+    end
+    -- How they'll be kept: as extents (four fit in the inode, more need a leaf block), or by
+    -- block maps.
+    let plan = file_plan(s.geo, s.raw, runs)
+    let pieces = count(plan.extents) div 3
+    if not plan.fits then
+        if count(given) is 0 then
+            try give_back(change s, runs)
+        end
+        show "ext4: the free space is in too many pieces for one file"
+        fail "it's full"
+    end
+    var why = ""
+    ino = 0
+    try take_inode(change s, near, folder, change ino) else
+        why = problem
+    end
+    if why is not "" then
+        if count(given) is 0 then
+            try give_back(change s, runs)
+        end
+        fail why
+    end
+    -- (ext2/3: block maps need blocks of pointers.)
+    var maps: list of whole = []
+    var leaf = -1
+    if extents and pieces > 4 then
+        leaf = (try take_near(change s, near, 0, 1))[1]
+    else if not extents and n > 12 then
+        maps = try take_near(change s, near, 0, map_blocks_needed(s.geo, n))
+    end
+    let born = generation(now, ino)
+    -- The data (the last block padded with noughts); a folder's is "." and "..".
+    if folder then
+        try put_block(s.geo, runs[1], first_folder_block(s.geo, s.raw, s.seed, ino, parent, born))
+    else if count(given) is 0 then
+        var from = 0
+        for k from 1 to count(runs) - 1 step 2
+            let long = runs[k + 1] * s.geo.block
+            if not write_data(runs[k] * s.geo.block, from, long) then
+                fail "it can't be written"
+            end
+            from = from + long
+        end
+    end
+    -- The inode (and the leaf block its extents go in, when there are more than four).
+    var used = n
+    if leaf >= 0 then
+        used = used + 1
+    end
+    for k from 2 to count(maps) step 2
+        used = used + maps[k]
+    end
+    let made = new_inode(
+        s.geo,
+        s.raw,
+        s.seed,
+        pino,
+        ino,
+        size,
+        now,
+        folder,
+        born,
+        used,
+        plan.extents,
+        leaf,
+    )
+    var raw = made.inode
+    if leaf >= 0 then
+        try put_block(s.geo, leaf, made.leaf)
+    end
+    if not extents then
+        let p = block_map(s.geo, raw, runs, maps)
+        if not p.ok then
+            fail "it's full"
+        end
+        raw = p.inode
+        for each w in p.written
+            try put_block(s.geo, w.block, w.data)
+        end
+    end
+    raw = try put_inode(s, ino, raw)
+    try link_name(change s, parent, change pino, ino, name, folder, slot)
+    -- The parent: changed now, and a link more for a new folder (".." points to it).
+    pino = try put_inode(s, parent, folder_touched(s.raw, pino, now, folder))
+    show "ext4: added \"{called}\" (inode {ino}, {size} bytes in {max(pieces, 1)} run(s))"
+end
+
+-- What's told of a file or folder that was added.
+function told(name: text, folder: truth, size: whole, ino: whole, now: whole) returns Entry
+    return Entry(
+        name: name,
+        folder: folder,
+        size: size,
+        first: ino,
+        place: [],
+        changed: unix_to_fat(now),
+    )
+end
+
+-- Add a file of `size` bytes (its data is the kernel's to give: `write_data`), or a folder,
+-- called `name`, to the folder at a place.
+function added(change v: Volume, place: list of whole, first: whole, long: whole, name: text, size: whole, folder: truth, now: whole) returns Entry can fail
+    let called = bytes_of_text(name)
+    var takes = size
+    if folder then
+        takes = v.geo.block
+    end
+    let c = try check_new(v, number_of(place, first), called, takes)
+    var s = c.s
+    var pino = c.pino
+    let state = try mark_busy(change s, now)
+    var why = ""
+    var ino = 0
+    try put_in(
+        change s,
+        c.parent,
+        change pino,
+        change ino,
+        called,
+        name,
+        takes,
+        folder,
+        now,
+        c.slot,
+        [],
+    ) else
+        why = problem
+    end
+    try mark_done(v, change s, state)
+    if why is not "" then
+        fail why
+    end
+    return told(name, folder, size, ino, now)
+end
+
+-- ---- adding a file a piece at a time ---------------------------------------------------------------------
+
+-- A file being added a piece at a time: its folder's number, its name and length, how long
+-- the volume's blocks are, and the blocks taken for it (the kernel writes its bytes there as
+-- they come: places and lengths in bytes, `lies`). Its name isn't in its folder yet.
+record Started
+    lies: list of whole
+    unit: whole
+    parent: whole
+    name: text
+    size: whole
+    runs: list of whole
+end
+
+function begun(change v: Volume, place: list of whole, first: whole, long: whole, name: text, size: whole, now: whole) returns Started can fail
+    let c = try check_new(v, number_of(place, first), bytes_of_text(name), size)
+    var s = c.s
+    try mark_busy(change s, now)
+    var why = ""
+    var runs: list of whole = []
+    try take_into(
+        change s,
+        (c.parent - 1) div s.geo.inodes_per_group,
+        max(pieces_of(size, s.geo.block), 1),
+        change runs,
+    ) else
+        why = problem
+    end
+    if why is "" then
+        v.staging = v.staging + 1
+    end
+    try mark_done(v, change s, state_of(s.raw))
+    if why is not "" then
+        fail why
+    end
+    var lies: list of whole = []
+    for each n in runs
+        add(change lies, n * s.geo.block)
+    end
+    return Started(
+        lies: lies,
+        unit: s.geo.block,
+        parent: c.parent,
+        name: name,
+        size: size,
+        runs: runs,
+    )
+end
+
+-- Its name put in its folder, now that all its bytes are written.
+function finished(change v: Volume, p: Started, now: whole) returns Entry can fail
+    if not flush_drive() then
+        fail "it can't be written"
+    end
+    let called = bytes_of_text(p.name)
+    var why = ""
+    var found: maybe New = nothing
+    try check_into(v, p.parent, called, 0, change found) else
+        why = problem
+    end
+    if have c = found then
+        var s = c.s
+        var pino = c.pino
+        let state = try mark_busy(change s, now)
+        v.staging = max(v.staging - 1, 0)
+        var ino = 0
+        try put_in(
+            change s,
+            c.parent,
+            change pino,
+            change ino,
+            called,
+            p.name,
+            p.size,
+            false,
+            now,
+            c.slot,
+            p.runs,
+        ) else
+            why = problem
+        end
+        if why is not "" then
+            try give_back(change s, p.runs)
+        end
+        try mark_done(v, change s, bits_or(state, 1))
+        if why is not "" then
+            fail why
+        end
+        return told(p.name, false, p.size, ino, now)
+    end
+    try aborted(change v, p)
+    fail why
+end
+
+-- The blocks given back of one that won't be finished.
+function aborted(change v: Volume, p: Started) can fail
+    var s = try super_now()
+    v.staging = max(v.staging - 1, 0)
+    try give_back(change s, p.runs)
+    try mark_done(v, change s, bits_or(state_of(s.raw), 1))
+end

@@ -1,9 +1,10 @@
-//! A file system that's read by one of the kernel's parts written in Bravo, whichever it is:
-//! CDs and DVDs (`parts/iso.bravo`, `parts/udf.bravo`), Windows' drives (`parts/ntfs.bravo`)
-//! and the Mac's (`parts/mac.bravo`). Each has the same five functions (`parts/volume.bravo` says what
-//! they are and give), and reads the volume itself, by `drive`'s one word, which is
-//! answered here. Here too: a file's bytes brought in from where the part says they lie,
-//! what was read last kept for the next asking, and reading ahead on discs.
+//! A file system that's one of the kernel's parts written in Bravo, whichever it is: CDs and
+//! DVDs (`parts/iso.bravo`, `parts/udf.bravo`), Windows' drives (`parts/ntfs.bravo`), the
+//! Mac's (`parts/mac.bravo`) and Linux's (`parts/linux.bravo`). Each has the same functions
+//! (`parts/volume.bravo` says what they are and give), and reads and writes the volume
+//! itself, by `drive`'s words, which are answered here. Here too: a file's bytes brought in
+//! from where the part says they lie, or put there; what was read last kept for the next
+//! asking; and reading ahead on discs.
 
 use alloc::collections::VecDeque;
 use alloc::string::String;
@@ -65,16 +66,23 @@ impl Lies {
 pub struct Told {
     part: &'static str,
     /// The open volume, as the part keeps it.
-    volume: Value,
+    pub(super) volume: Value,
     root: DirEntry,
     /// Discs: read ahead, and at most 64 KiB in one command.
     disc: bool,
+    /// Its folders have their files' true lengths (Windows' and the Mac's may be behind): past
+    /// one there's nothing to look for.
+    sure: bool,
     /// Where the last file's bytes are.
     last: Option<(Which, Lies)>,
     /// The last piece that was asked for: whose, which, and its bytes.
     piece: Option<(Which, u64, Vec<u8>)>,
-    /// How many bytes are free, once counted: nothing's ever written here, so it stays true.
+    /// How many bytes are free, once counted (again after anything's written).
     free: Option<u64>,
+    /// How many bytes long it is: nothing's written past it.
+    size: u64,
+    /// Why Theos won't add files to it, in the part's words (empty: it will).
+    refusal: String,
     /// What was read ahead of a file, and from where in it.
     ahead: Option<(Which, u64, Vec<u8>)>,
     kept: VecDeque<(u64, Counted<Packed<u8>>)>,
@@ -86,8 +94,70 @@ struct Drive<'a> {
     dev: &'a mut dyn BlockDev,
     kept: &'a mut VecDeque<(u64, Counted<Packed<u8>>)>,
     disc: bool,
-    /// Why the last reading that went wrong did.
+    /// Why the last reading or writing that went wrong did.
     problem: Option<FsError>,
+    /// Up to where it may be written to (0: it's only being read), and the bytes of the
+    /// file that's being added.
+    writes: u64,
+    data: &'a [u8],
+}
+
+/// A file being added a piece at a time (`Told::begin`): what the part keeps of it, and
+/// where its bytes go (places and lengths, whole pieces of `unit` bytes).
+pub struct Pending {
+    kept: Value,
+    unit: u64,
+    lies: Vec<(u64, u64)>,
+}
+
+/// How much is written in one go.
+const AT_ONCE: usize = 1 << 20;
+
+impl Drive<'_> {
+    /// Whether the last thing done went well; if not, why is remembered.
+    fn went(&mut self, r: Result<(), FsError>) -> Result<Value, String> {
+        self.problem = r.err().or(self.problem);
+        Ok(Value::Truth(r.is_ok()))
+    }
+
+    /// These bytes put on the volume; what's kept of what was there is changed with it.
+    fn write(&mut self, at: u64, d: &[u8]) -> Result<(), FsError> {
+        let end = at.checked_add(d.len() as u64).filter(|&e| e <= self.writes).ok_or(if self.writes == 0 { FsError::ReadOnly } else { FsError::Corrupt })?;
+        let ss = self.io.sector;
+        let r = if at % ss as u64 == 0 && d.len() % ss == 0 { self.io.write_sectors(self.dev, at / ss as u64, d) } else { self.io.write_at(self.dev, at, d) };
+        let ok = r.is_ok();
+        self.kept.retain_mut(|(place, b)| {
+            let had = *place + b.0.len() as u64;
+            if had <= at || *place >= end {
+                return true;
+            }
+            if ok {
+                let (from, to) = (at.max(*place), end.min(had));
+                Counted::make_mut(b).0[(from - *place) as usize..(to - *place) as usize].copy_from_slice(&d[(from - at) as usize..(to - at) as usize]);
+            }
+            ok
+        });
+        r
+    }
+
+    /// The added file's bytes from `from` on put at `at`, `n` of them (noughts past its end).
+    fn write_data(&mut self, at: u64, from: u64, n: u64) -> Result<(), FsError> {
+        let data = self.data;
+        let mut done = 0;
+        while done < n {
+            let piece = (n - done).min(AT_ONCE as u64) as usize;
+            let rest = data.get((from + done) as usize..).unwrap_or(&[]);
+            if rest.len() >= piece {
+                self.write(at + done, &rest[..piece])?;
+            } else {
+                let mut buf = rest.to_vec();
+                buf.resize(piece, 0);
+                self.write(at + done, &buf)?;
+            }
+            done += piece as u64;
+        }
+        Ok(())
+    }
 }
 
 impl Host for Drive<'_> {
@@ -96,10 +166,24 @@ impl Host for Drive<'_> {
     }
 
     fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
-        let (Some(at), Some(n), "read_drive") = (args.first().map(Value::whole), args.get(1).map(Value::whole), function) else {
-            return Err(alloc::format!("`{}` is one of the `{}` sub-language's words, which a drive doesn't answer", function, kit));
-        };
-        let (at, n) = (at as u64, n as usize);
+        let number = |k: usize| args.get(k).map_or(0, Value::whole) as u64;
+        match function {
+            "read_drive" => {}
+            "write_drive" => {
+                let r = self.write(number(0), args.get(1).map_or(&[][..], Value::bytes));
+                return self.went(r);
+            }
+            "write_data" => {
+                let r = self.write_data(number(0), number(1), number(2));
+                return self.went(r);
+            }
+            "flush_drive" => {
+                let r = self.dev.flush();
+                return self.went(r);
+            }
+            _ => return Err(alloc::format!("`{}` is one of the `{}` sub-language's words, which a drive doesn't answer", function, kit)),
+        }
+        let (at, n) = (number(0), number(1) as usize);
         if let Some((_, b)) = self.kept.iter().find(|(place, b)| *place == at && b.0.len() == n) {
             return Ok(Value::Bytes(b.clone()));
         }
@@ -148,17 +232,22 @@ fn bytes_at(io: &mut VolumeIo, dev: &mut dyn BlockDev, at: u64, n: usize, disc: 
 /// drive's reading, or the volume's not being as it should).
 fn ask(part: &str, function: &str, args: Vec<Value>, drive: &mut Drive) -> Result<Value, FsError> {
     drive.problem = None;
-    parts::ask_with(part, function, args, drive).map_err(|why| {
-        // (What the part says of itself, when it's not the drive's doing: a file that's
-        // encrypted, a map too big to go through.)
-        drive.problem.unwrap_or(if why.ends_with("it can't be read") {
-            FsError::Io
-        } else if why.ends_with("it's too big") {
-            FsError::TooBig
-        } else {
-            FsError::Corrupt
-        })
-    })
+    parts::ask_with(part, function, args, drive).map_err(|why| wrong(&why, drive.problem))
+}
+
+/// What went wrong, from what the part says of it: what it's sure of itself, then what the
+/// drive said, and else that the volume isn't as it should be.
+fn wrong(why: &str, problem: Option<FsError>) -> FsError {
+    for (said, e) in [("it can't be written to", FsError::ReadOnly), ("it's full", FsError::Full), ("that name is there already", FsError::Exists), ("it's too big", FsError::TooBig)] {
+        if why.ends_with(said) {
+            return e;
+        }
+    }
+    problem.unwrap_or(if why.ends_with("it can't be read") || why.ends_with("it can't be written") { FsError::Io } else { FsError::Corrupt })
+}
+
+fn text_value(t: &str) -> Value {
+    Value::Text(Counted::new(String::from(t)))
 }
 
 fn whole(v: &Value, n: usize) -> i64 {
@@ -190,6 +279,11 @@ fn entry_of(v: Value) -> DirEntry {
     }
 }
 
+/// A file's or a folder's place, number and length, as the part's functions take them.
+fn place_of(e: &DirEntry) -> Vec<Value> {
+    vec![Value::of_items(e.loc.iter().map(|&n| Value::Whole(n as i64)).collect()), Value::Whole(e.first_cluster as i64), Value::Whole(e.size as i64)]
+}
+
 /// How `io` reads a volume for this part: discs by their sectors of 2048 bytes, whatever the
 /// drive's own blocks are (none: the drive's can't make those up).
 fn sectors(dev: &dyn BlockDev, start: u64, disc: bool) -> Option<VolumeIo> {
@@ -203,7 +297,7 @@ fn sectors(dev: &dyn BlockDev, start: u64, disc: bool) -> Option<VolumeIo> {
 /// Whether the volume at device block `start` is one that `part` reads.
 pub fn is_its(part: &'static str, disc: bool, dev: &mut dyn BlockDev, start: u64) -> bool {
     let Some(mut io) = sectors(dev, start, disc) else { return false };
-    let mut drive = Drive { io: &mut io, dev, kept: &mut VecDeque::new(), disc, problem: None };
+    let mut drive = Drive { io: &mut io, dev, kept: &mut VecDeque::new(), disc, problem: None, writes: 0, data: &[] };
     ask(part, "recognised", Vec::new(), &mut drive).is_ok_and(|v| v.truth())
 }
 
@@ -211,7 +305,7 @@ pub fn is_its(part: &'static str, disc: bool, dev: &mut dyn BlockDev, start: u64
 /// tables': `fs::part`).
 pub fn of_drive(part: &str, function: &str, args: Vec<Value>, dev: &mut dyn BlockDev) -> Result<Value, FsError> {
     let mut io = VolumeIo::new(0, dev.block_size());
-    let mut drive = Drive { io: &mut io, dev, kept: &mut VecDeque::new(), disc: false, problem: None };
+    let mut drive = Drive { io: &mut io, dev, kept: &mut VecDeque::new(), disc: false, problem: None, writes: 0, data: &[] };
     ask(part, function, args, &mut drive)
 }
 
@@ -222,15 +316,16 @@ impl Told {
         let mut io = sectors(dev, start, disc)?;
         let long = (blocks as u128 * dev.block_size() as u128 / io.sector as u128) as i64;
         let mut kept = VecDeque::new();
-        let mut drive = Drive { io: &mut io, dev, kept: &mut kept, disc, problem: None };
+        let mut drive = Drive { io: &mut io, dev, kept: &mut kept, disc, problem: None, writes: 0, data: &[] };
         let block = drive.dev.block_size() as i64;
         let m = ask(part, "mounted", vec![Value::Whole(long), Value::Whole(block)], &mut drive).ok().filter(|m| !matches!(m, Value::Nothing))?;
         let said = text(&m, 4);
         if !said.is_empty() {
             kprintln!("{}", said);
         }
-        let told = Told { part, volume: m.field(0)?.clone(), root: entry_of(m.field(3)?.clone()), disc, last: None, piece: None, free: None, ahead: None, kept };
-        Some((told, io, text(&m, 1), whole(&m, 2) as u64))
+        let size = whole(&m, 2) as u64;
+        let told = Told { part, volume: m.field(0)?.clone(), root: entry_of(m.field(3)?.clone()), disc, sure: disc || part == "linux", last: None, piece: None, free: None, size, refusal: String::new(), ahead: None, kept };
+        Some((told, io, text(&m, 1), size))
     }
 
     pub fn root(&self) -> DirEntry {
@@ -240,12 +335,90 @@ impl Told {
     fn ask(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, function: &str, of: Option<&DirEntry>, more: &[i64]) -> Result<Value, FsError> {
         let mut args = vec![self.volume.clone()];
         if let Some(e) = of {
-            args.push(Value::of_items(e.loc.iter().map(|&n| Value::Whole(n as i64)).collect()));
-            args.extend([Value::Whole(e.first_cluster as i64), Value::Whole(e.size as i64)]);
+            args.extend(place_of(e));
         }
         args.extend(more.iter().map(|&n| Value::Whole(n)));
-        let mut drive = Drive { io, dev, kept: &mut self.kept, disc: self.disc, problem: None };
+        self.said(io, dev, function, args)
+    }
+
+    /// Any of the part's functions that only read, handed just these.
+    pub(super) fn said(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, function: &str, args: Vec<Value>) -> Result<Value, FsError> {
+        let mut drive = Drive { io, dev, kept: &mut self.kept, disc: self.disc, problem: None, writes: 0, data: &[] };
         ask(self.part, function, args, &mut drive)
+    }
+
+    /// Which of a part's several kinds it is (Linux's: 2, 3 or 4).
+    pub fn kind(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> i64 {
+        self.ask(io, dev, "kind", None, &[]).map_or(0, |v| v.whole())
+    }
+
+    /// Whether Theos may add files here, asked of the part now (`refusal` has what it said).
+    pub fn look_at_writing(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Option<&str> {
+        self.refusal = self.ask(io, dev, "refused", None, &[]).map_or(String::from("can't be read"), |v| String::from(v.text()));
+        self.refusal()
+    }
+
+    pub fn refusal(&self) -> Option<&str> {
+        (!self.refusal.is_empty()).then_some(&self.refusal)
+    }
+
+    /// One of the part's functions that write: `more` after the volume, which may come back
+    /// changed; `data`, the bytes of a file that's added.
+    fn change(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, function: &str, more: Vec<Value>, data: &[u8]) -> Result<Value, FsError> {
+        (self.last, self.piece, self.ahead, self.free) = (None, None, None, None);
+        let mut args = vec![self.volume.clone()];
+        args.extend(more);
+        let mut drive = Drive { io, dev, kept: &mut self.kept, disc: self.disc, problem: None, writes: self.size, data };
+        let (said, volume) = parts::change_with(self.part, function, args, &mut drive);
+        let problem = drive.problem;
+        if let Some(v) = volume {
+            self.volume = v;
+        }
+        said.map_err(|why| wrong(&why, problem))
+    }
+
+    /// Add a file (`data`), or with None a folder, called `name` to folder `dir`.
+    pub fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>, now: u32) -> Result<DirEntry, FsError> {
+        let mut more = place_of(dir);
+        more.extend([text_value(name), Value::Whole(data.map_or(0, <[u8]>::len) as i64), Value::Truth(data.is_none()), Value::Whole(now as i64)]);
+        Ok(entry_of(self.change(io, dev, "added", more, data.unwrap_or(&[]))?))
+    }
+
+    /// Start adding a file of `len` bytes a piece at a time: its space is taken now, its name
+    /// put in its folder by `finish`.
+    pub fn begin(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, len: u64, now: u32) -> Result<Pending, FsError> {
+        let mut more = place_of(dir);
+        more.extend([text_value(name), Value::Whole(len as i64), Value::Whole(now as i64)]);
+        let kept = self.change(io, dev, "begun", more, &[])?;
+        let lies = kept.field(0).map_or(&[][..], Value::items).chunks_exact(2).map(|r| (r[0].whole() as u64, r[1].whole() as u64)).collect();
+        Ok(Pending { unit: whole(&kept, 1) as u64, lies, kept })
+    }
+
+    /// Write `data` at `offset` (whole pieces) of a file started with `begin`.
+    pub fn write_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: &Pending, offset: u64, data: &[u8]) -> Result<(), FsError> {
+        let end = offset.saturating_add((data.len() as u64).next_multiple_of(p.unit.max(1)));
+        if p.unit == 0 || offset % p.unit != 0 || end > p.lies.iter().map(|r| r.1).sum() {
+            return Err(FsError::Io);
+        }
+        let mut drive = Drive { io, dev, kept: &mut self.kept, disc: false, problem: None, writes: self.size, data };
+        let mut at = 0; // where in the file each stretch starts
+        for &(place, long) in &p.lies {
+            let (a, z) = (offset.max(at), end.min(at + long));
+            if a < z {
+                drive.write_data(place + (a - at), a - offset, z - a)?;
+            }
+            at += long;
+        }
+        Ok(())
+    }
+
+    /// Put a file started with `begin` into its folder; or give its space back.
+    pub fn finish(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: Pending, now: u32) -> Result<DirEntry, FsError> {
+        Ok(entry_of(self.change(io, dev, "finished", vec![p.kept, Value::Whole(now as i64)], &[])?))
+    }
+
+    pub fn abort(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, p: Pending) -> Result<(), FsError> {
+        self.change(io, dev, "aborted", vec![p.kept], &[]).map(|_| ())
     }
 
     /// How much of the volume is free.
@@ -321,9 +494,7 @@ impl Told {
     }
 
     pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, offset: u64, len: usize) -> Result<Vec<u8>, FsError> {
-        // (On a disc a folder's entry has a file's true length: past it there's nothing to look
-        // for.)
-        if self.disc && offset >= file.size {
+        if self.sure && offset >= file.size {
             return Ok(Vec::new());
         }
         let lies = self.lies(io, dev, file)?;
@@ -359,6 +530,9 @@ impl Told {
     }
 
     pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry) -> Result<Vec<u8>, FsError> {
+        if self.sure && file.size == 0 {
+            return Ok(Vec::new());
+        }
         let lies = self.lies(io, dev, file)?;
         let size = lies.size();
         self.last = Some((which(file), lies));

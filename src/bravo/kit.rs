@@ -523,15 +523,22 @@ pub const FIRMWARE: Kit = Kit {
     values: &[],
 };
 
-/// A drive's volume read by the kernel's parts that read a whole file system
-/// (`parts/iso.bravo`, `udf.bravo`, `mac.bravo`, `partitions.bravo`): one word. Answered
-/// only by what mounts a volume for such a part (`fs/told.rs`), and only for that volume;
-/// anything else that asks is told there's no drive to do it with.
+/// A drive's volume read and written by the kernel's parts that are whole file systems
+/// (`parts/iso.bravo`, `mac.bravo`, `linux.bravo`...). Answered only by what mounts a volume
+/// for such a part (`fs/told.rs`), only for that volume, and written to only while something
+/// is being added or changed there; anything else that asks is told there's no drive to do
+/// it with. `write_data`: the bytes of the file that's being added, from one of them on, put
+/// at a place (noughts past its end), which no part is handed.
 pub const DRIVE: Kit = Kit {
     name: "drive",
     about: "the drive a part of the kernel reads",
     native: false,
-    functions: &[f("read_drive", &[("place", Whole), ("bytes", Whole)], MaybeBytes)],
+    functions: &[
+        f("read_drive", &[("place", Whole), ("bytes", Whole)], MaybeBytes),
+        f("write_drive", &[("place", Whole), ("bytes", Bytes)], Truth),
+        f("write_data", &[("place", Whole), ("from", Whole), ("bytes", Whole)], Truth),
+        f("flush_drive", &[], Truth),
+    ],
     values: &[],
 };
 

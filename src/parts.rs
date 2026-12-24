@@ -104,8 +104,7 @@ part!(TAGS, "tags", theos_part_tags, theos_part_tags_end);
 part!(FAT, "fat", theos_part_fat, theos_part_fat_end);
 part!(FATWRITE, "fatwrite", theos_part_fatwrite, theos_part_fatwrite_end);
 part!(NTFS, "ntfs", theos_part_ntfs, theos_part_ntfs_end);
-part!(EXT, "ext", theos_part_ext, theos_part_ext_end);
-part!(EXTWRITE, "extwrite", theos_part_extwrite, theos_part_extwrite_end);
+part!(LINUX, "linux", theos_part_linux, theos_part_linux_end);
 part!(ACPI, "acpi", theos_part_acpi, theos_part_acpi_end);
 part!(ISO, "iso", theos_part_iso, theos_part_iso_end);
 part!(UDF, "udf", theos_part_udf, theos_part_udf_end);
@@ -141,7 +140,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
@@ -177,6 +176,20 @@ pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn
         (said.map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
     })
     .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), Vec::new()))
+}
+
+/// The same for one whose first value is handed to it to change (a volume that's written to):
+/// what it gives back or why it stopped, and that value after it, both Rust's own.
+pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Option<Value>) {
+    let Some(p) = named(part) else { return (Err(alloc::format!("there's no part called {}", part)), None) };
+    with(p, |code, kept| {
+        let (mut said, changed) = run::call_changing(code, function, args, host, Limits { share: false, ..Limits::default() }, kept);
+        let owned = said.as_mut().map_or(true, |v| v.own(0));
+        let first = changed.into_iter().next().and_then(|mut v| v.own(0).then_some(v));
+        let said = said.map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message));
+        (if owned { said } else { Err(alloc::format!("{} gave back something too deep", function)) }, first)
+    })
+    .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), None))
 }
 
 /// Where a record is among a part's records (for values made to hand it).
@@ -819,12 +832,12 @@ pub fn self_test(monitors: &[Vec<u8>]) -> Result<String, String> {
     let t = crate::cpu::now_us();
     let mut names = 0;
     for _ in 0..1_000 {
-        names += ask("ext", "dir_names", alloc::vec![Val::Bytes(block.clone()), Val::Whole(1024), Val::Truth(true)]).map_or(0, |v| v.items().len());
+        names += ask("linux", "dir_names", alloc::vec![Val::Bytes(block.clone()), Val::Whole(1024), Val::Truth(true)]).map_or(0, |v| v.items().len());
     }
     let again = crate::cpu::now_us() - t;
     let t = crate::cpu::now_us();
     for _ in 0..1_000 {
-        names += ask_values("ext", "dir_names", alloc::vec![Value::of_bytes(block.clone()), Value::Whole(1024), Value::Truth(true)]).map_or(0, |v| v.items().len());
+        names += ask_values("linux", "dir_names", alloc::vec![Value::of_bytes(block.clone()), Value::Whole(1024), Value::Truth(true)]).map_or(0, |v| v.items().len());
     }
     let as_is = crate::cpu::now_us() - t;
     let named = names == 40_000;

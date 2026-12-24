@@ -6,8 +6,6 @@ pub mod exfat;
 pub mod fat;
 pub mod part;
 pub mod told;
-pub mod ext4;
-pub mod ext4w;
 pub mod bitlocker;
 pub mod audiocd;
 
@@ -242,16 +240,15 @@ pub struct Pending {
 
 enum Staged {
     ExFat(exfat::Pending),
-    Ext(ext4w::Pending),
+    Told(told::Pending),
 }
 
 pub enum FsImpl {
     Fat(fat::Fat),
     ExFat(exfat::ExFat),
-    /// One read by a part in Bravo from end to end: discs, and the Mac's.
+    /// One that's a part in Bravo from end to end: discs, Windows', the Mac's and Linux's.
     Told(told::Told),
     Audio(audiocd::AudioCd),
-    Ext(ext4::Ext),
     /// A BitLocker volume not unlocked yet (and how many blocks it has).
     Locked(alloc::boxed::Box<bitlocker::Locked>, u64),
 }
@@ -273,7 +270,6 @@ impl Volume {
             FsImpl::Fat(f) => f.root_cluster(),
             FsImpl::ExFat(e) => e.root_cluster(),
             FsImpl::Told(t) => return t.root(),
-            FsImpl::Ext(x) => return x.root(),
             FsImpl::Audio(_) | FsImpl::Locked(..) => 0,
         };
         DirEntry::dir(String::new(), first_cluster)
@@ -282,18 +278,23 @@ impl Volume {
     /// Why files can't be added to this volume, or None if they can (FAT, exFAT, and Linux
     /// drives put away properly). Whether the device itself can be written is the caller's
     /// matter.
-    pub fn read_only_reason(&self) -> Option<&'static str> {
+    pub fn read_only_reason(&self) -> Option<&str> {
         if self.io.crypt.is_some() {
             return Some("Theos only reads BitLocker drives");
         }
         match &self.fs {
             FsImpl::Fat(_) | FsImpl::ExFat(_) => None,
-            FsImpl::Ext(x) => x.refusal,
+            FsImpl::Told(t) if self.is_linux() => t.refusal(),
             FsImpl::Told(_) if self.kind == FsKind::Ntfs => Some("Theos only reads Windows (NTFS) drives"),
             FsImpl::Told(_) if self.kind == FsKind::HfsPlus => Some("Theos only reads Mac (HFS+) drives"),
             FsImpl::Told(_) | FsImpl::Audio(_) => Some("discs can't be written"),
             FsImpl::Locked(..) => Some("it's locked"),
         }
+    }
+
+    /// One of Linux's: the only ones a part in Bravo adds files to so far.
+    fn is_linux(&self) -> bool {
+        matches!(self.kind, FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4)
     }
 
     /// Prepare for writing (exFAT loads its allocation bitmap; the others need nothing).
@@ -327,7 +328,6 @@ impl Volume {
                 Ok(e.free_bytes())
             }
             FsImpl::Fat(f) => f.count_free(&mut self.io, dev),
-            FsImpl::Ext(x) => x.free_bytes(&mut self.io, dev),
             FsImpl::Told(t) => t.free_bytes(&mut self.io, dev),
             _ => Ok(0),
         }
@@ -371,7 +371,7 @@ impl Volume {
         match &mut self.fs {
             FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, Some(data)),
             FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, Some(data)),
-            FsImpl::Ext(x) if self.writes_ready => x.create(&mut self.io, dev, dir, name, Some(data), crate::rtc::unix_seconds()),
+            FsImpl::Told(t) if self.writes_ready => t.create(&mut self.io, dev, dir, name, Some(data), crate::rtc::unix_seconds()),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -380,7 +380,7 @@ impl Volume {
         match &mut self.fs {
             FsImpl::ExFat(e) => e.create(&mut self.io, dev, dir, name, None),
             FsImpl::Fat(f) => f.create(&mut self.io, dev, dir, name, None),
-            FsImpl::Ext(x) if self.writes_ready => x.create(&mut self.io, dev, dir, name, None, crate::rtc::unix_seconds()),
+            FsImpl::Told(t) if self.writes_ready => t.create(&mut self.io, dev, dir, name, None, crate::rtc::unix_seconds()),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -397,7 +397,6 @@ impl Volume {
             FsImpl::Fat(f) => f.list(&mut self.io, dev, dir)?,
             FsImpl::ExFat(e) => e.list(&mut self.io, dev, dir)?,
             FsImpl::Told(t) => t.list(&mut self.io, dev, dir)?,
-            FsImpl::Ext(x) => x.list(&mut self.io, dev, dir)?,
             FsImpl::Locked(..) => return Err(FsError::NeedsKey),
             // Tracks in their order on the disc.
             FsImpl::Audio(a) => return Ok(a.list()),
@@ -415,7 +414,6 @@ impl Volume {
             FsImpl::Fat(f) => f.read_file(&mut self.io, dev, file),
             FsImpl::ExFat(e) => e.read_file(&mut self.io, dev, file),
             FsImpl::Told(t) => t.read_file(&mut self.io, dev, file),
-            FsImpl::Ext(x) => x.read_file(&mut self.io, dev, file),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, 0, file.size as usize),
         }
@@ -437,39 +435,28 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
         let _ = size_hint;
         return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Fat(fs) });
     }
-    // Linux's ext2/3/4 keeps its description 1024 bytes in.
-    if let Some(head) = head_2k(dev, start) {
-        if ext4::is_ext(&head[1024..2048]) {
-            let (mut fs, mut io, label, size) = ext4::Ext::mount(dev, start)?;
-            fs.refusal = fs.write_refusal(&mut io, dev);
-            if let Some(why) = fs.refusal {
-                kprintln!("ext4: \"{}\" is read only: {}", label, why);
-            }
-            let kind = match fs.version() {
-                2 => FsKind::Ext2,
-                3 => FsKind::Ext3,
-                _ => FsKind::Ext4,
-            };
-            return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Ext(fs) });
-        }
-    }
-    // Those a part in Bravo reads from end to end. (UDF last: a disc with ISO 9660 beside it
-    // is read as that.)
-    for (kind, name, disc) in [(FsKind::Ntfs, "ntfs", false), (FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
+    // Those that are a part in Bravo from end to end. (UDF last: a disc with ISO 9660 beside
+    // it is read as that.)
+    for (kind, name, disc) in [(FsKind::Ext4, "linux", false), (FsKind::Ntfs, "ntfs", false), (FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
         if told::is_its(name, disc, dev, start) {
-            let (fs, io, label, size) = told::Told::mount(name, disc, dev, start, size_hint)?;
+            let (mut fs, mut io, label, size) = told::Told::mount(name, disc, dev, start, size_hint)?;
+            // (Linux's three, and whether files can be added to this one.)
+            let kind = if name != "linux" {
+                kind
+            } else {
+                if let Some(why) = fs.look_at_writing(&mut io, dev) {
+                    kprintln!("ext4: \"{}\" is read only: {}", label, why);
+                }
+                match fs.kind(&mut io, dev) {
+                    2 => FsKind::Ext2,
+                    3 => FsKind::Ext3,
+                    _ => kind,
+                }
+            };
             return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Told(fs) });
         }
     }
     None
-}
-
-/// The first 2 KiB of a volume (where ext2/3/4 and HFS+ describe themselves).
-pub fn head_2k(dev: &mut dyn BlockDev, start: u64) -> Option<Vec<u8>> {
-    let bs = dev.block_size();
-    let mut head = vec![0u8; 2048usize.div_ceil(bs) * bs];
-    dev.read_blocks(start, &mut head).ok()?;
-    Some(head)
 }
 
 /// An audio CD's tracks as a volume.
@@ -601,7 +588,7 @@ impl Volume {
         let now = crate::rtc::unix_seconds();
         let inner = match &mut self.fs {
             FsImpl::ExFat(e) => Staged::ExFat(e.begin(&mut self.io, dev, dir, name, len)?),
-            FsImpl::Ext(x) if self.writes_ready => Staged::Ext(x.begin(&mut self.io, dev, dir, name, len, now)?),
+            FsImpl::Told(t) if self.writes_ready => Staged::Told(t.begin(&mut self.io, dev, dir, name, len, now)?),
             _ => return Err(FsError::ReadOnly),
         };
         Ok(Pending { len, inner })
@@ -610,7 +597,7 @@ impl Volume {
     pub fn write_part(&mut self, dev: &mut dyn BlockDev, p: &Pending, offset: u64, data: &[u8]) -> Result<(), FsError> {
         match (&mut self.fs, &p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.write_part(&mut self.io, dev, s, offset, data),
-            (FsImpl::Ext(x), Staged::Ext(s)) => x.write_part(&mut self.io, dev, s, offset, data),
+            (FsImpl::Told(t), Staged::Told(s)) => t.write_part(&mut self.io, dev, s, offset, data),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -618,7 +605,7 @@ impl Volume {
         let now = crate::rtc::unix_seconds();
         match (&mut self.fs, p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.finish(&mut self.io, dev, s),
-            (FsImpl::Ext(x), Staged::Ext(s)) => x.finish(&mut self.io, dev, s, now),
+            (FsImpl::Told(t), Staged::Told(s)) => t.finish(&mut self.io, dev, s, now),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -643,7 +630,7 @@ impl Volume {
     pub fn abort_file(&mut self, dev: &mut dyn BlockDev, p: Pending) -> Result<(), FsError> {
         match (&mut self.fs, p.inner) {
             (FsImpl::ExFat(e), Staged::ExFat(s)) => e.abort(&mut self.io, dev, s),
-            (FsImpl::Ext(x), Staged::Ext(s)) => x.abort(&mut self.io, dev, s),
+            (FsImpl::Told(t), Staged::Told(s)) => t.abort(&mut self.io, dev, s),
             _ => Err(FsError::ReadOnly),
         }
     }
@@ -663,7 +650,6 @@ impl Volume {
             FsImpl::ExFat(e) => e.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Fat(f) => f.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Told(t) => t.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Ext(x) => x.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, offset, len),
         }

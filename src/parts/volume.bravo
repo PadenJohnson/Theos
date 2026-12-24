@@ -1,5 +1,5 @@
--- What the kernel's parts that read a whole file system share (`iso.bravo`, `udf.bravo`,
--- `mac.bravo`, `ntfs.bravo`): what they tell the kernel of a volume, its folders' names and its files'
+-- What the kernel's parts that are a whole file system share (`iso.bravo`, `udf.bravo`,
+-- `mac.bravo`, `ntfs.bravo`, `linux.bravo`): what they tell the kernel of a volume, its folders' names and its files'
 -- places, and the bytes, letters and times they all have to read. A file of functions for
 -- those parts, not a part by itself.
 --
@@ -11,7 +11,17 @@
 -- each stretch, all of them together the file's length; `free(volume)`, how many bytes are
 -- free. One whose files may have to be unpacked has a sixth, `piece(volume, place, first,
 -- size, k)`, for a file of which `runs` says -2, how long its pieces are, and its length.
--- They read the volume themselves, by `drive`'s one word.
+--
+-- One that Theos adds files to has more: `refused(volume)`, why it won't ("": it will);
+-- `added(change volume, place, first, size, name, long, folder, now)`, a file or a folder
+-- put in the folder at a place; and for a file that comes a piece at a time,
+-- `begun(change volume, place, first, size, name, long, now)`, its space taken (first where
+-- its bytes go, places and lengths, then in what pieces), `finished(change volume, that, now)`
+-- and `aborted(change volume, that)`. What it says when it can't is what the kernel tells the
+-- person by: "it can't be written to", "it's full", "that name is there already" and "it's too
+-- big" are those words exactly; anything else is a damaged volume.
+--
+-- They read and write the volume themselves, by `drive`'s words.
 
 use machine
 use drive
@@ -88,6 +98,13 @@ function spells(d: list of byte, o: whole, word: text) returns truth
     return true
 end
 
+-- Bytes written on the volume from a place on.
+function write_at(at: whole, d: list of byte) can fail
+    if not write_drive(at, d) then
+        fail "it can't be written"
+    end
+end
+
 -- `n` bytes of the volume from a place on.
 function taken(at: whole, n: whole) returns list of byte can fail
     if have d = read_drive(at, n) then
@@ -126,6 +143,105 @@ function cut(lies: list of whole, size: whole) returns list of whole
             add(change out, min(lies[k + 1], left))
         end
         left = left - lies[k + 1]
+    end
+    return out
+end
+
+-- `n` bytes from `at` of something kept in runs (three numbers each: its first piece within
+-- it, how many, and where they are on the volume, -1 a hole; pieces of `unit` bytes), in their
+-- order (its holes, and what's past them, noughts).
+function read_runs(unit: whole, runs: list of whole, at: whole, n: whole) returns list of byte can fail
+    let stop = at + n
+    var out: list of byte = []
+    var tidy = true
+    -- (The runs in their order, as they nearly always are: the bytes put one after another.)
+    for k from 1 to count(runs) - 2 step 3
+        let first = runs[k] * unit
+        if first >= stop then
+            leave
+        end
+        let last = first + runs[k + 1] * unit
+        if last > at and runs[k + 2] >= 0 then
+            if first <= at and last >= stop and count(out) is 0 and (k + 3 > count(runs) or runs[k + 3] * unit >= stop) then
+                -- (All of it in one run: as it was read.)
+                return try taken(runs[k + 2] * unit + at - first, n)
+            end
+            let from = max(first, at)
+            if from < at + count(out) then
+                tidy = false
+                leave
+            end
+            out = out & noughts(from - at - count(out)) & try taken(runs[k + 2] * unit + from - first, min(last, stop) - from)
+        end
+    end
+    if tidy then
+        return out & noughts(n - count(out))
+    end
+    -- (A damaged volume's, one over another: each put over those before it.)
+    out = noughts(n)
+    for k from 1 to count(runs) - 2 step 3
+        let first = runs[k] * unit
+        let last = first + runs[k + 1] * unit
+        if last > at and first < stop and runs[k + 2] >= 0 then
+            let from = max(first, at)
+            let piece = try taken(runs[k + 2] * unit + from - first, min(last, stop) - from)
+            out = bytes_at(out, 1, from - at) & piece & bytes_at(out, from - at + count(piece) + 1, n - (from - at) - count(piece))
+        end
+    end
+    return out
+end
+
+-- Runs in the order of their places within the file (those at the same one as they came).
+function in_order(runs: list of whole) returns list of whole
+    var sorted = true
+    for k from 4 to count(runs) - 2 step 3
+        if runs[k] < runs[k - 3] then
+            sorted = false
+        end
+    end
+    if sorted then
+        return runs
+    end
+    var places: list of whole = []
+    for k from 1 to count(runs) - 2 step 3
+        add(change places, k)
+    end
+    var out: list of whole = []
+    for each k in (from p in places sort by runs[p])
+        add(change out, runs[k])
+        add(change out, runs[k + 1])
+        add(change out, runs[k + 2])
+    end
+    return out
+end
+
+-- Where a file's bytes lie (`runs`), from its runs in their order: `size` bytes of which the
+-- first `valid` were ever written. One whose runs lie over one another (a damaged volume's)
+-- is to be asked for a megabyte at a time.
+function lies_of(unit: whole, runs: list of whole, size: whole, valid: whole) returns list of whole
+    var out: list of whole = []
+    var pos = 0
+    for k from 1 to count(runs) - 2 step 3
+        if runs[k + 2] >= 0 then
+            let from = runs[k] * unit
+            let long = min(runs[k + 1] * unit, valid - from)
+            if from < pos and long > 0 then
+                return [-2, 1048576, size]
+            end
+            if long > 0 then
+                if from > pos then
+                    add(change out, -1)
+                    add(change out, from - pos)
+                end
+                add(change out, runs[k + 2] * unit)
+                add(change out, long)
+                pos = from + long
+            end
+        end
+    end
+    if pos < size then
+        add(change out, -1)
+        add(change out, size - pos)
     end
     return out
 end

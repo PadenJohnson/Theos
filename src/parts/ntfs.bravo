@@ -621,55 +621,12 @@ function index_name() returns list of whole
     return [36, 73, 51, 48]
 end
 
--- `n` bytes from `at` of something kept in runs, in the order of their clusters within it
--- (its holes, and what's past them, noughts).
-function read_runs(v: Volume, runs: list of whole, at: whole, n: whole) returns list of byte can fail
-    let stop = at + n
-    var out: list of byte = []
-    var tidy = true
-    -- (The runs in their order, as they nearly always are: the bytes put one after another.)
-    for k from 1 to count(runs) - 2 step 3
-        let first = runs[k] * v.cluster
-        if first >= stop then
-            leave
-        end
-        let last = first + runs[k + 1] * v.cluster
-        if last > at and runs[k + 2] >= 0 then
-            if first <= at and last >= stop and count(out) is 0 and (k + 3 > count(runs) or runs[k + 3] * v.cluster >= stop) then
-                -- (All of it in one run: as it was read.)
-                return try taken(runs[k + 2] * v.cluster + at - first, n)
-            end
-            let from = max(first, at)
-            if from < at + count(out) then
-                tidy = false
-                leave
-            end
-            out = out & noughts(from - at - count(out)) & try taken(runs[k + 2] * v.cluster + from - first, min(last, stop) - from)
-        end
-    end
-    if tidy then
-        return out & noughts(n - count(out))
-    end
-    -- (A damaged volume's, one over another: each put over those before it.)
-    out = noughts(n)
-    for k from 1 to count(runs) - 2 step 3
-        let first = runs[k] * v.cluster
-        let last = first + runs[k + 1] * v.cluster
-        if last > at and first < stop and runs[k + 2] >= 0 then
-            let from = max(first, at)
-            let piece = try taken(runs[k + 2] * v.cluster + from - first, min(last, stop) - from)
-            out = bytes_at(out, 1, from - at) & piece & bytes_at(out, from - at + count(piece) + 1, n - (from - at) - count(piece))
-        end
-    end
-    return out
-end
-
 -- Record `n` of the Master File Table, checked, its fix-ups undone.
 function record_of(v: Volume, n: whole) returns list of byte can fail
     if n < 0 or n > 4503599627370495 then
         fail "a record that can't be"
     end
-    let f = record_fixed(try read_runs(v, v.mft, n * v.rec, v.rec))
+    let f = record_fixed(try read_runs(v.cluster, v.mft, n * v.rec, v.rec))
     if not f.ok then
         fail "a record that isn't as it should be"
     end
@@ -716,7 +673,7 @@ function found(v: Volume, base: list of byte, n: whole, kind: whole, name: list 
         let own = attribute_pieces(base, kind, name)
         if own.state is 0 then
             if not l.inside then
-                listed = try read_runs(v, l.runs, 0, l.length)
+                listed = try read_runs(v.cluster, l.runs, 0, l.length)
             end
             for each o in listed_records(listed, kind, name, n)
                 add(change records, o)
@@ -756,30 +713,6 @@ function found(v: Volume, base: list of byte, n: whole, kind: whole, name: list 
         valid: valid,
         unit: unit,
     )
-end
-
--- Runs in the order of their clusters within the file (those at the same one as they came).
-function in_order(runs: list of whole) returns list of whole
-    var sorted = true
-    for k from 4 to count(runs) - 2 step 3
-        if runs[k] < runs[k - 3] then
-            sorted = false
-        end
-    end
-    if sorted then
-        return runs
-    end
-    var places: list of whole = []
-    for k from 1 to count(runs) - 2 step 3
-        add(change places, k)
-    end
-    var out: list of whole = []
-    for each k in (from p in places sort by runs[p])
-        add(change out, runs[k])
-        add(change out, runs[k + 1])
-        add(change out, runs[k + 2])
-    end
-    return out
 end
 
 -- Unpack NTFS's own compression (LZNT1) into `want` bytes. It works in chunks that each
@@ -870,7 +803,7 @@ function unit_of(v: Volume, c: Content, k: whole) returns list of byte can fail
             real = real + max(min(c.runs[i] + c.runs[i + 1], last) - max(c.runs[i], first), 0)
         end
     end
-    let raw = try read_runs(v, c.runs, first * v.cluster, c.unit * v.cluster)
+    let raw = try read_runs(v.cluster, c.runs, first * v.cluster, c.unit * v.cluster)
     if real is 0 or real >= c.unit then
         return raw
     end
@@ -890,9 +823,9 @@ function content_bytes(v: Volume, c: Content, at: whole, n: whole) returns list 
         -- (What was never written reads as noughts, whatever lies in those clusters.)
         let written = min(max(c.valid - at, 0), long)
         if written is long then
-            return try read_runs(v, c.runs, at, long)
+            return try read_runs(v.cluster, c.runs, at, long)
         end
-        return (try read_runs(v, c.runs, at, written)) & noughts(long - written)
+        return (try read_runs(v.cluster, c.runs, at, written)) & noughts(long - written)
     end
     let unit = c.unit * v.cluster
     var out: list of byte = []
@@ -1015,32 +948,7 @@ function runs(v: Volume, place: list of whole, first: whole, size: whole) return
     if c.unit > 0 then
         return [-2, c.unit * v.cluster, c.size]
     end
-    var out: list of whole = []
-    var pos = 0
-    for k from 1 to count(c.runs) - 2 step 3
-        if c.runs[k + 2] >= 0 then
-            let from = c.runs[k] * v.cluster
-            let long = min(c.runs[k + 1] * v.cluster, c.valid - from)
-            if from < pos and long > 0 then
-                -- (A damaged volume's, one over another: asked for a piece at a time.)
-                return [-2, 1048576, c.size]
-            end
-            if long > 0 then
-                if from > pos then
-                    add(change out, -1)
-                    add(change out, from - pos)
-                end
-                add(change out, c.runs[k + 2] * v.cluster)
-                add(change out, long)
-                pos = from + long
-            end
-        end
-    end
-    if pos < c.size then
-        add(change out, -1)
-        add(change out, c.size - pos)
-    end
-    return out
+    return lies_of(v.cluster, c.runs, c.size, c.valid)
 end
 
 function piece(v: Volume, place: list of whole, first: whole, size: whole, k: whole) returns list of byte can fail
