@@ -1407,7 +1407,9 @@ Kids mode.
 - **Files**: browse Theos storage and USB drives; new folder, rename, move; Delete goes to a
   Recycle bin (restore, delete forever, empty), and the notice that says so has a big Undo
   button for ten seconds that puts it straight back; copy folders and files from USB drives
-  into Theos and from Theos onto USB drives and cards (FAT, exFAT and Linux drives).
+  into Theos and from Theos onto USB drives and cards (FAT, exFAT and Linux drives). A file
+  from a Linux or Mac drive whose name has a letter that Theos storage can't keep (a colon
+  in a photo's time) gets a dash there (new; it couldn't be copied before).
   Each file shows when it was last changed and its
   size, with an icon for what it is (photo, song, video, Word, Excel, PDF, e-book).
 - **ZIP files** (new): Files unpacks them and makes them. Pick a ZIP in Theos storage and
@@ -1943,7 +1945,8 @@ Kids mode.
   flat battery or a pulled plug loses nothing. The next time it's switched on, Theos starts
   as usual until it finds what it saved, puts it back, and you're where you left off, with
   every window as it was and a document you hadn't saved still open ("Back where you left
-  off"). It saves only what's in use (a desktop with a document open: about 100 MB, in a
+  off"). An app that keeps time (Notes, the Clock, a game) carries on too (new, 24 December
+  2026; it was closed as it came back). It saves only what's in use (a desktop with a document open: about 100 MB, in a
   few seconds), and needs that much free in Theos storage and in memory. It comes back only
   if nothing has changed underneath it: the same computer and screen, the same Theos (an
   update in between starts afresh), and Theos storage exactly as it was left (a stick that

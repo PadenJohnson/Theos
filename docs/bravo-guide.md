@@ -1376,6 +1376,7 @@ else is answered):
 nothing else is answered):
 
 - `read_drive(place, bytes)`: so many bytes of the volume from a place on, counted from 0 (nothing if they can't be read)
+- `read_stretches(places)`: several stretches as one row of bytes, two numbers for each: a place (-1: noughts) and how many bytes
 - `write_drive(place, bytes)`: those bytes put there, whether they could be (only while something is being added or changed)
 - `write_data(place, from, bytes)`: so many bytes of the file that's being added put at a place, whether they could be
 - `flush_drive()`: the drive told to finish everything it was given, whether it did

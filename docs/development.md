@@ -135,6 +135,7 @@ may point the other way now.)
 - [Whole file systems in Bravo: CDs, DVDs, the Mac's and Windows' drives, partition tables (2026-12-24)](#whole-file-systems-in-bravo-cds-dvds-the-macs-and-windows-drives-partition-tables-2026-12-24)
 - [Reading aloud's words in Bravo (2026-12-24, night)](#reading-alouds-words-in-bravo-2026-12-24-night)
 - [Linux's drives in Bravo from end to end, written as well as read (2026-12-24, morning)](#linuxs-drives-in-bravo-from-end-to-end-written-as-well-as-read-2026-12-24-morning)
+- [FAT and exFAT in Bravo from end to end: sticks, cards and Theos's own storage (2026-12-24, afternoon)](#fat-and-exfat-in-bravo-from-end-to-end-sticks-cards-and-theoss-own-storage-2026-12-24-afternoon)
 
 **Games and 3D**
 
@@ -7594,6 +7595,89 @@ tried on a real drive.
 
 **Put right on the way.** `cdtest`, which reads disk images as the kernel does, hadn't built
 since NTFS moved the night before: nothing builds every tool. It builds again.
+
+## FAT and exFAT in Bravo from end to end: sticks, cards and Theos's own storage (2026-12-24, afternoon)
+
+The last two file systems, kept till last because Theos keeps a person's own files on the
+second. What the bytes mean (`fat.bravo`) and what to write (`fatwrite.bravo`) have been
+Bravo since 21 December; the 1,684 lines of Rust round them (`fs/fat.rs`, `fs/exfat.rs`) are
+now `parts/fatdrive.bravo` (648 lines: FAT12, 16 and 32) and `parts/exfat.bravo` (1,252).
+exFAT's does more than any part before it: files are renamed, moved and deleted, a folder
+goes with everything in it, the volume's health is looked at and put right, a file is
+written over where it lies (a hibernation), and a drive is made into an exFAT one.
+`fs/told.rs` is 222 lines longer for that, `fs/mod.rs` 54 shorter. **Every file system Theos
+knows is Bravo from end to end now**; BitLocker's unlocking and an audio CD's tracks aren't.
+
+**One more word.** `drive` has `read_stretches`: several stretches of the volume as one row of
+bytes ([language.md](language.md#drive)). A folder that lies in pieces is read in one go, and
+the last one is kept and changed as it's written to, so that putting a thousand files in a
+folder doesn't read it a thousand times.
+
+**Held to the Rust** (`bravotest fat`, `fat more`), which is kept there:
+
+- 240 volumes of every shape cards and sticks come in: sectors of 512 to 4,096 bytes,
+  clusters of 512 bytes to 128 KB, one FAT or two, exFAT's map and its table of capitals in
+  pieces, tables of every kind and none, free space so scattered that nothing new lies in a
+  row. Every other one is filled first, and half of those then damaged. 9,435 steps on them,
+  1,199,122 changes to the drives, all the same and in the same order, which is what decides
+  what's there when the power goes.
+- Drives with sectors that can't be read any more: the part reads everything the Rust could,
+  and 173 things more.
+- 120,000 searches for free space, against the plainest way of looking.
+- Volumes as big as the drives people have, nearly full: exFAT of 20 GB, 130 GB and 3 TB,
+  FAT32 of 30 GB, 128 GB and 2 TB (on a pretend drive that keeps only what's written to it).
+- 16 volumes written all over by the part, clean by Linux's own checkers.
+
+Then 103 mistakes were put into the two on purpose. Of the first hundred, the checks caught 82;
+what's in the list above that goes past plain volumes is mostly there for the rest. All are
+caught now but eight, which change nothing anybody could see. The last to be caught was a
+fresh drive's map not wiped past its first 64 KB: every volume the checks had made until
+then was too small to have more than that, and every stick of 16 GB or over has.
+
+**What the Rust got wrong**, found by holding the two together and by Linux's checkers; all put
+right:
+
+- A file whose name found no room (a full drive) kept its clusters, marked as used with
+  nothing to show for it, and left the volume marked as being changed.
+- A folder that has itself in it (a damaged volume) kept the health check, and the deleting
+  of a folder with everything in it, going for ever.
+- Nothing at all written over part of a file that lies in pieces wiped a cluster of it.
+- A very long name didn't fit in a folder where clusters are 512 bytes.
+- A name that FAT or exFAT can't keep was said to be "there already", and control characters
+  were let into names. It's said for what it is now. And a file from a Linux or Mac drive
+  with such a name (a colon in a photo's time) couldn't be copied into Theos at all: it
+  gets a dash there instead.
+
+**How long it takes** (Raspberry Pi 4, everything in memory): a thousand files put into one
+folder take 983 ms on FAT32 (1,466 in Rust) and 204 on exFAT (101). A folder of a thousand
+listed takes 9.7 and 7.2 ms (1.5 each): the part makes each file's entry itself. Files are
+read and written at the drive's speed. A 3 TB drive's map of what's free is read in 133 ms
+(260), a 2 TB FAT32 drive's free space counted in 1.7 s (4.6); the health check of 3 TB with
+nearly all of it to be put right takes 7.1 s (1.1).
+
+**In the kernel** (the ARM one, in the test machine): 2,001 files on a FAT32 and an exFAT drive
+with the checksums the Rust gives; files copied onto a FAT32, an exFAT and a FAT16 drive; and
+with Theos storage written by the part, the self-tests of locked files, the vault, photos'
+originals, kids mode and people, each disk clean by Linux's checker afterwards. The PC's: a
+fresh stick's first start, which makes its storage; Theos updated from within Theos; a
+hibernation, and the coming back from it. Not tried on a real computer.
+
+**Found on the way**, by those last three:
+
+- **An update could have been refused.** Theos knew a kernel by the first place in it with its
+  mark's letters, and a kernel has those letters in the code that looks for them too. Which
+  comes first is up to the compiler: the test kernel's had it the wrong way round, the
+  ones on the sticks happen to be right. The first place that says a build is taken now.
+  And kernels of 64 MB or more weren't looked at, with Theos's at 48 and growing; it's 128 now.
+- **Apps stopped after a hibernation** ("Notes stopped working and was closed"), and would have
+  after a deep sleep on a PC whose counter starts again then. Apps read the processor's
+  counter for themselves, without asking the kernel; it began from nought, time went
+  backwards, and the first subtraction stopped them. The kernel had allowed for that in its
+  own time only. It tells the apps what to add with everything that happens now. Tried: a
+  note open in Notes, a hibernation, and the typing goes on where it was.
+- **The five background photos were in the kernel three times over**, once for each place that
+  uses them (a `const`, not a `static`): 4.8 MB of the test kernel's 55.
+- **Notes' first words** ran out of its window at both ends when it opened small.
 
 # Games and 3D
 

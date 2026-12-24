@@ -1549,7 +1549,7 @@ off (ACPI S5: a plain power-off, nothing asked of the firmware).
 
 **The file** is `Hibernate.sys` at the top of Theos storage, made *before* the copy with
 room for everything in use and 48 MiB more, and written afterwards where it already lies
-(`ExFat::overwrite_part`: data sectors only). So the disk's bookkeeping on the disk is
+(`fs/told.rs`'s `overwrite_part`: data sectors only). So the disk's bookkeeping on the disk is
 exactly what the saved memory believes it is, and nothing else is written to Theos storage
 after the copy (the session's log goes to the stick before it). Its first page: a mark, the
 build, where to jump back in and with which page table, the runs of pages (page number,
