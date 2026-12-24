@@ -1055,6 +1055,15 @@ has no firmware to reach.
 | Telling | `notify(device, value)`: the firmware's code says something happened to a device (the lid, a button); `tell(words)`: its warnings and debug output, for the log |
 | Tables | `table_at(address, length)`: one of the firmware's tables kept in memory (a maybe); `find_table(signature, oem, oem_table)`: one by its names |
 
+### drive
+
+**`drive`** is one word, for the kernel's parts that read a whole file system or a
+partition table (`parts/iso.bravo`, `udf.bravo`, `mac.bravo`, `partitions.bravo`):
+`read_drive(place, bytes)` gives so many bytes of the volume from a place on, counted from
+0 (a maybe: nothing if they can't be read). The kernel answers it for the one volume the
+part was asked about, and only while it's being asked; it can't be written to. Anything
+else that asks is told what's running it has no drive.
+
 ### maths
 
 ```

@@ -357,9 +357,9 @@ Four storage things a household runs into (the rest are in storage-plans.md):
   links are left out. The journal isn't replayed (a volume Linux didn't put away is read as it
   is, with a note in the log). Linux's partition types (data and home) are offered on internal
   disks, and a drive formatted with no partition table is found too.
-- **HFS+ and HFSX** (`fs/hfsplus.rs`; read only: written from 4 to 22 December 2026, above): the catalog and extents-overflow B-trees
+- **HFS+ and HFSX** (the kernel's part `parts/mac.bravo`, from end to end; read only: written from 4 to 22 December 2026, above): the catalog and extents-overflow B-trees
   (TN1150), files in more than eight pieces, HFSX's case-sensitive names, journaled volumes,
-  the HFS wrapper of Mac OS 8.1-9 volumes, the Apple Partition Map (`part.rs`, Macs before
+  the HFS wrapper of Mac OS 8.1-9 volumes, the Apple Partition Map (`parts/partitions.bravo`, Macs before
   2006), hard links to files (the hidden "HFS+ Private Data" folder) and to folders (Time
   Machine's), decomposed names put back together for the common accented letters. Not read:
   compressed files (decmpfs) and resource forks.
@@ -1033,7 +1033,7 @@ for audio (sector type CD-DA, user data only, 27 sectors of 2352 bytes at a time
 STRUCTURE format 1 for CSS, START STOP UNIT to eject. While a disc is in it is one more
 entry in `Usb::drives` (`Media::Disc`), so every app that reads USB drives reads discs.
 
-File systems: `fs/iso.rs` (ISO 9660, Joliet's UCS-2 names, Rock Ridge NM names, files over
+File systems: the kernel's part `parts/iso.bravo` (ISO 9660, Joliet's UCS-2 names, Rock Ridge NM names, files over
 4 GB in several extents, a 512 KiB read-ahead since a disc command is slow) and
 `fs/audiocd.rs` (each track as a WAV file with a LIST/INFO header made on the fly). A
 DVD-Video disc's VTS_nn_1.VOB, _2, ... are laid one after another, so the top folder also
@@ -1046,7 +1046,7 @@ compared, the WAV files checked with ffprobe, CD-Text read) and boot option `tes
 pretend drive answering the same commands: Music lists its tracks with their CD-Text names and
 copies them into FLAC files that it then plays. Not yet tried on a real drive.
 
-**UDF** (2026-12-03, `fs/udf.rs`): a disc without ISO 9660 is UDF if sectors 16 on hold BEA01
+**UDF** (2026-12-03; since 24 December the kernel's part `parts/udf.bravo`): a disc without ISO 9660 is UDF if sectors 16 on hold BEA01
 then NSR02/NSR03. The anchor (sector 256, else the last, else 256 before it) gives the main
 volume descriptor sequence: the primary volume descriptor's name, the partition descriptors,
 and the logical volume descriptor (2048-byte blocks, the file set's place, the partition
@@ -1062,7 +1062,13 @@ A disc with both is read as ISO 9660, as before. Checked with `tools/cdtest udf`
 `genisoimage -udf` image with its ISO 9660 descriptors taken out (every file the same as the
 folder it came from, read whole and in pieces), and empty `mkudffs` images of the CD-R
 (virtual), BD-R UDF 2.50 (virtual), CD-RW (sparable) and DVD-RW kinds; in QEMU, Files lists
-the UDF disc and Photos opens its pictures.
+the UDF disc and Photos opens its pictures. **Put right on 24 December 2026:** until then the
+last two kinds of map weren't known for what they are (their names were looked for without
+the star they begin with) and were read as plain partitions, which showed only an empty or
+never changed disc right: a write-once disc (Windows' "like a USB flash drive" on a CD-R or
+DVD-R) on which anything had been changed or deleted would have shown wrong things or
+nothing. `bravotest discs` makes such discs, with the blocks moved about, and holds the
+reader to what's on them.
 
 **USB CD/DVD drives** (2026-12-03): USB mass storage (Bulk-Only Transport, subclass 6 SCSI or
 2/5 ATAPI; `msc.rs`) whose INQUIRY says peripheral type 5 isn't started as a disk (no waiting

@@ -706,7 +706,8 @@ computer, without the internet.
   half the size of the CD's own sound, with every sample the same, and with titles, artist,
   album and track numbers. Once copied, the songs are listed once, from your music.
 - Discs in the UDF format only (no ISO 9660 beside it): some DVDs, the discs Windows burns
-  "like a USB flash drive", and Blu-ray data discs.
+  "like a USB flash drive", and Blu-ray data discs. (Put right on 24 December 2026: discs
+  that can only be written once, after something on them had been changed or deleted.)
 - Not yet: Blu-ray films (copy-protected, like DVD films), and writing CDs and DVDs.
 
 ## Sound Editor

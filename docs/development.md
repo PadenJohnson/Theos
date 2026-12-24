@@ -132,6 +132,7 @@ may point the other way now.)
 - [The processor's own code for a shader, made by a code maker written in Bravo (2026-12-23, late afternoon)](#the-processors-own-code-for-a-shader-made-by-a-code-maker-written-in-bravo-2026-12-23-late-afternoon)
 - [A PC's processor's own code for a shader, and a picture lookup that can't stop an app (2026-12-23, evening)](#a-pcs-processors-own-code-for-a-shader-and-a-picture-lookup-that-cant-stop-an-app-2026-12-23-evening)
 - [The Clock as it was: a timer and a stopwatch that go on without it (2026-12-23, night, later)](#the-clock-as-it-was-a-timer-and-a-stopwatch-that-go-on-without-it-2026-12-23-night-later)
+- [Whole file systems in Bravo: CDs, DVDs, the Mac's drives and partition tables (2026-12-24)](#whole-file-systems-in-bravo-cds-dvds-the-macs-drives-and-partition-tables-2026-12-24)
 
 **Games and 3D**
 
@@ -7415,6 +7416,72 @@ started later, `"Timer done (1 minute)" while Theos was off or asleep`.
 **Not done.** Setting the computer's clock (or its going to summer time) while a timer or
 the stopwatch runs makes them wrong by as much after a restart; while Theos stays on they
 aren't touched. Notes, Contacts, the Calendar and the Game Studio still open afresh.
+
+## Whole file systems in Bravo: CDs, DVDs, the Mac's drives and partition tables (2026-12-24)
+
+Asked on 24 December: a lot of the Rust replaced. Going over the last moves showed why the
+Rust shrank so little: NTFS's and ext's parts say what bytes *mean*, but the Rust round
+each still reads the blocks, follows the trees and puts a file together (`fs/ext4.rs` is
+429 lines after its move). So this time the part does all of it.
+
+**One word more.** `drive`'s `read_drive(place, bytes)` lets a part read the volume it's
+asked about ([language.md](language.md#drive)). With it a file system is five functions in
+Bravo, the same five for every one: is this volume yours; open it; the names in a folder;
+where on the volume a file's bytes lie; how much is free. `src/fs/told.rs` (274 lines) is
+all the Rust there is for any of them: it answers the word, keeps the last few things read,
+brings a file's bytes in from where the part says they lie (so films and big copies go at
+the speed they did, no byte passing through Bravo), and reads ahead on discs.
+
+| Moved | Rust it was | Bravo it is |
+|---|---|---|
+| CDs (`parts/iso.bravo`): Joliet's and Rock Ridge's names, DVD films shown whole | 258 | 267 |
+| DVDs and Blu-ray data discs (`parts/udf.bravo`) | 482 | 547 |
+| The Mac's drives (`parts/mac.bravo`, `mac_tables.bravo`) | 720 | 863 |
+| Partition tables (`parts/partitions.bravo`): GPT, MBR, Apple's; and every change Theos makes to one | 512 | 590 |
+
+(And 258 lines the first three share, `volume.bravo`.) Of the 1,972 lines of Rust, 450 are
+there now in other forms: `told.rs`, and `part.rs` with 176.
+
+**A table is never half thought out.** The part doesn't write. It works a change out whole,
+as a list of writes in their order, and `part.rs` carries them out: the table's copy at the
+end of the disk first, block 0 last, as before. One thing is safer than it was: the
+installer's table read block 0 only after four of its five writes; now a disk whose block 0
+can't be read is left as it was.
+
+**Held to the Rust** (`bravotest discs`, `bravotest partitions`), which is kept there:
+
+- 23 real volumes gone through side by side in two sizes of block: every name, length, date
+  and place, and every file read here and there and whole (up to 7,584 things on one); then
+  each damaged where the old reader looks, 150 times, and with places that can't be read.
+  On six of the damaged ones the Rust stopped the program; the Bravo never does.
+- 600 made-up CDs, 7,316 names as a Mac takes them apart, 1,500 files at made-up places.
+- 120 made-up drives, each told of alike (partitions, free room, Theos's own), and each
+  change done to a copy by both: the same answer, the same writes in the same order, the
+  same drive byte for byte.
+
+Then twenty mistakes were put into the Bravo on purpose. Of the first twelve, five went
+uncaught, so the made-up CDs, names, files and tables at the edge were added; all are caught
+now but for four that change nothing a disc can show.
+
+**What it found.** In the old Rust: write-once discs and UDF 2.50's metadata partitions were
+never known for what they are (the names of such partitions begin with a star the Rust
+didn't expect), so it read none of nine discs made here with their blocks moved about, as a
+write-once disc's are once something on it is changed. The Bravo reads all nine. In the new
+Rust, before it was ever used: a DVD's film shown whole and its first piece begin at the
+same place, and were taken for the same file; a file's length is part of which one it is now.
+
+**In the kernel** (test machine, a PC): 1,755 files on a CD and a Mac's drive, each read whole,
+the same as the old reader's to the bit (`selftest=files`); a new stick's first start, its
+table grown to the stick and Theos's partition made, which `sfdisk` finds no fault with,
+and its second start.
+
+**How long it takes** (Raspberry Pi 4, everything in memory): a CD's folders listed in 7 to
+13 times the Rust's time, a DVD's 8, a Mac's 10: 0.03 to 0.05 ms a name, where a disc drive
+takes a tenth of a second to begin a reading. Files are read at the speed they were.
+
+Not tried on a real disc or a real Mac's drive. About 170 lines nobody used went as well (a text
+box from before the apps were programs of their own, `textarea.rs`, is another 346): found
+by building everything with nothing allowed to be unused.
 
 # Games and 3D
 
