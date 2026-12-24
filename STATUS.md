@@ -48,10 +48,12 @@ ways. **Its next log**, the lines to read:
 - **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
   monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
   Theos's and nouveau's are held register by register.
-- **The firmware's code run by Bravo** (since 21 December): `parts: acpi ready in N us`, then
-  `battery: 3 bay(s), 1 charger(s), EC ... (N ms)` (1,402 ms with the Rust on 19 December;
-  expect more), with the battery, the lid, the brightness levels, the processor's speeds and
-  idle states, the temperatures and the PCI routes as in that log.
+- **No more stops of 90 ms** (since 23 December, night): `intel: looking for a newly
+  plugged-in monitor (I2C pin 2): nothing in N us`, N about 3,000 or less, and no `feel:
+  busy for ...` lines with 90 ms "on what was asked of the desktop". And a monitor
+  plugged into its VGA socket after the start still lit by itself, within four seconds.
+- **The beach in a full window** (since then): `3d: Experiments: pictures took long: now at
+  half the size, enlarged`, and how many ms a picture takes after it (143 before).
 - **The EDID reader in Bravo**: `parts: edid ready in N us, with N bytes of machine code`
   once a monitor is lit by Theos's own driver, with the same sizes and rates in Settings >
   Display as before.
@@ -74,8 +76,9 @@ ways. **Its next log**, the lines to read:
   monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
 - Apps at Settings > Size's Large and Extra large on a real big screen (28 are drawn at its
   own pixels)
-- **The going back to the version before, on real firmware** (since 23 December): the
-  loader writes one byte to the boot partition through the firmware's own driver and reads
+- **The going back to the version before, on real firmware** (since 23 December; the
+  E6530 starts its stick by BIOS, which has none of this: chosen under UEFI in its F12
+  menu it should): the loader writes one byte to the boot partition through the firmware's own driver and reads
   its keyboard as it starts. The log says which loader started Theos (`starts: the boot
   loader keeps count ...`, or that it doesn't), `starts: on trial (Try 1)` at a new
   version's first start, then `starts: this version has reached the desktop`
@@ -87,27 +90,29 @@ ways. **Its next log**, the lines to read:
   line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
   stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
-- **A PC's own code for a shader, and how fast it is** (since 23 December): in the
-  Terminal, `selftest shade`: `bravo selftest: ok    shaders: ...` in the log, which says
-  the pictures are the Rust shader's bit for bit by the processor's own code, and how
-  long a cube and a ball take each way (the one thing about it an emulated PC can't
-  say)
-- **A Bravo app as it was** (since 23 December): a sum half worked out in the Calculator,
-  the power button held three seconds later, Theos started again: the sum there when
-  the Calculator is opened, and `bravo: Calculator: what it remembered was read (N
-  bytes), to open as it was` in the log
 
 ## Done lately
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The E6530's log of 23 December** (that night): the first try on a real computer since
+  the 19th. The new version reached the desktop and said it was good; the Calculator came
+  back as it was; the firmware's own code runs in Bravo there as it did in Rust; a PC's
+  own code for a shader is right on a real PC and takes 1 to 1.5 times the Rust shader's
+  time. It also showed two things to put right, and they are, neither tried there yet:
+  **the pointer stood still for 90 ms every four seconds** (Theos asking sockets that
+  lead nowhere for a monitor: one at a time now, 3 ms at the most), and **the beach drew
+  7 pictures a second** in a full window (it, the pool, the pond and the ink are drawn at
+  half the size and enlarged where even plain pictures take long: 3 times as quick on a
+  Raspberry Pi 4). And one that isn't: the laptop starts its stick by BIOS, where going
+  back to the version before doesn't work yet. HDMI on its NVIDIA chip was refused again.
 - **A PC's processor's own code for a shader** (23 December, evening; tried on the emulated PC, not
   on a real one): the second code maker written in Bravo, `src/g3d/makers/x64.bravo`,
   for the processors Theos mostly runs on. In the Terminal's `selftest` on the emulated
   PC its code gives the lit shader's pictures and ninety made-up shaders the same bits
-  as the instructions worked out. How fast it is on a PC isn't known: there's none here
-  but the emulated one. The check found a fault that was there before: a spot on a
+  as the instructions worked out. A real PC
+  tried it that night (above). The check found a fault that was there before: a spot on a
   picture that's infinitely far off, or isn't a number, could stop the app that looked
   there (any shader could come to hand one over); such a spot now has nothing at it.
 - **The processor's own code for a shader, made by a code maker written in Bravo** (23
@@ -697,14 +702,12 @@ Newest first; each has its account, with figures, in
 
 Across everything below, in this order:
 
-1. **A try of this week's work on a real computer, then version 0.10** (decided 23
-   December): started from the stick, the log should say which boot loader started Theos
-   (`starts:`), how it felt (`feel:`) and where its graphics chip stands (`gpu: ...: Theos
-   ...`); on a Steam Deck, the lines in docs/hardware.md. Then 0.10 with its screenshots,
-   notes, images and Family Pack. With it, **the E6530's next log, and a register dump
-   from Linux there** (no code: the dump is what HDMI waits on; the log should show the
-   installed Theos seeing the stick, the vault, a Bravo program opened twice, and the
-   EDID reader in Bravo).
+1. **Version 0.10** (decided 23 December: soon, once this week's work had been tried on a
+   real computer, which it was that night, on the E6530: "Done lately"). It waits for its
+   owner's word; then its screenshots, notes, images and Family Pack. Still wanted from
+   real computers, none of it holding the version up: **a register dump from Linux on
+   the E6530** (HDMI waits on it), the vault, a Bravo program opened twice, the EDID
+   reader in Bravo, and a Steam Deck's first start (docs/hardware.md).
 2. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
    shaders written in Bravo and compiled for each chip, the processor the first of them,
    and one way in under the 3D core for any maker's driver. Two stages are done (23
@@ -947,8 +950,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    bit for bit. **Its second is done for ARM processors** (later that afternoon): a code
    maker written in Bravo makes the processor's own code from the instructions, four
    dots at a time, the same bits (0.79 to 1.35 times the Rust shader's time, from 1.4 to
-   3.3), **and for a PC's** (that evening; right on the emulated PC, not timed, not tried
-   on a real one). Left of the part, in order: Theos's own shaders made ahead, when
+   3.3), **and for a PC's** (that evening; right on a real PC, 1 to 1.5 times the Rust
+   shader's time there). Left of the part, in order: Theos's own shaders made ahead, when
    Theos is built; the other nineteen shaders written in Bravo; what's carried chosen by the
    shader's own corners (a mesh's corner is all a shader can be handed now); how fast a
    carried number changes from dot to dot (what a picture's smaller copies are chosen
@@ -1293,8 +1296,9 @@ December (below, and under "Decided"), the others not yet:
    loader counts a new one's starts, and goes back by itself when the new one doesn't
    reach the desktop (once, then one more try, then it stays); a missing or damaged file
    the same; Down or Space held at the start to choose by hand. Left: the same for a
-   start by BIOS; proof kept for each computer rather than each stick; the loader on
-   sticks and disks made before (the stick at hand among them: asked first).
+   start by BIOS, first (the E6530 starts that way, and the stick's BIOS stages, before
+   its first partition, are replaced by nothing yet); proof kept for each computer rather
+   than each stick; the loader on disks made before.
 3. **Tests in the language**: a function carries its examples and a slower, plain way of
    doing the same that it's held to, and Theos goes on trying both on new values while the
    computer has nothing to do.
