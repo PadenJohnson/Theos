@@ -2139,6 +2139,11 @@ checked; a file that couldn't be read is never written over):
   way. Holding the Down arrow or Space as Theos starts gives the choice by hand. Settings >
   About says when it's the version before that's running. (Needs a start by UEFI and the
   boot loader from this date on; a stick or disk made earlier keeps the loader it has.)
+- **A start that says where it is** (new; tried in the test machine, not yet on a real
+  computer): started by UEFI, Theos's boot loader says what it's doing in one line
+  ("Starting Theos: reading it, 12 of 43 MB"), then with squares in the screen's corner until
+  Theos's own picture comes, so a computer that stops there can be helped from a photo. It
+  also keeps clear of five things that stop old computers' UEFI.
 - **Versions** (new): Theos has a version, made at each checkpoint (0.9 is the first), and a
   build number that goes up with every change in between. Settings > About says which this
   is ("0.9, build 925"), as do the log, the crash screen and an update offered from a USB

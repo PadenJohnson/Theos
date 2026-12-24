@@ -293,6 +293,22 @@ if it fails again the version before stays. To choose by hand, hold the **Down a
 **Space** as Theos starts (on a Steam Deck: Down on the D-pad): two lines appear, the
 newest version and the one before. Settings > About says which is running.
 
+## If the screen stays black
+
+(On a stick whose boot loader is from the last night of 23 December 2026 on.) Theos's loader
+says what it's doing, so a photo of the screen says where it stopped:
+
+- **"Starting Theos: ..."**: the computer's own start-up software stopped in that step.
+  Give "reading it, 12 of 43 MB" a minute or two on an old computer: it may only be slow.
+- **Squares in the lower left corner**: it got further. How many there are says how far,
+  so make sure they're in the photo.
+- **Nothing at all**: Theos's loader wasn't started, or the screen isn't the one it uses.
+
+Then turn the computer off, and in the boot menu choose the stick's **other** entry (the
+one without "UEFI:", often under *Legacy*): most computers from before about 2015 can start
+Theos either way. Plugged back into the computer the stick is updated from, a stick being
+tried also gives up its own record of the start (`boot/loader.txt`).
+
 ## If the install button is missing
 
 The **Install Theos here** button only appears when Theos can see the USB stick it started

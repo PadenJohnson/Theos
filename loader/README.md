@@ -31,7 +31,8 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
 3. Places the kernel's parts where its ELF addresses say, in one run of memory, and finds its
    requests (the protocol's IDs, 8 bytes at a time).
 4. Loads the files to start with (the photos the boot screen shows).
-5. Chooses the screens and mode (UEFI): every graphics output the firmware lit that has a
+5. Chooses the screens and mode (UEFI), and sets the mode even when it's the one the screen
+   is said to be in (a firmware may name a picture while it still shows text): every graphics output the firmware lit that has a
    picture in memory, the console's first, in the settings' resolution, else the one the
    firmware set (BIOS: the monitor's own from its EDID). With several monitors lit, the
    console's output is often a combined one with no picture memory (EDK2's ConSplitter):
@@ -52,6 +53,29 @@ Theos asks for is answered. MIT licence ([LICENSE](LICENSE)), unlike the rest of
    (PC: long mode, the protocol's GDT, the PAT with write-combining in entry 5, NX and write
    protection on; ARM: EL1, MAIR slot 0 write-back and slot 1 uncached normal memory, 48-bit
    tables in both halves).
+
+### Old firmware
+
+What a firmware of UEFI's first years may choke on, and what the loader does about it (each
+is tried in the test machine by [tools/oldfirmware](../tools/README.md)):
+
+- Files are read 1 MB at a time.
+- Memory is taken as ordinary loader's memory (`EfiLoaderData`), never of a type of the
+  loader's own; what in it is the kernel's is in a list the loader keeps (`own` in
+  `main.rs`), for the kernel's memory map.
+- Memory is taken below 4 GB while there's room.
+- A key that says nothing isn't a key, and at most 64 are looked at.
+
+### Saying where it is
+
+`src/trail.rs`. On the screen one line, "Starting Theos: ..."; from when the picture is the
+loader's, squares in the lower left corner, one more for each step (1 the screen is set,
+2 about to leave the firmware, 3 out of it; the kernel goes on: 4 it has begun, 5 its memory
+is ready, 6 it knows the computer; red: the loader made a mistake after leaving the
+firmware). And in `boot/loader.txt`, if there is one of at least 4,096 bytes: this start's
+steps with their times in its first half, the start's before in its second. It's written
+over in place and never grows, and never made here: `tools/update-stick.sh` puts it on a
+stick that's given a new loader to try.
 
 ### The newest kernel or the one before
 
@@ -138,6 +162,7 @@ and where the signing key is kept.
 If it can't start, it says why in white on red for 30 seconds, then hands the computer back
 to the firmware (which goes on to its next way of starting).
 
-Real hardware: a Dell Latitude E6530 starts Theos from its disk and from a stick (whether
-through UEFI or the BIOS stages isn't logged). An ASUS B550 PC with an RTX 3080 and two
+Real hardware: a Dell Latitude E6530 starts Theos from its disk and from a stick by its BIOS
+stages; by UEFI it showed a black screen (2026-12-23), and the loader made for that since
+hasn't been tried on it yet. An ASUS B550 PC with an RTX 3080 and two
 monitors (HDMI and DisplayPort) went black (2026-12-13): the two-screen case above.

@@ -161,6 +161,71 @@ may point the other way now.)
 - [Simpler for a home computer: VT-d, writing to Mac drives and the 32-bit UEFI start taken out (2026-12-22)](#simpler-for-a-home-computer-vt-d-writing-to-mac-drives-and-the-32-bit-uefi-start-taken-out-2026-12-22)
 - [A screen that stands on its side: the Steam Deck's first stage (2026-12-23)](#a-screen-that-stands-on-its-side-the-steam-decks-first-stage-2026-12-23)
 - [The E6530's log of 23 December: what it settled, a pointer that stood still, and a beach at 7 pictures a second (2026-12-23, night)](#the-e6530s-log-of-23-december-what-it-settled-a-pointer-that-stood-still-and-a-beach-at-7-pictures-a-second-2026-12-23-night)
+- [The E6530 won't start by UEFI: old firmware's faults, and a loader that says where it is (2026-12-23, night, last)](#the-e6530-wont-start-by-uefi-old-firmwares-faults-and-a-loader-that-says-where-it-is-2026-12-23-night-last)
+
+## The E6530 won't start by UEFI: old firmware's faults, and a loader that says where it is (2026-12-23, night, last)
+
+The stick came back from the Latitude E6530 with two photos. Chosen under UEFI with Secure
+Boot on: shim's blue box, "Verification failed: (0x1A) Security Violation". With Secure Boot
+off: a lit, black screen for good. By BIOS the same stick starts Theos in 4.6 s.
+
+**The blue box is meant to be there**, once: the stick's loader was replaced that morning,
+and a computer with Secure Boot on asks once to accept a new one
+([real-pc-guide.md](real-pc-guide.md#the-first-time-with-secure-boot-on-once-per-pc)).
+
+**The black screen is a fault, and an old one.** The logs can't say how they were started
+before 17 December, but each says how much memory Theos could use and (since the 9th) how
+much it and its loader held; the two together are 16,285 or 16,286 MiB in all 18 of that
+laptop's starts whose logs say both, from 11 to 23 December, and the last is known to be a start by
+BIOS (the loader says when it's UEFI). So they were all by BIOS, and **no start of Theos by
+UEFI on that laptop has ever been seen**; that it should start so was said here earlier the
+same day, and was wrong. Its firmware was made for a computer of 2012, among the first with
+UEFI.
+
+**What an old firmware chokes on.** The test machine's firmware is a new and careful one.
+Reading the loader's way through UEFI, five things in it are asking for trouble on an old
+one, and `tools/oldfirmware` puts each of them into the test machine's firmware before it
+starts the loader:
+
+| The firmware's fault | The stick's loader | The new one |
+|---|---|---|
+| Never comes back from being left once memory of a type of the loader's own (0x80000000 and up) was taken. UEFI allows such types; another loader's author [met just this](https://stackoverflow.com/questions/67425959) with the very number Theos used | black for good | starts Theos |
+| Never comes back from reading more than 1 MB of a file in one go (Linux reads 1 MB at a time for that reason). Theos's kernel is 44 MB | black for good | starts Theos |
+| The keyboard always has a key waiting, one that says nothing | black for good | starts Theos |
+| The screen is still in its text mode though a picture is named: it's only shown once a mode has been set | Theos runs, the screen is stripes | the picture |
+| Gives memory above 4 GB, where its drives' controllers can't put what's read | gives up, back to the firmware | starts Theos |
+
+All five at once: the new loader brings Theos to its desktop. **Which of them the laptop
+has, if it's one of these at all, isn't known**: the test machine can only have the faults
+it's given.
+
+**What the loader does now.** It takes ordinary loader's memory and keeps its own list of
+what in it is the kernel's; reads files 1 MB at a time; takes memory below 4 GB while there
+is some; doesn't count a key that says nothing, and looks at 64 at the most; and sets each
+screen's mode, the one it's in included.
+
+**And it says where it is** (`loader/src/trail.rs`), so that the next black screen isn't a
+riddle. While the firmware can write, one line: "Starting Theos: reading it, 12 of 43 MB".
+From when the screen is Theos's, squares in its lower left corner, one more for each step:
+1 the screen is set, 2 about to leave the firmware, 3 out of it, 4 the kernel has begun,
+5 its memory is ready, 6 it knows the computer; then the boot screen covers them. Red ones:
+the loader made a mistake and can't go on. And on a stick that's being tried, each step
+with its time is written into `boot/loader.txt`, this start's and the one before it. The
+file is put there by `tools/update-stick.sh` with a new loader and copied out with the
+logs; where there's none, nothing is written.
+
+**The pointer, again.** The same log showed that the pause every four seconds was cut from
+90 ms to 30, not to 3: `(I2C pin 4): nothing in 30007 us`, and the same for 5 and 6. The
+account above was wrong in one thing: those sockets do take the first byte at once, and only
+then never answer, and the waits after the first step were still 20 and 10 ms. The short
+limit now holds at every step. Not tried on it; the next log should say 3,000 to 4,000 at
+the most.
+
+**Checked** (test machine): the five faults one by one and together, with the stick's own
+loader and kernel for comparison; Secure Boot with the blue box and its approval gone
+through by the keys, then the desktop; the Raspberry Pi's loader (the same code) to the
+desktop, as quick as before; the BIOS loader builds and does what it did. **Not tried**: on
+the laptop, or any real computer.
 
 # Building, trying and releasing
 
@@ -8608,7 +8673,7 @@ saved. The first try on a real computer of four days' work.
   laptop starts the stick the old way, by BIOS, through the two BIOS stages before the
   boot partition, which are from when the stick was made and which nothing replaces. So
   **the going back to the version before doesn't cover that laptop** started this way.
-  (Chosen under UEFI in its F12 menu, the same stick should start by the new loader.)
+  (Chosen under UEFI in its F12 menu it shows a black screen: the next account.)
 - **A Bravo app as it was**: `bravo: Calculator: what it remembered was read (318 bytes),
   to open as it was`; its file has the sum `2 + 6` and its answer. (The log can't say
   whether the power was cut or Theos turned off between.)
@@ -8649,7 +8714,8 @@ for for 3 ms, where a monitor's answer takes a fifth of one; only when something
 are all of them gone through as before. The log says how long the first four looks took.
 **Not tried**: there's no Intel graphics chip in the test machine. The next log should
 have `intel: looking for a newly plugged-in monitor (I2C pin 2): nothing in N us`, with N
-about 3,000 or less, and no more turns of 90 ms.
+about 3,000 or less, and no more turns of 90 ms. (It said 30,000 for three of the four:
+the next account.)
 
 **The beach drew 7 pictures a second** in a full window (1724 by 917; 143 ms each), its
 quality lowered as far as it went: its sand, sea and sky are coloured by shaders of the
