@@ -1,0 +1,656 @@
+-- HFS+ ("Mac OS Extended"): the file system of Macs from 1998 until 2017, of external
+-- drives formatted on a Mac, and of Time Machine backup drives made before macOS Big Sur.
+-- Read: folders listed, files read.
+--
+-- Everything is found through B-trees (Apple's TN1150): the catalog holds every file and
+-- folder under its parent folder's number and its name; a file's first eight pieces
+-- (extents) are in its catalog record and any more in the extents-overflow tree. Volumes
+-- from Mac OS 8 and 9 are wrapped in an old-style HFS volume, which is looked inside.
+--
+-- Hard links are followed, to files (kept in a hidden folder as "iNode<number>") and to
+-- folders (Time Machine's backups are made of these), so a backup drive's folders show
+-- their files. Names are stored decomposed (an accent as its own character after the
+-- letter) and are put back together for showing (Unicode 3.2's rules, as macOS uses).
+--
+-- Not shown: names starting with a dot, files the Finder hides, and the Mac's own hidden
+-- folders. Not read: files macOS compressed (mostly its own apps' files; they show as
+-- empty) and resource forks.
+--
+-- One of the kernel's parts: it reads the volume itself and answers the five questions
+-- `src/fs/told.rs` asks of every file system (`volume.bravo` says which). Step for step as
+-- Theos's Rust read these drives before (`tools/bravotest` holds it against that).
+
+use machine
+use drive
+use "volume"
+use "mac_tables"
+
+-- The top folder's number, and the two trees'.
+let the_top = 2
+let extents_file = 3
+let catalog_file = 4
+
+-- A fork, a file's data: its length, how many blocks it has, and its pieces: for each, its
+-- first block and how many.
+record Fork
+    size: whole
+    blocks: whole
+    pieces: list of whole
+end
+
+-- A B-tree: its fork, how long its nodes are, and the first one's number.
+record Tree
+    fork: Fork
+    node: whole
+    root: whole
+end
+
+-- An open volume: where it starts within the partition (past an HFS wrapper), a block's
+-- bytes, the catalog, the tree of further pieces, whether names are compared as they are
+-- (HFSX with capitals that count), and the hidden folder that links to files point into
+-- (-1: none).
+record Volume
+    base: whole
+    block: whole
+    catalog: Tree
+    extents: Tree
+    binary: truth
+    links: whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+-- Whether these bytes (the volume's, from 1024 on) start an HFS+ or HFSX volume's header, or
+-- an old HFS volume with one inside.
+function is_mac(d: list of byte) returns truth
+    let sign = be16(d, 0)
+    let version = be16(d, 2)
+    let block = be32(d, 40)
+    if (sign is 18475 and version is 4) or (sign is 18520 and version is 5) then
+        return block >= 512 and count_ones(block) is 1
+    end
+    return sign is 16964 and be16(d, 124) is 18475
+end
+
+function recognised() returns truth
+    if have d = read_drive(1024, 512) then
+        return is_mac(d)
+    end
+    return false
+end
+
+function fork_at(d: list of byte, o: whole) returns Fork
+    var pieces: list of whole = []
+    for k from 0 to 7
+        let many = be32(d, o + 20 + 8 * k)
+        if many > 0 then
+            add(change pieces, be32(d, o + 16 + 8 * k))
+            add(change pieces, many)
+        end
+    end
+    return Fork(size: be64(d, o), blocks: be32(d, o + 12), pieces: pieces)
+end
+
+-- `n` bytes of a fork from a place on (noughts past its last piece).
+function fork_bytes(base: whole, block: whole, f: Fork, at: whole, n: whole) returns list of byte can fail
+    var out: list of byte = []
+    var pos = 0
+    var k = 1
+    while k < count(f.pieces) and count(out) < n
+        let long = f.pieces[k + 1] * block
+        let from = at + count(out) - pos
+        if from < long then
+            out = out & try taken(base + f.pieces[k] * block + from, min(long - from, n - count(out)))
+        end
+        pos = pos + long
+        k = k + 2
+    end
+    return out & noughts(n - count(out))
+end
+
+-- ---- the trees ------------------------------------------------------------------------------------
+
+-- What's looked for in a tree. In the catalog, the record of `name` in the folder `parent`
+-- (`first`: the folder's first record with a name instead). In the tree of further pieces
+-- (`further`), those of the file `parent` from its block `block` on.
+record Wanted
+    further: truth
+    parent: whole
+    name: list of whole
+    first: truth
+    block: whole
+end
+
+-- A character as a catalog compares it where capitals don't count (0: passed over).
+function folded(folds: table of whole to whole, u: whole) returns whole
+    return folds[u] or else u
+end
+
+-- A name's characters in the catalog's record at `a`, as it compares them.
+function key_name(d: list of byte, a: whole, z: whole, binary: truth) returns list of whole
+    let long = be16_within(d, a + 6, z)
+    var out: list of whole = []
+    if a + 8 + 2 * long > z then
+        return out
+    end
+    let folds = all_folds
+    for i from 0 to long - 1
+        var u = be16(d, a + 8 + 2 * i)
+        if not binary then
+            u = folded(folds, u)
+        end
+        if binary or u is not 0 then
+            add(change out, u)
+        end
+    end
+    return out
+end
+
+-- Which of two comes first: -1 the first, 1 the second, 0 they're the same.
+function order(a: whole, b: whole) returns whole
+    if a < b then
+        return -1
+    else if a > b then
+        return 1
+    end
+    return 0
+end
+
+function names_order(a: list of whole, b: list of whole) returns whole
+    for i from 1 to min(count(a), count(b))
+        if a[i] is not b[i] then
+            return order(a[i], b[i])
+        end
+    end
+    return order(count(a), count(b))
+end
+
+-- Where the key of the record from `a` to `z` in a node comes, held to what's wanted: before
+-- it (-1), after it (1), or it's the one (0).
+function key_order(d: list of byte, a: whole, z: whole, w: Wanted, binary: truth) returns whole
+    if w.further then
+        -- (In the order: the file, which of its forks (0: its data), the first block.)
+        let by_file = order(be32_within(d, a + 4, z), w.parent)
+        if by_file is not 0 then
+            return by_file
+        end
+        if a + 2 < z and d[a + 3] > 0 then
+            return 1
+        end
+        return order(be32_within(d, a + 8, z), w.block)
+    end
+    let by_parent = order(be32_within(d, a + 2, z), w.parent)
+    if by_parent is not 0 then
+        return by_parent
+    end
+    if w.first then
+        -- (The folder's own record has no name; what's in it comes after.)
+        let long = be16_within(d, a + 6, z)
+        if long is 0 or a + 8 + 2 * long > z then
+            return 0
+        end
+        return 1
+    end
+    return names_order(key_name(d, a, z, binary), w.name)
+end
+
+-- A node of a tree.
+function node_of(v: Volume, t: Tree, n: whole) returns list of byte can fail
+    if (n + 1) * t.node > max(t.fork.size, t.fork.blocks * v.block) then
+        fail "a node past the tree's end"
+    end
+    return try fork_bytes(v.base, v.block, t.fork, n * t.node, t.node)
+end
+
+-- The records in a node: where each begins and ends. (Their places are written from the
+-- node's end back; the last is where the free room begins.)
+function records_of(d: list of byte) returns list of whole
+    var out: list of whole = []
+    let size = count(d)
+    for i from 0 to be16(d, 10) - 1
+        let a = be16(d, size - 2 * (i + 1))
+        let z = be16(d, size - 2 * (i + 2))
+        if a >= 14 and z > a and z <= size then
+            add(change out, a)
+            add(change out, z)
+        end
+    end
+    return out
+end
+
+-- The place of a leaf's record: its node, and which of the node's records it is (from 0).
+record Place
+    node: whole
+    record_number: whole
+end
+
+-- The first record at or after what's wanted.
+function sought(v: Volume, w: Wanted) returns maybe Place can fail
+    var t = v.catalog
+    if w.further then
+        t = v.extents
+    end
+    var n = t.root
+    repeat 16 times
+        if n is 0 then
+            return nothing
+        end
+        let d = try node_of(v, t, n)
+        let found = records_of(d)
+        if d[9] is 0 then
+            -- An index: down the last child whose key isn't past what's wanted.
+            var child = -1
+            var k = 1
+            while k < count(found)
+                if child >= 0 and key_order(d, found[k], found[k + 1], w, v.binary) > 0 then
+                    leave
+                end
+                child = be32_within(d, found[k] + 2 + be16(d, found[k]), found[k + 1])
+                k = k + 2
+            end
+            if child < 0 then
+                fail "an index with nothing in it"
+            end
+            n = child
+        else if d[9] is 255 then
+            var k = 1
+            while k < count(found)
+                if key_order(d, found[k], found[k + 1], w, v.binary) >= 0 then
+                    return Place(node: n, record_number: k div 2)
+                end
+                k = k + 2
+            end
+            -- (Past this leaf: the next one's first.)
+            let next = be32(d, 0)
+            if next is 0 then
+                return nothing
+            end
+            return Place(node: next, record_number: 0)
+        else
+            fail "a node of a kind that isn't known"
+        end
+    end
+    fail "a tree that's too deep"
+end
+
+-- A number of four bytes in a record that ends at `z` (0: it isn't all there).
+function be32_within(d: list of byte, o: whole, z: whole) returns whole
+    if o + 4 > z then
+        return 0
+    end
+    return be32(d, o)
+end
+
+function be16_within(d: list of byte, o: whole, z: whole) returns whole
+    if o + 2 > z then
+        return 0
+    end
+    return be16(d, o)
+end
+
+-- A record's own bytes, past its key.
+function past_key(d: list of byte, a: whole, z: whole) returns list of byte
+    let at = min(a + ((2 + be16_within(d, a, z) + 1) div 2) * 2, z)
+    return bytes_at(d, at + 1, z - at)
+end
+
+-- The catalog's record of what's called `name` in the folder `parent`: its bytes past the
+-- key (none: there's no such thing).
+function looked_up(v: Volume, parent: whole, name: list of whole) returns list of byte can fail
+    let folds = all_folds
+    var as_kept: list of whole = []
+    for each u in name
+        if v.binary then
+            add(change as_kept, u)
+        else if folded(folds, u) is not 0 then
+            add(change as_kept, folded(folds, u))
+        end
+    end
+    let w = Wanted(further: false, parent: parent, name: as_kept, first: false, block: 0)
+    if have p = try sought(v, w) then
+        let d = try node_of(v, v.catalog, p.node)
+        let found = records_of(d)
+        let k = 2 * p.record_number + 1
+        if k < count(found) and key_order(d, found[k], found[k + 1], w, v.binary) is 0 then
+            return past_key(d, found[k], found[k + 1])
+        end
+    end
+    return []
+end
+
+-- A fork with its pieces past the first eight, from the tree that has them.
+function whole_fork(v: Volume, id: whole, fork: Fork) returns Fork can fail
+    var f = fork
+    var have_blocks = 0
+    for k from 2 to count(f.pieces) step 2
+        have_blocks = have_blocks + f.pieces[k]
+    end
+    var rounds = 0
+    while have_blocks < f.blocks and rounds < 1000
+        rounds = rounds + 1
+        let w = Wanted(
+            further: true,
+            parent: id,
+            name: [],
+            first: false,
+            block: low_bits(have_blocks, 32),
+        )
+        var added = 0
+        if have p = try sought(v, w) then
+            let d = try node_of(v, v.extents, p.node)
+            let found = records_of(d)
+            let k = 2 * p.record_number + 1
+            if k < count(found) and key_order(d, found[k], found[k + 1], w, v.binary) is 0 then
+                let at = found[k] + 2 + be16(d, found[k])
+                for i from 0 to 7
+                    let many = be32_within(d, at + 8 * i + 4, found[k + 1])
+                    if many > 0 then
+                        add(change f.pieces, be32(d, at + 8 * i))
+                        add(change f.pieces, many)
+                        added = added + many
+                    end
+                end
+            end
+        end
+        if added is 0 then
+            leave
+        end
+        have_blocks = have_blocks + added
+    end
+    if id is not extents_file and have_blocks < f.blocks then
+        show "mac: file {id} has {have_blocks} of its {f.blocks} blocks listed"
+    end
+    return f
+end
+
+-- ---- names ----------------------------------------------------------------------------------------
+
+-- Two characters as the one they make (a letter and its accent, the parts of a Korean
+-- syllable), the way Unicode 3.2's NFC does (-1: they make none).
+function made_one(pairs: table of whole to whole, a: whole, b: whole) returns whole
+    -- (Hangul by its formula: a leading consonant and a vowel, then a trailing consonant.)
+    if a >= 4352 and a < 4371 and b >= 4449 and b < 4470 then
+        return 44032 + ((a - 4352) * 21 + b - 4449) * 28
+    end
+    if a >= 44032 and a <= 55203 and (a - 44032) mod 28 is 0 and b >= 4520 and b < 4547 then
+        return a + b - 4519
+    end
+    if a > 65535 or b > 65535 then
+        return -1
+    end
+    return pairs[a * 65536 + b] or else -1
+end
+
+-- A name as the catalog keeps it (UTF-16, the high byte first, taken apart), as Theos shows
+-- it: `n` units from a place on.
+function shown_name(d: list of byte, o: whole, n: whole) returns text
+    let pairs = all_pairs
+    var out: list of whole = []
+    for each c in utf16_codes(d, o, n, 63)
+        let had = count(out)
+        if had > 0 and c >= 768 then
+            let one = made_one(pairs, out[had], c)
+            if one >= 0 then
+                out[had] = one
+                skip
+            end
+        end
+        if c is 47 then
+            -- ('/' is allowed in a Mac name, where Theos would read it as a folder.)
+            add(change out, 58)
+        else
+            add(change out, c)
+        end
+    end
+    return letters(out)
+end
+
+function codes_of(words_in: text) returns list of whole
+    var out: list of whole = []
+    for each b in bytes_of_text(words_in)
+        add(change out, b)
+    end
+    return out
+end
+
+-- ---- the volume -------------------------------------------------------------------------------------
+
+-- A tree from its fork: its node's length and its root are in its first node.
+function tree_of(base: whole, block: whole, fork: Fork) returns Tree can fail
+    let d = try fork_bytes(base, block, fork, 0, 512)
+    let node = be16(d, 32)
+    if node < 512 or node > 32768 then
+        fail "a tree whose nodes can't be so long"
+    end
+    return Tree(fork: fork, node: node, root: be32(d, 16))
+end
+
+function opened() returns maybe Mounted can fail
+    var d = try taken(1024, 512)
+    var base = 0
+    if be16(d, 0) is 16964 then
+        -- (An HFS wrapper, Mac OS 8.1 to 9: the HFS+ volume is inside it.)
+        base = be16(d, 28) * 512 + be16(d, 126) * be32(d, 20)
+        d = try taken(base + 1024, 512)
+    end
+    let sign = be16(d, 0)
+    let block = be32(d, 40)
+    if (sign is not 18475 and sign is not 18520) or block < 512 or count_ones(block) is not 1 then
+        fail "not a volume that can be read"
+    end
+    let extents = try tree_of(base, block, fork_at(d, 192))
+    let catalog = try tree_of(base, block, fork_at(d, 272))
+    -- (HFSX's catalog says how names compare: 0xBC, code by code.)
+    var binary = false
+    if sign is 18520 then
+        let head = try fork_bytes(base, block, catalog.fork, 0, 512)
+        binary = head[52] is 188
+    end
+    var v = Volume(
+        base: base,
+        block: block,
+        catalog: catalog,
+        extents: extents,
+        binary: binary,
+        links: -1,
+    )
+    -- A catalog in more than eight pieces has the rest listed in the other tree.
+    v.catalog.fork = try whole_fork(v, catalog_file, catalog.fork)
+    -- The volume's name is the top folder's, from the record of its own.
+    var label = ""
+    let own = try looked_up(v, the_top, []) else []
+    if 10 + 2 * be16(own, 8) <= count(own) then
+        label = shown_name(own, 10, be16(own, 8))
+    end
+    -- The hidden folder that hard links to files point into.
+    let private = try looked_up(v, the_top, [0, 0, 0, 0] & codes_of("HFS+ Private Data")) else []
+    if be16(private, 0) is 1 then
+        v.links = be32(private, 8)
+    end
+    var said = ""
+    if bits_and(be32(d, 4), 256) is 0 then
+        said = "mac: the volume wasn't put away properly; its newest changes may still be in its journal"
+    end
+    return Mounted(
+        volume: v,
+        label: label,
+        size: be32(d, 44) * block,
+        root: Entry(name: "", folder: true, size: 0, first: the_top, place: [the_top], changed: 0),
+        said: said,
+    )
+end
+
+function mounted(sectors: whole) returns maybe Mounted
+    return try opened() else nothing
+end
+
+function free(v: Volume) returns whole can fail
+    return be32(try taken(v.base + 1024, 512), 48) * v.block
+end
+
+-- ---- folders and files --------------------------------------------------------------------------------
+
+-- Where a file is, as its entry keeps it: its number, its length, its blocks, its first
+-- eight pieces.
+function place_of(id: whole, f: Fork) returns list of whole
+    return [id, f.size, f.blocks] & f.pieces
+end
+
+-- The Mac's own things at the top of its drives, which aren't shown.
+let hidden_names = [
+    "Desktop DB",
+    "Desktop DF",
+    "Icon\r",
+    "TheVolumeSettingsFolder",
+    "Temporary Items",
+    "Network Trash Folder",
+]
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    var parent = first
+    if count(place) > 0 then
+        parent = low_bits(place[1], 32)
+    end
+    var out: list of Entry = []
+    -- (Links to files: which entry, and the number of the file it points to.)
+    var links: list of whole = []
+    var n = 0
+    var from = 0
+    if have p = try sought(v, Wanted(further: false, parent: parent, name: [], first: true, block: 0)) then
+        n = p.node
+        from = p.record_number
+    end
+    var nodes = 0
+    while n is not 0 and nodes < 1000000
+        nodes = nodes + 1
+        let d = try node_of(v, v.catalog, n)
+        let found = records_of(d)
+        n = be32(d, 0)
+        var k = 2 * from + 1
+        from = 0
+        while k < count(found)
+            let a = found[k]
+            let z = found[k + 1]
+            k = k + 2
+            if be32_within(d, a + 2, z) is not parent then
+                n = 0
+                leave
+            end
+            let r = past_key(d, a, z)
+            let kind = be16(r, 0)
+            if kind is not 1 and kind is not 2 then
+                skip
+            end
+            let long = be16_within(d, a + 6, z)
+            var name = ""
+            var hidden = bits_and(be16(r, 56), 16384) is not 0
+            if long > 0 and a + 8 + 2 * long <= z then
+                name = shown_name(d, a + 8, long)
+                let start = be16(d, a + 8)
+                hidden = hidden or start is 46 or start is 0
+            end
+            if hidden or contains(hidden_names, name) then
+                skip
+            end
+            let changed = unix_to_fat(be32(r, 16) - 2082844800)
+            let id = be32(r, 8)
+            let special = be32(r, 44)
+            if kind is 1 then
+                add(
+                    change out,
+                    Entry(
+                        name: name,
+                        folder: true,
+                        size: 0,
+                        first: id,
+                        place: [id],
+                        changed: changed,
+                    ),
+                )
+                skip
+            end
+            let made_by = be32(r, 52)
+            if be32(r, 48) is 1717858928 and made_by is 1296122707 then
+                -- (A link to a folder, 'fdrp' of 'MACS', as Time Machine makes: the folder's
+                -- number is in the link.)
+                add(
+                    change out,
+                    Entry(
+                        name: name,
+                        folder: true,
+                        size: 0,
+                        first: special,
+                        place: [special],
+                        changed: changed,
+                    ),
+                )
+                skip
+            end
+            let f = fork_at(r, 88)
+            var bytes = f.size
+            if be32(r, 48) is 1751936619 and made_by is 1751544619 then
+                -- (A link to a file, 'hlnk' of 'hfs+': the file is "iNode<number>".)
+                add(change links, count(out) + 1)
+                add(change links, special)
+                bytes = 0
+            end
+            add(
+                change out,
+                Entry(
+                    name: name,
+                    folder: false,
+                    size: bytes,
+                    first: id,
+                    place: place_of(id, f),
+                    changed: changed,
+                ),
+            )
+        end
+    end
+    -- (Links to files: their lengths and pieces from the files they point to.)
+    if v.links >= 0 then
+        for i from 1 to count(links) step 2
+            let r = try looked_up(v, v.links, codes_of("iNode{links[i + 1]}")) else []
+            if be16(r, 0) is 2 then
+                let f = fork_at(r, 88)
+                out[links[i]].size = f.size
+                out[links[i]].place = place_of(be32(r, 8), f)
+            end
+        end
+    end
+    return out
+end
+
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    if count(place) < 3 then
+        fail "a file with no place"
+    end
+    var pieces: list of whole = []
+    for k from 4 to count(place)
+        add(change pieces, place[k])
+    end
+    let f = try whole_fork(
+        v,
+        low_bits(place[1], 32),
+        Fork(size: place[2], blocks: place[3], pieces: pieces),
+    )
+    var out: list of whole = []
+    var covered = 0
+    for k from 1 to count(f.pieces) - 1 step 2
+        add(change out, v.base + f.pieces[k] * v.block)
+        add(change out, f.pieces[k + 1] * v.block)
+        covered = covered + f.pieces[k + 1] * v.block
+    end
+    -- (Past the last piece the file reads as noughts.)
+    if covered < f.size then
+        add(change out, -1)
+        add(change out, f.size - covered)
+    end
+    return out
+end

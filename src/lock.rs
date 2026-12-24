@@ -712,11 +712,6 @@ impl Opener {
         Ok(out)
     }
 
-    /// The slots it has, as `slots` gives them.
-    pub fn slot_count(&self) -> usize {
-        self.slots.len()
-    }
-
     /// The same file begun again with other ways in: a header and what locks the pieces
     /// for it (every piece has to be locked again, since each one's tag covers the
     /// header; the file's own key stays, under a fresh nonce). `keep` says which of the

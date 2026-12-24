@@ -244,9 +244,9 @@ impl Storage {
         // always there. Never written.
         for (i, d) in disks.iter_mut().enumerate() {
             let total = d.blocks;
-            let places: Vec<(u64, u64)> = match part::layout(d, total) {
-                part::Layout::Gpt(g) => g.parts.iter().filter(|p| part::DATA_TYPES.contains(&p.type_guid)).map(|p| (p.first, p.last - p.first + 1)).collect(),
-                _ => part::partitions(d, total),
+            let places = match part::layout(d, total).gpt() {
+                Some(g) => g.files_partitions(),
+                None => part::partitions(d, total),
             };
             let mut volumes = Vec::new();
             for (start, len) in places {
@@ -281,7 +281,7 @@ impl Storage {
                 continue;
             }
             let lay = part::layout(d, total);
-            let blank = matches!(lay, part::Layout::Blank);
+            let blank = lay.is_blank();
             if let Some((_, len)) = part::largest_free(&lay, total, bs, 0) {
                 let bytes = len * bs as u64;
                 if bytes >= MIN_SIZE {

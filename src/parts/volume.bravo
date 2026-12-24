@@ -1,0 +1,258 @@
+-- What the kernel's parts that read a whole file system share (`iso.bravo`, `udf.bravo`,
+-- `mac.bravo`): what they tell the kernel of a volume, its folders' names and its files'
+-- places, and the bytes, letters and times they all have to read. A file of functions for
+-- those parts, not a part by itself.
+--
+-- Each of those parts has the same five functions, which is all `src/fs/told.rs` knows of
+-- them: `recognised()`, whether the volume is one of theirs; `mounted(sectors)`, the volume
+-- opened; `entries(volume, place, first, size)`, a folder's names; `runs(volume, place,
+-- first, size)`, where on the volume a file's bytes lie; `free(volume)`, how many bytes
+-- are free. They read the volume themselves, by `drive`'s one word.
+
+use machine
+use drive
+
+-- A file or a folder: its name, its length (a folder's own, where the volume has one), a
+-- number that's its own on the volume, where it is (numbers only the part that wrote them
+-- reads), and when it was changed, as FAT writes a time.
+record Entry
+    name: text
+    folder: truth
+    size: whole
+    first: whole
+    place: list of whole
+    changed: whole
+end
+
+-- ---- bytes ------------------------------------------------------------------------------------
+
+-- (Places counted from 0, as the volumes' own descriptions count them. A number that isn't
+-- all there reads as nought.)
+function le16(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 2 > count(d) then
+        return 0
+    end
+    return d[o + 1] + d[o + 2] * 256
+end
+
+function le32(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 4 > count(d) then
+        return 0
+    end
+    return d[o + 1] + d[o + 2] * 256 + d[o + 3] * 65536 + d[o + 4] * 16777216
+end
+
+function le64(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 8 > count(d) then
+        return 0
+    end
+    return bits_or(le32(d, o), shift_left(le32(d, o + 4), 32))
+end
+
+function be16(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 2 > count(d) then
+        return 0
+    end
+    return d[o + 1] * 256 + d[o + 2]
+end
+
+function be32(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 4 > count(d) then
+        return 0
+    end
+    return d[o + 1] * 16777216 + d[o + 2] * 65536 + d[o + 3] * 256 + d[o + 4]
+end
+
+function be64(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 8 > count(d) then
+        return 0
+    end
+    return bits_or(shift_left(be32(d, o), 32), be32(d, o + 4))
+end
+
+-- Whether the bytes from a place on spell a word.
+function spells(d: list of byte, o: whole, word: text) returns truth
+    let w = bytes_of_text(word)
+    if o < 0 or o + count(w) > count(d) then
+        return false
+    end
+    for i from 1 to count(w)
+        if d[o + i] is not w[i] then
+            return false
+        end
+    end
+    return true
+end
+
+-- `n` bytes of the volume from a place on.
+function taken(at: whole, n: whole) returns list of byte can fail
+    if have d = read_drive(at, n) then
+        return d
+    end
+    fail "it can't be read"
+end
+
+-- How many whole pieces of `size` it takes to hold `n`.
+function pieces_of(n: whole, size: whole) returns whole
+    return (n + size - 1) div size
+end
+
+function noughts(n: whole) returns list of byte
+    var out: list of byte = []
+    if n > 0 then
+        out = [0]
+        while count(out) < n
+            if 2 * count(out) <= n then
+                out = out & out
+            else
+                out = out & bytes_at(out, 1, n - count(out))
+            end
+        end
+    end
+    return out
+end
+
+-- ---- letters ------------------------------------------------------------------------------------
+
+-- A character's bytes (UTF-8) added to a row of them.
+function put_letter(change out: list of byte, c: whole)
+    if c < 128 then
+        add(change out, c)
+    else if c < 2048 then
+        add(change out, 192 + c div 64)
+        add(change out, 128 + c mod 64)
+    else if c < 65536 then
+        add(change out, 224 + c div 4096)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    else
+        add(change out, 240 + c div 262144)
+        add(change out, 128 + (c div 4096) mod 64)
+        add(change out, 128 + (c div 64) mod 64)
+        add(change out, 128 + c mod 64)
+    end
+end
+
+-- A whole row of bytes as a text (UTF-8).
+function all_words(d: list of byte) returns text
+    if count(d) is 0 then
+        return ""
+    end
+    return text_at(d, 1, count(d))
+end
+
+-- Characters as a text.
+function letters(codes: list of whole) returns text
+    var out: list of byte = []
+    for each c in codes
+        if c < 128 then
+            add(change out, c)
+        else
+            put_letter(change out, c)
+        end
+    end
+    return all_words(out)
+end
+
+-- `n` units of UTF-16, the high byte first, from a place on, as characters. `mark` stands
+-- for each half of a pair that has lost its other half.
+function utf16_codes(d: list of byte, at: whole, n: whole, mark: whole) returns list of whole
+    var out: list of whole = []
+    var k = 0
+    while k < n
+        let u = be16(d, at + 2 * k)
+        k = k + 1
+        if u < 55296 or u > 57343 then
+            add(change out, u)
+        else
+            var low = 0
+            if u < 56320 and k < n then
+                low = be16(d, at + 2 * k)
+            end
+            if low >= 56320 and low <= 57343 then
+                add(change out, 65536 + (u - 55296) * 1024 + low - 56320)
+                k = k + 1
+            else
+                add(change out, mark)
+            end
+        end
+    end
+    return out
+end
+
+-- The same as a text, with the usual mark for what's broken.
+function utf16_words(d: list of byte, at: whole, n: whole) returns text
+    -- (Most names are plain letters: those are taken as they're read.)
+    var out: list of byte = []
+    var k = 0
+    if at >= 0 and at + 2 * n <= count(d) then
+        while k < n and d[at + 2 * k + 1] is 0 and d[at + 2 * k + 2] < 128
+            add(change out, d[at + 2 * k + 2])
+            k = k + 1
+        end
+    end
+    if k < n then
+        for each c in utf16_codes(d, at + 2 * k, n - k, 65533)
+            put_letter(change out, c)
+        end
+    end
+    return all_words(out)
+end
+
+-- `n` bytes from a place on as a text (UTF-8), as many as there are.
+function words(d: list of byte, at: whole, n: whole) returns text
+    if at < 0 or n <= 0 or at + n > count(d) then
+        return ""
+    end
+    return text_at(d, at + 1, n)
+end
+
+-- A name with its English letters as capitals, and nothing else changed: how names are
+-- held to each other where case doesn't matter.
+function capitals(t: text) returns text
+    var d = bytes_of_text(t)
+    for i from 1 to count(d)
+        if d[i] >= 97 and d[i] <= 122 then
+            d[i] = d[i] - 32
+        end
+    end
+    return all_words(d)
+end
+
+-- ---- times --------------------------------------------------------------------------------------
+
+-- A date and time as FAT packs them into 32 bits (years since 1980).
+function packed_time(years: whole, month: whole, day: whole, hour: whole, minute: whole, second: whole) returns whole
+    let date = bits_or(bits_or(shift_left(years, 25), shift_left(month, 21)), shift_left(day, 16))
+    let time = bits_or(bits_or(shift_left(hour, 11), shift_left(minute, 5)), second div 2)
+    return low_bits(bits_or(date, time), 32)
+end
+
+-- Seconds since 1970 as FAT writes a time (0 outside the years it has, 1980 to 2107).
+function unix_to_fat(secs: whole) returns whole
+    if secs < 0 then
+        return 0
+    end
+    let days = secs div 86400
+    let rem = secs mod 86400
+    -- (Days to a date: Howard Hinnant's civil_from_days.)
+    let z = days + 719468
+    let era = z div 146097
+    let doe = z mod 146097
+    let yoe = (doe - doe div 1460 + doe div 36524 - doe div 146096) div 365
+    let doy = doe - (365 * yoe + yoe div 4 - yoe div 100)
+    let mp = (5 * doy + 2) div 153
+    let day = doy - (153 * mp + 2) div 5 + 1
+    var month = mp + 3
+    if mp >= 10 then
+        month = mp - 9
+    end
+    var year = yoe + era * 400
+    if month <= 2 then
+        year = year + 1
+    end
+    if year < 1980 or year >= 2108 then
+        return 0
+    end
+    return packed_time(year - 1980, month, day, rem div 3600, (rem mod 3600) div 60, rem mod 60)
+end

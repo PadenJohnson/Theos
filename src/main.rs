@@ -48,8 +48,6 @@ mod holidays;
 mod contacts;
 #[allow(dead_code)]
 mod notes;
-#[allow(dead_code)]
-mod textarea;
 mod crash;
 mod cursor;
 mod ahci;

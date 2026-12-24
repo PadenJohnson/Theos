@@ -1,0 +1,547 @@
+-- UDF, the file system of discs without ISO 9660 (or beside it): DVDs and Blu-ray discs
+-- made by some programs, and the discs Windows burns "like a USB flash drive" (Live File
+-- System). Read only. As ECMA-167 and OSTA's UDF 1.02 to 2.60 lay it out: the volume
+-- recognition sequence (BEA01, NSR02/NSR03), the anchor at sector 256 (or near the end), the
+-- volume descriptors (partition, logical volume and its partition maps), the file set and its
+-- root directory, file entries (plain and extended) with their allocation descriptors (short,
+-- long, or the data inside the entry), and file identifiers in directories. Partitions:
+-- physical ones (with or without a sparing table), virtual ones (write-once discs, through
+-- the virtual allocation table in the last recorded sector) and metadata partitions (UDF 2.50
+-- and later: the file system's own data in a metadata file).
+--
+-- One of the kernel's parts: it reads the volume itself and answers the five questions
+-- `src/fs/told.rs` asks of every file system (`volume.bravo` says which). Step for step as
+-- Theos's Rust read these discs before (`tools/bravotest` holds it against that).
+
+use machine
+use drive
+use "volume"
+
+-- One of a volume's partitions, as its blocks are counted. `kind` 1: blocks of the disc from
+-- sector `start` on, `length` of them (0: it doesn't say); 2: a write-once disc's, whose
+-- block n is wherever the virtual allocation table says, from `start`; 3: blocks of the
+-- metadata file.
+record Map
+    kind: whole
+    start: whole
+    length: whole
+end
+
+-- An open volume: its partitions, the virtual allocation table (four bytes for each block),
+-- and where the metadata file lies (as `runs` says it).
+record Volume
+    maps: list of Map
+    vat: list of byte
+    meta: list of whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+-- What a descriptor is, by its tag: its number, if the tag's own sum is right (the place it
+-- names isn't insisted on: some writers get that wrong); else -1.
+function tag(d: list of byte, o: whole) returns whole
+    if o < 0 or o + 16 > count(d) then
+        return -1
+    end
+    var total = 0
+    for i from 1 to 16
+        if i is not 5 then
+            total = total + d[o + i]
+        end
+    end
+    if low_bits(total, 8) is not d[o + 5] then
+        return -1
+    end
+    return le16(d, o)
+end
+
+-- OSTA's compressed Unicode, `n` bytes of it: a first byte of 8 (one byte a character) or 16
+-- (UTF-16, the high byte first).
+function unpacked(d: list of byte, o: whole, n: whole) returns text
+    if n < 1 then
+        return ""
+    end
+    let kind = d[o + 1]
+    if kind is 8 or kind is 254 then
+        var codes: list of whole = []
+        for i from 2 to n
+            add(change codes, d[o + i])
+        end
+        return letters(codes)
+    else if kind is 16 or kind is 255 then
+        return utf16_words(d, o + 1, (n - 1) div 2)
+    end
+    return ""
+end
+
+-- The same in a field of a fixed length, with how much of it is used in its last byte.
+function field_words(d: list of byte, o: whole, n: whole) returns text
+    let t = bytes_of_text(unpacked(d, o, min(d[o + n], n - 1)))
+    var used = count(t)
+    while used > 0 and t[used] is 0
+        used = used - 1
+    end
+    return trim(words(t, 0, used))
+end
+
+-- Whether an identifier is this name (OSTA's own begin with a star).
+function called(d: list of byte, o: whole, name: text) returns truth
+    return spells(d, o, "*" & name) or spells(d, o, name)
+end
+
+function recognised() returns truth
+    var began = false
+    for s from 16 to 31
+        let d = read_drive(s * 2048, 2048) or else []
+        if count(d) is 0 then
+            return false
+        end
+        if spells(d, 1, "BEA01") then
+            began = true
+        else if began and (spells(d, 1, "NSR02") or spells(d, 1, "NSR03")) then
+            return true
+        else if spells(d, 1, "CD001") or spells(d, 1, "CDW02") or spells(d, 1, "BOOT2") then
+            skip
+        else if d[2] is 0 and d[3] is 0 and d[4] is 0 and d[5] is 0 and d[6] is 0 then
+            if began then
+                return false
+            end
+        else
+            return false
+        end
+    end
+    return false
+end
+
+-- ---- blocks and entries -------------------------------------------------------------------------
+
+-- The volume's sector that holds block `n` of a partition (counted from 0); -1: none does.
+function sector_of(v: Volume, partition: whole, n: whole) returns whole
+    if partition < 0 or partition >= count(v.maps) then
+        return -1
+    end
+    let m = v.maps[partition + 1]
+    if m.kind is 1 then
+        if m.length is 0 or n < m.length then
+            return m.start + n
+        end
+    else if m.kind is 2 then
+        if 4 * n + 4 <= count(v.vat) then
+            let there = le32(v.vat, 4 * n)
+            if there is not 4294967295 then
+                return m.start + there
+            end
+        end
+    else
+        -- (Through the metadata file's own stretches.)
+        var left = n * 2048
+        var k = 1
+        while k < count(v.meta)
+            let long = v.meta[k + 1]
+            if left < long then
+                if v.meta[k] < 0 then
+                    return -1
+                end
+                return v.meta[k] div 2048 + left div 2048
+            end
+            left = left - pieces_of(long, 2048) * 2048
+            k = k + 2
+        end
+    end
+    return -1
+end
+
+function block(v: Volume, partition: whole, n: whole) returns list of byte
+    let s = sector_of(v, partition, n)
+    if s < 0 then
+        return []
+    end
+    return read_drive(s * 2048, 2048) or else []
+end
+
+-- Where the bytes of the file whose entry this is lie (`runs`: a place on the volume, or -1
+-- where nothing was recorded, and how many bytes; the entry itself is in sector `sector`),
+-- and the file's length. `inside`: its data is inside the entry.
+record Lies
+    runs: list of whole
+    size: whole
+    inside: truth
+end
+
+function where_it_lies(v: Volume, fe: list of byte, partition: whole, sector: whole) returns maybe Lies
+    var base = 0
+    if tag(fe, 0) is 261 then
+        base = 176
+    else if tag(fe, 0) is 266 then
+        base = 216
+    else
+        return nothing
+    end
+    let size = le64(fe, 56)
+    let at = base + le32(fe, base - 8)
+    let long = le32(fe, base - 4)
+    if at + long > count(fe) then
+        return nothing
+    end
+    let kind = le16(fe, 34) mod 8
+    if kind is 3 then
+        return Lies(runs: [sector * 2048 + at, long], size: size, inside: true)
+    end
+    if kind > 1 then
+        return nothing
+    end
+    var step = 8
+    if kind is 1 then
+        step = 16
+    end
+    var out: list of whole = []
+    var d = bytes_at(fe, at + 1, long)
+    var p = 0
+    var followed = 0
+    while p + step <= count(d)
+        let raw = le32(d, p)
+        let what = raw div 1073741824
+        let bytes = raw mod 1073741824
+        if bytes is 0 then
+            leave
+        end
+        let n = le32(d, p + 4)
+        var inside = partition
+        if kind is 1 then
+            inside = le16(d, p + 8)
+        end
+        if what is 3 then
+            -- (More descriptors, in a block of their own.)
+            followed = followed + 1
+            if followed > 64 then
+                leave
+            end
+            let more = block(v, inside, n)
+            if count(more) is 0 then
+                return nothing
+            end
+            if tag(more, 0) is not 258 then
+                leave
+            end
+            d = bytes_at(more, 25, min(le32(more, 20), count(more) - 24))
+            p = 0
+            skip
+        end
+        if what is 0 then
+            let s = sector_of(v, inside, n)
+            if s < 0 then
+                return nothing
+            end
+            add(change out, s * 2048)
+        else
+            add(change out, -1)
+        end
+        add(change out, bytes)
+        p = p + step
+    end
+    return Lies(runs: out, size: size, inside: false)
+end
+
+-- The entry in block `n` of a partition: where its file lies.
+function entry_lies(v: Volume, partition: whole, n: whole) returns maybe Lies
+    let fe = block(v, partition, n)
+    return where_it_lies(v, fe, partition, sector_of(v, partition, n))
+end
+
+-- A file's own bytes, at most `most` of them.
+function data_of(l: Lies, most: whole) returns list of byte can fail
+    var out: list of byte = []
+    var left = most
+    if l.size >= 0 then
+        left = min(most, l.size)
+    end
+    var k = 1
+    while k < count(l.runs) and left > 0
+        let n = min(l.runs[k + 1], left)
+        if l.runs[k] < 0 then
+            out = out & noughts(n)
+        else
+            out = out & try taken(l.runs[k], n)
+        end
+        left = left - n
+        k = k + 2
+    end
+    return out
+end
+
+-- ---- the volume ---------------------------------------------------------------------------------
+
+-- The virtual allocation table, if the entry in sector `s` is its (a write-once disc keeps
+-- it in the last file it recorded).
+function vat_at(v: Volume, s: whole, partition: whole) returns maybe list of byte
+    let d = read_drive(s * 2048, 2048) or else []
+    if tag(d, 0) is not 261 and tag(d, 0) is not 266 then
+        return nothing
+    end
+    if have l = where_it_lies(v, d, partition, s) then
+        let table_bytes = try data_of(l, 16777216) else []
+        let n = count(table_bytes)
+        if d[28] is 248 then
+            -- (UDF 2.00 on: a header, its length first, then the table.)
+            let header = le16(table_bytes, 0)
+            if n < 2 or header > n then
+                return nothing
+            end
+            return bytes_at(table_bytes, header + 1, n - header)
+        end
+        -- (UDF 1.50: the table, then "*UDF Virtual Alloc Tbl" and where the one before is.)
+        if n < 36 or not called(table_bytes, n - 35, "UDF Virtual Alloc Tbl") then
+            return nothing
+        end
+        return bytes_at(table_bytes, 1, n - 36)
+    end
+    return nothing
+end
+
+function mounted(sectors: whole) returns maybe Mounted
+    -- The anchor: sector 256, else the last, else 256 before the last.
+    var first = -1
+    var many = 0
+    for each s in [256, max(sectors - 1, 0), max(sectors - 257, 0)]
+        let d = read_drive(s * 2048, 2048) or else []
+        if tag(d, 0) is 2 then
+            first = le32(d, 20)
+            many = le32(d, 16) div 2048
+            leave
+        end
+    end
+    if first < 0 then
+        return nothing
+    end
+    -- The volume's descriptors.
+    var label = ""
+    var parts: list of Map = []
+    var logical: list of byte = []
+    for s from first to first + min(max(many, 1), 64) - 1
+        let d = read_drive(s * 2048, 2048) or else []
+        if count(d) is 0 then
+            return nothing
+        end
+        let what = tag(d, 0)
+        if what is 1 and label is "" then
+            label = field_words(d, 24, 32)
+        else if what is 5 then
+            -- (Its number, where it starts and how long it is.)
+            add(change parts, Map(kind: le16(d, 22), start: le32(d, 188), length: le32(d, 192)))
+        else if what is 6 and count(logical) is 0 then
+            logical = d
+        else if what is 8 then
+            leave
+        end
+    end
+    -- (Only blocks of 2048 bytes.)
+    if count(logical) is 0 or le32(logical, 212) is not 2048 then
+        return nothing
+    end
+    let named = field_words(logical, 84, 128)
+    if named is not "" then
+        label = named
+    end
+    let maps = try maps_of(logical, parts) else []
+    if count(maps) is 0 then
+        return nothing
+    end
+    var v = Volume(maps: maps, vat: [], meta: [])
+    var physical = 0
+    for i from count(maps) to 1 step -1
+        if maps[i].kind is 1 then
+            physical = i - 1
+        end
+    end
+    for each m in maps
+        if m.kind is 2 and count(v.vat) is 0 then
+            var found = false
+            for k from 1 to 8
+                if not found and sectors - k >= 0 then
+                    if have t = vat_at(v, sectors - k, physical) then
+                        v.vat = t
+                        found = true
+                    end
+                end
+            end
+            if not found then
+                return nothing
+            end
+        end
+    end
+    -- (The metadata file: its entry's block, on the partition under it. A map of kind 3
+    -- keeps the two where the others keep their places.)
+    for each m in maps
+        if m.kind is 3 then
+            if have l = entry_lies(v, m.start, m.length) then
+                if not l.inside then
+                    v.meta = l.runs
+                end
+            else
+                return nothing
+            end
+        end
+    end
+    -- The file set, and its top folder.
+    let set = block(v, le16(logical, 256), le32(logical, 252))
+    if tag(set, 0) is not 256 then
+        return nothing
+    end
+    let at = le32(set, 404)
+    return Mounted(
+        volume: v,
+        label: label,
+        size: sectors * 2048,
+        root: Entry(
+            name: "",
+            folder: true,
+            size: 0,
+            first: at,
+            place: [le16(set, 408), at],
+            changed: 0,
+        ),
+        said: "",
+    )
+end
+
+-- The partitions as the logical volume counts them, from its maps. (One of kind 3 has the
+-- partition under it, and its metadata file's block, as its `start` and `length`.)
+function maps_of(d: list of byte, parts: list of Map) returns list of Map can fail
+    var out: list of Map = []
+    var p = 440
+    let ends = min(count(d), 440 + le32(d, 264))
+    for k from 1 to min(le32(d, 268), 8)
+        if p + 2 > ends then
+            leave
+        end
+        let kind = d[p + 1]
+        let long = d[p + 2]
+        if long < 6 or p + long > count(d) then
+            leave
+        end
+        var number = -1
+        if kind is 1 then
+            number = le16(d, p + 4)
+        else if kind is 2 and long >= 40 then
+            number = le16(d, p + 38)
+        else
+            fail "a partition of a kind that isn't known"
+        end
+        var under = Map(kind: -1, start: 0, length: 0)
+        for each q in parts
+            if q.kind is number and under.kind < 0 then
+                under = q
+            end
+        end
+        if under.kind < 0 then
+            fail "a partition that isn't there"
+        end
+        if kind is 2 and called(d, p + 5, "UDF Virtual Partition") then
+            add(change out, Map(kind: 2, start: under.start, length: 0))
+        else if kind is 2 and long >= 48 and called(d, p + 5, "UDF Metadata Partition") then
+            -- (On the physical partition of the same number, given before it.)
+            var on = 0
+            for i from count(out) to 1 step -1
+                if out[i].kind is 1 and out[i].start is under.start then
+                    on = i - 1
+                end
+            end
+            add(change out, Map(kind: 3, start: on, length: le32(d, p + 40)))
+        else
+            -- (Also a sparable partition, of rewritable discs: its blocks as they are. A bad
+            -- packet kept elsewhere is rare enough to leave out.)
+            add(change out, Map(kind: 1, start: under.start, length: under.length))
+        end
+        p = p + long
+    end
+    return out
+end
+
+-- A UDF time as FAT writes one (0 outside its years).
+function udf_time(d: list of byte, o: whole) returns whole
+    let year = le16(d, o + 2)
+    if year < 1980 or year >= 2108 then
+        return 0
+    end
+    return packed_time(year - 1980, d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9])
+end
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    var out: list of Entry = []
+    if have l = entry_lies(v, first_of(place, 1, 0), first_of(place, 2, first)) then
+        let d = try data_of(l, 16777216)
+        var p = 0
+        while p + 38 <= count(d) and tag(d, p) is 257
+            let kind = d[p + 19]
+            let long = d[p + 20]
+            let used = le16(d, p + 36)
+            let next = p + ((38 + used + long + 3) div 4) * 4
+            if next > count(d) then
+                leave
+            end
+            let name_at = p + 38 + used
+            let partition = le16(d, p + 28)
+            let n = le32(d, p + 24)
+            p = next
+            -- (Not what's been deleted, nor the folder above.)
+            if bits_and(kind, 12) is not 0 or long is 0 then
+                skip
+            end
+            let name = unpacked(d, name_at, long)
+            if name is "" then
+                skip
+            end
+            -- (Its length and time are in the file's own entry.)
+            let fe = block(v, partition, n)
+            var time_at = 84
+            if tag(fe, 0) is 266 then
+                time_at = 92
+            else if tag(fe, 0) is not 261 then
+                skip
+            end
+            let folder = bits_and(kind, 2) is not 0
+            var bytes = 0
+            if not folder then
+                bytes = le64(fe, 56)
+            end
+            add(
+                change out,
+                Entry(
+                    name: name,
+                    folder: folder,
+                    size: bytes,
+                    first: n,
+                    place: [partition, n],
+                    changed: udf_time(fe, time_at),
+                ),
+            )
+        end
+        return out
+    end
+    fail "the folder's entry can't be read"
+end
+
+-- The `k`th number of a place, or another if it hasn't one.
+function first_of(place: list of whole, k: whole, other: whole) returns whole
+    if k <= count(place) then
+        return place[k]
+    end
+    return other
+end
+
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    if have l = entry_lies(v, first_of(place, 1, 0), first_of(place, 2, first)) then
+        return l.runs
+    end
+    fail "the file's entry can't be read"
+end
+
+function free(v: Volume) returns whole can fail
+    return 0
+end

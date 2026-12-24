@@ -595,14 +595,6 @@ fn interrupt_routes(i: &Aml<Os>) {
     *ROUTES.lock() = r;
 }
 
-/// The interrupt a PCI device's pin (0 INTA to 3 INTD) goes to, by the firmware's routes
-/// (the device's number on the bus its bridge serves). For drivers that take interrupts;
-/// Theos's poll so far.
-#[allow(dead_code)]
-pub fn pci_route(device: u8, pin: u8) -> Option<u32> {
-    ROUTES.lock().iter().find(|r| r.device == device && r.pin == pin).and_then(|r| r.irq)
-}
-
 // ---- temperatures ------------------------------------------------------------------------
 
 /// Periods between looks at the temperatures (seconds).

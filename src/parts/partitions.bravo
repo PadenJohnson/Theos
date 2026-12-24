@@ -1,0 +1,590 @@
+-- Partition tables: none, MBR (with the chain of an extended partition's), GPT and Apple's
+-- Partition Map read; and what Theos writes: its own partition in a GPT disk's free room (or
+-- on a blank disk), a GPT table grown to its disk, an installed disk's table, and one MBR
+-- partition over a whole USB drive.
+--
+-- One of the kernel's parts. It reads the drive itself, by `drive`'s one word, from the
+-- drive's own beginning; it never writes. A change is worked out whole, before anything is
+-- written, as a list of writes in their order (`Plan`), which `src/fs/part.rs` carries out:
+-- a table's copy at the disk's end first and block 0 last, so that a power cut on the way
+-- leaves one of the two tables whole. Existing partitions are never moved, resized or
+-- rewritten. Step for step as Theos's Rust did it before (`tools/bravotest` holds it against
+-- that, disk for disk).
+
+use machine
+use drive
+use "volume"
+
+-- Whether a kind is one of those that hold someone's files: Windows' (basic data, also
+-- BitLocker's), Linux's (its data and home partitions) and the Mac's (HFS+).
+function holds_files(kind: list of byte) returns truth
+    let known = [
+        [162, 160, 208, 235, 229, 185, 51, 68, 135, 192, 104, 182, 183, 38, 153, 199],
+        [175, 61, 198, 15, 131, 132, 114, 71, 142, 121, 61, 105, 216, 71, 125, 228],
+        [225, 199, 58, 147, 180, 46, 19, 79, 184, 68, 14, 20, 226, 174, 249, 21],
+        [0, 83, 70, 72, 0, 0, 170, 17, 170, 17, 0, 48, 101, 67, 236, 172],
+    ]
+    for each k in known
+        if bytes(k) is kind then
+            return true
+        end
+    end
+    return false
+end
+
+-- The boot (EFI system) partition's kind.
+function boot_kind() returns list of byte
+    return [40, 115, 42, 193, 31, 248, 210, 17, 186, 75, 0, 160, 201, 62, 201, 59]
+end
+
+-- The partition's kind that marks Theos's library: Theos writes to no other partition. (Its
+-- last bytes spell "SOLONL", the name from before Theos was renamed, kept so libraries made
+-- then are still found.) A kind is sixteen bytes, its first three numbers lowest byte first.
+function theos_kind() returns list of byte
+    return [181, 161, 16, 80, 38, 32, 76, 74, 156, 78, 83, 79, 76, 79, 78, 76]
+end
+
+record Partition
+    slot: whole
+    kind: list of byte
+    first: whole
+    last: whole
+    name: text
+end
+
+-- A GPT table: its header (as long as it says it is), its entries' bytes, the partitions,
+-- the first and last block they may use, where the entries are and where the table's copy
+-- is, and whether its sums are right (one whose aren't is never changed).
+record Gpt
+    header: list of byte
+    slots: list of byte
+    partitions: list of Partition
+    first_usable: whole
+    last_usable: whole
+    entries_at: whole
+    copy_at: whole
+    valid: truth
+end
+
+-- A change worked out: the writes, in their order, and the partition made. Or why there's
+-- none: "full", "damaged" or "unread" (or "nothing": there's nothing to do).
+record Write
+    block: whole
+    bytes: list of byte
+end
+
+record Plan
+    problem: text
+    writes: list of Write
+    first: whole
+    blocks: whole
+end
+
+function refused(problem: text) returns Plan
+    return Plan(problem: problem, writes: [], first: 0, blocks: 0)
+end
+
+-- ---- reading ------------------------------------------------------------------------------------
+
+function block_of(n: whole, size: whole) returns list of byte
+    return read_drive(n * size, size) or else []
+end
+
+function signed_as_mbr(d: list of byte) returns truth
+    return count(d) >= 512 and d[511] is 85 and d[512] is 170
+end
+
+function extends(kind: whole) returns truth
+    return kind is 5 or kind is 15 or kind is 133
+end
+
+-- The partitions worth trying to open, two numbers each: the first block, and how many. (The
+-- drive is known by now not to be one volume from its first block on.)
+function partitions(total: whole, size: whole) returns list of whole
+    let b = block_of(0, size)
+    if spells(b, 0, "ER") then
+        return apple_partitions(total, size)
+    end
+    if not signed_as_mbr(b) then
+        return []
+    end
+    var out: list of whole = []
+    var extended: list of whole = []
+    var gpt = false
+    for i from 0 to 3
+        let e = 446 + 16 * i
+        let kind = b[e + 5]
+        let start = le32(b, e + 8)
+        if kind is 238 then
+            gpt = true
+        else if kind is not 0 and start > 0 and start < total then
+            if extends(kind) then
+                add(change extended, start)
+            else
+                add(change out, start)
+                add(change out, le32(b, e + 12))
+            end
+        end
+    end
+    if gpt then
+        out = []
+        if have g = read_gpt(total, size) then
+            for each p in g.partitions
+                add(change out, p.first)
+                add(change out, p.last - p.first + 1)
+            end
+        end
+        return out
+    end
+    -- An extended partition (older Windows disks' D:, E:...) holds a chain of small tables,
+    -- each naming one logical drive (placed from that table) and the next table (placed from
+    -- the extended partition's start).
+    for each from_block in extended
+        var at = from_block
+        repeat 32 times
+            let t = block_of(at, size)
+            if not signed_as_mbr(t) then
+                leave
+            end
+            let start = le32(t, 454)
+            if t[451] is not 0 and start > 0 and at + start < total then
+                add(change out, at + start)
+                add(change out, le32(t, 458))
+            end
+            let step = le32(t, 470)
+            if not extends(t[467]) or step is 0 or from_block + step >= total or from_block + step is at then
+                leave
+            end
+            at = from_block + step
+        end
+    end
+    return out
+end
+
+-- The Apple Partition Map (Macs before 2006, and their external drives and CDs): block 0
+-- says the map's own block size; an entry ("PM") in each block from 1 on says where each
+-- partition is and what's in it.
+function apple_partitions(total: whole, size: whole) returns list of whole
+    let b = block_of(0, size)
+    let map_block = max(be16(b, 2), 512)
+    var out: list of whole = []
+    var entries = 1
+    var k = 1
+    while k <= entries and k < 64
+        let at = k * map_block
+        let d = read_drive((at div size) * size, max(size, 512)) or else []
+        let o = at mod size
+        if count(d) - o < 80 or not spells(d, o, "PM") then
+            leave
+        end
+        entries = be32(d, o + 4)
+        let start = (be32(d, o + 8) * map_block) div size
+        let long = (be32(d, o + 12) * map_block) div size
+        let ours = spells(d, o + 48, "Apple_HFS") or spells(d, o + 48, "DOS_FAT") or (spells(d, o + 48, "Apple_UNIX_SVR2") and d[o + 64] is 0)
+        if ours and start > 0 and start < total then
+            add(change out, start)
+            add(change out, min(long, total - start))
+        end
+        k = k + 1
+    end
+    return out
+end
+
+function sum_of(d: list of byte) returns whole
+    return bits_xor(crc32_over(d, 1, count(d), 4294967295), 4294967295)
+end
+
+function all_nought(d: list of byte, o: whole, n: whole) returns truth
+    for i from 1 to n
+        if d[o + i] is not 0 then
+            return false
+        end
+    end
+    return true
+end
+
+-- UTF-16 with the low byte first, up to its first nought or filler, as a text ('?' for what's
+-- broken).
+function name_at(d: list of byte, o: whole, units: whole) returns text
+    var turned: list of byte = []
+    for i from 0 to units - 1
+        let u = le16(d, o + 2 * i)
+        if u is 0 or u is 65535 then
+            leave
+        end
+        add(change turned, u div 256)
+        add(change turned, u mod 256)
+    end
+    return letters(utf16_codes(turned, 0, count(turned) div 2, 63))
+end
+
+function read_gpt(total: whole, size: whole) returns maybe Gpt
+    let h = block_of(1, size)
+    if not spells(h, 0, "EFI PART") then
+        return nothing
+    end
+    let long = min(max(le32(h, 12), 92), size)
+    let entries_at = le64(h, 72)
+    let many = le32(h, 80)
+    let each_long = le32(h, 84)
+    if many is 0 or many > 1024 or each_long < 128 or each_long > 1024 then
+        return nothing
+    end
+    if entries_at < 0 or entries_at > 1152921504606846976 div size then
+        return nothing
+    end
+    let room = pieces_of(many * each_long, size) * size
+    let all = read_drive(entries_at * size, room) or else []
+    if count(all) is 0 then
+        return nothing
+    end
+    let slots = bytes_at(all, 1, many * each_long)
+    let header = bytes_at(h, 1, long)
+    let bare = bytes_at(header, 1, 16) & noughts(4) & bytes_at(header, 21, long - 20)
+    let valid = sum_of(bare) is le32(h, 16) and sum_of(slots) is le32(h, 88)
+    var found: list of Partition = []
+    for i from 0 to many - 1
+        let e = i * each_long
+        if not all_nought(slots, e, 16) then
+            let first = le64(slots, e + 32)
+            let last = le64(slots, e + 40)
+            if first is not 0 and not below64(last, first) and below64(last, total) then
+                add(
+                    change found,
+                    Partition(
+                        slot: i,
+                        kind: bytes_at(slots, e + 1, 16),
+                        first: first,
+                        last: last,
+                        name: name_at(slots, e + 56, 36),
+                    ),
+                )
+            end
+        end
+    end
+    return Gpt(
+        header: header,
+        slots: slots,
+        partitions: found,
+        first_usable: le64(h, 40),
+        last_usable: le64(h, 48),
+        entries_at: entries_at,
+        copy_at: le64(h, 32),
+        valid: valid,
+    )
+end
+
+-- What's on a disk, for deciding whether Theos can make room for its library. `kind` 0: no
+-- partition table and nothing at all at the start, safe to set up; 1: a GPT table (`gpt`);
+-- 2: MBR or a bare file system, which Theos doesn't change.
+record Layout
+    kind: whole
+    gpt: maybe Gpt
+end
+
+function layout(total: whole, size: whole) returns Layout
+    let b = read_drive(0, 2 * size) or else []
+    if count(b) is 0 then
+        return Layout(kind: 2, gpt: nothing)
+    end
+    if all_nought(b, 0, count(b)) then
+        return Layout(kind: 0, gpt: nothing)
+    end
+    if signed_as_mbr(b) and (b[451] is 238 or b[467] is 238 or b[483] is 238 or b[499] is 238) then
+        if have g = read_gpt(total, size) then
+            return Layout(kind: 1, gpt: g)
+        end
+    end
+    return Layout(kind: 2, gpt: nothing)
+end
+
+-- The partitions of a table that hold someone's files, two numbers each: the first block,
+-- and how many.
+function files_partitions(g: Gpt) returns list of whole
+    var out: list of whole = []
+    for each p in g.partitions
+        if holds_files(p.kind) then
+            add(change out, p.first)
+            add(change out, p.last - p.first + 1)
+        end
+    end
+    return out
+end
+
+-- Theos's own on a disk, likewise.
+function theos_partitions(total: whole, size: whole) returns list of whole
+    var out: list of whole = []
+    if have g = layout(total, size).gpt then
+        for each p in g.partitions
+            if p.kind is theos_kind() then
+                add(change out, p.first)
+                add(change out, p.last - p.first + 1)
+            end
+        end
+    end
+    return out
+end
+
+-- The boot partition: its slot, its first block and its last (none: there isn't one).
+function boot_partition(g: Gpt) returns list of whole
+    for each p in g.partitions
+        if p.kind is boot_kind() then
+            return [p.slot, p.first, p.last]
+        end
+    end
+    return []
+end
+
+-- On Theos's boot stick, the loader for old PCs keeps part of itself just past the boot
+-- partition (where the image's copy of its table used to be): the first block past that,
+-- with two megabytes kept clear.
+function past_boot(l: Layout, size: whole) returns whole
+    if have g = l.gpt then
+        var last = 0
+        for each p in g.partitions
+            last = max(last, p.last + 1)
+        end
+        return last + 2097152 div size
+    end
+    return 0
+end
+
+-- A GPT disk's own number (which says which disk Theos started from).
+function disk_number(g: Gpt) returns list of byte
+    return bytes_at(g.header, 57, 16)
+end
+
+-- ---- room -----------------------------------------------------------------------------------------
+
+-- The blocks a table's usual 128 entries of 128 bytes take.
+function entry_blocks(size: whole) returns whole
+    return pieces_of(16384, size)
+end
+
+-- The largest free stretch, in whole megabytes from a whole megabyte: its first block and
+-- how many (none: there's none, or it isn't Theos's to use). Nothing before `least` is used.
+function largest_free(l: Layout, total: whole, size: whole, least: whole) returns list of whole
+    let step = 1048576 div size
+    var low = 2 + entry_blocks(size)
+    var high = total - 2 - entry_blocks(size)
+    var used: list of Partition = []
+    if l.kind is not 0 then
+        if have g = l.gpt then
+            if not g.valid then
+                return []
+            end
+            low = g.first_usable
+            high = g.last_usable
+            used = from p in g.partitions sort by p.first
+        else
+            return []
+        end
+    end
+    var best: list of whole = []
+    var at = max(low, least)
+    for i from 1 to count(used) + 1
+        var next = high + 1
+        var after = high + 1
+        if i <= count(used) then
+            next = used[i].first
+            after = used[i].last + 1
+        end
+        let start = pieces_of(at, step) * step
+        if next > start then
+            let long = ((next - start) div step) * step
+            if long > 0 and (count(best) is 0 or long > best[2]) then
+                best = [start, long]
+            end
+        end
+        at = max(at, after)
+    end
+    return best
+end
+
+-- ---- changes ----------------------------------------------------------------------------------------
+
+-- Bytes with others put over them from a place on.
+function put(d: list of byte, o: whole, with_these: list of byte) returns list of byte
+    var out = d
+    for i from 1 to count(with_these)
+        out[o + i] = with_these[i]
+    end
+    return out
+end
+
+-- Whole blocks of these bytes, with noughts after.
+function filled(d: list of byte, size: whole) returns list of byte
+    return d & noughts(pieces_of(count(d), size) * size - count(d))
+end
+
+-- A header for the table at block `at`, whose copy is at `other` and whose entries are at
+-- `entries`.
+function header_for(base: list of byte, at: whole, other: whole, entries: whole, entries_sum: whole) returns list of byte
+    var h = put(base, 24, bytes_of(at, 8))
+    h = put(h, 32, bytes_of(other, 8))
+    h = put(h, 72, bytes_of(entries, 8))
+    h = put(h, 88, bytes_of(entries_sum, 4))
+    h = put(h, 16, noughts(4))
+    return put(h, 16, bytes_of(sum_of(h), 4))
+end
+
+-- The entry of Theos's library.
+function theos_entry(first: whole, last: whole, own: list of byte, long: whole) returns list of byte
+    var e = theos_kind() & own & bytes_of(first, 8) & bytes_of(last, 8) & noughts(8)
+    for each c in bytes_of_text("Theos Library")
+        e = e & [c, 0]
+    end
+    return e & noughts(long - count(e))
+end
+
+-- The writes of a whole table: the copy at the end first, then the one at the start.
+function table_writes(base: list of byte, slots: list of byte, entries_at: whole, copy_at: whole, size: whole) returns list of Write
+    let its_sum = sum_of(slots)
+    let copy_entries = copy_at - pieces_of(count(slots), size)
+    return [
+        Write(block: copy_entries, bytes: filled(slots, size)),
+        Write(
+            block: copy_at,
+            bytes: filled(header_for(base, copy_at, 1, copy_entries, its_sum), size),
+        ),
+        Write(block: entries_at, bytes: filled(slots, size)),
+        Write(block: 1, bytes: filled(header_for(base, 1, copy_at, entries_at, its_sum), size)),
+    ]
+end
+
+-- Block 0 of a disk with one partition of a kind in its old-style table.
+function block_zero(kind: whole, head: list of byte, tail: list of byte, start: whole, many: whole, size: whole) returns list of byte
+    let entry = bytes([0]) & head & bytes([kind]) & tail & bytes_of(start, 4) & bytes_of(many, 4)
+    return put(put(noughts(size), 446, entry), 510, [85, 170])
+end
+
+-- Theos's library in the largest free stretch (`own`: its own number, sixteen bytes). A blank
+-- disk gets a table too, last its block 0.
+function made_for_theos(total: whole, size: whole, own: list of byte, least: whole) returns Plan
+    let l = layout(total, size)
+    let free_room = largest_free(l, total, size, least)
+    if count(free_room) is 0 then
+        return refused("full")
+    end
+    let first = free_room[1]
+    let last = first + free_room[2] - 1
+    if have g = l.gpt then
+        let long = le32(g.header, 84)
+        var slot = -1
+        for i from count(g.slots) div long - 1 to 0 step -1
+            if all_nought(g.slots, i * long, 16) then
+                slot = i
+            end
+        end
+        if slot < 0 then
+            return refused("full")
+        end
+        let slots = put(g.slots, slot * long, theos_entry(first, last, own, long))
+        return Plan(
+            problem: "",
+            writes: table_writes(g.header, slots, g.entries_at, g.copy_at, size),
+            first: first,
+            blocks: free_room[2],
+        )
+    end
+    let slots = theos_entry(first, last, own, 128) & noughts(16256)
+    var disk = own
+    disk[1] = bits_xor(disk[1], 255)
+    let taken_by_entries = entry_blocks(size)
+    let base = (bytes_of_text("EFI PART") & bytes_of(65536, 4) & bytes_of(92, 4) & noughts(24) & bytes_of(2 + taken_by_entries, 8) & bytes_of(total - 2 - taken_by_entries, 8) & disk & noughts(8) & bytes_of(128, 4) & bytes_of(128, 4) & noughts(4))
+    var writes = table_writes(base, slots, 2, total - 1, size)
+    add(
+        change writes,
+        Write(
+            block: 0,
+            bytes: block_zero(238, [0, 2, 0], [255, 255, 255], 1, min(total - 1, 4294967295), size),
+        ),
+    )
+    return Plan(problem: "", writes: writes, first: first, blocks: free_room[2])
+end
+
+-- A disk image written to a bigger drive has its table's copy in the middle of the drive: the
+-- copy put at the real end, and the room that may be used made wider.
+function grown(total: whole, size: whole) returns Plan
+    if have g = read_gpt(total, size) then
+        if not g.valid then
+            return refused("damaged")
+        end
+        if g.copy_at is total - 1 then
+            return refused("nothing")
+        end
+        let last = total - 2 - pieces_of(count(g.slots), size)
+        for each p in g.partitions
+            if p.last > last then
+                return refused("damaged")
+            end
+        end
+        var writes = table_writes(
+            put(g.header, 48, bytes_of(last, 8)),
+            g.slots,
+            g.entries_at,
+            total - 1,
+            size,
+        )
+        -- (The entries at the start stay as they are.)
+        remove(change writes, 3)
+        return Plan(problem: "", writes: writes, first: 0, blocks: 0)
+    end
+    return refused("nothing")
+end
+
+-- The installer's: after the start of Theos's stick has been copied onto a disk, the disk's
+-- own table. It has the shape of the stick's (the boot loader's stage for old PCs lies right
+-- after the entries, so they must stay as many), only the boot partition (`slot`), the whole
+-- disk to use, and new numbers for the disk and the partition.
+function installed(total: whole, size: whole, stick: Gpt, slot: whole, disk: list of byte, boot: list of byte) returns Plan
+    let long = le32(stick.header, 84)
+    var slots = noughts(count(stick.slots))
+    slots = put(slots, slot * long, bytes_at(stick.slots, slot * long + 1, long))
+    slots = put(slots, slot * long + 16, boot)
+    let last = total - 2 - pieces_of(count(slots), size)
+    let base = put(put(stick.header, 48, bytes_of(last, 8)), 56, disk)
+    var writes = table_writes(base, slots, stick.entries_at, total - 1, size)
+    -- (Block 0 keeps its boot code, the loader's first stage; its table's length is put right.)
+    var b = block_of(0, size)
+    if count(b) is 0 then
+        return refused("unread")
+    end
+    for i from 0 to 3
+        if b[446 + 16 * i + 5] is 238 then
+            b = put(b, 446 + 16 * i + 12, bytes_of(min(total - 1, 4294967295), 4))
+        end
+    end
+    add(change writes, Write(block: 0, bytes: b))
+    return Plan(problem: "", writes: writes, first: 0, blocks: 0)
+end
+
+-- A USB drive wiped and given one partition of a kind, from its first megabyte on. Everything
+-- on it is lost.
+function one_partition(total: whole, size: whole, kind: whole) returns Plan
+    let start = 1048576 div size
+    let many = min(total - start, 4294967295)
+    if many < 16777216 div size then
+        return refused("full")
+    end
+    -- (The first megabyte wiped, old tables and all, and a GPT table's copy at the end.)
+    let piece = noughts(65536)
+    let step = 65536 div size
+    var writes: list of Write = []
+    var b = 0
+    while b < start
+        add(change writes, Write(block: b, bytes: bytes_at(piece, 1, min(step, start - b) * size)))
+        b = b + step
+    end
+    if total > 34 then
+        add(change writes, Write(block: total - 33, bytes: noughts(33 * size)))
+    end
+    add(
+        change writes,
+        Write(
+            block: 0,
+            bytes: block_zero(kind, [254, 255, 255], [254, 255, 255], start, many, size),
+        ),
+    )
+    return Plan(problem: "", writes: writes, first: start, blocks: many)
+end

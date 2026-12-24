@@ -399,29 +399,6 @@ impl Layout {
         }
         Layout { planes, nblocks, coded_order, sb_blocks, mb_order, cshift: (sx, sy) }
     }
-
-    /// A block's plane, and its (x, y) in blocks.
-    fn where_is(&self, bi: usize) -> (usize, usize, usize) {
-        let p = if bi >= self.planes[2].base {
-            2
-        } else if bi >= self.planes[1].base {
-            1
-        } else {
-            0
-        };
-        let pl = &self.planes[p];
-        let k = bi - pl.base;
-        (p, k % pl.bw, k / pl.bw)
-    }
-
-    /// The macroblock a block belongs to (its x, y).
-    fn mb_of(&self, p: usize, bx: usize, by: usize) -> (usize, usize) {
-        if p == 0 {
-            (bx / 2, by / 2)
-        } else {
-            (bx >> (1 - self.cshift.0), by >> (1 - self.cshift.1))
-        }
-    }
 }
 
 // ---- Run-length coded flags ----

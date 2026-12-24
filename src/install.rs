@@ -110,7 +110,7 @@ impl Install {
         let stick = usb.boot_drive().ok_or("Theos's USB stick isn't plugged in")?;
         let (mut dev, stick_total) = usb.boot_disk(stick).ok_or("Theos's USB stick isn't plugged in")?;
         let g = part::read_gpt(&mut dev, stick_total).ok_or("The USB stick's partition table can't be read")?;
-        if !g.valid {
+        if !g.is_valid() {
             return Err("The USB stick's partition table is damaged");
         }
         let (slot, _first, last) = part::esp(&g).ok_or("The USB stick has no boot partition")?;

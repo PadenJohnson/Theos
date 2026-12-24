@@ -5,13 +5,10 @@
 pub mod exfat;
 pub mod fat;
 pub mod part;
-pub mod iso;
-pub mod udf;
+pub mod told;
 pub mod ntfs;
 pub mod ext4;
 pub mod ext4w;
-pub mod hfsplus;
-mod hfs_tables;
 pub mod bitlocker;
 pub mod audiocd;
 
@@ -252,12 +249,11 @@ enum Staged {
 pub enum FsImpl {
     Fat(fat::Fat),
     ExFat(exfat::ExFat),
-    Iso(iso::Iso),
-    Udf(udf::Udf),
+    /// One read by a part in Bravo from end to end: discs, and the Mac's.
+    Told(told::Told),
     Audio(audiocd::AudioCd),
     Ntfs(ntfs::Ntfs),
     Ext(ext4::Ext),
-    Hfs(hfsplus::Hfs),
     /// A BitLocker volume not unlocked yet (and how many blocks it has).
     Locked(alloc::boxed::Box<bitlocker::Locked>, u64),
 }
@@ -278,11 +274,9 @@ impl Volume {
         let first_cluster = match &self.fs {
             FsImpl::Fat(f) => f.root_cluster(),
             FsImpl::ExFat(e) => e.root_cluster(),
-            FsImpl::Iso(i) => return i.root(),
-            FsImpl::Udf(u) => return u.root(),
+            FsImpl::Told(t) => return t.root(),
             FsImpl::Ntfs(n) => return n.root(),
             FsImpl::Ext(x) => return x.root(),
-            FsImpl::Hfs(h) => return h.root(),
             FsImpl::Audio(_) | FsImpl::Locked(..) => 0,
         };
         DirEntry::dir(String::new(), first_cluster)
@@ -299,8 +293,8 @@ impl Volume {
             FsImpl::Fat(_) | FsImpl::ExFat(_) => None,
             FsImpl::Ext(x) => x.refusal,
             FsImpl::Ntfs(_) => Some("Theos only reads Windows (NTFS) drives"),
-            FsImpl::Hfs(_) => Some("Theos only reads Mac (HFS+) drives"),
-            FsImpl::Iso(_) | FsImpl::Udf(_) | FsImpl::Audio(_) => Some("discs can't be written"),
+            FsImpl::Told(_) if self.kind == FsKind::HfsPlus => Some("Theos only reads Mac (HFS+) drives"),
+            FsImpl::Told(_) | FsImpl::Audio(_) => Some("discs can't be written"),
             FsImpl::Locked(..) => Some("it's locked"),
         }
     }
@@ -337,7 +331,7 @@ impl Volume {
             }
             FsImpl::Fat(f) => f.count_free(&mut self.io, dev),
             FsImpl::Ext(x) => x.free_bytes(&mut self.io, dev),
-            FsImpl::Hfs(h) => h.free_bytes(&mut self.io, dev),
+            FsImpl::Told(t) => t.free_bytes(&mut self.io, dev),
             FsImpl::Ntfs(n) => n.free_bytes(&mut self.io, dev),
             _ => Ok(0),
         }
@@ -406,11 +400,9 @@ impl Volume {
         let mut v = match &mut self.fs {
             FsImpl::Fat(f) => f.list(&mut self.io, dev, dir)?,
             FsImpl::ExFat(e) => e.list(&mut self.io, dev, dir)?,
-            FsImpl::Iso(i) => i.list(&mut self.io, dev, dir)?,
-            FsImpl::Udf(u) => u.list(&mut self.io, dev, dir)?,
+            FsImpl::Told(t) => t.list(&mut self.io, dev, dir)?,
             FsImpl::Ntfs(n) => n.list(&mut self.io, dev, dir)?,
             FsImpl::Ext(x) => x.list(&mut self.io, dev, dir)?,
-            FsImpl::Hfs(h) => h.list(&mut self.io, dev, dir)?,
             FsImpl::Locked(..) => return Err(FsError::NeedsKey),
             // Tracks in their order on the disc.
             FsImpl::Audio(a) => return Ok(a.list()),
@@ -427,11 +419,9 @@ impl Volume {
         match &mut self.fs {
             FsImpl::Fat(f) => f.read_file(&mut self.io, dev, file),
             FsImpl::ExFat(e) => e.read_file(&mut self.io, dev, file),
-            FsImpl::Iso(i) => i.read_file(&mut self.io, dev, file),
-            FsImpl::Udf(u) => u.read_file(&mut self.io, dev, file),
+            FsImpl::Told(t) => t.read_file(&mut self.io, dev, file),
             FsImpl::Ntfs(n) => n.read_file(&mut self.io, dev, file),
             FsImpl::Ext(x) => x.read_file(&mut self.io, dev, file),
-            FsImpl::Hfs(h) => h.read_file(&mut self.io, dev, file),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, 0, file.size as usize),
         }
@@ -457,7 +447,7 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
         let (fs, io, label, size) = ntfs::Ntfs::mount(dev, start, &boot)?;
         return Some(Volume { kind: FsKind::Ntfs, label, size, writes_ready: false, io, fs: FsImpl::Ntfs(fs) });
     }
-    // Linux's ext2/3/4 and the Mac's HFS+ keep their description 1024 bytes in.
+    // Linux's ext2/3/4 keeps its description 1024 bytes in.
     if let Some(head) = head_2k(dev, start) {
         if ext4::is_ext(&head[1024..2048]) {
             let (mut fs, mut io, label, size) = ext4::Ext::mount(dev, start)?;
@@ -472,20 +462,14 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
             };
             return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Ext(fs) });
         }
-        if hfsplus::is_hfs(&head[1024..1536]) {
-            let (fs, io, label, size) = hfsplus::Hfs::mount(dev, start)?;
-            return Some(Volume { kind: FsKind::HfsPlus, label, size, writes_ready: false, io, fs: FsImpl::Hfs(fs) });
+    }
+    // Those a part in Bravo reads from end to end. (UDF last: a disc with ISO 9660 beside it
+    // is read as that.)
+    for (kind, name, disc) in [(FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
+        if told::is_its(name, disc, dev, start) {
+            let (fs, io, label, size) = told::Told::mount(name, disc, dev, start, size_hint)?;
+            return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Told(fs) });
         }
-    }
-    if iso::is_iso(dev, start) {
-        let (fs, io, label, size) = iso::Iso::mount(dev, start)?;
-        return Some(Volume { kind: FsKind::Iso9660, label, size, writes_ready: false, io, fs: FsImpl::Iso(fs) });
-    }
-    // UDF without ISO 9660 beside it (a disc with both is read as ISO 9660, as before).
-    if udf::is_udf(dev, start) {
-        let sectors = size_hint * bs as u64 / 2048;
-        let (fs, io, label, size) = udf::Udf::mount(dev, start, sectors)?;
-        return Some(Volume { kind: FsKind::Udf, label, size, writes_ready: false, io, fs: FsImpl::Udf(fs) });
     }
     None
 }
@@ -678,8 +662,8 @@ impl Volume {
 impl Volume {
     /// A copy-protected DVD: don't offer its films as whole files (they'd only be noise).
     pub fn hide_dvd_titles(&mut self) {
-        if let FsImpl::Iso(i) = &mut self.fs {
-            i.titles = false;
+        if let FsImpl::Told(t) = &mut self.fs {
+            t.hide_titles();
         }
     }
 
@@ -688,11 +672,9 @@ impl Volume {
         match &mut self.fs {
             FsImpl::ExFat(e) => e.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Fat(f) => f.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Iso(i) => i.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Udf(u) => u.read_part(&mut self.io, dev, file, offset, len),
+            FsImpl::Told(t) => t.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Ntfs(n) => n.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Ext(x) => x.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Hfs(h) => h.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, offset, len),
         }

@@ -258,12 +258,6 @@ impl<'a> Bios<'a> {
         self.dp_table().map(|t| t.1).unwrap_or(0)
     }
 
-    /// Whether the DP table says the board can do multi-stream (nouveau nvkm_dp_new).
-    #[allow(dead_code)]
-    pub fn dp_mst(&self) -> bool {
-        self.dp_table().map(|(d, v, ..)| v >= 0x40 && self.rd8(d + 8) & 4 != 0).unwrap_or(false)
-    }
-
     /// Drive settings for a lane: (post-cursor2, drive current, pre-emphasis, TX power-up)
     /// for the requested post-cursor2, voltage swing and pre-emphasis levels (nouveau
     /// nvbios_dpcfg_match, versions 4.x).

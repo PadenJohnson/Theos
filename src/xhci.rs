@@ -238,7 +238,6 @@ pub struct Xhci {
     op: u64,
     rt: u64,
     db: u64,
-    max_slots: u8,
     max_ports: u8,
     csz: usize,
     dcbaa: Dma,
@@ -383,7 +382,6 @@ impl Xhci {
             op,
             rt,
             db,
-            max_slots,
             max_ports,
             csz,
             dcbaa,
@@ -943,11 +941,6 @@ impl Xhci {
 
     pub fn has_slot(&self, slot: u8) -> bool {
         matches!(self.slots.get(slot as usize), Some(Some(_)))
-    }
-
-    #[allow(dead_code)]
-    pub fn max_slots(&self) -> u8 {
-        self.max_slots
     }
 }
 

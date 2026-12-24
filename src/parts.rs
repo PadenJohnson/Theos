@@ -107,6 +107,10 @@ part!(NTFS, "ntfs", theos_part_ntfs, theos_part_ntfs_end);
 part!(EXT, "ext", theos_part_ext, theos_part_ext_end);
 part!(EXTWRITE, "extwrite", theos_part_extwrite, theos_part_extwrite_end);
 part!(ACPI, "acpi", theos_part_acpi, theos_part_acpi_end);
+part!(ISO, "iso", theos_part_iso, theos_part_iso_end);
+part!(UDF, "udf", theos_part_udf, theos_part_udf_end);
+part!(MAC, "mac", theos_part_mac, theos_part_mac_end);
+part!(PARTITIONS, "partitions", theos_part_partitions, theos_part_partitions_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -136,7 +140,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FAT, &FATWRITE, &NTFS, &EXT, &EXTWRITE, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
@@ -146,6 +150,18 @@ pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
     let p = named(part).ok_or_else(|| alloc::format!("there's no part called {}", part))?;
     with(p, |code, kept| {
         run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message))
+    })
+    .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
+}
+
+/// The same where what's given back is kept by whoever asked (an open volume, its folders'
+/// entries: `fs::told`): it's its holder's alone when it leaves the part's lock, as
+/// `ask_values`' answers are.
+pub fn ask_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
+    let p = named(part).ok_or_else(|| alloc::format!("there's no part called {}", part))?;
+    with(p, |code, kept| {
+        let mut v = run::call_keeping(code, function, args, host, Limits { share: false, ..Limits::default() }, kept).map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message))?;
+        v.own(0).then_some(v).ok_or_else(|| alloc::format!("{} gave back something too deep", function))
     })
     .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
 }

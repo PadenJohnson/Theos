@@ -523,6 +523,18 @@ pub const FIRMWARE: Kit = Kit {
     values: &[],
 };
 
+/// A drive's volume read by the kernel's parts that read a whole file system
+/// (`parts/iso.bravo`, `udf.bravo`, `mac.bravo`, `partitions.bravo`): one word. Answered
+/// only by what mounts a volume for such a part (`fs/told.rs`), and only for that volume;
+/// anything else that asks is told there's no drive to do it with.
+pub const DRIVE: Kit = Kit {
+    name: "drive",
+    about: "the drive a part of the kernel reads",
+    native: false,
+    functions: &[f("read_drive", &[("place", Whole), ("bytes", Whole)], MaybeBytes)],
+    values: &[],
+};
+
 /// What a shader looks up in the pictures it's handed: the red, green, blue and solidness
 /// at a spot (across and down, each from 0 to 1) of its `picture`-th (from 1). A shader's
 /// other words are every program's (the sums, `sqrt`, `sin`, `min`, ...) and Bravo's own
@@ -541,7 +553,7 @@ pub const SHADE: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 11] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &SHADE];
+pub const KITS: [&Kit; 12] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &DRIVE, &SHADE];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];

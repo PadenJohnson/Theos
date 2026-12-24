@@ -2875,27 +2875,6 @@ fn overlay_arm(g: &Gpu, o: &mut Overlay, place: (u32, u32, u32, u32), colours: (
     w(g, 0x7029C + p, o.gtt[front]);
 }
 
-/// The overlay at another place on the screen (the player's window moved or changed size),
-/// with the frame it shows.
-#[allow(dead_code)] // (Videos runs separately now: Theos shows its picture itself)
-pub fn overlay_place(place: (u32, u32, u32, u32)) {
-    let guard = GPU.lock();
-    let Some(g) = guard.as_ref() else { return };
-    let mut ov = OVERLAY.lock();
-    if let Some(o) = ov.as_mut().filter(|o| o.on && o.place != place) {
-        if place.2 >= 8 && place.3 >= 8 && place.2 * 2 >= o.w && place.3 * 2 >= o.h {
-            let colours = o.colours;
-            overlay_arm(g, o, place, colours);
-        }
-    }
-}
-
-/// Whether a video is on the overlay now.
-#[allow(dead_code)] // (Videos runs separately now: Theos shows its picture itself)
-pub fn overlay_on() -> bool {
-    OVERLAY.lock().as_ref().is_some_and(|o| o.on)
-}
-
 fn overlay_stop(g: &Gpu, o: &Overlay) {
     if !o.on {
         return;

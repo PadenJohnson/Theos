@@ -1,0 +1,267 @@
+-- ISO 9660, the file system of CDs and DVDs (and of .iso files), with Joliet's long names
+-- (as Windows writes them) and Rock Ridge's (as Linux does). Read only. One of the kernel's
+-- parts: it reads the volume itself, a sector at a time, and answers the five questions
+-- `src/fs/told.rs` asks of every file system (`volume.bravo` says which). Step for step as
+-- Theos's Rust read discs before (`tools/bravotest` holds it against that).
+--
+-- A DVD-Video disc keeps each film in pieces of at most 1 GB (VIDEO_TS/VTS_01_1.VOB,
+-- VTS_01_2.VOB, ...) laid one after another on the disc; the top folder also shows each
+-- film whole, as one file ("Title 1.vob"), so Videos can play it from start to end.
+
+use machine
+use drive
+use "volume"
+
+-- An open disc: whether its names are Joliet's (UTF-16) and not the 8.3 ones; how many
+-- bytes of a record's system use to pass over before Rock Ridge's names (-1: it has none);
+-- whether a DVD's films are shown whole (not on a copy-protected one, where they'd only be
+-- noise); and the top folder's first sector.
+record Volume
+    joliet: truth
+    rock: whole
+    titles: truth
+    top: whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+function recognised() returns truth
+    if have d = read_drive(32768, 2048) then
+        return spells(d, 1, "CD001")
+    end
+    return false
+end
+
+-- The top folder's record in a volume's description (its name is a single nought, as "."
+-- has it).
+function top_of(d: list of byte) returns Entry
+    return Entry(
+        name: "",
+        folder: true,
+        size: le32(d, 166),
+        first: le32(d, 158),
+        place: [],
+        changed: 0,
+    )
+end
+
+function mounted(sectors: whole) returns maybe Mounted
+    var primary: list of byte = []
+    var joliet: list of byte = []
+    for s from 16 to 63
+        let d = read_drive(s * 2048, 2048) or else []
+        if count(d) is 0 then
+            return nothing
+        end
+        if not spells(d, 1, "CD001") or d[1] is 255 then
+            leave
+        end
+        if d[1] is 1 and count(primary) is 0 then
+            primary = d
+        else if d[1] is 2 and (spells(d, 88, "%/@") or spells(d, 88, "%/C") or spells(d, 88, "%/E")) then
+            joliet = d
+        end
+    end
+    if count(primary) is 0 then
+        return nothing
+    end
+    let size = le32(primary, 80) * 2048
+    var label = trim(words(primary, 40, 32))
+    var root = top_of(primary)
+    var rock = -1
+    var names = ""
+    if count(joliet) > 0 then
+        root = top_of(joliet)
+        let long = trim(utf16_words(joliet, 40, 16))
+        if long is not "" then
+            label = long
+        end
+        names = ", Joliet names"
+    else
+        -- (Rock Ridge announces itself in the top folder's "." record: an "SP" entry.)
+        let first = read_drive(root.first * 2048, 2048) or else []
+        if count(first) > 0 and first[1] >= 41 and spells(first, 34, "SP") and first[39] is 190 and first[40] is 239 then
+            rock = first[41]
+            names = ", Rock Ridge names"
+        end
+    end
+    return Mounted(
+        volume: Volume(joliet: count(joliet) > 0, rock: rock, titles: true, top: root.first),
+        label: label,
+        size: size,
+        root: root,
+        said: "iso: \"{label}\", {size div 1048576} MB{names}",
+    )
+end
+
+-- The same disc with a DVD's films not shown whole.
+function without_titles(v: Volume) returns Volume
+    return Volume(joliet: v.joliet, rock: v.rock, titles: false, top: v.top)
+end
+
+-- "README.TXT;1" as "README.TXT", "FOLDER." as "FOLDER".
+function tidied(name: text) returns text
+    var t = name
+    if contains(t, ";") then
+        var before = split(t, ";")
+        remove(change before, count(before))
+        t = join(before, ";")
+    end
+    if ends_with(t, ".") then
+        t = part(t, 1, count(t) - 1)
+    end
+    return t
+end
+
+-- What the record `p` bytes into a folder's sector, `len` bytes long, is of: nothing for
+-- "." and "..", and for one that can't be right.
+function record_at(d: list of byte, p: whole, len: whole, v: Volume) returns maybe Entry
+    if len < 34 then
+        return nothing
+    end
+    let long = d[p + 33]
+    if 33 + long > len or (long is 1 and d[p + 34] <= 1) then
+        return nothing
+    end
+    var name = ""
+    if v.joliet then
+        name = utf16_words(d, p + 33, long div 2)
+    else
+        name = words(d, p + 33, long)
+    end
+    if v.rock >= 0 then
+        -- (Rock Ridge: the "NM" entries past the name have the real one, in pieces.)
+        var q = 33 + long + 1 - long mod 2 + v.rock
+        var real = ""
+        while q + 4 <= len
+            let l = d[p + q + 3]
+            if l < 4 or q + l > len then
+                leave
+            end
+            if l > 5 and spells(d, p + q, "NM") then
+                real = real & words(d, p + q + 5, l - 5)
+            end
+            q = q + l
+        end
+        if real is not "" then
+            name = real
+        end
+    end
+    var changed = 0
+    if d[p + 19] >= 80 then
+        changed = packed_time(d[p + 19] - 80, d[p + 20], d[p + 21], d[p + 22], d[p + 23], d[p + 24])
+    end
+    return Entry(
+        name: tidied(name),
+        folder: bits_and(d[p + 26], 2) is not 0,
+        size: le32(d, p + 10),
+        first: le32(d, p + 2),
+        place: [],
+        changed: changed,
+    )
+end
+
+-- The names in the folder of `size` bytes from sector `first` on.
+function names_in(v: Volume, first: whole, size: whole) returns list of Entry can fail
+    var out: list of Entry = []
+    var more = false
+    for s from 0 to min(pieces_of(size, 2048), 4096) - 1
+        let d = try taken((first + s) * 2048, 2048)
+        var p = 0
+        while p < count(d) and d[p + 1] is not 0
+            let len = d[p + 1]
+            if p + len > count(d) then
+                leave
+            end
+            if have e = record_at(d, p, len, v) then
+                -- (A file in several stretches, over 4 GB: one entry, their lengths added.)
+                let had = count(out)
+                if more and had > 0 and out[had].name is e.name then
+                    out[had].size = out[had].size + e.size
+                else
+                    add(change out, e)
+                end
+                more = bits_and(d[p + 26], 128) is not 0
+            end
+            p = p + len
+        end
+    end
+    return out
+end
+
+-- A DVD-Video disc's films, each as one file made of its pieces, when they lie one after
+-- another, as DVD-Video requires. (Menus and short extras are left as they are; films are
+-- minutes long.)
+function films(v: Volume, top: list of Entry) returns list of Entry
+    var out: list of Entry = []
+    var files: list of Entry = []
+    for each e in top
+        if e.folder and capitals(e.name) is "VIDEO_TS" then
+            files = try names_in(v, e.first, e.size) else []
+            leave
+        end
+    end
+    var called: table of text to whole = [:]
+    for i from 1 to count(files)
+        let name = capitals(files[i].name)
+        if not has(called, name) then
+            called[name] = i
+        end
+    end
+    for t from 1 to 99
+        var two = text(t)
+        if t < 10 then
+            two = "0{t}"
+        end
+        var whole_film: maybe Entry = nothing
+        var next = 0
+        for k from 1 to 9
+            let i = called["VTS_{two}_{k}.VOB"] or else 0
+            if i is 0 then
+                leave
+            end
+            if have film = whole_film then
+                if files[i].first is not next then
+                    leave
+                end
+                var longer = film
+                longer.size = longer.size + files[i].size
+                whole_film = longer
+            else
+                whole_film = files[i]
+            end
+            next = files[i].first + pieces_of(files[i].size, 2048)
+        end
+        if have film = whole_film then
+            if film.size >= 20971520 then
+                var named = film
+                named.name = "Title {t}.vob"
+                add(change out, named)
+            end
+        end
+    end
+    return out
+end
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    let out = try names_in(v, first, size)
+    if first is v.top and v.titles then
+        return out & films(v, out)
+    end
+    return out
+end
+
+-- (A file lies in one stretch.)
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    return [first * 2048, size]
+end
+
+function free(v: Volume) returns whole can fail
+    return 0
+end
