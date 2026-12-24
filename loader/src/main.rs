@@ -25,6 +25,7 @@ mod proto;
 mod sha512;
 mod signed;
 mod starts;
+mod trail;
 #[allow(dead_code)]
 mod uefi;
 #[cfg(target_arch = "x86_64")]
@@ -78,9 +79,18 @@ unsafe impl core::alloc::GlobalAlloc for Pool {
 #[global_allocator]
 static POOL: Pool = Pool;
 
+/// The firmware has been left: nothing of it may be called any more.
+static LEFT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
-    // (Before the firmware is left, say why; after, there's no one to tell.)
+    // (Before the firmware is left, say why; after, there are only the squares.)
+    if LEFT.load(core::sync::atomic::Ordering::Relaxed) {
+        trail::squares(trail::LEFT_FIRMWARE, true);
+        loop {
+            core::hint::spin_loop();
+        }
+    }
     unsafe {
         if let Some(e) = (*core::ptr::addr_of!(EFI)).as_ref() {
             e.print(&format!("\nTheos couldn't start: {}\n", info.message()));
@@ -176,8 +186,12 @@ fn utf16(path: &str) -> Vec<u16> {
     path.chars().map(|c| if c == '/' { '\\' as u16 } else { c as u16 }).chain(core::iter::once(0)).collect()
 }
 
-/// A file from the boot volume, in pages of memory type `ty`: (address, size).
-fn read_file(root: *mut uefi::File, path: &str, ty: u32) -> Option<(u64, u64)> {
+/// A file is read this much at a time: some firmwares never come back from reading a long one
+/// in one go (Linux's own start by UEFI reads 1 MB at a time for that reason).
+const PIECE: u64 = 1 << 20;
+
+/// A file from the boot volume: (address, size). A long one says how far it's got.
+fn read_file(root: *mut uefi::File, path: &str) -> Option<(u64, u64)> {
     let name = utf16(path.trim_start_matches('/'));
     let mut f: *mut uefi::File = core::ptr::null_mut();
     unsafe {
@@ -191,11 +205,27 @@ fn read_file(root: *mut uefi::File, path: &str, ty: u32) -> Option<(u64, u64)> {
             return None;
         }
         let len = info[1];
-        let at = efi().pages(((len + 4095) / 4096).max(1) as usize, ty)?;
-        let mut got = len as usize;
-        let ok = ((*f).read)(f, &mut got, at as *mut c_void) == SUCCESS && got as u64 == len;
+        let Some(at) = efi().pages(((len + 4095) / 4096).max(1) as usize, LOADER_DATA) else {
+            ((*f).close)(f);
+            return None;
+        };
+        let mut done = 0;
+        while done < len {
+            if len > 8 * PIECE && done % (4 * PIECE) == 0 {
+                trail::say(&format!("reading it, {} of {} MB", done >> 20, len >> 20));
+            }
+            let mut got = (len - done).min(PIECE) as usize;
+            if ((*f).read)(f, &mut got, (at + done) as *mut c_void) != SUCCESS || got == 0 {
+                break;
+            }
+            done += got as u64;
+        }
         ((*f).close)(f);
-        ok.then_some((at, len))
+        if done != len {
+            (efi().bs().free_pages)(at, ((len + 4095) / 4096).max(1) as usize);
+            return None;
+        }
+        Some((at, len))
     }
 }
 
@@ -255,22 +285,24 @@ fn write_count(root: *mut uefi::File, path: &str, n: u8) -> bool {
     }
 }
 
-/// A key that's waiting, if any (never waits).
+/// A key that's waiting, if any (never waits). One that says nothing isn't a key: some
+/// firmwares answer with those for as long as they're asked.
 fn key() -> Option<Key> {
     let inp = unsafe { (*efi().st).con_in };
     if inp.is_null() {
         return None;
     }
     let mut k = Key::default();
-    (unsafe { ((*inp).read_key_stroke)(inp, &mut k) } == SUCCESS).then_some(k)
+    (unsafe { ((*inp).read_key_stroke)(inp, &mut k) } == SUCCESS && (k.scan, k.unicode) != (0, 0)).then_some(k)
 }
 
 /// Whether the person asked to choose what's started: the Down arrow, Space or B pressed
-/// while Theos starts (every key that's waiting is taken). Enter isn't one of them: it's
+/// while Theos starts (the keys that are waiting are taken, up to more than anyone's pressed:
+/// a firmware may never run out of them). Enter isn't one of them: it's
 /// what the firmware's own list of drives was left with.
 fn asked_to_choose() -> bool {
     let mut asked = false;
-    while let Some(k) = key() {
+    for k in (0..64).map_while(|_| key()) {
         asked |= k.scan == 2 || matches!(k.unicode, 0x20 | 0x42 | 0x62);
     }
     asked
@@ -523,14 +555,18 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         fail("the boot volume can't be opened");
     }
 
+    trail::begin(root);
+
     // An installed Theos on this computer's own disk that the firmware has no entry for: given
     // one (`bootentry`).
+    trail::step("looking at this computer's disks");
     bootentry::ensure(device);
 
     // The settings.
+    trail::step("reading its settings");
     let text = ["/boot/theos.conf", "/boot/limine.conf"]
         .iter()
-        .find_map(|p| read_file(root, p, LOADER_DATA))
+        .find_map(|p| read_file(root, p))
         .map(|(at, len)| String::from_utf8_lossy(unsafe { core::slice::from_raw_parts(at as *const u8, len as usize) }).into_owned())
         .unwrap_or_default();
     let conf = conf::parse(&text);
@@ -559,7 +595,9 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     let secure = e.secure_boot();
     // A kernel's file read and looked over (kept: the kernel is told where it is).
     let look = |path: &str, new: bool| -> Result<(u64, u64, elf::Elf), String> {
-        let Some((at, len)) = read_file(root, path, THEOS_KERNEL) else { return Err(format!("{} is missing", path)) };
+        trail::step(if path.ends_with("lastgood") { "reading the version before" } else { "reading it" });
+        let Some((at, len)) = read_file(root, path) else { return Err(format!("{} is missing or can't be read", path)) };
+        trail::step("checking it");
         let bytes = unsafe { core::slice::from_raw_parts(at as *const u8, len as usize) };
         let r = if secure && signature_fault(bytes).is_some() {
             Err(format!("Secure Boot is on, and {}", signature_fault(bytes).unwrap_or("")))
@@ -610,8 +648,9 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
 
     // Its parts where its addresses say: one run of memory for all of them.
+    trail::step("putting it in memory");
     let (lo, hi) = elf.span();
-    let kphys = e.pages(((hi - lo) / 4096) as usize, THEOS_KERNEL).unwrap_or_else(|| fail("no memory for the kernel"));
+    let kphys = e.pages(((hi - lo) / 4096) as usize, LOADER_DATA).unwrap_or_else(|| fail("no memory for the kernel"));
     for s in &elf.segments {
         let dst = kphys + (s.vaddr - lo);
         unsafe { core::ptr::copy_nonoverlapping(kbytes.as_ptr().add(s.offset as usize), dst as *mut u8, s.filesz as usize) };
@@ -627,10 +666,10 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     let wants = |id: [u64; 2]| requests.iter().copied().find(|r| r.id == id);
 
     // Room for the answers, and the files to load with the kernel.
-    let mut arena = Arena { base: e.pages(256, THEOS_RECLAIMABLE).unwrap_or_else(|| fail("no memory")), used: 0, size: 256 * 4096, hhdm: arch::HHDM };
+    let mut arena = Arena { base: e.pages(256, LOADER_DATA).unwrap_or_else(|| fail("no memory")), used: 0, size: 256 * 4096, hhdm: arch::HHDM };
     let mut modules: Vec<(String, u64, u64)> = Vec::new();
     for m in &conf.modules {
-        match read_file(root, m, THEOS_KERNEL) {
+        match read_file(root, m) {
             Some((at, len)) => modules.push((m.clone(), at, len)),
             None => e.print(&format!("Theos: {} is missing\n", m)),
         }
@@ -638,19 +677,17 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
 
     // The screens the firmware lit; the first is the main one, in the mode the settings ask
     // for, else the one it's in.
+    trail::step("getting the screen");
     let scrs = screens();
     if scrs.is_empty() {
         fail("the firmware gave no screen with a picture in memory (UEFI graphics output)");
     }
-    if let Some((w, h)) = conf.resolution {
-        let gop = scrs[0].gop;
-        if let Some(&(n, _)) = scrs[0].modes().iter().find(|(_, i)| i.horizontal_resolution == w && i.vertical_resolution == h) {
-            unsafe {
-                if n != (*(*gop).mode).mode {
-                    ((*gop).set_mode)(gop, n);
-                }
-            }
-        }
+    // (Each mode is set even when it's the one the screen is said to be in: a firmware may
+    // name a picture while the screen shows its text, and only shows the picture then.)
+    for (k, s) in scrs.iter().enumerate() {
+        let now = unsafe { (*(*s.gop).mode).mode };
+        let asked = conf.resolution.filter(|_| k == 0).and_then(|(w, h)| s.modes().iter().find(|(_, i)| i.horizontal_resolution == w && i.vertical_resolution == h).map(|m| m.0));
+        unsafe { ((*s.gop).set_mode)(s.gop, asked.unwrap_or(now)) };
     }
     // Each screen's picture (address, bytes), as the page tables and memory map need them.
     let mut fbs = [(0u64, 0u64); MAX_SCREENS];
@@ -665,6 +702,12 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     if fbs.is_empty() {
         fail("the screen has no 32-bit framebuffer");
     }
+    if let Some((s, (at, _))) = scrs.iter().find_map(|s| s.picture().map(|p| (s, p))) {
+        let info = unsafe { *(*(*s.gop).mode).info };
+        trail::note(&format!("the screen is {}x{}, {} pixels a row, at {:#x}; {} screen(s)", info.horizontal_resolution, info.vertical_resolution, info.pixels_per_scan_line, at, fbs.len()));
+        trail::picture(at, info.pixels_per_scan_line, info.vertical_resolution);
+    }
+    trail::squares(trail::SCREEN, false);
 
     if let Some(r) = wants(FRAMEBUFFER) {
         let fl = arena.take(8 * scrs.len() as u64);
@@ -734,7 +777,7 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
     // The kernel's stack (as big as it asks, at least 64 KiB).
     let stack_size = wants(STACK_SIZE).map(|r| r.extra(0)).unwrap_or(0).max(64 * 1024);
-    let stack = e.pages(((stack_size + 4095) / 4096) as usize, THEOS_RECLAIMABLE).unwrap_or_else(|| fail("no memory for the stack"));
+    let stack = e.pages(((stack_size + 4095) / 4096) as usize, LOADER_DATA).unwrap_or_else(|| fail("no memory for the stack"));
     if let Some(r) = wants(STACK_SIZE) {
         let (_, v) = arena.put(0u64);
         r.set_response(v);
@@ -810,14 +853,14 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
     // The other cores (on ARM: each with a stack as big as the first one's).
     let rsdp = e.config_table(&ACPI_20);
-    arch::other_cores(&mut arena, wants(MP), stack_size, rsdp, &mut |n| e.pages(n, THEOS_RECLAIMABLE));
+    arch::other_cores(&mut arena, wants(MP), stack_size, rsdp, &mut |n| e.pages(n, LOADER_DATA));
 
     // The memory map, as far as it's known now: for the page tables (all of memory at the
     // HHDM). The final one is read again after leaving the firmware.
     let mut map = MemoryMap::new();
     map.read();
     let tables_pages = 512;
-    let pool = e.pages(tables_pages, THEOS_RECLAIMABLE).unwrap_or_else(|| fail("no memory for page tables"));
+    let pool = e.pages(tables_pages, LOADER_DATA).unwrap_or_else(|| fail("no memory for page tables"));
     let mut t = arch::Tables::new(pool, tables_pages as u64);
     // (The screens' pictures are mapped with their own memory type below.)
     fbs.sort_unstable();
@@ -856,9 +899,25 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     });
     let gdtr = arch::prepare(&mut arena);
     let entry = elf.entry;
+    // What the kernel's memory map names as the kernel's own: the kernel, its file, and the
+    // files loaded with it. (To the firmware it's a loader's memory like any other: types of
+    // the loader's own, which UEFI allows, are said to stop some firmwares for good when
+    // they're left.) And the screens' pictures. In the order of their addresses.
+    let mut own: Vec<(u64, u64, u64)> = Vec::from([(kphys, hi - lo, EXECUTABLE_AND_MODULES), (kfile, klen, EXECUTABLE_AND_MODULES)]);
+    own.extend(modules.iter().map(|m| (m.1, m.2.max(1), EXECUTABLE_AND_MODULES)));
+    own.extend(fbs.iter().map(|f| (f.0, f.1, FRAMEBUFFER_MEMORY)));
+    for o in own.iter_mut() {
+        let end = (o.0 + o.1 + 0xfff) & !0xfff;
+        o.0 &= !0xfff;
+        o.1 = end - o.0;
+    }
+    own.sort_unstable();
     let stack_top = arch::HHDM + stack + ((stack_size + 4095) & !4095);
 
     // Leave the firmware (the map's key must be the latest: read it again if it changed).
+    trail::note("leaving the firmware (from here the screen's lower left corner says: 3 squares, it's left; 4, the kernel has begun; 5, its memory is ready; 6, it knows the computer)");
+    trail::end();
+    trail::squares(trail::LEAVING, false);
     let mut left = false;
     for _ in 0..4 {
         let key = map.read();
@@ -871,8 +930,10 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
         fail("the firmware wouldn't let go");
     }
     // From here: no firmware, no allocations. The final memory map for the kernel.
+    LEFT.store(true, core::sync::atomic::Ordering::Relaxed);
+    trail::squares(trail::LEFT_FIRMWARE, false);
     if let Some((resp, entries, ptrs)) = memmap_resp {
-        let n = map.convert(entries as *mut MemoryMapEntry, fbs, arch::HHDM, ptrs as *mut u64);
+        let n = map.convert(entries as *mut MemoryMapEntry, &own, arch::HHDM, ptrs as *mut u64);
         unsafe { (*resp).entry_ct = n as u64 };
     }
     arch::enter(&t, stack_top, entry, gdtr)
@@ -881,7 +942,7 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
 /// Memory UEFI describes that the kernel can reach through the HHDM: everything but device
 /// registers and the firmware's reserved holes.
 fn mapped_at_hhdm(ty: u32) -> bool {
-    matches!(ty, LOADER_CODE | LOADER_DATA | BOOT_SERVICES_CODE | BOOT_SERVICES_DATA | 5 | 6 | CONVENTIONAL | ACPI_RECLAIM | uefi::ACPI_NVS | 14 | THEOS_KERNEL | THEOS_RECLAIMABLE)
+    matches!(ty, LOADER_CODE | LOADER_DATA | BOOT_SERVICES_CODE | BOOT_SERVICES_DATA | 5 | 6 | CONVENTIONAL | ACPI_RECLAIM | uefi::ACPI_NVS | 14)
 }
 
 /// [base, base+len) without [cut, cut+cut_len): up to two pieces (page-aligned).
@@ -928,13 +989,13 @@ impl MemoryMap {
         })
     }
 
-    /// The protocol's memory map from UEFI's: types translated, each screen's picture its own
-    /// (`fbs`: address and bytes, sorted, not overlapping), sorted and joined. Returns how many
-    /// entries. (After leaving the firmware: nothing allocated.)
-    fn convert(&self, out: *mut MemoryMapEntry, fbs: &[(u64, u64)], hhdm: u64, ptrs: *mut u64) -> usize {
+    /// The protocol's memory map from UEFI's: types translated, sorted and joined, with the
+    /// stretches in `own` (address, bytes, type: the kernel, its files, each screen's picture;
+    /// whole pages, sorted, not overlapping) as what they are. Returns how many entries.
+    /// (After leaving the firmware: nothing allocated.)
+    fn convert(&self, out: *mut MemoryMapEntry, own: &[(u64, u64, u64)], hhdm: u64, ptrs: *mut u64) -> usize {
         let out = unsafe { core::slice::from_raw_parts_mut(out, MAX_ENTRIES) };
         let mut n = 0;
-        let span = |fb: &(u64, u64)| (fb.0 & !0xfff, (fb.0 + fb.1 + 0xfff) & !0xfff);
         let mut push = |base: u64, len: u64, ty: u64, out: &mut [MemoryMapEntry]| {
             if len > 0 && n < MAX_ENTRIES {
                 out[n] = MemoryMapEntry { base, length: len, ty };
@@ -944,30 +1005,30 @@ impl MemoryMap {
         for (base, len, ty) in self.ranges() {
             let t = match ty {
                 CONVENTIONAL | BOOT_SERVICES_CODE | BOOT_SERVICES_DATA => USABLE,
-                LOADER_CODE | LOADER_DATA | THEOS_RECLAIMABLE => BOOTLOADER_RECLAIMABLE,
-                THEOS_KERNEL => EXECUTABLE_AND_MODULES,
+                LOADER_CODE | LOADER_DATA => BOOTLOADER_RECLAIMABLE,
                 ACPI_RECLAIM => ACPI_RECLAIMABLE,
                 uefi::ACPI_NVS => proto::ACPI_NVS,
                 UNUSABLE => BAD_MEMORY,
                 _ => RESERVED,
             };
-            // A picture's part (when it's in memory the map lists) as its own.
+            // The parts of it that are something of their own.
             let end = base + len;
             let mut at = base;
-            for fb in fbs.iter().map(span) {
-                if fb.1 <= at || fb.0 >= end {
+            for &(o, o_len, o_ty) in own {
+                let o_end = o + o_len;
+                if o_end <= at || o >= end {
                     continue;
                 }
-                push(at, fb.0.saturating_sub(at), t, out);
-                push(fb.0.max(at), fb.1.min(end) - fb.0.max(at), FRAMEBUFFER_MEMORY, out);
-                at = fb.1.min(end);
+                push(at, o.saturating_sub(at), t, out);
+                push(o.max(at), o_end.min(end) - o.max(at), o_ty, out);
+                at = o_end.min(end);
             }
             push(at, end - at, t, out);
         }
         // A picture itself, when the map doesn't list its memory (a graphics card's).
-        for fb in fbs.iter().map(span) {
-            if !self.ranges().any(|(b, l, _)| fb.0 < b + l && fb.1 > b) {
-                push(fb.0, fb.1 - fb.0, FRAMEBUFFER_MEMORY, out);
+        for &(o, o_len, o_ty) in own.iter().filter(|o| o.2 == FRAMEBUFFER_MEMORY) {
+            if !self.ranges().any(|(b, l, _)| o < b + l && o + o_len > b) {
+                push(o, o_len, o_ty, out);
             }
         }
         // Sorted (insertion: no allocating now), then neighbours of one type joined.

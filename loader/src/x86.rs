@@ -121,6 +121,14 @@ impl Tables {
 
 use crate::proto::{Arena, Request};
 
+/// The processor's count, for telling how long things take.
+pub fn ticks() -> u64 {
+    #[cfg(target_arch = "x86_64")]
+    unsafe { core::arch::x86_64::_rdtsc() }
+    #[cfg(target_arch = "x86")]
+    unsafe { core::arch::x86::_rdtsc() }
+}
+
 /// After the kernel is copied in: nothing to do on a PC (its caches see the same as its
 /// instruction fetches).
 pub fn after_copy(_at: u64, _len: u64) {}

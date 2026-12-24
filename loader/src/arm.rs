@@ -238,6 +238,10 @@ pub fn other_cores(arena: &mut Arena, req: Option<Request>, stack_size: u64, rsd
     req.set_response(v);
 }
 
+pub fn ticks() -> u64 {
+    counter()
+}
+
 fn counter() -> u64 {
     let v: u64;
     unsafe { core::arch::asm!("isb", "mrs {}, cntvct_el0", out(reg) v) };

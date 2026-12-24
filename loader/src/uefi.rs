@@ -165,11 +165,6 @@ pub const CONVENTIONAL: u32 = 7;
 pub const UNUSABLE: u32 = 8;
 pub const ACPI_RECLAIM: u32 = 9;
 pub const ACPI_NVS: u32 = 10;
-/// The loader's own types (the range UEFI leaves to operating system loaders): the kernel and
-/// what it was given (files), and what's the loader's but stays in use (page tables, the
-/// kernel's stack, the answers).
-pub const THEOS_KERNEL: u32 = 0x8000_0001;
-pub const THEOS_RECLAIMABLE: u32 = 0x8000_0002;
 
 #[repr(C)]
 pub struct LoadedImage {
@@ -328,9 +323,13 @@ impl Efi {
         unsafe { ((*out).output_string)(out, buf.as_ptr()) };
     }
 
-    /// `pages` 4 KiB pages anywhere, of memory type `ty`, zeroed. Physical address (UEFI maps
-    /// memory one to one).
+    /// `pages` 4 KiB pages of memory type `ty`, zeroed. Physical address (UEFI maps memory one
+    /// to one). Below 4 GB where there's room: an old firmware's drivers may not reach further
+    /// with a drive's controller, and what's read from a file then never arrives.
     pub fn pages(&self, pages: usize, ty: u32) -> Option<u64> {
+        if let Some(a) = self.pages_below(pages, ty, 0xffff_ffff) {
+            return Some(a);
+        }
         let mut addr = 0u64;
         // (0: anywhere.)
         if (self.bs().allocate_pages)(0, ty, pages, &mut addr) != SUCCESS {
