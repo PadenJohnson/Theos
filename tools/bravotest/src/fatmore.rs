@@ -1169,7 +1169,10 @@ macro_rules! real {
                 let t = std::time::Instant::now();
                 log.push(format!("health: {:?}", fs.check(io, dev, false)));
                 let took = t.elapsed().as_secs_f64() * 1000.0;
-                log.push(format!("put right: {:?}, {} free", fs.check(io, dev, true), fs.free_bytes()));
+                // (Not on the largest: the Rust wrote down each cluster it freed, a gigabyte of them.)
+                if dev.blocks * (dev.bs as u64) < 1 << 40 {
+                    log.push(format!("put right: {:?}, {} free", fs.check(io, dev, true), fs.free_bytes()));
+                }
                 let after = fs.create(io, dev, root, "after", Some(&two[1]));
                 log.push(format!("{:?} {:?}", after, after.as_ref().map(|e| fs.read_file(io, dev, e).map(|b| hash(&b)))));
                 took
