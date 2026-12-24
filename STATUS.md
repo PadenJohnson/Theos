@@ -59,6 +59,9 @@ ways. **Its next log**, the lines to read:
   plugged into its VGA socket after the start still lit by itself, within four seconds.
 - **The beach in a full window** (since then): `3d: Experiments: pictures took long: now at
   half the size, enlarged`, and how many ms a picture takes after it (143 before).
+- **Its touchpad, pointing stick and keys through Bravo** (since 24 December, evening): `parts:
+  hid ready in N us` at the first touch, and everything as before: one finger points, two
+  scroll, a tap clicks, the stick, both rows of buttons.
 - **Theos storage read and written by Bravo** (since 24 December, afternoon): `parts: exfat
   ready in N us`, then `library: on ...` with as much free as before, and every photo, song
   and document where it was; Settings and Notes kept over a start; and, with an app open, a
@@ -105,6 +108,11 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Keyboards, mice, touchpads and controllers in Bravo** (24 December, evening; not tried on
+  real ones): what every input device says, made into what Theos does, by one part: 1,248
+  lines of Rust gone, 185 there now. Held to the Rust on 1,500 kinds of device and 240,000
+  reports, smoothing and gestures too, and 118 planted mistakes. On most USB keyboards
+  "louder" worked once and then no more until another media key was pressed; put right.
 - **FAT and exFAT in Bravo from end to end** (24 December, afternoon; not tried on a real
   computer): sticks, cards, and Theos's own storage, where a person's files are: 1,684
   lines of Rust gone and 222 there now. **Every file system Theos knows is Bravo's now**,
@@ -954,8 +962,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    audio CDs (880 lines); (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
-   (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
-   handshake), once machine code can call the words the kernel answers; (e) what's inside
+   (keyboards', mice's, touchpads' and controllers' reports done, 24 December; left:
+   Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
    films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
    unpacking, not decoding. After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
