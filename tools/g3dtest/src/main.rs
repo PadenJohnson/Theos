@@ -1994,6 +1994,10 @@ fn stage_bench(out: Option<&str>) {
     }
 }
 
+fn math_near(a: [f32; 3], b: [f32; 3]) -> bool {
+    a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-3)
+}
+
 /// The stage's own rules: a kept picture drawn again comes out the same (no shadow or contact
 /// shading laid on twice), something drawn into the pixels directly survives the samples,
 /// and table shadows aren't darkened again by the lamp's.
@@ -2014,6 +2018,54 @@ fn stage_rules() {
         st.put(&block, &Mat4::translate([-1.0, 0.0, 0.0]), &Look::plain(0xFF40_70C0));
         st.put(&block, &Mat4::translate([0.6, 0.4, 0.0]).mul(&Mat4::scale([0.5, 0.5, 2.0])), &Look::plain(0xFFC0_4040));
     };
+    // Drawn at half the size where even plain pictures take long, for a scene that says it
+    // may be: by a pretend clock, on which each look takes as long as it's told.
+    {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        static NOW: AtomicU64 = AtomicU64::new(0);
+        static LOOK: AtomicU64 = AtomicU64::new(0);
+        stage::set_clock(|| NOW.fetch_add(LOOK.load(Relaxed), Relaxed) + LOOK.load(Relaxed));
+        let turn = |st: &mut Stage, pictures: usize, look: u64| {
+            LOOK.store(look, Relaxed);
+            for _ in 0..pictures {
+                scene(st, 9);
+                st.restless();
+                st.end();
+            }
+        };
+        // (Five looks a picture: 100 ms each, then 25, then 5.)
+        let (mut sharp, mut soft, mut never) = (Stage::new(), Stage::new().halving(), Stage::new());
+        never.use_chip = false;
+        soft.use_chip = false;
+        turn(&mut never, 60, 20_000);
+        turn(&mut soft, 60, 20_000);
+        check("a scene that's slow drawn plain is drawn at half the size if it says it may be", soft.is_halved() && (soft.w, soft.h) == (w / 2, h / 2) && soft.quality_now() == Quality::PLAIN, (soft.is_halved(), soft.w, soft.h));
+        check("and one that doesn't say so never is", !never.is_halved() && (never.w, never.h) == (w, h), (never.w, never.h));
+        turn(&mut soft, 40, 5_000);
+        check("it stays so while that's what keeps it quick (25 ms a picture)", soft.is_halved(), soft.quality_now());
+        // The picture shown is the sharp one, a little soft; and a place is where it was.
+        sharp.quality = Quality::PLAIN;
+        sharp.auto_quality = false;
+        sharp.use_chip = false;
+        turn(&mut sharp, 1, 0);
+        let (cw, ch) = (w + 20, h + 14);
+        let (mut a, mut b) = (vec![0u32; cw * ch], vec![0u32; cw * ch]);
+        sharp.show_into(&mut a, cw, ch, 7, 5, 0xAB00_0000);
+        soft.show_into(&mut b, cw, ch, 7, 5, 0xAB00_0000);
+        let far = |a: &[u32], b: &[u32]| a.iter().zip(b).map(|(a, b)| (0..3).map(|k| ((a >> (k * 8)) & 255).abs_diff((b >> (k * 8)) & 255) as u64).sum::<u64>()).sum::<u64>() as f64 / (3 * w * h) as f64;
+        let same_edge = a.iter().zip(&b).all(|(a, b)| (a >> 24) == (b >> 24));
+        check("enlarged, it's the sharp picture but for its edges (under 2 of 255 apart on average), in the same place and nowhere else", far(&a, &b) < 2.0 && same_edge, (far(&a, &b), same_edge));
+        let (mut c, mut d) = (vec![0u32; 200 * 90], vec![0u32; 200 * 90]);
+        sharp.show_into(&mut c, 200, 90, -41, -23, 0);
+        soft.show_into(&mut d, 200, 90, -41, -23, 0);
+        check("and hanging over a screen's edges, the part that's on it", far(&c, &d) * ((w * h) as f64) / (200.0 * 90.0) < 4.0, far(&c, &d));
+        let near = |p: Option<(f32, f32)>, q: Option<(f32, f32)>| matches!((p, q), (Some(p), Some(q)) if (p.0 - q.0).abs() < 0.01 && (p.1 - q.1).abs() < 0.01);
+        let on = |st: &Stage| st.on_table(200.0, 120.0, 0.0).unwrap();
+        check("the pointer means the same place in it, and a place is at the same dot", math_near(on(&sharp), on(&soft)) && near(sharp.spot([1.0, 0.5, 0.0]), soft.spot([1.0, 0.5, 0.0])), (on(&sharp), on(&soft), sharp.spot([1.0, 0.5, 0.0]), soft.spot([1.0, 0.5, 0.0])));
+        turn(&mut soft, 1600, 1_000);
+        check("once pictures are quick again it's drawn at its own size", !soft.is_halved() && (soft.w, soft.h) == (w, h), (soft.is_halved(), soft.w));
+        stage::set_clock(|| START.get().unwrap().elapsed().as_micros() as u64);
+    }
     let mut st = Stage::new();
     st.quality = Quality::BEST;
     st.auto_quality = false;
