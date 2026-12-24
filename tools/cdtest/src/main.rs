@@ -111,9 +111,6 @@ use bravotest::bravo;
 mod parts;
 #[path = "../../bravotest/src/runnable.rs"]
 mod runnable;
-#[path = "../../../src/fs/ntfs.rs"]
-#[allow(dead_code)]
-mod ntfs;
 #[path = "../../../src/fs/ext4.rs"]
 #[allow(dead_code)]
 mod ext4;
@@ -316,7 +313,6 @@ macro_rules! tree {
         }
     };
 }
-tree!(ntfs::Ntfs);
 tree!(ext4::Ext);
 tree!(told::Told);
 
@@ -326,11 +322,11 @@ tree!(told::Told);
 /// doesn't, and the other way; names starting with a dot are hidden on ext and HFS+).
 fn fs_test(kind: &str, image: &str, folder: Option<&str>) {
     let mut dev = Disk(std::fs::read(image).expect("image"), 0);
-    let boot = dev.0[..512].to_vec();
+    let blocks = dev.0.len() as u64 / 512;
     let mounted: Option<(Box<dyn Tree>, VolumeIo, String, u64)> = match kind {
         "ntfs" => {
-            println!("NTFS recognised: {}", ntfs::is_ntfs(&boot));
-            ntfs::Ntfs::mount(&mut dev, 0, &boot).map(|(mut f, mut i, l, s)| {
+            println!("NTFS recognised: {}", told::is_its("ntfs", false, &mut dev, 0));
+            told::Told::mount("ntfs", false, &mut dev, 0, blocks).map(|(mut f, mut i, l, s)| {
                 println!("free space: {:?} bytes", f.free_bytes(&mut i, &mut dev));
                 (Box::new(f) as Box<dyn Tree>, i, l, s)
             })
@@ -345,7 +341,6 @@ fn fs_test(kind: &str, image: &str, folder: Option<&str>) {
         _ => {
             let (part, disc) = if kind == "hfs" { ("mac", false) } else if kind == "iso" { ("iso", true) } else { ("udf", true) };
             println!("recognised: {}", told::is_its(part, disc, &mut dev, 0));
-            let blocks = dev.0.len() as u64 / 512;
             told::Told::mount(part, disc, &mut dev, 0, blocks).map(|(f, i, l, s)| (Box::new(f) as Box<dyn Tree>, i, l, s))
         }
     };
@@ -500,8 +495,7 @@ fn bitlocker_test(folder: &str) {
         let mut listed = String::new();
         if fs == "NTFS" {
             let mut d = bitlocker::Decrypting { dev: &mut dev, start: 0, key: &key };
-            let boot = plain[..512].to_vec();
-            if let Some((mut n, mut io, label, _)) = ntfs::Ntfs::mount(&mut d, 0, &boot) {
+            if let Some((mut n, mut io, label, _)) = told::Told::mount("ntfs", false, &mut d, 0, 0) {
                 let root = n.root();
                 let names: Vec<String> = n.list(&mut io, &mut d, &root).map(|l| l.into_iter().map(|e| e.name).collect()).unwrap_or_default();
                 listed = format!(", label {label:?}, {} item(s) at the top: {:?}", names.len(), names.iter().take(4).collect::<Vec<_>>());

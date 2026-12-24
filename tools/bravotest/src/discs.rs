@@ -174,7 +174,9 @@ fn said(r: &Result<Vec<u8>, FsError>) -> String {
 fn gone_through(opened: Option<(impl Reader, VolumeIo, String, u64)>, dev: &mut Drive, look: Look, dice: u64) -> Vec<String> {
     let mut out = Vec::new();
     let Some((mut fs, mut io, label, size)) = opened else { return vec![String::from("not opened")] };
-    let entry = |e: &DirEntry| format!("{:?} folder {} size {} first {} place {:?} changed {}", e.name, e.is_dir, e.size, e.first_cluster, e.loc, e.mtime);
+    // (A CD's files had no place but their first sector; that's written out now.)
+    let loc = |e: &DirEntry| if e.loc.is_empty() { vec![e.first_cluster as u64] } else { e.loc.clone() };
+    let entry = |e: &DirEntry| format!("{:?} folder {} size {} first {} place {:?} changed {}", e.name, e.is_dir, e.size, e.first_cluster, loc(e), e.mtime);
     out.push(format!("{:?}, {} bytes, top {}", label, size, entry(&fs.top())));
     out.push(format!("free {:?}", fs.free(&mut io, dev)));
     let mut d = Dice(dice | 1);

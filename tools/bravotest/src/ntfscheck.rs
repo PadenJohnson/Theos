@@ -840,13 +840,13 @@ pub fn speed() {
         ("n4.img", "Pieces", "in the holes.bin", "a file in thousands of pieces, its runs in many records"),
         ("n3.img", "Many", "big fragmented.bin", "a file in a few pieces"),
         ("n1.img", "Many", "sparse.bin", "a file that's mostly holes"),
+        ("n5.img", "Many", "packed.txt", "a packed file"),
     ] {
         let Ok(data) = std::fs::read(folder.join(image)) else { continue };
         let mut m = Mem { data, bs: 512 };
         let (Some(old), Some(new)) = (timed_old(&mut m, dir, file, 5), timed_new(&mut m, dir, file, 5)) else { continue };
         if old.3 != new.3 || old.4 != new.4 {
             println!("      {}: the two readers differ ({} and {} entries, {} and {} bytes)", image, old.3, new.3, old.4, new.4);
-            continue;
         }
         println!(
             "      {}: mounted, Rust {:.2} ms, with the part {:.2} ms; a folder of {} listed, Rust {:.2} ms (memory taken {} times), with the part {:.2} ms ({} times); {} ({} bytes) read, Rust {:.2} ms, with the part {:.2} ms",
@@ -1463,7 +1463,7 @@ fn pieces(score: &mut Score) {
         let mut was = Vec::new();
         old::Ntfs::entries(b.get(from..).unwrap_or(&[]), &mut was);
         let was: Vec<(String, bool, u64, u64, u32)> = was.into_iter().map(|e| (e.name, e.is_dir, e.size, e.loc[0], e.mtime)).collect();
-        let now: Option<Vec<(String, bool, u64, u64, u32)>> = ask("ntfs", "entries_in", vec![bytes(&b), Val::Whole(from as i64)]).map(|v| v.items().iter().map(|e| (e.field(0).text(), e.field(1).truth(), e.field(2).whole() as u64, e.field(3).whole() as u64, e.field(4).whole() as u32)).collect());
+        let now: Option<Vec<(String, bool, u64, u64, u32)>> = ask("ntfs", "entries_in", vec![bytes(&b), Val::Whole(from as i64)]).map(|v| v.items().iter().map(|e| (e.field(0).text(), e.field(1).truth(), e.field(2).whole() as u64, e.field(3).whole() as u64, e.field(5).whole() as u32)).collect());
         if now.as_ref() != Some(&was) {
             wrong.push(format!("an index node's entries ({} bytes, the node from {}, used {}): Rust {:?}, Bravo {:?}", b.len(), from, r32(&b, from + 4), was, now));
             break;
@@ -1535,7 +1535,7 @@ fn pieces(score: &mut Score) {
     }
     // A folder's root node, and an index block: as the Rust's listing read them.
     type Listed = Vec<(String, bool, u64, u64, u32)>;
-    let entries_of = |v: &Val| -> Listed { v.items().iter().map(|e| (e.field(0).text(), e.field(1).truth(), e.field(2).whole() as u64, e.field(3).whole() as u64, e.field(4).whole() as u32)).collect() };
+    let entries_of = |v: &Val| -> Listed { v.items().iter().map(|e| (e.field(0).text(), e.field(1).truth(), e.field(2).whole() as u64, e.field(3).whole() as u64, e.field(5).whole() as u32)).collect() };
     let listed = |node: &[u8]| -> Listed {
         let mut was = Vec::new();
         old::Ntfs::entries(node, &mut was);

@@ -7,8 +7,37 @@ pub mod fat;
 #[path = "../../../../src/fs/exfat.rs"]
 pub mod exfat;
 /// (And the NTFS reader as it is now, asking `parts/ntfs.bravo`.)
-#[path = "../../../../src/fs/ntfs.rs"]
-pub mod ntfs;
+/// (`parts/ntfs.bravo` from end to end since 24 December 2026, through `told`: here with the
+/// face it had, which the checks speak to.)
+pub mod ntfs {
+    use super::{told::Told, BlockDev, DirEntry, FsError, VolumeIo};
+    pub struct Ntfs(Told);
+
+    pub fn is_ntfs(b: &[u8]) -> bool {
+        crate::parts::ask_values("ntfs", "is_ntfs", vec![crate::parts::Value::of_bytes(b.to_vec())]).is_some_and(|v| v.truth())
+    }
+
+    impl Ntfs {
+        pub fn mount(dev: &mut dyn BlockDev, start: u64, _boot: &[u8]) -> Option<(Ntfs, VolumeIo, String, u64)> {
+            Told::mount("ntfs", false, dev, start, 0).map(|(f, i, l, s)| (Ntfs(f), i, l, s))
+        }
+        pub fn root(&self) -> DirEntry {
+            self.0.root()
+        }
+        pub fn list(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry) -> Result<Vec<DirEntry>, FsError> {
+            self.0.list(io, dev, dir)
+        }
+        pub fn read_part(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry, at: u64, len: usize) -> Result<Vec<u8>, FsError> {
+            self.0.read_part(io, dev, file, at, len)
+        }
+        pub fn read_file(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, file: &DirEntry) -> Result<Vec<u8>, FsError> {
+            self.0.read_file(io, dev, file)
+        }
+        pub fn free_bytes(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Result<u64, FsError> {
+            self.0.free_bytes(io, dev)
+        }
+    }
+}
 /// (And the ext2/3/4 reader as it is now, asking `parts/ext.bravo`.)
 #[path = "../../../../src/fs/ext4.rs"]
 pub mod ext4;
