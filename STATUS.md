@@ -48,9 +48,14 @@ ways. **Its next log**, the lines to read:
 - **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
   monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
   Theos's and nouveau's are held register by register.
-- **No more stops of 90 ms** (since 23 December, night): `intel: looking for a newly
-  plugged-in monitor (I2C pin 2): nothing in N us`, N about 3,000 or less, and no `feel:
-  busy for ...` lines with 90 ms "on what was asked of the desktop". And a monitor
+- **A start by UEFI** (since 23 December, night, last; it has never been seen to work
+  there): chosen under UEFI in its F12 menu, the line "Starting Theos: ...", then Theos;
+  and if it stops, what the screen shows (the line, or how many squares in the lower left
+  corner) and `boot/loader.txt` on the stick say where.
+- **No more stops of 90 ms** (since 23 December, night; the first fix left 30 of them):
+  `intel: looking for a newly plugged-in monitor (I2C pin N): nothing in N us`, about 4,000
+  or less for every pin, and no `feel:
+  busy for ...` lines with 30 ms or more "on what was asked of the desktop". And a monitor
   plugged into its VGA socket after the start still lit by itself, within four seconds.
 - **The beach in a full window** (since then): `3d: Experiments: pictures took long: now at
   half the size, enlarged`, and how many ms a picture takes after it (143 before).
@@ -77,8 +82,8 @@ ways. **Its next log**, the lines to read:
 - Apps at Settings > Size's Large and Extra large on a real big screen (28 are drawn at its
   own pixels)
 - **The going back to the version before, on real firmware** (since 23 December; the
-  E6530 starts its stick by BIOS, which has none of this: chosen under UEFI in its F12
-  menu it should): the loader writes one byte to the boot partition through the firmware's own driver and reads
+  E6530 starts its stick by BIOS, which has none of this, and doesn't yet start by UEFI):
+  the loader writes one byte to the boot partition through the firmware's own driver and reads
   its keyboard as it starts. The log says which loader started Theos (`starts: the boot
   loader keeps count ...`, or that it doesn't), `starts: on trial (Try 1)` at a new
   version's first start, then `starts: this version has reached the desktop`
@@ -96,6 +101,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The E6530 won't start by UEFI** (23 December, night, last; not tried on it again yet):
+  a black screen, with nothing to say why. Its logs add up to show it never has started
+  that way. Five things the boot loader did that old firmware is known or likely to choke
+  on are put right, each shown to stop the old loader and not the new one in the test
+  machine, by a pretend old firmware (`tools/oldfirmware`). Which of them that laptop has
+  isn't known, so the loader now also says where it is: a line on the screen, then squares
+  in its corner, and on a stick that's being tried a record in `boot/loader.txt`. (With
+  Secure Boot on, the blue box "Verification failed" is meant to come once after a new
+  loader.) And the pointer's pause every four seconds, which the first fix had only cut to
+  30 ms, is now at most 3 or 4.
+
 - **The Clock's timer and stopwatch go on without it** (23 December, night; not tried on
   a real computer): with the Clock closed, and with Theos off. Opened again, both are
   where they'd be had it never been closed, with the laps and the tab; and Theos rings
@@ -109,7 +125,8 @@ Newest first; each has its account, with figures, in
   own code for a shader is right on a real PC and takes 1 to 1.5 times the Rust shader's
   time. It also showed two things to put right, and they are, neither tried there yet:
   **the pointer stood still for 90 ms every four seconds** (Theos asking sockets that
-  lead nowhere for a monitor: one at a time now, 3 ms at the most), and **the beach drew
+  lead nowhere for a monitor: one at a time now; its next try showed 30 ms of it left, see
+  above), and **the beach drew
   7 pictures a second** in a full window (it, the pool, the pond and the ink are drawn at
   half the size and enlarged where even plain pictures take long: 3 times as quick on a
   Raspberry Pi 4). And one that isn't: the laptop starts its stick by BIOS, where going
@@ -1306,7 +1323,7 @@ December (below, and under "Decided"), the others not yet:
    loader counts a new one's starts, and goes back by itself when the new one doesn't
    reach the desktop (once, then one more try, then it stays); a missing or damaged file
    the same; Down or Space held at the start to choose by hand. Left: the same for a
-   start by BIOS, first (the E6530 starts that way, and the stick's BIOS stages, before
+   start by BIOS, first (the E6530 starts that way, by UEFI not at all yet, and the stick's BIOS stages, before
    its first partition, are replaced by nothing yet); proof kept for each computer rather
    than each stick; the loader on disks made before.
 3. **Tests in the language**: a function carries its examples and a slower, plain way of
