@@ -59,6 +59,10 @@ ways. **Its next log**, the lines to read:
   plugged into its VGA socket after the start still lit by itself, within four seconds.
 - **The beach in a full window** (since then): `3d: Experiments: pictures took long: now at
   half the size, enlarged`, and how many ms a picture takes after it (143 before).
+- **Theos storage read and written by Bravo** (since 24 December, afternoon): `parts: exfat
+  ready in N us`, then `library: on ...` with as much free as before, and every photo, song
+  and document where it was; Settings and Notes kept over a start; and, with an app open, a
+  hibernation or a sleep the app comes back from (it was closed before).
 - **The EDID reader in Bravo**: `parts: edid ready in N us, with N bytes of machine code`
   once a monitor is lit by Theos's own driver, with the same sizes and rates in Settings >
   Display as before.
@@ -101,6 +105,15 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **FAT and exFAT in Bravo from end to end** (24 December, afternoon; not tried on a real
+  computer): sticks, cards, and Theos's own storage, where a person's files are: 1,684
+  lines of Rust gone and 222 there now. **Every file system Theos knows is Bravo's now**,
+  but for BitLocker's unlocking and audio CDs. Held to the Rust on 240 volumes of every shape
+  and on ones up to 3 TB, 1.2 million changes to the drives in the same order, clean by
+  Linux's own checkers; 103 mistakes planted, and everything the Rust itself had wrong put
+  right (a full drive lost a little space with each file that didn't fit). On the way: an
+  update of Theos could have been refused, and any app that keeps time was closed after a
+  hibernation; both put right.
 - **Linux's drives in Bravo from end to end** (24 December, morning; not tried on a real
   drive): ext2, ext3 and ext4 read and added to by a part, `linux.bravo`, 1,262 lines of
   Rust gone and 179 there now, which the next file systems use too: the first time a part
@@ -776,6 +789,10 @@ Across everything below, in this order:
    evening: loops in a program written the ordinary way 1.2 to 1.9 times as quick, the
    kernel's parts no different), and the processor's own instructions as words of
    `machine` (that night). In the order I'd take what's left:
+   - **the parts' machine code made smaller** (found on 24 December, when all the file
+     systems were in): it's 15.9 MB of a PC's kernel of 48.6 (11.7 MB on ARM), some 600
+     bytes for each line of Bravo, 3.0 MB for the firmware interpreter alone; the kernel is
+     read from the stick at every start, and each piece that moves adds to it;
    - **asking a word of `machine` made short** (found on 22 December, night, with the
      processor's own instructions made words: a word Rust works out costs about 390 ns
      to ask however little it does, more than summing 32 bytes in Bravo; every part asks
@@ -932,9 +949,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    reading and then its writing (both that day), then partition tables, HFS+'s reading
    (its writing was taken out on 22 December), CDs and UDF (all done, 24 December, each from
    end to end: a part reads the drive itself now, `fs/told.rs`). NTFS's own reading of
-   blocks moved the same way that night, and Linux's drives, written too, the next morning.
-   Left of (a): FAT's and exFAT's likewise (1,680 lines of Rust round their two parts, being
-   done), exFAT's health check, BitLocker, audio CDs; (b) the PDF reader's file structure (objects, cross-references and
+   blocks moved the same way that night, Linux's drives, written too, the next morning, and
+   FAT's and exFAT's that afternoon, its health check with them. Left of (a): BitLocker and
+   audio CDs (880 lines); (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
@@ -951,9 +968,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    isn't read, as before. The ext writing part, left: its speed (three times the Rust
    writer's working out: checksums at 60 MB a second, a folder's blocks searched a byte at
    a time; a table written outside the functions is fetched through the interpreter
-   unless a function takes it into a name first), and its machine code (650 KB on ARM). The FAT family's writing, left: a thousand files made in one
-   exFAT folder take 1.8 times the Rust's time (where the folder has room is asked with
-   the folder's bytes for each).
+   unless a function takes it into a name first), and its machine code (650 KB on ARM). The
+   FAT family's, left: a folder's listing takes 5 to 6.5 times the Rust's time (10 ms for a
+   thousand names), and a thousand files made in one exFAT folder twice its time.
    **Two things that would shorten every move** (found on 23 December, going over where
    the time of moving a piece goes; neither built): the checks rerun only for what
    changed (each check's result remembered against a fingerprint of the files it reads:
