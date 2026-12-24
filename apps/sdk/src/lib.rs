@@ -143,6 +143,8 @@ pub fn exit(why: &str) -> ! {
 /// many cores Theos shares work over.
 static ARG: AtomicU64 = AtomicU64::new(0);
 static PER_US: AtomicU64 = AtomicU64::new(1);
+/// What's to be added to it (`call::TICKS`; told again with everything that happens).
+static ADDED: AtomicU64 = AtomicU64::new(0);
 static THREADS: AtomicU64 = AtomicU64::new(1);
 
 /// What the app was started for (which game, for a program that is several).
@@ -308,7 +310,8 @@ pub mod cpu {
     /// Microseconds on the processor's counter.
     #[cfg(target_arch = "x86_64")]
     pub fn now_us() -> u64 {
-        (unsafe { core::arch::x86_64::_rdtsc() }) / super::PER_US.load(core::sync::atomic::Ordering::Relaxed).max(1)
+        use core::sync::atomic::Ordering::Relaxed;
+        (unsafe { core::arch::x86_64::_rdtsc() }).wrapping_add(super::ADDED.load(Relaxed)) / super::PER_US.load(Relaxed).max(1)
     }
 
     #[cfg(target_arch = "aarch64")]
@@ -1529,7 +1532,7 @@ const WINDOW_BG: u32 = gfx::rgb(251, 251, 253);
 /// Wait for the next thing that happens in the window.
 pub fn next_event() -> Event {
     let mut e = Event::default();
-    sys(call::EVENT, &mut e as *mut Event as u64, 0, 0);
+    ADDED.store(sys(call::EVENT, &mut e as *mut Event as u64, 0, 0).1, Relaxed);
     EVENT_TICKS.store(e.t as u64, Relaxed);
     e
 }
@@ -1553,6 +1556,7 @@ pub fn present(c: &gfx::Canvas) {
 pub fn start<A: App>(arg: u64, per_us: u64, threads: u64, make: impl FnOnce() -> A) -> ! {
     ARG.store(arg, Relaxed);
     PER_US.store(per_us.max(1), Relaxed);
+    ADDED.store(sys(call::TICKS, 0, 0, 0).1, Relaxed);
     THREADS.store(threads.max(1), Relaxed);
     math::par::set_runner(parallel, threads.max(1) as usize);
     let (accent, bold) = sys(call::LOOK, 0, 0, 0);

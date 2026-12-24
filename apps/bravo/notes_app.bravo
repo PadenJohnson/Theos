@@ -616,20 +616,23 @@ function draw(b: Book, wide: number, tall: number, now: number)
         bold(true)
         letters(18)
         ink(ink_dark)
-        centred("No notes yet", e.x + e.wide / 2.0, e.y + e.tall / 2.0 - 30.0)
+        let mid = e.x + e.wide / 2.0
+        var y = e.y + e.tall / 2.0 - 30.0
+        centred("No notes yet", mid, y)
         bold(false)
         letters(15)
         ink(dim)
-        centred(
-            "Click \"New note\" to write one: a shopping list, a phone message,",
-            e.x + e.wide / 2.0,
-            e.y + e.tall / 2.0 + 4.0,
-        )
-        centred(
-            "anything to remember. Notes save themselves.",
-            e.x + e.wide / 2.0,
-            e.y + e.tall / 2.0 + 28.0,
-        )
+        y = y + 34.0
+        -- (Short enough for the smallest window.)
+        for each t in [
+            "Click \"New note\" to write one:",
+            "a shopping list, a phone message,",
+            "anything to remember.",
+            "Notes save themselves.",
+        ]
+            centred(t, mid, y)
+            y = y + 24.0
+        end
         return
     end
     draw_list(b, wide, tall)
