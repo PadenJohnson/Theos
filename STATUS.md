@@ -102,10 +102,10 @@ Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
 - **Whole file systems in Bravo** (24 December; not tried on a real disc or Mac's drive):
-  CDs, DVDs and Blu-ray data discs, the Mac's drives, and partition tables with every
-  change Theos makes to one: 1,972 lines of Rust gone, 450 there now, and one word
-  (`read_drive`) that lets the next file system go the same way. Held to the Rust on 23
-  volumes, thousands of made-up things and planted mistakes; 1,755 files read alike by the
+  CDs, DVDs and Blu-ray data discs, the Mac's and Windows' drives, and partition tables
+  with every change Theos makes to one: 2,458 lines of Rust gone, 550 there now, and one word
+  (`read_drive`) that lets the next file system go the same way. Held to the Rust on 36
+  volumes, thousands of made-up things and planted mistakes; 4,273 files read alike by the
   kernel. It also reads write-once discs that had been changed, which the Rust never did.
   And about 500 lines nobody used are gone.
 - **The E6530 won't start by UEFI** (23 December, night, last; not tried on it again yet):
@@ -921,9 +921,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    that night), NTFS's reading (22 December, taken first as the hardest), ext2/3/4's
    reading and then its writing (both that day), then partition tables, HFS+'s reading
    (its writing was taken out on 22 December), CDs and UDF (all done, 24 December, each from
-   end to end: a part reads the drive itself now, `fs/told.rs`). Left of (a): NTFS's and
-   ext's own reading of blocks moved the same way (about 900 lines of Rust round their
-   parts), FAT's and exFAT's likewise, exFAT's health check, BitLocker, audio CDs; (b) the PDF reader's file structure (objects, cross-references and
+   end to end: a part reads the drive itself now, `fs/told.rs`). NTFS's own reading of
+   blocks moved the same way that night. Left of (a): ext's reading and writing likewise
+   (1,260 lines of Rust round its two parts), FAT's and exFAT's (1,680), exFAT's health check, BitLocker, audio CDs; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
