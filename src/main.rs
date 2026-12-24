@@ -403,11 +403,19 @@ extern "C" fn kernel_main() -> ! {
     );
 
     assert!(BASE_REVISION.is_supported(), "bootloader does not support our protocol revision");
+    // (Squares in the screen's corner until there's a boot screen: how far this got.)
+    let reached = |n: usize| {
+        if let Some(fb) = FRAMEBUFFER_REQUEST.get_response().and_then(|r| r.framebuffers().next()).filter(|fb| fb.bpp() == 32) {
+            bootscreen::reached(n, fb.addr() as *mut u8, fb.pitch() as usize, fb.height() as usize);
+        }
+    };
+    reached(4);
 
     let mmap = MEMORY_MAP_REQUEST.get_response().expect("no memory map");
     let hhdm = HHDM_REQUEST.get_response().expect("no HHDM").offset();
     let (heap, total) = memory::init(mmap.entries(), hhdm);
     kprintln!("theos: heap {} MiB (of {} MiB usable RAM)", heap >> 20, total >> 20);
+    reached(5);
     // What a monitor says about itself is read by the kernel's reader written in Bravo.
     edid::set_reader(&parts::EDID_READER);
     // The firmware's ACPI tables: on PCs they say where the interrupt controllers and the
@@ -481,6 +489,7 @@ extern "C" fn kernel_main() -> ! {
     if let Some(a) = SMBIOS_REQUEST.get_response().and_then(|r| r.entry_64().or(r.entry_32())) {
         smbios::init(if a >= hhdm { a - hhdm } else { a });
     }
+    reached(6);
     let screen = FRAMEBUFFER_REQUEST
         .get_response()
         .and_then(|resp| resp.framebuffers().next())

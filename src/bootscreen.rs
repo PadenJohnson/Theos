@@ -57,6 +57,25 @@ const SEA_TOP: u32 = rgb(30, 36, 70);
 const SEA_LOW: u32 = rgb(8, 12, 28);
 const WORDS: u32 = rgb(206, 214, 232);
 
+/// How far the start has got before there's a boot screen to say it: `n` squares in the lower
+/// left corner, going on from the boot loader's (`loader/src/trail.rs`: 3, it has left the
+/// firmware). A computer that stops before this picture shows then says where, to anyone
+/// who counts them; on one that doesn't they're covered before they can be seen. Nothing but
+/// the picture's memory is used: this is called before there's anything else.
+pub fn reached(n: usize, at: *mut u8, row: usize, rows: usize) {
+    let side = rows / 60;
+    if side == 0 || row < side * 2 * (n + 1) * 4 {
+        return;
+    }
+    for k in 0..n {
+        for y in rows - side * 2..rows - side {
+            for x in side * (1 + 2 * k)..side * (2 + 2 * k) {
+                unsafe { (at.add(y * row + x * 4) as *mut u32).write_volatile(0x0090_A0B0) };
+            }
+        }
+    }
+}
+
 /// Draw the whole boot screen on `screen` (again, after a change of resolution).
 pub fn show(screen: &Screen) {
     pause();

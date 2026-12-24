@@ -297,7 +297,10 @@ fn gmbus_edid(g: &Gpu, pin: u32) -> Option<Vec<u8>> {
 }
 
 /// 128 bytes from offset `at` at address 0x50 on a GMBUS pin; `ms`: how long to wait for
-/// something there to answer (it has 0.2 ms of talking to do first, at 100 kHz).
+/// something there to answer, at each step (it has 0.2 ms of talking to do first, at 100 kHz,
+/// and 0.4 ms for each four bytes). On the Dell Latitude E6530 a socket with nothing in it
+/// takes the first byte at once and only then never answers, so a wait that's short in the
+/// first step alone stops everything for as long as the others may take.
 fn gmbus_block(g: &Gpu, pin: u32, at: u8, ms: u64) -> Option<Vec<u8>> {
     let base = 0xC5100u32; // PCH GMBUS (all these generations)
     let (g0, g1, g2, g3) = (base, base + 4, base + 8, base + 0xC);
@@ -316,7 +319,7 @@ fn gmbus_block(g: &Gpu, pin: u32, at: u8, ms: u64) -> Option<Vec<u8>> {
     w(g, g1, 1 << 30 | 1 << 27 | 1 << 25 | 128 << 16 | 0x50 << 1 | 1); // SW_RDY, STOP, WAIT, 128, read
     let mut out = Vec::with_capacity(128);
     while out.len() < 128 {
-        if !gmbus_ready(g, 20) {
+        if !gmbus_ready(g, ms) {
             break;
         }
         let v = r(g, g3);
@@ -326,7 +329,9 @@ fn gmbus_block(g: &Gpu, pin: u32, at: u8, ms: u64) -> Option<Vec<u8>> {
             }
         }
     }
-    wait_for(g, g2, 1 << 9, 0, 10); // not active
+    if out.len() == 128 {
+        wait_for(g, g2, 1 << 9, 0, 10); // not active (what never answered is given up below)
+    }
     w(g, g1, 1 << 31);
     w(g, g1, 0);
     w(g, g0, 0);
