@@ -101,6 +101,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Linux's drives in Bravo from end to end** (24 December, morning; not tried on a real
+  drive): ext2, ext3 and ext4 read and added to by a part, `linux.bravo`, 1,262 lines of
+  Rust gone and 179 there now, which the next file systems use too: the first time a part
+  writes to a drive itself. Held to the Rust on 39 volumes, every byte the same after every
+  step and 2.6 million sectors written in the same order, in little more than half as many
+  commands to the drive.
 - **Reading aloud's words in Bravo** (24 December, night): what a text's sentences are and
   how each word, number, sum of money, time and abbreviation is said, 1,790 lines of Rust,
   99 there now; the rules and the irregular words are lists in files of their own. Over
@@ -926,8 +932,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    reading and then its writing (both that day), then partition tables, HFS+'s reading
    (its writing was taken out on 22 December), CDs and UDF (all done, 24 December, each from
    end to end: a part reads the drive itself now, `fs/told.rs`). NTFS's own reading of
-   blocks moved the same way that night. Left of (a): ext's reading and writing likewise
-   (1,260 lines of Rust round its two parts), FAT's and exFAT's (1,680), exFAT's health check, BitLocker, audio CDs; (b) the PDF reader's file structure (objects, cross-references and
+   blocks moved the same way that night, and Linux's drives, written too, the next morning.
+   Left of (a): FAT's and exFAT's likewise (1,680 lines of Rust round their two parts, being
+   done), exFAT's health check, BitLocker, audio CDs; (b) the PDF reader's file structure (objects, cross-references and
    streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (Bluetooth, USB keyboards' and mice's reports, printers found and their jobs, Wi-Fi's
@@ -938,8 +945,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
    second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its
    fix-ups undone (a name's last use handed over, not shared, would save it), and its
-   unpacker (LZNT1) is still Rust. The ext part, left: listing a folder takes two and a
-   half times the Rust's time, for the same reason as NTFS's, and a very long ext3 file's
+   unpacker (LZNT1) is still Rust. The Linux part, left: listing a folder takes four
+   times the Rust's time (14 ms for 2,500 names), for the same reason as NTFS's, and a very long ext3 file's
    block maps two and a half times (38 ms for a file of 4 GB); a volume's journal still
    isn't read, as before. The ext writing part, left: its speed (three times the Rust
    writer's working out: checksums at 60 MB a second, a folder's blocks searched a byte at
