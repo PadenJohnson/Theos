@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Make src/fs/hfs_tables.rs: the two tables Theos needs to read HFS+ names as a Mac means
+"""Make src/parts/mac_tables.bravo: the two tables Theos needs to read HFS+ names as a Mac means
 them.
 
-  python3 tools/hfs-tables/make.py <case-fold-table.c> > src/fs/hfs_tables.rs
+  python3 tools/hfs-tables/make.py <case-fold-table.c> > src/parts/mac_tables.bravo
 
 1. Apple's case-folding table (Technote 1150, "HFS Plus Volume Format", the gLowerCaseTable
    that FastUnicodeCompare uses to order names in a case-insensitive catalog). It's read
@@ -12,7 +12,7 @@ them.
 2. The pairs Unicode 3.2's NFC puts back together, for showing names (HFS+ stores them
    taken apart: an accent as a character of its own after its letter). Unicode 3.2's is the
    version macOS uses, and Python keeps it as unicodedata.ucd_3_2_0. Hangul syllables are put
-   together by formula in the Rust code, so they're left out here.
+   together by formula in `mac.bravo`, so they're left out here.
 
 (Until 22 December 2026 this also made the table for taking names apart, which writing to
 Mac drives needed; Theos only reads them now.)
@@ -52,20 +52,21 @@ for c in range(0xC0, 0x10000):
 comp.sort()
 
 out = []
-out.append("//! Tables for reading HFS+ names (made by tools/hfs-tables/make.py; don't edit).")
-out.append("//!")
-out.append("//! FOLD: Apple's case-folding table from Technote 1150, the characters it changes: (character,")
-out.append("//! what it compares as; 0 = ignored). COMPOSE: the pairs Unicode 3.2 puts back together:")
-out.append("//! (first, second, the two as one), for showing names a Mac stores taken apart.")
+out.append("-- Tables for reading HFS+ names (made by tools/hfs-tables/make.py; don't edit). A file of")
+out.append("-- `mac.bravo`'s.")
 out.append("")
-out.append("pub static FOLD: [(u16, u16); %d] = [" % len(pairs))
+out.append("-- Apple's case-folding table from Technote 1150: the characters it changes, and what each")
+out.append("-- compares as (0: it's passed over).")
+out.append("let all_folds: table of whole to whole = [")
 for i in range(0, len(pairs), 8):
-    out.append("    " + " ".join("(0x%04X, 0x%04X)," % p for p in pairs[i:i + 8]))
-out.append("];")
+    out.append("    " + " ".join("%d: %d," % p for p in pairs[i:i + 8]))
+out.append("]")
 out.append("")
-out.append("pub static COMPOSE: [(u16, u16, u16); %d] = [" % len(comp))
+out.append("-- The pairs Unicode 3.2 puts back together (the first, times 65536, and the second) and")
+out.append("-- the two as one, for showing names a Mac stores taken apart.")
+out.append("let all_pairs: table of whole to whole = [")
 for i in range(0, len(comp), 6):
-    out.append("    " + " ".join("(0x%04X, 0x%04X, 0x%04X)," % p for p in comp[i:i + 6]))
-out.append("];")
+    out.append("    " + " ".join("%d: %d," % (a * 65536 + b, c) for a, b, c in comp[i:i + 6]))
+out.append("]")
 print("\n".join(out))
 sys.stderr.write("%d folds, %d pairs put together\n" % (len(pairs), len(comp)))

@@ -45,3 +45,10 @@ pub mod ext_probe {
         Ext::joined(out, numbers, first)
     }
 }
+
+/// (And any file system that's a part in Bravo from end to end: CDs, DVDs, the Mac's.)
+#[path = "../../../../src/fs/told.rs"]
+pub mod told;
+/// (And the partition tables, asking `parts/partitions.bravo`.)
+#[path = "../../../../src/fs/part.rs"]
+pub mod part;

@@ -15,3 +15,18 @@ pub mod ext4;
 /// (And the ext2/3/4 writer in Rust as it was on 22 December 2026, `src/reference/ext4w.rs`.)
 #[path = "../reference/ext4w.rs"]
 pub mod ext4w;
+/// (And the CD, DVD and Mac readers in Rust as they were until 23 December 2026.)
+#[path = "../reference/iso.rs"]
+pub mod iso;
+#[path = "../reference/udf.rs"]
+pub mod udf;
+#[path = "../reference/hfsplus.rs"]
+pub mod hfsplus;
+#[path = "../reference/hfs_tables.rs"]
+mod hfs_tables;
+#[path = "../reference/part.rs"]
+pub mod part;
+/// (The pairs of characters the Mac's names have put together.)
+pub fn composed() -> &'static [(u16, u16, u16)] {
+    &hfs_tables::COMPOSE
+}

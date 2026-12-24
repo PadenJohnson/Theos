@@ -116,6 +116,14 @@ pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
     })
 }
 
+/// The same where what's given back is its holder's alone: as the kernel's
+/// `parts::ask_with` (for `src/fs/told.rs`).
+#[allow(dead_code)]
+pub fn ask_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
+    let mut v = run_with(part, function, args, host)?;
+    v.own(0).then_some(v).ok_or_else(|| format!("{} gave back something too deep", function))
+}
+
 /// The same for a function handed things to change: as the kernel's `parts::run_changing`
 /// (acpitest's).
 #[allow(dead_code)]

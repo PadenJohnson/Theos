@@ -185,3 +185,11 @@ impl VolumeIo {
         Ok(())
     }
 }
+
+/// The first 2 KiB of a volume (where ext2/3/4 and HFS+ describe themselves).
+pub fn head_2k(dev: &mut dyn BlockDev, start: u64) -> Option<Vec<u8>> {
+    let bs = dev.block_size();
+    let mut head = vec![0u8; 2048usize.div_ceil(bs) * bs];
+    dev.read_blocks(start, &mut head).ok()?;
+    Some(head)
+}

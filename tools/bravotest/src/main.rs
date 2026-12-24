@@ -2232,6 +2232,32 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // Partition tables (23 December), by themselves.
+        Some("partitions") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "partitions");
+            tables_check::exact(&mut score);
+            score.bad as i32
+        }
+        // CDs, DVDs and the Mac's drives (23 December), by themselves.
+        Some("discs") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            for p in ["iso", "udf", "mac"] {
+                six::part(&mut score, &folder, p);
+            }
+            // (`bravotest discs speed`: only how long they take, beside the Rust.)
+            // (`discs files IMAGE`: every file's length and CRC-32 as the Rust that was
+            // replaced reads them, for the kernel's `selftest=files`.)
+            match (args.get(1).map(|s| s.as_str()), args.get(2)) {
+                (Some("speed"), _) => discs::speed(),
+                (Some("files"), Some(image)) => return discs::files(Path::new(image)),
+                _ => discs::exact(&mut score),
+            }
+            println!("{} checks, {} failed", score.checks, score.bad);
+            score.bad as i32
+        }
         // ext2/3/4's reading (22 December), by itself.
         Some("ext") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2751,6 +2777,8 @@ mod fatcheck;
 mod ntfscheck;
 mod extcheck;
 mod extwcheck;
+mod discs;
+mod tables_check;
 /// (How many times a one-at-a-time check of the ext writer goes round: none once something
 /// has been found different and only the first difference is wanted, `EXTW_FIRST`.)
 fn extcheck_rounds(n: usize, wrong: &[String]) -> usize {
@@ -2764,7 +2792,7 @@ mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
-    pub use crate::host_parts::{ask, ask_values, Val, Value};
+    pub use crate::host_parts::{ask, ask_values, ask_with, Val, Value};
 }
 mod rtc {
     pub fn fat_timestamp() -> u32 {
@@ -3751,6 +3779,11 @@ fn parts_exact(score: &mut Score) {
     six::part(score, &folder, "ext_sums");
     six::part(score, &folder, "extwrite");
     extwcheck::writes(score);
+    for p in ["iso", "udf", "mac", "partitions"] {
+        six::part(score, &folder, p);
+    }
+    discs::exact(score);
+    tables_check::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)
