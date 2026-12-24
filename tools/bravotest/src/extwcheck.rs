@@ -55,11 +55,24 @@ fn line(r: Result<DirEntry, FsError>) -> String {
     }
 }
 
-/// A drive whose power goes after so many writes: every write after that fails (reads go
-/// on), so a step stopped part way shows what was on the drive at that moment.
+/// A drive whose power goes after so many sectors are written: every write after that fails
+/// (reads go on), so a step stopped part way shows what was on the drive at that moment.
+/// (Sectors, not writes: the Rust wrote a bitmap a sector at a time, and the part writes it
+/// in one go. What may not differ is their order.)
 struct Cut<'a> {
     drive: &'a mut Mem,
     left: usize,
+    /// How many times it was written to.
+    asked: usize,
+    /// Every sector written, in order (where, and what: one number for both), and each time
+    /// the drive was told to finish what it has.
+    log: Vec<u64>,
+}
+
+impl Cut<'_> {
+    fn on(drive: &mut Mem, left: usize) -> Cut<'_> {
+        Cut { drive, left, asked: 0, log: Vec::new() }
+    }
 }
 
 impl crate::fsshim::BlockDev for Cut<'_> {
@@ -70,11 +83,24 @@ impl crate::fsshim::BlockDev for Cut<'_> {
         self.drive.read_blocks(lba, buf)
     }
     fn write_blocks(&mut self, lba: u64, buf: &[u8]) -> Result<(), FsError> {
-        if self.left == 0 {
+        self.asked += 1;
+        let bs = self.drive.block_size();
+        let whole = (buf.len() / bs).min(self.left);
+        if whole > 0 {
+            self.drive.write_blocks(lba, &buf[..whole * bs])?;
+        }
+        for (k, sector) in buf[..whole * bs].chunks(bs).enumerate() {
+            self.log.push(sector.chunks(8).fold(lba + k as u64, |h, b| (h ^ b.iter().fold(0u64, |x, &b| x << 8 | b as u64)).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(23)));
+        }
+        self.left -= whole;
+        if whole * bs < buf.len() {
             return Err(FsError::Io);
         }
-        self.left -= 1;
-        self.drive.write_blocks(lba, buf)
+        Ok(())
+    }
+    fn flush(&mut self) -> Result<(), FsError> {
+        self.log.push(0);
+        Ok(())
     }
 }
 
@@ -1141,6 +1167,160 @@ fn pieces_bitmap(score: &mut Score) {
     );
 }
 
+/// A big folder's index made to look full on every level (its blocks say they have room for
+/// as many entries as they have), so that it can't take one more: whether there was one.
+fn full_index(m: &mut Mem) -> Option<Vec<String>> {
+    use crate::fs_old::ext4::Ext;
+    let (mut fs, mut io, _, _) = Ext::mount(m, 0)?;
+    let root = fs.root();
+    let folder = fs.list(&mut io, m, &root).ok()?.into_iter().find(|e| e.is_dir)?;
+    let ino = fs.inode(&mut io, m, folder.first_cluster).ok()?;
+    if ino[33] & 0x10 == 0 {
+        return None;
+    }
+    let runs = fs.runs(&mut io, m, &ino).ok()?;
+    let b = fs.block;
+    let place = |lb: u64| runs.iter().find(|r| lb >= r.0 && lb < r.0 + r.1).and_then(|r| r.2.map(|p| (p + lb - r.0) as usize * b));
+    let top = place(0)?;
+    let r16 = |m: &Mem, at: usize| u16::from_le_bytes([m.data[at], m.data[at + 1]]) as usize;
+    if m.data[top + 30] == 0 {
+        return None;
+    }
+    let many = r16(m, top + 34);
+    m.data.copy_within(top + 34..top + 36, top + 32);
+    for k in 0..many {
+        let at = top + 32 + 8 * k + 4;
+        let node = place(u32::from_le_bytes([m.data[at], m.data[at + 1], m.data[at + 2], m.data[at + 3]]) as u64)?;
+        m.data.copy_within(node + 10..node + 12, node + 8);
+    }
+    Some(vec![folder.name])
+}
+
+/// What's at the edges, on each of the volumes here: files as long as the free space and a
+/// little less and more (each begun and given up, or turned down), files of two gigabytes and
+/// more on a volume that says it has some and on one that doesn't, a file finished when no
+/// inode is left for it, and an index that's full on both its levels. Every answer, every
+/// byte and the order of the writes held to the Rust's.
+fn edges(score: &mut Score) {
+    let only = std::env::var("EXTW_ONLY").ok();
+    let mut wrong: Vec<String> = Vec::new();
+    let (mut lengths, mut taken_on, mut unfinished, mut indexes, mut volumes_tried) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for image in volumes() {
+        let short = image.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if only.as_ref().is_some_and(|o| !short.contains(o.as_str())) || image.metadata().map_or(true, |m| m.len() > 80 << 20) {
+            continue;
+        }
+        let Ok(base) = std::fs::read(&image) else { continue };
+        volumes_tried += 1;
+        let block = 1024u64 << (u32::from_le_bytes([base[1048], base[1049], base[1050], base[1051]]).min(6));
+        for large in [true, false] {
+            let mut data = base.clone();
+            data[1024 + 100] = if large { data[1024 + 100] | 2 } else { data[1024 + 100] & !2 };
+            let (mut a, mut b) = (Mem { data: data.clone(), bs: 512 }, Mem { data, bs: 512 });
+            // (Its room, said by the Rust.)
+            let room = {
+                use crate::fs_old::ext4::Ext;
+                Ext::mount(&mut a, 0).and_then(|(fs, mut io, _, _)| fs.free_bytes(&mut io, &mut a).ok()).unwrap_or(0)
+            };
+            // (From three blocks over it down past what the folder and the file's own map may
+            // take, half a block at a time, and then in longer steps.)
+            let near = (0..40u64).chain((40..400).step_by(9)).map(|k| (room + 3 * block).saturating_sub(k * block / 2 + (k & 1)));
+            let far = [(1u64 << 31) - 1, 1 << 31, (1 << 31) + 1, 1 << 32, 1 << 40, 1 << 50];
+            for (k, len) in near.chain(far).enumerate() {
+                let (mut x, mut y) = (Cut::on(&mut a, usize::MAX), Cut::on(&mut b, usize::MAX));
+                let was = begun_old(&mut x, len, k % 3 == 2);
+                let (now, _) = crate::listen(|| begun_new(&mut y, len, k % 3 == 2));
+                lengths += 1;
+                taken_on += was.first().is_some_and(|w| w.starts_with("begun")) as usize;
+                let order = x.log == y.log;
+                if was != now || !order || a.data != b.data {
+                    wrong.push(format!("{} (big files {}): a file of {} bytes ({} free): the Rust said {:?}, the part {:?}; the disks {}, the writes {}", short, if large { "said" } else { "not said" }, len, room, was, now, if a.data == b.data { "the same" } else { "differ" }, if order { "the same" } else { "not" }));
+                    break;
+                }
+            }
+        }
+        // Begun, then every inode taken, then finished.
+        let (mut a, mut b) = (Mem { data: base.clone(), bs: 512 }, Mem { data: base.clone(), bs: 512 });
+        let free_inodes = u32::from_le_bytes([base[1040], base[1041], base[1042], base[1043]]) as usize;
+        if free_inodes < 1500 {
+            let (mut x, mut y) = (Cut::on(&mut a, usize::MAX), Cut::on(&mut b, usize::MAX));
+            let was = unfinished_old(&mut x, free_inodes + 2);
+            let (now, _) = crate::listen(|| unfinished_new(&mut y, free_inodes + 2));
+            unfinished += was.last().is_some_and(|w| w == "finished Err(Full)") as usize;
+            let order = x.log == y.log;
+            if was != now || !order || a.data != b.data {
+                wrong.push(format!("{}: a file finished with no inode left: the Rust said {:?}, the part {:?}; the disks {}, the writes {}", short, was.last(), now.last(), if a.data == b.data { "the same" } else { "differ" }, if order { "the same" } else { "not" }));
+            }
+        }
+        // An index full on both levels: names put in until one needs a block split.
+        let (mut a, mut b) = (Mem { data: base.clone(), bs: 512 }, Mem { data: base, bs: 512 });
+        if let (Some(folder), Some(_)) = (full_index(&mut a), full_index(&mut b)) {
+            let step = Step { folder, name: "a name that wants some room of its own in the folder's block ".repeat(3), what: What::Fill(60), now: 1_796_600_000 };
+            let (mut x, mut y) = (Cut::on(&mut a, usize::MAX), Cut::on(&mut b, usize::MAX));
+            let was = take_old(&mut x, &step);
+            let (now, _) = crate::listen(|| take_new(&mut y, &step));
+            indexes += was.iter().any(|w| w == "Full") as usize;
+            let order = x.log == y.log;
+            if was != now || !order || a.data != b.data {
+                let at = was.iter().zip(&now).position(|(x, y)| x != y).unwrap_or(0);
+                wrong.push(format!("{}: names put in a folder whose index is full: the Rust said {:?}, the part {:?}; the disks {}, the writes {}", short, was.get(at), now.get(at), if a.data == b.data { "the same" } else { "differ" }, if order { "the same" } else { "not" }));
+            }
+        }
+        if !wrong.is_empty() && std::env::var_os("EXTW_FIRST").is_some() {
+            break;
+        }
+    }
+    score.check(
+        &format!(
+            "parts: ext2/3/4's writing at the edges is the Rust's ({} volumes: {} lengths of file asked for, from a little under the free space to a petabyte, {} of them taken on and given up; {} files that no inode was left for when they were finished; {} folders whose index was full on both levels)",
+            volumes_tried, lengths, taken_on, unfinished, indexes
+        ),
+        wrong.is_empty() && (only.is_some() || taken_on > 0 && taken_on < lengths && unfinished > 0 && indexes > 0),
+        || wrong.join("\n"),
+    );
+}
+
+macro_rules! at_the_edge {
+    ($begun:ident, $unfinished:ident, $m:ident) => {
+        /// A file of `len` bytes begun and given up (its first piece written, or not).
+        fn $begun(dev: &mut dyn crate::fsshim::BlockDev, len: u64, piece: bool) -> Vec<String> {
+            use crate::$m::ext4::Ext;
+            let Some((mut fs, mut io, _, _)) = Ext::mount(dev, 0) else { return vec![String::from("doesn't mount")] };
+            let root = fs.root();
+            match fs.begin(&mut io, dev, &root, "as long as that", len, 1_796_700_000) {
+                Err(e) => vec![format!("{:?}", e)],
+                Ok(p) => {
+                    let mut said = vec![format!("begun, {} bytes, {:?} free", p.len, fs.free_bytes(&mut io, dev).ok())];
+                    if piece {
+                        said.push(format!("piece {:?}", fs.write_part(&mut io, dev, &p, 0, &[0x5A; 3000]).err()));
+                    }
+                    said.push(format!("given up {:?}", fs.abort(&mut io, dev, p).err()));
+                    said
+                }
+            }
+        }
+        /// A file begun, then so many small ones added, then finished.
+        fn $unfinished(dev: &mut dyn crate::fsshim::BlockDev, others: usize) -> Vec<String> {
+            use crate::$m::ext4::Ext;
+            let Some((mut fs, mut io, _, _)) = Ext::mount(dev, 0) else { return vec![String::from("doesn't mount")] };
+            let root = fs.root();
+            let mut said = Vec::new();
+            match fs.begin(&mut io, dev, &root, "too late", 5000, 1_796_700_000) {
+                Err(e) => said.push(format!("{:?}", e)),
+                Ok(p) => {
+                    for k in 0..others {
+                        said.push(line(fs.create(&mut io, dev, &root, &format!("one of many {}", k), Some(b""), 1_796_700_001)));
+                    }
+                    said.push(format!("finished {:?}", fs.finish(&mut io, dev, p, 1_796_700_002).map(|e| e.name)));
+                }
+            }
+            said
+        }
+    };
+}
+at_the_edge!(begun_old, unfinished_old, fs_old);
+at_the_edge!(begun_new, unfinished_new, fs_new);
+
 /// ext2/3/4's writing, both ways.
 pub fn writes(score: &mut Score) {
     // (The part with its machine code, as the kernel has it, for the askings one at a time
@@ -1157,6 +1337,7 @@ pub fn writes(score: &mut Score) {
     pieces_map(score);
     pieces_split(score);
     pieces_bitmap(score);
+    edges(score);
     if std::env::var_os("EXTW_FIRST").is_some() && score.bad > 0 {
         return;
     }
@@ -1173,6 +1354,8 @@ pub fn writes(score: &mut Score) {
     let (mut old_ms, mut new_ms) = (0.0f64, 0.0f64);
     let mut kinds: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut cuts = 0usize;
+    let mut writes = (0usize, 0usize);
+    let mut sectors = 0usize;
     'volumes: for image in volumes() {
         let short = image.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if only.as_ref().is_some_and(|o| !short.contains(o.as_str())) {
@@ -1220,10 +1403,17 @@ pub fn writes(score: &mut Score) {
                 };
                 let step = Step { folder, name: name(&mut d, k, &taken), what, now: 1_796_400_000 + 3600 * k as u32 + d.below(3000) as u32 };
                 let t = std::time::Instant::now();
-                let was = take_old(&mut a, &step);
+                let mut on = Cut::on(&mut a, usize::MAX);
+                let was = take_old(&mut on, &step);
+                writes.0 += on.asked;
+                let order = on.log;
                 old_ms += t.elapsed().as_secs_f64() * 1000.0;
                 let t = std::time::Instant::now();
-                let (now, log) = crate::listen(|| take_new(&mut b, &step));
+                let mut on = Cut::on(&mut b, usize::MAX);
+                let (now, log) = crate::listen(|| take_new(&mut on, &step));
+                writes.1 += on.asked;
+                let same_order = order == on.log;
+                sectors += order.len();
                 new_ms += t.elapsed().as_secs_f64() * 1000.0;
                 // (What the writer said of the rarer things it did, counted by kind.)
                 for line in log {
@@ -1242,6 +1432,13 @@ pub fn writes(score: &mut Score) {
                 if a.data != b.data {
                     let at = a.data.iter().zip(&b.data).position(|(x, y)| x != y).unwrap_or(0);
                     wrong.push(format!("{} (round {}, step {}: {}): the disks differ after it, first at byte {} (block {}, byte {} of it): the Rust's {:02x?}, the part's writer's {:02x?}", short, round, k, step.said(), at, at / block, at % block, &a.data[at..(at + 8).min(a.data.len())], &b.data[at..(at + 8).min(b.data.len())]));
+                    if first_only {
+                        break 'volumes;
+                    }
+                    continue 'volumes;
+                }
+                if !same_order {
+                    wrong.push(format!("{} (round {}, step {}: {}): the same bytes on the disk after it, but not written in the same order", short, round, k, step.said()));
                     if first_only {
                         break 'volumes;
                     }
@@ -1278,8 +1475,8 @@ pub fn writes(score: &mut Score) {
                 let step = Step { folder, name: format!("as the power went {}", k), what, now: 1_796_500_000 + k };
                 let left = d.below(24) as usize;
                 let (mut x, mut y) = (Mem { data: a.data.clone(), bs: 512 }, Mem { data: b.data.clone(), bs: 512 });
-                let was = take_old(&mut Cut { drive: &mut x, left }, &step);
-                let now = take_new(&mut Cut { drive: &mut y, left }, &step);
+                let was = take_old(&mut Cut::on(&mut x, left), &step);
+                let now = take_new(&mut Cut::on(&mut y, left), &step);
                 cuts += 1;
                 if was != now || x.data != y.data {
                     let at = x.data.iter().zip(&y.data).position(|(p, q)| p != q);
@@ -1295,16 +1492,17 @@ pub fn writes(score: &mut Score) {
     for u in unclean.iter().take(6) {
         wrong.push(format!("Linux's checker isn't satisfied with {}", u));
     }
-    println!("      the steps took the Rust {:.0} ms and the part's writer {:.0} ms", old_ms, new_ms);
+    println!("      the steps took the Rust {:.0} ms and {} writes to the drives, the part {:.0} ms and {}", old_ms, writes.0, new_ms, writes.1);
     println!("      what the part's writer said along the way: {}", kinds.iter().map(|(k, n)| format!("{} x \"{}\"", n, k)).collect::<Vec<_>>().join("; "));
     score.check(
         &format!(
-            "parts: ext2/3/4's writing leaves the disks the Rust did ({} volumes on this computer, each written {} times over from different dice: {} steps, {} files and folders added, {} turned down, every answer and every byte of the disk the same after each step; {} of the disks left clean by Linux's checker; and {} more things begun with the power going after a few writes, the same bytes on the drive at that moment both ways)",
+            "parts: ext2/3/4's writing leaves the disks the Rust did ({} volumes on this computer, each written {} times over from different dice: {} steps, {} files and folders added, {} turned down, every answer and every byte of the disk the same after each step, and the {} sectors written in the same order; {} of the disks left clean by Linux's checker; and {} more things begun with the power going after a few writes, the same bytes on the drive at that moment both ways)",
             tried,
             rounds,
             steps,
             added,
             refused,
+            sectors,
             clean,
             cuts
         ),

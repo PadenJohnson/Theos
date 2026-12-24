@@ -2274,6 +2274,7 @@ fn work(args: Vec<String>) -> i32 {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             six::part(&mut score, &folder, "ext");
+            six::part(&mut score, &folder, "linux");
             // (`bravotest ext speed`: only how long it takes. `ext profile`: the part's
             // reader listing a big folder a hundred times. `ext files IMAGE`: every file's
             // length and CRC-32 as the Rust that was replaced reads them, for the kernel's
@@ -2811,7 +2812,7 @@ mod fsshim;
 mod host_parts;
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
-    pub use crate::host_parts::{ask, ask_values, ask_with, Val, Value};
+    pub use crate::host_parts::{ask, ask_values, ask_with, change_with, run_changing, Val, Value};
 }
 mod rtc {
     pub fn fat_timestamp() -> u32 {
@@ -3797,6 +3798,7 @@ fn parts_exact(score: &mut Score) {
     owned(score);
     six::part(score, &folder, "ext_sums");
     six::part(score, &folder, "extwrite");
+    six::part(score, &folder, "linux");
     extwcheck::writes(score);
     for p in ["iso", "udf", "mac", "partitions"] {
         six::part(score, &folder, p);

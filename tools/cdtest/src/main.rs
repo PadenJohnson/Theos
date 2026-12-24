@@ -99,24 +99,18 @@ macro_rules! kprintln {
 }
 #[path = "../../../src/fs/audiocd.rs"]
 mod audiocd;
-/// (Discs and the Mac's drives: parts in Bravo from end to end, through this.)
+/// (Discs, Windows', the Mac's and Linux's drives: parts in Bravo from end to end, through
+/// this.)
 #[path = "../../../src/fs/told.rs"]
 #[allow(dead_code)]
 mod told;
 use bravotest::bravo;
-/// The kernel's parts in Bravo, which ntfs.rs asks what a volume's bytes say (`parts::ask`),
-/// run here as the kernel runs them (with machine code: `runnable`).
+/// The kernel's parts in Bravo, which that asks for everything (`parts::ask_with`), run here as the kernel runs them (with machine code: `runnable`).
 #[allow(dead_code)]
 #[path = "../../bravotest/src/host_parts.rs"]
 mod parts;
 #[path = "../../bravotest/src/runnable.rs"]
 mod runnable;
-#[path = "../../../src/fs/ext4.rs"]
-#[allow(dead_code)]
-mod ext4;
-#[path = "../../../src/fs/ext4w.rs"]
-#[allow(dead_code)]
-mod ext4w;
 #[path = "../../../src/fs/bitlocker.rs"]
 #[allow(dead_code)]
 mod bitlocker;
@@ -133,7 +127,6 @@ mod math {
 }
 /// What recover.rs uses of Theos's fs module.
 mod fs {
-    pub(crate) use crate::ntfs;
     pub use crate::{BlockDev, FsError};
 }
 #[path = "../../../src/recover.rs"]
@@ -168,43 +161,24 @@ impl BlockDev for Disk {
 /// "Copied by Theos" with everything in <folder> (sub-folders too) to the volume; then the
 /// volume is mounted afresh and every copied file read back and compared; the result is
 /// written to <out image> (for e2fsck to check).
-/// What the write test needs of a writer (ext2/3/4).
-trait Writer: Tree {
-    fn refusal(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Option<&'static str>;
-    fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>, now: u32) -> Result<DirEntry, FsError>;
-    /// A file added a megabyte at a time (as Backup adds big files); `abort` gives it up
-    /// after the first piece instead.
-    fn stream(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: &[u8], now: u32, abort: bool) -> Result<(), FsError>;
-}
-macro_rules! writer {
-    ($t:ty) => {
-        impl Writer for $t {
-            fn refusal(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev) -> Option<&'static str> {
-                self.write_refusal(io, dev)
-            }
-            fn create(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: Option<&[u8]>, now: u32) -> Result<DirEntry, FsError> {
-                <$t>::create(self, io, dev, dir, name, data, now)
-            }
-            fn stream(&mut self, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: &[u8], now: u32, abort: bool) -> Result<(), FsError> {
-                let p = self.begin(io, dev, dir, name, data.len() as u64, now)?;
-                for (k, piece) in data.chunks(1 << 20).enumerate() {
-                    self.write_part(io, dev, &p, (k << 20) as u64, piece)?;
-                    if abort {
-                        return self.abort(io, dev, p);
-                    }
-                }
-                if abort {
-                    return self.abort(io, dev, p);
-                }
-                self.finish(io, dev, p, now).map(|_| ())
-            }
+/// A file added a megabyte at a time (as Backup adds big files); `abort` gives it up after
+/// the first piece instead.
+#[allow(clippy::too_many_arguments)]
+fn stream(fs: &mut told::Told, io: &mut VolumeIo, dev: &mut dyn BlockDev, dir: &DirEntry, name: &str, data: &[u8], now: u32, abort: bool) -> Result<(), FsError> {
+    let p = fs.begin(io, dev, dir, name, data.len() as u64, now)?;
+    for (k, piece) in data.chunks(1 << 20).enumerate() {
+        fs.write_part(io, dev, &p, (k << 20) as u64, piece)?;
+        if abort {
+            break;
         }
-    };
+    }
+    if abort {
+        return fs.abort(io, dev, p);
+    }
+    fs.finish(io, dev, p, now).map(|_| ())
 }
-writer!(ext4::Ext);
-fn mount_writer(dev: &mut Disk) -> Option<(Box<dyn Writer>, VolumeIo)> {
-    let (fs, io, _, _) = ext4::Ext::mount(dev, 0)?;
-    Some((Box::new(fs), io))
+fn mount_writer(dev: &mut Disk) -> Option<(told::Told, VolumeIo)> {
+    told::Told::mount("linux", false, dev, 0, 0).map(|(fs, io, _, _)| (fs, io))
 }
 
 fn write_test(image: &str, folder: &str, out: &str) {
@@ -216,7 +190,7 @@ fn write_test(image: &str, folder: &str, out: &str) {
     let began = std::time::Instant::now();
     {
         let (mut fs, mut io) = mount_writer(&mut dev).expect("mount");
-        if let Some(why) = fs.refusal(&mut io, &mut dev) {
+        if let Some(why) = fs.look_at_writing(&mut io, &mut dev) {
             println!("refused: {why}");
             std::process::exit(2);
         }
@@ -245,7 +219,7 @@ fn write_test(image: &str, folder: &str, out: &str) {
                     let data = std::fs::read(e.path()).unwrap();
                     // (Files over 100 KB a megabyte at a time, as Backup adds big files.)
                     let r = if data.len() > 100_000 {
-                        fs.stream(&mut io, &mut dev, &dir, &name, &data, now, false)
+                        stream(&mut fs, &mut io, &mut dev, &dir, &name, &data, now, false)
                     } else {
                         fs.create(&mut io, &mut dev, &dir, &name, Some(&data), now).map(|_| ())
                     };
@@ -259,7 +233,7 @@ fn write_test(image: &str, folder: &str, out: &str) {
         // A big file given up part way: its space must come back (the checkers would see it).
         let root = fs.root();
         let junk = vec![0x5Au8; 3 << 20];
-        if let Err(e) = fs.stream(&mut io, &mut dev, &root, "Given up.bin", &junk, now, true) {
+        if let Err(e) = stream(&mut fs, &mut io, &mut dev, &root, "Given up.bin", &junk, now, true) {
             println!("FAIL  giving up a file: {e:?}");
             bad += 1;
         }
@@ -313,7 +287,6 @@ macro_rules! tree {
         }
     };
 }
-tree!(ext4::Ext);
 tree!(told::Told);
 
 /// `cdtest ntfs|ext4|hfs|iso|udf <image> [folder]`: Theos's NTFS, ext2/3/4, HFS+, CD or DVD reader on a
@@ -332,9 +305,9 @@ fn fs_test(kind: &str, image: &str, folder: Option<&str>) {
             })
         }
         "ext4" => {
-            println!("ext recognised: {}", ext4::is_ext(&dev.0[1024..2048]));
-            ext4::Ext::mount(&mut dev, 0).map(|(f, i, l, s)| {
-                println!("version: ext{}", f.version());
+            println!("ext recognised: {}", told::is_its("linux", false, &mut dev, 0));
+            told::Told::mount("linux", false, &mut dev, 0, blocks).map(|(mut f, mut i, l, s)| {
+                println!("version: ext{}", f.kind(&mut i, &mut dev));
                 (Box::new(f) as Box<dyn Tree>, i, l, s)
             })
         }

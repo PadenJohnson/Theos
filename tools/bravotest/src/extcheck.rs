@@ -504,11 +504,30 @@ struct Look {
 const EVERYTHING: Look = Look { deep: 12, wide: 100_000, files: 400, whole: 16 << 20 };
 const SOME: Look = Look { deep: 4, wide: 300, files: 40, whole: 4 << 20 };
 
+/// A drive some of whose sectors can't be read any more.
+struct Worn<'a> {
+    drive: &'a mut Mem,
+    bad: Vec<u64>,
+}
+
+impl BlockDev for Worn<'_> {
+    fn block_size(&self) -> usize {
+        self.drive.block_size()
+    }
+    fn read_blocks(&mut self, lba: u64, buf: &mut [u8]) -> Result<(), FsError> {
+        let n = (buf.len() / self.drive.block_size()) as u64;
+        if self.bad.iter().any(|b| (lba..lba + n).contains(b)) {
+            return Err(FsError::Io);
+        }
+        self.drive.read_blocks(lba, buf)
+    }
+}
+
 /// Everything a reader makes of a volume, written out: whether it mounts, its name, size
 /// and kind, every folder's entries, and files read whole and in four parts.
 macro_rules! survey {
     ($name:ident, $m:ident) => {
-        fn $name(dev: &mut Mem, start: u64, look: Look) -> String {
+        fn $name(dev: &mut dyn BlockDev, start: u64, look: Look) -> String {
             use crate::$m::ext4;
             let mut out = String::new();
             let Some((mut fs, mut io, label, size)) = ext4::Ext::mount(dev, start) else { return String::from("doesn't mount\n") };
@@ -554,6 +573,9 @@ struct Came {
     reads: usize,
     rust_stopped: bool,
     both_stopped: bool,
+    /// Files whose map says it's in more than a million pieces, which the part won't go
+    /// through (a damaged volume's).
+    too_long: usize,
 }
 
 /// Both readers on one volume: what came of it, or what differed.
@@ -567,17 +589,34 @@ fn both(name: &str, m: &mut Mem, start: u64, look: Look, timed: &mut (f64, f64))
     timed.1 += t.elapsed().as_secs_f64();
     match (old, new) {
         (Ok(o), Ok(n)) => {
-            if o != n {
-                let line = o.lines().zip(n.lines()).position(|(x, y)| x != y).unwrap_or(o.lines().count().min(n.lines().count()));
+            // What the part refuses that the Rust went through. On a damaged volume, a map of
+            // more than a million pieces; and on any, a file that says it's longer than 2^63
+            // bytes (the Rust gave noughts, or what came of reading its map; it's damaged).
+            let (mut too_long, mut size, mut first) = (0, 0u64, None);
+            for (k, (x, y)) in o.lines().zip(n.lines()).enumerate() {
+                if let Some(s) = x.strip_prefix("DirEntry").and_then(|x| x.split(" size: ").nth(1)) {
+                    size = s.split(',').next().and_then(|s| s.parse().ok()).unwrap_or(0);
+                }
+                let of_the_same = x.starts_with("  ") && x.split(": ").next() == y.split(": ").next();
+                if x == y {
+                } else if of_the_same && name.contains("damaged") && y.ends_with(": TooBig") {
+                    too_long += 1;
+                } else if !(of_the_same && size >= 1 << 63 && y.ends_with(": Corrupt")) {
+                    first = Some(k);
+                    break;
+                }
+            }
+            if first.is_some() || o.lines().count() != n.lines().count() {
+                let line = first.unwrap_or(o.lines().count().min(n.lines().count()));
                 return Err(format!("{}: first difference at line {}\nRust:  {}\nBravo: {}", name, line, o.lines().nth(line).unwrap_or("(nothing)"), n.lines().nth(line).unwrap_or("(nothing)")));
             }
-            Ok(Came { entries: o.lines().filter(|l| l.starts_with("DirEntry")).count(), reads: o.lines().filter(|l| l.starts_with("  ")).count(), rust_stopped: false, both_stopped: false })
+            Ok(Came { entries: o.lines().filter(|l| l.starts_with("DirEntry")).count(), reads: o.lines().filter(|l| l.starts_with("  ")).count(), rust_stopped: false, both_stopped: false, too_long })
         }
         (Err(_), new) => {
             if std::env::var_os("EXT_STOPS").is_some() {
                 println!("      {}: the Rust stopped at {}{}", name, old_at, if new.is_err() { format!("; the part's reader at {}", stopped_at()) } else { String::new() });
             }
-            Ok(Came { entries: 0, reads: 0, rust_stopped: true, both_stopped: new.is_err() })
+            Ok(Came { entries: 0, reads: 0, rust_stopped: true, both_stopped: new.is_err(), too_long: 0 })
         }
         (Ok(_), Err(_)) => Err(format!("{}: the part's reader stopped where the Rust didn't, at {}", name, stopped_at())),
     }
@@ -790,6 +829,13 @@ fn pieces(score: &mut Score) {
             let mut dev = Anywhere { sb: sb.clone(), over: Vec::new() };
             let was = rust(|| o.inode_table(&mut oio, &mut dev, g));
             let now = rust(|| probe::inode_table(&n, &mut nio, &mut dev, g));
+            // (No drive is four exabytes long: what a volume says lies past that is read by
+            // the Rust from this one, which has every place, and refused by the kernel now.)
+            let far = |g: u64| probe::descriptor_place(&n, g) >= (1 << 62) - (1 << 20);
+            if now == Some(Err(FsError::Corrupt)) && far(g) {
+                counts[3] += 1;
+                continue;
+            }
             match (was, now) {
                 (Some(was), Some(now)) if was != now => {
                     wrong.push(format!("where group {}'s table of inodes is (of {} groups, descriptors of {} bytes, features {:#x}, first of the later descriptors {}): Rust {:?}, Bravo {:?}", g, o.groups, o.desc_size, o.incompat, o.first_meta_bg, was, now));
@@ -809,6 +855,14 @@ fn pieces(score: &mut Score) {
             };
             let was = rust(|| o.inode(&mut oio, &mut dev, number));
             let now = rust(|| probe::inode(&n, &mut nio, &mut dev, number));
+            if now == Some(Err(FsError::Corrupt)) && number > 0 {
+                let g = (number - 1) as u64 / o.inodes_per_group.max(1) as u64;
+                let table = rust(|| o.inode_table(&mut oio, &mut dev, g)).and_then(Result::ok).unwrap_or(0);
+                if far(g) || table >= ((1 << 62) - (1 << 20)) / o.block as u64 {
+                    counts[3] += 1;
+                    continue;
+                }
+            }
             match (was, now) {
                 (Some(was), Some(now)) if was != now => {
                     wrong.push(format!("inode {} (groups of {} inodes of {} bytes): Rust {:?}, Bravo {:?}", number, o.inodes_per_group, o.inode_size, was.map(|v| hash(&v)), now.map(|v| hash(&v))));
@@ -835,7 +889,6 @@ fn pieces(score: &mut Score) {
         let mut all: Vec<u8> = inodes.concat();
         // (A stretch too short to be an inode after them, now and then.)
         all.extend((0..[0usize, 0, 0, 5, size - 1][d.below(5) as usize]).map(|_| 0xAAu8));
-        let mut shown: Vec<i64> = Vec::new();
         for ino in &inodes {
             let length = old::Ext::size_of(ino);
             let now = ask("ext", "size_of", vec![bytes(ino)]).map(|v| v.whole() as u64);
@@ -855,14 +908,15 @@ fn pieces(score: &mut Score) {
                 break;
             }
             let is = if (kind != 0x4000 && kind != 0x8000) || flags & 0x800 != 0 { 0 } else if kind == 0x4000 { 2 } else { 1 };
-            shown.extend([is, if is == 1 { length as i64 } else { 0 }, mtime as i64]);
+            // (Where it begins among the others: read there, not taken out first.)
+            let at = inodes.iter().position(|i| std::ptr::eq(i, ino)).unwrap_or(0) * size;
+            let shown = ask("ext", "shown", vec![bytes(&all), Val::Whole(at as i64)]).map(|v| v.whole());
+            if shown != Some(is) {
+                wrong.push(format!("what's shown of inode {} of {} (mode {:#x}, flags {:#x}): Rust {}, Bravo {:?}", at / size + 1, inodes.len(), r16(ino, 0), flags, is, shown));
+                break;
+            }
         }
         if !wrong.is_empty() {
-            break;
-        }
-        let now = ask("ext", "listed", vec![bytes(&all), Val::Whole(size as i64)]).map(|v| v.wholes());
-        if now.as_ref() != Some(&shown) {
-            wrong.push(format!("what's shown of {} inodes of {} bytes: Rust {:?}, Bravo {:?}", inodes.len(), size, shown, now));
             break;
         }
         counts[4] += 1;
@@ -921,10 +975,8 @@ fn pieces(score: &mut Score) {
         for (k, c) in numbers.chunks_exact(4).enumerate() {
             old::push(&mut was, first + k as u64, u32::from_le_bytes([c[0], c[1], c[2], c[3]]) as u64);
         }
-        let was: Vec<i64> = was.into_iter().flat_map(|(a, n, p)| [a as i64, n as i64, p.map_or(-1, |p| p as i64)]).collect();
-        let handed: Vec<Val> = before.iter().flat_map(|(a, n, p)| [Val::Whole(*a as i64), Val::Whole(*n as i64), Val::Whole(p.map_or(-1, |p| p as i64))]).collect();
-        let now = ask("ext", "join_blocks", vec![Val::Bytes(numbers.clone()), Val::Whole(first as i64), Val::List(handed)]).map(|v| v.wholes());
-        if now.as_ref() != Some(&was) {
+        let mut now = before.clone();
+        if probe::joined(&mut now, numbers.clone(), first).is_err() || now != was {
             wrong.push(format!("{} block numbers joined onto {:?} from block {}: Rust {:?}, Bravo {:?}", numbers.len() / 4, before, first, was, now));
             break;
         }
@@ -1231,13 +1283,14 @@ pub fn exact(score: &mut Score) {
     }
     let mut d = Dice(0x3c1e_9b07);
     let mut wrong: Vec<String> = Vec::new();
-    let (mut tried, mut rust_stopped, mut both_stopped, mut entries, mut reads) = (0, 0, 0, 0, 0);
+    let (mut tried, mut rust_stopped, mut both_stopped, mut entries, mut reads, mut too_long) = (0, 0, 0, 0, 0, 0);
     let mut count = |came: Result<Came, String>, wrong: &mut Vec<String>| match came {
         Ok(c) => {
             entries += c.entries;
             reads += c.reads;
             rust_stopped += c.rust_stopped as usize;
             both_stopped += c.both_stopped as usize;
+            too_long += c.too_long;
         }
         Err(w) => {
             if wrong.len() < 4 {
@@ -1332,15 +1385,87 @@ pub fn exact(score: &mut Score) {
     );
     score.check(
         &format!(
-            "parts: ext2/3/4's reading in Bravo reads as the Rust did ({} volumes made by hand, each as it is and damaged 12 times, and {} on this computer (the volumes in its disk images, and each copy of a superblock in them read as a volume that begins there), each as it is and damaged 40 times: {} readings, {} entries listed, {} reads; the Rust stopped on {}, the part's reader on {} of those)",
-            made, volumes, tried, entries, reads, rust_stopped, both_stopped
+            "parts: ext2/3/4's reading in Bravo reads as the Rust did ({} volumes made by hand, each as it is and damaged 12 times, and {} on this computer (the volumes in its disk images, and each copy of a superblock in them read as a volume that begins there), each as it is and damaged 40 times: {} readings, {} entries listed, {} reads, {} of them of a damaged map of more than a million pieces, which the part won't go through; the Rust stopped on {}, the part's reader on {} of those)",
+            made, volumes, tried, entries, reads, too_long, rust_stopped, both_stopped
         ),
         wrong.is_empty(),
         || wrong.join("\n"),
     );
+    let (drives, whole, left_out, worn) = worn_drives();
+    score.check(
+        &format!("parts: ext2/3/4 volumes on drives with sectors that can't be read any more read as with the Rust ({} drives, {} names listed on them as they were and {} fewer with sectors gone)", drives, whole, left_out),
+        worn.is_empty() && left_out > 0,
+        || worn.join("\n"),
+    );
+    let (said, pieces) = endless();
+    score.check(
+        &format!("parts: a file whose lists of blocks name one another, over a thousand million blocks in as many pieces, is refused before it takes the memory ({} pieces gone through)", pieces),
+        said == Some(FsError::TooBig),
+        || format!("the part said {:?}", said),
+    );
     if !first_only {
         speed();
     }
+}
+
+/// The test volumes with a few sectors that can't be read, most of them where the inodes
+/// lie, both readers on each: how many drives, how many names were listed of the volumes as
+/// they were and how many fewer so, and what differed.
+fn worn_drives() -> (usize, usize, usize, Vec<String>) {
+    let mut d = Dice(0x0bad_5ec7);
+    let (mut drives, mut whole, mut left_out, mut wrong) = (0, 0, 0, Vec::new());
+    let names = |s: &str| s.lines().filter(|l| l.starts_with("DirEntry")).count();
+    for (path, start) in found() {
+        // (The volume an image begins with, and small ones: twenty times over.)
+        if start != 0 || path.metadata().map_or(true, |m| m.len() > 80 << 20) {
+            continue;
+        }
+        let Ok(data) = std::fs::read(&path) else { continue };
+        let mut m = Mem { data, bs: 512 };
+        let as_it_was = names(&survey_old(&mut m, 0, SOME));
+        let table = {
+            use crate::fs_old::ext4;
+            let Some((fs, mut io, _, _)) = ext4::Ext::mount(&mut m, 0) else { continue };
+            fs.inode_table(&mut io, &mut m, 0).unwrap_or(0) * fs.block as u64 / 512
+        };
+        for _ in 0..20 {
+            let bad = (0..1 + d.below(6)).map(|_| if d.below(4) == 0 { 4 + d.below(8000) } else { table + d.below(1200) }).collect::<Vec<u64>>();
+            let was = survey_old(&mut Worn { drive: &mut m, bad: bad.clone() }, 0, SOME);
+            let now = survey_new(&mut Worn { drive: &mut m, bad: bad.clone() }, 0, SOME);
+            drives += 1;
+            whole += as_it_was;
+            left_out += as_it_was.saturating_sub(names(&was));
+            if was != now && wrong.len() < 3 {
+                let line = was.lines().zip(now.lines()).position(|(x, y)| x != y).unwrap_or(was.lines().count().min(now.lines().count()));
+                wrong.push(format!("{} with sectors {:?} gone: first difference at line {}\nRust:  {}\nBravo: {}", path.display(), bad, line, was.lines().nth(line).unwrap_or("(nothing)"), now.lines().nth(line).unwrap_or("(nothing)")));
+            }
+        }
+    }
+    (drives, whole, left_out, wrong)
+}
+
+/// A damaged volume's file whose map would never end: every number in its list of lists of
+/// lists is the same list's, every one of that the same list of blocks's, and no two of those
+/// follow on. What the part says of it (the Rust would have taken 32 bytes for each of the
+/// 2^30 pieces), and how many block numbers the last list has.
+fn endless() -> (Option<FsError>, usize) {
+    use crate::fs_new::ext4 as new;
+    use crate::fs_new::ext_probe as probe;
+    const B: usize = 4096;
+    let mut sb = vec![0u8; 1024];
+    for (at, v) in [(0x00, 8192u32), (0x04, 32768), (0x18, 2), (0x20, 32768), (0x28, 8192), (0x4C, 1)] {
+        w32(&mut sb, at, v);
+    }
+    w16(&mut sb, 0x38, 0xEF53);
+    w16(&mut sb, 0x58, 256);
+    let list = |f: &dyn Fn(u32) -> u32| (0..B as u32 / 4).flat_map(|k| f(k).to_le_bytes()).collect::<Vec<u8>>();
+    let mut dev = Anywhere { sb, over: vec![(100 * B as u64, list(&|_| 101)), (101 * B as u64, list(&|_| 102)), (102 * B as u64, list(&|k| 1000 + 2 * k))] };
+    let Some((n, mut io, _, _)) = new::Ext::mount(&mut dev, 0) else { return (None, 0) };
+    let mut ino = vec![0u8; 256];
+    w16(&mut ino, 0, 0x81A4);
+    w32(&mut ino, 0x6C, 1024);
+    w32(&mut ino, 0x28 + 4 * 14, 100);
+    (probe::runs(&n, &mut io, &mut dev, &ino).err(), 1_000_000)
 }
 
 // ---- how long it takes ---------------------------------------------------------------------------
@@ -1494,6 +1619,17 @@ fn big_mapped(folder: &Path) {
 /// Only the part's reader listing a big folder, a hundred times: for a profiler
 /// (`bravotest ext profile`, with `BRAVO_MAP` and `perfmap.py`).
 pub fn profile() {
+    if std::env::var_os("EXT_MAPS").is_some() {
+        crate::host_parts::with_machine_code(|code| {
+            bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+        });
+        crate::COUNTED.store(false, std::sync::atomic::Ordering::Relaxed);
+        let Some(home) = std::env::var_os("HOME") else { return };
+        for _ in 0..10 {
+            big_mapped(&Path::new(&home).join(".cache/theos-test/ext"));
+        }
+        return;
+    }
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });

@@ -64,7 +64,8 @@ fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
     if let Some(k) = r.iter().position(|(n, _, _)| n == part) {
         return Some(k);
     }
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    // (`BRAVO_PARTS=FOLDER`: the parts read from there, for trying mistakes in a copy.)
+    let folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), std::path::PathBuf::from);
     let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
     let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
     let mut code = bravotest::bravo::compile_for(&source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("src/parts/{}.bravo doesn't pass the checker: {:?}", part, p));
@@ -134,6 +135,22 @@ pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn
         let (_, code, kept) = &mut r[k];
         let (said, changed) = run::call_changing(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept);
         (said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
+    })
+}
+
+/// The same for one whose first value is handed to it to change: as the kernel's
+/// `parts::change_with`.
+#[allow(dead_code)]
+pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Option<Value>) {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), None) };
+        let (_, code, kept) = &mut r[k];
+        let (mut said, changed) = run::call_changing(code, function, args, host, Limits { share: false, ..Limits::default() }, kept);
+        let owned = said.as_mut().map_or(true, |v| v.own(0));
+        let first = changed.into_iter().next().and_then(|mut v| v.own(0).then_some(v));
+        let said = said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message));
+        (if owned { said } else { Err(format!("{} gave back something too deep", function)) }, first)
     })
 }
 
