@@ -51,7 +51,7 @@ function top_of(d: list of byte) returns Entry
     )
 end
 
-function mounted(sectors: whole) returns maybe Mounted
+function mounted(sectors: whole, block: whole) returns maybe Mounted
     var primary: list of byte = []
     var joliet: list of byte = []
     for s from 16 to 63

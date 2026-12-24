@@ -6,7 +6,6 @@ pub mod exfat;
 pub mod fat;
 pub mod part;
 pub mod told;
-pub mod ntfs;
 pub mod ext4;
 pub mod ext4w;
 pub mod bitlocker;
@@ -252,7 +251,6 @@ pub enum FsImpl {
     /// One read by a part in Bravo from end to end: discs, and the Mac's.
     Told(told::Told),
     Audio(audiocd::AudioCd),
-    Ntfs(ntfs::Ntfs),
     Ext(ext4::Ext),
     /// A BitLocker volume not unlocked yet (and how many blocks it has).
     Locked(alloc::boxed::Box<bitlocker::Locked>, u64),
@@ -275,7 +273,6 @@ impl Volume {
             FsImpl::Fat(f) => f.root_cluster(),
             FsImpl::ExFat(e) => e.root_cluster(),
             FsImpl::Told(t) => return t.root(),
-            FsImpl::Ntfs(n) => return n.root(),
             FsImpl::Ext(x) => return x.root(),
             FsImpl::Audio(_) | FsImpl::Locked(..) => 0,
         };
@@ -292,7 +289,7 @@ impl Volume {
         match &self.fs {
             FsImpl::Fat(_) | FsImpl::ExFat(_) => None,
             FsImpl::Ext(x) => x.refusal,
-            FsImpl::Ntfs(_) => Some("Theos only reads Windows (NTFS) drives"),
+            FsImpl::Told(_) if self.kind == FsKind::Ntfs => Some("Theos only reads Windows (NTFS) drives"),
             FsImpl::Told(_) if self.kind == FsKind::HfsPlus => Some("Theos only reads Mac (HFS+) drives"),
             FsImpl::Told(_) | FsImpl::Audio(_) => Some("discs can't be written"),
             FsImpl::Locked(..) => Some("it's locked"),
@@ -332,7 +329,6 @@ impl Volume {
             FsImpl::Fat(f) => f.count_free(&mut self.io, dev),
             FsImpl::Ext(x) => x.free_bytes(&mut self.io, dev),
             FsImpl::Told(t) => t.free_bytes(&mut self.io, dev),
-            FsImpl::Ntfs(n) => n.free_bytes(&mut self.io, dev),
             _ => Ok(0),
         }
     }
@@ -401,7 +397,6 @@ impl Volume {
             FsImpl::Fat(f) => f.list(&mut self.io, dev, dir)?,
             FsImpl::ExFat(e) => e.list(&mut self.io, dev, dir)?,
             FsImpl::Told(t) => t.list(&mut self.io, dev, dir)?,
-            FsImpl::Ntfs(n) => n.list(&mut self.io, dev, dir)?,
             FsImpl::Ext(x) => x.list(&mut self.io, dev, dir)?,
             FsImpl::Locked(..) => return Err(FsError::NeedsKey),
             // Tracks in their order on the disc.
@@ -420,7 +415,6 @@ impl Volume {
             FsImpl::Fat(f) => f.read_file(&mut self.io, dev, file),
             FsImpl::ExFat(e) => e.read_file(&mut self.io, dev, file),
             FsImpl::Told(t) => t.read_file(&mut self.io, dev, file),
-            FsImpl::Ntfs(n) => n.read_file(&mut self.io, dev, file),
             FsImpl::Ext(x) => x.read_file(&mut self.io, dev, file),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, 0, file.size as usize),
@@ -443,10 +437,6 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
         let _ = size_hint;
         return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Fat(fs) });
     }
-    if ntfs::is_ntfs(&boot) {
-        let (fs, io, label, size) = ntfs::Ntfs::mount(dev, start, &boot)?;
-        return Some(Volume { kind: FsKind::Ntfs, label, size, writes_ready: false, io, fs: FsImpl::Ntfs(fs) });
-    }
     // Linux's ext2/3/4 keeps its description 1024 bytes in.
     if let Some(head) = head_2k(dev, start) {
         if ext4::is_ext(&head[1024..2048]) {
@@ -465,7 +455,7 @@ pub fn mount(dev: &mut dyn BlockDev, start: u64, size_hint: u64) -> Option<Volum
     }
     // Those a part in Bravo reads from end to end. (UDF last: a disc with ISO 9660 beside it
     // is read as that.)
-    for (kind, name, disc) in [(FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
+    for (kind, name, disc) in [(FsKind::Ntfs, "ntfs", false), (FsKind::HfsPlus, "mac", false), (FsKind::Iso9660, "iso", true), (FsKind::Udf, "udf", true)] {
         if told::is_its(name, disc, dev, start) {
             let (fs, io, label, size) = told::Told::mount(name, disc, dev, start, size_hint)?;
             return Some(Volume { kind, label, size, writes_ready: false, io, fs: FsImpl::Told(fs) });
@@ -673,7 +663,6 @@ impl Volume {
             FsImpl::ExFat(e) => e.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Fat(f) => f.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Told(t) => t.read_part(&mut self.io, dev, file, offset, len),
-            FsImpl::Ntfs(n) => n.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Ext(x) => x.read_part(&mut self.io, dev, file, offset, len),
             FsImpl::Locked(..) => Err(FsError::NeedsKey),
             FsImpl::Audio(a) => a.read_part(dev, file, offset, len),

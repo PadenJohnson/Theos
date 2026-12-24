@@ -689,7 +689,7 @@ impl Scan {
         // Record 0 is the $MFT itself, at a place the boot sector gives; its $DATA says where
         // the rest of the table is (the table can be in pieces).
         let mut r0 = self.read(dev, le64(b, 0x30) * self.cluster, self.rec as usize)?;
-        if &r0[..4] != b"FILE" || !crate::fs::ntfs::fixup(&mut r0) {
+        if &r0[..4] != b"FILE" || !ntfs_fixup(&mut r0) {
             return Err(FsError::Corrupt);
         }
         let a = self.ntfs_attr(&r0, 0x80).ok_or(FsError::Corrupt)?;
@@ -727,7 +727,7 @@ impl Scan {
     /// One MFT record, read through the table's pieces, with its fixups undone.
     fn read_record(&self, dev: &mut dyn BlockDev, n: u64) -> Option<Vec<u8>> {
         let mut r = self.read_run_bytes(dev, &self.mft, n * self.rec, self.rec as usize).ok()?;
-        (r.len() >= 4 && &r[..4] == b"FILE" && crate::fs::ntfs::fixup(&mut r)).then_some(r)
+        (r.len() >= 4 && &r[..4] == b"FILE" && ntfs_fixup(&mut r)).then_some(r)
     }
 
     /// Where the first unnamed attribute of a kind starts in a record (None if it has none).
@@ -1204,4 +1204,18 @@ impl Scan {
         }
         self.done
     }
+}
+
+/// Undo the "fixups" of an NTFS record (the part that reads NTFS says how: the last two bytes
+/// of each 512 bytes were swapped for a check value when it was written, so a half-written
+/// one shows). False if a check value is wrong; then the record is as it was.
+fn ntfs_fixup(b: &mut [u8]) -> bool {
+    use crate::parts::Value;
+    let Some(f) = crate::parts::ask_values("ntfs", "fixed", alloc::vec![Value::of_bytes(b.to_vec())]) else { return false };
+    let fixed = f.field(1).map_or(&[][..], Value::bytes);
+    if !f.field(0).is_some_and(Value::truth) || fixed.len() != b.len() {
+        return false;
+    }
+    b.copy_from_slice(fixed);
+    true
 }

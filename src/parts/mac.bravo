@@ -481,12 +481,12 @@ function opened() returns maybe Mounted can fail
         volume: v,
         label: label,
         size: be32(d, 44) * block,
-        root: Entry(name: "", folder: true, size: 0, first: the_top, place: [the_top], changed: 0),
+        root: Entry(name: "", folder: true, size: 0, first: the_top, place: [], changed: 0),
         said: said,
     )
 end
 
-function mounted(sectors: whole) returns maybe Mounted
+function mounted(sectors: whole, block: whole) returns maybe Mounted
     return try opened() else nothing
 end
 
@@ -569,7 +569,7 @@ function entries(v: Volume, place: list of whole, first: whole, size: whole) ret
                         folder: true,
                         size: 0,
                         first: id,
-                        place: [id],
+                        place: [],
                         changed: changed,
                     ),
                 )
@@ -586,7 +586,7 @@ function entries(v: Volume, place: list of whole, first: whole, size: whole) ret
                         folder: true,
                         size: 0,
                         first: special,
-                        place: [special],
+                        place: [],
                         changed: changed,
                     ),
                 )
@@ -652,5 +652,5 @@ function runs(v: Volume, place: list of whole, first: whole, size: whole) return
         add(change out, -1)
         add(change out, f.size - covered)
     end
-    return out
+    return cut(out, f.size)
 end

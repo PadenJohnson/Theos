@@ -1,14 +1,17 @@
--- What an NTFS volume's bytes say, read in Bravo: whether a boot sector is one and the
--- volume's sizes, a record of the Master File Table checked and put right (the "fix-ups": the
--- last two bytes of each 512, swapped for a check value when it was written), a record's
--- attributes, where an attribute's content is (inside the record, or in runs of clusters, a
--- run list read), the other records a file's attribute list names, the file names in a
--- folder's index nodes, a name's letters, and a Windows time. One of the kernel's parts:
--- `src/fs/ntfs.rs` reads the sectors and the runs, remembers records, puts a file's pieces
--- together and unpacks compressed files, and asks this what each block of bytes says. Step
--- for step as Theos's Rust read them before (`tools/bravotest` holds it against that).
+-- NTFS, Windows' file system: what a volume's bytes say, and the volume read from end to end:
+-- the boot sector; the Master File Table's records, checked, with their fix-ups undone;
+-- their attributes, inside the record or in runs of clusters, in one record or several;
+-- folders' index nodes, with their names and times; files with holes, with an end that was
+-- never written, and packed by NTFS's own compression (LZNT1). Read only.
+--
+-- One of the kernel's parts: it reads the volume itself and answers the five questions
+-- `src/fs/told.rs` asks of every file system (`volume.bravo` says which), and a sixth, for a
+-- file whose bytes can't just be brought in from where they lie: `piece`. Step for step as
+-- Theos's Rust read it before (`tools/bravotest` holds it against that).
 
 use machine
+use drive
+use "volume"
 
 -- ---- bytes ------------------------------------------------------------------------------------
 
@@ -43,25 +46,6 @@ function sat_add(a: whole, b: whole) returns whole
         return -1
     end
     return s
-end
-
--- A letter's number written as UTF-8.
-function put_letter(change out: list of byte, c: whole)
-    if c < 128 then
-        add(change out, c)
-    else if c < 2048 then
-        add(change out, 192 + c div 64)
-        add(change out, 128 + c mod 64)
-    else if c < 65536 then
-        add(change out, 224 + c div 4096)
-        add(change out, 128 + (c div 64) mod 64)
-        add(change out, 128 + c mod 64)
-    else
-        add(change out, 240 + c div 262144)
-        add(change out, 128 + (c div 4096) mod 64)
-        add(change out, 128 + (c div 64) mod 64)
-        add(change out, 128 + c mod 64)
-    end
 end
 
 -- So many UTF-16 letters from a place, as a text; half of a pair on its own as the mark for
@@ -505,24 +489,13 @@ end
 
 -- ---- folders ------------------------------------------------------------------------------------
 
--- A file in a folder: its name, whether it's a folder, its size, its record's number, and
--- when it was changed (as FAT writes a time).
-record Entry
-    name: text
-    is_dir: truth
-    size: whole
-    number: whole
-    mtime: whole
-end
-
 -- The file names in an index node, whose header begins `from` bytes into `node`. Not shown:
 -- NTFS's own files (and "."), the short 8.3 names, what Windows hides as its own (hidden
 -- and system), links to other folders, encrypted files. (Read where they lie: nothing is
 -- copied out but the names.)
-function entries_in(node: list of byte, from: whole) returns list of Entry
-    var out: list of Entry = []
+function add_entries(change out: list of Entry, node: list of byte, from: whole)
     if from < 0 or from > count(node) then
-        return out
+        return
     end
     var p = g32(node, from)
     var stop = g32(node, from + 4)
@@ -569,13 +542,19 @@ function entries_in(node: list of byte, from: whole) returns list of Entry
             change out,
             Entry(
                 name: utf16_text(node, key + 66, letters),
-                is_dir: is_dir,
+                folder: is_dir,
                 size: size,
-                number: number,
-                mtime: fat_time(g64(node, key + 16)),
+                first: number,
+                place: [],
+                changed: fat_time(g64(node, key + 16)),
             ),
         )
     end
+end
+
+function entries_in(node: list of byte, from: whole) returns list of Entry
+    var out: list of Entry = []
+    add_entries(change out, node, from)
     return out
 end
 
@@ -598,13 +577,499 @@ end
 
 -- The names in one of a big folder's index blocks (none if it isn't one: it doesn't say
 -- "INDX", it isn't a block's length, or its fix-ups are wrong).
-function index_block(b: list of byte, block: whole) returns list of Entry
+function add_block(change out: list of Entry, b: list of byte, block: whole)
     if count(b) is not block or count(b) < 24 or b[1] is not 73 or b[2] is not 78 or b[3] is not 68 or b[4] is not 88 then
-        return []
+        return
     end
     let f = fixed(b)
+    if f.ok then
+        add_entries(change out, f.bytes, 24)
+    end
+end
+
+function index_block(b: list of byte, block: whole) returns list of Entry
+    var out: list of Entry = []
+    add_block(change out, b, block)
+    return out
+end
+
+-- ---- the volume, read -----------------------------------------------------------------------------
+
+-- An open volume: a cluster's bytes and a record's, and where the Master File Table lies.
+record Volume
+    cluster: whole
+    rec: whole
+    mft: list of whole
+end
+
+record Mounted
+    volume: Volume
+    label: text
+    size: whole
+    root: Entry
+    said: text
+end
+
+-- The attributes that are looked for, and what a folder's index is called ("$I30").
+let volume_name = 96
+let data_of_it = 128
+let index_root_of = 144
+let index_blocks_of = 160
+let bitmap_of = 176
+
+function index_name() returns list of whole
+    return [36, 73, 51, 48]
+end
+
+-- `n` bytes from `at` of something kept in runs, in the order of their clusters within it
+-- (its holes, and what's past them, noughts).
+function read_runs(v: Volume, runs: list of whole, at: whole, n: whole) returns list of byte can fail
+    let stop = at + n
+    var out: list of byte = []
+    var tidy = true
+    -- (The runs in their order, as they nearly always are: the bytes put one after another.)
+    for k from 1 to count(runs) - 2 step 3
+        let first = runs[k] * v.cluster
+        if first >= stop then
+            leave
+        end
+        let last = first + runs[k + 1] * v.cluster
+        if last > at and runs[k + 2] >= 0 then
+            if first <= at and last >= stop and count(out) is 0 and (k + 3 > count(runs) or runs[k + 3] * v.cluster >= stop) then
+                -- (All of it in one run: as it was read.)
+                return try taken(runs[k + 2] * v.cluster + at - first, n)
+            end
+            let from = max(first, at)
+            if from < at + count(out) then
+                tidy = false
+                leave
+            end
+            out = out & noughts(from - at - count(out)) & try taken(runs[k + 2] * v.cluster + from - first, min(last, stop) - from)
+        end
+    end
+    if tidy then
+        return out & noughts(n - count(out))
+    end
+    -- (A damaged volume's, one over another: each put over those before it.)
+    out = noughts(n)
+    for k from 1 to count(runs) - 2 step 3
+        let first = runs[k] * v.cluster
+        let last = first + runs[k + 1] * v.cluster
+        if last > at and first < stop and runs[k + 2] >= 0 then
+            let from = max(first, at)
+            let piece = try taken(runs[k + 2] * v.cluster + from - first, min(last, stop) - from)
+            out = bytes_at(out, 1, from - at) & piece & bytes_at(out, from - at + count(piece) + 1, n - (from - at) - count(piece))
+        end
+    end
+    return out
+end
+
+-- Record `n` of the Master File Table, checked, its fix-ups undone.
+function record_of(v: Volume, n: whole) returns list of byte can fail
+    if n < 0 or n > 4503599627370495 then
+        fail "a record that can't be"
+    end
+    let f = record_fixed(try read_runs(v, v.mft, n * v.rec, v.rec))
     if not f.ok then
+        fail "a record that isn't as it should be"
+    end
+    return f.bytes
+end
+
+-- An attribute's content, put together from every record the file has: inside a record
+-- (`bytes`), or in runs, of so many bytes, `valid` of them ever written (the rest reads as
+-- noughts), and in a packed file so many clusters packed together (`unit`; 0: not packed).
+record Content
+    there: truth
+    inside: truth
+    bytes: list of byte
+    runs: list of whole
+    size: whole
+    valid: whole
+    unit: whole
+end
+
+function inside_of(b: list of byte) returns Content
+    return Content(
+        there: true,
+        inside: true,
+        bytes: b,
+        runs: [],
+        size: count(b),
+        valid: count(b),
+        unit: 0,
+    )
+end
+
+-- Record `n`'s attribute of a kind and name (`base`: the record).
+function found(v: Volume, base: list of byte, n: whole, kind: whole, name: list of whole) returns Content can fail
+    var runs: list of whole = []
+    var there = false
+    var size = 0
+    var valid = 0
+    var unit = 0
+    var records: list of whole = [-1]
+    let l = attribute_list(base)
+    if l.there then
+        -- (More of it in other records, which the attribute list names.)
+        var listed = l.bytes
+        let own = attribute_pieces(base, kind, name)
+        if own.state is 0 then
+            if not l.inside then
+                listed = try read_runs(v, l.runs, 0, l.length)
+            end
+            for each o in listed_records(listed, kind, name, n)
+                add(change records, o)
+            end
+        end
+    end
+    for each o in records
+        var r = base
+        if o >= 0 then
+            r = try record_of(v, o)
+        end
+        let p = attribute_pieces(r, kind, name)
+        if p.state is 1 then
+            return inside_of(p.bytes)
+        else if p.state is 2 then
+            fail "it's encrypted: it can't be read"
+        end
+        for each x in p.runs
+            add(change runs, x)
+        end
+        if p.head then
+            there = true
+            size = p.size
+            valid = p.valid
+            unit = p.unit
+        end
+    end
+    if below64(size, valid) then
+        valid = size
+    end
+    return Content(
+        there: there,
+        inside: false,
+        bytes: [],
+        runs: in_order(runs),
+        size: size,
+        valid: valid,
+        unit: unit,
+    )
+end
+
+-- Runs in the order of their clusters within the file (those at the same one as they came).
+function in_order(runs: list of whole) returns list of whole
+    var sorted = true
+    for k from 4 to count(runs) - 2 step 3
+        if runs[k] < runs[k - 3] then
+            sorted = false
+        end
+    end
+    if sorted then
+        return runs
+    end
+    var places: list of whole = []
+    for k from 1 to count(runs) - 2 step 3
+        add(change places, k)
+    end
+    var out: list of whole = []
+    for each k in (from p in places sort by runs[p])
+        add(change out, runs[k])
+        add(change out, runs[k + 1])
+        add(change out, runs[k + 2])
+    end
+    return out
+end
+
+-- Unpack NTFS's own compression (LZNT1) into `want` bytes. It works in chunks that each
+-- make 4096 bytes: a 2-byte header (length, and whether it's packed at all), then groups of
+-- eight items behind a byte of flags: a byte as it is, or two bytes meaning "copy so many
+-- bytes from so far back", split between length and distance by how far into the chunk the
+-- output is.
+function unpacked(packed: list of byte, want: whole) returns list of byte
+    var out: list of byte = []
+    let ends = count(packed)
+    var p = 0
+    var broken = false
+    while p + 2 <= ends and count(out) < want and not broken
+        let h = packed[p + 1] + packed[p + 2] * 256
+        if h is 0 then
+            leave
+        end
+        p = p + 2
+        let stop = min(p + h mod 4096 + 1, ends)
+        let start = count(out)
+        if h < 32768 then
+            for i from p + 1 to stop
+                add(change out, packed[i])
+            end
+        else
+            var q = p
+            while q < stop and not broken
+                var flags = packed[q + 1]
+                q = q + 1
+                repeat 8 times
+                    let made = count(out) - start
+                    if q >= stop or made >= 4096 then
+                        leave
+                    end
+                    if flags mod 2 is 0 then
+                        add(change out, packed[q + 1])
+                        q = q + 1
+                    else
+                        if q + 2 > stop or made is 0 then
+                            broken = true
+                            leave
+                        end
+                        let token = packed[q + 1] + packed[q + 2] * 256
+                        q = q + 2
+                        var split = 4096
+                        var i = made - 1
+                        while i >= 16
+                            split = split div 2
+                            i = i div 2
+                        end
+                        let back = token div split + 1
+                        if back > made then
+                            broken = true
+                            leave
+                        end
+                        repeat min(token mod split + 3, 4096 - made) times
+                            add(change out, out[count(out) - back + 1])
+                        end
+                    end
+                    flags = flags div 2
+                end
+            end
+        end
+        if not broken then
+            p = stop
+            -- (Each chunk makes 4096 bytes, whatever was in it.)
+            if count(out) < start + 4096 then
+                out = out & noughts(start + 4096 - count(out))
+            else if count(out) > start + 4096 then
+                out = bytes_at(out, 1, start + 4096)
+            end
+        end
+    end
+    if count(out) >= want then
+        return bytes_at(out, 1, want)
+    end
+    return out & noughts(want - count(out))
+end
+
+-- The `k`th piece (from 0) of a packed content, as it was before it was packed: so many
+-- clusters are packed into fewer, and the rest of them is a hole.
+function unit_of(v: Volume, c: Content, k: whole) returns list of byte can fail
+    let first = k * c.unit
+    let last = first + c.unit
+    var real = 0
+    for i from 1 to count(c.runs) - 2 step 3
+        if c.runs[i + 2] >= 0 then
+            real = real + max(min(c.runs[i] + c.runs[i + 1], last) - max(c.runs[i], first), 0)
+        end
+    end
+    let raw = try read_runs(v, c.runs, first * v.cluster, c.unit * v.cluster)
+    if real is 0 or real >= c.unit then
+        return raw
+    end
+    return unpacked(bytes_at(raw, 1, real * v.cluster), c.unit * v.cluster)
+end
+
+-- `n` bytes from `at` of a content, as many as it has.
+function content_bytes(v: Volume, c: Content, at: whole, n: whole) returns list of byte can fail
+    if at >= c.size then
         return []
     end
-    return entries_in(f.bytes, 24)
+    let long = min(n, c.size - at)
+    if c.inside then
+        return bytes_at(c.bytes, at + 1, long)
+    end
+    if c.unit is 0 then
+        -- (What was never written reads as noughts, whatever lies in those clusters.)
+        let written = min(max(c.valid - at, 0), long)
+        if written is long then
+            return try read_runs(v, c.runs, at, long)
+        end
+        return (try read_runs(v, c.runs, at, written)) & noughts(long - written)
+    end
+    let unit = c.unit * v.cluster
+    var out: list of byte = []
+    while count(out) < long
+        let pos = at + count(out)
+        let b = try unit_of(v, c, pos div unit)
+        let from = pos mod unit
+        out = out & bytes_at(b, from + 1, min(unit - from, long - count(out)))
+    end
+    return out
+end
+
+-- ---- the five questions -----------------------------------------------------------------------------
+
+function recognised() returns truth
+    if have b = read_drive(0, 512) then
+        return is_ntfs(b)
+    end
+    return false
+end
+
+function opened(block: whole) returns maybe Mounted can fail
+    if have g = ntfs_geometry(try taken(0, 512), block) then
+        -- The table's own record says where the rest of the table is.
+        let f = record_fixed(try taken(g.mft * g.cluster, g.rec))
+        if not f.ok then
+            return nothing
+        end
+        var v = Volume(cluster: g.cluster, rec: g.rec, mft: in_order(mft_runs(f.bytes)))
+        if count(v.mft) is 0 then
+            return nothing
+        end
+        -- (A very scattered table lists more of itself in other records, which lie in the
+        -- part already known.)
+        let base = try record_of(v, 0) else []
+        if count(base) > 0 then
+            let all = try found(v, base, 0, data_of_it, []) else inside_of([])
+            if all.there and not all.inside then
+                v.mft = all.runs
+            end
+        end
+        -- The volume's name is in record 3.
+        var label = ""
+        let third = try record_of(v, 3) else []
+        if count(third) > 0 then
+            let c = try found(v, third, 3, volume_name, []) else inside_of([])
+            if c.inside then
+                label = label_of(c.bytes)
+            end
+        end
+        return Mounted(
+            volume: v,
+            label: label,
+            size: g.size,
+            root: Entry(name: "", folder: true, size: 0, first: 5, place: [], changed: 0),
+            said: "",
+        )
+    end
+    return nothing
+end
+
+function mounted(sectors: whole, block: whole) returns maybe Mounted
+    return try opened(block) else nothing
+end
+
+function number_of(place: list of whole, first: whole) returns whole
+    if count(place) > 0 then
+        return place[1]
+    end
+    return first
+end
+
+function entries(v: Volume, place: list of whole, first: whole, size: whole) returns list of Entry can fail
+    let n = number_of(place, first)
+    let base = try record_of(v, n)
+    let top = try found(v, base, n, index_root_of, index_name())
+    if not top.inside then
+        fail "a folder with no names"
+    end
+    -- The names in the folder's first node; a big folder has more in blocks of their own.
+    let r = index_root(top.bytes)
+    if not r.big then
+        return r.entries
+    end
+    var out = r.entries
+    -- (Those in use are marked in a map; the others may hold anything.)
+    let map = try found(v, base, n, bitmap_of, index_name())
+    var used: list of byte = []
+    if map.there then
+        used = try content_bytes(v, map, 0, min(map.size, 1048576))
+    end
+    let c = try found(v, base, n, index_blocks_of, index_name())
+    if c.there then
+        for k from 0 to min(c.size div r.block, 262144) - 1
+            if not map.there or (k div 8 < count(used) and bits_and(shift_right(used[k div 8 + 1], k mod 8), 1) is 1) then
+                add_block(change out, try content_bytes(v, c, k * r.block, r.block), r.block)
+            end
+        end
+    end
+    return out
+end
+
+-- A file's data (none: a file of no bytes).
+function data_content(v: Volume, n: whole) returns Content can fail
+    let c = try found(v, try record_of(v, n), n, data_of_it, [])
+    if not c.there then
+        return inside_of([])
+    end
+    return c
+end
+
+-- Where a file's bytes lie: a place on the volume (-1: noughts) and how many, one after
+-- another. Or, first of all, -2 and a number: it's in pieces of so many bytes that have to
+-- be asked for (`piece`), and then the file's length.
+function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
+    let c = try data_content(v, number_of(place, first))
+    if c.inside then
+        return [-2, max(c.size, 1), c.size]
+    end
+    if c.unit > 0 then
+        return [-2, c.unit * v.cluster, c.size]
+    end
+    var out: list of whole = []
+    var pos = 0
+    for k from 1 to count(c.runs) - 2 step 3
+        if c.runs[k + 2] >= 0 then
+            let from = c.runs[k] * v.cluster
+            let long = min(c.runs[k + 1] * v.cluster, c.valid - from)
+            if from < pos and long > 0 then
+                -- (A damaged volume's, one over another: asked for a piece at a time.)
+                return [-2, 1048576, c.size]
+            end
+            if long > 0 then
+                if from > pos then
+                    add(change out, -1)
+                    add(change out, from - pos)
+                end
+                add(change out, c.runs[k + 2] * v.cluster)
+                add(change out, long)
+                pos = from + long
+            end
+        end
+    end
+    if pos < c.size then
+        add(change out, -1)
+        add(change out, c.size - pos)
+    end
+    return out
+end
+
+function piece(v: Volume, place: list of whole, first: whole, size: whole, k: whole) returns list of byte can fail
+    let c = try data_content(v, number_of(place, first))
+    var unit = 1048576
+    if c.inside then
+        unit = max(c.size, 1)
+    else if c.unit > 0 then
+        unit = c.unit * v.cluster
+    end
+    return try content_bytes(v, c, k * unit, unit)
+end
+
+-- Free space: the noughts in the volume's map of clusters (record 6, a bit for each), a
+-- megabyte of it at a time. A map over 32 MB (a drive of more than a terabyte, with the
+-- usual clusters) isn't read through just for this.
+function free(v: Volume) returns whole can fail
+    let c = try data_content(v, 6)
+    if c.size > 33554432 then
+        fail "it's too big"
+    end
+    var ones = 0
+    var at = 0
+    while at < c.size
+        let b = try content_bytes(v, c, at, 1048576)
+        for each x in b
+            ones = ones + count_ones(x)
+        end
+        at = at + count(b)
+    end
+    return (8 * c.size - ones) * v.cluster
 end

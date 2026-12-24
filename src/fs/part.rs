@@ -6,7 +6,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::{exfat, ext4, fat, ntfs, told, BlockDev, FsError};
+use super::{exfat, ext4, fat, told, BlockDev, FsError};
 use crate::parts::{ask_values, Value};
 
 fn ask(dev: &mut dyn BlockDev, total: u64, function: &str, more: Vec<Value>) -> Result<Value, FsError> {
@@ -35,7 +35,7 @@ pub fn partitions(dev: &mut dyn BlockDev, total: u64) -> Vec<(u64, u64)> {
     // only so PCs boot from it), and a drive formatted whole on Linux or a Mac.
     let one = exfat::is_exfat(&b0)
         || fat::is_fat(&b0)
-        || ntfs::is_ntfs(&b0)
+        || told::is_its("ntfs", false, dev, 0)
         || b0.get(3..11) == Some(b"-FVE-FS-")
         || told::is_its("iso", true, dev, 0)
         || told::is_its("udf", true, dev, 0)

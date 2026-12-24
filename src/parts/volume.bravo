@@ -1,20 +1,24 @@
 -- What the kernel's parts that read a whole file system share (`iso.bravo`, `udf.bravo`,
--- `mac.bravo`): what they tell the kernel of a volume, its folders' names and its files'
+-- `mac.bravo`, `ntfs.bravo`): what they tell the kernel of a volume, its folders' names and its files'
 -- places, and the bytes, letters and times they all have to read. A file of functions for
 -- those parts, not a part by itself.
 --
 -- Each of those parts has the same five functions, which is all `src/fs/told.rs` knows of
--- them: `recognised()`, whether the volume is one of theirs; `mounted(sectors)`, the volume
--- opened; `entries(volume, place, first, size)`, a folder's names; `runs(volume, place,
--- first, size)`, where on the volume a file's bytes lie; `free(volume)`, how many bytes
--- are free. They read the volume themselves, by `drive`'s one word.
+-- them: `recognised()`, whether the volume is one of theirs; `mounted(sectors, block)`, the
+-- volume opened (so many sectors long, on a drive with blocks of so many bytes);
+-- `entries(volume, place, first, size)`, a folder's names; `runs(volume, place, first,
+-- size)`, where on the volume a file's bytes lie, a place (-1: noughts) and how many for
+-- each stretch, all of them together the file's length; `free(volume)`, how many bytes are
+-- free. One whose files may have to be unpacked has a sixth, `piece(volume, place, first,
+-- size, k)`, for a file of which `runs` says -2, how long its pieces are, and its length.
+-- They read the volume themselves, by `drive`'s one word.
 
 use machine
 use drive
 
 -- A file or a folder: its name, its length (a folder's own, where the volume has one), a
 -- number that's its own on the volume, where it is (numbers only the part that wrote them
--- reads), and when it was changed, as FAT writes a time.
+-- reads; none: that number says it all), and when it was changed, as FAT writes a time.
 record Entry
     name: text
     folder: truth
@@ -108,6 +112,20 @@ function noughts(n: whole) returns list of byte
                 out = out & bytes_at(out, 1, n - count(out))
             end
         end
+    end
+    return out
+end
+
+-- Where a file's bytes lie (`runs`), without what's past its length.
+function cut(lies: list of whole, size: whole) returns list of whole
+    var out: list of whole = []
+    var left = size
+    for k from 1 to count(lies) - 1 step 2
+        if left > 0 then
+            add(change out, lies[k])
+            add(change out, min(lies[k + 1], left))
+        end
+        left = left - lies[k + 1]
     end
     return out
 end

@@ -304,7 +304,7 @@ function vat_at(v: Volume, s: whole, partition: whole) returns maybe list of byt
     return nothing
 end
 
-function mounted(sectors: whole) returns maybe Mounted
+function mounted(sectors: whole, block: whole) returns maybe Mounted
     -- The anchor: sector 256, else the last, else 256 before the last.
     var first = -1
     var many = 0
@@ -537,6 +537,9 @@ end
 
 function runs(v: Volume, place: list of whole, first: whole, size: whole) returns list of whole can fail
     if have l = entry_lies(v, first_of(place, 1, 0), first_of(place, 2, first)) then
+        if l.size >= 0 then
+            return cut(l.runs, l.size)
+        end
         return l.runs
     end
     fail "the file's entry can't be read"
