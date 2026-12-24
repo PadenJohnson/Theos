@@ -729,6 +729,8 @@ pub struct Desktop {
     pointer: (i32, i32),
     calendar: crate::calendar::CalendarApp,
     alarms: crate::parts::Alarms,
+    /// The Clock's timer that's going: when it rings (ticks), and what's said then.
+    timer: Option<(u64, String)>,
     /// The Recording Studio's red dot on the dock, as last drawn.
     studio_dot: bool,
     /// Something changed that no input or tick asked to draw (an app opened by a boot option).
@@ -987,6 +989,7 @@ impl Desktop {
             pointer: (-1, -1),
             calendar: crate::calendar::CalendarApp::new(),
             alarms: crate::parts::Alarms::new(),
+            timer: None,
             studio_dot: false,
             draw_soon: false,
             osk: crate::osk::Osk::new(),
@@ -2525,6 +2528,7 @@ impl Desktop {
             "Clock.txt" => {
                 let t = text(self, false);
                 self.alarms.load(t.as_deref());
+                self.look_at_timer();
             }
             "Calendar.txt" => {
                 let t = text(self, true);
@@ -3349,6 +3353,7 @@ impl Desktop {
         if !self.alarms.loaded() && self.storage.library.is_some() {
             let t = self.storage.read_root_file(&mut self.usb, "Clock.txt");
             self.alarms.load(t.as_deref().and_then(|b| core::str::from_utf8(b).ok()));
+            self.look_at_timer();
         }
         if !self.contacts.loaded() && self.storage.library.is_some() {
             let t = self.read_own("Contacts.vcf");
@@ -4682,9 +4687,38 @@ impl Desktop {
         self.ring_until = Self::now() + 300 * HZ;
     }
 
+    /// Clock.txt was read (or the computer woke): when the Clock's timer is to ring, if one's
+    /// going. It rings from here, the Clock closed or not, and after a restart.
+    fn look_at_timer(&mut self) {
+        self.timer = self.alarms.timer(crate::rtc::date(), crate::rtc::time(), crate::cpu::now_us() as f64 / 1e6).map(|(left, words)| (Self::now() as i64 + (left * HZ as f64) as i64, words)).map(|(at, words)| {
+            // (It ended over a minute ago, with Theos off or asleep: said, not rung.)
+            if at + 60 * (HZ as i64) < Self::now() as i64 {
+                (0, words)
+            } else {
+                (at.max(1) as u64, words)
+            }
+        });
+    }
+
     /// The Clock's timer and display, notes waiting to be saved, and the ringing.
     fn tick_everyday(&mut self, now: u64) -> bool {
         let mut redraw = false;
+        if self.timer.as_ref().is_some_and(|t| now >= t.0) {
+            let (at, words) = self.timer.take().unwrap_or_default();
+            if at == 0 {
+                kprintln!("clock: \"{}\" while Theos was off or asleep", words);
+                self.toast = Some((format!("{} while Theos was off or asleep", words), now + 12 * HZ));
+            } else {
+                self.ring(words);
+            }
+            if let Some(t) = self.alarms.timer_rung() {
+                self.save_everyday("Clock.txt", &t, "alarms");
+                if let Some(h) = self.hosted(App::Clock) {
+                    h.changed();
+                }
+            }
+            redraw = true;
+        }
         // (The dock's red dot comes and goes with the Recording Studio's recording.)
         if self.host(App::Studio).is_some_and(|h| h.recording()) != self.studio_dot {
             self.studio_dot = !self.studio_dot;
@@ -8021,6 +8055,8 @@ impl Desktop {
         self.last_input = Self::now();
         crate::backlight::wake();
         self.lock_after_sleep();
+        // (Time went by that Theos wasn't there for.)
+        self.look_at_timer();
         // (Deep sleep cut the network card's power: it starts afresh.)
         if why.starts_with("deep sleep") {
             self.net.restart();

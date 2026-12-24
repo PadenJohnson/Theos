@@ -239,6 +239,9 @@ pub const TIME: Kit = Kit {
         f("moon_change_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Whole),
         f("sun_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Text),
         f("moon_on", &[("year", Whole), ("month", Whole), ("day", Whole)], Text),
+        // (How long Theos has been running, exactly: what a stopwatch goes by from one
+        // opening of its app to the next.)
+        f("uptime", &[], Number),
     ],
     values: &[],
 };

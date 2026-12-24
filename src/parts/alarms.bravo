@@ -8,6 +8,14 @@
 -- Read as Theos read them in Rust before (`tools/bravotest` holds this against that):
 -- a line that doesn't begin "alarm " is passed over, and anything that isn't a number
 -- where one belongs is taken as 7 o'clock, no minutes, or just once.
+--
+-- The Clock's timer and stopwatch are kept here too (since 23 December 2026), so that both
+-- go on with the Clock closed and after Theos has been off, and Theos rings the timer: a
+-- line for each, "timer going 300 1766534400 5321.5" (set for 300 seconds; it ends at that
+-- moment by the clock on the wall, and by how long Theos has been running), "timer paused
+-- 300 120.5" (with that much left), "timer set 600"; "watch going 12.5 1766534000 4921.5"
+-- (what it had counted before, and since when), "watch stopped 12.5"; "laps 1.5 9.25"; and
+-- "tab 3", which of the Clock's tabs is chosen.
 
 -- An alarm: when, its name, how it repeats, and whether it's on.
 record Alarm
@@ -157,7 +165,173 @@ function due(file: text, weekday: whole, hour: whole, minute: whole) returns Due
         end
     end
     if changed then
-        return Due(names: names, file: alarms_file(alarms), changed: true)
+        return Due(names: names, file: alarms_file(alarms) & others(file), changed: true)
     end
     return Due(names: names, file: file, changed: false)
+end
+
+-- ---- the timer and the stopwatch --------------------------------------------------------
+
+-- The timer: how long it's set for, whether it's going or paused, and how many seconds are
+-- left (below nought once it's over).
+record Timer
+    set: whole
+    going: truth
+    paused: truth
+    left: number
+end
+
+-- The stopwatch: whether it's going, what it has counted, and its laps.
+record Watch
+    going: truth
+    counted: number
+    laps: list of number
+end
+
+-- A timer that's going, for Theos to ring: the seconds until then, and what to say.
+record Ringing
+    left: number
+    words: text
+end
+
+-- The lines of Clock.txt that aren't alarms and are the Clock's.
+function others(file: text) returns text
+    var out = ""
+    for each line in split(file, "\n")
+        for each kind in ["timer ", "watch ", "laps ", "tab "]
+            if starts_with(line, kind) then
+                out = out & trim(line) & "\n"
+            end
+        end
+    end
+    return out
+end
+
+-- The first line of a kind, as words ("timer", ...), or nothing in it.
+function line_of(file: text, kind: text) returns list of text
+    for each line in split(file, "\n")
+        if starts_with(line, kind & " ") then
+            return split(trim(line), " ")
+        end
+    end
+    return []
+end
+
+-- A number written as a word, kept between two.
+function measure(words: text, least: number, most: number) returns number
+    let n = number(words) or else least
+    return min(max(n, least), most)
+end
+
+-- A moment by the clock on the wall, in seconds since 1970 began (as the computer's own
+-- clock shows it: nothing's done about time zones).
+function moment(y: whole, m: whole, d: whole, h: whole, mi: whole, s: whole) returns whole
+    var year = y
+    if m <= 2 then
+        year = y - 1
+    end
+    let era = year div 400
+    let of_era = year - era * 400
+    let day = (153 * ((m + 9) mod 12) + 2) div 5 + d - 1
+    let days = era * 146097 + of_era * 365 + of_era div 4 - of_era div 100 + day - 719468
+    return days * 86400 + h * 3600 + mi * 60 + s
+end
+
+-- How many seconds until a moment known both ways: by the clock on the wall (to the
+-- second), and by how long Theos has been running (exactly). Where the two agree Theos has
+-- been running all the while, and the exact one counts; where they don't it has been off
+-- or asleep since, and only the wall's does.
+function until(at_wall: number, at_up: number, wall: whole, up: number) returns number
+    let by_wall = at_wall - number(wall)
+    let by_up = at_up - up
+    if abs(by_wall - by_up) <= 2.5 then
+        return by_up
+    end
+    return by_wall
+end
+
+function timer_in(file: text, wall: whole, up: number) returns Timer
+    let words = line_of(file, "timer")
+    let set = min(max(whole(word(words, 3)) or else 300, 10), 86400)
+    let going = word(words, 2) is "going"
+    let paused = word(words, 2) is "paused"
+    var left = number(set)
+    if going then
+        let wall_end = measure(word(words, 4), 0.0, 1e12)
+        left = min(until(wall_end, measure(word(words, 5), 0.0, 1e12), wall, up), number(set))
+    else if paused then
+        left = measure(word(words, 4), 0.0, number(set))
+    end
+    return Timer(set: set, going: going, paused: paused, left: left)
+end
+
+function watch_in(file: text, wall: whole, up: number) returns Watch
+    let words = line_of(file, "watch")
+    let going = word(words, 2) is "going"
+    var counted = measure(word(words, 3), 0.0, 1e9)
+    if going then
+        let since = until(
+            measure(word(words, 4), 0.0, 1e12),
+            measure(word(words, 5), -1e12, 1e12),
+            wall,
+            up,
+        )
+        counted = counted + max(0.0, -since)
+    end
+    var laps: list of number = []
+    let marked = line_of(file, "laps")
+    for k from 2 to count(marked)
+        add(change laps, measure(marked[k], 0.0, 1e9))
+    end
+    return Watch(going: going, counted: counted, laps: laps)
+end
+
+-- Which of the Clock's tabs was chosen (1 the alarms).
+function tab_in(file: text) returns whole
+    return min(max(whole(word(line_of(file, "tab"), 2)) or else 1, 1), 3)
+end
+
+-- How long a timer is set for, in words.
+function set_words(s: whole) returns text
+    let minutes = s div 60
+    let secs = s mod 60
+    if minutes is 0 then
+        return "{secs} seconds"
+    end
+    if secs is not 0 then
+        return "{minutes} min {secs} s"
+    end
+    if minutes is 1 then
+        return "1 minute"
+    end
+    if minutes is 60 then
+        return "1 hour"
+    end
+    return "{minutes} minutes"
+end
+
+-- The timer Theos is to ring, if there's one going.
+function ringing(file: text, wall: whole, up: number) returns maybe Ringing
+    let timer = timer_in(file, wall, up)
+    if not timer.going then
+        return nothing
+    end
+    return Ringing(left: timer.left, words: "Timer done ({set_words(timer.set)})")
+end
+
+-- Clock.txt once the timer has rung: it's set as it was, and not going.
+function rung(file: text) returns text
+    let set = timer_in(file, 0, 0.0).set
+    var out = ""
+    let lines = split(file, "\n")
+    for k from 1 to count(lines)
+        if starts_with(lines[k], "timer ") then
+            if set is not 300 then
+                out = out & "timer set {set}\n"
+            end
+        else if k < count(lines) or lines[k] is not "" then
+            out = out & lines[k] & "\n"
+        end
+    end
+    return out
 end

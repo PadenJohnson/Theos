@@ -359,6 +359,30 @@ impl Alarms {
         self.text = Some(String::from(text.unwrap_or("")));
     }
 
+    /// The Clock's timer, if one's going: the seconds until it's to ring (below nought: since
+    /// it was), and what to say. `wall`: the date and the time; `up`: how long Theos has been
+    /// running, in seconds (which of the two counts: `alarms.bravo`, `until`).
+    pub fn timer(&self, date: (u16, u8, u8), time: (u8, u8, u8), up: f64) -> Option<(f64, String)> {
+        let text = self.text.as_ref().filter(|t| t.contains("timer going"))?;
+        let at = [date.0 as i64, date.1 as i64, date.2 as i64, time.0 as i64, time.1 as i64, time.2 as i64].map(Value::Whole).to_vec();
+        let wall = call(&ALARMS, "moment", at)?;
+        match call(&ALARMS, "ringing", vec![Value::Text(Counted::new(text.clone())), wall, Value::Number(up)])? {
+            Value::Record(_, f) => match (f.first(), f.get(1)) {
+                (Some(Value::Number(left)), Some(Value::Text(words))) => Some((*left, String::from(words.as_str()))),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The timer has rung: Clock.txt as it is now, to be saved.
+    pub fn timer_rung(&mut self) -> Option<String> {
+        let words = Value::Text(Counted::new(self.text.clone()?));
+        let Some(Value::Text(t)) = call(&ALARMS, "rung", vec![words]) else { return None };
+        self.text = Some(String::from(t.as_str()));
+        self.text.clone()
+    }
+
     /// The minute changed: the alarms that go off now (their names); and, where one set for
     /// just once switched itself off, Clock.txt as it is now, to be saved.
     pub fn due(&mut self, date: (u16, u8, u8), h: u8, m: u8) -> (Vec<String>, Option<String>) {
