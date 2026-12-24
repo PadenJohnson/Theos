@@ -328,7 +328,7 @@ impl PoolScene {
             hold: Hold::Nothing,
             yaw: -2.35,
             view: (w, h),
-            stage: Stage::new(),
+            stage: Stage::new().halving(),
             caustics: vec![1.0; CW * CH],
             pavers: Self::pavers(),
             grass: view::grass(256, 256, 21),

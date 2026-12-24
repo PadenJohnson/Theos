@@ -25,7 +25,8 @@
 //!   pictures averaged (`post::Gather`), so a board at rest is smoother still.
 //! - **Quality** (`quality`, `auto_quality`): each of those can be left out, and while
 //!   pictures take long they're left out a step at a time (contact shading first, samples
-//!   last), and come back when there's time.
+//!   last), and come back when there's time. A scene that says it may be (`halving`) is
+//!   then drawn at half the size and enlarged, if even the plainest pictures take long.
 //! - **Where the pointer is**: a pixel's line of sight into the scene (`ray`), where it
 //!   meets the table (`on_table`), and where a place on the table is on the screen (`spot`).
 //!
@@ -724,6 +725,14 @@ const CONTACT: f32 = 0.55;
 pub struct Stage {
     pub w: usize,
     pub h: usize,
+    /// How big a picture was asked for: `w` by `h`, or twice each while pictures are drawn
+    /// at half the size and enlarged as they're shown (`halved`): the last thing left out
+    /// where a scene (`may_halve`) is still slow drawn plain, as one whose water or sand is
+    /// coloured by its own shader is in a big window. Everything asked of the stage by
+    /// where it is in the picture (`ray`, `spot`) goes by the size asked for.
+    full: (usize, usize),
+    halved: bool,
+    may_halve: bool,
     /// The finished picture.
     px: Vec<u32>,
     /// What things are drawn into: colours and depths, `now.samples` a pixel side by side.
@@ -816,6 +825,9 @@ pub struct Stage {
 impl Stage {
     pub fn new() -> Stage {
         Stage {
+            full: (0, 0),
+            halved: false,
+            may_halve: false,
             w: 0,
             h: 0,
             px: Vec::new(),
@@ -880,6 +892,19 @@ impl Stage {
         }
     }
 
+    /// This stage's pictures may be drawn at half the size and enlarged while even the
+    /// plainest take long (`halved`): for scenes of water and sand, where a soft picture
+    /// that moves is better than a sharp one that jerks; not for anything with words on it.
+    pub fn halving(mut self) -> Stage {
+        self.may_halve = true;
+        self
+    }
+
+    /// Whether they are just now.
+    pub fn is_halved(&self) -> bool {
+        self.halved
+    }
+
     /// What this picture gets: `quality`, lowered a step while the last pictures took over
     /// 45 ms on average, raised a step again once they take under 15 ms (and not for some
     /// 1,500 pictures after a step proved too slow, so nothing comes and goes).
@@ -897,7 +922,7 @@ impl Stage {
                 self.level += 1;
                 self.cooldown = 6;
                 self.wait_up = 1500;
-            } else if self.slow_avg < 15_000 && self.level > 0 && self.wait_up == 0 {
+            } else if self.slow_avg < 15_000 && self.level > 0 && self.wait_up == 0 && !self.halved {
                 self.level -= 1;
                 self.cooldown = 30;
             }
@@ -922,6 +947,22 @@ impl Stage {
         }
         if self.now.samples != 4 {
             self.now.samples = 1;
+        }
+        // Plain, by the processor, and still slow: at half the size, a quarter of the dots
+        // (and at its own size again once that would be quick enough).
+        let was_halved = self.halved;
+        if !self.may_halve || !self.auto_quality || self.on_chip || self.level + 1 < Quality::STEPS.len() {
+            self.halved = false;
+        } else if !self.halved && self.slow_avg > 45_000 && self.cooldown == 0 {
+            self.halved = true;
+            (self.cooldown, self.wait_up) = (6, 1500);
+        } else if self.halved && self.slow_avg < 8_000 && self.wait_up == 0 {
+            self.halved = false;
+            self.cooldown = 30;
+        }
+        if self.halved != was_halved && self.level == before && was == self.on_chip && self.noted < 12 {
+            self.noted += 1;
+            self.note = Some(self.describe(if self.halved { "pictures took long: now at half the size, enlarged," } else { "pictures are quick: now at their own size," }));
         }
         // (Said when it changes; the first pictures' line says who draws them anyway.)
         if was != self.on_chip && self.pictures > 0 && self.noted < 12 {
@@ -994,8 +1035,9 @@ impl Stage {
     /// it's the same as last time the picture is drawn a little aside and averaged with
     /// the ones before (smooth edges), and when it changes that starts again.
     pub fn begin(&mut self, w: usize, h: usize, key: u64) {
-        let (w, h) = (w.max(1), h.max(1));
         self.choose_quality();
+        self.full = (w.max(1), h.max(1));
+        let (w, h) = if self.halved { (self.full.0.div_ceil(2), self.full.1.div_ceil(2)) } else { self.full };
         let ns = self.now.samples;
         if w != self.w || h != self.h {
             self.w = w;
@@ -1117,7 +1159,7 @@ impl Stage {
     /// The picture for `key` at this size is done, its edges smoothed as far as they go:
     /// nothing has changed, so it can be shown again as it is instead of drawn.
     pub fn finished(&self, w: usize, h: usize, key: u64) -> bool {
-        self.w == w && self.h == h && self.ended == Some(key) && self.key == key && self.gather.count >= SMOOTH
+        self.full == (w, h) && self.ended == Some(key) && self.key == key && self.gather.count >= SMOOTH
     }
 
     /// Another picture of the same would make the edges smoother still.
@@ -1140,7 +1182,7 @@ impl Stage {
     /// The same, with the nearest and furthest distances drawn given (a landscape out to its
     /// horizon, and the ground at the viewer's feet).
     pub fn camera_range(&mut self, eye: V3, at: V3, up: V3, fovy: f32, near: f32, far: f32) {
-        let aspect = self.w as f32 / self.h.max(1) as f32;
+        let aspect = self.full.0 as f32 / self.full.1.max(1) as f32;
         let proj = Mat4::perspective(fovy, aspect, near, far);
         self.view_proj = proj.mul(&Mat4::look_at(eye, at, up));
         self.eye = eye;
@@ -1166,7 +1208,7 @@ impl Stage {
             for k in 0..8 {
                 let p = [middle[0] + if k & 1 == 0 { -half_w } else { half_w }, middle[1] + if k & 2 == 0 { -half_d } else { half_d }, middle[2] + if k & 4 == 0 { 0.0 } else { height }];
                 if let Some((x, y)) = self.spot(p) {
-                    most = most.max((2.0 * x / self.w as f32 - 1.0).abs()).max((2.0 * y / self.h as f32 - 1.0).abs());
+                    most = most.max((2.0 * x / self.full.0 as f32 - 1.0).abs()).max((2.0 * y / self.full.1 as f32 - 1.0).abs());
                 } else {
                     most = most.max(4.0);
                 }
@@ -2006,14 +2048,14 @@ impl Stage {
         if c[3] <= 1e-6 {
             return None;
         }
-        Some(((c[0] / c[3] + 1.0) * 0.5 * self.w as f32, (c[1] / c[3] + 1.0) * 0.5 * self.h as f32))
+        Some(((c[0] / c[3] + 1.0) * 0.5 * self.full.0 as f32, (c[1] / c[3] + 1.0) * 0.5 * self.full.1 as f32))
     }
 
     /// The line of sight through a pixel: where it starts, and its direction (one long).
     pub fn ray(&self, x: f32, y: f32) -> (V3, V3) {
-        let aspect = self.w as f32 / self.h.max(1) as f32;
-        let nx = (2.0 * x / self.w.max(1) as f32 - 1.0) * self.tan_half * aspect;
-        let ny = (1.0 - 2.0 * y / self.h.max(1) as f32) * self.tan_half;
+        let aspect = self.full.0 as f32 / self.full.1.max(1) as f32;
+        let nx = (2.0 * x / self.full.0.max(1) as f32 - 1.0) * self.tan_half * aspect;
+        let ny = (1.0 - 2.0 * y / self.full.1.max(1) as f32) * self.tan_half;
         let d = math::normalize(math::add(self.forward, math::add(math::scale(self.right, nx), math::scale(self.up, ny))));
         (self.eye, d)
     }
@@ -2043,6 +2085,9 @@ impl Stage {
     /// The picture, onto a screen of pixels `cw` by `ch`, its top left corner at (x, y); each
     /// pixel's top byte `mark`.
     pub fn show_into(&self, px: &mut [u32], cw: usize, ch: usize, x: i32, y: i32, mark: u32) {
+        if self.full != (self.w, self.h) {
+            return self.show_enlarged(px, cw, ch, x, y, mark);
+        }
         for row in 0..self.h {
             let sy = y + row as i32;
             if sy < 0 || sy as usize >= ch {
@@ -2061,6 +2106,39 @@ impl Stage {
         }
     }
 
+    /// The same, drawn at half the size: each pixel shown is nine parts the nearest one
+    /// drawn, three each the next nearest beside it and above or below, and one the fourth.
+    fn show_enlarged(&self, px: &mut [u32], cw: usize, ch: usize, x: i32, y: i32, mark: u32) {
+        let (cw_, ch_) = (cw as i32, (px.len() / cw.max(1)).min(ch) as i32);
+        let (x0, x1) = (x.max(0), (x + self.full.0 as i32).min(cw_));
+        let (y0, y1) = (y.max(0), (y + self.full.1 as i32).min(ch_));
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let near = |at: usize, n: usize| (at / 2, if at % 2 == 0 { (at / 2).saturating_sub(1) } else { (at / 2 + 1).min(n - 1) });
+        const PART: usize = 16;
+        let rows = (y1 - y0) as usize;
+        let out = Shared(px.as_mut_ptr());
+        crate::math::par::run(rows.div_ceil(PART), &|i| {
+            let out = &out;
+            for row in i * PART..((i + 1) * PART).min(rows) {
+                let (r0, r1) = near((y0 - y) as usize + row, self.h);
+                let (a, b) = (&self.px[r0 * self.w..(r0 + 1) * self.w], &self.px[r1 * self.w..(r1 + 1) * self.w]);
+                // SAFETY: each part writes its own rows, within the screen (cut to it above).
+                let to = unsafe { core::slice::from_raw_parts_mut(out.0.add((y0 as usize + row) * cw + x0 as usize), (x1 - x0) as usize) };
+                for (k, o) in to.iter_mut().enumerate() {
+                    let (c0, c1) = near((x0 - x) as usize + k, self.w);
+                    // (Red and blue in one sum, green in another: sixteen parts of 8 bits fit.)
+                    let mix = |s: u32| {
+                        let of = |p: u32| (p >> s) & 0x00FF_00FF;
+                        ((of(a[c0]) * 9 + (of(a[c1]) + of(b[c0])) * 3 + of(b[c1]) + 0x0008_0008) >> 4) & 0x00FF_00FF
+                    };
+                    *o = mix(0) | (mix(8) & 0xFF) << 8 | mark;
+                }
+            }
+        });
+    }
+
     /// The finished picture.
     pub fn pixels(&self) -> &[u32] {
         &self.px
@@ -2069,6 +2147,8 @@ impl Stage {
     /// The picture so far, `w` by `h`, to draw on directly (stars, say, before anything
     /// else). With samples, what's drawn so far is made into pixels for it first, and the
     /// samples are made from them again before anything more is drawn.
+    /// (`w` by `h` is the size drawn at: a scene that uses this may not be halved,
+    /// `may_halve`.)
     pub fn pixels_mut(&mut self) -> &mut [u32] {
         self.settle(true, false);
         self.touched(true, false);

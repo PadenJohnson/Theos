@@ -214,7 +214,7 @@ impl InkDish {
     pub fn new(w: usize, h: usize, dark: bool, seed: u32) -> InkDish {
         let (tw, th) = (672usize, 480usize);
         let ink = Ink::new(tw, th, dark, seed);
-        let mut s = InkDish { ink, tw, th, px: vec![0; tw * th], stage: Stage::new(), wood: view::wood(256, 256, 6, seed ^ 0x33), water: water_sheet(), dish: dish(), view: (w.max(1), h.max(1)) };
+        let mut s = InkDish { ink, tw, th, px: vec![0; tw * th], stage: Stage::new().halving(), wood: view::wood(256, 256, 6, seed ^ 0x33), water: water_sheet(), dish: dish(), view: (w.max(1), h.max(1)) };
         s.place_camera();
         s
     }

@@ -466,7 +466,7 @@ impl BeachScene {
             steps: 0,
             view: (w, h),
             yaw: 0.25,
-            stage: Stage::new(),
+            stage: Stage::new().halving(),
             tiles: Tiles::new(),
             ground: Self::ground(),
             ball: Mesh::sphere(3, 6),

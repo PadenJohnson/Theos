@@ -191,7 +191,11 @@ pub fn standing(g: &Gpu) -> Standing {
             let gen = crate::intel::generation(g.device_id);
             #[cfg(not(target_arch = "x86_64"))]
             let gen: Option<crate::intel::Gen> = None;
-            let engines = crate::intelgt::summary();
+            // (A sentence of its own in Settings; here it goes on from "it ...".)
+            let engines = crate::intelgt::summary().map(|does| {
+                let mut letters = does.chars();
+                letters.next().map_or(String::new(), |first| first.to_lowercase().chain(letters).collect::<String>())
+            });
             match (gen, engines) {
                 (Some(crate::intel::Gen::Snb), Some(does)) => (format!("has the chip do this: it {}; and lights a second monitor by its own driver", does), "its 3D engine's states (Sandy Bridge's differ from Ivy Bridge's), not written yet"),
                 (Some(crate::intel::Gen::Ivb), Some(does)) => (format!("has the chip do this: it {}; and lights a second monitor by its own driver", does), "a scene's own shaders are still the processor's work: they need a compiler for the chip's instructions"),

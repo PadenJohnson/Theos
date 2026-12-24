@@ -76,7 +76,7 @@ impl PondScene {
         let mut s = PondScene {
             pond,
             view: (w, h),
-            stage: Stage::new(),
+            stage: Stage::new().halving(),
             floor: Texture::new(fw, fh, pebbles(fw, fh, seed).into_iter().map(|p| p | 0xFF00_0000).collect()),
             optics: vec![[0.0, 0.0, 1.0, 0.0]; gw * gh],
             rng: Pcg(seed | 1),

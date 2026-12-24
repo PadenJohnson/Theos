@@ -284,20 +284,21 @@ fn gmbus_ready(g: &Gpu, ms: u64) -> bool {
 /// A monitor's EDID from address 0x50 on a GMBUS pin: its first block, and the first
 /// extension (where HDMI monitors say what sound they take) if it has one.
 fn gmbus_edid(g: &Gpu, pin: u32) -> Option<Vec<u8>> {
-    let mut e = gmbus_block(g, pin, 0)?;
+    let mut e = gmbus_block(g, pin, 0, 20)?;
     if e[0..8] != [0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0] {
         return None;
     }
     if e[126] > 0 {
-        if let Some(x) = gmbus_block(g, pin, 128) {
+        if let Some(x) = gmbus_block(g, pin, 128, 20) {
             e.extend_from_slice(&x);
         }
     }
     Some(e)
 }
 
-/// 128 bytes from offset `at` at address 0x50 on a GMBUS pin.
-fn gmbus_block(g: &Gpu, pin: u32, at: u8) -> Option<Vec<u8>> {
+/// 128 bytes from offset `at` at address 0x50 on a GMBUS pin; `ms`: how long to wait for
+/// something there to answer (it has 0.2 ms of talking to do first, at 100 kHz).
+fn gmbus_block(g: &Gpu, pin: u32, at: u8, ms: u64) -> Option<Vec<u8>> {
     let base = 0xC5100u32; // PCH GMBUS (all these generations)
     let (g0, g1, g2, g3) = (base, base + 4, base + 8, base + 0xC);
     w(g, g0, pin); // 100 kHz, this pin
@@ -306,7 +307,7 @@ fn gmbus_block(g: &Gpu, pin: u32, at: u8) -> Option<Vec<u8>> {
     w(g, g1, 0);
     w(g, g3, at as u32);
     w(g, g1, 1 << 30 | 1 << 25 | 1 << 16 | 0x50 << 1); // SW_RDY, cycle WAIT, 1 byte, write
-    if !gmbus_ready(g, 20) {
+    if !gmbus_ready(g, ms) {
         w(g, g1, 1 << 31);
         w(g, g1, 0);
         w(g, g0, 0);
@@ -1193,9 +1194,39 @@ pub fn second_name() -> Option<String> {
     LIT.lock().as_ref().map(|l| l.name.clone())
 }
 
+/// The sockets to ask in turn whether a monitor has been plugged in: the I2C pin of each the
+/// firmware left dark (VGA is pin 2).
+fn dark_pins(g: &Gpu) -> Vec<u32> {
+    let lit = |reg: u32| r(g, reg) & (1 << 31) != 0;
+    if matches!(g.gen, Gen::Hsw | Gen::Bdw | Gen::Skl) {
+        let strap = r(g, 0xC2014);
+        return [(2u32, 0x64100u32, 5u32), (1, 0x64200, 4), (0, 0x64300, 6)].iter().filter(|p| strap & (1 << p.0) != 0 && !lit(p.1)).map(|p| p.2).collect();
+    }
+    [(0xE1140u32, 5u32), (0xE1150, 4), (0xE1160, 6)].iter().filter(|p| !lit(p.0)).map(|p| p.1).collect()
+}
+
+/// One socket asked, briefly, whether a monitor answers there. The main loop does this, and
+/// nothing moves on the screen meanwhile: so one socket at a time, and 3 ms at the most for
+/// one with nothing on it. (Until 23 December 2026 every dark socket was asked each time,
+/// 20 ms apiece: on a Latitude E6530, whose HDMI and DisplayPort sockets aren't wired to
+/// this chip and never say no, the pointer stood still for 90 ms every four seconds.)
+fn answers(g: &Gpu, pin: u32) -> bool {
+    static LOOKS: AtomicU32 = AtomicU32::new(0);
+    static LONG: AtomicU32 = AtomicU32::new(0);
+    let from = crate::cpu::now_us();
+    let there = gmbus_block(g, pin, 0, 3).is_some();
+    let took = crate::cpu::now_us() - from;
+    // (Said for the first few, and for any that's long all the same.)
+    if LOOKS.fetch_add(1, Relaxed) < 4 || (took > 8_000 && !there && LONG.fetch_add(1, Relaxed) < 4) {
+        kprintln!("intel: looking for a newly plugged-in monitor (I2C pin {}): {} in {} us", pin, if there { "one answers" } else { "nothing" }, took);
+    }
+    there
+}
+
 /// Called about every second from the main loop while there's one screen: a monitor plugged
-/// in since the last look (the HDMI sockets' hotplug status changed; VGA has none, so its EDID
-/// is asked for every few seconds). True once when there's a new one to light.
+/// in since the last look (the HDMI sockets' hotplug status changed; VGA has none, so it's
+/// asked every four seconds, and the others in turn between). True once when there's a new
+/// one to light.
 pub fn plugged_in(now_us: u64) -> bool {
     let gl = GPU.lock();
     let Some(g) = gl.as_ref() else { return false };
@@ -1208,13 +1239,34 @@ pub fn plugged_in(now_us: u64) -> bool {
     }
     let first = p.0 == 0;
     // (Not while a monitor waits: reading its EDID again takes a moment.)
-    let ask_vga = (now_us / 1_000_000) % 4 == 0 && FOUND.lock().is_empty();
+    let second = now_us / 1_000_000;
+    let ask = second % 2 == 0 && FOUND.lock().is_empty();
     p.0 = now_us;
     let bits = plugged_bits(g);
     let changed = bits != p.1;
     p.1 = bits;
-    if first || !(changed || ask_vga) {
+    if first || !(changed || ask) {
         return core::mem::take(&mut p.2);
+    }
+    if !changed {
+        // One socket, briefly; all of them are gone through properly only if it has something.
+        let has_vga = !matches!(g.gen, Gen::Hsw | Gen::Bdw | Gen::Skl) && r(g, 0xE1100) & (1 << 31) == 0;
+        let there = if second % 4 == 0 {
+            if has_vga && vga_sense(g) == 0 && !answers(g, 2) {
+                VGA_LOADED.store(0, Relaxed);
+                VGA_STATE.store(0, Relaxed);
+                false
+            } else {
+                has_vga
+            }
+        } else {
+            let pins = dark_pins(g);
+            !pins.is_empty() && answers(g, pins[(second / 4) as usize % pins.len()])
+        };
+        if !there {
+            *TRIED.lock() = None; // unplugged: a monitor plugged in again gets another try
+            return core::mem::take(&mut p.2);
+        }
     }
     let found = find_monitors(g, changed);
     let tried = TRIED.lock().clone();
