@@ -101,6 +101,10 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Reading aloud's words in Bravo** (24 December, night): what a text's sentences are and
+  how each word, number, sum of money, time and abbreviation is said, 1,790 lines of Rust,
+  99 there now; the rules and the irregular words are lists in files of their own. Over
+  30,000 sentences and the whole pronouncing dictionary said as before, sound for sound.
 - **Whole file systems in Bravo** (24 December; not tried on a real disc or Mac's drive):
   CDs, DVDs and Blu-ray data discs, the Mac's and Windows' drives, and partition tables
   with every change Theos makes to one: 2,458 lines of Rust gone, 550 there now, and one word
