@@ -96,6 +96,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The Clock's timer and stopwatch go on without it** (23 December, night; not tried on
+  a real computer): with the Clock closed, and with Theos off. Opened again, both are
+  where they'd be had it never been closed, with the laps and the tab; and Theos rings
+  the timer itself, after a restart or a power cut as well (one that ended over a minute
+  ago with Theos off is said, not rung). Both are kept in `Clock.txt` beside the alarms,
+  by the clock on the wall and by how long Theos has been running, read there by the
+  same Bravo for the Clock and the kernel.
 - **The E6530's log of 23 December** (that night): the first try on a real computer since
   the 19th. The new version reached the desktop and said it was good; the Calculator came
   back as it was; the firmware's own code runs in Bravo there as it did in Rust; a PC's
@@ -147,8 +154,8 @@ Newest first; each has its account, with figures, in
   to open: one that stops, or never finishes, before anything is done in it has what it
   remembered set aside (into the Recycle bin, saying why) and starts as written the next
   time. Any app a person writes has this without a line added. Of Theos's own six in
-  Bravo the Calculator has it; the other five hold what they read from files in the
-  same state and wait to have that parted (Bravo, 3). Tried in the test machine: closed
+  Bravo the Calculator has it (and since, its own way, the Clock); the others hold what
+  they read from files in the same state and wait to have that parted (Bravo, 3). Tried in the test machine: closed
   and opened, power cuts, a file mended by hand, and states an app can't open with.
 - **What a long turn went on** (23 December, later): the measure of how it feels names what
   Theos was doing whenever it didn't look at the keys or the pointer for more than a
@@ -703,8 +710,10 @@ Newest first; each has its account, with figures, in
 Across everything below, in this order:
 
 1. **Version 0.10** (decided 23 December: soon, once this week's work had been tried on a
-   real computer, which it was that night, on the E6530: "Done lately"). It waits for its
-   owner's word; then its screenshots, notes, images and Family Pack. Still wanted from
+   real computer, which it was that night, on the E6530: "Done lately"). Its owner
+   chose, that night, one more try first: the stick on the laptop again, to see that the
+   pointer no longer stops and the beach moves; then it's made, with its screenshots,
+   notes, images and Family Pack. Still wanted from
    real computers, none of it holding the version up: **a register dump from Linux on
    the E6530** (HDMI waits on it), the vault, a Bravo program opened twice, the EDID
    reader in Bravo, and a Steam Deck's first start (docs/hardware.md).
@@ -718,10 +727,10 @@ Across everything below, in this order:
    the 3D core's other shaders written in Bravo, each held to its Rust, and drawn with;
    the way in for a chip's driver (memory, pictures, programs, draws), with Ivy Bridge's
    fixed scenes put behind it.
-3. **Theos's other five apps in Bravo as they were** (Bravo, 3): the first step of "work
-   never lost" is done (23 December: any Bravo app's state kept and put back, and the
-   Calculator's); the Clock, Notes, Contacts, the Calendar and the Game Studio need what
-   the person was doing parted from what they read from files.
+3. **Theos's other four apps in Bravo as they were** (Bravo, 3): the first step of "work
+   never lost" is done (23 December: any Bravo app's state kept and put back, the
+   Calculator's, and the Clock's); Notes, Contacts, the Calendar and the Game Studio need
+   what the person was doing parted from what they read from files.
 4. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
    the profiles say now (22 December, after the frames; the table of every part against
    the Rust is in docs/development.md, "Frames that cost what they use"). Done so far:
@@ -1284,8 +1293,9 @@ December (below, and under "Decided"), the others not yet:
    state as it changes: back exactly where it was when it's opened again, and after a
    failure or a power cut. Save stays, meaning "give this a name and a place"; a thing
    marked `fresh` starts as written each time; and what was kept can't leave an app
-   unable to open. Done for any app written in Bravo, and the Calculator of Theos's
-   own. Left, in the order I'd take them: Theos's other five apps in Bravo (Bravo, 3);
+   unable to open. Done for any app written in Bravo, and the Calculator and the Clock
+   of Theos's own. Left, in the order I'd take them: Theos's other four apps in Bravo
+   (Bravo, 3);
    what a state can't say (a game's world, a canvas's picture, where a list is scrolled
    to); only what changed written, for an app with a long list; the last two seconds
    before a power cut; the apps still in Rust, as each moves to Bravo. Undo back
@@ -1361,11 +1371,11 @@ log, which may come later. In the order I'd take it:
    Calendar (20 December) done, with a box to type in on a canvas (`writing.bravo`) and
    Undo of their own; left, an app closing itself, and the box shared by apps beyond the
    docs program's. **And each as it was when it's opened again** (Built differently, 1):
-   the Calculator is (23 December); the Clock, Notes, Contacts and the Calendar each
+   the Calculator and the Clock are (23 December); Notes, Contacts and the Calendar each
    hold one record with what they read from their files in it, and the Game Studio's
    things follow its level and its canvas, so all are marked `fresh` for now. For each:
-   what the person was doing (which note is open and where in it, which month is shown,
-   which tab, a stopwatch's time) parted from what's read, and only that kept.
+   what the person was doing (which note is open and where in it, which month is shown)
+   parted from what's read, and only that kept.
 4. **The Game Studio**, left: more shapes, joints, what a thing does by itself (behaviour by
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
