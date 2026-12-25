@@ -26,6 +26,12 @@ pub mod hfsplus;
 mod hfs_tables;
 #[path = "../reference/part.rs"]
 pub mod part;
+/// (And BitLocker's reader in Rust as it was until 25 December 2026.)
+#[path = "../reference/bitlocker.rs"]
+pub mod bitlocker;
+/// (And audio CDs as they were until 25 December 2026.)
+#[path = "../reference/audiocd.rs"]
+pub mod audiocd;
 /// (The pairs of characters the Mac's names have put together.)
 pub fn composed() -> &'static [(u16, u16, u16)] {
     &hfs_tables::COMPOSE

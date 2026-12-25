@@ -92,8 +92,8 @@ fn pieces() -> Result<usize, String> {
         for long in [16usize, 24, 32] {
             let key: Vec<u8> = (0..long).map(|_| d.next() as u8).collect();
             let iv: [u8; 16] = core::array::from_fn(|_| d.next() as u8);
-            same(&format!("AES-{} locking {} bytes", long * 8, n), crypt::aes_cbc_raw(&key, &iv, &b, true), asked("aes_closed", vec![tables.clone(), bytes(&key), bytes(&iv), bytes(&b)]))?;
-            same(&format!("AES-{} unlocking {} bytes", long * 8, n), crypt::aes_cbc_raw(&key, &iv, &b, false), asked("aes_opened", vec![tables.clone(), bytes(&key), bytes(&iv), bytes(&b), Value::Whole(1)]))?;
+            same(&format!("AES-{} locking {} bytes", long * 8, n), crypt::aes_cbc_raw(&key, &iv, &b, true), asked("cbc_closed", vec![tables.clone(), bytes(&key), bytes(&iv), bytes(&b)]))?;
+            same(&format!("AES-{} unlocking {} bytes", long * 8, n), crypt::aes_cbc_raw(&key, &iv, &b, false), asked("cbc_opened", vec![tables.clone(), bytes(&key), bytes(&iv), bytes(&b), Value::Whole(1)]))?;
         }
     }
     // Streams' packings: a dictionary as text, read by both, and bytes packed that way.

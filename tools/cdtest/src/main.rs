@@ -419,7 +419,7 @@ fn fs_test(kind: &str, image: &str, folder: Option<&str>) {
 /// SHA-256 of the whole decrypted volume): unlocked each way it can be, decrypted whole and
 /// compared, and its files listed.
 fn bitlocker_test(folder: &str) {
-    println!("AES, SHA-256: {}", if bitlocker::selftest() { "ok" } else { "FAIL" });
+    println!("AES: {}", if math::aes::check(false) { "ok" } else { "FAIL" });
     let conf = std::fs::read_to_string(format!("{folder}/images.conf")).expect("images.conf");
     let mut bad = 0;
     for sec in conf.split("\n[").filter(|s| !s.trim().is_empty()) {
@@ -438,7 +438,7 @@ fn bitlocker_test(folder: &str) {
         let needs = locked.needs();
         for (what, secret) in [("password", get("PW")), ("recovery key", get("RP")), ("second recovery key", get("RP2"))] {
             // (Only for the kinds of protector the volume has.)
-            if !needs.contains(&what.trim_start_matches("second ")) {
+            if !needs.iter().any(|n| n == what.trim_start_matches("second ")) {
                 continue;
             }
             if let Some(s) = secret.filter(|s| !s.is_empty()) {
@@ -457,7 +457,7 @@ fn bitlocker_test(folder: &str) {
         let failed: Vec<String> = tries.iter().filter(|t| t.1.is_none()).map(|t| t.0.clone()).collect();
         let ms = t0.elapsed().as_millis() / tries.len().max(1) as u128;
         let Some(key) = tries.into_iter().find_map(|t| t.1) else {
-            println!("{}  {name}: not unlocked ({}){}", if locked.unusual.is_some() { "n/a " } else { bad += 1; "FAIL" }, locked.unusual.unwrap_or("no key worked"), if failed.is_empty() { String::new() } else { format!("; tried {}", failed.join(", ")) });
+            println!("{}  {name}: not unlocked ({}){}", if locked.unusual.is_some() { "n/a " } else { bad += 1; "FAIL" }, locked.unusual.as_deref().unwrap_or("no key worked"), if failed.is_empty() { String::new() } else { format!("; tried {}", failed.join(", ")) });
             continue;
         };
         // The whole volume, decrypted.
@@ -473,7 +473,7 @@ fn bitlocker_test(folder: &str) {
                 std::fs::write(&path, &plain).unwrap();
             }
         }
-        let sum: String = bitlocker::sha256(&plain).iter().map(|b| format!("{b:02x}")).collect();
+        let sum: String = math::check::sha256(&plain).iter().map(|b| format!("{b:02x}")).collect();
         let want = get("SHA256SUM").unwrap_or_default();
         let fs = if plain.get(3..11) == Some(b"NTFS    ") { "NTFS" } else if plain.get(82..87) == Some(b"FAT32") { "FAT32" } else if plain.get(3..11) == Some(b"EXFAT   ") { "exFAT" } else { "?" };
         // An NTFS volume's files, through the decrypting device.

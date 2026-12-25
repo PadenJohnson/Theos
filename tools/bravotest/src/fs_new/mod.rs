@@ -300,3 +300,9 @@ pub mod told;
 /// (And the partition tables, asking `parts/partitions.bravo`.)
 #[path = "../../../../src/fs/part.rs"]
 pub mod part;
+/// BitLocker (`parts/bitlocker.bravo`).
+#[path = "../../../../src/fs/bitlocker.rs"]
+pub mod bitlocker;
+/// Audio CDs (`parts/audiocd.bravo`).
+#[path = "../../../../src/fs/audiocd.rs"]
+pub mod audiocd;

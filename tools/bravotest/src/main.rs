@@ -2244,6 +2244,31 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // Audio CDs (25 December), by themselves.
+        Some("audiocd") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "audiocd");
+            cdaudio::exact(&mut score);
+            score.bad as i32
+        }
+        // BitLocker (25 December), by itself. (`bitlocker all`: Windows' volumes opened every
+        // way they can be, a few seconds each; `bitlocker speed`: only how long it takes.)
+        Some("bitlocker") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "bitlocker");
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => {
+                    host_parts::with_machine_code(|code| {
+                        bravo::native::make(code, &mut |b| runnable(b));
+                    });
+                    bitlk::speed();
+                }
+                all => bitlk::exact(&mut score, all == Some("all")),
+            }
+            score.bad as i32
+        }
         // The PDF reader's way round a file (24 December), by itself. (`pdf speed`: only how
         // long it takes.)
         Some("pdf") => {
@@ -2840,6 +2865,8 @@ mod extwcheck;
 mod fatmore;
 mod input;
 mod discs;
+mod bitlk;
+mod cdaudio;
 mod speaking;
 #[allow(dead_code)]
 mod speech_old;
@@ -2882,7 +2909,7 @@ mod flate {
 }
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
-    pub use crate::host_parts::{ask_values, ask_with, change_with, run_changing, Value};
+    pub use crate::host_parts::{ask, ask_values, ask_with, change_with, run_changing, Val, Value};
 }
 mod rtc {
     pub fn fat_timestamp() -> u32 {
@@ -3889,6 +3916,10 @@ fn parts_exact(score: &mut Score) {
     tables_check::exact(score);
     six::part(score, &folder, "speaking");
     speaking::exact(score);
+    six::part(score, &folder, "bitlocker");
+    bitlk::exact(score, false);
+    six::part(score, &folder, "audiocd");
+    cdaudio::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the

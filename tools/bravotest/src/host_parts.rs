@@ -5,6 +5,7 @@
 //! Included by `#[path]` (edittest, acpitest).
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::path::Path;
 
 pub use bravotest::appabi::bravo_values::Val;
@@ -20,7 +21,7 @@ impl Host for Quiet {
 }
 
 thread_local! {
-    static READY: RefCell<Vec<(String, Code, Kept)>> = const { RefCell::new(Vec::new()) };
+    static READY: RefCell<Vec<(String, Rc<RefCell<(Code, Kept)>>)>> = const { RefCell::new(Vec::new()) };
     /// What makes machine code for a part as it's made ready (none: run as instructions).
     static MACHINE: std::cell::Cell<Option<fn(&mut Code)>> = const { std::cell::Cell::new(None) };
     /// What stopped a program asked by `change_here`, since they were last taken.
@@ -69,8 +70,8 @@ pub fn sure() {
 
 /// A part made ready (read and checked from its source the first time): where it is among
 /// those made (none if there's no such part).
-fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
-    if let Some(k) = r.iter().position(|(n, _, _)| n == part) {
+fn ready(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str) -> Option<usize> {
+    if let Some(k) = r.iter().position(|(n, _)| n == part) {
         return Some(k);
     }
     // (`BRAVO_PARTS=FOLDER`: the parts read from there, for trying mistakes in a copy.)
@@ -84,15 +85,26 @@ fn ready(r: &mut Vec<(String, Code, Kept)>, part: &str) -> Option<usize> {
 }
 
 /// A program made ready from its source, the files it uses read from a folder.
-fn made(r: &mut Vec<(String, Code, Kept)>, part: &str, source: &str, folder: &Path) -> usize {
+fn made(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str, source: &str, folder: &Path) -> usize {
     let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
     let mut code = bravotest::bravo::compile_for(source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);
         map(&code, part);
     }
-    r.push((String::from(part), code, Kept::default()));
+    r.push((String::from(part), Rc::new(RefCell::new((code, Kept::default())))));
     r.len() - 1
+}
+
+/// A part made ready, to be held by itself while it runs, as each of the kernel's parts has a
+/// lock of its own: what one part asks of Rust may be answered by asking another (a file
+/// system's part reading a BitLocker volume, whose bytes the BitLocker part opens).
+fn held(part: &str) -> Option<Rc<RefCell<(Code, Kept)>>> {
+    READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let k = ready(&mut r, part)?;
+        Some(r[k].1.clone())
+    })
 }
 
 /// A program of a test's own, asked like a part by this name: its source, and the folder of the
@@ -101,7 +113,7 @@ fn made(r: &mut Vec<(String, Code, Kept)>, part: &str, source: &str, folder: &Pa
 pub fn given(part: &str, source: &str, folder: &Path) {
     READY.with(|r| {
         let mut r = r.borrow_mut();
-        r.retain(|(n, _, _)| n != part);
+        r.retain(|(n, _)| n != part);
         made(&mut r, part, source, folder);
     });
 }
@@ -138,12 +150,12 @@ pub fn map(code: &Code, program: &str) {
 /// (acpitest's).
 #[allow(dead_code)]
 pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let k = ready(&mut r, part).ok_or_else(|| format!("there's no part called {}", part))?;
-        let (_, code, kept) = &mut r[k];
+    (|| {
+        let p = held(part).ok_or_else(|| format!("there's no part called {}", part))?;
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message))
-    })
+    })()
 }
 
 /// The same where what's given back is its holder's alone: as the kernel's
@@ -158,29 +170,29 @@ pub fn ask_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
 /// (acpitest's).
 #[allow(dead_code)]
 pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Vec<Value>) {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
-        let (_, code, kept) = &mut r[k];
+    (|| {
+        let Some(p) = held(part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         let (said, changed) = run::call_changing(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept);
         (said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
-    })
+    })()
 }
 
 /// The same for one whose first value is handed to it to change: as the kernel's
 /// `parts::change_with`.
 #[allow(dead_code)]
 pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> (Result<Value, String>, Option<Value>) {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), None) };
-        let (_, code, kept) = &mut r[k];
+    (|| {
+        let Some(p) = held(part) else { return (Err(format!("there's no part called {}", part)), None) };
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         let (mut said, changed) = run::call_changing(code, function, args, host, Limits { share: false, ..Limits::default() }, kept);
         let owned = said.as_mut().map_or(true, |v| v.own(0));
         let first = changed.into_iter().next().and_then(|mut v| v.own(0).then_some(v));
         let said = said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message));
         (if owned { said } else { Err(format!("{} gave back something too deep", function)) }, first)
-    })
+    })()
 }
 
 /// The same with nobody answering, for what's told a part over and over (`src/parts.rs`).
@@ -195,13 +207,13 @@ pub fn change(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, O
 /// `pdfpart.rs` asks it, with the same limits.
 #[allow(dead_code)]
 pub fn change_here(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
-    let (said, now) = READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
-        let (_, code, kept) = &mut r[k];
+    let (said, now) = (|| {
+        let Some(p) = held(part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         let (said, changed) = run::call_changing(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept);
         (said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
-    });
+    })();
     if let Err(why) = &said {
         STOPS.with(|s| s.borrow_mut().push(why.clone()));
         if std::env::var_os("BRAVO_SAY").is_some() {
@@ -214,18 +226,16 @@ pub fn change_here(part: &str, function: &str, args: Vec<Value>) -> (Option<Valu
 /// Where a record is among a part's records (acpitest's).
 #[allow(dead_code)]
 pub fn record_of(part: &str, record: &str) -> Option<u32> {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let k = ready(&mut r, part)?;
-        r[k].1.records.iter().position(|x| x.name == record).map(|x| x as u32)
-    })
+    let p = held(part)?;
+    let at = p.borrow().0.records.iter().position(|x| x.name == record).map(|x| x as u32);
+    at
 }
 
 pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let k = ready(&mut r, part)?;
-        let (_, code, kept) = &mut r[k];
+    (|| {
+        let p = held(part)?;
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         let f = code.functions.iter().find(|f| f.name == function)?;
         if args.len() != f.types.len() {
             return None;
@@ -233,24 +243,24 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
         let values: Option<Vec<Value>> = args.into_iter().zip(&f.types).map(|(a, t)| from_val(code, a, t)).collect();
         let v = run::call_keeping(code, function, values?, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()?;
         Some(to_val(code, &v))
-    })
+    })()
 }
 
 /// The same with Bravo's own values, and what the function gives back as it is: as the
 /// kernel's `parts::ask_values`.
 #[allow(dead_code)]
 pub fn ask_values(part: &str, function: &str, args: Vec<Value>) -> Option<Value> {
-    READY.with(|r| {
-        let mut r = r.borrow_mut();
-        let k = ready(&mut r, part)?;
-        let (_, code, kept) = &mut r[k];
+    (|| {
+        let p = held(part)?;
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
         let f = code.functions.iter().find(|f| f.name == function)?;
         if args.len() != f.types.len() || f.params.iter().any(|c| *c) || !args.iter().zip(&f.types).all(|(a, t)| fits(code, a, t, 0)) {
             return None;
         }
         let mut answer = run::call_keeping(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept).ok()?;
         answer.own(0).then_some(answer)
-    })
+    })()
 }
 
 /// Whether a Bravo value is of a type, inside lists and records too (the kernel's `fits`).
