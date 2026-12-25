@@ -2,7 +2,6 @@
 
 pub mod edit;
 pub mod file;
-pub mod filter;
 pub mod fonts;
 pub mod func;
 pub mod obj;

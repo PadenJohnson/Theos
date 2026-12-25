@@ -1448,7 +1448,7 @@ pub fn decode_image(file: &PdfFile, o: &Obj, res: &Dict) -> Option<Img> {
         return None;
     }
     let mask = matches!(d.get("ImageMask"), Some(Obj::Bool(true)));
-    let (mut data, mut left) = super::filter::decode(&d, raw);
+    let (mut data, mut left) = super::file::unpacked(&d, raw);
     if let Some((name, parms)) = &left {
         if name.as_slice() == b"CCITTFaxDecode" || name.as_slice() == b"CCF" {
             let p = parms.clone().unwrap_or_default();

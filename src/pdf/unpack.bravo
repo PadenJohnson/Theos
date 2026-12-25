@@ -135,7 +135,10 @@ function from_left(d: list of byte, one: whole, long: whole) returns list of byt
     return out
 end
 
--- (PNG's way: each row begins with how it was done.)
+-- (PNG's way: each row begins with how it was done. A whole row is put back by a loop of its
+-- own kind, which reads only what that kind needs: the byte to the left, the one above, both,
+-- or neither. A last row that's cut short is put back a byte at a time, with noughts for what
+-- isn't there.)
 function from_rows(d: list of byte, one: whole, long: whole) returns list of byte
     var out: list of byte = []
     let n = count(d)
@@ -144,38 +147,92 @@ function from_rows(d: list of byte, one: whole, long: whole) returns list of byt
     while at <= n
         let how = d[at]
         let begins = count(out)
-        for i from 1 to long
-            var v = 0
-            if at + i <= n then
-                v = d[at + i]
+        if at + long > n then
+            cut_row(change out, d, at, one, long, above)
+        else if how is 1 then
+            for i from 1 to min(one, long)
+                add(change out, d[at + i])
             end
-            var a = 0
-            var b = 0
-            if i > one then
-                a = out[begins + i - one]
+            for i from one + 1 to long
+                add(change out, low_bits(d[at + i] + out[begins + i - one], 8))
             end
-            if above >= 0 then
-                b = out[above + i]
+        else if how is 2 and above >= 0 then
+            for i from 1 to long
+                add(change out, low_bits(d[at + i] + out[above + i], 8))
             end
-            if how is 1 then
-                v = v + a
-            else if how is 2 then
-                v = v + b
-            else if how is 3 then
-                v = v + (a + b) div 2
-            else if how is 4 then
-                var c = 0
-                if i > one and above >= 0 then
-                    c = out[above + i - one]
+        else if how is 3 then
+            for i from 1 to long
+                var a = 0
+                var b = 0
+                if i > one then
+                    a = out[begins + i - one]
                 end
-                v = v + nearest(a, b, c)
+                if above >= 0 then
+                    b = out[above + i]
+                end
+                add(change out, low_bits(d[at + i] + (a + b) div 2, 8))
             end
-            add(change out, low_bits(v, 8))
+        else if how is 4 then
+            for i from 1 to long
+                var a = 0
+                var b = 0
+                var c = 0
+                if i > one then
+                    a = out[begins + i - one]
+                end
+                if above >= 0 then
+                    b = out[above + i]
+                    if i > one then
+                        c = out[above + i - one]
+                    end
+                end
+                add(change out, low_bits(d[at + i] + nearest(a, b, c), 8))
+            end
+        else
+            -- (As it is: no way, one this doesn't know, or the row above for a first row.)
+            for i from 1 to long
+                add(change out, d[at + i])
+            end
         end
         above = begins
         at = at + long + 1
     end
     return out
+end
+
+-- A row that the bytes stop short of, put back as far as its length.
+function cut_row(change out: list of byte, d: list of byte, at: whole, one: whole, long: whole, above: whole)
+    let n = count(d)
+    let how = d[at]
+    let begins = count(out)
+    for i from 1 to long
+        var v = 0
+        if at + i <= n then
+            v = d[at + i]
+        end
+        var a = 0
+        var b = 0
+        if i > one then
+            a = out[begins + i - one]
+        end
+        if above >= 0 then
+            b = out[above + i]
+        end
+        if how is 1 then
+            v = v + a
+        else if how is 2 then
+            v = v + b
+        else if how is 3 then
+            v = v + (a + b) div 2
+        else if how is 4 then
+            var c = 0
+            if i > one and above >= 0 then
+                c = out[above + i - one]
+            end
+            v = v + nearest(a, b, c)
+        end
+        add(change out, low_bits(v, 8))
+    end
 end
 
 -- (Paeth's guess: whichever of left, above and above left is nearest to left + above - above
@@ -202,12 +259,20 @@ function from_85(d: list of byte) returns list of byte
         if c is 126 then
             leave
         else if c is 122 and n is 0 then
-            out = out & bytes([0, 0, 0, 0])
+            repeat 4 times
+                add(change out, 0)
+            end
         else if c >= 33 and c <= 117 then
             v = v * 85 + c - 33
             n = n + 1
             if n is 5 then
-                out = out & bytes_of_big(low_bits(v, 32), 4)
+                -- (A byte at a time: joined on as four, all that's unpacked so far would be
+                -- written out again for each four.)
+                let four = low_bits(v, 32)
+                add(change out, four div 16777216)
+                add(change out, four div 65536 mod 256)
+                add(change out, four div 256 mod 256)
+                add(change out, four mod 256)
                 v = 0
                 n = 0
             end

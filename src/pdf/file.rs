@@ -1,7 +1,8 @@
 //! A PDF file. The way round it (its tables of where things are, or the whole of it looked
 //! through when they're damaged), its things by their numbers, its lock and its pages are
 //! worked out by the program in Bravo `pdf.bravo`. Here: the open file as that keeps it, and
-//! what it gives made into what the drawing takes (`Obj`), each thing once.
+//! what it gives made into what the drawing takes (`Obj`), each thing once; and a stream's
+//! bytes with their packing undone, which the program does too (`unpack.bravo`).
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -9,9 +10,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use super::filter;
 use super::obj::{Dict, Obj};
-use crate::pdfpart::{ask, change, Value};
+use crate::pdfpart::{ask, change, choice_of, record_of, Counted, Items, Value};
 
 #[derive(Clone)]
 pub struct Page {
@@ -70,6 +70,72 @@ fn letters(v: &Value) -> Vec<u8> {
 
 fn dict(data: &[u8], v: &Value) -> Dict {
     Dict(v.items().iter().map(|p| (letters(p.field(0).unwrap_or(&Value::Nothing)), p.field(1).map_or(Obj::Null, |t| obj(data, t)))).collect())
+}
+
+/// A name's letters as the program keeps them: a letter for each byte.
+fn lettered(b: &[u8]) -> Value {
+    Value::Text(Counted::new(b.iter().map(|c| *c as char).collect::<String>()))
+}
+
+/// A thing of the drawing's as the program takes it: the other way from `obj`. (None: the
+/// program has no such kinds of thing, which can't be.)
+fn thing(o: &Obj) -> Option<Value> {
+    let choice = choice_of("Thing")?;
+    let case = |which: u16, held: Vec<Value>| Value::Case(choice, which, if held.is_empty() { None } else { Some(Counted::new(Items(held))) });
+    Some(match o {
+        Obj::Null => case(0, Vec::new()),
+        Obj::Bool(b) => case(1, vec![Value::Truth(*b)]),
+        Obj::Int(n) => case(2, vec![Value::Whole(*n)]),
+        Obj::Real(x) => case(3, vec![Value::Number(*x as f64)]),
+        Obj::Name(n) => case(4, vec![lettered(n)]),
+        Obj::Str(s) => case(5, vec![Value::of_bytes(s.clone())]),
+        Obj::Array(a) => case(6, vec![Value::of_items(a.iter().map(thing).collect::<Option<Vec<_>>>()?)]),
+        Obj::Dict(d) => case(7, vec![pairs(d)?]),
+        Obj::Stream(d, bytes) => case(9, vec![pairs(d)?, Value::of_bytes(bytes.clone())]),
+        Obj::Ref(n, g) => case(10, vec![Value::Whole(*n as i64), Value::Whole(*g as i64)]),
+    })
+}
+
+/// A dictionary as the program takes one.
+fn pairs(d: &Dict) -> Option<Value> {
+    let pair = record_of("Pair")?;
+    Some(Value::of_items(d.0.iter().map(|(k, v)| Some(Value::Record(pair, Counted::new(Items(vec![lettered(k), thing(v)?]))))).collect::<Option<Vec<_>>>()?))
+}
+
+/// The packings of a stream as (name, details), in order.
+fn packings(d: &Dict) -> Vec<(Vec<u8>, Option<Dict>)> {
+    let f = d.get("Filter").or_else(|| d.get("F"));
+    let p = d.get("DecodeParms").or_else(|| d.get("DP"));
+    let names: Vec<Vec<u8>> = match f {
+        Some(Obj::Name(n)) => vec![n.clone()],
+        Some(Obj::Array(a)) => a.iter().filter_map(|o| o.as_name().map(|n| n.to_vec())).collect(),
+        _ => Vec::new(),
+    };
+    let parms: Vec<Option<Dict>> = match p {
+        Some(Obj::Dict(d)) => vec![Some(d.clone())],
+        Some(Obj::Array(a)) => a.iter().map(|o| o.as_dict().cloned()).collect(),
+        _ => Vec::new(),
+    };
+    names.into_iter().enumerate().map(|(i, n)| (n, parms.get(i).cloned().flatten())).collect()
+}
+
+/// The packings the program undoes; any other is a picture's own (JPEG, fax, JBIG2, JPEG 2000).
+const UNDONE: [&[u8]; 11] = [b"FlateDecode", b"Fl", b"LZWDecode", b"LZW", b"ASCII85Decode", b"A85", b"ASCIIHexDecode", b"AHx", b"RunLengthDecode", b"RL", b"Crypt"];
+
+/// A stream's bytes with its packing undone as far as the first picture's own packing, which
+/// is given with its details if there is one. The unpacking is the program's
+/// (`unpack.bravo`: deflate with what a predictor took away put back, LZW, the two ways of
+/// bytes as letters, runs); which packing is left is said here, by the same rule.
+pub fn unpacked(d: &Dict, data: &[u8]) -> (Vec<u8>, Option<(Vec<u8>, Option<Dict>)>) {
+    let left = packings(d).into_iter().find(|(name, _)| !UNDONE.contains(&name.as_slice()));
+    // (Nothing packed it, or nothing the program undoes comes first: the bytes as they are.)
+    if packings(d).first().is_none_or(|(name, _)| !UNDONE.contains(&name.as_slice())) {
+        return (data.to_vec(), left);
+    }
+    match pairs(d).and_then(|about| ask("unpacked_by", vec![about, Value::of_bytes(data.to_vec())])) {
+        Some(said) => (said.field(0).map_or(Vec::new(), |b| b.bytes().to_vec()), left),
+        None => (data.to_vec(), left),
+    }
 }
 
 fn four(v: Option<&Value>) -> [f32; 4] {
@@ -164,7 +230,7 @@ impl PdfFile {
                         d2.set(k, r);
                     }
                 }
-                let (data, _) = filter::decode(&d2, &raw);
+                let (data, _) = unpacked(&d2, &raw);
                 Some((d2, data))
             }
             _ => None,
