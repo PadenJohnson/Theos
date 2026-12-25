@@ -7841,7 +7841,9 @@ every time. Some things became simpler on the way:
   are the short ones wherever the number or the distance in them fits a byte.
 
 **Is it still right?** The whole of `bravotest` passes, and made sure of (`BRAVO_SURE=1`: nothing
-left past a frame), on ARM. **A PC's machine code goes through the same checks here now**, which it
+left past a frame), on ARM; and in the build that watches (what the maker of machine code goes by
+held to what's really there, at every instruction) the language's checks and those of the input
+devices, partition tables and the eighteen small parts. **A PC's machine code goes through the same checks here now**, which it
 never could before: `bravotest` is built as a PC program (`x86_64-unknown-linux-musl`, linked by
 Rust's own linker) and run by `qemu-x86_64`, Debian's emulator for programs, about 25 times slower:
 
