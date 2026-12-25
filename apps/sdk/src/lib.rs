@@ -307,6 +307,11 @@ pub fn parallel(n: usize, f: &(dyn Fn(usize) + Sync)) {
 pub mod cpu {
     //! The kernel's clock, read here without a call.
 
+    /// Whether it can be read at once (always: the kernel measured it before any app ran).
+    pub fn us_known() -> bool {
+        true
+    }
+
     /// Microseconds on the processor's counter.
     #[cfg(target_arch = "x86_64")]
     pub fn now_us() -> u64 {

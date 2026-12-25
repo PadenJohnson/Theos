@@ -69,9 +69,12 @@ mod html;
 mod icons;
 #[allow(dead_code)]
 mod paint;
+#[path = "../../../src/partrun.rs"]
+mod partrun;
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/pdf/mod.rs"]
 pub mod pdf;
+mod pdfpart;
 #[allow(dead_code)]
 mod pdfui;
 #[allow(dead_code)]
