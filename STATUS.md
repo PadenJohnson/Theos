@@ -108,6 +108,16 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The Settings window's pages in Bravo** (25 December, afternoon; not tried on a real
+  computer): what's on each of its eleven pages, where, and what a press on it asks for is
+  laid out by a part now: 1,180 of the window's 2,124 lines of Rust. What's left gathers
+  what the kernel knows for the part, draws what it lists and carries out a press. It is
+  **not an app of its own yet**, which the to-do list had said: that waits for permissions.
+  Held to the Rust on 33,000 made-up windows (2.3 million things on their pages); of 720
+  mistakes planted at places picked by chance 706 are caught, and the other 14 change
+  nothing; both kernels' pictures of every page are the same dot for dot. A picture of the
+  window takes 12 ms where it took 10 (in the test machine), after two things that made it
+  slower were found and put right.
 - **BitLocker's unlocking and audio CDs in Bravo** (25 December; not tried on a real
   computer): the last two readers of drives that were Rust, 884 lines of it gone and 283 there
   now. **Every file system Theos knows is Bravo's.** BitLocker held to the Rust on 900 made-up
@@ -992,7 +1002,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    Rust's, a fifth with the diffuser); (b) the PDF reader's file structure, its locks and saving (done,
    24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
    and writing new PDFs, 480); (c) Settings,
-   then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
+   then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
+   part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
+   changes, the drawing, and its becoming an app of its own, which waits for permissions;
+   then Files, whose window isn't a list of things yet, so it's written anew and held to
+   the old one by its pictures); (d) the devices' protocols
    (keyboards', mice's, touchpads' and controllers' reports done, 24 December; left:
    Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
    films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
