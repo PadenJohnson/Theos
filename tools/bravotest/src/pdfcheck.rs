@@ -151,6 +151,37 @@ fn pieces() -> Result<usize, String> {
             return Err(format!("{}: left {:?}, not {:?}", about, is_left, left.map(|l| l.0)));
         }
     }
+    // (25 December, night) Bytes as letters whose last group is short, with letters that aren't any
+    // (the ones just past the last that is, among them); and what a predictor took away, a
+    // first row of each kind, whole rows and one cut short.
+    for k in 0..8000 {
+        let (about, packed) = if k % 2 == 0 {
+            let plain: Vec<u8> = (0..1 + d.below(11)).map(|_| d.next() as u8).collect();
+            let mut packed = ascii85(&plain, d.below(2) == 0);
+            if d.below(3) == 0 {
+                let at = d.below(packed.len() as u64) as usize;
+                packed[at] = *d.pick(&[118u8, 119, 121, 122, 32, 10, 126, 33, 117]);
+            }
+            (String::from("<</Filter /ASCII85Decode>>"), packed)
+        } else {
+            let (colours, bits, across) = (1 + d.below(4) as usize, *d.pick(&[1usize, 4, 8, 8, 16]), 1 + d.below(12) as usize);
+            let long = (colours * bits * across).div_ceil(8);
+            let mut plain = Vec::new();
+            for row in 0..1 + d.below(5) {
+                plain.push(if row == 0 { (k / 2 % 6) as u8 } else { d.below(6) as u8 });
+                plain.extend((0..long).map(|_| if d.below(4) == 0 { 0 } else { d.next() as u8 }));
+            }
+            if d.below(5) == 0 {
+                plain.truncate(d.below(plain.len() as u64 + 1) as usize);
+            }
+            (format!("<</Filter /FlateDecode /DecodeParms <</Predictor 15 /Colors {} /BitsPerComponent {} /Columns {}>>>>", colours, bits, across), stored(&plain))
+        };
+        let mut lx = old_obj::Lexer::new(about.as_bytes(), 0);
+        let Some(old_obj::Obj::Dict(dict)) = lx.obj() else { return Err(String::from("the test's own dictionary")) };
+        let Ok((was, _)) = std::panic::catch_unwind(|| filter::decode(&dict, &packed)) else { continue };
+        let Some(v) = ask_values("pieces", "unpacked_as", vec![bytes(about.as_bytes()), bytes(&packed)]) else { return Err(format!("more, round {}: {} not unpacked", k, about)) };
+        same(&format!("more, round {}: {} of {:?}", k, about, packed), was, v.field(0).map(|b| b.bytes().to_vec()))?;
+    }
     Ok(tried)
 }
 

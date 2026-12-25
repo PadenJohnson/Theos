@@ -2940,6 +2940,9 @@ mod pdfpart {
     pub fn record_of(name: &str) -> Option<u32> {
         crate::host_parts::record_of("pdf", name)
     }
+    pub fn choice_of(name: &str) -> Option<u16> {
+        crate::host_parts::choice_of("pdf", name)
+    }
 }
 #[allow(dead_code)]
 mod pdf_new;

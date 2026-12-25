@@ -5,8 +5,6 @@
 pub mod edit;
 #[path = "../../../../src/pdf/file.rs"]
 pub mod file;
-#[path = "../../../../src/pdf/filter.rs"]
-pub mod filter;
 #[path = "../../../../src/pdf/obj.rs"]
 pub mod obj;
 /// (Only the packing, which a photo's dots go through.)

@@ -223,6 +223,14 @@ pub fn change_here(part: &str, function: &str, args: Vec<Value>) -> (Option<Valu
     (said.ok(), now.into_iter().next())
 }
 
+/// Where a choice is among a part's choices (the PDF reader's `Thing`).
+#[allow(dead_code)]
+pub fn choice_of(part: &str, choice: &str) -> Option<u16> {
+    let p = held(part)?;
+    let at = p.borrow().0.choices.iter().position(|x| x.name == choice).map(|x| x as u16);
+    at
+}
+
 /// Where a record is among a part's records (acpitest's).
 #[allow(dead_code)]
 pub fn record_of(part: &str, record: &str) -> Option<u32> {
