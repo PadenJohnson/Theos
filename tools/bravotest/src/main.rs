@@ -177,6 +177,12 @@ fn owned(score: &mut Score) {
 
 struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
+/// The memory held now, as a number that may be under nought: memory taken while nothing was
+/// counted (a timing) and given back while it was takes the count down with nothing having
+/// taken it up, so only what it changes by means anything.
+fn live() -> isize {
+    LIVE.load(Relaxed) as isize
+}
 /// Whether memory is counted: off for `bravotest engine`, which times things as the kernel
 /// runs them, counting nothing of the kind (an atomic sum on every piece of memory cost the
 /// fuzzy matching a twentieth of its time).
@@ -240,10 +246,10 @@ struct Out {
     /// Stop the program after it has been asked this many more times whether to carry on.
     asks: Option<u32>,
     /// The most memory this whole tool may hold while the program runs.
-    memory: usize,
+    memory: isize,
     /// The lowest the stack was seen to reach (and the most memory held).
     lowest: usize,
-    most: usize,
+    most: isize,
     /// Frames a program that draws has asked for, and its paper's size.
     frames: u32,
     paper: (i64, i64),
@@ -319,13 +325,13 @@ impl Out {
     }
 
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: LIVE.load(Relaxed) + memory, lowest: usize::MAX, most: 0, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: live().saturating_add(memory as isize), lowest: usize::MAX, most: isize::MIN, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
         let here = 0u8;
         self.lowest = self.lowest.min(std::hint::black_box(&here) as *const u8 as usize);
-        self.most = self.most.max(LIVE.load(Relaxed));
+        self.most = self.most.max(live());
     }
 }
 
@@ -350,7 +356,7 @@ impl Host for Out {
     }
     fn room(&mut self, bytes: usize) -> bool {
         self.mark();
-        LIVE.load(Relaxed).saturating_add(bytes) <= self.memory
+        live().saturating_add(bytes as isize) <= self.memory
     }
     /// A sub-language's function that a host does (`graphics`): there's no picture here, so
     /// what was asked for is written down as a line among what the program shows, and
@@ -1392,9 +1398,9 @@ fn from_files(score: &mut Score) {
         // some of the counting of who holds what; a count gone wrong would show here, or
         // as memory given back twice. Run once before, for whatever is made once.)
         let held = |limits: Limits| {
-            let before = LIVE.load(Relaxed);
+            let before = live();
             drop(told_how(&source, true, &answers, limits));
-            LIVE.load(Relaxed) as isize - before as isize
+            live() - before
         };
         let (with, without) = (held(Limits::default()), held(Limits { native: false, ..Limits::default() }));
         score.check(&format!("{}: nothing is left held when it's over", name), with == 0 && without == 0, || format!("{} bytes more are held after it with machine code, {} without", with, without));
@@ -1454,9 +1460,9 @@ fn from_files(score: &mut Score) {
         }
         let (with, without) = (told_how(&source, true, &answers, Limits::default()).0, told_how(&source, true, &answers, Limits { native: false, ..Limits::default() }).0);
         score.check(&format!("{}: the same with machine code as without", name), with == without, || differ(&without, &with));
-        let before = LIVE.load(Relaxed);
+        let before = live();
         drop(told_how(&source, true, &answers, Limits::default()));
-        let held = LIVE.load(Relaxed) as isize - before as isize;
+        let held = live() - before;
         score.check(&format!("{}: nothing is left held when it's over", name), held == 0, || format!("{} bytes more are held after it", held));
     }
     for (name, path, source) in programs("step") {
@@ -1597,9 +1603,9 @@ fn no_room(score: &mut Score) {
     for (name, source) in shapes {
         let mut out = Out::new(24 << 20);
         out.until = Some(Instant::now() + Duration::from_secs(30));
-        let before = LIVE.load(Relaxed);
+        let before = live();
         let got = outcome(source, Limits::default(), &mut out);
-        let took = out.most.saturating_sub(before);
+        let took = (out.most.saturating_sub(before)).max(0) as usize;
         let ok = matches!(&got, Ok(Some(s)) if s.message.contains("no memory left") && s.line > 0) && took <= (26 << 20);
         score.check(&format!("no memory left: {} (took {} MiB of 24)", name, took >> 20), ok, || match got {
             Ok(Some(s)) => format!("line {}: {}", s.line, s.message),
@@ -1627,9 +1633,9 @@ fn no_room(score: &mut Score) {
     let big = format!("function big(n: whole) returns text\n    var t = \"abcdefgh\"\n    repeat 12 times\n        t = t & t\n    end\n    return t\nend\nfunction main()\n{}    let all = from n in numbers select big(n)\n    show count(all)\nend\n", numbers);
     let mut out = Out::new(24 << 20);
     out.until = Some(Instant::now() + Duration::from_secs(60));
-    let before = LIVE.load(Relaxed);
+    let before = live();
     let got = outcome(&big, Limits::default(), &mut out);
-    let took = out.most.saturating_sub(before);
+    let took = (out.most.saturating_sub(before)).max(0) as usize;
     let ok = matches!(&got, Ok(Some(s)) if s.message.contains("no memory left") && s.line > 0) && took <= (30 << 20) && (out.shared > 0 || cores < 2);
     score.check(&format!("no memory left: a question shared out over {} cores (took {} MiB of 24)", cores, took >> 20), ok, || match got {
         Ok(Some(s)) => format!("line {}: {} ({} shared)", s.line, s.message, out.shared),
