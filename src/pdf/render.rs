@@ -12,6 +12,7 @@ use super::fonts::PdfFont;
 use super::func::Func;
 use super::obj::{Dict, Lexer, Obj, Tok};
 use crate::gfx::{mix, Canvas};
+use crate::pdfpart::Value;
 use crate::raster::Raster;
 use crate::fontfile::OutlineBuilder;
 
@@ -1455,7 +1456,9 @@ pub fn decode_image(file: &PdfFile, o: &Obj, res: &Dict) -> Option<Img> {
             let flag = |k: &str| matches!(p.get(k).map(|o| file.resolve(o)), Some(Obj::Bool(true)));
             let cols = int("Columns", 1728).max(1) as usize;
             let rows = int("Rows", h as i64).max(0) as usize;
-            data = super::ccitt::decode(&data, int("K", 0), cols, rows.max(h), flag("BlackIs1"), flag("EncodedByteAlign"));
+            // (A fax picture: unpacked by the reader's program in Bravo, `fax.bravo`.)
+            let asked = alloc::vec![Value::of_bytes(data), Value::Whole(int("K", 0)), Value::Whole(cols as i64), Value::Whole(rows.max(h) as i64), Value::Truth(flag("BlackIs1")), Value::Truth(flag("EncodedByteAlign"))];
+            data = crate::pdfpart::ask("fax", asked).map_or(Vec::new(), |v| v.bytes().to_vec());
             left = None;
         }
     }

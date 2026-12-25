@@ -1,0 +1,937 @@
+-- Fax pictures (CCITT Group 3, in one and two dimensions, and Group 4): the black-and-white
+-- pictures many scanned PDFs are made of, unpacked to rows of dots, eight to a byte.
+--
+-- One of the PDF reader's files, asked by `src/pdf/render.rs` when a page's picture is packed
+-- this way. What comes out is what Theos's Rust gave until 25 December 2026, for every run of
+-- bytes whole or damaged (`tools/bravotest` holds it to that); how it's found is quicker: a
+-- run's code is looked up by the next thirteen bits, where the Rust tried every code of every
+-- length, and a row's black is painted a byte at a time.
+
+use machine
+
+-- The codes for runs of white and of black, and the long runs' that both share: for each its
+-- bits, how many they are, and the run it stands for (up to 63 ends a run; the others, in
+-- sixty-fours, go before one that does).
+let white_codes = [
+    53,
+    8,
+    0,
+    7,
+    6,
+    1,
+    7,
+    4,
+    2,
+    8,
+    4,
+    3,
+    11,
+    4,
+    4,
+    12,
+    4,
+    5,
+    14,
+    4,
+    6,
+    15,
+    4,
+    7,
+    19,
+    5,
+    8,
+    20,
+    5,
+    9,
+    7,
+    5,
+    10,
+    8,
+    5,
+    11,
+    8,
+    6,
+    12,
+    3,
+    6,
+    13,
+    52,
+    6,
+    14,
+    53,
+    6,
+    15,
+    42,
+    6,
+    16,
+    43,
+    6,
+    17,
+    39,
+    7,
+    18,
+    12,
+    7,
+    19,
+    8,
+    7,
+    20,
+    23,
+    7,
+    21,
+    3,
+    7,
+    22,
+    4,
+    7,
+    23,
+    40,
+    7,
+    24,
+    43,
+    7,
+    25,
+    19,
+    7,
+    26,
+    36,
+    7,
+    27,
+    24,
+    7,
+    28,
+    2,
+    8,
+    29,
+    3,
+    8,
+    30,
+    26,
+    8,
+    31,
+    27,
+    8,
+    32,
+    18,
+    8,
+    33,
+    19,
+    8,
+    34,
+    20,
+    8,
+    35,
+    21,
+    8,
+    36,
+    22,
+    8,
+    37,
+    23,
+    8,
+    38,
+    40,
+    8,
+    39,
+    41,
+    8,
+    40,
+    42,
+    8,
+    41,
+    43,
+    8,
+    42,
+    44,
+    8,
+    43,
+    45,
+    8,
+    44,
+    4,
+    8,
+    45,
+    5,
+    8,
+    46,
+    10,
+    8,
+    47,
+    11,
+    8,
+    48,
+    82,
+    8,
+    49,
+    83,
+    8,
+    50,
+    84,
+    8,
+    51,
+    85,
+    8,
+    52,
+    36,
+    8,
+    53,
+    37,
+    8,
+    54,
+    88,
+    8,
+    55,
+    89,
+    8,
+    56,
+    90,
+    8,
+    57,
+    91,
+    8,
+    58,
+    74,
+    8,
+    59,
+    75,
+    8,
+    60,
+    50,
+    8,
+    61,
+    51,
+    8,
+    62,
+    52,
+    8,
+    63,
+    27,
+    5,
+    64,
+    18,
+    5,
+    128,
+    23,
+    6,
+    192,
+    55,
+    7,
+    256,
+    54,
+    8,
+    320,
+    55,
+    8,
+    384,
+    100,
+    8,
+    448,
+    101,
+    8,
+    512,
+    104,
+    8,
+    576,
+    103,
+    8,
+    640,
+    204,
+    9,
+    704,
+    205,
+    9,
+    768,
+    210,
+    9,
+    832,
+    211,
+    9,
+    896,
+    212,
+    9,
+    960,
+    213,
+    9,
+    1024,
+    214,
+    9,
+    1088,
+    215,
+    9,
+    1152,
+    216,
+    9,
+    1216,
+    217,
+    9,
+    1280,
+    218,
+    9,
+    1344,
+    219,
+    9,
+    1408,
+    152,
+    9,
+    1472,
+    153,
+    9,
+    1536,
+    154,
+    9,
+    1600,
+    24,
+    6,
+    1664,
+    155,
+    9,
+    1728,
+]
+let black_codes = [
+    55,
+    10,
+    0,
+    2,
+    3,
+    1,
+    3,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    4,
+    3,
+    4,
+    5,
+    2,
+    4,
+    6,
+    3,
+    5,
+    7,
+    5,
+    6,
+    8,
+    4,
+    6,
+    9,
+    4,
+    7,
+    10,
+    5,
+    7,
+    11,
+    7,
+    7,
+    12,
+    4,
+    8,
+    13,
+    7,
+    8,
+    14,
+    24,
+    9,
+    15,
+    23,
+    10,
+    16,
+    24,
+    10,
+    17,
+    8,
+    10,
+    18,
+    103,
+    11,
+    19,
+    104,
+    11,
+    20,
+    108,
+    11,
+    21,
+    55,
+    11,
+    22,
+    40,
+    11,
+    23,
+    23,
+    11,
+    24,
+    24,
+    11,
+    25,
+    202,
+    12,
+    26,
+    203,
+    12,
+    27,
+    204,
+    12,
+    28,
+    205,
+    12,
+    29,
+    104,
+    12,
+    30,
+    105,
+    12,
+    31,
+    106,
+    12,
+    32,
+    107,
+    12,
+    33,
+    210,
+    12,
+    34,
+    211,
+    12,
+    35,
+    212,
+    12,
+    36,
+    213,
+    12,
+    37,
+    214,
+    12,
+    38,
+    215,
+    12,
+    39,
+    108,
+    12,
+    40,
+    109,
+    12,
+    41,
+    218,
+    12,
+    42,
+    219,
+    12,
+    43,
+    84,
+    12,
+    44,
+    85,
+    12,
+    45,
+    86,
+    12,
+    46,
+    87,
+    12,
+    47,
+    100,
+    12,
+    48,
+    101,
+    12,
+    49,
+    82,
+    12,
+    50,
+    83,
+    12,
+    51,
+    36,
+    12,
+    52,
+    55,
+    12,
+    53,
+    56,
+    12,
+    54,
+    39,
+    12,
+    55,
+    40,
+    12,
+    56,
+    88,
+    12,
+    57,
+    89,
+    12,
+    58,
+    43,
+    12,
+    59,
+    44,
+    12,
+    60,
+    90,
+    12,
+    61,
+    102,
+    12,
+    62,
+    103,
+    12,
+    63,
+    15,
+    10,
+    64,
+    200,
+    12,
+    128,
+    201,
+    12,
+    192,
+    91,
+    12,
+    256,
+    51,
+    12,
+    320,
+    52,
+    12,
+    384,
+    53,
+    12,
+    448,
+    108,
+    13,
+    512,
+    109,
+    13,
+    576,
+    74,
+    13,
+    640,
+    75,
+    13,
+    704,
+    76,
+    13,
+    768,
+    77,
+    13,
+    832,
+    114,
+    13,
+    896,
+    115,
+    13,
+    960,
+    116,
+    13,
+    1024,
+    117,
+    13,
+    1088,
+    118,
+    13,
+    1152,
+    119,
+    13,
+    1216,
+    82,
+    13,
+    1280,
+    83,
+    13,
+    1344,
+    84,
+    13,
+    1408,
+    85,
+    13,
+    1472,
+    90,
+    13,
+    1536,
+    91,
+    13,
+    1600,
+    100,
+    13,
+    1664,
+    101,
+    13,
+    1728,
+]
+let shared_codes = [
+    8,
+    11,
+    1792,
+    12,
+    11,
+    1856,
+    13,
+    11,
+    1920,
+    18,
+    12,
+    1984,
+    19,
+    12,
+    2048,
+    20,
+    12,
+    2112,
+    21,
+    12,
+    2176,
+    22,
+    12,
+    2240,
+    23,
+    12,
+    2304,
+    28,
+    12,
+    2368,
+    29,
+    12,
+    2432,
+    30,
+    12,
+    2496,
+    31,
+    12,
+    2560,
+]
+
+-- A fax's bytes being read, and how many bits of them have been.
+record Fax
+    d: list of byte
+    at: whole
+end
+
+-- A list of so many noughts, four bytes each (so many being a power of two).
+function noughts(how_many: whole) returns list of int32
+    var out = int32s([0])
+    while count(out) < how_many
+        out = out & out
+    end
+    return out
+end
+
+-- For every run of thirteen bits, the code they begin with: its length times 4096 and its
+-- run (0: no code). The shortest code that fits is the one, as it was for the Rust, which
+-- tried the lengths in turn.
+function looked_up(codes: list of whole) returns list of int32
+    var found = noughts(8192)
+    let all = codes & shared_codes
+    for k from 0 to count(all) div 3 - 1
+        let long = all[3 * k + 2]
+        let from = shift_left(all[3 * k + 1], 13 - long)
+        for v from from to from + shift_left(1, 13 - long) - 1
+            let had = found[v + 1]
+            if had is 0 or had div 4096 > long then
+                found[v + 1] = long * 4096 + all[3 * k + 3]
+            end
+        end
+    end
+    return found
+end
+
+-- The next `long` bits (thirteen at the most) without taking them; past the end they're noughts.
+function peek(b: Fax, long: whole) returns whole
+    let k = b.at div 8
+    var v = 0
+    for j from 1 to 3
+        v = v * 256
+        if k + j <= count(b.d) then
+            v = v + b.d[k + j]
+        end
+    end
+    return low_bits(shift_right(v, 24 - long - b.at mod 8), long)
+end
+
+function done(b: Fax) returns truth
+    return b.at >= count(b.d) * 8
+end
+
+-- An end-of-line code (eleven noughts or more, then a one) passed over, if one is here.
+function end_of_line(change b: Fax) returns truth
+    if peek(b, 11) is not 0 then
+        return false
+    end
+    var p = b.at + 11
+    while p < count(b.d) * 8
+        let bit = low_bits(shift_right(b.d[p div 8 + 1], 7 - p mod 8), 1)
+        p = p + 1
+        if bit is 1 then
+            b.at = p
+            return true
+        end
+    end
+    b.at = p
+    return true
+end
+
+-- The length of one run (long runs' codes, then one that ends it); nothing where the bits
+-- are no code.
+function run(change b: Fax, found: list of int32) returns maybe whole
+    var all = 0
+    while true
+        let code = found[peek(b, 13) + 1]
+        if code is 0 then
+            return nothing
+        end
+        b.at = b.at + code div 4096
+        all = all + code mod 4096
+        if code mod 4096 < 64 then
+            return all
+        end
+    end
+    return nothing
+end
+
+-- How the next piece of a row is said: 0 passing over, 1 two runs written out, 2 no code at
+-- all, or 10 and how far left or right of the row above (7 to 13).
+function mode(change b: Fax) returns whole
+    let seven = peek(b, 7)
+    if seven >= 64 then
+        b.at = b.at + 1
+        return 10
+    end
+    let three = seven div 16
+    if three is 3 then
+        b.at = b.at + 3
+        return 11
+    end
+    if three is 2 then
+        b.at = b.at + 3
+        return 9
+    end
+    if three is 1 then
+        b.at = b.at + 3
+        return 1
+    end
+    if seven div 8 is 1 then
+        b.at = b.at + 4
+        return 0
+    end
+    if seven div 2 is 3 then
+        b.at = b.at + 6
+        return 12
+    end
+    if seven div 2 is 2 then
+        b.at = b.at + 6
+        return 8
+    end
+    if seven is 3 then
+        b.at = b.at + 7
+        return 13
+    end
+    if seven is 2 then
+        b.at = b.at + 7
+        return 7
+    end
+    return 2
+end
+
+-- Rows of bytes joined into one, two by two (one after another would copy what's joined so
+-- far for each row).
+function joined(rows: list of list of byte) returns list of byte
+    var now = rows
+    while count(now) > 1
+        var fewer: list of list of byte = []
+        var k = 1
+        while k < count(now)
+            add(change fewer, now[k] & now[k + 1])
+            k = k + 2
+        end
+        if k is count(now) then
+            add(change fewer, now[k])
+        end
+        now = fewer
+    end
+    if count(now) is 0 then
+        return bytes([])
+    end
+    return now[1]
+end
+
+-- So many bytes, all the same.
+function all_of(how_many: whole, value: whole) returns list of byte
+    if how_many <= 0 then
+        return bytes([])
+    end
+    var out = bytes([value])
+    while count(out) * 2 <= how_many
+        out = out & out
+    end
+    if count(out) < how_many then
+        out = out & bytes_at(out, 1, how_many - count(out))
+    end
+    return out
+end
+
+-- The dots from `from` up to `to` made black in a row.
+function painted(change dots: list of byte, from: whole, to: whole)
+    if from >= to then
+        return
+    end
+    let first = from div 8
+    let last = (to - 1) div 8
+    -- (The bits of a byte from one dot on, and up to another.)
+    let from_on = shift_right(255, from mod 8)
+    let up_to = low_bits(shift_left(255, 7 - (to - 1) mod 8), 8)
+    if first is last then
+        dots[first + 1] = bits_or(dots[first + 1], bits_and(from_on, up_to))
+        return
+    end
+    dots[first + 1] = bits_or(dots[first + 1], from_on)
+    for k from first + 1 to last - 1
+        dots[k + 1] = 255
+    end
+    dots[last + 1] = bits_or(dots[last + 1], up_to)
+end
+
+-- A fax picture unpacked to rows of `across` dots, eight to a byte, the first dot the top
+-- bit: a set bit is white, or black if `black_is_one`. `k` under 0 is Group 4, 0 Group 3 in
+-- one dimension, over 0 Group 3 in two; `down` rows are wanted (0: as many as there are).
+function fax(d: list of byte, k: whole, across: whole, down: whole, black_is_one: truth, byte_rows: truth) returns list of byte
+    let wide = min(max(across, 1), 20000)
+    let stride = (wide + 7) div 8
+    var most = 20000
+    if down > 0 then
+        most = down
+    end
+    let whites = looked_up(white_codes)
+    let blacks = looked_up(black_codes)
+    var made: list of list of byte = []
+    var b = Fax(d: d, at: 0)
+    -- Where the row above changes colour (it starts all white).
+    var above = [wide, wide]
+    var rows = 0
+    while rows < most and not done(b)
+        if byte_rows and k < 0 then
+            b.at = (b.at + 7) div 8 * 8
+        end
+        -- Group 3: there may be end-of-line codes; in two dimensions a bit then says which
+        -- way the row is written.
+        var two = k < 0
+        if k >= 0 then
+            let had = end_of_line(change b)
+            if k > 0 then
+                two = peek(b, 1) is 0
+                b.at = b.at + 1
+            end
+            if not had and done(b) then
+                leave
+            end
+        else if peek(b, 12) is 1 then
+            -- (The end of a Group 4 picture.)
+            leave
+        end
+        var now: list of whole = []
+        var good = true
+        if two then
+            var a0 = -1
+            var on_white = true
+            while a0 < wide
+                -- The first change in the row above right of where this row has got to, of
+                -- the other colour (the odd ones are where black begins).
+                var i = 1
+                while i <= count(above) and (above[i] <= a0 or (i mod 2 is 1) is not on_white)
+                    i = i + 1
+                end
+                var b1 = wide
+                var b2 = wide
+                if i <= count(above) then
+                    b1 = above[i]
+                end
+                if i + 1 <= count(above) then
+                    b2 = above[i + 1]
+                end
+                let how = mode(change b)
+                if how is 0 then
+                    a0 = b2
+                else if how is 1 then
+                    var first_run: maybe whole = nothing
+                    var second_run: maybe whole = nothing
+                    if on_white then
+                        first_run = run(change b, whites)
+                        second_run = run(change b, blacks)
+                    else
+                        first_run = run(change b, blacks)
+                        second_run = run(change b, whites)
+                    end
+                    if first_run is nothing or second_run is nothing then
+                        good = false
+                        leave
+                    end
+                    let a1 = min(max(a0, 0) + (first_run or else 0), wide)
+                    let a2 = min(a1 + (second_run or else 0), wide)
+                    add(change now, a1)
+                    add(change now, a2)
+                    a0 = a2
+                else if how is 2 then
+                    good = false
+                    leave
+                else
+                    let a1 = min(max(b1 + how - 10, 0), wide)
+                    add(change now, a1)
+                    a0 = a1
+                    on_white = not on_white
+                end
+            end
+        else
+            var x = 0
+            var on_white = true
+            while x < wide
+                var long: maybe whole = nothing
+                if on_white then
+                    long = run(change b, whites)
+                else
+                    long = run(change b, blacks)
+                end
+                if long is nothing then
+                    good = false
+                    leave
+                end
+                x = min(x + (long or else 0), wide)
+                add(change now, x)
+                on_white = not on_white
+            end
+        end
+        -- The row painted: black from each odd change to the next.
+        var dots = all_of(stride, 0)
+        var x = 0
+        var black = false
+        for each change_at in now & [wide]
+            let c = min(change_at, wide)
+            if black then
+                painted(change dots, x, c)
+            end
+            x = max(x, c)
+            black = not black
+        end
+        if black_is_one then
+            add(change made, dots)
+        else
+            add(change made, bytes_xor(dots, all_of(stride, 255)))
+        end
+        rows = rows + 1
+        if not good then
+            leave
+        end
+        above = now & [wide, wide]
+    end
+    var out = joined(made)
+    -- Rows that are missing stay white.
+    if down > 0 and count(out) < stride * down then
+        if black_is_one then
+            out = out & all_of(stride * down - count(out), 0)
+        else
+            out = out & all_of(stride * down - count(out), 255)
+        end
+    end
+    return out
+end

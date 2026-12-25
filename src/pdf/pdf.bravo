@@ -1,5 +1,6 @@
--- PDF files: one opened, its things by their numbers and its pages (`document.bravo`), and a new
--- one written from pages of others (`save.bravo`).
+-- PDF files: one opened, its things by their numbers and its pages (`document.bravo`), a new
+-- one written from pages of others (`save.bravo`), and a page's fax pictures unpacked
+-- (`fax.bravo`).
 --
 -- A program of its own, which the docs program carries ready made
 -- (`apps/docs/src/pdfpart.rs`). It's asked by `src/pdf/file.rs`, which keeps an open file as
@@ -7,4 +8,5 @@
 -- 24 December 2026 by `tools/bravotest`.
 
 use "document"
+use "fax"
 use "save"
