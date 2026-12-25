@@ -108,6 +108,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A page's streams unpacked in Bravo** (25 December, night; not tried on a real computer):
+  drawing a page no longer has unpackers of its own in Rust (241 lines gone); it asks the
+  PDF reader's program, which had them already. 587 pages drawn before and after, every
+  picture the same byte for byte. Measured: pages take 1.40 times as long to draw, 1.11
+  times leaving out one 150 MB picture. Two things the measuring found are put right (a
+  picture written as letters took twice as long as it should; the predictor's loop read
+  what it didn't need); what's left is the compiler's first item.
 - **Fax pictures in Bravo, the first of PDF drawing** (25 December, evening; not tried on a
   real computer): the black-and-white pictures scanned PDFs are made of are unpacked by the
   PDF reader's own program now. Held to the Rust on 81,000 unpackings of pictures packed
@@ -849,7 +856,9 @@ Across everything below, in this order:
      for the loop (the checksum's table loop is 41 of the processor's instructions a
      byte, a dozen of them finding the list again for each of its two reads), and a
      number read out of two, four or eight bytes in one instruction (which is also what
-     lets a bitmap be searched eight bytes at a time);
+     lets a bitmap be searched eight bytes at a time); since 25 December this is what
+     drawing a PDF's pages waits for (in the slowest page, 77% of the time is a byte read
+     out of a list or added to one, in two loops), so I'd take it first;
    - **what Rust makes for machine code**: each record, text and list a part makes is
      made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
      the values it makes and lets go of and their memory another 30%; a folder's names in
@@ -1007,9 +1016,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    opened by one word, the diffuser's sums by machine code: reading is half as quick as the
    Rust's, a fifth with the diffuser); (b) the PDF reader's file structure, its locks and saving (done,
    24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
-   of which fax pictures are done (25 December, evening: 266 lines; next the other
-   packings a picture comes in, then a page's colour functions, then Type 1 fonts, each
-   bytes or numbers in and out, held exactly; the page's instructions themselves last),
+   of which fax pictures are done (25 December, evening: 266 lines) and the other
+   packings a stream comes in (that night: 241 lines; pages take 1.4 times as long to
+   draw for it, nearly all of that one very big picture: the compiler's first item is what
+   wins it back); next a page's colour functions, then Type 1 fonts, each numbers or
+   bytes in and out, held exactly; the page's instructions themselves last),
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
