@@ -108,6 +108,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Fax pictures in Bravo, the first of PDF drawing** (25 December, evening; not tried on a
+  real computer): the black-and-white pictures scanned PDFs are made of are unpacked by the
+  PDF reader's own program now. Held to the Rust on 81,000 unpackings of pictures packed
+  all three ways, whole and damaged; 200 mistakes planted, 197 caught and the rest change
+  nothing; libtiff's own faxes drawn the same byte for byte. A scanned page's picture takes
+  about a third of a second to unpack (0.29 to 0.37 s where the Rust took 0.12 to 0.25).
 - **The Settings window's pages in Bravo** (25 December, afternoon; not tried on a real
   computer): what's on each of its eleven pages, where, and what a press on it asks for is
   laid out by a part now: 1,180 of the window's 2,124 lines of Rust. What's left gathers
@@ -1001,6 +1007,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    opened by one word, the diffuser's sums by machine code: reading is half as quick as the
    Rust's, a fifth with the diffuser); (b) the PDF reader's file structure, its locks and saving (done,
    24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
+   of which fax pictures are done (25 December, evening: 266 lines; next the other
+   packings a picture comes in, then a page's colour functions, then Type 1 fonts, each
+   bytes or numbers in and out, held exactly; the page's instructions themselves last),
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
