@@ -328,10 +328,14 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   that changed are read again.
 - **PDF**: view any PDF, add text, draw, highlight, sign with the mouse, turn/move/delete
   pages, add pages from other PDFs or photos, save and print; "PDF from photos" makes new PDFs.
-  Thick lines (new) have the corners the PDF asks for (mitred to a point, round or bevelled)
+  Thick lines have the corners the PDF asks for (mitred to a point, round or bevelled)
   and their curves are as smooth at any zoom.
-  Opens protected PDFs that have no open password, and scanned (fax-style) pages. JPEG 2000
-  and JBIG2 pictures in PDFs show as grey boxes for now.
+  Opens protected PDFs that have no open password (every way they've been locked, up to
+  AES-256), damaged ones as far as they can be made out, and scanned (fax-style) pages.
+  **PDFs made with LaTeX show every letter** (new): papers and manuals made with it had most of
+  theirs missing. Finding the way round a file, opening its locks and saving a changed one are
+  written in Theos's own language (new). JPEG 2000 and JBIG2 pictures in PDFs show as grey
+  boxes for now.
 - **Text Editor**: opens by itself for a text file (it isn't in the menu); plain text and code files, keeping their encoding and line endings; wrap,
   find and replace, bigger text, printing.
 - **Spelling**, in every app where you type: Writer, the Text Editor (on for .txt and .md

@@ -137,6 +137,7 @@ may point the other way now.)
 - [Linux's drives in Bravo from end to end, written as well as read (2026-12-24, morning)](#linuxs-drives-in-bravo-from-end-to-end-written-as-well-as-read-2026-12-24-morning)
 - [FAT and exFAT in Bravo from end to end: sticks, cards and Theos's own storage (2026-12-24, afternoon)](#fat-and-exfat-in-bravo-from-end-to-end-sticks-cards-and-theoss-own-storage-2026-12-24-afternoon)
 - [Keyboards, mice, touchpads and controllers in Bravo (2026-12-24, evening)](#keyboards-mice-touchpads-and-controllers-in-bravo-2026-12-24-evening)
+- [PDF files in Bravo: the way round one, its locks, and saving (2026-12-24, night)](#pdf-files-in-bravo-the-way-round-one-its-locks-and-saving-2026-12-24-night)
 
 **Games and 3D**
 
@@ -304,7 +305,7 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/mediatest` | The players' decoders, frame by frame and sample by sample against FFmpeg (`audio`, `video`, `native`; `alac` compares Apple Lossless at full precision), song tags (`tags`), decoding speed (`speed`; on four threads as the kernel spreads a VP9 picture's tile columns over its cores, `MT_THREADS=1` for one) |
 | `tools/videotest` | The H.264 encoder and decoder, AAC, FLAC, MP4 and AVI code against Windows' own codecs; `videotest accel <file.mp4>...` decodes through a stand-in for the graphics chip's video engine and compares |
 | `tools/cdtest` | Audio CDs (a pretend disc, sample by sample, CD-Text); `cdtest udf <image> [folder]` reads a UDF disc image (from `genisoimage -udf`, `mkudffs`) and compares every file with the folder it was made from; `cdtest ntfs <image> [folder]` does the same for an NTFS volume (from `mkntfs -F`, filled through a loop mount); `cdtest drivecheck` runs Disks' "Check real size" (`src/drivecheck.rs`) on thirty pretend drives (genuine, fakes that lose or wrap round, with a write cache, worn, write-protected) and checks each verdict and that every drive is left as it was |
-| `tools/pdftest`, `tools/doctest`, `tools/printtest` | PDF reading and writing, Word/Excel files (the spreadsheet engine: 367 checks, with the trend-line, matrix, loan and probability functions and Goal Seek against Excel's own examples, SciPy and numpy-financial; the functions added for everyday work against Excel's help; filling series; charts, sizes, borders and frozen panes kept in .xlsx files; the formula help covering exactly the functions the engine knows), printer languages |
+| `tools/pdftest`, `tools/doctest`, `tools/printtest` | PDF reading and writing (`pdftest <folder> <scale> <file.pdf>...` draws a file's pages; `pdftest check` looks at lines' joins and at a font whose letters share pieces; `bravotest pdf` holds the way round a file, its locks and saving to the Rust they were), Word/Excel files (the spreadsheet engine: 367 checks, with the trend-line, matrix, loan and probability functions and Goal Seek against Excel's own examples, SciPy and numpy-financial; the functions added for everyday work against Excel's help; filling series; charts, sizes, borders and frozen panes kept in .xlsx files; the formula help covering exactly the functions the engine knows), printer languages |
 | `tools/make-keymaps.py` | Makes `src/parts/layouts.bravo` (the 40 keyboard layouts and what each accent makes with each letter, for the kernel's keys in Bravo, `src/parts/keys.bravo`) from xkeyboard-config's layouts with `xkbcomp` and X11's `keysymdef.h`. New layouts go at the end of its list: Settings keeps the chosen one by its place |
 | `tools/edittest` | ZIP archives (16 checks: made and unpacked again, old DOS names, locked and damaged members, names that climb out), and Writer and Spreadsheets themselves (235 checks, typed through the kernel's keys in Bravo, `src/parts/keys.bravo`, as Theos types; the keyboard layouts' own checks are `tools/bravotest`'s): every control on screen, in every tab and with every menu and dialog open, at four window sizes (820x520 to 1920x1000), wholly inside the window, not on another, at least 24 pixels and with room for its words; then every tool used by clicking its own button (found by name) or pressing its keys, the result looked for in the document, Word and Excel files saved and read back, a PDF read by Theos's own PDF reader; pictures of each step go in the folder given. `edittest layout <folder>` draws one window at 1.5 and 2 times both ways (enlarged as the screen does it now, and drawn from its layout: `docs/drawing.md`'s pictures) |
 | `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 45 programs run and held against what they should show, also in the standard form (those that draw with every drawing word written down as it reaches the host); 298 mistakes each turned down with its own sentence; every sub-language's every word found in `docs/language.md`; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
@@ -450,7 +451,7 @@ Boot options (`--cmdline`):
 | `oldscale` | Settings > Size's Large and Extra large drawn small and enlarged on the way to the screen, as before, instead of at the screen's own pixels (`Canvas::scale`): for comparing |
 | `noengines`, `tryengines` | Leave the Intel graphics chip's blitter, video engine and render engine alone (`src/intelgt.rs`: nothing in `intelgt::Can` is granted); try them again although an earlier trial failed |
 | `fakeengines` | QEMU: the processor plays the Intel blitter (its commands carried out as the chip would), so the desktop is put on the screen through the blitter's path: kept in the engines' memory, sent as rectangles; and the render engine (`intel3dplay`: its 3D pipeline's commands), so its three start-up tests run and the games' and Experiments' scenes go through the chip's path, e.g. `--cmdline "fakeengines open=Mines"`. The player is slow (0.1 to 0.7 s a picture in the debug kernel on ARM under KVM), so after a few pictures the stage says `the graphics chip's pictures took long` and draws by itself again: the first screenshots are the chip's path. Open apps this way with `--arm` only: emulating a PC, one scene takes the player over 20 seconds and the guard stops the app (the start-up tests run there too) |
-| `selftest=graphics` | Graphics: OKLab and D65, a blur's spread, resizing, a mitred L through the rasteriser, a PDF's three kinds of join, a page found and flattened, glow, background blur, auto white balance, a highlight colour (logs "selftest: graphics PASSED (...)") |
+| `selftest=graphics` | Graphics: OKLab and D65, a blur's spread, resizing, a mitred L through the rasteriser, a page found and flattened, glow, background blur, auto white balance, a highlight colour (logs "selftest: graphics PASSED (...)") |
 | `selftest=sound` | Sound: a filter as its formula, BS.1770's loudness check, a tone resampled cleanly, slower at the same pitch, a click mended, everything turned up never past full (logs "selftest: sound PASSED (...)") |
 | `selftest=retouch` | The Photos editor's Fix tab and noise reduction: a spot's cover found lined up with a pattern and blended in, a cover from brighter light meeting its edge, twenty specks of dust filled, a big spot built up from patches, noise taken out (logs "selftest: retouch PASSED (...)") |
 | `selftest=experiments` | The Experiments' mathematics with this processor's vector instructions: no ink made or lost, nothing squeezed, the waves' energy kept, a pebble's rings even, a rope's links their length, a jelly's volume kept, water unsqueezed, a leopard's spots growing, Mandelbrot four at once as one at a time, the Earth's energy kept (logs "selftest: experiments PASSED (...)") |
@@ -1255,8 +1256,8 @@ For graphics (2026-12-06, later still) the core gained, and Theos uses:
   bar glides; caught in QEMU at 180 of 240 pixels on the way).
 
 `selftest=graphics` checks these with the processor's own vector instructions and cores,
-and where they're used: a hand-made PDF's mitred, round and bevelled joins by the pixels at
-a Λ's apex, a page found and flattened by the editor, glow beside a light and nothing far
+and where they're used (a hand-made PDF's mitred, round and bevelled joins too, by the pixels at
+a Λ's apex: `tools/pdftest check` since 24 December 2026): a page found and flattened by the editor, glow beside a light and nothing far
 off, background blur at the corners and not at the focus, auto white balance on 4000 K
 (-60), a highlight from an orange picture.
 
@@ -7733,6 +7734,73 @@ note typed on a USB keyboard, capitals and signs too, and pointed at with a USB 
 pretend ALPS touchpad's packets, a finger moving the pointer, two scrolling and the
 pointing stick (`testtouchpad`); two taps and a swipe on a pretend touch screen (`testtouch`).
 Not tried on real ones: the E6530's touchpad and pointing stick are this part's from now on.
+
+## PDF files in Bravo: the way round one, its locks, and saving (2026-12-24, night)
+
+The part of the PDF reader that finds its way round a file is a program in Bravo now, and so is
+the part that writes a new one: `src/pdf/pdf.bravo`, five files of 3,746 lines behind it. A PDF
+is numbered things (dictionaries, rows, streams of packed bytes) and a table at the end of where
+each one is.
+
+- `things.bravo` (588 lines) reads things from text, however crookedly they're written.
+- `unpack.bravo` (682) undoes how streams are packed: deflate, LZW, letters for bytes, runs, and
+  the predictors PNG has.
+- `locks.bravo` (704) opens protected files that ask for no password: MD5, SHA-256, SHA-384 and
+  SHA-512, RC4 and AES, for all five ways files have been locked since 1994.
+- `document.bravo` (1,102) follows the tables, plain ones, packed ones and both at once, back
+  through every time the file was written to again; looks through the whole file when they're
+  damaged; and gathers the pages, each with what it takes over from the lists that hold it.
+- `save.bravo` (670) writes pages of one or several files as a new one, turned, in any order, with
+  photos as pages and with what was added on top.
+
+1,310 lines of Rust are gone, 373 are there now: `file.rs` keeps the open file as the program
+gives it and turns each thing asked for into what the drawing takes, `edit.rs` hands over what's
+to be saved. Drawing a page (its fonts, pictures and shapes) and writing the PDFs Writer and the
+scanner make are Rust still.
+
+**The first program carried by an app.** Until now what's ready made in Bravo was the kernel's.
+How a program is carried and read back (`partrun.rs`) is shared now, the build makes the parts
+before the apps, and the docs program carries this one. The kernel no longer has the PDF reader in
+it at all: it was there for a self-test, which `tools/pdftest check` does now.
+
+**Held to the Rust** (`bravotest pdf`), which is kept there: the locks' and packings' sums 4,833
+times; 14,717 things read from odd text; 422 files, 22 of them real ones, the rest made up in
+every shape (tables of both kinds, straight and crooked, things packed in streams, files written
+to again, every lock, lengths said elsewhere, loops), and those damaged 5,430 times: whether each
+opens, what it says if not, its pages, its title and every thing in it, 850,732 things. Then 795
+files saved from their pages, 9 MB, the same to the byte. 146 mistakes were planted; 138 were
+caught (after the checks were made to look harder, twice), and the other 8 change nothing that's
+read or written: three only make it slower, one leaves a line out of the log.
+
+**What the Rust got wrong**, put right:
+
+- **Most letters were missing from PDFs made with LaTeX**, as papers and manuals often are.
+  Their fonts (PostScript's own, "Type 1") share pieces between letters, and the reader stopped
+  at the word before the first piece, so it never had any: a letter drawn with one wasn't
+  drawn. In other Type 1 fonts the slight curves came out wrong. This was in the drawing, not
+  in what moved, and none of the checks had seen it, since both readers draw with the same
+  Rust: it was found by looking at the pages on the screen. A 19-page manual's pages are as
+  poppler draws them now; the other 21 pages drawn from the PDFs here are the same to the dot
+  as before; and `tools/pdftest check` draws a made-up font that shares its pieces.
+- A protected file's thing that had been written over (its "generation" isn't 0) was unlocked
+  with the wrong key.
+- Something added to a page whose last entry is a dictionary of its own (a transparency group,
+  say) wasn't in the saved file.
+- Two streams that each say the other is their length were read round and round until the program
+  stopped.
+
+**How long it takes** (Raspberry Pi 4): a 290-page book of 58 MB opens in 106 ms (13 in Rust),
+19 pages made with LaTeX in 14 (1.5), a one-page form in 1.2 (0.1); the program itself is made
+ready in 20 to 50 ms, the first time a PDF is opened. An ordinary page is then drawn in 8 to
+15 ms, everything on it found and unpacked (5 to 10).
+
+**In the kernel** (2.0 MB of machine code on ARM, 2.7 on a PC, the most of any but the firmware
+interpreter's: what a part's machine code weighs is the next thing to work on). The ARM one, in
+the test machine: the book, a plain PDF, files protected with RC4 and with AES-256, the LaTeX
+manual, and a file cut short, which says it has no pages left. The AES one was then
+highlighted, written on and drawn on, its second page turned, and saved over itself: poppler
+and Ghostscript open what was saved, its title kept, and the drive is clean by Linux's checker.
+On the emulated PC a protected file opened. Not tried on a real computer.
 
 # Games and 3D
 
