@@ -332,6 +332,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   and their curves are as smooth at any zoom.
   Opens protected PDFs that have no open password (every way they've been locked, up to
   AES-256), damaged ones as far as they can be made out, and scanned (fax-style) pages.
+  (Fax-style pictures are unpacked by the reader's own program in Bravo since 25 December
+  2026.)
   **PDFs made with LaTeX show every letter** (new): papers and manuals made with it had most of
   theirs missing. Finding the way round a file, opening its locks and saving a changed one are
   written in Theos's own language (new). JPEG 2000 and JBIG2 pictures in PDFs show as grey

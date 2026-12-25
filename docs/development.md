@@ -142,6 +142,7 @@ may point the other way now.)
 - [What needn't be asked of Rust (2026-12-24, last)](#what-neednt-be-asked-of-rust-2026-12-24-last)
 - [BitLocker's unlocking and audio CDs in Bravo: every file system now (2026-12-25)](#bitlockers-unlocking-and-audio-cds-in-bravo-every-file-system-now-2026-12-25)
 - [The Settings window's pages in Bravo (2026-12-25, afternoon)](#the-settings-windows-pages-in-bravo-2026-12-25-afternoon)
+- [Fax pictures in Bravo: the first of PDF drawing (2026-12-25, evening)](#fax-pictures-in-bravo-the-first-of-pdf-drawing-2026-12-25-evening)
 
 **Games and 3D**
 
@@ -8083,6 +8084,52 @@ a press reaches the screen as quickly as it did. Left to do: the facts kept as t
 values between askings, and a thing's fields set as it's made.
 
 Not tried on a real computer.
+
+## Fax pictures in Bravo: the first of PDF drawing (2026-12-25, evening)
+
+Many scanned PDFs are pictures packed as faxes are (CCITT Group 3 and Group 4): runs of white
+and black, each row told by the row above. The 266 lines of Rust that unpacked them
+(`src/pdf/ccitt.rs`) are `src/pdf/fax.bravo` now, one of the PDF reader's own files (937 lines
+in the standard form, 590 of them the tables of codes, a number to a line). It's the first
+piece of drawing a page to move; the rest (the page's instructions, its fonts and pictures,
+some 3,800 lines) is still Rust.
+
+**The same bytes, found another way.** The Rust tried every code of every length against the
+next bits, a bit at a time, and painted a row a dot at a time. The part looks a run's code up
+by the next thirteen bits in a table it makes at the start (the shortest code that fits, which
+is what trying the lengths in turn found), paints a row a byte at a time, and joins the rows
+two by two. Held to the Rust all the same, so what comes out is its bytes for any run of bytes,
+whole or damaged.
+
+**Held to the Rust** (`bravotest fax`): the check has an encoder of its own, so pictures of
+every kind (blank, black, noise, strokes that carry on from the row above as writing does, long
+runs) are packed all three ways, with rows begun at a byte or not, then unpacked by both: as
+they are, damaged four ways, and bytes that are no fax at all, each told the right width and
+height and wrong ones. 1,500 pictures, 81,000 unpackings, every byte the same; and where a
+picture was whole and told right (2,265 times) it came back as it was drawn, so the encoder is
+a fax's. And three PDFs made with libtiff's packing rather than the check's own are drawn by
+Theos's reader to the same picture, byte for byte, before and after (`tools/pdftest`); poppler
+draws them the same.
+
+**Mistakes planted** by the script written for the Settings window, pointed at this file: 200
+of the 918 places such a mistake could be (the tables of codes among them). 196 were caught at
+first; one more once pictures of every width were made up (a run of 1,472 white dots has a code
+of its own, which no picture had needed); one the language's checker turned down; the other two
+change nothing (a guard that can't be needed).
+
+**How long it takes** (Raspberry Pi 4), a page of 1,728 by 2,200 dots of writing: Group 4, 373
+ms where the Rust took 117; Group 3 in one dimension, 286 where it took 254; in two, 350 where
+it took 149. So a scanned page's picture is unpacked in about a third of a second. Left to do:
+where the row above changes is looked for from its beginning for every piece of a row, as the
+Rust looked; kept from one piece to the next it would be found at once, but only where the
+row above is in order, which a damaged one needn't be.
+
+**Names.** A program's files share their names: `Bits`, `row` and `white` were taken by the
+PDF reader's other files, and the checker said so when `pdf.bravo` first used this one.
+
+**In the kernel** (both, in the test machine): the PDF app opened pages packed by libtiff from
+a stick, a Group 4 one on ARM and a Group 3 one on a PC, and showed them as poppler does. Not
+tried on a real computer.
 
 # Games and 3D
 
