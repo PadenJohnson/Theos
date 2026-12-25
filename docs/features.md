@@ -2031,7 +2031,9 @@ Kids mode.
 
 In sections with a sidebar, saved in Theos storage (Settings.txt, read and written by the
 kernel's part in Bravo `src/parts/settings.bravo` since 20 December 2026, every choice
-checked; a file that couldn't be read is never written over):
+checked; a file that couldn't be read is never written over). What's on each page, and what
+a press on it does, is laid out by another part, `src/parts/settingsui.bravo`, since 25
+December 2026:
 
 - **Appearance**: background, the highlight colour (see above), and text and icon size (Normal / Large / Extra large, the whole
   desktop scaled, which also helps on 4K screens; **sharp at every size** (new): the

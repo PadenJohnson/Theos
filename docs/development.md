@@ -141,6 +141,7 @@ may point the other way now.)
 - [The parts' machine code, in less than half the space (2026-12-24, late)](#the-parts-machine-code-in-less-than-half-the-space-2026-12-24-late)
 - [What needn't be asked of Rust (2026-12-24, last)](#what-neednt-be-asked-of-rust-2026-12-24-last)
 - [BitLocker's unlocking and audio CDs in Bravo: every file system now (2026-12-25)](#bitlockers-unlocking-and-audio-cds-in-bravo-every-file-system-now-2026-12-25)
+- [The Settings window's pages in Bravo (2026-12-25, afternoon)](#the-settings-windows-pages-in-bravo-2026-12-25-afternoon)
 
 **Games and 3D**
 
@@ -8002,6 +8003,86 @@ their CD-Text names and read whole. cryptsetup's volumes hold no files (Linux's 
 refuse them too: only their first sectors are real), so no file has been read through
 BitLocker in the kernel, only on the host. Not tried on a real computer: no real BitLocker
 drive or audio CD has been read by Theos yet.
+
+## The Settings window's pages in Bravo (2026-12-25, afternoon)
+
+What's on each of the Settings window's eleven pages, where each thing is, and what a press on
+it asks for: 1,180 lines of `src/settingsui.rs`, the window's 2,124. They're
+`parts/settingsui.bravo` now (3,060 lines in the standard form, which gives every thing a
+button is told a line of its own): the cards and rows, the joined buttons, switches, sliders
+and lists, the calendar, the picture of two screens, the words cut short where a window is
+narrow, the lists that drop down and where their choices go.
+
+**Not an app of its own yet**, though the to-do list said "as Bravo apps", and this should be
+said plainly. The window is still the kernel's: the desktop's Rust draws the things the part
+lists and carries out what a press asks for. An app outside the kernel would have to be handed
+everything the pages show (the sound outputs, the screens, Bluetooth, the people, the
+processor's readings) and be let change the clock, the people and the settings, which is the
+permissions work that hasn't been done (Safety, 1). The layout is what could move now, and it's
+the Bravo such an app would run.
+
+**What's left in Rust**, 1,196 lines of `settingsui.rs`: gathering what the kernel knows for the
+part (some 320 lines: `facts`), drawing each kind of thing, carrying out a press, the background
+chooser. Beside it `settingsacts.rs` (323 lines: the window's own kinds of things, each made
+from what the part gives) and `settingsfacts.rs` (745 lines, made by a tool, below). Counted
+honestly, the Rust written by hand went from 2,124 lines to 1,519: less than the part's size
+suggests, since what a page shows has to be asked of the kernel's Rust by Rust until those
+pieces move too.
+
+**Records made from the part's own text.** A part is handed records by place, not by name:
+`Facts` has 28 fields, `Computer` 55, `Screens` 40, and one out of order is a page that
+doesn't show. `tools/partrecords.py` makes the Rust records from the part's, with the two ways
+across, so they can't differ. (The first piece of Rust in Theos made from Bravo.)
+
+**How wide words are** is the one thing the part asks while it works: a part may `use
+graphics`, and whoever asks it answers `written_wide` (here with the window's own letters).
+
+**Held to the Rust** (`bravotest settings`): the old layout is kept line for line in the test
+tool, and what it read from the kernel it reads from a stand-in that answers out of the same
+facts the part is handed. 3,000 rounds of made-up kernels, settings and windows (33,000
+windows of every page, 2.3 million things on them, 363,000 lists that drop down, 125,000
+places of their choices), every one the same; and each thing as the window's Rust keeps it,
+made from the part's, is what the old layout made (so the table of 70 presses is held too).
+The first whole run differed only where the made-up facts said what no kernel would (the
+same resolution twice; one Bluetooth address on two devices).
+
+**Mistakes planted** by a script at places picked by chance (`mutate_s.py`: a number one more,
+plus for minus, `is` for `is not`, `and` for `or`, `<` for `<=`, one ink for another, a text's
+last letter gone, another act): 720 of the 2,649
+places such a mistake could be, in three lots of 240, of which 229, 234 and 229 were caught at
+first. What got through showed what the made-up facts lacked: a February in a year that ends
+a century, a found Bluetooth device that's known already, a nought among the numbers that may
+be unknown, two screens arranged in next to no room, windows so narrow that a row's buttons
+come up against its words, letters of more than one width (wide ones never left room for
+three dots and a letter where words are squeezed most; narrow ones never ran onto a third
+line), words that end in a space, a memory module's speed of 1, a voltage ending in .100, a
+region of exactly as many towns as fill a column. With those, 706 are caught; the other 14
+change nothing a page shows (a number never used, a guard against what can't be). One of the first missed showed where the Bravo was
+less faithful than it looked: the Rust began with "the open card" being the first thing in the
+window, the Bravo with none, which would have stopped it had a row ever come before a card.
+
+**In the kernel** (both, in the test machine): the kernel as it was and as it is, started the
+same way, every page pictured at its top and scrolled twice, then through a run of presses (the
+highlight colour, bold text, the region's list opened and chosen from, the town's, a slider's
+step, the scrolling, the keyboard layouts listed, kids mode): 44 pictures of each kernel on ARM
+and 44 on a PC, the same dot for dot but for This PC's (the memory in use and the timings of
+"How it feels" are never the same twice) and three on the PC where the pointer was caught drawn
+in one and not yet in the other. The part's machine code is 656 KB on ARM and 926 KB on a PC
+(it carries the settings part's records and functions with it).
+
+**How long it takes** (Raspberry Pi 4): a page laid out by the part takes 0.45 to 1.45
+thousandths of a second, where the Rust took 0.002 to 0.08: a fixed 0.4 or so for handing the
+facts over and back (every page's facts, each time), then some 8 millionths for each thing on
+the page. The window asked for its layout several times for each picture (to draw it, for its
+scroll bar, for how far it scrolls), which showed in "How it feels" at once: a picture usually
+13 ms where it had been 10. It remembers its last three layouts now, with what they were made
+from, and asks again only when something has changed. With that, and with only the shown page's facts gathered (at first every
+page's were, each time: the sun and the moon, the towns, the sensors), a picture of the window
+takes usually 12 ms in the test machine where it took 10, and a press reaches the screen as
+quickly as it did. Left to do: the facts kept as
+the part's own values between askings, and a thing's fields set as it's made.
+
+Not tried on a real computer.
 
 # Games and 3D
 
