@@ -2237,6 +2237,20 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // The PDF reader's way round a file (24 December), by itself. (`pdf speed`: only how
+        // long it takes.)
+        Some("pdf") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            if args.get(1).map(|s| s.as_str()) == Some("speed") {
+                host_parts::with_machine_code(|code| {
+                    bravo::native::make(code, &mut |b| runnable(b));
+                });
+                pdfcheck::speed();
+            } else {
+                pdfcheck::exact(&mut score, 400);
+            }
+            score.bad as i32
+        }
         // NTFS's reading (22 December), by itself.
         Some("ntfs") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2834,6 +2848,26 @@ fn extcheck_rounds(n: usize, wrong: &[String]) -> usize {
 }
 mod fsshim;
 mod host_parts;
+/// What the PDF reader asks its program in Bravo through.
+mod pdfpart {
+    pub use crate::host_parts::{Counted, Items, Value};
+    pub fn ask(function: &str, args: Vec<Value>) -> Option<Value> {
+        change(function, args).0
+    }
+    pub fn change(function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+        crate::host_parts::change_here("pdf", function, args)
+    }
+    pub fn record_of(name: &str) -> Option<u32> {
+        crate::host_parts::record_of("pdf", name)
+    }
+}
+#[allow(dead_code)]
+mod pdf_new;
+mod pdfcheck;
+/// (Theos's unpacker in Rust, which the PDF reader's filters use.)
+mod flate {
+    pub use bravotest::flate::*;
+}
 /// (What `src/fs/fat.rs` asks the kernel's parts through, here run on the host.)
 mod parts {
     pub use crate::host_parts::{ask_values, ask_with, change_with, run_changing, Value};
@@ -2848,6 +2882,9 @@ mod math {
     pub mod check {
         pub use bravotest::math::check::*;
     }
+    pub mod aes {
+        pub use bravotest::math::aes::*;
+    }
 }
 mod msc {
     pub const BIG_XFER: usize = 1 << 20;
@@ -2860,6 +2897,8 @@ mod seven;
 mod six;
 
 mod reference {
+    #[allow(dead_code)]
+    pub mod pdf;
     #[allow(dead_code)]
     pub mod holidays;
     #[allow(dead_code)]
@@ -3820,6 +3859,8 @@ fn parts_exact(score: &mut Score) {
     fatmore::more(score);
     six::part(score, &folder, "hid");
     input::exact(score);
+    // PDF files opened and saved: the docs program's, not the kernel's.
+    pdfcheck::exact(score, 150);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");
@@ -3838,7 +3879,8 @@ fn parts_exact(score: &mut Score) {
     speaking::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
-    // would say so. (Every part the kernel has: those src/parts.rs names with `part!`.)
+    // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the
+    // docs program's.)
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
@@ -3847,7 +3889,8 @@ fn parts_exact(score: &mut Score) {
         if names.len() < 27 {
             none.push(format!("src/parts.rs names only {} parts", names.len()));
         }
-        for name in names {
+        let documents = folder.join("../pdf");
+        for (folder, name) in names.into_iter().map(|n| (&folder, n)).chain([(&documents, "pdf")]) {
             let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
                 let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {

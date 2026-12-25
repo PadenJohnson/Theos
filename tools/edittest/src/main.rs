@@ -112,6 +112,20 @@ mod host_parts;
 
 /// Bravo itself, as `crate::bravo` (the spreadsheet's formula engine is in Bravo).
 pub use bravotest::bravo;
+/// What the PDF reader asks its program in Bravo through (from its source).
+#[allow(dead_code)]
+mod pdfpart {
+    pub use crate::host_parts::{Counted, Items, Value};
+    pub fn ask(function: &str, args: Vec<Value>) -> Option<Value> {
+        change(function, args).0
+    }
+    pub fn change(function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+        crate::host_parts::change_here("pdf", function, args)
+    }
+    pub fn record_of(name: &str) -> Option<u32> {
+        crate::host_parts::record_of("pdf", name)
+    }
+}
 
 mod parts {
     // (And the other parts, as the kernel asks them: `ask`, for spelling.)

@@ -9,9 +9,9 @@ use std::path::Path;
 
 pub use bravotest::appabi::bravo_values::Val;
 use bravotest::bravo::code::{Code, Type};
-use bravotest::bravo::run::{self, Host, Items, Kept, Limits, Packed};
-pub use bravotest::bravo::run::Value;
-use bravotest::bravo::share::Counted;
+use bravotest::bravo::run::{self, Host, Kept, Limits, Packed};
+pub use bravotest::bravo::run::{Items, Value};
+pub use bravotest::bravo::share::Counted;
 
 struct Quiet;
 
@@ -23,6 +23,15 @@ thread_local! {
     static READY: RefCell<Vec<(String, Code, Kept)>> = const { RefCell::new(Vec::new()) };
     /// What makes machine code for a part as it's made ready (none: run as instructions).
     static MACHINE: std::cell::Cell<Option<fn(&mut Code)>> = const { std::cell::Cell::new(None) };
+    /// What stopped a program asked by `change_here`, since they were last taken.
+    static STOPS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// What stopped a program asked by `change_here`, since this was last asked. (Whoever asked it
+/// was told only that there's no answer, which may be what was expected.)
+#[allow(dead_code)]
+pub fn stops_taken() -> Vec<String> {
+    STOPS.with(|s| core::mem::take(&mut *s.borrow_mut()))
 }
 
 /// Parts made ready from now on get machine code, as the kernel's have (for a tool that can
@@ -179,6 +188,27 @@ pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn 
 pub fn change(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
     let (said, now) = change_with(part, function, args, &mut Quiet);
     (said.ok(), now)
+}
+
+/// The same for a program whose answers stay with whoever asked, on the same core: nothing's
+/// made its holder's alone (an open PDF file is all its things). As the docs program's
+/// `pdfpart.rs` asks it, with the same limits.
+#[allow(dead_code)]
+pub fn change_here(part: &str, function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+    let (said, now) = READY.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(k) = ready(&mut r, part) else { return (Err(format!("there's no part called {}", part)), Vec::new()) };
+        let (_, code, kept) = &mut r[k];
+        let (said, changed) = run::call_changing(code, function, args, &mut Quiet, Limits { share: false, ..Limits::default() }, kept);
+        (said.map_err(|s| format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
+    });
+    if let Err(why) = &said {
+        STOPS.with(|s| s.borrow_mut().push(why.clone()));
+        if std::env::var_os("BRAVO_SAY").is_some() {
+            println!("{}: {}", part, why);
+        }
+    }
+    (said.ok(), now.into_iter().next())
 }
 
 /// Where a record is among a part's records (acpitest's).
