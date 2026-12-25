@@ -143,6 +143,7 @@ may point the other way now.)
 - [BitLocker's unlocking and audio CDs in Bravo: every file system now (2026-12-25)](#bitlockers-unlocking-and-audio-cds-in-bravo-every-file-system-now-2026-12-25)
 - [The Settings window's pages in Bravo (2026-12-25, afternoon)](#the-settings-windows-pages-in-bravo-2026-12-25-afternoon)
 - [Fax pictures in Bravo: the first of PDF drawing (2026-12-25, evening)](#fax-pictures-in-bravo-the-first-of-pdf-drawing-2026-12-25-evening)
+- [A page's streams unpacked in Bravo, and what it costs (2026-12-25, night)](#a-pages-streams-unpacked-in-bravo-and-what-it-costs-2026-12-25-night)
 
 **Games and 3D**
 
@@ -8130,6 +8131,51 @@ PDF reader's other files, and the checker said so when `pdf.bravo` first used th
 **In the kernel** (both, in the test machine): the PDF app opened pages packed by libtiff from
 a stick, a Group 4 one on ARM and a Group 3 one on a PC, and showed them as poppler does. Not
 tried on a real computer.
+
+## A page's streams unpacked in Bravo, and what it costs (2026-12-25, night)
+
+A page's own instructions, its fonts and its pictures are streams, nearly all of them packed
+(deflate, LZW, bytes written as letters, runs). The PDF reader's Bravo program has unpacked
+them since 24 December for finding its way round a file; drawing a page still went through
+the Rust that did the same (`src/pdf/filter.rs`, 241 lines). That's gone: the drawing asks the
+program (`file.rs`, `unpacked`), handing it the stream's dictionary as the program keeps one,
+and says itself only which picture's packing is left (JPEG, fax, JBIG2, JPEG 2000), by the
+same rule. `file.rs` is 66 lines longer for it.
+
+**Held to the Rust.** The unpackers were (24 December). What's new is the way to them: every PDF
+this computer has and 120 of the check's made-up ones (117 that open, 587 pages) drawn by
+`tools/pdftest` before and after, every picture the same byte for byte; and `bravotest pdf`,
+which reads every stream of its 422 files both ways.
+
+**What it costs**, measured as the app runs it (each file's second opening: the tool makes a
+function's machine code the first time it's used, which the app, carrying it ready made, never
+does; my first timings had that in them and were wrong by as much as a page's worth). All 587
+pages took 5.45 s to draw with the Rust's unpacking, and take 7.66 s: 1.40 times. Nearly all
+of the difference is one file, a page that is a single picture of 150 MB unpacked (4.6 s where
+it took 2.7); without it, 1.11 times, most pages a few thousandths of a second longer.
+
+**Two things found by measuring, and put right.** A picture written as letters (ASCII85) took
+2.2 times as long as the rest of its page: the unpacker joined each four bytes onto all it had
+so far, writing the whole out again each time; a byte at a time it's as quick as the Rust (a
+first page in 130 ms, the Rust's 125). And the loop that puts back what a predictor took away
+read the byte to the left and the byte above for every byte, whatever the row needed; a loop
+for each kind of row took the big picture from 6.0 s to 4.7.
+
+**What's left is the compiler's.** In the big picture's 4.6 s, 44% is that loop and 33% the
+unpacker copying bytes it has seen before, and in both the time is reading one byte out of a
+list and adding one to a list, a dozen of the processor's instructions each. That's the first
+item of the compiler's list (a list's place and length kept in registers through a loop), and
+this is the plainest case for it yet.
+
+**Mistakes planted** in the two functions changed (the script written for the Settings window,
+pointed at them): 120 of the 152 places such a mistake could be; 111 caught at first, six more
+once the check made first rows of every kind, letters just past the last that counts and
+short last groups (its streams' packings are tried 12,833 times now, not 4,833); the other
+three change nothing.
+
+**In the kernel** (both, in the test machine): the PDF app opened a file whose page, fonts and
+picture are all written as letters over deflate or JPEG, from a stick, and showed its pages as
+before. Not tried on a real computer.
 
 # Games and 3D
 
