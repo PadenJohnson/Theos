@@ -1666,7 +1666,9 @@ Kids mode.
   Vista: XTS-AES, AES-CBC and the old "diffuser". A PC's own disk that Windows opens with its
   security chip (TPM) needs the recovery key too, and Theos says so: the chip opens the drive
   only for that PC's own Windows, started its usual way. That's what keeps a stolen laptop's
-  files safe, so no other system can use it (Linux can't either). *Checked against the
+  files safe, so no other system can use it (Linux can't either). Finding, opening and reading
+  such a drive is a part in Bravo since 25 December; it reads one half as quickly as the Rust
+  it replaced did (a fifth with the old diffuser). *Checked against the
   volumes Linux's cryptsetup is tested with, made on Windows.*
 - **Card readers** (new): a USB card reader with several slots (SD, CompactFlash, Memory
   Stick...) shows each card as a drive of its own, and a card put in or taken out while

@@ -1023,6 +1023,7 @@ end
 | Some of the bytes | `bytes_at(bytes, place, count)`: so many bytes from a place (none to all of them) as a list of bytes of its own |
 | Numbers and words made bytes | `bytes_of(n, count)` a whole number as so many bytes, lowest first (it has to fit); `bytes_of_big(n, count)` highest first; `bytes_of_text(words)`; `float_bytes(n)` four bytes, `double_bytes(n)` eight |
 | Checksums | over so many bytes from a place, carried on from a running value (so a row can be summed in pieces): `crc32c_over(bytes, place, count, sum)`, the CRC-32C that Linux drives and iSCSI use, by the processor's own instruction where it has one (eight bytes at a time); `crc32_over(...)`, the CRC-32 of zip files, PNG pictures and partition tables; `crc16_over(...)`, the CRC-16 of older Linux drives. The running value goes in and comes out as it is: the usual CRC-32 of some bytes is `crc32_over` from 4294967295, with every bit of the answer turned over |
+| What locks are made of | `sha256_of(bytes)`: the SHA-256 of some bytes, 32 bytes; `aes_locked(key, bytes)` and `aes_opened(key, bytes)`: every sixteen bytes locked, or opened, by AES with a key of 16, 24 or 32 bytes, each sixteen by itself (how one block bears on the next, which is what makes a way of locking, is the program's to write); `bytes_xor(a, b)`: two rows of as many bytes joined byte by byte, either but not both. Each is done by the processor's own instructions where it has them, so a drive locked by Windows is read at a drive's speed (`src/parts/bitlocker.bravo`) |
 | Files as bytes | `read_bytes(file)`: a file's bytes (a maybe: nothing if there's none), from the program's own folder as `store` reads it, up to a million bytes; `write_bytes(file, bytes)` |
 | The computer | `cores()`: how many processor cores it has; `memory()` and `memory_free()`: how many bytes of memory, and how many aren't in use; `battery()`: how full its battery is, from 0 to 100 (a maybe: nothing on a computer without one) |
 
@@ -1038,7 +1039,9 @@ instructions and machine code (since 18 December 2026): an engine's loops are fu
 The words for bits counted and found are one to four of the processor's instructions each
 (since 22 December 2026); on a PC whose processor has none for counting bits (before about
 2008) the interpreter's own code counts them. A checksum's running value is a whole number
-from 0 to 4294967295 (65535 for `crc16_over`): anything else stops the program.
+from 0 to 4294967295 (65535 for `crc16_over`): anything else stops the program. So do a key
+that isn't 16, 24 or 32 bytes, bytes for AES that aren't a whole number of sixteens, and two
+rows for `bytes_xor` that aren't as long as each other.
 
 ### firmware
 

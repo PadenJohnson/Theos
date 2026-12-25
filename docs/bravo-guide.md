@@ -734,7 +734,9 @@ end
 `signed_big` with the highest first. `count_ones` says how many of a number's bits are 1,
 `first_one` and `last_one` where the lowest and the highest of them are (counted from 0);
 `crc32c_over`, `crc32_over` and `crc16_over` are the checksums that drives and files
-carry, worked out over as many bytes as you say. `cores()`, `memory()`, `memory_free()` and
+carry, worked out over as many bytes as you say. `sha256_of`, `aes_locked`, `aes_opened` and
+`bytes_xor` are what locks are made of: a fingerprint of some bytes, sixteen bytes at a time
+locked or opened with a key, and two rows of bytes joined either-but-not-both. `cores()`, `memory()`, `memory_free()` and
 `battery()` say what the computer has.
 
 ## Apps
@@ -1330,6 +1332,9 @@ What every program has:
 - `bytes_of_text(words)`: a text as bytes
 - `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes
 - `crc32c_over(bytes, place, count, sum)`, `crc32_over(bytes, place, count, sum)`, `crc16_over(bytes, place, count, sum)`: a checksum over bytes from a place, carried on from a running value
+- `sha256_of(bytes)`: the SHA-256 of some bytes (32 bytes)
+- `aes_locked(key, bytes)`, `aes_opened(key, bytes)`: every sixteen bytes locked or opened by AES (a key of 16, 24 or 32 bytes)
+- `bytes_xor(a, b)`: two rows of as many bytes, joined byte by byte
 - `read_bytes(file)`: a file's bytes (a maybe)
 - `write_bytes(file, bytes)`: a file written from bytes
 - `cores()`: how many processor cores the computer has

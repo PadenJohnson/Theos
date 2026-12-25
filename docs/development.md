@@ -140,6 +140,7 @@ may point the other way now.)
 - [PDF files in Bravo: the way round one, its locks, and saving (2026-12-24, night)](#pdf-files-in-bravo-the-way-round-one-its-locks-and-saving-2026-12-24-night)
 - [The parts' machine code, in less than half the space (2026-12-24, late)](#the-parts-machine-code-in-less-than-half-the-space-2026-12-24-late)
 - [What needn't be asked of Rust (2026-12-24, last)](#what-neednt-be-asked-of-rust-2026-12-24-last)
+- [BitLocker's unlocking and audio CDs in Bravo: every file system now (2026-12-25)](#bitlockers-unlocking-and-audio-cds-in-bravo-every-file-system-now-2026-12-25)
 
 **Games and 3D**
 
@@ -7808,7 +7809,8 @@ On the emulated PC a protected file opened. Not tried on a real computer.
 
 The kernel's parts in Bravo, and the PDF reader's, had grown to 19.0 MB of machine code in what a
 PC starts from (14.0 on a Raspberry Pi), some 600 bytes for each line of Bravo, all of it read from
-the stick at every start. They're 8.6 MB now (6.1), and nothing got slower for it.
+the stick at every start. They're 8.6 MB now (6.1), and nothing got slower for it. The file a PC
+starts from was 51.1 MB on the stick, and is 40.8.
 
 **What it was.** A throwaway count of every byte by what it was for said it wasn't the programs'
 work that weighed so much, but what every function does at every turn, written out each time (on
@@ -7923,6 +7925,83 @@ battery, and a lid that puts it to sleep); a PDF locked with AES-256 opened from
 typed. And beside the Rust they were: the firmware interpreter on 94 computers' tables, every
 one of 57,580 steps the same, a tenth quicker than before; the spreadsheet's 586 formulas; the
 editors' 251 checks. Not tried on a real computer.
+
+## BitLocker's unlocking and audio CDs in Bravo: every file system now (2026-12-25)
+
+The last two readers of drives that were still Rust. With them, everything Theos knows about
+what's on a drive, a card or a disc is Bravo's.
+
+**BitLocker** (`parts/bitlocker.bravo`, 900 lines, where `fs/bitlocker.rs` had 711; 210 lines of
+Rust are left, which ask the part and read the drive for it). The part finds the volume, reads
+the three copies of what Windows keeps about it and takes the first whose sum is right, says
+what opens it, and opens it: a recovery key's 48 digits or a password stretched by 1,048,576
+rounds of SHA-256, a startup key file, or the clear key of a volume whose protection is
+suspended, each opening the volume's own key (AES-CCM), which opens the key the sectors are
+locked with. Then reading: AES-XTS, AES-CBC, and Windows 7's AES-CBC with its diffuser; the
+first sectors from where BitLocker moved them, and noughts where it keeps its own things.
+
+**Four more words of `machine`**, which the part is made of: `sha256_of(bytes)`,
+`aes_locked(key, bytes)` and `aes_opened(key, bytes)` (whole blocks of sixteen, each by itself,
+with the processor's own AES instructions where it has them), and `bytes_xor(a, b)`. The PDF
+part had a function called `aes_opened` of its own; it's `cbc_opened` now (and `aes_closed` is
+`cbc_closed`), which is what they do.
+
+**Audio CDs** (`parts/audiocd.bravo`, 249 lines, where `fs/audiocd.rs` had 173; 73 are left,
+which read the sectors the part says a file's bytes lie in). The part reads a disc's CD-Text
+(the album, who plays it, each track's title), names each track as a WAV file, writes the
+file's first bytes (with the title, the artist, the album and the track's number in them), and
+says where on the disc any stretch of a file is.
+
+**Held to the Rust.** `bravotest bitlocker`: the pieces by themselves 8,401 times (recovery
+keys, passwords, keys locked by AES-CCM, key files, the stretching); 900 volumes made up, of
+every method, with sectors and blocks of 512 and 4,096 bytes, To Go or not, opened by a clear
+key, a key file or nothing, with entries that are odd, too short, or past what counts, and
+each of them damaged five times (13,887 things: what each says of itself, what's written in
+the log, what opens it, and its bytes from many places); and the 21 volumes of cryptsetup's
+test set, which Windows 7 to 11 made, opened every way each can be and read whole: the Rust's
+bytes, and the SHA-256 Windows' own reading gives (`bravotest bitlocker all`; 19 open, and the
+two that can't be read are refused for the same reasons). `bravotest audiocd`: 2,500 CD-Texts,
+whole and damaged, 3,353 tracks as files, and 20,118 readings off a pretend drive, one sector
+of which can't be read: the same bytes, and the same number of commands to the drive.
+
+**Mistakes planted.** Of 70 in the BitLocker part, 57 were caught at first. Four of the
+thirteen change nothing that can be seen. The other nine were real gaps in the made-up volumes,
+which had no entries too short to be what they say, nothing past the end of what counts, no
+second key or description, no key file's key of no bytes, no key file's protector before a
+clear key, and no first sectors kept between two blocks; with those added all nine are caught.
+Of 28 in the audio CD part, 24 were caught at first; with a disc of more texts than it has
+tracks, a track said twice, and a file said to be shorter than its track, 27 are; the last
+(how many sectors of a track are left) can't matter by itself, since the file's end stops the
+reading first.
+
+**What the old Rust had wrong**, found by the checks and not carried over: two tracks at the
+same place on a disc (no real disc has that) took the reading past the track, and a reading
+from past a file's end inside its first bytes stopped the program (nothing asks for one).
+
+**How long it takes** (Raspberry Pi 4). Opening a volume with a recovery key or a password:
+2.46 s, where the Rust took 1.66 (it is meant to be slow: each of the million rounds is asked of
+Rust by itself now). Reading: AES-XTS 128 39 MB a second (the Rust: 77), AES-XTS 256 34 (60),
+AES-CBC 128 39 (71), with the diffuser 9 (46), AES-XTS on a drive with sectors of 4,096 bytes
+43 (85). A 4 KB reading takes 80 to 105 millionths of a second (44 to 62), 401 with the diffuser
+(84). So a BitLocker drive is read at about half the speed it was, and one from Windows 7 with
+the diffuser at a fifth.
+Left to do: a whole run of sectors opened by one word instead of a word for each sector, and
+the diffuser's sums by machine code.
+
+**The host tools.** The kernel has a lock for each part, so one part can be asked while another
+is waiting for Rust's answer: a file system's part reads a BitLocker volume through the
+BitLocker part. The tools held all their parts under one hold and stopped there; each part has
+its own now (`host_parts.rs`). `cdtest bitlocker` opens the 21 volumes with the part and finds
+the file system inside each.
+
+**In the kernel** (both, in the test machine): a volume with a clear key opened by itself; one
+with the diffuser by its recovery key, one with AES-XTS 256 by its password, a To Go stick by
+its recovery key, each with the file system inside found and its name read through the part;
+a wrong recovery key opened nothing. The pretend audio CD's three tracks were listed with
+their CD-Text names and read whole. cryptsetup's volumes hold no files (Linux's own NTFS tools
+refuse them too: only their first sectors are real), so no file has been read through
+BitLocker in the kernel, only on the host. Not tried on a real computer: no real BitLocker
+drive or audio CD has been read by Theos yet.
 
 # Games and 3D
 
