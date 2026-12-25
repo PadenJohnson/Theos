@@ -108,6 +108,15 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **BitLocker's unlocking and audio CDs in Bravo** (25 December; not tried on a real
+  computer): the last two readers of drives that were Rust, 884 lines of it gone and 283 there
+  now. **Every file system Theos knows is Bravo's.** BitLocker held to the Rust on 900 made-up
+  volumes and the 21 that Windows 7 to 11 made for cryptsetup's tests, opened every way each
+  can be and read whole (the Rust's bytes, and the sums Windows' own reading gives); audio
+  CDs on 2,500 CD-Texts and 20,118 readings. 98 mistakes planted: 93 caught once the made-up
+  volumes and discs were widened, the other five change nothing. Slower, and said plainly:
+  opening a volume takes 2.5 s where it took 1.7, and reading one is half as quick (a fifth
+  with Windows 7's diffuser).
 - **What needn't be asked of Rust** (24 December, last): the input devices' part spent 85% of
   its time asking Rust small things, three quarters of them for a list or a number written at
   the top of its own file. Machine code reads those where they lie now, and works sums out
@@ -977,8 +986,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    (its writing was taken out on 22 December), CDs and UDF (all done, 24 December, each from
    end to end: a part reads the drive itself now, `fs/told.rs`). NTFS's own reading of
    blocks moved the same way that night, Linux's drives, written too, the next morning, and
-   FAT's and exFAT's that afternoon, its health check with them. Left of (a): BitLocker and
-   audio CDs (880 lines); (b) the PDF reader's file structure, its locks and saving (done,
+   FAT's and exFAT's that afternoon, its health check with them, BitLocker's unlocking and
+   audio CDs on 25 December: (a) is done, but for BitLocker's speed (a whole run of sectors
+   opened by one word, the diffuser's sums by machine code: reading is half as quick as the
+   Rust's, a fifth with the diffuser); (b) the PDF reader's file structure, its locks and saving (done,
    24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
