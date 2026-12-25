@@ -8048,18 +8048,18 @@ same resolution twice; one Bluetooth address on two devices).
 
 **Mistakes planted** by a script at places picked by chance (`mutate_s.py`: a number one more,
 plus for minus, `is` for `is not`, `and` for `or`, `<` for `<=`, one ink for another, a text's
-last letter gone, another act): 720 of the 2,649
-places such a mistake could be, in three lots of 240, of which 229, 234 and 229 were caught at
-first. What got through showed what the made-up facts lacked: a February in a year that ends
-a century, a found Bluetooth device that's known already, a nought among the numbers that may
-be unknown, two screens arranged in next to no room, windows so narrow that a row's buttons
-come up against its words, letters of more than one width (wide ones never left room for
-three dots and a letter where words are squeezed most; narrow ones never ran onto a third
-line), words that end in a space, a memory module's speed of 1, a voltage ending in .100, a
-region of exactly as many towns as fill a column. With those, 706 are caught; the other 14
-change nothing a page shows (a number never used, a guard against what can't be). One of the first missed showed where the Bravo was
-less faithful than it looked: the Rust began with "the open card" being the first thing in the
-window, the Bravo with none, which would have stopped it had a row ever come before a card.
+last letter gone, another act): 720 of the 2,649 places such a mistake could be, in three lots
+of 240, of which 229, 234 and 229 were caught at first. What got through showed what the made-
+up facts lacked: a February in a year that ends a century, a found Bluetooth device that's
+known already, a nought among the numbers that may be unknown, two screens arranged in next to
+no room, windows so narrow that a row's buttons come up against its words, letters of more than
+one width (wide ones never left room for three dots and a letter where words are squeezed most;
+narrow ones never ran onto a third line), words that end in a space, a memory module's speed of
+1, a voltage ending in .100, a region of exactly as many towns as fill a column. With those,
+706 are caught; the other 14 change nothing a page shows (a number never used, a guard against
+what can't be). One of the first missed showed where the Bravo was less faithful than it
+looked: the Rust began with "the open card" being the first thing in the window, the Bravo with
+none, which would have stopped it had a row ever come before a card.
 
 **In the kernel** (both, in the test machine): the kernel as it was and as it is, started the
 same way, every page pictured at its top and scrolled twice, then through a run of presses (the
@@ -8076,11 +8076,11 @@ facts over and back (every page's facts, each time), then some 8 millionths for 
 the page. The window asked for its layout several times for each picture (to draw it, for its
 scroll bar, for how far it scrolls), which showed in "How it feels" at once: a picture usually
 13 ms where it had been 10. It remembers its last three layouts now, with what they were made
-from, and asks again only when something has changed. With that, and with only the shown page's facts gathered (at first every
-page's were, each time: the sun and the moon, the towns, the sensors), a picture of the window
-takes usually 12 ms in the test machine where it took 10, and a press reaches the screen as
-quickly as it did. Left to do: the facts kept as
-the part's own values between askings, and a thing's fields set as it's made.
+from, and asks again only when something has changed. With that, and with only the shown page's
+facts gathered (at first every page's were, each time: the sun and the moon, the towns, the
+sensors), a picture of the window takes usually 12 ms in the test machine where it took 10, and
+a press reaches the screen as quickly as it did. Left to do: the facts kept as the part's own
+values between askings, and a thing's fields set as it's made.
 
 Not tried on a real computer.
 
