@@ -1400,12 +1400,27 @@ place holds one of them or nothing (`Kind::Counted`), and does three things with
 Moving one (handing it to a function, giving it back, out of a working place) is copying
 sixteen bytes and marking the old place empty: nobody holds it more or less than before.
 One more holder (a list's item or a record's field read, a name copied) is one added to
-its count. One fewer (a function done, a place written over) is one taken off. The last
-two are machine code's only while the count is a plain number (not shown to other cores:
-"Values and cores" below) and, for one fewer, only while somebody else still holds the
-thing; the last holder letting go is when the thing itself is given back to memory, and
-that is the interpreter's. So a function handed a list its caller keeps, which is nearly
-every function handed a list, is called and comes back without the interpreter.
+its count, in the careful way where other cores may be counting too ("Values and cores"
+below). One fewer (a function done, a place written over) is one taken off; the last holder
+letting go, when the thing itself is given back to memory, and one of several cores' holders
+doing so are Rust's to do, which machine code calls for that and goes on. So a function
+handed a list is called and comes back without the interpreter.
+
+**What's written once** (24 December 2026). A dozen things are done at every turn by every
+function: letting go of what a place holds, one more holder, the note of a call, putting an
+answer where it's wanted, asking Rust. Each is a piece of code at the front of the program's
+machine code (`native.rs`: `Shared`), gone to and come back from, not written out at each of
+the thousands of places that need it.
+
+**What isn't asked of Rust** (24 December 2026). Rust still does for machine code what has no
+code of its own: making a record or a list, comparing texts, a sub-language's word. It's
+asked as seldom as can be, since asking costs dozens of times what an instruction does. A
+`let` outside the functions that's a whole number, a number or a truth plain to see
+(`let block = 1024 * 4`) is that value wherever its name stands; other such values (a list
+written out, a table of names) are read where they lie, an item of one without the list
+being held meanwhile, as is anything read out of a record inside a record. And a sum, an
+item or a field in the middle of something bigger (a word's arguments, a text's pieces) is
+worked out by instructions before the bigger thing is, in the order written.
 
 **`for each change` in machine code** (16 December 2026). A loop that changes each item
 of a list where it stands goes round in machine code when the list is one of the

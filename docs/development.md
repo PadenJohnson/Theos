@@ -138,6 +138,8 @@ may point the other way now.)
 - [FAT and exFAT in Bravo from end to end: sticks, cards and Theos's own storage (2026-12-24, afternoon)](#fat-and-exfat-in-bravo-from-end-to-end-sticks-cards-and-theoss-own-storage-2026-12-24-afternoon)
 - [Keyboards, mice, touchpads and controllers in Bravo (2026-12-24, evening)](#keyboards-mice-touchpads-and-controllers-in-bravo-2026-12-24-evening)
 - [PDF files in Bravo: the way round one, its locks, and saving (2026-12-24, night)](#pdf-files-in-bravo-the-way-round-one-its-locks-and-saving-2026-12-24-night)
+- [The parts' machine code, in less than half the space (2026-12-24, late)](#the-parts-machine-code-in-less-than-half-the-space-2026-12-24-late)
+- [What needn't be asked of Rust (2026-12-24, last)](#what-neednt-be-asked-of-rust-2026-12-24-last)
 
 **Games and 3D**
 
@@ -7801,6 +7803,124 @@ manual, and a file cut short, which says it has no pages left. The AES one was t
 highlighted, written on and drawn on, its second page turned, and saved over itself: poppler
 and Ghostscript open what was saved, its title kept, and the drive is clean by Linux's checker.
 On the emulated PC a protected file opened. Not tried on a real computer.
+
+## The parts' machine code, in less than half the space (2026-12-24, late)
+
+The kernel's parts in Bravo, and the PDF reader's, had grown to 19.0 MB of machine code in what a
+PC starts from (14.0 on a Raspberry Pi), some 600 bytes for each line of Bravo, all of it read from
+the stick at every start. They're 8.6 MB now (6.1), and nothing got slower for it.
+
+**What it was.** A throwaway count of every byte by what it was for said it wasn't the programs'
+work that weighed so much, but what every function does at every turn, written out each time (on
+ARM; a PC's is much the same):
+
+| What | Times | Bytes each | Of the whole |
+|---|---|---|---|
+| letting go of what a place holds | 27,000 | 93 | 18% |
+| Rust asked to do an instruction, and coming back from it | 18,483 | 94 | 12% |
+| calls to Rust, with registers put away and back | 48,860 | 39 and 72 | 17% |
+| calls between functions | 5,189 | 236 | 9% |
+| registers written to memory on the ways back to the interpreter | | | 7% |
+| one more holder of something | 10,315 | 36 | 3% |
+
+(Some of it counted twice: the asking is itself a call to Rust.)
+
+**What's done now.** Those are pieces of code at the front of each program's machine code
+(`native.rs`: `Shared`), a dozen of them in 1 KB, gone to and come back from: an address and a
+call, 8 bytes on ARM where letting go was 93. The way back to Rust is kept on the stack for it, so
+that the processor's own call and return are free, and its guess at where a return goes is right
+every time. Some things became simpler on the way:
+
+- **Letting go never fails.** The last holder letting go, and something other cores may be
+  counting too, were the interpreter's to do. Rust does both when it's asked, and machine code
+  goes on. Nor does one more holder: a count other cores may be changing is changed in one step
+  nothing can come between. So thousands of ways back to the interpreter weren't needed at all.
+- **The ways back that write registers to memory share their endings**: what most of a
+  function's write is written last, by one piece of code they all come to.
+- A whole number is written with its kind in one instruction on ARM, and a PC's instructions
+  are the short ones wherever the number or the distance in them fits a byte.
+
+**Is it still right?** The whole of `bravotest` passes, and made sure of (`BRAVO_SURE=1`: nothing
+left past a frame), on ARM. **A PC's machine code goes through the same checks here now**, which it
+never could before: `bravotest` is built as a PC program (`x86_64-unknown-linux-musl`, linked by
+Rust's own linker) and run by `qemu-x86_64`, Debian's emulator for programs, about 25 times slower:
+
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C linker-flavor=ld.lld -C link-self-contained=yes"
+    cargo build --release --target x86_64-unknown-linux-musl
+    qemu-x86_64 target/x86_64-unknown-linux-musl/release/bravotest language
+
+`bravotest language` is new: everything but the parts, which take most of the time.
+(`BRAVO_SLOW=30` gives programs that ought to end thirty times their twenty seconds there.)
+All 1,005 of the language's checks pass on a PC's code so, and the checks of every part tried
+there: partition tables, input devices, PDF files, songs' tags, Windows' drives (54 minutes) and
+the eighteen small ones. The other file systems' checks would take most of a day at that speed;
+the PC's kernel reads and writes drives in the test machine instead (below).
+
+**How fast** (Raspberry Pi 4, the code before and after timed in turn): a drive's folders
+listed 2 to 6% quicker, PDFs opened 4 to 8%, a word looked for despite a slip 5%, the unpacker
+4%, input devices' reports the same; nothing slower by more than chance. A part is read back a
+fifth quicker.
+
+## What needn't be asked of Rust (2026-12-24, last)
+
+A profile of the input devices' part said machine code was 15% of its time: most of the rest was
+Rust, asked to do some small thing. The question was which things, so they were counted. Working
+through the timing's reports asked Rust 3.6 million times; PDFs, 6.2 million.
+
+- **Three quarters of the asking was for constants**, the program's own values: a list or a number
+  written once at the top of the file (`kinds[c + 1] is white` asked for two). One that's a whole
+  number, a number or a truth plain to see (`1024 * 1024` is) now simply is that value wherever
+  its name is, as if it had been written out. The rest are read where they lie.
+- **Something read out of a list or record that's itself in a record, or a constant, is read
+  where it lies** (`d.lists[k]`, `a.b.c`, texts and lists as well as numbers): nothing gets one
+  more holder and one fewer again.
+- **Sums, items and fields inside something bigger** were worked out by Rust with the whole of it,
+  a tree gone through node by node. They're worked out by instructions first now, in the order
+  the tree would have, so that what goes wrong first is what did (`lower.rs`: `quick`).
+- A record's field or a list's item set to a text, a list or a record; a whole number made a
+  number; and a working place with something still in it from another way through the function,
+  at which machine code used to give up (FAT's check of a name did, once for every letter).
+- A list of bytes that grows starts with room for 32, not 8.
+
+Working through the same reports asks Rust 0.38 million times now, and the PDFs 1.26. What's left
+is mostly making things (records, lists, a case of a choice, a text out of bytes) and comparing
+texts.
+
+**How much quicker** (Raspberry Pi 4, against the code this evening's push had):
+
+| | Before | Now |
+|---|---|---|
+| a mouse's report | 13.6 millionths of a second | 7.3 |
+| a gamepad's | 20.1 | 12.8 |
+| a two-fingered touchpad's | 33.8 | 19.9 |
+| a keyboard's with a bit for each key | 78.5 | 21.3 |
+| a PDF of 290 pages opened | 103 ms | 69 |
+| 19 pages made with LaTeX | 13.5 ms | 9.6 |
+| a thousand names on FAT32 listed | 9.1 ms | 7.8 |
+| the same on exFAT | 7.0 ms | 6.4 |
+| on NTFS, in blocks of the usual size | 22.8 ms | 19.4 |
+| a thousand files made in a FAT32 folder | 5.6 ms | 4.8 |
+
+Linux's drives and CDs are as they were: their time goes in making the names and entries
+themselves.
+
+**A mistake made on the way, and what showed it**: one line rewritten lost that an item of a list
+of bytes is a whole number, and every byte compared went to Rust again. Every check passed, since
+the answers were right; PDFs took 70% longer. Timings after each step are a check too.
+
+**Both in the kernel.** The ARM one, in the test machine: the PDF reader's program is 796 KB
+of machine code where it was 2.0 MB, the input devices' 123 KB (232). A locked PDF highlighted,
+written on, drawn on, a page turned, and saved: poppler reads what was saved; the 290-page book;
+a file cut short; a note typed on a USB keyboard, capitals and signs too; the pretend touchpad
+and touch screen; the self-tests of the parts, of people and of the vault, their drives clean by
+Linux's checker after; and 11,391 files on two Linux and two Windows drives read from end to
+end, every checksum the one the tool gives. The PC's, emulated: the parts' self-test; the
+firmware's own code run by the part (a zone that warms until Theos turns the computer off; a
+battery, and a lid that puts it to sleep); a PDF locked with AES-256 opened from a stick; a note
+typed. And beside the Rust they were: the firmware interpreter on 94 computers' tables, every
+one of 57,580 steps the same, a tenth quicker than before; the spreadsheet's 586 formulas; the
+editors' 251 checks. Not tried on a real computer.
 
 # Games and 3D
 
