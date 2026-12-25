@@ -371,7 +371,7 @@ impl Settings {
     }
 
     /// As the part's record has them.
-    fn to_val(&self) -> Val {
+    pub(crate) fn to_val(&self) -> Val {
         let w = |n: u64| Val::Whole(n as i64);
         let b = Val::Truth;
         let s = self;

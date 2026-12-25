@@ -16,7 +16,7 @@ pub fn mix(a: u32, b: u32, t: u32) -> u32 {
     crate::math::px::mix(a, b, t)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Size {
     Small,  // 16 px box
     Medium, // 20 px box

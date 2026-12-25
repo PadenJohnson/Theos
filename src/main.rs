@@ -218,6 +218,8 @@ mod rtc;
 mod screen;
 mod scrollbar;
 mod settings;
+mod settingsacts;
+mod settingsfacts;
 mod settingsui;
 mod clicks;
 mod speak;

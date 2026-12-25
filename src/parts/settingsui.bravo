@@ -1,0 +1,3062 @@
+-- The Settings window's pages: what's on each (cards holding rows of a label, a line of help
+-- under it, and buttons, switches and lists on the right), where each thing is, and what a
+-- press on it asks for. A page is laid out anew for every drawing and every press, so the two
+-- always agree.
+--
+-- One of the kernel's parts, asked by `src/settingsui.rs`, which gathers what the kernel knows
+-- (`Facts`), draws the things this lists, and carries out what a press asks for. Step for step
+-- as Theos's Rust laid the pages out until 25 December 2026 (`tools/bravotest` holds it to that).
+
+use graphics
+use "settings"
+
+-- Somewhere in the window.
+record Rect
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- What a press asks for: which of the acts below, and the number or the address it goes with.
+record Act
+    kind: whole
+    value: whole
+    bytes: list of byte
+end
+
+-- One thing on a page: where it is, which kind of thing, and what that kind needs (its words,
+-- and a second line of them; thick letters; which ink: 0 the words', 1 the quieter one, 2 a
+-- thin line's; whether it's on, and whether it can be pressed; whether it's the first or the
+-- last of a row of joined buttons; a number of its own; what a press asks for).
+record Item
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+    kind: whole
+    words: text
+    more: text
+    strong: truth
+    shade: whole
+    on: truth
+    ok: truth
+    begins: truth
+    ends: truth
+    number: whole
+    act: Act
+end
+
+let is_card = 0
+let is_words = 1
+let is_button = 2
+let is_joined = 3
+let is_switch = 4
+let is_list = 5
+let is_day = 6
+let is_background = 7
+let is_side = 8
+let is_monitor = 9
+let is_round = 10
+let is_hit = 11
+let is_face = 12
+let is_slider = 13
+
+let plain = 0
+let quiet = 1
+let thin = 2
+
+-- The acts (`Act.kind`), in the order `src/settingsui.rs` has them.
+let no_act = 0
+let act_layout_list = 1
+let act_layout_pick = 2
+let act_page = 3
+let act_background = 4
+let act_size = 5
+let act_clock24 = 6
+let act_show_date = 7
+let act_daylight = 8
+let act_month = 9
+let act_day = 10
+let act_open = 11
+let act_afternoon = 12
+let act_set_clock = 13
+let act_reset_clock = 14
+let act_frame = 15
+let act_recorder = 16
+let act_pointer_size = 17
+let act_pointer_dark = 18
+let act_shake = 19
+let act_double = 20
+let act_kids = 21
+let act_kids_app = 22
+let act_kids_break = 23
+let act_kids_pin = 24
+let act_colours = 25
+let act_bold = 26
+let act_magnifier = 27
+let act_night = 28
+let act_numbers = 29
+let act_warmth = 30
+let act_accent = 31
+let act_voice = 32
+let act_speech_speed = 33
+let act_read_notices = 34
+let act_natural = 35
+let act_try_speech = 36
+let act_check = 37
+let act_one_click = 38
+let act_steady = 39
+let act_pointer_speed = 40
+let act_pad_speed = 41
+let act_slide = 42
+let act_accel = 43
+let act_scroll = 44
+let act_spell = 45
+let act_remove_word = 46
+let act_screens = 47
+let act_main_screen = 48
+let act_where = 49
+let act_align = 50
+let act_sound_out = 51
+let act_test_sound = 52
+let act_volume = 53
+let act_bass = 54
+let act_treble = 55
+let act_voices = 56
+let act_even = 57
+let act_all_outputs = 58
+let act_brightness = 59
+let act_lid = 60
+let act_shuffle = 61
+let act_slide_clock = 62
+let act_slide_album = 63
+let act_slide_fill = 64
+let act_search = 65
+let act_pair = 66
+let act_forget = 67
+let act_deep_sleep = 68
+let act_person = 69
+let act_ask_remove = 70
+
+-- What `act_person` asks for (its number; removing someone is 4 and eight times who).
+let person_add = 0
+let person_edit = 1
+let person_pin = 2
+let person_no_pin = 3
+let person_remove = 4
+
+-- The lists that drop down (`act_open`'s number).
+let list_hour = 0
+let list_minute = 1
+let list_resolution = 2
+let list_saver = 3
+let list_saver_wait = 4
+let list_slide_time = 5
+let list_sleep_wait = 6
+let list_bedtime = 7
+let list_refresh = 8
+let list_region = 9
+let list_town = 10
+
+-- The pages, in the sidebar's order.
+let page_appearance = 0
+let page_date = 1
+let page_display = 2
+let page_sound = 3
+let page_mouse = 4
+let page_bluetooth = 5
+let page_spelling = 6
+let page_kids = 7
+let page_people = 8
+let page_this_pc = 9
+let page_about = 10
+let pages = 11
+
+let sidebar = 220
+let row_tall = 60
+
+-- What the window itself remembers: the page shown; the date and time being set and whether
+-- they've been changed; the month the calendar shows; the list that's open (-1: none) and the
+-- box it drops from; the region whose towns are listed (-1: the chosen town's); whether the
+-- keyboard layouts are listed to choose from (-1: no; 0: the layout; 1: the second); how far
+-- the page is scrolled; whether every sound output is shown; who "Remove" was pressed for
+-- (-1: nobody).
+record Shown
+    page: whole
+    year: whole
+    month: whole
+    day: whole
+    hour: whole
+    minute: whole
+    edited: truth
+    calendar_year: whole
+    calendar_month: whole
+    open: whole
+    from: Rect
+    region: whole
+    layouts: whole
+    scrolled: whole
+    all_outputs: truth
+    remove_asked: whole
+end
+
+-- The words of the settings' choices, as `src/settings.rs` lists them, and the numbers that
+-- go with two of them.
+record Labels
+    sizes: list of text
+    colours: list of text
+    magnifiers: list of text
+    pointer_sizes: list of text
+    double_clicks: list of text
+    scrolls: list of text
+    kids_choices: list of text
+    breaks: list of text
+    bedtimes: list of text
+    volumes: list of text
+    volume_values: list of whole
+    tones: list of text
+    voices: list of text
+    speech_speeds: list of text
+    nights: list of text
+    warmths: list of text
+    savers: list of text
+    saver_waits: list of text
+    sleep_waits: list of text
+    slide_times: list of text
+    screens: list of text
+    sides: list of text
+    aligns_side: list of text
+    aligns_stacked: list of text
+    brightness: list of text
+    brightness_values: list of whole
+    spellings: list of text
+end
+
+-- Somewhere sound can play (`plugged`: 0 not said, 1 something's plugged in, 2 nothing is),
+-- and a microphone.
+record Output
+    name: text
+    place: text
+    number: whole
+    monitor: truth
+    usb: truth
+    plugged: whole
+end
+
+record Microphone
+    name: text
+    place: text
+    plugged: whole
+end
+
+-- Sound: the outputs and the two that aren't a jack (automatic, every jack at once); what
+-- automatic plays through now, if that's said; the microphones; the natural voice (0 ready, 1
+-- being made ready, 2 found, 3 can't be used, 4 none found, 5 being looked for: its name, and
+-- how far along, where, or why); how many cores Theos uses.
+record Sound
+    outputs: list of Output
+    automatic: whole
+    every_jack: whole
+    now: maybe text
+    microphones: list of Microphone
+    natural: whole
+    natural_name: text
+    natural_more: text
+    cores_used: whole
+end
+
+record Person
+    id: whole
+    name: text
+    pin: truth
+end
+
+-- A Bluetooth device Theos knows, and one found by a search.
+record Known
+    address: list of byte
+    name: text
+    connected: truth
+    sound: truth
+end
+
+record Found
+    address: list of byte
+    name: text
+    kind: text
+    pairing: truth
+end
+
+record Bluetooth
+    there: truth
+    adapter: text
+    problem: maybe text
+    ready: truth
+    message: maybe text
+    searching: truth
+    known: list of Known
+    found: list of Found
+end
+
+-- A battery that's in the laptop (numbers that aren't known are -1; capacities in thousandths
+-- of a watt-hour, or of an ampere-hour).
+record Battery
+    described: truth
+    percent: whole
+    full: whole
+    health: whole
+    design: whole
+    watt_hours: truth
+    cycles: whole
+    maker: text
+    model: text
+    chemistry: text
+end
+
+-- A name with what's said of it.
+record Pair
+    name: text
+    said: text
+end
+
+-- A temperature the firmware gives, with the one Theos turns off at; a fan (-1: its speed
+-- isn't given); a voltage, in thousandths.
+record Zone
+    name: text
+    now: maybe text
+    critical: maybe text
+end
+
+record Counted
+    name: text
+    number: whole
+end
+
+record Module
+    slot: text
+    megabytes: whole
+    kind: text
+    speed: whole
+    configured: whole
+    maker: text
+    model: text
+end
+
+-- One line of the last check of this computer (`verdict`: 0 good, 1 worth knowing, 2 a
+-- problem, 3 it stopped Theos).
+record Checked
+    title: text
+    verdict: whole
+    said: text
+end
+
+-- This PC: the battery, the processor, what the firmware says of them, the motherboard and
+-- its memory, what keeps the computer safe, how it has felt, the last check, and the sensor
+-- chip. Speeds are in MHz, and -1 where one isn't known.
+record Computer
+    has_battery: truth
+    charge: text
+    batteries: list of Battery
+    brand: text
+    cores: whole
+    threads: whole
+    threads_used: whole
+    fast_cores: whole
+    small_cores: whole
+    base: whole
+    boost: whole
+    now: whole
+    speed_control: maybe text
+    heat: maybe text
+    chiplets: list of Pair
+    intel: truth
+    milliwatts: whole
+    vector_unit: text
+    small_numbers: truth
+    voice_numbers: list of whole
+    firmware_speeds: list of whole
+    firmware_idle: text
+    zones: list of Zone
+    fans: list of Counted
+    has_board: truth
+    board_maker: text
+    board_product: text
+    system_maker: text
+    system_product: text
+    bios_vendor: text
+    bios_version: text
+    bios_date: text
+    socket: text
+    modules: list of Module
+    memory_kept: text
+    memory_used: text
+    secure_boot: whole
+    a_pc: truth
+    memory_hidden: truth
+    hidden_why: text
+    hidden_pages: whole
+    guards: list of text
+    smap_offered: truth
+    felt: list of Pair
+    check: whole
+    check_step: whole
+    check_steps: whole
+    check_doing: text
+    checked: list of Checked
+    verdicts: list of text
+    has_sensors: truth
+    sensor_chip: text
+    sensor_heat: list of Pair
+    sensor_fans: list of Counted
+    sensor_volts: list of Counted
+end
+
+-- A resolution the computer offers, and a connector of an NVIDIA card (`plugged`: as an
+-- output's; `mode`: wide, tall and hundredths of a hertz, or empty).
+record Mode
+    wide: whole
+    tall: whole
+    restart: truth
+end
+
+record Connector
+    label: text
+    plugged: whole
+    monitor: maybe text
+    mode: list of whole
+end
+
+-- A refresh rate that can be chosen, with its words.
+record Rate
+    rate: whole
+    words: text
+end
+
+-- The screens: the resolution now, the best one (0 by 0: not known), the one Theos started
+-- in and the picture's own; the monitor's name and rate (hundredths of a hertz, -1 not
+-- known); the resolutions offered; whether they change at once; the refresh rates and what's
+-- said of the one chosen; a laptop's brightness (-1: it has none to set); the graphics chip
+-- and what's said of it; how many screens the PC switched on; an NVIDIA card's connectors
+-- (if `has_connectors`), or what Intel's says of its monitors; the second screen, lit or
+-- waiting, with its resolution; today's sunset and sunrise; how the two screens are arranged
+-- (the whole's width and height, then each screen's left, top, width and height); sleep.
+record Screens
+    now_wide: whole
+    now_tall: whole
+    best_wide: whole
+    best_tall: whole
+    start_wide: whole
+    start_tall: whole
+    picture_wide: whole
+    picture_tall: whole
+    monitor: maybe text
+    rate: whole
+    modes: list of Mode
+    at_once: truth
+    rates: list of Rate
+    rate_help: text
+    rate_now: text
+    brightness: whole
+    chip: maybe text
+    nvidia: maybe text
+    intel: maybe text
+    support: text
+    in_the_way: maybe text
+    engines: maybe text
+    switched_on: whole
+    has_connectors: truth
+    connectors: list of Connector
+    intel_monitors: maybe text
+    second_lit: truth
+    second_waiting: truth
+    second: text
+    second_wide: whole
+    second_tall: whole
+    intel_second: truth
+    nvidia_card: truth
+    town_chosen: truth
+    sunset: maybe text
+    sunrise: maybe text
+    arranged: list of whole
+    can_sleep: truth
+    deep_is_new: truth
+    has_lid: truth
+end
+
+-- A town, with its region and its number in the settings.
+record Town
+    name: text
+    region: whole
+    number: whole
+end
+
+-- What the kernel knows that the pages show.
+record Facts
+    labels: Labels
+    screen_wide: whole
+    screen_tall: whole
+    saved: truth
+    background: text
+    size_fits: list of truth
+    today_year: whole
+    today_month: whole
+    today_day: whole
+    regions: list of text
+    towns: list of Town
+    sky: maybe text
+    holidays: maybe text
+    pointer_percent: whole
+    pad_percent: whole
+    layouts: list of text
+    kids_shown: list of truth
+    kids_pin_chosen: truth
+    version: text
+    started: maybe text
+    chips: list of text
+    sound: Sound
+    people: list of Person
+    me: whole
+    bluetooth: Bluetooth
+    computer: Computer
+    screens: Screens
+    words: list of text
+end
+
+-- A page as it's being made: its things so far, the left edge and width of its cards, how far
+-- down it has got, and where its open card is among the things.
+record Page
+    items: list of Item
+    x: whole
+    wide: whole
+    y: whole
+    card: whole
+end
+
+function asks(kind: whole, value: whole) returns Act
+    return Act(kind: kind, value: value, bytes: [])
+end
+
+function nothing_asked() returns Act
+    return Act(kind: no_act, value: 0, bytes: [])
+end
+
+function item(x: whole, y: whole, wide: whole, tall: whole, kind: whole) returns Item
+    return Item(
+        x: x,
+        y: y,
+        wide: wide,
+        tall: tall,
+        kind: kind,
+        words: "",
+        more: "",
+        strong: false,
+        shade: plain,
+        on: false,
+        ok: false,
+        begins: false,
+        ends: false,
+        number: 0,
+        act: nothing_asked(),
+    )
+end
+
+-- How wide some words are, in the window's letters.
+function wide_of(words: text, strong: truth) returns whole
+    bold(strong)
+    return round(written_wide(words))
+end
+
+-- Words cut short with "..." where they're wider than the room for them.
+function shortened(words: text, room: whole, strong: truth) returns text
+    if wide_of(words, strong) <= room then
+        return words
+    end
+    let dots = wide_of("...", strong)
+    var out = ""
+    for k from 1 to count(words)
+        let longer = part(words, 1, k)
+        if wide_of(longer, strong) + dots > room then
+            leave
+        end
+        out = longer
+    end
+    return out & "..."
+end
+
+-- Words on as many lines as they need in a width, three at the most.
+function wrapped(words: text, room: whole, most: whole) returns list of text
+    var lines: list of text = []
+    var now = ""
+    for each word in split(words, " ")
+        var longer = word
+        if now is not "" then
+            longer = "{now} {word}"
+        end
+        if wide_of(longer, false) <= room or now is "" then
+            now = longer
+        else
+            add(change lines, now)
+            now = word
+        end
+    end
+    if now is not "" then
+        add(change lines, now)
+    end
+    if count(lines) > most then
+        var kept: list of text = []
+        for k from 1 to most
+            add(change kept, lines[k])
+        end
+        kept[most] = shortened("{kept[most]}...", room, false)
+        lines = kept
+    end
+    for k from 1 to count(lines)
+        if wide_of(lines[k], false) > room then
+            lines[k] = shortened(lines[k], room, false)
+        end
+    end
+    return lines
+end
+
+function write_at(change page: Page, x: whole, y: whole, words: text, strong: truth, shade: whole)
+    var it = item(x, y, wide_of(words, strong), 20, is_words)
+    it.words = words
+    it.strong = strong
+    it.shade = shade
+    add(change page.items, it)
+end
+
+function card(change page: Page, title: text)
+    write_at(change page, page.x + 4, page.y, title, true, quiet)
+    page.y = page.y + 28
+    add(change page.items, item(page.x, page.y, page.wide, 0, is_card))
+    page.card = count(page.items)
+    page.y = page.y + 6
+end
+
+function end_card(change page: Page)
+    page.items[page.card].tall = page.y + 6 - page.items[page.card].y
+    page.y = page.y + 6 + 26
+end
+
+-- A row with a label (and help under it): where its buttons go, from the right.
+function row(change page: Page, label: text, help: text, tall: whole) returns Rect
+    let x = page.x + 20
+    let y = page.y
+    if label is not "" then
+        var down = y + tall div 2 - 21
+        if help is "" then
+            down = y + (tall - 20) div 2
+        end
+        write_at(change page, x, down, label, true, plain)
+        if help is not "" then
+            write_at(change page, x, down + 22, help, false, quiet)
+        end
+    end
+    -- A thin line between a card's rows.
+    if count(page.items) > page.card and page.y > page.items[page.card].y + 8 then
+        var it = item(page.x + 20, y, page.wide - 40, 1, is_words)
+        it.shade = thin
+        add(change page.items, it)
+    end
+    page.y = page.y + tall
+    return Rect(x: page.x + 20, y: y, wide: page.wide - 40, tall: tall)
+end
+
+-- A row with a label on the left and what's said of it on the right.
+function said(change page: Page, label: text, value: text)
+    let r = row(change page, label, "", row_tall - 8)
+    let room = r.wide - wide_of(label, true) - 40
+    let v = shortened(value, max(room, 80), false)
+    write_at(
+        change page,
+        r.x + r.wide - wide_of(v, false),
+        r.y + (r.tall - 20) div 2,
+        v,
+        false,
+        plain,
+    )
+end
+
+-- A row for something long: its label, then what's said, then a line of help.
+function stacked(change page: Page, label: text, value: text, help: text)
+    let r = row(change page, "", "", row_tall + 30)
+    write_at(change page, r.x, r.y + 12, label, true, plain)
+    write_at(change page, r.x, r.y + 36, shortened(value, r.wide, false), false, plain)
+    write_at(change page, r.x, r.y + 60, shortened(help, r.wide, false), false, quiet)
+end
+
+-- The same on two lines where one isn't enough, broken between words (what's left after two
+-- is cut short); the help is under something that fits on one.
+function stacked_long(change page: Page, label: text, value: text, help: text)
+    let r = row(change page, "", "", row_tall + 30)
+    write_at(change page, r.x, r.y + 12, label, true, plain)
+    var cut = count(value)
+    while wide_of(part(value, 1, cut), false) > r.wide
+        var space = 0
+        for k from 1 to cut
+            if part(value, k, k) is " " then
+                space = k
+            end
+        end
+        if space is 0 then
+            leave
+        end
+        cut = space - 1
+    end
+    write_at(change page, r.x, r.y + 36, part(value, 1, cut), false, plain)
+    var from = cut + 1
+    while from <= count(value) and part(value, from, from) is " "
+        from = from + 1
+    end
+    let rest = part(value, from, count(value))
+    if rest is "" then
+        write_at(change page, r.x, r.y + 60, shortened(help, r.wide, false), false, quiet)
+    else
+        write_at(change page, r.x, r.y + 60, shortened(rest, r.wide, false), false, plain)
+    end
+end
+
+function button(change page: Page, x: whole, y: whole, wide: whole, tall: whole, label: text, main: truth, act: Act)
+    var it = item(x, y, wide, tall, is_button)
+    it.words = label
+    it.on = main
+    it.act = act
+    add(change page.items, it)
+end
+
+-- One of a row of joined buttons: its label, whether it's the one chosen, whether it can be,
+-- and what choosing it asks for.
+record Choice
+    label: text
+    on: truth
+    ok: truth
+    act: Act
+end
+
+function one_of(label: text, on: truth, act: Act) returns Choice
+    return Choice(label: label, on: on, ok: true, act: act)
+end
+
+-- Joined buttons ending at the right edge of a row.
+function joined(change page: Page, r: Rect, choices: list of Choice)
+    var all = 0
+    for each c in choices
+        all = all + wide_of(c.label, true) + 32
+    end
+    var x = r.x + r.wide - all
+    for k from 1 to count(choices)
+        let c = choices[k]
+        let wide = wide_of(c.label, true) + 32
+        var it = item(x, r.y + (r.tall - 36) div 2, wide, 36, is_joined)
+        it.words = c.label
+        it.on = c.on
+        it.ok = c.ok
+        it.begins = k is 1
+        it.ends = k is count(choices)
+        it.act = c.act
+        add(change page.items, it)
+        x = x + wide
+    end
+end
+
+-- The same for a setting that's one of a list of words.
+function joined_list(change page: Page, r: Rect, labels: list of text, chosen: whole, act: whole)
+    var choices: list of Choice = []
+    for k from 1 to count(labels)
+        add(change choices, one_of(labels[k], chosen is k - 1, asks(act, k - 1)))
+    end
+    joined(change page, r, choices)
+end
+
+function switch(change page: Page, r: Rect, on: truth, act: whole)
+    var it = item(r.x + r.wide - 52, r.y + (r.tall - 28) div 2, 52, 28, is_switch)
+    it.on = on
+    it.act = asks(act, 0)
+    add(change page.items, it)
+end
+
+function list_box(change page: Page, x: whole, y: whole, wide: whole, tall: whole, label: text, act: Act)
+    var it = item(x, y, wide, tall, is_list)
+    it.words = label
+    it.act = act
+    add(change page.items, it)
+end
+
+-- A list at the right edge of a row.
+function list_right(change page: Page, r: Rect, wide: whole, label: text, act: Act)
+    list_box(change page, r.x + r.wide - wide, r.y + (r.tall - 38) div 2, wide, 38, label, act)
+end
+
+-- A slider of the steps 1 to 20 at the right edge of a row, a step down and a step up either
+-- side of it, and the step written before it.
+function speed_slider(change page: Page, r: Rect, value: whole, pad: truth)
+    var step = act_pointer_speed
+    var which = 0
+    if pad then
+        step = act_pad_speed
+        which = 1
+    end
+    let y = r.y + (r.tall - 32) div 2
+    let right = r.x + r.wide
+    var up = nothing_asked()
+    if value < 20 then
+        up = asks(step, value + 1)
+    end
+    button(change page, right - 32, y, 32, 32, "+", false, up)
+    let track = right - 32 - 10 - 180
+    var it = item(track, y, 180, 32, is_slider)
+    it.number = value
+    it.act = asks(act_slide, which)
+    add(change page.items, it)
+    var down = nothing_asked()
+    if value > 1 then
+        down = asks(step, value - 1)
+    end
+    button(change page, track - 10 - 32, y, 32, 32, "-", false, down)
+    let label = "{value}"
+    write_at(
+        change page,
+        track - 52 - wide_of(label, true),
+        r.y + r.tall div 2 - 9,
+        label,
+        true,
+        plain,
+    )
+end
+
+-- A number with two digits.
+function two(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return "{n}"
+end
+
+function twelve(hour: whole) returns whole
+    if hour mod 12 is 0 then
+        return 12
+    end
+    return hour mod 12
+end
+
+function clock_label(hour: whole, minute: whole, all_day: truth) returns text
+    if all_day then
+        return "{two(hour)}:{two(minute)}"
+    end
+    if hour < 12 then
+        return "{twelve(hour)}:{two(minute)} AM"
+    end
+    return "{twelve(hour)}:{two(minute)} PM"
+end
+
+let long_months = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+let week = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+-- The day of the week (0: Sunday), by Sakamoto's method.
+function weekday(year: whole, month: whole, day: whole) returns whole
+    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    var y = year
+    if month < 3 then
+        y = y - 1
+    end
+    return (y + y div 4 - y div 100 + y div 400 + t[(month - 1) mod 12 + 1] + day) mod 7
+end
+
+function days_in(year: whole, month: whole) returns whole
+    if month is 2 then
+        if (year mod 4 is 0 and year mod 100 is not 0) or year mod 400 is 0 then
+            return 29
+        end
+        return 28
+    end
+    if month is 4 or month is 6 or month is 9 or month is 11 then
+        return 30
+    end
+    return 31
+end
+
+function appearance(change page: Page, f: Facts, s: Settings)
+    card(change page, "Background")
+    var r = row(change page, "", "", 90)
+    add(change page.items, item(r.x, r.y + 15, 96, 60, is_background))
+    write_at(change page, r.x + 116, r.y + 24, f.background, true, plain)
+    write_at(
+        change page,
+        r.x + 116,
+        r.y + 46,
+        "The picture or colour behind your windows",
+        false,
+        quiet,
+    )
+    button(
+        change page,
+        r.x + r.wide - 190,
+        r.y + 26,
+        190,
+        38,
+        "Change background",
+        false,
+        asks(act_background, 0),
+    )
+    r = row(change page, "Highlight colour", "Buttons, switches, what's chosen", row_tall + 8)
+    joined_list(change page, r, ["Blue", "From the background"], s.accent, act_accent)
+    end_card(change page)
+    card(change page, "Text and icons")
+    r = row(change page, "Size", "Bigger sizes need a bigger screen", row_tall + 8)
+    var sizes: list of Choice = []
+    for k from 1 to count(f.labels.sizes)
+        add(
+            change sizes,
+            Choice(
+                label: f.labels.sizes[k],
+                on: s.size is k - 1,
+                ok: f.size_fits[k],
+                act: asks(act_size, k - 1),
+            ),
+        )
+    end
+    joined(change page, r, sizes)
+    r = row(
+        change page,
+        "Bold text",
+        "Every word on the screen thicker and easier to read",
+        row_tall + 8,
+    )
+    switch(change page, r, s.bold_text, act_bold)
+    end_card(change page)
+    card(change page, "Seeing")
+    r = row(
+        change page,
+        "Colours",
+        "Stronger: darker words, whiter pages. Dark: light words on dark",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.colours, s.colours, act_colours)
+    r = row(
+        change page,
+        "Magnifier",
+        "A lens around the pointer. Windows key and + or - also change it",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.magnifiers, s.magnifier, act_magnifier)
+    end_card(change page)
+end
+
+-- Two joined buttons for something that's one way or the other: the first asks for `first`.
+function either(change page: Page, r: Rect, one: text, other: text, first_on: truth, act: whole, first_is: whole)
+    joined(
+        change page,
+        r,
+        [
+            one_of(one, first_on, asks(act, first_is)),
+            one_of(other, not first_on, asks(act, 1 - first_is)),
+        ],
+    )
+end
+
+-- The region whose towns are listed: the one picked, or the chosen town's, or the first.
+function region_shown(f: Facts, shown: Shown, s: Settings) returns whole
+    if shown.region >= 0 then
+        return shown.region
+    end
+    if s.place >= 1 and s.place <= count(f.towns) then
+        return f.towns[s.place].region
+    end
+    return 0
+end
+
+function date_and_time(change page: Page, f: Facts, shown: Shown, s: Settings)
+    card(change page, "Clock")
+    var r = row(change page, "Time format", "", row_tall)
+    either(change page, r, "12-hour", "24-hour", not s.clock24, act_clock24, 0)
+    r = row(
+        change page,
+        "Show the date",
+        "Next to the clock at the bottom of the screen",
+        row_tall + 8,
+    )
+    switch(change page, r, s.show_date, act_show_date)
+    r = row(
+        change page,
+        "Daylight saving time",
+        "Moves the clock in March and November, as in the US",
+        row_tall + 8,
+    )
+    switch(change page, r, s.dst_auto, act_daylight)
+    end_card(change page)
+
+    card(change page, "Where you are")
+    let region = region_shown(f, shown, s)
+    r = row(
+        change page,
+        "Region",
+        "For sunrise, sunset, the moon and holidays (nothing is looked up)",
+        row_tall + 8,
+    )
+    var region_name = ""
+    if region < count(f.regions) then
+        region_name = f.regions[region + 1]
+    end
+    list_right(change page, r, 260, region_name, asks(act_open, list_region))
+    var town = "Choose a town"
+    if s.place >= 1 and s.place <= count(f.towns) then
+        if f.towns[s.place].region is region then
+            town = f.towns[s.place].name
+        end
+    end
+    r = row(change page, "Town", f.sky or else "The nearest town in your time zone", row_tall + 8)
+    list_right(change page, r, 260, town, asks(act_open, list_town))
+    -- Whose holidays the Calendar shows.
+    var holidays = "New Year only: holidays for this country aren't known yet"
+    if f.holidays is not nothing then
+        holidays = "Holidays of {f.holidays or else ""}"
+    end
+    r = row(change page, "Holidays", holidays, row_tall)
+    end_card(change page)
+
+    card(change page, "Date and time")
+    let top = page.y + 14
+    let x0 = page.x + 20
+    -- The month: its name with arrows, the days' letters, then the days.
+    let month = min(max(shown.calendar_month, 1), 12)
+    write_at(
+        change page,
+        x0 + 6,
+        top + 8,
+        "{long_months[month]} {shown.calendar_year}",
+        true,
+        plain,
+    )
+    button(change page, x0 + 7 * 44 - 80, top, 38, 34, "<", false, asks(act_month, -1))
+    button(change page, x0 + 7 * 44 - 38, top, 38, 34, ">", false, asks(act_month, 1))
+    let letters = ["S", "M", "T", "W", "T", "F", "S"]
+    for k from 1 to 7
+        write_at(change page, x0 + (k - 1) * 44 + 17, top + 46, letters[k], true, quiet)
+    end
+    let before = weekday(shown.calendar_year, shown.calendar_month, 1)
+    for day from 1 to days_in(shown.calendar_year, shown.calendar_month)
+        let k = before + day - 1
+        var it = item(x0 + (k mod 7) * 44, top + 72 + (k div 7) * 36, 40, 32, is_day)
+        it.words = "{day}"
+        it.on = shown.year is shown.calendar_year and shown.month is shown.calendar_month and shown.day is day
+        it.ok = f.today_year is shown.calendar_year and f.today_month is shown.calendar_month and f.today_day is day
+        it.act = asks(act_day, day)
+        add(change page.items, it)
+    end
+    -- The time, right of the month (under it in a narrow window).
+    let beside = page.wide >= 7 * 44 + 40 + 330
+    var tx = x0
+    var ty = top + 72 + 6 * 36 + 10
+    if beside then
+        tx = x0 + 7 * 44 + 48
+        ty = top
+    end
+    write_at(change page, tx, ty + 8, "Time", true, plain)
+    var hour = "{twelve(shown.hour)}"
+    if s.clock24 then
+        hour = two(shown.hour)
+    end
+    list_box(change page, tx, ty + 40, 92, 40, hour, asks(act_open, list_hour))
+    write_at(change page, tx + 100, ty + 49, ":", true, plain)
+    list_box(change page, tx + 114, ty + 40, 92, 40, two(shown.minute), asks(act_open, list_minute))
+    if not s.clock24 then
+        either(
+            change page,
+            Rect(x: tx + 220, y: ty + 40, wide: 108, tall: 40),
+            "AM",
+            "PM",
+            shown.hour < 12,
+            act_afternoon,
+            0,
+        )
+    end
+    let day_name = week[weekday(shown.year, shown.month, shown.day) + 1]
+    write_at(
+        change page,
+        tx,
+        ty + 100,
+        "{day_name}, {long_months[shown.month]} {shown.day}, {shown.year}",
+        false,
+        quiet,
+    )
+    write_at(
+        change page,
+        tx,
+        ty + 122,
+        clock_label(shown.hour, shown.minute, s.clock24),
+        false,
+        quiet,
+    )
+    let by = ty + 156
+    if shown.edited then
+        button(change page, tx, by, 200, 40, "Set date and time", true, asks(act_set_clock, 0))
+        button(change page, tx + 210, by, 120, 40, "Undo", false, asks(act_reset_clock, 0))
+    else
+        button(change page, tx, by, 200, 40, "Set date and time", false, nothing_asked())
+    end
+    var bottom = by + 40
+    if beside then
+        bottom = max(top + 72 + 6 * 36, by + 40)
+    end
+    page.y = bottom + 14
+    end_card(change page)
+end
+
+function mouse_and_keyboard(change page: Page, f: Facts, shown: Shown, s: Settings)
+    card(change page, "Pointer")
+    var r = row(change page, "Size", "A bigger arrow is easier to see and to follow", row_tall + 8)
+    joined_list(change page, r, f.labels.pointer_sizes, s.pointer, act_pointer_size)
+    r = row(
+        change page,
+        "Colour",
+        "Black shows up better on light pictures and pages",
+        row_tall + 8,
+    )
+    either(change page, r, "White", "Black", not s.pointer_dark, act_pointer_dark, 0)
+    r = row(
+        change page,
+        "Shake to find it",
+        "Move the mouse quickly from side to side and the pointer grows",
+        row_tall + 8,
+    )
+    switch(change page, r, s.shake_find, act_shake)
+    end_card(change page)
+    card(change page, "Clicking")
+    r = row(
+        change page,
+        "Open with one click",
+        "Photos, songs, files and folders open with a single click",
+        row_tall + 8,
+    )
+    switch(change page, r, s.one_click, act_one_click)
+    r = row(
+        change page,
+        "Double-click speed",
+        "How much time the second click may take",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.double_clicks, s.dbl_speed, act_double)
+    r = row(
+        change page,
+        "Steady clicks",
+        "A small wobble while clicking doesn't move or drag anything",
+        row_tall + 8,
+    )
+    switch(change page, r, s.steady, act_steady)
+    end_card(change page)
+    card(change page, "Mouse")
+    var normal = ""
+    if s.pointer_speed is 10 then
+        normal = " (normal)"
+    end
+    r = row(
+        change page,
+        "Pointer speed",
+        "{f.pointer_percent}% of the mouse's move{normal}",
+        row_tall + 8,
+    )
+    speed_slider(change page, r, s.pointer_speed, false)
+    r = row(
+        change page,
+        "Quicker moves go further",
+        "A slow move for fine work, a quick one across the screen",
+        row_tall + 8,
+    )
+    switch(change page, r, s.pointer_accel, act_accel)
+    r = row(
+        change page,
+        "Scrolling",
+        "How far a notch of the wheel (or two fingers on a touchpad) goes",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.scrolls, s.scroll, act_scroll)
+    end_card(change page)
+    card(change page, "Touchpad")
+    normal = ""
+    if s.pad_speed is 10 then
+        normal = " (normal)"
+    end
+    r = row(
+        change page,
+        "Touchpad speed",
+        "{f.pad_percent}% of a finger's move on a laptop's touchpad{normal}",
+        row_tall + 8,
+    )
+    speed_slider(change page, r, s.pad_speed, true)
+    end_card(change page)
+    card(change page, "Keyboard")
+    var now = ""
+    if s.keyboard < count(f.layouts) then
+        now = f.layouts[s.keyboard + 1]
+    end
+    var other = "None"
+    if s.keyboard2 >= 1 and s.keyboard2 <= count(f.layouts) then
+        other = f.layouts[s.keyboard2]
+    end
+    r = row(change page, "Layout", "The country the keyboard is from", row_tall + 8)
+    var wide = wide_of(now, true) + 36
+    button(
+        change page,
+        r.x + r.wide - wide,
+        r.y + (r.tall - 36) div 2,
+        wide,
+        36,
+        now,
+        shown.layouts is 0,
+        asks(act_layout_list, 0),
+    )
+    r = row(change page, "Second layout", "Alt+Shift switches between the two", row_tall + 8)
+    wide = wide_of(other, true) + 36
+    button(
+        change page,
+        r.x + r.wide - wide,
+        r.y + (r.tall - 36) div 2,
+        wide,
+        36,
+        other,
+        shown.layouts is 1,
+        asks(act_layout_list, 1),
+    )
+    r = row(
+        change page,
+        "Accents and AltGr",
+        "Accent key first, then the letter. AltGr: right Alt",
+        row_tall + 8,
+    )
+    end_card(change page)
+    -- The layouts to choose from, in the page (it scrolls): as many side by side as fit.
+    if shown.layouts >= 0 then
+        var all = f.layouts
+        var chosen = s.keyboard
+        if shown.layouts is 1 then
+            card(change page, "Choose the second layout")
+            all = ["None"] & f.layouts
+            chosen = s.keyboard2
+        else
+            card(change page, "Choose the layout")
+        end
+        var k = 0
+        while k < count(all)
+            r = row(change page, "", "", row_tall - 12)
+            let across = min(max(r.wide div 180, 1), 4)
+            let each_wide = (r.wide - (across - 1) * 8) div across
+            for c from 0 to min(across, count(all) - k) - 1
+                button(
+                    change page,
+                    r.x + c * (each_wide + 8),
+                    r.y + (r.tall - 34) div 2,
+                    each_wide,
+                    34,
+                    all[k + c + 1],
+                    k + c is chosen,
+                    asks(act_layout_pick, k + c),
+                )
+            end
+            k = k + across
+        end
+        end_card(change page)
+    end
+    card(change page, "Tips")
+    r = row(
+        change page,
+        "Right-click the desktop",
+        "for quick ways to the background, display and other settings",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "Right-click a word marked in red",
+        "for spelling suggestions (or press F7)",
+        row_tall + 8,
+    )
+    end_card(change page)
+end
+
+-- Whether a number has the bit that stands for 2 to the `which`.
+function has_bit(n: whole, which: whole) returns truth
+    var left = n
+    repeat which times
+        left = left div 2
+    end
+    return left mod 2 is 1
+end
+
+function kids(change page: Page, f: Facts, s: Settings)
+    card(change page, "Kids mode")
+    var r = row(
+        change page,
+        "Kids mode",
+        "Only the apps below; nothing can be deleted or changed",
+        row_tall + 8,
+    )
+    switch(change page, r, s.kids, act_kids)
+    r = row(
+        change page,
+        "Grown-up PIN",
+        "Four numbers that turn kids mode off (the padlock in the taskbar)",
+        row_tall + 8,
+    )
+    var label = "Choose a PIN"
+    if f.kids_pin_chosen then
+        label = "Change the PIN"
+    end
+    let wide = wide_of(label, true) + 36
+    button(
+        change page,
+        r.x + r.wide - wide,
+        r.y + (r.tall - 36) div 2,
+        wide,
+        36,
+        label,
+        false,
+        asks(act_kids_pin, 0),
+    )
+    end_card(change page)
+    card(change page, "Screen time")
+    r = row(change page, "A break every", "Five minutes' rest, with a countdown", row_tall + 8)
+    joined_list(change page, r, f.labels.breaks, s.kids_break, act_kids_break)
+    r = row(
+        change page,
+        "Bedtime",
+        "Then the computer goes to sleep until 6 in the morning",
+        row_tall + 8,
+    )
+    list_right(change page, r, 150, f.labels.bedtimes[s.bedtime + 1], asks(act_open, list_bedtime))
+    end_card(change page)
+    card(change page, "Apps kids can use")
+    for k from 1 to count(f.labels.kids_choices)
+        if f.kids_shown[k] then
+            r = row(change page, f.labels.kids_choices[k], "", row_tall - 6)
+            switch(change page, r, has_bit(s.kids_apps, k - 1), act_kids_app)
+            page.items[count(page.items)].act = asks(act_kids_app, k - 1)
+        end
+    end
+    end_card(change page)
+    card(change page, "Always kept from kids")
+    r = row(
+        change page,
+        "Settings, Files and its drives, bringing photos in, Backup and Printers",
+        "Deleting, renaming, moving or saving over photos, songs and documents",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "Shutting down and restarting",
+        "The power button's menu only offers Sleep",
+        row_tall + 8,
+    )
+    end_card(change page)
+end
+
+-- Something said at the right of a row.
+function at_right(change page: Page, label: text, words: text)
+    let r = row(change page, label, "", row_tall)
+    write_at(change page, r.x + r.wide - wide_of(words, false), r.y + 20, words, false, plain)
+end
+
+function about(change page: Page, f: Facts)
+    card(change page, "Theos")
+    at_right(change page, "Version", f.version)
+    -- (Not the newest version on this drive: said, and why.)
+    if f.started is not nothing then
+        at_right(change page, "Started", f.started or else "")
+    end
+    at_right(
+        change page,
+        "Screen",
+        "{max(f.screens.now_wide, f.screen_wide)} x {max(f.screens.now_tall, f.screen_tall)}",
+    )
+    let r = row(change page, "Graphics", "", row_tall)
+    var chips = "None found"
+    if count(f.chips) > 0 then
+        chips = join(f.chips, ", ")
+    end
+    chips = shortened(chips, r.wide - 120, false)
+    write_at(change page, r.x + r.wide - wide_of(chips, false), r.y + 20, chips, false, plain)
+    if f.saved then
+        at_right(change page, "Settings", "Saved in Theos storage, kept after a restart")
+    else
+        at_right(
+            change page,
+            "Settings",
+            "Kept until the computer is turned off (no Theos storage yet)",
+        )
+    end
+    end_card(change page)
+end
+
+function spelling(change page: Page, f: Facts, s: Settings)
+    card(change page, "Spelling")
+    var r = row(
+        change page,
+        "Check spelling in",
+        "Writer, Text Editor, spreadsheets, calendar...",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.spellings, s.spelling, act_spell)
+    end_card(change page)
+    card(change page, "Words you added")
+    if count(f.words) is 0 then
+        r = row(
+            change page,
+            "None yet",
+            "Right-click a word marked in red and choose Add to dictionary",
+            row_tall + 8,
+        )
+    end
+    for k from 1 to count(f.words)
+        r = row(change page, f.words[k], "", 50)
+        button(
+            change page,
+            r.x + r.wide - 100,
+            r.y + 7,
+            100,
+            36,
+            "Remove",
+            false,
+            asks(act_remove_word, k - 1),
+        )
+    end
+    end_card(change page)
+end
+
+function people(change page: Page, f: Facts, shown: Shown)
+    card(change page, "People who use this computer")
+    var r = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    if count(f.people) is 0 then
+        r = row(
+            change page,
+            "Just one person so far",
+            "To give each person a desktop of their own, start with your name and picture",
+            row_tall + 8,
+        )
+        r = row(change page, "", "", row_tall)
+        button(
+            change page,
+            r.x,
+            r.y + (r.tall - 38) div 2,
+            230,
+            38,
+            "Your name and picture",
+            true,
+            asks(act_person, person_edit),
+        )
+        end_card(change page)
+    else
+        for each p in f.people
+            let you = p.id is f.me
+            var help = ""
+            if you and p.pin then
+                help = "You: your PIN is asked for when you're picked"
+            else if you then
+                help = "You"
+            else if p.pin then
+                help = "Has a PIN"
+            end
+            r = row(change page, "", "", row_tall + 14)
+            var face = item(r.x, r.y + 8, 52, 52, is_face)
+            face.number = p.id
+            add(change page.items, face)
+            let name = shortened(p.name, r.wide - 400, true)
+            if help is "" then
+                write_at(change page, r.x + 66, r.y + 26, name, true, plain)
+            else
+                write_at(change page, r.x + 66, r.y + 15, name, true, plain)
+                write_at(change page, r.x + 66, r.y + 38, help, false, quiet)
+            end
+            let by = r.y + (r.tall - 36) div 2
+            if you then
+                if p.pin then
+                    let wide = wide_of("No PIN", true) + 32
+                    button(
+                        change page,
+                        r.x + r.wide - wide,
+                        by,
+                        wide,
+                        36,
+                        "No PIN",
+                        false,
+                        asks(act_person, person_no_pin),
+                    )
+                    button(
+                        change page,
+                        r.x + r.wide - wide - 8 - 132,
+                        by,
+                        132,
+                        36,
+                        "Change PIN",
+                        false,
+                        asks(act_person, person_pin),
+                    )
+                    button(
+                        change page,
+                        r.x + r.wide - wide - 8 - 140 - 172,
+                        by,
+                        164,
+                        36,
+                        "Name and picture",
+                        false,
+                        asks(act_person, person_edit),
+                    )
+                else
+                    let wide = wide_of("Choose a PIN", true) + 32
+                    button(
+                        change page,
+                        r.x + r.wide - wide,
+                        by,
+                        wide,
+                        36,
+                        "Choose a PIN",
+                        false,
+                        asks(act_person, person_pin),
+                    )
+                    button(
+                        change page,
+                        r.x + r.wide - wide - 8 - 172,
+                        by,
+                        164,
+                        36,
+                        "Name and picture",
+                        false,
+                        asks(act_person, person_edit),
+                    )
+                end
+            else if p.id is not 1 then
+                if shown.remove_asked is p.id then
+                    button(
+                        change page,
+                        r.x + r.wide - 170,
+                        by,
+                        170,
+                        36,
+                        "Yes, remove",
+                        true,
+                        asks(act_person, person_remove + 8 * p.id),
+                    )
+                else
+                    button(
+                        change page,
+                        r.x + r.wide - 110,
+                        by,
+                        110,
+                        36,
+                        "Remove",
+                        false,
+                        asks(act_ask_remove, p.id),
+                    )
+                end
+            end
+        end
+        r = row(change page, "", "", row_tall)
+        button(
+            change page,
+            r.x,
+            r.y + (r.tall - 38) div 2,
+            170,
+            38,
+            "Add a person",
+            true,
+            asks(act_person, person_add),
+        )
+        end_card(change page)
+    end
+    card(change page, "How it works")
+    r = row(
+        change page,
+        "With two or more people",
+        "Theos asks \"Who's using the computer?\" when it starts",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "Switch person",
+        "is in the power menu (bottom right): the open windows close",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "Each person's own",
+        "Background, text size, pointer, colours, voice, kids mode",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "and their own",
+        "Notes, contacts, calendar, favourite photos, places in books and videos, playlists",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "A PIN",
+        "is asked for when the computer starts and when it wakes from sleep",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "Shared by everyone",
+        "Photos, music, videos, documents; the screens, sound and network",
+        row_tall + 8,
+    )
+    r = row(
+        change page,
+        "A child",
+        "can have kids mode on their desktop: give grown-ups a PIN",
+        row_tall + 8,
+    )
+    end_card(change page)
+end
+
+function same_bytes(a: list of byte, b: list of byte) returns truth
+    if count(a) is not count(b) then
+        return false
+    end
+    for k from 1 to count(a)
+        if a[k] is not b[k] then
+            return false
+        end
+    end
+    return true
+end
+
+function bluetooth(change page: Page, f: Facts)
+    let b = f.bluetooth
+    card(change page, "Bluetooth")
+    var r = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    if not b.there then
+        r = row(
+            change page,
+            "No Bluetooth adapter found",
+            "Most laptops have one inside; a USB Bluetooth dongle works too",
+            row_tall + 8,
+        )
+        end_card(change page)
+        return
+    end
+    var adapter = "Bluetooth adapter"
+    if b.adapter is not "" then
+        adapter = "{b.adapter} Bluetooth adapter"
+    end
+    if b.problem is not nothing then
+        stacked(change page, adapter, "Not working", b.problem or else "")
+    else if b.ready then
+        said(change page, adapter, "On: your devices can connect")
+    else
+        said(change page, adapter, "Starting...")
+    end
+    if b.message is not nothing then
+        r = row(change page, b.message or else "", "", row_tall)
+    end
+    end_card(change page)
+    if count(b.known) > 0 then
+        card(change page, "Your devices")
+        for each k in b.known
+            var help = "Not connected: switch it on, or press a key, to reconnect"
+            if k.sound then
+                help = "Connected: sound plays through it (Settings > Sound chooses)"
+            else if k.connected then
+                help = "Connected"
+            end
+            r = row(change page, k.name, help, row_tall + 8)
+            button(
+                change page,
+                r.x + r.wide - 120,
+                r.y + (r.tall - 38) div 2,
+                120,
+                38,
+                "Remove",
+                false,
+                Act(kind: act_forget, value: 0, bytes: k.address),
+            )
+        end
+        end_card(change page)
+    end
+    card(change page, "Add a keyboard, mouse, headphones or speaker")
+    r = row(
+        change page,
+        "Put it in pairing mode, then search",
+        "Usually by holding its Bluetooth or Connect button until a light blinks",
+        row_tall + 8,
+    )
+    if b.searching then
+        button(
+            change page,
+            r.x + r.wide - 150,
+            r.y + (r.tall - 38) div 2,
+            150,
+            38,
+            "Searching...",
+            false,
+            nothing_asked(),
+        )
+    else if b.ready then
+        button(
+            change page,
+            r.x + r.wide - 150,
+            r.y + (r.tall - 38) div 2,
+            150,
+            38,
+            "Search",
+            true,
+            asks(act_search, 0),
+        )
+    else
+        button(
+            change page,
+            r.x + r.wide - 150,
+            r.y + (r.tall - 38) div 2,
+            150,
+            38,
+            "Search",
+            true,
+            nothing_asked(),
+        )
+    end
+    for each d in b.found
+        var known = false
+        for each k in b.known
+            if same_bytes(k.address, d.address) then
+                known = true
+            end
+        end
+        if known then
+            skip
+        end
+        r = row(change page, d.name, d.kind, row_tall + 8)
+        if d.pairing then
+            button(
+                change page,
+                r.x + r.wide - 120,
+                r.y + (r.tall - 38) div 2,
+                120,
+                38,
+                "Pairing...",
+                false,
+                nothing_asked(),
+            )
+        else
+            button(
+                change page,
+                r.x + r.wide - 120,
+                r.y + (r.tall - 38) div 2,
+                120,
+                38,
+                "Pair",
+                true,
+                Act(kind: act_pair, value: 0, bytes: d.address),
+            )
+        end
+    end
+    end_card(change page)
+    card(change page, "Not yet")
+    r = row(
+        change page,
+        "Headphones' own buttons and microphones",
+        "Sound plays through Bluetooth headphones and speakers; their play and volume buttons and their microphones don't work yet",
+        row_tall + 8,
+    )
+    end_card(change page)
+end
+
+-- A row that chooses where sound plays: the whole of it chooses; a Test button and a round
+-- button on the right.
+function output_row(change page: Page, label: text, help: text, number: whole, chosen: whole)
+    let r = row(change page, label, help, row_tall + 8)
+    var hit = item(r.x, r.y, r.wide, r.tall, is_hit)
+    hit.act = asks(act_sound_out, number)
+    add(change page.items, hit)
+    button(
+        change page,
+        r.x + r.wide - 44 - 100,
+        r.y + (r.tall - 36) div 2,
+        90,
+        36,
+        "Test",
+        false,
+        asks(act_test_sound, number),
+    )
+    var round_one = item(r.x + r.wide - 30, r.y + (r.tall - 26) div 2, 26, 26, is_round)
+    round_one.on = chosen is number
+    round_one.act = asks(act_sound_out, number)
+    add(change page.items, round_one)
+end
+
+function plugged_words(place: text, plugged: whole) returns text
+    if plugged is 1 then
+        return "{place}, plugged in"
+    end
+    if plugged is 2 then
+        return "{place}, nothing plugged in"
+    end
+    return place
+end
+
+function sound(change page: Page, f: Facts, shown: Shown, s: Settings)
+    let d = f.sound
+    card(change page, "Play sound through")
+    var r = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    if count(d.outputs) is 0 then
+        r = row(
+            change page,
+            "No sound device found",
+            "Theos plays through the computer's jacks and the monitors on an NVIDIA graphics card",
+            row_tall + 8,
+        )
+        end_card(change page)
+        return
+    end
+    var automatic = "Headphones or speakers you plug in, else a monitor's speakers"
+    if d.now is not nothing then
+        automatic = "Now: {d.now or else ""}"
+    end
+    output_row(change page, "Automatic", automatic, d.automatic, s.sound_out)
+    -- What's connected: jacks with something plugged in, monitors and USB sound devices (and
+    -- the one chosen, connected or not). The rest when asked for.
+    var jacks = 0
+    var hidden = 0
+    for each o in d.outputs
+        if not o.monitor and not o.usb then
+            jacks = jacks + 1
+        end
+        if not (o.monitor or o.usb or o.plugged is 1) and o.number is not s.sound_out then
+            hidden = hidden + 1
+        end
+    end
+    if jacks > 1 and s.sound_out is not d.every_jack then
+        hidden = hidden + 1
+    end
+    for each o in d.outputs
+        if shown.all_outputs or o.monitor or o.usb or o.plugged is 1 or o.number is s.sound_out then
+            output_row(
+                change page,
+                o.name,
+                plugged_words(o.place, o.plugged),
+                o.number,
+                s.sound_out,
+            )
+        end
+    end
+    if jacks > 1 and (shown.all_outputs or s.sound_out is d.every_jack) then
+        output_row(
+            change page,
+            "Every jack at once",
+            "Speakers, headphones and the other jacks together",
+            d.every_jack,
+            s.sound_out,
+        )
+    end
+    if hidden > 0 or shown.all_outputs then
+        r = row(change page, "", "", 52)
+        var label = "Show every output ({hidden} more)"
+        if shown.all_outputs then
+            label = "Show only what's connected"
+        end
+        button(
+            change page,
+            r.x,
+            r.y + 8,
+            wide_of(label, true) + 36,
+            36,
+            label,
+            false,
+            asks(act_all_outputs, 0),
+        )
+    end
+    end_card(change page)
+    card(change page, "Volume")
+    r = row(change page, "How loud", "For everything Theos plays", row_tall + 8)
+    var loud: list of Choice = []
+    for k from 1 to count(f.labels.volumes)
+        add(
+            change loud,
+            one_of(
+                f.labels.volumes[k],
+                s.volume is f.labels.volume_values[k],
+                asks(act_volume, f.labels.volume_values[k]),
+            ),
+        )
+    end
+    joined(change page, r, loud)
+    end_card(change page)
+    -- How it sounds: for everything too.
+    card(change page, "How it sounds")
+    r = row(change page, "Bass", "Low notes: drums, bass", row_tall + 8)
+    joined_list(change page, r, f.labels.tones, s.bass, act_bass)
+    r = row(change page, "Treble", "High notes: cymbals, words", row_tall + 8)
+    joined_list(change page, r, f.labels.tones, s.treble, act_treble)
+    r = row(
+        change page,
+        "Clearer voices",
+        "Speech stands out from music and noise, in films and the radio",
+        row_tall + 8,
+    )
+    switch(change page, r, s.voices, act_voices)
+    r = row(
+        change page,
+        "Even out loud and quiet",
+        "Quiet parts louder and loud ones softer, as a TV's night mode",
+        row_tall + 8,
+    )
+    switch(change page, r, s.even, act_even)
+    end_card(change page)
+    -- Microphones (and line in): what the Voice Recorder records from.
+    card(change page, "Microphones")
+    if count(d.microphones) is 0 then
+        r = row(
+            change page,
+            "No microphone found",
+            "A laptop's built-in one, one plugged into the microphone jack, or a USB one",
+            row_tall + 8,
+        )
+    end
+    for each m in d.microphones
+        r = row(change page, m.name, plugged_words(m.place, m.plugged), row_tall + 8)
+    end
+    r = row(
+        change page,
+        "Record something",
+        "The Voice Recorder records from the microphone",
+        row_tall + 8,
+    )
+    button(
+        change page,
+        r.x + r.wide - 220,
+        r.y + (r.tall - 38) div 2,
+        220,
+        38,
+        "Open Voice Recorder",
+        false,
+        asks(act_recorder, 0),
+    )
+    end_card(change page)
+    card(change page, "Reading aloud")
+    -- The natural voice, and what's become of it.
+    var help = "Looking for one..."
+    var usable = true
+    if d.natural is 0 then
+        help = "{d.natural_name} · ready"
+    else if d.natural is 1 then
+        help = "{d.natural_name} · getting it ready ({d.natural_more}%)"
+    else if d.natural is 2 then
+        help = "{d.natural_name} · in {d.natural_more}"
+    else if d.natural is 3 then
+        help = "{d.natural_name} can't be used: {d.natural_more}"
+        usable = false
+    else if d.natural is 4 then
+        help = "None found: put a Piper voice (.onnx and .onnx.json) in the Voices folder"
+        usable = false
+    end
+    if d.cores_used < 2 then
+        help = "Needs a processor with two cores or more"
+    end
+    r = row(change page, "Natural voice", help, row_tall + 8)
+    switch(change page, r, s.natural_voice and usable, act_natural)
+    var voice = "Voice"
+    if s.natural_voice and usable then
+        voice = "Built-in voice"
+    end
+    r = row(
+        change page,
+        voice,
+        "When there's no natural voice. Books, Discover and documents have a Read aloud button",
+        row_tall + 8,
+    )
+    joined_list(change page, r, f.labels.voices, s.voice, act_voice)
+    r = row(change page, "Speed", "How quickly it reads", row_tall + 8)
+    joined_list(change page, r, f.labels.speech_speeds, s.speech_speed, act_speech_speed)
+    r = row(
+        change page,
+        "Read notices aloud",
+        "Messages at the bottom of the screen are read out too",
+        row_tall + 8,
+    )
+    switch(change page, r, s.read_notices, act_read_notices)
+    r = row(change page, "Hear it", "A sentence in this voice", row_tall + 8)
+    button(
+        change page,
+        r.x + r.wide - 110,
+        r.y + (r.tall - 36) div 2,
+        110,
+        36,
+        "Try it",
+        false,
+        asks(act_try_speech, 0),
+    )
+    end_card(change page)
+end
+
+-- The parts of a name that are there, with spaces between.
+function together(parts: list of text) returns text
+    var out: list of text = []
+    for each p in parts
+        if p is not "" then
+            add(change out, p)
+        end
+    end
+    return join(out, " ")
+end
+
+-- A speed in GHz, to two places.
+function ghz(mhz: whole) returns text
+    return "{mhz div 1000}.{two((mhz mod 1000 + 5) div 10 mod 100)} GHz"
+end
+
+-- One of something, or several.
+function so_many(n: whole, one: text, many: text) returns text
+    if n is 1 then
+        return "{n} {one}"
+    end
+    return "{n} {many}"
+end
+
+function battery_card(change page: Page, c: Computer)
+    card(change page, "Battery")
+    said(change page, "Charge", c.charge)
+    let several = count(c.batteries) > 1
+    for k from 1 to count(c.batteries)
+        let b = c.batteries[k]
+        if not b.described then
+            skip
+        end
+        var of_which = ""
+        if several then
+            of_which = " (battery {k})"
+        end
+        -- Capacities as they're written on the box: Wh, or Ah for batteries that count charge.
+        var unit = "Ah"
+        if b.watt_hours then
+            unit = "Wh"
+        end
+        if several and b.percent >= 0 then
+            said(change page, "Charge{of_which}", "{b.percent}%")
+        end
+        if b.full >= 0 then
+            let holds = "{b.full div 1000}.{b.full mod 1000 div 100} {unit}"
+            if b.health >= 0 then
+                var new = b.full
+                if b.design >= 0 then
+                    new = b.design
+                end
+                said(
+                    change page,
+                    "Health{of_which}",
+                    "Holds {holds} when full: {b.health}% of the {new div 1000}.{new mod 1000 div 100} {unit} it held new",
+                )
+            else
+                said(change page, "Holds{of_which}", "{holds} when full")
+            end
+        end
+        if b.cycles >= 0 then
+            said(change page, "Charge cycles{of_which}", "{b.cycles}")
+        end
+        let name = together([b.maker, b.model, b.chemistry])
+        if name is not "" then
+            said(change page, "Model{of_which}", name)
+        end
+    end
+    end_card(change page)
+end
+
+function processor_card(change page: Page, c: Computer, s: Settings)
+    card(change page, "Processor")
+    if c.brand is "" then
+        said(change page, "Name", "Not named by the processor")
+    else
+        said(change page, "Name", c.brand)
+    end
+    var uses = "Theos uses one"
+    if c.threads_used >= c.threads then
+        uses = "Theos uses them all"
+    else if c.threads_used > 1 then
+        uses = "Theos uses {c.threads_used}"
+    end
+    -- Processors of two kinds of core: the fast ones and the small ones.
+    var cores = so_many(c.cores, "core", "cores")
+    if c.fast_cores >= 0 then
+        cores = "{c.fast_cores} performance + {c.small_cores} efficiency cores"
+    end
+    said(change page, "Cores", "{cores}, {so_many(c.threads, "thread", "threads")} ({uses})")
+    var boost = ""
+    if c.boost > c.base then
+        boost = ", boost up to {ghz(c.boost)}"
+    end
+    if c.now >= 0 then
+        said(change page, "Speed", "{ghz(c.now)} while busy (base {ghz(c.base)}{boost})")
+    else
+        said(change page, "Speed", "Base {ghz(c.base)}{boost}")
+    end
+    -- How the speed is set (Theos, the processor itself, or the firmware's as it was).
+    if c.speed_control is not nothing then
+        said(change page, "Speed control", c.speed_control or else "")
+    end
+    if c.heat is not nothing then
+        var heat = c.heat or else ""
+        for each chiplet in c.chiplets
+            heat = "{heat}, chiplet {chiplet.name}: {chiplet.said}"
+        end
+        if c.intel then
+            heat = "{heat} (the hottest core)"
+        end
+        said(change page, "Temperature", heat)
+    end
+    if c.milliwatts >= 0 then
+        said(
+            change page,
+            "Power",
+            "{c.milliwatts div 1000}.{c.milliwatts mod 1000 div 100} W for the whole package",
+        )
+    end
+    said(change page, "Vector unit", c.vector_unit)
+    -- 16-bit numbers where this processor is as quick or quicker with them: tried both ways
+    -- on each computer.
+    var help = "This processor has no quick way with 16-bit numbers, so it never uses them"
+    if c.small_numbers then
+        help = "16-bit numbers where they're as quick here: ray-traced 3D, the natural voice"
+    end
+    let r = row(change page, "Smaller numbers", help, row_tall + 8)
+    let ways = ["Automatic", "On", "Off"]
+    var choices: list of Choice = []
+    for k from 1 to 3
+        add(
+            change choices,
+            Choice(
+                label: ways[k],
+                on: s.numbers is k - 1,
+                ok: c.small_numbers,
+                act: asks(act_numbers, k - 1),
+            ),
+        )
+    end
+    joined(change page, r, choices)
+    if count(c.voice_numbers) is 3 then
+        var what = "Its weights in 32 bits"
+        if c.voice_numbers[1] is 1 then
+            what = "Its big weights in 16 bits"
+        end
+        let full = c.voice_numbers[2]
+        let half = c.voice_numbers[3]
+        if full > 0 and half > 0 then
+            if full >= half then
+                said(
+                    change page,
+                    "The natural voice",
+                    "{what}: a test layer {(full - half) * 100 div full}% quicker with 16-bit",
+                )
+            else
+                let less = (half - full) * 100 div full
+                if less is 0 then
+                    said(
+                        change page,
+                        "The natural voice",
+                        "{what}: a test layer 0% quicker with 16-bit",
+                    )
+                else
+                    said(
+                        change page,
+                        "The natural voice",
+                        "{what}: a test layer {less}% slower with 16-bit",
+                    )
+                end
+            end
+        else
+            said(change page, "The natural voice", "{what}, as chosen")
+        end
+    end
+    -- What the firmware's code says about it (laptops).
+    if count(c.firmware_speeds) is 4 then
+        var for_now = ""
+        if c.firmware_speeds[4] < c.firmware_speeds[2] then
+            for_now = ", no faster than {ghz(c.firmware_speeds[4])} for now"
+        end
+        said(
+            change page,
+            "Firmware's speeds",
+            "{ghz(c.firmware_speeds[1])} to {ghz(c.firmware_speeds[2])} in {c.firmware_speeds[3]} steps{for_now}",
+        )
+    end
+    if c.firmware_idle is not "" then
+        said(change page, "Firmware's idle states", c.firmware_idle)
+    end
+    end_card(change page)
+end
+
+function board_cards(change page: Page, c: Computer)
+    card(change page, "Motherboard")
+    var model = together([c.board_maker, c.board_product])
+    if model is "" then
+        model = together([c.system_maker, c.system_product])
+    end
+    if model is "" then
+        model = "Not named by the firmware"
+    end
+    said(change page, "Model", model)
+    let bios = together([c.bios_vendor, c.bios_version])
+    if c.bios_date is "" then
+        said(change page, "BIOS", bios)
+    else
+        said(change page, "BIOS", "{bios}, {c.bios_date}")
+    end
+    if c.socket is not "" then
+        said(change page, "Processor socket", c.socket)
+    end
+    end_card(change page)
+    var fitted = 0
+    var megabytes = 0
+    for each m in c.modules
+        if m.megabytes > 0 then
+            fitted = fitted + 1
+            megabytes = megabytes + m.megabytes
+        end
+    end
+    if fitted is 0 then
+        return
+    end
+    card(change page, "Memory")
+    said(
+        change page,
+        "Installed",
+        "{megabytes div 1024} GB in {fitted} of {so_many(count(c.modules), "slot", "slots")}",
+    )
+    said(
+        change page,
+        "Theos's use",
+        "{c.memory_kept} for photos, songs, videos and documents; {c.memory_used} of it in use now",
+    )
+    for each m in c.modules
+        if m.megabytes <= 0 then
+            skip
+        end
+        var what = "{m.megabytes div 1024} GB"
+        if m.kind is not "" then
+            what = "{what} {m.kind}"
+        end
+        if m.configured > 0 then
+            what = "{what}, {m.configured} MT/s"
+        else if m.speed > 0 then
+            what = "{what}, {m.speed} MT/s"
+        end
+        let who = together([m.maker, m.model])
+        if who is not "" then
+            what = "{what}, {who}"
+        end
+        if m.slot is "" then
+            said(change page, "Module", what)
+        else
+            said(change page, m.slot, what)
+        end
+    end
+    end_card(change page)
+end
+
+-- What keeps this computer safe, as Theos has it now.
+function security_card(change page: Page, c: Computer)
+    card(change page, "Security")
+    if c.secure_boot is 1 then
+        said(change page, "Secure Boot", "On: Theos's own signature checked at every start")
+    else if c.secure_boot is 2 then
+        said(change page, "Secure Boot", "Off (in the computer's setup)")
+    else if c.secure_boot is 3 then
+        said(change page, "Secure Boot", "None: started the old way, by the BIOS")
+    else
+        said(change page, "Secure Boot", "Not told (an older boot loader on this stick)")
+    end
+    if c.a_pc then
+        if c.memory_hidden then
+            said(
+                change page,
+                "Theos's memory",
+                "Kept out of apps' reach ({c.hidden_why}): an app sees {c.hidden_pages} pages of it",
+            )
+        else
+            said(change page, "Theos's memory", "No need to hide it: {c.hidden_why}")
+        end
+        if c.smap_offered then
+            said(
+                change page,
+                "The processor's guards",
+                "{join(c.guards, ", ")} (SMAP offered, not used yet)",
+            )
+        else
+            said(change page, "The processor's guards", join(c.guards, ", "))
+        end
+    end
+    end_card(change page)
+end
+
+-- Check this computer: the button, how far a check has got, and the last one's results (what
+-- stopped Theos, what's wrong and what's worth knowing, in that order).
+function check_card(change page: Page, c: Computer)
+    -- How it has felt since Theos started: measured as it's used.
+    if count(c.felt) > 0 then
+        card(change page, "How it feels")
+        for each one in c.felt
+            said(change page, one.name, one.said)
+        end
+        end_card(change page)
+    end
+    card(change page, "Check this computer")
+    let r = row(
+        change page,
+        "Safety, speed and power use",
+        "All of it written to CHECKUP.TXT on the Theos stick",
+        row_tall + 8,
+    )
+    if c.check is 1 then
+        button(
+            change page,
+            r.x + r.wide - 170,
+            r.y + (r.tall - 38) div 2,
+            170,
+            38,
+            "Checking...",
+            false,
+            nothing_asked(),
+        )
+        said(change page, "Step {c.check_step} of {c.check_steps}", c.check_doing)
+    else
+        button(
+            change page,
+            r.x + r.wide - 170,
+            r.y + (r.tall - 38) div 2,
+            170,
+            38,
+            "Check now",
+            true,
+            asks(act_check, 0),
+        )
+    end
+    if c.check is 2 then
+        var counts = [0, 0, 0, 0]
+        for each line in c.checked
+            counts[line.verdict + 1] = counts[line.verdict + 1] + 1
+        end
+        var sum = "{counts[1]} good, {counts[2]} worth knowing, {counts[3]} problems"
+        if counts[3] is 1 then
+            sum = "{counts[1]} good, {counts[2]} worth knowing, {counts[3]} problem"
+        end
+        if counts[4] > 0 then
+            sum = "{sum}, {counts[4]} that stopped Theos"
+        end
+        said(change page, "Last check", sum)
+        for each verdict in [3, 2, 1]
+            for each line in c.checked
+                if line.verdict is verdict then
+                    stacked_long(
+                        change page,
+                        "{line.title}: {c.verdicts[verdict + 1]}",
+                        line.said,
+                        "",
+                    )
+                end
+            end
+        end
+    end
+    end_card(change page)
+end
+
+function sensors_card(change page: Page, c: Computer)
+    if not c.has_sensors then
+        card(change page, "Sensors")
+        let r = row(
+            change page,
+            "No sensor chip Theos can read",
+            "Fans, board temperatures and voltages show for Nuvoton NCT67xx, ITE IT86xx/IT87xx and Fintek F718xx chips",
+            row_tall + 8,
+        )
+        end_card(change page)
+        return
+    end
+    card(change page, "Sensors ({c.sensor_chip})")
+    for each heat in c.sensor_heat
+        said(change page, heat.name, heat.said)
+    end
+    for each fan in c.sensor_fans
+        if fan.number is 0 then
+            said(change page, fan.name, "Not turning (or nothing connected)")
+        else
+            said(change page, fan.name, "{fan.number} RPM")
+        end
+    end
+    for each volts in c.sensor_volts
+        var thousandths = "{volts.number mod 1000}"
+        if volts.number mod 1000 < 10 then
+            thousandths = "00{volts.number mod 1000}"
+        else if volts.number mod 1000 < 100 then
+            thousandths = "0{volts.number mod 1000}"
+        end
+        said(change page, volts.name, "{volts.number div 1000}.{thousandths} V")
+    end
+    end_card(change page)
+end
+
+function this_pc(change page: Page, f: Facts, s: Settings)
+    let c = f.computer
+    -- A laptop's battery first: what people look for here.
+    if c.has_battery then
+        battery_card(change page, c)
+    end
+    processor_card(change page, c, s)
+    -- Temperatures and fans as the firmware gives them (laptops).
+    if count(c.zones) > 0 or count(c.fans) > 0 then
+        card(change page, "Inside the computer")
+        for each zone in c.zones
+            var heat = zone.now or else "Not given"
+            if zone.critical is not nothing then
+                heat = "{heat} (Theos turns off at {zone.critical or else ""})"
+            end
+            said(change page, "Temperature {zone.name}", heat)
+        end
+        for each fan in c.fans
+            if fan.number is 0 then
+                said(change page, "Fan {fan.name}", "Not turning")
+            else if fan.number > 0 then
+                said(change page, "Fan {fan.name}", "{fan.number} RPM")
+            else
+                said(change page, "Fan {fan.name}", "Speed not given")
+            end
+        end
+        end_card(change page)
+    end
+    if c.has_board then
+        board_cards(change page, c)
+    end
+    security_card(change page, c)
+    check_card(change page, c)
+    sensors_card(change page, c)
+end
+
+-- Two screens: a picture of how they're arranged (press one to make it the main one), how
+-- they're used, which is the main one, where the second one is, and how they line up.
+function screens_card(change page: Page, f: Facts, s: Settings)
+    let d = f.screens
+    card(change page, "Screens")
+    let one = d.monitor or else "Screen 1"
+    var r = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    if not d.second_lit and not d.second_waiting then
+        var how = "A second monitor needs Intel graphics (2011 on) or an NVIDIA RTX 20, GTX 16 or RTX 30 card; not this one yet"
+        if d.intel_second then
+            how = "Plug a monitor into the HDMI or VGA socket and the desktop spreads onto it"
+        else if d.nvidia_card then
+            how = "Plug a second monitor into the graphics card and the desktop spreads onto it"
+        end
+        -- (The note is long for a narrow window: on as many lines as it needs.)
+        let lines = wrapped(how, page.wide - 40, 3)
+        r = row(change page, "", "", row_tall + 8 + 20 * (count(lines) - 1))
+        write_at(change page, r.x, r.y + 12, "One screen", true, plain)
+        for k from 1 to count(lines)
+            write_at(change page, r.x, r.y + 34 + 20 * (k - 1), lines[k], false, quiet)
+        end
+        end_card(change page)
+        return
+    end
+    var first_wide = d.now_wide
+    var first_tall = d.now_tall
+    if d.picture_wide > 0 then
+        first_wide = d.picture_wide
+        first_tall = d.picture_tall
+    end
+    var other_wide = 1920
+    var other_tall = 1080
+    if d.second_wide > 0 and d.second_tall > 0 then
+        other_wide = d.second_wide
+        other_tall = d.second_tall
+    end
+    r = row(change page, "", "", 220)
+    let scale = min(
+        (r.wide - 40) * 1000 div max(d.arranged[1], 1),
+        188 * 1000 div max(d.arranged[2], 1),
+    )
+    let left = r.x + (r.wide - d.arranged[1] * scale div 1000) div 2
+    let top = r.y + 16 + (188 - d.arranged[2] * scale div 1000) div 2
+    let main = min(s.main_screen, 1)
+    for k from 0 to 1
+        var it = item(
+            left + d.arranged[3 + 4 * k] * scale div 1000 + 3,
+            top + d.arranged[4 + 4 * k] * scale div 1000 + 3,
+            d.arranged[5 + 4 * k] * scale div 1000 - 6,
+            d.arranged[6 + 4 * k] * scale div 1000 - 6,
+            is_monitor,
+        )
+        if k is 0 then
+            it.words = one
+            it.more = "{first_wide} x {first_tall}"
+        else
+            it.words = d.second
+            it.more = "{other_wide} x {other_tall}"
+        end
+        it.on = k is main
+        if s.screens is 0 or k is main then
+            it.number = 0
+        else if s.screens is 1 then
+            it.number = 1
+        else
+            it.number = 2
+        end
+        it.act = asks(act_main_screen, k)
+        add(change page.items, it)
+    end
+    var help = "The other screen stays dark"
+    if s.screens is 0 then
+        help = "One desktop across both"
+    else if s.screens is 1 then
+        help = "The same picture on both"
+    end
+    r = row(change page, "Use the screens", help, row_tall + 8)
+    joined_list(change page, r, f.labels.screens, s.screens, act_screens)
+    r = row(
+        change page,
+        "Main screen",
+        "Has the dock, the clock, messages and new windows",
+        row_tall + 8,
+    )
+    joined_list(change page, r, [one, d.second], main, act_main_screen)
+    if s.screens is 0 then
+        r = row(
+            change page,
+            "Where {d.second} is",
+            "Next to {one}, as they stand on your desk",
+            row_tall + 8,
+        )
+        joined_list(change page, r, f.labels.sides, s.side, act_where)
+        r = row(change page, "Line up", "Where they meet, when one screen is bigger", row_tall + 8)
+        if s.side >= 2 then
+            joined_list(change page, r, f.labels.aligns_stacked, s.align, act_align)
+        else
+            joined_list(change page, r, f.labels.aligns_side, s.align, act_align)
+        end
+    end
+    end_card(change page)
+end
+
+function display(change page: Page, f: Facts, s: Settings)
+    let d = f.screens
+    card(change page, "Screen")
+    var help = "Changes at once (lower ones are scaled to fill the screen)"
+    if count(d.modes) <= 1 then
+        help = "This computer offers only one resolution"
+    else if d.at_once then
+        help = "Changes at once"
+    else
+        for each m in d.modes
+            if m.restart then
+                help = "Changes at once up to {d.start_wide} x {d.start_tall}; bigger ones need a restart"
+            end
+        end
+    end
+    var r = row(change page, "Resolution", help, row_tall + 8)
+    var label = "{d.now_wide} x {d.now_tall}"
+    if d.best_wide is d.now_wide and d.best_tall is d.now_tall and d.best_wide > 0 then
+        label = "{label} (best)"
+    end
+    if count(d.modes) > 1 then
+        list_right(change page, r, 210, label, asks(act_open, list_resolution))
+    else
+        list_right(change page, r, 210, label, nothing_asked())
+    end
+    -- The refresh rate: for monitors Theos lights itself (the firmware chose the main
+    -- screen's, which is shown).
+    r = row(change page, "Refresh rate", d.rate_help, row_tall + 8)
+    label = "Automatic"
+    if s.refresh is not 0 then
+        label = d.rate_now
+    end
+    if count(d.rates) is 0 then
+        list_right(change page, r, 210, label, nothing_asked())
+    else
+        list_right(change page, r, 210, label, asks(act_open, list_refresh))
+    end
+    -- A laptop's screen: how bright (the brightness keys change it too).
+    if d.brightness >= 0 then
+        r = row(change page, "Brightness", "The brightness keys change it too", row_tall + 8)
+        var near = 100
+        var least = -1
+        for each step in f.labels.brightness_values
+            var away = step - d.brightness
+            if away < 0 then
+                away = 0 - away
+            end
+            if least < 0 or away < least then
+                least = away
+                near = step
+            end
+        end
+        var steps: list of Choice = []
+        for k from 1 to count(f.labels.brightness)
+            let step = f.labels.brightness_values[k]
+            add(
+                change steps,
+                one_of(f.labels.brightness[k], step is near, asks(act_brightness, step)),
+            )
+        end
+        joined(change page, r, steps)
+    end
+    -- Graphics and monitors: what's said has a line of its own (it can be long).
+    var graphics = d.chip or else "Unknown"
+    if d.nvidia is not nothing then
+        graphics = "{graphics}: {d.nvidia or else ""}"
+    end
+    if d.intel is not nothing then
+        graphics = d.intel or else ""
+    end
+    stacked(change page, "Graphics", graphics, d.support)
+    -- (What stands between this chip and doing more for Theos, said for every maker's.)
+    if d.in_the_way is not nothing then
+        stacked_long(
+            change page,
+            "For the chip to do more",
+            d.in_the_way or else "",
+            "docs/graphics.md says where every maker's chips stand",
+        )
+    end
+    -- What the chip's own engines do for Theos right now (Intel Sandy and Ivy Bridge).
+    if d.engines is not nothing then
+        stacked_long(
+            change page,
+            "The graphics chip",
+            d.engines or else "",
+            "Each only after passing its test when Theos starts",
+        )
+    end
+    var monitors: maybe text = nothing
+    if d.has_connectors then
+        var on: list of text = []
+        for each c in d.connectors
+            if c.plugged is 1 or c.monitor is not nothing then
+                if c.monitor is nothing then
+                    add(change on, "A monitor on {c.label}")
+                else if count(c.mode) is 3 then
+                    add(
+                        change on,
+                        "{c.monitor or else ""} on {c.label} ({c.mode[1]}x{c.mode[2]}, {(c.mode[3] + 50) div 100} Hz)",
+                    )
+                else
+                    add(change on, "{c.monitor or else ""} on {c.label}")
+                end
+            end
+        end
+        if count(on) is 0 then
+            monitors = "None found on the card's {count(d.connectors)} connectors"
+        else
+            monitors = join(on, ", ")
+        end
+    else
+        monitors = d.intel_monitors
+    end
+    help = "A second monitor needs a driver for this graphics card"
+    if d.second_lit then
+        help = "Theos shows the desktop on two of them (Screens, below)"
+    else if d.second_waiting and s.screens is 2 then
+        help = "Theos leaves the second one off: Screens, below, says to use the main screen only"
+    else if d.second_waiting then
+        help = "Theos couldn't light the second one (F12 shows why)"
+    else if d.switched_on > 1 then
+        help = "Theos uses the first; using more is being worked on"
+    else if d.intel_second then
+        help = "Plug a monitor into the HDMI or VGA socket (or a docking station's): Theos lights it"
+    else if monitors is not nothing then
+        help = "Plug a second monitor into a DisplayPort and restart: Theos lights it at start"
+    end
+    stacked(change page, "Monitors", monitors or else "{d.switched_on} switched on by the PC", help)
+    r = row(change page, "Monitor", "", row_tall)
+    var monitor = d.monitor or else "Unknown"
+    if d.rate >= 0 then
+        monitor = "{monitor}, {(d.rate + 50) div 100} Hz"
+    end
+    if d.best_wide > 0 and (d.best_wide is not d.now_wide or d.best_tall is not d.now_tall) then
+        monitor = "{monitor}, best at {d.best_wide} x {d.best_tall}"
+    end
+    write_at(change page, r.x + r.wide - wide_of(monitor, false), r.y + 20, monitor, false, plain)
+    end_card(change page)
+
+    card(change page, "Night light")
+    help = "Warmer colours late in the day"
+    if s.night is 1 then
+        help = "Warmer from 9 pm to 7 am"
+    else if s.night is 2 then
+        help = "Warmer all the time"
+    else if s.night is 3 and not d.town_chosen then
+        help = "Choose your town in Date & time; until then, 9 pm to 7 am"
+    else if s.night is 3 then
+        help = "Warmer while the sun is down"
+        if d.sunset is not nothing and d.sunrise is not nothing then
+            help = "Warmer from sunset ({d.sunset or else ""}) to sunrise ({d.sunrise or else ""})"
+        end
+    end
+    r = row(change page, "Night light", help, row_tall + 8)
+    var nights: list of Choice = []
+    for each k in [0, 1, 3, 2]
+        if k is 3 then
+            add(change nights, one_of("At sunset", s.night is k, asks(act_night, k)))
+        else
+            add(change nights, one_of(f.labels.nights[k + 1], s.night is k, asks(act_night, k)))
+        end
+    end
+    joined(change page, r, nights)
+    r = row(change page, "How warm", "Like a lamp, or a candle", row_tall + 8)
+    var warm: list of Choice = []
+    for k from 1 to count(f.labels.warmths)
+        add(
+            change warm,
+            Choice(
+                label: f.labels.warmths[k],
+                on: s.warmth is k - 1,
+                ok: s.night is not 0,
+                act: asks(act_warmth, k - 1),
+            ),
+        )
+    end
+    joined(change page, r, warm)
+    end_card(change page)
+
+    screens_card(change page, f, s)
+
+    card(change page, "When the computer isn't used")
+    r = row(change page, "Show", "The screensaver", row_tall + 8)
+    list_right(
+        change page,
+        r,
+        210,
+        f.labels.savers[min(s.saver, count(f.labels.savers) - 1) + 1],
+        asks(act_open, list_saver),
+    )
+    r = row(change page, "Start after", "", row_tall)
+    list_right(
+        change page,
+        r,
+        210,
+        f.labels.saver_waits[min(s.saver_wait, count(f.labels.saver_waits) - 1) + 1],
+        asks(act_open, list_saver_wait),
+    )
+    r = row(
+        change page,
+        "Sleep after",
+        "A key, a click, the power button or opening the lid wakes it",
+        row_tall + 8,
+    )
+    list_right(
+        change page,
+        r,
+        210,
+        f.labels.sleep_waits[min(s.sleep_wait, count(f.labels.sleep_waits) - 1) + 1],
+        asks(act_open, list_sleep_wait),
+    )
+    if d.can_sleep then
+        -- On Intel graphics deep sleep is new: chosen here first.
+        let deep = s.deep_sleep and (not d.deep_is_new or s.deep_chosen)
+        help = "Light: screen and disks off, the computer stays on"
+        if deep then
+            help = "Deep: everything off but the memory; it uses almost no battery"
+        else if d.deep_is_new then
+            help = "Light. Deep sleep is new on this computer's graphics: try it (if the screen doesn't come back, Theos restarts and saves a log to the stick)"
+        end
+        r = row(change page, "Sleep", help, row_tall + 8)
+        either(change page, r, "Deep", "Light", deep, act_deep_sleep, 1)
+    end
+    if d.has_lid then
+        r = row(change page, "Closing the lid", "", row_tall + 8)
+        either(change page, r, "Sleeps", "Does nothing", s.lid_sleep, act_lid, 1)
+    end
+    end_card(change page)
+    card(change page, "Photos full screen")
+    r = row(
+        change page,
+        "Each photo for",
+        "In Photos' slideshow and the photo screensaver",
+        row_tall + 8,
+    )
+    list_right(
+        change page,
+        r,
+        210,
+        f.labels.slide_times[min(s.slide_time, count(f.labels.slide_times) - 1) + 1],
+        asks(act_open, list_slide_time),
+    )
+    r = row(change page, "Order", "", row_tall)
+    either(change page, r, "Mixed up", "In order", s.shuffle, act_shuffle, 1)
+    r = row(change page, "Time and date", "Along the bottom of the photos", row_tall + 8)
+    either(change page, r, "Show", "Hide", s.slide_clock, act_slide_clock, 1)
+    r = row(change page, "Album's name", "In the corner", row_tall + 8)
+    either(change page, r, "Show", "Hide", s.slide_album, act_slide_album, 1)
+    r = row(change page, "Each photo", "Filling the screen cuts off its edges", row_tall + 8)
+    either(change page, r, "Whole", "Fill the screen", not s.slide_fill, act_slide_fill, 0)
+    r = row(
+        change page,
+        "Photo Frame",
+        "The slideshow, to leave running as a picture frame",
+        row_tall + 8,
+    )
+    button(
+        change page,
+        r.x + r.wide - 210,
+        r.y + (r.tall - 38) div 2,
+        210,
+        38,
+        "Open Photo Frame",
+        false,
+        asks(act_frame, 0),
+    )
+    end_card(change page)
+end
+
+-- Where the sidebar's item for a page is: roomy (a name and a line under it), or closer
+-- together and names only when the window is short.
+function side_item(window: Rect, which: whole) returns Rect
+    let pitch = min(max((window.tall - 70 - 56) div pages, 30), 58)
+    return Rect(
+        x: window.x + 12,
+        y: window.y + 70 + which * pitch,
+        wide: sidebar - 24,
+        tall: pitch - 6,
+    )
+end
+
+-- Everything in the window: the sidebar's pages, then the page that's shown, top to bottom.
+function items(f: Facts, shown: Shown, s: Settings, window: Rect) returns list of Item
+    var page = Page(
+        items: [],
+        x: window.x + sidebar + 32,
+        wide: min(max(window.wide - sidebar - 64, 300), 780),
+        y: window.y + 76 - shown.scrolled,
+        card: 1,
+    )
+    for k from 0 to pages - 1
+        let place = side_item(window, k)
+        var side = item(place.x, place.y, place.wide, place.tall, is_side)
+        side.number = k
+        side.on = k is shown.page
+        add(change page.items, side)
+    end
+    if shown.page is page_appearance then
+        appearance(change page, f, s)
+    else if shown.page is page_date then
+        date_and_time(change page, f, shown, s)
+    else if shown.page is page_display then
+        display(change page, f, s)
+    else if shown.page is page_sound then
+        sound(change page, f, shown, s)
+    else if shown.page is page_mouse then
+        mouse_and_keyboard(change page, f, shown, s)
+    else if shown.page is page_spelling then
+        spelling(change page, f, s)
+    else if shown.page is page_people then
+        people(change page, f, shown)
+    else if shown.page is page_kids then
+        kids(change page, f, s)
+    else if shown.page is page_bluetooth then
+        bluetooth(change page, f)
+    else if shown.page is page_this_pc then
+        this_pc(change page, f, s)
+    else
+        about(change page, f)
+    end
+    -- In a narrow window a row's words stop short of its buttons (cut short with "...").
+    var buttons: list of Rect = []
+    for each it in page.items
+        if it.kind is is_button or it.kind is is_joined or it.kind is is_list or it.kind is is_switch or it.kind is is_round or it.kind is is_monitor or it.kind is is_slider then
+            add(change buttons, Rect(x: it.x, y: it.y, wide: it.wide, tall: it.tall))
+        end
+    end
+    for k from 1 to count(page.items)
+        let it = page.items[k]
+        if it.kind is not is_words or it.words is "" then
+            skip
+        end
+        var limit = 0
+        var limited = false
+        for each b in buttons
+            if b.x > it.x and b.y < it.y + it.tall and it.y < b.y + b.tall then
+                if not limited or b.x - 12 < limit then
+                    limit = b.x - 12
+                    limited = true
+                end
+            end
+        end
+        if limited and it.x + it.wide > limit then
+            let short = shortened(it.words, max(limit - it.x, 24), it.strong)
+            page.items[k].words = short
+            page.items[k].wide = wide_of(short, it.strong)
+        end
+    end
+    return page.items
+end
+
+-- A list that drops down: its choices, how many columns to show them in, and which is chosen
+-- (-1: none of them).
+record Dropped
+    words: list of text
+    across: whole
+    chosen: whole
+end
+
+function dropped(f: Facts, shown: Shown, s: Settings, which: whole) returns Dropped
+    var words: list of text = []
+    if which is list_hour and s.clock24 then
+        for k from 0 to 23
+            add(change words, two(k))
+        end
+        return Dropped(words: words, across: 6, chosen: shown.hour)
+    end
+    if which is list_hour then
+        for k from 0 to 11
+            add(change words, "{twelve(k)}")
+        end
+        return Dropped(words: words, across: 4, chosen: shown.hour mod 12)
+    end
+    if which is list_minute then
+        for k from 0 to 59
+            add(change words, two(k))
+        end
+        return Dropped(words: words, across: 6, chosen: shown.minute)
+    end
+    if which is list_resolution then
+        var chosen = -1
+        for k from 1 to count(f.screens.modes)
+            let m = f.screens.modes[k]
+            var label = "{m.wide} x {m.tall}"
+            if m.wide is f.screens.best_wide and m.tall is f.screens.best_tall then
+                label = "{label} (best)"
+            end
+            if m.restart then
+                label = "{label} (restart)"
+            end
+            add(change words, label)
+            if chosen < 0 and m.wide is f.screens.now_wide and m.tall is f.screens.now_tall then
+                chosen = k - 1
+            end
+        end
+        return Dropped(words: words, across: 1, chosen: chosen)
+    end
+    if which is list_saver then
+        return Dropped(words: f.labels.savers, across: 1, chosen: s.saver)
+    end
+    if which is list_saver_wait then
+        return Dropped(words: f.labels.saver_waits, across: 1, chosen: s.saver_wait)
+    end
+    if which is list_sleep_wait then
+        return Dropped(words: f.labels.sleep_waits, across: 1, chosen: s.sleep_wait)
+    end
+    if which is list_bedtime then
+        return Dropped(words: f.labels.bedtimes, across: 1, chosen: s.bedtime)
+    end
+    if which is list_slide_time then
+        return Dropped(words: f.labels.slide_times, across: 1, chosen: s.slide_time)
+    end
+    if which is list_region then
+        var region = shown.region
+        if region < 0 and s.place >= 1 and s.place <= count(f.towns) then
+            region = f.towns[s.place].region
+        end
+        return Dropped(words: f.regions, across: 1, chosen: region)
+    end
+    if which is list_town then
+        let region = region_shown(f, shown, s)
+        var chosen = -1
+        for each t in f.towns
+            if t.region is region then
+                if chosen < 0 and t.number is s.place then
+                    chosen = count(words)
+                end
+                add(change words, t.name)
+            end
+        end
+        var across = 1
+        if count(words) > 22 then
+            across = 3
+        else if count(words) > 10 then
+            across = 2
+        end
+        return Dropped(words: words, across: across, chosen: chosen)
+    end
+    -- The refresh rates.
+    add(change words, "Automatic")
+    var chosen = 0
+    for k from 1 to count(f.screens.rates)
+        add(change words, f.screens.rates[k].words)
+        if chosen is 0 and f.screens.rates[k].rate is s.refresh then
+            chosen = k
+        end
+    end
+    return Dropped(words: words, across: 1, chosen: chosen)
+end
+
+-- Where the open list's choices are, below its box (above it if there's no room), inside the
+-- page's part of the window.
+function dropped_places(f: Facts, shown: Shown, s: Settings, inside: Rect) returns list of Rect
+    var places: list of Rect = []
+    if shown.open < 0 then
+        return places
+    end
+    let all = dropped(f, shown, s, shown.open)
+    let many = count(all.words)
+    -- A long list (the resolutions) flows into more columns so it fits in the window.
+    let fit = max((inside.tall - 40) div 34, 4)
+    var across = all.across
+    var each_wide = 54
+    let down = across is 1
+    var widest = 0
+    if down then
+        across = max((many + fit - 1) div fit, 1)
+        for each w in all.words
+            widest = max(widest, wide_of(w, false) + 40)
+        end
+        each_wide = widest
+        if across is 1 then
+            each_wide = max(shown.from.wide, widest)
+        end
+    else
+        -- (Columns as wide as their widest words: the towns' names. Fewer of them, if that
+        -- many wouldn't fit in the window.)
+        for each w in all.words
+            widest = max(widest, wide_of(w, false) + 24)
+        end
+        each_wide = max(each_wide, widest)
+        while across > 1 and across * each_wide + 12 > inside.wide - 16
+            across = across - 1
+        end
+    end
+    let rows = (many + across - 1) div across
+    let wide = across * each_wide + 12
+    let tall = rows * 34 + 12
+    let x = max(min(shown.from.x, inside.x + inside.wide - wide - 8), inside.x + 8)
+    var y = max(shown.from.y - 4 - tall, inside.y + 8)
+    if shown.from.y + shown.from.tall + 4 + tall <= inside.y + inside.tall then
+        y = shown.from.y + shown.from.tall + 4
+    end
+    for k from 0 to many - 1
+        if down then
+            add(
+                change places,
+                Rect(
+                    x: x + 6 + (k div rows) * each_wide,
+                    y: y + 6 + (k mod rows) * 34,
+                    wide: each_wide,
+                    tall: 34,
+                ),
+            )
+        else
+            add(
+                change places,
+                Rect(
+                    x: x + 6 + (k mod across) * each_wide,
+                    y: y + 6 + (k div across) * 34,
+                    wide: each_wide,
+                    tall: 34,
+                ),
+            )
+        end
+    end
+    return places
+end

@@ -4,16 +4,25 @@
 //! PC the processor, motherboard, memory and sensors, live. The desktop can open it at a
 //! given page (its right-click menus do).
 //!
-//! Each page is laid out once per draw or click as a list of items (where, and what a click
-//! does), so drawing and clicking always agree.
+//! What's on a page, where, and what a press on it asks for is laid out by the kernel's part
+//! `parts/settingsui.bravo`, once for each change, from what the kernel knows (`facts`,
+//! below; `settingsfacts.rs` is the part's records) and what the window remembers; so
+//! drawing and pressing always agree. Here: gathering that, drawing the things the part
+//! lists (`settingsacts.rs`), carrying out what a press asks for, and the background chooser.
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::gfx::{mix, rgb, text_width, Canvas, Rect, Size};
-use crate::settings::{days_in_month, weekday, Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
+use crate::settings::{Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
 use crate::wallpaper::{CUSTOM, FIRST_PHOTO, PHOTOS};
+use crate::parts::{Val, Value};
+use crate::settingsacts::{thing, Act, Drop, It, DROPS};
+pub use crate::settingsacts::{Page, PersonAct};
+use crate::settingsfacts as told;
+
 
 const INK: u32 = rgb(32, 36, 44);
 const DIM: u32 = rgb(108, 114, 126);
@@ -22,7 +31,6 @@ const LINE: u32 = rgb(226, 229, 234);
 const PAGE_BG: u32 = rgb(246, 247, 249);
 const SIDE_BG: u32 = rgb(238, 241, 245);
 const SIDEBAR: i32 = 220;
-const ROW: i32 = 60;
 
 pub enum SettingsAction {
     None,
@@ -49,331 +57,21 @@ pub enum SettingsAction {
     CheckComputer,
 }
 
-/// What Settings > People asks the desktop for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PersonAct {
-    /// Someone new.
-    Add,
-    /// The name and picture of the person using the computer.
-    Edit,
-    /// Their own PIN: choose one, or none.
-    Pin,
-    NoPin,
-    Remove(u32),
-}
-
-/// The sections in the sidebar.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Page {
-    Appearance,
-    DateTime,
-    Display,
-    Sound,
-    Mouse,
-    Bluetooth,
-    Spelling,
-    Kids,
-    People,
-    ThisPc,
-    About,
-}
-
-impl Page {
-    pub const ALL: [Page; 11] = [Page::Appearance, Page::DateTime, Page::Display, Page::Sound, Page::Mouse, Page::Bluetooth, Page::Spelling, Page::Kids, Page::People, Page::ThisPc, Page::About];
-    pub fn name(self) -> &'static str {
-        match self {
-            Page::Appearance => "Appearance",
-            Page::DateTime => "Date & time",
-            Page::Display => "Display",
-            Page::Sound => "Sound",
-            Page::Mouse => "Mouse & keyboard",
-            Page::Bluetooth => "Bluetooth",
-            Page::Spelling => "Spelling",
-            Page::Kids => "Kids",
-            Page::People => "People",
-            Page::ThisPc => "This PC",
-            Page::About => "About",
-        }
-    }
-    fn blurb(self) -> &'static str {
-        match self {
-            Page::Appearance => "Background, text, colours",
-            Page::DateTime => "Clock, date, time",
-            Page::Display => "Screens, resolution",
-            Page::Sound => "Speakers, reading aloud",
-            Page::Mouse => "Pointer, clicks, keyboard layout",
-            Page::Bluetooth => "Keyboards, mice, sound",
-            Page::Spelling => "Language, your words",
-            Page::Kids => "Kids mode, grown-up PIN",
-            Page::People => "Who uses this computer",
-            Page::ThisPc if crate::aml::latest().is_some_and(|p| p.has_battery()) => "Battery, CPU, memory",
-            Page::ThisPc => "CPU, memory, sensors",
-            Page::About => "Version, screen, graphics",
-        }
-    }
-}
-
-/// Drop-down lists.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Drop {
-    Hour,
-    Minute,
-    Resolution,
-    Saver,
-    SaverWait,
-    SlideTime,
-    SleepWait,
-    Bedtime,
-    Refresh,
-    Region,
-    Town,
-}
-
-/// What a click on an item does.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Act {
-    None,
-    /// Show (or put away) the list of keyboard layouts to choose from: the second layout's?
-    LayoutList(bool),
-    /// A layout chosen from that list (for the second layout, 0 is "None").
-    LayoutPick(u8),
-    Page(Page),
-    BgPicker,
-    Size(usize),
-    Clock24(bool),
-    ShowDate,
-    /// Daylight saving time on or off.
-    Dst,
-    /// Show the previous (-1) or next (1) month in the date picker.
-    Month(i32),
-    Day(u8),
-    Open(Drop),
-    Pm(bool),
-    SetClock,
-    ResetClock,
-    FrameApp,
-    RecorderApp,
-    PointerSize(usize),
-    PointerDark(bool),
-    ShakeFind,
-    DblSpeed(usize),
-    Kids,
-    KidsApp(usize),
-    KidsBreak(usize),
-    KidsPin,
-    Colours(usize),
-    BoldText,
-    Magnifier(usize),
-    Night(usize),
-    /// This PC > Processor, "Smaller numbers": automatic, on, off.
-    Numbers(u8),
-    Warmth(usize),
-    Accent(usize),
-    Voice(usize),
-    SpeechSpeed(usize),
-    ReadNotices,
-    NaturalVoice,
-    TrySpeech,
-    CheckComputer,
-    OneClick,
-    Steady,
-    /// The mouse's or the touchpad's speed set to this (1..=20), or (Slide) where the
-    /// slider was clicked.
-    PointerSpeed(u8),
-    PadSpeed(u8),
-    Slide(bool),
-    PointerAccel,
-    Scroll(usize),
-    Spell(usize),
-    Remove(usize),
-    /// Two screens: how they're used, the main one, where the second is, how they line up.
-    Screens(usize),
-    MainScreen(usize),
-    Where(usize),
-    Align(usize),
-    /// Sound: where it plays, a test sound, how loud.
-    SoundOut(u32),
-    TestSound(u32),
-    Volume(u8),
-    Bass(usize),
-    Treble(usize),
-    Voices,
-    Even,
-    /// Show the outputs with nothing connected too (or not).
-    AllOutputs,
-    Brightness(u8),
-    LidSleep(bool),
-    /// The slideshow and the photo screensaver: mixed up, the time and date, the album's
-    /// name, each photo filling the screen.
-    Shuffle(bool),
-    SlideClock(bool),
-    SlideAlbum(bool),
-    SlideFill(bool),
-    /// Bluetooth: look for devices, pair with one, forget one.
-    BtSearch,
-    BtPair([u8; 6]),
-    BtForget([u8; 6]),
-    DeepSleep(bool),
-    /// People: someone new, one's own name and picture or PIN, removing someone (asked
-    /// first, then done).
-    Person(PersonAct),
-    AskRemove(u32),
-}
-
-/// One thing on a page.
-enum It {
-    Card,
-    Text { s: String, size: Size, bold: bool, col: u32 },
-    Button { label: String, primary: bool, act: Act },
-    /// One part of a segmented button; `ends`: (first, last).
-    Seg { label: String, on: bool, ok: bool, ends: (bool, bool), act: Act },
-    Toggle { on: bool, act: Act },
-    Drop { label: String, act: Act },
-    Day { label: String, sel: bool, today: bool, act: Act },
-    BgPreview,
-    Side { page: Page, on: bool },
-    /// A screen in the picture of how the two are arranged: its name and resolution, whether
-    /// it's the main one, and what it shows (0: the desktop, 1: the same as the main one,
-    /// 2: nothing).
-    Monitor { name: String, res: String, main: bool, shows: u8, act: Act },
-    /// One of a set of choices (a round button).
-    Radio { on: bool, act: Act },
-    /// A row that can be clicked anywhere (not drawn).
-    Hit { act: Act },
-    /// A person's picture.
-    Face { person: crate::people::Person },
-    /// A slider of steps 1..=max at `value` (its act says which; a click sets the step under
-    /// the pointer).
-    Slider { value: u8, max: u8, act: Act },
-}
-
-impl It {
-    fn act(&self) -> Act {
-        match self {
-            It::Button { act, .. } | It::Toggle { act, .. } | It::Drop { act, .. } | It::Day { act, .. } | It::Monitor { act, .. } | It::Radio { act, .. } | It::Hit { act } | It::Slider { act, .. } => *act,
-            It::Seg { act, ok: true, .. } => *act,
-            It::Side { page, .. } => Act::Page(*page),
-            It::BgPreview => Act::BgPicker,
-            _ => Act::None,
-        }
-    }
-}
-
-/// Builds a page top to bottom: cards holding rows of a label (and a line of help under
-/// it) on the left and controls on the right.
-struct Ui {
-    items: Vec<(Rect, It)>,
-    x: i32,
-    w: i32,
-    y: i32,
-    card: usize,
-}
-
-impl Ui {
-    fn text(&mut self, x: i32, y: i32, s: &str, size: Size, bold: bool, col: u32) {
-        self.items.push((Rect::new(x, y, text_width(s, size, bold), 20), It::Text { s: String::from(s), size, bold, col }));
-    }
-    fn card(&mut self, title: &str) {
-        self.text(self.x + 4, self.y, title, Size::Small, true, DIM);
-        self.y += 28;
-        self.card = self.items.len();
-        self.items.push((Rect::new(self.x, self.y, self.w, 0), It::Card));
-        self.y += 6;
-    }
-    fn end_card(&mut self) {
-        let top = self.items[self.card].0.y;
-        self.items[self.card].0.h = self.y + 6 - top;
-        self.y += 6 + 26;
-    }
-    /// A row with a label (and help under it); returns where its controls go, from the right.
-    fn row(&mut self, label: &str, help: &str, h: i32) -> Rect {
-        let (x, y) = (self.x + 20, self.y);
-        if !label.is_empty() {
-            let ly = if help.is_empty() { y + (h - 20) / 2 } else { y + h / 2 - 21 };
-            self.text(x, ly, label, Size::Small, true, INK);
-            if !help.is_empty() {
-                self.text(x, ly + 22, help, Size::Small, false, DIM);
-            }
-        }
-        // A thin line between rows of a card.
-        if self.items.len() > self.card + 1 && self.y > self.items[self.card].0.y + 8 {
-            self.items.push((Rect::new(self.x + 20, y, self.w - 40, 1), It::Text { s: String::new(), size: Size::Small, bold: false, col: LINE }));
-        }
-        self.y += h;
-        Rect::new(self.x + 20, y, self.w - 40, h)
-    }
-    /// A row with a label on the left and a value on the right.
-    fn info(&mut self, label: &str, value: &str) {
-        let row = self.row(label, "", ROW - 8);
-        let room = row.w - text_width(label, Size::Small, true) - 40;
-        let v = crate::photos::ellipsize(value, room.max(80), Size::Small, false);
-        self.text(row.x + row.w - text_width(&v, Size::Small, false), row.y + (row.h - 20) / 2, &v, Size::Small, false, INK);
-    }
-    /// A row whose value is long: label, then the value, then a line of help under it.
-    fn stacked(&mut self, label: &str, value: &str, help: &str) {
-        let row = self.row("", "", ROW + 30);
-        self.text(row.x, row.y + 12, label, Size::Small, true, INK);
-        let v = crate::photos::ellipsize(value, row.w, Size::Small, false);
-        self.text(row.x, row.y + 36, &v, Size::Small, false, INK);
-        let h = crate::photos::ellipsize(help, row.w, Size::Small, false);
-        self.text(row.x, row.y + 60, &h, Size::Small, false, DIM);
-    }
-
-    /// A label with a long value under it: on two lines where one isn't enough (broken
-    /// between words; what's left after two is cut short). `help` is under a value that fits
-    /// on one.
-    fn stacked_long(&mut self, label: &str, value: &str, help: &str) {
-        let row = self.row("", "", ROW + 30);
-        self.text(row.x, row.y + 12, label, Size::Small, true, INK);
-        let mut cut = value.len();
-        while text_width(&value[..cut], Size::Small, false) > row.w {
-            match value[..cut].rfind(' ') {
-                Some(k) => cut = k,
-                None => break,
-            }
-        }
-        self.text(row.x, row.y + 36, &value[..cut], Size::Small, false, INK);
-        let rest = value[cut..].trim_start();
-        let (second, colour) = if rest.is_empty() { (help, DIM) } else { (rest, INK) };
-        let second = crate::photos::ellipsize(second, row.w, Size::Small, false);
-        self.text(row.x, row.y + 60, &second, Size::Small, false, colour);
-    }
-
-    fn button(&mut self, r: Rect, label: &str, primary: bool, act: Act) {
-        self.items.push((r, It::Button { label: String::from(label), primary, act }));
-    }
-    /// Segmented buttons ending at the right edge of `row`.
-    fn seg(&mut self, row: Rect, options: &[(&str, bool, bool, Act)]) {
-        let widths: Vec<i32> = options.iter().map(|o| text_width(o.0, Size::Small, true) + 32).collect();
-        let total: i32 = widths.iter().sum();
-        let mut x = row.x + row.w - total;
-        for (k, (o, w)) in options.iter().zip(&widths).enumerate() {
-            let ends = (k == 0, k + 1 == options.len());
-            self.items.push((Rect::new(x, row.y + (row.h - 36) / 2, *w, 36), It::Seg { label: String::from(o.0), on: o.1, ok: o.2, ends, act: o.3 }));
-            x += w;
-        }
-    }
-    fn drop(&mut self, r: Rect, label: &str, act: Act) {
-        self.items.push((r, It::Drop { label: String::from(label), act }));
-    }
-    /// A drop-down at the right edge of `row`.
-    fn drop_right(&mut self, row: Rect, w: i32, label: &str, act: Act) {
-        self.drop(Rect::new(row.x + row.w - w, row.y + (row.h - 38) / 2, w, 38), label, act);
-    }
-    /// A slider of steps 1..=20 at the right edge of `row`, with a step down and a step up
-    /// either side and the step written before it.
-    fn speed_slider(&mut self, row: Rect, value: u8, pad: bool) {
-        let step = |v: u8| if pad { Act::PadSpeed(v) } else { Act::PointerSpeed(v) };
-        let y = row.y + (row.h - 32) / 2;
-        let right = row.x + row.w;
-        self.button(Rect::new(right - 32, y, 32, 32), "+", false, if value < 20 { step(value + 1) } else { Act::None });
-        let track = Rect::new(right - 32 - 10 - 180, y, 180, 32);
-        self.items.push((track, It::Slider { value, max: 20, act: Act::Slide(pad) }));
-        self.button(Rect::new(track.x - 10 - 32, y, 32, 32), "-", false, if value > 1 { step(value - 1) } else { Act::None });
-        // The step (the help line says the percent; the track's bigger mark is normal).
-        let label = alloc::format!("{}", value);
-        let lw = text_width(&label, Size::Small, true);
-        self.text(track.x - 52 - lw, row.y + row.h / 2 - 9, &label, Size::Small, true, INK);
+/// The line under a page's name in the sidebar.
+fn blurb(page: Page) -> &'static str {
+    match page {
+        Page::Appearance => "Background, text, colours",
+        Page::DateTime => "Clock, date, time",
+        Page::Display => "Screens, resolution",
+        Page::Sound => "Speakers, reading aloud",
+        Page::Mouse => "Pointer, clicks, keyboard layout",
+        Page::Bluetooth => "Keyboards, mice, sound",
+        Page::Spelling => "Language, your words",
+        Page::Kids => "Kids mode, grown-up PIN",
+        Page::People => "Who uses this computer",
+        Page::ThisPc if crate::aml::latest().is_some_and(|p| p.has_battery()) => "Battery, CPU, memory",
+        Page::ThisPc => "CPU, memory, sensors",
+        Page::About => "Version, screen, graphics",
     }
 }
 
@@ -409,25 +107,6 @@ fn res_modes() -> Vec<(u32, u32)> {
     let info = crate::display::INFO.lock().clone().unwrap_or_default();
     info.modes.into_iter().filter(|&m| crate::display::usable(m)).collect()
 }
-
-fn twelve(h: u8) -> u8 {
-    if h % 12 == 0 {
-        12
-    } else {
-        h % 12
-    }
-}
-
-fn clock_label(h: u8, mi: u8, h24: bool) -> String {
-    if h24 {
-        format!("{:02}:{:02}", h, mi)
-    } else {
-        format!("{}:{:02} {}", twelve(h), mi, if h < 12 { "AM" } else { "PM" })
-    }
-}
-
-const LONG_MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 impl SettingsApp {
     pub fn new() -> SettingsApp {
@@ -466,166 +145,48 @@ impl SettingsApp {
         Rect::new(r.x + SIDEBAR, r.y, r.w - SIDEBAR, r.h)
     }
 
-    // ---- layout -------------------------------------------------------------------------
 
+    // ---- layout: by the kernel's part `parts/settingsui.bravo` --------------------------
+
+    /// What the window itself remembers, as the part takes it.
+    fn shown(&self) -> told::Shown {
+        let (year, month, day, hour, minute) = self.t;
+        told::Shown {
+            page: Page::ALL.iter().position(|p| *p == self.page).unwrap_or(0) as i64,
+            year: year as i64,
+            month: month as i64,
+            day: day as i64,
+            hour: hour as i64,
+            minute: minute as i64,
+            edited: self.edited,
+            calendar_year: self.month.0 as i64,
+            calendar_month: self.month.1 as i64,
+            open: self.open.map_or(-1, |(d, _)| DROPS.iter().position(|x| *x == d).unwrap_or(0) as i64),
+            from: self.open.map_or(told::Rect::default(), |(_, b)| rect(b)),
+            region: self.region.map_or(-1, |k| k as i64),
+            layouts: self.pick_layout.map_or(-1, |second| second as i64),
+            scrolled: self.scroll as i64,
+            all_outputs: self.all_outputs,
+            remove_asked: self.remove_ask.map_or(-1, |id| id as i64),
+        }
+    }
+
+    /// Everything in the window (where, and what a press does): the sidebar's pages, then the
+    /// page that's shown, laid out by the part from what the kernel knows now.
     fn items(&self, r: Rect, s: &Settings, screen: (usize, usize), saved: bool) -> Vec<(Rect, It)> {
-        let mut items: Vec<(Rect, It)> = Vec::new();
-        // Sidebar.
-        for (k, p) in Page::ALL.iter().enumerate() {
-            items.push((Self::side_item(r, k), It::Side { page: *p, on: *p == self.page }));
+        let (f, shown) = (facts(self.page, s, screen, saved), self.shown());
+        // (A picture and the presses on it ask for the same page several times over: once to
+        // draw it, again for its scroll bar and for how far it goes. The part is asked once.)
+        let mut laid = LAID.lock();
+        if let Some(k) = laid.iter().position(|l| l.window == r && l.shown == shown && l.settings == *s && l.facts == f) {
+            return laid[k].items.clone();
         }
-        let cr = Self::content(r);
-        let w = (cr.w - 64).clamp(300, 780);
-        let mut ui = Ui { items, x: cr.x + 32, w, y: cr.y + 76 - self.scroll, card: 0 };
-        match self.page {
-            Page::Appearance => self.appearance(&mut ui, s, screen),
-            Page::DateTime => self.date_time(&mut ui, s),
-            Page::Display => self.display(&mut ui, s),
-            Page::Sound => self.sound(&mut ui, s),
-            Page::Mouse => {
-                ui.card("Pointer");
-                let row = ui.row("Size", "A bigger arrow is easier to see and to follow", ROW + 8);
-                let opts: Vec<(&str, bool, bool, Act)> = POINTER_SIZES.iter().enumerate().map(|(i, z)| (z.0, s.pointer == i, true, Act::PointerSize(i))).collect();
-                ui.seg(row, &opts);
-                let row = ui.row("Colour", "Black shows up better on light pictures and pages", ROW + 8);
-                ui.seg(row, &[("White", !s.pointer_dark, true, Act::PointerDark(false)), ("Black", s.pointer_dark, true, Act::PointerDark(true))]);
-                let row = ui.row("Shake to find it", "Move the mouse quickly from side to side and the pointer grows", ROW + 8);
-                ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.shake_find, act: Act::ShakeFind }));
-                ui.end_card();
-                ui.card("Clicking");
-                let row = ui.row("Open with one click", "Photos, songs, files and folders open with a single click", ROW + 8);
-                ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.one_click, act: Act::OneClick }));
-                let row = ui.row("Double-click speed", "How much time the second click may take", ROW + 8);
-                let opts: Vec<(&str, bool, bool, Act)> = DOUBLE_CLICK.iter().enumerate().map(|(i, d)| (d.0, s.dbl_speed == i, true, Act::DblSpeed(i))).collect();
-                ui.seg(row, &opts);
-                let row = ui.row("Steady clicks", "A small wobble while clicking doesn't move or drag anything", ROW + 8);
-                ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.steady, act: Act::Steady }));
-                ui.end_card();
-                ui.card("Mouse");
-                let help = alloc::format!("{}% of the mouse's move{}", crate::settings::pointer_percent(s.pointer_speed), if s.pointer_speed == 10 { " (normal)" } else { "" });
-                let row = ui.row("Pointer speed", &help, ROW + 8);
-                ui.speed_slider(row, s.pointer_speed, false);
-                let row = ui.row("Quicker moves go further", "A slow move for fine work, a quick one across the screen", ROW + 8);
-                ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.pointer_accel, act: Act::PointerAccel }));
-                let row = ui.row("Scrolling", "How far a notch of the wheel (or two fingers on a touchpad) goes", ROW + 8);
-                let opts: Vec<(&str, bool, bool, Act)> = crate::settings::SCROLL_SPEEDS.iter().enumerate().map(|(i, m)| (m.0, s.scroll == i, true, Act::Scroll(i))).collect();
-                ui.seg(row, &opts);
-                ui.end_card();
-                ui.card("Touchpad");
-                let help = alloc::format!("{}% of a finger's move on a laptop's touchpad{}", crate::settings::pointer_percent(s.pad_speed), if s.pad_speed == 10 { " (normal)" } else { "" });
-                let row = ui.row("Touchpad speed", &help, ROW + 8);
-                ui.speed_slider(row, s.pad_speed, true);
-                ui.end_card();
-                ui.card("Keyboard");
-                let names = crate::keys::layout_names();
-                let name = |k: usize| names.get(k).map_or("", |n| n.as_str());
-                let second = if s.keyboard2 == 0 { "None" } else { names.get(s.keyboard2 as usize - 1).map_or("None", |n| n.as_str()) };
-                for (label, help, now, which) in [("Layout", "The country the keyboard is from", name(s.keyboard as usize), false), ("Second layout", "Alt+Shift switches between the two", second, true)] {
-                    let row = ui.row(label, help, ROW + 8);
-                    let w = text_width(now, Size::Small, true) + 36;
-                    ui.button(Rect::new(row.x + row.w - w, row.y + (row.h - 36) / 2, w, 36), now, self.pick_layout == Some(which), Act::LayoutList(which));
-                }
-                ui.row("Accents and AltGr", "Accent key first, then the letter. AltGr: right Alt", ROW + 8);
-                ui.end_card();
-                // The layouts to choose from, in the page (it scrolls): as many side by side as fit.
-                if let Some(which) = self.pick_layout {
-                    ui.card(if which { "Choose the second layout" } else { "Choose the layout" });
-                    let all: Vec<&str> = if which { core::iter::once("None").chain(names.iter().map(|n| n.as_str())).collect() } else { names.iter().map(|n| n.as_str()).collect() };
-                    let chosen = if which { s.keyboard2 as usize } else { s.keyboard as usize };
-                    let mut k = 0;
-                    while k < all.len() {
-                        let row = ui.row("", "", ROW - 12);
-                        let cols = (row.w / 180).clamp(1, 4) as usize;
-                        let w = (row.w - (cols as i32 - 1) * 8) / cols as i32;
-                        for c in 0..cols.min(all.len() - k) {
-                            ui.button(Rect::new(row.x + c as i32 * (w + 8), row.y + (row.h - 34) / 2, w, 34), all[k + c], k + c == chosen, Act::LayoutPick((k + c) as u8));
-                        }
-                        k += cols;
-                    }
-                    ui.end_card();
-                }
-                ui.card("Tips");
-                ui.row("Right-click the desktop", "for quick ways to the background, display and other settings", ROW + 8);
-                ui.row("Right-click a word marked in red", "for spelling suggestions (or press F7)", ROW + 8);
-                ui.end_card();
-            }
-            Page::Spelling => self.spelling(&mut ui, s),
-            Page::People => self.people(&mut ui),
-            Page::Kids => {
-                ui.card("Kids mode");
-                let row = ui.row("Kids mode", "Only the apps below; nothing can be deleted or changed", ROW + 8);
-                ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.kids, act: Act::Kids }));
-                let row = ui.row("Grown-up PIN", "Four numbers that turn kids mode off (the padlock in the taskbar)", ROW + 8);
-                let label = if s.kids_pin == NO_PIN { "Choose a PIN" } else { "Change the PIN" };
-                let w = text_width(label, Size::Small, true) + 36;
-                ui.button(Rect::new(row.x + row.w - w, row.y + (row.h - 36) / 2, w, 36), label, false, Act::KidsPin);
-                ui.end_card();
-                ui.card("Screen time");
-                let row = ui.row("A break every", "Five minutes' rest, with a countdown", ROW + 8);
-                let opts: Vec<(&str, bool, bool, Act)> = BREAKS.iter().enumerate().map(|(i, &(l, _))| (l, s.kids_break == i, true, Act::KidsBreak(i))).collect();
-                ui.seg(row, &opts);
-                let row = ui.row("Bedtime", "Then the computer goes to sleep until 6 in the morning", ROW + 8);
-                let label = String::from(BEDTIMES[s.bedtime].0);
-                ui.drop_right(row, 150, &label, Act::Open(Drop::Bedtime));
-                ui.end_card();
-                ui.card("Apps kids can use");
-                for (i, (name, _)) in KIDS_CHOICES.iter().enumerate().filter(|(i, _)| crate::settings::shown_kids_choice(*i)) {
-                    let row = ui.row(name, "", ROW - 6);
-                    ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.kids_apps & (1 << i) != 0, act: Act::KidsApp(i) }));
-                }
-                ui.end_card();
-                ui.card("Always kept from kids");
-                ui.row("Settings, Files and its drives, bringing photos in, Backup and Printers", "Deleting, renaming, moving or saving over photos, songs and documents", ROW + 8);
-                ui.row("Shutting down and restarting", "The power button's menu only offers Sleep", ROW + 8);
-                ui.end_card();
-            }
-            Page::Bluetooth => self.bluetooth(&mut ui),
-            Page::ThisPc => self.this_pc(&mut ui, s),
-            Page::About => {
-                ui.card("Theos");
-                let row = ui.row("Version", "", ROW);
-                let v = crate::update::Build::current().label();
-                ui.text(row.x + row.w - text_width(&v, Size::Small, false), row.y + 20, &v, Size::Small, false, INK);
-                // (Not the newest version on this drive: said, and why, `starts.rs`.)
-                if let Some(words) = crate::starts::started().as_ref().and_then(crate::starts::in_short) {
-                    let row = ui.row("Started", "", ROW);
-                    ui.text(row.x + row.w - text_width(words, Size::Small, false), row.y + 20, words, Size::Small, false, INK);
-                }
-                let row = ui.row("Screen", "", ROW);
-                let info = crate::display::INFO.lock().clone().unwrap_or_default();
-                let sc = format!("{} x {}", info.current.0.max(screen.0 as u32), info.current.1.max(screen.1 as u32));
-                ui.text(row.x + row.w - text_width(&sc, Size::Small, false), row.y + 20, &sc, Size::Small, false, INK);
-                let row = ui.row("Graphics", "", ROW);
-                let g: Vec<String> = crate::gpu::GPUS.lock().iter().map(|g| g.name.clone()).collect();
-                let g = if g.is_empty() { String::from("None found") } else { g.join(", ") };
-                let g = crate::photos::ellipsize(&g, row.w - 120, Size::Small, false);
-                ui.text(row.x + row.w - text_width(&g, Size::Small, false), row.y + 20, &g, Size::Small, false, INK);
-                let row = ui.row("Settings", "", ROW);
-                let note = if saved { "Saved in Theos storage, kept after a restart" } else { "Kept until the computer is turned off (no Theos storage yet)" };
-                ui.text(row.x + row.w - text_width(note, Size::Small, false), row.y + 20, note, Size::Small, false, INK);
-                ui.end_card();
-            }
+        let said = ask("items", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]);
+        let items: Vec<(Rect, It)> = said.map_or(Vec::new(), |v| v.items().iter().map(|i| thing(&told::Item::of(i))).collect());
+        if laid.len() >= 3 {
+            laid.remove(0);
         }
-        // In a narrow window a row's words stop short of its buttons (shortened with "...").
-        let mut items = ui.items;
-        let controls: Vec<Rect> = items
-            .iter()
-            .filter(|(_, it)| matches!(it, It::Button { .. } | It::Seg { .. } | It::Drop { .. } | It::Toggle { .. } | It::Radio { .. } | It::Monitor { .. } | It::Slider { .. }))
-            .map(|(b, _)| *b)
-            .collect();
-        for (b, it) in items.iter_mut() {
-            let It::Text { s, size, bold, .. } = it else { continue };
-            if s.is_empty() {
-                continue;
-            }
-            let limit = controls.iter().filter(|c| c.x > b.x && c.y < b.y + b.h && b.y < c.y + c.h).map(|c| c.x - 12).min();
-            if let Some(lim) = limit {
-                if b.x + b.w > lim {
-                    *s = crate::photos::ellipsize(s, (lim - b.x).max(24), *size, *bold);
-                    b.w = text_width(s, *size, *bold);
-                }
-            }
-        }
+        laid.push(Laid { facts: f, shown, settings: *s, window: r, items: items.clone() });
         items
     }
 
@@ -642,900 +203,25 @@ impl SettingsApp {
         matches!(self.page, Page::ThisPc | Page::Sound) && !self.bg_picker
     }
 
-    /// Where sound plays: Automatic, each jack and monitor (with a Test button), or every jack
-    /// at once; and how loud.
-    fn sound(&self, ui: &mut Ui, s: &Settings) {
-        use crate::hda::{ALL_JACKS, AUTO};
-        let outs = crate::hda::outputs();
-        ui.card("Play sound through");
-        if outs.is_empty() {
-            ui.row("No sound device found", "Theos plays through the computer's jacks and the monitors on an NVIDIA graphics card", ROW + 8);
-            ui.end_card();
-            return;
-        }
-        // A row: the whole of it chooses; a Test button and a round button on the right.
-        let choice = |ui: &mut Ui, label: &str, help: &str, key: u32| {
-            let row = ui.row(label, help, ROW + 8);
-            ui.items.push((row, It::Hit { act: Act::SoundOut(key) }));
-            ui.button(Rect::new(row.x + row.w - 44 - 100, row.y + (row.h - 36) / 2, 90, 36), "Test", false, Act::TestSound(key));
-            ui.items.push((Rect::new(row.x + row.w - 30, row.y + (row.h - 26) / 2, 26, 26), It::Radio { on: s.sound_out == key, act: Act::SoundOut(key) }));
-        };
-        let auto_help = match crate::hda::using() {
-            Some((name, true)) => format!("Now: {}", name),
-            _ => String::from("Headphones or speakers you plug in, else a monitor's speakers"),
-        };
-        choice(ui, "Automatic", &auto_help, AUTO);
-        // What's connected: jacks with something plugged in, monitors and USB sound devices
-        // (and the one chosen, connected or not). The rest on request.
-        let connected = |o: &crate::hda::OutputInfo| o.monitor || o.usb || o.plugged == Some(true);
-        let jacks = outs.iter().filter(|o| !o.monitor && !o.usb).count();
-        let hidden = outs.iter().filter(|o| !connected(o) && o.key != s.sound_out).count() + (jacks > 1 && s.sound_out != ALL_JACKS) as usize;
-        for o in outs.iter().filter(|o| self.all_outputs || connected(o) || o.key == s.sound_out) {
-            let help = match o.plugged {
-                Some(true) => format!("{}, plugged in", o.place),
-                Some(false) => format!("{}, nothing plugged in", o.place),
-                None => o.place.clone(),
-            };
-            choice(ui, &o.name, &help, o.key);
-        }
-        if jacks > 1 && (self.all_outputs || s.sound_out == ALL_JACKS) {
-            choice(ui, "Every jack at once", "Speakers, headphones and the other jacks together", ALL_JACKS);
-        }
-        if hidden > 0 || self.all_outputs {
-            let row = ui.row("", "", 52);
-            let label = if self.all_outputs { String::from("Show only what's connected") } else { format!("Show every output ({} more)", hidden) };
-            let w = text_width(&label, Size::Small, true) + 36;
-            ui.button(Rect::new(row.x, row.y + 8, w, 36), &label, false, Act::AllOutputs);
-        }
-        ui.end_card();
-        ui.card("Volume");
-        let row = ui.row("How loud", "For everything Theos plays", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = VOLUMES.iter().map(|&(l, v)| (l, s.volume == v, true, Act::Volume(v))).collect();
-        ui.seg(row, &opts);
-        ui.end_card();
-        // How it sounds (soundfx): for everything too.
-        ui.card("How it sounds");
-        let row = ui.row("Bass", "Low notes: drums, bass", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = TONE_STEPS.iter().enumerate().map(|(i, &(l, _))| (l, s.bass == i, true, Act::Bass(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Treble", "High notes: cymbals, words", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = TONE_STEPS.iter().enumerate().map(|(i, &(l, _))| (l, s.treble == i, true, Act::Treble(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Clearer voices", "Speech stands out from music and noise, in films and the radio", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.voices, act: Act::Voices }));
-        let row = ui.row("Even out loud and quiet", "Quiet parts louder and loud ones softer, as a TV's night mode", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.even, act: Act::Even }));
-        ui.end_card();
-        // Microphones (and line in): what the Voice Recorder records from.
-        let ins = crate::hda::inputs();
-        ui.card("Microphones");
-        if ins.is_empty() {
-            ui.row("No microphone found", "A laptop's built-in one, one plugged into the microphone jack, or a USB one", ROW + 8);
-        }
-        for i in &ins {
-            let help = match i.plugged {
-                Some(true) => format!("{}, plugged in", i.place),
-                Some(false) => format!("{}, nothing plugged in", i.place),
-                None => i.place.clone(),
-            };
-            ui.row(&i.name, &help, ROW + 8);
-        }
-        let row = ui.row("Record something", "The Voice Recorder records from the microphone", ROW + 8);
-        ui.button(Rect::new(row.x + row.w - 220, row.y + (row.h - 38) / 2, 220, 38), "Open Voice Recorder", false, Act::RecorderApp);
-        ui.end_card();
-        ui.card("Reading aloud");
-        // The natural voice, and what's become of it.
-        let (help, usable) = match crate::speak::natural_status() {
-            crate::speak::Natural::Ready(n) => (format!("{} \u{b7} ready", n), true),
-            crate::speak::Natural::Loading(n, p) => (format!("{} \u{b7} getting it ready ({}%)", n, p), true),
-            crate::speak::Natural::Found(n, place) => (format!("{} \u{b7} in {}", n, place), true),
-            crate::speak::Natural::Failed(n, why) => (format!("{} can't be used: {}", n, why), false),
-            crate::speak::Natural::Missing => (String::from("None found: put a Piper voice (.onnx and .onnx.json) in the Voices folder"), false),
-            crate::speak::Natural::Unknown => (String::from("Looking for one..."), true),
-        };
-        let help = if crate::smp::threads() < 2 { String::from("Needs a processor with two cores or more") } else { help };
-        let row = ui.row("Natural voice", &help, ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.natural_voice && usable, act: Act::NaturalVoice }));
-        let row = ui.row(if s.natural_voice && usable { "Built-in voice" } else { "Voice" }, "When there's no natural voice. Books, Discover and documents have a Read aloud button", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = VOICES.iter().enumerate().map(|(i, &l)| (l, s.voice == i, true, Act::Voice(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Speed", "How quickly it reads", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = SPEECH_SPEEDS.iter().enumerate().map(|(i, &(l, _))| (l, s.speech_speed == i, true, Act::SpeechSpeed(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Read notices aloud", "Messages at the bottom of the screen are read out too", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.read_notices, act: Act::ReadNotices }));
-        let row = ui.row("Hear it", "A sentence in this voice", ROW + 8);
-        ui.button(Rect::new(row.x + row.w - 110, row.y + (row.h - 36) / 2, 110, 36), "Try it", false, Act::TrySpeech);
-        ui.end_card();
-    }
-
-    fn people(&self, ui: &mut Ui) {
-        let (list, me) = crate::people::STATUS.lock().clone();
-        ui.card("People who use this computer");
-        if list.is_empty() {
-            ui.row("Just one person so far", "To give each person a desktop of their own, start with your name and picture", ROW + 8);
-            let row = ui.row("", "", ROW);
-            ui.button(Rect::new(row.x, row.y + (row.h - 38) / 2, 230, 38), "Your name and picture", true, Act::Person(PersonAct::Edit));
-            ui.end_card();
-        } else {
-            for p in &list {
-                let you = p.id == me;
-                let help = match (you, p.has_pin()) {
-                    (true, true) => "You: your PIN is asked for when you're picked",
-                    (true, false) => "You",
-                    (false, true) => "Has a PIN",
-                    (false, false) => "",
-                };
-                let row = ui.row("", "", ROW + 14);
-                ui.items.push((Rect::new(row.x, row.y + 8, 52, 52), It::Face { person: p.clone() }));
-                let name = crate::photos::ellipsize(&p.name, row.w - 400, Size::Small, true);
-                ui.text(row.x + 66, row.y + if help.is_empty() { 26 } else { 15 }, &name, Size::Small, true, INK);
-                if !help.is_empty() {
-                    ui.text(row.x + 66, row.y + 38, help, Size::Small, false, DIM);
-                }
-                let by = row.y + (row.h - 36) / 2;
-                if you {
-                    let (pin_label, pin_act) = if p.has_pin() { ("No PIN", PersonAct::NoPin) } else { ("Choose a PIN", PersonAct::Pin) };
-                    let w1 = text_width(pin_label, Size::Small, true) + 32;
-                    ui.button(Rect::new(row.x + row.w - w1, by, w1, 36), pin_label, false, Act::Person(pin_act));
-                    if p.has_pin() {
-                        ui.button(Rect::new(row.x + row.w - w1 - 8 - 132, by, 132, 36), "Change PIN", false, Act::Person(PersonAct::Pin));
-                    }
-                    let x = row.x + row.w - w1 - 8 - if p.has_pin() { 140 } else { 0 };
-                    ui.button(Rect::new(x - 172, by, 164, 36), "Name and picture", false, Act::Person(PersonAct::Edit));
-                } else if p.id != 1 {
-                    if self.remove_ask == Some(p.id) {
-                        ui.button(Rect::new(row.x + row.w - 170, by, 170, 36), "Yes, remove", true, Act::Person(PersonAct::Remove(p.id)));
-                    } else {
-                        ui.button(Rect::new(row.x + row.w - 110, by, 110, 36), "Remove", false, Act::AskRemove(p.id));
-                    }
-                }
-            }
-            let row = ui.row("", "", ROW);
-            ui.button(Rect::new(row.x, row.y + (row.h - 38) / 2, 170, 38), "Add a person", true, Act::Person(PersonAct::Add));
-            ui.end_card();
-        }
-        ui.card("How it works");
-        ui.row("With two or more people", "Theos asks \"Who's using the computer?\" when it starts", ROW + 8);
-        ui.row("Switch person", "is in the power menu (bottom right): the open windows close", ROW + 8);
-        ui.row("Each person's own", "Background, text size, pointer, colours, voice, kids mode", ROW + 8);
-        ui.row("and their own", "Notes, contacts, calendar, favourite photos, places in books and videos, playlists", ROW + 8);
-        ui.row("A PIN", "is asked for when the computer starts and when it wakes from sleep", ROW + 8);
-        ui.row("Shared by everyone", "Photos, music, videos, documents; the screens, sound and network", ROW + 8);
-        ui.row("A child", "can have kids mode on their desktop: give grown-ups a PIN", ROW + 8);
-        ui.end_card();
-    }
-
-    fn bluetooth(&self, ui: &mut Ui) {
-        let st = crate::bt::STATUS.lock().clone();
-        ui.card("Bluetooth");
-        let Some(st) = st else {
-            ui.row("No Bluetooth adapter found", "Most laptops have one inside; a USB Bluetooth dongle works too", ROW + 8);
-            ui.end_card();
-            return;
-        };
-        let adapter = if st.adapter.is_empty() { String::from("Bluetooth adapter") } else { format!("{} Bluetooth adapter", st.adapter) };
-        match &st.problem {
-            Some(p) => ui.stacked(&adapter, "Not working", p),
-            None if st.ready => ui.info(&adapter, "On: your devices can connect"),
-            None => ui.info(&adapter, "Starting..."),
-        }
-        if let Some(m) = &st.message {
-            ui.row(m, "", ROW);
-        }
-        ui.end_card();
-        if !st.known.is_empty() {
-            ui.card("Your devices");
-            for (addr, name, connected) in &st.known {
-                let sound = st.audio.iter().any(|a| a.0 == *addr);
-                let help = if sound { "Connected: sound plays through it (Settings > Sound chooses)" } else if *connected { "Connected" } else { "Not connected: switch it on, or press a key, to reconnect" };
-                let row = ui.row(name, help, ROW + 8);
-                ui.button(Rect::new(row.x + row.w - 120, row.y + (row.h - 38) / 2, 120, 38), "Remove", false, Act::BtForget(*addr));
-            }
-            ui.end_card();
-        }
-        ui.card("Add a keyboard, mouse, headphones or speaker");
-        let row = ui.row("Put it in pairing mode, then search", "Usually by holding its Bluetooth or Connect button until a light blinks", ROW + 8);
-        let label = if st.searching { "Searching..." } else { "Search" };
-        ui.button(Rect::new(row.x + row.w - 150, row.y + (row.h - 38) / 2, 150, 38), label, !st.searching, if st.ready && !st.searching { Act::BtSearch } else { Act::None });
-        for f in st.found.iter().filter(|f| !st.known.iter().any(|k| k.0 == f.addr)) {
-            let row = ui.row(&f.name, crate::bt::kind(f.class), ROW + 8);
-            let busy = st.pairing.is_some_and(|p| p.0 == f.addr);
-            ui.button(Rect::new(row.x + row.w - 120, row.y + (row.h - 38) / 2, 120, 38), if busy { "Pairing..." } else { "Pair" }, !busy, if busy { Act::None } else { Act::BtPair(f.addr) });
-        }
-        ui.end_card();
-        ui.card("Not yet");
-        ui.row("Headphones' own buttons and microphones", "Sound plays through Bluetooth headphones and speakers; their play and volume buttons and their microphones don't work yet", ROW + 8);
-        ui.end_card();
-    }
-
-    fn this_pc(&self, ui: &mut Ui, s: &Settings) {
-        // A laptop's battery first: what people look for here.
-        if let Some(p) = crate::aml::latest().filter(|p| p.has_battery()) {
-            ui.card("Battery");
-            ui.info("Charge", &crate::battery::status_text(&p));
-            let present: Vec<&crate::battery::Battery> = p.batteries.iter().filter(|b| b.present).collect();
-            for (i, b) in present.iter().enumerate() {
-                let Some(info) = &b.info else { continue };
-                let label = |what: &str| if present.len() > 1 { format!("{} (battery {})", what, i + 1) } else { String::from(what) };
-                // Capacities as people see them on the box: Wh, or Ah for batteries that count charge.
-                let amount = |v: u32| format!("{}.{} {}", v / 1000, v % 1000 / 100, if info.mwh { "Wh" } else { "Ah" });
-                if present.len() > 1 {
-                    if let Some(pc) = b.percent() {
-                        ui.info(&label("Charge"), &format!("{}%", pc));
-                    }
-                }
-                match (info.full, b.health()) {
-                    (Some(f), Some(h)) => ui.info(&label("Health"), &format!("Holds {} when full: {}% of the {} it held new", amount(f), h, amount(info.design.unwrap_or(f)))),
-                    (Some(f), None) => ui.info(&label("Holds"), &format!("{} when full", amount(f))),
-                    _ => {}
-                }
-                if let Some(n) = info.cycles {
-                    ui.info(&label("Charge cycles"), &format!("{}", n));
-                }
-                let name: Vec<&str> = [info.maker.as_str(), info.model.as_str(), info.chemistry.as_str()].into_iter().filter(|t| !t.is_empty()).collect();
-                if !name.is_empty() {
-                    ui.info(&label("Model"), &name.join(" "));
-                }
-            }
-            ui.end_card();
-        }
-        let ghz = |mhz: u32| format!("{}.{:02} GHz", mhz / 1000, (mhz % 1000 + 5) / 10 % 100);
-        let cpu = crate::cpu::info();
-        let now = crate::cpu::latest();
-        ui.card("Processor");
-        ui.info("Name", if cpu.brand.is_empty() { "Not named by the processor" } else { &cpu.brand });
-        let n = |k: u32, one: &str, many: &str| format!("{} {}", k, if k == 1 { one } else { many });
-        let used = crate::smp::threads() as u32;
-        let use_note = if used >= cpu.threads { String::from("Theos uses them all") } else if used > 1 { format!("Theos uses {}", used) } else { String::from("Theos uses one") };
-        // Hybrid processors: performance and efficiency cores.
-        let cores = match crate::cpu::core_kinds() {
-            Some((p, e)) => format!("{} performance + {} efficiency cores", p, e),
-            None => n(cpu.cores, "core", "cores"),
-        };
-        ui.info("Cores", &format!("{}, {} ({})", cores, n(cpu.threads, "thread", "threads"), use_note));
-        let base = cpu.base_mhz.unwrap_or(cpu.tsc_mhz);
-        let boost = cpu.boost_mhz.filter(|&b| b > base).map(|b| format!(", boost up to {}", ghz(b))).unwrap_or_default();
-        let speed = match now.mhz {
-            Some(m) => format!("{} while busy (base {}{})", ghz(m), ghz(base), boost),
-            None => format!("Base {}{}", ghz(base), boost),
-        };
-        ui.info("Speed", &speed);
-        // How the speed is set (Theos, the processor itself, or the firmware's as it was).
-        if let Some(how) = crate::cpuspeed::summary() {
-            ui.info("Speed control", &how);
-        }
-        if let Some(t) = now.temp {
-            let mut v = crate::cpu::celsius(t);
-            for &(c, t) in &now.ccd {
-                v.push_str(&format!(", chiplet {}: {}", c + 1, crate::cpu::celsius(t)));
-            }
-            if cpu.intel {
-                v.push_str(" (the hottest core)");
-            }
-            ui.info("Temperature", &v);
-        }
-        if let Some(mw) = now.mw {
-            ui.info("Power", &format!("{}.{} W for the whole package", mw / 1000, mw % 1000 / 100));
-        }
-        ui.info("Vector unit", &crate::cpu::simd_text());
-        // 16-bit numbers where this processor is as quick or quicker with them (`g3d::post`,
-        // the natural voice's weights): tried both ways on each computer.
-        let can = crate::math::half::available();
-        let help = if can { "16-bit numbers where they're as quick here: ray-traced 3D, the natural voice" } else { "This processor has no quick way with 16-bit numbers, so it never uses them" };
-        let row = ui.row("Smaller numbers", help, ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = ["Automatic", "On", "Off"].iter().enumerate().map(|(i, &l)| (l, s.numbers as usize == i, can, Act::Numbers(i as u8))).collect();
-        ui.seg(row, &opts);
-        if let Some((half, full, h)) = crate::speech::vits::numbers_found() {
-            let what = if half { "Its big weights in 16 bits" } else { "Its weights in 32 bits" };
-            let v = if full > 0 && h > 0 {
-                let pct = (full as i64 - h as i64) * 100 / full as i64;
-                format!("{}: a test layer {}% {} with 16-bit", what, pct.abs(), if pct >= 0 { "quicker" } else { "slower" })
-            } else {
-                format!("{}, as chosen", what)
-            };
-            ui.info("The natural voice", &v);
-        }
-        // What the firmware's code says about it (laptops).
-        if let Some(f) = crate::aml::processor_now() {
-            if let Some((lo, hi, n, allowed)) = f.speeds {
-                let now = if allowed < hi { format!(", no faster than {} for now", ghz(allowed)) } else { String::new() };
-                ui.info("Firmware's speeds", &format!("{} to {} in {} steps{}", ghz(lo), ghz(hi), n, now));
-            }
-            if !f.idle.is_empty() {
-                ui.info("Firmware's idle states", &f.idle);
-            }
-        }
-        ui.end_card();
-        // Temperatures and fans as the firmware gives them (laptops).
-        if let Some(t) = crate::aml::thermal_now().filter(|t| !t.zones.is_empty() || !t.fans.is_empty()) {
-            ui.card("Inside the computer");
-            for (name, now, crit) in &t.zones {
-                let mut v = now.map_or(String::from("Not given"), crate::thermal::celsius_text);
-                if let Some(c) = crit {
-                    v.push_str(&format!(" (Theos turns off at {})", crate::thermal::celsius_text(*c)));
-                }
-                ui.info(&format!("Temperature {}", name), &v);
-            }
-            for (name, rpm) in &t.fans {
-                let v = match rpm {
-                    Some(0) => String::from("Not turning"),
-                    Some(r) => format!("{} RPM", r),
-                    None => String::from("Speed not given"),
-                };
-                ui.info(&format!("Fan {}", name), &v);
-            }
-            ui.end_card();
-        }
-        if let Some(b) = crate::smbios::get() {
-            let join = |parts: &[&str]| parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" ");
-            ui.card("Motherboard");
-            let model = join(&[&b.board_maker, &b.board_product]);
-            let model = if model.is_empty() { join(&[&b.system_maker, &b.system_product]) } else { model };
-            ui.info("Model", if model.is_empty() { "Not named by the firmware" } else { &model });
-            let bios = join(&[&b.bios_vendor, &b.bios_version]);
-            ui.info("BIOS", &if b.bios_date.is_empty() { bios } else { format!("{}, {}", bios, b.bios_date) });
-            if !b.socket.is_empty() {
-                ui.info("Processor socket", &b.socket);
-            }
-            ui.end_card();
-            let fitted: Vec<&crate::smbios::Dimm> = b.dimms.iter().filter(|d| d.mib > 0).collect();
-            if !fitted.is_empty() {
-                ui.card("Memory");
-                let total: u64 = fitted.iter().map(|d| d.mib).sum();
-                let slots = b.dimms.len();
-                ui.info("Installed", &format!("{} GB in {} of {} {}", total / 1024, fitted.len(), slots, if slots == 1 { "slot" } else { "slots" }));
-                let (heap, used) = crate::memory::heap_use();
-                ui.info("Theos's use", &format!("{} for photos, songs, videos and documents; {} of it in use now", crate::disk::human(heap as u64), crate::disk::human(used as u64)));
-                for d in fitted {
-                    let mut v = format!("{} GB", d.mib / 1024);
-                    if !d.kind.is_empty() {
-                        v.push_str(&format!(" {}", d.kind));
-                    }
-                    if d.configured > 0 || d.speed > 0 {
-                        v.push_str(&format!(", {} MT/s", if d.configured > 0 { d.configured } else { d.speed }));
-                    }
-                    let who = join(&[&d.maker, &d.part]);
-                    if !who.is_empty() {
-                        v.push_str(&format!(", {}", who));
-                    }
-                    ui.info(if d.slot.is_empty() { "Module" } else { &d.slot }, &v);
-                }
-                ui.end_card();
-            }
-        }
-        self.security_card(ui);
-        self.check_card(ui);
-        match crate::hwmon::latest() {
-            Some(r) => {
-                ui.card(&format!("Sensors ({})", r.chip));
-                for (name, t) in &r.temps {
-                    ui.info(name, &crate::cpu::celsius(*t));
-                }
-                for (n, rpm) in &r.fans {
-                    ui.info(n, &if *rpm == 0 { String::from("Not turning (or nothing connected)") } else { format!("{} RPM", rpm) });
-                }
-                for (name, mv) in &r.volts {
-                    ui.info(name, &format!("{}.{:03} V", mv / 1000, mv % 1000));
-                }
-                ui.end_card();
-            }
-            None => {
-                ui.card("Sensors");
-                ui.row("No sensor chip Theos can read", "Fans, board temperatures and voltages show for Nuvoton NCT67xx, ITE IT86xx/IT87xx and Fintek F718xx chips", ROW + 8);
-                ui.end_card();
-            }
-        }
-    }
-
-    /// What keeps this computer safe, as Theos has it now.
-    fn security_card(&self, ui: &mut Ui) {
-        ui.card("Security");
-        ui.info(
-            "Secure Boot",
-            match crate::secure_boot() {
-                Some("1") => "On: Theos's own signature checked at every start",
-                Some("0") => "Off (in the computer's setup)",
-                Some("bios") => "None: started the old way, by the BIOS",
-                _ => "Not told (an older boot loader on this stick)",
-            },
-        );
-        #[cfg(target_arch = "x86_64")]
-        {
-            let (on, pages) = crate::pti::state();
-            let v = if on { format!("Kept out of apps' reach ({}): an app sees {} pages of it", crate::pti::why(), pages) } else { format!("No need to hide it: {}", crate::pti::why()) };
-            ui.info("Theos's memory", &v);
-            let (g, smap, _, nx) = crate::cpu::guard_state();
-            let mut on = Vec::new();
-            if nx {
-                on.push("no-execute");
-            }
-            if g & crate::cpu::GUARD_SMEP != 0 {
-                on.push("SMEP");
-            }
-            if g & crate::cpu::GUARD_UMIP != 0 {
-                on.push("UMIP");
-            }
-            let v = format!("{}{}", on.join(", "), if smap { " (SMAP offered, not used yet)" } else { "" });
-            ui.info("The processor's guards", &v);
-        }
-        ui.end_card();
-    }
-
-    /// Check this computer: the button, how far a check has got, and the last one's results
-    /// (what's worth knowing and what's wrong first).
-    fn check_card(&self, ui: &mut Ui) {
-        use crate::checkup::{Status, Verdict};
-        // How it has felt since Theos started (`feel.rs`): measured as it's used.
-        let felt = crate::feel::in_short();
-        if !felt.is_empty() {
-            ui.card("How it feels");
-            for (name, text) in &felt {
-                ui.info(name, text);
-            }
-            ui.end_card();
-        }
-        ui.card("Check this computer");
-        let status = crate::checkup::status();
-        let running = matches!(status, Some(Status::Running(..)));
-        let row = ui.row("Safety, speed and power use", "All of it written to CHECKUP.TXT on the Theos stick", ROW + 8);
-        ui.button(Rect::new(row.x + row.w - 170, row.y + (row.h - 38) / 2, 170, 38), if running { "Checking..." } else { "Check now" }, !running, if running { Act::None } else { Act::CheckComputer });
-        match status {
-            Some(Status::Running(k, n, what)) => ui.info(&format!("Step {} of {}", k, n), what),
-            Some(Status::Done(list)) => {
-                let count = |v: Verdict| list.iter().filter(|x| x.1 == v).count();
-                let (good, notes, problems, stopped) = (count(Verdict::Good), count(Verdict::Note), count(Verdict::Problem), count(Verdict::Stopped));
-                let mut sum = format!("{} good, {} worth knowing, {} problem{}", good, notes, problems, if problems == 1 { "" } else { "s" });
-                if stopped > 0 {
-                    sum.push_str(&format!(", {} that stopped Theos", stopped));
-                }
-                ui.info("Last check", &sum);
-                for v in [Verdict::Stopped, Verdict::Problem, Verdict::Note] {
-                    for (title, _, text) in list.iter().filter(|x| x.1 == v) {
-                        let label = format!("{}: {}", title, v.word());
-                        ui.stacked_long(&label, text, "");
-                    }
-                }
-            }
-            None => {}
-        }
-        ui.end_card();
-    }
-
-    fn appearance(&self, ui: &mut Ui, s: &Settings, screen: (usize, usize)) {
-        ui.card("Background");
-        let row = ui.row("", "", 90);
-        ui.items.push((Rect::new(row.x, row.y + 15, 96, 60), It::BgPreview));
-        ui.text(row.x + 116, row.y + 24, crate::wallpaper::name(s.background), Size::Small, true, INK);
-        ui.text(row.x + 116, row.y + 46, "The picture or colour behind your windows", Size::Small, false, DIM);
-        ui.button(Rect::new(row.x + row.w - 190, row.y + 26, 190, 38), "Change background", false, Act::BgPicker);
-        let row = ui.row("Highlight colour", "Buttons, switches, what's chosen", ROW + 8);
-        ui.seg(row, &[("Blue", s.accent == 0, true, Act::Accent(0)), ("From the background", s.accent == 1, true, Act::Accent(1))]);
-        ui.end_card();
-        ui.card("Text and icons");
-        let row = ui.row("Size", "Bigger sizes need a bigger screen", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = SIZES.iter().enumerate().map(|(i, z)| (z.0, s.size == i, s.size_fits(i, screen.0, screen.1), Act::Size(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Bold text", "Every word on the screen thicker and easier to read", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.bold_text, act: Act::BoldText }));
-        ui.end_card();
-        ui.card("Seeing");
-        let row = ui.row("Colours", "Stronger: darker words, whiter pages. Dark: light words on dark", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = COLOURS.iter().enumerate().map(|(i, &l)| (l, s.colours == i, true, Act::Colours(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Magnifier", "A lens around the pointer. Windows key and + or - also change it", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = MAGNIFIER.iter().enumerate().map(|(i, &(l, _))| (l, s.magnifier == i, true, Act::Magnifier(i))).collect();
-        ui.seg(row, &opts);
-        ui.end_card();
-    }
-
-    fn date_time(&self, ui: &mut Ui, s: &Settings) {
-        ui.card("Clock");
-        let row = ui.row("Time format", "", ROW);
-        ui.seg(row, &[("12-hour", !s.clock24, true, Act::Clock24(false)), ("24-hour", s.clock24, true, Act::Clock24(true))]);
-        let row = ui.row("Show the date", "Next to the clock at the bottom of the screen", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.show_date, act: Act::ShowDate }));
-        let row = ui.row("Daylight saving time", "Moves the clock in March and November, as in the US", ROW + 8);
-        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.dst_auto, act: Act::Dst }));
-        ui.end_card();
-
-        ui.card("Where you are");
-        let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
-        let row = ui.row("Region", "For sunrise, sunset, the moon and holidays (nothing is looked up)", ROW + 8);
-        let regions = crate::places::regions();
-        ui.drop_right(row, 260, regions.get(region).map_or("", |r| r.as_str()), Act::Open(Drop::Region));
-        let town = crate::places::chosen(s.place).filter(|p| p.region as usize == region).map_or(String::from("Choose a town"), |p| p.name);
-        let (y, m, d) = crate::rtc::date();
-        let help = match crate::places::sky_lines(s, s.place, y, m, d) {
-            Some((sun, moon)) => format!("{}; {}", sun, moon),
-            None => String::from("The nearest town in your time zone"),
-        };
-        let row = ui.row("Town", &help, ROW + 8);
-        ui.drop_right(row, 260, &town, Act::Open(Drop::Town));
-        // Whose holidays the Calendar shows.
-        let c = crate::places::country(s.place);
-        let hol = if c == crate::holidays::Country::Other { String::from("New Year only: holidays for this country aren't known yet") } else { format!("Holidays of {}", c.name()) };
-        ui.row("Holidays", &hol, ROW);
-        ui.end_card();
-
-        ui.card("Date and time");
-        let (y, mo, d, h, mi) = self.t;
-        let top = ui.y + 14;
-        let x0 = ui.x + 20;
-        // The month: header with arrows, weekday letters, then the days.
-        let (my, mm) = self.month;
-        let cell = (44, 36);
-        let head = format!("{} {}", LONG_MONTHS[(mm as usize).clamp(1, 12) - 1], my);
-        ui.text(x0 + 6, top + 8, &head, Size::Small, true, INK);
-        ui.button(Rect::new(x0 + 7 * cell.0 - 80, top, 38, 34), "<", false, Act::Month(-1));
-        ui.button(Rect::new(x0 + 7 * cell.0 - 38, top, 38, 34), ">", false, Act::Month(1));
-        for (k, l) in ["S", "M", "T", "W", "T", "F", "S"].iter().enumerate() {
-            ui.text(x0 + k as i32 * cell.0 + 17, top + 46, l, Size::Small, true, DIM);
-        }
-        let first = weekday(my, mm, 1) as i32;
-        let today = crate::rtc::date();
-        for day in 1..=days_in_month(my, mm) {
-            let k = first + day as i32 - 1;
-            let b = Rect::new(x0 + (k % 7) * cell.0, top + 72 + (k / 7) * cell.1, cell.0 - 4, cell.1 - 4);
-            let sel = (y, mo, d) == (my, mm, day);
-            ui.items.push((b, It::Day { label: format!("{}", day), sel, today: today == (my, mm, day), act: Act::Day(day) }));
-        }
-        // The time, right of the month (under it if the window is narrow).
-        let side = ui.w >= 7 * cell.0 + 40 + 330;
-        let (tx, ty) = if side { (x0 + 7 * cell.0 + 48, top) } else { (x0, top + 72 + 6 * cell.1 + 10) };
-        ui.text(tx, ty + 8, "Time", Size::Small, true, INK);
-        let hour = if s.clock24 { format!("{:02}", h) } else { format!("{}", twelve(h)) };
-        ui.drop(Rect::new(tx, ty + 40, 92, 40), &hour, Act::Open(Drop::Hour));
-        ui.text(tx + 100, ty + 49, ":", Size::Small, true, INK);
-        ui.drop(Rect::new(tx + 114, ty + 40, 92, 40), &format!("{:02}", mi), Act::Open(Drop::Minute));
-        if !s.clock24 {
-            let row = Rect::new(tx + 220, ty + 40, 108, 40);
-            ui.seg(row, &[("AM", h < 12, true, Act::Pm(false)), ("PM", h >= 12, true, Act::Pm(true))]);
-        }
-        let when = format!("{}, {} {}, {}", DAYS[weekday(y, mo, d)], LONG_MONTHS[mo as usize - 1], d, y);
-        ui.text(tx, ty + 100, &when, Size::Small, false, DIM);
-        ui.text(tx, ty + 122, &clock_label(h, mi, s.clock24), Size::Small, false, DIM);
-        let by = ty + 156;
-        ui.button(Rect::new(tx, by, 200, 40), "Set date and time", self.edited, if self.edited { Act::SetClock } else { Act::None });
-        if self.edited {
-            ui.button(Rect::new(tx + 210, by, 120, 40), "Undo", false, Act::ResetClock);
-        }
-        let bottom = (top + 72 + 6 * cell.1).max(by + 40);
-        let bottom = if side { bottom } else { by + 40 };
-        ui.y = bottom + 14;
-        ui.end_card();
-    }
-
-    fn display(&self, ui: &mut Ui, s: &Settings) {
-        let info = crate::display::INFO.lock().clone().unwrap_or_default();
-        ui.card("Screen");
-        let modes = res_modes();
-        let help = if modes.len() <= 1 {
-            String::from("This computer offers only one resolution")
-        } else if crate::display::vbe_present() {
-            String::from("Changes at once")
-        } else if modes.iter().any(|&m| crate::display::change_for(m) == crate::display::Change::Restart) {
-            format!("Changes at once up to {} x {}; bigger ones need a restart", info.boot.0, info.boot.1)
-        } else {
-            String::from("Changes at once (lower ones are scaled to fill the screen)")
-        };
-        let row = ui.row("Resolution", &help, ROW + 8);
-        let mut label = format!("{} x {}", info.current.0, info.current.1);
-        if info.native == Some(info.current) {
-            label += " (best)";
-        }
-        ui.drop_right(row, 210, &label, if modes.len() > 1 { Act::Open(Drop::Resolution) } else { Act::None });
-        // The refresh rate: for monitors Theos lights itself (the firmware chose the main
-        // screen's, which is shown).
-        let rates = crate::display::refresh_choices();
-        let help = crate::display::refresh_help(s.refresh);
-        let row = ui.row("Refresh rate", &help, ROW + 8);
-        let label = if s.refresh == 0 { String::from("Automatic") } else { crate::edid::hz_text(s.refresh) };
-        ui.drop_right(row, 210, &label, if rates.is_empty() { Act::None } else { Act::Open(Drop::Refresh) });
-        // A laptop's screen: how bright (the brightness keys change it too).
-        if crate::backlight::available() {
-            let now = crate::backlight::get().unwrap_or(100);
-            let row = ui.row("Brightness", "The brightness keys change it too", ROW + 8);
-            let near = BRIGHTNESS.iter().min_by_key(|(_, v)| (*v as i32 - now as i32).abs()).map(|(_, v)| *v).unwrap_or(100);
-            let opts: Vec<(&str, bool, bool, Act)> = BRIGHTNESS.iter().map(|&(l, v)| (l, v == near, true, Act::Brightness(v))).collect();
-            ui.seg(row, &opts);
-        }
-        // Graphics and monitors: the value has a line of its own (it can be long).
-        let mut graphics = crate::gpu::main_name().unwrap_or_else(|| String::from("Unknown"));
-        if let Some(r) = crate::nvidia::REPORT.lock().as_ref() {
-            graphics = format!("{}: {}", graphics, r.summary);
-        }
-        if let Some(sum) = crate::intel::summary() {
-            graphics = sum;
-        }
-        ui.stacked("Graphics", &graphics, crate::gpu::support());
-        // (What stands between this chip and doing more for Theos, said for every maker's.)
-        if let Some(way) = crate::gpu::in_the_way() {
-            ui.stacked_long("For the chip to do more", way, "docs/graphics.md says where every maker's chips stand");
-        }
-        // What the chip's own engines do for Theos right now (Intel Sandy and Ivy Bridge):
-        // what `intelgt::Can` holds.
-        if let Some(does) = crate::intelgt::summary() {
-            ui.stacked_long("The graphics chip", &does, "Each only after passing its test when Theos starts");
-        }
-        let n = crate::display::screens();
-        let monitors: Option<String> = crate::nvidia::REPORT.lock().as_ref().filter(|r| !r.connectors.is_empty()).map(|r| {
-            let on: Vec<String> = r
-                .connectors
-                .iter()
-                .filter(|c| c.plugged == Some(true) || c.monitor.is_some())
-                .map(|c| match (&c.monitor, c.mode) {
-                    (Some(m), Some((w, h, hz))) => format!("{} on {} ({}x{}, {} Hz)", m, c.label, w, h, (hz + 50) / 100),
-                    (Some(m), None) => format!("{} on {}", m, c.label),
-                    _ => format!("A monitor on {}", c.label),
-                })
-                .collect();
-            if on.is_empty() {
-                format!("None found on the card's {} connectors", r.connectors.len())
-            } else {
-                on.join(", ")
-            }
-        });
-        let monitors = monitors.or_else(crate::intel::monitors_line);
-        let help = if crate::display::second().is_some() {
-            String::from("Theos shows the desktop on two of them (Screens, below)")
-        } else if crate::display::waiting_monitor().is_some() && s.screens == 2 {
-            String::from("Theos leaves the second one off: Screens, below, says to use the main screen only")
-        } else if crate::display::waiting_monitor().is_some() {
-            String::from("Theos couldn't light the second one (F12 shows why)")
-        } else if n > 1 {
-            String::from("Theos uses the first; using more is being worked on")
-        } else if crate::intel::drives_second() {
-            String::from("Plug a monitor into the HDMI or VGA socket (or a docking station's): Theos lights it")
-        } else if monitors.is_some() {
-            String::from("Plug a second monitor into a DisplayPort and restart: Theos lights it at start")
-        } else {
-            String::from("A second monitor needs a driver for this graphics card")
-        };
-        ui.stacked("Monitors", &monitors.unwrap_or_else(|| format!("{} switched on by the PC", n)), &help);
-        let row = ui.row("Monitor", "", ROW);
-        let mut m = info.monitor.clone().unwrap_or_else(|| String::from("Unknown"));
-        if let Some(hz) = info.refresh {
-            m += &format!(", {} Hz", (hz + 50) / 100);
-        }
-        if let Some((w, h)) = info.native {
-            if (w, h) != info.current {
-                m += &format!(", best at {} x {}", w, h);
-            }
-        }
-        ui.text(row.x + row.w - text_width(&m, Size::Small, false), row.y + 20, &m, Size::Small, false, INK);
-        ui.end_card();
-
-        ui.card("Night light");
-        let sun = crate::places::chosen(s.place).map(|pl| {
-            let (y, m, d) = crate::rtc::date();
-            crate::places::today(&pl, y, m, d)
-        });
-        let help = match (s.night, &sun) {
-            (1, _) => String::from("Warmer from 9 pm to 7 am"),
-            (2, _) => String::from("Warmer all the time"),
-            (3, Some(t)) => match (t.sun.set, t.sun.rise) {
-                (Some(e), Some(r)) => format!("Warmer from sunset ({}) to sunrise ({})", crate::places::clock(s, e), crate::places::clock(s, r)),
-                _ => String::from("Warmer while the sun is down"),
-            },
-            (3, None) => String::from("Choose your town in Date & time; until then, 9 pm to 7 am"),
-            _ => String::from("Warmer colours late in the day"),
-        };
-        let row = ui.row("Night light", &help, ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = [0usize, 1, 3, 2].iter().map(|&i| (if i == 3 { "At sunset" } else { NIGHT[i] }, s.night == i, true, Act::Night(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("How warm", "Like a lamp, or a candle", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = WARMTH.iter().enumerate().map(|(i, &(l, _))| (l, s.warmth == i, s.night != 0, Act::Warmth(i))).collect();
-        ui.seg(row, &opts);
-        ui.end_card();
-
-        self.screens(ui, s, &info);
-
-        ui.card("When the computer isn't used");
-        let row = ui.row("Show", "The screensaver", ROW + 8);
-        ui.drop_right(row, 210, SAVERS[s.saver.min(SAVERS.len() - 1)], Act::Open(Drop::Saver));
-        let row = ui.row("Start after", "", ROW);
-        ui.drop_right(row, 210, SAVER_WAIT[s.saver_wait.min(SAVER_WAIT.len() - 1)].0, Act::Open(Drop::SaverWait));
-        let row = ui.row("Sleep after", "A key, a click, the power button or opening the lid wakes it", ROW + 8);
-        ui.drop_right(row, 210, SLEEP_WAIT[s.sleep_wait.min(SLEEP_WAIT.len() - 1)].0, Act::Open(Drop::SleepWait));
-        if crate::sleep::available() {
-            // On Intel graphics deep sleep is new: chosen here first.
-            let new_here = crate::intel::can_restore() && !crate::display::vbe_present();
-            let deep = s.deep_sleep && (!new_here || s.deep_chosen);
-            let help = if deep {
-                "Deep: everything off but the memory; it uses almost no battery"
-            } else if new_here {
-                "Light. Deep sleep is new on this computer's graphics: try it (if the screen doesn't come back, Theos restarts and saves a log to the stick)"
-            } else {
-                "Light: screen and disks off, the computer stays on"
-            };
-            let row = ui.row("Sleep", help, ROW + 8);
-            ui.seg(row, &[("Deep", deep, true, Act::DeepSleep(true)), ("Light", !deep, true, Act::DeepSleep(false))]);
-        }
-        if crate::aml::lid_open().is_some() {
-            let row = ui.row("Closing the lid", "", ROW + 8);
-            ui.seg(row, &[("Sleeps", s.lid_sleep, true, Act::LidSleep(true)), ("Does nothing", !s.lid_sleep, true, Act::LidSleep(false))]);
-        }
-        ui.end_card();
-        ui.card("Photos full screen");
-        let row = ui.row("Each photo for", "In Photos' slideshow and the photo screensaver", ROW + 8);
-        ui.drop_right(row, 210, SLIDE_TIME[s.slide_time.min(SLIDE_TIME.len() - 1)].0, Act::Open(Drop::SlideTime));
-        let row = ui.row("Order", "", ROW);
-        ui.seg(row, &[("Mixed up", s.shuffle, true, Act::Shuffle(true)), ("In order", !s.shuffle, true, Act::Shuffle(false))]);
-        let row = ui.row("Time and date", "Along the bottom of the photos", ROW + 8);
-        ui.seg(row, &[("Show", s.slide_clock, true, Act::SlideClock(true)), ("Hide", !s.slide_clock, true, Act::SlideClock(false))]);
-        let row = ui.row("Album's name", "In the corner", ROW + 8);
-        ui.seg(row, &[("Show", s.slide_album, true, Act::SlideAlbum(true)), ("Hide", !s.slide_album, true, Act::SlideAlbum(false))]);
-        let row = ui.row("Each photo", "Filling the screen cuts off its edges", ROW + 8);
-        ui.seg(row, &[("Whole", !s.slide_fill, true, Act::SlideFill(false)), ("Fill the screen", s.slide_fill, true, Act::SlideFill(true))]);
-        let row = ui.row("Photo Frame", "The slideshow, to leave running as a picture frame", ROW + 8);
-        ui.button(Rect::new(row.x + row.w - 210, row.y + (row.h - 38) / 2, 210, 38), "Open Photo Frame", false, Act::FrameApp);
-        ui.end_card();
-    }
-
-    /// Two screens: a picture of how they're arranged (click one to make it the main one), how
-    /// they're used, which is the main one, where the second one is, and how they line up.
-    fn screens(&self, ui: &mut Ui, s: &Settings, info: &crate::display::DisplayInfo) {
-        ui.card("Screens");
-        let first = info.monitor.clone().unwrap_or_else(|| String::from("Screen 1"));
-        let Some((second, res2)) = crate::display::second().or_else(crate::display::waiting_monitor) else {
-            let how = if crate::intel::drives_second() {
-                "Plug a monitor into the HDMI or VGA socket and the desktop spreads onto it"
-            } else if crate::nvidia::present() {
-                "Plug a second monitor into the graphics card and the desktop spreads onto it"
-            } else {
-                "A second monitor needs Intel graphics (2011 on) or an NVIDIA RTX 20, GTX 16 or RTX 30 card; not this one yet"
-            };
-            // (The note is long for a narrow window: on as many lines as it needs.)
-            let lines = crate::docshell::wrap_lines(how, ui.w - 40, 3);
-            let row = ui.row("", "", ROW + 8 + 20 * (lines.len() as i32 - 1));
-            ui.text(row.x, row.y + 12, "One screen", Size::Small, true, INK);
-            for (k, l) in lines.iter().enumerate() {
-                ui.text(row.x, row.y + 34 + 20 * k as i32, l, Size::Small, false, DIM);
-            }
-            ui.end_card();
-            return;
-        };
-        let res1 = if info.framebuffer.0 > 0 { info.framebuffer } else { info.current };
-        let res2 = if res2.0 > 0 && res2.1 > 0 { res2 } else { (1920, 1080) };
-        let ((cw, ch), parts) = s.arrange((res1.0 as usize, res1.1 as usize), (res2.0 as usize, res2.1 as usize));
-        let row = ui.row("", "", 220);
-        let (aw, ah) = ((row.w - 40) as usize, 188usize);
-        let f = (aw * 1000 / cw.max(1)).min(ah * 1000 / ch.max(1)) as i64;
-        let map = |v: usize| (v as i64 * f / 1000) as i32;
-        let (ox, oy) = (row.x + (row.w - map(cw)) / 2, row.y + 16 + (ah as i32 - map(ch)) / 2);
-        let main = s.main_screen.min(1);
-        for (k, (name, res)) in [(&first, res1), (&second, res2)].into_iter().enumerate() {
-            let p = parts[k];
-            let r = Rect::new(ox + map(p.0) + 3, oy + map(p.1) + 3, map(p.2) - 6, map(p.3) - 6);
-            let shows = match s.screens {
-                0 => 0,
-                _ if k == main => 0,
-                1 => 1,
-                _ => 2,
-            };
-            ui.items.push((r, It::Monitor { name: name.clone(), res: format!("{} x {}", res.0, res.1), main: k == main, shows, act: Act::MainScreen(k) }));
-        }
-        let help = match s.screens {
-            0 => "One desktop across both",
-            1 => "The same picture on both",
-            _ => "The other screen stays dark",
-        };
-        let row = ui.row("Use the screens", help, ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = SCREENS.iter().enumerate().map(|(i, l)| (*l, s.screens == i, true, Act::Screens(i))).collect();
-        ui.seg(row, &opts);
-        let row = ui.row("Main screen", "Has the dock, the clock, messages and new windows", ROW + 8);
-        ui.seg(row, &[(first.as_str(), main == 0, true, Act::MainScreen(0)), (second.as_str(), main == 1, true, Act::MainScreen(1))]);
-        if s.screens == 0 {
-            let row = ui.row(&format!("Where {} is", second), &format!("Next to {}, as they stand on your desk", first), ROW + 8);
-            let opts: Vec<(&str, bool, bool, Act)> = SIDES.iter().enumerate().map(|(i, l)| (*l, s.side == i, true, Act::Where(i))).collect();
-            ui.seg(row, &opts);
-            let labels = if s.side >= 2 { ALIGNS_STACKED } else { ALIGNS_SIDE };
-            let row = ui.row("Line up", "Where they meet, when one screen is bigger", ROW + 8);
-            let opts: Vec<(&str, bool, bool, Act)> = labels.iter().enumerate().map(|(i, l)| (*l, s.align == i, true, Act::Align(i))).collect();
-            ui.seg(row, &opts);
-        }
-        ui.end_card();
-    }
-
-    fn spelling(&self, ui: &mut Ui, s: &Settings) {
-        ui.card("Spelling");
-        let row = ui.row("Check spelling in", "Writer, Text Editor, spreadsheets, calendar...", ROW + 8);
-        let opts: Vec<(&str, bool, bool, Act)> = crate::spell::CHOICES.iter().enumerate().map(|(i, c)| (*c, s.spelling == i, true, Act::Spell(i))).collect();
-        ui.seg(row, &opts);
-        ui.end_card();
-        ui.card("Words you added");
-        let words = crate::spell::user_words();
-        if words.is_empty() {
-            ui.row("None yet", "Right-click a word marked in red and choose Add to dictionary", ROW + 8);
-        }
-        for (i, w) in words.iter().enumerate() {
-            let row = ui.row(w, "", 50);
-            ui.button(Rect::new(row.x + row.w - 100, row.y + 7, 100, 36), "Remove", false, Act::Remove(i));
-        }
-        ui.end_card();
-    }
 
     // ---- drop-down lists ----------------------------------------------------------------
 
     /// A list's choices, how many columns to show them in, and which is chosen.
     fn options(&self, d: Drop, s: &Settings) -> (Vec<String>, usize, Option<usize>) {
-        let (_, _, _, h, mi) = self.t;
-        match d {
-            Drop::Hour if s.clock24 => ((0..24).map(|h| format!("{:02}", h)).collect(), 6, Some(h as usize)),
-            Drop::Hour => ((0..12).map(|k| format!("{}", if k == 0 { 12 } else { k })).collect(), 4, Some(h as usize % 12)),
-            Drop::Minute => ((0..60).map(|m| format!("{:02}", m)).collect(), 6, Some(mi as usize)),
-            Drop::Resolution => {
-                let info = crate::display::INFO.lock().clone().unwrap_or_default();
-                let modes = res_modes();
-                let v = modes
-                    .iter()
-                    .map(|&(w, h)| {
-                        let mut l = format!("{} x {}", w, h);
-                        if info.native == Some((w, h)) {
-                            l += " (best)";
-                        }
-                        if crate::display::change_for((w, h)) == crate::display::Change::Restart {
-                            l += " (restart)";
-                        }
-                        l
-                    })
-                    .collect();
-                (v, 1, modes.iter().position(|&m| m == info.current))
+        let which = DROPS.iter().position(|x| *x == d).unwrap_or(0) as i64;
+        match ask("dropped", vec![facts(self.page, s, (0, 0), true).val(), self.shown().val(), s.to_val(), Val::Whole(which)]) {
+            Some(v) => {
+                let all = told::Dropped::of(&v);
+                (all.words, all.across.max(1) as usize, usize::try_from(all.chosen).ok())
             }
-            Drop::Saver => (SAVERS.iter().map(|x| String::from(*x)).collect(), 1, Some(s.saver)),
-            Drop::SaverWait => (SAVER_WAIT.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.saver_wait)),
-            Drop::SleepWait => (SLEEP_WAIT.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.sleep_wait)),
-            Drop::Bedtime => (BEDTIMES.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.bedtime)),
-            Drop::SlideTime => (SLIDE_TIME.iter().map(|x| String::from(x.0)).collect(), 1, Some(s.slide_time)),
-            Drop::Region => (crate::places::regions(), 1, self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize))),
-            Drop::Town => {
-                let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
-                let towns: Vec<crate::places::Place> = crate::places::places().into_iter().filter(|p| p.region as usize == region).collect();
-                let cols = if towns.len() > 22 { 3 } else if towns.len() > 10 { 2 } else { 1 };
-                (towns.iter().map(|p| p.name.clone()).collect(), cols, towns.iter().position(|p| p.number == s.place))
-            }
-            Drop::Refresh => {
-                let rates = crate::display::refresh_choices();
-                let mut v = alloc::vec![String::from("Automatic")];
-                v.extend(rates.iter().map(|&r| crate::edid::hz_text(r)));
-                (v, 1, Some(rates.iter().position(|&r| r == s.refresh).map_or(0, |k| k + 1)))
-            }
+            None => (Vec::new(), 1, None),
         }
     }
 
     /// Where the open list's choices are, below its box (above it if there's no room).
     fn option_rects(&self, r: Rect, s: &Settings) -> Vec<Rect> {
-        let Some((d, anchor)) = self.open else { return Vec::new() };
-        let (opts, mut cols, _) = self.options(d, s);
-        let ch = 34;
-        // A long list (resolutions) flows into more columns so it fits in the window.
-        let fit = ((r.h - 40) / ch).max(4) as usize;
-        let mut cw = 54;
-        let down = cols == 1; // a list fills each column top to bottom
-        if cols == 1 {
-            cols = opts.len().div_ceil(fit).max(1);
-            let widest = opts.iter().map(|o| text_width(o, Size::Small, false) + 40).max().unwrap_or(0);
-            cw = if cols == 1 { anchor.w.max(widest) } else { widest };
-        } else {
-            // (Columns as wide as their widest words: the towns' names. Fewer of them, if
-            // that many wouldn't fit in the window.)
-            cw = cw.max(opts.iter().map(|o| text_width(o, Size::Small, false) + 24).max().unwrap_or(0));
-            while cols > 1 && cols as i32 * cw + 12 > r.w - 16 {
-                cols -= 1;
-            }
-        }
-        let rows = opts.len().div_ceil(cols) as i32;
-        let (w, h) = (cols as i32 * cw + 12, rows * ch + 12);
-        let x = anchor.x.min(r.x + r.w - w - 8).max(r.x + 8);
-        let y = if anchor.y + anchor.h + 4 + h <= r.y + r.h { anchor.y + anchor.h + 4 } else { (anchor.y - 4 - h).max(r.y + 8) };
-        let rows = rows as usize;
-        (0..opts.len())
-            .map(|i| {
-                let (col, row) = if down { (i / rows, i % rows) } else { (i % cols, i / cols) };
-                Rect::new(x + 6 + col as i32 * cw, y + 6 + row as i32 * ch, cw, ch)
-            })
-            .collect()
+        let said = ask("dropped_places", vec![facts(self.page, s, (0, 0), true).val(), self.shown().val(), s.to_val(), rect(r).val()]);
+        said.map_or(Vec::new(), |v| v.items().iter().map(|b| unrect(&told::Rect::of(b))).collect())
     }
 
     fn choose(&mut self, d: Drop, i: usize, s: &Settings) -> SettingsAction {
@@ -1686,7 +372,11 @@ impl SettingsApp {
                 }
                 c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
             }
-            It::Face { person } => crate::people::draw_person(c, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, person),
+            It::Face { id } => {
+                if let Some(person) = crate::people::STATUS.lock().0.iter().find(|p| p.id == *id) {
+                    crate::people::draw_person(c, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, person);
+                }
+            }
             It::Slider { value, max, .. } => {
                 // The track with a mark at each step (a bigger one at normal), filled up to
                 // the knob.
@@ -1775,7 +465,7 @@ impl SettingsApp {
                 }
                 if b.h >= 46 {
                     c.text(b.x + 18, b.y + 6, page.name(), Size::Small, true, if *on { crate::gfx::accent() } else { INK });
-                    c.text(b.x + 18, b.y + 27, page.blurb(), Size::Small, false, DIM);
+                    c.text(b.x + 18, b.y + 27, blurb(*page), Size::Small, false, DIM);
                 } else {
                     // A short window: the names only.
                     c.text(b.x + 18, b.y + (b.h - 18) / 2, page.name(), Size::Small, true, if *on { crate::gfx::accent() } else { INK });
@@ -2120,5 +810,387 @@ impl SettingsApp {
         } else {
             SettingsAction::None
         }
+    }
+}
+
+/// A page as it was laid out, with everything it was laid out from.
+struct Laid {
+    facts: told::Facts,
+    shown: told::Shown,
+    settings: Settings,
+    window: Rect,
+    items: Vec<(Rect, It)>,
+}
+
+/// The last few pages laid out (the page as it's scrolled and as it would be unscrolled, which
+/// the scroll bar asks for, are two).
+static LAID: crate::sync::Mutex<Vec<Laid>> = crate::sync::Mutex::new(Vec::new());
+
+fn rect(r: Rect) -> told::Rect {
+    told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+fn unrect(r: &told::Rect) -> Rect {
+    Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
+}
+
+/// Whoever answers the part's drawing words: only how wide words are, in the window's letters.
+struct Measures {
+    bold: bool,
+}
+
+impl crate::bravo::run::Host for Measures {
+    fn show(&mut self, line: &str) {
+        kprintln!("settings: {}", line);
+    }
+
+    fn kit(&mut self, _kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
+        match function {
+            "bold" => {
+                self.bold = args.first().is_some_and(Value::truth);
+                Ok(Value::Nothing)
+            }
+            "written_wide" => Ok(Value::Number(text_width(args.first().map_or("", Value::text), Size::Small, self.bold) as f64)),
+            _ => Err(format!("the Settings window's part asked for `{}`", function)),
+        }
+    }
+}
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask_hosted("settingsui", function, args, &mut Measures { bold: false })
+}
+
+/// What a jack or a connector says of what's plugged into it, as the part takes it.
+fn plugged(p: Option<bool>) -> i64 {
+    match p {
+        Some(true) => 1,
+        Some(false) => 2,
+        None => 0,
+    }
+}
+
+fn firsts<T>(of: &[(&str, T)]) -> Vec<String> {
+    of.iter().map(|t| String::from(t.0)).collect()
+}
+
+fn texts(of: &[&str]) -> Vec<String> {
+    of.iter().map(|t| String::from(*t)).collect()
+}
+
+/// What the kernel knows that a page shows, gathered for the part: the shown page's only (the
+/// rest is left as nothing: the sun and the moon, the towns and the sensors aren't asked after
+/// for a page that doesn't show them, as the Rust that laid the pages out never did).
+fn facts(page: Page, s: &Settings, screen: (usize, usize), saved: bool) -> told::Facts {
+    let labels = told::Labels {
+        sizes: firsts(&SIZES),
+        colours: texts(&COLOURS),
+        magnifiers: firsts(&MAGNIFIER),
+        pointer_sizes: firsts(&POINTER_SIZES),
+        double_clicks: firsts(&DOUBLE_CLICK),
+        scrolls: firsts(&crate::settings::SCROLL_SPEEDS),
+        kids_choices: firsts(&KIDS_CHOICES),
+        breaks: firsts(&BREAKS),
+        bedtimes: firsts(&BEDTIMES),
+        volumes: firsts(&VOLUMES),
+        volume_values: VOLUMES.iter().map(|v| v.1 as i64).collect(),
+        tones: firsts(&TONE_STEPS),
+        voices: texts(&VOICES),
+        speech_speeds: firsts(&SPEECH_SPEEDS),
+        nights: texts(&NIGHT),
+        warmths: firsts(&WARMTH),
+        savers: texts(&SAVERS),
+        saver_waits: firsts(&SAVER_WAIT),
+        sleep_waits: firsts(&SLEEP_WAIT),
+        slide_times: firsts(&SLIDE_TIME),
+        screens: texts(&SCREENS),
+        sides: texts(&SIDES),
+        aligns_side: texts(&ALIGNS_SIDE),
+        aligns_stacked: texts(&ALIGNS_STACKED),
+        brightness: firsts(&BRIGHTNESS),
+        brightness_values: BRIGHTNESS.iter().map(|v| v.1 as i64).collect(),
+        spellings: texts(&crate::spell::CHOICES),
+    };
+    let (year, month, day) = crate::rtc::date();
+    let threads_used = crate::smp::threads() as i64;
+
+    // Sound.
+    let sound = if page != Page::Sound {
+        told::Sound::default()
+    } else {
+        let (natural, natural_name, natural_more) = match crate::speak::natural_status() {
+            crate::speak::Natural::Ready(n) => (0, format!("{}", n), String::new()),
+            crate::speak::Natural::Loading(n, p) => (1, format!("{}", n), format!("{}", p)),
+            crate::speak::Natural::Found(n, place) => (2, format!("{}", n), format!("{}", place)),
+            crate::speak::Natural::Failed(n, why) => (3, format!("{}", n), format!("{}", why)),
+            crate::speak::Natural::Missing => (4, String::new(), String::new()),
+            crate::speak::Natural::Unknown => (5, String::new(), String::new()),
+        };
+        told::Sound {
+            outputs: crate::hda::outputs().iter().map(|o| told::Output { name: o.name.clone(), place: o.place.clone(), number: o.key as i64, monitor: o.monitor, usb: o.usb, plugged: plugged(o.plugged) }).collect(),
+            automatic: crate::hda::AUTO as i64,
+            every_jack: crate::hda::ALL_JACKS as i64,
+            now: match crate::hda::using() {
+                Some((name, true)) => Some(format!("{}", name)),
+                _ => None,
+            },
+            microphones: crate::hda::inputs().iter().map(|i| told::Microphone { name: i.name.clone(), place: i.place.clone(), plugged: plugged(i.plugged) }).collect(),
+            natural,
+            natural_name,
+            natural_more,
+            cores_used: threads_used,
+        }
+    };
+
+    // The people, and Bluetooth.
+    let (list, me) = if page == Page::People { crate::people::STATUS.lock().clone() } else { (Vec::new(), 0) };
+    let people = list.iter().map(|p| told::Person { id: p.id as i64, name: p.name.clone(), pin: p.has_pin() }).collect();
+    let bluetooth = match if page == Page::Bluetooth { crate::bt::STATUS.lock().clone() } else { None } {
+        None => told::Bluetooth::default(),
+        Some(st) => told::Bluetooth {
+            there: true,
+            adapter: st.adapter.clone(),
+            problem: st.problem.clone(),
+            ready: st.ready,
+            message: st.message.clone(),
+            searching: st.searching,
+            known: st.known.iter().map(|(addr, name, connected)| told::Known { address: addr.to_vec(), name: name.clone(), connected: *connected, sound: st.audio.iter().any(|a| a.0 == *addr) }).collect(),
+            found: st.found.iter().map(|f| told::Found { address: f.addr.to_vec(), name: f.name.clone(), kind: String::from(crate::bt::kind(f.class)), pairing: st.pairing.is_some_and(|p| p.0 == f.addr) }).collect(),
+        },
+    };
+
+    // This PC.
+    let computer = if page != Page::ThisPc {
+        told::Computer::default()
+    } else {
+        let power = crate::aml::latest().filter(|p| p.has_battery());
+        let cpu = crate::cpu::info();
+        let now = crate::cpu::latest();
+        let firmware = crate::aml::processor_now();
+        let thermal = crate::aml::thermal_now();
+        let board = crate::smbios::get();
+        let (heap, used) = crate::memory::heap_use();
+        let sensors = crate::hwmon::latest();
+        let kinds = crate::cpu::core_kinds();
+        let status = crate::checkup::status();
+        use crate::checkup::{Status, Verdict};
+        let verdicts = [Verdict::Good, Verdict::Note, Verdict::Problem, Verdict::Stopped];
+        #[cfg(target_arch = "x86_64")]
+        let (memory_hidden, hidden_pages, hidden_why, guards, smap_offered) = {
+            let (on, pages) = crate::pti::state();
+            let (g, smap, _, nx) = crate::cpu::guard_state();
+            let mut on_now = Vec::new();
+            if nx {
+                on_now.push(String::from("no-execute"));
+            }
+            if g & crate::cpu::GUARD_SMEP != 0 {
+                on_now.push(String::from("SMEP"));
+            }
+            if g & crate::cpu::GUARD_UMIP != 0 {
+                on_now.push(String::from("UMIP"));
+            }
+            (on, pages as i64, format!("{}", crate::pti::why()), on_now, smap)
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        let (memory_hidden, hidden_pages, hidden_why, guards, smap_offered) = (false, 0, String::new(), Vec::new(), false);
+        told::Computer {
+            has_battery: power.is_some(),
+            charge: power.as_ref().map_or(String::new(), crate::battery::status_text),
+            batteries: power.as_ref().map_or(Vec::new(), |p| {
+                p.batteries
+                    .iter()
+                    .filter(|b| b.present)
+                    .map(|b| {
+                        let i = b.info.as_ref();
+                        told::Battery {
+                            described: i.is_some(),
+                            percent: b.percent().map_or(-1, |n| n as i64),
+                            full: i.and_then(|i| i.full).map_or(-1, |n| n as i64),
+                            health: b.health().map_or(-1, |n| n as i64),
+                            design: i.and_then(|i| i.design).map_or(-1, |n| n as i64),
+                            watt_hours: i.is_some_and(|i| i.mwh),
+                            cycles: i.and_then(|i| i.cycles).map_or(-1, |n| n as i64),
+                            maker: i.map_or(String::new(), |i| i.maker.clone()),
+                            model: i.map_or(String::new(), |i| i.model.clone()),
+                            chemistry: i.map_or(String::new(), |i| i.chemistry.clone()),
+                        }
+                    })
+                    .collect()
+            }),
+            brand: cpu.brand.clone(),
+            cores: cpu.cores as i64,
+            threads: cpu.threads as i64,
+            threads_used,
+            fast_cores: kinds.map_or(-1, |k| k.0 as i64),
+            small_cores: kinds.map_or(0, |k| k.1 as i64),
+            base: cpu.base_mhz.unwrap_or(cpu.tsc_mhz) as i64,
+            boost: cpu.boost_mhz.map_or(-1, |b| b as i64),
+            now: now.mhz.map_or(-1, |m| m as i64),
+            speed_control: crate::cpuspeed::summary().map(|how| format!("{}", how)),
+            heat: now.temp.map(crate::cpu::celsius),
+            chiplets: now.ccd.iter().map(|&(c, t)| told::Pair { name: format!("{}", c + 1), said: crate::cpu::celsius(t) }).collect(),
+            intel: cpu.intel,
+            milliwatts: now.mw.map_or(-1, |mw| mw as i64),
+            vector_unit: format!("{}", crate::cpu::simd_text()),
+            small_numbers: crate::math::half::available(),
+            voice_numbers: crate::speech::vits::numbers_found().map_or(Vec::new(), |(half, full, h)| vec![half as i64, full as i64, h as i64]),
+            firmware_speeds: firmware.as_ref().and_then(|f| f.speeds).map_or(Vec::new(), |(lo, hi, n, allowed)| vec![lo as i64, hi as i64, n as i64, allowed as i64]),
+            firmware_idle: firmware.as_ref().map_or(String::new(), |f| f.idle.clone()),
+            zones: thermal.as_ref().map_or(Vec::new(), |t| t.zones.iter().map(|(name, now, crit)| told::Zone { name: name.clone(), now: now.map(crate::thermal::celsius_text), critical: crit.map(crate::thermal::celsius_text) }).collect()),
+            fans: thermal.as_ref().map_or(Vec::new(), |t| t.fans.iter().map(|(name, rpm)| told::Counted { name: name.clone(), number: rpm.map_or(-1, |r| r as i64) }).collect()),
+            has_board: board.is_some(),
+            board_maker: board.as_ref().map_or(String::new(), |b| b.board_maker.clone()),
+            board_product: board.as_ref().map_or(String::new(), |b| b.board_product.clone()),
+            system_maker: board.as_ref().map_or(String::new(), |b| b.system_maker.clone()),
+            system_product: board.as_ref().map_or(String::new(), |b| b.system_product.clone()),
+            bios_vendor: board.as_ref().map_or(String::new(), |b| b.bios_vendor.clone()),
+            bios_version: board.as_ref().map_or(String::new(), |b| b.bios_version.clone()),
+            bios_date: board.as_ref().map_or(String::new(), |b| b.bios_date.clone()),
+            socket: board.as_ref().map_or(String::new(), |b| b.socket.clone()),
+            modules: board.as_ref().map_or(Vec::new(), |b| b.dimms.iter().map(|d| told::Module { slot: d.slot.clone(), megabytes: d.mib as i64, kind: d.kind.clone(), speed: d.speed as i64, configured: d.configured as i64, maker: d.maker.clone(), model: d.part.clone() }).collect()),
+            memory_kept: crate::disk::human(heap as u64),
+            memory_used: crate::disk::human(used as u64),
+            secure_boot: match crate::secure_boot() {
+                Some("1") => 1,
+                Some("0") => 2,
+                Some("bios") => 3,
+                _ => 0,
+            },
+            a_pc: cfg!(target_arch = "x86_64"),
+            memory_hidden,
+            hidden_why,
+            hidden_pages,
+            guards,
+            smap_offered,
+            felt: crate::feel::in_short().iter().map(|(name, text)| told::Pair { name: format!("{}", name), said: format!("{}", text) }).collect(),
+            check: match &status {
+                Some(Status::Running(..)) => 1,
+                Some(Status::Done(_)) => 2,
+                None => 0,
+            },
+            check_step: match &status {
+                Some(Status::Running(k, _, _)) => *k as i64,
+                _ => 0,
+            },
+            check_steps: match &status {
+                Some(Status::Running(_, n, _)) => *n as i64,
+                _ => 0,
+            },
+            check_doing: match &status {
+                Some(Status::Running(_, _, what)) => format!("{}", what),
+                _ => String::new(),
+            },
+            checked: match &status {
+                Some(Status::Done(list)) => list.iter().map(|(title, v, text)| told::Checked { title: format!("{}", title), verdict: verdicts.iter().position(|x| x == v).unwrap_or(0) as i64, said: format!("{}", text) }).collect(),
+                _ => Vec::new(),
+            },
+            verdicts: verdicts.iter().map(|v| String::from(v.word())).collect(),
+            has_sensors: sensors.is_some(),
+            sensor_chip: sensors.as_ref().map_or(String::new(), |r| r.chip.clone()),
+            sensor_heat: sensors.as_ref().map_or(Vec::new(), |r| r.temps.iter().map(|(name, t)| told::Pair { name: name.clone(), said: crate::cpu::celsius(*t) }).collect()),
+            sensor_fans: sensors.as_ref().map_or(Vec::new(), |r| r.fans.iter().map(|(name, rpm)| told::Counted { name: name.clone(), number: *rpm as i64 }).collect()),
+            sensor_volts: sensors.as_ref().map_or(Vec::new(), |r| r.volts.iter().map(|(name, mv)| told::Counted { name: name.clone(), number: *mv as i64 }).collect()),
+        }
+    };
+
+    // The screens (About says the resolution too).
+    let info = crate::display::INFO.lock().clone().unwrap_or_default();
+    let screens = if page != Page::Display {
+        told::Screens { now_wide: info.current.0 as i64, now_tall: info.current.1 as i64, ..told::Screens::default() }
+    } else {
+        let lit = crate::display::second();
+        let waiting = crate::display::waiting_monitor();
+        let other = lit.clone().or_else(|| waiting.clone());
+        // (How the two are arranged, as `screens` drew them: the second 1920 by 1080 until it says.)
+        let res1 = if info.framebuffer.0 > 0 { info.framebuffer } else { info.current };
+        let res2 = other.as_ref().map(|o| o.1).filter(|r| r.0 > 0 && r.1 > 0).unwrap_or((1920, 1080));
+        let ((cw, ch), parts) = s.arrange((res1.0 as usize, res1.1 as usize), (res2.0 as usize, res2.1 as usize));
+        let sun = crate::places::chosen(s.place).map(|pl| crate::places::today(&pl, year, month, day));
+        let (nvidia, connectors) = match crate::nvidia::REPORT.lock().as_ref() {
+            Some(r) => (
+                Some(format!("{}", r.summary)),
+                r.connectors.iter().map(|c| told::Connector { label: format!("{}", c.label), plugged: plugged(c.plugged), monitor: c.monitor.as_ref().map(|m| format!("{}", m)), mode: c.mode.map_or(Vec::new(), |(w, h, hz)| vec![w as i64, h as i64, hz as i64]) }).collect::<Vec<_>>(),
+            ),
+            None => (None, Vec::new()),
+        };
+        let at_once = crate::display::vbe_present();
+        told::Screens {
+            now_wide: info.current.0 as i64,
+            now_tall: info.current.1 as i64,
+            best_wide: info.native.map_or(0, |n| n.0 as i64),
+            best_tall: info.native.map_or(0, |n| n.1 as i64),
+            start_wide: info.boot.0 as i64,
+            start_tall: info.boot.1 as i64,
+            picture_wide: info.framebuffer.0 as i64,
+            picture_tall: info.framebuffer.1 as i64,
+            monitor: info.monitor.clone(),
+            rate: info.refresh.map_or(-1, |hz| hz as i64),
+            modes: res_modes().iter().map(|&m| told::Mode { wide: m.0 as i64, tall: m.1 as i64, restart: crate::display::change_for(m) == crate::display::Change::Restart }).collect(),
+            at_once,
+            rates: crate::display::refresh_choices().iter().map(|&r| told::Rate { rate: r as i64, words: crate::edid::hz_text(r) }).collect(),
+            rate_help: crate::display::refresh_help(s.refresh),
+            rate_now: crate::edid::hz_text(s.refresh),
+            brightness: if crate::backlight::available() { crate::backlight::get().unwrap_or(100) as i64 } else { -1 },
+            chip: crate::gpu::main_name(),
+            has_connectors: !connectors.is_empty(),
+            nvidia,
+            intel: crate::intel::summary(),
+            support: String::from(crate::gpu::support()),
+            in_the_way: crate::gpu::in_the_way().map(String::from),
+            engines: crate::intelgt::summary().map(|does| format!("{}", does)),
+            switched_on: crate::display::screens() as i64,
+            connectors,
+            intel_monitors: crate::intel::monitors_line(),
+            second_lit: lit.is_some(),
+            second_waiting: waiting.is_some(),
+            second: other.as_ref().map_or(String::new(), |o| o.0.clone()),
+            second_wide: other.as_ref().map_or(0, |o| o.1 .0 as i64),
+            second_tall: other.as_ref().map_or(0, |o| o.1 .1 as i64),
+            intel_second: crate::intel::drives_second(),
+            nvidia_card: crate::nvidia::present(),
+            town_chosen: sun.is_some(),
+            sunset: sun.as_ref().and_then(|t| t.sun.set).map(|at| crate::places::clock(s, at)),
+            sunrise: sun.as_ref().and_then(|t| t.sun.rise).map(|at| crate::places::clock(s, at)),
+            arranged: vec![cw as i64, ch as i64, parts[0].0 as i64, parts[0].1 as i64, parts[0].2 as i64, parts[0].3 as i64, parts[1].0 as i64, parts[1].1 as i64, parts[1].2 as i64, parts[1].3 as i64],
+            can_sleep: crate::sleep::available(),
+            deep_is_new: crate::intel::can_restore() && !at_once,
+            has_lid: crate::aml::lid_open().is_some(),
+        }
+    };
+
+    let (date, mouse, about) = (page == Page::DateTime, page == Page::Mouse, page == Page::About);
+    told::Facts {
+        labels,
+        screen_wide: screen.0 as i64,
+        screen_tall: screen.1 as i64,
+        saved,
+        background: String::from(crate::wallpaper::name(s.background)),
+        size_fits: (0..SIZES.len()).map(|i| s.size_fits(i, screen.0, screen.1)).collect(),
+        today_year: year as i64,
+        today_month: month as i64,
+        today_day: day as i64,
+        regions: if date { crate::places::regions() } else { Vec::new() },
+        towns: if date { crate::places::places().iter().map(|p| told::Town { name: p.name.clone(), region: p.region as i64, number: p.number as i64 }).collect() } else { Vec::new() },
+        sky: if date { crate::places::sky_lines(s, s.place, year, month, day).map(|(sun, moon)| format!("{}; {}", sun, moon)) } else { None },
+        holidays: if date {
+            let country = crate::places::country(s.place);
+            (country != crate::holidays::Country::Other).then(|| String::from(country.name()))
+        } else {
+            None
+        },
+        pointer_percent: crate::settings::pointer_percent(s.pointer_speed) as i64,
+        pad_percent: crate::settings::pointer_percent(s.pad_speed) as i64,
+        layouts: if mouse { crate::keys::layout_names() } else { Vec::new() },
+        kids_shown: (0..KIDS_CHOICES.len()).map(crate::settings::shown_kids_choice).collect(),
+        kids_pin_chosen: s.kids_pin != NO_PIN,
+        version: if about { crate::update::Build::current().label() } else { String::new() },
+        started: if about { crate::starts::started().as_ref().and_then(crate::starts::in_short).map(String::from) } else { None },
+        chips: if about { crate::gpu::GPUS.lock().iter().map(|g| g.name.clone()).collect() } else { Vec::new() },
+        sound,
+        people,
+        me: me as i64,
+        bluetooth,
+        computer,
+        screens,
+        words: if page == Page::Spelling { crate::spell::user_words() } else { Vec::new() },
     }
 }
