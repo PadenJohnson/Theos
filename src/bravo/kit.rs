@@ -449,6 +449,13 @@ pub const MACHINE: Kit = Kit {
         v("crc32c_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
         v("crc32_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
         v("crc16_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
+        // (What locks are made of, each by the processor's own instructions where it has them:
+        // the SHA-256 of some bytes; every sixteen bytes locked, or opened, by AES with a key
+        // of 16, 24 or 32 bytes; and two rows of bytes joined byte by byte, either but not both.)
+        v("sha256_of", &[("bytes", Bytes)], Bytes),
+        v("aes_locked", &[("key", Bytes), ("bytes", Bytes)], Bytes),
+        v("aes_opened", &[("key", Bytes), ("bytes", Bytes)], Bytes),
+        v("bytes_xor", &[("a", Bytes), ("b", Bytes)], Bytes),
         f("read_bytes", &[("file", Text)], MaybeBytes),
         f("write_bytes", &[("file", Text), ("bytes", Bytes)], Nothing),
         f("cores", &[], Whole),
@@ -765,6 +772,35 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
                 "crc32_over" => crate::math::check::crc32_raw(sum as u32, part) as i64,
                 _ => crate::math::check::crc16(sum as u16, part) as i64,
             }))
+        })(),
+        "sha256_of" => bytes_seen(args.first()).map(|b| bytes_out(&crate::math::check::sha256(&b))),
+        "aes_locked" | "aes_opened" => (|| {
+            let key = bytes_seen(args.first())?;
+            let mut bytes = bytes_seen(args.get(1))?.into_owned();
+            if !matches!(key.len(), 16 | 24 | 32) {
+                return Err(format!("an AES key is 16, 24 or 32 bytes, and {} were given", key.len()));
+            }
+            if bytes.len() % 16 != 0 {
+                return Err(format!("AES takes sixteen bytes at a time, and {} bytes aren't so many sixteens", bytes.len()));
+            }
+            let aes = crate::math::aes::Aes::new(&key);
+            if function == "aes_locked" {
+                aes.encrypt_blocks(&mut bytes);
+            } else {
+                aes.decrypt_blocks(&mut bytes);
+            }
+            Ok(Value::Bytes(Counted::new(super::run::Packed(bytes))))
+        })(),
+        "bytes_xor" => (|| {
+            let mut a = bytes_seen(args.first())?.into_owned();
+            let b = bytes_seen(args.get(1))?;
+            if a.len() != b.len() {
+                return Err(format!("`bytes_xor` joins two rows of as many bytes, and these have {} and {}", a.len(), b.len()));
+            }
+            for (x, y) in a.iter_mut().zip(b.iter()) {
+                *x ^= y;
+            }
+            Ok(Value::Bytes(Counted::new(super::run::Packed(a))))
         })(),
         "shift_down" => places(1).map(|p| Value::Whole(((whole(0) as u64) >> p) as i64)),
         "unsigned_text" => Ok(Value::Text(Counted::new(format!("{}", whole(0) as u64)))),

@@ -707,7 +707,7 @@ impl Files {
                     Place::Usb { drive, vol } => usb.locked_info(drive, vol).map(|i| i.2).unwrap_or_default(),
                     _ => Vec::new(),
                 };
-                let body = if needs.contains(&"password") {
+                let body = if needs.iter().any(|n| n == "password") {
                     "It's locked with BitLocker. Type its recovery key or password:"
                 } else if needs.iter().any(|n| n.starts_with("TPM")) {
                     "Windows opens it with its PC's security chip. Type its recovery key:"
@@ -818,7 +818,7 @@ impl Files {
         // Where the recovery key is: the drive's key number, and the places Windows keeps it.
         if let (Dialog::Name(NameFor::Unlock, _), Place::Usb { drive, vol }) = (&self.dialog, self.place) {
             let (id, desc, needs) = usb.locked_info(drive, vol).unwrap_or_default();
-            let tpm = !needs.contains(&"password") && needs.iter().any(|n| n.starts_with("TPM"));
+            let tpm = !needs.iter().any(|n| n == "password") && needs.iter().any(|n| n.starts_with("TPM"));
             let mut y = d.y + 138;
             if self.unlock_failed {
                 c.text(d.x + 24, y, "That didn't open it. Check it and try again.", Size::Small, true, rgb(210, 70, 60));

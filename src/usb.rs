@@ -2041,9 +2041,9 @@ impl Usb {
 
     /// A volume locked with BitLocker: (its recovery key's ID, what Windows called it,
     /// what opens it).
-    pub fn locked_info(&self, drive: u32, vol: usize) -> Option<(String, String, Vec<&'static str>)> {
+    pub fn locked_info(&self, drive: u32, vol: usize) -> Option<(String, String, Vec<String>)> {
         let l = self.drives.iter().find(|d| d.id == drive)?.volumes.get(vol)?.locked()?;
-        Some((fs::bitlocker::short_id(&l.id), l.description.clone(), l.needs()))
+        Some((l.short_id(), l.description.clone(), l.needs()))
     }
 
     /// Unlock a BitLocker volume with what was typed (its recovery key or password).

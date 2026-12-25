@@ -468,7 +468,7 @@ pub fn mount_any(dev: &mut dyn BlockDev, start: u64, len: u64) -> Option<Volume>
             }
         }
     }
-    let size = locked.unusual.map_or(len * dev.block_size() as u64, |_| len * dev.block_size() as u64);
+    let size = len * dev.block_size() as u64;
     Some(Volume { kind: FsKind::BitLocker, label: String::from("Locked drive"), size, writes_ready: false, io: VolumeIo::new(start, dev.block_size()), fs: FsImpl::Locked(alloc::boxed::Box::new(locked), len) })
 }
 
@@ -495,7 +495,7 @@ impl Volume {
     /// Unlock a BitLocker volume (in place: it then reads as what's inside).
     pub fn unlock(&mut self, dev: &mut dyn BlockDev, secret: bitlocker::Secret) -> Result<(), FsError> {
         let FsImpl::Locked(l, len) = &self.fs else { return Ok(()) };
-        if let Some(why) = l.unusual {
+        if let Some(why) = &l.unusual {
             kprintln!("bitlocker: not opened: {}", why);
             return Err(FsError::Corrupt);
         }

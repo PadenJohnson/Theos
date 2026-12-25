@@ -481,7 +481,7 @@ end
 
 -- Blocks of 16 bytes unlocked, each joined with the one before it as it's locked (CBC); the
 -- first with `start`.
-function aes_opened(t: Tables, key: list of byte, start: list of byte, d: list of byte, from: whole) returns list of byte
+function cbc_opened(t: Tables, key: list of byte, start: list of byte, d: list of byte, from: whole) returns list of byte
     let w = rounds_back(t, rounds_of(t, key))
     let last = count(w) - 4
     var out: list of byte = []
@@ -525,7 +525,7 @@ function back_of(back: list of byte, a: whole, b: whole, c: whole, e: whole) ret
 end
 
 -- Blocks of 16 bytes locked, each joined with the one before it.
-function aes_closed(t: Tables, key: list of byte, start: list of byte, d: list of byte) returns list of byte
+function cbc_closed(t: Tables, key: list of byte, start: list of byte, d: list of byte) returns list of byte
     let w = rounds_of(t, key)
     let last = count(w) - 4
     var out: list of byte = []
@@ -598,7 +598,7 @@ function lock_of(t: Terms) returns maybe Lock
             return nothing
         end
         let key = made_hard(lock.aes, bytes_at(t.user, 41, 8), t.revision)
-        lock.key = aes_opened(lock.aes, key, sixteen_noughts(), bytes_at(t.user_key, 1, 32), 1)
+        lock.key = cbc_opened(lock.aes, key, sixteen_noughts(), bytes_at(t.user_key, 1, 32), 1)
         lock.as_it_is = true
         return lock
     end
@@ -652,7 +652,7 @@ function made_hard(t: Tables, salt: list of byte, revision: whole) returns list 
         repeat 64 times
             again = again & k
         end
-        let e = aes_closed(t, bytes_at(k, 1, 16), bytes_at(k, 17, 16), again)
+        let e = cbc_closed(t, bytes_at(k, 1, 16), bytes_at(k, 17, 16), again)
         var sum = 0
         for i from 1 to 16
             sum = sum + e[i]
@@ -695,7 +695,7 @@ function unlocked_bytes(lock: Lock, d: list of byte, number: whole, generation: 
     if count(d) < 32 then
         return []
     end
-    let out = aes_opened(lock.aes, key, d, d, 17)
+    let out = cbc_opened(lock.aes, key, d, d, 17)
     let added = out[count(out)]
     if added >= 1 and added <= 16 then
         return bytes_at(out, 1, count(out) - added)

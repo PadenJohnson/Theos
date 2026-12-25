@@ -1,0 +1,249 @@
+-- An audio CD as a folder of WAV files, one for each track ("01 Track 1.wav"), so Music can
+-- play it and copy it like any other songs. The sound is read from the disc as it's needed
+-- (raw CD audio: 44.1 kHz, 16-bit stereo, 2352 bytes a sector); each file starts with a WAV
+-- header naming the track, the album and the artist when the disc has CD-Text.
+--
+-- One of the kernel's parts, asked by `src/fs/audiocd.rs`, which reads the sectors: what a
+-- disc's CD-Text says, its tracks as files, each file's header, and which of a track's sectors
+-- hold the bytes that are asked for. Step for step as Theos's Rust did it until 25 December
+-- 2026 (`tools/bravotest` holds it to that).
+
+use machine
+
+-- A track: its number, the sector it begins at, and how many it has.
+record Track
+    number: whole
+    start: whole
+    sectors: whole
+end
+
+-- What CD-Text says of a track (or of the disc: number 0): its title, and who plays it.
+record Words
+    number: whole
+    title: text
+    who: text
+end
+
+-- A disc: its tracks, and what its CD-Text says, if it has any.
+record Disc
+    tracks: list of Track
+    album: text
+    artist: text
+    titles: list of Words
+end
+
+-- A track as a file: its name, its length with its header, and the sector it begins at.
+record Listed
+    name: text
+    size: whole
+    first: whole
+end
+
+-- Bytes of a track's file: those that are the header's, then where the sound for the rest is
+-- (the first sector on the disc, how many bytes into it, how many bytes, and how many
+-- sectors the track has from there).
+record Lies
+    head: list of byte
+    sector: whole
+    past: whole
+    bytes: whole
+    left: whole
+end
+
+-- Bytes as words, a letter for each (ISO 8859-1).
+function latin(b: list of byte) returns text
+    var out: list of byte = []
+    for each c in b
+        if c < 128 then
+            add(change out, c)
+        else
+            add(change out, 192 + c div 64)
+            add(change out, 128 + c mod 64)
+        end
+    end
+    if count(out) is 0 then
+        return ""
+    end
+    return text_at(out, 1, count(out))
+end
+
+-- The texts of track after track, run on, each ending with a nought, from track `first` on. A
+-- tab means "the same as before".
+function run_on(first: whole, b: list of byte) returns list of Words
+    var out: list of Words = []
+    var n = max(first, 0)
+    var piece: list of byte = []
+    for k from 1 to count(b) + 1
+        if k <= count(b) and b[k] is not 0 then
+            add(change piece, b[k])
+        else
+            var t = latin(piece)
+            if t is "\t" then
+                t = ""
+                if count(out) > 0 then
+                    t = out[count(out)].title
+                end
+            end
+            add(change out, Words(number: n, title: trim(t), who: ""))
+            n = min(n + 1, 255)
+            piece = []
+        end
+    end
+    return out
+end
+
+function title_of(all: list of Words, number: whole) returns text
+    for each w in all
+        if w.number is number then
+            return w.title
+        end
+    end
+    return ""
+end
+
+-- CD-Text (from READ TOC format 5): the album's and the tracks' titles and performers, as a
+-- disc of no tracks. Pack type 128 is titles, 129 performers; block 0 only.
+function cd_text(d: list of byte) returns Disc
+    var first_title = -1
+    var first_who = -1
+    var titles: list of byte = []
+    var people: list of byte = []
+    var p = 4
+    while p + 18 <= count(d)
+        let kind = d[p + 1]
+        let how = d[p + 4]
+        -- (Not another language's, nor two-byte characters.)
+        if (how div 16) mod 8 is 0 and how < 128 then
+            if kind is 128 then
+                if first_title < 0 then
+                    first_title = d[p + 2] mod 128
+                end
+                titles = titles & bytes_at(d, p + 5, 12)
+            else if kind is 129 then
+                if first_who < 0 then
+                    first_who = d[p + 2] mod 128
+                end
+                people = people & bytes_at(d, p + 5, 12)
+            end
+        end
+        p = p + 18
+    end
+    let named = run_on(first_title, titles)
+    let played = run_on(first_who, people)
+    var tracks: list of Words = []
+    for each w in named
+        if w.number > 0 and w.title is not "" then
+            add(
+                change tracks,
+                Words(number: w.number, title: w.title, who: title_of(played, w.number)),
+            )
+        end
+    end
+    return Disc(tracks: [], album: title_of(named, 0), artist: title_of(played, 0), titles: tracks)
+end
+
+-- A track's title, and who plays it.
+function title(cd: Disc, t: Track) returns Words
+    for each w in cd.titles
+        if w.number is t.number then
+            if w.title is not "" then
+                var who = w.who
+                if who is "" then
+                    who = cd.artist
+                end
+                return Words(number: t.number, title: w.title, who: who)
+            end
+            leave
+        end
+    end
+    return Words(number: t.number, title: "Track {t.number}", who: cd.artist)
+end
+
+-- A RIFF INFO entry, padded to an even length.
+function info(change out: list of byte, id: text, words: text)
+    if words is "" then
+        return
+    end
+    let t = bytes_of_text(words) & bytes([0])
+    out = out & bytes_of_text(id) & bytes_of(count(t), 4) & t
+    if count(t) mod 2 is 1 then
+        add(change out, 0)
+    end
+end
+
+-- The WAV header for a track: RIFF, fmt, LIST/INFO (title, artist, album, number), data.
+function header(cd: Disc, t: Track) returns list of byte
+    let named = title(cd, t)
+    var list = bytes_of_text("INFO")
+    info(change list, "INAM", named.title)
+    info(change list, "IART", named.who)
+    info(change list, "IPRD", cd.album)
+    info(change list, "ITRK", "{t.number}")
+    let data = t.sectors * 2352
+    var h = bytes_of_text("RIFF") & bytes_of(low_bits(4 + 24 + 8 + count(list) + 8 + data, 32), 4)
+    -- (PCM, two channels, 44,100 a second, 16 bits.)
+    h = h & bytes_of_text("WAVEfmt ") & bytes_of(16, 4) & bytes_of(1, 2) & bytes_of(2, 2)
+    h = h & bytes_of(44100, 4) & bytes_of(176400, 4) & bytes_of(4, 2) & bytes_of(16, 2)
+    h = h & bytes_of_text("LIST") & bytes_of(count(list), 4) & list
+    return h & bytes_of_text("data") & bytes_of(low_bits(data, 32), 4)
+end
+
+-- The tracks as files.
+function listed(cd: Disc) returns list of Listed
+    var out: list of Listed = []
+    for each t in cd.tracks
+        -- (What a file's name can't have, as dashes.)
+        var name: list of byte = []
+        for each c in bytes_of_text(title(cd, t).title)
+            if c is 92 or c is 47 or c is 58 or c is 42 or c is 63 or c is 34 or c is 60 or c is 62 or c is 124 then
+                add(change name, 45)
+            else
+                add(change name, c)
+            end
+        end
+        var number = "{t.number}"
+        if t.number < 10 then
+            number = "0{t.number}"
+        end
+        add(
+            change out,
+            Listed(
+                name: "{number} {text_at(name, 1, count(name))}.wav",
+                size: count(header(cd, t)) + t.sectors * 2352,
+                first: t.start,
+            ),
+        )
+    end
+    return out
+end
+
+-- `long` bytes from `offset` of the file of the track that begins at sector `first` (the file
+-- being `size` long): the header's among them, and where the rest are. Nothing: there's no
+-- such track.
+function lies(cd: Disc, first: whole, size: whole, offset: whole, long: whole) returns maybe Lies
+    for each t in cd.tracks
+        if t.start is first then
+            let h = header(cd, t)
+            let stop = min(offset + long, size)
+            var at = offset
+            var head: list of byte = []
+            if at < count(h) then
+                let e = min(stop, count(h))
+                head = bytes_at(h, at + 1, e - at)
+                at = e
+            end
+            if at >= stop then
+                return Lies(head: head, sector: 0, past: 0, bytes: 0, left: 0)
+            end
+            let sound = at - count(h)
+            return Lies(
+                head: head,
+                sector: t.start + sound div 2352,
+                past: sound mod 2352,
+                bytes: stop - at,
+                left: t.sectors - sound div 2352,
+            )
+        end
+    end
+    return nothing
+end

@@ -1,0 +1,900 @@
+-- BitLocker, read only: Windows' disk encryption. Many Windows 11 PCs encrypt their disk out
+-- of the box ("device encryption"), and USB drives can be locked with "BitLocker To Go". Theos
+-- unlocks a volume with its 48-digit recovery key (kept in the owner's Microsoft account, or
+-- printed or saved when BitLocker was turned on), its password, or its startup key file (a
+-- .BEK file on a USB stick), and then reads it like any other drive; one whose protection is
+-- suspended (a "clear key") opens by itself. Nothing is ever written to it.
+--
+-- The layout, as Linux's cryptsetup reads it (lib/bitlk/bitlk.c): three copies of the "FVE"
+-- metadata, each listing key protectors. Each protector holds the volume master key (VMK)
+-- locked with AES-CCM under a key made from the recovery key or password (SHA-256, 1,048,576
+-- rounds, with a salt) or a key from a file; the VMK opens the full volume encryption key
+-- (FVEK), which opens the sectors: AES-XTS (Windows 10 and later), AES-CBC (Windows 7 and 8),
+-- or AES-CBC with Microsoft's "Elephant" diffuser (Vista and 7). The volume's first sectors
+-- are kept elsewhere (and read from there), and the metadata's own places read as noughts.
+--
+-- Not opened: volumes still being encrypted or decrypted, "encrypt on write" volumes, and
+-- protectors that need the PC's TPM chip or a smart card (the recovery key opens those).
+--
+-- One of the kernel's parts, asked by `src/fs/bitlocker.rs`: it reads the locked volume itself,
+-- by `drive`'s words (places counted from the volume's beginning). SHA-256 and AES are
+-- `machine`'s words, the processor's own instructions where it has them; how they're put
+-- together (the stretching, CCM, XTS, CBC, the diffuser) is here. Step for step as Theos's
+-- Rust did it until 25 December 2026 (`tools/bravotest` holds it to that).
+
+use machine
+use drive
+use "volume"
+
+-- The number that says a volume is BitLocker's, and the one for "encrypt on write".
+let usual_kind = bytes([59, 214, 103, 73, 41, 46, 216, 74, 131, 153, 246, 163, 57, 227, 208, 1])
+let on_write_kind = bytes([59, 77, 168, 146, 128, 221, 14, 77, 158, 78, 177, 227, 40, 78, 174, 216])
+
+-- One way to open the volume (a key protector): which it is, its kind, its salt, the VMK locked
+-- (nonce, tag, bytes) if it has one, and its key in the clear if it's been suspended.
+record Protector
+    guid: list of byte
+    kind: whole
+    salt: list of byte
+    nonce: list of byte
+    tag: list of byte
+    locked: list of byte
+    has_locked: truth
+    open_key: list of byte
+    has_open: truth
+end
+
+-- A BitLocker volume before it's unlocked: what Windows called it ("DESKTOP-1AB2C3D C:
+-- 04/12/2026"), its own number (shown with the recovery key, to find the right one), how long
+-- its sectors are, how long it is, where the three copies of the metadata are, where its first
+-- sectors are kept and how many bytes of them, how it's encrypted, the FVEK locked, its
+-- protectors, and why it isn't opened ("": it may be).
+record Locked
+    description: text
+    id: list of byte
+    sector: whole
+    size: whole
+    metadata: list of whole
+    header_at: whole
+    header_long: whole
+    method: whole
+    key_nonce: list of byte
+    key_tag: list of byte
+    key_locked: list of byte
+    protectors: list of Protector
+    unusual: text
+end
+
+-- An unlocked volume's key and layout: the data key (XTS: its first half; CBC: the key), the
+-- second (XTS: the tweak key; with the diffuser: the sector key), where the first sectors are,
+-- and what reads as noughts (places and lengths, two numbers each).
+record Key
+    method: whole
+    sector: whole
+    data: list of byte
+    second: list of byte
+    header_at: whole
+    header_long: whole
+    zero: list of whole
+    size: whole
+end
+
+-- One copy of the metadata, and how many of its bytes count.
+record Copy
+    bytes: list of byte
+    real: whole
+end
+
+function kind_name(k: whole) returns text
+    if k is 0 then
+        return "clear key"
+    else if k is 256 then
+        return "TPM"
+    else if k is 512 then
+        return "startup key"
+    else if k is 1280 then
+        return "TPM and PIN"
+    else if k is 2048 then
+        return "recovery key"
+    else if k is 4096 then
+        return "smart card"
+    else if k is 8192 then
+        return "password"
+    end
+    return "something else"
+end
+
+function method_name(m: whole) returns text
+    if m is 32768 then
+        return "AES-128 with diffuser"
+    else if m is 32769 then
+        return "AES-256 with diffuser"
+    else if m is 32770 then
+        return "AES-CBC 128"
+    else if m is 32771 then
+        return "AES-CBC 256"
+    else if m is 32772 then
+        return "XTS-AES 128"
+    else if m is 32773 then
+        return "XTS-AES 256"
+    end
+    return "unknown"
+end
+
+-- Whether the bytes from a place on (counted from 0) are these.
+function same_at(d: list of byte, o: whole, these: list of byte) returns truth
+    if o < 0 or o + count(these) > count(d) then
+        return false
+    end
+    for i from 1 to count(these)
+        if d[o + i] is not these[i] then
+            return false
+        end
+    end
+    return true
+end
+
+-- The volume's number as Windows shows it next to its recovery key: the first part of "Key
+-- ID" / "Identifier" (8 hex digits).
+function short_id(id: list of byte) returns text
+    return hex_text(le32(id, 0), 8)
+end
+
+-- A GUID as Windows writes it: 4381F759-C4F8-4DE0-BB61-FC33A831BDA5.
+function guid_text(g: list of byte) returns text
+    let order = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+    var out = ""
+    for k from 1 to 16
+        if k is 5 or k is 7 or k is 9 or k is 11 then
+            out = out & "-"
+        end
+        out = out & hex_text(g[order[k] + 1], 2)
+    end
+    return out
+end
+
+-- ---- the metadata -----------------------------------------------------------------------------
+
+-- One copy of the FVE metadata (checked against its CRC-32), `block` being how long the
+-- drive's blocks are.
+function metadata_at(off: whole, block: whole) returns maybe Copy
+    if mod64(off, block) is not 0 or off is 0 then
+        return nothing
+    end
+    let d = read_drive(off, 65536) or else []
+    if count(d) is not 65536 then
+        return nothing
+    end
+    if not spells(d, 0, "-FVE-FS-") or le16(d, 10) is not 2 then
+        return nothing
+    end
+    let real = le16(d, 8) * 16
+    if real < 112 or real + 8 > 65536 then
+        return nothing
+    end
+    if le16(d, real) < 8 or le16(d, real + 2) > 2 then
+        return nothing
+    end
+    if bits_xor(crc32_over(d, 1, real, 4294967295), 4294967295) is not le32(d, real + 4) then
+        show "bitlocker: a copy of the metadata with a wrong CRC"
+        return nothing
+    end
+    return Copy(bytes: d, real: real)
+end
+
+-- A protector, `long` bytes from a place on, with entries of its own.
+function protector_at(d: list of byte, p: whole, long: whole) returns Protector
+    var pr = Protector(
+        guid: bytes_at(d, p + 9, 16),
+        kind: le16(d, p + 34),
+        salt: noughts(16),
+        nonce: [],
+        tag: [],
+        locked: [],
+        has_locked: false,
+        open_key: [],
+        has_open: false,
+    )
+    let stop = p + long
+    var q = p + 36
+    while q + 8 <= stop
+        let n = le16(d, q)
+        if n < 8 or q + n > stop then
+            leave
+        end
+        let what = le16(d, q + 4)
+        if what is 3 and n >= 28 then
+            pr.salt = bytes_at(d, q + 13, 16)
+        else if what is 5 and n >= 36 then
+            pr.nonce = bytes_at(d, q + 9, 12)
+            pr.tag = bytes_at(d, q + 21, 16)
+            pr.locked = bytes_at(d, q + 37, n - 36)
+            pr.has_locked = true
+        else if what is 1 and n > 12 then
+            pr.open_key = bytes_at(d, q + 13, n - 12)
+            pr.has_open = true
+        end
+        q = q + n
+    end
+    return pr
+end
+
+-- Words in UTF-16, the low byte first, up to a nought: at most `n` units from a place on.
+function described(d: list of byte, at: whole, n: whole) returns text
+    var turned: list of byte = []
+    var k = 0
+    while k < n and le16(d, at + 2 * k) is not 0
+        add(change turned, d[at + 2 * k + 2])
+        add(change turned, d[at + 2 * k + 1])
+        k = k + 1
+    end
+    return letters(utf16_codes(turned, 0, k, 65533))
+end
+
+-- Whether the volume is BitLocker's, and what it says of itself (nothing: it isn't, or none
+-- of its metadata can be read). `block`: how long the drive's blocks are.
+function found(block: whole) returns maybe Locked
+    let first = read_drive(0, max(block, 512)) or else []
+    if count(first) < 512 then
+        return nothing
+    end
+    let normal = spells(first, 3, "-FVE-FS-")
+    -- BitLocker To Go: a FAT disguise (for old Windows' reader) with BitLocker's number.
+    let to_go = not normal and spells(first, 3, "MSWIN4.1") and same_at(first, 424, usual_kind)
+    if not normal and not to_go then
+        return nothing
+    end
+    var at = 160
+    if to_go then
+        at = 424
+    end
+    let guid = bytes_at(first, at + 1, 16)
+    var sector = le16(first, 11)
+    if sector is 0 then
+        sector = 512
+    end
+    if not (sector is 512 or sector is 4096) or sector mod block is not 0 then
+        return nothing
+    end
+    -- The first copy of the metadata that's whole.
+    var d: list of byte = []
+    var real = 0
+    for k from 0 to 2
+        if count(d) is 0 then
+            if have copy = metadata_at(le64(first, at + 16 + 8 * k), block) then
+                d = copy.bytes
+                real = copy.real
+            end
+        end
+    end
+    if count(d) is 0 then
+        show "bitlocker: a volume with no readable metadata"
+        return nothing
+    end
+    var l = Locked(
+        description: "",
+        id: bytes_at(d, 81, 16),
+        sector: sector,
+        size: le64(d, 16),
+        metadata: [le64(d, 32), le64(d, 40), le64(d, 48)],
+        header_at: le64(d, 56),
+        header_long: le32(d, 28) * sector,
+        method: le16(d, 100),
+        key_nonce: [],
+        key_tag: [],
+        key_locked: [],
+        protectors: [],
+        unusual: "",
+    )
+    if le16(d, 12) is not 4 or le16(d, 14) is not 4 then
+        l.unusual = "Windows is in the middle of encrypting or decrypting it"
+    else if same_at(guid, 0, on_write_kind) then
+        l.unusual = "it's encrypted as it's written to, which Theos can't read"
+    else if not same_at(guid, 0, usual_kind) then
+        l.unusual = "it's a kind of BitLocker Theos doesn't know"
+    else if l.method < 32768 or l.method > 32773 then
+        l.unusual = "it's encrypted in a way Theos doesn't know"
+    end
+    -- The entries: protectors, the FVEK, where the first sectors are, the description.
+    let stop = min(64 + le32(d, 64), real)
+    var p = 112
+    while p + 8 <= stop
+        let long = le16(d, p)
+        if long < 8 or p + long > stop then
+            leave
+        end
+        let what = le16(d, p + 2)
+        if what is 2 and long >= 36 then
+            add(change l.protectors, protector_at(d, p, long))
+        else if what is 3 and long >= 36 and count(l.key_locked) is 0 then
+            l.key_nonce = bytes_at(d, p + 9, 12)
+            l.key_tag = bytes_at(d, p + 21, 16)
+            l.key_locked = bytes_at(d, p + 37, long - 36)
+        else if what is 15 and long >= 24 then
+            l.header_at = le64(d, p + 8)
+            l.header_long = le64(d, p + 16)
+        else if what is 7 and l.description is "" then
+            l.description = described(d, p + 8, (long - 8) div 2)
+        end
+        p = p + long
+    end
+    if count(l.key_locked) is 0 then
+        return nothing
+    end
+    var kinds: list of text = []
+    for each pr in l.protectors
+        add(change kinds, kind_name(pr.kind))
+    end
+    show "bitlocker: volume {short_id(l.id)} \"{l.description}\" ({method_name(l.method)}), opened by: {join(kinds, ", ")}"
+    return l
+end
+
+-- What opens it, for asking the person: "password", "recovery key"...
+function needs(l: Locked) returns list of text
+    var out: list of text = []
+    for each p in l.protectors
+        let name = kind_name(p.kind)
+        if count(out) is 0 or out[count(out)] is not name then
+            add(change out, name)
+        end
+    end
+    return out
+end
+
+function has_clear_key(l: Locked) returns truth
+    for each p in l.protectors
+        if p.kind is 0 and p.has_open then
+            return true
+        end
+    end
+    return false
+end
+
+-- The startup key files' names Windows saved for this volume ("<GUID>.BEK"), if it has any.
+function key_files(l: Locked) returns list of text
+    var out: list of text = []
+    for each p in l.protectors
+        if p.kind is 512 then
+            add(change out, guid_text(p.guid) & ".BEK")
+        end
+    end
+    return out
+end
+
+function number_of(l: Locked) returns text
+    return short_id(l.id)
+end
+
+-- ---- keys -------------------------------------------------------------------------------------
+
+-- A whole number's lowest three bytes, the highest first.
+function three_big(change out: list of byte, n: whole)
+    add(change out, low_bits(shift_down(n, 16), 8))
+    add(change out, low_bits(shift_down(n, 8), 8))
+    add(change out, low_bits(n, 8))
+end
+
+-- A whole number's eight bytes, the lowest first.
+function eight(change out: list of byte, n: whole)
+    add(change out, low_bits(n, 8))
+    add(change out, low_bits(shift_down(n, 8), 8))
+    add(change out, low_bits(shift_down(n, 16), 8))
+    add(change out, low_bits(shift_down(n, 24), 8))
+    add(change out, low_bits(shift_down(n, 32), 8))
+    add(change out, low_bits(shift_down(n, 40), 8))
+    add(change out, low_bits(shift_down(n, 48), 8))
+    add(change out, shift_down(n, 56))
+end
+
+-- BitLocker's key stretching: 1,048,576 rounds of SHA-256 over (last hash, first hash, salt,
+-- round number).
+function stretched(initial: list of byte, salt: list of byte) returns list of byte
+    -- (One row for all of them, the hash and the round's number put in it where they go: a row
+    -- made for each round took a quarter as long again.)
+    var message = noughts(32) & initial & salt & noughts(8)
+    for round from 0 to 1048575
+        message[81] = low_bits(round, 8)
+        message[82] = low_bits(shift_down(round, 8), 8)
+        message[83] = shift_down(round, 16)
+        let hash = sha256_of(message)
+        for i from 1 to 32
+            message[i] = hash[i]
+        end
+    end
+    return bytes_at(message, 1, 32)
+end
+
+-- AES-CCM opened, with its 16-byte tag checked, and the key in what it held (from byte 12 of
+-- [size, ...]): none if it's the wrong key, or damaged, or holds no key.
+function key_opened(key: list of byte, nonce: list of byte, tag: list of byte, data: list of byte) returns list of byte
+    if not (count(key) is 16 or count(key) is 32) or count(nonce) is not 12 or count(tag) is not 16 then
+        return []
+    end
+    let n = count(data)
+    let blocks = (n + 15) div 16
+    -- Every counter's block, from 0 on, locked at once.
+    var row: list of byte = []
+    for i from 0 to blocks
+        add(change row, 2)
+        for each b in nonce
+            add(change row, b)
+        end
+        three_big(change row, i)
+    end
+    let stream = aes_locked(key, row)
+    var out: list of byte = []
+    if n > 0 then
+        out = bytes_xor(data, bytes_at(stream, 17, n))
+    end
+    -- The check: no extra data, a 16-byte tag, a 3-byte length.
+    var first = bytes([58]) & nonce
+    three_big(change first, n)
+    var x = aes_locked(key, first)
+    for k from 0 to blocks - 1
+        let piece = bytes_at(out, 16 * k + 1, min(16, n - 16 * k))
+        x = aes_locked(key, bytes_xor(x, piece & noughts(16 - count(piece))))
+    end
+    for each b in bytes_xor(bytes_xor(x, bytes_at(stream, 1, 16)), tag)
+        if b is not 0 then
+            return []
+        end
+    end
+    if n < 28 or le16(out, 0) is not n then
+        return []
+    end
+    return bytes_at(out, 13, n - 12)
+end
+
+-- The 48-digit recovery key as 16 bytes (each group of six digits is a multiple of 11); none
+-- if that's not what was typed.
+function recovery_bytes(typed: text) returns list of byte
+    var digits: list of byte = []
+    var others = 0
+    for each b in bytes_of_text(typed)
+        if b >= 48 and b <= 57 then
+            add(change digits, b)
+        else if b is not 45 and b is not 32 then
+            others = others + 1
+        end
+    end
+    if count(digits) is not 48 or others > 0 then
+        return []
+    end
+    var out: list of byte = []
+    for k from 0 to 7
+        var n = 0
+        for j from 1 to 6
+            n = n * 10 + (digits[6 * k + j] - 48)
+        end
+        if n mod 11 is not 0 or n div 11 > 65535 then
+            return []
+        end
+        add(change out, (n div 11) mod 256)
+        add(change out, (n div 11) div 256)
+    end
+    return out
+end
+
+-- Words in UTF-16, the low byte first, as Windows hashes a password.
+function utf16_low(t: text) returns list of byte
+    let b = bytes_of_text(t)
+    var out: list of byte = []
+    var k = 1
+    while k <= count(b)
+        var c = b[k]
+        var more = 0
+        if c >= 240 then
+            c = c - 240
+            more = 3
+        else if c >= 224 then
+            c = c - 224
+            more = 2
+        else if c >= 192 then
+            c = c - 192
+            more = 1
+        end
+        for j from 1 to more
+            c = c * 64 + (b[k + j] - 128)
+        end
+        k = k + 1 + more
+        if c >= 65536 then
+            let high = 55296 + (c - 65536) div 1024
+            add(change out, high mod 256)
+            add(change out, high div 256)
+            c = 56320 + c mod 1024
+        end
+        add(change out, c mod 256)
+        add(change out, c div 256)
+    end
+    return out
+end
+
+-- A startup key file (.BEK) for a protector: the key inside it (none: it isn't that).
+function startup_key(f: list of byte, guid: list of byte) returns list of byte
+    if count(f) < 56 or le32(f, 4) is not 1 or le32(f, 0) is not count(f) or not same_at(f, 16, guid) then
+        return []
+    end
+    -- One entry (startup key, external key); within it, from byte 24, the key entry.
+    if le16(f, 50) is not 6 or le16(f, 52) is not 9 then
+        return []
+    end
+    var q = 80
+    while q + 8 <= count(f)
+        let n = le16(f, q)
+        if n < 8 or q + n > count(f) then
+            leave
+        end
+        if le16(f, q + 4) is 1 and n > 12 then
+            return bytes_at(f, q + 13, n - 12)
+        end
+        q = q + n
+    end
+    return []
+end
+
+-- The key a protector's VMK is locked under, from what the person has (`how`: 0 nothing, 1
+-- something typed, 2 a file); none if this protector isn't for that.
+function key_for(p: Protector, how: whole, typed: text, file: list of byte, recovery: list of byte) returns list of byte
+    if p.kind is 0 then
+        if p.has_open then
+            return p.open_key
+        end
+        return []
+    end
+    if p.kind is 2048 then
+        if count(recovery) is 16 then
+            return stretched(sha256_of(recovery), p.salt)
+        end
+        return []
+    end
+    if p.kind is 8192 and how is 1 and typed is not "" then
+        return stretched(sha256_of(sha256_of(utf16_low(typed))), p.salt)
+    end
+    if p.kind is 512 and how is 2 then
+        return startup_key(file, p.guid)
+    end
+    return []
+end
+
+-- The key and layout for reading, from the FVEK.
+function key_of(l: Locked, fvek: list of byte) returns maybe Key
+    let n = count(fvek)
+    var data: list of byte = []
+    var second: list of byte = []
+    if l.method is 32772 and n >= 32 then
+        data = bytes_at(fvek, 1, 16)
+        second = bytes_at(fvek, 17, 16)
+    else if l.method is 32773 and n >= 64 then
+        data = bytes_at(fvek, 1, 32)
+        second = bytes_at(fvek, 33, 32)
+    else if l.method is 32770 and n >= 16 then
+        data = bytes_at(fvek, 1, 16)
+    else if l.method is 32771 and n >= 32 then
+        data = bytes_at(fvek, 1, 32)
+    else if l.method is 32768 and n >= 48 then
+        -- (The diffuser's keys: 128-bit ones sit in 32-byte places.)
+        data = bytes_at(fvek, 1, 16)
+        second = bytes_at(fvek, 33, 16)
+    else if l.method is 32769 and n >= 64 then
+        data = bytes_at(fvek, 1, 32)
+        second = bytes_at(fvek, 33, 32)
+    else
+        return nothing
+    end
+    return Key(
+        method: l.method,
+        sector: l.sector,
+        data: data,
+        second: second,
+        header_at: l.header_at,
+        header_long: l.header_long,
+        zero: [
+            l.metadata[1],
+            65536,
+            l.metadata[2],
+            65536,
+            l.metadata[3],
+            65536,
+            l.header_at,
+            l.header_long,
+        ],
+        size: l.size,
+    )
+end
+
+-- Unlock: the key for reading the volume, or nothing if what the person has doesn't open it
+-- (`how`: 0 only a suspended protector's clear key, 1 what was typed, a recovery key or a
+-- password, 2 a startup key file). A password or recovery key takes a second or two: that's
+-- BitLocker's design.
+function unlocked(l: Locked, how: whole, typed: text, file: list of byte) returns maybe Key
+    if l.unusual is not "" then
+        return nothing
+    end
+    var recovery: list of byte = []
+    if how is 1 then
+        recovery = recovery_bytes(typed)
+    end
+    -- What was typed tried on the kind of protector it looks like first (each try takes a
+    -- second or so).
+    for rank from 0 to 2
+        for each p in l.protectors
+            var its = 2
+            if p.kind is 0 then
+                its = 0
+            else if (p.kind is 2048 and count(recovery) is 16) or (p.kind is 8192 and count(recovery) is not 16) then
+                its = 1
+            end
+            if its is rank and p.has_locked then
+                let under = key_for(p, how, typed, file, recovery)
+                if count(under) > 0 then
+                    let vmk = key_opened(under, p.nonce, p.tag, p.locked)
+                    if count(vmk) > 0 then
+                        let fvek = key_opened(vmk, l.key_nonce, l.key_tag, l.key_locked)
+                        if count(fvek) > 0 then
+                            show "bitlocker: volume {short_id(l.id)} unlocked with its {kind_name(p.kind)}"
+                            return key_of(l, fvek)
+                        end
+                        show "bitlocker: the master key opened but the volume key didn't"
+                    end
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+-- ---- reading an unlocked volume -------------------------------------------------------------
+
+-- Whether a place reads as noughts: the metadata, and where the first sectors really are.
+function zeroed(k: Key, at: whole) returns truth
+    for j from 1 to count(k.zero) - 1 step 2
+        if k.zero[j + 1] is not 0 and not below64(at, k.zero[j]) and below64(at, add64(k.zero[j], k.zero[j + 1])) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Where the volume's byte `at` really is (its first sectors are kept elsewhere).
+function place_of(k: Key, at: whole) returns whole
+    if below64(at, k.header_long) then
+        return add64(k.header_at, at)
+    end
+    return at
+end
+
+-- XTS: sectors that really are at byte `phys` on, opened. Every block's tweak first (each
+-- sector's from its number, locked with the second key; then times x in GF(2^128) for each
+-- block after), so that all the blocks are opened at once.
+function opened_xts(k: Key, phys: whole, raw: list of byte) returns list of byte
+    let ss = k.sector
+    let sectors = count(raw) div ss
+    let number = div64(phys, ss)
+    var numbers: list of byte = []
+    for s from 0 to sectors - 1
+        eight(change numbers, add64(number, s))
+        eight(change numbers, 0)
+    end
+    let firsts = aes_locked(k.second, numbers)
+    var tweaks: list of byte = []
+    for s from 0 to sectors - 1
+        var low = unsigned(firsts, 16 * s + 1, 8)
+        var high = unsigned(firsts, 16 * s + 9, 8)
+        repeat ss div 16 times
+            -- (Its sixteen bytes, the lowest first, written out here: this is done for every
+            -- block of a drive that's read.)
+            add(change tweaks, low_bits(low, 8))
+            add(change tweaks, low_bits(shift_down(low, 8), 8))
+            add(change tweaks, low_bits(shift_down(low, 16), 8))
+            add(change tweaks, low_bits(shift_down(low, 24), 8))
+            add(change tweaks, low_bits(shift_down(low, 32), 8))
+            add(change tweaks, low_bits(shift_down(low, 40), 8))
+            add(change tweaks, low_bits(shift_down(low, 48), 8))
+            add(change tweaks, shift_down(low, 56))
+            add(change tweaks, low_bits(high, 8))
+            add(change tweaks, low_bits(shift_down(high, 8), 8))
+            add(change tweaks, low_bits(shift_down(high, 16), 8))
+            add(change tweaks, low_bits(shift_down(high, 24), 8))
+            add(change tweaks, low_bits(shift_down(high, 32), 8))
+            add(change tweaks, low_bits(shift_down(high, 40), 8))
+            add(change tweaks, low_bits(shift_down(high, 48), 8))
+            add(change tweaks, shift_down(high, 56))
+            let carry = shift_down(high, 63)
+            high = bits_or(shift_left(high, 1), shift_down(low, 63))
+            low = shift_left(low, 1)
+            if carry is 1 then
+                low = bits_xor(low, 135)
+            end
+        end
+    end
+    return bytes_xor(aes_opened(k.data, bytes_xor(raw, tweaks)), tweaks)
+end
+
+-- CBC: each sector's IV is its byte's place locked with the key; all the blocks opened at
+-- once, then each joined with the block before it as it was (or the IV).
+function opened_cbc(k: Key, phys: whole, raw: list of byte) returns list of byte
+    let ss = k.sector
+    let sectors = count(raw) div ss
+    var numbers: list of byte = []
+    for s from 0 to sectors - 1
+        eight(change numbers, add64(phys, s * ss))
+        eight(change numbers, 0)
+    end
+    let firsts = aes_locked(k.data, numbers)
+    return bytes_xor(aes_opened(k.data, raw), before(firsts, raw, ss, 0, sectors))
+end
+
+-- What each block of some sectors (from one up to another) is joined with once it's opened:
+-- the sector's IV, then the sector's blocks as they were, but for its last. (By halves: put
+-- together a sector at a time, a megabyte would be copied a thousand times over.)
+function before(firsts: list of byte, raw: list of byte, ss: whole, from: whole, upto: whole) returns list of byte
+    if upto - from < 2 then
+        return bytes_at(firsts, 16 * from + 1, 16) & bytes_at(raw, from * ss + 1, ss - 16)
+    end
+    let middle = (from + upto) div 2
+    return before(firsts, raw, ss, from, middle) & before(firsts, raw, ss, middle, upto)
+end
+
+-- A whole number of 32 bits turned to the left by so many.
+function turned(x: whole, by: whole) returns whole
+    return low_bits(bits_or(shift_left(x, by), shift_down(x, 32 - by)), 32)
+end
+
+-- Vista's and 7's "Elephant" diffuser, undone (as Linux's dm-crypt does): its two halves,
+-- on a sector as numbers of 32 bits.
+function undo_a(change d: list of whole)
+    let n = count(d)
+    repeat 5 times
+        var i1 = 0
+        var i2 = n - 2
+        var i3 = n - 5
+        while i1 < n - 1
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], turned(d[i3 + 1], 9)), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            if i3 >= n then
+                i3 = i3 - n
+            end
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], d[i3 + 1]), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            if i2 >= n then
+                i2 = i2 - n
+            end
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], turned(d[i3 + 1], 13)), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], d[i3 + 1]), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+        end
+    end
+end
+
+function undo_b(change d: list of whole)
+    let n = count(d)
+    repeat 3 times
+        var i1 = 0
+        var i2 = 2
+        var i3 = 5
+        while i1 < n - 1
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], d[i3 + 1]), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], turned(d[i3 + 1], 10)), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            if i2 >= n then
+                i2 = i2 - n
+            end
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], d[i3 + 1]), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+            if i3 >= n then
+                i3 = i3 - n
+            end
+            d[i1 + 1] = low_bits(d[i1 + 1] + bits_xor(d[i2 + 1], turned(d[i3 + 1], 25)), 32)
+            i1 = i1 + 1
+            i2 = i2 + 1
+            i3 = i3 + 1
+        end
+    end
+end
+
+-- One sector, opened by CBC already, with the diffuser undone: the two halves, then the
+-- sector's own key (its place locked with the second key, twice) over every 32 bytes.
+function undiffused(k: Key, phys: whole, plain: list of byte) returns list of byte
+    var d: list of whole = []
+    for i from 0 to count(plain) div 4 - 1
+        add(change d, le32(plain, 4 * i))
+    end
+    undo_b(change d)
+    undo_a(change d)
+    var out: list of byte = []
+    for each w in d
+        add(change out, low_bits(w, 8))
+        add(change out, low_bits(shift_down(w, 8), 8))
+        add(change out, low_bits(shift_down(w, 16), 8))
+        add(change out, shift_down(w, 24))
+    end
+    var places: list of byte = []
+    eight(change places, phys)
+    eight(change places, 0)
+    eight(change places, phys)
+    for j from 1 to 7
+        add(change places, 0)
+    end
+    add(change places, 128)
+    var over = aes_locked(k.second, places)
+    while count(over) < count(out)
+        over = over & over
+    end
+    return bytes_xor(out, bytes_at(over, 1, count(out)))
+end
+
+-- Sectors that really are at byte `phys` on, opened.
+function opened(k: Key, phys: whole, raw: list of byte) returns list of byte
+    if k.method is 32772 or k.method is 32773 then
+        return opened_xts(k, phys, raw)
+    end
+    let plain = opened_cbc(k, phys, raw)
+    if k.method > 32769 then
+        return plain
+    end
+    return all_undiffused(k, phys, plain, 0, count(raw) div k.sector)
+end
+
+-- Some sectors (from one up to another) with the diffuser undone, by halves as `before`.
+function all_undiffused(k: Key, phys: whole, plain: list of byte, from: whole, upto: whole) returns list of byte
+    let ss = k.sector
+    if upto - from < 2 then
+        return undiffused(k, add64(phys, from * ss), bytes_at(plain, from * ss + 1, ss))
+    end
+    let middle = (from + upto) div 2
+    return all_undiffused(k, phys, plain, from, middle) & all_undiffused(k, phys, plain, middle, upto)
+end
+
+-- `long` bytes of the unlocked volume from byte `at` on, opened (nothing: the drive couldn't
+-- be read). `block`: how long the drive's blocks are.
+function read(k: Key, block: whole, at: whole, long: whole) returns maybe list of byte
+    let ss = k.sector
+    let a = at div ss * ss
+    let z = (at + long + ss - 1) div ss * ss
+    var out: list of byte = []
+    -- Runs of sectors that are next to each other where they really are.
+    var u = a
+    while u < z
+        if zeroed(k, u) then
+            var v = u + ss
+            while v < z and zeroed(k, v)
+                v = v + ss
+            end
+            out = out & noughts(v - u)
+            u = v
+            skip
+        end
+        let phys = place_of(k, u)
+        var v = u + ss
+        while v < z and not zeroed(k, v) and place_of(k, v) is add64(phys, v - u)
+            v = v + ss
+        end
+        if have raw = read_drive(mul64(div64(phys, block), block), v - u) then
+            if u is at and v - u is long then
+                -- (All that's asked for, as it nearly always is: handed on as it is.)
+                return opened(k, phys, raw)
+            end
+            out = out & opened(k, phys, raw)
+        else
+            return nothing
+        end
+        u = v
+    end
+    return bytes_at(out, at - a + 1, long)
+end
