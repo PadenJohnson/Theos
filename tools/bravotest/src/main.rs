@@ -2250,6 +2250,16 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // Fax pictures (25 December), by themselves. (`fax speed`: only how long a page takes;
+        // `FAX_ROUNDS=N`: how many pictures; `FAX_LOUD=1`: where the old Rust stopped, if it did.)
+        Some("fax") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => faxcheck::speed(),
+                _ => faxcheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // The Settings window's pages (25 December), by themselves. (`SETTINGS_ROUNDS=N`: how
         // many windows are made up; `SETTINGS_LOUD=1`: where the old Rust stopped, if it did.)
         Some("settings") => {
@@ -2885,6 +2895,7 @@ mod input;
 mod discs;
 mod bitlk;
 mod cdaudio;
+mod faxcheck;
 mod settingscheck;
 /// (The window's own kinds of things, and each made from what the part gives.)
 #[path = "../../../src/settingsacts.rs"]
@@ -3952,6 +3963,7 @@ fn parts_exact(score: &mut Score) {
     six::part(score, &folder, "audiocd");
     cdaudio::exact(score);
     settingscheck::exact(score);
+    faxcheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the
