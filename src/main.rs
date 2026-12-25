@@ -41,6 +41,7 @@ mod edid;
 mod bravo;
 #[allow(dead_code)]
 mod game;
+mod partrun;
 mod parts;
 mod places;
 mod holidays;
@@ -129,8 +130,11 @@ mod ehci;
 mod files;
 // Packing and unpacking (deflate, zlib): zip files, PNG, PDF, TIFF, the word list.
 mod flate;
+// (Letters, font files and filling shapes: shared with the separate apps, which use more of them.)
+#[allow(dead_code)]
 mod font;
 // Font files read: TrueType and OpenType (Theos's letters, and fonts inside PDFs), and CFF.
+#[allow(dead_code)]
 mod fontfile;
 mod frame;
 mod media;
@@ -190,8 +194,13 @@ mod nvme;
 mod nvidia;
 mod pci;
 mod vmd;
+/// (New PDF files only, for documents scanned: reading them is the docs program's.)
 #[allow(dead_code)]
-mod pdf;
+mod pdf {
+    pub mod ttf;
+    pub mod write;
+}
+#[allow(dead_code)]
 mod raster;
 mod phone;
 mod photos;

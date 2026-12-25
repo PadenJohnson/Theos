@@ -1,0 +1,1102 @@
+-- A PDF file, and the way round it (ISO 32000, 7.5): where each numbered thing is, by the
+-- file's own table of them or, when that's damaged, by looking through the whole file; the
+-- things, those packed many to a stream too; what's locked, opened; and the pages, each with
+-- what it takes over from the ones that hold it. A file of functions for `pdf.bravo`.
+
+use machine
+use "things"
+use "unpack"
+use "locks"
+
+-- A stretch of things' numbers in one of the file's tables of where they are: from which
+-- number, how many, and how it's kept. 0: lines of twenty bytes, from a place in the file; 1: a
+-- stream's rows of `wide` bytes in three numbers; 2: as they were read, one by one.
+record Section
+    first: whole
+    many: whole
+    kept: whole
+    place: whole
+    rows: list of byte
+    wide: list of whole
+    each_at: table of whole to whole
+end
+
+-- A stream with many things packed in it: their numbers and where in it each is.
+record Pack
+    numbers: list of whole
+    places: list of whole
+    bytes: list of byte
+end
+
+-- An open file. `found`: things found by looking through it, and where; `lock_at`: the number of
+-- the thing that says how it's locked (-1: none), which isn't locked itself; `had`: things asked
+-- for before; `asking`: those being read now (a damaged one may need itself).
+record File
+    data: list of byte
+    sections: list of Section
+    found: table of whole to whole
+    trailer: list of Pair
+    is_locked: truth
+    lock: Lock
+    lock_at: whole
+    packs: table of whole to Pack
+    had: table of whole to Thing
+    asking: list of whole
+end
+
+-- A page: its number (0: it has none), its dictionary, the resources it draws with, how big the
+-- paper is and what of it shows (left, bottom, right, top), and by how much it's turned.
+record Page
+    number: whole
+    about: list of Pair
+    resources: list of Pair
+    media: list of number
+    crop: list of number
+    turned: whole
+end
+
+-- What the kernel keeps of an open file: it, its pages, and what went by, for the log; or why it
+-- can't be opened.
+record Opened
+    file: File
+    pages: list of Page
+    said: list of text
+    problem: text
+end
+
+function opened(data: list of byte) returns Opened
+    var f = File(
+        data: data,
+        sections: [],
+        found: [:],
+        trailer: [],
+        is_locked: false,
+        lock: no_lock(),
+        lock_at: -1,
+        packs: [:],
+        had: [:],
+        asking: [],
+    )
+    var said: list of text = []
+    if first_of(data, "%PDF", 0, min(count(data), 1024)) < 0 then
+        return Opened(file: f, pages: [], said: said, problem: "it isn't a PDF file")
+    end
+    if not read_tables(change f) or not has_root(f) then
+        add(change said, "rebuilding the cross-reference table")
+        look_through(change f)
+    end
+    try set_lock(change f, change said) else
+        return Opened(file: f, pages: [], said: said, problem: problem)
+    end
+    var pages = pages_of(change f)
+    if count(pages) is 0 then
+        -- Maybe the table was wrong after all.
+        f.sections = []
+        f.found = [:]
+        f.had = [:]
+        add(change said, "no pages by its table: looking through it all")
+        look_through(change f)
+        pages = pages_of(change f)
+    end
+    if count(pages) is 0 then
+        return Opened(file: f, pages: [], said: said, problem: "no pages found in it")
+    end
+    add(change said, "{count(pages)} page(s)")
+    return Opened(file: f, pages: pages, said: said, problem: "")
+end
+
+function has_root(f: File) returns truth
+    if have r = entry(f.trailer, "Root") then
+        return true
+    end
+    return false
+end
+
+-- Where some letters first come, from one place up to another (-1: nowhere).
+function first_of(d: list of byte, letters: text, from: whole, upto: whole) returns whole
+    let b = bytes_of_text(letters)
+    let n = count(b)
+    let first = b[1]
+    for p from from + 1 to upto - n + 1
+        if d[p] is first then
+            var k = 2
+            while k <= n and d[p + k - 1] is b[k]
+                k = k + 1
+            end
+            if k > n then
+                return p - 1
+            end
+        end
+    end
+    return -1
+end
+
+-- Where they last come, from a place on.
+function last_of(d: list of byte, letters: text, from: whole) returns whole
+    var p = count(d) - count(bytes_of_text(letters))
+    while p >= from
+        if comes(d, p, letters) then
+            return p
+        end
+        p = p - 1
+    end
+    return -1
+end
+
+-- ---- the file's own tables ----------------------------------------------------------------------------
+
+-- The tables read, from the last one written back to the first (each says where the one before
+-- it is). False: there's none to begin with, or it's damaged.
+function read_tables(change f: File) returns truth
+    let last = last_of(f.data, "startxref", max(count(f.data) - 2048, 0))
+    if last < 0 then
+        return false
+    end
+    var r = reading(last + 9)
+    var at = 0
+    if have t = thing(f.data, change r, 0) then
+        at = whole_only(t) or else 0
+    end
+    var been: list of whole = []
+    while at > 0 and at < count(f.data) and not contains(been, at) and count(been) < 100
+        add(change been, at)
+        var here: list of Pair = []
+        if have t = read_table(change f, at) then
+            here = t
+        else
+            return count(been) > 1
+        end
+        if count(been) is 1 then
+            f.trailer = here
+        end
+        -- (A file for old programs and new has both kinds.)
+        if have x = number_under(here, "XRefStm") then
+            let also = read_table(change f, x)
+        end
+        at = number_under(here, "Prev") or else 0
+    end
+    return count(been) > 0
+end
+
+function whole_only(t: Thing) returns maybe whole
+    when t
+        is whole_one(n)
+            return n
+        else
+            return nothing
+    end
+end
+
+function number_under(pairs: list of Pair, key: text) returns maybe whole
+    if have t = entry(pairs, key) then
+        return whole_only(t)
+    end
+    return nothing
+end
+
+-- One table, or a stream that is one; what it says at its end (nothing: it's damaged). What's in
+-- a newer one, read before, stands: the lookers-up take the first that says.
+function read_table(change f: File, at: whole) returns maybe list of Pair
+    if at < 0 or at > count(f.data) then
+        return nothing
+    end
+    var r = reading(past_white(f.data, at))
+    if comes(f.data, r.at, "xref") then
+        r.at = r.at + 4
+        while true
+            r.at = past_white(f.data, r.at)
+            if comes(f.data, r.at, "trailer") then
+                r.at = r.at + 7
+                if have t = thing(f.data, change r, 0) then
+                    when t
+                        is lookup(pairs)
+                            return pairs
+                        else
+                            return nothing
+                    end
+                end
+                return nothing
+            end
+            let first = next_whole(f.data, change r)
+            let many = next_whole(f.data, change r)
+            if have a = first then
+                if have n = many then
+                    if not read_lines(change f, change r, low_bits(a, 32), low_bits(max(n, 0), 32)) then
+                        return nothing
+                    end
+                    skip
+                end
+            end
+            return nothing
+        end
+    end
+    return read_stream_table(change f, at)
+end
+
+function next_whole(d: list of byte, change r: Reading) returns maybe whole
+    if have t = thing(d, change r, 0) then
+        return whole_only(t)
+    end
+    return nothing
+end
+
+-- The lines of a table: twenty bytes each, as the standard has them, and then none is read until
+-- it's wanted; or, where they aren't, one by one.
+function read_lines(change f: File, change r: Reading, first: whole, many: whole) returns truth
+    let from = past_white(f.data, r.at)
+    if many > 0 and lines_are_plain(f.data, from, many) then
+        add(
+            change f.sections,
+            Section(
+                first: first,
+                many: many,
+                kept: 0,
+                place: from,
+                rows: [],
+                wide: [],
+                each_at: [:],
+            ),
+        )
+        r.at = from + many * 20
+        return true
+    end
+    var each_at: table of whole to whole = [:]
+    var fine = true
+    var i = 0
+    while i < many and fine
+        let place = next_whole(f.data, change r)
+        let generation = next_whole(f.data, change r)
+        fine = false
+        if have at = place then
+            if have g = generation then
+                fine = true
+                next(f.data, change r)
+                if r.came is 2 and starts_with(r.word, "n") and at > 0 then
+                    each_at[i] = at
+                end
+            end
+        end
+        i = i + 1
+    end
+    add(
+        change f.sections,
+        Section(first: first, many: many, kept: 2, place: 0, rows: [], wide: [], each_at: each_at),
+    )
+    return fine
+end
+
+-- Whether lines are as they should be, all of them: ten figures, a space, five figures, a space, n
+-- or f, and two bytes of white space.
+function lines_are_plain(d: list of byte, from: whole, many: whole) returns truth
+    if from + many * 20 > count(d) then
+        return false
+    end
+    var at = from
+    repeat many times
+        for k from 1 to 10
+            if d[at + k] < 48 or d[at + k] > 57 then
+                return false
+            end
+        end
+        for k from 12 to 16
+            if d[at + k] < 48 or d[at + k] > 57 then
+                return false
+            end
+        end
+        if d[at + 11] is not 32 or d[at + 17] is not 32 then
+            return false
+        end
+        if d[at + 18] is not 110 and d[at + 18] is not 102 then
+            return false
+        end
+        if d[at + 19] is not 32 and d[at + 19] is not 13 or d[at + 20] is not 10 and d[at + 20] is not 13 then
+            return false
+        end
+        at = at + 20
+    end
+    return true
+end
+
+-- A table kept as a stream: rows of three numbers, each so many bytes, for stretches of things'
+-- numbers.
+function read_stream_table(change f: File, at: whole) returns maybe list of Pair
+    let here = numbered_at(change f, at, -1)
+    when here.thing
+        is stream(about, place, long)
+            if not says(about, "Type", "XRef") then
+                return nothing
+            end
+            let rows = unpacked_by(about, bytes_at(f.data, place + 1, long)).bytes
+            var wide: list of whole = []
+            for each w in items_under(about, "W")
+                add(change wide, min(max(whole_of(w) or else 0, 0), 8))
+            end
+            if count(wide) < 3 then
+                return nothing
+            end
+            var stretches: list of whole = []
+            if have index = entry(about, "Index") then
+                when index
+                    is row(items)
+                        for each t in items
+                            add(change stretches, whole_of(t) or else 0)
+                        end
+                    else
+                        stretches = [0, said(about, "Size", 0)]
+                end
+            else
+                stretches = [0, said(about, "Size", 0)]
+            end
+            let long_row = wide[1] + wide[2] + wide[3]
+            var from = 0
+            for k from 1 to count(stretches) - 1 step 2
+                var many = max(stretches[k + 1], 0)
+                if long_row is 0 then
+                    many = 0
+                else
+                    many = min(many, max(count(rows) - from, 0) div long_row)
+                end
+                if many > 0 then
+                    add(
+                        change f.sections,
+                        Section(
+                            first: low_bits(stretches[k], 32),
+                            many: many,
+                            kept: 1,
+                            place: from,
+                            rows: rows,
+                            wide: wide,
+                            each_at: [:],
+                        ),
+                    )
+                end
+                from = from + many * long_row
+            end
+            return about
+        else
+            return nothing
+    end
+end
+
+-- What's in the row a dictionary has under a name (none: there's no such row).
+function items_under(pairs: list of Pair, key: text) returns list of Thing
+    if have t = entry(pairs, key) then
+        when t
+            is row(items)
+                return items
+            else
+                return []
+        end
+    end
+    return []
+end
+
+-- Where a thing is: nowhere (nothing in the row), at a place in the file (one number), or in a
+-- pack (which, and as which in it).
+function where_is(f: File, number: whole) returns list of whole
+    if have p = f.found[number] then
+        return [p]
+    end
+    for each s in f.sections
+        let i = low_bits(number - s.first, 32)
+        if i < s.many then
+            if s.kept is 0 then
+                let at = s.place + i * 20
+                if f.data[at + 18] is 110 then
+                    var p = 0
+                    for k from 1 to 10
+                        p = p * 10 + f.data[at + k] - 48
+                    end
+                    if p > 0 then
+                        return [p]
+                    end
+                end
+            else if s.kept is 2 then
+                if have p = s.each_at[i] then
+                    return [p]
+                end
+            else
+                let at = s.place + i * (s.wide[1] + s.wide[2] + s.wide[3])
+                var kind = 1
+                if s.wide[1] > 0 then
+                    kind = big(s.rows, at, s.wide[1])
+                end
+                let a = big(s.rows, at + s.wide[1], s.wide[2])
+                if kind is 1 and a is not 0 then
+                    return [a]
+                else if kind is 2 then
+                    return [
+                        low_bits(a, 32),
+                        low_bits(big(s.rows, at + s.wide[1] + s.wide[2], s.wide[3]), 32),
+                    ]
+                end
+            end
+        end
+    end
+    return []
+end
+
+-- So many bytes as a number, the highest first.
+function big(d: list of byte, at: whole, n: whole) returns whole
+    var v = 0
+    for k from at + 1 to at + n
+        v = bits_or(shift_left(v, 8), d[k])
+    end
+    return v
+end
+
+-- ---- looking through a damaged file -------------------------------------------------------------------------
+
+-- Every "12 0 obj" in the file, the later ones standing; and what the file says of itself: at the
+-- last "trailer", or in the stream of a table, or by finding the thing that has the pages.
+function look_through(change f: File)
+    let d = f.data
+    var at = 0
+    while true
+        let k = first_of(d, " obj", at, count(d))
+        if k < 0 then
+            leave
+        end
+        at = k + 4
+        -- Back over the generation, a space, and the number.
+        var g = k
+        while g > 0 and d[g] >= 48 and d[g] <= 57
+            g = g - 1
+        end
+        if g is k or g is 0 or d[g] is not 32 then
+            skip
+        end
+        var s = g - 1
+        while s > 0 and d[s] >= 48 and d[s] <= 57
+            s = s - 1
+        end
+        if s is g - 1 or s > 0 and kinds[d[s] + 1] is not white and kinds[d[s] + 1] is not sign then
+            skip
+        end
+        var number = 0
+        for p from s + 1 to g - 1
+            number = min(number * 10 + d[p] - 48, 4294967296)
+        end
+        if number > 0 and number < 4294967296 then
+            f.found[number] = s
+        end
+    end
+    let last = last_of(d, "trailer", 0)
+    if last >= 0 then
+        var r = reading(last + 7)
+        if have t = thing(d, change r, 0) then
+            when t
+                is lookup(pairs)
+                    if have root = entry(pairs, "Root") then
+                        f.trailer = pairs
+                    end
+                else
+                    r.word = ""
+            end
+        end
+    end
+    if has_root(f) then
+        return
+    end
+    for each number in numbers_of(f)
+        if have about = pairs_of(object(change f, number)) then
+            if says(about, "Type", "XRef") then
+                if have root = entry(about, "Root") then
+                    f.trailer = about
+                    return
+                end
+            end
+            if says(about, "Type", "Catalog") then
+                set_entry(change f.trailer, "Root", other(number, 0))
+            end
+        end
+    end
+end
+
+-- The numbers of all the things there are, in order.
+function numbers_of(f: File) returns list of whole
+    var out = keys(f.found)
+    for each s in f.sections
+        for i from 0 to s.many - 1
+            let number = low_bits(s.first + i, 32)
+            if count(where_is(f, number)) > 0 then
+                add(change out, number)
+            end
+        end
+    end
+    sort(change out)
+    var once: list of whole = []
+    for each n in out
+        if count(once) is 0 or once[count(once)] is not n then
+            add(change once, n)
+        end
+    end
+    return once
+end
+
+function set_entry(change pairs: list of Pair, key: text, value: Thing)
+    for each change p in pairs
+        if p.key is key then
+            p.value = value
+            return
+        end
+    end
+    add(change pairs, Pair(key: key, value: value))
+end
+
+-- ---- things by their numbers -------------------------------------------------------------------------------------
+
+-- What's at a place in the file: whether there's a numbered thing at all, its number and
+-- generation, and it.
+record Numbered
+    there: truth
+    number: whole
+    generation: whole
+    thing: Thing
+end
+
+-- "12 0 obj ... endobj", read at a place; `want`: only if it's this one (-1: any).
+function numbered_at(change f: File, at: whole, want: whole) returns Numbered
+    let none = Numbered(there: false, number: 0, generation: 0, thing: nought)
+    if at < 0 or at >= count(f.data) then
+        return none
+    end
+    var r = reading(at)
+    let number = plain_whole(f.data, change r)
+    if number is -1 then
+        return none
+    end
+    let generation = plain_whole(f.data, change r)
+    if generation is -1 then
+        return none
+    end
+    next(f.data, change r)
+    if r.came is not 2 or r.word is not "obj" or want >= 0 and low_bits(number, 32) is not want then
+        return none
+    end
+    let t = thing(f.data, change r, 0) or else nought
+    var out = Numbered(
+        there: true,
+        number: number,
+        generation: low_bits(max(generation, 0), 16),
+        thing: t,
+    )
+    when t
+        is lookup(about)
+            next(f.data, change r)
+            if r.came is 2 and r.word is "stream" then
+                var from = r.at
+                if from < count(f.data) and f.data[from + 1] is 13 then
+                    from = from + 1
+                end
+                if from < count(f.data) and f.data[from + 1] is 10 then
+                    from = from + 1
+                end
+                out.thing = stream(about, from, stream_long(change f, about, from, want))
+            end
+        else
+            return out
+    end
+    return out
+end
+
+-- The next thing, a whole number and nothing more (-1: it isn't one, or is below nought, which no
+-- number of a thing is).
+function plain_whole(d: list of byte, change r: Reading) returns whole
+    next(d, change r)
+    if r.came is 1 then
+        return max(whole_only(r.thing) or else -1, -1)
+    end
+    return -1
+end
+
+-- How long a stream is: as it says, when "endstream" follows there; else up to where that comes.
+function stream_long(change f: File, about: list of Pair, from: whole, want: whole) returns whole
+    var long = -1
+    if have t = entry(about, "Length") then
+        when t
+            is whole_one(n)
+                long = n
+            is other(number, generation)
+                if number is not want then
+                    long = whole_only(object(change f, number)) or else -1
+                end
+            else
+                long = -1
+        end
+    end
+    let n = count(f.data)
+    if long >= 0 and long <= n - from then
+        if first_of(f.data, "endstream", from + long, min(from + long + 32, n)) >= 0 then
+            return long
+        end
+    end
+    var ends = first_of(f.data, "endstream", from, n)
+    if ends < 0 then
+        ends = n
+    end
+    while ends > from and (f.data[ends] is 13 or f.data[ends] is 10)
+        ends = ends - 1
+    end
+    return max(ends - from, 0)
+end
+
+-- A thing by its number (nought: there's no such thing).
+function object(change f: File, number: whole) returns Thing
+    if have t = f.had[number] then
+        return t
+    end
+    -- (Being read already: a damaged one that needs itself.)
+    if contains(f.asking, number) or count(f.asking) > 50 then
+        return nought
+    end
+    add(change f.asking, number)
+    let t = object_there(change f, number)
+    remove(change f.asking, count(f.asking))
+    -- (Not every page of a long book: what's asked for again and again is asked for soon.)
+    if count(f.had) >= 2000 then
+        f.had = [:]
+    end
+    f.had[number] = t
+    return t
+end
+
+function object_there(change f: File, number: whole) returns Thing
+    let place = where_is(f, number)
+    if count(place) is 0 then
+        return nought
+    end
+    if count(place) is 2 then
+        return packed_thing(change f, place[1], place[2], number)
+    end
+    let here = numbered_at(change f, place[1], number)
+    if not here.there then
+        return nought
+    end
+    if f.is_locked and number is not f.lock_at then
+        return without_lock(f, here.thing, number, here.generation)
+    end
+    return here.thing
+end
+
+-- A thing with its texts, and a stream's bytes, unlocked.
+function without_lock(f: File, t: Thing, number: whole, generation: whole) returns Thing
+    when t
+        is words(b)
+            return words(unlocked_bytes(f.lock, b, number, generation, f.lock.texts))
+        is row(items)
+            var out: list of Thing = []
+            for each i in items
+                add(change out, without_lock(f, i, number, generation))
+            end
+            return row(out)
+        is lookup(pairs)
+            return lookup(pairs_without_lock(f, pairs, number, generation))
+        is stream(about, place, long)
+            let open_about = pairs_without_lock(f, about, number, generation)
+            if f.lock.streams is 0 or says(about, "Type", "XRef") or says(about, "Filter", "Crypt") then
+                return stream(open_about, place, long)
+            end
+            let b = bytes_at(f.data, place + 1, long)
+            return unlocked(
+                open_about,
+                unlocked_bytes(f.lock, b, number, generation, f.lock.streams),
+            )
+        else
+            return t
+    end
+end
+
+function pairs_without_lock(f: File, pairs: list of Pair, number: whole, generation: whole) returns list of Pair
+    var out: list of Pair = []
+    for each p in pairs
+        add(change out, Pair(key: p.key, value: without_lock(f, p.value, number, generation)))
+    end
+    return out
+end
+
+-- A thing packed in a stream with others: as which of them, or wherever it is there.
+function packed_thing(change f: File, pack: whole, which: whole, number: whole) returns Thing
+    if not has(f.packs, pack) then
+        let t = object(change f, pack)
+        if not is_stream(t) then
+            return nought
+        end
+        let about = pairs_of(t) or else []
+        f.packs[pack] = pack_of(about, unpacked_by(about, stream_bytes(f, t)).bytes)
+    end
+    if have p = f.packs[pack] then
+        var k = which + 1
+        if k > count(p.numbers) or p.numbers[k] is not number then
+            k = find(p.numbers, number) or else 0
+        end
+        if k > 0 and p.places[k] >= 0 and p.places[k] < count(p.bytes) then
+            var r = reading(p.places[k])
+            return thing(p.bytes, change r, 0) or else nought
+        end
+    end
+    return nought
+end
+
+function pack_of(about: list of Pair, b: list of byte) returns Pack
+    var out = Pack(numbers: [], places: [], bytes: b)
+    let first = max(said(about, "First", 0), 0)
+    var r = reading(0)
+    repeat min(max(said(about, "N", 0), 0), 1000000) times
+        let number = next_whole(b, change r)
+        let place = next_whole(b, change r)
+        if have n = number then
+            if have p = place then
+                add(change out.numbers, low_bits(n, 32))
+                add(change out.places, first + p)
+                skip
+            end
+        end
+        leave
+    end
+    return out
+end
+
+function is_stream(t: Thing) returns truth
+    when t
+        is stream(about, place, long)
+            return true
+        is unlocked(about, b)
+            return true
+        else
+            return false
+    end
+end
+
+-- A stream's bytes as they're packed.
+function stream_bytes(f: File, t: Thing) returns list of byte
+    when t
+        is stream(about, place, long)
+            return bytes_at(f.data, place + 1, long)
+        is unlocked(about, b)
+            return b
+        else
+            return []
+    end
+end
+
+-- Followed to what it refers to.
+function followed(change f: File, t: Thing) returns Thing
+    var now = t
+    repeat 16 times
+        when now
+            is other(number, generation)
+                now = object(change f, number)
+            else
+                return now
+        end
+    end
+    return nought
+end
+
+function under(change f: File, pairs: list of Pair, key: text) returns Thing
+    if have t = entry(pairs, key) then
+        return followed(change f, t)
+    end
+    return nought
+end
+
+-- ---- its lock ---------------------------------------------------------------------------------------------------------
+
+function set_lock(change f: File, change said_so: list of text) can fail
+    var about: list of Pair = []
+    if have t = entry(f.trailer, "Encrypt") then
+        when t
+            is other(number, generation)
+                f.lock_at = number
+            else
+                f.lock_at = -1
+        end
+        if have a = pairs_of(followed(change f, t)) then
+            about = a
+        else
+            return
+        end
+    else
+        return
+    end
+    if not says(about, "Filter", "Standard") then
+        fail "it's protected in a way Theos can't open"
+    end
+    let version = said(about, "V", 0)
+    let revision = said(about, "R", 2)
+    var texts = 1
+    var streams = 1
+    var bits = said(about, "Length", 40)
+    if version >= 4 then
+        let ways = pairs_of(under(change f, about, "CF")) or else []
+        let a = way_of(ways, name_under(about, "StrF"))
+        let b = way_of(ways, name_under(about, "StmF"))
+        texts = a[1]
+        streams = b[1]
+        bits = max(max(a[2], b[2]), 40)
+    end
+    var id: list of byte = []
+    let ids = items_under(f.trailer, "ID")
+    if count(ids) > 0 then
+        id = words_of(ids[1])
+    end
+    var all_of_it = true
+    if have t = entry(about, "EncryptMetadata") then
+        when t
+            is yes_or_no(it_is)
+                all_of_it = it_is
+            else
+                all_of_it = true
+        end
+    end
+    let terms = Terms(
+        revision: revision,
+        bits: bits,
+        owner: words_under(about, "O"),
+        user: words_under(about, "U"),
+        user_key: words_under(about, "UE"),
+        may: said(about, "P", -1),
+        id: id,
+        all_of_it: all_of_it,
+        texts: texts,
+        streams: streams,
+    )
+    if have lock = lock_of(terms) then
+        f.lock = lock
+        f.is_locked = true
+        f.had = [:]
+        add(change said_so, "encrypted (V{version} R{revision}), opened without a password")
+    else
+        fail "it needs a password to open"
+    end
+end
+
+function name_under(pairs: list of Pair, key: text) returns maybe text
+    if have t = entry(pairs, key) then
+        when t
+            is named(n)
+                return n
+            else
+                return nothing
+        end
+    end
+    return nothing
+end
+
+function words_of(t: Thing) returns list of byte
+    when t
+        is words(b)
+            return b
+        else
+            return []
+    end
+end
+
+function words_under(pairs: list of Pair, key: text) returns list of byte
+    if have t = entry(pairs, key) then
+        return words_of(t)
+    end
+    return []
+end
+
+-- One of the ways of locking a file names: 0 none, 1 RC4, 2 AES; and its key's bits.
+function way_of(ways: list of Pair, name: maybe text) returns list of whole
+    if have n = name then
+        if n is not "Identity" then
+            if have t = entry(ways, n) then
+                let about = pairs_of(t) or else []
+                if says(about, "CFM", "AESV2") then
+                    return [2, 128]
+                else if says(about, "CFM", "AESV3") then
+                    return [2, 256]
+                else if says(about, "CFM", "V2") then
+                    let long = said(about, "Length", 128)
+                    if long <= 32 then
+                        return [1, long * 8]
+                    end
+                    return [1, long]
+                end
+            end
+        end
+    end
+    return [0, 0]
+end
+
+-- ---- its pages ----------------------------------------------------------------------------------------------------------
+
+function pages_of(change f: File) returns list of Page
+    var out: list of Page = []
+    var been: table of whole to truth = [:]
+    let root = pairs_of(under(change f, f.trailer, "Root")) or else []
+    if have t = entry(root, "Pages") then
+        let begins = Page(number: 0, about: [], resources: [], media: [], crop: [], turned: 0)
+        gather(change f, t, begins, change out, change been, 0)
+    end
+    return out
+end
+
+-- A page, or a bundle of them and of other bundles; `from`: what it takes over where it doesn't
+-- say for itself.
+function gather(change f: File, t: Thing, from: Page, change out: list of Page, change been: table of whole to truth, deep: whole)
+    if deep > 40 or count(out) > 20000 then
+        return
+    end
+    var here = from
+    here.number = 0
+    when t
+        is other(number, generation)
+            here.number = number
+        else
+            here.number = 0
+    end
+    if here.number is not 0 then
+        if has(been, here.number) then
+            return
+        end
+        been[here.number] = true
+    end
+    var about: list of Pair = []
+    if have a = pairs_of(followed(change f, t)) then
+        about = a
+    else
+        return
+    end
+    here.about = about
+    when under(change f, about, "Resources")
+        is lookup(pairs)
+            here.resources = pairs
+        else
+            here.resources = from.resources
+    end
+    here.media = box_under(change f, about, "MediaBox", from.media)
+    here.crop = box_under(change f, about, "CropBox", from.crop)
+    if have turn = whole_of(under(change f, about, "Rotate")) then
+        here.turned = low_bits(turn + 2147483648, 32) - 2147483648
+    end
+    var bundle = says(about, "Type", "Pages")
+    if have kids = entry(about, "Kids") then
+        bundle = bundle or not says(about, "Type", "Page")
+    end
+    if bundle then
+        when under(change f, about, "Kids")
+            is row(items)
+                for each i in items
+                    gather(change f, i, here, change out, change been, deep + 1)
+                end
+            else
+                return
+        end
+        return
+    end
+    if count(here.media) is 0 then
+        here.media = [0.0, 0.0, 612.0, 792.0]
+    end
+    let m = here.media
+    -- What shows can't stick out of the paper.
+    var c = here.crop
+    if count(c) is 0 then
+        c = m
+    end
+    c = [max(c[1], m[1]), max(c[2], m[2]), min(c[3], m[3]), min(c[4], m[4])]
+    if rounded32(c[3] - c[1]) < 1.0 or rounded32(c[4] - c[2]) < 1.0 then
+        c = m
+    end
+    here.crop = c
+    here.turned = here.turned mod 360
+    add(change out, here)
+end
+
+-- A box: left, bottom, right and top, whichever way round it's said.
+function box_under(change f: File, about: list of Pair, key: text, usual: list of number) returns list of number
+    when under(change f, about, key)
+        is row(items)
+            if count(items) < 4 then
+                return usual
+            end
+            var v: list of number = []
+            for k from 1 to 4
+                add(change v, amount_of(items[k]))
+            end
+            return [min(v[1], v[3]), min(v[2], v[4]), max(v[1], v[3]), max(v[2], v[4])]
+        else
+            return usual
+    end
+end
+
+function amount_of(t: Thing) returns number
+    when t
+        is whole_one(n)
+            return rounded32(number(n))
+        is number_one(x)
+            return rounded32(x)
+        else
+            return 0.0
+    end
+end
+
+-- Its title ("": it has none).
+function title(change f: File) returns text
+    let about = pairs_of(under(change f, f.trailer, "Info")) or else []
+    let t = words_as_text(words_of(under(change f, about, "Title")))
+    if trim(t) is "" then
+        return ""
+    end
+    return t
+end
+
+-- Words for people: UTF-16 after its mark, UTF-8 after its, or a letter for each byte.
+function words_as_text(b: list of byte) returns text
+    if count(b) >= 2 and b[1] is 254 and b[2] is 255 then
+        var out: list of byte = []
+        var k = 3
+        while k + 1 <= count(b)
+            var c = b[k] * 256 + b[k + 1]
+            k = k + 2
+            if c >= 55296 and c < 57344 then
+                var low = 0
+                if c < 56320 and k + 1 <= count(b) then
+                    low = b[k] * 256 + b[k + 1]
+                end
+                if low >= 56320 and low < 57344 then
+                    c = 65536 + (c - 55296) * 1024 + low - 56320
+                    k = k + 2
+                else
+                    -- (Half a letter.)
+                    c = 63
+                end
+            end
+            put_letter(change out, c)
+        end
+        if count(out) is 0 then
+            return ""
+        end
+        return text_at(out, 1, count(out))
+    end
+    if count(b) >= 3 and b[1] is 239 and b[2] is 187 and b[3] is 191 then
+        if count(b) is 3 then
+            return ""
+        end
+        return text_at(b, 4, count(b) - 3)
+    end
+    return letters_of(b)
+end
+
+-- A letter in UTF-8.
+function put_letter(change out: list of byte, c: whole)
+    if c < 128 then
+        add(change out, c)
+    else if c < 2048 then
+        add(change out, 192 + c div 64)
+        add(change out, 128 + c mod 64)
+    else if c < 65536 then
+        add(change out, 224 + c div 4096)
+        add(change out, 128 + c div 64 mod 64)
+        add(change out, 128 + c mod 64)
+    else
+        add(change out, 240 + c div 262144)
+        add(change out, 128 + c div 4096 mod 64)
+        add(change out, 128 + c div 64 mod 64)
+        add(change out, 128 + c mod 64)
+    end
+end

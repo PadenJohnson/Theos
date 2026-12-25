@@ -1,0 +1,670 @@
+-- A PDF file written from pages of others, in any order and turned, photos as pages of their
+-- own, and what was added on top of each (words, drawing, highlights). A page's things are
+-- copied as they are, whatever they are, so everything on it (fonts, pictures, forms) comes
+-- along unchanged. A file of functions for `pdf.bravo`, asked by `src/pdf/edit.rs`.
+
+use machine
+use "things"
+use "document"
+
+-- A page to be written: from which of the files (from 1; 0: a photo), and as which of its pages,
+-- or which of the photos; by how much it's turned further; and what was added on top.
+record Sheet
+    file: whole
+    which: whole
+    turned: whole
+    added: list of Added
+end
+
+-- Something added: 1 words (at `places`' two numbers), 2 ink (strokes, `strokes` saying how many
+-- points each has), 3 a highlight (its corners). How tall the words are or how wide the ink.
+record Added
+    kind: whole
+    colour: whole
+    size: number
+    places: list of number
+    strokes: list of whole
+    letters: text
+end
+
+-- A photo: a JPEG as it is, or its dots packed by deflate; how many dots, whether it's grey; and
+-- the paper's width and height and where it lies on it (left, bottom, width, height).
+record Photo
+    jpeg: truth
+    bytes: list of byte
+    wide: whole
+    tall: whole
+    grey: truth
+    lies: list of number
+end
+
+-- What's written: rows of bytes, some of them a stretch of one of the files (from 1; 0: `bytes`).
+record Piece
+    bytes: list of byte
+    file: whole
+    place: whole
+    long: whole
+end
+
+-- The new file's things so far (the first is number 1); which of them is the list of pages, the
+-- font of words that are added, and the light highlights are drawn in.
+record Writing
+    things: list of list of Piece
+    pages_at: whole
+    font_at: whole
+    light_at: whole
+end
+
+-- The things copied from one of the files: their old numbers and new, those still to be copied,
+-- and the pages that are written, whose links to each other still work.
+record Copying
+    file: whole
+    numbers: table of whole to whole
+    waiting: list of whole
+    pages: table of whole to whole
+end
+
+function plain(t: text) returns Piece
+    return bare(bytes_of_text(t))
+end
+
+function bare(b: list of byte) returns Piece
+    return Piece(bytes: b, file: 0, place: 0, long: count(b))
+end
+
+function put_thing(change w: Writing, pieces: list of Piece) returns whole
+    add(change w.things, pieces)
+    return count(w.things)
+end
+
+function saved(files: list of File, sheets: list of Sheet, photos: list of Photo, title: text, titled: truth) returns list of Piece
+    var fs = files
+    var w = Writing(things: [], pages_at: 0, font_at: 0, light_at: 0)
+    w.pages_at = put_thing(change w, [])
+    let font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+    w.font_at = put_thing(change w, [plain(font)])
+    w.light_at = put_thing(change w, [plain("<< /Type /ExtGState /ca 0.4 /BM /Multiply >>")])
+    -- The pages numbered first, so that links between those kept still work.
+    var copies: list of Copying = []
+    var theirs: list of list of Page = []
+    for k from 1 to count(files)
+        add(change copies, Copying(file: k, numbers: [:], waiting: [], pages: [:]))
+        add(change theirs, pages_of(change fs[k]))
+    end
+    var mine: list of whole = []
+    var from: list of Page = []
+    for each s in sheets
+        let at = put_thing(change w, [])
+        add(change mine, at)
+        var page = no_page()
+        if s.file > 0 then
+            page = theirs[s.file][s.which]
+            if page.number is not 0 and not has(copies[s.file].pages, page.number) then
+                copies[s.file].pages[page.number] = at
+            end
+        end
+        add(change from, page)
+    end
+    for k from 1 to count(sheets)
+        let s = sheets[k]
+        let over = over_the_page(s.added)
+        if s.file > 0 then
+            var c = copies[s.file]
+            w.things[mine[k]] = copied_page(
+                change w,
+                change fs[s.file],
+                change c,
+                from[k],
+                s.turned,
+                over,
+            )
+            copy_waiting(change w, change fs[s.file], change c)
+            copies[s.file] = c
+        else
+            w.things[mine[k]] = photo_page(change w, photos[s.which], s.turned, over)
+        end
+    end
+    var kids = ""
+    for each m in mine
+        kids = "{kids}{m} 0 R "
+    end
+    w.things[w.pages_at] = [plain("<< /Type /Pages /Kids [{kids}] /Count {count(mine)} >>")]
+    let root = put_thing(change w, [plain("<< /Type /Catalog /Pages {w.pages_at} 0 R >>")])
+    var name = ""
+    if titled then
+        name = " /Title {in_hex(utf16_of(title))}"
+    end
+    let info = put_thing(change w, [plain("<< /Producer (Theos){name} >>")])
+    return all_of_it(w, root, info)
+end
+
+function no_page() returns Page
+    return Page(number: 0, about: [], resources: [], media: [], crop: [], turned: 0)
+end
+
+-- The things in a row, and the table of where each is.
+function all_of_it(w: Writing, root: whole, info: whole) returns list of Piece
+    var out: list of Piece = [bare(bytes_of_text("%PDF-1.7\n%") & bytes([226, 227, 207, 211, 10]))]
+    var at = out[1].long
+    var places: list of whole = []
+    for k from 1 to count(w.things)
+        add(change places, at)
+        let head = plain("{k} 0 obj\n")
+        add(change out, head)
+        at = at + head.long
+        for each p in w.things[k]
+            add(change out, p)
+            at = at + p.long
+        end
+        let foot = plain("\nendobj\n")
+        add(change out, foot)
+        at = at + foot.long
+    end
+    var lines: list of text = ["xref\n0 {count(places) + 1}\n0000000000 65535 f \n"]
+    for each p in places
+        add(change lines, "{part(text(10000000000 + p), 2, 11)} 00000 n \n")
+    end
+    add(
+        change lines,
+        "trailer\n<< /Size {count(places) + 1} /Root {root} 0 R /Info {info} 0 R >>\nstartxref\n{at}\n%%EOF\n",
+    )
+    add(change out, plain(join(lines, "")))
+    return out
+end
+
+-- ---- a page copied -----------------------------------------------------------------------------
+
+function copied_page(change w: Writing, change f: File, change c: Copying, page: Page, turned: whole, over: text) returns list of Piece
+    var about = without(without(page.about, "Parent"), "StructParents")
+    set_entry(change about, "Resources", lookup(page.resources))
+    set_entry(change about, "MediaBox", numbers_row(page.media))
+    set_entry(change about, "CropBox", numbers_row(page.crop))
+    set_entry(change about, "Rotate", whole_one((page.turned + turned) mod 360))
+    -- (Its things are numbered in the order they come in it, what was added after them.)
+    let numbered = as_text(change w, change f, change c, lookup(about))
+    var lines: list of text = ["<< /Parent {w.pages_at} 0 R"]
+    if over is not "" then
+        -- What was added goes after the page's own drawing, which is kept to itself (q, Q), so
+        -- that nothing it leaves set changes ours. Our font and light go with its own.
+        let q = put_stream(change w, "q\n")
+        let mine = put_stream(change w, "Q\n{over}")
+        var resources = page.resources
+        var fonts = pairs_there(change f, resources, "Font")
+        set_entry(change fonts, "TheosF", other(-w.font_at, 0))
+        set_entry(change resources, "Font", lookup(fonts))
+        var states = pairs_there(change f, resources, "ExtGState")
+        set_entry(change states, "TheosHL", other(-w.light_at, 0))
+        set_entry(change resources, "ExtGState", lookup(states))
+        let said = as_text(change w, change f, change c, lookup(resources))
+        var contents = "[{q} 0 R "
+        for each t in drawings(change f, page.about)
+            let one = as_text(change w, change f, change c, t)
+            if one is not "null" or is_row_of(change f, page.about) then
+                contents = "{contents}{one} "
+            end
+        end
+        about = without(without(about, "Resources"), "Contents")
+        put_pairs(change lines, change w, change f, change c, about)
+        add(change lines, " /Resources {said} /Contents {contents}{mine} 0 R] >>")
+    else
+        put_pairs(change lines, change w, change f, change c, about)
+        add(change lines, " >>")
+    end
+    return [plain(join(lines, ""))]
+end
+
+-- What a page is drawn by: one stream, or several in a row.
+function drawings(change f: File, about: list of Pair) returns list of Thing
+    if have t = entry(about, "Contents") then
+        when t
+            is row(items)
+                return items
+            is other(number, generation)
+                when object(change f, number)
+                    is row(items)
+                        return items
+                    else
+                        return [t]
+                end
+            else
+                return []
+        end
+    end
+    return []
+end
+
+-- Whether it's several (one that's missing is said to be nothing then; else it's left out).
+function is_row_of(change f: File, about: list of Pair) returns truth
+    if have t = entry(about, "Contents") then
+        when t
+            is row(items)
+                return true
+            is other(number, generation)
+                when object(change f, number)
+                    is row(items)
+                        return true
+                    else
+                        return false
+                end
+            else
+                return false
+        end
+    end
+    return false
+end
+
+function pairs_there(change f: File, pairs: list of Pair, key: text) returns list of Pair
+    when under(change f, pairs, key)
+        is lookup(p)
+            return p
+        else
+            return []
+    end
+end
+
+function without(pairs: list of Pair, key: text) returns list of Pair
+    return (from p in pairs where p.key is not key)
+end
+
+function numbers_row(l: list of number) returns Thing
+    var out: list of Thing = []
+    for each x in l
+        add(change out, number_one(x))
+    end
+    return row(out)
+end
+
+-- A thing of the old file by its new number (0: it's not to be copied: another page, or the
+-- old file's own list of them; or there's no such thing).
+function new_number(change w: Writing, change f: File, change c: Copying, number: whole) returns whole
+    if have n = c.pages[number] then
+        return n
+    end
+    if have n = c.numbers[number] then
+        return n
+    end
+    let t = object(change f, number)
+    when t
+        is nought
+            return 0
+        else
+            if have about = pairs_of(t) then
+                if says(about, "Type", "Page") or says(about, "Type", "Pages") or says(about, "Type", "Catalog") then
+                    return 0
+                end
+            end
+    end
+    let n = put_thing(change w, [])
+    c.numbers[number] = n
+    add(change c.waiting, number)
+    return n
+end
+
+-- The things that are waiting, and whatever they refer to.
+function copy_waiting(change w: Writing, change f: File, change c: Copying)
+    while count(c.waiting) > 0
+        let number = c.waiting[count(c.waiting)]
+        remove(change c.waiting, count(c.waiting))
+        let t = object(change f, number)
+        let at = c.numbers[number] or else 1
+        when t
+            is stream(about, place, long)
+                let data = Piece(bytes: [], file: c.file, place: place, long: long)
+                w.things[at] = stream_pieces(change w, change f, change c, about, data)
+            is unlocked(about, b)
+                w.things[at] = stream_pieces(change w, change f, change c, about, bare(b))
+            else
+                w.things[at] = [plain(as_text(change w, change f, change c, t))]
+        end
+    end
+end
+
+function stream_pieces(change w: Writing, change f: File, change c: Copying, about: list of Pair, data: Piece) returns list of Piece
+    var pairs = about
+    if says(about, "Filter", "Crypt") then
+        -- (It isn't locked any more.)
+        pairs = without(without(about, "Filter"), "DecodeParms")
+    end
+    var lines: list of text = ["<<"]
+    put_pairs(change lines, change w, change f, change c, without(pairs, "Length"))
+    add(change lines, " /Length {data.long} >>\nstream\n")
+    return [plain(join(lines, "")), data, plain("\nendstream")]
+end
+
+-- ---- things as text -----------------------------------------------------------------------------------
+
+-- (An other with a number below nought is one of the new file's own already.)
+function as_text(change w: Writing, change f: File, change c: Copying, t: Thing) returns text
+    var lines: list of text = []
+    put_text(change lines, change w, change f, change c, t)
+    return join(lines, "")
+end
+
+function put_text(change lines: list of text, change w: Writing, change f: File, change c: Copying, t: Thing)
+    when t
+        is nought
+            add(change lines, "null")
+        is yes_or_no(it_is)
+            add(change lines, text(it_is))
+        is whole_one(n)
+            add(change lines, text(n))
+        is number_one(x)
+            add(change lines, figures(x))
+        is named(name)
+            add(change lines, name_text(name))
+        is words(b)
+            add(change lines, in_hex(b))
+        is row(items)
+            add(change lines, "[")
+            for k from 1 to count(items)
+                if k > 1 then
+                    add(change lines, " ")
+                end
+                put_text(change lines, change w, change f, change c, items[k])
+            end
+            add(change lines, "]")
+        is lookup(pairs)
+            add(change lines, "<<")
+            put_pairs(change lines, change w, change f, change c, pairs)
+            add(change lines, " >>")
+        is stream(about, place, long)
+            put_text(change lines, change w, change f, change c, lookup(about))
+        is unlocked(about, b)
+            put_text(change lines, change w, change f, change c, lookup(about))
+        is other(number, generation)
+            var n = -number
+            if number >= 0 then
+                n = new_number(change w, change f, change c, number)
+            end
+            if n is 0 then
+                add(change lines, "null")
+            else
+                add(change lines, "{n} 0 R")
+            end
+    end
+end
+
+-- A dictionary's names and what each says (not whose it is: that's another page's).
+function put_pairs(change lines: list of text, change w: Writing, change f: File, change c: Copying, pairs: list of Pair)
+    for each p in pairs
+        if p.key is "Parent" then
+            skip
+        end
+        add(change lines, " {name_text(p.key)} ")
+        put_text(change lines, change w, change f, change c, p.value)
+    end
+end
+
+function name_text(name: text) returns text
+    let b = bytes_of_text(name)
+    var plain_so_far = true
+    for each c in b
+        if c <= 32 or c >= 127 or c is 35 or kinds[c + 1] is sign then
+            plain_so_far = false
+        end
+    end
+    if plain_so_far then
+        return "/{name}"
+    end
+    var out = "/"
+    var k = 1
+    while k <= count(b)
+        var c = b[k]
+        k = k + 1
+        if c >= 192 then
+            -- (A letter of two bytes, which stands for one.)
+            c = (c - 192) * 64 + b[k] - 128
+            k = k + 1
+        end
+        if c <= 32 or c >= 127 or c is 35 or kinds[c + 1] is sign then
+            out = "{out}#{hex_text(c, 2)}"
+        else
+            out = out & text_at(bytes([c]), 1, 1)
+        end
+    end
+    return out
+end
+
+function in_hex(b: list of byte) returns text
+    let digits = bytes_of_text("0123456789ABCDEF")
+    var out: list of byte = []
+    add(change out, 60)
+    for each c in b
+        add(change out, digits[c div 16 + 1])
+        add(change out, digits[c mod 16 + 1])
+    end
+    add(change out, 62)
+    return text_at(out, 1, count(out))
+end
+
+-- A number as a PDF writes it: at most three figures after the point. (Worked out as the four
+-- bytes a drawing's numbers have.)
+function figures(x: number) returns text
+    var v = rounded32(x)
+    let minus = v < 0.0
+    if minus then
+        v = -v
+    end
+    let m = kept_within(rounded32(rounded32(v * 1000.0) + 0.5))
+    var out = text(m div 1000)
+    if m mod 1000 is not 0 then
+        var after = part(text(1000 + m mod 1000), 2, 4)
+        while ends_with(after, "0")
+            after = part(after, 1, count(after) - 1)
+        end
+        out = "{out}.{after}"
+    end
+    if minus and m is not 0 then
+        return "-{out}"
+    end
+    return out
+end
+
+-- Words in UTF-16 with its mark, as titles are written.
+function utf16_of(t: text) returns list of byte
+    let b = bytes_of_text(t)
+    var out = bytes([254, 255])
+    var k = 1
+    while k <= count(b)
+        var c = b[k]
+        var more = 0
+        if c >= 240 then
+            c = c - 240
+            more = 3
+        else if c >= 224 then
+            c = c - 224
+            more = 2
+        else if c >= 192 then
+            c = c - 192
+            more = 1
+        end
+        for j from 1 to more
+            c = c * 64 + b[k + j] - 128
+        end
+        k = k + 1 + more
+        if c >= 65536 then
+            let high = 55296 + (c - 65536) div 1024
+            add(change out, high div 256)
+            add(change out, high mod 256)
+            c = 56320 + c mod 1024
+        end
+        add(change out, c div 256)
+        add(change out, c mod 256)
+    end
+    return out
+end
+
+-- ---- what was added on top -------------------------------------------------------------------------------
+
+function put_stream(change w: Writing, drawing: text) returns whole
+    let b = bytes_of_text(drawing)
+    return put_thing(
+        change w,
+        [plain("<<  /Length {count(b)} >>\nstream\n"), bare(b), plain("\nendstream")],
+    )
+end
+
+function over_the_page(added: list of Added) returns text
+    var out: list of text = []
+    for each a in added
+        if a.kind is 3 then
+            let x = min(a.places[1], a.places[3])
+            let y = min(a.places[2], a.places[4])
+            let wide = abs(rounded32(a.places[3] - a.places[1]))
+            let tall = abs(rounded32(a.places[4] - a.places[2]))
+            add(
+                change out,
+                "q /TheosHL gs {colour_text(a.colour, "rg")} {figures(x)} {figures(y)} {figures(wide)} {figures(tall)} re f Q\n",
+            )
+        else if a.kind is 2 then
+            add(change out, "q {colour_text(a.colour, "RG")} {figures(a.size)} w 1 J 1 j\n")
+            var at = 1
+            for each n in a.strokes
+                for k from 0 to n - 1
+                    var how = "l"
+                    if k is 0 then
+                        how = "m"
+                    end
+                    add(
+                        change out,
+                        "{figures(a.places[at + 2 * k])} {figures(a.places[at + 2 * k + 1])} {how}\n",
+                    )
+                end
+                if n is 1 then
+                    -- (A dot: a line as short as can be.)
+                    let beside = rounded32(a.places[at] + rounded32(0.01))
+                    add(change out, "{figures(beside)} {figures(a.places[at + 1])} l\n")
+                end
+                add(change out, "S\n")
+                at = at + 2 * n
+            end
+            add(change out, "Q\n")
+        else
+            let between = rounded32(a.size * rounded32(1.2))
+            add(
+                change out,
+                "q BT /TheosF {figures(a.size)} Tf {figures(between)} TL {colour_text(a.colour, "rg")} 1 0 0 1 {figures(a.places[1])} {figures(a.places[2])} Tm\n",
+            )
+            var first = true
+            for each line in split(a.letters, "\n")
+                if not first then
+                    add(change out, "T*\n")
+                end
+                first = false
+                add(change out, "{shown_text(line)} Tj\n")
+            end
+            add(change out, "ET Q\n")
+        end
+    end
+    return join(out, "")
+end
+
+function colour_text(c: whole, how: text) returns text
+    let red = rounded32(low_bits(shift_down(c, 16), 8) / 255.0)
+    let green = rounded32(low_bits(shift_down(c, 8), 8) / 255.0)
+    let blue = rounded32(low_bits(c, 8) / 255.0)
+    return "{figures(red)} {figures(green)} {figures(blue)} {how}"
+end
+
+-- Letters beyond the first 256 that Helvetica has, by the numbers the PDF's own (Windows')
+-- letters give them from 128 on (0: none).
+let windows_letters = [
+    8364,
+    0,
+    8218,
+    402,
+    8222,
+    8230,
+    8224,
+    8225,
+    710,
+    8240,
+    352,
+    8249,
+    338,
+    0,
+    381,
+    0,
+    0,
+    8216,
+    8217,
+    8220,
+    8221,
+    8226,
+    8211,
+    8212,
+    732,
+    8482,
+    353,
+    8250,
+    339,
+    0,
+    382,
+    376,
+]
+
+-- Words to be shown, in the PDF's own letters: ? for those it hasn't.
+function shown_text(line: text) returns text
+    let b = bytes_of_text(line)
+    var out = "("
+    var k = 1
+    while k <= count(b)
+        var c = b[k]
+        var more = 0
+        if c >= 240 then
+            c = c - 240
+            more = 3
+        else if c >= 224 then
+            c = c - 224
+            more = 2
+        else if c >= 192 then
+            c = c - 192
+            more = 1
+        end
+        for j from 1 to more
+            c = c * 64 + b[k + j] - 128
+        end
+        k = k + 1 + more
+        if not (c >= 32 and c < 127 or c >= 160 and c < 256) then
+            let place = find(windows_letters, c) or else 0
+            if place > 0 and c > 0 then
+                c = 127 + place
+            else
+                c = 63
+            end
+        end
+        if c is 40 or c is 41 or c is 92 then
+            out = "{out}\\{text_at(bytes([c]), 1, 1)}"
+        else if c < 127 then
+            out = out & text_at(bytes([c]), 1, 1)
+        else
+            out = "{out}\\{c div 64}{c div 8 mod 8}{c mod 8}"
+        end
+    end
+    return "{out})"
+end
+
+-- ---- a photo as a page -------------------------------------------------------------------------------------
+
+function photo_page(change w: Writing, p: Photo, turned: whole, over: text) returns list of Piece
+    var kind = "/DeviceRGB"
+    if p.jpeg and p.grey then
+        kind = "/DeviceGray"
+    end
+    var how = "/FlateDecode"
+    if p.jpeg then
+        how = "/DCTDecode"
+    end
+    let head = "<< /Type /XObject /Subtype /Image /Width {p.wide} /Height {p.tall} /ColorSpace {kind} /BitsPerComponent 8 /Filter {how} /Length {count(p.bytes)} >>\nstream\n"
+    let picture = put_thing(change w, [plain(head), bare(p.bytes), plain("\nendstream")])
+    let l = p.lies
+    let drawn = put_stream(
+        change w,
+        "q {figures(l[5])} 0 0 {figures(l[6])} {figures(l[3])} {figures(l[4])} cm /Im0 Do Q\n{over}",
+    )
+    return [
+        plain(
+            "<< /Type /Page /Parent {w.pages_at} 0 R /MediaBox [0 0 {figures(l[1])} {figures(l[2])}] /Rotate {turned mod 360} /Resources << /XObject << /Im0 {picture} 0 R >> /Font << /TheosF {w.font_at} 0 R >> /ExtGState << /TheosHL {w.light_at} 0 R >> >> /Contents {drawn} 0 R >>",
+        ),
+    ]
+end

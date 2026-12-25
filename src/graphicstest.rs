@@ -11,31 +11,6 @@ use alloc::vec::Vec;
 use crate::image::Image;
 use crate::math::{blur, colour, curve, motion, resize};
 
-/// A one-page PDF (200 by 200 points) of a thick blue Λ with joins of the kind given
-/// (0 mitred, 1 round, 2 bevelled).
-fn join_pdf(join: u8) -> Vec<u8> {
-    let content = format!("q 20 w 0 0 1 RG {} j 30 30 m 100 170 l 170 30 l S Q", join);
-    let objs = [
-        String::from("<< /Type /Catalog /Pages 2 0 R >>"),
-        String::from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-        String::from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>"),
-        format!("<< /Length {} >>\nstream\n{}\nendstream", content.len(), content),
-    ];
-    let mut out = String::from("%PDF-1.4\n");
-    let mut at = Vec::new();
-    for (i, o) in objs.iter().enumerate() {
-        at.push(out.len());
-        out += &format!("{} 0 obj\n{}\nendobj\n", i + 1, o);
-    }
-    let xref = out.len();
-    out += &format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1);
-    for a in at {
-        out += &format!("{:010} 00000 n \n", a);
-    }
-    out += &format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", objs.len() + 1, xref);
-    out.into_bytes()
-}
-
 pub fn run() -> Result<String, String> {
     let mut said = Vec::new();
     // Colour: OKLab's red as Ottosson gives it; sRGB's white is D65 (6504 K, Duv +0.0032).
@@ -97,20 +72,6 @@ pub fn run() -> Result<String, String> {
         return Err(format!("curve: an L covered {} (2000)", area));
     }
     said.push(format!("a mitred L {:.0} of 2000", area));
-    // A PDF's joins: a mitre reaches past the apex of a Λ (to 192 points up), a round join
-    // to 180, a bevel to 174.
-    let mut tips = [(false, false); 3];
-    for (j, tip) in tips.iter_mut().enumerate() {
-        let file = crate::pdf::file::PdfFile::open(join_pdf(j as u8)).map_err(|e| format!("PDF: {}", e))?;
-        let doc = crate::pdf::render::PdfDoc::new(file);
-        let c = doc.render(0, 1.0, 0);
-        let blue = |x: usize, y: usize| { let p = c.px[y * c.w + x]; (p & 255) > 200 && ((p >> 16) & 255) < 80 };
-        *tip = (blue(100, 12), blue(100, 22));
-    }
-    if tips != [(true, true), (false, true), (false, false)] {
-        return Err(format!("PDF joins (mitred, round, bevelled; 12 and 22 below the top): {:?}", tips));
-    }
-    said.push(String::from("PDF joins mitred, round and bevelled"));
     // The photo editor: a page found on a dark table and flattened to fill the picture.
     let (pw, ph) = (400usize, 300usize);
     let corners = [(70.0f32, 50.0f32), (330.0, 72.0), (312.0, 262.0), (88.0, 246.0)];

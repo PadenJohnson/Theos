@@ -1,11 +1,8 @@
 //! The kernel's parts written in Bravo (`src/parts/*.bravo`), Theos's own language: made
-//! ready ahead of time when the kernel is built (`build.rs` runs `bravoc`, from
-//! `tools/bravotest`: read, checked, made instructions and machine code for this processor),
-//! and carried in the kernel: each program's bytes (`bravo/image.rs`) among its data, and
-//! its machine code (once: the program's bytes only say how long it is and a sum of it)
-//! among its own code, where code may run. A part is read back the first
-//! time it's needed, and its functions are called as Rust's are (`bravo::run::call`), one
-//! call at a time. The kernel has no Bravo compiler: only what runs a program made ready.
+//! ready ahead of time when the kernel is built, and carried in it (`partrun.rs` says how). A
+//! part is read back the first time it's needed, and its functions are called as Rust's are
+//! (`bravo::run::call`), one call at a time. The kernel has no Bravo compiler: only what runs a
+//! program made ready.
 //!
 //! Machine code made for values laid out other than they are here isn't used (the bytes say
 //! which layout it was made for); the part then runs as instructions, said once in the log.
@@ -28,53 +25,8 @@ use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits};
 pub use crate::bravo::run::Value;
 use crate::bravo::share::Counted;
-use crate::sync::Mutex;
+use crate::partrun::{part, with, Part};
 pub use crate::appabi::bravo_values::Val;
-
-/// A part: its name, the program made ready (as bytes), its machine code where it is in the
-/// kernel's code, and the program once it's been read back (None: not yet; then None if it
-/// couldn't be), with its constants once they're worked out.
-struct Part {
-    name: &'static str,
-    made: &'static [u8],
-    code: fn() -> &'static [u8],
-    ready: Mutex<Option<Option<(Code, run::Kept)>>>,
-}
-
-/// A part carried in the kernel: its program's bytes among the kernel's data, and its
-/// machine code among the kernel's code (`.text`), on a sixteen-byte boundary, between two
-/// marks.
-macro_rules! part {
-    ($part:ident, $name:literal, $start:ident, $end:ident) => {
-        core::arch::global_asm!(concat!(
-            ".pushsection .text.theos_parts, \"ax\"\n",
-            ".balign 16\n",
-            ".globl ", stringify!($start), "\n",
-            stringify!($start), ":\n",
-            ".incbin \"", env!("THEOS_PARTS"), "/", $name, ".code\"\n",
-            ".globl ", stringify!($end), "\n",
-            stringify!($end), ":\n",
-            ".popsection\n",
-        ));
-        extern "C" {
-            static $start: u8;
-            static $end: u8;
-        }
-        static $part: Part = Part {
-            name: $name,
-            made: include_bytes!(concat!(env!("THEOS_PARTS"), "/", $name, ".bravo-made")),
-            code: || {
-                // SAFETY: the two marks are the ends of the bytes `global_asm!` put in the
-                // kernel's code above, which are never written.
-                unsafe {
-                    let (a, b) = (&raw const $start, &raw const $end);
-                    core::slice::from_raw_parts(a, b as usize - a as usize)
-                }
-            },
-            ready: Mutex::new(None),
-        };
-    };
-}
 
 part!(EDID, "edid", theos_part_edid, theos_part_edid_end);
 part!(ALARMS, "alarms", theos_part_alarms, theos_part_alarms_end);
@@ -334,28 +286,6 @@ fn to_val(code: &Code, v: &Value) -> Val {
         Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
         _ => Val::Nothing,
     }
-}
-
-/// With a part's program (read back the first time) and what's kept between its calls.
-fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Option<R> {
-    let mut ready = part.ready.lock();
-    if ready.is_none() {
-        // (A part asked before the processor's clock is measured, as the firmware's tables
-        // are, isn't timed: measuring it then would wait for the timer.)
-        let clock = crate::cpu::us_known();
-        let t = if clock { crate::cpu::now_us() } else { 0 };
-        let machine = (part.code)();
-        let code = crate::bravo::image::from_bytes_apart(part.made, machine, &mut |m| Some(m.as_ptr() as usize));
-        let took = if clock { alloc::format!("in {} us", crate::cpu::now_us() - t) } else { String::from("before the clock") };
-        match &code {
-            Some(c) if c.enter != 0 => kprintln!("parts: {} ready {}, with {} bytes of machine code", part.name, took, machine.len()),
-            Some(_) => kprintln!("parts: {} ready {}, as instructions (its machine code was made for values laid out otherwise)", part.name, took),
-            None => kprintln!("parts: {} couldn't be read back (its bytes aren't this kernel's Bravo's)", part.name),
-        }
-        *ready = Some(code.map(|c| (c, run::Kept::default())));
-    }
-    let (code, kept) = ready.as_mut()?.as_mut()?;
-    Some(f(code, kept))
 }
 
 fn bytes(b: &[u8]) -> Value {

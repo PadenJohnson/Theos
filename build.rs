@@ -12,27 +12,12 @@ fn main() {
     let script = if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") { "linker-aarch64.ld" } else { "linker.ld" };
     println!("cargo:rustc-link-arg=-T{dir}/{script}");
     println!("cargo:rerun-if-changed={script}");
-    // The separate apps (apps/): programs of their own for the same kind of computer,
-    // built here and kept inside the kernel's file (`user.rs` starts them). Their own build
-    // directory, and none of this build's settings handed down.
     let arm = env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64");
-    let (target, built) = if arm { (String::from("aarch64-unknown-none"), "aarch64-unknown-none") } else { (format!("{dir}/apps/x86_64-theos-app.json"), "x86_64-theos-app") };
-    let out = format!("{dir}/target/apps");
-    let mut cargo = Command::new(env::var("CARGO").unwrap_or_else(|_| String::from("cargo")));
-    cargo.current_dir(format!("{dir}/apps")).args(["build", "--release", "--target", &target, "--target-dir", &out]);
-    for v in ["CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"] {
-        cargo.env_remove(v);
-    }
-    match cargo.status() {
-        Ok(s) if s.success() => {}
-        other => panic!("building the separate apps (apps/) failed: {other:?}"),
-    }
-    println!("cargo:rustc-env=THEOS_APPS={out}/{built}/release");
-    println!("cargo:rerun-if-changed=apps");
     // The kernel's parts written in Bravo (src/parts): made ready here, ahead of time, by
     // `bravoc` (tools/bravotest, built for this computer with the host tools' own stable
     // toolchain), for this kernel's processor: read, checked, instructions and machine
-    // code. The kernel carries what it made (`parts.rs`) and has no compiler of its own.
+    // code. The kernel carries what it made (`parts.rs`) and has no compiler of its own. (Only the
+    // files that are a part, which `part!` names there; the rest are files of functions those use.)
     let host = env::var("HOST").unwrap_or_default();
     let tools = format!("{dir}/tools/bravotest");
     let mut make = Command::new("cargo");
@@ -47,8 +32,9 @@ fn main() {
         other => panic!("building bravoc (tools/bravotest) failed: {other:?}"),
     }
     let parts = format!("{dir}/target/parts/{}", if arm { "aarch64" } else { "x86_64" });
-    let mut sources: Vec<String> = std::fs::read_dir(format!("{dir}/src/parts")).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path().display().to_string()).filter(|p| p.ends_with(".bravo")).collect()).unwrap_or_default();
-    sources.sort();
+    let carried = std::fs::read_to_string(format!("{dir}/src/parts.rs")).unwrap_or_default();
+    let mut sources: Vec<String> = carried.lines().filter_map(|l| l.strip_prefix("part!(")?.split('"').nth(1)).map(|name| format!("{dir}/src/parts/{name}.bravo")).collect();
+    sources.push(format!("{dir}/src/pdf/pdf.bravo"));
     let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).status();
     match made {
         Ok(s) if s.success() => {}
@@ -56,6 +42,24 @@ fn main() {
     }
     println!("cargo:rustc-env=THEOS_PARTS={parts}");
     println!("cargo:rerun-if-changed=tools/bravotest/src");
+    // The separate apps (apps/): programs of their own for the same kind of computer,
+    // built here and kept inside the kernel's file (`user.rs` starts them). Their own build
+    // directory, and none of this build's settings handed down.
+    let (target, built) = if arm { (String::from("aarch64-unknown-none"), "aarch64-unknown-none") } else { (format!("{dir}/apps/x86_64-theos-app.json"), "x86_64-theos-app") };
+    let out = format!("{dir}/target/apps");
+    let mut cargo = Command::new(env::var("CARGO").unwrap_or_else(|_| String::from("cargo")));
+    cargo.current_dir(format!("{dir}/apps")).args(["build", "--release", "--target", &target, "--target-dir", &out]);
+    // (The docs program carries one in Bravo made ready too: its PDF reader's.)
+    cargo.env("THEOS_PARTS", &parts);
+    for v in ["CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"] {
+        cargo.env_remove(v);
+    }
+    match cargo.status() {
+        Ok(s) if s.success() => {}
+        other => panic!("building the separate apps (apps/) failed: {other:?}"),
+    }
+    println!("cargo:rustc-env=THEOS_APPS={out}/{built}/release");
+    println!("cargo:rerun-if-changed=apps");
     // Which commit this kernel was built from (shown on the crash screen, so a photo of it
     // can be matched to the right kernel to look up addresses with `mkimg sym`).
     let commit = Command::new("git")

@@ -122,8 +122,11 @@ impl Type1 {
         // Subrs.
         let mut subrs = Vec::new();
         if let Some(p) = find(&priv_, b"/Subrs", 0) {
-            let (n, mut p) = word(&priv_, p + 6);
+            let (n, p1) = word(&priv_, p + 6);
             let n = int(n).unwrap_or(0).min(10000);
+            // ("/Subrs 43 array", then each of them.)
+            let (w, p2) = word(&priv_, p1);
+            let mut p = if w == b"array" { p2 } else { p1 };
             subrs = vec![Vec::new(); n];
             for _ in 0..n {
                 let (w, p1) = word(&priv_, p);

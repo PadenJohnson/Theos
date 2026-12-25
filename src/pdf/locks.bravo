@@ -1,0 +1,704 @@
+-- PDF files that are locked but open without a password, as very many are: their owner's
+-- password only asks other programs not to print or change them. The standard's own lock (ISO
+-- 32000-1, 7.6, and 32000-2's sixth revision): RC4 or AES, with keys made by MD5 or by SHA-256,
+-- SHA-384 and SHA-512, all worked out here. A file of functions for `pdf.bravo`.
+
+use machine
+
+-- How a file's things are locked: the file's key, whether it's used as it is (the newest
+-- ones; else each thing has a key of its own made from it), and by what texts and streams
+-- are locked: 0 nothing, 1 RC4, 2 AES. (And what MD5 and AES look numbers up in, made once.)
+record Lock
+    key: list of byte
+    as_it_is: truth
+    texts: whole
+    streams: whole
+    sines: list of whole
+    aes: Tables
+end
+
+-- What a file says of its lock.
+record Terms
+    revision: whole
+    bits: whole
+    owner: list of byte
+    user: list of byte
+    user_key: list of byte
+    may: whole
+    id: list of byte
+    all_of_it: truth
+    texts: whole
+    streams: whole
+end
+
+function no_lock() returns Lock
+    return Lock(
+        key: [],
+        as_it_is: false,
+        texts: 0,
+        streams: 0,
+        sines: [],
+        aes: Tables(
+            box: [],
+            back: [],
+            out0: [],
+            out1: [],
+            out2: [],
+            out3: [],
+            in0: [],
+            in1: [],
+            in2: [],
+            in3: [],
+        ),
+    )
+end
+
+-- ---- 32 bits at a time -------------------------------------------------------------------------
+
+function turned32(x: whole, by: whole) returns whole
+    return low_bits(bits_or(shift_down(x, by), shift_left(x, 32 - by)), 32)
+end
+
+function turned64(x: whole, by: whole) returns whole
+    return bits_or(shift_down(x, by), shift_left(x, 64 - by))
+end
+
+-- Four bytes from a place, the highest first (or, `low`, the lowest first).
+function four(d: list of byte, at: whole) returns whole
+    return d[at] * 16777216 + d[at + 1] * 65536 + d[at + 2] * 256 + d[at + 3]
+end
+
+function four_low(d: list of byte, at: whole) returns whole
+    return d[at + 3] * 16777216 + d[at + 2] * 65536 + d[at + 1] * 256 + d[at]
+end
+
+function put_four(change out: list of byte, x: whole)
+    add(change out, low_bits(shift_down(x, 24), 8))
+    add(change out, low_bits(shift_down(x, 16), 8))
+    add(change out, low_bits(shift_down(x, 8), 8))
+    add(change out, low_bits(x, 8))
+end
+
+-- ---- MD5 (RFC 1321) ------------------------------------------------------------------------------
+
+-- Its 64 numbers: the sines of 1 to 64 (radians), their first 32 bits.
+function md5_sines() returns list of whole
+    return (from i in counted_to(64) select floor(abs(sin(number(i))) * 4294967296.0))
+end
+
+function counted_to(n: whole) returns list of whole
+    var out: list of whole = []
+    for i from 1 to n
+        add(change out, i)
+    end
+    return out
+end
+
+function md5(d: list of byte, sines: list of whole) returns list of byte
+    var m = d
+    add(change m, 128)
+    while count(m) mod 64 is not 56
+        add(change m, 0)
+    end
+    m = m & bytes_of(count(d) * 8, 8)
+    let turns = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
+    var h0 = 1732584193
+    var h1 = 4023233417
+    var h2 = 2562383102
+    var h3 = 271733878
+    for at from 1 to count(m) step 64
+        var a = h0
+        var b = h1
+        var c = h2
+        var e = h3
+        for i from 0 to 63
+            var f = 0
+            var g = i
+            if i < 16 then
+                f = bits_or(bits_and(b, c), bits_and(bits_xor(b, 4294967295), e))
+            else if i < 32 then
+                f = bits_or(bits_and(e, b), bits_and(bits_xor(e, 4294967295), c))
+                g = (5 * i + 1) mod 16
+            else if i < 48 then
+                f = bits_xor(bits_xor(b, c), e)
+                g = (3 * i + 5) mod 16
+            else
+                f = bits_xor(c, bits_or(b, bits_xor(e, 4294967295)))
+                g = 7 * i mod 16
+            end
+            let sum = low_bits(f + a + sines[i + 1] + four_low(m, at + 4 * g), 32)
+            a = e
+            e = c
+            c = b
+            b = low_bits(b + turned32(sum, 32 - turns[i div 16 * 4 + i mod 4 + 1]), 32)
+        end
+        h0 = low_bits(h0 + a, 32)
+        h1 = low_bits(h1 + b, 32)
+        h2 = low_bits(h2 + c, 32)
+        h3 = low_bits(h3 + e, 32)
+    end
+    return bytes_of(h0, 4) & bytes_of(h1, 4) & bytes_of(h2, 4) & bytes_of(h3, 4)
+end
+
+-- ---- SHA-256, SHA-384 and SHA-512 (FIPS 180-4) ----------------------------------------------------
+
+-- The first 64 bits of the fractions of the first eighty primes' cube roots. (SHA-256's are
+-- the first 32 of the first sixty-four.)
+let sha_numbers = [
+    "428a2f98d728ae227137449123ef65cdb5c0fbcfec4d3b2fe9b5dba58189dbbc",
+    "3956c25bf348b53859f111f1b605d019923f82a4af194f9bab1c5ed5da6d8118",
+    "d807aa98a303024212835b0145706fbe243185be4ee4b28c550c7dc3d5ffb4e2",
+    "72be5d74f27b896f80deb1fe3b1696b19bdc06a725c71235c19bf174cf692694",
+    "e49b69c19ef14ad2efbe4786384f25e30fc19dc68b8cd5b5240ca1cc77ac9c65",
+    "2de92c6f592b02754a7484aa6ea6e4835cb0a9dcbd41fbd476f988da831153b5",
+    "983e5152ee66dfaba831c66d2db43210b00327c898fb213fbf597fc7beef0ee4",
+    "c6e00bf33da88fc2d5a79147930aa72506ca6351e003826f142929670a0e6e70",
+    "27b70a8546d22ffc2e1b21385c26c9264d2c6dfc5ac42aed53380d139d95b3df",
+    "650a73548baf63de766a0abb3c77b2a881c2c92e47edaee692722c851482353b",
+    "a2bfe8a14cf10364a81a664bbc423001c24b8b70d0f89791c76c51a30654be30",
+    "d192e819d6ef5218d69906245565a910f40e35855771202a106aa07032bbd1b8",
+    "19a4c116b8d2d0c81e376c085141ab532748774cdf8eeb9934b0bcb5e19b48a8",
+    "391c0cb3c5c95a634ed8aa4ae3418acb5b9cca4f7763e373682e6ff3d6b2b8a3",
+    "748f82ee5defb2fc78a5636f43172f6084c87814a1f0ab728cc702081a6439ec",
+    "90befffa23631e28a4506cebde82bde9bef9a3f7b2c67915c67178f2e372532b",
+    "ca273eceea26619cd186b8c721c0c207eada7dd6cde0eb1ef57d4f7fee6ed178",
+    "06f067aa72176fba0a637dc5a2c898a6113f9804bef90dae1b710b35131c471b",
+    "28db77f523047d8432caab7b40c724933c9ebe0a15c9bebc431d67c49c100d4c",
+    "4cc5d4becb3e42b6597f299cfc657e2a5fcb6fab3ad6faec6c44198c4a475817",
+]
+
+-- What each begins from: the fractions of the first eight primes' square roots, and for
+-- SHA-384 of the next eight's.
+let sha512_begins = [
+    "6a09e667f3bcc908bb67ae8584caa73b3c6ef372fe94f82ba54ff53a5f1d36f1",
+    "510e527fade682d19b05688c2b3e6c1f1f83d9abfb41bd6b5be0cd19137e2179",
+]
+let sha384_begins = [
+    "cbbb9d5dc1059ed8629a292a367cd5079159015a3070dd17152fecd8f70e5939",
+    "67332667ffc00b318eb44a8768581511db0c2e0d64f98fa747b5481dbefa4fa4",
+]
+
+-- Hex digits as whole numbers of eight bytes each.
+function eights(rows: list of text) returns list of whole
+    var out: list of whole = []
+    for each r in rows
+        let b = hex_bytes(r)
+        for k from 1 to count(b) - 7 step 8
+            add(change out, bits_or(shift_left(four(b, k), 32), four(b, k + 4)))
+        end
+    end
+    return out
+end
+
+function hex_bytes(t: text) returns list of byte
+    let b = bytes_of_text(t)
+    var out: list of byte = []
+    for k from 1 to count(b) - 1 step 2
+        add(change out, figure_of(b[k]) * 16 + figure_of(b[k + 1]))
+    end
+    return out
+end
+
+function figure_of(c: whole) returns whole
+    if c >= 97 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function sha256(d: list of byte) returns list of byte
+    let numbers = eights(sha_numbers)
+    var h: list of whole = []
+    for each x in eights(sha512_begins)
+        add(change h, shift_down(x, 32))
+    end
+    var m = d
+    add(change m, 128)
+    while count(m) mod 64 is not 56
+        add(change m, 0)
+    end
+    m = m & bytes_of_big(count(d) * 8, 8)
+    var w = counted_to(64)
+    for at from 1 to count(m) step 64
+        for i from 0 to 15
+            w[i + 1] = four(m, at + 4 * i)
+        end
+        for i from 17 to 64
+            let x = w[i - 15]
+            let y = w[i - 2]
+            let s0 = bits_xor(bits_xor(turned32(x, 7), turned32(x, 18)), shift_down(x, 3))
+            let s1 = bits_xor(bits_xor(turned32(y, 17), turned32(y, 19)), shift_down(y, 10))
+            w[i] = low_bits(w[i - 16] + s0 + w[i - 7] + s1, 32)
+        end
+        var a = h[1]
+        var b = h[2]
+        var c = h[3]
+        var e = h[4]
+        var f = h[5]
+        var g = h[6]
+        var j = h[7]
+        var k = h[8]
+        for i from 1 to 64
+            let s1 = bits_xor(bits_xor(turned32(f, 6), turned32(f, 11)), turned32(f, 25))
+            let choose = bits_xor(bits_and(f, g), bits_and(bits_xor(f, 4294967295), j))
+            let t1 = k + s1 + choose + shift_down(numbers[i], 32) + w[i]
+            let s0 = bits_xor(bits_xor(turned32(a, 2), turned32(a, 13)), turned32(a, 22))
+            let most = bits_xor(bits_xor(bits_and(a, b), bits_and(a, c)), bits_and(b, c))
+            k = j
+            j = g
+            g = f
+            f = low_bits(e + t1, 32)
+            e = c
+            c = b
+            b = a
+            a = low_bits(t1 + s0 + most, 32)
+        end
+        let now = [a, b, c, e, f, g, j, k]
+        for i from 1 to 8
+            h[i] = low_bits(h[i] + now[i], 32)
+        end
+    end
+    var out: list of byte = []
+    for each x in h
+        put_four(change out, x)
+    end
+    return out
+end
+
+-- SHA-512, or SHA-384 (the same from another beginning, and its first 48 bytes).
+function sha512(d: list of byte, begins: list of text, long: whole) returns list of byte
+    let numbers = eights(sha_numbers)
+    var h = eights(begins)
+    var m = d
+    add(change m, 128)
+    while count(m) mod 128 is not 112
+        add(change m, 0)
+    end
+    m = m & bytes_of_big(0, 8) & bytes_of_big(count(d) * 8, 8)
+    var w = counted_to(80)
+    for at from 1 to count(m) step 128
+        for i from 0 to 15
+            w[i + 1] = bits_or(shift_left(four(m, at + 8 * i), 32), four(m, at + 8 * i + 4))
+        end
+        for i from 17 to 80
+            let x = w[i - 15]
+            let y = w[i - 2]
+            let s0 = bits_xor(bits_xor(turned64(x, 1), turned64(x, 8)), shift_down(x, 7))
+            let s1 = bits_xor(bits_xor(turned64(y, 19), turned64(y, 61)), shift_down(y, 6))
+            w[i] = add64(add64(w[i - 16], s0), add64(w[i - 7], s1))
+        end
+        var a = h[1]
+        var b = h[2]
+        var c = h[3]
+        var e = h[4]
+        var f = h[5]
+        var g = h[6]
+        var j = h[7]
+        var k = h[8]
+        for i from 1 to 80
+            let s1 = bits_xor(bits_xor(turned64(f, 14), turned64(f, 18)), turned64(f, 41))
+            let choose = bits_xor(bits_and(f, g), bits_and(bits_not(f), j))
+            let t1 = add64(add64(add64(k, s1), add64(choose, numbers[i])), w[i])
+            let s0 = bits_xor(bits_xor(turned64(a, 28), turned64(a, 34)), turned64(a, 39))
+            let most = bits_xor(bits_xor(bits_and(a, b), bits_and(a, c)), bits_and(b, c))
+            k = j
+            j = g
+            g = f
+            f = add64(e, t1)
+            e = c
+            c = b
+            b = a
+            a = add64(t1, add64(s0, most))
+        end
+        let now = [a, b, c, e, f, g, j, k]
+        for i from 1 to 8
+            h[i] = add64(h[i], now[i])
+        end
+    end
+    var out: list of byte = []
+    for each x in h
+        put_four(change out, shift_down(x, 32))
+        put_four(change out, low_bits(x, 32))
+    end
+    return bytes_at(out, 1, long)
+end
+
+-- ---- RC4 -------------------------------------------------------------------------------------------
+
+function rc4(key: list of byte, d: list of byte) returns list of byte
+    var s: list of whole = []
+    for i from 0 to 255
+        add(change s, i)
+    end
+    var j = 0
+    for i from 0 to 255
+        let x = s[i + 1]
+        j = (j + x + key[i mod count(key) + 1]) mod 256
+        s[i + 1] = s[j + 1]
+        s[j + 1] = x
+    end
+    var out: list of byte = []
+    var i = 0
+    j = 0
+    for each c in d
+        i = (i + 1) mod 256
+        let x = s[i + 1]
+        j = (j + x) mod 256
+        let y = s[j + 1]
+        s[i + 1] = y
+        s[j + 1] = x
+        add(change out, bits_xor(c, s[(x + y) mod 256 + 1]))
+    end
+    return out
+end
+
+-- ---- AES (FIPS 197) ----------------------------------------------------------------------------------
+
+-- What it looks bytes up in: its box and that the other way round, and a round's work on a byte
+-- in each of the four places, locking and unlocking.
+record Tables
+    box: list of byte
+    back: list of byte
+    out0: list of whole
+    out1: list of whole
+    out2: list of whole
+    out3: list of whole
+    in0: list of whole
+    in1: list of whole
+    in2: list of whole
+    in3: list of whole
+end
+
+-- Twice a byte, as AES multiplies.
+function twice(x: whole) returns whole
+    if x >= 128 then
+        return bits_xor(x * 2 - 256, 27)
+    end
+    return x * 2
+end
+
+function aes_tables() returns Tables
+    -- The box: each byte's inverse (three to the power 255 less its logarithm), its bits mixed.
+    var powers: list of whole = []
+    var logs = counted_to(256)
+    var p = 1
+    for k from 0 to 254
+        add(change powers, p)
+        logs[p + 1] = k
+        p = bits_xor(p, twice(p))
+    end
+    var t = Tables(
+        box: [],
+        back: bytes(from i in counted_to(256) select 0),
+        out0: [],
+        out1: [],
+        out2: [],
+        out3: [],
+        in0: [],
+        in1: [],
+        in2: [],
+        in3: [],
+    )
+    for x from 0 to 255
+        var v = 0
+        if x > 0 then
+            v = powers[(255 - logs[x + 1]) mod 255 + 1]
+        end
+        let mixed = bits_xor(bits_xor(v, v * 2), bits_xor(bits_xor(v * 4, v * 8), v * 16))
+        let s = bits_xor(bits_xor(low_bits(mixed, 8), shift_down(mixed, 8)), 99)
+        add(change t.box, s)
+        t.back[s + 1] = x
+    end
+    for x from 0 to 255
+        let s = t.box[x + 1]
+        let s2 = twice(s)
+        let a = s2 * 16777216 + s * 65536 + s * 256 + bits_xor(s2, s)
+        add(change t.out0, a)
+        add(change t.out1, turned32(a, 8))
+        add(change t.out2, turned32(a, 16))
+        add(change t.out3, turned32(a, 24))
+        let v = t.back[x + 1]
+        let v2 = twice(v)
+        let v4 = twice(v2)
+        let v8 = twice(v4)
+        let nine = bits_xor(v8, v)
+        let b = bits_xor(bits_xor(v8, v4), v2) * 16777216 + nine * 65536 + bits_xor(nine, v4) * 256 + bits_xor(nine, v2)
+        add(change t.in0, b)
+        add(change t.in1, turned32(b, 8))
+        add(change t.in2, turned32(b, 16))
+        add(change t.in3, turned32(b, 24))
+    end
+    return t
+end
+
+-- A word's four bytes through the box.
+function boxed(t: Tables, x: whole) returns whole
+    return t.box[shift_down(x, 24) + 1] * 16777216 + t.box[low_bits(shift_down(x, 16), 8) + 1] * 65536 + t.box[low_bits(shift_down(x, 8), 8) + 1] * 256 + t.box[low_bits(x, 8) + 1]
+end
+
+-- The words each round is locked with, from a key of 16, 24 or 32 bytes.
+function rounds_of(t: Tables, key: list of byte) returns list of whole
+    let long = count(key) div 4
+    var w: list of whole = []
+    for k from 0 to long - 1
+        add(change w, four(key, 4 * k + 1))
+    end
+    var mark = 1
+    while count(w) < 4 * (long + 7)
+        let i = count(w)
+        var x = w[i]
+        if i mod long is 0 then
+            x = bits_xor(boxed(t, turned32(x, 24)), mark * 16777216)
+            mark = twice(mark)
+        else if long > 6 and i mod long is 4 then
+            x = boxed(t, x)
+        end
+        add(change w, bits_xor(x, w[i + 1 - long]))
+    end
+    return w
+end
+
+-- The same for unlocking: the rounds the other way round, all but the first and last mixed.
+function rounds_back(t: Tables, w: list of whole) returns list of whole
+    let last = count(w) div 4 - 1
+    var out: list of whole = []
+    for r from 0 to last
+        for k from 1 to 4
+            let x = w[(last - r) * 4 + k]
+            if r is 0 or r is last then
+                add(change out, x)
+            else
+                let a = t.in0[t.box[shift_down(x, 24) + 1] + 1]
+                let b = t.in1[t.box[low_bits(shift_down(x, 16), 8) + 1] + 1]
+                let c = t.in2[t.box[low_bits(shift_down(x, 8), 8) + 1] + 1]
+                let e = t.in3[t.box[low_bits(x, 8) + 1] + 1]
+                add(change out, bits_xor(bits_xor(a, b), bits_xor(c, e)))
+            end
+        end
+    end
+    return out
+end
+
+-- Blocks of 16 bytes unlocked, each joined with the one before it as it's locked (CBC); the
+-- first with `start`.
+function aes_opened(t: Tables, key: list of byte, start: list of byte, d: list of byte, from: whole) returns list of byte
+    let w = rounds_back(t, rounds_of(t, key))
+    let last = count(w) - 4
+    var out: list of byte = []
+    var p0 = four(start, 1)
+    var p1 = four(start, 5)
+    var p2 = four(start, 9)
+    var p3 = four(start, 13)
+    for at from from to count(d) - 15 step 16
+        let c0 = four(d, at)
+        let c1 = four(d, at + 4)
+        let c2 = four(d, at + 8)
+        let c3 = four(d, at + 12)
+        var a = bits_xor(c0, w[1])
+        var b = bits_xor(c1, w[2])
+        var c = bits_xor(c2, w[3])
+        var e = bits_xor(c3, w[4])
+        for k from 5 to last step 4
+            let a2 = bits_xor(round_in(t, a, e, c, b), w[k])
+            let b2 = bits_xor(round_in(t, b, a, e, c), w[k + 1])
+            let c4 = bits_xor(round_in(t, c, b, a, e), w[k + 2])
+            e = bits_xor(round_in(t, e, c, b, a), w[k + 3])
+            a = a2
+            b = b2
+            c = c4
+        end
+        put_four(change out, bits_xor(bits_xor(back_of(t.back, a, e, c, b), w[last + 1]), p0))
+        put_four(change out, bits_xor(bits_xor(back_of(t.back, b, a, e, c), w[last + 2]), p1))
+        put_four(change out, bits_xor(bits_xor(back_of(t.back, c, b, a, e), w[last + 3]), p2))
+        put_four(change out, bits_xor(bits_xor(back_of(t.back, e, c, b, a), w[last + 4]), p3))
+        p0 = c0
+        p1 = c1
+        p2 = c2
+        p3 = c3
+    end
+    return out
+end
+
+-- A word of the last round: a byte of each through the box (either way round).
+function back_of(back: list of byte, a: whole, b: whole, c: whole, e: whole) returns whole
+    return back[shift_down(a, 24) + 1] * 16777216 + back[low_bits(shift_down(b, 16), 8) + 1] * 65536 + back[low_bits(shift_down(c, 8), 8) + 1] * 256 + back[low_bits(e, 8) + 1]
+end
+
+-- Blocks of 16 bytes locked, each joined with the one before it.
+function aes_closed(t: Tables, key: list of byte, start: list of byte, d: list of byte) returns list of byte
+    let w = rounds_of(t, key)
+    let last = count(w) - 4
+    var out: list of byte = []
+    var a = four(start, 1)
+    var b = four(start, 5)
+    var c = four(start, 9)
+    var e = four(start, 13)
+    for at from 1 to count(d) - 15 step 16
+        a = bits_xor(bits_xor(a, four(d, at)), w[1])
+        b = bits_xor(bits_xor(b, four(d, at + 4)), w[2])
+        c = bits_xor(bits_xor(c, four(d, at + 8)), w[3])
+        e = bits_xor(bits_xor(e, four(d, at + 12)), w[4])
+        for k from 5 to last step 4
+            let a2 = bits_xor(round_out(t, a, b, c, e), w[k])
+            let b2 = bits_xor(round_out(t, b, c, e, a), w[k + 1])
+            let c2 = bits_xor(round_out(t, c, e, a, b), w[k + 2])
+            e = bits_xor(round_out(t, e, a, b, c), w[k + 3])
+            a = a2
+            b = b2
+            c = c2
+        end
+        let a2 = bits_xor(back_of(t.box, a, b, c, e), w[last + 1])
+        let b2 = bits_xor(back_of(t.box, b, c, e, a), w[last + 2])
+        let c2 = bits_xor(back_of(t.box, c, e, a, b), w[last + 3])
+        e = bits_xor(back_of(t.box, e, a, b, c), w[last + 4])
+        a = a2
+        b = b2
+        c = c2
+        put_four(change out, a)
+        put_four(change out, b)
+        put_four(change out, c)
+        put_four(change out, e)
+    end
+    return out
+end
+
+-- A word of any other round: a byte of each in its table, locking and unlocking.
+function round_in(t: Tables, a: whole, b: whole, c: whole, e: whole) returns whole
+    let x = bits_xor(t.in0[shift_down(a, 24) + 1], t.in1[low_bits(shift_down(b, 16), 8) + 1])
+    let y = bits_xor(t.in2[low_bits(shift_down(c, 8), 8) + 1], t.in3[low_bits(e, 8) + 1])
+    return bits_xor(x, y)
+end
+
+function round_out(t: Tables, a: whole, b: whole, c: whole, e: whole) returns whole
+    let x = bits_xor(t.out0[shift_down(a, 24) + 1], t.out1[low_bits(shift_down(b, 16), 8) + 1])
+    let y = bits_xor(t.out2[low_bits(shift_down(c, 8), 8) + 1], t.out3[low_bits(e, 8) + 1])
+    return bits_xor(x, y)
+end
+
+-- ---- the standard's lock -------------------------------------------------------------------------------
+
+-- What stands for a password that isn't there.
+let filling = "28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a"
+
+-- The file's key, with no password given (nothing: it needs one).
+function lock_of(t: Terms) returns maybe Lock
+    var lock = no_lock()
+    lock.texts = t.texts
+    lock.streams = t.streams
+    lock.sines = md5_sines()
+    lock.aes = aes_tables()
+    if t.revision >= 5 then
+        -- (AES-256: after 32 bytes that show whether a password is right, eight that go into
+        -- working that out and eight that go into the key's own lock.)
+        if count(t.user) < 48 or count(t.user_key) < 32 then
+            return nothing
+        end
+        let shows = made_hard(lock.aes, bytes_at(t.user, 33, 8), t.revision)
+        if shows is not bytes_at(t.user, 1, 32) then
+            return nothing
+        end
+        let key = made_hard(lock.aes, bytes_at(t.user, 41, 8), t.revision)
+        lock.key = aes_opened(lock.aes, key, sixteen_noughts(), bytes_at(t.user_key, 1, 32), 1)
+        lock.as_it_is = true
+        return lock
+    end
+    var long = 5
+    if t.revision is not 2 then
+        long = min(max(t.bits div 8, 5), 16)
+    end
+    let fill = hex_bytes(filling)
+    var said = fill & bytes_at(t.owner, 1, min(count(t.owner), 32)) & bytes_of(low_bits(t.may, 32), 4) & t.id
+    if t.revision >= 4 and not t.all_of_it then
+        said = said & bytes([255, 255, 255, 255])
+    end
+    var key = bytes_at(md5(said, lock.sines), 1, long)
+    if t.revision >= 3 then
+        repeat 50 times
+            key = bytes_at(md5(key, lock.sines), 1, long)
+        end
+    end
+    -- Is it right? The file has something it locks.
+    if t.revision is 2 then
+        if rc4(key, fill) is not bytes_at(t.user, 1, min(count(t.user), 32)) then
+            return nothing
+        end
+    else
+        var x = rc4(key, md5(fill & t.id, lock.sines))
+        for i from 1 to 19
+            x = rc4(bytes(from b in key select bits_xor(b, i)), x)
+        end
+        if count(t.user) < 16 or x is not bytes_at(t.user, 1, 16) then
+            return nothing
+        end
+    end
+    lock.key = key
+    return lock
+end
+
+function sixteen_noughts() returns list of byte
+    return bytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+end
+
+-- A password (none, here) and eight bytes made into 32: by SHA-256 at first; since the sixth
+-- revision by many rounds of locking and summing, so that trying passwords takes long.
+function made_hard(t: Tables, salt: list of byte, revision: whole) returns list of byte
+    var k = sha256(salt)
+    if revision is 5 then
+        return k
+    end
+    var round = 0
+    while true
+        var again: list of byte = []
+        repeat 64 times
+            again = again & k
+        end
+        let e = aes_closed(t, bytes_at(k, 1, 16), bytes_at(k, 17, 16), again)
+        var sum = 0
+        for i from 1 to 16
+            sum = sum + e[i]
+        end
+        when sum mod 3
+            is 0
+                k = sha256(e)
+            is 1
+                k = sha512(e, sha384_begins, 48)
+            else
+                k = sha512(e, sha512_begins, 64)
+        end
+        round = round + 1
+        if round >= 64 and e[count(e)] <= round - 32 or round > 2000 then
+            return bytes_at(k, 1, 32)
+        end
+    end
+    return k
+end
+
+-- A text's or a stream's bytes unlocked: those of the thing with this number and generation.
+function unlocked_bytes(lock: Lock, d: list of byte, number: whole, generation: whole, how: whole) returns list of byte
+    if how is 0 then
+        return d
+    end
+    var key = lock.key
+    if not lock.as_it_is then
+        let long = min(count(key) + 5, 16)
+        key = key & bytes_of(low_bits(number, 24), 3) & bytes_of(generation, 2)
+        if how is 2 then
+            key = key & bytes_of_text("sAlT")
+        end
+        key = bytes_at(md5(key, lock.sines), 1, long)
+    end
+    if how is 1 then
+        return rc4(key, d)
+    end
+    -- (AES: sixteen bytes to begin with, then the blocks; the last byte says how many were added
+    -- to fill the last one.)
+    if count(d) < 32 then
+        return []
+    end
+    let out = aes_opened(lock.aes, key, d, d, 17)
+    let added = out[count(out)]
+    if added >= 1 and added <= 16 then
+        return bytes_at(out, 1, count(out) - added)
+    end
+    return out
+end
