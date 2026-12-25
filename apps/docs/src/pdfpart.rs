@@ -24,6 +24,11 @@ pub fn ask(function: &str, args: Vec<Value>) -> Option<Value> {
     change(function, args).0
 }
 
+/// Where one of its choices is among them (for values made to hand it).
+pub fn choice_of(name: &str) -> Option<u16> {
+    with(&PDF, |code, _| code.choices.iter().position(|c| c.name == name).map(|k| k as u16)).flatten()
+}
+
 /// Where one of its records is among them (for values made to hand it).
 pub fn record_of(name: &str) -> Option<u32> {
     with(&PDF, |code, _| code.records.iter().position(|r| r.name == name).map(|k| k as u32)).flatten()
