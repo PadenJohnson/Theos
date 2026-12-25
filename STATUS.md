@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 24 December 2026.*
+*Kept up to date with the code. Last brought up to date: 25 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -108,6 +108,16 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **What needn't be asked of Rust** (24 December, last): the input devices' part spent 85% of
+  its time asking Rust small things, three quarters of them for a list or a number written at
+  the top of its own file. Machine code reads those where they lie now, and works sums out
+  wherever they stand. A mouse's report takes 7.3 millionths of a second, not 13.6; a
+  keyboard's with a bit for each key 21, not 79; PDFs open a quarter to a third quicker, and
+  folders on FAT and Windows' drives list a tenth quicker.
+- **The parts' machine code, in less than half the space** (24 December, late): 19.0 MB of
+  what a PC starts from down to 8.6, and nothing slower: what every function does at every
+  turn is written once, not 27,000 times. And a PC's machine code goes through the same
+  checks here now, played by an emulator, which it never could before.
 - **PDF files in Bravo: the way round one, its locks, and saving** (24 December, night; not
   tried on a real computer): 1,310 lines of Rust gone, 373 there now, and the first program
   in Bravo that an app carries ready made, not the kernel. Held to the Rust on 422 files,
@@ -802,17 +812,14 @@ Across everything below, in this order:
    a tenth to a quarter quicker), and which places are read again said exactly (that
    evening: loops in a program written the ordinary way 1.2 to 1.9 times as quick, the
    kernel's parts no different), and the processor's own instructions as words of
-   `machine` (that night). In the order I'd take what's left:
-   - **the parts' machine code made smaller** (found on 24 December, when all the file
-     systems were in; **the one I'd take first**): it's 19.0 MB of what a PC starts from (14.0
-     on ARM) with input devices and PDF files in too, some 600 bytes for each line of Bravo,
-     3.0 MB for the firmware interpreter alone and 2.7 for PDF files; the kernel is read from
-     the stick at every start, and each piece that moves adds to it. Every way out of a
-     function writes out the same 55 instructions, which one copy at its end could do;
-   - **asking a word of `machine` made short** (found on 22 December, night, with the
-     processor's own instructions made words: a word Rust works out costs about 390 ns
-     to ask however little it does, more than summing 32 bytes in Bravo; every part asks
-     such words all the time);
+   `machine` (that night); then (24 December, late) the machine code less than half as
+   long, 19.0 MB down to 8.6 on a PC, by what every function does being written once, and
+   constants, and things read out of things, no longer asked of Rust. In the order I'd take
+   what's left:
+   - **what's still asked of Rust, asked less or made short** (by the count of 24 December;
+     constants were three quarters of it, and are gone): `machine`'s words that read a number
+     out of bytes (`unsigned`: one instruction on either processor), texts compared and
+     looked for, a text made of bytes, an empty list's first room;
    - **each read of a list inside a loop**: the list's place and length kept in registers
      for the loop (the checksum's table loop is 41 of the processor's instructions a
      byte, a dozen of them finding the list again for each of its two reads), and a
@@ -836,10 +843,14 @@ Across everything below, in this order:
    - a table looked in without a text made for the key; then small functions written in
      on the program's tree before loops are looked at, so the unpacker's decoding loop
      holds its record's fields in registers; the round counter and a record's fields'
-     address in registers.
-   Where things stand against Rust: files read and written at its speed; a folder listed
-   in 2.5 to 6.5 times its time; the unpacker and the fuzzy matching 6 times; the firmware 9
-   to 17; the EDID reader 20; the songs' tags and a workbook's first working out 27.
+     address in registers;
+   - **a PC's frames reached by short instructions**: a place past a frame's first eight takes
+     three bytes more each time to say where it is; the frame's address kept where each
+     function's places are used most would take 9% off what a PC's machine code weighs.
+   Where things stand against Rust: files read and written at its speed; an input device's
+   report in 2.5 to 8 times its time; a folder listed in 4 to 6; a PDF opened in 5 to 9; the
+   unpacker and the fuzzy matching 6 times; the firmware 8; the EDID reader 20; the songs'
+   tags and a workbook's first working out 27.
 5. **The first sound of a reading sooner, finished** (The voice, 1).
 6. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
