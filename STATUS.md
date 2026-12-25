@@ -108,6 +108,12 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **PDF files in Bravo: the way round one, its locks, and saving** (24 December, night; not
+  tried on a real computer): 1,310 lines of Rust gone, 373 there now, and the first program
+  in Bravo that an app carries ready made, not the kernel. Held to the Rust on 422 files,
+  5,430 damaged ones and 795 saved ones, every byte, and by 146 planted mistakes. **PDFs made
+  with LaTeX had most of their letters missing**, in Theos's drawing of their fonts; found by
+  looking at one, and put right. Drawing a page is Rust still.
 - **Keyboards, mice, touchpads and controllers in Bravo** (24 December, evening; not tried on
   real ones): what every input device says, made into what Theos does, by one part: 1,248
   lines of Rust gone, 185 there now. Held to the Rust on 1,500 kinds of device and 240,000
@@ -798,9 +804,11 @@ Across everything below, in this order:
    kernel's parts no different), and the processor's own instructions as words of
    `machine` (that night). In the order I'd take what's left:
    - **the parts' machine code made smaller** (found on 24 December, when all the file
-     systems were in): it's 15.9 MB of a PC's kernel of 48.6 (11.7 MB on ARM), some 600
-     bytes for each line of Bravo, 3.0 MB for the firmware interpreter alone; the kernel is
-     read from the stick at every start, and each piece that moves adds to it;
+     systems were in; **the one I'd take first**): it's 19.0 MB of what a PC starts from (14.0
+     on ARM) with input devices and PDF files in too, some 600 bytes for each line of Bravo,
+     3.0 MB for the firmware interpreter alone and 2.7 for PDF files; the kernel is read from
+     the stick at every start, and each piece that moves adds to it. Every way out of a
+     function writes out the same 55 instructions, which one copy at its end could do;
    - **asking a word of `machine` made short** (found on 22 December, night, with the
      processor's own instructions made words: a word Rust works out costs about 390 ns
      to ask however little it does, more than summing 32 bytes in Bravo; every part asks
@@ -959,8 +967,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    end to end: a part reads the drive itself now, `fs/told.rs`). NTFS's own reading of
    blocks moved the same way that night, Linux's drives, written too, the next morning, and
    FAT's and exFAT's that afternoon, its health check with them. Left of (a): BitLocker and
-   audio CDs (880 lines); (b) the PDF reader's file structure (objects, cross-references and
-   streams' dictionaries, about 2,000 of its 5,900 lines), its drawing later; (c) Settings,
+   audio CDs (880 lines); (b) the PDF reader's file structure, its locks and saving (done,
+   24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
+   and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each); (d) the devices' protocols
    (keyboards', mice's, touchpads' and controllers' reports done, 24 December; left:
    Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
