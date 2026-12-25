@@ -2250,6 +2250,18 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // The Settings window's pages (25 December), by themselves. (`SETTINGS_ROUNDS=N`: how
+        // many windows are made up; `SETTINGS_LOUD=1`: where the old Rust stopped, if it did.)
+        Some("settings") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "settingsui");
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => settingscheck::speed(),
+                _ => settingscheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // Audio CDs (25 December), by themselves.
         Some("audiocd") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2873,6 +2885,18 @@ mod input;
 mod discs;
 mod bitlk;
 mod cdaudio;
+mod settingscheck;
+/// (The window's own kinds of things, and each made from what the part gives.)
+#[path = "../../../src/settingsacts.rs"]
+#[allow(dead_code)]
+mod settingsacts;
+/// (What `settingsacts.rs` takes from the kernel's drawing.)
+mod gfx {
+    pub use crate::reference::settingsui::kernel::gfx::{rgb, Rect, Size};
+}
+/// (The records of the Settings window's part, as the kernel hands them over.)
+#[path = "../../../src/settingsfacts.rs"]
+mod settingsfacts;
 mod speaking;
 #[allow(dead_code)]
 mod speech_old;
@@ -2986,6 +3010,7 @@ mod reference {
     #[allow(dead_code)]
     pub mod mail;
     pub mod settings;
+    pub mod settingsui;
 }
 
 /// One of a part's functions called with these values.
@@ -3926,6 +3951,7 @@ fn parts_exact(score: &mut Score) {
     bitlk::exact(score, false);
     six::part(score, &folder, "audiocd");
     cdaudio::exact(score);
+    settingscheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the

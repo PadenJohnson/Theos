@@ -246,6 +246,24 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
     })()
 }
 
+/// The same with someone answering the part's own words (the Settings window's part asks how
+/// wide words are): as the kernel's `parts::ask_hosted`.
+#[allow(dead_code)]
+pub fn ask_hosted(part: &str, function: &str, args: Vec<Val>, host: &mut dyn Host) -> Option<Val> {
+    (|| {
+        let p = held(part)?;
+        let mut p = p.borrow_mut();
+        let (code, kept) = &mut *p;
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.types.len() {
+            return None;
+        }
+        let values: Option<Vec<Value>> = args.into_iter().zip(&f.types).map(|(a, t)| from_val(code, a, t)).collect();
+        let v = run::call_keeping(code, function, values?, host, Limits { share: false, ..Limits::default() }, kept).ok()?;
+        Some(to_val(code, &v))
+    })()
+}
+
 /// The same with Bravo's own values, and what the function gives back as it is: as the
 /// kernel's `parts::ask_values`.
 #[allow(dead_code)]
