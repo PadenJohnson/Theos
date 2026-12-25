@@ -1149,7 +1149,7 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
                     run
                 };
                 out.answers = run.iter().map(|l| l.to_string()).collect();
-                out.until = Some(Instant::now() + Duration::from_secs(20));
+                out.until = Some(Instant::now() + patience());
                 stopped = bravo::run::run(&code, &mut out, Limits::default()).err();
                 if stopped.is_some() {
                     break;
@@ -1252,7 +1252,7 @@ fn told_by(source: &str, lines: bool, answers: &str, mut limits: Limits, out: &m
         }
         let run = if k > 0 { out.opened_after(run) } else { run };
         out.answers = run.iter().map(|l| l.to_string()).collect();
-        out.until = Some(Instant::now() + Duration::from_secs(20));
+        out.until = Some(Instant::now() + patience());
         if out.keeps {
             out.asks = closed_after.take();
         }
@@ -1357,6 +1357,13 @@ fn parts(source: &str) -> Vec<String> {
 }
 
 // ---- the checks ---------------------------------------------------------------------------------
+
+/// How long a program that ought to end is given before it's stopped: 20 seconds, times
+/// `BRAVO_SLOW` where the tool itself is being played by an emulator (a PC's machine code tried
+/// on another kind of computer: docs/development.md).
+fn patience() -> Duration {
+    Duration::from_secs(20 * std::env::var("BRAVO_SLOW").ok().and_then(|n| n.parse().ok()).unwrap_or(1))
+}
 
 fn from_files(score: &mut Score) {
     for (name, path, source) in programs("run") {
@@ -2445,8 +2452,11 @@ fn work(args: Vec<String>) -> i32 {
             fuzz(&mut score, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(200_000));
             score.bad as i32
         }
-        Some("bless") | None => {
-            let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some() };
+        // (`bravotest language`: everything but the parts, which take most of the time: for
+        // the machine code of a processor that's played here, `docs/development.md`.)
+        Some("bless" | "language") | None => {
+            let parts = args.is_empty();
+            let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some_and(|a| a == "bless") };
             from_files(&mut score);
             if !score.bless {
                 let unstable = IMAGE_UNSTABLE.load(Relaxed);
@@ -2458,7 +2468,9 @@ fn work(args: Vec<String>) -> i32 {
                 for_ever(&mut score, base);
                 no_room(&mut score);
                 engine_exact(&mut score);
-                parts_exact(&mut score);
+                if parts {
+                    parts_exact(&mut score);
+                }
                 fuzz(&mut score, 30_000);
                 println!();
                 println!("{} checks, {} failed", score.checks, score.bad);
@@ -2466,7 +2478,7 @@ fn work(args: Vec<String>) -> i32 {
             (score.bad > 0) as i32
         }
         Some(other) => {
-            eprintln!("bravotest: there's no `{}` (run, step, check, format, ins, bench, cores, fuzz, bless)", other);
+            eprintln!("bravotest: there's no `{}` (run, step, check, format, ins, bench, cores, fuzz, language, bless)", other);
             2
         }
     }
