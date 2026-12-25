@@ -106,6 +106,9 @@ pub struct Code {
     pub functions: Vec<Function>,
     /// The `let`s outside functions, in the order written, each with its line.
     pub constants: Vec<(u32, Expr)>,
+    /// What type each is, for the instructions made from the functions that use them (and
+    /// not kept with the program after that).
+    pub constant_types: Vec<Type>,
     /// `main`, if the program has one, and whether it can fail.
     pub main: Option<(usize, bool)>,
     /// What the program is, if it's an app.

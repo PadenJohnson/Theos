@@ -143,7 +143,9 @@ struct Checker {
     defaults: Vec<Vec<Option<code::Expr>>>,
     choices: Vec<ChoiceInfo>,
     sigs: Vec<Sig>,
-    constants: Vec<(String, Type)>,
+    /// (And its value, where that's a whole number, a number or a truth plain to see: used
+    /// as if it had been written out where the name is.)
+    constants: Vec<(String, Type, Option<code::Expr>)>,
     /// How many of the constants can be used yet (one being worked out can't use itself or
     /// a later one).
     ready: usize,
@@ -644,8 +646,8 @@ impl Checker {
             }
             let want = ty.as_ref().map(|t| self.ty(t));
             let (e, t) = self.value(value, want.as_ref(), "this");
+            self.constants.push((name.clone(), want.unwrap_or(t), plain_value(&e)));
             constants.push((item.line, e));
-            self.constants.push((name.clone(), want.unwrap_or(t)));
             self.ready = self.constants.len();
         }
         for item in &p.items {
@@ -688,7 +690,8 @@ impl Checker {
         for (r, defaults) in records.iter_mut().zip(&self.defaults) {
             r.defaults = defaults.clone();
         }
-        Code { records, choices: self.choices.clone(), functions, constants, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false }
+        let constant_types = self.constants.iter().map(|c| c.1.clone()).collect();
+        Code { records, choices: self.choices.clone(), functions, constants, constant_types, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -2054,7 +2057,8 @@ impl Checker {
             if k >= self.ready && !self.in_function {
                 return self.wrong(e, format!("`{}` isn't worked out yet here: it comes further down", n));
             }
-            return (code::Expr::Constant(k as u32), self.constants[k].1.clone());
+            let (_, ty, value) = &self.constants[k];
+            return (value.clone().unwrap_or(code::Expr::Constant(k as u32)), ty.clone());
         }
         if let Some((c, k)) = self.case(n) {
             if !self.choices[c].cases[k].fields.is_empty() {
@@ -2911,4 +2915,29 @@ const SHARE_ABOVE: u32 = 150;
 /// truths keep their own, which machine code keeps in registers by place.
 fn shareable(ty: &Type) -> bool {
     matches!(ty, Type::Text | Type::List(_) | Type::Table(..) | Type::Record(_) | Type::Choice(_))
+}
+
+/// A whole number, a number or a truth plain to see: written out, with a minus sign before it,
+/// or whole numbers so added, taken away or multiplied (`1024 * 1024`), as far as they go.
+fn plain_value(e: &code::Expr) -> Option<code::Expr> {
+    use code::{Expr, Op};
+    match e {
+        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) => Some(e.clone()),
+        Expr::Neg(of, ..) => match plain_value(of)? {
+            Expr::Whole(v) => v.checked_neg().map(Expr::Whole),
+            Expr::Number(v) => Some(Expr::Number(-v)),
+            _ => None,
+        },
+        Expr::Binary(op, a, b, _) => {
+            let (Expr::Whole(a), Expr::Whole(b)) = (plain_value(a)?, plain_value(b)?) else { return None };
+            match op {
+                Op::AddW => a.checked_add(b),
+                Op::SubW => a.checked_sub(b),
+                Op::MulW => a.checked_mul(b),
+                _ => None,
+            }
+            .map(Expr::Whole)
+        }
+        _ => None,
+    }
 }

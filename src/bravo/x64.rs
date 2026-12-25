@@ -12,7 +12,7 @@
 
 use alloc::vec::Vec;
 
-use super::native::{Asm, Bit, Cond, Label, Sum};
+use super::native::{Asm, At, Bit, Cond, Label, Sum};
 
 #[derive(Default)]
 pub struct X64 {
@@ -48,8 +48,89 @@ impl X64 {
 
     /// The bytes that say "register `reg`, and memory at `base` + `at`".
     fn mem(&mut self, reg: u8, base: u8, at: u32) {
-        self.code.push(0x80 | (reg & 7) << 3 | (base & 7));
-        self.put(&at.to_le_bytes());
+        // (How far in one byte where it fits, as it does for a frame's first eight places and
+        // most of what a record's or a list's address leads to; in none where it's nothing.
+        // Never from rsp or r12, which need a byte more.)
+        let regs = (reg & 7) << 3 | (base & 7);
+        if at == 0 && base & 7 != 5 {
+            self.code.push(regs);
+        } else if at < 128 {
+            self.code.push(0x40 | regs);
+            self.code.push(at as u8);
+        } else {
+            self.code.push(0x80 | regs);
+            self.put(&at.to_le_bytes());
+        }
+    }
+
+    /// A whole number into a register, in as few bytes as it takes (and the flags left as
+    /// they are).
+    fn whole(&mut self, reg: u8, v: i64) {
+        if let Ok(v) = u32::try_from(v) {
+            // mov reg32, v (the top half cleared)
+            if reg >= 8 {
+                self.code.push(0x41);
+            }
+            self.code.push(0xB8 | (reg & 7));
+            self.put(&v.to_le_bytes());
+        } else if let Ok(v) = i32::try_from(v) {
+            // mov reg, v (its sign carried up)
+            self.rex(true, 0, reg);
+            self.code.push(0xC7);
+            self.regs(0, reg);
+            self.put(&v.to_le_bytes());
+        } else {
+            self.rex(true, 0, reg);
+            self.code.push(0xB8 | (reg & 7));
+            self.put(&v.to_le_bytes());
+        }
+    }
+
+    /// `op` (0 add, 5 less, 7 compare) with a number written out, in one byte where it fits.
+    fn with(&mut self, op: u8, reg: u8, k: i32) {
+        self.rex(true, 0, reg);
+        match i8::try_from(k) {
+            Ok(k) => {
+                self.code.push(0x83);
+                self.regs(op, reg);
+                self.code.push(k as u8);
+            }
+            Err(_) => {
+                self.code.push(0x81);
+                self.regs(op, reg);
+                self.put(&k.to_le_bytes());
+            }
+        }
+    }
+
+    /// Which register an address is in, and how many bytes on.
+    fn at(at: At) -> (u8, u32) {
+        match at {
+            At::Place(slot) => (RDI, slot * 16),
+            At::On(reg, bytes) => (r(reg), bytes),
+        }
+    }
+
+    /// Eight bytes from memory into a register, or (`store`) back.
+    fn eight(&mut self, store: bool, reg: u8, base: u8, at: u32) {
+        self.rex(true, reg, base);
+        self.code.push(if store { 0x89 } else { 0x8B });
+        self.mem(reg, base, at);
+    }
+
+    /// Back to Rust, by the one way out.
+    fn go_out(&mut self) {
+        match self.out {
+            Some(out) => self.far(&[0xE9], out),
+            None => self.unbound = true,
+        }
+    }
+
+    /// Rust's `help` called from inside a shared piece (where the stack is on sixteen), with
+    /// what it's asked in rsi already: `mov rdx, r9; call [r9 + help]`.
+    fn call_help(&mut self) {
+        self.put(&[0x4C, 0x89, 0xCA]);
+        self.put(&[0x41, 0xFF, 0x51, super::native::CTX_HELP as u8]);
     }
 
     /// The byte that says "register `reg` and register `other`".
@@ -135,10 +216,7 @@ impl Asm for X64 {
         // mov eax, pc; jmp out
         self.code.push(0xB8);
         self.put(&pc.to_le_bytes());
-        match self.out {
-            Some(out) => self.far(&[0xE9], out),
-            None => self.unbound = true,
-        }
+        self.go_out();
     }
 
     fn leave_to(&mut self, pc: u32, tail: Label) {
@@ -150,10 +228,145 @@ impl Asm for X64 {
 
     fn leave_held(&mut self) {
         // jmp out (eax holds the instruction)
-        match self.out {
-            Some(out) => self.far(&[0xE9], out),
-            None => self.unbound = true,
+        self.go_out();
+    }
+
+    fn call(&mut self, piece: Label) {
+        self.far(&[0xE8], piece);
+    }
+
+    fn back(&mut self) {
+        // ret
+        self.code.push(0xC3);
+    }
+
+    fn leave_from_piece(&mut self, reg: u8) {
+        // mov eax, reg32; add rsp, 8 (the way back into the function isn't taken); jmp out
+        self.rex(false, r(reg), 0);
+        self.code.push(0x89);
+        self.regs(r(reg), 0);
+        self.put(&[0x48, 0x83, 0xC4, 0x08]);
+        self.go_out();
+    }
+
+    fn ask(&mut self, piece: Label, which: u32) {
+        // mov esi, which; call piece
+        self.code.push(0xBE);
+        self.put(&which.to_le_bytes());
+        self.call(piece);
+    }
+
+    fn help_piece(&mut self, keeping: bool, leaves: bool, whats: &[(u64, Label)]) {
+        let body = self.label();
+        for (k, &(what, l)) in whats.iter().enumerate() {
+            // mov rcx, what and `SHORT`; jmp body
+            self.bind(l);
+            self.whole(1, (what << 56 | super::native::SHORT) as i64);
+            if k + 1 < whats.len() {
+                self.jump(body);
+            }
         }
+        self.bind(body);
+        // or rsi, rcx; push rdi; push r9; (push r10; push r11;) push rsi; sub rsp, 8; the call;
+        // all put back
+        self.put(&[0x48, 0x09, 0xCE, 0x57, 0x41, 0x51]);
+        if keeping {
+            self.put(&[0x41, 0x52, 0x41, 0x53]);
+        }
+        self.put(&[0x56, 0x48, 0x83, 0xEC, 0x08]);
+        self.call_help();
+        self.put(&[0x48, 0x83, 0xC4, 0x08, 0x5E]);
+        if keeping {
+            self.put(&[0x41, 0x5B, 0x41, 0x5A]);
+        }
+        self.put(&[0x41, 0x59, 0x5F]);
+        if leaves {
+            // test rax, rax; jnz no; ret; no: movzx eax, si; add rsp, 8; jmp out
+            let no = self.label();
+            self.if_zero(0, false, no);
+            self.back();
+            self.bind(no);
+            self.put(&[0x0F, 0xB7, 0xC6, 0x48, 0x83, 0xC4, 0x08]);
+            self.go_out();
+        } else {
+            self.back();
+        }
+    }
+
+    fn help_place(&mut self, what: u64) {
+        // push rdi; push r9; push r10; push r11; mov rdi, rsi (the place); mov rsi, what; the
+        // call; all put back
+        self.put(&[0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x48, 0x89, 0xF7]);
+        self.whole(6, (what << 56) as i64);
+        self.call_help();
+        self.put(&[0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
+    }
+
+    fn copy16(&mut self, to: At, from: At) {
+        // Eight bytes at a time, by r8 (as they were written: a processor hands on what was
+        // just written only to a read of the same bytes or fewer).
+        let ((f, f_at), (t, t_at)) = (Self::at(from), Self::at(to));
+        for k in [0, 8] {
+            self.eight(false, R8, f, f_at + k);
+            self.eight(true, R8, t, t_at + k);
+        }
+    }
+
+    fn store_two(&mut self, to: At, a: u8, b: u8) {
+        let (base, at) = Self::at(to);
+        self.eight(true, r(a), base, at);
+        self.eight(true, r(b), base, at + 8);
+    }
+
+    fn store_whole(&mut self, to: At, kind: u8, reg: u8) {
+        // mov byte to, kind; mov to + 8, reg
+        let (base, at) = Self::at(to);
+        if base >= 8 {
+            self.code.push(0x41);
+        }
+        self.code.push(0xC6);
+        self.mem(0, base, at);
+        self.code.push(kind);
+        self.eight(true, r(reg), base, at + 8);
+    }
+
+    fn plus(&mut self, d: u8, base: u8, bytes: u32) {
+        // lea d, [base + bytes]
+        self.rex(true, r(d), r(base));
+        self.code.push(0x8D);
+        self.mem(r(d), r(base), bytes);
+    }
+
+    fn one_more(&mut self, d: u8, a: u8) {
+        // mov d, a; inc d
+        if d != a {
+            self.mov(d, a);
+        }
+        self.rex(true, 0, r(d));
+        self.code.push(0xFF);
+        self.code.push(0xC0 | (r(d) & 7));
+    }
+
+    fn count_shared(&mut self, at: u8) {
+        // lock inc qword [at]
+        self.code.push(0xF0);
+        self.rex(true, 0, r(at));
+        self.code.push(0xFF);
+        self.mem(0, r(at), 0);
+    }
+
+    fn to_number(&mut self, f: u8, a: u8) {
+        // xorps xmmf, xmmf (what was there would be waited for); cvtsi2sd xmmf, a
+        self.put(&[0x0F, 0x57]);
+        self.regs(f, f);
+        self.code.push(0xF2);
+        self.rex(true, 0, r(a));
+        self.put(&[0x0F, 0x2A]);
+        self.regs(f, r(a));
+    }
+
+    fn same(&mut self, l: Label, there: Label) {
+        self.bound[l.0 as usize] = self.bound[there.0 as usize];
     }
 
     fn help(&mut self, which: u64) {
@@ -178,24 +391,6 @@ impl Asm for X64 {
         self.put(&[0x4C, 0x89, 0xCA]);
         self.put(&[0x41, 0xFF, 0x51, super::native::CTX_HELP as u8]);
         self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
-    }
-
-    fn save(&mut self, reg: u8) {
-        // push reg; sub rsp, 8 (the stack kept as it was against sixteen)
-        if r(reg) >= 8 {
-            self.code.push(0x41);
-        }
-        self.code.push(0x50 | (r(reg) & 7));
-        self.put(&[0x48, 0x83, 0xEC, 0x08]);
-    }
-
-    fn restore(&mut self, reg: u8) {
-        // add rsp, 8; pop reg
-        self.put(&[0x48, 0x83, 0xC4, 0x08]);
-        if r(reg) >= 8 {
-            self.code.push(0x41);
-        }
-        self.code.push(0x58 | (r(reg) & 7));
     }
 
     fn less_one(&mut self, d: u8, a: u8) {
@@ -260,9 +455,7 @@ impl Asm for X64 {
     }
 
     fn number(&mut self, reg: u8, v: i64) {
-        self.rex(true, 0, r(reg));
-        self.code.push(0xB8 | (r(reg) & 7));
-        self.put(&v.to_le_bytes());
+        self.whole(r(reg), v);
     }
 
     fn add(&mut self, a: u8, b: u8, over: Label) {
@@ -414,12 +607,9 @@ impl Asm for X64 {
             self.mov(d, a);
         }
         match i32::try_from(k) {
-            // add / sub d, imm32; jo over
+            // add / sub d, k; jo over
             Ok(k) => {
-                self.rex(true, 0, r(d));
-                self.code.push(0x81);
-                self.regs(if sub { 5 } else { 0 }, r(d));
-                self.put(&k.to_le_bytes());
+                self.with(if sub { 5 } else { 0 }, r(d), k);
                 self.far(&[0x0F, 0x80], over);
             }
             Err(_) => {
@@ -436,13 +626,8 @@ impl Asm for X64 {
 
     fn if_cmp_k(&mut self, c: Cond, a: u8, k: i64, to: Label) {
         match i32::try_from(k) {
-            // cmp a, imm32
-            Ok(k) => {
-                self.rex(true, 0, r(a));
-                self.code.push(0x81);
-                self.regs(7, r(a));
-                self.put(&k.to_le_bytes());
-            }
+            // cmp a, k
+            Ok(k) => self.with(7, r(a), k),
             Err(_) => {
                 // mov r8, k; cmp a, r8
                 self.put(&[0x49, 0xB8]);

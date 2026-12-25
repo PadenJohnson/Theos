@@ -38,13 +38,8 @@ pub fn lower(code: &mut Code) {
     // through.)
     let inline: Vec<Option<Callee>> = if code.stepping { Vec::new() } else { code.functions.iter().enumerate().map(|(k, f)| inlinable(f, k as u32)).collect() };
     let returns = code.functions.iter().map(|f| kind_of(&f.returns)).collect();
-    // (Each made from those before it, in the order written.)
-    let mut constant_kinds: Vec<Kind> = Vec::with_capacity(code.constants.len());
-    for (_, e) in &code.constants {
-        let kind = tree_kind(e, 0, &[], &[], &constant_kinds);
-        constant_kinds.push(kind);
-    }
-    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new(), constant_kinds, returns };
+    let constant_types = core::mem::take(&mut code.constant_types);
+    let mut all = All { pure: pure::functions(code), first: first as u32, extra: Vec::new(), fields, stepping: code.stepping, inline, constants: code.constants.len() as u32, hoisted: Vec::new(), constant_types, returns };
     let all = &mut all;
     let mut chunks = Vec::with_capacity(first);
     for f in &mut code.functions {
@@ -67,6 +62,7 @@ pub fn lower(code: &mut Code) {
             let working = l.most.saturating_sub(f.slots + room);
             all.extra.truncate(extra);
             all.hoisted.truncate(hoisted);
+            all.constant_types.truncate(all.constants as usize + hoisted);
             // (Copies that would make the frame too big for machine code (`native::PLACES`)
             // are left as calls: machine code for the whole function is worth more. Room
             // for fewer copies then, and a margin for the working places they'd have used.)
@@ -127,9 +123,9 @@ struct All {
     /// copied before it's changed, so sharing one can't be seen.)
     constants: u32,
     hoisted: Vec<Expr>,
-    /// What kind of value each of the program's own values is (those made as it starts),
-    /// where its tree says.
-    constant_kinds: Vec<Kind>,
+    /// What type each of the program's own values is (those made as it starts), then each list
+    /// in `hoisted`.
+    constant_types: Vec<Type>,
     /// What kind of value each function gives back, by its type.
     returns: Vec<Kind>,
 }
@@ -904,12 +900,12 @@ fn op_kind(op: Op) -> Kind {
 /// The kind of value a tree works out, where its shape says (a number written out, a
 /// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
 /// wherever it isn't plain: that's always safe to say.
-fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Kind]) -> Kind {
+fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Type]) -> Kind {
     match e {
         Expr::Whole(_) => Kind::Whole,
-        // (One of the program's own values, made as it starts: what its own tree says it
-        // is.)
-        Expr::Constant(k) => constants.get(*k as usize).copied().unwrap_or(Kind::Other),
+        // (One of the program's own values, made as it starts; or, from after those, a list
+        // written out in full.)
+        Expr::Constant(k) => constants.get(*k as usize).map_or(Kind::Other, kind_of),
         Expr::Number(_) => Kind::Number,
         Expr::Truth(_) | Expr::Not(_) | Expr::And(..) | Expr::Or(..) => Kind::Truth,
         Expr::Binary(op, ..) => op_kind(*op),
@@ -959,7 +955,7 @@ pub fn kit_kind(k: u16, f: u16) -> Kind {
     }
 }
 
-fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Kind]) -> (Vec<Kind>, Vec<Kind>, Vec<u8>) {
+fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Type]) -> (Vec<Kind>, Vec<Kind>, Vec<u8>) {
     // (How many bytes a list's items take, where it's a list of numbers of a size.)
     let of_bytes = |t: Option<&Type>| match t {
         Some(Type::List(i)) => match **i {
@@ -1052,6 +1048,11 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         });
         just = match *ins {
             Ins::Field(d, record, k) if d >= locals => field(type_of(record), k).map(|t| (d, t)),
+            // (One of the program's own values, for an item of it next.)
+            Ins::Eval(tree, d) if d >= locals => match exprs.get(tree as usize) {
+                Some(Expr::Constant(k)) => constants.get(*k as usize).map(|t| (d, t)),
+                _ => None,
+            },
             // (A list's item into a working place: what that is, for an item of it next.)
             Ins::Item(d, list, _) if d >= locals => match type_of(list) {
                 Some(Type::List(of)) => Some((d, &**of)),
@@ -1361,7 +1362,7 @@ impl<'a> Lower<'a> {
     }
 
     fn done(self) -> Chunk {
-        let (kinds, reads, bytes) = kinds(&self.ops, &self.exprs, &self.places, self.locals, self.most, &self.types, &self.all.fields, &self.all.constant_kinds);
+        let (kinds, reads, bytes) = kinds(&self.ops, &self.exprs, &self.places, self.locals, self.most, &self.types, &self.all.fields, &self.all.constant_types);
         Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, bytes, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new() }
     }
 
@@ -1450,7 +1451,8 @@ impl<'a> Lower<'a> {
     /// The same as a tree for a tree to hold. `early`: it has to be read now, before what
     /// comes after it is worked out (something after it calls a function, or waits); then
     /// anything that isn't written out in full is worked out into a working place, which
-    /// the tree reads. Otherwise it stays as it is, unless it needs instructions itself.
+    /// the tree reads. Otherwise it stays as it is, unless it needs instructions itself, or
+    /// is quicker worked out by them (`quick`).
     fn leaf(&mut self, e: Expr, early: bool, changed_later: bool) -> Expr {
         if simple(&e) {
             return e;
@@ -1459,12 +1461,62 @@ impl<'a> Lower<'a> {
             if !changed_later {
                 return e;
             }
-        } else if !early && !busy(&e) {
+        } else if !early && !busy(&e) && !self.quick(&e) {
             return e;
         }
         let t = self.temp();
         self.value(e, t);
         Expr::Take(t)
+    }
+
+    /// Is this worked out, by instructions machine code has, into a whole number, a number or a
+    /// truth: a sum of such things, a field or an item, how many there are, a word for bits?
+    /// (A name, or something written out, is no work.) In a tree handed to Rust each step of it
+    /// would cost dozens of times as much, so it's worked out before the tree is; and whatever
+    /// comes before it in the tree is too, as if this called a function, so that what goes
+    /// wrong first is what would have.
+    fn quick(&self, e: &Expr) -> bool {
+        let part = |x: &Expr| simple(x) || matches!(x, Expr::Local(_)) || self.quick(x);
+        match e {
+            Expr::Binary(op, a, b, _) => matches!(op_kind(*op), Kind::Whole | Kind::Number) && part(a) && part(b),
+            Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(part),
+            Expr::Field(inner, _) => reachable(inner) && self.kind(e).plain(),
+            Expr::Item(list, index, _) => (reachable(list) || matches!(**list, Expr::Constant(_))) && part(index) && self.kind(e).plain(),
+            Expr::Builtin(Builtin::Count, args, _) => matches!(args.as_slice(), [Arg::Value(v)] if reachable(v)),
+            Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW | Builtin::WholeToNumber, args, _) => args.iter().all(|a| matches!(a, Arg::Value(v) if part(v))),
+            _ => false,
+        }
+    }
+
+    /// Has a tree a part that's `quick`? (Not one of a record's, a list's or a case's: each of
+    /// those is worked out by itself already.)
+    fn has_quick(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Binary(_, a, b, _) | Expr::Item(a, b, _) | Expr::Entry(a, b) => self.quick(a) || self.quick(b),
+            Expr::Neg(a, ..) | Expr::Field(a, _) => self.quick(a),
+            Expr::Builtin(_, args, _) => args.iter().any(|a| matches!(a, Arg::Value(v) if self.quick(v))),
+            Expr::Kit(_, _, args, _) => args.iter().any(|a| self.quick(a)),
+            Expr::Pieces(pieces) => pieces.iter().any(|p| matches!(p, TextPiece::Code(e) if self.quick(e))),
+            _ => false,
+        }
+    }
+
+    /// What type something reachable is (a name, a field or an item of something that is, one
+    /// of the program's own values), where it's known.
+    fn type_of(&self, e: &Expr) -> Option<&Type> {
+        match e {
+            Expr::Local(s) if *s < self.locals => self.types.get(*s as usize),
+            Expr::Constant(k) => self.all.constant_types.get(*k as usize),
+            Expr::Field(inner, k) => match self.type_of(inner)? {
+                Type::Record(r) => self.all.fields.get(*r)?.get(*k as usize),
+                _ => None,
+            },
+            Expr::Item(list, ..) => match self.type_of(list)? {
+                Type::List(of) => Some(&**of),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// For each of several things in the order they're worked out: does something after it
@@ -1482,7 +1534,7 @@ impl<'a> Lower<'a> {
 
     /// Several in the order they're worked out, each read before whatever comes after it.
     fn leaves(&mut self, all: Vec<Expr>) -> Vec<Expr> {
-        let b: Vec<bool> = all.iter().map(busy).collect();
+        let b: Vec<bool> = all.iter().map(|e| busy(e) || self.quick(e)).collect();
         let c: Vec<bool> = all.iter().map(changes).collect();
         let after = Self::after(&b, &c);
         all.into_iter().zip(after).map(|(e, (early, changed))| self.leaf(e, early, changed)).collect()
@@ -1520,7 +1572,7 @@ impl<'a> Lower<'a> {
         let b: Vec<bool> = args
             .iter()
             .map(|a| match a {
-                Arg::Value(e) => busy(e),
+                Arg::Value(e) => busy(e) || self.quick(e),
                 Arg::Change(p) => busy_place(p),
             })
             .collect();
@@ -1658,12 +1710,9 @@ impl<'a> Lower<'a> {
                 self.emit(Ins::Field(dst, s, k));
                 self.clear_working(s);
             }
-            Expr::Item(list, index, line) if matches!(*list, Expr::Local(_)) && plain_index(&index) => {
-                let Expr::Local(s) = *list else { return };
-                let i = self.operand(*index, false);
-                self.emit_at(Ins::Item(dst, s, i), line);
-            }
-            Expr::Item(list, index, line) if reachable(&list) && (plain_index(&index) || reachable(&index) || counted(&index)) => {
+            // (An item of a list that's reachable, or one of the program's own: its number
+            // worked out first, whatever it is, then the list, as the tree does it.)
+            Expr::Item(list, index, line) if reachable(&list) || matches!(*list, Expr::Constant(_)) => {
                 let i = self.operand(*index, false);
                 let s = self.operand(*list, false);
                 self.emit_at(Ins::Item(dst, s, i), line);
@@ -1723,6 +1772,7 @@ impl<'a> Lower<'a> {
                 let k = match self.all.hoisted.iter().position(|h| matches!(h, Expr::List(o) if same_literals(o, &items))) {
                     Some(k) => k,
                     None => {
+                        self.all.constant_types.push(written_type(&items));
                         self.all.hoisted.push(Expr::List(items));
                         self.all.hoisted.len() - 1
                     }
@@ -1785,12 +1835,13 @@ impl<'a> Lower<'a> {
             }
             Expr::From(q) if !self.inner && pure::question(&q, &self.all.pure) => self.shared(*q, dst),
             Expr::From(q) if busy_query(&q) => self.query(*q, dst),
-            e if !busy(&e) => {
+            e if !busy(&e) && !self.has_quick(&e) => {
                 let tree = self.tree(e);
                 self.emit(Ins::Eval(tree, dst));
             }
-            // What's left has something in it that needs instructions: that's worked out
-            // first, into working places, and the tree made over to read those.
+            // What's left has something in it that needs instructions, or is quicker by them:
+            // that's worked out first, into working places, and the tree made over to read
+            // those.
             e => {
                 let made = match e {
                     Expr::Binary(op, l, r, line) => {
@@ -1835,7 +1886,7 @@ impl<'a> Lower<'a> {
                         Expr::Table(pairs)
                     }
                     Expr::Pieces(pieces) => {
-                        let b: Vec<bool> = pieces.iter().map(|p| matches!(p, TextPiece::Code(e) if busy(e))).collect();
+                        let b: Vec<bool> = pieces.iter().map(|p| matches!(p, TextPiece::Code(e) if busy(e) || self.quick(e))).collect();
                         let c: Vec<bool> = pieces.iter().map(|p| matches!(p, TextPiece::Code(e) if changes(e))).collect();
                         let after = Self::after(&b, &c);
                         let mut out = Vec::with_capacity(pieces.len());
@@ -1873,15 +1924,14 @@ impl<'a> Lower<'a> {
     fn kind(&self, e: &Expr) -> Kind {
         match e {
             Expr::Call(f, _, _) => self.all.returns.get(*f as usize).copied().unwrap_or(Kind::Other),
-            Expr::Item(list, _, _) => match &**list {
-                Expr::Local(s) if *s < self.locals => match self.types.get(*s as usize) {
-                    Some(Type::List(item)) if matches!(**item, Type::Whole | Type::Byte | Type::Int16 | Type::Int32) => Kind::Whole,
-                    Some(Type::List(item)) if **item == Type::Number => Kind::Number,
-                    _ => Kind::Other,
-                },
+            // (A byte, or a 16- or 32-bit number, out of a list of them is a whole number.)
+            Expr::Item(..) => match self.type_of(e) {
+                Some(Type::Byte | Type::Int16 | Type::Int32) => Kind::Whole,
+                Some(ty) if kind_of(ty).plain() => kind_of(ty),
                 _ => Kind::Other,
             },
-            e => tree_kind(e, self.locals, &self.types, &self.all.fields, &self.all.constant_kinds),
+            Expr::Field(..) => self.type_of(e).map_or(Kind::Other, kind_of),
+            e => tree_kind(e, self.locals, &self.types, &self.all.fields, &self.all.constant_types),
         }
     }
 
@@ -1896,7 +1946,7 @@ impl<'a> Lower<'a> {
             Expr::Field(inner, _) => matches!(**inner, Expr::Local(_)),
             Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(|a| self.comparable(a)),
             Expr::Builtin(Builtin::MinW | Builtin::MaxW | Builtin::AbsW, args, _) => args.iter().all(|a| matches!(a, Arg::Value(v) if self.comparable(v))),
-            Expr::Item(list, index, _) => matches!(**list, Expr::Local(_)) && plain_index(index),
+            Expr::Item(list, index, _) => matches!(**list, Expr::Local(_) | Expr::Constant(_)) && (plain_index(index) || self.quick(index)),
             _ => false,
         }
     }
@@ -2836,6 +2886,19 @@ fn same_literals(a: &[Expr], b: &[Expr]) -> bool {
             (Expr::Text(x), Expr::Text(y)) => x.as_str() == y.as_str(),
             _ => false,
         })
+}
+
+/// The type of a list written out in full, by what its items are.
+fn written_type(items: &[Expr]) -> Type {
+    let one = |e: &Expr| match e {
+        Expr::Whole(_) => Type::Whole,
+        Expr::Number(_) => Type::Number,
+        Expr::Truth(_) => Type::Truth,
+        Expr::Text(_) => Type::Text,
+        _ => Type::Unit,
+    };
+    let first = items.first().map_or(Type::Unit, one);
+    Type::List(super::share::Counted::new(if items.iter().all(|e| one(e) == first) { first } else { Type::Unit }))
 }
 
 fn plain_index(e: &Expr) -> bool {

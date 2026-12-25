@@ -40,8 +40,8 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// Changed whenever what's written here changes, or how the machine code kept here goes with
 /// the interpreter that runs it (6: a call writes none of a new frame's places but what it
 /// hands over, and a function giving back leaves its places holding nothing: machine code
-/// kept from before would do neither).
-const FORMAT: u16 = 8;
+/// kept from before would do neither; 9: what machine code asks Rust is said shorter).
+const FORMAT: u16 = 9;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -759,6 +759,7 @@ fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Opt
         choices: Pack::get(&mut r)?,
         functions: Pack::get(&mut r)?,
         constants: Pack::get(&mut r)?,
+        constant_types: Vec::new(),
         main: Pack::get(&mut r)?,
         app: Pack::get(&mut r)?,
         files: Pack::get(&mut r)?,

@@ -5,11 +5,13 @@
 //! registers for whole numbers are x9 to x12, the two for numbers d16 and d17; x13 to x15
 //! are used inside a piece and never kept across one. The seven that keep whole numbers
 //! from one instruction to the next are x3 to x8 and x17, and the one for a record's fields
-//! x16. None of these has to be put back before going back.
+//! x16. None of these has to be put back before going back. The way back to Rust (x30) is
+//! kept on the stack meanwhile, so that x30 is free for the way back from a shared piece;
+//! what one is asked goes in x1.
 
 use alloc::vec::Vec;
 
-use super::native::{Asm, Bit, Cond, Label, Sum};
+use super::native::{Asm, At, Bit, Cond, Label, Sum};
 
 #[derive(Default)]
 pub struct Arm64 {
@@ -20,6 +22,8 @@ pub struct Arm64 {
     jumps: Vec<(u32, Label, bool)>,
     /// Something was to be gone to that's too far away, or was never bound.
     far: bool,
+    /// The one way out, where the way back to Rust is taken off the stack.
+    out: Option<Label>,
 }
 
 const FRAME: u32 = 0;
@@ -67,7 +71,42 @@ fn signed(c: Cond) -> u32 {
     }
 }
 
+/// The registers values are kept in, two by two, and where each two go on the stack while
+/// Rust is asked something.
+const KEPT_PAIRS: [(u32, u32, u32); 4] = [(3, 4, 16), (5, 6, 32), (7, 8, 48), (16, 17, 64)];
+
 impl Arm64 {
+    /// Which register an address is in, and how many bytes on.
+    fn at(at: At) -> (u32, u32) {
+        match at {
+            At::Place(slot) => (FRAME, slot * 16),
+            At::On(r, bytes) => (x(r), bytes),
+        }
+    }
+
+    /// Two registers to or from sixteen bytes in memory: in one instruction where it's near
+    /// enough for it.
+    fn two(&mut self, load: bool, a: u32, b: u32, base: u32, at: u32) {
+        if at <= 504 {
+            // ldp / stp a, b, [base, #at]
+            self.put(if load { 0xA940_0000 } else { 0xA900_0000 } | (at / 8) << 15 | b << 10 | base << 5 | a);
+        } else if load {
+            self.ldr(a, base, at);
+            self.ldr(b, base, at + 8);
+        } else {
+            self.str(a, base, at);
+            self.str(b, base, at + 8);
+        }
+    }
+
+    /// Back to Rust, by the one way out.
+    fn go_out(&mut self) {
+        match self.out {
+            Some(out) => self.jump(out),
+            None => self.far = true,
+        }
+    }
+
     fn put(&mut self, word: u32) {
         self.code.push(word);
     }
@@ -132,8 +171,15 @@ impl Asm for Arm64 {
     }
 
     fn way_in(&mut self) {
-        // br x1
+        // str x30, [sp, #-16]!; br x1
+        self.put(0xF81F_0FFE);
         self.put(0xD61F_0020);
+        // The way out: ldr x30, [sp], #16; ret
+        let out = self.label();
+        self.bind(out);
+        self.put(0xF841_07FE);
+        self.put(0xD65F_03C0);
+        self.out = Some(out);
     }
 
     fn align(&mut self, bytes: usize) {
@@ -162,12 +208,12 @@ impl Asm for Arm64 {
     }
 
     fn leave(&mut self, pc: u32) {
-        // mov w0, pc; ret
+        // mov w0, pc; b out
         self.put(0x5280_0000 | (pc & 0xFFFF) << 5);
         if pc >> 16 != 0 {
             self.put(0x72A0_0000 | (pc >> 16) << 5);
         }
-        self.put(0xD65F_03C0);
+        self.go_out();
     }
 
     fn leave_to(&mut self, pc: u32, tail: Label) {
@@ -180,9 +226,140 @@ impl Asm for Arm64 {
     }
 
     fn leave_held(&mut self) {
-        // mov w0, w9; ret
-        self.put(0x2A00_03E0 | x(0) << 16);
+        self.leave_from_piece(0);
+    }
+
+    fn call(&mut self, piece: Label) {
+        // bl piece
+        self.jumps.push((self.code.len() as u32, piece, false));
+        self.put(0x9400_0000);
+    }
+
+    fn back(&mut self) {
+        // ret
         self.put(0xD65F_03C0);
+    }
+
+    fn leave_from_piece(&mut self, r: u8) {
+        // mov w0, wr; b out
+        self.put(0x2A00_03E0 | x(r) << 16);
+        self.go_out();
+    }
+
+    fn ask(&mut self, piece: Label, which: u32) {
+        // mov w1, which; bl piece
+        self.put(0x5280_0000 | (which & 0xFFFF) << 5 | 1);
+        if which >> 16 != 0 {
+            self.put(0x72A0_0000 | (which >> 16) << 5 | 1);
+        }
+        self.call(piece);
+    }
+
+    fn help_piece(&mut self, keeping: bool, leaves: bool, whats: &[(u64, Label)]) {
+        let body = self.label();
+        for (k, &(what, l)) in whats.iter().enumerate() {
+            // movk x1, #(what and `SHORT`), lsl #48; b body
+            self.bind(l);
+            self.put(0xF2E0_0000 | ((what << 56 | super::native::SHORT) >> 48) as u32 * 32 | 1);
+            if k + 1 < whats.len() {
+                self.jump(body);
+            }
+        }
+        self.bind(body);
+        // stp x0, x2, [sp, #-room]!; the kept registers; stp x30, x1, [sp, #at];
+        // ldr x16, [x2, #help]; blr x16; mov x9, x0; all put back
+        let (pairs, at, room): (&[(u32, u32, u32)], u32, i32) = if keeping { (&KEPT_PAIRS, 80, 96) } else { (&[], 16, 32) };
+        self.put(0xA980_0000 | ((-room / 8) as u32 & 0x7F) << 15 | CTX << 10 | 31 << 5 | FRAME);
+        for &(a, b, at) in pairs {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA900_0000 | (at / 8) << 15 | 1 << 10 | 31 << 5 | 30);
+        self.ldr(16, CTX, super::native::CTX_HELP);
+        self.put(0xD63F_0200);
+        self.put(0xAA00_03E0 | x(0));
+        self.put(0xA940_0000 | (at / 8) << 15 | 1 << 10 | 31 << 5 | 30);
+        for &(a, b, at) in pairs {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (room as u32 / 8) << 15 | CTX << 10 | 31 << 5 | FRAME);
+        if leaves {
+            // cbnz x9, no; ret; no: uxth w0, w1; b out
+            let no = self.label();
+            self.if_zero(0, false, no);
+            self.back();
+            self.bind(no);
+            self.put(0x5300_3C20);
+            self.go_out();
+        } else {
+            self.back();
+        }
+    }
+
+    fn help_place(&mut self, what: u64) {
+        // (As `help_keeping`, with the place's address where the frame's goes.)
+        self.put(0xA980_0000 | (((-96i32 / 8) as u32) & 0x7F) << 15 | CTX << 10 | 31 << 5 | FRAME);
+        for (a, b, at) in KEPT_PAIRS {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.str(30, 31, 80);
+        self.put(0xAA00_03E0 | x(3) << 16 | FRAME);
+        // mov x1, what, lsl #48
+        self.put(0xD2E0_0000 | (what << 8) as u32 * 32 | 1);
+        self.ldr(16, CTX, super::native::CTX_HELP);
+        self.put(0xD63F_0200);
+        self.ldr(30, 31, 80);
+        for (a, b, at) in KEPT_PAIRS {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (96 / 8) << 15 | CTX << 10 | 31 << 5 | FRAME);
+    }
+
+    fn copy16(&mut self, to: At, from: At) {
+        // ldp x13, x14, from; stp x13, x14, to
+        let ((f, f_at), (t, t_at)) = (Self::at(from), Self::at(to));
+        self.two(true, T, T + 1, f, f_at);
+        self.two(false, T, T + 1, t, t_at);
+    }
+
+    fn store_two(&mut self, to: At, a: u8, b: u8) {
+        let (base, at) = Self::at(to);
+        self.two(false, x(a), x(b), base, at);
+    }
+
+    fn store_whole(&mut self, to: At, kind: u8, r: u8) {
+        // stp x13 (the kind; or nothing's register, x31, where that's 0), r, to
+        let (base, at) = Self::at(to);
+        if kind != 0 {
+            self.put(0xD280_0000 | (kind as u32) << 5 | T);
+        }
+        self.two(false, if kind == 0 { 31 } else { T }, x(r), base, at);
+    }
+
+    fn plus(&mut self, d: u8, base: u8, bytes: u32) {
+        // add d, base, #bytes
+        self.put(0x9100_0000 | (bytes & 0xFFF) << 10 | x(base) << 5 | x(d));
+    }
+
+    fn one_more(&mut self, d: u8, a: u8) {
+        // add d, a, #1
+        self.put(0x9100_0400 | x(a) << 5 | x(d));
+    }
+
+    fn count_shared(&mut self, at: u8) {
+        // again: ldxr x13, [at]; add x13, x13, #1; stxr w14, x13, [at]; cbnz w14, again
+        self.put(0xC85F_7C00 | x(at) << 5 | T);
+        self.put(0x9100_0400 | T << 5 | T);
+        self.put(0xC800_7C00 | (T + 1) << 16 | x(at) << 5 | T);
+        self.put(0x3500_0000 | (-3i32 as u32 & 0x7_FFFF) << 5 | (T + 1));
+    }
+
+    fn to_number(&mut self, f: u8, a: u8) {
+        // scvtf df, a
+        self.put(0x9E62_0000 | x(a) << 5 | d(f));
+    }
+
+    fn same(&mut self, l: Label, there: Label) {
+        self.bound[l.0 as usize] = self.bound[there.0 as usize];
     }
 
     fn help(&mut self, which: u64) {
@@ -202,7 +379,7 @@ impl Asm for Arm64 {
         // Twelve registers' room on the stack: the frame's and the Ctx's, the six and the
         // one kept registers, the fields' address and the return address; `help` called
         // as above; all put back.
-        let pairs = [(3, 4, 16), (5, 6, 32), (7, 8, 48), (16, 17, 64)];
+        let pairs = KEPT_PAIRS;
         self.put(0xA980_0000 | (((-96i32 / 8) as u32) & 0x7F) << 15 | 2 << 10 | 31 << 5);
         for (a, b, at) in pairs {
             self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
@@ -217,16 +394,6 @@ impl Asm for Arm64 {
             self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
         }
         self.put(0xA8C0_0000 | (96 / 8) << 15 | 2 << 10 | 31 << 5);
-    }
-
-    fn save(&mut self, r: u8) {
-        // str r, [sp, #-16]!
-        self.put(0xF81F_0FE0 | x(r));
-    }
-
-    fn restore(&mut self, r: u8) {
-        // ldr r, [sp], #16
-        self.put(0xF841_07E0 | x(r));
     }
 
     fn less_one(&mut self, d: u8, a: u8) {
