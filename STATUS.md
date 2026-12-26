@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 25 December 2026.*
+*Kept up to date with the code. Last brought up to date: 26 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -108,6 +108,19 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A list of bytes kept in a register round a loop; numbers read out of bytes in one
+  instruction** (26 December; not tried on a real computer): the compiler's item drawing
+  a PDF's pages waited for. Machine code found a list again for every byte it read
+  (eleven instructions); where the list is held is kept in a register now (six), adding
+  to it and changing it use that too, and `unsigned` of 1, 2, 4 or 8 bytes is the
+  processor's own load (four bytes: 29 instructions with the call around it, where going
+  through Rust took 1,408). On a Pi 4 a byte summed takes 20 instructions where it took
+  25, a picture's row put back 48 a byte where it took 65. Every page of the test PDFs
+  drawn takes 1.27 times what the Rust took where it was 1.40, the slowest page 3.9
+  seconds where it was 4.6. Not all I'd said it would win back: what's left is in "What
+  I'd do next", 4. Found on the way: a counting loop's step had a register it never
+  read, and a PC's code maker couldn't read memory through one of its registers (nothing
+  had asked it to).
 - **The Files window drawn by a part** (25 December, late; not tried on a real computer):
   what the window draws and what a press on it lands on are a part's: 650 of the window's
   2,147 lines of Rust. The part lists strokes and the Rust makes them on the screen. Held
@@ -856,16 +869,17 @@ Across everything below, in this order:
    constants, and things read out of things, no longer asked of Rust. In the order I'd take
    what's left:
    - **what's still asked of Rust, asked less or made short** (by the count of 24 December;
-     constants were three quarters of it, and are gone): `machine`'s words that read a number
-     out of bytes (`unsigned`: one instruction on either processor), texts compared and
+     constants were three quarters of it, and are gone; `unsigned` and `unsigned_big` of 1,
+     2, 4 or 8 bytes are one instruction since 26 December): `signed`, texts compared and
      looked for, a text made of bytes, an empty list's first room;
-   - **each read of a list inside a loop**: the list's place and length kept in registers
-     for the loop (the checksum's table loop is 41 of the processor's instructions a
-     byte, a dozen of them finding the list again for each of its two reads), and a
-     number read out of two, four or eight bytes in one instruction (which is also what
-     lets a bitmap be searched eight bytes at a time); since 25 December this is what
-     drawing a PDF's pages waits for (in the slowest page, 77% of the time is a byte read
-     out of a list or added to one, in two loops), so I'd take it first;
+   - **each read of a list inside a loop**: done for lists of bytes on 26 December (where
+     the list is held kept in a register round the loop; a byte read is six instructions
+     where it was eleven, a number of four bytes 29 where it was 1,408). Left in those
+     loops, in the order I'd take them: the parts that read numbers a byte at a time
+     changed to `unsigned` (the file systems), each with its own check; **sixteen bytes
+     at a step** (Speed, 6); what a byte added still asks every time (is the list nobody
+     else's, has it room: seven instructions), the count each round of a loop keeps of
+     how many it may still do (four), and the same for lists of values;
    - **what Rust makes for machine code**: each record, text and list a part makes is
      made by a call to Rust (`native::help` is 7.5% of a firmware loop's time by itself,
      the values it makes and lets go of and their memory another 30%; a folder's names in
@@ -1024,9 +1038,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    Rust's, a fifth with the diffuser); (b) the PDF reader's file structure, its locks and saving (done,
    24 December, night; left: drawing a page, with its fonts and pictures, about 4,100 lines,
    of which fax pictures are done (25 December, evening: 266 lines) and the other
-   packings a stream comes in (that night: 241 lines; pages take 1.4 times as long to
-   draw for it, nearly all of that one very big picture: the compiler's first item is what
-   wins it back); next a page's colour functions, then Type 1 fonts, each numbers or
+   packings a stream comes in (that night: 241 lines; pages took 1.4 times as long to
+   draw for it, nearly all of that one very big picture; 1.27 times since the compiler
+   kept lists of bytes in registers, 26 December); next a page's colour functions, then Type 1 fonts, each numbers or
    bytes in and out, held exactly; the page's instructions themselves last),
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
@@ -1133,6 +1147,26 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
 5. **Dividing by a number written out, as a multiplication** (seen in a Linux folder's
    listing on 22 December 2026: six divisions a file, for its date, each twenty to ninety
    of the processor's cycles where a multiplication and a shift take five).
+
+6. **The processor's wide registers in Bravo's machine code** (asked for on 26 December
+   2026, to be planned; after the three pieces in hand). Every PC and ARM processor Theos
+   runs on has registers of 128 bits that hold sixteen bytes, or four numbers, and work on
+   all of them in one instruction; Theos's Rust uses them (the mathematics core, the
+   pictures, the sound), Bravo's machine code doesn't. A whole number of 128 bits
+   wouldn't be quicker: it's many small things at once that is. The plan, a step at a
+   time, each kept only if it measures better on both processors:
+   (a) words of `machine` for a stretch of bytes at once, where a loop does the same to
+   every byte: one list's bytes added to another, bytes added again from further back
+   (what unpacking does), two stretches summed or XORed byte by byte (a picture's rows put
+   back, a cipher's blocks), a byte looked for; each a few instructions of the processor's
+   for sixteen bytes, with the byte-at-a-time loop for what's left over, and held to that
+   loop byte for byte;
+   (b) the same for four numbers at once (`f4`, as the mathematics core has it), for the
+   shaders written in Bravo first, where the code makers are written in Bravo already;
+   (c) only then, loops the compiler widens by itself, which is the hard way and wins
+   least where (a) and (b) have been used;
+   (d) the 256-bit registers newer PCs have (AVX2), where a computer says it has them
+   (`Ctx::can`), measured on the E6530 and a Steam Deck before anything relies on it.
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
