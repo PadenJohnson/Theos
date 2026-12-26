@@ -1,0 +1,14 @@
+-- The same before the first byte, with the highest byte first.
+
+use machine
+
+function main()
+    let d: list of byte = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    var s = 0
+    var p = 3
+    while p > -3
+        s = s + unsigned_big(d, p, 2)
+        show s
+        p = p - 1
+    end
+end

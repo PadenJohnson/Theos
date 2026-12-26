@@ -1,0 +1,259 @@
+-- Lists of bytes in loops that are machine code: where a list is held is kept in a register
+-- from one round to the next, with what kind of list it is looked at once, so this goes
+-- through every way the list in a name can stop being the list the register knows of (another
+-- put in its place, taken, emptied, handed over to be changed, added to until it moves,
+-- changed while two names hold it), lists read and added to in one loop, more names than
+-- there are registers, lists of 16- and 32-bit numbers, and `machine`'s words that read a
+-- number out of bytes, each held to working it out a byte at a time.
+
+use machine
+
+record Both
+    bytes: list of byte
+    seen: whole
+end
+
+function made(n: whole, by: whole) returns list of byte
+    var d: list of byte = []
+    for i from 1 to n
+        add(change d, (i * by) mod 256)
+    end
+    return d
+end
+
+function sum(d: list of byte) returns whole
+    var s = 0
+    for i from 1 to count(d)
+        s = s + d[i]
+    end
+    return s
+end
+
+-- The list changed for another as the loop goes: each round reads the one that's there.
+function swapped(a: list of byte, b: list of byte) returns whole
+    var d = a
+    var s = 0
+    for i from 1 to min(count(a), count(b))
+        s = s + d[i]
+        if i mod 3 is 0 then
+            d = b
+        else if i mod 5 is 0 then
+            d = a
+        end
+    end
+    return s
+end
+
+function longer(change d: list of byte, v: whole)
+    add(change d, v)
+    add(change d, v + 1)
+end
+
+-- Handed over to be changed in the loop that reads it: it may have moved each time.
+function handed() returns whole
+    var d: list of byte = [1, 2, 3]
+    var s = 0
+    var i = 1
+    while i <= count(d) and i < 400
+        s = s + d[i]
+        if i mod 2 is 0 then
+            longer(change d, i mod 200)
+        end
+        i = i + 1
+    end
+    return s * 1000 + count(d)
+end
+
+-- Read and added to in one loop, from nothing: rows of bytes, each the one before it plus
+-- what's read (the way a picture's rows are put back).
+function rows(d: list of byte, one: whole, long: whole) returns list of byte
+    var out: list of byte = []
+    let n = count(d)
+    var at = 1
+    while at + long <= n
+        let begins = count(out)
+        for i from 1 to min(one, long)
+            add(change out, d[at + i])
+        end
+        for i from one + 1 to long
+            add(change out, low_bits(d[at + i] + out[begins + i - one], 8))
+        end
+        at = at + long + 1
+    end
+    return out
+end
+
+-- The same bytes again from some way back, a byte at a time (they may be ones just added).
+function again(n: whole, back: whole) returns list of byte
+    var out: list of byte = [1, 2, 3, 4, 5, 6, 7]
+    while count(out) < n
+        let from = count(out) - back
+        for i from 1 to 9
+            add(change out, out[from + i])
+        end
+    end
+    return out
+end
+
+-- Two names for one list: changing it by one of them leaves the other as it was.
+function two_names() returns whole
+    var a = made(40, 7)
+    let b = a
+    for i from 1 to 40
+        a[i] = low_bits(a[i] + b[41 - i], 8)
+    end
+    var c = b
+    for i from 1 to 25
+        add(change c, b[i])
+    end
+    return sum(a) * 1000000 + sum(b) * 1000 + count(c)
+end
+
+-- Taken and emptied in the loop.
+function emptied() returns whole
+    var d = made(30, 3)
+    var s = 0
+    for i from 1 to 30
+        if i <= count(d) then
+            s = s + d[i]
+        end
+        if i is 10 then
+            d = []
+        else if i is 20 then
+            d = made(25, 9)
+        end
+    end
+    return s
+end
+
+-- More names in a loop than there are registers, with two lists.
+function crowded(a: list of byte, b: list of byte) returns whole
+    var s = 0
+    var t = 1
+    var u = 2
+    var v = 3
+    var w = 4
+    var x = 5
+    var out: list of byte = []
+    for i from 1 to min(count(a), count(b))
+        s = s + a[i] * t
+        t = (t + b[i]) mod 7 + 1
+        u = u + a[i] - b[i]
+        v = v + u mod 3
+        w = bits_xor(w, a[i] + b[i])
+        x = x + w mod 5 + i
+        add(change out, low_bits(s + t + u + v + w + x, 8))
+        if i > 3 then
+            s = s + out[i - 2]
+        end
+    end
+    return s + t + u + v + w + x + sum(out)
+end
+
+-- A list in a record's field beside a name's.
+function fielded(d: list of byte) returns whole
+    var both = Both(bytes: [], seen: 0)
+    for i from 1 to count(d)
+        add(change both.bytes, low_bits(d[i] * 3, 8))
+        both.seen = both.seen + d[i] + both.bytes[i]
+    end
+    return both.seen + count(both.bytes)
+end
+
+function sixteens(n: whole) returns whole
+    var d: list of int16 = []
+    for i from 1 to n
+        add(change d, i * 601 mod 65536 - 32768)
+    end
+    var s = 0
+    for i from 1 to n
+        d[i] = 0 - d[i] div 2
+        s = s + d[i] * i
+    end
+    return s
+end
+
+function thirties(n: whole) returns whole
+    var d: list of int32 = []
+    for i from 1 to n
+        add(change d, i * 7654321 mod 4294967296 - 2147483648)
+    end
+    var s = 0
+    for i from 1 to n
+        d[i] = 0 - d[i] div 3
+        s = s + d[i] mod 1000 + d[n + 1 - i]
+    end
+    return s
+end
+
+-- A number out of bytes, the plain way: the lowest byte first, or the highest.
+function plain(d: list of byte, place: whole, many: whole, big: truth) returns whole
+    var n = 0
+    for k from 1 to many
+        if big then
+            n = add64(mul64(n, 256), d[place + k - 1])
+        else
+            n = add64(mul64(n, 256), d[place + many - k])
+        end
+    end
+    return n
+end
+
+function numbers(d: list of byte) returns whole
+    var wrong = 0
+    var s = 0
+    let n = count(d)
+    for p from 1 to n
+        if unsigned(d, p, 1) is not d[p] or unsigned_big(d, p, 1) is not d[p] then
+            wrong = wrong + 1
+        end
+        if p + 1 <= n then
+            if unsigned(d, p, 2) is not plain(d, p, 2, false) or unsigned_big(d, p, 2) is not plain(d, p, 2, true) then
+                wrong = wrong + 1
+            end
+        end
+        if p + 2 <= n and unsigned_big(d, p, 3) is not plain(d, p, 3, true) then
+            wrong = wrong + 1
+        end
+        if p + 3 <= n then
+            if unsigned(d, p, 4) is not plain(d, p, 4, false) or unsigned_big(d, p, 4) is not plain(d, p, 4, true) then
+                wrong = wrong + 1
+            end
+            s = bits_xor(s, unsigned(d, p, 4))
+        end
+        if p + 7 <= n then
+            if unsigned(d, p, 8) is not plain(d, p, 8, false) or unsigned_big(d, p, 8) is not plain(d, p, 8, true) then
+                wrong = wrong + 1
+            end
+            s = bits_xor(s, unsigned_big(d, p, 8))
+        end
+    end
+    show "{unsigned(d, 1, 2)} {unsigned_big(d, 1, 2)} {unsigned(d, 5, 4)} {unsigned_big(d, 5, 4)} {unsigned(d, n - 7, 8)} {unsigned_big(d, n - 7, 8)}"
+    show "not as the plain way has them: {wrong}"
+    return low_bits(s, 40)
+end
+
+function main()
+    let a = made(300, 7)
+    let b = made(250, 13)
+    show "{sum(a)} {sum(b)} {sum([])}"
+    show swapped(a, b)
+    show handed()
+    let r = rows(a, 3, 29)
+    show "{count(r)} {sum(r)} {r[1]} {r[100]} {r[count(r)]}"
+    let g = again(500, 5)
+    show "{count(g)} {sum(g)} {g[499]}"
+    show two_names()
+    show emptied()
+    show crowded(a, b)
+    show fielded(b)
+    show "{sixteens(900)} {thirties(900)}"
+    show numbers(made(64, 37))
+    show numbers([255, 254, 253, 252, 251, 250, 249, 248, 128])
+    -- A number too big for a byte: the list is as it was, and the program stops there.
+    var last: list of byte = [1, 2]
+    for i from 250 to 260
+        add(change last, i)
+        show "{count(last)} {last[count(last)]}"
+    end
+end

@@ -1,0 +1,13 @@
+-- A number read out of bytes that aren't all there, in a loop that's machine code: the
+-- program stops as the word's own Rust says.
+
+use machine
+
+function main()
+    let d: list of byte = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    var s = 0
+    for p from 1 to 10
+        s = s + unsigned(d, p, 4)
+        show s
+    end
+end
