@@ -108,6 +108,13 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The Files window drawn by a part** (25 December, late; not tried on a real computer):
+  what the window draws and what a press on it lands on are a part's: 650 of the window's
+  2,147 lines of Rust. The part lists strokes and the Rust makes them on the screen. Held
+  to the old drawing stroke for stroke (it's kept, drawing onto a canvas that writes each
+  call down): 4,000 made-up windows, 270,000 strokes and 249,000 presses, the same on
+  the first run; 600 mistakes planted, 589 caught, one turned down by the checker and ten
+  that change nothing; and both kernels' pictures the same through a run of presses.
 - **A page's streams unpacked in Bravo** (25 December, night; not tried on a real computer):
   drawing a page no longer has unpackers of its own in Rust (241 lines gone); it asks the
   PDF reader's program, which had them already. 587 pages drawn before and after, every
@@ -1025,9 +1032,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
    changes, the drawing, and its becoming an app of its own, which waits for permissions;
-   then Files, whose window isn't a list of things yet, so it's written anew and held to
-   the old one by its pictures); (d) the devices' protocols
-   (keyboards', mice's, touchpads' and controllers' reports done, 24 December; left:
+   then Files, the same way that night: what its window draws and what a press lands
+   on, 650 of its 2,147 lines; what Files does with folders, copies, ZIPs, locks and the
+   vault is still Rust, 1,400 lines of it, and moves with the storage it works on); (d)
+   the devices' protocols (keyboards', mice's, touchpads' and controllers' reports done,
+   24 December; left:
    Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
    films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
    unpacking, not decoding. After those (22 December: Rust replaced entirely, "Decided"):
