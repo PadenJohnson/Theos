@@ -118,7 +118,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 27] = [
+const MACHINE_CODE_TEST: [(&str, &str); 30] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
     ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
     ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
@@ -146,6 +146,9 @@ const MACHINE_CODE_TEST: [(&str, &str); 27] = [
     ("places read again said exactly, changing loops cut short", include_str!("../../../tools/bravotest/tests/run/native_read_again.bravo")),
     ("bits counted and found, checksums, dividing in 32 bits and in 64", include_str!("../../../tools/bravotest/tests/run/native_bit_words.bravo")),
     ("a map of bits searched a bit at a time and a byte at a time", include_str!("../../../tools/bravotest/tests/run/native_bit_search.bravo")),
+    ("lists of bytes kept in registers round a loop, numbers read out of bytes", include_str!("../../../tools/bravotest/tests/run/native_byte_lists.bravo")),
+    ("a number read out of bytes that aren't there", include_str!("../../../tools/bravotest/tests/run/native_bytes_past.bravo")),
+    ("a number read out of bytes before the first", include_str!("../../../tools/bravotest/tests/run/native_bytes_before.bravo")),
 ];
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
