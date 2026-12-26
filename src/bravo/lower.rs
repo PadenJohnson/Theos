@@ -887,7 +887,7 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
@@ -1002,6 +1002,8 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         // (A list of bytes: what's read of it is a whole number.)
         let list_bytes = match *ins {
             Ins::Item(_, list, _) | Ins::Count(_, list) => of_bytes(type_of(list)),
+            // (A number read out of a list's bytes: whether it's a list of bytes by its type.)
+            Ins::Binary(op, _, list, _) | Ins::BinaryK(op, _, list, _) if op.read().is_some() => of_bytes(type_of(list)),
             Ins::SetItem(list, ..) | Ins::Push(list, _) | Ins::EachNext(list, ..) if list < locals => of_bytes(types.get(list as usize)),
             Ins::Put(p, _) => match places.get(p as usize) {
                 Some(Place::Item(inner, ..)) => match &**inner {
@@ -1275,7 +1277,7 @@ fn compares(op: Op) -> bool {
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8)
 }
 
 /// A `machine` word that works bits out, as the operation it is; and, for a word of one
@@ -1302,6 +1304,31 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
         "count_ones" => (Op::OnesW, Some(0)),
         "first_one" => (Op::FirstW, Some(0)),
         "last_one" => (Op::LastW, Some(0)),
+        _ => return None,
+    })
+}
+
+/// `machine`'s `unsigned` or `unsigned_big` of one of the function's own names, with how
+/// many bytes written out as 1, 2, 4 or 8: the operation that reads so many (`Op::read`).
+/// Anything else of those words is the word's own Rust's.
+fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
+    let kit = kit::KITS.get(k as usize)?;
+    if kit.name != "machine" || args.len() != 3 || !matches!(args[0], Expr::Local(_)) {
+        return None;
+    }
+    let big = match kit.functions.get(f as usize)?.name {
+        "unsigned" => false,
+        "unsigned_big" => true,
+        _ => return None,
+    };
+    Some(match (&args[2], big) {
+        (Expr::Whole(1), _) => Op::Un1,
+        (Expr::Whole(2), false) => Op::Un2,
+        (Expr::Whole(4), false) => Op::Un4,
+        (Expr::Whole(8), false) => Op::Un8,
+        (Expr::Whole(2), true) => Op::Big2,
+        (Expr::Whole(4), true) => Op::Big4,
+        (Expr::Whole(8), true) => Op::Big8,
         _ => return None,
     })
 }
@@ -1479,6 +1506,7 @@ impl<'a> Lower<'a> {
         let part = |x: &Expr| simple(x) || matches!(x, Expr::Local(_)) || self.quick(x);
         match e {
             Expr::Binary(op, a, b, _) => matches!(op_kind(*op), Kind::Whole | Kind::Number) && part(a) && part(b),
+            Expr::Kit(k, f, args, _) if read_op(*k, *f, args).is_some() => part(&args[1]),
             Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(part),
             Expr::Field(inner, _) => reachable(inner) && self.kind(e).plain(),
             Expr::Item(list, index, _) => (reachable(list) || matches!(**list, Expr::Constant(_))) && part(index) && self.kind(e).plain(),
@@ -1612,6 +1640,14 @@ impl<'a> Lower<'a> {
                     None => given.next().unwrap_or(Expr::Whole(0)),
                 };
                 self.value(Expr::Binary(op, Box::new(a), Box::new(b), line), dst);
+            }
+            // (And its words that read a number out of a list of bytes are a sum of the list
+            // and the place: one instruction of a processor's, where machine code is made.)
+            Expr::Kit(k, f, args, line) if read_op(k, f, &args).is_some() => {
+                let Some(op) = read_op(k, f, &args) else { return };
+                let mut given = args.into_iter();
+                let (Some(list), Some(place)) = (given.next(), given.next()) else { return };
+                self.value(Expr::Binary(op, Box::new(list), Box::new(place), line), dst);
             }
             Expr::Local(s) => {
                 if s != dst {

@@ -252,6 +252,34 @@ pub enum Op {
     OnesW,
     FirstW,
     LastW,
+    /// `machine`'s `unsigned` and `unsigned_big` where how many bytes is written out as 1,
+    /// 2, 4 or 8: a whole number read out of a list of bytes (the first side of the sum) at
+    /// a place (the second), the lowest byte first or (`Big`) the highest, which a processor
+    /// does in one instruction. Whatever goes wrong goes wrong as the word's own Rust says.
+    Un1,
+    Un2,
+    Un4,
+    Un8,
+    Big2,
+    Big4,
+    Big8,
+}
+
+impl Op {
+    /// For the operations that read a number out of bytes: how many bytes, and whether the
+    /// highest comes first.
+    pub fn read(self) -> Option<(u8, bool)> {
+        Some(match self {
+            Op::Un1 => (1, false),
+            Op::Un2 => (2, false),
+            Op::Un4 => (4, false),
+            Op::Un8 => (8, false),
+            Op::Big2 => (2, true),
+            Op::Big4 => (4, true),
+            Op::Big8 => (8, true),
+            _ => return None,
+        })
+    }
 }
 
 /// Theos's own functions, the ones every program has.

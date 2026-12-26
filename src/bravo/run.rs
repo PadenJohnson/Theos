@@ -2714,6 +2714,7 @@ impl<'a> Machine<'a> {
                             budget: ASK_ROOM.saturating_sub(self.room.made) as u64,
                             machine: self as *mut Self as usize,
                             can: super::native::can(),
+                            nought: super::native::NOUGHT.as_ptr(),
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -4253,6 +4254,20 @@ fn entry(table: &Counted<Entries>, key: Value) -> Res<Value> {
     Ok(table.get(&key_of(key)?).cloned().unwrap_or(Value::Nothing))
 }
 
+/// A number read out of a list's bytes by the interpreter (`Op::read`): as `machine`'s word
+/// reads it. (Apart from `binary`, which every sum goes through and is the quicker for
+/// having no more to make room for than sums need.)
+#[cold]
+#[inline(never)]
+fn read_number(op: Op, list: Value, place: i64, line: u32) -> Res<Value> {
+    let (size, big) = op.read().unwrap_or((1, false));
+    match super::kit::machine(if big { "unsigned_big" } else { "unsigned" }, &[list, Value::Whole(place), Value::Whole(size as i64)]) {
+        Some(Ok(v)) => Ok(v),
+        Some(Err(e)) => stop(line, e),
+        None => stop(line, "Bravo itself went wrong here (a number read out of bytes)"),
+    }
+}
+
 #[inline(never)]
 fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> {
     let fits = |v: Option<i64>| match v {
@@ -4278,6 +4293,9 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::LowW, Value::Whole(x), Value::Whole(64)) => Value::Whole(x),
         (Op::LowW, Value::Whole(x), Value::Whole(c @ 0..=63)) => Value::Whole((x as u64 & ((1u64 << c) - 1)) as i64),
         (Op::LowW, Value::Whole(_), Value::Whole(c)) => return stop(line, format!("a whole number has 64 bits, and its lowest {} were asked for", c)),
+        // (A number read out of a list's bytes: as the word's own Rust reads it, and says
+        // when it can't.)
+        (Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8, list, Value::Whole(place)) => read_number(op, list, place, line)?,
         // (The words a processor has an instruction for: of one whole number each.)
         (Op::OnesW, Value::Whole(x), _) => Value::Whole(x.count_ones() as i64),
         (Op::FirstW, Value::Whole(x), _) => Value::Whole(x.trailing_zeros() as i64),

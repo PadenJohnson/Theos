@@ -42,7 +42,7 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// hands over, and a function giving back leaves its places holding nothing: machine code
 /// kept from before would do neither; 9: what machine code asks Rust is said shorter; 10:
 /// `machine` has four more words, and those after them are counted from further on).
-const FORMAT: u16 = 10;
+const FORMAT: u16 = 11;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -359,6 +359,13 @@ choice!(Op {
     36 => OnesW,
     37 => FirstW,
     38 => LastW,
+    39 => Un1,
+    40 => Un2,
+    41 => Un4,
+    42 => Un8,
+    43 => Big2,
+    44 => Big4,
+    45 => Big8,
 });
 
 choice!(Builtin {

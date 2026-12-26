@@ -46,20 +46,39 @@ impl X64 {
         self.code.push(0x40 | (wide as u8) << 3 | (reg >> 3) << 2 | (base >> 3));
     }
 
+    /// The byte before an instruction whose address has a second register in it: as `rex`,
+    /// with which of the upper eight that one is.
+    fn rex_ix(&mut self, wide: bool, reg: u8, index: u8, base: u8) {
+        self.code.push(0x40 | (wide as u8) << 3 | (reg >> 3) << 2 | (index >> 3) << 1 | (base >> 3));
+    }
+
+    /// The bytes that say "register `reg`, and memory at `base` + `index` * `size`" (1, 2
+    /// or 4). From rbp or r13 a byte of "no further" is needed; rsp can't be the second.
+    fn mem_ix(&mut self, reg: u8, base: u8, index: u8, size: u8) {
+        let far = base & 7 == 5;
+        self.code.push((far as u8) << 6 | (reg & 7) << 3 | 4);
+        self.code.push((size.trailing_zeros() as u8) << 6 | (index & 7) << 3 | (base & 7));
+        if far {
+            self.code.push(0);
+        }
+    }
+
     /// The bytes that say "register `reg`, and memory at `base` + `at`".
     fn mem(&mut self, reg: u8, base: u8, at: u32) {
         // (How far in one byte where it fits, as it does for a frame's first eight places and
         // most of what a record's or a list's address leads to; in none where it's nothing.
-        // Never from rsp or r12, which need a byte more.)
+        // From r12 a byte more says there's no second register in the address: without it
+        // the processor would look for one. Never from rsp.)
         let regs = (reg & 7) << 3 | (base & 7);
-        if at == 0 && base & 7 != 5 {
-            self.code.push(regs);
-        } else if at < 128 {
-            self.code.push(0x40 | regs);
-            self.code.push(at as u8);
-        } else {
-            self.code.push(0x80 | regs);
-            self.put(&at.to_le_bytes());
+        let how = if at == 0 && base & 7 != 5 { 0x00 } else if at < 128 { 0x40 } else { 0x80 };
+        self.code.push(how | regs);
+        if base & 7 == 4 {
+            self.code.push(0x24);
+        }
+        match how {
+            0x00 => {}
+            0x40 => self.code.push(at as u8),
+            _ => self.put(&at.to_le_bytes()),
         }
     }
 
@@ -898,6 +917,64 @@ impl Asm for X64 {
                 self.mem(r(reg), r(base), at);
             }
         }
+    }
+
+    fn load_item(&mut self, reg: u8, base: u8, index: u8, size: u8) {
+        let (reg, base, index) = (r(reg), r(base), r(index));
+        match size {
+            // movzx reg32, byte [base + index]
+            1 => {
+                self.rex_ix(false, reg, index, base);
+                self.put(&[0x0F, 0xB6]);
+            }
+            // movsx reg64, word [base + index * 2]
+            2 => {
+                self.rex_ix(true, reg, index, base);
+                self.put(&[0x0F, 0xBF]);
+            }
+            // movsxd reg64, dword [base + index * 4]
+            _ => {
+                self.rex_ix(true, reg, index, base);
+                self.code.push(0x63);
+            }
+        }
+        self.mem_ix(reg, base, index, size);
+    }
+
+    fn store_item(&mut self, base: u8, index: u8, reg: u8, size: u8) {
+        let (reg, base, index) = (r(reg), r(base), r(index));
+        // mov [base + index * size], reg's low byte, its 16 bits or its 32 (the size's
+        // byte first for 16; the byte before the instruction makes a byte the low byte of
+        // whichever register)
+        if size == 2 {
+            self.code.push(0x66);
+        }
+        self.rex_ix(false, reg, index, base);
+        self.code.push(if size == 1 { 0x88 } else { 0x89 });
+        self.mem_ix(reg, base, index, size);
+    }
+
+    fn load_wide(&mut self, reg: u8, base: u8, at: u32, size: u8) {
+        // movzx reg32, word [base + at]; mov reg32, dword [base + at] (the top of the
+        // register is nought after either)
+        if r(reg) >= 8 || r(base) >= 8 {
+            self.rex(false, r(reg), r(base));
+        }
+        if size == 2 {
+            self.put(&[0x0F, 0xB7]);
+        } else {
+            self.code.push(0x8B);
+        }
+        self.mem(r(reg), r(base), at);
+    }
+
+    fn reverse(&mut self, d: u8, a: u8) {
+        // mov d, a; bswap d
+        if d != a {
+            self.mov(d, a);
+        }
+        let d = r(d);
+        self.put(&[0x48 | d >> 3, 0x0F, 0xC8 | (d & 7)]);
     }
 
     fn store_sized(&mut self, base: u8, at: u32, reg: u8, size: u8) {

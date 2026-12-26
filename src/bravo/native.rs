@@ -70,7 +70,16 @@ pub struct Ctx {
     pub machine: usize,
     /// What this processor can do that machine code asks about before doing it (`can`).
     pub can: u64,
+    /// Where `NOUGHT` is: what a register that keeps where a list of bytes is held holds
+    /// instead, when its place turns out not to hold one (`Maker::derive`).
+    pub nought: *const u64,
 }
+
+/// What stands in for a list of bytes where a place doesn't hold one: nobody's (so nothing
+/// is written to it where it is), with no items and no room. Machine code that reads an item
+/// of it, or adds one, finds the item isn't there, or that there's no room, and goes the way
+/// it goes for anything out of the ordinary.
+pub static NOUGHT: [u64; 16] = [0; 16];
 
 const CTX_MADE: u32 = 8;
 const CTX_ROOM: u32 = 16;
@@ -79,6 +88,7 @@ const CTX_LIMIT: u32 = 32;
 const CTX_CONSTANTS: u32 = 56;
 pub(super) const CTX_HELP: u32 = 40;
 pub(super) const CTX_CAN: u32 = 96;
+const CTX_NOUGHT: u32 = 104;
 
 /// What the processor can do that not every processor machine code is made for can, a bit
 /// each: machine code is made before it's known where it will run (a kernel part's is made
@@ -902,6 +912,16 @@ pub trait Asm {
     fn step_sized(&mut self, base: u8, count: u8, size: u8);
     fn load_sized(&mut self, r: u8, base: u8, at: u32, size: u8);
     fn store_sized(&mut self, base: u8, at: u32, r: u8, size: u8);
+    /// The same at an address and a count from it, in one instruction: item `index`
+    /// (counted from 0) of numbers of `size` bytes read as `load_sized` reads one, and a
+    /// register's lowest that many bytes written there. `base` and `index` are two of the
+    /// four working registers.
+    fn load_item(&mut self, r: u8, base: u8, index: u8, size: u8);
+    fn store_item(&mut self, base: u8, index: u8, r: u8, size: u8);
+    /// Two or four bytes read as a whole number without a sign (eight are `load_at`'s),
+    /// wherever they lie; and a register's eight bytes turned end for end.
+    fn load_wide(&mut self, r: u8, base: u8, at: u32, size: u8);
+    fn reverse(&mut self, d: u8, a: u8);
     /// Numbers: a place's into a register and back, one written out, a sum (`a` is `a`
     /// and `b`), go to if two compare so (or don't: `so` false, which is also where "not
     /// a number" goes), and go to if one is nothing.
@@ -962,6 +982,59 @@ const PINS: usize = 5;
 /// Which of a frame's places may be read again, a bit each (a frame has at most `PLACES`).
 type Live = [u64; 4];
 const ALL_LIVE: Live = [u64::MAX; 4];
+
+/// Among what's kept in registers, not a whole number's place but where the list of bytes
+/// in one of the function's names is held (the address the place holds, or `NOUGHT`'s if
+/// it doesn't hold such a list): the name's place with this bit.
+const LIST: u32 = 1 << 30;
+
+/// The name whose list a kept register is where it's held, if it's that.
+fn listed(slot: u32) -> Option<u32> {
+    (slot != NOWHERE && slot & LIST != 0).then_some(slot & !LIST)
+}
+
+/// For each of the function's names: how many bytes each item takes, if it's a list of
+/// numbers of a size by its type wherever an instruction reads an item of it, sets one or
+/// adds one (0: it isn't, or nothing does).
+fn list_sizes(chunk: &Chunk) -> Vec<u8> {
+    let n = chunk.locals as usize;
+    let (mut sizes, mut mixed) = (vec![0u8; n], vec![false; n]);
+    for (pc, ins) in chunk.ops.iter().enumerate() {
+        let Some(l) = list_used(*ins) else { continue };
+        let l = l as usize;
+        if l >= n {
+            continue;
+        }
+        let size = chunk.bytes.get(pc).copied().unwrap_or(0);
+        if size == 0 || sizes[l] != 0 && sizes[l] != size {
+            mixed[l] = true;
+        }
+        sizes[l] = size;
+    }
+    for (size, mixed) in sizes.iter_mut().zip(mixed) {
+        if mixed {
+            *size = 0;
+        }
+    }
+    sizes
+}
+
+/// The list an instruction reads an item of, sets one of or adds one to, or reads a number
+/// out of the bytes of.
+fn list_used(ins: Ins) -> Option<u32> {
+    match ins {
+        Ins::Item(_, l, _) | Ins::Push(l, _) | Ins::SetItem(l, _, _) => Some(l),
+        Ins::Binary(op, _, l, _) | Ins::BinaryK(op, _, l, _) if op.read().is_some() => Some(l),
+        _ => None,
+    }
+}
+
+/// Is the step of the counting loop whose top is at `top` written out (so nothing reads
+/// the place it's in as the loop goes round)?
+fn step_written(chunk: &Chunk, top: usize) -> bool {
+    let Some(&Ins::RangeNext(r, _, _)) = chunk.ops.get(top) else { return false };
+    matches!(top.checked_sub(1).and_then(|before| chunk.ops.get(before)), Some(&Ins::Small(s, k)) if s == r + 2 && k != 0)
+}
 
 fn has(live: &Live, k: u32) -> bool {
     live.get(k as usize / 64).is_some_and(|w| w >> (k % 64) & 1 == 1)
@@ -1522,7 +1595,7 @@ fn liveness(code: &Code, chunk: &Chunk, own: bool) -> (Vec<Live>, Vec<Live>) {
 /// read as a round begins (a `for`'s count, end and step among them), at most `PINS`. An
 /// inner loop keeps a place in the register the loop around it does, where it can. And for
 /// each instruction, the loop it's innermost in.
-fn loops(chunk: &Chunk, holds: &[Vec<Holds>], live_in: &[Live]) -> (Vec<(usize, usize, Vec<(u32, usize)>)>, Vec<Option<usize>>) {
+fn loops(chunk: &Chunk, holds: &[Vec<Holds>], live_in: &[Live], sizes: &[u8]) -> (Vec<(usize, usize, Vec<(u32, usize)>)>, Vec<Option<usize>>) {
     let (n, locals) = (chunk.ops.len(), chunk.locals);
     let mut found: Vec<(usize, usize, Vec<(u32, usize)>)> = Vec::new();
     for (pc, ins) in chunk.ops.iter().enumerate() {
@@ -1549,20 +1622,51 @@ fn loops(chunk: &Chunk, holds: &[Vec<Holds>], live_in: &[Live]) -> (Vec<(usize, 
     for i in 0..found.len() {
         let (top, last) = (found[i].0, found[i].1);
         let mut uses_of: Vec<(u32, u32)> = Vec::new();
+        // (Lists the loop puts something else in the place of, or may: not worth keeping.)
+        let mut spoiled: Vec<u32> = Vec::new();
+        let mut put = Vec::new();
         for pc in top..=last.min(n - 1) {
-            if uses(chunk, chunk.ops[pc], &mut r, &mut w) {
-                // (The loop's own going round is done every round; most else isn't.)
-                let weight = if matches!(chunk.ops[pc], Ins::RangeNext(..) | Ins::RangeStep(..) | Ins::RepeatNext(..) | Ins::EachNext(..)) { 4 } else { 1 };
-                for s in r.iter().chain(w.iter()) {
-                    match uses_of.iter_mut().find(|(slot, _)| slot == s) {
-                        Some(u) => u.1 += weight,
-                        None => uses_of.push((*s, weight)),
-                    }
+            let ins = chunk.ops[pc];
+            // (A list of bytes read, added to or changed where it is: its address serves
+            // every time round, and saves more than a whole number in a register does.)
+            let own = list_used(ins).filter(|l| sizes.get(*l as usize).is_some_and(|size| *size != 0));
+            let mut bump = |s: u32, weight: u32| match uses_of.iter_mut().find(|(slot, _)| *slot == s) {
+                Some(u) => u.1 += weight,
+                None => uses_of.push((s, weight)),
+            };
+            if uses(chunk, ins, &mut r, &mut w) {
+                // (A step that's written out is in the code: its place isn't read.)
+                match ins {
+                    Ins::RangeNext(x, _, _) if step_written(chunk, pc) => r.retain(|s| *s != x + 2),
+                    Ins::RangeStep(x, to) if step_written(chunk, to as usize) => r.retain(|s| *s != x + 2),
+                    _ => {}
                 }
+                // (The loop's own going round is done every round; most else isn't.)
+                let weight = if matches!(ins, Ins::RangeNext(..) | Ins::RangeStep(..) | Ins::RepeatNext(..) | Ins::EachNext(..)) { 4 } else { 1 };
+                for s in r.iter().chain(w.iter()) {
+                    bump(*s, weight);
+                }
+                spoiled.extend(w.iter().filter(|s| Some(**s) != own));
+            }
+            if puts(chunk, ins, &mut put) {
+                spoiled.extend(put.iter().filter(|s| Some(**s) != own));
+            }
+            if let Some(l) = own {
+                bump(LIST | l, 4);
             }
         }
         let start = live_in.get(top).copied().unwrap_or([0; 4]);
-        uses_of.retain(|(s, _)| *s != NOWHERE && has(&start, *s) && whole(*s, top));
+        // (The name a counting loop gives each number in turn has a register of its own all
+        // the way round, though nothing reads it as a round begins: counted here so that
+        // what's kept besides is no more than there are registers for.)
+        let counted = match chunk.ops.get(top) {
+            Some(&Ins::RangeNext(_, slot, _)) if slot < locals && chunk.kinds.get(slot as usize) == Some(&Kind::Whole) => Some(slot),
+            _ => None,
+        };
+        uses_of.retain(|(s, _)| match listed(*s) {
+            Some(l) => has(&start, l) && !spoiled.contains(&l),
+            None => *s != NOWHERE && (has(&start, *s) || Some(*s) == counted) && whole(*s, top),
+        });
         uses_of.sort_by_key(|(s, count)| (core::cmp::Reverse(*count), *s));
         uses_of.truncate(PINS);
         // (The loop around it, if any: the nearest one already done that holds this one.)
@@ -2029,6 +2133,13 @@ struct Maker<'a, A: Asm> {
     /// Kept registers this instruction reads straight from (`src`): none of them may be
     /// given to anything else until it's done.
     busy: Vec<usize>,
+    /// For each of the function's names, how many bytes an item of it takes if it's a list
+    /// of numbers of a size wherever it's read or changed (`list_sizes`): the lists whose
+    /// address may be kept in a register.
+    sizes: Vec<u8>,
+    /// The list this instruction's code changes where it is, keeping the register that
+    /// says where it's held right itself (`settle` leaves that one alone).
+    own_list: Option<u32>,
 }
 
 impl<A: Asm> Maker<'_, A> {
@@ -2118,7 +2229,97 @@ impl<A: Asm> Maker<'_, A> {
             }
         }
         for (slot, k) in loads {
-            self.a.load(FIRST_KEPT + k as u8, slot, HELD);
+            self.fill(k, slot);
+        }
+    }
+
+    /// A kept register given what it's to hold, from memory: a place's whole number, or
+    /// where a list is held (`derive`). Register 2 is used.
+    fn fill(&mut self, k: usize, slot: u32) {
+        match listed(slot) {
+            Some(l) => self.derive(FIRST_KEPT + k as u8, l),
+            None => self.a.load(FIRST_KEPT + k as u8, slot, HELD),
+        }
+    }
+
+    /// Where the list of bytes in one of the function's names is held, into a register: the
+    /// address its place holds if the place holds a list of numbers of the size its type
+    /// says, and `NOUGHT`'s if it holds anything else (nothing yet, a list of values, which
+    /// an empty list written out is until something is added). Whatever reads through the
+    /// register then finds no items and no room, and nobody's list, and goes to the
+    /// interpreter as it does for anything out of the ordinary. Register 2 is used.
+    fn derive(&mut self, reg: u8, l: u32) {
+        let size = self.sizes.get(l as usize).copied().unwrap_or(1);
+        let fine = self.a.label();
+        self.a.load_byte(2, l, 0);
+        self.a.load(reg, l, HELD);
+        self.a.if_cmp_k(Cond::Eq, 2, self.packed(size) as i64, fine);
+        self.a.ctx_load(reg, CTX_NOUGHT);
+        self.a.bind(fine);
+    }
+
+    /// The register that says where the list this instruction reads or changes is held, if
+    /// there's one: the one that's kept, or one given it now where the list is one whose
+    /// address may be kept and is read again soon. (Before anything is put in register 2.)
+    fn list_reg(&mut self, l: u32) -> Option<u8> {
+        let size = self.sizes.get(l as usize).copied().unwrap_or(0);
+        if size == 0 || size != self.on_bytes(self.pc) {
+            return None;
+        }
+        if let Some(k) = self.kept_of(LIST | l) {
+            self.busy.push(k);
+            return Some(FIRST_KEPT + k as u8);
+        }
+        if !self.keeping || !self.list_soon(l) {
+            return None;
+        }
+        let home = self.home_of(LIST | l).filter(|k| self.kept[*k].is_none() && !self.snap.iter().any(|(_, r)| r == k) && !self.busy.contains(k));
+        let k = home.or_else(|| self.free_reg(0))?;
+        self.derive(FIRST_KEPT + k as u8, l);
+        self.kept[k] = Some((LIST | l, false));
+        self.busy.push(k);
+        Some(FIRST_KEPT + k as u8)
+    }
+
+    /// Is a list of bytes read or changed again by one of the next few instructions (or
+    /// kept by the loop this one is in)? Only then is its address worth a register.
+    fn list_soon(&self, l: u32) -> bool {
+        if self.home_of(LIST | l).is_some() {
+            return true;
+        }
+        let (mut r, mut w) = (Vec::new(), Vec::new());
+        for q in self.pc + 1..(self.pc + 12).min(self.chunk.ops.len()) {
+            let ins = self.chunk.ops[q];
+            if self.aimed.get(q) != Some(&false) || !keeps(&ins) || !uses(self.chunk, ins, &mut r, &mut w) {
+                return false;
+            }
+            match ins {
+                _ if list_used(ins) == Some(l) => return self.on_bytes(q) != 0,
+                Ins::Jump(_) => return false,
+                _ if w.contains(&l) => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// After an instruction's code: where a list is held is no longer known if the
+    /// instruction may have put something else in its place, or taken it out (anything
+    /// `uses` and `puts` can't say of may have), unless its code is of the kind that keeps
+    /// the register right itself (`own_list`).
+    fn settle(&mut self, q: usize) {
+        if !self.kept.iter().any(|e| e.is_some_and(|(slot, _)| listed(slot).is_some())) {
+            return;
+        }
+        let ins = self.chunk.ops[q];
+        let (mut r, mut w, mut put) = (Vec::new(), Vec::new(), Vec::new());
+        let known = uses(self.chunk, ins, &mut r, &mut w) && puts(self.chunk, ins, &mut put);
+        for k in 0..KEPT {
+            if let Some(l) = self.kept[k].and_then(|(slot, _)| listed(slot)) {
+                if Some(l) != self.own_list && (!known || w.contains(&l) || put.contains(&l)) {
+                    self.kept[k] = None;
+                }
+            }
         }
     }
 
@@ -2161,31 +2362,53 @@ impl<A: Asm> Maker<'_, A> {
         self.fields_of = None;
     }
 
-    /// A register to keep something in: a free one, or one whose place's memory is up to
-    /// date, or (`spill`) one written back first. Never one this instruction's way back
-    /// to the interpreter will write from.
-    fn free_reg(&mut self, spill: bool) -> Option<usize> {
+    /// A register to keep something in, the cheapest to give up first: a free one (one the
+    /// loop doesn't keep its own values in, before one it does); one whose place's memory is
+    /// up to date and that the loop doesn't keep that place in (a whole number's before a
+    /// list's, which takes more to find again). With `hard` 1: also one written back first,
+    /// if it isn't where its loop keeps it. With 2: any, a whole number the loop keeps before
+    /// a list it keeps. Never one this instruction's way back to the interpreter will write
+    /// from, or one it reads straight from.
+    fn free_reg(&mut self, hard: u8) -> Option<usize> {
         let mine = |m: &Self, k: usize| m.snap.iter().any(|(_, r)| *r == k) || m.busy.contains(&k);
-        // (A free one the loop doesn't keep its own values in, first.)
-        let homes: Vec<usize> = self.home.get(self.pc).map_or(Vec::new(), |h| h.iter().map(|(_, k)| *k).collect());
-        if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_none() && !mine(self, *k) && !homes.contains(k)) {
+        let homes: Vec<(u32, usize)> = self.home.get(self.pc).cloned().unwrap_or_default();
+        let home = |k: usize| homes.iter().any(|(_, r)| *r == k);
+        let at_home = |m: &Self, k: usize| m.kept[k].is_some_and(|(slot, _)| homes.iter().any(|(s, r)| *r == k && *s == slot));
+        if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_none() && !mine(self, *k) && !home(*k)) {
             return Some(k);
         }
         if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_none() && !mine(self, *k)) {
             return Some(k);
         }
-        if let Some(k) = (0..KEPT).find(|k| self.kept[*k].is_some_and(|(_, dirty)| !dirty) && !mine(self, *k)) {
+        let clean = |m: &Self, k: usize, list: bool| m.kept[k].is_some_and(|(slot, dirty)| !dirty && listed(slot).is_some() == list) && !mine(m, k);
+        if let Some(k) = (0..KEPT).find(|k| clean(self, *k, false) && !at_home(self, *k)).or_else(|| (0..KEPT).find(|k| clean(self, *k, true) && !at_home(self, *k))) {
             self.kept[k] = None;
             return Some(k);
         }
-        if spill {
-            if let Some(k) = (0..KEPT).find(|k| !mine(self, *k)) {
+        if hard >= 1 {
+            if let Some(k) = (0..KEPT).find(|k| !mine(self, *k) && !at_home(self, *k)) {
+                self.write_back(k);
+                self.kept[k] = None;
+                return Some(k);
+            }
+        }
+        if hard >= 2 {
+            let whole = |m: &Self, k: usize| m.kept[k].is_none_or(|(slot, _)| listed(slot).is_none());
+            if let Some(k) = (0..KEPT).find(|k| !mine(self, *k) && whole(self, *k)).or_else(|| (0..KEPT).find(|k| !mine(self, *k))) {
                 self.write_back(k);
                 self.kept[k] = None;
                 return Some(k);
             }
         }
         None
+    }
+
+    /// A register that keeps a place nothing reads after this instruction (one of the
+    /// places it reads, most often): free for what the instruction works out, once nothing
+    /// more of its code can go back to the interpreter.
+    fn dead_reg(&self, but: u32) -> Option<usize> {
+        let live = self.live_out.get(self.pc).copied().unwrap_or(ALL_LIVE);
+        (0..KEPT).find(|k| self.kept[*k].is_some_and(|(slot, _)| slot != but && listed(slot).is_none() && !has(&live, slot)))
     }
 
     /// Is a place read by one of the next few instructions, before anything that has
@@ -2216,6 +2439,9 @@ impl<A: Asm> Maker<'_, A> {
         if let Some(k) = self.kept_of(slot) {
             self.kept[k] = None;
         }
+        if let Some(k) = self.kept_of(LIST | slot) {
+            self.kept[k] = None;
+        }
         if self.fields_of.is_some_and(|(s, _)| s == slot) {
             self.fields_of = None;
         }
@@ -2235,7 +2461,7 @@ impl<A: Asm> Maker<'_, A> {
         self.a.load(r, slot, at);
         if self.keeping && at == HELD && r < FIRST_KEPT && slot < self.chunk.locals && self.chunk.kinds.get(slot as usize) == Some(&Kind::Whole) && self.read_soon(slot) {
             let home = self.home_of(slot).filter(|k| self.kept[*k].is_none() && !self.snap.iter().any(|(_, r)| r == k) && !self.busy.contains(k));
-            if let Some(k) = home.or_else(|| self.free_reg(false)) {
+            if let Some(k) = home.or_else(|| self.free_reg(0)) {
                 self.a.mov(FIRST_KEPT + k as u8, r);
                 self.kept[k] = Some((slot, false));
             }
@@ -2390,10 +2616,27 @@ impl<A: Asm> Maker<'_, A> {
                     self.kept[k] = None;
                     Some(k)
                 }
-                None => self.free_reg(true),
+                None => self.free_reg(1),
             },
         };
         let k = k?;
+        self.kept[k] = Some((slot, true));
+        Some(FIRST_KEPT + k as u8)
+    }
+
+    /// The same for a whole number that's written by the very last thing the instruction's
+    /// code does, from nothing kept (a byte read from where it lies): the register of a
+    /// place nothing reads after this instruction will do too, even one the instruction
+    /// read from.
+    fn dest_last(&mut self, slot: u32) -> Option<u8> {
+        if let Some(r) = self.dest(slot, false) {
+            return Some(r);
+        }
+        if !self.keeping || !self.read_soon(slot) {
+            return None;
+        }
+        let k = self.dead_reg(slot)?;
+        self.release(slot);
         self.kept[k] = Some((slot, true));
         Some(FIRST_KEPT + k as u8)
     }
@@ -2416,7 +2659,7 @@ impl<A: Asm> Maker<'_, A> {
                     self.kept[k] = None;
                     Some(k)
                 }
-                _ => self.free_reg(true),
+                _ => self.dead_reg(slot).or_else(|| self.free_reg(2)),
             }
         } else {
             None
@@ -2538,6 +2781,55 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         match op {
+            // A number read out of a list of bytes (`unsigned`, `unsigned_big`): so many
+            // bytes at a place, which have to be there, in one instruction (two with the
+            // highest byte first: turned end for end, and moved down). Anything else (not
+            // a list of bytes after all, bytes that aren't there) is the interpreter's.
+            _ if op.read().is_some() && self.on_bytes(pc) == 1 && kd == Whole && x < self.chunk.locals && ky.is_none_or(|k| k == Whole) => {
+                let (size, big) = op.read().unwrap_or((1, false));
+                let out = self.out(pc);
+                let held = match self.list_reg(x) {
+                    Some(held) => held,
+                    None => {
+                        self.a_bytes(x, 1, out);
+                        self.ld(0, x, HELD);
+                        0
+                    }
+                };
+                match y {
+                    Some(y) => {
+                        let i = self.src(y, 1);
+                        self.a.less_one(1, i);
+                    }
+                    None => self.a.number(1, whole.wrapping_sub(1)),
+                }
+                // (The first of them is there, and so is the last: both below how many
+                // there are, which a place before the first isn't either.)
+                self.a.load_at(2, held, self.lay.b_len);
+                self.a.if_below(1, 2, false, out);
+                if size > 1 {
+                    self.a.sum_k(false, 3, 1, size as i64 - 1, out);
+                    self.a.if_below(3, 2, false, out);
+                }
+                self.a.load_at(0, held, self.lay.b_items);
+                self.a.step_bytes(0, 1);
+                let to = self.dest_last(d);
+                let t = to.unwrap_or(3);
+                match size {
+                    1 => self.a.load_byte_at(t, 0, 0),
+                    8 => self.a.load_at(t, 0, 0),
+                    _ => self.a.load_wide(t, 0, 0, size),
+                }
+                if big {
+                    self.a.reverse(t, t);
+                    if size < 8 {
+                        self.a.shift_k_u(t, t, 64 - 8 * size as u32);
+                    }
+                }
+                if to.is_none() {
+                    self.put_whole(d, 3);
+                }
+            }
             Op::AddW | Op::SubW | Op::MulW if kd == Whole && kx == Whole && ky.is_none_or(|k| k == Whole) => {
                 let out = self.out(pc);
                 let a = self.src(x, 0);
@@ -2896,18 +3188,25 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Item(d, list, index) if self.on_bytes(pc) != 0 && self.free(d, Whole) && self.kind(index) == Whole => {
                 let size = self.on_bytes(pc);
                 let out = self.out(pc);
-                self.a_bytes(list, size, out);
+                // (Where the list is held: in a register already, with what kind of list
+                // it is seen to when the register was given it; or found now.)
+                let held = match self.list_reg(list) {
+                    Some(held) => held,
+                    None => {
+                        self.a_bytes(list, size, out);
+                        self.ld(0, list, HELD);
+                        0
+                    }
+                };
                 let i = self.src(index, 1);
                 self.a.less_one(1, i);
-                self.ld(0, list, HELD);
-                self.a.load_at(2, 0, self.lay.b_len);
+                self.a.load_at(2, held, self.lay.b_len);
                 self.a.if_below(1, 2, false, out);
-                self.a.load_at(0, 0, self.lay.b_items);
-                self.a.step_sized(0, 1, size);
-                match self.dest(d, false) {
-                    Some(r) => self.a.load_sized(r, 0, 0, size),
+                self.a.load_at(0, held, self.lay.b_items);
+                match self.dest_last(d) {
+                    Some(r) => self.a.load_item(r, 0, 1, size),
                     None => {
-                        self.a.load_sized(3, 0, 0, size);
+                        self.a.load_item(3, 0, 1, size);
                         self.put_whole(d, 3);
                     }
                 }
@@ -2922,37 +3221,77 @@ impl<A: Asm> Maker<'_, A> {
                     Some(&Ins::Item(d, from, _)) if pc > 0 && !self.aimed[pc] && d == src && self.on_bytes(pc - 1) != 0 => Some((from, self.on_bytes(pc - 1))),
                     _ => None,
                 };
+                // (Or the lowest eight bits of something, or fewer, taken by the instruction
+                // before: a byte.)
+                let low = matches!(self.chunk.ops.get(pc.wrapping_sub(1)), Some(&Ins::BinaryK(Op::LowW, d, _, k)) if pc > 0 && !self.aimed[pc] && d == src && (0..=8).contains(&k));
+                if let Some(held) = self.list_reg(list) {
+                    // (Where it's held is in a register: nobody else's and with room, by
+                    // what's read through it, or the long way, which sees to what kind of
+                    // list it is before asking for room, and finds where it's held again
+                    // after, since making room may have moved it.)
+                    self.own_list = Some(list);
+                    let (slow, fits) = (self.a.label(), self.a.label());
+                    self.a.load_at(2, held, 0);
+                    self.a.if_cmp_k(Cond::Ne, 2, 1, slow);
+                    self.a.load_at(1, held, self.lay.b_len);
+                    self.a.load_at(2, held, self.lay.b_room);
+                    self.a.if_below(1, 2, true, fits);
+                    self.a.bind(slow);
+                    self.a_bytes(list, size, out);
+                    self.ask_room(out);
+                    self.a.load(held, list, HELD);
+                    self.a.load_at(1, held, self.lay.b_len);
+                    self.a.bind(fits);
+                    let v = self.src(src, 3);
+                    if !read.is_some_and(|(_, s)| s <= size) && !low {
+                        self.fits_size(v, size, out);
+                    }
+                    self.a.load_at(2, held, self.lay.b_items);
+                    self.a.store_item(2, 1, v, size);
+                    self.a.one_more(1, 1);
+                    self.a.store_at(held, self.lay.b_len, 1);
+                    return true;
+                }
                 if !read.is_some_and(|(from, s)| from == list && s == size) {
                     self.a_bytes(list, size, out);
                 }
                 self.ld(0, list, HELD);
                 self.own_room(list, true, out);
                 let v = self.src(src, 3);
-                if !read.is_some_and(|(_, s)| s <= size) {
+                if !read.is_some_and(|(_, s)| s <= size) && !low {
                     self.fits_size(v, size, out);
                 }
                 self.a.load_at(2, 0, self.lay.b_items);
-                self.a.step_sized(2, 1, size);
-                self.a.store_sized(2, 0, v, size);
+                self.a.store_item(2, 1, v, size);
                 self.a.sum_k(false, 1, 1, 1, out);
                 self.a.store_at(0, self.lay.b_len, 1);
             }
             Ins::SetItem(list, index, src) if self.on_bytes(pc) != 0 && self.kind(src) == Whole && self.kind(index) == Whole => {
                 let size = self.on_bytes(pc);
                 let out = self.out(pc);
-                self.a_bytes(list, size, out);
+                // (Changed where it is, or not at all here: where it's held stays the same.)
+                let held = match self.list_reg(list) {
+                    Some(held) => {
+                        self.own_list = Some(list);
+                        held
+                    }
+                    None => {
+                        self.a_bytes(list, size, out);
+                        self.ld(0, list, HELD);
+                        0
+                    }
+                };
                 let i = self.src(index, 1);
                 self.a.less_one(1, i);
-                self.ld(0, list, HELD);
-                self.a.load_at(2, 0, 0);
+                self.a.load_at(2, held, 0);
                 self.a.if_cmp_k(Cond::Ne, 2, 1, out);
-                self.a.load_at(2, 0, self.lay.b_len);
+                self.a.load_at(2, held, self.lay.b_len);
                 self.a.if_below(1, 2, false, out);
                 let v = self.src(src, 3);
                 self.fits_size(v, size, out);
-                self.a.load_at(2, 0, self.lay.b_items);
-                self.a.step_sized(2, 1, size);
-                self.a.store_sized(2, 0, v, size);
+                // (Register 2 was the fitting's: where the items are goes in 0.)
+                self.a.load_at(0, held, self.lay.b_items);
+                self.a.store_item(0, 1, v, size);
             }
             // Going round a list whose items are whole numbers, held either way: which is
             // seen as it goes (the list is in a working place, whose type isn't known).
@@ -4351,9 +4690,11 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
     // What each loop keeps from one round to the next, and so what each instruction that's
     // gone to inside one expects kept (what may be read there, and is a whole number
     // there), with whether memory may be behind (written somewhere in the loop).
-    let (found, inner) = loops(chunk, &holds, &live_in);
-    // (What each loop keeps in registers is written back as it's left: `assigned`.)
-    let kept_by_loops: Vec<(usize, Vec<u32>)> = found.iter().map(|(top, _, pins)| (*top, pins.iter().map(|&(slot, _)| slot).collect())).collect();
+    let sizes = list_sizes(chunk);
+    let (found, inner) = loops(chunk, &holds, &live_in, &sizes);
+    // (What each loop keeps in registers is written back as it's left: `assigned`. Where a
+    // list is held isn't a place's value: nothing of it is written back.)
+    let kept_by_loops: Vec<(usize, Vec<u32>)> = found.iter().map(|(top, _, pins)| (*top, pins.iter().map(|&(slot, _)| slot).filter(|slot| listed(*slot).is_none()).collect())).collect();
     let home: Vec<Vec<(u32, usize)>> = inner.iter().map(|l| l.map_or(Vec::new(), |i| found[i].2.clone())).collect();
     let mut expect: Vec<Vec<(u32, usize, bool)>> = vec![Vec::new(); n + 1];
     let (mut r, mut w) = (Vec::new(), Vec::new());
@@ -4361,6 +4702,12 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
         let Some(i) = inner[pc].filter(|_| aimed[pc]) else { continue };
         let (top, last, pins) = &found[i];
         for &(slot, k) in pins {
+            if let Some(l) = listed(slot) {
+                if has(&live_in[pc], l) {
+                    expect[pc].push((slot, k, false));
+                }
+                continue;
+            }
             let whole = if slot < chunk.locals { chunk.kinds.get(slot as usize) == Some(&Kind::Whole) } else { holds.get(pc).and_then(|row| row.get((slot - chunk.locals) as usize)) == Some(&Holds::Whole) };
             if !whole || !has(&live_in[pc], slot) {
                 continue;
@@ -4369,7 +4716,7 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, assigned: assigned(chunk, &kept_by_loops), aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), shared };
+    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, assigned: assigned(chunk, &kept_by_loops), aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), shared, sizes, own_list: None };
     let mut made = vec![false; n];
     // What's kept in registers as each instruction's code is come to (and the fields'
     // address), for a way back in after the interpreter's own code has done the
@@ -4413,6 +4760,7 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
         }
         m.snap = (0..KEPT).filter_map(|k| m.kept[k].filter(|(_, dirty)| *dirty).map(|(slot, _)| (slot, k))).collect();
         m.busy.clear();
+        m.own_list = None;
         made[pc] = m.one(pc, *ins);
         // What `one` has no code for, and the interpreter's own code can do from here
         // (`help`): a tree, a `try`'s beginning and its end. Everything's in memory first,
@@ -4465,10 +4813,15 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
         } else if !m.keeping {
             m.forget();
         } else {
+            // (Where a list is held, if what these instructions did may have put something
+            // else in its place.)
+            for q in first..=pc {
+                m.settle(q);
+            }
             // (Places not read again let go of, written or not.)
             for k in 0..KEPT {
                 if let Some((slot, _)) = m.kept[k] {
-                    if !has(&m.live_out[pc], slot) {
+                    if !has(&m.live_out[pc], listed(slot).unwrap_or(slot)) {
                         m.kept[k] = None;
                     }
                 }
@@ -4511,7 +4864,7 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
                 let mut past = None;
                 for (j, e) in kept.iter().enumerate() {
                     if let Some((slot, _)) = e {
-                        m.a.load(FIRST_KEPT + j as u8, *slot, HELD);
+                        m.fill(j, *slot);
                     }
                 }
                 if let Some((slot, alone)) = fields {
@@ -4600,7 +4953,7 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
                 let l = m.a.label();
                 m.a.bind(l);
                 for (slot, k, _) in m.expect[pc].clone() {
-                    m.a.load(FIRST_KEPT + k as u8, slot, HELD);
+                    m.fill(k, slot);
                 }
                 let to = m.at[pc];
                 m.a.jump(to);

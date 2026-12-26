@@ -724,6 +724,40 @@ impl Asm for Arm64 {
         }
     }
 
+    fn load_item(&mut self, r: u8, base: u8, index: u8, size: u8) {
+        // ldrb w, [base, index]; ldrsh x, [base, index, lsl #1]; ldrsw x, [base, index, lsl #2]
+        let op = match size {
+            1 => 0x3860_6800,
+            2 => 0x78A0_7800,
+            _ => 0xB8A0_7800,
+        };
+        self.put(op | x(index) << 16 | x(base) << 5 | x(r));
+    }
+
+    fn store_item(&mut self, base: u8, index: u8, r: u8, size: u8) {
+        // strb w, [base, index]; strh w, [base, index, lsl #1]; str w, [base, index, lsl #2]
+        let op = match size {
+            1 => 0x3820_6800,
+            2 => 0x7820_7800,
+            _ => 0xB820_7800,
+        };
+        self.put(op | x(index) << 16 | x(base) << 5 | x(r));
+    }
+
+    fn load_wide(&mut self, r: u8, base: u8, at: u32, size: u8) {
+        // ldrh w, [base, #at]; ldr w, [base, #at] (the offset counted in items; the top of
+        // the register is nought after either)
+        match size {
+            2 => self.put(0x7940_0000 | (at / 2 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+            _ => self.put(0xB940_0000 | (at / 4 & 0xFFF) << 10 | x(base) << 5 | x(r)),
+        }
+    }
+
+    fn reverse(&mut self, d: u8, a: u8) {
+        // rev d, a
+        self.put(0xDAC0_0C00 | x(a) << 5 | x(d));
+    }
+
     fn store_sized(&mut self, base: u8, at: u32, r: u8, size: u8) {
         match size {
             1 => self.store_byte_at(base, at, r),
