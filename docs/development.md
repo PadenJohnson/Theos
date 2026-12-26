@@ -144,6 +144,7 @@ may point the other way now.)
 - [The Settings window's pages in Bravo (2026-12-25, afternoon)](#the-settings-windows-pages-in-bravo-2026-12-25-afternoon)
 - [Fax pictures in Bravo: the first of PDF drawing (2026-12-25, evening)](#fax-pictures-in-bravo-the-first-of-pdf-drawing-2026-12-25-evening)
 - [A page's streams unpacked in Bravo, and what it costs (2026-12-25, night)](#a-pages-streams-unpacked-in-bravo-and-what-it-costs-2026-12-25-night)
+- [The Files window drawn by a part (2026-12-25, late)](#the-files-window-drawn-by-a-part-2026-12-25-late)
 
 **Games and 3D**
 
@@ -8176,6 +8177,58 @@ three change nothing.
 **In the kernel** (both, in the test machine): the PDF app opened a file whose page, fonts and
 picture are all written as letters over deflate or JPEG, from a stick, and showed its pages as
 before. Not tried on a real computer.
+
+## The Files window drawn by a part (2026-12-25, late)
+
+What the Files window draws and what a press on it lands on: the places on the left, where one
+is, the tools and which can be pressed, a folder's rows with their signs, and the nine dialogs
+(a name, a locked drive's key, picking a folder, being sure, something said, locking, unlocking,
+opening the vault). It was 650 lines of `src/files.rs`, drawing straight onto the screen; it's
+`parts/filesui.bravo` now (1,438 lines in the standard form). The part doesn't draw: it lists
+the strokes (a box, a round box, a disc, a line, a triangle, words, a line to type on), in the
+order the Rust made them, and `files.rs` makes each on the screen. A press is the same way
+round: the part says what it landed on, and the Rust does what that asks for.
+
+**What's left in Rust**, 1,763 lines of `files.rs` where there were 2,147: everything Files
+does (listing folders, copying, the Recycle bin, ZIPs, locks, the vault, the keyboard), what's
+to be shown gathered for the part (108 lines), and its strokes made (35). Beside it
+`filesfacts.rs` (272 lines, the part's records, made by `tools/partrecords.py`) and
+`filesacts.rs` (21). It is not an app of its own, for the reason Settings isn't. One line of
+where things are is still said twice: where a row is, which the keyboard's arrows need.
+
+**Only the rows in sight are handed over.** A folder may have thousands of rows; the part is
+given those that may be in sight (it says where the list is first, since that depends on how
+many rows the tools take), and how many there are in all.
+
+**Held to the Rust more closely than pictures would** (`bravotest files`). I had expected to
+hold this one by pictures of the two kernels only, the old drawing not being a list of things.
+It didn't need that: the old drawing is kept line for line in the test tool and draws onto a
+canvas that writes each call down as the stroke the part would list, so the two are compared
+stroke for stroke. 4,000 made-up windows (every place, folders of none to hundreds of rows,
+each dialog, windows of every size down to ones too small to show anything): 270,000 strokes;
+249,000 presses, at spots all over each window and in the middle of everything drawn; the
+tools; and where the rows go. All the same, and the same the first time it was run.
+
+**Mistakes planted** by the script written for Settings, pointed at this part: 600 of the 1,695
+places such a mistake could be, in two lots of 300, of which 287 and 297 were caught at first.
+Five more were once the made-up windows had names of every length (so that the place words are
+cut short is come to from both sides), every kind of document, and the heights at which "Try
+again" just fits above Drives; one the checker turned down; the other ten change nothing.
+
+**In the kernel**: both, in the test machine, the kernel as it was and as it is played the same
+run of presses on Theos storage and a stick: a row picked, the dialogs for a new name, moving,
+deleting and locking (with letters typed), a folder put in the vault, a new folder made, a
+folder of books opened, the vault, the stick's files, the dialog that picks a folder gone
+through, the Recycle bin. 27 pictures of each on ARM and 27 on a PC, the same dot for dot. (My
+first run of presses closed the window half way, and its last pictures matched all the same,
+being of the desktop: the pictures were looked at, not only counted.)
+
+**How long it takes**: (Raspberry Pi 4) the window drawn by the part takes 0.3 to 0.7
+thousandths of a second where the Rust took 0.02 to 0.12, with what's shown gathered in 0.008
+to 0.016 of that. The window keeps what was last drawn with what it was drawn from, and asks
+the part again only when something to be shown has changed.
+
+Not tried on a real computer.
 
 # Games and 3D
 

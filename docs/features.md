@@ -1418,6 +1418,10 @@ Kids mode.
   in a photo's time) gets a dash there (new; it couldn't be copied before).
   Each file shows when it was last changed and its
   size, with an icon for what it is (photo, song, video, Word, Excel, PDF, e-book).
+  What the window draws and what a press on it lands on are said by the kernel's part in
+  Bravo `src/parts/filesui.bravo` since 25 December 2026 (the same strokes as the Rust that
+  drew it before, in 4,000 made-up windows and in pictures of both kernels); what Files
+  does with a press is still Rust.
 - **ZIP files** (new): Files unpacks them and makes them. Pick a ZIP in Theos storage and
   press Unpack (or double-click it): its files go into a new folder beside it, named after
   it, folders inside it and all. A ZIP on a USB drive, a card or a disc unpacks into a
