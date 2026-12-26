@@ -1,0 +1,1438 @@
+-- The Files window: what it draws, stroke by stroke (the places on the left, where one is, the
+-- tools, the rows of a folder, and the dialog that's open), and what a press lands on.
+--
+-- One of the kernel's parts, asked by `src/files.rs`, which gathers what's to be shown
+-- (`Facts`), makes the strokes on the screen, and does what a press asks for: listing folders,
+-- copying, the Recycle bin, ZIPs, locks and the vault are its work. Stroke for stroke as
+-- Theos's Rust drew the window until 25 December 2026 (`tools/bravotest` holds it to that).
+
+use graphics
+
+-- Somewhere in the window.
+record Rect
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- One thing drawn: which kind, the numbers it takes (in the order the kernel's canvas takes
+-- them), its colour, and for words what they say, whether they're the bigger letters and
+-- whether thick.
+record Stroke
+    kind: whole
+    a: whole
+    b: whole
+    c: whole
+    d: whole
+    e: whole
+    f: whole
+    shade: whole
+    words: text
+    big: truth
+    strong: truth
+end
+
+-- The kinds of stroke: a filled box (x, y, wide, tall); one with round corners (and the
+-- corners' size); the same seen through (and how solid, of 255); a box seen through; a disc
+-- (middle and radius); a thick line (from, to, how thick); a triangle (three corners); words
+-- (x, y); words centred on an x; from now on only inside a box; a memory card's picture; and
+-- a line to type on, which the kernel draws (which one, and whether it's being typed on).
+let is_box = 0
+let is_round = 1
+let is_round_faint = 2
+let is_box_faint = 3
+let is_disc = 4
+let is_line = 5
+let is_triangle = 6
+let is_words = 7
+let is_words_centred = 8
+let is_clip = 9
+let is_card = 10
+let is_field = 11
+
+-- A drive, disc or phone in the list on the left (`kind`: 0 a stick or drive, 1 a phone, 2 a
+-- memory card, 3 a disc).
+record Drive
+    name: text
+    kind: whole
+end
+
+-- A row of the folder: its name; whether it's a folder, a locked file, a photo, a song or a
+-- video; its size and when it was changed, in words; and in the Recycle bin where it came
+-- from.
+record Entry
+    name: text
+    folder: truth
+    locked: truth
+    photo: truth
+    song: truth
+    video: truth
+    size: text
+    changed: text
+    from: text
+end
+
+-- The dialog that picks a folder: what for (0 moving, 1 copying, 2 unpacking), whether it's
+-- inside a folder, the folders it's inside, the place's name, whether another drive can be
+-- switched to, the first folders here, how many there are, and the one picked (-1: none).
+record Picking
+    purpose: whole
+    inside: truth
+    names: list of text
+    place: text
+    can_switch: truth
+    folders: list of text
+    many: whole
+    picked: whole
+end
+
+-- The dialog that's open (`kind`: 0 none, 1 a new folder's name, 2 a new name, 3 a locked
+-- drive's key, 4 picking a folder, 5 being sure, 6 something said, 7 locking, 8 unlocking a
+-- file, 9 opening the vault). What being sure is of (0 to the bin, 1 for ever, 2 emptying the
+-- bin, 3 unpacking, 4 out of the vault for ever, 5 taking out, 6 the vault's lock off); what's
+-- said; the folder picked; a locked drive's needs, key number and description, and whether a
+-- try failed; whether what's typed is shown, whether the last passphrase was wrong, whether
+-- Caps Lock is on; in locking, which line is typed on, how hard a try is made, what's wrong,
+-- and how many letters are typed.
+record Dialog
+    kind: whole
+    sure: whole
+    said: text
+    picking: Picking
+    needs: list of text
+    key_number: text
+    key_words: text
+    try_failed: truth
+    shown: truth
+    wrong: truth
+    caps: truth
+    typing_on: whole
+    hard: whole
+    problem: maybe text
+    typed: whole
+end
+
+-- What's to be shown: the place (0 Theos storage, 1 the vault, 2 the Recycle bin, 3 a drive)
+-- and where it is in the list on the left (-1: nowhere); whether Theos storage is set up; the
+-- drives; whether one couldn't be set up; whether this is the place's top; the place's name
+-- and the folders inside it; the vault's state; kids mode; whether the place is a disc;
+-- whether anything can be copied to; whether one click opens things; the highlight colour and
+-- the apps' colours (Writer, Spreadsheets, PDF, Bravo, Books, Discover, Photos, Music, Videos,
+-- the bringing in of photos); how many rows the folder has, the first that's handed over and
+-- those rows; the row picked (-1: none), its name, whether it's a ZIP and whether a locked
+-- file; how far the rows are scrolled; and the dialog.
+record Facts
+    place: whole
+    at: whole
+    has_storage: truth
+    drives: list of Drive
+    stuck: truth
+    top: truth
+    place_name: text
+    path: text
+    vault_closed: truth
+    vault_sizes: maybe text
+    vault_locked: truth
+    kids: truth
+    disc: truth
+    can_copy_out: truth
+    one_click: truth
+    accent: whole
+    colours: list of whole
+    total: whole
+    first: whole
+    entries: list of Entry
+    picked: whole
+    picked_name: text
+    picked_zip: truth
+    picked_locked: truth
+    scrolled: whole
+    dialog: Dialog
+end
+
+-- What a press landed on (`what`: 0 nothing; in a dialog 1 its main button, 2 Cancel, 3 Show
+-- or Hide, 4 a line to type on, 5 how hard, 6 the other drive, 7 up, 8 a folder; else 10
+-- Drives, 11 Try again, 12 a place, 13 Up, 14 a tool, 15 a row's tick, 16 a row, 17 the list
+-- where no row is), and which one.
+record Hit
+    what: whole
+    which: whole
+end
+
+-- A tool: its name, and whether it can be pressed.
+record Tool
+    name: text
+    ready: truth
+end
+
+let side_wide = 210
+let header_tall = 48
+let tool_tall = 48
+let row_tall = 44
+let tick_wide = 40
+
+function rgb(r: whole, g: whole, b: whole) returns whole
+    return r * 65536 + g * 256 + b
+end
+
+function dark() returns whole
+    return rgb(40, 44, 52)
+end
+
+function dim() returns whole
+    return rgb(110, 116, 126)
+end
+
+-- Half a size, as the kernel's whole numbers halve (towards nought, when a window is so
+-- small that a size is under nought).
+function half(n: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div 2
+    end
+    return n div 2
+end
+
+function stroke(kind: whole, a: whole, b: whole, c: whole, d: whole, e: whole, f: whole, shade: whole) returns Stroke
+    return Stroke(
+        kind: kind,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+        e: e,
+        f: f,
+        shade: shade,
+        words: "",
+        big: false,
+        strong: false,
+    )
+end
+
+function fill(change s: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change s, stroke(is_box, x, y, wide, tall, 0, 0, shade))
+end
+
+function rounded(change s: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, corner: whole, shade: whole)
+    add(change s, stroke(is_round, x, y, wide, tall, corner, 0, shade))
+end
+
+function rounded_faint(change s: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, corner: whole, shade: whole, solid: whole)
+    add(change s, stroke(is_round_faint, x, y, wide, tall, corner, solid, shade))
+end
+
+function disc(change s: list of Stroke, x: whole, y: whole, radius: whole, shade: whole)
+    add(change s, stroke(is_disc, x, y, radius, 0, 0, 0, shade))
+end
+
+function said_at(change s: list of Stroke, x: whole, y: whole, words: text, big: truth, strong: truth, shade: whole)
+    var it = stroke(is_words, x, y, 0, 0, 0, 0, shade)
+    it.words = words
+    it.big = big
+    it.strong = strong
+    add(change s, it)
+end
+
+function centred(change s: list of Stroke, x: whole, y: whole, words: text, big: truth, strong: truth, shade: whole)
+    var it = stroke(is_words_centred, x, y, 0, 0, 0, 0, shade)
+    it.words = words
+    it.big = big
+    it.strong = strong
+    add(change s, it)
+end
+
+-- A button: plain, the highlight colour's, or one that can't be pressed.
+function button(change s: list of Stroke, b: Rect, label: text, main: truth, ready: truth, accent: whole)
+    var ground = rgb(230, 233, 238)
+    var letters_shade = dark()
+    if not ready then
+        ground = rgb(244, 245, 247)
+        letters_shade = rgb(190, 194, 200)
+    else if main then
+        ground = accent
+        letters_shade = rgb(255, 255, 255)
+    end
+    rounded(change s, b.x, b.y, b.wide, b.tall, 8, ground)
+    centred(change s, b.x + half(b.wide), b.y + half(b.tall) - 9, label, false, true, letters_shade)
+end
+
+-- How wide words are, in the window's smaller or bigger letters.
+function wide_of(words: text, big: truth, strong: truth) returns whole
+    if big then
+        letters(18)
+    else
+        letters(15)
+    end
+    bold(strong)
+    return round(written_wide(words))
+end
+
+-- Words cut short with "..." where they're wider than the room for them.
+function shortened(words: text, room: whole, big: truth, strong: truth) returns text
+    if wide_of(words, big, strong) <= room then
+        return words
+    end
+    let dots = wide_of("...", big, strong)
+    var out = ""
+    for k from 1 to count(words)
+        let longer = part(words, 1, k)
+        if wide_of(longer, big, strong) + dots > room then
+            leave
+        end
+        out = longer
+    end
+    return out & "..."
+end
+
+-- The end of long words kept, with "..." before it.
+function end_kept(words: text, room: whole, big: truth, strong: truth) returns text
+    if wide_of(words, big, strong) <= room then
+        return words
+    end
+    let dots = wide_of("...", big, strong)
+    let n = count(words)
+    for from from 1 to n
+        let tail = part(words, from, n)
+        if wide_of(tail, big, strong) + dots <= room then
+            return "..." & tail
+        end
+    end
+    return "..."
+end
+
+-- ---- where things are ------------------------------------------------------------------------------
+
+function drives_button(window: Rect) returns Rect
+    return Rect(x: window.x + 10, y: window.y + window.tall - 52, wide: side_wide - 20, tall: 40)
+end
+
+function side_item(window: Rect, which: whole) returns Rect
+    var more = 0
+    if which >= 3 then
+        -- (A gap, and the heading over the drives.)
+        more = 30
+    end
+    return Rect(
+        x: window.x + 10,
+        y: window.y + 16 + which * 44 + more,
+        wide: side_wide - 20,
+        tall: 38,
+    )
+end
+
+-- "Try again", under the drives, when one that's plugged in couldn't be set up and there's
+-- room for it above Drives: its box, or one of no size.
+function try_again(window: Rect, places: whole, stuck: truth) returns Rect
+    let none = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    if not stuck then
+        return none
+    end
+    var top = side_item(window, max(places, 3)).y
+    if places <= 3 then
+        top = top + 30
+    end
+    let b = Rect(x: window.x + 20, y: top + 50, wide: side_wide - 40, tall: 32)
+    if b.y + b.tall + 8 < drives_button(window).y then
+        return b
+    end
+    return none
+end
+
+function main_part(window: Rect) returns Rect
+    return Rect(
+        x: window.x + side_wide,
+        y: window.y,
+        wide: window.wide - side_wide,
+        tall: window.tall,
+    )
+end
+
+function up_button(window: Rect) returns Rect
+    let m = main_part(window)
+    return Rect(x: m.x + 12, y: m.y + 8, wide: 64, tall: 32)
+end
+
+-- How many of so many tools fit side by side (each at least 96 wide).
+function tools_across(window: Rect, many: whole) returns whole
+    var fit = main_part(window).wide - 16
+    if fit < 0 then
+        fit = 0
+    else
+        fit = fit div 104
+    end
+    return min(max(fit, 1), max(many, 1))
+end
+
+-- One of so many tools: in a second row where the window is too narrow for all in one.
+function tool_place(window: Rect, which: whole, many: whole) returns Rect
+    let m = main_part(window)
+    let across = tools_across(window, many)
+    var each_wide = m.wide - 16
+    if across > 1 then
+        each_wide = each_wide div across
+    end
+    let wide = min(each_wide - 8, 130)
+    return Rect(
+        x: m.x + 12 + (which mod across) * (wide + 8),
+        y: m.y + header_tall + 6 + (which div across) * 40,
+        wide: wide,
+        tall: 34,
+    )
+end
+
+-- How tall the tools' strip is: a row, or as many as this place's tools take in this window.
+function tools_tall(place: whole, window: Rect) returns whole
+    var many = 3
+    if place is 0 then
+        many = 8
+    else if place is 1 then
+        many = 4
+    end
+    let across = tools_across(window, many)
+    return tool_tall + ((many + across - 1) div across - 1) * 40
+end
+
+-- Where the folder's rows go.
+function list_area(place: whole, window: Rect) returns Rect
+    let m = main_part(window)
+    let top = header_tall + tools_tall(place, window)
+    return Rect(x: m.x, y: m.y + top, wide: m.wide, tall: m.tall - top)
+end
+
+function row_place(f: Facts, window: Rect, which: whole) returns Rect
+    let a = list_area(f.place, window)
+    return Rect(
+        x: a.x + 10,
+        y: a.y + 6 + which * row_tall - f.scrolled,
+        wide: a.wide - 20,
+        tall: row_tall - 4,
+    )
+end
+
+-- The open dialog's box (the locked drive's has room for where to find the key).
+function dialog_box(f: Facts, window: Rect) returns Rect
+    let kind = f.dialog.kind
+    var wide = min(560, window.wide - 40)
+    var tall = 210
+    if kind is 4 then
+        tall = min(window.tall - 60, 460)
+    else if kind is 3 then
+        wide = min(620, window.wide - 40)
+        tall = min(360, window.tall - 20)
+    else if kind is 7 then
+        wide = min(620, window.wide - 40)
+        tall = min(452, window.tall - 10)
+    else if kind is 8 or kind is 9 then
+        tall = min(250, window.tall - 20)
+    end
+    return Rect(
+        x: window.x + half(window.wide - wide),
+        y: window.y + half(window.tall - tall),
+        wide: wide,
+        tall: tall,
+    )
+end
+
+function lock_field(d: Rect, which: whole) returns Rect
+    return Rect(x: d.x + 24, y: d.y + 84 + which * 72, wide: d.wide - 48, tall: 38)
+end
+
+function show_button(d: Rect) returns Rect
+    return Rect(x: d.x + d.wide - 24 - 84, y: d.y + 54, wide: 84, tall: 26)
+end
+
+function hard_button(d: Rect, which: whole) returns Rect
+    return Rect(x: d.x + 24 + which * 130, y: d.y + 262, wide: 122, tall: 34)
+end
+
+function main_button(d: Rect) returns Rect
+    return Rect(x: d.x + d.wide - 24 - 150, y: d.y + d.tall - 58, wide: 150, tall: 38)
+end
+
+function cancel_button(d: Rect) returns Rect
+    return Rect(x: d.x + d.wide - 24 - 150 - 12 - 110, y: d.y + d.tall - 58, wide: 110, tall: 38)
+end
+
+function picking_up(d: Rect) returns Rect
+    return Rect(x: d.x + 24, y: d.y + 56, wide: 64, tall: 30)
+end
+
+function picking_row(d: Rect, which: whole) returns Rect
+    return Rect(x: d.x + 24, y: d.y + 96 + which * 40, wide: d.wide - 48, tall: 36)
+end
+
+function picking_rows(d: Rect) returns whole
+    let room = d.tall - 96 - 70
+    if room < 0 then
+        return 1
+    end
+    return max(room div 40, 1)
+end
+
+function other_drive(d: Rect) returns Rect
+    return Rect(x: d.x + d.wide - 24 - 130, y: d.y + 56, wide: 130, tall: 30)
+end
+
+function inside(b: Rect, x: whole, y: whole) returns truth
+    return x >= b.x and y >= b.y and x < b.x + b.wide and y < b.y + b.tall
+end
+
+-- Rows show a round tick to pick them where one click opens things (not in the Recycle bin,
+-- where a click only picks).
+function ticks(f: Facts) returns truth
+    return f.one_click and f.place is not 2
+end
+
+-- ---- the tools -----------------------------------------------------------------------------------
+
+function tools(f: Facts) returns list of Tool
+    let picked = f.picked >= 0
+    if f.place is 0 then
+        var packing = "Make ZIP"
+        if f.picked_zip then
+            -- (A ZIP is unpacked; anything else is packed into one.)
+            packing = "Unpack"
+        end
+        var locking = "Lock"
+        if f.picked_locked then
+            -- (A locked file is unlocked; anything else is locked.)
+            locking = "Unlock"
+        end
+        return [
+            Tool(name: "New folder", ready: true),
+            Tool(name: "Rename", ready: picked),
+            Tool(name: "Move", ready: picked),
+            Tool(name: "To vault", ready: picked),
+            Tool(name: "Copy to USB", ready: picked and f.can_copy_out),
+            Tool(name: packing, ready: picked),
+            Tool(name: locking, ready: picked),
+            Tool(name: "Delete", ready: picked),
+        ]
+    end
+    if f.place is 2 then
+        return [
+            Tool(name: "Restore", ready: picked),
+            Tool(name: "Delete forever", ready: picked),
+            Tool(name: "Empty bin", ready: f.total > 0),
+        ]
+    end
+    if f.place is 1 then
+        if f.vault_closed then
+            return [Tool(name: "Open", ready: true)]
+        end
+        -- (Kids mode keeps the family's files as they are: the vault's too.)
+        let may = not f.kids
+        if f.vault_locked then
+            return [
+                Tool(name: "Take out", ready: picked and may),
+                Tool(name: "Delete", ready: picked and may),
+                Tool(name: "Remove lock", ready: may),
+                Tool(name: "Close", ready: true),
+            ]
+        end
+        return [
+            Tool(name: "Take out", ready: picked and may),
+            Tool(name: "Delete", ready: picked and may),
+            Tool(name: "Lock vault", ready: may and f.total > 0),
+        ]
+    end
+    if f.disc then
+        return [
+            Tool(name: "Copy to Theos", ready: picked),
+            Tool(name: "Unpack", ready: f.picked_zip),
+            Tool(name: "Eject", ready: true),
+        ]
+    end
+    return [Tool(name: "Copy to Theos", ready: picked), Tool(name: "Unpack", ready: f.picked_zip)]
+end
+
+-- ---- drawing ---------------------------------------------------------------------------------------
+
+-- The vault's sign: a safe, with its dial.
+function vault_sign(change s: list of Stroke, x: whole, y: whole)
+    rounded(change s, x + 1, y + 1, 20, 19, 4, rgb(70, 78, 94))
+    disc(change s, x + 11, y + 10, 5, rgb(214, 220, 228))
+    disc(change s, x + 11, y + 10, 2, rgb(70, 78, 94))
+    fill(change s, x + 4, y + 20, 3, 2, rgb(70, 78, 94))
+    fill(change s, x + 15, y + 20, 3, 2, rgb(70, 78, 94))
+end
+
+-- A document's letter and which of the apps' colours it has (0: it isn't one).
+function badge_of(name: text) returns list of text
+    let pieces = split(name, ".")
+    if count(pieces) is 0 then
+        return ["", "0"]
+    end
+    let kind = lower(pieces[count(pieces)])
+    if kind is "doc" or kind is "docx" or kind is "odt" or kind is "rtf" then
+        return ["W", "1"]
+    end
+    if kind is "xls" or kind is "xlsx" or kind is "xlsm" or kind is "ods" or kind is "csv" then
+        return ["X", "2"]
+    end
+    if kind is "pdf" then
+        return ["P", "3"]
+    end
+    if kind is "bravo" then
+        return ["B", "4"]
+    end
+    if kind is "epub" then
+        return ["B", "5"]
+    end
+    if kind is "zim" then
+        return ["W", "6"]
+    end
+    return ["", "0"]
+end
+
+-- The list on the left: Theos storage, the vault, the Recycle bin, then the drives.
+function side(change s: list of Stroke, f: Facts, window: Rect)
+    fill(change s, window.x, window.y, side_wide, window.tall, rgb(240, 242, 246))
+    let many = 3 + count(f.drives)
+    for k from 0 to many - 1
+        let b = side_item(window, k)
+        if k is f.at then
+            rounded(change s, b.x, b.y, b.wide, b.tall, 8, rgb(214, 228, 246))
+        end
+        let x = b.x + 10
+        let y = b.y + 9
+        var name = "Theos storage"
+        var there = f.has_storage
+        if k is 0 then
+            rounded(change s, x, y, 20, 20, 5, rgb(39, 174, 96))
+            fill(change s, x + 4, y + 6, 12, 3, rgb(255, 255, 255))
+            fill(change s, x + 4, y + 11, 12, 3, rgb(255, 255, 255))
+        else if k is 1 then
+            name = "Vault"
+            vault_sign(change s, x, y)
+        else if k is 2 then
+            name = "Recycle bin"
+            fill(change s, x + 3, y + 2, 14, 3, dim())
+            rounded(change s, x + 4, y + 6, 12, 14, 2, dim())
+        else
+            let drive = f.drives[k - 2]
+            name = drive.name
+            there = true
+            if drive.kind is 1 then
+                rounded(change s, x + 4, y, 13, 21, 3, rgb(60, 64, 72))
+                fill(change s, x + 6, y + 3, 9, 13, rgb(150, 190, 240))
+            else if drive.kind is 2 then
+                add(change s, stroke(is_card, x + 4, y, 13, 18, 0, 0, 0))
+            else if drive.kind is 3 then
+                -- A disc: silver, with its hole.
+                disc(change s, x + 10, y + 10, 10, rgb(150, 156, 166))
+                disc(change s, x + 10, y + 10, 9, rgb(214, 220, 228))
+                disc(change s, x + 10, y + 10, 3, rgb(240, 242, 246))
+            else
+                rounded(change s, x + 5, y + 6, 10, 14, 2, f.colours[10])
+                fill(change s, x + 7, y + 1, 6, 5, f.colours[10])
+            end
+        end
+        if there then
+            said_at(
+                change s,
+                b.x + 40,
+                b.y + 10,
+                shortened(name, b.wide - 50, false, true),
+                false,
+                true,
+                dark(),
+            )
+        else
+            said_at(
+                change s,
+                b.x + 40,
+                b.y + 10,
+                shortened(name, b.wide - 50, false, true),
+                false,
+                true,
+                rgb(170, 174, 180),
+            )
+        end
+        if k is 2 then
+            said_at(
+                change s,
+                window.x + 20,
+                side_item(window, 3).y - 24,
+                "Drives, discs and phones",
+                false,
+                false,
+                dim(),
+            )
+        end
+    end
+    if many is 3 then
+        said_at(
+            change s,
+            window.x + 20,
+            side_item(window, 3).y + 4,
+            "None plugged in",
+            false,
+            false,
+            rgb(160, 164, 170),
+        )
+    end
+    -- A device plugged in that couldn't be set up (three tries, then it's left alone): offered
+    -- to be tried again, as unplugging it and plugging it in again would.
+    let again = try_again(window, many, f.stuck)
+    if again.tall > 0 then
+        said_at(
+            change s,
+            window.x + 20,
+            again.y - 46,
+            "A plugged-in device",
+            false,
+            true,
+            rgb(190, 60, 50),
+        )
+        said_at(change s, window.x + 20, again.y - 24, "isn't working.", false, false, dim())
+        button(change s, again, "Try again", false, true, f.accent)
+    end
+    let d = drives_button(window)
+    rounded(change s, d.x, d.y, d.wide, d.tall, 8, rgb(226, 230, 236))
+    -- (A little gauge: a drive, partly full.)
+    rounded(change s, d.x + 12, d.y + 13, 22, 14, 3, rgb(120, 126, 136))
+    fill(change s, d.x + 14, d.y + 15, 11, 10, rgb(52, 120, 246))
+    said_at(change s, d.x + 44, d.y + 11, "Drives", false, true, dark())
+end
+
+-- A row's sign: a folder, a padlock, a photo, a note, a play sign, a document's letter, or a
+-- plain sheet.
+function row_sign(change s: list of Stroke, f: Facts, e: Entry, x: whole, y: whole)
+    if e.folder then
+        rounded(change s, x, y + 2, 13, 8, 2, rgb(240, 180, 40))
+        rounded(change s, x, y + 6, 28, 20, 3, rgb(250, 196, 60))
+        return
+    end
+    if e.locked then
+        rounded(change s, x + 2, y, 24, 26, 4, rgb(70, 78, 94))
+        disc(change s, x + 14, y + 10, 6, rgb(255, 255, 255))
+        disc(change s, x + 14, y + 10, 4, rgb(70, 78, 94))
+        rounded(change s, x + 7, y + 11, 14, 11, 2, rgb(255, 255, 255))
+        fill(change s, x + 13, y + 14, 2, 5, rgb(70, 78, 94))
+        return
+    end
+    if e.photo then
+        rounded(change s, x + 2, y, 24, 26, 4, f.colours[7])
+        add(
+            change s,
+            stroke(is_triangle, x + 6, y + 21, x + 12, y + 12, x + 18, y + 21, rgb(255, 255, 255)),
+        )
+        return
+    end
+    if e.song then
+        -- A song: a note on the Music app's colour.
+        rounded(change s, x + 2, y, 24, 26, 4, f.colours[8])
+        disc(change s, x + 11, y + 19, 4, rgb(255, 255, 255))
+        fill(change s, x + 13, y + 6, 2, 13, rgb(255, 255, 255))
+        fill(change s, x + 13, y + 6, 7, 2, rgb(255, 255, 255))
+        return
+    end
+    if e.video then
+        -- A video: a play sign on the Videos app's colour.
+        rounded(change s, x + 2, y, 24, 26, 4, f.colours[9])
+        add(
+            change s,
+            stroke(is_triangle, x + 10, y + 7, x + 10, y + 19, x + 20, y + 13, rgb(255, 255, 255)),
+        )
+        return
+    end
+    let badge = badge_of(e.name)
+    if badge[1] is not "" then
+        -- Documents: their app's colour with a letter.
+        rounded(change s, x + 2, y, 24, 26, 4, f.colours[whole(badge[2]) or else 1])
+        centred(change s, x + 14, y + 5, badge[1], false, true, rgb(255, 255, 255))
+        return
+    end
+    fill(change s, x + 4, y, 20, 26, rgb(220, 224, 230))
+    for k from 0 to 2
+        fill(change s, x + 8, y + 8 + k * 5, 12, 2, rgb(180, 186, 196))
+    end
+end
+
+-- The folder's rows (those handed over, which are the ones in sight).
+function rows(change s: list of Stroke, f: Facts, window: Rect)
+    let a = list_area(f.place, window)
+    add(change s, stroke(is_clip, a.x, a.y, a.wide, a.tall, 0, 0, 0))
+    for k from 1 to count(f.entries)
+        let e = f.entries[k]
+        let which = f.first + k - 1
+        var r = row_place(f, window, which)
+        if r.y + r.tall < a.y or r.y > a.y + a.tall then
+            skip
+        end
+        if f.picked is which then
+            rounded_faint(change s, r.x, r.y, r.wide, r.tall, 8, f.accent, 40)
+        end
+        -- One click opens: a round tick to pick the row instead.
+        if ticks(f) then
+            let x = r.x + 20
+            let y = r.y + half(r.tall)
+            if f.picked is which then
+                disc(change s, x, y, 11, f.accent)
+                add(change s, stroke(is_line, x - 5, y, x - 1, y + 4, 2, 0, rgb(255, 255, 255)))
+                add(change s, stroke(is_line, x - 1, y + 4, x + 6, y - 4, 2, 0, rgb(255, 255, 255)))
+            else
+                disc(change s, x, y, 11, rgb(150, 156, 168))
+                disc(change s, x, y, 9, rgb(255, 255, 255))
+            end
+            r = Rect(x: r.x + tick_wide - 4, y: r.y, wide: r.wide - tick_wide + 4, tall: r.tall)
+        end
+        row_sign(change s, f, e, r.x + 12, r.y + 8)
+        var right = e.size
+        if f.place is 2 then
+            if e.from is "" then
+                right = "from Theos storage"
+            else
+                right = "from {e.from}"
+            end
+        else if e.folder then
+            right = "Folder"
+        else
+            -- When it was last changed, and its size.
+            if e.locked then
+                right = "Locked     {e.size}"
+            end
+            if e.changed is not "" then
+                right = "{e.changed}     {right}"
+            end
+        end
+        let right_wide = wide_of(right, false, false)
+        said_at(
+            change s,
+            r.x + 54,
+            r.y + 12,
+            shortened(e.name, r.wide - 80 - right_wide, false, e.folder),
+            false,
+            e.folder,
+            dark(),
+        )
+        said_at(change s, r.x + r.wide - 14 - right_wide, r.y + 12, right, false, false, dim())
+    end
+    add(change s, stroke(is_clip, window.x, window.y, window.wide, window.tall, 0, 0, 0))
+end
+
+-- The dialog that picks a folder.
+function picking(change s: list of Stroke, f: Facts, d: Rect)
+    let p = f.dialog.picking
+    if p.inside then
+        button(change s, picking_up(d), "Up", false, true, f.accent)
+    end
+    if p.can_switch then
+        button(change s, other_drive(d), "Other drive", false, true, f.accent)
+    end
+    var x = d.x + 24
+    if p.inside then
+        x = d.x + 100
+    end
+    var crumb = p.place
+    if count(p.names) > 0 then
+        crumb = "{p.place} / {join(p.names, " / ")}"
+    end
+    var right = d.x + d.wide - 24
+    if p.can_switch then
+        right = other_drive(d).x - 12
+    end
+    said_at(change s, x, d.y + 62, end_kept(crumb, right - x, false, true), false, true, dark())
+    if p.many is 0 then
+        said_at(
+            change s,
+            d.x + 24,
+            d.y + 104,
+            "No folders here. Choose \"here\" to use this one.",
+            false,
+            false,
+            dim(),
+        )
+    end
+    for k from 1 to min(min(count(p.folders), p.many), picking_rows(d))
+        let r = picking_row(d, k - 1)
+        if p.picked is k - 1 then
+            rounded_faint(change s, r.x, r.y, r.wide, r.tall, 6, f.accent, 40)
+        end
+        rounded(change s, r.x + 8, r.y + 10, 22, 16, 3, rgb(250, 196, 60))
+        said_at(
+            change s,
+            r.x + 40,
+            r.y + 9,
+            shortened(p.folders[k], r.wide - 50, false, true),
+            false,
+            true,
+            dark(),
+        )
+    end
+end
+
+let hard_names = ["Quick", "Standard", "Strong"]
+let hard_lines = [
+    "19 MiB of memory for each try. For a small computer.",
+    "64 MiB of memory and some three times the work for each try.",
+    "256 MiB and far more work for each try: seconds to open, every time.",
+]
+
+-- The dialog that's open, over everything else.
+function dialog(change s: list of Stroke, f: Facts, window: Rect)
+    let g = f.dialog
+    if g.kind is 0 then
+        return
+    end
+    var title = "Files"
+    var body = g.said
+    var main = "OK"
+    if g.kind is 1 then
+        title = "New folder"
+        body = "Name for the new folder:"
+        main = "Create"
+    else if g.kind is 2 then
+        title = "Rename"
+        body = "New name:"
+        main = "Rename"
+    else if g.kind is 3 then
+        -- What opens it: a password can be typed; the PC's security chip (TPM) only opens it
+        -- for that PC's own Windows, so then it's the recovery key.
+        title = "Unlock this drive"
+        main = "Unlock"
+        body = "It's locked with BitLocker. Type its recovery key:"
+        if contains(g.needs, "password") then
+            body = "It's locked with BitLocker. Type its recovery key or password:"
+        else if has_chip(g.needs) then
+            body = "Windows opens it with its PC's security chip. Type its recovery key:"
+        end
+    else if g.kind is 4 then
+        body = ""
+        if g.picking.purpose is 0 then
+            title = "Move to..."
+            main = "Move here"
+        else if g.picking.purpose is 1 then
+            title = "Copy to..."
+            main = "Copy here"
+        else
+            title = "Unpack into..."
+            main = "Unpack here"
+        end
+    else if g.kind is 5 then
+        if g.sure is 0 then
+            title = "Delete?"
+            body = "It goes to the Recycle bin, where you can restore it."
+            main = "Delete"
+        else if g.sure is 1 then
+            title = "Delete forever?"
+            body = "This can't be undone."
+            main = "Delete forever"
+        else if g.sure is 2 then
+            title = "Empty the Recycle bin?"
+            body = "Everything in it is deleted for good. This can't be undone."
+            main = "Empty bin"
+        else if g.sure is 3 then
+            title = "Unpack this ZIP?"
+            body = "Its files go into a new folder here, named after it."
+            main = "Unpack"
+        else if g.sure is 4 then
+            title = "Delete from the vault?"
+            body = "It's deleted for good: the vault has no Recycle bin. This can't be undone."
+            main = "Delete"
+        else if g.sure is 5 then
+            title = "Take \"{f.picked_name}\" out of the vault?"
+            body = "To open it, take it out: it goes back where it was in Theos storage."
+            main = "Take out"
+        else
+            title = "Take the vault's lock off?"
+            body = "Everything in it stays, but then anyone using this computer can open the vault."
+            main = "Take it off"
+        end
+    else if g.kind is 7 then
+        body = ""
+        main = "Lock"
+        if f.place is 1 then
+            title = "Lock the vault"
+        else
+            title = "Lock \"{f.picked_name}\""
+        end
+    else if g.kind is 8 then
+        title = "Unlock \"{f.picked_name}\""
+        body = "Its passphrase:"
+        main = "Unlock"
+    else if g.kind is 9 then
+        title = "Open the vault"
+        body = "Its passphrase:"
+        main = "Open"
+    end
+    add(change s, stroke(is_box_faint, window.x, window.y, window.wide, window.tall, 110, 0, 0))
+    let d = dialog_box(f, window)
+    rounded_faint(change s, d.x + 3, d.y + 6, d.wide, d.tall, 12, 0, 90)
+    rounded(change s, d.x, d.y, d.wide, d.tall, 12, rgb(255, 255, 255))
+    said_at(
+        change s,
+        d.x + 24,
+        d.y + 20,
+        shortened(title, d.wide - 48, true, true),
+        true,
+        true,
+        dark(),
+    )
+    if body is not "" then
+        -- On as many lines as it takes (three at most, where nothing else is under it).
+        var lines = 1
+        if g.kind is 5 or g.kind is 6 then
+            lines = 3
+        end
+        var rest = body
+        var y = d.y + 60
+        for line from 1 to lines
+            var cut = count(rest)
+            while line < lines and wide_of(part(rest, 1, cut), false, false) > d.wide - 48
+                var space = 0
+                for k from 1 to cut
+                    if part(rest, k, k) is " " then
+                        space = k
+                    end
+                end
+                if space is 0 then
+                    leave
+                end
+                cut = space - 1
+            end
+            said_at(
+                change s,
+                d.x + 24,
+                y,
+                shortened(part(rest, 1, cut), d.wide - 48, false, false),
+                false,
+                false,
+                dim(),
+            )
+            var from = cut + 1
+            while from <= count(rest) and (part(rest, from, from) is " " or part(rest, from, from) is "\n" or part(rest, from, from) is "\t")
+                from = from + 1
+            end
+            rest = part(rest, from, count(rest))
+            if rest is "" then
+                leave
+            end
+            y = y + 22
+        end
+    end
+    let warning = rgb(210, 70, 60)
+    if g.kind >= 1 and g.kind <= 3 then
+        add(change s, stroke(is_field, d.x + 24, d.y + 88, d.wide - 48, 38, 0, 1, 0))
+    else if g.kind is 4 then
+        picking(change s, f, d)
+    else if g.kind is 8 or g.kind is 9 then
+        add(change s, stroke(is_field, d.x + 24, d.y + 88, d.wide - 48, 38, 0, 1, 0))
+        if g.shown then
+            button(change s, show_button(d), "Hide", false, true, f.accent)
+        else
+            button(change s, show_button(d), "Show", false, true, f.accent)
+        end
+        if g.wrong then
+            said_at(
+                change s,
+                d.x + 24,
+                d.y + 138,
+                "That passphrase doesn't open it. Check it and try again.",
+                false,
+                true,
+                warning,
+            )
+        else if g.caps then
+            said_at(change s, d.x + 24, d.y + 138, "Caps Lock is on.", false, false, dim())
+        end
+    else if g.kind is 7 then
+        if g.shown then
+            button(change s, show_button(d), "Hide", false, true, f.accent)
+        else
+            button(change s, show_button(d), "Show", false, true, f.accent)
+        end
+        let labels = ["A passphrase for it:", "The same again:"]
+        for k from 0 to 1
+            let b = lock_field(d, k)
+            said_at(change s, b.x, b.y - 24, labels[k + 1], false, false, dim())
+            if g.typing_on is k then
+                add(change s, stroke(is_field, b.x, b.y, b.wide, b.tall, k, 1, 0))
+            else
+                add(change s, stroke(is_field, b.x, b.y, b.wide, b.tall, k, 0, 0))
+            end
+        end
+        -- What's wrong, or a word about what's typed.
+        if g.problem is not nothing then
+            said_at(
+                change s,
+                d.x + 24,
+                d.y + 202,
+                shortened(g.problem or else "", d.wide - 48, false, true),
+                false,
+                true,
+                warning,
+            )
+        else if g.caps then
+            said_at(
+                change s,
+                d.x + 24,
+                d.y + 202,
+                shortened("Caps Lock is on.", d.wide - 48, false, false),
+                false,
+                false,
+                dim(),
+            )
+        else if g.typed > 0 and g.typed < 10 then
+            said_at(
+                change s,
+                d.x + 24,
+                d.y + 202,
+                shortened(
+                    "Short passphrases are easy to guess. Four or five unrelated words are far harder.",
+                    d.wide - 48,
+                    false,
+                    false,
+                ),
+                false,
+                false,
+                dim(),
+            )
+        else
+            said_at(
+                change s,
+                d.x + 24,
+                d.y + 202,
+                shortened("", d.wide - 48, false, false),
+                false,
+                false,
+                dim(),
+            )
+        end
+        said_at(
+            change s,
+            d.x + 24,
+            d.y + 236,
+            "How hard each try is made, for you and for anyone guessing:",
+            false,
+            false,
+            dim(),
+        )
+        for k from 0 to 2
+            let b = hard_button(d, k)
+            if g.hard is k then
+                rounded(change s, b.x, b.y, b.wide, b.tall, 8, f.accent)
+                centred(
+                    change s,
+                    b.x + half(b.wide),
+                    b.y + 8,
+                    hard_names[k + 1],
+                    false,
+                    true,
+                    rgb(255, 255, 255),
+                )
+            else
+                button(change s, b, hard_names[k + 1], false, true, f.accent)
+            end
+        end
+        said_at(
+            change s,
+            d.x + 24,
+            d.y + 306,
+            shortened(hard_lines[min(max(g.hard, 0), 2) + 1], d.wide - 48, false, false),
+            false,
+            false,
+            dim(),
+        )
+        -- What can't be undone, said before it's done.
+        said_at(
+            change s,
+            d.x + 24,
+            d.y + 338,
+            "If the passphrase is forgotten, nobody can open this again.",
+            false,
+            true,
+            dark(),
+        )
+        said_at(
+            change s,
+            d.x + 24,
+            d.y + 360,
+            "Not Theos, and not the people who made it: there is no other key.",
+            false,
+            false,
+            dim(),
+        )
+    end
+    -- Where the recovery key is: the drive's key number, and the places Windows keeps it.
+    if g.kind is 3 and f.place is 3 then
+        var y = d.y + 138
+        if g.try_failed then
+            said_at(
+                change s,
+                d.x + 24,
+                y,
+                "That didn't open it. Check it and try again.",
+                false,
+                true,
+                warning,
+            )
+            y = y + 26
+        end
+        var first_line = "Recovery key ID: {g.key_number}"
+        if g.key_words is not "" then
+            first_line = "Recovery key ID: {g.key_number}  ({g.key_words})"
+        end
+        var lines = [
+            first_line,
+            "The recovery key is 48 digits. Look it up on a phone at aka.ms/myrecoverykey",
+            "(the Microsoft account the PC was set up with), or on the printout or",
+            "USB stick saved when BitLocker was turned on.",
+        ]
+        if not contains(g.needs, "password") and has_chip(g.needs) then
+            -- (The chip checks the PC started Windows' own way; that's what keeps a stolen
+            -- PC's files safe, and why it won't open the drive for Theos.)
+            add(
+                change lines,
+                "The chip opens it only for Windows on that PC, so Theos needs the key.",
+            )
+        end
+        for k from 1 to count(lines)
+            if k is 1 then
+                said_at(
+                    change s,
+                    d.x + 24,
+                    y,
+                    shortened(lines[k], d.wide - 48, false, true),
+                    false,
+                    true,
+                    dark(),
+                )
+            else
+                said_at(
+                    change s,
+                    d.x + 24,
+                    y,
+                    shortened(lines[k], d.wide - 48, false, false),
+                    false,
+                    false,
+                    dim(),
+                )
+            end
+            y = y + 22
+        end
+    end
+    if g.kind is not 6 then
+        button(change s, cancel_button(d), "Cancel", false, true, f.accent)
+    end
+    let b = main_button(d)
+    if g.kind is 5 and (g.sure is 1 or g.sure is 2 or g.sure is 4) then
+        rounded(change s, b.x, b.y, b.wide, b.tall, 8, warning)
+    else
+        rounded(change s, b.x, b.y, b.wide, b.tall, 8, f.accent)
+    end
+    centred(change s, b.x + half(b.wide), b.y + 10, main, false, true, rgb(255, 255, 255))
+end
+
+-- Whether a locked drive is opened by its PC's security chip.
+function has_chip(needs: list of text) returns truth
+    for each need in needs
+        if starts_with(need, "TPM") then
+            return true
+        end
+    end
+    return false
+end
+
+-- Everything the window draws, in order.
+function drawn(f: Facts, window: Rect) returns list of Stroke
+    var s: list of Stroke = []
+    -- Its own ground under the list (the window's colour): when only the window's inside is
+    -- drawn again, as at every letter typed in a dialog, the dialog's shade would otherwise be
+    -- laid over itself and go black.
+    fill(
+        change s,
+        window.x + side_wide,
+        window.y,
+        window.wide - side_wide,
+        window.tall,
+        rgb(251, 251, 253),
+    )
+    side(change s, f, window)
+    -- Where one is, with Up before it.
+    let m = main_part(window)
+    var x = m.x + 16
+    if not f.top then
+        button(change s, up_button(window), "Up", false, true, f.accent)
+        x = m.x + 90
+    end
+    var crumb = f.place_name
+    if f.path is not "" then
+        crumb = "{f.place_name} / {replace(f.path, "/", " / ")}"
+    end
+    -- (In the vault: what's in it, and what it takes on the disk, at the right.)
+    var room = m.wide - (x - m.x) - 16
+    if f.place is 1 and not f.vault_closed and f.vault_sizes is not nothing then
+        let sizes = shortened(f.vault_sizes or else "", max(half(m.wide), 80), false, false)
+        let wide = wide_of(sizes, false, false)
+        said_at(change s, m.x + m.wide - 16 - wide, m.y + 16, sizes, false, false, dim())
+        room = room - wide - 24
+    end
+    said_at(change s, x, m.y + 13, end_kept(crumb, max(room, 40), true, true), true, true, dark())
+    fill(change s, m.x, m.y + header_tall - 1, m.wide, 1, rgb(228, 231, 236))
+    -- The tools.
+    if f.has_storage or f.place is 3 then
+        let all = tools(f)
+        for k from 1 to count(all)
+            button(
+                change s,
+                tool_place(window, k - 1, count(all)),
+                all[k].name,
+                false,
+                all[k].ready,
+                f.accent,
+            )
+        end
+    end
+    -- The folder.
+    let a = list_area(f.place, window)
+    let middle = a.x + half(a.wide)
+    if not f.has_storage and (f.place is 0 or f.place is 2) then
+        centred(change s, middle, a.y + 60, "Theos storage isn't set up yet.", true, true, dark())
+        centred(
+            change s,
+            middle,
+            a.y + 92,
+            "Click Drives, at the bottom left, to set it up.",
+            false,
+            false,
+            dim(),
+        )
+        dialog(change s, f, window)
+        return s
+    end
+    if f.place is 1 and (f.vault_closed or f.total is 0) then
+        -- What the vault is, while there's nothing to show in it.
+        var lines = ["This folder is empty."]
+        if f.vault_closed then
+            lines = ["The vault is locked.", "Click Open, and type its passphrase."]
+        else if f.top then
+            lines = [
+                "Nothing in the vault yet.",
+                "In Theos storage, pick a file or folder and click To vault.",
+                "It's moved in here: whatever is the same as something already in",
+                "is kept only once, and what can be packed smaller is.",
+                "Lock the vault, and only its passphrase opens it.",
+            ]
+        end
+        for k from 1 to count(lines)
+            if k is 1 then
+                centred(change s, middle, a.y + 60, lines[k], true, true, dark())
+            else
+                centred(
+                    change s,
+                    middle,
+                    a.y + 60 + 18 + (k - 1) * 24,
+                    lines[k],
+                    false,
+                    false,
+                    dim(),
+                )
+            end
+        end
+    else if f.total is 0 then
+        if f.place is 2 then
+            centred(change s, middle, a.y + 60, "The Recycle bin is empty.", true, true, dim())
+        else
+            centred(change s, middle, a.y + 60, "This folder is empty.", true, true, dim())
+        end
+    end
+    rows(change s, f, window)
+    dialog(change s, f, window)
+    return s
+end
+
+-- ---- presses ---------------------------------------------------------------------------------------
+
+function nothing_hit() returns Hit
+    return Hit(what: 0, which: 0)
+end
+
+-- What a press at a spot lands on.
+function pressed(f: Facts, window: Rect, x: whole, y: whole) returns Hit
+    let g = f.dialog
+    -- A dialog first: nothing under it can be pressed.
+    if g.kind is not 0 then
+        let d = dialog_box(f, window)
+        if inside(main_button(d), x, y) then
+            return Hit(what: 1, which: 0)
+        end
+        if inside(cancel_button(d), x, y) and g.kind is not 6 then
+            return Hit(what: 2, which: 0)
+        end
+        if g.kind is 7 then
+            if inside(show_button(d), x, y) then
+                return Hit(what: 3, which: 0)
+            end
+            for k from 0 to 1
+                if inside(lock_field(d, k), x, y) then
+                    return Hit(what: 4, which: k)
+                end
+            end
+            for k from 0 to 2
+                if inside(hard_button(d, k), x, y) then
+                    return Hit(what: 5, which: k)
+                end
+            end
+        else if (g.kind is 8 or g.kind is 9) and inside(show_button(d), x, y) then
+            return Hit(what: 3, which: 0)
+        end
+        if g.kind is 4 then
+            let p = g.picking
+            if p.can_switch and inside(other_drive(d), x, y) then
+                return Hit(what: 6, which: 0)
+            end
+            if p.inside and inside(picking_up(d), x, y) then
+                return Hit(what: 7, which: 0)
+            end
+            for k from 0 to min(p.many, picking_rows(d)) - 1
+                if inside(picking_row(d, k), x, y) then
+                    return Hit(what: 8, which: k)
+                end
+            end
+        end
+        return nothing_hit()
+    end
+    if inside(drives_button(window), x, y) then
+        return Hit(what: 10, which: 0)
+    end
+    let places = 3 + count(f.drives)
+    let again = try_again(window, places, f.stuck)
+    if again.tall > 0 and inside(again, x, y) then
+        return Hit(what: 11, which: 0)
+    end
+    for k from 0 to places - 1
+        if inside(side_item(window, k), x, y) then
+            -- (Theos storage, its vault and its bin, before it's set up: nothing.)
+            if k < 3 and not f.has_storage then
+                return nothing_hit()
+            end
+            return Hit(what: 12, which: k)
+        end
+    end
+    if not f.top and inside(up_button(window), x, y) then
+        return Hit(what: 13, which: 0)
+    end
+    let all = tools(f)
+    for k from 1 to count(all)
+        if all[k].ready and inside(tool_place(window, k - 1, count(all)), x, y) then
+            return Hit(what: 14, which: k - 1)
+        end
+    end
+    if inside(list_area(f.place, window), x, y) then
+        for k from 0 to f.total - 1
+            let r = row_place(f, window, k)
+            if inside(r, x, y) then
+                -- With one click opening things, the round tick at the row's left picks it
+                -- without opening it.
+                if ticks(f) and x < r.x + tick_wide then
+                    return Hit(what: 15, which: k)
+                end
+                return Hit(what: 16, which: k)
+            end
+        end
+        return Hit(what: 17, which: 0)
+    end
+    return nothing_hit()
+end

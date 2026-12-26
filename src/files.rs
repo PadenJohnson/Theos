@@ -7,37 +7,37 @@
 //! of Theos storage is put in the vault, where what's the same is kept once and what packs
 //! is packed, and taken out again; the vault can be locked with a passphrase
 //! (`vault.rs`, `vaultjob.rs`).
+//!
+//! What the window draws, and what a press lands on, is the kernel's part
+//! `parts/filesui.bravo`'s to say (`filesfacts.rs` is its records): here, what's to be shown
+//! is gathered for it, its strokes are made on the screen, and what a press asks for is done.
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::desktop::App;
 use crate::disk::human;
 use crate::doc::zip;
+use crate::filesacts::in_sight;
+use crate::filesfacts as told;
 use crate::fs::{DirEntry, FsError};
-use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
+use crate::gfx::{text_width, Canvas, Rect, Size};
 use crate::icons;
 use crate::import::is_photo;
 use crate::library::{Storage, BIN};
 use crate::lockjob::{is_locked_name, LockJob, Outcome, Plain};
 use crate::math::argon2::Cost;
+use crate::parts::{Val, Value};
 use crate::photos::Source;
 use crate::textfield::{PassField, TextEvent, TextField};
 use crate::usb::Usb;
 use crate::vaultjob::{self, VaultWork};
 
-const SIDE_W: i32 = 210;
-const HEADER_H: i32 = 48;
-const TOOL_H: i32 = 48;
-const ROW_H: i32 = 44;
-/// The width of the round tick at a row's left (when one click opens things).
-const TICK_W: i32 = 40;
 
-const INK: u32 = rgb(40, 44, 52);
-const DIM: u32 = rgb(110, 116, 126);
-const BTN: u32 = rgb(230, 233, 238);
-const SIDE_BG: u32 = rgb(240, 242, 246);
+const ROW_H: i32 = crate::filesacts::ROW;
+
 
 /// Items at the top of Theos storage that Files doesn't show.
 const HIDDEN: [&str; 3] = [BIN, "Originals", crate::vault::FOLDER];
@@ -168,25 +168,6 @@ pub struct Files {
     vault_closed: bool,
 }
 
-fn button(c: &mut Canvas, b: Rect, label: &str, primary: bool, enabled: bool) {
-    let (bg, fg) = match (primary, enabled) {
-        (_, false) => (rgb(244, 245, 247), rgb(190, 194, 200)),
-        (true, true) => (crate::gfx::accent(), rgb(255, 255, 255)),
-        (false, true) => (BTN, INK),
-    };
-    c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
-    c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
-}
-
-/// The vault's sign: a safe, with its dial.
-fn vault_icon(c: &mut Canvas, gx: i32, gy: i32) {
-    c.round_rect(gx + 1, gy + 1, 20, 19, 4, rgb(70, 78, 94));
-    c.circle(gx + 11, gy + 10, 5, rgb(214, 220, 228));
-    c.circle(gx + 11, gy + 10, 2, rgb(70, 78, 94));
-    c.fill_rect(gx + 4, gy + 20, 3, 2, rgb(70, 78, 94));
-    c.fill_rect(gx + 15, gy + 20, 3, 2, rgb(70, 78, 94));
-}
-
 /// USB drives and phones Files can show (every drive except Theos's own stick).
 fn usb_places(usb: &Usb) -> Vec<(Place, String)> {
     usb.sources().into_iter().map(|s| (Place::Usb { drive: s.drive, vol: s.vol }, s.label)).collect()
@@ -197,20 +178,6 @@ fn copy_targets(usb: &Usb) -> Vec<(Place, String)> {
     // (Not phones, discs, Windows and Mac drives, BitLocker ones, or Linux drives that weren't
     // put away properly: Theos only reads those.)
     usb.sources().into_iter().filter(|s| !s.phone && usb.can_write(s.drive, s.vol)).map(|s| (Place::Usb { drive: s.drive, vol: s.vol }, s.label)).collect()
-}
-
-/// A document's app and the letter on its icon.
-fn doc_badge(name: &str) -> Option<(App, &'static str)> {
-    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "doc" | "docx" | "odt" | "rtf" => (App::Writer, "W"),
-        "xls" | "xlsx" | "xlsm" | "ods" | "csv" => (App::Documents, "X"),
-        "pdf" => (App::Pdf, "P"),
-        "bravo" => (App::Bravo, "B"),
-        "epub" => (App::Books, "B"),
-        "zim" => (App::Discover, "W"),
-        _ => return None,
-    })
 }
 
 fn list_place(storage: &mut Storage, usb: &mut Usb, place: Place, dir: &DirEntry, top: bool) -> Result<Vec<DirEntry>, &'static str> {
@@ -334,575 +301,177 @@ impl Files {
         }
     }
 
-    // ---- layout -----------------------------------------------------------------
+    // ---- layout and drawing: by the kernel's part `parts/filesui.bravo` -----------------
 
-    /// "Drives", at the foot of the list on the left: how full each drive is, setting up
-    /// Theos storage, checking and erasing (the Disks app's window).
-    fn drives_btn(r: Rect) -> Rect {
-        Rect::new(r.x + 10, r.y + r.h - 52, SIDE_W - 20, 40)
-    }
-    /// "Try again", under the drives in the list on the left, when a device plugged in
-    /// couldn't be set up (`n`: how many places the list has); None when there's none, or
-    /// no room for it above Drives.
-    fn try_again(r: Rect, n: usize, usb: &Usb) -> Option<Rect> {
-        if usb.stuck() == 0 {
-            return None;
+    /// Which kind of place this is, as the part counts them.
+    fn place_kind(&self) -> i64 {
+        match self.place {
+            Place::Library => 0,
+            Place::Vault => 1,
+            Place::Bin => 2,
+            Place::Usb { .. } => 3,
         }
-        let top = Self::side_item(r, n.max(3)).y + if n <= 3 { 30 } else { 0 };
-        let b = Rect::new(r.x + 20, top + 50, SIDE_W - 40, 32);
-        (b.y + b.h + 8 < Self::drives_btn(r).y).then_some(b)
     }
 
-    fn side_item(r: Rect, i: usize) -> Rect {
-        let extra = if i >= 3 { 30 } else { 0 }; // gap + "USB drives" heading
-        Rect::new(r.x + 10, r.y + 16 + i as i32 * 44 + extra, SIDE_W - 20, 38)
-    }
-    fn main(r: Rect) -> Rect {
-        Rect::new(r.x + SIDE_W, r.y, r.w - SIDE_W, r.h)
-    }
-    fn up_btn(r: Rect) -> Rect {
-        let m = Self::main(r);
-        Rect::new(m.x + 12, m.y + 8, 64, 32)
-    }
-    /// How many of `n` tools fit side by side (each at least 96 wide).
-    fn tool_cols(r: Rect, n: usize) -> usize {
-        (((Self::main(r).w - 16) / 104).max(1) as usize).min(n.max(1))
-    }
-    /// The `i`th of `n` tools: in a second row where the window is too narrow for all in one.
-    fn tool(r: Rect, i: usize, n: usize) -> Rect {
-        let m = Self::main(r);
-        let cols = Self::tool_cols(r, n);
-        let w = ((m.w - 16) / cols as i32 - 8).min(130);
-        Rect::new(m.x + 12 + (i % cols) as i32 * (w + 8), m.y + HEADER_H + 6 + (i / cols) as i32 * 40, w, 34)
-    }
-    /// The toolbar's height: a row, or as many as this place's tools take in this window.
-    fn tool_h(&self, r: Rect) -> i32 {
-        let n: usize = match self.place {
-            Place::Library => 8,
-            Place::Vault => 4,
-            _ => 3,
-        };
-        TOOL_H + (n.div_ceil(Self::tool_cols(r, n)) as i32 - 1) * 40
-    }
+    /// Where the folder's rows go (the part says: it knows how many rows the tools take).
     fn list_area(&self, r: Rect) -> Rect {
-        let m = Self::main(r);
-        let top = HEADER_H + self.tool_h(r);
-        Rect::new(m.x, m.y + top, m.w, m.h - top)
-    }
-    /// Rows show a round tick to pick them (one click opens; not in the Recycle bin, where a
-    /// click only picks).
-    fn ticks(&self) -> bool {
-        crate::clicks::one_click() && self.place != Place::Bin
+        ask("list_area", vec![Val::Whole(self.place_kind()), rect(r).val()]).map_or(Rect::new(r.x, r.y, 0, 0), |a| unrect(&told::Rect::of(&a)))
     }
 
     fn row(&self, r: Rect, i: usize) -> Rect {
         let a = self.list_area(r);
         Rect::new(a.x + 10, a.y + 6 + i as i32 * ROW_H - self.scroll, a.w - 20, ROW_H - 4)
     }
-    fn dialog(r: Rect, tall: bool) -> Rect {
-        let w = 560.min(r.w - 40);
-        let h = if tall { (r.h - 60).min(460) } else { 210 };
-        Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
-    }
-    /// The open dialog's box (the unlock one has room for where to find the key).
-    fn dialog_box(&self, r: Rect) -> Rect {
-        match &self.dialog {
-            Dialog::Pick(_) => Self::dialog(r, true),
-            Dialog::Name(NameFor::Unlock, _) => {
-                let w = 620.min(r.w - 40);
-                let h = 360.min(r.h - 20);
-                Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
-            }
-            Dialog::Lock(_) => {
-                let w = 620.min(r.w - 40);
-                let h = 452.min(r.h - 10);
-                Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
-            }
-            Dialog::Unlock(..) | Dialog::VaultOpen(..) => {
-                let w = 560.min(r.w - 40);
-                let h = 250.min(r.h - 20);
-                Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h)
-            }
-            _ => Self::dialog(r, false),
-        }
-    }
-    /// In the Lock dialog: the two lines to type on, the "Show" button, and the three
-    /// settings.
-    fn lock_field(d: Rect, k: usize) -> Rect {
-        Rect::new(d.x + 24, d.y + 84 + k as i32 * 72, d.w - 48, 38)
-    }
-    fn pass_show(d: Rect) -> Rect {
-        Rect::new(d.x + d.w - 24 - 84, d.y + 54, 84, 26)
-    }
-    fn lock_hard(d: Rect, k: usize) -> Rect {
-        Rect::new(d.x + 24 + k as i32 * 130, d.y + 262, 122, 34)
-    }
-    fn dlg_ok(d: Rect) -> Rect {
-        Rect::new(d.x + d.w - 24 - 150, d.y + d.h - 58, 150, 38)
-    }
-    fn dlg_cancel(d: Rect) -> Rect {
-        Rect::new(d.x + d.w - 24 - 150 - 12 - 110, d.y + d.h - 58, 110, 38)
-    }
 
-    /// Toolbar buttons: (label, enabled) for the current place.
-    fn tools(&self, usb: &Usb) -> Vec<(&'static str, bool)> {
-        let sel = self.selected.is_some();
-        let zip = self.selected_entry().is_some_and(|e| is_zip(&e));
-        let locked = self.selected_entry().is_some_and(|e| !e.is_dir && is_locked_name(&e.name));
-        match self.place {
-            Place::Library => Vec::from([
-                ("New folder", true),
-                ("Rename", sel),
-                ("Move", sel),
-                ("To vault", sel),
-                ("Copy to USB", sel && !copy_targets(usb).is_empty()),
-                // (A ZIP is unpacked; anything else is packed into one.)
-                (if zip { "Unpack" } else { "Make ZIP" }, sel),
-                // (A locked file is unlocked; anything else is locked.)
-                (if locked { "Unlock" } else { "Lock" }, sel),
-                ("Delete", sel),
-            ]),
-            Place::Bin => Vec::from([("Restore", sel), ("Delete forever", sel), ("Empty bin", !self.entries.is_empty())]),
-            // (Kids mode keeps the family's files as they are: the vault's too.)
-            Place::Vault if self.vault_closed => Vec::from([("Open", true)]),
-            Place::Vault => {
-                let can = !crate::library::kids_lock();
-                if vaultjob::locked() {
-                    Vec::from([("Take out", sel && can), ("Delete", sel && can), ("Remove lock", can), ("Close", true)])
-                } else {
-                    Vec::from([("Take out", sel && can), ("Delete", sel && can), ("Lock vault", can && !self.entries.is_empty())])
+    /// What's to be shown, gathered for the part: the places, where one is, the rows of the
+    /// folder that may be in sight (however many it has), what's picked, and the dialog.
+    fn facts(&self, r: Rect, storage: &Storage, usb: &Usb) -> told::Facts {
+        let sources = usb.sources();
+        let mut places = Vec::from([Place::Library, Place::Vault, Place::Bin]);
+        places.extend(sources.iter().map(|s| Place::Usb { drive: s.drive, vol: s.vol }));
+        let picked = self.selected_entry();
+        let (first, many) = in_sight(self.entries.len(), self.list_area(r).h, self.scroll);
+        let mut dialog = told::Dialog { picking: told::Picking { picked: -1, ..told::Picking::default() }, ..told::Dialog::default() };
+        match &self.dialog {
+            Dialog::None => {}
+            Dialog::Name(what, _) => {
+                dialog.kind = match what {
+                    NameFor::NewFolder => 1,
+                    NameFor::Rename => 2,
+                    NameFor::Unlock => 3,
                 }
             }
-            Place::Usb { drive, .. } if usb.is_disc(drive) => Vec::from([("Copy to Theos", sel), ("Unpack", zip), ("Eject", true)]),
-            Place::Usb { .. } => Vec::from([("Copy to Theos", sel), ("Unpack", zip)]),
+            Dialog::Pick(p) => {
+                dialog.kind = 4;
+                dialog.picking = told::Picking {
+                    purpose: match p.purpose {
+                        PickFor::Move => 0,
+                        PickFor::Copy => 1,
+                        PickFor::Unpack => 2,
+                    },
+                    inside: p.path.len() > 1,
+                    names: p.path.iter().skip(1).map(|e| e.name.clone()).collect(),
+                    place: match p.place {
+                        Place::Usb { .. } => usb_places(usb).into_iter().find(|(q, _)| *q == p.place).map(|(_, n)| n).unwrap_or_else(|| String::from("USB drive")),
+                        _ => String::from("Theos storage"),
+                    },
+                    // (Copying to USB with more than one USB drive plugged in: another can be switched to.)
+                    can_switch: p.purpose == PickFor::Copy && matches!(p.place, Place::Usb { .. }) && copy_targets(usb).len() > 1,
+                    folders: p.folders.iter().take(12).map(|e| e.name.clone()).collect(),
+                    many: p.folders.len() as i64,
+                    picked: p.selected.map_or(-1, |i| i as i64),
+                };
+            }
+            Dialog::Confirm(c) => {
+                dialog.kind = 5;
+                dialog.sure = match c {
+                    Confirm::Recycle => 0,
+                    Confirm::DeleteForever => 1,
+                    Confirm::EmptyBin => 2,
+                    Confirm::Unpack => 3,
+                    Confirm::VaultDelete => 4,
+                    Confirm::TakeOut => 5,
+                    Confirm::VaultUnlock => 6,
+                };
+            }
+            Dialog::Message(m) => (dialog.kind, dialog.said) = (6, m.clone()),
+            Dialog::Lock(a) => {
+                dialog.kind = 7;
+                (dialog.shown, dialog.caps, dialog.typing_on, dialog.hard) = (a.fields[0].shown, a.fields[a.at].caps(), a.at as i64, a.hard as i64);
+                (dialog.problem, dialog.typed) = (a.problem.map(String::from), a.fields[0].text.chars().count() as i64);
+            }
+            Dialog::Unlock(f, failed) => (dialog.kind, dialog.shown, dialog.wrong, dialog.caps) = (8, f.shown, *failed, f.caps()),
+            Dialog::VaultOpen(f, failed, _) => (dialog.kind, dialog.shown, dialog.wrong, dialog.caps) = (9, f.shown, *failed, f.caps()),
+        }
+        if let (3, Place::Usb { drive, vol }) = (dialog.kind, self.place) {
+            let (number, said, needs) = usb.locked_info(drive, vol).unwrap_or_default();
+            (dialog.key_number, dialog.key_words, dialog.needs) = (number, said, needs);
+        }
+        dialog.try_failed = self.unlock_failed;
+        told::Facts {
+            place: self.place_kind(),
+            at: places.iter().position(|p| *p == self.place).map_or(-1, |i| i as i64),
+            has_storage: storage.library.is_some(),
+            drives: sources.iter().map(|s| told::Drive { name: s.label.clone(), kind: if usb.is_phone(s.drive) { 1 } else if usb.is_card(s.drive) { 2 } else if usb.is_disc(s.drive) { 3 } else { 0 } }).collect(),
+            stuck: usb.stuck() != 0,
+            top: self.top(),
+            place_name: self.place_name(usb),
+            path: self.path_text(),
+            vault_closed: self.vault_closed,
+            vault_sizes: if self.place == Place::Vault && !self.vault_closed { vaultjob::sizes() } else { None },
+            vault_locked: vaultjob::locked(),
+            kids: crate::library::kids_lock(),
+            disc: matches!(self.place, Place::Usb { drive, .. } if usb.is_disc(drive)),
+            can_copy_out: !copy_targets(usb).is_empty(),
+            one_click: crate::clicks::one_click(),
+            accent: crate::gfx::accent() as i64,
+            colours: [App::Writer, App::Documents, App::Pdf, App::Bravo, App::Books, App::Discover, App::Photos, App::Music, App::Videos, App::Import].iter().map(|app| icons::tile_color(*app) as i64).collect(),
+            total: self.entries.len() as i64,
+            first: first as i64,
+            entries: self.entries[first..first + many]
+                .iter()
+                .enumerate()
+                .map(|(n, e)| told::Entry {
+                    name: e.name.clone(),
+                    folder: e.is_dir,
+                    locked: is_locked_name(&e.name),
+                    photo: is_photo(&e.name),
+                    song: crate::movie::is_music(&e.name),
+                    video: crate::movie::is_video(&e.name),
+                    size: human(e.size),
+                    changed: crate::settings::when_text(e.mtime),
+                    from: self.origins.get(first + n).cloned().unwrap_or_default(),
+                })
+                .collect(),
+            picked: self.selected.map_or(-1, |i| i as i64),
+            picked_name: picked.as_ref().map_or(String::new(), |e| e.name.clone()),
+            picked_zip: picked.as_ref().is_some_and(is_zip),
+            picked_locked: picked.as_ref().is_some_and(|e| !e.is_dir && is_locked_name(&e.name)),
+            scrolled: self.scroll as i64,
+            dialog,
         }
     }
 
     // ---- drawing ----------------------------------------------------------------
 
+    /// The window drawn: the part lists the strokes (asked again only when something to be
+    /// shown has changed), and each is made on the screen here. A line to type on is the
+    /// text field's own drawing.
     pub fn draw(&self, c: &mut Canvas, r: Rect, storage: &Storage, usb: &Usb) {
-        // Its own ground under the list (the window's colour): when only the window's
-        // inside is drawn again, as at every letter typed in a dialog, the dialog's shade
-        // would otherwise be laid over itself and go black.
-        c.fill_rect(r.x + SIDE_W, r.y, r.w - SIDE_W, r.h, rgb(251, 251, 253));
-        // Sidebar
-        c.fill_rect(r.x, r.y, SIDE_W, r.h, SIDE_BG);
-        let mut items: Vec<(Place, String, bool)> = Vec::new();
-        let has_lib = storage.library.is_some();
-        items.push((Place::Library, String::from("Theos storage"), has_lib));
-        items.push((Place::Vault, String::from("Vault"), has_lib));
-        items.push((Place::Bin, String::from("Recycle bin"), has_lib));
-        for (p, n) in usb_places(usb) {
-            items.push((p, n, true));
+        let f = self.facts(r, storage, usb);
+        let mut drawn = DRAWN.lock();
+        if !drawn.as_ref().is_some_and(|d| d.window == r && d.facts == f) {
+            let strokes = ask("drawn", vec![f.val(), rect(r).val()]).map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect());
+            *drawn = Some(Drawn { facts: f, window: r, strokes });
         }
-        for (i, (p, name, enabled)) in items.iter().enumerate() {
-            let b = Self::side_item(r, i);
-            if *p == self.place {
-                c.round_rect(b.x, b.y, b.w, b.h, 8, rgb(214, 228, 246));
-            }
-            let (gx, gy) = (b.x + 10, b.y + 9);
-            match p {
-                Place::Library => {
-                    c.round_rect(gx, gy, 20, 20, 5, rgb(39, 174, 96));
-                    c.fill_rect(gx + 4, gy + 6, 12, 3, rgb(255, 255, 255));
-                    c.fill_rect(gx + 4, gy + 11, 12, 3, rgb(255, 255, 255));
+        let Some(d) = drawn.as_ref() else { return };
+        for s in &d.strokes {
+            let (a, b, w, h, e, f) = (s.a as i32, s.b as i32, s.c as i32, s.d as i32, s.e as i32, s.f as i32);
+            let (shade, size) = (s.shade as u32, if s.big { Size::Medium } else { Size::Small });
+            match s.kind {
+                0 => c.fill_rect(a, b, w, h, shade),
+                1 => c.round_rect(a, b, w, h, e, shade),
+                2 => c.round_rect_alpha(a, b, w, h, e, shade, f as u32),
+                3 => c.fill_rect_alpha(a, b, w, h, shade, e as u32),
+                4 => c.circle(a, b, w, shade),
+                5 => c.line_thick(a, b, w, h, e, shade),
+                6 => c.triangle([(a, b), (w, h), (e, f)], shade),
+                7 => {
+                    c.text(a, b, &s.words, size, s.strong, shade);
                 }
-                Place::Bin => {
-                    c.fill_rect(gx + 3, gy + 2, 14, 3, DIM);
-                    c.round_rect(gx + 4, gy + 6, 12, 14, 2, DIM);
-                }
-                Place::Vault => vault_icon(c, gx, gy),
-                Place::Usb { drive, .. } if usb.is_phone(*drive) => {
-                    c.round_rect(gx + 4, gy, 13, 21, 3, rgb(60, 64, 72));
-                    c.fill_rect(gx + 6, gy + 3, 9, 13, rgb(150, 190, 240));
-                }
-                Place::Usb { drive, .. } if usb.is_card(*drive) => crate::import::sd_card(c, gx + 4, gy, 13, 18),
-                Place::Usb { drive, .. } if usb.is_disc(*drive) => {
-                    // A disc: silver, with its hole.
-                    c.circle(gx + 10, gy + 10, 10, rgb(150, 156, 166));
-                    c.circle(gx + 10, gy + 10, 9, rgb(214, 220, 228));
-                    c.circle(gx + 10, gy + 10, 3, SIDE_BG);
-                }
-                Place::Usb { .. } => {
-                    c.round_rect(gx + 5, gy + 6, 10, 14, 2, icons::tile_color(App::Import));
-                    c.fill_rect(gx + 7, gy + 1, 6, 5, icons::tile_color(App::Import));
-                }
-            }
-            let label = crate::photos::ellipsize(name, b.w - 50, Size::Small, true);
-            c.text(b.x + 40, b.y + 10, &label, Size::Small, true, if *enabled { INK } else { rgb(170, 174, 180) });
-            if i == 2 {
-                c.text(r.x + 20, Self::side_item(r, 3).y - 24, "Drives, discs and phones", Size::Small, false, DIM);
-            }
-        }
-        if items.len() == 3 {
-            c.text(r.x + 20, Self::side_item(r, 3).y + 4, "None plugged in", Size::Small, false, rgb(160, 164, 170));
-        }
-        // A device plugged in that couldn't be set up (three tries, then it's left alone):
-        // offered to be tried again, as unplugging it and plugging it in again would.
-        if let Some(b) = Self::try_again(r, items.len(), usb) {
-            c.text(r.x + 20, b.y - 46, "A plugged-in device", Size::Small, true, rgb(190, 60, 50));
-            c.text(r.x + 20, b.y - 24, "isn't working.", Size::Small, false, DIM);
-            button(c, b, "Try again", false, true);
-        }
-        let d = Self::drives_btn(r);
-        c.round_rect(d.x, d.y, d.w, d.h, 8, rgb(226, 230, 236));
-        // (A little gauge: a drive, partly full.)
-        c.round_rect(d.x + 12, d.y + 13, 22, 14, 3, rgb(120, 126, 136));
-        c.fill_rect(d.x + 14, d.y + 15, 11, 10, rgb(52, 120, 246));
-        c.text(d.x + 44, d.y + 11, "Drives", Size::Small, true, INK);
-
-        // Header: Up + where we are
-        let m = Self::main(r);
-        if !self.top() {
-            let u = Self::up_btn(r);
-            button(c, u, "Up", false, true);
-        }
-        let mut crumb = self.place_name(usb);
-        let p = self.path_text();
-        if !p.is_empty() {
-            crumb = format!("{} / {}", crumb, p.replace('/', " / "));
-        }
-        let x = if self.top() { m.x + 16 } else { m.x + 90 };
-        // (In the vault: what's in it, and what it takes on the disk, at the right.)
-        let mut room = m.w - (x - m.x) - 16;
-        if self.place == Place::Vault && !self.vault_closed {
-            if let Some(sizes) = vaultjob::sizes() {
-                let sizes = crate::photos::ellipsize(&sizes, (m.w / 2).max(80), Size::Small, false);
-                let w = text_width(&sizes, Size::Small, false);
-                c.text(m.x + m.w - 16 - w, m.y + 16, &sizes, Size::Small, false, DIM);
-                room -= w + 24;
-            }
-        }
-        let crumb = crate::photos::ellipsize_left(&crumb, room.max(40), Size::Medium, true);
-        c.text(x, m.y + 13, &crumb, Size::Medium, true, INK);
-        c.fill_rect(m.x, m.y + HEADER_H - 1, m.w, 1, rgb(228, 231, 236));
-
-        // Toolbar
-        if storage.library.is_some() || matches!(self.place, Place::Usb { .. }) {
-            let tools = self.tools(usb);
-            for (i, (label, enabled)) in tools.iter().enumerate() {
-                button(c, Self::tool(r, i, tools.len()), label, false, *enabled);
-            }
-        }
-
-        // List
-        let a = self.list_area(r);
-        if storage.library.is_none() && matches!(self.place, Place::Library | Place::Bin) {
-            c.text_centered(a.x + a.w / 2, a.y + 60, "Theos storage isn't set up yet.", Size::Medium, true, INK);
-            c.text_centered(a.x + a.w / 2, a.y + 92, "Click Drives, at the bottom left, to set it up.", Size::Small, false, DIM);
-            self.draw_dialog(c, r, usb);
-            return;
-        }
-        if self.place == Place::Vault && (self.vault_closed || self.entries.is_empty()) {
-            // What the vault is, while there's nothing to show in it.
-            let lines: &[&str] = if self.vault_closed {
-                &["The vault is locked.", "Click Open, and type its passphrase."]
-            } else if self.top() {
-                &[
-                    "Nothing in the vault yet.",
-                    "In Theos storage, pick a file or folder and click To vault.",
-                    "It's moved in here: whatever is the same as something already in",
-                    "is kept only once, and what can be packed smaller is.",
-                    "Lock the vault, and only its passphrase opens it.",
-                ]
-            } else {
-                &["This folder is empty."]
-            };
-            for (k, l) in lines.iter().enumerate() {
-                let y = a.y + 60 + if k == 0 { 0 } else { 18 + k as i32 * 24 };
-                c.text_centered(a.x + a.w / 2, y, l, if k == 0 { Size::Medium } else { Size::Small }, k == 0, if k == 0 { INK } else { DIM });
-            }
-        } else if self.entries.is_empty() {
-            let msg = if self.place == Place::Bin { "The Recycle bin is empty." } else { "This folder is empty." };
-            c.text_centered(a.x + a.w / 2, a.y + 60, msg, Size::Medium, true, DIM);
-        }
-        c.set_clip(a);
-        for (i, e) in self.entries.iter().enumerate() {
-            let rr = self.row(r, i);
-            if rr.y + rr.h < a.y || rr.y > a.y + a.h {
-                continue;
-            }
-            if self.selected == Some(i) {
-                c.round_rect_alpha(rr.x, rr.y, rr.w, rr.h, 8, crate::gfx::accent(), 40);
-            }
-            // One click opens: a round tick to pick the row instead.
-            let shift = if self.ticks() {
-                let (cx, cy) = (rr.x + 20, rr.y + rr.h / 2);
-                if self.selected == Some(i) {
-                    c.circle(cx, cy, 11, crate::gfx::accent());
-                    c.line_thick(cx - 5, cy, cx - 1, cy + 4, 2, rgb(255, 255, 255));
-                    c.line_thick(cx - 1, cy + 4, cx + 6, cy - 4, 2, rgb(255, 255, 255));
-                } else {
-                    c.circle(cx, cy, 11, rgb(150, 156, 168));
-                    c.circle(cx, cy, 9, rgb(255, 255, 255));
-                }
-                TICK_W - 4
-            } else {
-                0
-            };
-            let rr = Rect::new(rr.x + shift, rr.y, rr.w - shift, rr.h);
-            let (gx, gy) = (rr.x + 12, rr.y + 8);
-            if e.is_dir {
-                c.round_rect(gx, gy + 2, 13, 8, 2, rgb(240, 180, 40));
-                c.round_rect(gx, gy + 6, 28, 20, 3, rgb(250, 196, 60));
-            } else if is_locked_name(&e.name) {
-                // A locked file: a padlock.
-                c.round_rect(gx + 2, gy, 24, 26, 4, rgb(70, 78, 94));
-                c.circle(gx + 14, gy + 10, 6, rgb(255, 255, 255));
-                c.circle(gx + 14, gy + 10, 4, rgb(70, 78, 94));
-                c.round_rect(gx + 7, gy + 11, 14, 11, 2, rgb(255, 255, 255));
-                c.fill_rect(gx + 13, gy + 14, 2, 5, rgb(70, 78, 94));
-            } else if is_photo(&e.name) {
-                c.round_rect(gx + 2, gy, 24, 26, 4, icons::tile_color(App::Photos));
-                c.triangle([(gx + 6, gy + 21), (gx + 12, gy + 12), (gx + 18, gy + 21)], rgb(255, 255, 255));
-            } else if crate::movie::is_music(&e.name) {
-                // A song: a note on the Music app's colour.
-                c.round_rect(gx + 2, gy, 24, 26, 4, icons::tile_color(App::Music));
-                c.circle(gx + 11, gy + 19, 4, rgb(255, 255, 255));
-                c.fill_rect(gx + 13, gy + 6, 2, 13, rgb(255, 255, 255));
-                c.fill_rect(gx + 13, gy + 6, 7, 2, rgb(255, 255, 255));
-            } else if crate::movie::is_video(&e.name) {
-                // A video: a play sign on the Videos app's colour.
-                c.round_rect(gx + 2, gy, 24, 26, 4, icons::tile_color(App::Videos));
-                c.triangle([(gx + 10, gy + 7), (gx + 10, gy + 19), (gx + 20, gy + 13)], rgb(255, 255, 255));
-            } else if let Some((app, mark)) = doc_badge(&e.name) {
-                // Documents: their app's colour with a letter.
-                c.round_rect(gx + 2, gy, 24, 26, 4, icons::tile_color(app));
-                c.text_centered(gx + 14, gy + 5, mark, Size::Small, true, rgb(255, 255, 255));
-            } else {
-                c.fill_rect(gx + 4, gy, 20, 26, rgb(220, 224, 230));
-                for k in 0..3 {
-                    c.fill_rect(gx + 8, gy + 8 + k * 5, 12, 2, rgb(180, 186, 196));
-                }
-            }
-            let right = if self.place == Place::Bin {
-                let from = self.origins.get(i).map(|s| s.as_str()).unwrap_or("");
-                format!("from {}", if from.is_empty() { "Theos storage" } else { from })
-            } else if e.is_dir {
-                String::from("Folder")
-            } else {
-                // When it was last changed, and its size.
-                let when = crate::settings::when_text(e.mtime);
-                let size = if is_locked_name(&e.name) { format!("Locked     {}", human(e.size)) } else { human(e.size) };
-                if when.is_empty() { size } else { format!("{}     {}", when, size) }
-            };
-            let rw = text_width(&right, Size::Small, false);
-            let name = crate::photos::ellipsize(&e.name, rr.w - 80 - rw, Size::Small, e.is_dir);
-            c.text(rr.x + 54, rr.y + 12, &name, Size::Small, e.is_dir, INK);
-            c.text(rr.x + rr.w - 14 - rw, rr.y + 12, &right, Size::Small, false, DIM);
-        }
-        c.set_clip(r);
-        self.draw_dialog(c, r, usb);
-    }
-
-    fn draw_dialog(&self, c: &mut Canvas, r: Rect, usb: &Usb) {
-        let (tall, title, body, ok): (bool, String, String, &str) = match &self.dialog {
-            Dialog::None => return,
-            Dialog::Name(NameFor::NewFolder, _) => (false, String::from("New folder"), String::from("Name for the new folder:"), "Create"),
-            Dialog::Name(NameFor::Rename, _) => (false, String::from("Rename"), String::from("New name:"), "Rename"),
-            Dialog::Name(NameFor::Unlock, _) => {
-                // What opens it: a password can be typed; the PC's security chip (TPM) only
-                // opens it for that PC's own Windows, so then it's the recovery key.
-                let needs = match self.place {
-                    Place::Usb { drive, vol } => usb.locked_info(drive, vol).map(|i| i.2).unwrap_or_default(),
-                    _ => Vec::new(),
-                };
-                let body = if needs.iter().any(|n| n == "password") {
-                    "It's locked with BitLocker. Type its recovery key or password:"
-                } else if needs.iter().any(|n| n.starts_with("TPM")) {
-                    "Windows opens it with its PC's security chip. Type its recovery key:"
-                } else {
-                    "It's locked with BitLocker. Type its recovery key:"
-                };
-                (false, String::from("Unlock this drive"), String::from(body), "Unlock")
-            }
-            Dialog::Pick(p) => (
-                true,
-                String::from(match p.purpose {
-                    PickFor::Move => "Move to...",
-                    PickFor::Copy => "Copy to...",
-                    PickFor::Unpack => "Unpack into...",
-                }),
-                String::new(),
-                match p.purpose {
-                    PickFor::Move => "Move here",
-                    PickFor::Copy => "Copy here",
-                    PickFor::Unpack => "Unpack here",
+                8 => c.text_centered(a, b, &s.words, size, s.strong, shade),
+                9 => c.set_clip(Rect::new(a, b, w, h)),
+                10 => crate::import::sd_card(c, a, b, w, h),
+                11 => match &self.dialog {
+                    Dialog::Name(_, field) => field.draw(c, Rect::new(a, b, w, h)),
+                    Dialog::Unlock(field, _) | Dialog::VaultOpen(field, _, _) => field.draw(c, Rect::new(a, b, w, h), f != 0),
+                    Dialog::Lock(asked) => asked.fields[(e.max(0) as usize).min(1)].draw(c, Rect::new(a, b, w, h), f != 0),
+                    _ => {}
                 },
-            ),
-            Dialog::Confirm(Confirm::Recycle) => (false, String::from("Delete?"), String::from("It goes to the Recycle bin, where you can restore it."), "Delete"),
-            Dialog::Confirm(Confirm::DeleteForever) => (false, String::from("Delete forever?"), String::from("This can't be undone."), "Delete forever"),
-            Dialog::Confirm(Confirm::EmptyBin) => (false, String::from("Empty the Recycle bin?"), String::from("Everything in it is deleted for good. This can't be undone."), "Empty bin"),
-            Dialog::Confirm(Confirm::Unpack) => (false, String::from("Unpack this ZIP?"), String::from("Its files go into a new folder here, named after it."), "Unpack"),
-            Dialog::Confirm(Confirm::VaultDelete) => (false, String::from("Delete from the vault?"), String::from("It's deleted for good: the vault has no Recycle bin. This can't be undone."), "Delete"),
-            Dialog::Confirm(Confirm::TakeOut) => (false, format!("Take \"{}\" out of the vault?", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::from("To open it, take it out: it goes back where it was in Theos storage."), "Take out"),
-            Dialog::Confirm(Confirm::VaultUnlock) => (false, String::from("Take the vault's lock off?"), String::from("Everything in it stays, but then anyone using this computer can open the vault."), "Take it off"),
-            Dialog::VaultOpen(..) => (false, String::from("Open the vault"), String::from("Its passphrase:"), "Open"),
-            Dialog::Message(m) => (false, String::from("Files"), m.clone(), "OK"),
-            Dialog::Lock(_) if self.place == Place::Vault => (false, String::from("Lock the vault"), String::new(), "Lock"),
-            Dialog::Lock(_) => (false, format!("Lock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::new(), "Lock"),
-            Dialog::Unlock(..) => (false, format!("Unlock \"{}\"", self.selected_entry().map(|e| e.name).unwrap_or_default()), String::from("Its passphrase:"), "Unlock"),
-        };
-        c.fill_rect_alpha(r.x, r.y, r.w, r.h, 0, 110);
-        let _ = tall;
-        let d = self.dialog_box(r);
-        c.round_rect_alpha(d.x + 3, d.y + 6, d.w, d.h, 12, 0, 90);
-        c.round_rect(d.x, d.y, d.w, d.h, 12, rgb(255, 255, 255));
-        c.text(d.x + 24, d.y + 20, &crate::photos::ellipsize(&title, d.w - 48, Size::Medium, true), Size::Medium, true, INK);
-        if !body.is_empty() {
-            // On as many lines as it takes (three at most, where nothing else is under it).
-            let room = if matches!(self.dialog, Dialog::Message(_) | Dialog::Confirm(_)) { 3 } else { 1 };
-            let (mut rest, mut y) = (body.as_str(), d.y + 60);
-            for line in 0..room {
-                let mut cut = rest.len();
-                while line + 1 < room && text_width(&rest[..cut], Size::Small, false) > d.w - 48 {
-                    match rest[..cut].rfind(' ') {
-                        Some(k) => cut = k,
-                        None => break,
-                    }
-                }
-                c.text(d.x + 24, y, &crate::photos::ellipsize(&rest[..cut], d.w - 48, Size::Small, false), Size::Small, false, DIM);
-                rest = rest[cut..].trim_start();
-                if rest.is_empty() {
-                    break;
-                }
-                y += 22;
+                _ => {}
             }
         }
-        match &self.dialog {
-            Dialog::Name(_, f) => f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38)),
-            Dialog::Pick(p) => self.draw_picker(c, d, p, usb),
-            Dialog::Unlock(f, failed) | Dialog::VaultOpen(f, failed, _) => {
-                f.draw(c, Rect::new(d.x + 24, d.y + 88, d.w - 48, 38), true);
-                button(c, Self::pass_show(d), if f.shown { "Hide" } else { "Show" }, false, true);
-                if *failed {
-                    c.text(d.x + 24, d.y + 138, "That passphrase doesn't open it. Check it and try again.", Size::Small, true, rgb(210, 70, 60));
-                } else if f.caps() {
-                    c.text(d.x + 24, d.y + 138, "Caps Lock is on.", Size::Small, false, DIM);
-                }
-            }
-            Dialog::Lock(a) => {
-                let red = rgb(210, 70, 60);
-                button(c, Self::pass_show(d), if a.fields[0].shown { "Hide" } else { "Show" }, false, true);
-                for (k, label) in ["A passphrase for it:", "The same again:"].iter().enumerate() {
-                    let f = Self::lock_field(d, k);
-                    c.text(f.x, f.y - 24, label, Size::Small, false, DIM);
-                    a.fields[k].draw(c, f, a.at == k);
-                }
-                // What's wrong, or a word about what's typed.
-                let typed = a.fields[0].text.chars().count();
-                let (note, colour, bold) = match a.problem {
-                    Some(p) => (p, red, true),
-                    None if a.fields[a.at].caps() => ("Caps Lock is on.", DIM, false),
-                    None if typed > 0 && typed < 10 => ("Short passphrases are easy to guess. Four or five unrelated words are far harder.", DIM, false),
-                    None => ("", DIM, false),
-                };
-                c.text(d.x + 24, d.y + 202, &crate::photos::ellipsize(note, d.w - 48, Size::Small, bold), Size::Small, bold, colour);
-                c.text(d.x + 24, d.y + 236, "How hard each try is made, for you and for anyone guessing:", Size::Small, false, DIM);
-                for (k, (name, _, _)) in HARD.iter().enumerate() {
-                    let b = Self::lock_hard(d, k);
-                    if a.hard == k {
-                        c.round_rect(b.x, b.y, b.w, b.h, 8, crate::gfx::accent());
-                        c.text_centered(b.x + b.w / 2, b.y + 8, name, Size::Small, true, rgb(255, 255, 255));
-                    } else {
-                        button(c, b, name, false, true);
-                    }
-                }
-                c.text(d.x + 24, d.y + 306, &crate::photos::ellipsize(HARD[a.hard].2, d.w - 48, Size::Small, false), Size::Small, false, DIM);
-                // What can't be undone, said before it's done.
-                c.text(d.x + 24, d.y + 338, "If the passphrase is forgotten, nobody can open this again.", Size::Small, true, INK);
-                c.text(d.x + 24, d.y + 360, "Not Theos, and not the people who made it: there is no other key.", Size::Small, false, DIM);
-            }
-            _ => {}
-        }
-        // Where the recovery key is: the drive's key number, and the places Windows keeps it.
-        if let (Dialog::Name(NameFor::Unlock, _), Place::Usb { drive, vol }) = (&self.dialog, self.place) {
-            let (id, desc, needs) = usb.locked_info(drive, vol).unwrap_or_default();
-            let tpm = !needs.iter().any(|n| n == "password") && needs.iter().any(|n| n.starts_with("TPM"));
-            let mut y = d.y + 138;
-            if self.unlock_failed {
-                c.text(d.x + 24, y, "That didn't open it. Check it and try again.", Size::Small, true, rgb(210, 70, 60));
-                y += 26;
-            }
-            let mut lines = alloc::vec![
-                format!("Recovery key ID: {}{}", id, if desc.is_empty() { String::new() } else { format!("  ({})", desc) }),
-                String::from("The recovery key is 48 digits. Look it up on a phone at aka.ms/myrecoverykey"),
-                String::from("(the Microsoft account the PC was set up with), or on the printout or"),
-                String::from("USB stick saved when BitLocker was turned on."),
-            ];
-            if tpm {
-                // (The chip checks the PC started Windows' own way; that's what keeps a stolen
-                // PC's files safe, and why it won't open the drive for Theos.)
-                lines.push(String::from("The chip opens it only for Windows on that PC, so Theos needs the key."));
-            }
-            for (k, l) in lines.iter().enumerate() {
-                let l = crate::photos::ellipsize(l, d.w - 48, Size::Small, k == 0);
-                c.text(d.x + 24, y, &l, Size::Small, k == 0, if k == 0 { INK } else { DIM });
-                y += 22;
-            }
-        }
-        let danger = matches!(self.dialog, Dialog::Confirm(Confirm::DeleteForever | Confirm::EmptyBin | Confirm::VaultDelete));
-        if !matches!(self.dialog, Dialog::Message(_)) {
-            button(c, Self::dlg_cancel(d), "Cancel", false, true);
-        }
-        let ob = Self::dlg_ok(d);
-        c.round_rect(ob.x, ob.y, ob.w, ob.h, 8, if danger { rgb(210, 70, 60) } else { crate::gfx::accent() });
-        c.text_centered(ob.x + ob.w / 2, ob.y + 10, ok, Size::Small, true, rgb(255, 255, 255));
     }
-
-    fn picker_up(d: Rect) -> Rect {
-        Rect::new(d.x + 24, d.y + 56, 64, 30)
-    }
-    fn picker_row(d: Rect, i: usize) -> Rect {
-        Rect::new(d.x + 24, d.y + 96 + i as i32 * 40, d.w - 48, 36)
-    }
-    fn picker_rows(d: Rect) -> usize {
-        ((d.h - 96 - 70) / 40).max(1) as usize
-    }
-
-    fn other_drive(d: Rect) -> Rect {
-        Rect::new(d.x + d.w - 24 - 130, d.y + 56, 130, 30)
-    }
-
-    /// Copying to USB with more than one USB drive plugged in: offer to switch drives.
-    fn can_switch(p: &Picker, usb: &Usb) -> bool {
-        p.purpose == PickFor::Copy && matches!(p.place, Place::Usb { .. }) && copy_targets(usb).len() > 1
-    }
-
-    fn draw_picker(&self, c: &mut Canvas, d: Rect, p: &Picker, usb: &Usb) {
-        if p.path.len() > 1 {
-            button(c, Self::picker_up(d), "Up", false, true);
-        }
-        let names: Vec<&str> = p.path.iter().skip(1).map(|e| e.name.as_str()).collect();
-        let place_name = match p.place {
-            Place::Usb { .. } => usb_places(usb).into_iter().find(|(q, _)| *q == p.place).map(|(_, n)| n).unwrap_or_else(|| String::from("USB drive")),
-            _ => String::from("Theos storage"),
-        };
-        let place = place_name.as_str();
-        let switch = Self::can_switch(p, usb);
-        if switch {
-            button(c, Self::other_drive(d), "Other drive", false, true);
-        }
-        let cx = if p.path.len() > 1 { d.x + 100 } else { d.x + 24 };
-        let crumb = if names.is_empty() { String::from(place) } else { format!("{} / {}", place, names.join(" / ")) };
-        let right = if switch { Self::other_drive(d).x - 12 } else { d.x + d.w - 24 };
-        let crumb = crate::photos::ellipsize_left(&crumb, right - cx, Size::Small, true);
-        c.text(cx, d.y + 62, &crumb, Size::Small, true, INK);
-        if p.folders.is_empty() {
-            c.text(d.x + 24, d.y + 104, "No folders here. Choose \"here\" to use this one.", Size::Small, false, DIM);
-        }
-        for (i, f) in p.folders.iter().take(Self::picker_rows(d)).enumerate() {
-            let rr = Self::picker_row(d, i);
-            if p.selected == Some(i) {
-                c.round_rect_alpha(rr.x, rr.y, rr.w, rr.h, 6, crate::gfx::accent(), 40);
-            }
-            c.round_rect(rr.x + 8, rr.y + 10, 22, 16, 3, rgb(250, 196, 60));
-            let n = crate::photos::ellipsize(&f.name, rr.w - 50, Size::Small, true);
-            c.text(rr.x + 40, rr.y + 9, &n, Size::Small, true, INK);
-        }
-    }
-
-    // ---- actions ----------------------------------------------------------------
 
     fn selected_entry(&self) -> Option<DirEntry> {
         self.selected.and_then(|i| self.entries.get(i).cloned())
@@ -1332,123 +901,119 @@ impl Files {
         }
     }
 
+
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, now: u64, storage: &mut Storage, usb: &mut Usb) -> FilesAction {
+        // What the press landed on is the part's to say; what's done about it is done here.
+        let f = self.facts(r, storage, usb);
+        let hit = ask("pressed", vec![f.val(), rect(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)]).map_or(told::Hit::default(), |h| told::Hit::of(&h));
+        let which = hit.which.max(0) as usize;
         // Dialogs first.
         if !matches!(self.dialog, Dialog::None) {
-            let d = self.dialog_box(r);
-            if Self::dlg_ok(d).contains(x, y) {
-                return self.confirm_dialog(storage, usb);
-            }
-            if Self::dlg_cancel(d).contains(x, y) && !matches!(self.dialog, Dialog::Message(_)) {
-                self.close_dialog();
-                return FilesAction::Redraw;
-            }
-            match &mut self.dialog {
-                Dialog::Lock(a) => {
-                    if Self::pass_show(d).contains(x, y) {
-                        let shown = !a.fields[0].shown;
-                        a.fields.iter_mut().for_each(|f| f.shown = shown);
-                        return FilesAction::Redraw;
-                    }
-                    for k in 0..2 {
-                        if Self::lock_field(d, k).contains(x, y) {
-                            a.at = k;
-                            return FilesAction::Redraw;
+            match hit.what {
+                1 => return self.confirm_dialog(storage, usb),
+                2 => {
+                    self.close_dialog();
+                    return FilesAction::Redraw;
+                }
+                3 => {
+                    match &mut self.dialog {
+                        Dialog::Lock(a) => {
+                            let shown = !a.fields[0].shown;
+                            a.fields.iter_mut().for_each(|f| f.shown = shown);
                         }
-                    }
-                    for k in 0..HARD.len() {
-                        if Self::lock_hard(d, k).contains(x, y) {
-                            a.hard = k;
-                            return FilesAction::Redraw;
-                        }
-                    }
-                }
-                Dialog::Unlock(f, _) | Dialog::VaultOpen(f, _, _) if Self::pass_show(d).contains(x, y) => {
-                    f.shown = !f.shown;
-                    return FilesAction::Redraw;
-                }
-                _ => {}
-            }
-            if let Dialog::Pick(p) = &mut self.dialog {
-                if Self::can_switch(p, usb) && Self::other_drive(d).contains(x, y) {
-                    let places: Vec<Place> = copy_targets(usb).into_iter().map(|(q, _)| q).collect();
-                    let k = places.iter().position(|q| *q == p.place).map(|k| (k + 1) % places.len()).unwrap_or(0);
-                    let to = places[k];
-                    if let Some(root) = root_of(storage, usb, to) {
-                        p.place = to;
-                        p.path = Vec::from([root]);
-                        Self::picker_load(p, storage, usb);
+                        Dialog::Unlock(f, _) | Dialog::VaultOpen(f, _, _) => f.shown = !f.shown,
+                        _ => {}
                     }
                     return FilesAction::Redraw;
                 }
-                if p.path.len() > 1 && Self::picker_up(d).contains(x, y) {
-                    p.path.pop();
-                    Self::picker_load(p, storage, usb);
-                    return FilesAction::Redraw;
-                }
-                for i in 0..p.folders.len().min(Self::picker_rows(d)) {
-                    if Self::picker_row(d, i).contains(x, y) {
-                        if p.selected == Some(i) {
-                            // Second click opens the folder.
-                            let f = p.folders[i].clone();
-                            p.path.push(f);
-                            Self::picker_load(p, storage, usb);
+                4 | 5 => {
+                    if let Dialog::Lock(a) = &mut self.dialog {
+                        if hit.what == 4 {
+                            a.at = which.min(1);
                         } else {
-                            p.selected = Some(i);
+                            a.hard = which.min(HARD.len() - 1);
                         }
-                        return FilesAction::Redraw;
                     }
+                    return FilesAction::Redraw;
                 }
+                6..=8 => {
+                    if let Dialog::Pick(p) = &mut self.dialog {
+                        if hit.what == 6 {
+                            let places: Vec<Place> = copy_targets(usb).into_iter().map(|(q, _)| q).collect();
+                            let k = places.iter().position(|q| *q == p.place).map(|k| (k + 1) % places.len()).unwrap_or(0);
+                            if let Some(to) = places.get(k).copied() {
+                                if let Some(root) = root_of(storage, usb, to) {
+                                    p.place = to;
+                                    p.path = Vec::from([root]);
+                                    Self::picker_load(p, storage, usb);
+                                }
+                            }
+                        } else if hit.what == 7 {
+                            p.path.pop();
+                            Self::picker_load(p, storage, usb);
+                        } else if which < p.folders.len() {
+                            if p.selected == Some(which) {
+                                // Second click opens the folder.
+                                let f = p.folders[which].clone();
+                                p.path.push(f);
+                                Self::picker_load(p, storage, usb);
+                            } else {
+                                p.selected = Some(which);
+                            }
+                        }
+                    }
+                    return FilesAction::Redraw;
+                }
+                _ => return FilesAction::None,
             }
-            return FilesAction::None;
         }
 
-        if Self::drives_btn(r).contains(x, y) {
-            return FilesAction::OpenApp(App::Disks);
-        }
-        if Self::try_again(r, 3 + usb_places(usb).len(), usb).is_some_and(|b| b.contains(x, y)) {
-            usb.look_again();
-            self.refresh(storage, usb);
-            return FilesAction::Changed(String::from(if usb.stuck() == 0 {
-                "Looked again: it's working now"
-            } else {
-                "It still isn't working: unplug it and plug it in again (or try another port)"
-            }));
-        }
-        // Sidebar
-        let mut places = Vec::from([Place::Library, Place::Vault, Place::Bin]);
-        places.extend(usb_places(usb).into_iter().map(|(p, _)| p));
-        for (i, p) in places.iter().enumerate() {
-            if Self::side_item(r, i).contains(x, y) {
-                if matches!(p, Place::Library | Place::Vault | Place::Bin) && storage.library.is_none() {
-                    return FilesAction::None;
-                }
-                self.go(*p, storage, usb);
-                return FilesAction::Redraw;
+        match hit.what {
+            10 => FilesAction::OpenApp(App::Disks),
+            11 => {
+                usb.look_again();
+                self.refresh(storage, usb);
+                FilesAction::Changed(String::from(if usb.stuck() == 0 {
+                    "Looked again: it's working now"
+                } else {
+                    "It still isn't working: unplug it and plug it in again (or try another port)"
+                }))
             }
-        }
-        if !self.top() && Self::up_btn(r).contains(x, y) {
-            self.path.pop();
-            self.selected = None;
-            self.scroll = 0;
-            self.refresh(storage, usb);
-            return FilesAction::Redraw;
-        }
-        let tools = self.tools(usb);
-        for (i, (label, enabled)) in tools.iter().enumerate() {
-            if *enabled && Self::tool(r, i, tools.len()).contains(x, y) {
-                return self.tool_action(label, storage, usb);
-            }
-        }
-        if self.list_area(r).contains(x, y) {
-            if let Some(i) = (0..self.entries.len()).find(|&i| self.row(r, i).contains(x, y)) {
-                // With one click opening things, the round tick at the row's left picks it
-                // (for Rename, Move, Delete) without opening it.
-                if self.ticks() && x < self.row(r, i).x + TICK_W {
-                    self.selected = if self.selected == Some(i) { None } else { Some(i) };
-                    self.last_click = None;
-                    return FilesAction::Redraw;
+            // The list on the left.
+            12 => {
+                let mut places = Vec::from([Place::Library, Place::Vault, Place::Bin]);
+                places.extend(usb_places(usb).into_iter().map(|(p, _)| p));
+                match places.get(which).copied() {
+                    Some(p) => {
+                        self.go(p, storage, usb);
+                        FilesAction::Redraw
+                    }
+                    None => FilesAction::None,
                 }
+            }
+            13 => {
+                self.path.pop();
+                self.selected = None;
+                self.scroll = 0;
+                self.refresh(storage, usb);
+                FilesAction::Redraw
+            }
+            14 => {
+                let tools = ask("tools", vec![f.val()]).map_or(Vec::new(), |v| v.items().iter().map(told::Tool::of).collect::<Vec<_>>());
+                match tools.get(which) {
+                    Some(tool) => self.tool_action(&tool.name, storage, usb),
+                    None => FilesAction::None,
+                }
+            }
+            // With one click opening things, the round tick at the row's left picks it (for
+            // Rename, Move, Delete) without opening it.
+            15 => {
+                self.selected = if self.selected == Some(which) { None } else { Some(which) };
+                self.last_click = None;
+                FilesAction::Redraw
+            }
+            16 if which < self.entries.len() => {
+                let i = which;
                 let double = matches!(self.last_click, Some((j, t)) if j == i && crate::clicks::double(t, now));
                 self.selected = Some(i);
                 self.last_click = Some((i, now));
@@ -1459,12 +1024,14 @@ impl Files {
                         a => a,
                     };
                 }
-                return FilesAction::Redraw;
+                FilesAction::Redraw
             }
-            self.selected = None;
-            return FilesAction::Redraw;
+            17 => {
+                self.selected = None;
+                FilesAction::Redraw
+            }
+            _ => FilesAction::None,
         }
-        FilesAction::None
     }
 
     pub fn scroll_info(&self, r: Rect) -> Option<(Rect, i32, i32)> {
@@ -2144,4 +1711,53 @@ impl CopyJob {
         }
         msg
     }
+}
+
+/// What was last drawn, with everything it was drawn from.
+struct Drawn {
+    facts: told::Facts,
+    window: Rect,
+    strokes: Vec<told::Stroke>,
+}
+
+static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
+
+fn rect(r: Rect) -> told::Rect {
+    told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+fn unrect(r: &told::Rect) -> Rect {
+    Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
+}
+
+/// Whoever answers the part's drawing words: only how wide words are, in the window's smaller
+/// or bigger letters.
+struct Measures {
+    size: Size,
+    bold: bool,
+}
+
+impl crate::bravo::run::Host for Measures {
+    fn show(&mut self, line: &str) {
+        kprintln!("files: {}", line);
+    }
+
+    fn kit(&mut self, _kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
+        match function {
+            "letters" => {
+                self.size = if args.first().is_some_and(|v| v.whole() >= 18) { Size::Medium } else { Size::Small };
+                Ok(Value::Nothing)
+            }
+            "bold" => {
+                self.bold = args.first().is_some_and(Value::truth);
+                Ok(Value::Nothing)
+            }
+            "written_wide" => Ok(Value::Number(text_width(args.first().map_or("", Value::text), self.size, self.bold) as f64)),
+            _ => Err(format!("the Files window's part asked for `{}`", function)),
+        }
+    }
+}
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::parts::ask_hosted("filesui", function, args, &mut Measures { size: Size::Small, bold: false })
 }
