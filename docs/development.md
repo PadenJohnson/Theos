@@ -145,6 +145,7 @@ may point the other way now.)
 - [Fax pictures in Bravo: the first of PDF drawing (2026-12-25, evening)](#fax-pictures-in-bravo-the-first-of-pdf-drawing-2026-12-25-evening)
 - [A page's streams unpacked in Bravo, and what it costs (2026-12-25, night)](#a-pages-streams-unpacked-in-bravo-and-what-it-costs-2026-12-25-night)
 - [The Files window drawn by a part (2026-12-25, late)](#the-files-window-drawn-by-a-part-2026-12-25-late)
+- [A list of bytes kept in a register round a loop, and numbers read out of bytes in one instruction (2026-12-26)](#a-list-of-bytes-kept-in-a-register-round-a-loop-and-numbers-read-out-of-bytes-in-one-instruction-2026-12-26)
 
 **Games and 3D**
 
@@ -8229,6 +8230,119 @@ to 0.016 of that. The window keeps what was last drawn with what it was drawn fr
 the part again only when something to be shown has changed.
 
 Not tried on a real computer.
+
+## A list of bytes kept in a register round a loop, and numbers read out of bytes in one instruction (2026-12-26)
+
+The compiler's item that drawing a PDF's pages was waiting for (the notes of 25 December, night:
+in the slowest page, 77% of the time was a byte read out of a list or added to one, in two
+loops). What machine code did for one byte read: looked at what kind of list the name holds,
+fetched where it's held, how many items it has, where they are, moved along to the item, and
+read it: eleven of the processor's instructions and four reads of memory besides the byte.
+Every time, though the list was the same list all the way round the loop.
+
+**What's kept now.** Where a list of bytes is held (one of the function's own names) is kept in
+a register, one of the seven that keep whole numbers, from one instruction to the next and
+from one round of a loop to the next. What kind of list it is is looked at once, as the
+register is given it. If the name doesn't hold a list of bytes then (nothing yet, or an empty
+list written out, which is a list of values until something is added), the register is given
+a stand-in instead: nobody's list, with no items and no room (`native::NOUGHT`). Whatever
+reads or adds through it finds the item isn't there, or that there's no room, and goes the way
+it always went for anything out of the ordinary. A read through the register is six
+instructions; adding to the list and changing an item of it use it too, and adding keeps it
+right when making room has moved the list.
+
+**When it's forgotten.** After any instruction that may put something else in the name or take
+what's there out (`uses` and `puts` say which; one they can't speak for forgets every list),
+at a call (where nothing is kept as it is), and wherever the interpreter does an instruction:
+the way back into machine code fills the registers afresh. A loop keeps a list only if nothing
+in it puts another in the name, besides adding to it or changing an item where it is.
+
+**What a loop keeps, chosen by what it saves.** A list read or added to counts four times what a
+whole number read does. Two things were found in the choosing as it was: the step of a
+counting loop had a register though it's written into the code and never read (every `for`
+loop gave one of its five away), and the loop's own name wasn't counted, though it has a
+register all the way round, so a sixth thing was kept that the loop's passing values pushed
+out again every round. Registers are given up in a better order as well: a loop's own aren't
+taken for a passing value while anything else will do, and a value worked out by the last
+thing an instruction does may take the register of something that isn't read again.
+
+**Smaller things.** An item is read, and written, through where the items are and its number
+in one instruction (it was two). A byte made by `low_bits(x, 8)`, or fewer bits, isn't looked
+at again before it's added to a list of bytes.
+
+**Numbers out of bytes.** `machine`'s `unsigned(bytes, place, count)` and `unsigned_big`, where
+the list is one of the function's names and how many bytes is written out as 1, 2, 4 or 8, are
+an instruction of Bravo's now (`Op::Un1` to `Big8`) and one load of the processor's, with the
+bytes turned end for end and moved down where the highest comes first. They went through
+Rust before, as every word of a kit does: 1,408 instructions for four bytes. Whether the
+bytes are there is seen to as the word's own Rust sees to it, and anything else (not a list of
+bytes after all, bytes that aren't there) is the interpreter's, which asks the word's Rust: so
+a program stops where it stopped, saying what it said. The parts that read numbers a byte at
+a time (the file systems do: `d[o + 1] + d[o + 2] * 256 ...`) aren't changed to the word yet.
+
+**A PC's code maker never read memory through r12**, one of its seven registers, and couldn't
+have: that register needs a byte more in the instruction, which wasn't written. Nothing read
+through a kept register before today. Found by reading the code, before anything was run.
+
+**What it takes now** (a Raspberry Pi 4; the processor's own count of instructions and of
+cycles for each byte, or each number, from two lengths of run of a little program; the
+programs are in `~/.cache/theos-test/work/loops/bench`, not in the project):
+
+| A loop that | instructions, was | now | cycles, was | now |
+|---|---|---|---|---|
+| reads a byte and sums it | 25 | 20 | 9.0 | 7.1 |
+| reads a byte from one list and adds it to another | 39 | 28 | 15.2 | 10.2 |
+| puts a picture's row back (a byte from each of two lists, summed, added to the second) | 65 | 48 | 21.9 | 17.2 |
+| adds bytes again from further back in the same list | 38 | 30 | 13.3 | 11.2 |
+| reads a number of four bytes a byte at a time, in a little function | 91 | 71 | 38.2 | 30.1 |
+| reads it with `unsigned(d, o + 1, 4)` | 1,408 | 29 | 890 | 11.3 |
+
+Drawing every page of the PDFs kept to test with (587 pages, each file's second opening by
+`pdftest`): 7,601 thousandths of a second with the compiler as it was, 6,904 now; the Rust that
+unpacked streams took 5,453 (25 December). The slowest page, one picture of 150 MB: 4.61
+seconds, now 3.93; the Rust took 2.72. The parts' own timings, the tool as it was against the
+tool as it is, each twice: most within 3% either way; a folder's names listed on NTFS 5 to 7%
+quicker and on exFAT 10%, the deflate unpacker on the language's guide 3.9 thousandths of a
+second where it took 4.4, the runs of a 1 GB file found on ext4 in 31 where it took 36.
+
+**One timing reads worse and isn't.** "A key typed by the keys in Bravo" (`bravotest engine`)
+says 5.0 millionths of a second where it said 4.5, every time. The key's own work is 8,183 of
+the processor's instructions where it was 8,145 (counted with the same key typed 100,000 times
+by a Bravo program), half a hundredth more, and the machine code of the functions it goes
+through differs by a few instructions on ways rarely taken. I put the timing down to where
+the tool's code lies in memory, as on 21 December, not to anything a key does.
+
+**What I'd said, and what it came to.** I'd put this first because it's what a PDF's slowest
+page waits for, and it has won back a part of that, not all: every page of the test PDFs drawn
+takes 1.27 times what the Rust took, where it was 1.40; the slowest page 1.44 times, where it
+was 1.70. In the two loops, a byte added still asks whether the list is nobody else's and has
+room (seven instructions), every round of a loop counts down how many it may still do (four),
+and every sum is looked at for going past what a whole number holds (one each). And I chose one
+register a list (where it's held) over two (where its items are, and how many): a PC has only
+the seven, and the loops that matter keep two lists and three or four numbers. With two, a read
+would be four instructions on a Pi, not six.
+
+**How it's held.** Three new programs among the language's checks
+(`tests/run/native_byte_lists`, `native_bytes_past`, `native_bytes_before`), run with machine
+code and without, kept as bytes and read back, and looked at line by line: a list changed for
+another as a loop goes, handed over to be changed in the loop that reads it, read and added to
+in one loop from nothing, two names for one list with one of them changed, a list emptied and
+filled again in the loop, more names than there are registers with two lists, a list in a
+record's field beside a name's, lists of 16- and 32-bit numbers, and every `unsigned` and
+`unsigned_big` at every place of two lists, held to the same number worked out a byte at a
+time; then a number read past the last byte, and before the first, each stopping as it did. The
+language's 1,026 checks pass made sure of (`BRAVO_SURE=1`), and as a PC's machine code under
+emulation (`pcbravo.sh`: the language, the songs' tags, the input devices and the six); the
+whole suite: 1,342 checks, none failed. Both kernels built without a warning. On ARM in the
+test machine: a locked PDF changed, saved and read by poppler, the book, a file cut short, a
+note typed, the touchpad and the touch screen, the self-tests of the parts, graphics, people
+and the vault, every file of four drives (ext4 and NTFS, 11,391 files) read as the tool reads
+them, and the Terminal's `selftest` with the three new programs in it. On the emulated PC: the
+firmware's zones and its lid and battery, a locked PDF from a stick, a note typed, and the
+Terminal's `selftest`. Not tried on a real computer.
+
+**Next for these loops** (asked for on 26 December): the processor's wide registers, sixteen
+bytes worked on in one step, as words of `machine`: STATUS.md, Speed, 6.
 
 # Games and 3D
 
