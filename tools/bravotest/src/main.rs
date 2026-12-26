@@ -2260,6 +2260,19 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // The Files window (25 December), by itself. (`FILES_ROUNDS=N`: how many windows are
+        // made up; `FILES_PLAIN=1`: the part as instructions; `FILES_LOUD=1`: where the old Rust
+        // stopped, if it did.)
+        Some("files") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "filesui");
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => filescheck::speed(),
+                _ => filescheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
         // The Settings window's pages (25 December), by themselves. (`SETTINGS_ROUNDS=N`: how
         // many windows are made up; `SETTINGS_LOUD=1`: where the old Rust stopped, if it did.)
         Some("settings") => {
@@ -2896,6 +2909,12 @@ mod discs;
 mod bitlk;
 mod cdaudio;
 mod faxcheck;
+mod filescheck;
+/// (The records of the Files window's part, and which rows are handed to it.)
+#[path = "../../../src/filesfacts.rs"]
+mod filesfacts;
+#[path = "../../../src/filesacts.rs"]
+mod filesacts;
 mod settingscheck;
 /// (The window's own kinds of things, and each made from what the part gives.)
 #[path = "../../../src/settingsacts.rs"]
@@ -3025,6 +3044,7 @@ mod reference {
     pub mod mail;
     pub mod settings;
     pub mod settingsui;
+    pub mod filesui;
 }
 
 /// One of a part's functions called with these values.
@@ -3967,6 +3987,7 @@ fn parts_exact(score: &mut Score) {
     cdaudio::exact(score);
     settingscheck::exact(score);
     faxcheck::exact(score);
+    filescheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the

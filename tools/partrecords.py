@@ -10,6 +10,13 @@ can't differ. (The head of the file made is in HEADS below, by the part's name.)
 import re, sys
 
 HEADS = {
+    "filesui": '''//! What the Files window is drawn from, and what it's drawn with: the records of the
+//! kernel's part `parts/filesui.bravo`, as Rust. `Facts` is what's to be shown (gathered by
+//! `files.rs`), `Stroke` one thing drawn, `Hit` what a press landed on.
+//!
+//! Made by `tools/partrecords.py` from the part's own records: change them there, and make
+//! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
+''',
     "settingsui": '''//! What the Settings window's pages are made from, and what they're made of: the records of
 //! the kernel's part `parts/settingsui.bravo`, as Rust. `Facts` is everything the kernel knows
 //! that a page shows (gathered by `settingsui.rs`), `Shown` what the window itself remembers,
