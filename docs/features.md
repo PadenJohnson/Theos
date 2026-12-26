@@ -353,6 +353,13 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 
 ## Videos
 
+- **What's inside a film's file is read by Theos's own program in Bravo** (since 26 December
+  2026, for MP4, MOV, M4V and 3GP films and M4A songs; the other kinds of file follow): the
+  same pictures and sound, packet for packet, as the Rust that read them, held to it on 986
+  films. A camera's film with unpacked sound opens at once (it took a quarter of a second
+  for forty seconds of it, and hundreds of megabytes for ten minutes), and a film whose
+  index is damaged is said to be damaged, where the app that opened it stopped. *Not tried
+  on a real computer.*
 - Along the top (new): **Bring in videos** (from a phone, a camera or a USB drive), **Make a
   film** (the Video Editor) and **Record the screen** (the Recording Studio).
 - **Deleting a video** (new): the little bin at the bottom right of a video in Theos storage,

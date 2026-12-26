@@ -146,6 +146,7 @@ may point the other way now.)
 - [A page's streams unpacked in Bravo, and what it costs (2026-12-25, night)](#a-pages-streams-unpacked-in-bravo-and-what-it-costs-2026-12-25-night)
 - [The Files window drawn by a part (2026-12-25, late)](#the-files-window-drawn-by-a-part-2026-12-25-late)
 - [A list of bytes kept in a register round a loop, and numbers read out of bytes in one instruction (2026-12-26)](#a-list-of-bytes-kept-in-a-register-round-a-loop-and-numbers-read-out-of-bytes-in-one-instruction-2026-12-26)
+- [Films' and songs' files read in Bravo: MP4 and MOV first (2026-12-26)](#films-and-songs-files-read-in-bravo-mp4-and-mov-first-2026-12-26)
 
 **Games and 3D**
 
@@ -8343,6 +8344,109 @@ Terminal's `selftest`. Not tried on a real computer.
 
 **Next for these loops** (asked for on 26 December): the processor's wide registers, sixteen
 bytes worked on in one step, as words of `machine`: STATUS.md, Speed, 6.
+
+## Films' and songs' files read in Bravo: MP4 and MOV first (2026-12-26)
+
+What's inside a film's or a song's file, as far as its packets: the first of "(e) what's inside
+films' and songs' files". Until now each kind of file had a reader in Rust (`src/media`: MP4 and
+MOV, MKV and WebM, AVI, the MPEG streams, and the sound files), each giving the decoders the
+same thing: what the pictures and the sound are, and packet after packet of each. They're to be
+one program in Bravo, `src/media/media.bravo`, with one piece of Rust that asks it whichever
+kind of file it is (`src/media/told.rs`, 191 lines), as the file systems have one. This is that
+program and that Rust, with the first kind of file in it: MP4, MOV, M4V, M4A and 3GP
+(`src/media/mp4.bravo`, 1,173 lines in the standard form; `film.bravo`, 85, what every kind of
+file is read into). `src/media/mp4.rs` is gone (230 lines) and `src/video/mp4read.rs`, which
+read the index, asks the program for it (166 lines where there were 354: the Video Editor's
+types and the asking). The decoders are Rust still.
+
+**Where it runs.** The kernel plays songs itself and the Videos and Music apps are a program of
+their own, so each carries the films' program ready made, as the docs program carries the PDF
+reader's (`src/mediapart.rs`, built into the kernel and into the apps' library, which has
+Bravo's runtime in it for this now). The program reads the file itself by `drive`'s word
+(`read_drive(place, bytes)`), which `told.rs` answers from whoever opened the file. On ARM the
+Videos and Music program is 3.59 MB where it was 2.98, and the kernel's file with every app in
+it 41.7 MB where it was 40.7; the program's machine code is 177 KB on ARM and 249 KB on a PC.
+
+**One thing done otherwise, on purpose.** The Rust wrote out where every sample is as a film
+was opened, 32 bytes a sample. A camera's MOV has its sound unpacked, one sample for each
+1/48000 of a second: ten minutes of film were 29 million samples and 900 MB before the first
+picture. The Bravo leaves the tables as they lie in the file and finds a sample in them when
+it's wanted (by halving, in rows of numbers kept eight bytes each), remembering where the last
+one lay for the one after. Every packet it gives is the packet the Rust gave. Only the Video
+Editor, which goes to and fro among all the samples, still has them all written out
+(`mp4_indexed`), by the same tables.
+
+**How it's held** (`bravotest media`). The Rust that read these files is kept in the tool, and
+every file of a folder is read both ways with everything said of it written down as text: what
+its pictures and sound are, every packet of both (when, whether a key picture, its bytes), what
+going to fifty times in it gives and the two packets after each, the index with every sample's
+place as the Video Editor has it, and every read of the file that was asked for, in order. The
+two texts have to be the same. The folder (`~/.cache/theos-test/films`, not in the project) has
+988 files: the films and songs on this computer, 53 that FFmpeg made in every way it packs one
+(each picture and sound packing, a camera's MOV with every kind of unpacked sound, B pictures,
+pictures turned, a changing frame rate, two minutes, forty seconds of unpacked sound), and 895
+written by a script from those, of the kinds FFmpeg won't write: tables out of order, short of
+their samples and past them, 64-bit places and headers, what describes a packing written with
+every length and flag the rules allow and cut short at every byte, every four letters the
+reader knows and near misses. 986 are the same both ways, 9,395,677 packets, read for read; the
+other two the Rust stopped on (a header with nothing in it) and the Bravo calls damaged. The
+first run of the first five real files was the same; nothing found since was a difference, only
+a slowness (below).
+
+Then every file damaged once by chance (cut short, bytes of its index changed, counts made
+huge), each way reading it in a process of its own with a limit on its memory: of 987, 980 read
+the same, to the words said of a file that can't be opened; on the 7 the Rust stopped on, the
+Bravo said the file was damaged.
+
+**Mistakes planted** in the Bravo by chance (`mutate_media.py`): 300 of the 930 places a
+mistake of 23 kinds could be. The check caught 218 at first, and what it missed showed where
+the files were thin: nearly all the odd files above were written after that, for the misses.
+With them it catches 265; one the checker turns down; the other 34 change nothing that can be
+seen (a starting value always written over, a halving that's right either way, a reading that
+only looks whether a table is all there).
+
+**What the planting found in the Bravo itself:** nothing wrong, but one thing slow. A sample's
+place was found by adding up the sizes of the samples before it in its chunk, each time; an odd
+file with twenty-two thousand samples a chunk took over five minutes where the Rust took a
+second. The last place is remembered now for the next sample (and the Video Editor's list goes
+chunk by chunk).
+
+**What it costs** (Raspberry Pi 4, `bravotest media speed`):
+
+| | the Rust | the Bravo |
+|---|---|---|
+| a clip of three seconds opened | 0.04 thousandths of a second | 0.38 |
+| a film of two minutes opened | 5.9 | 5.0 |
+| forty seconds of a camera's unpacked sound opened | 245 | 0.28 |
+| a packet given (a film) | 0.3 to 0.45 millionths of a second | 5.9 to 6.6 |
+| a packet given (unpacked sound, a sample each) | 0.13 | 5.2 |
+
+A film is seventy packets a second, so a packet's five or six millionths aren't felt. A
+camera's unpacked sound is 48,000 packets a second, a sample each, as the Rust gave them: that
+is a quarter of one of a Pi 4's cores for the reading alone, where it was under a hundredth.
+It should be handed over a chunk at a time; that changes what the players are given, so it's
+left for when the players' side moves, and said here.
+
+**Where the Rust crashed.** It read numbers out of a table without looking whether they were
+there, so a film whose index was cut short, or whose counts were wrong, stopped the program
+that opened it; and one count could make it ask for sixteen thousand million bytes. The Bravo
+stops at the same places, and `told.rs` says "Damaged video file"; a count that asks for too
+much is only a number until a sample is wanted. One limit is new: a film with more than twenty
+million pictures (a week of film) isn't opened, since each picture is gone through once for
+the key pictures' times.
+
+**In the kernels** (the test machine, ARM and an emulated PC, a library of seven films and
+three songs): Videos lists them with their pictures and lengths (one turned, a camera's MOV, an
+older packing, B pictures), plays the two-minute one, goes forward in it by the keys to where
+the picture's own clock says, and plays the others to their ends; Music plays an AAC song, goes
+to the middle of it by the bar, and plays a lossless one. One film showed black at first: it
+had been caught in its first instant, and played the same on the kernel as it was and as it is
+when opened the same way. `mediatest`, `videotest`, `pdftest` and `edittest` build with the
+program. Not tried on a real computer.
+
+**Not moved yet:** MKV and WebM (595 lines of Rust), the sound files (Ogg, FLAC, MP3, AAC, WAV
+and AIFF, CAF, AMR: 1,464), AVI (331) and the MPEG streams (772). Each is a file beside
+`mp4.bravo` and a function for `told.rs` to ask; the Rust that asks and the check are done.
 
 # Games and 3D
 
