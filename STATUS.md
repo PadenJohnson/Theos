@@ -108,6 +108,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Films' and songs' files read in Bravo: MP4 and MOV first** (26 December; not tried
+  on a real computer): what's inside a film's file, as far as its packets, is to be one
+  program in Bravo with one piece of Rust that asks it; that's built, with MP4, MOV, M4A
+  and 3GP in it (584 lines of Rust's readers gone, 1,361 of Bravo). The kernel and the
+  Videos and Music program each carry it. Held to the Rust on 986 films, 9.4 million
+  packets, read for read; 987 damaged ones; 300 mistakes planted, 265 caught and 34 that
+  change nothing. A packet costs 6 millionths of a second where it cost 0.3 (not felt
+  for a film; a quarter of a Pi's core for a camera's unpacked sound, which is a sample
+  a packet: said in the notes). A camera's film opens at once where it took hundreds of
+  megabytes, and a damaged index is called damaged where it stopped the app. Left: MKV,
+  the sound files, AVI, the MPEG streams.
 - **A list of bytes kept in a register round a loop; numbers read out of bytes in one
   instruction** (26 December; not tried on a real computer): the compiler's item drawing
   a PDF's pages waited for. Machine code found a list again for every byte it read
@@ -1052,8 +1063,11 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    the devices' protocols (keyboards', mice's, touchpads' and controllers' reports done,
    24 December; left:
    Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
-   films' and songs' files (MP4, MKV, Ogg and the sound files, about 3,500 lines):
-   unpacking, not decoding. After those (22 December: Rust replaced entirely, "Decided"):
+   films' and songs' files (about 3,700 lines): unpacking, not decoding. Begun 26
+   December: the program, the one piece of Rust that asks it and the check, with MP4 and
+   MOV (584 lines); left, each a file beside it: MKV and WebM (595), the sound files
+   (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464), AVI (331), the MPEG streams
+   (772); and a camera's unpacked sound handed over a chunk at a time. After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
    part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
    second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its
