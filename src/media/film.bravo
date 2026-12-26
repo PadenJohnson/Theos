@@ -1,0 +1,85 @@
+-- What a film or a song file is read into, whichever kind of file it is: what its pictures
+-- and its sound are, and their packets, one at a time. (`src/media/mod.rs` has the same in
+-- Rust, for the decoders, which are Rust still.)
+
+use machine
+
+-- A film's pictures: how they're packed (0: some other way, `named`; 1: H.264 with its avcC
+-- record in `settings`; 2: H.264 with start codes; 3: HEVC with its hvcC record; 4: HEVC with
+-- start codes; 5: MPEG-4 part 2, with the headers kept outside the frames, if any; 6: H.263;
+-- 7: MPEG-1 or 2, with such headers; 8: Motion JPEG; 9: DivX 3; 10: VP8; 11: VP9; 12:
+-- Theora, with its three headers), how big they are, and how far round they're to be turned
+-- (degrees, clockwise).
+record Picture
+    codec: whole
+    settings: list of byte
+    named: text
+    wide: whole
+    tall: whole
+    turned: whole
+end
+
+-- Its sound: how it's packed (0: some other way, `named`; 1: AAC with its settings; 2: AAC
+-- with a header on every frame; 3: MPEG audio (MP3, MP2); 4: AC-3; 5: E-AC-3; 6: PCM, of so
+-- many `bits`, the highest byte first or not, numbers with a point or not; 7: Vorbis with its
+-- headers; 8: Opus with its head; 9: AMR (`big`: the wide kind); 10: DTS; 11: FLAC with its
+-- STREAMINFO; 12: Apple Lossless with its settings), how many samples a second, and how
+-- many channels.
+record Sound
+    codec: whole
+    settings: list of byte
+    named: text
+    bits: whole
+    big: truth
+    float: truth
+    rate: whole
+    channels: whole
+end
+
+-- A packet of pictures or of sound: when it's shown or heard (millionths of a second from
+-- the start; `timed` false: the file doesn't say), its bytes, and whether a picture can be
+-- made from it alone.
+record Packet
+    timed: truth
+    at: whole
+    data: list of byte
+    key: truth
+end
+
+function picture_of(codec: whole, settings: list of byte, named: text) returns Picture
+    return Picture(codec: codec, settings: settings, named: named, wide: 0, tall: 0, turned: 0)
+end
+
+function sound_of(codec: whole, settings: list of byte, named: text) returns Sound
+    return Sound(
+        codec: codec,
+        settings: settings,
+        named: named,
+        bits: 0,
+        big: false,
+        float: false,
+        rate: 0,
+        channels: 0,
+    )
+end
+
+function pcm(bits: whole, big: truth, float: truth) returns Sound
+    return Sound(
+        codec: 6,
+        settings: [],
+        named: "",
+        bits: bits,
+        big: big,
+        float: float,
+        rate: 0,
+        channels: 0,
+    )
+end
+
+-- One whole number divided by another above nought, the way Rust divides: towards nought.
+function over(a: whole, b: whole) returns whole
+    if a < 0 then
+        return 0 - (0 - a) div b
+    end
+    return a div b
+end

@@ -1,0 +1,103 @@
+-- Films' and songs' files read for whoever plays them: what a file's pictures and sound are,
+-- and its packets, one at a time, from wherever in it. The decoders are Rust still
+-- (`src/media`); this is what's inside the files, which was Rust until 26 December 2026
+-- (`tools/bravotest media` holds each kind of file to the Rust that read it). It reads the
+-- file itself, by `drive`'s word, which whoever asks answers (`src/media/told.rs`).
+--
+-- The kinds of file so far: MP4, MOV, M4V and 3GP (`mp4.bravo`).
+
+use machine
+use drive
+use "film"
+use "mp4"
+
+-- A film or a song open: which kind of file (1: MP4 and its like), how long it lasts in
+-- thousandths of a second, its pictures and its sound if it has them, and where each is
+-- being read.
+record Film
+    kind: whole
+    lasts: whole
+    seen: truth
+    picture: Picture
+    heard: truth
+    sound: Sound
+    v: Cursor
+    a: Cursor
+end
+
+-- An MP4's index with every sample of its two tracks written out (`rows`), for the Video
+-- Editor, which goes to and fro among them.
+record Indexed
+    movie: Movie
+    picture_rows: list of byte
+    sound_rows: list of byte
+end
+
+-- An MP4 file opened (so many bytes long).
+function mp4_opened(size: whole) returns Film can fail
+    let m = try movie(size)
+    -- (Every picture is gone through once as a film is opened, for the key pictures' times.
+    -- More of them than a week of film has is a damaged index's doing: the Rust wrote them
+    -- all out and ran out of memory.)
+    if m.seen and m.picture.table.many > 20000000 then
+        fail "Video index too big"
+    end
+    var f = Film(
+        kind: 1,
+        lasts: lasts(m),
+        seen: m.seen,
+        picture: picture_of(0, [], ""),
+        heard: m.heard,
+        sound: sound_of(0, [], ""),
+        v: no_cursor(),
+        a: no_cursor(),
+    )
+    if m.seen then
+        f.picture = pictures(m.picture)
+        f.v = cursor(m.picture)
+    end
+    if m.heard then
+        f.sound = sounds(m.sound)
+        f.a = cursor(m.sound)
+    end
+    return f
+end
+
+-- The same with every sample written out.
+function mp4_indexed(size: whole) returns Indexed can fail
+    let m = try movie(size)
+    return Indexed(movie: m, picture_rows: rows(m.picture.table), sound_rows: rows(m.sound.table))
+end
+
+-- The next packet of pictures, and of sound (nothing: there are no more).
+function next_video(change f: Film) returns maybe Packet
+    return following(change f.v)
+end
+
+function next_audio(change f: Film) returns maybe Packet
+    return following(change f.a)
+end
+
+-- The pictures put at the key picture at a time (millionths of a second) or before it, as
+-- near as the file allows: when that one is shown.
+function seek_video(change f: Film, us: whole) returns whole
+    return sought(change f.v, us)
+end
+
+-- The sound put at a time.
+function seek_audio(change f: Film, us: whole)
+    sought_sound(change f.a, us)
+end
+
+-- When the key picture at a time or before it is shown, with nothing read (nothing: the
+-- file has no list of them).
+function key_before(f: Film, us: whole) returns maybe whole
+    if not f.v.there then
+        return nothing
+    end
+    let k = key_at(f.v, us)
+    if k is 0 then
+        return nothing
+    end
+    return nth(f.v.key_times, k - 1)
+end

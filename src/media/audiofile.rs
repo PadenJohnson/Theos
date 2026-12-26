@@ -1244,6 +1244,51 @@ impl Demux for PcmFile {
 
 // ---- CAF (Apple's Core Audio Format) -----------------------------------------------------------
 
+/// The ES descriptor in an esds box: (object type, decoder-specific info).
+fn esds(d: &[u8]) -> Option<(u8, Vec<u8>)> {
+    let mut p = 4;
+    let mut obj = 0;
+    let len_at = |p: &mut usize| -> usize {
+        let mut n = 0;
+        for _ in 0..4 {
+            let Some(&b) = d.get(*p) else { break };
+            *p += 1;
+            n = (n << 7) | (b & 0x7F) as usize;
+            if b & 0x80 == 0 {
+                break;
+            }
+        }
+        n
+    };
+    while p + 2 <= d.len() {
+        let tag = d[p];
+        p += 1;
+        let len = len_at(&mut p);
+        match tag {
+            0x03 => {
+                let flags = *d.get(p + 2)?;
+                p += 3;
+                if flags & 0x80 != 0 {
+                    p += 2;
+                }
+                if flags & 0x40 != 0 {
+                    p += 1 + *d.get(p)? as usize;
+                }
+                if flags & 0x20 != 0 {
+                    p += 2;
+                }
+            }
+            0x04 => {
+                obj = *d.get(p)?;
+                p += 13;
+            }
+            0x05 => return Some((obj, d.get(p..p + len)?.to_vec())),
+            _ => p += len,
+        }
+    }
+    (obj != 0).then(|| (obj, Vec::new()))
+}
+
 /// A .caf file of packets (Apple Lossless, AAC, MP3), found through its packet table.
 struct CafFile {
     info: Info,
@@ -1305,7 +1350,7 @@ impl CafFile {
             b"aac " => {
                 let mut es = vec![0u8; 4];
                 es.extend_from_slice(&cookie);
-                match super::mp4::esds(&es) {
+                match esds(&es) {
                     Some((0x40 | 0x66 | 0x67 | 0x68, asc)) if !asc.is_empty() => ACodec::Aac { asc },
                     _ => return Err(String::from("This AAC sound file's settings can't be read")),
                 }

@@ -41,6 +41,7 @@ mod edid;
 mod bravo;
 #[allow(dead_code)]
 mod game;
+mod mediapart;
 mod partrun;
 mod parts;
 mod places;

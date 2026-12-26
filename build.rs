@@ -35,6 +35,8 @@ fn main() {
     let carried = std::fs::read_to_string(format!("{dir}/src/parts.rs")).unwrap_or_default();
     let mut sources: Vec<String> = carried.lines().filter_map(|l| l.strip_prefix("part!(")?.split('"').nth(1)).map(|name| format!("{dir}/src/parts/{name}.bravo")).collect();
     sources.push(format!("{dir}/src/pdf/pdf.bravo"));
+    // (And the films' and songs': the kernel carries it, and so does each app that reads them.)
+    sources.push(format!("{dir}/src/media/media.bravo"));
     let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).status();
     match made {
         Ok(s) if s.success() => {}
@@ -49,7 +51,8 @@ fn main() {
     let out = format!("{dir}/target/apps");
     let mut cargo = Command::new(env::var("CARGO").unwrap_or_else(|_| String::from("cargo")));
     cargo.current_dir(format!("{dir}/apps")).args(["build", "--release", "--target", &target, "--target-dir", &out]);
-    // (The docs program carries one in Bravo made ready too: its PDF reader's.)
+    // (The docs program carries one in Bravo made ready too, its PDF reader's, and the apps'
+    // library the films' and songs'.)
     cargo.env("THEOS_PARTS", &parts);
     for v in ["CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"] {
         cargo.env_remove(v);

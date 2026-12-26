@@ -1,0 +1,1173 @@
+-- MP4, MOV, M4V and 3GP files (phones, cameras, iTunes): the index of a film ("moov") read
+-- into its picture track and its sound track, every picture and sound format it might hold
+-- recognised, and each track's packets given one at a time, from wherever in the film.
+--
+-- Step for step as Theos's Rust did it until 26 December 2026 (`src/video/mp4read.rs` and
+-- `src/media/mp4.rs`; `tools/bravotest media` holds it to them), but for one thing: the Rust
+-- wrote out where every sample is as the film was opened, 32 bytes a sample; here the
+-- tables stay as they lie in the file, and a sample is found in them when it's wanted.
+
+use machine
+use drive
+use "film"
+
+-- A box: its kind (four letters, as a number), and where what's in it begins and ends
+-- (counted from 0).
+record Box
+    kind: whole
+    first: whole
+    past: whole
+end
+
+-- A track's samples, as its tables say. How many there are. Their sizes: one for all
+-- (`sized` 1: `fixed`), four bytes each from byte 12 of `sizes` (2), or `bits` each (4, 8 or
+-- 16) from there (3). Where each chunk begins in the file (`chunks`, from byte 8: four bytes
+-- each, eight if `long`) and how many samples come before each (`before`, with how many
+-- there are in all after the last). Their times: runs of samples a step apart, where each
+-- run begins, the time there and its step; how many samples the runs are for (`timed`), the
+-- time after them and the step from there on. How much later than its time each is shown:
+-- runs likewise (`lated`: how many they're for). And the pictures that can be made alone:
+-- all of them, or those whose numbers are listed (`keys`, as they lie, with the highest
+-- number so far at each in `top`). Each row of numbers is kept eight bytes a number
+-- (`nth`), so that whoever holds an open film has a few rows of bytes to hold, not hundreds
+-- of thousands of numbers.
+record Table
+    many: whole
+    sized: whole
+    fixed: whole
+    bits: whole
+    sizes: list of byte
+    chunks: list of byte
+    long: truth
+    before: list of byte
+    run_at: list of byte
+    run_time: list of byte
+    run_step: list of byte
+    timed: whole
+    time_after: whole
+    step_after: whole
+    late_at: list of byte
+    late: list of byte
+    lated: whole
+    all_keys: truth
+    keys: list of byte
+    top: list of byte
+end
+
+-- A track: pictures or sound; how it's packed, as far as this reader goes (0: `named`, its
+-- sample entry's four letters; 1: H.264, with its avcC record; 2: AAC, with its settings);
+-- how many of its units of time make a second, and how many it lasts; a picture's size and
+-- how far round it's turned; sound's channels and samples a second; the sample entry's four
+-- letters and the boxes inside it; where its edit list starts playing it, if it has one; and
+-- its samples.
+record Track
+    video: truth
+    codec: whole
+    settings: list of byte
+    named: text
+    timescale: whole
+    duration: whole
+    wide: whole
+    tall: whole
+    channels: whole
+    rate: whole
+    turned: whole
+    fourcc: whole
+    kids: list of byte
+    edited: truth
+    edit: whole
+    table: Table
+end
+
+-- A film's two tracks.
+record Movie
+    seen: truth
+    picture: Track
+    heard: truth
+    sound: Track
+end
+
+-- Where one track is being read: its samples, its units of time in a second, its time
+-- nought, the sample that comes next, and (pictures) when each key picture is shown and
+-- which sample it is. And the sample whose place in the file was worked out last for the
+-- one after (`placed`; -1: none), with that place: samples read one after another needn't
+-- each be found from their chunk's beginning.
+record Cursor
+    there: truth
+    video: truth
+    table: Table
+    timescale: whole
+    zero: whole
+    next: whole
+    key_times: list of byte
+    key_at: list of byte
+    placed: whole
+    place: whole
+end
+
+-- An ES descriptor: the kind of thing it describes, and the decoder's own settings.
+record Described
+    kind: whole
+    settings: list of byte
+end
+
+function be16(b: list of byte, o: whole) returns whole
+    return unsigned_big(b, o + 1, 2)
+end
+
+function be32(b: list of byte, o: whole) returns whole
+    return unsigned_big(b, o + 1, 4)
+end
+
+function be64(b: list of byte, o: whole) returns whole
+    return unsigned_big(b, o + 1, 8)
+end
+
+-- Four letters as the number a box's kind is.
+function four(letters: text) returns whole
+    return unsigned_big(bytes_of_text(letters), 1, 4)
+end
+
+-- The number again as its four letters.
+function lettered(kind: whole) returns text
+    return text_at(bytes_of_big(kind, 4), 1, 4)
+end
+
+-- Thirty-two bits as a number with a sign.
+function signed32(n: whole) returns whole
+    if n >= 2147483648 then
+        return n - 4294967296
+    end
+    return n
+end
+
+-- The boxes in some bytes, one after another.
+function boxes(d: list of byte) returns list of Box
+    var out: list of Box = []
+    let n = count(d)
+    var p = 0
+    while p + 8 <= n
+        var long = be32(d, p)
+        let kind = be32(d, p + 4)
+        var head = 8
+        if long is 1 and p + 16 <= n then
+            long = be64(d, p + 8)
+            head = 16
+        else if long is 0 then
+            long = n - p
+        end
+        if long < head or p + long > n then
+            leave
+        end
+        add(change out, Box(kind: kind, first: p + head, past: p + long))
+        p = p + long
+    end
+    return out
+end
+
+-- What's in the first box of a kind.
+function found(d: list of byte, kind: whole) returns maybe list of byte
+    for each b in boxes(d)
+        if b.kind is kind then
+            return bytes_at(d, b.first + 1, b.past - b.first)
+        end
+    end
+    return nothing
+end
+
+-- The bytes from a place on (none, if there aren't so many).
+function onward(d: list of byte, o: whole) returns list of byte
+    if o > count(d) then
+        return []
+    end
+    return bytes_at(d, o + 1, count(d) - o)
+end
+
+-- An MPEG-4 descriptor's length (one to four bytes, seven bits each).
+function described_long(d: list of byte, change p: whole) returns whole
+    var n = 0
+    repeat 4 times
+        if p >= count(d) then
+            leave
+        end
+        let b = d[p + 1]
+        p = p + 1
+        n = bits_or(shift_left(n, 7), bits_and(b, 127))
+        if bits_and(b, 128) is 0 then
+            leave
+        end
+    end
+    return n
+end
+
+-- The ES descriptor in an "esds" box: what kind of thing it describes, and the decoder's
+-- own settings (none: there are none; nothing: it can't be followed).
+function described(d: list of byte) returns maybe Described
+    let n = count(d)
+    var p = 4
+    var kind = 0
+    while p + 2 <= n
+        let tag = d[p + 1]
+        p = p + 1
+        let long = described_long(d, change p)
+        if tag is 3 then
+            if p + 2 >= n then
+                return nothing
+            end
+            let flags = d[p + 3]
+            p = p + 3
+            if bits_and(flags, 128) is not 0 then
+                p = p + 2
+            end
+            if bits_and(flags, 64) is not 0 then
+                if p >= n then
+                    return nothing
+                end
+                p = p + 1 + d[p + 1]
+            end
+            if bits_and(flags, 32) is not 0 then
+                p = p + 2
+            end
+        else if tag is 4 then
+            if p >= n then
+                return nothing
+            end
+            kind = d[p + 1]
+            p = p + 13
+        else if tag is 5 then
+            if p + long > n then
+                return nothing
+            end
+            return Described(kind: kind, settings: bytes_at(d, p + 1, long))
+        else
+            p = p + long
+        end
+    end
+    if kind is 0 then
+        return nothing
+    end
+    return Described(kind: kind, settings: [])
+end
+
+-- The decoder's settings alone (an AAC track's AudioSpecificConfig), whatever kind of thing
+-- is described.
+function settings_in(d: list of byte) returns maybe list of byte
+    let n = count(d)
+    var p = 4
+    while p + 2 <= n
+        let tag = d[p + 1]
+        p = p + 1
+        let long = described_long(d, change p)
+        if tag is 3 then
+            if p + 2 >= n then
+                return nothing
+            end
+            let flags = d[p + 3]
+            p = p + 3
+            if bits_and(flags, 128) is not 0 then
+                p = p + 2
+            end
+            if bits_and(flags, 64) is not 0 then
+                if p >= n then
+                    return nothing
+                end
+                p = p + 1 + d[p + 1]
+            end
+            if bits_and(flags, 32) is not 0 then
+                p = p + 2
+            end
+        else if tag is 4 then
+            p = p + 13
+        else if tag is 5 then
+            if p + long > n then
+                return nothing
+            end
+            return bytes_at(d, p + 1, long)
+        else
+            p = p + long
+        end
+    end
+    return nothing
+end
+
+-- The "esds" box among a sample entry's boxes, or inside its "wave" box (old QuickTime).
+function esds_in(kids: list of byte) returns maybe list of byte
+    if have e = found(kids, four("esds")) then
+        return e
+    end
+    if have w = found(kids, four("wave")) then
+        return found(w, four("esds"))
+    end
+    return nothing
+end
+
+-- Where a track's edit list starts playing it: the media time of the first edit that plays
+-- something (empty edits, -1, are passed over).
+function edit_start(t: list of byte) returns maybe whole
+    if have edts = found(t, four("edts")) then
+        if have elst = found(edts, four("elst")) then
+            if count(elst) is 0 then
+                return nothing
+            end
+            let wide = elst[1] is 1
+            let n = be32(elst, 4)
+            var room = 12
+            if wide then
+                room = 20
+            end
+            for k from 0 to min(n, 16) - 1
+                let o = 8 + k * room
+                var media = 0
+                if wide then
+                    media = be64(elst, o + 8)
+                else
+                    media = signed32(be32(elst, o + 4))
+                end
+                if count(elst) < o + room then
+                    return nothing
+                end
+                if media >= 0 then
+                    return media
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+-- The size of a sample, from the sizes as they lie.
+function size_in(sizes: list of byte, sized: whole, fixed: whole, bits: whole, i: whole) returns whole
+    if sized is 1 then
+        return fixed
+    end
+    if sized is 2 then
+        return unsigned_big(sizes, 13 + i * 4, 4)
+    end
+    if bits is 4 then
+        let b = sizes[13 + i div 2]
+        if i mod 2 is 0 then
+            return b div 16
+        end
+        return b mod 16
+    end
+    if bits is 8 then
+        return sizes[13 + i]
+    end
+    return unsigned_big(sizes, 13 + i * 2, 2)
+end
+
+function size_of(t: Table, i: whole) returns whole
+    return size_in(t.sizes, t.sized, t.fixed, t.bits, i)
+end
+
+-- The last of a list's numbers that's no more than `i` (which of them it is, from 1): the
+-- list goes up, and its first is nought.
+-- How many numbers a row holds (eight bytes each, the lowest first); the one at a place
+-- (from 0); and one more added.
+function how_many(row: list of byte) returns whole
+    return count(row) div 8
+end
+
+function nth(row: list of byte, i: whole) returns whole
+    return unsigned(row, i * 8 + 1, 8)
+end
+
+-- A whole number's lowest bytes added to a list, the lowest first.
+function put(change out: list of byte, v: whole, long: whole)
+    for k from 0 to long - 1
+        add(change out, low_bits(shift_down(v, 8 * k), 8))
+    end
+end
+
+-- The last of a row's numbers that's no more than `i` (which of them it is, from 0): the
+-- row goes up, and its first is nought.
+function run_of(starts: list of byte, i: whole) returns whole
+    var lo = 0
+    var hi = how_many(starts) - 1
+    while lo < hi
+        let mid = (lo + hi + 1) div 2
+        if nth(starts, mid) <= i then
+            lo = mid
+        else
+            hi = mid - 1
+        end
+    end
+    return lo
+end
+
+-- A sample's time: the steps of all before it summed.
+function time_of(t: Table, i: whole) returns whole
+    if i >= t.timed then
+        return t.time_after + (i - t.timed) * t.step_after
+    end
+    let r = run_of(t.run_at, i)
+    return nth(t.run_time, r) + (i - nth(t.run_at, r)) * nth(t.run_step, r)
+end
+
+-- How much later than its time it's shown.
+function late_of(t: Table, i: whole) returns whole
+    if i >= t.lated then
+        return 0
+    end
+    return nth(t.late, run_of(t.late_at, i))
+end
+
+-- Whether a picture can be made from it alone: all can where none are listed; else the first
+-- number listed that's its own or past it has to be its own.
+function is_key(t: Table, i: whole) returns truth
+    if t.all_keys then
+        return true
+    end
+    let top = t.top
+    var lo = 0
+    var hi = how_many(top)
+    while lo < hi
+        let mid = (lo + hi) div 2
+        if nth(top, mid) >= i + 1 then
+            hi = mid
+        else
+            lo = mid + 1
+        end
+    end
+    return lo < how_many(top) and nth(t.keys, lo) is i + 1
+end
+
+-- Where a chunk begins in the file (which chunk, from 0).
+function chunk_place(t: Table, c: whole) returns whole
+    let chunks = t.chunks
+    if t.long then
+        return unsigned_big(chunks, 9 + c * 8, 8)
+    end
+    return unsigned_big(chunks, 9 + c * 4, 4)
+end
+
+-- Where it lies in the file: where its chunk begins, past the samples before it there.
+function place_of(t: Table, i: whole) returns whole
+    let c = run_of(t.before, i)
+    let first = nth(t.before, c)
+    let place = chunk_place(t, c)
+    if t.sized is 1 then
+        return place + (i - first) * t.fixed
+    end
+    var past = place
+    let sizes = t.sizes
+    for k from first to i - 1
+        past = past + size_in(sizes, t.sized, 0, t.bits, k)
+    end
+    return past
+end
+
+-- A track's sample tables ("stbl"), with what finding a sample in them takes. Every number
+-- the tables say they have has to be there.
+function tabled(stbl: list of byte) returns Table
+    var t = Table(
+        many: 0,
+        sized: 0,
+        fixed: 0,
+        bits: 0,
+        sizes: [],
+        chunks: [],
+        long: false,
+        before: [],
+        run_at: [],
+        run_time: [],
+        run_step: [],
+        timed: 0,
+        time_after: 0,
+        step_after: 1,
+        late_at: [],
+        late: [],
+        lated: 0,
+        all_keys: true,
+        keys: [],
+        top: [],
+    )
+    var sizes = 0
+    if have stsz = found(stbl, four("stsz")) then
+        t.fixed = be32(stsz, 4)
+        let n = be32(stsz, 8)
+        if t.fixed is not 0 then
+            t.sized = 1
+            sizes = n
+        else
+            t.sized = 2
+            sizes = min(n, (count(stsz) - 12) div 4)
+            t.sizes = stsz
+        end
+    else
+        if have stz2 = found(stbl, four("stz2")) then
+            t.sized = 3
+            t.bits = stz2[8]
+            sizes = be32(stz2, 8)
+            t.sizes = stz2
+            if sizes > 0 and size_of(t, sizes - 1) < 0 then
+                return t
+            end
+        else
+            return t
+        end
+    end
+    var chunks = 0
+    if have stco = found(stbl, four("stco")) then
+        chunks = be32(stco, 4)
+        t.chunks = stco
+        if chunks > 0 and be32(stco, 4 + chunks * 4) < 0 then
+            return t
+        end
+    else
+        if have co64 = found(stbl, four("co64")) then
+            chunks = be32(co64, 4)
+            t.chunks = co64
+            t.long = true
+            if chunks > 0 and be64(co64, chunks * 8) is 0 and chunks < 0 then
+                return t
+            end
+        else
+            return t
+        end
+    end
+    -- How many samples each chunk has: what the last of the "stsc" entries that begins at
+    -- that chunk or before says (one, with none).
+    var firsts: list of whole = []
+    var pers: list of whole = []
+    var rising = true
+    if have stsc = found(stbl, four("stsc")) then
+        let n = be32(stsc, 4)
+        for i from 0 to n - 1
+            add(change firsts, be32(stsc, 8 + i * 12))
+            add(change pers, be32(stsc, 12 + i * 12))
+            if i > 0 and firsts[i + 1] < firsts[i] then
+                rising = false
+            end
+        end
+    end
+    var before: list of byte = []
+    var si = 0
+    var j = 0
+    for c from 1 to chunks
+        var per = 1
+        if rising then
+            while j < count(firsts) and firsts[j + 1] <= c
+                j = j + 1
+            end
+            if j > 0 then
+                per = pers[j]
+            end
+        else
+            var k = count(firsts)
+            while k > 0 and firsts[k] > c
+                k = k - 1
+            end
+            if k > 0 then
+                per = pers[k]
+            end
+        end
+        put(change before, si, 8)
+        si = min(sizes, si + per)
+    end
+    put(change before, si, 8)
+    t.before = before
+    t.many = si
+    -- The steps between samples' times, in runs (each run for no more samples than there are
+    -- sizes, and one).
+    var run_at: list of byte = []
+    var run_time: list of byte = []
+    var run_step: list of byte = []
+    var at = 0
+    var passed = 0
+    var step_after = 1
+    if have stts = found(stbl, four("stts")) then
+        let n = be32(stts, 4)
+        for i from 0 to n - 1
+            let many = min(be32(stts, 8 + i * 8), sizes + 1)
+            let apart = be32(stts, 12 + i * 8)
+            if many > 0 then
+                put(change run_at, at, 8)
+                put(change run_time, passed, 8)
+                put(change run_step, apart, 8)
+                at = at + many
+                passed = passed + many * apart
+                step_after = apart
+            end
+        end
+    end
+    t.run_at = run_at
+    t.run_time = run_time
+    t.run_step = run_step
+    t.timed = at
+    t.time_after = passed
+    t.step_after = step_after
+    var late_at: list of byte = []
+    var late: list of byte = []
+    var lated = 0
+    if have ctts = found(stbl, four("ctts")) then
+        let n = be32(ctts, 4)
+        for i from 0 to n - 1
+            let many = min(be32(ctts, 8 + i * 8), sizes + 1)
+            let by = signed32(be32(ctts, 12 + i * 8))
+            if many > 0 then
+                put(change late_at, lated, 8)
+                put(change late, by, 8)
+                lated = lated + many
+            end
+        end
+    end
+    t.late_at = late_at
+    t.late = late
+    t.lated = lated
+    if have stss = found(stbl, four("stss")) then
+        var keys: list of byte = []
+        var top: list of byte = []
+        var most = 0
+        let n = be32(stss, 4)
+        for i from 0 to n - 1
+            let k = be32(stss, 8 + i * 4)
+            most = max(most, k)
+            put(change keys, k, 8)
+            put(change top, most, 8)
+        end
+        t.all_keys = false
+        t.keys = keys
+        t.top = top
+    end
+    return t
+end
+
+function no_table() returns Table
+    return Table(
+        many: 0,
+        sized: 0,
+        fixed: 0,
+        bits: 0,
+        sizes: [],
+        chunks: [],
+        long: false,
+        before: [],
+        run_at: [],
+        run_time: [],
+        run_step: [],
+        timed: 0,
+        time_after: 0,
+        step_after: 1,
+        late_at: [],
+        late: [],
+        lated: 0,
+        all_keys: true,
+        keys: [],
+        top: [],
+    )
+end
+
+function no_track() returns Track
+    return Track(
+        video: false,
+        codec: 0,
+        settings: [],
+        named: "",
+        timescale: 1,
+        duration: 0,
+        wide: 0,
+        tall: 0,
+        channels: 0,
+        rate: 0,
+        turned: 0,
+        fourcc: 0,
+        kids: [],
+        edited: false,
+        edit: 0,
+        table: no_table(),
+    )
+end
+
+-- A track ("trak"): nothing if it's neither pictures nor sound, or hasn't what one needs.
+function track(t: list of byte) returns maybe Track
+    if have mdia = found(t, four("mdia")) then
+        if have hdlr = found(mdia, four("hdlr")) then
+            if count(hdlr) < 12 then
+                return nothing
+            end
+            let kind = be32(hdlr, 8)
+            let video = kind is four("vide")
+            if not video and kind is not four("soun") then
+                return nothing
+            end
+            if have mdhd = found(mdia, four("mdhd")) then
+                var timescale = 0
+                var duration = 0
+                if mdhd[1] is 1 then
+                    timescale = be32(mdhd, 20)
+                    duration = be64(mdhd, 24)
+                else
+                    timescale = be32(mdhd, 12)
+                    duration = be32(mdhd, 16)
+                end
+                var turned = 0
+                if have tkhd = found(t, four("tkhd")) then
+                    var m = 40
+                    if tkhd[1] is 1 then
+                        m = 48
+                    end
+                    if count(tkhd) >= m + 36 then
+                        let a = signed32(be32(tkhd, m))
+                        let b = signed32(be32(tkhd, m + 4))
+                        if a is 0 and b is 65536 then
+                            turned = 90
+                        else if a is -65536 and b is 0 then
+                            turned = 180
+                        else if a is 0 and b is -65536 then
+                            turned = 270
+                        end
+                    end
+                end
+                if have minf = found(mdia, four("minf")) then
+                    if have stbl = found(minf, four("stbl")) then
+                        if have stsd = found(stbl, four("stsd")) then
+                            if count(stsd) < 8 then
+                                return nothing
+                            end
+                            let entries = onward(stsd, 8)
+                            let within = boxes(entries)
+                            if count(within) is 0 then
+                                return nothing
+                            end
+                            let entry = within[1]
+                            let e = bytes_at(entries, entry.first + 1, entry.past - entry.first)
+                            var tr = no_track()
+                            tr.video = video
+                            tr.named = lettered(entry.kind)
+                            tr.timescale = max(timescale, 1)
+                            tr.duration = duration
+                            tr.turned = turned
+                            tr.fourcc = entry.kind
+                            if have edit = edit_start(t) then
+                                tr.edited = true
+                                tr.edit = edit
+                            end
+                            if video then
+                                if count(e) >= 78 then
+                                    tr.wide = be16(e, 24)
+                                    tr.tall = be16(e, 26)
+                                end
+                                tr.kids = onward(e, 78)
+                                if entry.kind is four("avc1") or entry.kind is four("avc3") then
+                                    if have avcc = found(tr.kids, four("avcC")) then
+                                        tr.codec = 1
+                                        tr.settings = avcc
+                                    end
+                                end
+                            else if count(e) >= 28 then
+                                let version = be16(e, 8)
+                                tr.channels = be16(e, 16)
+                                tr.rate = shift_down(be32(e, 24), 16)
+                                var past = 28
+                                if version is 1 then
+                                    past = 28 + 16
+                                else if version is 2 then
+                                    past = 28 + 36
+                                end
+                                tr.kids = onward(e, past)
+                                if entry.kind is four("mp4a") then
+                                    if have esds = esds_in(tr.kids) then
+                                        if have settings = settings_in(esds) then
+                                            tr.codec = 2
+                                            tr.settings = settings
+                                        end
+                                    end
+                                end
+                            end
+                            tr.table = tabled(stbl)
+                            return tr
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+-- The "moov" box, wherever it is at the top of the file, read into the film's first track of
+-- pictures and its first of sound.
+function movie(size: whole) returns Movie can fail
+    var pos = 0
+    var moov: maybe list of byte = nothing
+    while pos + 8 <= size
+        if have h = read_drive(pos, 16) then
+            if count(h) < 8 then
+                leave
+            end
+            var long = be32(h, 0)
+            let kind = be32(h, 4)
+            var head = 8
+            if long is 1 and count(h) >= 16 then
+                long = be64(h, 8)
+                head = 16
+            else if long is 0 then
+                long = size - pos
+            end
+            if long < head then
+                fail "Damaged video file"
+            end
+            if kind is four("moov") then
+                if long > 268435456 then
+                    fail "Video index too big"
+                end
+                moov = read_drive(pos + head, long - head)
+                leave
+            end
+            pos = pos + long
+        else
+            fail "Can't read the file"
+        end
+    end
+    if have index = moov then
+        var m = Movie(seen: false, picture: no_track(), heard: false, sound: no_track())
+        for each b in boxes(index)
+            if b.kind is four("trak") then
+                if have t = track(bytes_at(index, b.first + 1, b.past - b.first)) then
+                    if t.video and not m.seen then
+                        m.seen = true
+                        m.picture = t
+                    else if not t.video and not m.heard then
+                        m.heard = true
+                        m.sound = t
+                    end
+                end
+            end
+        end
+        if not m.seen and not m.heard then
+            fail "No pictures or sound in this file"
+        end
+        return m
+    end
+    fail "Not an MP4 video (or not finished recording)"
+end
+
+-- How long a film lasts, in thousandths of a second: its pictures, or else its sound.
+function lasts(m: Movie) returns whole
+    if m.seen then
+        return m.picture.duration * 1000 div max(m.picture.timescale, 1)
+    end
+    if m.heard then
+        return m.sound.duration * 1000 div max(m.sound.timescale, 1)
+    end
+    return 0
+end
+
+-- Every sample of a track written out, 25 bytes each, the lowest byte of each number first:
+-- where it lies in the file (8), its size (4), its time (8), how much later it's shown (4,
+-- with a sign), and whether it's a key picture (1). For whoever wants them all at once (the
+-- Video Editor does).
+function rows(t: Table) returns list of byte
+    var out: list of byte = []
+    let sizes = t.sizes
+    for c from 0 to how_many(t.before) - 2
+        var place = chunk_place(t, c)
+        for i from nth(t.before, c) to nth(t.before, c + 1) - 1
+            let long = size_in(sizes, t.sized, t.fixed, t.bits, i)
+            put(change out, place, 8)
+            put(change out, long, 4)
+            put(change out, time_of(t, i), 8)
+            put(change out, late_of(t, i), 4)
+            if is_key(t, i) then
+                add(change out, 1)
+            else
+                add(change out, 0)
+            end
+            place = place + long
+        end
+    end
+    return out
+end
+
+-- When a sample is shown or heard, in millionths of a second from the track's time nought.
+function stamp(c: Cursor, i: whole) returns whole
+    var t = time_of(c.table, i)
+    if c.video then
+        t = t + late_of(c.table, i)
+    end
+    return over((t - c.zero) * 1000000, c.timescale)
+end
+
+function no_cursor() returns Cursor
+    return Cursor(
+        there: false,
+        video: false,
+        table: no_table(),
+        timescale: 1,
+        zero: 0,
+        next: 0,
+        key_times: [],
+        key_at: [],
+        placed: -1,
+        place: 0,
+    )
+end
+
+-- A track about to be read from its beginning. Pictures: time nought is when the first one
+-- is shown, and the key pictures are listed, each with when it's shown. Sound: time nought
+-- is where its edit list starts it (past what the encoder put in first), else its first
+-- sample's.
+function cursor(t: Track) returns Cursor
+    var c = Cursor(
+        there: true,
+        video: t.video,
+        table: t.table,
+        timescale: max(t.timescale, 1),
+        zero: 0,
+        next: 0,
+        key_times: [],
+        key_at: [],
+        placed: -1,
+        place: 0,
+    )
+    let table = t.table
+    if not t.video then
+        if t.edited then
+            c.zero = t.edit
+        end
+        return c
+    end
+    var raw: list of whole = []
+    var at: list of byte = []
+    var zero = 0
+    for i from 0 to table.many - 1
+        let shown = time_of(table, i) + late_of(table, i)
+        if i is 0 or shown < zero then
+            zero = shown
+        end
+        if is_key(table, i) then
+            add(change raw, shown)
+            put(change at, i, 8)
+        end
+    end
+    c.zero = zero
+    if count(at) is 0 and table.many > 0 then
+        add(change raw, time_of(table, 0) + late_of(table, 0))
+        put(change at, 0, 8)
+    end
+    var times: list of byte = []
+    for each shown in raw
+        put(change times, over((shown - zero) * 1000000, c.timescale), 8)
+    end
+    c.key_times = times
+    c.key_at = at
+    return c
+end
+
+-- The next packet of a track, and the track moved on past it.
+function following(change c: Cursor) returns maybe Packet
+    if not c.there then
+        return nothing
+    end
+    let i = c.next
+    if i >= c.table.many then
+        return nothing
+    end
+    c.next = i + 1
+    var place = c.place
+    if c.placed is not i then
+        place = place_of(c.table, i)
+    end
+    let long = size_of(c.table, i)
+    -- (The one after lies straight after it, if it's in the same chunk.)
+    let chunk = run_of(c.table.before, i)
+    if i + 1 < nth(c.table.before, chunk + 1) then
+        c.placed = i + 1
+        c.place = place + long
+    else
+        c.placed = -1
+    end
+    let data = read_drive(place, long) or else []
+    return Packet(timed: true, at: stamp(c, i), data: data, key: is_key(c.table, i))
+end
+
+-- The last key picture shown at a time or before it (which of the list, from 1; 0: there's
+-- none listed). Found by halving, as Rust's `partition_point` halves.
+function key_at(c: Cursor, us: whole) returns whole
+    let times = c.key_times
+    var size = how_many(times)
+    if size is 0 then
+        return 0
+    end
+    var base = 0
+    while size > 1
+        let half = size div 2
+        let mid = base + half
+        if nth(times, mid) <= us then
+            base = mid
+        end
+        size = size - half
+    end
+    var past = base
+    if nth(times, base) <= us then
+        past = base + 1
+    end
+    return max(past, 1)
+end
+
+-- A track of pictures put at the key picture at a time or before it: when that one is shown.
+function sought(change c: Cursor, us: whole) returns whole
+    if not c.there then
+        return 0
+    end
+    let k = key_at(c, us)
+    if k is 0 then
+        return 0
+    end
+    c.next = nth(c.key_at, k - 1)
+    return nth(c.key_times, k - 1)
+end
+
+-- A track of sound put at the packet a time falls in (they're in the order of their times).
+function sought_sound(change c: Cursor, us: whole)
+    if c.there then
+        var lo = 0
+        var hi = c.table.many
+        while lo < hi
+            let mid = (lo + hi) div 2
+            if stamp(c, mid) <= us then
+                lo = mid + 1
+            else
+                hi = mid
+            end
+        end
+        c.next = max(lo - 1, 0)
+    end
+end
+
+-- What a film's pictures are, from its track.
+function pictures(t: Track) returns Picture
+    var p = picture_of(0, [], t.named)
+    p.wide = t.wide
+    p.tall = t.tall
+    p.turned = t.turned
+    if t.codec is 1 then
+        p.codec = 1
+        p.settings = t.settings
+        return p
+    end
+    let f = t.fourcc
+    if f is four("hvc1") or f is four("hev1") then
+        p.codec = 4
+        if have hvcc = found(t.kids, four("hvcC")) then
+            p.codec = 3
+            p.settings = hvcc
+        end
+    else if f is four("mp4v") then
+        p.codec = 5
+        if have e = found(t.kids, four("esds")) then
+            if have d = described(e) then
+                if d.kind is 32 then
+                    p.settings = d.settings
+                else if (d.kind >= 96 and d.kind <= 101) or d.kind is 106 then
+                    p.codec = 7
+                    p.settings = d.settings
+                else if d.kind is 108 then
+                    p.codec = 8
+                end
+            end
+        end
+    else if f is four("s263") or f is four("h263") or f is four("H263") then
+        p.codec = 6
+    else if f is four("jpeg") or f is four("mjpa") or f is four("mjpb") or f is four("MJPG") then
+        p.codec = 8
+    else if f is four("vp08") then
+        p.codec = 10
+    else if f is four("vp09") then
+        p.codec = 11
+    else if f is four("av01") then
+        p.named = "AV1"
+    else if f is four("mp2v") or f is four("mpg2") or f is four("xdv2") or f is four("xdvc") or f is four("mx5p") then
+        p.codec = 7
+    end
+    return p
+end
+
+-- QuickTime marks PCM with the lowest byte first by an "enda" box.
+function lowest_first(kids: list of byte) returns truth
+    if have w = found(kids, four("wave")) then
+        if have e = found(w, four("enda")) then
+            return count(e) >= 2 and be16(e, 0) is 1
+        end
+    end
+    return false
+end
+
+-- What its sound is.
+function sounds(t: Track) returns Sound
+    var s = sound_of(0, [], t.named)
+    if t.codec is 2 then
+        s.codec = 1
+        s.settings = t.settings
+    else
+        let f = t.fourcc
+        let k = t.kids
+        if f is four("mp4a") then
+            s.named = "AAC (unreadable settings)"
+            if have e = esds_in(k) then
+                if have d = described(e) then
+                    if d.kind is 105 or d.kind is 107 then
+                        s = sound_of(3, [], "")
+                    else if d.kind is 165 then
+                        s = sound_of(4, [], "")
+                    else if d.kind is 166 then
+                        s = sound_of(5, [], "")
+                    end
+                end
+            end
+        else if f is four(".mp3") or f is 1836253269 then
+            s = sound_of(3, [], "")
+        else if f is four("ac-3") then
+            s = sound_of(4, [], "")
+        else if f is four("ec-3") then
+            s = sound_of(5, [], "")
+        else if f is four("sowt") then
+            s = pcm(16, false, false)
+        else if f is four("twos") then
+            s = pcm(16, true, false)
+        else if f is four("in24") then
+            s = pcm(24, not lowest_first(k), false)
+        else if f is four("in32") then
+            s = pcm(32, not lowest_first(k), false)
+        else if f is four("fl32") then
+            s = pcm(32, not lowest_first(k), true)
+        else if f is four("raw ") then
+            s = pcm(8, false, false)
+        else if f is four("lpcm") then
+            s = pcm(16, false, false)
+        else if f is four("Opus") then
+            s = sound_of(8, found(k, four("dOps")) or else [], "")
+        else if f is four("dtsc") or f is four("dtsh") or f is four("dtsl") or f is four("dtse") then
+            s = sound_of(10, [], "")
+        else if f is four("samr") then
+            s = sound_of(9, [], "")
+        else if f is four("sawb") then
+            s = sound_of(9, [], "")
+            s.big = true
+        else if f is four("fLaC") then
+            s.named = "FLAC"
+            if have d = found(k, four("dfLa")) then
+                if count(d) >= 42 then
+                    s = sound_of(11, bytes_at(d, 9, 34), "")
+                end
+            end
+        else if f is four("alac") then
+            s.named = "Apple Lossless (unreadable settings)"
+            var cookie: list of byte = []
+            if have d = found(k, four("alac")) then
+                cookie = d
+            else
+                if have w = found(k, four("wave")) then
+                    cookie = found(w, four("alac")) or else []
+                end
+            end
+            if count(cookie) >= 28 then
+                s = sound_of(12, bytes_at(cookie, 5, 24), "")
+            end
+        end
+    end
+    s.rate = t.rate
+    s.channels = t.channels
+    return s
+end
