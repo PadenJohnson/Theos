@@ -80,6 +80,19 @@ pub mod media;
 #[allow(dead_code, unused_imports, unused_variables, unused_mut)]
 #[path = "../../../src/video/mod.rs"]
 pub mod video;
+/// Bravo, to run the programs an app's library carries ready made: the films' and songs'
+/// (`mediapart`), which `media` asks. (The game layer is what Bravo's `game` words stand on.)
+#[allow(dead_code, unused_imports, unused_variables, unused_mut)]
+#[path = "../../../src/bravo/mod.rs"]
+pub mod bravo;
+#[allow(dead_code, unused_imports, unused_variables, unused_mut)]
+#[path = "../../../src/game/mod.rs"]
+pub mod game;
+#[allow(dead_code)]
+#[path = "../../../src/partrun.rs"]
+pub mod partrun;
+#[path = "../../../src/mediapart.rs"]
+pub mod mediapart;
 /// The apps there are (the kernel's list: names, what each is for).
 #[allow(dead_code)]
 #[path = "../../../src/apps.rs"]
