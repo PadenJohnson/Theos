@@ -62,6 +62,11 @@ mod media;
 #[allow(dead_code)]
 #[path = "../../bravotest/src/host_parts.rs"]
 mod host_parts;
+/// The films' and songs' program in Bravo (`src/media/media.bravo`), which the film readers
+/// built in here ask, read from its source as the kernel's parts are.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/mediapart_host.rs"]
+mod mediapart;
 mod parts {
     pub use crate::host_parts::{ask, Val};
 }
@@ -172,7 +177,7 @@ mod cpu {
 
 /// The kernel's module layout, for `crate::video::...` paths.
 mod video {
-    pub use super::{aac, avi, bits, h264d, mp4read, mp4src, tables};
+    pub use super::{aac, avi, bits, h264d, mp4src, tables};
 }
 
 use std::fs::File;

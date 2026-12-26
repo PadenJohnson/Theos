@@ -2260,6 +2260,26 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // Films' and songs' files (26 December), by themselves. (`MEDIA_FILES=folder`: the
+        // files to try; `MEDIA_ROUNDS=N`: how many times each is damaged; `MEDIA_LOUD=1`:
+        // each damaged one the Rust stopped on. `media speed`: how long each way takes.)
+        Some("media") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
+            for name in ["film", "mp4", "media"] {
+                six::part(&mut score, &folder, name);
+            }
+            match args.get(1).map(|s| s.as_str()) {
+                Some("speed") => mediacheck::speed(),
+                _ => mediacheck::exact(&mut score),
+            }
+            score.bad as i32
+        }
+        // (One way's reading of one file, for `media`, which runs it in a process of its own.)
+        Some("media-said") => {
+            mediacheck::said_apart(args.get(1).map_or("", |s| s.as_str()), args.get(2).map_or("", |s| s.as_str()));
+            0
+        }
         // The Files window (25 December), by itself. (`FILES_ROUNDS=N`: how many windows are
         // made up; `FILES_PLAIN=1`: the part as instructions; `FILES_LOUD=1`: where the old Rust
         // stopped, if it did.)
@@ -2910,6 +2930,13 @@ mod bitlk;
 mod cdaudio;
 mod faxcheck;
 mod filescheck;
+// The films' and songs' files: the program in Bravo asked as the kernel asks it, and the Rust
+// that read them (`media`, `video`), held together by `mediacheck`.
+mod media;
+mod mediacheck;
+#[path = "mediapart_host.rs"]
+mod mediapart;
+mod video;
 /// (The records of the Files window's part, and which rows are handed to it.)
 #[path = "../../../src/filesfacts.rs"]
 mod filesfacts;
@@ -3988,10 +4015,15 @@ fn parts_exact(score: &mut Score) {
     settingscheck::exact(score);
     faxcheck::exact(score);
     filescheck::exact(score);
+    let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
+    for name in ["film", "mp4", "media"] {
+        six::part(score, &films, name);
+    }
+    mediacheck::exact(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
-    // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; and the
-    // docs program's.)
+    // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; the
+    // docs program's; and the films' and songs'.)
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
@@ -4001,7 +4033,8 @@ fn parts_exact(score: &mut Score) {
             none.push(format!("src/parts.rs names only {} parts", names.len()));
         }
         let documents = folder.join("../pdf");
-        for (folder, name) in names.into_iter().map(|n| (&folder, n)).chain([(&documents, "pdf")]) {
+        let played = folder.join("../media");
+        for (folder, name) in names.into_iter().map(|n| (&folder, n)).chain([(&documents, "pdf"), (&played, "media")]) {
             let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
                 let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {

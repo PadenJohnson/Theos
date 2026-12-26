@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "bravotest"
+version = "0.1.0"
+dependencies = [
+ "real",
+]
+
+[[package]]
 name = "jpeg-encoder"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -22,6 +29,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "videotest"
 version = "0.1.0"
 dependencies = [
+ "bravotest",
  "jpeg-encoder",
  "real",
  "zune-core",

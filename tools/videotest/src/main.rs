@@ -27,6 +27,16 @@ mod h264cabac;
 mod aac;
 #[path = "../../../src/video/mp4src.rs"]
 mod mp4src;
+/// The kernel's parts in Bravo run here as the kernel runs them, for the films' program,
+/// which reads an MP4's index now (`mp4read`).
+#[allow(dead_code)]
+#[path = "../../bravotest/src/host_parts.rs"]
+mod host_parts;
+/// The films' and songs' program in Bravo (`src/media/media.bravo`), which the film readers
+/// built in here ask, read from its source as the kernel's parts are.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/mediapart_host.rs"]
+mod mediapart;
 #[path = "../../../src/video/mp4read.rs"]
 #[allow(dead_code)]
 mod mp4read;
