@@ -1,0 +1,56 @@
+-- `machine`'s `single`, done as an instruction and by machine code: numbers that four bytes
+-- keep as they are and numbers they don't, a tie between two neighbours, the biggest there
+-- is and past it, the smallest and under it, what isn't a number, and sums rounded as they
+-- go, in a record's fields and a list's items.
+
+use machine
+use maths
+
+record Point
+    x: number = 0.0
+    y: number = 0.0
+end
+
+function walked(steps: whole) returns number
+    var p = Point()
+    var at = 0.1
+    for i from 1 to steps
+        at = single(at * 1.0000001 + 0.3)
+        p.x = single(p.x + at)
+        p.y = single(p.y - single(at / 3.0))
+    end
+    return single(p.x * p.y)
+end
+
+function main()
+    show single(1.0)
+    show single(0.1)
+    show single(-0.1)
+    show single(1.0 / 3.0)
+    show single(16777217.0)
+    show single(16777219.0)
+    show single(3.4028234663852886e38)
+    show single(3.4028235677973366e38)
+    show single(1e39)
+    show single(-1e39)
+    show single(1e-45)
+    show single(7e-46)
+    show single(1e-46)
+    show single(0.0)
+    show single(single(0.1) + single(0.2))
+    show single(single(0.1) + single(0.2)) is 0.1 + 0.2
+    show walked(1000)
+    let neither = divided(0.0, 0.0)
+    show single(neither) is single(neither)
+    show finite(single(neither))
+    var row: list of number = []
+    for i from 1 to 5
+        add(change row, single(number(i) / 7.0))
+    end
+    show row
+    var sum = 0.0
+    for each r in row
+        sum = single(sum + r)
+    end
+    show sum
+end
