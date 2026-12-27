@@ -1034,7 +1034,7 @@ fn saving(files: &[(String, u32, Vec<u8>)]) -> Result<(usize, usize), String> {
 /// (`rounds`: how many files are made up; `PDF_ROUNDS` says otherwise.)
 pub fn exact(score: &mut Score, rounds: usize) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
-    for p in ["things", "unpack", "locks", "document", "save", "pagewords", "pdf"] {
+    for p in ["things", "unpack", "locks", "document", "save", "pagewords", "func", "pdf"] {
         crate::six::part(score, &folder, p);
     }
     crate::host_parts::with_machine_code(|code| {
@@ -1152,6 +1152,8 @@ pub fn exact(score: &mut Score, rounds: usize) {
     );
     let (n, b) = kept.clone().unwrap_or((0, 0));
     score.check(&format!("pdf: files saved from pages of others, photos and what's added on top are the Rust's to the byte ({} of them, {} KB), and open again", n, b / 1024), kept.is_ok(), || kept.clone().err().unwrap_or_default());
+    // (Colour functions, made up and in the files here: `func.bravo`.)
+    functions_checked(score, rounds.min(200), &files);
     if !stops.is_empty() {
         println!("      where the Rust stopped: {}", stops.iter().map(|(w, n)| format!("{} ({})", w, n)).collect::<Vec<_>>().join("; "));
     }
@@ -1342,4 +1344,338 @@ pub fn speed() {
         }
         println!("      {} ({} pages, {} KB): opened in {:.1} ms by the Rust, {:.1} with Bravo; its first 3,000 things {:.1} and {:.1}", name, pages, b.len() / 1024, was, now, all_was, all_now);
     }
+}
+
+// ---- colour functions --------------------------------------------------------------------------
+
+/// Two functions' answers: the same bits, or both not a number.
+fn same_numbers(a: &[f32], b: &[f32]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits() || (x.is_nan() && y.is_nan()))
+}
+
+/// A number as a PDF writes one: small whole numbers and numbers with a few decimals mostly,
+/// now and then nought, one, or something large.
+fn number_text(d: &mut Dice) -> String {
+    match d.below(12) {
+        0 => String::from("0"),
+        1 => String::from("1"),
+        2 => format!("{}", d.below(2000) as i64 - 1000),
+        3 => format!("{}.{:04}", d.below(5), d.below(10000)),
+        4 => format!("-{}.{:03}", d.below(3), d.below(1000)),
+        5 => format!("{}", d.below(40) as i64 - 8),
+        _ => format!("0.{:03}", d.below(1000)),
+    }
+}
+
+fn numbers_text(d: &mut Dice, many: usize) -> String {
+    (0..many).map(|_| number_text(d)).collect::<Vec<_>>().join(" ")
+}
+
+/// The words of a calculated function made up: numbers, every word there is, braces with
+/// `if` and `ifelse` after them, and now and then something that isn't a word at all.
+fn calc_text(d: &mut Dice, deep: u32) -> String {
+    const WORDS: [&str; 40] = [
+        "abs", "add", "atan", "ceiling", "cos", "cvi", "cvr", "div", "exp", "floor", "idiv", "ln", "log", "mod", "mul", "neg", "round", "sin", "sqrt", "sub", "truncate", "and", "bitshift", "eq", "false", "ge", "gt",
+        "le", "lt", "ne", "not", "or", "true", "xor", "copy", "dup", "exch", "index", "pop", "roll",
+    ];
+    let mut out = Vec::new();
+    for _ in 0..1 + d.below(14) {
+        match d.below(20) {
+            0..=6 => out.push(number_text(d)),
+            7 if deep < 3 => out.push(format!("{{ {} }} if", calc_text(d, deep + 1))),
+            8 if deep < 3 => out.push(format!("{{ {} }} {{ {} }} ifelse", calc_text(d, deep + 1), calc_text(d, deep + 1))),
+            9 => out.push(String::from(*d.pick(&["if", "ifelse", "nonsense", "/Name", "(words)", "[", "]", "null", "% a note\n", "2 copy", "3 1 roll", "1 index"]))),
+            _ => out.push(String::from(*d.pick(&WORDS))),
+        }
+    }
+    out.join(" ")
+}
+
+/// A function made up, written into `things` (with the functions inside it): which thing it
+/// is, counted from 1, and whether its samples are of a size the Rust never read rightly
+/// (12, 24 or 32 bits) or of one there's no such thing as.
+fn made_function(d: &mut Dice, deep: u32, things: &mut Vec<String>) -> (usize, u32) {
+    let domain = match d.below(8) {
+        0 => String::new(),
+        1 => String::from("/Domain [1 0]"),
+        2 => format!("/Domain [{}]", numbers_text(d, 2)),
+        3 => String::from("/Domain [0 1 0 1 0 1]"),
+        _ => String::from("/Domain [0 1]"),
+    };
+    let outs = 1 + d.below(3) as usize;
+    let range = match d.below(6) {
+        0 => String::new(),
+        1 => format!("/Range [{}]", numbers_text(d, 2 * outs)),
+        _ => format!("/Range [{}]", vec!["0 1"; outs].join(" ")),
+    };
+    let mut odd = 0;
+    let made = match d.below(if deep < 2 { 9 } else { 7 }) {
+        0 | 1 => {
+            let n = *d.pick(&["1", "2", "0.5", "2.2", "3", "0", "-1", "1.5", "1.0", "(no)"]);
+            let c = |d: &mut Dice, key: &str| if d.below(5) == 0 { String::new() } else { format!("/{} [{}]", key, numbers_text(d, outs)) };
+            format!("<< /FunctionType 2 {} {} {} /N {} >>", domain, c(d, "C0"), c(d, "C1"), n)
+        }
+        2 | 3 => {
+            let sizes: Vec<u64> = (0..1 + d.below(2)).map(|_| 1 + d.below(5)).collect();
+            let bits = match d.below(16) {
+                0 => {
+                    odd = 1;
+                    *d.pick(&[12u64, 24, 32])
+                }
+                1 => {
+                    odd = 2;
+                    *d.pick(&[0u64, 3, 7, 64, 100])
+                }
+                _ => *d.pick(&[1u64, 2, 4, 8, 8, 16]),
+            };
+            let all = sizes.iter().product::<u64>() * outs as u64 * bits;
+            let bytes = (all.div_ceil(8) as usize + if d.below(6) == 0 { 0 } else { 2 }).saturating_sub(if d.below(8) == 0 { 2 } else { 0 });
+            let hex: String = (0..bytes).map(|_| format!("{:02X}", d.below(256))).collect();
+            let more = match d.below(4) {
+                0 => format!("/Encode [{}]", numbers_text(d, 2 * sizes.len())),
+                1 => format!("/Decode [{}]", numbers_text(d, 2 * outs)),
+                _ => String::new(),
+            };
+            let size: Vec<String> = sizes.iter().map(|s| s.to_string()).collect();
+            made_stream(&format!("/FunctionType 0 {} {} /Size [{}] /BitsPerSample {} {} /Filter /ASCIIHexDecode", domain, range, size.join(" "), bits, more), &format!("{}>", hex))
+        }
+        4 | 5 | 6 => made_stream(&format!("/FunctionType 4 {} {}", domain, range), &format!("{{ {} }}", calc_text(d, 0))),
+        7 => {
+            let many = 1 + d.below(3) as usize;
+            let inside: Vec<String> = (0..many)
+                .map(|_| {
+                    let (number, inner) = made_function(d, deep + 1, things);
+                    // (One inside that the Rust never read rightly makes this one so too.)
+                    odd = odd.max(inner.min(1));
+                    format!("{} 0 R", number)
+                })
+                .collect();
+            let mut bounds: Vec<u64> = (0..many - 1).map(|_| d.below(1000)).collect();
+            if d.below(4) > 0 {
+                bounds.sort();
+            }
+            let bounds: Vec<String> = bounds.iter().map(|b| format!("0.{:03}", b)).collect();
+            let encode = if d.below(5) == 0 { String::new() } else { format!("/Encode [{}]", numbers_text(d, 2 * many)) };
+            format!("<< /FunctionType 3 {} /Functions [{}] /Bounds [{}] {} >>", domain, inside.join(" "), bounds.join(" "), encode)
+        }
+        _ => {
+            let inside: Vec<String> = (0..1 + d.below(3))
+                .map(|_| {
+                    let (number, inner) = made_function(d, deep + 1, things);
+                    odd = odd.max(inner.min(1));
+                    format!("{} 0 R", number)
+                })
+                .collect();
+            format!("[{}]", inside.join(" "))
+        }
+    };
+    things.push(made);
+    (things.len(), odd)
+}
+
+/// The things of a file with one empty page, for others to be put after.
+fn empty_file() -> Vec<String> {
+    vec![
+        String::from("<< /Type /Catalog /Pages 2 0 R >>"),
+        String::from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+        String::from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>"),
+        made_stream("", "q Q"),
+    ]
+}
+
+/// One function both ways, on the same numbers: how many answers were compared, whether the
+/// Rust stopped, and what differs, if anything does.
+fn function_both(old_file: &old::PdfFile, new_file: &new::PdfFile, number: u32, given: &[Vec<f32>], odd: u32) -> (usize, bool, Option<String>) {
+    use crate::pdf_new::func::Func as NewFunc;
+    use crate::reference::pdf::func::Func as OldFunc;
+    let was = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| OldFunc::load(old_file, &old_obj::Obj::Ref(number, 0)).map(|f| given.iter().map(|g| f.eval(g)).collect::<Vec<_>>())));
+    crate::host_parts::stops_taken();
+    let now = NewFunc::load(new_file, &new_obj::Obj::Ref(number, 0)).map(|f| given.iter().map(|g| f.eval(g)).collect::<Vec<_>>());
+    if let Some(stop) = crate::host_parts::stops_taken().first() {
+        return (0, was.is_err(), Some(format!("the program in Bravo stopped: {}", stop)));
+    }
+    let Ok(was) = was else { return (0, true, None) };
+    match (was, now) {
+        // (Samples of 12, 24 or 32 bits were read as 8 by the Rust: not to be held to that.
+        // Of a size there's no such thing as, there's no function now.)
+        _ if odd == 1 => (0, false, None),
+        (_, now) if odd == 2 => (1, false, now.is_some().then(|| String::from("samples of a size there's no such thing as made a function"))),
+        (None, None) => (1, false, None),
+        (Some(was), Some(now)) => match was.iter().zip(&now).position(|(a, b)| !same_numbers(a, b)) {
+            Some(k) => (given.len(), false, Some(format!("given {:?} it gives {:?} where the Rust gave {:?}", given[k], now[k], was[k]))),
+            None => (given.len(), false, None),
+        },
+        (was, now) => (1, false, Some(format!("it is {} where the Rust had {}", if now.is_some() { "a function" } else { "none" }, if was.is_some() { "a function" } else { "none" }))),
+    }
+}
+
+/// What's handed to a function made up: one to three numbers, mostly between nought and one.
+fn given_numbers(d: &mut Dice, many: usize) -> Vec<Vec<f32>> {
+    (0..many).map(|_| (0..1 + d.below(3)).map(|_| if d.below(6) == 0 { d.below(4000) as f32 / 100.0 - 20.0 } else { d.below(1001) as f32 / 1000.0 }).collect()).collect()
+}
+
+/// Colour functions (`func.bravo`): made-up ones of every kind, and every one in the PDFs
+/// here, each asked for its value on many numbers both ways; and samples of 12, 24 and 32
+/// bits, which the Rust misread, held to what they should give. How many functions, how
+/// many answers, and how often the Rust stopped where the program in Bravo carried on.
+fn functions(rounds: usize, files: &[(String, u32, Vec<u8>)]) -> Result<(usize, usize, usize, usize), String> {
+    let mut d = Dice(0xc0105 + rounds as u64);
+    let (mut made, mut answers, mut stopped, mut real) = (0, 0, 0, 0);
+    for round in 0..rounds {
+        let mut things = empty_file();
+        let mut which = Vec::new();
+        for _ in 0..8 {
+            which.push(made_function(&mut d, 0, &mut things));
+        }
+        let data = made_pdf(&things);
+        let (Ok(old_file), Ok(new_file)) = (old::PdfFile::open(data.clone()), new::PdfFile::open(data.clone())) else { return Err(format!("round {}: a made-up file couldn't be opened", round)) };
+        for (number, odd) in which {
+            let given = given_numbers(&mut d, 12);
+            let (compared, stop, wrong) = function_both(&old_file, &new_file, number as u32, &given, odd);
+            if let Some(why) = wrong {
+                // (The function and the ones before it, which it may hold.)
+                let near: Vec<String> = (number.saturating_sub(4)..number).map(|k| format!("{}: {}", k + 1, short(things[k].clone()))).collect();
+                return Err(format!("round {}, function {}: {}\n{}", round, number, why, near.join("\n")));
+            }
+            made += 1;
+            answers += compared;
+            stopped += stop as usize;
+        }
+    }
+    // Calculated functions written to go at each word's edges, on numbers that fill all of
+    // 32 bits (where a sum not rounded at once shows).
+    const EDGES: [&str; 40] = [
+        "mul add", "sub mul", "div add", "dup mul exch dup mul add sqrt", "atan", "exp", "exch pop ln", "pop log", "pop pop 360 mul sin", "pop pop 360 mul cos", "31 bitshift", "pop 1 exch 40 mul cvi bitshift",
+        "pop -31 bitshift", "pop 2147483647 exch 40 mul cvi neg bitshift", "1000 mul cvi exch 1000 mul cvi exch idiv", "1000 mul cvi exch 1000 mul cvi exch mod", "3 1 roll", "3 -1 roll", "3 2 roll add",
+        "2 copy add", "2 index", "1 2 3 4 5 5 copy 10 copy 20 copy 40 copy 80 copy 7 160 copy add", "1000 mul cvi exch 1000 mul cvi and", "1000 mul cvi exch 1000 mul cvi or",
+        "1000 mul cvi exch 1000 mul cvi xor", "1000 mul cvi not", "0.5 gt { 2 mul } { 3 div } ifelse", "0.5 lt { neg } if", "ceiling exch floor add exch round add", "100 mul truncate", "abs neg", "eq",
+        "ne exch pop", "ge", "le", "true false and", "2147483647 add cvi 1 add", "-2147483648 -1 idiv", "-2147483648 -1 mod", "sub dup mul 1 exch sub sqrt mul",
+    ];
+    let mut things = empty_file();
+    for words in EDGES {
+        things.push(made_stream("/FunctionType 4 /Domain [-10 10 -10 10 -10 10] /Range [-1000000 1000000 -1000000 1000000 -1000000 1000000]", &format!("{{ {} }}", words)));
+    }
+    let data = made_pdf(&things);
+    let (Ok(old_file), Ok(new_file)) = (old::PdfFile::open(data.clone()), new::PdfFile::open(data)) else { return Err(String::from("the file of words at their edges couldn't be opened")) };
+    for (k, words) in EDGES.iter().enumerate() {
+        let given: Vec<Vec<f32>> = (0..60).map(|n| (0..3).map(|_| (d.below(1 << 24) as f32 / (1 << 24) as f32) * if n % 4 == 3 { -3.0 } else { 1.0 }).collect()).collect();
+        let (compared, stop, wrong) = function_both(&old_file, &new_file, 5 + k as u32, &given, 0);
+        if let Some(why) = wrong {
+            return Err(format!("the words \"{}\": {}", words, why));
+        }
+        made += 1;
+        answers += compared;
+        stopped += stop as usize;
+    }
+    // Samples of 12, 24 and 32 bits: nought and the most there is, read between.
+    for (bits, hex) in [(12, "000FFF"), (24, "000000FFFFFF"), (32, "00000000FFFFFFFF"), (12, "FFF000")] {
+        let mut things = empty_file();
+        things.push(made_stream(&format!("/FunctionType 0 /Domain [0 1] /Range [0 1] /Size [2] /BitsPerSample {} /Filter /ASCIIHexDecode", bits), &format!("{}>", hex)));
+        let file = new::PdfFile::open(made_pdf(&things)).map_err(|e| format!("samples of {} bits: {}", bits, e))?;
+        let f = crate::pdf_new::func::Func::load(&file, &new_obj::Obj::Ref(things.len() as u32, 0)).ok_or(format!("samples of {} bits made no function", bits))?;
+        let rising = hex.starts_with('0');
+        for (x, want) in [(0.0f32, 0.0f32), (1.0, 1.0), (0.5, 0.5), (0.25, 0.25)] {
+            let want = if rising { want } else { 1.0 - want };
+            let got = f.eval(&[x]);
+            if got != [want] {
+                return Err(format!("samples of {} bits ({}): given {} they give {:?} where {} was wanted", bits, hex, x, got, want));
+            }
+            answers += 1;
+        }
+        made += 1;
+    }
+    // Every function in the files here.
+    for (name, most, data) in files {
+        let was = std::panic::catch_unwind(|| old::PdfFile::open(data.clone()));
+        let (Ok(Ok(old_file)), Ok(new_file)) = (was, new::PdfFile::open(data.clone())) else { continue };
+        for number in 1..(*most).min(20000) {
+            let o = old_file.get(number);
+            if o.as_dict().is_none_or(|about| about.get("FunctionType").is_none()) {
+                continue;
+            }
+            let mut given: Vec<Vec<f32>> = (0..=16).map(|k| vec![k as f32 / 16.0]).collect();
+            given.extend((0..=8).map(|k| vec![k as f32 / 8.0, 1.0 - k as f32 / 8.0, k as f32 / 16.0, 0.3]));
+            given.extend(given_numbers(&mut d, 8));
+            let (compared, stop, wrong) = function_both(&old_file, &new_file, number, &given, 0);
+            if let Some(why) = wrong {
+                return Err(format!("{}, thing {}: {}", name, number, why));
+            }
+            real += 1;
+            answers += compared;
+            stopped += stop as usize;
+        }
+    }
+    Ok((made, real, answers, stopped))
+}
+
+/// `bravotest pdf functions speed`: how long a function's value takes each way: an
+/// exponential one (what most gradients are), a table of samples, and a calculated one.
+pub fn functions_speed() {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let mut things = empty_file();
+    things.push(String::from("<< /FunctionType 2 /Domain [0 1] /C0 [0.1 0.2 0.3] /C1 [0.9 0.5 0.1] /N 2.2 >>"));
+    things.push(made_stream("/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [4] /BitsPerSample 8 /Filter /ASCIIHexDecode", "00102030405060708090A0B0>"));
+    things.push(made_stream("/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]", "{ dup 360 mul sin 2 div 0.5 add exch dup dup mul exch 0.5 gt { 1 exch sub } if }"));
+    let data = made_pdf(&things);
+    let (Ok(old_file), Ok(new_file)) = (old::PdfFile::open(data.clone()), new::PdfFile::open(data)) else { return };
+    for (number, what) in [(5u32, "an exponential function"), (6, "a table of samples"), (7, "a calculated function")] {
+        let (Some(was), Some(now)) = (crate::reference::pdf::func::Func::load(&old_file, &old_obj::Obj::Ref(number, 0)), crate::pdf_new::func::Func::load(&new_file, &new_obj::Obj::Ref(number, 0))) else { continue };
+        let times = 100_000;
+        let t = std::time::Instant::now();
+        let mut sum = 0.0f32;
+        for k in 0..times {
+            sum += was.eval(&[k as f32 / times as f32])[0];
+        }
+        let old_ns = t.elapsed().as_nanos() as f64 / times as f64;
+        let t = std::time::Instant::now();
+        let mut sum2 = 0.0f32;
+        for k in 0..times {
+            sum2 += now.eval(&[k as f32 / times as f32])[0];
+        }
+        let new_ns = t.elapsed().as_nanos() as f64 / times as f64;
+        println!("{}: {:.0} ns a value in Rust, {:.0} ns in Bravo ({:.1} times); the sums of all {} values {} and {}", what, old_ns, new_ns, new_ns / old_ns, times, sum, sum2);
+    }
+}
+
+/// `bravotest pdf functions [ROUNDS]`: only the colour functions.
+pub fn functions_only(score: &mut Score, rounds: usize) {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    crate::six::part(score, &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf"), "func");
+    functions_checked(score, rounds, &own_files());
+}
+
+/// The PDFs this computer has to try things on: each with its name, how many things it says
+/// it has, and its bytes.
+fn own_files() -> Vec<(String, u32, Vec<u8>)> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let mut files = Vec::new();
+    if std::env::var("PDF_OWN").is_ok_and(|v| v == "0") {
+        return files;
+    }
+    for folder in [String::from("/usr/share/cups/data"), String::from("/usr/share/doc/shared-mime-info"), format!("{home}/.cache/theos-fonts-test"), format!("{home}/.cache/theos-test/pdfs"), format!("{home}/.cache/theos-test/recipes/real")] {
+        let mut here: Vec<_> = std::fs::read_dir(&folder).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "pdf")).collect()).unwrap_or_default();
+        here.sort();
+        for p in here {
+            if let Ok(b) = std::fs::read(&p) {
+                if b.len() < 40 << 20 {
+                    let most = old::PdfFile::open(b.clone()).ok().and_then(|f| f.trailer.get("Size").and_then(|s| s.as_i64())).unwrap_or(0).clamp(0, 200000) as u32;
+                    files.push((p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), most, b));
+                }
+            }
+        }
+    }
+    files
+}
+
+fn functions_checked(score: &mut Score, rounds: usize, files: &[(String, u32, Vec<u8>)]) {
+    let quiet = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| functions(rounds, files))).unwrap_or_else(|_| Err(String::from("something stopped the program")));
+    std::panic::set_hook(quiet);
+    let (made, real, answers, stopped) = done.clone().unwrap_or((0, 0, 0, 0));
+    score.check(&format!("pdf: colour functions give the bits the Rust gave ({} made up and {} from the files here, {} answers; the Rust stopped on {} of them, the program in Bravo on none)", made, real, answers, stopped), done.is_ok(), || done.clone().err().unwrap_or_default());
 }

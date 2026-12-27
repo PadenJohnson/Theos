@@ -2423,6 +2423,13 @@ fn work(args: Vec<String>) -> i32 {
             } else if args.get(1).map(|s| s.as_str()) == Some("words") {
                 // (Only what the made-up pages say.)
                 pdfcheck::words_only(&mut score);
+            } else if args.get(1).map(|s| s.as_str()) == Some("functions") {
+                // (Only the colour functions: `pdf functions [ROUNDS]`, or `pdf functions speed`.)
+                if args.get(2).map(|s| s.as_str()) == Some("speed") {
+                    pdfcheck::functions_speed();
+                } else {
+                    pdfcheck::functions_only(&mut score, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(400));
+                }
             } else {
                 pdfcheck::exact(&mut score, 400);
             }

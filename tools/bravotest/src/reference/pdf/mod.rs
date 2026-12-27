@@ -5,5 +5,6 @@ pub mod crypt;
 pub mod edit;
 pub mod file;
 pub mod filter;
+pub mod func;
 pub mod obj;
 pub mod write;
