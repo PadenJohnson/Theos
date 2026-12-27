@@ -155,7 +155,7 @@ Newest first; each has its account, with figures, in
   tiny, base): books read aloud 4.2, 5.0, 4.0; five speakers reading a hundred sentences
   each, four of them with accents, 7.1, 6.0, 4.1 (an Indian man 15.3, 10.7, 7.3); thirty
   kitchen phrases in a computer's voice 27, 16, 10. On a Pi 4 a second of speech takes the
-  first network 0.08 s, tiny 0.22 s, base 0.46 s. Where Theos has both sizes it tries the
+  first network 0.06 s, tiny 0.20 s, base 0.41 s. Where Theos has both sizes it tries the
   computer once (three tenths of a second's sums on the Pi) and listens with the bigger
   where that's quick enough and there's the memory. Given a knock or a tune this kind of network
   writes words all the same ("You", "Thank you for watching."), so the first network is
