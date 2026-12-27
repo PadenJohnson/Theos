@@ -73,6 +73,9 @@ pub struct Ctx {
     /// Where `NOUGHT` is: what a register that keeps where a list of bytes is held holds
     /// instead, when its place turns out not to hold one (`Maker::derive`).
     pub nought: *const u64,
+    /// Where Rust's function for `maths`'s words of numbers is (`kit::maths_number`), which
+    /// machine code calls straight (`Op::Maths`).
+    pub maths: usize,
 }
 
 /// What stands in for a list of bytes where a place doesn't hold one: nobody's (so nothing
@@ -89,6 +92,7 @@ const CTX_CONSTANTS: u32 = 56;
 pub(super) const CTX_HELP: u32 = 40;
 pub(super) const CTX_CAN: u32 = 96;
 const CTX_NOUGHT: u32 = 104;
+pub(super) const CTX_MATHS: u32 = 112;
 
 /// What the processor can do that not every processor machine code is made for can, a bit
 /// each: machine code is made before it's known where it will run (a kernel part's is made
@@ -145,6 +149,45 @@ pub fn removed_last(e: &Expr) -> Option<u32> {
     let Expr::Builtin(super::code::Builtin::RemoveItem, args, _) = e else { return None };
     let [Arg::Change(Place::Local(l)), Arg::Value(Expr::Builtin(super::code::Builtin::Count, of, _))] = args.as_slice() else { return None };
     matches!(of.as_slice(), [Arg::Value(Expr::Local(m))] if m == l).then_some(*l)
+}
+
+/// `remove(change l, n)` as `Ins::Do` has it, with the item's number in one of the frame's
+/// places: where that turns out to be the last item's (a pile's top taken off, with how
+/// high the pile is in a name), machine code takes it off as it does for `removed_last`;
+/// any other item is Rust's to take out (`help`). The list's place and the number's.
+pub fn removed_at(e: &Expr) -> Option<(u32, u32)> {
+    let Expr::Builtin(super::code::Builtin::RemoveItem, args, _) = e else { return None };
+    match args.as_slice() {
+        [Arg::Change(Place::Local(l)), Arg::Value(Expr::Local(n))] if l != n => Some((*l, *n)),
+        _ => None,
+    }
+}
+
+/// `name = []` and `r.field = []` as `Ins::Do` has them (`Builtin::Empty`), for a list of
+/// values: the place, and which field if it's a field of the record there. Machine code
+/// empties such a list where it is (`empty_here`) when it's held only here, hasn't much
+/// room and holds nothing to let go of; anything else is Rust's (`help`).
+pub fn emptied(e: &Expr) -> Option<(u32, Option<u32>)> {
+    let Expr::Builtin(super::code::Builtin::Empty, args, _) = e else { return None };
+    let [Arg::Change(p), Arg::Value(Expr::List(none))] = args.as_slice() else { return None };
+    if !none.is_empty() {
+        return None;
+    }
+    match p {
+        Place::Local(l) => Some((*l, None)),
+        Place::Field(r, k) => match **r {
+            Place::Local(l) => Some((l, Some(*k))),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Is this one of the trees done for what they do that machine code does itself when
+/// things are as they usually are, and has Rust do from where it is when they aren't
+/// (`removed_at`, `emptied`)?
+pub fn mostly_here(e: &Expr) -> bool {
+    removed_at(e).is_some() || emptied(e).is_some()
 }
 
 /// `add(change r.f, v)` as `Ins::Do` has it, where machine code can do it (`add_to_field`): the
@@ -932,6 +975,13 @@ pub trait Asm {
     /// A number made the nearest that four bytes can keep (rounded to one of 32 bits, and
     /// made one of 64 again).
     fn single_n(&mut self, f: u8);
+    /// One of `maths`'s words of numbers (`which`: its place among them): the numbers in
+    /// number registers 0 and 1 handed to Rust's function for them, as they are, by the
+    /// address the `Ctx` keeps (`Ctx::maths`); its answer in number register 0. Whatever a
+    /// register keeps from one instruction to the next is kept, and the frame's address
+    /// and the `Ctx`'s; the working registers and number register 1 may hold anything
+    /// after.
+    fn maths_n(&mut self, which: u8);
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label);
     fn if_zero_n(&mut self, f: u8, to: Label);
     /// Eight bytes of the `Ctx` (so many bytes into it) into a register, and back.
@@ -3006,6 +3056,18 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.single_n(0);
                 self.put_number(d, 0);
             }
+            // One of `maths`'s words of numbers: Rust's own function for it, called
+            // straight with the numbers as they are (it gives a number whatever it's
+            // given, so there's no way to the interpreter from here).
+            Op::Maths(which) if kd == Number && kx == Number && ky.is_none_or(|k| k == Number) => {
+                self.ld_n(0, x);
+                match y {
+                    Some(y) => self.ld_n(1, y),
+                    None => self.a.number_n(1, number.to_bits()),
+                }
+                self.a.maths_n(which);
+                self.put_number(d, 0);
+            }
             Op::AddN | Op::SubN | Op::MulN | Op::DivN if kd == Number && kx == Number && ky.is_none_or(|k| k == Number) => {
                 self.ld_n(0, x);
                 match y {
@@ -3767,7 +3829,15 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Put(p, src) if self.kind(src) != Other => return self.put_item(pc, p, src),
             Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(removed_last).is_some() => {
                 let Some(l) = self.chunk.exprs.get(tree as usize).and_then(removed_last) else { return false };
-                return self.remove_last(pc, l);
+                return self.remove_last(pc, l, None);
+            }
+            Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(removed_at).is_some() => {
+                let Some((l, n)) = self.chunk.exprs.get(tree as usize).and_then(removed_at) else { return false };
+                return self.remove_last(pc, l, Some(n));
+            }
+            Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(emptied).is_some() => {
+                let Some((slot, field)) = self.chunk.exprs.get(tree as usize).and_then(emptied) else { return false };
+                return self.empty_here(pc, slot, field);
             }
             Ins::Do(tree) if self.chunk.exprs.get(tree as usize).and_then(added_to_field).is_some() => {
                 let Some((r, k, v, take)) = self.chunk.exprs.get(tree as usize).and_then(added_to_field) else { return false };
@@ -4245,9 +4315,11 @@ impl<A: Asm> Maker<'_, A> {
     /// the list held only here, and the item let go of (one holder fewer). An empty list, one
     /// held elsewhere too, or an item whose last holder this is (Rust lets it go): the
     /// interpreter's, with nothing done.
-    fn remove_last(&mut self, pc: usize, l: u32) -> bool {
+    /// (`at`: `remove(change l, n)` with the item's number in a place, `removed_at`: the same
+    /// where that number is how many there are; any other item is Rust's, with nothing done.)
+    fn remove_last(&mut self, pc: usize, l: u32, at: Option<u32>) -> bool {
         let item = self.reads();
-        if !(item.plain() || item == Kind::Counted) || l >= self.chunk.locals {
+        if !(item.plain() || item == Kind::Counted) || l >= self.chunk.locals || at.is_some_and(|n| self.kind(n) != Kind::Whole) {
             return false;
         }
         let out = self.out(pc);
@@ -4258,6 +4330,10 @@ impl<A: Asm> Maker<'_, A> {
         self.a.if_cmp_k(Cond::Ne, 2, 1, out);
         self.a.load_at(1, 0, self.lay.len);
         self.a.if_zero(1, true, out);
+        if let Some(n) = at {
+            let n = self.src(n, 2);
+            self.a.if_cmp(Cond::Ne, n, 1, out);
+        }
         self.a.less_one(1, 1);
         if item == Kind::Counted {
             let done = self.a.label();
@@ -4273,6 +4349,41 @@ impl<A: Asm> Maker<'_, A> {
             self.a.store_at(3, 0, 2);
             self.a.bind(done);
         }
+        self.a.store_at(0, self.lay.len, 1);
+        true
+    }
+
+    /// `name = []` and `r.field = []` (`emptied`): a list of whole numbers, numbers or
+    /// truths, held only here and without much room, emptied where it is: it has no items
+    /// now, and keeps its room. Anything else (nothing there yet, a list held elsewhere too,
+    /// one with much room, a record held elsewhere too) is Rust's, with nothing done, as
+    /// the interpreter does it (`run.rs`: `Builtin::Empty`, which goes by the same).
+    fn empty_here(&mut self, pc: usize, slot: u32, field: Option<u32>) -> bool {
+        if !self.reads().plain() || slot >= self.chunk.locals || field.is_some_and(|k| k >= FIELDS) {
+            return false;
+        }
+        let out = self.out(pc);
+        match field {
+            None => {
+                self.ld_byte(0, slot, 0);
+                self.a.if_cmp_k(Cond::Ne, 0, self.lay.list as i64, out);
+                self.ld(0, slot, HELD);
+            }
+            Some(k) => {
+                // (The record, there and held only here; then its field's list.)
+                self.ld_byte(2, slot, 0);
+                self.a.if_cmp_k(Cond::Eq, 2, self.lay.nothing as i64, out);
+                self.items(slot, false, Some(out));
+                self.a.load_byte_at(2, 0, k * VALUE);
+                self.a.if_cmp_k(Cond::Ne, 2, self.lay.list as i64, out);
+                self.a.load_at(0, 0, k * VALUE + HELD);
+            }
+        }
+        self.a.load_at(2, 0, 0);
+        self.a.if_cmp_k(Cond::Ne, 2, 1, out);
+        self.a.load_at(2, 0, self.lay.room);
+        self.a.if_cmp_k(Cond::Gt, 2, (super::run::ROOM_KEPT / super::run::VALUE) as i64, out);
+        self.a.number(1, 0);
         self.a.store_at(0, self.lay.len, 1);
         true
     }
@@ -4863,12 +4974,15 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
             // a field or an item set in something held twice, something added to a list,
             // a text's letters counted, a place emptied. For the rest, coming here means
             // the program is about to stop, or something rare: not worth the code.)
-            let often = matches!(chunk.ops[pc], Ins::SetField(..) | Ins::SetItem(..) | Ins::Push(..) | Ins::Count(..) | Ins::Clear(_));
+            // (And a tree done for what it does that machine code does itself only when things
+            // are as they usually are, `mostly_here`: Rust works the tree out from here.)
+            let tree = matches!(chunk.ops[pc], Ins::Do(tree) if chunk.exprs.get(tree as usize).is_some_and(|e| mostly_here(e) && treed(e)));
+            let often = tree || matches!(chunk.ops[pc], Ins::SetField(..) | Ins::SetItem(..) | Ins::Push(..) | Ins::Count(..) | Ins::Clear(_));
             if let (true, false, true, Some((kept, fields))) = (made[pc], asked[pc], often, entry[pc + 1]) {
                 for &(slot, j) in &stores {
                     m.a.store_whole(At::Place(slot), m.lay.whole, FIRST_KEPT + j as u8);
                 }
-                m.ask(HELP_INS, pc);
+                m.ask(if tree { HELP_TREE } else { HELP_INS }, pc);
                 let mut past = None;
                 for (j, e) in kept.iter().enumerate() {
                     if let Some((slot, _)) = e {

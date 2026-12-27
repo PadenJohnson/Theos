@@ -1122,52 +1122,90 @@ fn list(of: Vec<f64>) -> Value {
 
 /// One of `data`'s functions, done.
 /// The `maths` sub-language's words.
+/// How many numbers one of `maths`'s words makes its number of (one or two), by its place
+/// among them; none for a word that takes or gives anything else (`finite`, `decimals`),
+/// and for a place where there's no word. These are the words `maths_number` does.
+pub fn maths_takes(which: usize) -> Option<usize> {
+    let word = MATHS.functions.get(which)?;
+    (word.gives == T::Number && (1..=2).contains(&word.takes.len()) && word.takes.iter().all(|t| t.1 == T::Number)).then_some(word.takes.len())
+}
+
+/// One of `maths`'s words that makes a number of one number or two (`maths_takes`), by its
+/// place among the sub-language's words: what `maths` gives for the word by its name, and
+/// what machine code calls straight (`Op::Maths`), the numbers handed over as they are.
+/// Every one of them gives a number whatever it's given, so nothing here can stop a
+/// program. (A place with no such word: not a number. Nothing asks.)
+pub extern "C" fn maths_number(which: u64, a: f64, b: f64) -> f64 {
+    match which {
+        0 => real::exp(a),
+        1 => real::log(a),
+        2 => real::log10(a),
+        3 => real::atan(a),
+        4 => real::sinh(a),
+        5 => real::cosh(a),
+        6 => real::tanh(a),
+        7 => real::asinh(a),
+        8 => real::acosh(a),
+        9 => real::atanh(a),
+        10 => real::erf(a),
+        11 => real::erfc(a),
+        12 => real::lgamma(a),
+        13 => real::round(a),
+        14 => real::floor(a),
+        15 => real::ceil(a),
+        16 => real::trunc(a),
+        // (By nought too: infinity, or "not a number", where `/` would stop the program.)
+        19 => a / b,
+        // (The same worked out in numbers of 32 bits: what's handed over rounded to them
+        // first, and so the answer.)
+        20 => real::sinf(a as f32) as f64,
+        21 => real::cosf(a as f32) as f64,
+        22 => real::logf(a as f32) as f64,
+        23 => real::log10f(a as f32) as f64,
+        24 => real::powf(a as f32, b as f32) as f64,
+        25 => real::atan2f(a as f32, b as f32) as f64,
+        _ => f64::NAN,
+    }
+}
+
+/// The words of `maths` in the order `maths_number` counts them by: a name out of place
+/// here would have machine code do one word for another, so it's looked at whenever a
+/// word is asked for by name.
+const MATHS_NUMBERS: [(u64, &str); 24] = [
+    (0, "exp"),
+    (1, "ln"),
+    (2, "log10"),
+    (3, "atan"),
+    (4, "sinh"),
+    (5, "cosh"),
+    (6, "tanh"),
+    (7, "asinh"),
+    (8, "acosh"),
+    (9, "atanh"),
+    (10, "erf"),
+    (11, "erfc"),
+    (12, "log_gamma"),
+    (13, "rounded"),
+    (14, "rounded_down"),
+    (15, "rounded_up"),
+    (16, "truncated"),
+    (19, "divided"),
+    (20, "sin32"),
+    (21, "cos32"),
+    (22, "ln32"),
+    (23, "log10_32"),
+    (24, "power32"),
+    (25, "atan2_32"),
+];
+
 pub fn maths(function: &str, args: &[Value]) -> Result<Value, String> {
     let n = match args.first() {
         Some(Value::Number(n)) => *n,
         Some(Value::Whole(w)) => *w as f64,
         _ => return Err(String::from("Bravo itself went wrong here (a number was expected)")),
     };
-    Ok(Value::Number(match function {
-        "exp" => real::exp(n),
-        "ln" => real::log(n),
-        "log10" => real::log10(n),
-        "atan" => real::atan(n),
-        "sinh" => real::sinh(n),
-        "cosh" => real::cosh(n),
-        "tanh" => real::tanh(n),
-        "asinh" => real::asinh(n),
-        "acosh" => real::acosh(n),
-        "atanh" => real::atanh(n),
-        "erf" => real::erf(n),
-        "erfc" => real::erfc(n),
-        "log_gamma" => real::lgamma(n),
-        "rounded" => real::round(n),
-        "rounded_down" => real::floor(n),
-        "rounded_up" => real::ceil(n),
-        "truncated" => real::trunc(n),
+    match function {
         "finite" => return Ok(Value::Truth(n.is_finite())),
-        "sin32" => real::sinf(n as f32) as f64,
-        "cos32" => real::cosf(n as f32) as f64,
-        "ln32" => real::logf(n as f32) as f64,
-        "log10_32" => real::log10f(n as f32) as f64,
-        "power32" | "atan2_32" => {
-            let b = match args.get(1) {
-                Some(Value::Number(b)) => *b as f32,
-                Some(Value::Whole(w)) => *w as f32,
-                _ => 0.0,
-            };
-            (if function == "power32" { real::powf(n as f32, b) } else { real::atan2f(n as f32, b) }) as f64
-        }
-        // (By nought too: infinity, or "not a number", where `/` would stop the program.)
-        "divided" => {
-            let b = match args.get(1) {
-                Some(Value::Number(b)) => *b,
-                Some(Value::Whole(w)) => *w as f64,
-                _ => 0.0,
-            };
-            n / b
-        }
         // (As Rust writes it with `{:.N}`: the number's exact value rounded half to even,
         // so "0.125" to two places is "0.12"; at most 40 places.)
         "decimals" => {
@@ -1177,8 +1215,24 @@ pub fn maths(function: &str, args: &[Value]) -> Result<Value, String> {
             };
             return Ok(Value::Text(Counted::new(alloc::format!("{:.*}", places, n))));
         }
-        _ => return Err(format!("Bravo itself went wrong here (`maths` has no `{}`)", function)),
-    }))
+        _ => {}
+    }
+    // The rest make a number of one number or two: the word's place among `maths`'s words
+    // says which (`maths_number`), and the list above says it's the word that's meant.
+    let Some(which) = MATHS.functions.iter().position(|w| w.name == function) else { return Err(format!("Bravo itself went wrong here (`maths` has no `{}`)", function)) };
+    if !MATHS_NUMBERS.contains(&(which as u64, function)) || maths_takes(which).is_none() {
+        return Err(format!("Bravo itself went wrong here (`maths` has no `{}`)", function));
+    }
+    // (The second number, where the word takes two: a whole number given for it is made a
+    // number as the word itself would have made it, of 32 bits for the 32-bit words.)
+    let b = match (args.get(1), which >= 20) {
+        (Some(Value::Number(b)), _) => *b,
+        (Some(Value::Whole(w)), true) => *w as f32 as f64,
+        (Some(Value::Whole(w)), false) => *w as f64,
+        (None, _) => 0.0,
+        _ => 0.0,
+    };
+    Ok(Value::Number(maths_number(which as u64, n, b)))
 }
 
 pub fn data(function: &str, args: &[Value]) -> Result<Value, String> {

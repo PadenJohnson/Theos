@@ -888,7 +888,7 @@ fn kind_of(t: &Type) -> Kind {
 fn op_kind(op: Op) -> Kind {
     match op {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
-        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN => Kind::Number,
+        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
     }
@@ -1035,14 +1035,23 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
             Ins::Binary(op, ..) | Ins::BinaryK(op, ..) | Ins::BinaryF(op, ..) => op_kind(op),
             // (What a case holds goes into a name of its pattern's, of the type it's held as.)
             Ins::Held(d, ..) => named(d),
-            // (The last item of a list taken off, `native::removed_last`: what its items are.)
-            Ins::Do(tree) => match exprs.get(tree as usize).and_then(super::native::removed_last) {
-                Some(l) => match type_of(l) {
+            // (The last item of a list taken off, `native::removed_last` and `removed_at`,
+            // and a list emptied where it is, `native::emptied`: what its items are.)
+            Ins::Do(tree) => {
+                let list = exprs.get(tree as usize).and_then(|e| {
+                    let taken = super::native::removed_last(e).or_else(|| super::native::removed_at(e).map(|(l, _)| l));
+                    match (taken, super::native::emptied(e)) {
+                        (Some(l), _) => type_of(l),
+                        (None, Some((slot, None))) => type_of(slot),
+                        (None, Some((slot, Some(k)))) => field(type_of(slot), k),
+                        (None, None) => None,
+                    }
+                });
+                match list {
                     Some(Type::List(of)) => kind_of(of),
                     _ => Kind::Other,
-                },
-                None => Kind::Other,
-            },
+                }
+            }
             // (A tree worked out into a place: what kind of value that is, where the
             // tree's shape says.)
             Ins::Eval(tree, _) => exprs.get(tree as usize).map_or(Kind::Other, |e| tree_kind(e, locals, types, fields, constants)),
@@ -1217,6 +1226,16 @@ fn busy_query(q: &Query) -> bool {
     busy(&q.over) || [&q.filter, &q.sort, &q.select].into_iter().flatten().any(busy)
 }
 
+/// An empty list written out: `[]`, or one where a list of bytes or of numbers of a size is
+/// wanted (`bytes([])`, as the checker writes it).
+fn empty_list(e: &Expr) -> bool {
+    let none = |e: &Expr| matches!(e, Expr::List(items) if items.is_empty());
+    match e {
+        Expr::Builtin(Builtin::ToBytes | Builtin::ToInt16 | Builtin::ToInt32, args, _) => matches!(args.as_slice(), [Arg::Value(e)] if none(e)),
+        e => none(e),
+    }
+}
+
 /// Is it written out in full where it stands (so when it's read makes no difference)?
 fn simple(e: &Expr) -> bool {
     matches!(e, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Constant(_) | Expr::Colour(_) | Expr::Take(_))
@@ -1285,6 +1304,12 @@ fn of_wholes(op: Op) -> bool {
 /// words a processor has an instruction for take nought, which means nothing to them).
 fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
     let kit = kit::KITS.get(k as usize)?;
+    // (And `maths`'s words that make a number of one number or two: sums on numbers, which
+    // Rust's own function for the word does, `Op::Maths`.)
+    if kit.name == "maths" {
+        let which = u8::try_from(f).ok()?;
+        return Some((Op::Maths(which), (kit::maths_takes(f as usize)? == 1).then_some(0)));
+    }
     if kit.name != "machine" {
         return None;
     }
@@ -1382,7 +1407,7 @@ fn made_of(e: &Expr) -> bool {
 
 /// Is it worked on numbers?
 fn of_numbers(op: Op) -> bool {
-    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN)
+    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_))
 }
 
 impl<'a> Lower<'a> {
@@ -2396,8 +2421,22 @@ impl<'a> Lower<'a> {
         }
     }
 
+    /// `Builtin::Empty` of a place, as a tree done for what it does.
+    fn emptied(&mut self, p: Place, e: Expr, line: u32) {
+        let tree = self.tree(Expr::Builtin(Builtin::Empty, alloc::vec![Arg::Change(p), Arg::Value(e)], line));
+        self.emit(Ins::Do(tree));
+    }
+
     fn stmt(&mut self, s: Stmt, line: u32) {
         match s {
+            // (A name of the function's, or a field of the record in one, set to an empty
+            // list: a step of its own, `Builtin::Empty`, which empties the list that's there
+            // where it is when that can be done, and puts a new one there when it can't.
+            // A pile filled and emptied over and over is then one list, not one made and
+            // let go of each time.)
+            Stmt::Let(slot, e) if empty_list(&e) => self.emptied(Place::Local(slot), e, line),
+            Stmt::Assign(p, e) if empty_list(&e) && matches!(&p, Place::Local(_)) => self.emptied(p, e, line),
+            Stmt::Assign(p, e) if empty_list(&e) && matches!(&p, Place::Field(r, _) if matches!(**r, Place::Local(_))) => self.emptied(p, e, line),
             Stmt::Let(slot, e) => self.value(e, slot),
             Stmt::Assign(p, e) => match p {
                 Place::Local(slot) => self.settled(e, slot),

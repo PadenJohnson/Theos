@@ -1041,6 +1041,18 @@ impl Asm for X64 {
         self.regs(f, f);
     }
 
+    fn maths_n(&mut self, which: u8) {
+        // As `help_keeping` keeps things: push rdi; push r9; push r10; push r11; sub rsp, 8;
+        // mov edi, which; call [r9 + maths] (the numbers are in xmm0 and xmm1, where a
+        // function takes them, and its answer comes back in xmm0); add rsp, 8; pop r11;
+        // pop r10; pop r9; pop rdi
+        self.put(&[0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x48, 0x83, 0xEC, 0x08]);
+        self.put(&[0xBF]);
+        self.put(&(which as u32).to_le_bytes());
+        self.put(&[0x41, 0xFF, 0x51, super::native::CTX_MATHS as u8]);
+        self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
+    }
+
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // ("Not a number" leaves the flags a comparison "below or the same" leaves, with
         // one more set; so "more" is asked for, turned round for "less".)

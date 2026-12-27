@@ -962,6 +962,36 @@ pub struct Kept {
     stack: Stack,
     calls: Vec<super::native::Called>,
     frames: Vec<Frame>,
+    /// The program's functions in the order of their names, once it has been called
+    /// before (`find`).
+    names: Vec<u32>,
+}
+
+impl Kept {
+    /// Which of the program's functions has this name. A part of Theos is asked for by name
+    /// thousands of times a second and has hundreds of functions, so from its second call
+    /// on they're kept in the order of their names and the name is looked for among them
+    /// by halves (eight looks for the PDF reader's 231, where it was 231). What's found is
+    /// looked at before it's believed: an order that isn't this program's finds nothing,
+    /// and is made again.
+    fn find(&mut self, code: &Code, name: &str) -> Option<usize> {
+        let named = |k: u32| code.functions.get(k as usize).map_or("", |f| f.name.as_str());
+        if self.names.len() == code.functions.len() {
+            let at = self.names.partition_point(|&k| named(k) < name);
+            if let Some(&k) = self.names.get(at) {
+                if (k as usize) < code.functions.len() && named(k) == name {
+                    return Some(k as usize);
+                }
+            }
+        }
+        let k = code.functions.iter().position(|f| f.name == name)?;
+        if self.ready {
+            let mut order: Vec<u32> = (0..code.functions.len() as u32).collect();
+            order.sort_by(|&a, &b| named(a).cmp(named(b)).then(a.cmp(&b)));
+            self.names = order;
+        }
+        Some(k)
+    }
 }
 
 /// The same, with what `kept` keeps kept for the calls after: for a part of Theos that's
@@ -983,7 +1013,7 @@ pub fn call_changing(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn H
 /// Both of those (`changing`: what's handed to change may be), the function found once.
 fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits: Limits, kept: &mut Kept, changing: bool) -> (Result<Value, Stopped>, Vec<Value>) {
     let stopped = |message: String| (Err(Stopped { line: 0, message, file: None }), Vec::new());
-    let Some(k) = code.functions.iter().position(|f| f.name == name) else { return stopped(format!("the program has no function called `{}`", name)) };
+    let Some(k) = kept.find(code, name) else { return stopped(format!("the program has no function called `{}`", name)) };
     let chunk = &code.chunks[k];
     if !changing && (chunk.params as usize != args.len() || chunk.changes.iter().any(|c| *c)) {
         return stopped(format!("`{}` takes {} values, and nothing to change, to be called this way", name, chunk.params));
@@ -1452,6 +1482,61 @@ fn own<'a>(items: &'a mut Counted<Items>, room: &mut Room) -> Res<&'a mut Items>
     Ok(Counted::make_mut(items))
 }
 
+/// The most room a list emptied where it is keeps (in bytes: 256 values, or four thousand
+/// bytes of a list of bytes). One with more is let go of for a new one, so a program that
+/// empties a big list has its memory back.
+pub(super) const ROOM_KEPT: usize = 4096;
+
+/// A list in a place emptied where it is, if it's held nowhere else and hasn't much room:
+/// its room is kept for what's added next, and nothing is taken or given back. (What a
+/// pile that's filled and emptied over and over costs otherwise: a list made, room for its
+/// first items, and both let go of, every time.) False, with nothing done: it isn't such a
+/// list.
+fn cleared(v: &mut Value) -> bool {
+    match v {
+        Value::List(items) if Counted::alone(items) && items.capacity() * VALUE <= ROOM_KEPT => Counted::make_mut(items).clear(),
+        Value::Bytes(b) if Counted::alone(b) && b.capacity() <= ROOM_KEPT => Counted::make_mut(b).clear(),
+        Value::Int16s(b) if Counted::alone(b) && b.capacity() * 2 <= ROOM_KEPT => Counted::make_mut(b).clear(),
+        Value::Int32s(b) if Counted::alone(b) && b.capacity() * 4 <= ROOM_KEPT => Counted::make_mut(b).clear(),
+        _ => return false,
+    }
+    true
+}
+
+/// The place `Builtin::Empty` is to empty: one of the frame's, or a field of the record in
+/// one (the record this frame's own first, as it is when a field is set).
+fn empty_place<'s>(stack: &'s mut [Value], room: &mut Room, base: usize, p: &Place) -> Res<&'s mut Value> {
+    let found = match p {
+        Place::Local(slot) => stack.get_mut(base + *slot as usize),
+        Place::Field(record, k) => match (&**record, k) {
+            (Place::Local(slot), k) => match stack.get_mut(base + *slot as usize) {
+                Some(Value::Record(_, fields)) => own(fields, room)?.get_mut(*k as usize),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    };
+    match found {
+        Some(v) => Ok(v),
+        None => broken(),
+    }
+}
+
+/// Is what's in a place the kind of list this empty list written out is (`[]`, or
+/// `bytes([])`, `int16s([])`, `int32s([])` as the checker writes them where such a list is
+/// wanted)?
+fn empty_like(v: &Value, like: &Expr) -> bool {
+    let none = |e: &Expr| matches!(e, Expr::List(items) if items.is_empty());
+    match (v, like) {
+        (Value::List(_), e) => none(e),
+        (Value::Bytes(_), Expr::Builtin(Builtin::ToBytes, args, _)) | (Value::Int16s(_), Expr::Builtin(Builtin::ToInt16, args, _)) | (Value::Int32s(_), Expr::Builtin(Builtin::ToInt32, args, _)) => {
+            matches!(args.as_slice(), [Arg::Value(e)] if none(e))
+        }
+        _ => false,
+    }
+}
+
 /// A list about to get one more item: when it's full it moves to a place twice the size,
 /// and that's what there has to be room for.
 #[inline]
@@ -1689,7 +1774,12 @@ fn packed_change<T: Size>(b: Builtin, list: &mut Counted<Packed<T>>, b2: &Value,
             Value::Whole(own_bytes(list, room)?.remove((at - 1) as usize).whole())
         }
         Builtin::Clear => {
-            *list = Counted::new(Packed::default());
+            // (Where it is, if it's held only here and hasn't much room: `cleared`.)
+            if Counted::alone(list) && list.capacity() * core::mem::size_of::<T>() <= ROOM_KEPT {
+                Counted::make_mut(list).clear();
+            } else {
+                *list = Counted::new(Packed::default());
+            }
             Value::Nothing
         }
         Builtin::Reverse => {
@@ -2715,6 +2805,7 @@ impl<'a> Machine<'a> {
                             machine: self as *mut Self as usize,
                             can: super::native::can(),
                             nought: super::native::NOUGHT.as_ptr(),
+                            maths: super::kit::maths_number as *const () as usize,
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -2904,6 +2995,7 @@ impl<'a> Machine<'a> {
                             (Op::LtN, Value::Number(x)) => Value::Truth(*x < k),
                             (Op::GtN, Value::Number(x)) => Value::Truth(*x > k),
                             (Op::SingleN, Value::Number(x)) => Value::Number(*x as f32 as f64),
+                            (Op::Maths(which), Value::Number(x)) => Value::Number(super::kit::maths_number(which as u64, *x, k)),
                             _ => {
                                 let x = at!(a).clone();
                                 tri!(binary(op, x, Value::Number(k), chunk.lines[pc - 1], &mut self.room))
@@ -3860,6 +3952,21 @@ impl<'a> Machine<'a> {
 
     #[inline(never)]
     fn builtin(&mut self, b: Builtin, args: &[Arg], base: usize, line: u32) -> Res<Value> {
+        // A place set to an empty list (`Builtin::Empty`: one of the function's names, or a
+        // field of the record in one): the list that's there emptied where it is, if it's
+        // that kind of list, held only here and without much room; else the empty list
+        // worked out and put there, as an assignment does it.
+        if b == Builtin::Empty {
+            let [Arg::Change(p), Arg::Value(like)] = args else { return broken() };
+            let at = empty_place(&mut self.stack, &mut self.room, base, p)?;
+            if empty_like(at, like) && cleared(at) {
+                return Ok(Value::Nothing);
+            }
+            let v = self.eval(like, base)?;
+            // (Found again: working the list out came between.)
+            *empty_place(&mut self.stack, &mut self.room, base, p)? = v;
+            return Ok(Value::Nothing);
+        }
         // The plain values first; then the list or table to be changed, if there is one.
         let mut vals: [Value; 3] = [Value::Nothing, Value::Nothing, Value::Nothing];
         let mut target: Option<(u32, Vec<Step>)> = None;
@@ -3907,8 +4014,11 @@ impl<'a> Machine<'a> {
                     }
                     Value::Nothing
                 }
-                (Builtin::Clear, Value::List(items)) => {
-                    *items = Counted::new(Items::default());
+                (Builtin::Clear, list @ Value::List(_)) => {
+                    // (Where it is, if it's held only here and hasn't much room.)
+                    if !cleared(list) {
+                        *list = Value::List(Counted::new(Items::default()));
+                    }
                     Value::Nothing
                 }
                 (Builtin::Clear, Value::Table(t)) => {
@@ -4176,7 +4286,7 @@ impl<'a> Machine<'a> {
             Builtin::Acos => Value::Number(real::acos(number(&a)?)),
             Builtin::Atan2 => Value::Number(real::atan2(number(&a)?, number(&b2)?)),
             Builtin::Power => Value::Number(real::pow(number(&a)?, number(&b2)?)),
-            Builtin::Add | Builtin::Insert | Builtin::RemoveItem | Builtin::RemoveKey | Builtin::Clear | Builtin::Sort | Builtin::Reverse => return broken(),
+            Builtin::Add | Builtin::Insert | Builtin::RemoveItem | Builtin::RemoveKey | Builtin::Clear | Builtin::Sort | Builtin::Reverse | Builtin::Empty => return broken(),
         })
     }
 }
@@ -4315,6 +4425,8 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::DivN, Value::Number(x), Value::Number(y)) => Value::Number(x / y),
         // (A number as four bytes can keep it: of the one number.)
         (Op::SingleN, Value::Number(x), _) => Value::Number(x as f32 as f64),
+        // (One of `maths`'s words of numbers: Rust's own function for it.)
+        (Op::Maths(which), Value::Number(x), Value::Number(y)) => Value::Number(super::kit::maths_number(which as u64, x, y)),
         (Op::Join, Value::Text(x), Value::Text(y)) => {
             room.takes(x.len() + y.len() + HEAD)?;
             let mut out = String::with_capacity(x.len() + y.len());

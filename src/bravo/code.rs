@@ -268,6 +268,13 @@ pub enum Op {
     /// in two instructions; sums that must come out the bits a 32-bit sum gives (a PDF's
     /// colours, a font's outlines) are full of it.
     SingleN,
+    /// One of `maths`'s words that makes a number of one number or of two (which of them,
+    /// by its place among the sub-language's words; for a word of one the other side of
+    /// the sum is written out as nought and means nothing): `sin32`, `power32`, `rounded`,
+    /// `divided` and the rest. Rust's own function for the word (`kit::maths_number`) does
+    /// it, called straight from machine code with the numbers as they are, where it was a
+    /// tree for the interpreter to walk.
+    Maths(u8),
 }
 
 impl Op {
@@ -351,6 +358,11 @@ pub enum Builtin {
     /// The angles whose sine and cosine are so much (radians).
     Asin,
     Acos,
+    /// `name = []` and `r.field = []` as `lower.rs` writes them (no program does): the
+    /// place, and the empty list that was written. A list that's there, held nowhere else
+    /// and without much room, is emptied where it is and keeps its room; anything else is
+    /// replaced by the empty list worked out, as it always was.
+    Empty,
 }
 
 #[derive(Clone, Debug)]

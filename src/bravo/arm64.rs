@@ -797,6 +797,32 @@ impl Asm for Arm64 {
         self.put(0x1E22_C000 | d(f) << 5 | d(f));
     }
 
+    fn maths_n(&mut self, which: u8) {
+        // As `help_keeping` keeps things (the frame's address and the Ctx's, the kept
+        // registers, the fields' address and the return address, on the stack): then
+        // x0 = which; d0, d1 = the two number registers; ldr x16, [x2, #maths]; blr x16;
+        // the first number register = d0; all put back.
+        let pairs = KEPT_PAIRS;
+        self.put(0xA980_0000 | (((-96i32 / 8) as u32) & 0x7F) << 15 | 2 << 10 | 31 << 5);
+        for (a, b, at) in pairs {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xF900_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        self.ldr(16, CTX, super::native::CTX_MATHS);
+        self.wide(0, which as u64);
+        // fmov d0, d16; fmov d1, d17
+        self.put(0x1E60_4000 | d(0) << 5);
+        self.put(0x1E60_4000 | d(1) << 5 | 1);
+        self.put(0xD63F_0200);
+        // fmov d16, d0
+        self.put(0x1E60_4000 | d(0));
+        self.put(0xF940_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        for (a, b, at) in pairs {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (96 / 8) << 15 | 2 << 10 | 31 << 5);
+    }
+
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // fcmp a, b
         self.put(0x1E60_2000 | d(b) << 16 | d(a) << 5);
