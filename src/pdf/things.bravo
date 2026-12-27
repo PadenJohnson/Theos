@@ -77,12 +77,17 @@ end
 
 -- Whether these letters come at a place.
 function comes(d: list of byte, at: whole, letters: text) returns truth
-    let b = bytes_of_text(letters)
-    if at < 0 or at + count(b) > count(d) then
+    return bytes_come(d, at, bytes_of_text(letters))
+end
+
+-- The same of bytes: whether `wanted` come in `d` just after place `at`. (What looks for
+-- the same letters at one place after another makes them bytes once, and asks this.)
+function bytes_come(d: list of byte, at: whole, wanted: list of byte) returns truth
+    if at < 0 or at + count(wanted) > count(d) then
         return false
     end
-    for k from 1 to count(b)
-        if d[at + k] is not b[k] then
+    for k from 1 to count(wanted)
+        if d[at + k] is not wanted[k] then
             return false
         end
     end

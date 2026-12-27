@@ -90,7 +90,7 @@ function comes_at(d: list of byte, letters: text, from: whole) returns whole
     let wanted = bytes_of_text(letters)
     let lead = wanted[1]
     for at from max(from, 1) to count(d) - count(wanted) + 1
-        if d[at] is lead and comes(d, at - 1, letters) then
+        if d[at] is lead and bytes_come(d, at - 1, wanted) then
             return at
         end
     end
@@ -126,7 +126,8 @@ end
 
 -- Whether a word is these letters.
 function word_is(d: list of byte, w: Stretch, letters: text) returns truth
-    return w.past - w.first is count(bytes_of_text(letters)) and (w.past is w.first or comes(d, w.first - 1, letters))
+    let wanted = bytes_of_text(letters)
+    return w.past - w.first is count(wanted) and (w.past is w.first or bytes_come(d, w.first - 1, wanted))
 end
 
 -- A word as a count: figures, with a plus before them or not; none for anything else, and
