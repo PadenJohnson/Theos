@@ -108,6 +108,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **MKV and WebM films read in Bravo** (26 December, evening; not tried on a real
+  computer): the second kind of file in the films' program (595 lines of Rust gone,
+  1,125 of Bravo), with nothing changed in the Rust that asks. Held to the Rust on 495
+  films (the first 138, from FFmpeg and mkvmerge, were the same on the first run), with
+  every film of both kinds damaged once (1,483), and 150 mistakes planted, 135 caught
+  and 15 that change nothing. Two differences were found by files written to look for
+  them (a film that says it lasts exactly 2 to the 63rd thousandths of a second; a place
+  past the top of a whole number that the Rust asked the file for) and put right. A
+  packet costs 26 to 83 millionths of a second where it cost 1 to 3: not felt at a
+  film's hundred a second. Found on the way, the same before: a film that doesn't say
+  how long it lasts shows black in Videos (the player's; on the list).
 - **Films' and songs' files read in Bravo: MP4 and MOV first** (26 December; not tried
   on a real computer): what's inside a film's file, as far as its packets, is to be one
   program in Bravo with one piece of Rust that asks it; that's built, with MP4, MOV, M4A
@@ -1051,8 +1062,15 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    of which fax pictures are done (25 December, evening: 266 lines) and the other
    packings a stream comes in (that night: 241 lines; pages took 1.4 times as long to
    draw for it, nearly all of that one very big picture; 1.27 times since the compiler
-   kept lists of bytes in registers, 26 December); next a page's colour functions, then Type 1 fonts, each numbers or
-   bytes in and out, held exactly; the page's instructions themselves last),
+   kept lists of bytes in registers, 26 December); next a page's colour functions, then
+   Type 1 fonts, each numbers or bytes in and out, held exactly; the page's instructions
+   themselves last. Looked at on 26 December and not begun: the colour functions work in
+   numbers of 32 bits, which Bravo's numbers (64) match bit for bit only with each sum
+   rounded to 32 (`float_bytes` and `float_at` do it today, through Rust twice a sum; it
+   wants a word of `machine` that's one instruction) and with the mathematics core's
+   32-bit power, sine, cosine and logarithms as words; and reading a calculator function's
+   text leans on the page's lexer, which is Rust still (`obj.rs`). So in this order: the
+   word, the lexer, then the functions),
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
@@ -1065,9 +1083,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    Bluetooth, printers found and their jobs, Wi-Fi's handshake); (e) what's inside
    films' and songs' files (about 3,700 lines): unpacking, not decoding. Begun 26
    December: the program, the one piece of Rust that asks it and the check, with MP4 and
-   MOV (584 lines); left, each a file beside it: MKV and WebM (595), the sound files
-   (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464), AVI (331), the MPEG streams
-   (772); and a camera's unpacked sound handed over a chunk at a time. After those (22 December: Rust replaced entirely, "Decided"):
+   MOV (584 lines), then MKV and WebM that evening (595); left, each a file beside
+   them: the sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464), AVI
+   (331), the MPEG streams (772); and a camera's unpacked sound handed over a chunk at
+   a time. After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
    part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
    second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its
@@ -1466,6 +1485,10 @@ on a real computer yet, which is the first thing on the list):
    December, while the Steam Deck's touches were being turned): the taskbar made room for
    its keyboard button the moment the screen was first touched, and so moved out from
    under that tap. The button comes when the touch is over now.
+9. **A film that doesn't say how long it lasts shows black in Videos** (found 26 December
+   2026, trying MKV films: a recording as it was made, with no length and no Cues; the same
+   in the kernel as it was): the reader gives its packets, so it's the player that stands
+   at 0:00 of 0:00. To look into.
 
 ### Built differently: what other systems still carry
 
