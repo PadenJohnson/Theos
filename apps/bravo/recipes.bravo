@@ -388,14 +388,15 @@ function all_in(hay: text, wanted: list of text) returns truth
     return true
 end
 
--- How far what was typed is from a name as a whole, letter by letter with the spaces out
--- of both: the slips, where they're no more than two in every five letters of the longer;
--- nothing otherwise, or for fewer than four letters. What dictation makes of a name it
--- doesn't know is found by this: "shokate chip cuckies" is six slips from "chocolate chip
--- cookies", and further from everything else.
+-- How far what was typed is from a name as a whole, letter by letter with the spaces and
+-- the marks out of both: the slips, where they're no more than two in every five letters of
+-- the longer; nothing otherwise, or for fewer than four letters. What dictation makes of a
+-- name it doesn't know is found by this: "shokate chip cuckies" is six slips from
+-- "chocolate chip cookies", and further from everything else.
 function heard_like(name: text, typed: text) returns maybe whole
-    let a = replace(name, " ", "")
-    let b = replace(typed, " ", "")
+    -- (Each one's words run together: a listening network may have written marks.)
+    let a = join(words_in(name), "")
+    let b = join(words_in(typed), "")
     if count(b) < 4 then
         return nothing
     end

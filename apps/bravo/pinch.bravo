@@ -1869,6 +1869,11 @@ function key_pressed(given: Book, pressed: text, wide: number, tall: number, now
             if pressed is "ctrl+z" then
                 return undone(b)
             end
+            -- (A listening network that writes marks ends what it heard with one, and may
+            -- put more between: they're not something to look for.)
+            if b.listening and count(pressed) is 1 and contains(".,?!;:", pressed) then
+                return b
+            end
             -- (What's said after a pause is another thing to look for, not more of the
             -- last: the line starts again. Dictation types a saying's letters all at once.)
             let new_saying = b.listening and count(pressed) is 1 and now - b.key_at > 0.7
