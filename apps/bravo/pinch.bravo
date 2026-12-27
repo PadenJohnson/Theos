@@ -1947,9 +1947,9 @@ function wave(x: number, y: number, wide: number, high: number, long: number, sh
     end
 end
 
--- A mixing bowl with a whisk standing in it and a cup pouring in, `by` times its 130 dots
--- across: what Pinch's own picture in the menu shows, so the app is known by it inside too.
--- In its colours, or `plain`, all in white (on the bar along the top).
+-- A mixing bowl with a whisk standing in it and a cup, by its handle, pouring in, `by` times
+-- its 130 dots across: what Pinch's own picture in the menu shows, so the app is known by it
+-- inside too. In its colours, or `plain`, all in white (on the bar along the top).
 function draw_bowl(x: number, y: number, by: number, plain: truth)
     -- The whisk: its handle, and its wires going down into the bowl.
     if plain then
@@ -1962,36 +1962,47 @@ function draw_bowl(x: number, y: number, by: number, plain: truth)
     pen(max(3.0 * by, 1.5))
     ring(x + 46.0 * by, y + 60.0 * by, 17.0 * by)
     line(x + 38.0 * by, y + 44.0 * by, x + 52.0 * by, y + 76.0 * by)
-    -- The cup, tipped, and what runs out of it.
+    -- The cup, tipped: its handle on the side that's uppermost (the cup itself hides the
+    -- half of the ring that's behind it), wider at its mouth than at its base, the mouth's
+    -- rim marked; and what runs out of it.
     if plain then
         ink(bar_light)
     else
         ink(wave_tones[1])
     end
+    pen(max(3.5 * by, 1.5))
+    ring(x + 101.0 * by, y + 15.0 * by, 12.0 * by)
     triangle(
-        x + 78.0 * by,
-        y + 6.0 * by,
+        x + 76.0 * by,
+        y + 10.0 * by,
         x + 118.0 * by,
-        y + 18.0 * by,
-        x + 108.0 * by,
+        y + 24.0 * by,
+        x + 110.0 * by,
         y + 50.0 * by,
     )
     triangle(
-        x + 78.0 * by,
-        y + 6.0 * by,
-        x + 108.0 * by,
+        x + 76.0 * by,
+        y + 10.0 * by,
+        x + 110.0 * by,
         y + 50.0 * by,
-        x + 70.0 * by,
-        y + 36.0 * by,
+        x + 68.0 * by,
+        y + 44.0 * by,
     )
+    pen(max(2.0 * by, 1.0))
+    line(x + 76.0 * by, y + 10.0 * by, x + 110.0 * by, y + 50.0 * by)
     if plain then
         ink(bar_tones[3])
+    else
+        ink(accent)
     end
-    pen(max(2.0 * by, 1.0))
-    line(x + 78.0 * by, y + 6.0 * by, x + 108.0 * by, y + 50.0 * by)
+    pen(max(3.0 * by, 1.0))
+    line(x + 76.0 * by, y + 10.0 * by, x + 68.0 * by, y + 44.0 * by)
+    if not plain then
+        ink(wave_tones[1])
+    end
     pen(8.0 * by)
-    line(x + 76.0 * by, y + 34.0 * by, x + 70.0 * by, y + 52.0 * by)
-    line(x + 70.0 * by, y + 52.0 * by, x + 70.0 * by, y + 76.0 * by)
+    line(x + 73.0 * by, y + 42.0 * by, x + 70.0 * by, y + 56.0 * by)
+    line(x + 70.0 * by, y + 56.0 * by, x + 70.0 * by, y + 76.0 * by)
     -- The bowl, over the ends of both.
     if plain then
         ink(white)
@@ -2015,8 +2026,8 @@ function draw_bowl(x: number, y: number, by: number, plain: truth)
         x + 30.0 * by,
         y + 128.0 * by,
     )
-    pen(max(2.0 * by, 1.0))
-    line(x + 10.0 * by, y + 83.0 * by, x + 99.0 * by, y + 127.0 * by)
+    pen(max(3.0 * by, 1.5))
+    line(x + 9.0 * by, y + 83.0 * by, x + 99.0 * by, y + 127.5 * by)
     round_box(x + 28.0 * by, y + 122.0 * by, 74.0 * by, 10.0 * by, 5.0 * by)
     pen(1)
 end
