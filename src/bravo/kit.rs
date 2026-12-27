@@ -628,6 +628,23 @@ pub const NETS: Kit = Kit {
         v("squashed", &[("sheet", Bytes)], Bytes),
         v("row_scaled", &[("sheet", Bytes), ("rows", Whole), ("by", Bytes)], Bytes),
         v("highest_rows", &[("sheet", Bytes), ("rows", Whole)], Wholes),
+        // (For networks that attend: they read a sound whole and write its words. A sound
+        // as a sheet of one row; stretches of every row side by side, for a table across them
+        // to be a convolution of any shape; things done to every number; a sheet or its
+        // columns brought level; where a column stands turned into its numbers; attention;
+        // and a column put at a sheet's end.)
+        v("sound_row", &[("sound", Bytes)], Bytes),
+        v("unfolded", &[("sheet", Bytes), ("rows", Whole), ("taps", Whole), ("stride", Whole)], Bytes),
+        v("bent", &[("sheet", Bytes)], Bytes),
+        v("eased", &[("sheet", Bytes)], Bytes),
+        v("swished", &[("sheet", Bytes)], Bytes),
+        v("evened", &[("sheet", Bytes)], Bytes),
+        v("column_levelled", &[("sheet", Bytes), ("rows", Whole)], Bytes),
+        v("row_shifted", &[("sheet", Bytes), ("rows", Whole), ("by", Bytes)], Bytes),
+        v("multiplied", &[("sheet", Bytes), ("other", Bytes)], Bytes),
+        v("turned", &[("sheet", Bytes), ("rows", Whole), ("per_head", Whole), ("rotary", Whole), ("theta", Number), ("first", Whole)], Bytes),
+        v("attended", &[("asking", Bytes), ("keys", Bytes), ("answers", Bytes), ("rows", Whole), ("heads", Whole)], Bytes),
+        v("with_column", &[("sheet", Bytes), ("rows", Whole), ("column", Bytes)], Bytes),
     ],
     values: &[],
 };
@@ -768,27 +785,32 @@ pub fn nets(function: &str, args: &[Value]) -> Result<Value, String> {
         "across" => 0,
         "along" => 1,
         "spectra" => 2,
-        _ => 3,
+        "attended" => 3,
+        "unfolded" => 4,
+        "bent" | "eased" | "swished" => 5,
+        _ => 6,
     };
     NETS_SPENT[which].fetch_add(clock().saturating_sub(began), Relaxed);
     answer
 }
 
 /// A clock for the `nets` words (millionths of a second), and how long they've taken by it:
-/// tables across, taps along, a sound's spectra, and all the rest. Where the kernel listens
-/// it says them in its log after each saying, so that a computer that's slow at listening
-/// shows what it's slow at.
+/// tables across, taps along, a sound's spectra, attention, stretches laid side by side,
+/// the curves every number is put through, and all the rest. Where the kernel listens it
+/// says them in its log after each saying, so that a computer that's slow at listening shows
+/// what it's slow at.
 static NETS_CLOCK: AtomicUsize = AtomicUsize::new(0);
-static NETS_SPENT: [AtomicU64; 4] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static NETS_SPENT: [AtomicU64; 7] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 
 pub fn set_nets_clock(clock: fn() -> u64) {
     NETS_CLOCK.store(clock as usize, Relaxed);
 }
 
 /// What the `nets` words have taken since this was last asked, in millionths of a second:
-/// `across`, `along`, `spectra`, the rest.
-pub fn nets_spent() -> [u64; 4] {
-    [NETS_SPENT[0].swap(0, Relaxed), NETS_SPENT[1].swap(0, Relaxed), NETS_SPENT[2].swap(0, Relaxed), NETS_SPENT[3].swap(0, Relaxed)]
+/// `across`, `along`, `spectra`, `attended`, `unfolded`, the curves (`bent`, `eased`,
+/// `swished`), the rest.
+pub fn nets_spent() -> [u64; 7] {
+    core::array::from_fn(|k| NETS_SPENT[k].swap(0, Relaxed))
 }
 
 fn nets_word(function: &str, args: &[Value]) -> Result<Value, String> {
@@ -836,6 +858,19 @@ fn nets_word(function: &str, args: &[Value]) -> Result<Value, String> {
             sheet(&nn::along(&x, whole(1), &floats(&taps), whole(3), whole(4)))
         }
         "row_means" => sheet(&nn::means(&x, whole(1))),
+        "sound_row" => {
+            let sound: Vec<i16> = first.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+            sheet(&nn::sound_row(&sound))
+        }
+        "unfolded" => sheet(&nn::unfolded(&x, whole(1), whole(2), whole(3))),
+        "attended" => {
+            let (keys, answers) = (bytes_seen(args.get(1))?, bytes_seen(args.get(2))?);
+            sheet(&nn::attended(&x, &floats(&keys), &floats(&answers), whole(3), whole(4)))
+        }
+        "with_column" => {
+            let column = bytes_seen(args.get(2))?;
+            sheet(&nn::with_column(&x, whole(1), &floats(&column)))
+        }
         "highest_rows" => Value::List(Counted::new(Items(nn::highest(&x, whole(1)).into_iter().map(|r| Value::Whole(r as i64)).collect()))),
         _ => {
             let mut y = x.into_owned();
@@ -846,6 +881,14 @@ fn nets_word(function: &str, args: &[Value]) -> Result<Value, String> {
                 "levelled" => nn::levelled(&mut y, whole(1)),
                 "squashed" => nn::squashed(&mut y),
                 "row_scaled" => nn::scaled(&mut y, whole(1), &floats(&bytes_seen(args.get(2))?)),
+                "bent" => nn::bent(&mut y),
+                "eased" => nn::eased(&mut y),
+                "swished" => nn::swished(&mut y),
+                "evened" => nn::evened(&mut y),
+                "column_levelled" => nn::column_levelled(&mut y, whole(1)),
+                "row_shifted" => nn::shifted(&mut y, whole(1), &floats(&bytes_seen(args.get(2))?)),
+                "multiplied" => nn::multiplied(&mut y, &floats(&bytes_seen(args.get(1))?)),
+                "turned" => nn::turned(&mut y, whole(1), whole(2), whole(3), number(4), whole(5)),
                 _ => return Err(format!("Bravo itself went wrong here (`{}` isn't done here)", function)),
             }
             sheet(&y)
