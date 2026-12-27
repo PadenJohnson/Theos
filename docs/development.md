@@ -8573,7 +8573,10 @@ Asked for the same night, with a picture: an icon like it, to be easy to pick ou
 in the app; and wavy lines in its design, matching the icon in some way. The picture was a
 stock drawing (a mixing bowl with a whisk in it and a cup pouring in), which is its maker's
 and wasn't copied; the idea is anyone's, and Theos's own drawing of it is the icon now
-(`src/icons.rs`: nine shapes).
+(`src/icons.rs`: thirteen shapes). The cup has a handle, asked for an hour later so that it's
+told for a cup at once: a ring, half hidden behind the cup. A square with a ring on it is
+taken for a lock, as the first try showed, so the cup is wider at its mouth than at its base,
+and its mouth's rim is marked.
 
 In the app: the bar along the top is in the icon's colour, with three wavy lines along it and
 a wave for its lower edge, and the same bowl, whisk and cup beside the app's name, drawn again
