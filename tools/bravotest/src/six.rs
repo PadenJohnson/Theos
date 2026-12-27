@@ -11,7 +11,7 @@ use bravotest::bravo::run::{Items, Kept, Value};
 use bravotest::bravo::share::Counted;
 
 use crate::reference::{battery as rb, contacts as rc, hwmon as rh, later as rl, people as rp, spell as rs};
-use crate::{compiled, differ, part_call, text_of, Score};
+use crate::{differ, part_call, text_of, Score};
 
 /// A little random-number maker, the same every run.
 pub(crate) struct Dice(pub(crate) u64);
@@ -93,7 +93,7 @@ pub(crate) fn part(score: &mut Score, folder: &Path, name: &str) -> Option<bravo
         Err(p) => score.check(&format!("parts/{} is in the standard form", name), false, || format!("{}", p)),
         Ok(f) => score.check(&format!("parts/{} is in the standard form", name), f == source, || differ(&source, &f)),
     }
-    let code = compiled(&source, folder);
+    let code = crate::compiled_as(&source, name, folder, false);
     score.check(&format!("parts: {} in Bravo passes the checker", name), code.is_ok(), || format!("{:?}", code.as_ref().err()));
     code.ok()
 }

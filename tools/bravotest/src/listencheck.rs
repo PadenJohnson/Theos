@@ -6,6 +6,14 @@
 //! what the part hears in every so-manieth utterance, held to what was said (the words wrong
 //! in a hundred) and, where `~/.cache/theos-listen/ref-words.txt` has them, to what the same
 //! network worked out plainly hears (`tools/listentest/ref.py --words`).
+//!
+//! And the second kind of network (`src/parts/listen_writer.bravo`: one that writes its
+//! words, capitals and marks and all), where this computer has its file (`LISTEN_WRITER`, by
+//! default `~/.cache/theos-listen/models/english-2.listen`): the same utterances, held to
+//! what was said and to what the same network worked out plainly writes
+//! (`~/.cache/theos-listen/ref-words-2.txt`, from `tools/listentest/ref2.py --words`); with
+//! the first kind's file here too, the two listen together as Theos does, and sounds with no
+//! speech in them must come out as nothing.
 
 use std::path::{Path, PathBuf};
 
@@ -112,6 +120,15 @@ fn sums() -> Result<usize, String> {
             _ => return Err(String::from("sheet_of, numbers_of: not the numbers that went in")),
         }
         tried += 12;
+        tried += attending_sums(&mut d, round)?;
+    }
+    // A table across one column, big enough to be shared out over the cores.
+    {
+        let (rows, rows_out) = (288usize, 300usize);
+        let (x, w, bias) = (random(&mut d, rows), random(&mut d, rows_out * rows), random(&mut d, rows_out));
+        let want: Vec<f32> = (0..rows_out).map(|o| (0..rows).map(|i| w[o * rows + i] * x[i]).sum::<f32>() + bias[o]).collect();
+        near("across (a column through a big table)", &numbers(&said("across", &[sheet(&x), whole(rows), sheet(&w), whole(rows_out), sheet(&bias), whole(1)])?), &want, 1e-4)?;
+        tried += 1;
     }
     // A sound's power spectra, held to every pitch worked out by itself.
     for (n, hop, len) in [(16usize, 4usize, 100usize), (64, 16, 500), (32, 10, 333), (128, 50, 900)] {
@@ -147,6 +164,13 @@ fn sums() -> Result<usize, String> {
         ("along", vec![sheet(&[1.0; 6]), whole(0), sheet(&[]), whole(0), whole(0)]),
         ("spectra", vec![Value::of_bytes(vec![0; 40]), sheet(&[1.0; 48]), whole(4), Value::Number(0.0)]),
         ("spectra", vec![Value::of_bytes(vec![0; 8]), sheet(&[1.0; 64]), whole(4), Value::Number(0.0)]),
+        ("unfolded", vec![sheet(&[1.0; 6]), whole(2), whole(5), whole(1)]),
+        ("unfolded", vec![sheet(&[1.0; 7]), whole(2), whole(1), whole(1)]),
+        ("attended", vec![sheet(&[1.0; 6]), sheet(&[1.0; 8]), sheet(&[1.0; 8]), whole(4), whole(2)]),
+        ("attended", vec![sheet(&[1.0; 8]), sheet(&[1.0; 8]), sheet(&[1.0; 12]), whole(4), whole(2)]),
+        ("attended", vec![sheet(&[1.0; 8]), sheet(&[1.0; 8]), sheet(&[1.0; 8]), whole(4), whole(3)]),
+        ("with_column", vec![sheet(&[1.0; 6]), whole(3), sheet(&[1.0; 2])]),
+        ("sound_row", vec![Value::of_bytes(Vec::new())]),
     ] {
         if !numbers(&said(function, &args)?).is_empty() {
             return Err(format!("{}: something came of what doesn't fit", function));
@@ -154,6 +178,125 @@ fn sums() -> Result<usize, String> {
         tried += 1;
     }
     Ok(tried)
+}
+
+/// The error function by its series: good to far more than a number of four bytes needs,
+/// up to 4 either side of nought.
+fn erf(x: f64) -> f64 {
+    let (mut sum, mut term) = (x, x);
+    for n in 1..200 {
+        term *= -x * x / n as f64;
+        sum += term / (2 * n + 1) as f64;
+    }
+    sum * 2.0 / std::f64::consts::PI.sqrt()
+}
+
+/// The sums of networks that attend, on sheets made up at random, each held to the same
+/// done a number at a time: how many were tried.
+fn attending_sums(d: &mut Dice, round: usize) -> Result<usize, String> {
+    let said = |function: &str, args: &[Value]| nets(function, args).map_err(|e| format!("{}: {}", function, e));
+    // A table across a sheet of one column, and across a sheet thinned to one.
+    let (rows, rows_out) = (1 + d.below(70) as usize, 1 + d.below(40) as usize);
+    let (x, w) = (random(d, rows), random(d, rows_out * rows));
+    let bias = if round % 2 == 0 { Vec::new() } else { random(d, rows_out) };
+    let want: Vec<f32> = (0..rows_out).map(|o| (0..rows).map(|i| w[o * rows + i] * x[i]).sum::<f32>() + bias.get(o).copied().unwrap_or(0.0)).collect();
+    near(&format!("across (a column of {} to {} rows)", rows, rows_out), &numbers(&said("across", &[sheet(&x), whole(rows), sheet(&w), whole(rows_out), sheet(&bias), whole(1)])?), &want, 1e-4)?;
+    let cols = 2 + d.below(6) as usize;
+    let x = random(d, rows * cols);
+    let want: Vec<f32> = (0..rows_out).map(|o| (0..rows).map(|i| w[o * rows + i] * x[i * cols]).sum::<f32>() + bias.get(o).copied().unwrap_or(0.0)).collect();
+    near(&format!("across ({} rows of {} thinned to one column)", rows, cols), &numbers(&said("across", &[sheet(&x), whole(rows), sheet(&w), whole(rows_out), sheet(&bias), whole(cols + d.below(3) as usize)])?), &want, 1e-4)?;
+    // A sound as a sheet of one row.
+    let sound: Vec<i16> = (0..40).map(|_| (d.below(65536) as i32 - 32768) as i16).collect();
+    near("sound_row", &numbers(&said("sound_row", &[Value::of_bytes(sound.iter().flat_map(|s| s.to_le_bytes()).collect())])?), &sound.iter().map(|s| *s as f32 / 32768.0).collect::<Vec<_>>(), 0.0)?;
+    // Stretches of every row side by side.
+    let (rows, cols, taps, stride) = (1 + d.below(5) as usize, 1 + d.below(60) as usize, 1 + d.below(9) as usize, 1 + d.below(4) as usize);
+    let x = random(d, rows * cols);
+    let mut want = Vec::new();
+    if cols >= taps {
+        let cols_out = (cols - taps) / stride + 1;
+        want = vec![0f32; rows * taps * cols_out];
+        for i in 0..rows {
+            for j in 0..taps {
+                for t in 0..cols_out {
+                    want[(i * taps + j) * cols_out + t] = x[i * cols + t * stride + j];
+                }
+            }
+        }
+    }
+    near(&format!("unfolded ({} rows of {}, {} at a time, every {})", rows, cols, taps, stride), &numbers(&said("unfolded", &[sheet(&x), whole(rows), whole(taps), whole(stride)])?), &want, 0.0)?;
+    // Things done to every number (numbers up to 4 either side of nought).
+    let (rows, cols) = (1 + d.below(6) as usize, 2 + d.below(40) as usize);
+    let (x, y) = (random(d, rows * cols), random(d, rows * cols));
+    let wide: Vec<f32> = x.iter().map(|v| v * 4.0).collect();
+    near("bent", &numbers(&said("bent", &[sheet(&wide)])?), &wide.iter().map(|v| (*v as f64).tanh() as f32).collect::<Vec<_>>(), 1e-6)?;
+    near("eased", &numbers(&said("eased", &[sheet(&wide)])?), &wide.iter().map(|v| (0.5 * *v as f64 * (1.0 + erf(*v as f64 / std::f64::consts::SQRT_2))) as f32).collect::<Vec<_>>(), 1e-6)?;
+    near("swished", &numbers(&said("swished", &[sheet(&wide)])?), &wide.iter().map(|v| (*v as f64 / (1.0 + (-*v as f64).exp())) as f32).collect::<Vec<_>>(), 1e-6)?;
+    near("multiplied", &numbers(&said("multiplied", &[sheet(&x), sheet(&y)])?), &x.iter().zip(&y).map(|(a, b)| a * b).collect::<Vec<_>>(), 0.0)?;
+    let by = random(d, rows);
+    near("row_shifted", &numbers(&said("row_shifted", &[sheet(&x), whole(rows), sheet(&by)])?), &(0..rows * cols).map(|k| x[k] + by[k / cols]).collect::<Vec<_>>(), 0.0)?;
+    // A sheet brought level whole, and column by column.
+    let mean = x.iter().map(|v| *v as f64).sum::<f64>() / x.len() as f64;
+    let spread = (x.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / x.len() as f64 + 1e-5).sqrt();
+    near("evened", &numbers(&said("evened", &[sheet(&x)])?), &x.iter().map(|v| ((*v as f64 - mean) / spread) as f32).collect::<Vec<_>>(), 1e-5)?;
+    let mut level = x.clone();
+    for t in 0..cols {
+        let mean = (0..rows).map(|c| x[c * cols + t] as f64).sum::<f64>() / rows as f64;
+        let spread = ((0..rows).map(|c| (x[c * cols + t] as f64 - mean).powi(2)).sum::<f64>() / rows as f64 + 1e-5).sqrt();
+        for c in 0..rows {
+            level[c * cols + t] = ((x[c * cols + t] as f64 - mean) / spread) as f32;
+        }
+    }
+    near("column_levelled", &numbers(&said("column_levelled", &[sheet(&x), whole(rows)])?), &level, 1e-5)?;
+    // A column put at a sheet's end, and at the end of none.
+    let column = random(d, rows);
+    let mut want = Vec::new();
+    for r in 0..rows {
+        want.extend_from_slice(&x[r * cols..(r + 1) * cols]);
+        want.push(column[r]);
+    }
+    near("with_column", &numbers(&said("with_column", &[sheet(&x), whole(rows), sheet(&column)])?), &want, 0.0)?;
+    near("with_column (to an empty sheet)", &numbers(&said("with_column", &[sheet(&[]), whole(rows), sheet(&column)])?), &column, 0.0)?;
+    // Where a column stands turned into its numbers.
+    let (heads, per_head, cols, first) = (1 + d.below(3) as usize, 2 * (1 + d.below(5) as usize), 1 + d.below(30) as usize, d.below(400) as usize);
+    let rotary = 2 * d.below(per_head as u64 / 2 + 1) as usize;
+    let (rows, theta) = (heads * per_head, 10000.0f32);
+    let x = random(d, rows * cols);
+    let mut want = x.clone();
+    for h in 0..heads {
+        for p in 0..rotary / 2 {
+            let rate = 1.0 / theta.powf((2 * p) as f32 / rotary as f32);
+            for t in 0..cols {
+                let angle = ((first + t) as f32 * rate) as f64;
+                let (at_a, at_b) = ((h * per_head + 2 * p) * cols + t, (h * per_head + 2 * p + 1) * cols + t);
+                let (a, b) = (x[at_a] as f64, x[at_b] as f64);
+                want[at_a] = (a * angle.cos() - b * angle.sin()) as f32;
+                want[at_b] = (b * angle.cos() + a * angle.sin()) as f32;
+            }
+        }
+    }
+    let got = said("turned", &[sheet(&x), whole(rows), whole(per_head), whole(rotary), Value::Number(theta as f64), whole(first)])?;
+    near(&format!("turned ({} heads of {} rows, {} of them turned, {} columns from {})", heads, per_head, rotary, cols, first), &numbers(&got), &want, 1e-4)?;
+    // (What doesn't fit is left as it was: an odd number of rows to turn.)
+    near("turned (what doesn't fit)", &numbers(&said("turned", &[sheet(&x), whole(rows), whole(per_head), whole(1), Value::Number(theta as f64), whole(0)])?), &x, 0.0)?;
+    // Attention: each column of what's asked answered with a mix of the answers.
+    let (heads, per, asked, there) = (1 + d.below(3) as usize, 1 + d.below(6) as usize, 1 + d.below(12) as usize, 1 + d.below(40) as usize);
+    let rows = heads * per;
+    let scaled = |v: Vec<f32>| v.into_iter().map(|n| n * 3.0).collect::<Vec<f32>>();
+    let (q, k, v) = (scaled(random(d, rows * asked)), scaled(random(d, rows * there)), random(d, rows * there));
+    let mut want = vec![0f32; rows * asked];
+    for h in 0..heads {
+        for t in 0..asked {
+            let matches: Vec<f64> = (0..there).map(|c| (0..per).map(|r| q[(h * per + r) * asked + t] as f64 * k[(h * per + r) * there + c] as f64).sum::<f64>() / (per as f64).sqrt()).collect();
+            let most = matches.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let total: f64 = matches.iter().map(|m| (m - most).exp()).sum();
+            for r in 0..per {
+                want[(h * per + r) * asked + t] = (0..there).map(|c| (matches[c] - most).exp() / total * v[(h * per + r) * there + c] as f64).sum::<f64>() as f32;
+            }
+        }
+    }
+    let got = said("attended", &[sheet(&q), sheet(&k), sheet(&v), whole(rows), whole(heads)])?;
+    near(&format!("attended ({} heads of {} rows, {} columns asking of {})", heads, per, asked, there), &numbers(&got), &want, 1e-4)?;
+    Ok(17)
 }
 
 fn home(rest: &str) -> PathBuf {
@@ -174,24 +317,104 @@ fn sound_of(path: &Path) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
-/// The part made ready with machine code, and the network read from its file (None: this
-/// computer hasn't the file; an error: the part couldn't read it).
-fn ready() -> Option<Result<Value, String>> {
-    let model = std::fs::read(model_file()).ok()?;
+/// The file of the second kind of network (one that writes its words: `LISTEN_WRITER`, by
+/// default `~/.cache/theos-listen/models/english-2.listen`).
+fn writer_file() -> PathBuf {
+    std::env::var_os("LISTEN_WRITER").map_or_else(|| home(".cache/theos-listen/models/english-2.listen"), PathBuf::from)
+}
+
+/// What's listened with: a network of the first kind, one of the second, or a listener made
+/// of the files of both, as Theos has where it carries both.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Which {
+    First,
+    Second,
+    Both,
+}
+
+pub struct With {
+    which: Which,
+    it: Value,
+}
+
+impl With {
+    /// The words of the same network worked out plainly, where they're kept: an utterance's
+    /// name, a tab, what it heard.
+    fn reference(&self) -> PathBuf {
+        home(match self.which {
+            Which::First => ".cache/theos-listen/ref-words.txt",
+            _ => ".cache/theos-listen/ref-words-2.txt",
+        })
+    }
+}
+
+/// Which to listen with: `LISTEN_WITH` ("first", "second" or "both"), or by the files this
+/// computer has: both where it has both.
+fn which_asked() -> Which {
+    match std::env::var("LISTEN_WITH").as_deref() {
+        Ok("first") => Which::First,
+        Ok("second") => Which::Second,
+        Ok("both") => Which::Both,
+        _ => match (model_file().is_file(), writer_file().is_file()) {
+            (true, true) => Which::Both,
+            (false, true) => Which::Second,
+            _ => Which::First,
+        },
+    }
+}
+
+/// The listening part made ready with machine code.
+fn part_given() {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
     crate::host_parts::given("listen", &std::fs::read_to_string(folder.join("listen.bravo")).unwrap_or_default(), &folder);
-    Some(match ask_values("listen", "net_of", vec![Value::of_bytes(model)]) {
-        Some(net) if net.field(0).is_some_and(|p| p.text().is_empty()) => Ok(net),
-        Some(net) => Err(format!("the file couldn't be read: {}", net.field(0).map_or("", Value::text))),
+}
+
+/// What's listened with read from its file or files (None: this computer hasn't them; an
+/// error: the part couldn't read them).
+fn ready_with(which: Which) -> Option<Result<With, String>> {
+    let files: Vec<Vec<u8>> = match which {
+        Which::First => vec![std::fs::read(model_file()).ok()?],
+        Which::Second => vec![std::fs::read(writer_file()).ok()?],
+        Which::Both => vec![std::fs::read(model_file()).ok()?, std::fs::read(writer_file()).ok()?],
+    };
+    part_given();
+    let mut files = files.into_iter().map(Value::of_bytes);
+    let made = match which {
+        Which::First => ask_values("listen", "net_of", vec![files.next()?]),
+        Which::Second => ask_values("listen", "writer_of", vec![files.next()?]),
+        Which::Both => ask_values("listen", "listener_of", vec![Value::of_items(files.collect())]),
+    };
+    Some(match made {
+        // (With both, each must have been read: one alone would pass for the two.)
+        Some(it) if it.field(0).is_some_and(|p| p.text().is_empty()) && (which != Which::Both || (it.field(1).is_some_and(Value::truth) && it.field(3).is_some_and(Value::truth))) => Ok(With { which, it }),
+        Some(it) if which == Which::Both && it.field(0).is_some_and(|p| p.text().is_empty()) => Err(String::from("one of the two files couldn't be read")),
+        Some(it) => Err(format!("the file couldn't be read: {}", it.field(0).map_or("", Value::text))),
         None => Err(String::from("the part stopped while reading the file")),
     })
 }
 
-fn heard(net: &Value, sound: Vec<u8>) -> Option<String> {
-    ask_values("listen", "heard", vec![net.clone(), Value::of_bytes(sound)]).map(Value::into_text)
+/// The first kind's network alone.
+fn ready() -> Option<Result<With, String>> {
+    ready_with(Which::First)
+}
+
+fn heard(with: &With, sound: Vec<u8>) -> Option<String> {
+    let function = match with.which {
+        Which::First => "heard",
+        Which::Second => "written_by",
+        Which::Both => "heard_by",
+    };
+    ask_values("listen", function, vec![with.it.clone(), Value::of_bytes(sound)]).map(Value::into_text)
+}
+
+/// What was heard as the words alone: small letters, no marks (what a network of the second
+/// kind writes has both).
+fn plain_words(heard: &str) -> String {
+    let small: String = heard.to_lowercase().chars().map(|c| if c == '\u{2019}' { '\'' } else if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '\'' { c } else { ' ' }).collect();
+    small.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// How many words must be changed, put in or taken out to make `got` of `want`, and how
@@ -238,8 +461,8 @@ fn utterances(folder: &Path, many: usize) -> Vec<(PathBuf, String)> {
 /// What the part hears in `many` utterances: the words wrong, the words in all, the seconds
 /// of speech, the seconds it took, and how many utterances it heard otherwise than the plain
 /// reference (of those the reference's words are known for).
-fn tried(net: &Value, folder: &Path, many: usize, loud: bool) -> (usize, usize, f64, f64, usize, usize) {
-    let known: std::collections::HashMap<String, String> = std::fs::read_to_string(home(".cache/theos-listen/ref-words.txt")).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
+fn tried(net: &With, folder: &Path, many: usize, loud: bool) -> (usize, usize, f64, f64, usize, usize) {
+    let known: std::collections::HashMap<String, String> = std::fs::read_to_string(net.reference()).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
     let (mut wrong, mut words, mut seconds, mut took, mut other, mut compared) = (0, 0, 0.0, 0.0, 0, 0);
     for (path, said) in utterances(folder, many) {
         let Some(sound) = sound_of(&path) else { continue };
@@ -247,7 +470,7 @@ fn tried(net: &Value, folder: &Path, many: usize, loud: bool) -> (usize, usize, 
         let t = std::time::Instant::now();
         let got = heard(net, sound).unwrap_or_default();
         took += t.elapsed().as_secs_f64();
-        let (e, n) = wrong_words(&said, &got);
+        let (e, n) = wrong_words(&said, &plain_words(&got));
         wrong += e;
         words += n;
         let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -270,14 +493,14 @@ fn tried(net: &Value, folder: &Path, many: usize, loud: bool) -> (usize, usize, 
 /// `bravotest listen FILE...`: what's said in each; `bravotest listen wer [MANY]`: the words
 /// wrong in so many utterances (`LISTEN_LOUD=1`: each one that's wrong).
 pub fn hear(args: &[String]) -> i32 {
-    let net = match ready() {
+    let net = match ready_with(which_asked()) {
         Some(Ok(net)) => net,
         Some(Err(why)) => {
             eprintln!("{}", why);
             return 1;
         }
         None => {
-            eprintln!("{} isn't here (tools/listentest/make-listening.py makes it)", model_file().display());
+            eprintln!("{} or {} isn't here (tools/listentest/make-listening.py makes them)", model_file().display(), writer_file().display());
             return 1;
         }
     };
@@ -299,6 +522,17 @@ pub fn hear(args: &[String]) -> i32 {
             }
         };
     }
+    if args.first().is_some_and(|a| a == "noises") {
+        // (Sounds with no speech in them: `bravotest listen noises`.)
+        let mut d = Dice(0x0153_0153);
+        for (what, sound) in noises(&mut d) {
+            let seconds = sound.len() as f64 / 32000.0;
+            let t = std::time::Instant::now();
+            let got = heard(&net, sound).unwrap_or_else(|| String::from("(the part stopped)"));
+            println!("{} ({:.1} s, heard in {:.2} s): \"{}\"", what, seconds, t.elapsed().as_secs_f64(), got);
+        }
+        return 0;
+    }
     if args.first().is_some_and(|a| a == "wer") {
         let many = args.get(1).and_then(|n| n.parse().ok()).unwrap_or(100);
         let folder = std::env::var_os("LISTEN_SPEECH").map_or_else(|| home(".cache/theos-listen/speech/LibriSpeech/test-clean"), PathBuf::from);
@@ -306,15 +540,30 @@ pub fn hear(args: &[String]) -> i32 {
         println!("{:.0} s of speech: {} of {} words wrong ({:.2}%); {:.3} s of work for a second of speech; {} of {} utterances heard otherwise than the plain reference", seconds, wrong, words, 100.0 * wrong as f64 / words.max(1) as f64, took / seconds.max(1e-9), other, compared);
         return 0;
     }
+    let times = std::env::var_os("LISTEN_TIMES").is_some();
+    if times {
+        fn now() -> u64 {
+            static BEGAN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            BEGAN.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
+        }
+        bravotest::bravo::kit::set_nets_clock(now);
+    }
     for path in args {
         let Some(sound) = sound_of(Path::new(path)) else {
             eprintln!("{}: it couldn't be read as sound", path);
             continue;
         };
         let seconds = sound.len() as f64 / 32000.0;
+        let _ = bravotest::bravo::kit::nets_spent();
         let t = std::time::Instant::now();
         let got = heard(&net, sound).unwrap_or_else(|| String::from("(the part stopped)"));
         println!("{} ({:.1} s, heard in {:.2} s): {}", path, seconds, t.elapsed().as_secs_f64(), got);
+        // (`LISTEN_TIMES=1`: what the time went on.)
+        if times {
+            let spent = bravotest::bravo::kit::nets_spent();
+            let ms = |k: usize| spent[k] as f64 / 1000.0;
+            println!("    tables across {:.0} ms, taps along {:.0} ms, spectra {:.0} ms, attention {:.0} ms, stretches side by side {:.0} ms, curves {:.0} ms, the other sums {:.0} ms; outside the sums {:.0} ms", ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), t.elapsed().as_secs_f64() * 1000.0 - spent.iter().sum::<u64>() as f64 / 1000.0);
+        }
     }
     0
 }
@@ -325,6 +574,14 @@ pub fn exact(score: &mut Score) {
     let done = std::panic::catch_unwind(sums).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     std::panic::set_hook(quiet);
     score.check(&format!("listening: the sums of networks are the same done a number at a time ({} of them, on sheets made up at random)", done.as_ref().unwrap_or(&0)), done.is_ok(), || done.clone().err().unwrap_or_default());
+    // (The sums a computer's speed is tried with, where it has several networks that write
+    // to choose from, and the rule that goes by how long they took.)
+    part_given();
+    let t = std::time::Instant::now();
+    let summed = ask_values("listen", "sums_tried", Vec::new()).map(|n| n.whole());
+    println!("      (listening: the sums that try how quick a computer is take {} ms here)", t.elapsed().as_millis());
+    let rule = |ms: i64| ask_values("listen", "brisk_enough", vec![Value::Whole(ms)]).is_some_and(|b| b.truth());
+    score.check("listening: the sums that try how quick a computer is run, and the bigger network is for the quick ones", summed == Some(491_520) && rule(1) && !rule(100_000), || format!("the sums gave {:?}; a computer that takes 1 ms is quick enough: {}; one that takes 100 s: {}", summed, rule(1), rule(100_000)));
     // (What's heard, where this computer has the network's file and speech to try it on.)
     let folder = std::env::var_os("LISTEN_SPEECH").map_or_else(|| home(".cache/theos-listen/speech/LibriSpeech/test-clean"), PathBuf::from);
     match ready() {
@@ -338,6 +595,76 @@ pub fn exact(score: &mut Score) {
         }
         Some(Ok(_)) => println!("      (listening: no speech to try it on in {})", folder.display()),
     }
+    // The second kind of network, where this computer has its file: with the first, as
+    // Theos listens where it carries both (the first says whether anything was said), or
+    // else by itself.
+    let which = if model_file().is_file() { Which::Both } else { Which::Second };
+    match ready_with(which) {
+        None => println!("      (listening: {} isn't here, so the network that writes its words wasn't tried)", writer_file().display()),
+        Some(Err(why)) => score.check("listening: the file of the network that writes its words is read", false, || why.clone()),
+        Some(Ok(net)) => {
+            if folder.is_dir() {
+                let many = std::env::var("LISTEN_MANY").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
+                let (wrong, words, seconds, took, other, compared) = tried(&net, &folder, many, false);
+                println!("      (listening, the network that writes its words: {:.3} s of work for a second of speech; {} of {} utterances written otherwise than the plain reference)", took / seconds.max(1e-9), other, compared);
+                score.check(&format!("listening: the network that writes its words{}: {:.0} s of speech with {} of {} words wrong ({:.2}%; no more than 8 in the hundred)", if which == Which::Both { ", the first asked first whether anything was said" } else { "" }, seconds, wrong, words, 100.0 * wrong as f64 / words.max(1) as f64), words > 0 && wrong * 100 <= words * 8, || String::from("too many words wrong"));
+                score.check(&format!("listening: it writes what the same network worked out plainly writes (all but {} of {} utterances; at least nine in ten)", other, compared), other * 10 <= compared, || String::from("too many utterances written otherwise"));
+            }
+            if which == Which::Both {
+                let mut d = Dice(0x0153_0153);
+                let noises = noises(&mut d);
+                let heard: Vec<(&str, String)> = noises.iter().map(|(what, sound)| (*what, heard(&net, sound.clone()).unwrap_or_else(|| String::from("(the part stopped)")))).collect();
+                let said: Vec<String> = heard.iter().filter(|(_, got)| !got.is_empty()).map(|(what, got)| format!("{}: \"{}\"", what, got)).collect();
+                score.check(&format!("listening: sounds with no speech in them come out as nothing ({} of them: noise, tones, knocks, a hum, clicks, notes)", noises.len()), said.is_empty(), || said.join("; "));
+            }
+        }
+    }
+}
+
+/// Sounds with no speech in them, as the network gets a saying (16,000 samples a second,
+/// two bytes each): what each is, and the sound.
+fn noises(d: &mut Dice) -> Vec<(&'static str, Vec<u8>)> {
+    let rate = 16000.0f64;
+    let bytes = |v: Vec<f64>| -> Vec<u8> { v.into_iter().flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect() };
+    let noise = |d: &mut Dice, n: usize, loud: f64| -> Vec<f64> { (0..n).map(|_| (d.below(20001) as f64 - 10000.0) / 10000.0 * loud).collect() };
+    let tone = |n: usize, pitch: f64, loud: f64| -> Vec<f64> { (0..n).map(|i| (2.0 * std::f64::consts::PI * pitch * i as f64 / rate).sin() * loud).collect() };
+    let mut out: Vec<(&'static str, Vec<u8>)> = Vec::new();
+    out.push(("noise", bytes(noise(d, 32000, 0.2))));
+    out.push(("a quiet room", bytes(noise(d, 40000, 0.004))));
+    out.push(("a tone", bytes(tone(24000, 440.0, 0.3))));
+    // A hum: three pitches a mains hum has.
+    out.push(("a hum", bytes((0..40000).map(|i| [100.0, 200.0, 300.0].iter().map(|p| (2.0 * std::f64::consts::PI * p * i as f64 / rate).sin() * 0.1).sum::<f64>()).collect())));
+    // Knocks: bursts of noise that die away in a twentieth of a second, a few a second.
+    let mut knocks = noise(d, 32000, 0.003);
+    for k in 0..5 {
+        let at = 2000 + k * 5500;
+        for i in 0..1600 {
+            knocks[at + i] += (d.below(20001) as f64 - 10000.0) / 10000.0 * 0.6 * (-(i as f64) / 250.0).exp();
+        }
+    }
+    out.push(("knocks", bytes(knocks)));
+    // Clicks: a sample or two each, as a keyboard's keys or a scratch.
+    let mut clicks = noise(d, 32000, 0.003);
+    for k in 0..24 {
+        let at = 500 + k * 1300 + d.below(300) as usize;
+        clicks[at] = 0.8;
+        clicks[at + 1] = -0.6;
+    }
+    out.push(("clicks", bytes(clicks)));
+    // A pitch that slides up, and one that slides down.
+    out.push(("a sliding pitch", bytes((0..32000).map(|i| (2.0 * std::f64::consts::PI * (200.0 + 0.02 * i as f64) * i as f64 / rate).sin() * 0.25).collect())));
+    // Notes: a little tune, each note with its overtones, dying away.
+    let mut notes = vec![0f64; 48000];
+    for (k, pitch) in [262.0, 294.0, 330.0, 349.0, 392.0, 349.0, 330.0, 294.0, 262.0, 392.0, 330.0, 262.0].iter().enumerate() {
+        for i in 0..4000 {
+            let t = i as f64 / rate;
+            notes[k * 4000 + i] += (1..=4).map(|h| (2.0 * std::f64::consts::PI * pitch * h as f64 * t).sin() / h as f64).sum::<f64>() * 0.15 * (-t * 6.0).exp();
+        }
+    }
+    out.push(("notes", bytes(notes)));
+    // Noise that swells and dies away, as breath or wind on the microphone.
+    out.push(("a breath", bytes((0..24000).map(|i| (d.below(20001) as f64 - 10000.0) / 10000.0 * 0.3 * (std::f64::consts::PI * i as f64 / 24000.0).sin().powi(2)).collect())));
+    out
 }
 
 // ---- dictation: the microphone's sound made sayings, and what's typed for the words ----------
@@ -548,6 +875,66 @@ fn typing_checks() -> Result<usize, String> {
     Ok(tried)
 }
 
+/// What's typed for what a network of the second kind heard (its own capitals and marks),
+/// one go of dictation after another. (A "\u{8}" is Backspace.)
+fn typing_marked_checks() -> Result<usize, String> {
+    let goes: [&[(&str, &str)]; 6] = [
+        &[
+            ("Hello, how are you?", "Hello, how are you?"),
+            ("I'm fine full stop new line two cups of flour.", " I'm fine.\nTwo cups of flour."),
+            ("Coconut rice.", " Coconut rice."),
+            ("New paragraph.", "\n\n"),
+            ("next we stir", "Next we stir"),
+            ("", ""),
+        ],
+        // A mark that's named takes the place of the one the network wrote: in the same
+        // saying, and where it was typed for the saying before.
+        &[
+            ("I went to the shop.", "I went to the shop."),
+            ("Comma and bought milk.", "\u{8}, and bought milk."),
+            ("Is that so. Question mark.", " Is that so?"),
+            ("Question mark?", ""),
+            ("Exclamation mark!", "\u{8}!"),
+            ("Hello, how are you questioned, Mark?", " Hello, how are you?"),
+            ("Well, full stop. That was that!", " Well. That was that!"),
+        ],
+        // "Period" is a word, but for where it's all that's said or follows a mark.
+        &[
+            ("I had a difficult period last year.", "I had a difficult period last year."),
+            ("It was good. Period.", " It was good."),
+            ("Period.", ""),
+            ("The Victorian period.", " The Victorian period."),
+            ("A period of rest", " A period of rest"),
+            ("period", "."),
+        ],
+        // Capitals: only where Theos knows a sentence begins and the network gave none.
+        &[
+            ("two cups, 350 degrees.", "Two cups, 350 degrees."),
+            ("at 9 a.m. on Monday", " at 9 a.m. on Monday"),
+            ("new line", "\n"),
+            ("350 degrees.", "350 degrees."),
+            ("New line. \"so,\" she said", "\n\"So,\" she said"),
+            ("that's all, exclamation point and more", " that's all! And more"),
+        ],
+        &[("comma", ","), ("Question", " Question"), ("full", " full"), ("new", " new"), ("  spaced   out  ", " spaced out"), ("\u{2014} well", " \u{2014} well")],
+        &[("Dear Paddon,", "Dear Paddon,"), ("New line.", "\n"), ("The stew was lovely (truly).", "The stew was lovely (truly)."), ("Comma", "\u{8},"), ("New paragraph", "\n\n"), ("i'm glad", "I'm glad")],
+    ];
+    let mut tried = 0;
+    for go in goes {
+        let mut writing = ask_values("dictation", "new_writing", Vec::new()).ok_or("the dictation part gave nothing to write with")?;
+        for (heard, want) in go {
+            let (typed, now) = crate::host_parts::change("dictation", "written_marked", vec![writing, text(heard)]);
+            let (Some(typed), Some(now)) = (typed, now) else { return Err(format!("the part stopped at \"{}\"", heard)) };
+            if typed.text() != *want {
+                return Err(format!("\"{}\" is typed {:?} where {:?} was wanted", heard, typed.text(), want));
+            }
+            writing = now;
+            tried += 1;
+        }
+    }
+    Ok(tried)
+}
+
 /// A sound file as the sound card would give it: 48,000 samples a second, left and right.
 fn card_sound_of(path: &Path) -> Option<Vec<u8>> {
     let out = std::process::Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(path).args(["-f", "s16le", "-ac", "2", "-ar", "48000", "-"]).output().ok()?;
@@ -558,7 +945,7 @@ fn card_sound_of(path: &Path) -> Option<Vec<u8>> {
 /// quiet room between them, fed to an ear a few hundredths of a second at a time; each
 /// saying that ends is heard by the network. The words wrong, the words in all, how many
 /// sayings the utterances came out as, and the seconds the ear took for a second of sound.
-fn dictated(net: &Value, folder: &Path, many: usize, loud: bool) -> Result<(usize, usize, usize, usize, f64), String> {
+fn dictated(net: &With, folder: &Path, many: usize, loud: bool) -> Result<(usize, usize, usize, usize, f64), String> {
     let mut d = Dice(0xd1c7_a7e5);
     let (mut sound, mut said_all, mut count) = (made_up(1.5, &[], &mut d), Vec::new(), 0);
     for (path, said) in utterances(folder, many) {
@@ -579,13 +966,15 @@ fn dictated(net: &Value, folder: &Path, many: usize, loud: bool) -> Result<(usiz
         }
         got_all.push(got);
     }
-    let (wrong, words) = wrong_words(&said_all.join(" "), &got_all.join(" "));
+    let (wrong, words) = wrong_words(&said_all.join(" "), &plain_words(&got_all.join(" ")));
     Ok((wrong, words, count, pieces.len(), took))
 }
 
 /// `bravotest listen dictate FILE...`: each file as a microphone would hear it, through the
 /// ear and the network, and what would be typed.
-pub fn dictate(net: &Value, paths: &[String]) -> i32 {
+pub fn dictate(net: &With, paths: &[String]) -> i32 {
+    // (What a network of the second kind hears is typed as it wrote it.)
+    let typing = if net.which == Which::First { "written" } else { "written_marked" };
     let mut d = Dice(7);
     let Some(mut writing) = ask_values("dictation", "new_writing", Vec::new()) else { return 1 };
     for path in paths {
@@ -609,7 +998,7 @@ pub fn dictate(net: &Value, paths: &[String]) -> i32 {
                 let _ = std::fs::write(Path::new(&folder).join(name), &p);
             }
             let got = heard(net, p.clone()).unwrap_or_default();
-            let (typed, now) = crate::host_parts::change("dictation", "written", vec![writing, text(&got)]);
+            let (typed, now) = crate::host_parts::change("dictation", typing, vec![writing, text(&got)]);
             let (Some(typed), Some(now)) = (typed, now) else { return 1 };
             writing = now;
             println!("{} ({:.1} s said): heard \"{}\", typed {:?}", path, p.len() as f64 / 32000.0, got, typed.text());
@@ -626,9 +1015,11 @@ pub fn exact_dictation(score: &mut Score) {
     std::panic::set_hook(Box::new(|_| {}));
     let ear = std::panic::catch_unwind(ear_checks).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     let typing = std::panic::catch_unwind(typing_checks).unwrap_or_else(|_| Err(String::from("something stopped the program")));
+    let marked = std::panic::catch_unwind(typing_marked_checks).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     std::panic::set_hook(quiet);
     score.check(&format!("dictation: sounds made up come out as the sayings in them, a sample for a sample what the filter's formula gives, in pieces of any length ({} things looked at)", ear.as_ref().unwrap_or(&0)), ear.is_ok(), || ear.clone().err().unwrap_or_default());
     score.check(&format!("dictation: what's typed for what's heard: capitals, \"I\", the marks said by name ({} lines)", typing.as_ref().unwrap_or(&0)), typing.is_ok(), || typing.clone().err().unwrap_or_default());
+    score.check(&format!("dictation: what's typed for what a network that writes its own capitals and marks heard: as it wrote it, a named mark in place of its own ({} lines)", marked.as_ref().unwrap_or(&0)), marked.is_ok(), || marked.clone().err().unwrap_or_default());
     let folder = std::env::var_os("LISTEN_SPEECH").map_or_else(|| home(".cache/theos-listen/speech/LibriSpeech/test-clean"), PathBuf::from);
     if let (Some(Ok(net)), true) = (ready(), folder.is_dir()) {
         let many = std::env::var("LISTEN_MANY").ok().and_then(|n| n.parse().ok()).unwrap_or(40usize).min(12);
@@ -638,6 +1029,14 @@ pub fn exact_dictation(score: &mut Score) {
                 score.check(&format!("dictation: {} utterances as a microphone would hear them, one after another, heard with {} of {} words wrong ({:.2}%; no more than 7 in the hundred)", count, wrong, words, 100.0 * wrong as f64 / words.max(1) as f64), words > 0 && wrong * 100 <= words * 7, || String::from("too many words wrong"));
             }
             Err(why) => score.check("dictation: utterances as a microphone would hear them", false, || why.clone()),
+        }
+    }
+    // (And where this computer has both kinds of network: the same, heard by the two.)
+    if let (true, true, Some(Ok(net))) = (folder.is_dir(), model_file().is_file() && writer_file().is_file(), ready_with(Which::Both)) {
+        let many = std::env::var("LISTEN_MANY").ok().and_then(|n| n.parse().ok()).unwrap_or(40usize).min(12);
+        match dictated(&net, &folder, many, false) {
+            Ok((wrong, words, count, _, _)) => score.check(&format!("dictation: {} utterances as a microphone would hear them, heard by both networks with {} of {} words wrong ({:.2}%; no more than 8 in the hundred)", count, wrong, words, 100.0 * wrong as f64 / words.max(1) as f64), words > 0 && wrong * 100 <= words * 8, || String::from("too many words wrong")),
+            Err(why) => score.check("dictation: utterances as a microphone would hear them, heard by both networks", false, || why.clone()),
         }
     }
 }

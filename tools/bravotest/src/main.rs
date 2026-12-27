@@ -1058,7 +1058,13 @@ fn compiled(source: &str, folder: &Path) -> Result<bravo::code::Code, Vec<Proble
 fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
     // (The program's own name, when it's one named on the command line: a file it uses
     // may use it back.)
-    let own = NAMED.get().cloned().unwrap_or_default();
+    compiled_as(source, &NAMED.get().cloned().unwrap_or_default(), folder, stepping)
+}
+
+/// The same for a program whose name is `own` (one of the kernel's parts, by its name: a
+/// file it uses may use it back, as the listening part's second file does).
+fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
+    let own = own.to_string();
     // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
     // carries for them as well: the Clock uses `alarms`.)
     let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
@@ -2450,6 +2456,7 @@ fn work(args: Vec<String>) -> i32 {
             }
             let mut score = Score { checks: 0, bad: 0, bless: false };
             six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "listen");
+            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "listen_writer");
             listencheck::exact(&mut score);
             six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "dictation");
             listencheck::exact_dictation(&mut score);
@@ -4135,6 +4142,7 @@ fn parts_exact(score: &mut Score) {
     }
     mediacheck::exact(score);
     six::part(score, &folder, "listen");
+    six::part(score, &folder, "listen_writer");
     listencheck::exact(score);
     six::part(score, &folder, "dictation");
     listencheck::exact_dictation(score);
