@@ -147,6 +147,7 @@ may point the other way now.)
 - [The Files window drawn by a part (2026-12-25, late)](#the-files-window-drawn-by-a-part-2026-12-25-late)
 - [A list of bytes kept in a register round a loop, and numbers read out of bytes in one instruction (2026-12-26)](#a-list-of-bytes-kept-in-a-register-round-a-loop-and-numbers-read-out-of-bytes-in-one-instruction-2026-12-26)
 - [Films' and songs' files read in Bravo: MP4 and MOV first (2026-12-26)](#films-and-songs-files-read-in-bravo-mp4-and-mov-first-2026-12-26)
+- [MKV and WebM films read in Bravo (2026-12-26, evening)](#mkv-and-webm-films-read-in-bravo-2026-12-26-evening)
 
 **Games and 3D**
 
@@ -8447,6 +8448,69 @@ program. Not tried on a real computer.
 **Not moved yet:** MKV and WebM (595 lines of Rust), the sound files (Ogg, FLAC, MP3, AAC, WAV
 and AIFF, CAF, AMR: 1,464), AVI (331) and the MPEG streams (772). Each is a file beside
 `mp4.bravo` and a function for `told.rs` to ask; the Rust that asks and the check are done.
+
+## MKV and WebM films read in Bravo (2026-12-26, evening)
+
+The second kind of file in the films' and songs' program (`src/media/mkv.bravo`, 1,125 lines in
+the standard form): Matroska's elements, its clusters of blocks with their frames laced
+together three ways or not at all, blocks in groups, clusters and segments whose size isn't
+known (a recording as it was made), the bytes taken off every frame's front put back, the Cues
+for going to a time or, without them, the clusters gone along, and every packing by its codec's
+name. `src/media/mkv.rs` is gone (595 lines); `told.rs` asks `mkv_opened` and nothing else of it
+changed, which is what it was written for. (Pictures packed as a Windows header in the track
+says are still the AVI reader's to name, in Rust, until that moves.)
+
+**Held as MP4 was** (`bravotest media`, the same check, which tells the two kinds apart by a
+file's first four bytes). The folder has 497 files of this family now: the films of it on this
+computer, 42 that FFmpeg made (each picture and sound packing, WebM, sound alone, a recording
+as it's made with no Cues and no sizes, clusters of every length), 85 that mkvmerge re-packed
+from those (frames laced together and not, blocks in groups with their durations, no Cues and a
+Cue for every packet, other scales of time, packed with zlib), and 359 written from nothing, an
+element at a time, by a script: each way of lacing with its odd cases (one frame, a size too
+big, a lace cut short), blocks in groups, sizes that aren't known at every level, numbers with
+nothing in them and of twelve bytes, a child whose size is cut off wherever a child can be,
+Cues out of order and twice and for the sound alone, ten thousand things before the tracks,
+every codec's name the reader knows and near misses. 495 are the same both ways, 137,644
+packets, read for read; the first 138 (FFmpeg's and mkvmerge's) were the same on the first run.
+The other two the Rust stopped on (below). Every film of both kinds together: 1,481 the same,
+9,533,321 packets; damaged once each by chance, 1,483 tried: 1,469 the same, and on the 14 the
+Rust stopped on the Bravo said 13 were damaged and read one.
+
+**Two things the files found.** A film that says it lasts exactly 2 to the 63rd thousandths of
+a second (written to look at that edge) opened in the Rust and stopped the Bravo: `floor` won't
+make the lowest whole number there is, so the top bit is put on by itself now. And a damaged
+MP4 whose sample lies past the top of a whole number: the packets were the same, but the Rust
+had asked the file for the place and `told.rs` hadn't; it asks now, so the two are the same
+read for read again.
+
+**Mistakes planted** in `mkv.bravo` by chance: 150 of the 696 places. 125 were caught at first;
+the 25 misses showed what the files lacked (a number with nothing in it, a rate of exactly one,
+frames of pictures laced together, a block that says it may be dropped, a cluster with no time
+of its own), and the files for those were written. With them 135 are caught; the other 15
+change nothing that can be seen (a starting value written over, a limit no real film comes
+near, two ways round that give the same).
+
+**What it costs** (Raspberry Pi 4): a film opened in 0.4 thousandths of a second (the Rust
+0.02); one with a Cue for every packet of two minutes, 62 (2.7); a packet given in 26 to 83
+millionths of a second (0.7 to 2.8). A packet costs more than an MP4's because a cluster's
+packets wait in the film as it's kept between askings, and what's kept is looked through each
+time it's handed back to Rust; at a film's hundred packets a second that's under a hundredth
+of a core. Where the Rust stopped: its sums are looked at for going past what a number holds
+in the kernel as it's built now, so a header of unknown size or a time scale of 2 to the 62nd
+stopped the app; the Bravo says "Not a Matroska file" of the first and reads the second.
+
+**In the kernel** (ARM, the test machine, a library of six such films and an MP4): Videos lists
+them with their pictures and lengths, plays a two-minute MKV and goes forward in it to where
+the picture's own clock says, plays a WebM and one with its sound laced to their ends, and an
+MP4 after them; Music plays a Matroska song's neighbour as before. The Videos and Music program
+carries 361 KB of the films' machine code now (177 before MKV). **Found on the way, and the
+same before:** a film that doesn't say how long it lasts (a recording as it was made) shows
+black in Videos, in the kernel as it was too; the reader gives its packets (the check holds
+them), so it's the player's, and on the list. Not tried on an emulated PC this time (MP4 was,
+that afternoon, by the same compiler), nor on a real computer.
+
+**Not moved yet:** the sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464 lines of
+Rust), AVI (331) and the MPEG streams (772).
 
 # Games and 3D
 
